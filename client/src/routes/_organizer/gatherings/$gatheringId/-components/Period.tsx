@@ -1,6 +1,7 @@
 import type { Gathering, OverviewRow } from '@/api/generated/model'
 import { DayLabels } from '@/components/DayLabels'
 import { PresenceBar } from '@/components/PresenceBar'
+import { addDays } from 'date-fns'
 import { dayCount, formatPeriod, wallClock } from '@/l10n/dates'
 import { useLocale, useTranslate } from '@/l10n/translate'
 
@@ -10,10 +11,10 @@ export function Period({ gathering, row }: { gathering: Gathering; row: Overview
   const { locale } = useLocale()
   if (row.status === 'declined' || row.status === 'pending') return <span>–</span>
   const days = dayCount(gathering.firstDay, gathering.lastDay)
-  const start = wallClock(`${gathering.firstDay}T00:00`).getTime()
-  const span = days * 86_400_000
+  const start = wallClock(`${gathering.firstDay}T00:00`)
+  const span = addDays(start, days).getTime() - start.getTime()
   const share = (value: string | null | undefined, fallback: number) =>
-    value ? Math.min(1, Math.max(0, (wallClock(value).getTime() - start) / span)) : fallback
+    value ? Math.min(1, Math.max(0, (wallClock(value).getTime() - start.getTime()) / span)) : fallback
   const text = formatPeriod(row, days, locale, translate)
   return (
     <span className="flex min-w-0 flex-1 flex-col gap-1">

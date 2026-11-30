@@ -90,7 +90,7 @@ describe('invitation page for organizers', () => {
     invitationPage()
     expect(await screen.findByText(/mail failed/)).toBeTruthy()
     await userEvent.click(screen.getByRole('button', { name: 'Resend' }))
-    expect(await screen.findByText('Mail to Sophie resent.')).toBeTruthy()
+    expect(await screen.findByText('New link resent to Sophie.')).toBeTruthy()
     await userEvent.click(screen.getByRole('button', { name: 'Revoke link' }))
     await waitFor(() => expect(calls).toEqual(['resend', 'revoke']))
     expect(await screen.findByText('Link of Sophie revoked.')).toBeTruthy()

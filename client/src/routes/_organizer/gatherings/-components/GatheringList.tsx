@@ -10,7 +10,7 @@ export function GatheringList({ gatherings }: { gatherings: Gathering[] }) {
   const { locale } = useLocale()
   return (
     <Section padded={false} className="overflow-hidden">
-        <ul className="divide-y divide-border">
+      <ul className="divide-y divide-border">
         {gatherings.map((gathering) => (
           <li key={gathering.id} className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1 px-4 py-3">
             <div className="min-w-0">
@@ -31,7 +31,7 @@ export function GatheringList({ gatherings }: { gatherings: Gathering[] }) {
             )}
           </li>
         ))}
-        </ul>
+      </ul>
     </Section>
   )
 }

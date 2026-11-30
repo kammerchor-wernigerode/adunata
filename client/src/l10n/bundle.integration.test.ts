@@ -26,7 +26,7 @@ describe('catalog served by the server', () => {
 
   it('repeats the verb of a button in its confirmation', () => {
     expect(format('de', 'invitation-revoked', '')).toContain('widerrufen')
-    expect(format('de', 'invitation-resent', '')).toContain('neu gesendet')
+    expect(format('de', 'invitation-resent', '')).toContain('gesendet')
     expect(format('en', 'invitation-revoked', '')).toContain('revoked')
     expect(format('en', 'invitation-resent', '')).toContain('resent')
   })

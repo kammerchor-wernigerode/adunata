@@ -125,13 +125,16 @@ invitation-mail-sent = mail sent
 invitation-mail-failed = mail failed
 invitation-resend = Resend
 invitation-revoke = Revoke link
-invitation-resent = Mail to { $name } resent.
+invitation-resent = New link resent to { $name }.
 invitation-revoked = Link of { $name } revoked.
 gathering-cancel = Cancel gathering
 gathering-cancel-confirm = Cancel { $title } and inform every invited member by mail?
 gathering-cancel-yes = Cancel gathering
 
-day-strip-length = { $count } days
+day-strip-length = { $count ->
+        [one] one day
+       *[other] { $count } days
+    }
 day-of-month = { $day }
 invitation-invalid-title = Link not valid
 invitation-invalid = This link is not valid. It may have been replaced by a newer one. Ask your organizers for a new link.

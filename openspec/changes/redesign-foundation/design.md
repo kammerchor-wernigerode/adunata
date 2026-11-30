@@ -155,7 +155,7 @@ Not architecturally significant. The outbox, the two parts of a mail and the esc
 
 - The three series of words for a status stay as they are. Each keeps its place, as the requirement "Words for a status" names it.
 - `overview-bed-surplus` and `overview-bed-shortage` name the bed, as in "ein Bett mehr als gesucht".
-- `invitation-resent` and `invitation-revoked` repeat the verb of their button, as in "Mail an { $name } neu gesendet." and "Link von { $name } widerrufen." `invitations-sent` says "eingeladen" after the buttons that invite, and `sign-in-sent` says "gesendet" after "Anmeldelink senden".
+- `invitation-resent` and `invitation-revoked` repeat the verb of their button, as in "Neuen Link an { $name } gesendet." and "Link von { $name } widerrufen." `invitations-sent` says "eingeladen" after the buttons that invite, and `sign-in-sent` says "gesendet" after "Anmeldelink senden".
 - `members-copy-mail` names the member, as the requirement "Icon buttons" asks.
 - `day-strip-length` and `day-of-month` are new for the short form of the day strip and the labels above a presence bar. `response-days` goes with the old day strip, because the new one is named by its dates.
 - `overview-beds-need` and `overview-beds-offer` name the bed: "braucht ein Bett", "braucht 2 Betten", "bietet ein Bett", "bietet 3 Betten", and the same in English.
