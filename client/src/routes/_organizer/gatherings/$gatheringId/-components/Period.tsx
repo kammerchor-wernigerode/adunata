@@ -16,7 +16,7 @@ export function Period({ gathering, row }: { gathering: Gathering; row: Overview
     value ? Math.min(1, Math.max(0, (wallClock(value).getTime() - start) / span)) : fallback
   const text = formatPeriod(row, days, locale, translate)
   return (
-    <span className="flex flex-col gap-1">
+    <span className="flex min-w-0 flex-1 flex-col gap-1">
       <DayLabels firstDay={gathering.firstDay} lastDay={gathering.lastDay} className="hidden @max-columns:block" />
       <PresenceBar days={days} from={share(row.arrival, 0)} to={share(row.departure, 1)} tentative={row.status === 'tentative'} label={text} />
       <span aria-hidden="true">{text}</span>

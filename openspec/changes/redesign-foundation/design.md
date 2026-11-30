@@ -11,7 +11,7 @@ See proposal.md for the motivation. This section holds what the current code fix
 - `StatusBadge` shows the four statuses as filled badges with an icon. `Button` and `Alert` have a variant `destructive`. The buttons that delete a member and cancel a gathering use it. No page uses the variant of `Alert`. Fourteen places report a failed action as a paragraph with `role="alert"`, two of them in the error colour.
 - The module `mail` of the server stores the HTML part that the calling module built. `invitations` builds the invitation, the reminder and the cancellation and `access` the sign-in link, each as a row of paragraphs. `mail::enqueue` is the one function through which every mail enters the outbox.
 - The route of the response page has a component `DayStrip` that shows one tile per day with weekday, date and month and wraps for a long gathering. The overview has a component `Period` that draws a small bar in the soft text colour next to the period in words. `Attendees` marks a tentative name with a dashed edge.
-- The catalogs hold three series of words for a status, each used in one place. They hold "braucht eins", "bietet eins", "eins mehr als gesucht" and "eins weniger als gesucht" for one bed. The confirmations of "Neu senden" and "Link widerrufen" do not repeat the verb of their button.
+- The catalogs hold three series of words for a status, each used in one place. They hold "braucht eins", "bietet eins", "eins mehr als gesucht" and "eins weniger als gesucht" for one bed. The confirmations of "Neu senden", "Link widerrufen", the buttons that invite members and "Anmeldelink senden" do not repeat the verb of their button. The copy button in a row of the list of members does not name the member.
 - `client/e2e/contrast.e2e.ts` measures the contrast of control edges and the focus ring in both colour schemes. Each page passes axe in its integration test.
 
 Constraints: every control comes from a shadcn component, sizes are in `rem`, the Content Security Policy allows no other origin for fonts or styles, and `pnpm run lint` and the Rust lints fail on any warning. An unused public function of a module of the server is such a warning.
@@ -141,7 +141,7 @@ Not architecturally significant. These are components of the client.
 
 `mail::enqueue` wraps the HTML part in the frame before it stores it. The struct `Mail` gains the field `language`, which each caller already knows from the member. The frame is one function in the module `mail` that returns the document with the escaped subject as its title, the attribute `lang`, the meta element `color-scheme` with `light dark`, a style element with the rules for the dark scheme, for links and for screens up to 480 px, and a table of at most 560 px with `role="presentation"` that holds the given HTML part. Inline styles carry the light values, so a mail client that drops the style element shows the light card.
 
-The frame uses the hex values of the roles page, surface, text, soft text and separator from the table above as constants of the module. It uses the fonts of the device. Links take the text colour of the scheme and keep their underline, because the default blue of a mail client is hard to read on the dark surface. The legal links stay where `invitations` puts them today. The plain text part does not change.
+The frame uses the hex values of the roles page, surface, text and separator from the table above as constants of the module. It uses the fonts of the device. Links take the text colour of the scheme and keep their underline, because the default blue of a mail client is hard to read on the dark surface. The legal links stay where `invitations` puts them today. The plain text part does not change.
 
 The change for the mails will add heading, day strip and button inside this frame. Two rules already hold for it. The button takes its colours from the colour scheme and never from the width of the screen. Headings in a mail use the serif font of the device, which has no weight between 400 and 700, so a mail may use 700 where a page uses 650.
 
@@ -155,7 +155,9 @@ Not architecturally significant. The outbox, the two parts of a mail and the esc
 
 - The three series of words for a status stay as they are. Each keeps its place, as the requirement "Words for a status" names it.
 - `overview-bed-surplus` and `overview-bed-shortage` name the bed, as in "ein Bett mehr als gesucht".
-- `invitation-resent` and `invitation-revoked` repeat the verb of their button, as in "Mail an { $name } neu gesendet." and "Link von { $name } widerrufen."
+- `invitation-resent` and `invitation-revoked` repeat the verb of their button, as in "Mail an { $name } neu gesendet." and "Link von { $name } widerrufen." `invitations-sent` says "eingeladen" after the buttons that invite, and `sign-in-sent` says "gesendet" after "Anmeldelink senden".
+- `members-copy-mail` names the member, as the requirement "Icon buttons" asks.
+- `day-strip-length` and `day-of-month` are new for the short form of the day strip and the labels above a presence bar. `response-days` goes with the old day strip, because the new one is named by its dates.
 - `overview-beds-need` and `overview-beds-offer` name the bed: "braucht ein Bett", "braucht 2 Betten", "bietet ein Bett", "bietet 3 Betten", and the same in English.
 - The tests for plural forms on the server and in the client follow.
 

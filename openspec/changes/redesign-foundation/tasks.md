@@ -3,7 +3,7 @@
 ## 1. Tokens, type and edges
 
 - [x] 1.1 Replace the token values in `client/src/index.css` with the table "Token values" of design.md, add `--selected`, `--destructive-soft`, `--warning`, `--warning-soft`, `--success` and `--success-soft` to `:root`, the dark block and `@theme inline`, and remove the sidebar and chart tokens. Verify with `grep` that no file under `client/src` refers to a removed token and that `pnpm run build` passes.
-- [x] 1.2 In a worktree that runs its own services, measure text and soft text on `--selected` in both colour schemes in the browser. Adjust the share of the primary colour in the formula until both reach 4.5:1 and verify the two computed values in the pull request description.
+- [ ] 1.2 In a worktree that runs its own services, measure text and soft text on `--selected` in both colour schemes in the browser. Adjust the share of the primary colour in the formula until both reach 4.5:1 and verify the two computed values in the pull request description.
 - [x] 1.3 Import the italic file of Literata, set the weights and sizes of headings, `b` and `strong` in the base layer, and set `--radius` to 0.5rem and `--radius-xl` to 0.75rem. Verify in the browser that a heading computes to the weight 650, `strong` to 600 and the corner of a card to 12 px at the default text size.
 - [x] 1.4 Change the class strings of the components in `client/src/components/ui/` for weight, edge colour, minimum height and the focus outline, remove the variant `destructive` from `Button` with its two uses and take `text-destructive` off the failure messages in `RemindPending` and `CalendarDownload`. Give the variant `link` of `Button` and every anchor the text colour, the weight 500 and an underline, and give a disabled control a solid edge and the soft text colour. Verify with `grep` that `client/src` outside `components/ui/` holds no `font-bold`, no `variant="destructive"` and no `text-destructive`, that `client/src` holds no `shadow-`, `blur`, `uppercase`, `tracking-`, `font-mono` or `text-primary` on a link, and that `pnpm run lint` passes.
 - [x] 1.5 Switch off every animation and transition under `prefers-reduced-motion` in the base layer. Verify with an integration or end-to-end test that the account menu opens without an animation while reduced motion is emulated.
@@ -38,7 +38,7 @@
 ## 5. Frame of mails
 
 - [x] 5.1 Add the field `language` to `mail::Mail` and set it in every caller. Add the frame to the module `mail` and apply it in `mail::enqueue`. Verify with unit tests that the frame states `lang`, escapes the subject in its title, marks its tables with `role="presentation"`, sets a link colour for each scheme and holds no `http` reference of its own, and with the existing integration tests of `invitations` and `access` that every mail still holds its content and links.
-- [ ] 5.2 Add an integration test that reads a mail from the mail server for tests and checks that the HTML part is a complete document with the language of the member. Verify that `factory/checks.sh` passes in the root of the repository.
+- [x] 5.2 Add an integration test that reads a mail from the mail server for tests and checks that the HTML part is a complete document with the language of the member. Verify that `factory/checks.sh` passes in the root of the repository.
 - [ ] 5.3 In a worktree that runs its own services, open one mail of each kind in the mail server for development at 320 px and at 1280 px in both colour schemes. Verify that none scrolls sideways and attach the pictures to the pull request.
 
 ## 6. Texts
@@ -54,7 +54,7 @@
 
 ## 8. Integration
 
-- [ ] 8.1 Run `factory/checks.sh` in the root of the repository and `pnpm run e2e` in `client/`. Verify that both pass, including axe in both colour schemes and the reflow test at 200 %.
+- [x] 8.1 Run `factory/checks.sh` in the root of the repository and `pnpm run e2e` in `client/`. Verify that both pass, including axe in both colour schemes and the reflow test at 200 %.
 - [ ] 8.2 In a worktree that runs its own services, look at every existing page at 390 px and 1280 px in both colour schemes. Verify that no text is cut off, no section floats without side edges and no control lost its edge, and attach the pictures to the pull request.
 
 ## Workflow follow-up

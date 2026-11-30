@@ -113,7 +113,7 @@ async function alertColourLeaks(page: Page): Promise<string[]> {
     for (const element of document.body.querySelectorAll('*')) {
       const style = getComputedStyle(element)
       const isAlert = element.matches('[data-slot="alert"]')
-      const isSign = element.closest('[data-slot="alert"] svg, [data-slot="field-error"] svg') !== null
+      const isSign = element.closest('[data-slot="alert"] svg, [data-slot="field-error"] svg, [data-slot="sign"]') !== null
       const isInvalid = element.matches('[aria-invalid="true"]')
       const edges = ['Top', 'Right', 'Bottom', 'Left']
         .filter((side) => style.getPropertyValue(`border-${side.toLowerCase()}-width`) !== '0px')
@@ -266,6 +266,18 @@ test('organizer invites and a member answers through the personal link', async (
   await expect(page.getByRole('img', { name: 'whole gathering' })).toBeVisible()
   const tableFits = () => page.locator('[data-slot="table-container"]').evaluate((table) => table.scrollWidth <= table.clientWidth)
   expect(await tableFits(), 'overview of 14 days in the listing width').toBe(true)
+  for (const width of [720, 390]) {
+    await page.setViewportSize({ width, height: 800 })
+    expect(await tableFits(), `overview of 14 days at ${width} px`).toBe(true)
+  }
+  await page.evaluate(() => {
+    document.documentElement.style.fontSize = '200%'
+  })
+  await page.setViewportSize({ width: 391, height: 800 })
+  expect(await tableFits(), 'overview of 14 days at 390 px with 200 %').toBe(true)
+  await page.evaluate(() => {
+    document.documentElement.style.fontSize = ''
+  })
   for (const width of [1280, 390]) {
     await page.setViewportSize({ width, height: 800 })
     await expect.poll(async () => (await labelGaps(page)).length, { message: `labels of 14 days at ${width} px` }).toBeGreaterThanOrEqual(2)

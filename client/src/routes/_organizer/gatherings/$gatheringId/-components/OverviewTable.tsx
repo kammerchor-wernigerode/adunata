@@ -9,7 +9,7 @@ import { carSummary } from '@/lib/car'
 import { MailNotice } from './MailNotice'
 import { Period } from './Period'
 
-const cell = 'px-3 py-2 align-top whitespace-normal @max-columns:flex @max-columns:gap-3 @max-columns:px-0 @max-columns:py-0.5'
+const cell = 'px-4 py-2 align-top whitespace-normal @max-columns:flex @max-columns:flex-wrap @max-columns:gap-x-3 @max-columns:px-0 @max-columns:py-0.5'
 const label = 'sr-only @max-columns:not-sr-only @max-columns:min-w-24 @max-columns:text-sm @max-columns:text-muted-foreground'
 
 function beds(translate: Translate, row: OverviewRow): string {
@@ -27,7 +27,7 @@ export function OverviewTable({ gathering, rows }: { gathering: Gathering; rows:
         <TableHeader className="bg-muted text-sm @max-columns:hidden">
           <TableRow className="hover:bg-transparent">
             {columns.map((column) => (
-              <TableHead key={column} scope="col" className="h-auto px-3 py-2 align-bottom text-muted-foreground">
+              <TableHead key={column} scope="col" className="h-auto px-4 py-2 align-bottom text-muted-foreground">
                 {translate(`overview-column-${column}`)}
                 {column === 'period' && <DayLabels firstDay={gathering.firstDay} lastDay={gathering.lastDay} className="mt-1" />}
               </TableHead>
@@ -36,7 +36,7 @@ export function OverviewTable({ gathering, rows }: { gathering: Gathering; rows:
         </TableHeader>
         <TableBody className="@max-columns:block">
           {rows.map((row) => (
-            <TableRow key={row.invitationId} className="even:bg-muted/50 @max-columns:block @max-columns:px-3 @max-columns:py-2">
+            <TableRow key={row.invitationId} className="even:bg-muted/50 @max-columns:block @max-columns:px-4 @max-columns:py-2">
               <TableCell className={cell}>
                 <span className={label}>{translate('overview-column-name')}</span>
                 <Link

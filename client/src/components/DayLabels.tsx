@@ -5,7 +5,7 @@ import { useLocale, useTranslate } from '@/l10n/translate'
 import { chooseDayLabels } from '@/lib/dayLabels'
 import { cn } from '@/lib/utils'
 
-/** The labels of the days above presence bars, each centred above its day. Up to 7 days name the weekday, a longer gathering the day of the month of the first day, each Monday and the last day, as many as the measured width leaves room for. Screen readers skip them, because each bar names its period. */
+/** The labels of the days above presence bars, each centred above its day. Up to 7 days name the weekday, a longer gathering the day of the month of the first day, each Monday and the last day, as many as the measured width leaves room for. A label near an end of the bar moves inwards just enough to stay above the bar. Screen readers skip them, because each bar names its period. */
 export function DayLabels({ firstDay, lastDay, className }: { firstDay: string; lastDay: string; className?: string }) {
   const translate = useTranslate()
   const { locale } = useLocale()
@@ -26,7 +26,7 @@ export function DayLabels({ firstDay, lastDay, className }: { firstDay: string; 
         <span
           key={days[index]?.toISOString()}
           className="absolute top-0 -translate-x-1/2 whitespace-nowrap"
-          style={{ left: `${((index + 0.5) / days.length) * 100}%` }}
+          style={{ left: `clamp(1em, ${((index + 0.5) / days.length) * 100}%, calc(100% - 1em))` }}
         >
           {days[index] && name(days[index])}
         </span>

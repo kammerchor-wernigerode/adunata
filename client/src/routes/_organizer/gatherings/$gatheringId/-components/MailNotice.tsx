@@ -1,4 +1,5 @@
 import { useQueryClient } from '@tanstack/react-query'
+import { TriangleAlert } from 'lucide-react'
 import { useState } from 'react'
 import { getOverviewQueryKey, resend } from '@/api/generated/api'
 import type { Gathering, OverviewRow } from '@/api/generated/model'
@@ -17,7 +18,8 @@ export function MailNotice({ row, gathering, labelClassName }: { row: OverviewRo
   return (
     <>
       <span className={labelClassName}>{translate('overview-column-actions')}</span>
-      <span className="flex flex-wrap items-center gap-2 text-sm text-muted-foreground">
+      <span className="flex flex-wrap items-center gap-2 text-sm">
+        {row.mail === 'failed' && <TriangleAlert data-slot="sign" aria-hidden="true" className="size-5 shrink-0 text-warning" />}
         {row.mail === 'failed' ? translate('invitation-mail-failed') : translate('invitation-link-revoked')}
         {open && !sent && (
           <Button

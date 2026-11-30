@@ -80,16 +80,16 @@ function MemberListPage() {
           <Table>
             <TableHeader className="bg-muted text-sm">
               <TableRow className="hover:bg-transparent">
-                <TableHead className="px-3 text-muted-foreground">{translate('member-name')}</TableHead>
-                <TableHead className="px-3 text-muted-foreground">{translate('member-mail')}</TableHead>
-                <TableHead className="px-3 text-muted-foreground">{translate('member-status')}</TableHead>
-                <TableHead className="px-3 text-muted-foreground">{translate('member-role')}</TableHead>
+                <TableHead className="px-4 text-muted-foreground">{translate('member-name')}</TableHead>
+                <TableHead className="px-4 text-muted-foreground">{translate('member-mail')}</TableHead>
+                <TableHead className="px-4 text-muted-foreground">{translate('member-status')}</TableHead>
+                <TableHead className="px-4 text-muted-foreground">{translate('member-role')}</TableHead>
               </TableRow>
             </TableHeader>
             <TableBody>
               {shown.map((member) => (
                 <TableRow key={member.id} className="even:bg-muted/50">
-                  <TableCell className="px-3 py-2">
+                  <TableCell className="px-4 py-2">
                     <Link
                       to="/members/$memberId"
                       params={{ memberId: String(member.id) }}
@@ -97,21 +97,21 @@ function MemberListPage() {
                       {member.lastName}, {member.firstName}
                     </Link>
                   </TableCell>
-                  <TableCell className="px-3 py-2 whitespace-normal">
+                  <TableCell className="px-4 py-2 whitespace-normal">
                     <span className="flex items-center gap-1">
                       <span className="min-w-0 break-words">{member.mail}</span>
                       <Button
                         variant="ghost"
                         size="icon"
-                        aria-label={translate(copiedKey === member.id ? 'members-mail-copied' : 'members-copy-mail')}
+                        aria-label={copiedKey === member.id ? translate('members-mail-copied') : translate('members-copy-mail', { name: `${member.firstName} ${member.lastName}` })}
                         onClick={() => copy(member.id, member.mail)}
                       >
                         {copiedKey === member.id ? <Check aria-hidden="true" /> : <Copy aria-hidden="true" />}
                       </Button>
                     </span>
                   </TableCell>
-                  <TableCell className="px-3 py-2">{translate(member.active ? 'member-active' : 'member-inactive')}</TableCell>
-                  <TableCell className="px-3 py-2">{member.organizer ? translate('member-organizer') : ''}</TableCell>
+                  <TableCell className="px-4 py-2">{translate(member.active ? 'member-active' : 'member-inactive')}</TableCell>
+                  <TableCell className="px-4 py-2">{member.organizer ? translate('member-organizer') : ''}</TableCell>
                 </TableRow>
               ))}
             </TableBody>
