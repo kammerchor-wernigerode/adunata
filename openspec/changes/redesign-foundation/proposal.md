@@ -12,9 +12,9 @@ A redesign of every page and mail is planned as one change per group of pages. T
 - Replace the values of the design tokens in `client/src/index.css`. Petrol stays the only colour of controls. The page gets a tinted background, cards stay on a lighter surface, and warning and success get tokens of their own next to the error colour.
 - Move the header of the pages from a petrol band to the page colour and align it with the width of the page below it.
 - Introduce two named widths, one for reading and filling in and one for lists. No page states a width as a number. A section runs from edge to edge whenever its column reaches the edge of the screen, and becomes a card as soon as it does not.
-- Build the shared blocks that at least two groups of pages need: day strip, presence bar, alert with three kinds, choice group, chips and status signs. Existing pages take the restyled alert, choice group, chips and status signs at once. The day strip and the presence bar get their first page with the changes that follow.
+- Build the shared blocks that at least two groups of pages need: day strip, presence bar, alert with three kinds, choice group, chips and status signs. Existing pages take the restyled alert, choice group, chips and status signs at once. The new day strip replaces the one of the response page, and the new presence bar replaces the bar of the overview.
 - Put the HTML part of every mail into one frame with the language of the recipient, both colour schemes and a layout for narrow screens. The content of the four mails stays as it is.
-- Add rules for the tone of texts and for the words that name a status. The overview then counts and filters with the same words that name the status of a member.
+- Add rules for the tone of texts, for the names of actions and for the words that name a status. The three series of status words keep their places. Texts that break a rule today change, such as the count of one bed without its noun and two confirmations that do not repeat the verb of their button.
 - Update the rules of the section "User interface" in the architecture documentation and point the reviewer for visual design at the new capability.
 
 The pages keep their current structure. After this change they show the new colours, type and edges in the old layout until the change for their group lands.
@@ -37,12 +37,12 @@ Rides (#127), a new link by mail address (#128), restoring a deleted member (#12
 ### Modified Capabilities
 
 - `mail-delivery`: Adds a requirement for the frame of the HTML part of every mail.
-- `localization`: Adds requirements for the tone of texts and for the words that name a status.
+- `localization`: Adds requirements for the tone of texts, for the names of actions and for the words that name a status.
 
 ## Impact
 
 - Client: `client/src/index.css`, the root layout, the page title, the shadcn components in `client/src/components/ui/`, the status badge and new shared components in `client/src/components/`. Every route changes its width classes. No new dependency. The components stay on Radix with the style `radix-nova`.
-- Server: the module `mail` wraps the HTML part in the frame when a mail enters the outbox. The catalogs in `server/locales/` change the texts for the tally and the filters of the overview.
+- Server: the module `mail` wraps the HTML part in the frame when a mail enters the outbox. The catalogs in `server/locales/` change the texts about beds and two confirmations.
 - API and database: no change. Mails that wait in the outbox during an update keep their old HTML part.
 - Tests: the end-to-end test for contrast covers the new tokens and the alert colours. Client integration tests cover the shared blocks. Tests of the module `mail` cover the frame.
 - Documentation: `docs/arc42/08-cross-cutting-concepts.md`, `docs/arc42/12-glossary.md` and `.claude/agents/reviewer-ui.md`.

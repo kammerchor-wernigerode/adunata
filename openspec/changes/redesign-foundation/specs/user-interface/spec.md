@@ -7,7 +7,14 @@ Rules for the look and the behaviour that every page of Adunata shares, and the 
 ## ADDED Requirements
 
 ### Requirement: Colour roles
-Every page SHALL take its colours from one set of roles: page, surface, text, soft text, separator, edge of a control, primary, text on primary and selected surface. Each role SHALL have a value for the light and for the dark colour scheme. The primary colour SHALL be the only colour of controls. It SHALL mark the main action, a chosen option, the current entry of the navigation and presence. The selected surface SHALL derive from the primary colour. No page SHALL use an accent colour.
+Every page SHALL take its colours from one set of roles: page, surface, text, soft text, separator, edge of a control, primary, text on primary and selected surface. Each role SHALL have a value for the light and for the dark colour scheme. No page SHALL use an accent colour.
+
+#### Scenario: Dark colour scheme
+- **WHEN** the operating system asks for the dark colour scheme
+- **THEN** every role takes its dark value and text on the surface reaches a contrast of at least 4.5:1
+
+### Requirement: Primary colour
+The primary colour SHALL be the only colour of controls. It SHALL mark the main action, a chosen option, the current entry of the navigation, presence and the sign of an accepted invitation. The selected surface SHALL derive from the primary colour.
 
 #### Scenario: Main action
 - **WHEN** a page offers a main action
@@ -15,18 +22,25 @@ Every page SHALL take its colours from one set of roles: page, surface, text, so
 
 #### Scenario: Brand colour of an instance
 - **WHEN** the value of the primary role changes
-- **THEN** the main action, chosen options, the current entry of the navigation and presence bars follow it, and no other value needs a change
-
-#### Scenario: Dark colour scheme
-- **WHEN** the operating system asks for the dark colour scheme
-- **THEN** every role takes its dark value and text on the surface reaches a contrast of at least 4.5:1
+- **THEN** the main action, chosen options, the current entry of the navigation, presence bars and the sign of an accepted invitation follow it, and no other value needs a change
 
 ### Requirement: Alert colours
-Error, warning and success SHALL each have a colour and a soft surface in both colour schemes. An alert colour SHALL appear only on the sign, the surface and the edge of an alert and on the edge of a field with an error. A button, a chip, a tag, a chosen option and the focus indicator SHALL never carry one. The text of an alert SHALL have the normal text colour. Each sign SHALL reach a contrast of at least 3:1 against the surface it sits on.
+Error, warning and success SHALL each have a colour and a soft surface in both colour schemes. Each sign in an alert colour SHALL reach a contrast of at least 3:1 against the surface it sits on. Text on a soft surface SHALL reach at least 4.5:1.
+
+#### Scenario: Sign on its surface
+- **WHEN** a warning alert shows in the dark colour scheme
+- **THEN** its sign reaches a contrast of at least 3:1 against the soft surface of the alert
+
+### Requirement: Places of an alert colour
+An alert colour SHALL appear only on the surface and the edge of an alert, on the edge of a field with an error and on a sign. A sign stands in an alert, before the message of a field or before a short statement inside a row. A button, a chip, a tag, a chosen option, the focus indicator and text SHALL never carry an alert colour.
 
 #### Scenario: Alert with an action
 - **WHEN** a warning alert holds a button
 - **THEN** the sign, the surface and the edge carry the warning colour, the statement has the text colour and the button looks like every other secondary button
+
+#### Scenario: Statement inside a row
+- **WHEN** a row of a list states that a mail failed and offers to send it again
+- **THEN** only the sign before the statement carries the warning colour, and the statement and the button do not
 
 #### Scenario: Error outside a field
 - **WHEN** a page reports that an action failed
@@ -34,29 +48,40 @@ Error, warning and success SHALL each have a colour and a soft surface in both c
 
 #### Scenario: Field with an error
 - **WHEN** a form marks a field as invalid
-- **THEN** the field has an edge in the error colour, and the message below it has the error sign and the text colour
+- **THEN** the field has an edge in the error colour, and the message below it has a sign in the error colour and the text colour
 
 #### Scenario: Deleting
 - **WHEN** a page offers an action that deletes something
 - **THEN** its button carries no alert colour
 
 ### Requirement: Signs of alerts
-Each kind of alert SHALL have a sign of its own shape, so that the kinds differ without colour. An error SHALL show an exclamation mark in a circle, a warning a triangle and a success a check mark. A screen reader SHALL not read the sign.
+Each kind of alert SHALL have a sign of its own shape, so that the kinds differ without colour. An error SHALL show an exclamation mark in a circle, a warning a triangle and a success a check mark in a circle. A screen reader SHALL not read the sign.
 
 #### Scenario: Greyscale
 - **WHEN** an error and a warning stand on the same page and someone sees no colour
 - **THEN** the circle and the triangle tell them apart
 
 ### Requirement: Type
-Headings, the place of a gathering and the numbers of the day strip and of a tally SHALL use the serif typeface. Every other text SHALL use the sans-serif typeface. Body text SHALL have the weight 400, buttons, links and names 500, and labels, headings of fields and the main action 600. Headings SHALL have the weight 650. No text SHALL be heavier than 650. The place of a gathering SHALL be italic. Body text SHALL be 1rem and no text SHALL be smaller than 0.875rem.
+Headings, the place of a gathering and the numbers of the day strip and of a tally SHALL use the serif typeface. Every other text SHALL use the sans-serif typeface. Body text SHALL have the weight 400, buttons, links and names 500, and labels, headings of fields and the main action 600. Headings SHALL have the weight 650. No text SHALL be heavier than 650. The place of a gathering SHALL be italic.
 
 #### Scenario: Bold markup
 - **WHEN** a text marks a word as strong
 - **THEN** the word has the weight 600
 
+#### Scenario: Place of a gathering
+- **WHEN** a member opens the response page
+- **THEN** the place of the gathering is set in the italic serif typeface
+
+### Requirement: Size of text
+Body text SHALL be 1rem. No text SHALL be smaller than 0.875rem, except the labels of the days above a presence bar and the hint for a keyboard shortcut, which SHALL be 0.75rem.
+
 #### Scenario: Day labels
 - **WHEN** a presence bar shows labels for its days
-- **THEN** the labels are 0.875rem
+- **THEN** the labels are 0.75rem
+
+#### Scenario: Details of a row
+- **WHEN** a row of a list shows details below a name
+- **THEN** the details are 0.875rem
 
 ### Requirement: Plain lettering
 No text SHALL be set in capitals or with widened letter spacing, and no text SHALL use a monospace typeface. A label SHALL stand above or beside content only when it names something the content does not say itself.
@@ -84,7 +109,7 @@ An edge SHALL be 1 px wide. A control SHALL have an edge in the colour for contr
 - **THEN** the option has an edge of 3 px in the highlight colour of the system and the other options have 1 px
 
 ### Requirement: Flat surfaces
-Nothing SHALL use a shadow, a gradient or a blur. A layer that floats above the page, such as a menu, SHALL set itself apart by its edge.
+Nothing SHALL use a shadow or a blur, and no gradient SHALL decorate a surface. A pattern that carries a meaning, such as the hatching of a tentative period or the dividers between days, is no decoration. A layer that floats above the page, such as a menu, SHALL set itself apart by its edge.
 
 #### Scenario: Open menu
 - **WHEN** an organizer opens the account menu
@@ -127,7 +152,7 @@ Content SHALL keep 1rem from the edge of the screen. A card SHALL have a padding
 - **THEN** the main heading stands 1rem above the first section
 
 ### Requirement: Two page widths
-Every page SHALL have one of two widths. The reading width SHALL serve pages that people read or fill in and SHALL keep a line of body text at 75 characters or fewer. The listing width SHALL serve pages with a list and SHALL give a row with a name, a status, a presence bar of 14 days and details room for each. The header SHALL have the width of the page below it. No page SHALL state another width.
+Every page SHALL have one of two widths. The reading width SHALL serve pages that people read or fill in and SHALL keep a line of body text at 75 characters or fewer. The listing width SHALL serve pages with a list and SHALL give a row with a name, a status, a presence bar of 14 days and details room for each. The header SHALL have the width of the page below it.
 
 #### Scenario: Response page on a wide screen
 - **WHEN** a member opens the response page on a screen 1280 px wide
@@ -136,6 +161,17 @@ Every page SHALL have one of two widths. The reading width SHALL serve pages tha
 #### Scenario: List of members on a wide screen
 - **WHEN** an organizer opens the list of members on a screen 1280 px wide
 - **THEN** the content and the header share the listing width
+
+### Requirement: Widths inside a page
+A block of running text on a page of the listing width SHALL keep to the reading width. A field for a short value, such as a search, SHALL be at most as wide as a named field width. No file of the client SHALL state a width as a number.
+
+#### Scenario: Description on a listing page
+- **WHEN** an organizer reads the description of a gathering above its overview on a screen 1280 px wide
+- **THEN** no line of the description is longer than the reading width
+
+#### Scenario: Search field
+- **WHEN** an organizer opens the list of members on a screen 1280 px wide
+- **THEN** the search field is narrower than the list
 
 ### Requirement: Sections reach the edge on a narrow screen
 A section SHALL run from edge to edge of the screen, without side edges and without rounded corners, while its page is narrower than the reading width on a page of that width, or narrower than a list needs for columns on a page of the listing width. A band in the page colour SHALL separate two such sections. On a wider page a section SHALL be a card. Controls that act on a list, such as search, filters and sorting, SHALL stand on the page colour.
@@ -220,11 +256,15 @@ A period of presence in words SHALL name each moment by weekday and time when th
 - **THEN** the German interface reads "So., 11. Juli, 10:00 bis Fr., 16. Juli, 18:00"
 
 ### Requirement: Alert
-An alert SHALL be of the kind error, warning or success. It SHALL show its sign, a soft surface in its colour, an edge of 1 px in its colour and its text in the text colour. An alert SHALL stand in the flow of the page. An alert that reports the result of an action SHALL be announced to a screen reader. A toast SHALL never be the only confirmation of a saved change.
+An alert SHALL be of the kind error, warning or success. It SHALL show its sign, a soft surface in its colour, an edge of 1 px in its colour and its text in the text colour. An alert SHALL stand in the flow of the page. A success that follows an action SHALL be announced politely and an error assertively. An alert that is present when the page loads SHALL not be announced as a change. A toast SHALL never be the only confirmation of a saved change.
 
 #### Scenario: Saved
 - **WHEN** an organizer saves a gathering and goes on to add another
-- **THEN** a success alert with a check mark names the saved gathering above the empty form
+- **THEN** a success alert with a check mark in a circle names the saved gathering above the form, and a screen reader announces it without interrupting
+
+#### Scenario: Alert on a loaded page
+- **WHEN** a page shows a warning alert from the moment it loads
+- **THEN** the alert carries no live role
 
 ### Requirement: Choice group
 A choice group SHALL offer the options of one question as buttons of equal width, of which one is chosen. A chosen option SHALL show the selected surface, an edge in the primary colour, a bar of 3 px in the primary colour at its bottom and a check mark, unless the option carries a sign of its own. The options SHALL wrap to further lines before a label is cut off. A screen reader SHALL read the group as a radio group named by its question, and the arrow keys SHALL move the choice.
@@ -258,6 +298,20 @@ Each status of an invitation SHALL have a round sign next to its word: a check m
 #### Scenario: Row of a list
 - **WHEN** a list shows a member who accepted tentatively
 - **THEN** the row shows the question mark in a circle and the word for the status
+
+### Requirement: Links
+A link SHALL have the text colour, the weight 500 and an underline. A link SHALL never be told apart by colour alone.
+
+#### Scenario: Name in a list
+- **WHEN** a list shows the name of a member as a link
+- **THEN** the name has the text colour and an underline
+
+### Requirement: Icon buttons
+A button that shows only an icon SHALL have an accessible name that says what it does and, in a list, for whom.
+
+#### Scenario: Copy a mail address
+- **WHEN** a screen reader reads the copy button in the row of a member
+- **THEN** it reads what the button copies and the name of the member
 
 ### Requirement: Header
 The header SHALL stand on the page colour and show the name of the product in the serif typeface. The current entry of the navigation SHALL have the weight 600 and an underline of 2 px in the primary colour. The entries SHALL wrap to a further line before they leave the screen.

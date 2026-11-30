@@ -3,7 +3,7 @@
 ## ADDED Requirements
 
 ### Requirement: Tone of texts
-Texts SHALL address the reader directly and informally, in German with "du". A sentence SHALL state one thing. A statement about a count SHALL name what it counts, such as "needs a bed" instead of "needs one". A text SHALL say what happens or what the reader can do next and SHALL use no term of the software where a word of the ensemble exists. A text SHALL use no exclamation mark and no emoji.
+Texts SHALL address the reader directly and informally, in German with "du". A sentence SHALL state one thing. A statement about a count SHALL name what it counts, such as "needs a bed" instead of "needs one". A message SHALL say what happens or what the reader can do next. A label of a control or of a status is no message. No text SHALL use a term of the software where a word of the ensemble exists. A text SHALL use no exclamation mark and no emoji.
 
 #### Scenario: Count with its thing
 - **WHEN** the German interface states that a member needs 1 bed and offers none
@@ -16,16 +16,24 @@ Texts SHALL address the reader directly and informally, in German with "du". A s
 ### Requirement: Names of actions
 A button SHALL say what happens when someone uses it. An action SHALL keep its name through its flow, so the confirmation repeats the verb of the button. A message about a failure SHALL say what happened and what the reader can do, and SHALL not apologize.
 
+#### Scenario: Revoking a link
+- **WHEN** an organizer with a German interface presses "Link widerrufen" and the action succeeds
+- **THEN** the confirmation holds the word "widerrufen"
+
 #### Scenario: Saving a response
 - **WHEN** a member with a German interface presses "Antwort speichern" and the save succeeds
 - **THEN** the confirmation starts with "Antwort gespeichert"
 
 ### Requirement: Words for a status
-The catalogs SHALL hold two series of words for the status of an invitation. The answers that a member chooses SHALL read "Ja", "Vielleicht" and "Nein" in German and "Yes", "Maybe" and "No" in English. Every other place that names a status, including headings of groups, tallies and filters, SHALL use "Zugesagt", "Vorläufig zugesagt", "Abgesagt" and "Offen" in German and "Accepted", "Tentative", "Declined" and "Pending" in English. No third series SHALL exist.
+A label that names a status of an invitation SHALL come from one of three series, each with its place. An answer that a member chooses, and a count of answers per gathering, SHALL read "Ja", "Vielleicht" and "Nein" in German. The status of one member and the heading of a group of members SHALL read "Zugesagt", "Vorläufig zugesagt", "Abgesagt" and "Offen". The tally and the filters of the overview SHALL read "Zusagen", "Vorläufig", "Absagen" and "Offen". No further series SHALL exist.
 
 #### Scenario: Tally of the overview
 - **WHEN** an organizer with a German interface opens the overview of a gathering with 5 accepted invitations
-- **THEN** the tally reads "5 Zugesagt" and the filter for them reads "Zugesagt"
+- **THEN** the tally reads "5 Zusagen" and the filter for them reads "Zusagen"
+
+#### Scenario: Status of a member
+- **WHEN** the overview shows a member who accepted tentatively
+- **THEN** the row reads "Vorläufig zugesagt"
 
 #### Scenario: Answer of a member
 - **WHEN** a member with a German interface opens the response form
