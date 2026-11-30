@@ -129,6 +129,32 @@ async function alertColourLeaks(page: Page): Promise<string[]> {
   })
 }
 
+/** Creates a gathering from one day to another, counted from today, and invites the one active member. Empties Mailpit first, so that the newest link is the new invitation. */
+async function createAndInvite(page: Page, title: string, firstDay: number, lastDay: number): Promise<void> {
+  await page.goto('/gatherings/new')
+  await page.getByLabel('Title').fill(title)
+  await page.getByLabel('Location').fill('Drübeck Abbey')
+  await pickDay(page, 'First day', isoDay(firstDay))
+  await pickDay(page, 'Last day', isoDay(lastDay))
+  await page.getByRole('button', { name: 'Save', exact: true }).click()
+  await expect(page.getByRole('heading', { level: 1, name: title })).toBeVisible()
+  await fetch(`${mailpit()}/api/v1/messages`, { method: 'DELETE' })
+  await page.getByRole('button', { name: 'Invite the one active member not invited yet' }).click()
+  await expect(page.getByText('One invitation sent.')).toBeVisible()
+}
+
+/** The boxes of the labels of the days that show, left to right, each with the next label in the same row. */
+async function labelGaps(page: Page): Promise<number[]> {
+  return page.evaluate(() =>
+    Array.from(document.querySelectorAll('[data-slot="day-labels"]'))
+      .filter((labels) => labels.getBoundingClientRect().width > 0)
+      .flatMap((labels) => {
+        const boxes = Array.from(labels.children).map((label) => label.getBoundingClientRect())
+        return boxes.slice(1).map((box, index) => box.left - boxes[index]!.right)
+      }),
+  )
+}
+
 test('organizer invites and a member answers through the personal link', async ({ page, context }) => {
   const policyViolations: string[] = []
   page.on('console', (message) => {
@@ -214,5 +240,38 @@ test('organizer invites and a member answers through the personal link', async (
     expect(await violations(page), `overview in ${colorScheme} mode`).toEqual([])
     expect(await reflowsAt200Percent(page), `overview at 200 % in ${colorScheme} mode`).toBe(true)
   }
+
+  await createAndInvite(page, 'Summer camp', 40, 46)
+  const camp = await context.newPage()
+  await camp.goto(await newestLink('invitation'))
+  await expect(camp.getByRole('heading', { level: 1, name: 'Summer camp' })).toBeVisible()
+  await camp.evaluate(() => {
+    document.documentElement.style.fontSize = '200%'
+  })
+  await camp.evaluate(() => document.fonts.ready)
+  await camp.setViewportSize({ width: 320, height: 800 })
+  await expect(camp.locator('[role="img"][data-short] [data-slot="length"]')).toHaveText('7 days')
+  expect(await camp.evaluate(() => document.documentElement.scrollWidth <= document.documentElement.clientWidth), 'strip of 7 days at 320 px and 200 %').toBe(true)
+  await camp.close()
+
+  await createAndInvite(page, 'Concert tour', 50, 63)
+  const tour = await context.newPage()
+  await tour.goto(await newestLink('invitation'))
+  await tour.getByRole('radio', { name: 'Neither' }).check()
+  await tour.getByRole('radio', { name: 'No car' }).check()
+  await tour.getByRole('button', { name: 'Save response' }).click()
+  await expect(tour.getByRole('status').filter({ hasText: 'Response saved' })).toBeVisible()
+  await tour.close()
+  await page.reload()
+  await expect(page.getByRole('img', { name: 'whole gathering' })).toBeVisible()
+  const tableFits = () => page.locator('[data-slot="table-container"]').evaluate((table) => table.scrollWidth <= table.clientWidth)
+  expect(await tableFits(), 'overview of 14 days in the listing width').toBe(true)
+  for (const width of [1280, 390]) {
+    await page.setViewportSize({ width, height: 800 })
+    await expect.poll(async () => (await labelGaps(page)).length, { message: `labels of 14 days at ${width} px` }).toBeGreaterThanOrEqual(2)
+    const gaps = await labelGaps(page)
+    for (const gap of gaps) expect(gap, `gap between labels at ${width} px`).toBeGreaterThan(0)
+  }
+  await page.setViewportSize({ width: 1280, height: 720 })
   expect(policyViolations).toEqual([])
 })

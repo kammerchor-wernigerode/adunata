@@ -12,6 +12,7 @@
     --container-listing: 64rem;
     --container-columns: 44rem;
     --container-field: 24rem;
+    --container-presence: 21rem;
 }
 
 @theme inline {
@@ -137,6 +138,43 @@
     *, ::before, ::after {
       animation: none !important;
       transition: none !important;
+    }
+  }
+}
+
+@layer components {
+  .presence-width {
+    width: clamp(calc(var(--container-presence) / 2), calc(var(--days) * var(--container-presence) / 14), var(--container-presence));
+    max-width: 100%;
+  }
+  .presence-bar {
+    position: relative;
+    height: 1rem;
+    background:
+      repeating-linear-gradient(to right, transparent 0 calc(100% / var(--days) - 1px), var(--border) 0 calc(100% / var(--days))),
+      linear-gradient(var(--border), var(--border)) center / 100% 1px no-repeat;
+  }
+  .presence-fill {
+    position: absolute;
+    top: 0.25rem;
+    height: 0.5rem;
+    left: calc(var(--from) * 100%);
+    right: calc((1 - var(--to)) * 100%);
+    border-radius: 0.125rem;
+    background: var(--primary);
+  }
+  .presence-fill[data-tentative] {
+    background: repeating-linear-gradient(135deg, var(--primary) 0 3px, transparent 3px 6px);
+    outline: 1px solid var(--primary);
+  }
+  @media (forced-colors: active) {
+    .presence-fill {
+      forced-color-adjust: none;
+      background: CanvasText;
+    }
+    .presence-fill[data-tentative] {
+      background: repeating-linear-gradient(135deg, CanvasText 0 3px, Canvas 3px 6px);
+      outline-color: CanvasText;
     }
   }
 }

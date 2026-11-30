@@ -2,6 +2,7 @@ import { useQueryClient } from '@tanstack/react-query'
 import { createFileRoute } from '@tanstack/react-router'
 import { answer } from '@/api/generated/api'
 import type { ResponseValues } from '@/api/generated/model'
+import { DayStrip } from '@/components/DayStrip'
 import { PageTitle } from '@/components/PageTitle'
 import { Section } from '@/components/Section'
 import { ResponseForm, type SaveResult } from '@/components/ResponseForm'
@@ -11,7 +12,6 @@ import { carSummary } from '@/lib/car'
 import { dataOf } from '@/lib/dataOf'
 import { Attendees } from './-components/Attendees'
 import { CalendarDownload } from './-components/CalendarDownload'
-import { DayStrip } from './-components/DayStrip'
 import { authorization, invitationQueryKey, useInvitationPage, usePersonalLinkSecret } from './-personalLink'
 
 export const Route = createFileRoute('/invitation/')({ staticData: { width: 'reading' }, component: ResponsePage })
@@ -67,7 +67,9 @@ function ResponsePage() {
       <div className="-mt-3">
         <p className="font-heading font-medium text-muted-foreground italic">{gathering.location}</p>
         {gathering.description && <p className="mt-2 whitespace-pre-line">{gathering.description}</p>}
-        <DayStrip firstDay={gathering.firstDay} lastDay={gathering.lastDay} />
+        <div className="mt-4">
+          <DayStrip firstDay={gathering.firstDay} lastDay={gathering.lastDay} cancelled={state === 'cancelled'} />
+        </div>
       </div>
       <Section>
         {state === 'open' && (

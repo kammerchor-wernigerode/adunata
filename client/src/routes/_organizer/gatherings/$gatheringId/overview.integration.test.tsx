@@ -153,6 +153,15 @@ describe('overview', () => {
     expect(within(lena).getByText('outside the days')).toBeTruthy()
     const ben = within(table).getByText('Ben Kraus').closest('tr')!
     expect(within(ben).getByText('Fri 18:00 to Sun 15:00')).toBeTruthy()
+    expect(within(ben).getByRole('img', { name: 'Fri 18:00 to Sun 15:00' })).toBeTruthy()
+  })
+
+  it('names the period of a long gathering with its dates', async () => {
+    const summer: Gathering = { ...weekend, firstDay: '2027-07-05', lastDay: '2027-07-18' }
+    const stay: OverviewRow = { ...base, arrival: '2027-07-11T10:00', departure: '2027-07-16T18:00' }
+    organizerPage(summer, { ...overview, rows: [stay] })
+    const table = await screen.findByRole('table')
+    expect(within(table).getByRole('img', { name: 'Sun, July 11, 10:00 to Fri, July 16, 18:00' })).toBeTruthy()
   })
 
   it('shows a failed invitation mail at its invitation and resends it', async () => {

@@ -1,6 +1,7 @@
 import { Link } from '@tanstack/react-router'
 import { Section } from '@/components/Section'
 import type { Gathering, OverviewRow } from '@/api/generated/model'
+import { DayLabels } from '@/components/DayLabels'
 import { StatusBadge } from '@/components/StatusBadge'
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table'
 import { useTranslate, type Translate } from '@/l10n/translate'
@@ -26,8 +27,9 @@ export function OverviewTable({ gathering, rows }: { gathering: Gathering; rows:
         <TableHeader className="bg-muted text-sm @max-columns:hidden">
           <TableRow className="hover:bg-transparent">
             {columns.map((column) => (
-              <TableHead key={column} scope="col" className="px-3 text-muted-foreground">
+              <TableHead key={column} scope="col" className="h-auto px-3 py-2 align-bottom text-muted-foreground">
                 {translate(`overview-column-${column}`)}
+                {column === 'period' && <DayLabels firstDay={gathering.firstDay} lastDay={gathering.lastDay} className="mt-1" />}
               </TableHead>
             ))}
           </TableRow>

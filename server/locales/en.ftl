@@ -131,7 +131,8 @@ gathering-cancel = Cancel gathering
 gathering-cancel-confirm = Cancel { $title } and inform every invited member by mail?
 gathering-cancel-yes = Cancel gathering
 
-response-days = Days of the gathering
+day-strip-length = { $count } days
+day-of-month = { $day }
 invitation-invalid-title = Link not valid
 invitation-invalid = This link is not valid. It may have been replaced by a newer one. Ask your organizers for a new link.
 invitation-state-begun = The gathering has begun. Your response can no longer change here.

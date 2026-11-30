@@ -128,7 +128,8 @@ gathering-cancel = Treffen absagen
 gathering-cancel-confirm = { $title } absagen und alle Eingeladenen per Mail informieren?
 gathering-cancel-yes = Treffen absagen
 
-response-days = Tage des Treffens
+day-strip-length = { $count } Tage
+day-of-month = { $day }.
 invitation-invalid-title = Link ungültig
 invitation-invalid = Dieser Link ist nicht gültig. Vielleicht wurde er durch einen neueren ersetzt. Bitte deine Organisatoren um einen neuen Link.
 invitation-state-begun = Das Treffen hat begonnen. Deine Rückmeldung lässt sich hier nicht mehr ändern.
