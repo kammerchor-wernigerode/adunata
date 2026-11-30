@@ -1,4 +1,5 @@
 import { useState } from 'react'
+import { Section } from '@/components/Section'
 import { calendarFile } from '@/api/generated/api'
 import { Button } from '@/components/ui/button'
 import { useTranslate } from '@/l10n/translate'
@@ -25,7 +26,7 @@ export function CalendarDownload({ secret }: { secret: string }) {
   }
 
   return (
-    <div className="mt-6 max-w-xl">
+    <Section>
       <Button type="button" variant="outline" onClick={() => void save()}>
         {translate('response-calendar')}
       </Button>
@@ -33,6 +34,6 @@ export function CalendarDownload({ secret }: { secret: string }) {
       <p role="alert" className="mt-2 empty:mt-0">
         {failed ? translate('response-calendar-failed') : ''}
       </p>
-    </div>
+    </Section>
   )
 }

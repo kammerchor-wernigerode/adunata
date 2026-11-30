@@ -11,6 +11,7 @@ export const Route = createFileRoute('/_organizer/members/$memberId/')({
     const list = dataOf(members)
     if (list && !list.some((member) => String(member.id) === memberId)) throw redirect({ to: '/members' })
   },
+  staticData: { width: 'reading' },
   component: EditMemberPage,
 })
 

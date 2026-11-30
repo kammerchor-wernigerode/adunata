@@ -11,6 +11,7 @@ import {
   useOverview,
 } from '@/api/generated/api'
 import { PageTitle } from '@/components/PageTitle'
+import { Section } from '@/components/Section'
 import { ResponseForm, type SaveResult } from '@/components/ResponseForm'
 import { StatusBadge } from '@/components/StatusBadge'
 import { Button } from '@/components/ui/button'
@@ -24,6 +25,7 @@ export const Route = createFileRoute('/_organizer/gatherings/$gatheringId/invita
     const rows = dataOf(overview)?.rows
     if (rows && !rows.some((row) => String(row.invitationId) === invitationId)) throw redirect({ to: '/gatherings/$gatheringId', params: { gatheringId } })
   },
+  staticData: { width: 'reading' },
   component: InvitationPage,
 })
 
@@ -58,20 +60,22 @@ function InvitationPage() {
   return (
     <>
       <PageTitle title={translate('invitation-page-title', { name })} />
-      <p className="-mt-2 mb-4">
-        <Link to="/gatherings/$gatheringId" params={{ gatheringId }} >
-          {gatheringData.title}
-        </Link>
-      </p>
-      <p className="mb-6 flex flex-wrap items-center gap-2">
-        <StatusBadge status={row.status} />
-        {row.changedBy && row.changedAt && (
-          <span className="text-sm text-muted-foreground">
-            {translate(`invitation-changed-by-${row.changedBy}`, { at: row.changedAt.replace('T', ' ') })}
-          </span>
-        )}
-      </p>
-      <div className="max-w-xl">
+      <div className="-mt-3">
+        <p className="mb-2">
+          <Link to="/gatherings/$gatheringId" params={{ gatheringId }}>
+            {gatheringData.title}
+          </Link>
+        </p>
+        <p className="flex flex-wrap items-center gap-2">
+          <StatusBadge status={row.status} />
+          {row.changedBy && row.changedAt && (
+            <span className="text-sm text-muted-foreground">
+              {translate(`invitation-changed-by-${row.changedBy}`, { at: row.changedAt.replace('T', ' ') })}
+            </span>
+          )}
+        </p>
+      </div>
+      <Section>
         <ResponseForm
           question={translate('response-question-for', { name })}
           firstDay={firstDay}
@@ -88,9 +92,9 @@ function InvitationPage() {
             return { status: 'failed' }
           }}
         />
-      </div>
+      </Section>
       {!cancelled && !ended && (
-        <section aria-labelledby="link-heading" className="mt-10 border-t border-border pt-6">
+        <Section aria-labelledby="link-heading">
           <h2 id="link-heading" className="mb-2">
             {translate('invitation-link-title')}
           </h2>
@@ -126,7 +130,7 @@ function InvitationPage() {
           <p role="alert" className="text-sm">
             {failed ? translate('error-unexpected') : ''}
           </p>
-        </section>
+        </Section>
       )}
     </>
   )

@@ -1,4 +1,5 @@
 import { useState } from 'react'
+import { Section } from '@/components/Section'
 import type { Attendees as AttendeeList } from '@/api/generated/model'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
@@ -17,7 +18,7 @@ export function Attendees({ attendees }: { attendees: AttendeeList }) {
   const hidden = attendees.coming.length - shown.length
 
   return (
-    <section aria-labelledby="attendees-heading" className="mt-8 border-t border-border pt-4">
+    <Section aria-labelledby="attendees-heading">
       <h2 id="attendees-heading" className="mb-2">
         {translate('attendees-title', { accepted, tentative })}
       </h2>
@@ -47,6 +48,6 @@ export function Attendees({ attendees }: { attendees: AttendeeList }) {
       <p className="mt-2 text-sm text-muted-foreground">
         {translate('attendees-others', { declined: attendees.declined, pending: attendees.pending })}
       </p>
-    </section>
+    </Section>
   )
 }

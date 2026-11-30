@@ -3,6 +3,7 @@ import { useNavigate } from '@tanstack/react-router'
 import { useState } from 'react'
 import { getCurrentSessionQueryKey, signIn } from '@/api/generated/api'
 import { PageTitle } from '@/components/PageTitle'
+import { Section } from '@/components/Section'
 import { Button } from '@/components/ui/button'
 import { useSubmission } from '@/hooks/useSubmission'
 import { useTranslate } from '@/l10n/translate'
@@ -39,7 +40,7 @@ export function ConfirmSignIn({ secret, onRequestNew }: { secret: string; onRequ
   return (
     <>
       <PageTitle title={translate('sign-in-confirm-title')} />
-      <div className="flex max-w-md flex-col items-start gap-4">
+      <Section className="flex flex-col items-start gap-4">
         {invalid ? (
           <>
             <p role="alert">{translate('sign-in-invalid')}</p>
@@ -54,7 +55,7 @@ export function ConfirmSignIn({ secret, onRequestNew }: { secret: string; onRequ
             <p role="alert">{failed ? translate('error-unexpected') : ''}</p>
           </>
         )}
-      </div>
+      </Section>
     </>
   )
 }

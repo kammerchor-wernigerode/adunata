@@ -190,7 +190,12 @@ describe('member list', () => {
     signedIn()
     renderApp('/members')
     const navigation = await screen.findByRole('navigation', { name: 'Main navigation' })
-    expect(within(navigation).getByRole('link', { name: 'Members' }).getAttribute('aria-current')).toBe('page')
+    const current = within(navigation).getByRole('link', { name: 'Members' })
+    expect(current.getAttribute('aria-current')).toBe('page')
+    expect(current.className.split(' ')).toEqual(
+      expect.arrayContaining(['aria-[current=page]:font-semibold', 'aria-[current=page]:decoration-primary', 'aria-[current=page]:decoration-2']),
+    )
+    expect(within(navigation).getByRole('link', { name: 'Gatherings' }).getAttribute('aria-current')).toBeNull()
     expect(within(navigation).queryAllByRole('button')).toEqual([])
     expect(within(navigation).getAllByRole('link').map((link) => link.textContent)).toEqual(['Gatherings', 'Members'])
     expect(screen.getByRole('button', { name: 'Account of Ada Lovelace' }).textContent).toBe('Ada Lovelace')

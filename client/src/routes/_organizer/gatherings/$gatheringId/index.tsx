@@ -35,7 +35,7 @@ function GatheringPage() {
           )
         }
       />
-      <div className="-mt-2 mb-6 min-w-0">
+      <div className="-mt-3 min-w-0">
         <p className="text-muted-foreground">
           {formatSpan(firstDay, lastDay, locale)}, {location}
         </p>
@@ -46,7 +46,7 @@ function GatheringPage() {
             })}
           </p>
         )}
-        {description && <p className="mt-2 max-w-prose whitespace-pre-line">{description}</p>}
+        {description && <p className="mt-2 max-w-reading whitespace-pre-line">{description}</p>}
         {cancelled && <p className="mt-2 font-semibold">{translate('gathering-cancelled')}</p>}
       </div>
       <Overview gathering={data} />

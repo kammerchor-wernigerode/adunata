@@ -32,7 +32,7 @@ export function PastYears({ gatherings }: { gatherings: Gathering[] }) {
   }
 
   return groupByYear(gatherings).map(({ year, gatherings: ofYear }, index) => (
-    <Collapsible key={year} open={choices[year] ?? index === 0} onOpenChange={(open) => choose(year, open)} className="mb-4">
+    <Collapsible key={year} open={choices[year] ?? index === 0} onOpenChange={(open) => choose(year, open)} className="mb-2">
       <h3 className="mb-2">
         <CollapsibleTrigger asChild>
           <Button variant="ghost" className="group -ml-2 px-2 font-heading font-[650]">

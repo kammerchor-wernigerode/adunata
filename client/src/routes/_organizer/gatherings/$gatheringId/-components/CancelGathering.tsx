@@ -10,7 +10,7 @@ export function CancelGathering({ gathering, onCancelled }: { gathering: Gatheri
   const [asking, setAsking] = useState(false)
   const { pending, failed, submit } = useSubmission()
   return (
-    <div className="mt-10 border-t border-border pt-6">
+    <div className="mt-4 border-t border-border pt-4">
       {asking ? (
         <div className="flex flex-col items-start gap-3">
           <p>{translate('gathering-cancel-confirm', { title: gathering.title })}</p>

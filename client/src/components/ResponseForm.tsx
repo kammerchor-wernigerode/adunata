@@ -243,7 +243,7 @@ export function ResponseForm({
         {coming && (
           <FieldSet>
             <FieldLegend>{translate('response-when')}</FieldLegend>
-            <div className="grid gap-4 sm:grid-cols-2">
+            <div className="grid gap-4 @field/field-group:grid-cols-2">
               {when('arrival', arrival, setArrival)}
               {when('departure', departure, setDeparture)}
             </div>

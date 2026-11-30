@@ -3,6 +3,7 @@ import { createFileRoute } from '@tanstack/react-router'
 import { answer } from '@/api/generated/api'
 import type { ResponseValues } from '@/api/generated/model'
 import { PageTitle } from '@/components/PageTitle'
+import { Section } from '@/components/Section'
 import { ResponseForm, type SaveResult } from '@/components/ResponseForm'
 import { formatDay } from '@/l10n/dates'
 import { useLocale, useTranslate } from '@/l10n/translate'
@@ -13,7 +14,7 @@ import { CalendarDownload } from './-components/CalendarDownload'
 import { DayStrip } from './-components/DayStrip'
 import { authorization, invitationQueryKey, useInvitationPage, usePersonalLinkSecret } from './-personalLink'
 
-export const Route = createFileRoute('/invitation/')({ component: ResponsePage })
+export const Route = createFileRoute('/invitation/')({ staticData: { width: 'reading' }, component: ResponsePage })
 
 /** The page a member reaches through the personal link of an invitation. */
 function ResponsePage() {
@@ -27,7 +28,9 @@ function ResponsePage() {
     return (
       <>
         <PageTitle title={translate('invitation-invalid-title')} />
-        <p>{translate('invitation-invalid')}</p>
+        <Section>
+          <p>{translate('invitation-invalid')}</p>
+        </Section>
       </>
     )
   }
@@ -61,10 +64,12 @@ function ResponsePage() {
   return (
     <>
       <PageTitle title={gathering.title} />
-      <p className="-mt-2 text-muted-foreground">{gathering.location}</p>
-      {gathering.description && <p className="mt-2 max-w-prose whitespace-pre-line">{gathering.description}</p>}
-      <DayStrip firstDay={gathering.firstDay} lastDay={gathering.lastDay} />
-      <div className="mt-6 max-w-xl">
+      <div className="-mt-3">
+        <p className="text-muted-foreground">{gathering.location}</p>
+        {gathering.description && <p className="mt-2 whitespace-pre-line">{gathering.description}</p>}
+        <DayStrip firstDay={gathering.firstDay} lastDay={gathering.lastDay} />
+      </div>
+      <Section>
         {state === 'open' && (
           <>
             {lastDayToAnswer && <p className="mb-2 font-semibold">{translate('response-last-day', { day: lastDayToAnswer })}</p>}
@@ -112,7 +117,7 @@ function ResponsePage() {
             {yours()}
           </>
         )}
-      </div>
+      </Section>
       {calendar && <CalendarDownload secret={secret} />}
       {attendees && <Attendees attendees={attendees} />}
     </>

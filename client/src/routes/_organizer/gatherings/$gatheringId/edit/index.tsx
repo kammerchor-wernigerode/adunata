@@ -5,7 +5,7 @@ import { useTranslate } from '@/l10n/translate'
 import { dataOf } from '@/lib/dataOf'
 import { GatheringForm } from '../../-components/GatheringForm'
 
-export const Route = createFileRoute('/_organizer/gatherings/$gatheringId/edit/')({ component: EditGatheringPage })
+export const Route = createFileRoute('/_organizer/gatherings/$gatheringId/edit/')({ staticData: { width: 'reading' }, component: EditGatheringPage })
 
 function EditGatheringPage() {
   const translate = useTranslate()

@@ -1,4 +1,5 @@
 import { useQueryClient } from '@tanstack/react-query'
+import { Section } from '@/components/Section'
 import { Link, useNavigate } from '@tanstack/react-router'
 import { addDays, differenceInCalendarDays, format, parseISO } from 'date-fns'
 import { useEffect, useId, useState, type BaseSyntheticEvent, type ReactNode } from 'react'
@@ -259,38 +260,40 @@ export function GatheringForm({ gathering }: { gathering?: Gathering }) {
   }
 
   return (
-    <form noValidate onSubmit={submit(false)} className="max-w-xl">
-      <FieldGroup>
-        {field('title', translate('gathering-title'), <Input autoComplete="off" {...control('title')} />)}
-        {field('location', translate('gathering-location'), <Input autoComplete="off" {...control('location')} />)}
-        {field(
-          'description',
-          translate('gathering-description'),
-          <Textarea rows={4} {...control('description')} />,
-        )}
-        <div className="grid gap-4 sm:grid-cols-2">
-          {field('firstDay', translate('gathering-first-day'), day('firstDay'))}
-          {field('lastDay', translate('gathering-last-day'), day('lastDay'))}
-        </div>
-        {deadline()}
-        <div className="flex flex-wrap gap-3">
-          <Button type="submit" disabled={isSubmitting}>
-            {translate('gathering-save')}
-          </Button>
-          {!gathering && (
-            <Button type="button" variant="outline" disabled={isSubmitting} onClick={submit(true)}>
-              {translate('gathering-save-next')}
-            </Button>
+    <Section>
+      <form noValidate onSubmit={submit(false)}>
+        <FieldGroup>
+          {field('title', translate('gathering-title'), <Input autoComplete="off" {...control('title')} />)}
+          {field('location', translate('gathering-location'), <Input autoComplete="off" {...control('location')} />)}
+          {field(
+            'description',
+            translate('gathering-description'),
+            <Textarea rows={4} {...control('description')} />,
           )}
-          <Button type="button" variant="outline" onClick={() => navigate({ to: '/gatherings' })}>
-            {translate('member-cancel')}
-          </Button>
-        </div>
-        <div role="status" className={saved ? undefined : 'sr-only'}>
-          {saved && <Alert role={undefined}>{savedLine(saved)}</Alert>}
-        </div>
-        <p role="alert">{refusal}</p>
-      </FieldGroup>
-    </form>
+          <div className="grid gap-4 @field/field-group:grid-cols-2">
+            {field('firstDay', translate('gathering-first-day'), day('firstDay'))}
+            {field('lastDay', translate('gathering-last-day'), day('lastDay'))}
+          </div>
+          {deadline()}
+          <div className="flex flex-wrap gap-3">
+            <Button type="submit" disabled={isSubmitting}>
+              {translate('gathering-save')}
+            </Button>
+            {!gathering && (
+              <Button type="button" variant="outline" disabled={isSubmitting} onClick={submit(true)}>
+                {translate('gathering-save-next')}
+              </Button>
+            )}
+            <Button type="button" variant="outline" onClick={() => navigate({ to: '/gatherings' })}>
+              {translate('member-cancel')}
+            </Button>
+          </div>
+          <div role="status" className={saved ? undefined : 'sr-only'}>
+            {saved && <Alert role={undefined}>{savedLine(saved)}</Alert>}
+          </div>
+          <p role="alert">{refusal}</p>
+        </FieldGroup>
+      </form>
+    </Section>
   )
 }

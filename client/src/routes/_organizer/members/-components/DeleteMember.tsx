@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react'
+import { Section } from '@/components/Section'
 import { deleteMember } from '@/api/generated/api'
 import type { Member } from '@/api/generated/model'
 import { Button } from '@/components/ui/button'
@@ -39,7 +40,7 @@ export function DeleteMember({
   }
 
   return (
-    <section className="mt-10 border-t border-border pt-6">
+    <Section>
       {asking ? (
         <div className="flex flex-col items-start gap-3">
           <p id="delete-member-question" tabIndex={-1}>
@@ -60,6 +61,6 @@ export function DeleteMember({
           {translate('member-delete')}
         </Button>
       )}
-    </section>
+    </Section>
   )
 }

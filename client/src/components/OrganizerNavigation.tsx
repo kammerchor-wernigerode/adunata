@@ -2,13 +2,13 @@ import { Link } from '@tanstack/react-router'
 import { useTranslate } from '@/l10n/translate'
 
 const item =
-  'rounded-sm text-inherit underline-offset-4 decoration-2 aria-[current=page]:font-semibold'
+  'underline-offset-6 aria-[current=page]:font-semibold aria-[current=page]:decoration-primary aria-[current=page]:decoration-2'
 
 export function OrganizerNavigation() {
   const translate = useTranslate()
   return (
     <nav aria-label={translate('nav-label')}>
-      <ul className="flex flex-wrap gap-4">
+      <ul className="flex flex-wrap gap-x-5 gap-y-2">
         <li>
           <Link to="/gatherings" className={item}>
             {translate('nav-gatherings')}

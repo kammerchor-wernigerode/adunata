@@ -82,6 +82,21 @@ async function reflowsAt200Percent(page: Page): Promise<boolean> {
   return fits
 }
 
+/** Whether the first section of the page runs from edge to edge of the screen, or is a card with four edges, at a width of the viewport. */
+async function sectionShape(page: Page, width: number): Promise<'edge to edge' | 'card' | 'neither'> {
+  await page.setViewportSize({ width, height: 844 })
+  const shape = await page.locator('[data-slot="section"]').first().evaluate((section) => {
+    const style = getComputedStyle(section)
+    const box = section.getBoundingClientRect()
+    const sides = [style.borderLeftWidth, style.borderRightWidth, style.borderTopWidth, style.borderBottomWidth]
+    if (box.left === 0 && box.right === document.documentElement.clientWidth && sides[0] === '0px' && sides[1] === '0px') return 'edge to edge'
+    if (box.left > 0 && sides.every((side) => side === '1px') && style.borderTopLeftRadius === '12px') return 'card'
+    return 'neither'
+  })
+  await page.setViewportSize({ width: 1280, height: 720 })
+  return shape
+}
+
 test('organizer invites and a member answers through the personal link', async ({ page, context }) => {
   const policyViolations: string[] = []
   page.on('console', (message) => {
@@ -134,6 +149,9 @@ test('organizer invites and a member answers through the personal link', async (
   await member.getByLabel('How many seats are free, not counting you?').fill('3')
   await member.getByRole('button', { name: 'Save response' }).click()
   await expect(member.getByRole('status').filter({ hasText: 'Response saved' })).toContainText('18:00')
+  expect(await sectionShape(member, 390), 'section at 390 px').toBe('edge to edge')
+  expect(await sectionShape(member, 600), 'section at 600 px').toBe('card')
+  expect(await sectionShape(member, 1280), 'section at 1280 px').toBe('card')
 
   for (const colorScheme of ['light', 'dark'] as const) {
     await member.emulateMedia({ colorScheme })

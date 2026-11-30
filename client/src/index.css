@@ -7,6 +7,13 @@
 
 @custom-variant dark (@media (prefers-color-scheme: dark));
 
+@theme {
+    --container-reading: 34rem;
+    --container-listing: 64rem;
+    --container-columns: 44rem;
+    --container-field: 24rem;
+}
+
 @theme inline {
     --font-heading: 'Literata Variable', serif;
     --font-sans: 'Source Sans 3 Variable', sans-serif;

@@ -1,4 +1,5 @@
 import { useQueryClient } from '@tanstack/react-query'
+import { Section } from '@/components/Section'
 import { useState } from 'react'
 import {
   getGetGatheringQueryKey,
@@ -29,7 +30,7 @@ export function InvitationActions({ gathering }: { gathering: Gathering }) {
   }
 
   return (
-    <section aria-labelledby="invitations-heading" className="mt-8">
+    <Section aria-labelledby="invitations-heading">
       <h2 id="invitations-heading" className="mb-3">
         {translate('invitations-title')}
       </h2>
@@ -46,6 +47,6 @@ export function InvitationActions({ gathering }: { gathering: Gathering }) {
           }}
         />
       )}
-    </section>
+    </Section>
   )
 }
