@@ -75,12 +75,12 @@ function MemberListPage() {
         <p>{translate('members-empty')}</p>
       ) : (
         <Table className="overflow-hidden rounded-lg border border-border">
-          <TableHeader className="bg-muted text-xs">
+          <TableHeader className="bg-muted text-sm">
             <TableRow className="hover:bg-transparent">
-              <TableHead className="px-3 font-semibold text-muted-foreground">{translate('member-name')}</TableHead>
-              <TableHead className="px-3 font-semibold text-muted-foreground">{translate('member-mail')}</TableHead>
-              <TableHead className="px-3 font-semibold text-muted-foreground">{translate('member-status')}</TableHead>
-              <TableHead className="px-3 font-semibold text-muted-foreground">{translate('member-role')}</TableHead>
+              <TableHead className="px-3 text-muted-foreground">{translate('member-name')}</TableHead>
+              <TableHead className="px-3 text-muted-foreground">{translate('member-mail')}</TableHead>
+              <TableHead className="px-3 text-muted-foreground">{translate('member-status')}</TableHead>
+              <TableHead className="px-3 text-muted-foreground">{translate('member-role')}</TableHead>
             </TableRow>
           </TableHeader>
           <TableBody>
@@ -90,7 +90,6 @@ function MemberListPage() {
                   <Link
                     to="/members/$memberId"
                     params={{ memberId: String(member.id) }}
-                    className="font-semibold text-foreground underline underline-offset-4"
                   >
                     {member.lastName}, {member.firstName}
                   </Link>

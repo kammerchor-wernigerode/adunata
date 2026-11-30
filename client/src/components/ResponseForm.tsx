@@ -217,24 +217,21 @@ export function ResponseForm({
     )
   }
 
-  const rowClass =
-    'has-data-checked:border-primary has-data-checked:bg-primary/10 has-data-checked:shadow-[inset_0_0_0_1px_var(--primary)]'
-
   return (
     <form noValidate onSubmit={submit} aria-label={question}>
       <FieldGroup>
         <FieldSet>
-          <FieldLegend className="text-base font-semibold">{question}</FieldLegend>
+          <FieldLegend>{question}</FieldLegend>
           <RadioGroup id={`${id}-status`} value={status} onValueChange={(value) => setStatus(value as Status)}>
             {(declineOnly ? (['declined'] as Status[]) : statuses).map((option) => (
-              <FieldLabel key={option} htmlFor={`${id}-status-${option}`} className={rowClass}>
+              <FieldLabel key={option} htmlFor={`${id}-status-${option}`}>
                 <Field orientation="horizontal">
                   <RadioGroupItem
                     id={`${id}-status-${option}`}
                     value={option}
                     aria-labelledby={`${id}-status-${option}-label`}
                   />
-                  <span id={`${id}-status-${option}-label`} className="font-semibold">
+                  <span id={`${id}-status-${option}-label`} className="font-medium">
                     {translate(`response-status-${option}`)}
                   </span>
                 </Field>
@@ -245,7 +242,7 @@ export function ResponseForm({
 
         {coming && (
           <FieldSet>
-            <FieldLegend className="text-base font-semibold">{translate('response-when')}</FieldLegend>
+            <FieldLegend>{translate('response-when')}</FieldLegend>
             <div className="grid gap-4 sm:grid-cols-2">
               {when('arrival', arrival, setArrival)}
               {when('departure', departure, setDeparture)}
@@ -256,7 +253,7 @@ export function ResponseForm({
 
         {coming && (
           <FieldSet data-invalid={errors.beds ? true : undefined}>
-            <FieldLegend className="text-base font-semibold">{translate('response-beds')}</FieldLegend>
+            <FieldLegend>{translate('response-beds')}</FieldLegend>
             <RadioGroup
               id={`${id}-beds`}
               value={beds}
@@ -264,14 +261,14 @@ export function ResponseForm({
               {...described('beds')}
             >
               {bedChoices.map((option) => (
-                <FieldLabel key={option} htmlFor={`${id}-beds-${option}`} className={rowClass}>
+                <FieldLabel key={option} htmlFor={`${id}-beds-${option}`}>
                   <Field orientation="horizontal">
                     <RadioGroupItem
                       id={`${id}-beds-${option}`}
                       value={option}
                       aria-labelledby={`${id}-beds-${option}-label`}
                     />
-                    <span id={`${id}-beds-${option}-label`} className="font-semibold">
+                    <span id={`${id}-beds-${option}-label`} className="font-medium">
                       {translate(`response-beds-${option}`)}
                     </span>
                   </Field>
@@ -301,7 +298,7 @@ export function ResponseForm({
 
         {coming && (
           <FieldSet data-invalid={errors.car ? true : undefined}>
-            <FieldLegend className="text-base font-semibold">{translate('response-car')}</FieldLegend>
+            <FieldLegend>{translate('response-car')}</FieldLegend>
             <FieldDescription id={`${id}-car-hint`}>{translate('response-car-hint')}</FieldDescription>
             <RadioGroup
               id={`${id}-car`}
@@ -310,14 +307,14 @@ export function ResponseForm({
               {...described('car', `${id}-car-hint`)}
             >
               {carChoices.map((option) => (
-                <FieldLabel key={option} htmlFor={`${id}-car-${option}`} className={rowClass}>
+                <FieldLabel key={option} htmlFor={`${id}-car-${option}`}>
                   <Field orientation="horizontal">
                     <RadioGroupItem
                       id={`${id}-car-${option}`}
                       value={option}
                       aria-labelledby={`${id}-car-${option}-label`}
                     />
-                    <span id={`${id}-car-${option}-label`} className="font-semibold">
+                    <span id={`${id}-car-${option}-label`} className="font-medium">
                       {translate(`response-car-${option}`)}
                     </span>
                   </Field>

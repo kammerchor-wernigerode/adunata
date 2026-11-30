@@ -30,7 +30,7 @@ export function InvitationActions({ gathering }: { gathering: Gathering }) {
 
   return (
     <section aria-labelledby="invitations-heading" className="mt-8">
-      <h2 id="invitations-heading" className="mb-3 font-heading text-lg font-semibold">
+      <h2 id="invitations-heading" className="mb-3">
         {translate('invitations-title')}
       </h2>
       {open && list && <InviteMembers gathering={gathering} invited={list} onInvited={refresh} />}

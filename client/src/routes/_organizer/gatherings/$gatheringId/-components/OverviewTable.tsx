@@ -22,10 +22,10 @@ export function OverviewTable({ gathering, rows }: { gathering: Gathering; rows:
   return (
     <div className="@container">
       <Table className="overflow-hidden rounded-lg border border-border bg-card @max-[40rem]:block">
-        <TableHeader className="bg-muted text-xs @max-[40rem]:hidden">
+        <TableHeader className="bg-muted text-sm @max-[40rem]:hidden">
           <TableRow className="hover:bg-transparent">
             {columns.map((column) => (
-              <TableHead key={column} scope="col" className="px-3 font-semibold text-muted-foreground">
+              <TableHead key={column} scope="col" className="px-3 text-muted-foreground">
                 {translate(`overview-column-${column}`)}
               </TableHead>
             ))}
@@ -34,12 +34,11 @@ export function OverviewTable({ gathering, rows }: { gathering: Gathering; rows:
         <TableBody className="@max-[40rem]:block">
           {rows.map((row) => (
             <TableRow key={row.invitationId} className="even:bg-muted/50 @max-[40rem]:block @max-[40rem]:px-3 @max-[40rem]:py-2">
-              <TableCell className={`${cell} font-semibold`}>
+              <TableCell className={cell}>
                 <span className={label}>{translate('overview-column-name')}</span>
                 <Link
                   to="/gatherings/$gatheringId/invitations/$invitationId"
                   params={{ gatheringId: String(gathering.id), invitationId: String(row.invitationId) }}
-                  className="text-foreground underline underline-offset-4"
                 >
                   {row.firstName} {row.lastName}
                 </Link>

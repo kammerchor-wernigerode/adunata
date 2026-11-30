@@ -46,7 +46,7 @@ export function DeleteMember({
             {translate('member-delete-confirm', { name })}
           </p>
           <div className="flex flex-wrap gap-3">
-            <Button type="button" variant="destructive" disabled={pending} onClick={remove}>
+            <Button type="button" variant="outline" disabled={pending} onClick={remove}>
               {translate('member-delete-yes')}
             </Button>
             <Button type="button" variant="outline" onClick={() => setAsking(false)}>

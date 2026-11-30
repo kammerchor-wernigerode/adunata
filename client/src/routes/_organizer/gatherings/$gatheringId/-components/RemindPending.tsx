@@ -56,7 +56,7 @@ export function RemindPending({
           <DialogDescription>{translate('overview-remind-text', { count })}</DialogDescription>
         </DialogHeader>
         {failed && (
-          <p role="alert" className="text-sm text-destructive">
+          <p role="alert">
             {translate('error-unexpected')}
           </p>
         )}

@@ -54,33 +54,33 @@ export function Overview({ gathering }: { gathering: Gathering }) {
         {statuses.map((status) => {
           const Icon = icons[status]
           return (
-            <div key={status} className="px-3 py-2 shadow-[-1px_0_0_var(--border)]">
+            <div key={status} className="-ml-px border-l border-border px-3 py-2">
               <dt className="text-sm text-muted-foreground">{translate(`overview-total-${status}`)}</dt>
-              <dd className="flex items-center gap-1 font-heading text-2xl font-semibold tabular-nums">
+              <dd className="flex items-center gap-1 font-heading text-2xl font-[650] tabular-nums">
                 <Icon aria-hidden="true" strokeWidth={3} className="size-4 text-muted-foreground" />
                 {totals[status]}
               </dd>
             </div>
           )
         })}
-        <div className="px-3 py-2 shadow-[-1px_0_0_var(--border)]">
+        <div className="-ml-px border-l border-border px-3 py-2">
           <dt className="text-sm text-muted-foreground">{translate('overview-beds-needed')}</dt>
-          <dd className="font-heading text-2xl font-semibold tabular-nums">{totals.bedsNeeded}</dd>
+          <dd className="font-heading text-2xl font-[650] tabular-nums">{totals.bedsNeeded}</dd>
         </div>
-        <div className="px-3 py-2 shadow-[-1px_0_0_var(--border)]">
+        <div className="-ml-px border-l border-border px-3 py-2">
           <dt className="text-sm text-muted-foreground">{translate('overview-beds-offered')}</dt>
-          <dd className="font-heading text-2xl font-semibold tabular-nums">{totals.bedsOffered}</dd>
-          <dd className="text-xs text-muted-foreground">
+          <dd className="font-heading text-2xl font-[650] tabular-nums">{totals.bedsOffered}</dd>
+          <dd className="text-sm text-muted-foreground">
             {bedBalance(translate, totals.bedsOffered - totals.bedsNeeded)}
           </dd>
         </div>
-        <div className="px-3 py-2 shadow-[-1px_0_0_var(--border)]">
+        <div className="-ml-px border-l border-border px-3 py-2">
           <dt className="text-sm text-muted-foreground">{translate('overview-cars')}</dt>
-          <dd className="font-heading text-2xl font-semibold tabular-nums">{totals.cars}</dd>
+          <dd className="font-heading text-2xl font-[650] tabular-nums">{totals.cars}</dd>
         </div>
-        <div className="px-3 py-2 shadow-[-1px_0_0_var(--border)]">
+        <div className="-ml-px border-l border-border px-3 py-2">
           <dt className="text-sm text-muted-foreground">{translate('overview-free-seats-total')}</dt>
-          <dd className="font-heading text-2xl font-semibold tabular-nums">{totals.freeSeats}</dd>
+          <dd className="font-heading text-2xl font-[650] tabular-nums">{totals.freeSeats}</dd>
         </div>
       </dl>
       <div className="mb-3 flex flex-wrap items-center justify-between gap-3">

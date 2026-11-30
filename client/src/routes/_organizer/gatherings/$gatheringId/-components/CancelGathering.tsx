@@ -16,7 +16,7 @@ export function CancelGathering({ gathering, onCancelled }: { gathering: Gatheri
           <p>{translate('gathering-cancel-confirm', { title: gathering.title })}</p>
           <div className="flex flex-wrap gap-3">
             <Button
-              variant="destructive"
+              variant="outline"
               disabled={pending}
               onClick={() =>
                 submit(async () => {

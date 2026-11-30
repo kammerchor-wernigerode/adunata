@@ -17,7 +17,7 @@ function ToggleGroupItem({ className, ...props }: React.ComponentProps<typeof To
     <ToggleGroupPrimitive.Item
       data-slot="toggle-group-item"
       className={cn(
-        'min-h-9 border-input bg-card px-3 text-sm text-foreground outline-none not-first:border-l hover:bg-muted focus-visible:ring-3 focus-visible:ring-ring focus-visible:ring-inset data-[state=on]:bg-foreground data-[state=on]:text-background',
+        'min-h-10 border-input bg-card px-3 text-sm text-foreground not-first:border-l hover:bg-accent focus-visible:-outline-offset-4 data-[state=on]:bg-foreground data-[state=on]:text-background',
         className,
       )}
       {...props}

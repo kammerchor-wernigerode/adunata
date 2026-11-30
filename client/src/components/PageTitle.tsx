@@ -8,7 +8,7 @@ export function PageTitle({ title, action }: { title: string; action?: ReactNode
     <>
       <title>{`${title} · ${translate('product-name')}`}</title>
       <div className="mb-4 flex flex-wrap items-start justify-between gap-4">
-        <h1 tabIndex={-1} className="min-w-0 font-heading text-2xl leading-tight font-semibold break-words outline-none focus-visible:ring-3 focus-visible:ring-ring sm:text-[1.65rem]">
+        <h1 tabIndex={-1} className="min-w-0 break-words">
           {title}
         </h1>
         {action}

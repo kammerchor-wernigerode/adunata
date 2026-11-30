@@ -15,7 +15,6 @@ export function GatheringList({ gatherings }: { gatherings: Gathering[] }) {
             <Link
               to="/gatherings/$gatheringId"
               params={{ gatheringId: String(gathering.id) }}
-              className="font-semibold text-foreground underline underline-offset-4"
             >
               {gathering.title}
             </Link>
@@ -24,7 +23,7 @@ export function GatheringList({ gatherings }: { gatherings: Gathering[] }) {
             </p>
           </div>
           {gathering.cancelled && (
-            <Badge variant="secondary" className="h-auto bg-muted px-2.5 text-sm font-semibold text-muted-foreground">
+            <Badge variant="outline" className="border-dashed text-muted-foreground">
               {translate('gathering-cancelled')}
             </Badge>
           )}

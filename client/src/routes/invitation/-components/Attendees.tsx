@@ -18,7 +18,7 @@ export function Attendees({ attendees }: { attendees: AttendeeList }) {
 
   return (
     <section aria-labelledby="attendees-heading" className="mt-8 border-t border-border pt-4">
-      <h2 id="attendees-heading" className="mb-2 font-heading text-lg font-semibold">
+      <h2 id="attendees-heading" className="mb-2">
         {translate('attendees-title', { accepted, tentative })}
       </h2>
       <ul className="flex flex-wrap gap-2">
@@ -27,7 +27,7 @@ export function Attendees({ attendees }: { attendees: AttendeeList }) {
             <Badge
               variant={attendee.status === 'tentative' ? 'outline' : 'secondary'}
               className={cn(
-                'h-auto px-3 text-sm font-normal',
+                'px-3 font-medium',
                 attendee.status === 'tentative' ? 'border-dashed border-muted-foreground' : 'bg-muted',
               )}
             >

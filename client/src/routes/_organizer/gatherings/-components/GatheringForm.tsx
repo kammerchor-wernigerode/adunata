@@ -137,7 +137,7 @@ export function GatheringForm({ gathering }: { gathering?: Gathering }) {
     return (
       <p>
         {before}
-        <Link to="/gatherings/$gatheringId" params={{ gatheringId: String(stored.id) }} className="underline underline-offset-4">
+        <Link to="/gatherings/$gatheringId" params={{ gatheringId: String(stored.id) }}>
           {stored.title}
         </Link>
         {after}

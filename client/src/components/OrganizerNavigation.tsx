@@ -2,7 +2,7 @@ import { Link } from '@tanstack/react-router'
 import { useTranslate } from '@/l10n/translate'
 
 const item =
-  'rounded-sm underline-offset-4 decoration-2 outline-none hover:underline focus-visible:ring-3 focus-visible:ring-primary-foreground aria-[current=page]:underline'
+  'rounded-sm text-inherit underline-offset-4 decoration-2 aria-[current=page]:font-semibold'
 
 export function OrganizerNavigation() {
   const translate = useTranslate()

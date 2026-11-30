@@ -17,7 +17,7 @@ export function StatusBadge({ status }: { status: ResponseStatus }) {
   const translate = useTranslate()
   const { icon: Icon, className, iconClassName } = looks[status]
   return (
-    <Badge variant="outline" className={cn('h-auto py-0.5 pr-2.5 pl-2 text-sm font-semibold', className)}>
+    <Badge variant="outline" className={cn('h-auto py-0.5 pr-2.5 pl-2 text-sm font-normal', className)}>
       <Icon aria-hidden="true" strokeWidth={3} className={cn('size-3.5!', iconClassName)} />
       {translate(`status-${status}`)}
     </Badge>

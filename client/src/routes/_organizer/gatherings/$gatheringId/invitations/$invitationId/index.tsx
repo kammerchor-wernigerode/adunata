@@ -59,7 +59,7 @@ function InvitationPage() {
     <>
       <PageTitle title={translate('invitation-page-title', { name })} />
       <p className="-mt-2 mb-4">
-        <Link to="/gatherings/$gatheringId" params={{ gatheringId }} className="underline underline-offset-4">
+        <Link to="/gatherings/$gatheringId" params={{ gatheringId }} >
           {gatheringData.title}
         </Link>
       </p>
@@ -91,7 +91,7 @@ function InvitationPage() {
       </div>
       {!cancelled && !ended && (
         <section aria-labelledby="link-heading" className="mt-10 border-t border-border pt-6">
-          <h2 id="link-heading" className="mb-2 font-heading text-lg font-semibold">
+          <h2 id="link-heading" className="mb-2">
             {translate('invitation-link-title')}
           </h2>
           <p className="mb-3 text-sm text-muted-foreground">

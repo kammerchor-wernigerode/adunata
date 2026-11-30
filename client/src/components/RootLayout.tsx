@@ -26,7 +26,7 @@ export function RootLayout() {
     <div className="flex min-h-screen flex-col">
       <header className="bg-primary text-primary-foreground">
         <div className="mx-auto flex max-w-5xl flex-wrap items-center justify-between gap-4 px-4 py-3">
-          <span className="font-heading text-lg font-semibold">{translate('product-name')}</span>
+          <span className="font-heading text-lg font-[650]">{translate('product-name')}</span>
           <div className="flex min-w-0 flex-wrap items-center gap-x-6 gap-y-2">
             {organizer && <OrganizerNavigation />}
             {organizer && <AccountMenu organizer={organizer} />}

@@ -30,7 +30,7 @@ export function CalendarDownload({ secret }: { secret: string }) {
         {translate('response-calendar')}
       </Button>
       <p className="mt-2 text-sm text-muted-foreground">{translate('response-calendar-hint')}</p>
-      <p role="alert" className="mt-2 text-sm text-destructive empty:mt-0">
+      <p role="alert" className="mt-2 empty:mt-0">
         {failed ? translate('response-calendar-failed') : ''}
       </p>
     </div>
