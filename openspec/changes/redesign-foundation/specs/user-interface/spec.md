@@ -163,7 +163,7 @@ Every page SHALL have one of two widths. The reading width SHALL serve pages tha
 - **THEN** the content and the header share the listing width
 
 ### Requirement: Widths inside a page
-A block of running text on a page of the listing width SHALL keep to the reading width. A field for a short value, such as a search, SHALL be at most as wide as a named field width. No file of the client SHALL state a width as a number.
+A block of running text on a page of the listing width SHALL keep to the reading width. A field for a short value, such as a search, SHALL be at most as wide as a named field width. A width SHALL be stated as a number only in the one place that defines the named widths. Pages and blocks SHALL refer to a width by its name.
 
 #### Scenario: Description on a listing page
 - **WHEN** an organizer reads the description of a gathering above its overview on a screen 1280 px wide

@@ -3,7 +3,11 @@
 ## ADDED Requirements
 
 ### Requirement: Tone of texts
-Texts SHALL address the reader directly and informally, in German with "du". A sentence SHALL state one thing. A statement about a count SHALL name what it counts, such as "needs a bed" instead of "needs one". A message SHALL say what happens or what the reader can do next. A label of a control or of a status is no message. No text SHALL use a term of the software where a word of the ensemble exists. A text SHALL use no exclamation mark and no emoji.
+A text that speaks to the reader SHALL do so directly and informally, in German with "du". A sentence SHALL state one thing. A statement about a count SHALL name what it counts, such as "needs a bed" instead of "needs one". A message SHALL say what happens or what the reader can do next. A label of a control or of a status is no message. No text SHALL use a term of the software where a word of the ensemble exists. A text SHALL use no exclamation mark and no emoji.
+
+#### Scenario: Label and statement about a member
+- **WHEN** the German interface shows the status "Vorläufig zugesagt" or states about a member "braucht ein Bett"
+- **THEN** neither text needs "du", because neither speaks to the reader
 
 #### Scenario: Count with its thing
 - **WHEN** the German interface states that a member needs 1 bed and offers none
