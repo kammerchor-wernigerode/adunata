@@ -49,8 +49,8 @@
 
 ## 7. Documentation and reviewer
 
-- [ ] 7.1 Update the sections "User interface" and "Mail delivery" of `docs/arc42/08-cross-cutting-concepts.md`, the scenario "Plural forms" of `docs/arc42/10-quality-requirements.md` with its link to `bundle.integration.test.ts`, and the glossary as design.md lists them. Verify that every relative link resolves and that the checklist of the skill `arc42` holds.
-- [ ] 7.2 Change `.claude/agents/reviewer-ui.md` so that the capability `user-interface` is the measure and the neighbouring pages the second source. Verify that the file names the path `openspec/specs/user-interface/spec.md`.
+- [x] 7.1 Update the sections "User interface" and "Mail delivery" of `docs/arc42/08-cross-cutting-concepts.md`, the scenario "Plural forms" of `docs/arc42/10-quality-requirements.md` with its link to `bundle.integration.test.ts`, and the glossary as design.md lists them. Verify that every relative link resolves and that the checklist of the skill `arc42` holds.
+- [x] 7.2 Change `.claude/agents/reviewer-ui.md` so that the capability `user-interface` is the measure and the neighbouring pages the second source. Verify that the file names the path `openspec/specs/user-interface/spec.md`.
 
 ## 8. Integration
 
