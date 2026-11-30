@@ -243,6 +243,7 @@ fn cancellation_mail(
             mail::escape_html(&body),
             mail::escape_html(&attached)
         ),
+        language: member.language.clone(),
         calendar: Some(calendar.to_owned()),
     }
 }
@@ -664,6 +665,7 @@ fn invitation_mail(
         subject,
         text,
         html,
+        language: member.language.clone(),
         calendar: Some(calendar.to_owned()),
     }
 }

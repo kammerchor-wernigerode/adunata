@@ -20,7 +20,10 @@ pub struct Mail {
     pub invitation_id: Option<i64>,
     pub subject: String,
     pub text: String,
+    /// The content of the HTML part. `enqueue` puts it into the frame.
     pub html: String,
+    /// The language of the recipient, such as `de`, which the HTML part declares.
+    pub language: String,
     /// The calendar file sent as the attachment `gathering.ics`.
     pub calendar: Option<String>,
 }
@@ -54,6 +57,39 @@ pub fn escape_html(text: &str) -> String {
         .replace('\'', "&#39;")
 }
 
+/// Page colour of the frame in the light and in the dark scheme.
+const PAGE: (&str, &str) = ("#eef1f2", "#10161a");
+/// Surface colour of the frame in the light and in the dark scheme.
+const SURFACE: (&str, &str) = ("#ffffff", "#1a2329");
+/// Text colour of the frame in the light and in the dark scheme.
+const TEXT: (&str, &str) = ("#17232b", "#f1f4f5");
+/// Separator colour of the frame in the light and in the dark scheme.
+const SEPARATOR: (&str, &str) = ("#c9d1d6", "#36434b");
+/// The fonts of the device, so that the mail loads nothing.
+const FONTS: &str = "-apple-system, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif";
+
+/// The style element of the frame: links in the text colour, the dark scheme for mail clients that honour it and a surface from edge to edge on screens up to 480 px.
+fn frame_style() -> String {
+    let (page_light, page_dark) = PAGE;
+    let (surface_dark, separator_dark) = (SURFACE.1, SEPARATOR.1);
+    let (text_light, text_dark) = TEXT;
+    let separator_light = SEPARATOR.0;
+    format!(
+        "a {{ color: {text_light}; text-decoration: underline; }} hr {{ border: 0; border-top: 1px solid {separator_light}; }} @media (prefers-color-scheme: dark) {{ body, .page {{ background: {page_dark} !important; }} .surface {{ background: {surface_dark} !important; border-color: {separator_dark} !important; }} .content, .content p, a {{ color: {text_dark} !important; }} hr {{ border-top-color: {separator_dark} !important; }} }} @media (max-width: 480px) {{ .gutter {{ padding: 0 !important; }} .surface {{ border-left: 0 !important; border-right: 0 !important; border-radius: 0 !important; }} }} body {{ margin: 0; background: {page_light}; }}"
+    )
+}
+
+/// Puts the HTML part of a mail into a complete document with the language of the recipient and the escaped subject as its title. Inline styles carry the light scheme, so a mail client that drops the style element still shows the surface as a card. The surface is at most 560 px wide, and the tables of the frame are marked as presentation.
+fn framed(html: &str, subject: &str, language: &str) -> String {
+    let title = escape_html(subject);
+    let language = escape_html(language);
+    let style = frame_style();
+    let (page, surface, text, separator) = (PAGE.0, SURFACE.0, TEXT.0, SEPARATOR.0);
+    format!(
+        "<!DOCTYPE html><html lang=\"{language}\"><head><meta charset=\"utf-8\"><meta name=\"viewport\" content=\"width=device-width, initial-scale=1\"><meta name=\"color-scheme\" content=\"light dark\"><meta name=\"supported-color-schemes\" content=\"light dark\"><title>{title}</title><style>{style}</style></head><body style=\"margin: 0; padding: 0; background: {page};\"><table role=\"presentation\" class=\"page\" width=\"100%\" cellpadding=\"0\" cellspacing=\"0\" border=\"0\" style=\"background: {page};\"><tr><td class=\"gutter\" align=\"center\" style=\"padding: 24px 16px;\"><table role=\"presentation\" class=\"surface\" width=\"100%\" cellpadding=\"0\" cellspacing=\"0\" border=\"0\" style=\"max-width: 560px; background: {surface}; border: 1px solid {separator}; border-radius: 12px;\"><tr><td class=\"content\" style=\"padding: 20px; font-family: {FONTS}; font-size: 16px; line-height: 24px; color: {text}; text-align: left; overflow-wrap: anywhere; word-break: break-word;\">{html}</td></tr></table></td></tr></table></body></html>"
+    )
+}
+
 pub fn transport(smtp: &Smtp) -> Result<Transport, lettre::transport::smtp::Error> {
     let builder = match smtp.encryption {
         Encryption::StartTls => Transport::starttls_relay(&smtp.host)?,
@@ -70,6 +106,7 @@ pub fn transport(smtp: &Smtp) -> Result<Transport, lettre::transport::smtp::Erro
     Ok(builder.build())
 }
 
+/// Adds a mail to the outbox. The HTML part goes in inside the frame.
 pub async fn enqueue(connection: &mut PgConnection, mail: &Mail) -> Result<(), sqlx::Error> {
     sqlx::query("INSERT INTO mail_outbox (recipient, member_id, invitation_id, subject, text_body, html_body, calendar) VALUES ($1, $2, $3, $4, $5, $6, $7)")
         .bind(&mail.recipient)
@@ -77,7 +114,7 @@ pub async fn enqueue(connection: &mut PgConnection, mail: &Mail) -> Result<(), s
         .bind(mail.invitation_id)
         .bind(&mail.subject)
         .bind(&mail.text)
-        .bind(&mail.html)
+        .bind(framed(&mail.html, &mail.subject, &mail.language))
         .bind(&mail.calendar)
         .execute(connection)
         .await
@@ -226,6 +263,63 @@ mod tests {
         );
     }
 
+    #[test]
+    fn frame_states_the_language() {
+        assert!(framed("<p>Hallo</p>", "Einladung", "de").contains("<html lang=\"de\">"));
+    }
+
+    #[test]
+    fn frame_escapes_the_subject_in_its_title() {
+        let document = framed("<p>Text</p>", "<b>Probe</b>", "en");
+        assert!(
+            document.contains("<title>&lt;b&gt;Probe&lt;/b&gt;</title>"),
+            "{document}"
+        );
+        assert!(!document.contains("<b>"), "{document}");
+    }
+
+    #[test]
+    fn frame_marks_its_tables_as_presentation() {
+        let document = framed("<p>Text</p>", "Subject", "en");
+        assert_eq!(document.matches("<table").count(), 2);
+        assert_eq!(document.matches("<table role=\"presentation\"").count(), 2);
+    }
+
+    #[test]
+    fn frame_colours_links_in_each_scheme() {
+        let style = frame_style();
+        let (light, dark) = style
+            .split_once("@media (prefers-color-scheme: dark)")
+            .unwrap();
+        assert!(
+            light.contains(&format!("a {{ color: {};", TEXT.0)),
+            "{style}"
+        );
+        assert!(
+            dark.contains(&format!("a {{ color: {} !important;", TEXT.1)),
+            "{style}"
+        );
+    }
+
+    #[test]
+    fn frame_loads_nothing_from_a_network() {
+        let document = framed("", "Subject", "en");
+        assert!(!document.contains("http"), "{document}");
+        assert!(!document.contains("url("), "{document}");
+    }
+
+    #[test]
+    fn frame_breaks_long_links() {
+        assert!(framed("", "Subject", "en").contains("overflow-wrap: anywhere;"));
+    }
+
+    #[test]
+    fn frame_keeps_the_content() {
+        let content =
+            "<p>Answer <a href=\"https://adunata.example.org/invitation#1\">here</a>.</p>";
+        assert!(framed(content, "Subject", "en").contains(content));
+    }
+
     #[derive(Debug)]
     struct Wrapped(std::io::Error);
 
@@ -326,6 +420,7 @@ mod tests {
                 subject: format!("Invitation {token}"),
                 text: format!("Plain {token}"),
                 html: format!("<p>Rich {token}</p>"),
+                language: "en".to_owned(),
                 calendar: None,
             };
             enqueue(&mut connection, &mail).await.unwrap();
@@ -353,9 +448,11 @@ mod tests {
                 message["Text"].as_str().unwrap().trim(),
                 format!("Plain {token}")
             );
-            assert_eq!(
-                message["HTML"].as_str().unwrap().trim(),
-                format!("<p>Rich {token}</p>")
+            assert!(
+                message["HTML"]
+                    .as_str()
+                    .unwrap()
+                    .contains(&format!("<p>Rich {token}</p>"))
             );
             assert_eq!(
                 mailpit_headers(&token).await["X-Original-To"],
@@ -427,6 +524,7 @@ mod tests {
                 subject: format!("Response {token}"),
                 text: format!("Plain {token}"),
                 html: format!("<p>Rich {token}</p>"),
+                language: "en".to_owned(),
                 calendar: None,
             };
             enqueue(&mut connection, &mail).await.unwrap();
@@ -674,6 +772,7 @@ mod tests {
                 subject: format!("Links {token}"),
                 text: format!("Answer here: {link}"),
                 html: format!("<p>Answer <a href=\"{link}\">here</a>.</p>"),
+                language: "en".to_owned(),
                 calendar: None,
             };
             enqueue(&mut connection, &mail).await.unwrap();
@@ -684,6 +783,40 @@ mod tests {
             let message = mailpit_message(&token).await;
             assert!(message["Text"].as_str().unwrap().contains(&link));
             assert!(message["HTML"].as_str().unwrap().contains(&link));
+        }
+
+        #[tokio::test]
+        async fn html_part_is_a_framed_document_in_the_language_of_the_member() {
+            let database = fresh_database().await;
+            let pool = database.pool();
+            let token = unique_token();
+            let mut connection = pool.acquire().await.unwrap();
+            let mail = Mail {
+                recipient: "organizer@example.org".to_owned(),
+                member_id: None,
+                invitation_id: None,
+                subject: format!("Frame {token}"),
+                text: format!("Plain {token}"),
+                html: format!("<p>Rich {token}</p>"),
+                language: "de".to_owned(),
+                calendar: None,
+            };
+            enqueue(&mut connection, &mail).await.unwrap();
+            drop(connection);
+            deliver_due(&pool, &delivery(setting_port("ADNT_SMTP_PORT")))
+                .await
+                .unwrap();
+            let html = mailpit_message(&token).await["HTML"]
+                .as_str()
+                .unwrap()
+                .trim()
+                .to_owned();
+            assert!(
+                html.starts_with("<!DOCTYPE html><html lang=\"de\">"),
+                "{html}"
+            );
+            assert!(html.ends_with("</html>"), "{html}");
+            assert!(html.contains(&format!("<p>Rich {token}</p>")), "{html}");
         }
 
         #[tokio::test]
@@ -700,6 +833,7 @@ mod tests {
                 subject: title.clone(),
                 text: title.clone(),
                 html: format!("<p>{}</p>", escape_html(&title)),
+                language: "en".to_owned(),
                 calendar: None,
             };
             enqueue(&mut connection, &mail).await.unwrap();
@@ -734,6 +868,7 @@ mod tests {
                 subject: format!("Named {token}"),
                 text: token.clone(),
                 html: format!("<p>{token}</p>"),
+                language: "en".to_owned(),
                 calendar: None,
             };
             enqueue(&mut connection, &mail).await.unwrap();
@@ -765,6 +900,7 @@ mod tests {
                 subject: format!("Moved {token}"),
                 text: token.clone(),
                 html: format!("<p>{token}</p>"),
+                language: "en".to_owned(),
                 calendar: None,
             };
             enqueue(&mut connection, &mail).await.unwrap();
@@ -794,6 +930,7 @@ mod tests {
                 subject: "Rolled back".to_owned(),
                 text: "Rolled back".to_owned(),
                 html: "<p>Rolled back</p>".to_owned(),
+                language: "en".to_owned(),
                 calendar: None,
             };
             enqueue(&mut transaction, &mail).await.unwrap();
@@ -816,6 +953,7 @@ mod tests {
                 subject: format!("Calendar {token}"),
                 text: format!("Plain {token}"),
                 html: format!("<p>Rich {token}</p>"),
+                language: "en".to_owned(),
                 calendar: Some(CALENDAR.to_owned()),
             };
             enqueue(&mut connection, &mail).await.unwrap();
