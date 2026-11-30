@@ -126,6 +126,9 @@
   a {
     @apply font-medium text-foreground underline underline-offset-4;
   }
+  button:not(:disabled), [role="button"]:not([aria-disabled="true"]), select:not(:disabled), summary, label:has(> [role="radio"]) {
+    cursor: pointer;
+  }
   :focus-visible {
     outline: 2px solid var(--ring);
     outline-offset: 2px;
