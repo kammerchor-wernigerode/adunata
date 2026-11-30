@@ -1,6 +1,6 @@
 import { Link } from '@tanstack/react-router'
-import { Section } from '@/components/Section'
 import type { Gathering } from '@/api/generated/model'
+import { Section } from '@/components/Section'
 import { Badge } from '@/components/ui/badge'
 import { formatSpan } from '@/l10n/dates'
 import { useLocale, useTranslate } from '@/l10n/translate'

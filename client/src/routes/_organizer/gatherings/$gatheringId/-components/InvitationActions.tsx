@@ -1,5 +1,4 @@
 import { useQueryClient } from '@tanstack/react-query'
-import { Section } from '@/components/Section'
 import { useState } from 'react'
 import {
   getGetGatheringQueryKey,
@@ -9,6 +8,7 @@ import {
   useListInvitations,
 } from '@/api/generated/api'
 import type { Gathering } from '@/api/generated/model'
+import { Section } from '@/components/Section'
 import { useTranslate } from '@/l10n/translate'
 import { dataOf } from '@/lib/dataOf'
 import { CancelGathering } from './CancelGathering'

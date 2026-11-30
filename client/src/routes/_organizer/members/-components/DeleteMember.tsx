@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react'
-import { Section } from '@/components/Section'
 import { deleteMember } from '@/api/generated/api'
 import type { Member } from '@/api/generated/model'
+import { Section } from '@/components/Section'
 import { Button } from '@/components/ui/button'
 import { useSubmission } from '@/hooks/useSubmission'
 import { useTranslate } from '@/l10n/translate'

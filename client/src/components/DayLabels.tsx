@@ -19,7 +19,7 @@ export function DayLabels({ firstDay, lastDay, className }: { firstDay: string; 
       ref={measure}
       aria-hidden="true"
       data-slot="day-labels"
-      className={cn('presence-width relative block h-4 text-xs leading-4 text-muted-foreground', className)}
+      className={cn('presence-width relative block h-4 text-xs leading-4 font-normal text-muted-foreground', className)}
       style={{ '--days': days.length } as CSSProperties}
     >
       {chosen.map((index) => (

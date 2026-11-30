@@ -1,7 +1,7 @@
 import { Link } from '@tanstack/react-router'
-import { Section } from '@/components/Section'
 import type { Gathering, OverviewRow } from '@/api/generated/model'
 import { DayLabels } from '@/components/DayLabels'
+import { Section } from '@/components/Section'
 import { StatusBadge } from '@/components/StatusBadge'
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table'
 import { useTranslate, type Translate } from '@/l10n/translate'

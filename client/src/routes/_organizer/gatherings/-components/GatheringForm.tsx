@@ -1,5 +1,4 @@
 import { useQueryClient } from '@tanstack/react-query'
-import { Section } from '@/components/Section'
 import { Link, useNavigate } from '@tanstack/react-router'
 import { addDays, differenceInCalendarDays, format, parseISO } from 'date-fns'
 import { useEffect, useId, useState, type BaseSyntheticEvent, type ReactNode } from 'react'
@@ -12,6 +11,7 @@ import {
 } from '@/api/generated/api'
 import type { FieldError as ServerFieldError, Gathering, GatheringInput } from '@/api/generated/model'
 import { DatePicker } from '@/components/DatePicker'
+import { Section } from '@/components/Section'
 import { Alert } from '@/components/ui/alert'
 import { Button } from '@/components/ui/button'
 import { Field, FieldDescription, FieldError, FieldGroup, FieldLabel, FieldLegend, FieldSet } from '@/components/ui/field'

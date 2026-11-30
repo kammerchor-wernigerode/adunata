@@ -1,6 +1,6 @@
 import { useState } from 'react'
-import { Section } from '@/components/Section'
 import type { Attendees as AttendeeList } from '@/api/generated/model'
+import { Section } from '@/components/Section'
 import { StatusSign } from '@/components/StatusSign'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'

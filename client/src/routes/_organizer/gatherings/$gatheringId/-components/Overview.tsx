@@ -1,9 +1,9 @@
-import { Check, Circle, CircleQuestionMark, X, type LucideIcon } from 'lucide-react'
-import { Section } from '@/components/Section'
 import { useQueryClient } from '@tanstack/react-query'
 import { useState } from 'react'
 import { getListInvitationsQueryKey, getOverviewQueryKey, useOverview } from '@/api/generated/api'
 import type { Gathering, InvitationStatus } from '@/api/generated/model'
+import { Section } from '@/components/Section'
+import { StatusSign } from '@/components/StatusSign'
 import { RadioGroup, RadioGroupChip } from '@/components/ui/radio-group'
 import { useTranslate, type Translate } from '@/l10n/translate'
 import { dataOf } from '@/lib/dataOf'
@@ -13,13 +13,6 @@ import { RemindPending } from './RemindPending'
 
 type Filter = 'all' | InvitationStatus
 const statuses: InvitationStatus[] = ['accepted', 'tentative', 'declined', 'pending']
-const icons: Record<InvitationStatus, LucideIcon> = {
-  accepted: Check,
-  tentative: CircleQuestionMark,
-  declined: X,
-  pending: Circle,
-}
-
 function bedBalance(translate: Translate, balance: number): string {
   if (balance > 0) return translate('overview-bed-surplus', { count: balance })
   if (balance < 0) return translate('overview-bed-shortage', { count: -balance })
@@ -53,18 +46,15 @@ export function Overview({ gathering }: { gathering: Gathering }) {
       </h2>
       <Section padded={false} className="overflow-hidden">
         <dl className="grid grid-cols-[repeat(auto-fit,minmax(6.5rem,1fr))]">
-          {statuses.map((status) => {
-            const Icon = icons[status]
-            return (
-              <div key={status} className="-ml-px border-l border-border px-3 py-2">
-                <dt className="text-sm text-muted-foreground">{translate(`overview-total-${status}`)}</dt>
-                <dd className="flex items-center gap-1 font-heading text-2xl font-[650] tabular-nums">
-                  <Icon aria-hidden="true" strokeWidth={3} className="size-4 text-muted-foreground" />
-                  {totals[status]}
-                </dd>
-              </div>
-            )
-          })}
+          {statuses.map((status) => (
+            <div key={status} className="-ml-px border-l border-border px-3 py-2">
+              <dt className="text-sm text-muted-foreground">{translate(`overview-total-${status}`)}</dt>
+              <dd className="flex items-center gap-1.5 font-heading text-2xl font-[650] tabular-nums">
+                <StatusSign status={status} />
+                {totals[status]}
+              </dd>
+            </div>
+          ))}
           <div className="-ml-px border-l border-border px-3 py-2">
             <dt className="text-sm text-muted-foreground">{translate('overview-beds-needed')}</dt>
             <dd className="font-heading text-2xl font-[650] tabular-nums">{totals.bedsNeeded}</dd>

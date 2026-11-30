@@ -1,6 +1,6 @@
 import { useState } from 'react'
-import { Section } from '@/components/Section'
 import { calendarFile } from '@/api/generated/api'
+import { Section } from '@/components/Section'
 import { Button } from '@/components/ui/button'
 import { useTranslate } from '@/l10n/translate'
 import { authorization } from '../-personalLink'
