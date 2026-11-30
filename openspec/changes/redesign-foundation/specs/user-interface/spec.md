@@ -1,0 +1,267 @@
+# Spec Delta
+
+## Purpose
+
+Rules for the look and the behaviour that every page of Adunata shares, and the shared blocks that show the days of a gathering, a period of presence, an alert, a choice and a status. The specifications of the other capabilities say what each page shows.
+
+## ADDED Requirements
+
+### Requirement: Colour roles
+Every page SHALL take its colours from one set of roles: page, surface, text, soft text, separator, edge of a control, primary, text on primary and selected surface. Each role SHALL have a value for the light and for the dark colour scheme. The primary colour SHALL be the only colour of controls. It SHALL mark the main action, a chosen option, the current entry of the navigation and presence. The selected surface SHALL derive from the primary colour. No page SHALL use an accent colour.
+
+#### Scenario: Main action
+- **WHEN** a page offers a main action
+- **THEN** exactly one button of the view is filled with the primary colour and every other button has the surface colour and an edge
+
+#### Scenario: Brand colour of an instance
+- **WHEN** the value of the primary role changes
+- **THEN** the main action, chosen options, the current entry of the navigation and presence bars follow it, and no other value needs a change
+
+#### Scenario: Dark colour scheme
+- **WHEN** the operating system asks for the dark colour scheme
+- **THEN** every role takes its dark value and text on the surface reaches a contrast of at least 4.5:1
+
+### Requirement: Alert colours
+Error, warning and success SHALL each have a colour and a soft surface in both colour schemes. An alert colour SHALL appear only on the sign, the surface and the edge of an alert and on the edge of a field with an error. A button, a chip, a tag, a chosen option and the focus indicator SHALL never carry one. The text of an alert SHALL have the normal text colour. Each sign SHALL reach a contrast of at least 3:1 against the surface it sits on.
+
+#### Scenario: Alert with an action
+- **WHEN** a warning alert holds a button
+- **THEN** the sign, the surface and the edge carry the warning colour, the statement has the text colour and the button looks like every other secondary button
+
+#### Scenario: Error outside a field
+- **WHEN** a page reports that an action failed
+- **THEN** the message has the text colour
+
+#### Scenario: Field with an error
+- **WHEN** a form marks a field as invalid
+- **THEN** the field has an edge in the error colour, and the message below it has the error sign and the text colour
+
+#### Scenario: Deleting
+- **WHEN** a page offers an action that deletes something
+- **THEN** its button carries no alert colour
+
+### Requirement: Signs of alerts
+Each kind of alert SHALL have a sign of its own shape, so that the kinds differ without colour. An error SHALL show an exclamation mark in a circle, a warning a triangle and a success a check mark. A screen reader SHALL not read the sign.
+
+#### Scenario: Greyscale
+- **WHEN** an error and a warning stand on the same page and someone sees no colour
+- **THEN** the circle and the triangle tell them apart
+
+### Requirement: Type
+Headings, the place of a gathering and the numbers of the day strip and of a tally SHALL use the serif typeface. Every other text SHALL use the sans-serif typeface. Body text SHALL have the weight 400, buttons, links and names 500, and labels, headings of fields and the main action 600. Headings SHALL have the weight 650. No text SHALL be heavier than 650. The place of a gathering SHALL be italic. Body text SHALL be 1rem and no text SHALL be smaller than 0.875rem.
+
+#### Scenario: Bold markup
+- **WHEN** a text marks a word as strong
+- **THEN** the word has the weight 600
+
+#### Scenario: Day labels
+- **WHEN** a presence bar shows labels for its days
+- **THEN** the labels are 0.875rem
+
+### Requirement: Plain lettering
+No text SHALL be set in capitals or with widened letter spacing, and no text SHALL use a monospace typeface. A label SHALL stand above or beside content only when it names something the content does not say itself.
+
+#### Scenario: Label of a filter group
+- **WHEN** a page labels a group of chips
+- **THEN** the label is written like a sentence, in the sans-serif typeface with normal letter spacing
+
+### Requirement: Motion
+Motion SHALL only answer an action of the person, such as opening a menu or expanding a block. Nothing SHALL move when a page loads or scrolls. While the operating system asks for reduced motion, no block SHALL animate, and whatever the motion showed SHALL still be readable.
+
+#### Scenario: Page load
+- **WHEN** a page appears
+- **THEN** no section fades, slides or scales in
+
+#### Scenario: Reduced motion
+- **WHEN** the operating system asks for reduced motion and someone opens the account menu
+- **THEN** the menu appears without an animation
+
+### Requirement: Edges and corners
+An edge SHALL be 1 px wide. A control SHALL have an edge in the colour for controls, and a separator or a card an edge in the separator colour. A control SHALL have a corner radius of 0.5rem, a card exactly 0.75rem, and a chip or a tag a fully rounded end. Two edges SHALL be wider: a field with an error has 2 px, and a chosen option has 3 px while the operating system forces its own colours.
+
+#### Scenario: Chosen option under forced colours
+- **WHEN** the operating system forces its own colours and an option is chosen
+- **THEN** the option has an edge of 3 px in the highlight colour of the system and the other options have 1 px
+
+### Requirement: Flat surfaces
+Nothing SHALL use a shadow, a gradient or a blur. A layer that floats above the page, such as a menu, SHALL set itself apart by its edge.
+
+#### Scenario: Open menu
+- **WHEN** an organizer opens the account menu
+- **THEN** the menu has an edge of 1 px and casts no shadow
+
+### Requirement: Line styles
+A solid line SHALL mean valid. A dashed line SHALL mean cancelled or inactive and nothing else. A hatched fill SHALL mean tentative. A control that is disabled SHALL keep a solid edge and show its text in the soft text colour.
+
+#### Scenario: Cancelled gathering
+- **WHEN** a page shows the day strip of a cancelled gathering
+- **THEN** the strip has a dashed edge and each weekday and number is struck through
+
+#### Scenario: Disabled button
+- **WHEN** a button is disabled
+- **THEN** its edge is solid
+
+### Requirement: Focus indicator
+A control that has keyboard focus SHALL show an outline of 2 px in the text colour with a gap of 2 px to the control. The outline SHALL never share a line with the edge of a chosen option or of a field with an error.
+
+#### Scenario: Focus on a chosen option
+- **WHEN** a chosen option has keyboard focus
+- **THEN** its edge in the primary colour and the outline in the text colour are two separate lines
+
+### Requirement: Size of controls
+A button, a field and an option of a choice group SHALL be at least 2.75rem high. A chip SHALL be at least 2.5rem high. A button inside a row of a list or inside an alert SHALL be at least 2rem high.
+
+#### Scenario: Button on a phone
+- **WHEN** a member taps a button on a phone
+- **THEN** the button is at least 2.75rem high
+
+### Requirement: Spacing
+Content SHALL keep 1rem from the edge of the screen. A card SHALL have a padding of 1.25rem and a section that runs edge to edge a padding of 1rem. Two cards SHALL stand 1rem apart, and the band between two sections that run edge to edge SHALL be 0.5rem high. The main heading SHALL stand 1rem above the first section. Two fields of a form SHALL stand 1rem apart, also when fields that share a line on a wide page stack on a narrow one. Two options of a choice group SHALL stand 0.5rem apart.
+
+#### Scenario: Stacked fields
+- **WHEN** two fields that share a line on a wide page stand below each other on a phone
+- **THEN** the second field stands 1rem below the first
+
+#### Scenario: Heading above a form
+- **WHEN** an organizer opens the form of a member
+- **THEN** the main heading stands 1rem above the first section
+
+### Requirement: Two page widths
+Every page SHALL have one of two widths. The reading width SHALL serve pages that people read or fill in and SHALL keep a line of body text at 75 characters or fewer. The listing width SHALL serve pages with a list and SHALL give a row with a name, a status, a presence bar of 14 days and details room for each. The header SHALL have the width of the page below it. No page SHALL state another width.
+
+#### Scenario: Response page on a wide screen
+- **WHEN** a member opens the response page on a screen 1280 px wide
+- **THEN** the content and the header share the reading width and stand in the middle
+
+#### Scenario: List of members on a wide screen
+- **WHEN** an organizer opens the list of members on a screen 1280 px wide
+- **THEN** the content and the header share the listing width
+
+### Requirement: Sections reach the edge on a narrow screen
+A section SHALL run from edge to edge of the screen, without side edges and without rounded corners, while its page is narrower than the reading width on a page of that width, or narrower than a list needs for columns on a page of the listing width. A band in the page colour SHALL separate two such sections. On a wider page a section SHALL be a card. Controls that act on a list, such as search, filters and sorting, SHALL stand on the page colour.
+
+#### Scenario: Phone
+- **WHEN** a member opens the response page on a phone 390 px wide
+- **THEN** each section spans the whole width, has no rounded corners and keeps its content 1rem from the edge
+
+#### Scenario: Reading page between phone and desktop
+- **WHEN** someone opens a page of the reading width on a screen 600 px wide
+- **THEN** each section is a card with four edges
+
+### Requirement: Columns follow the width of the list
+A list SHALL show its rows in columns when the list itself is wide enough for the narrowest form of every column, and stacked otherwise. The width of the screen SHALL not decide it.
+
+#### Scenario: List in a narrow container
+- **WHEN** a list sits in a container narrower than its columns need, on a screen of any width
+- **THEN** its rows are stacked
+
+#### Scenario: Enlarged text
+- **WHEN** someone reads a list on a phone 390 px wide with the text enlarged to 200 %
+- **THEN** the page scrolls only vertically
+
+### Requirement: Day strip
+The day strip SHALL show the days of a gathering as one cell per day with the weekday and the day of the month. When the gathering lasts more than 7 days or a cell would be narrower than 2.5rem, the strip SHALL instead show three cells of equal width: the first day, the number of days and the last day. A screen reader SHALL read the strip as one image named with the full date or date range.
+
+#### Scenario: One day
+- **WHEN** a gathering lasts one day
+- **THEN** the strip shows one cell
+
+#### Scenario: Seven days
+- **WHEN** a gathering lasts 7 days and the strip is 358 px wide
+- **THEN** the strip shows seven cells
+
+#### Scenario: Eight days and more
+- **WHEN** a gathering lasts 8, 14 or 30 days
+- **THEN** the strip shows the first day, the number of days and the last day
+
+#### Scenario: Seven days with enlarged text
+- **WHEN** a gathering lasts 7 days and the strip is 288 px wide with the text enlarged to 200 %
+- **THEN** the strip shows the first day, the number of days and the last day, and no cell leaves the strip
+
+### Requirement: Presence bar
+The presence bar SHALL show a period of presence on a line that is divided into the days of the gathering, whatever their number. A firm period SHALL be filled with the primary colour and a tentative period hatched. A screen reader SHALL read the bar as one image named with the period. While the operating system forces its own colours, the bar SHALL stay visible in the text colour of the system.
+
+#### Scenario: Part of a gathering
+- **WHEN** a member comes from the evening of the first day to the afternoon of the last day of a gathering of 3 days
+- **THEN** the bar starts in the first third and ends in the last third
+
+#### Scenario: Tentative
+- **WHEN** a member accepted tentatively
+- **THEN** the bar is hatched
+
+#### Scenario: Forced colours
+- **WHEN** the operating system forces its own colours
+- **THEN** a firm bar is filled with the text colour of the system
+
+### Requirement: Labels of the days above presence bars
+Labels above a presence bar SHALL name each day by its weekday when the gathering lasts up to 7 days. For a longer gathering they SHALL name the first day, each Monday and the last day by the day of the month. The first and the last label SHALL always show, and a Monday SHALL drop out when its label would touch a label that shows. Each label SHALL stand centred above its day, also for a gathering of one day.
+
+#### Scenario: One day
+- **WHEN** a gathering lasts one Saturday
+- **THEN** the label of the Saturday stands centred above the bar
+
+#### Scenario: Fourteen days
+- **WHEN** a gathering lasts from Monday, 5 July to Sunday, 18 July
+- **THEN** the labels read "5.", "12." and "18." in the German interface
+
+#### Scenario: Thirty days
+- **WHEN** a gathering lasts 30 days and the bar is 10.5rem wide
+- **THEN** the first and the last day are named and no two labels overlap
+
+### Requirement: Period in words
+A period of presence in words SHALL name each moment by weekday and time when the gathering lasts up to 7 days. For a longer gathering it SHALL also name the day and the month, because a weekday then occurs more than once. A period that covers the whole gathering SHALL read as the whole gathering.
+
+#### Scenario: Three days
+- **WHEN** a member of a gathering of 3 days comes from Friday 18:00 to Sunday 15:00
+- **THEN** the German interface reads "Fr., 18:00 bis So., 15:00"
+
+#### Scenario: Fourteen days
+- **WHEN** a member of a gathering of 14 days comes from Sunday, 11 July 10:00 to Friday, 16 July 18:00
+- **THEN** the German interface reads "So., 11. Juli, 10:00 bis Fr., 16. Juli, 18:00"
+
+### Requirement: Alert
+An alert SHALL be of the kind error, warning or success. It SHALL show its sign, a soft surface in its colour, an edge of 1 px in its colour and its text in the text colour. An alert SHALL stand in the flow of the page. An alert that reports the result of an action SHALL be announced to a screen reader. A toast SHALL never be the only confirmation of a saved change.
+
+#### Scenario: Saved
+- **WHEN** an organizer saves a gathering and goes on to add another
+- **THEN** a success alert with a check mark names the saved gathering above the empty form
+
+### Requirement: Choice group
+A choice group SHALL offer the options of one question as buttons of equal width, of which one is chosen. A chosen option SHALL show the selected surface, an edge in the primary colour, a bar of 3 px in the primary colour at its bottom and a check mark, unless the option carries a sign of its own. The options SHALL wrap to further lines before a label is cut off. A screen reader SHALL read the group as a radio group named by its question, and the arrow keys SHALL move the choice.
+
+#### Scenario: Chosen option without colour
+- **WHEN** someone who sees no colour looks at a choice group
+- **THEN** the bar and the check mark show which option is chosen
+
+#### Scenario: Keyboard
+- **WHEN** an option has keyboard focus and someone presses the right arrow key
+- **THEN** the next option is chosen and has focus
+
+#### Scenario: Enlarged text
+- **WHEN** three options stand in a group 358 px wide with the text enlarged to 200 %
+- **THEN** the options wrap and every label is complete
+
+### Requirement: Chips
+A chip SHALL be a fully rounded control that filters a list. A chosen chip SHALL show the selected surface, an edge in the primary colour and a check mark before its label. Chips of which exactly one is chosen SHALL form a radio group. Chips that switch on and off independently SHALL each report whether they are pressed. A screen reader SHALL not read the check mark.
+
+#### Scenario: Filter by one status
+- **WHEN** an organizer chooses the chip of a status
+- **THEN** the chip shows a check mark and the chip chosen before loses it
+
+#### Scenario: Name of a chip
+- **WHEN** a screen reader reads a chosen chip labelled "All 14"
+- **THEN** it reads "All 14" and that the chip is chosen
+
+### Requirement: Status signs
+Each status of an invitation SHALL have a round sign next to its word: a check mark on the primary colour for accepted, a question mark for tentative, a cross for declined and an empty circle for pending. The sign SHALL never stand without the word, and a screen reader SHALL read only the word.
+
+#### Scenario: Row of a list
+- **WHEN** a list shows a member who accepted tentatively
+- **THEN** the row shows the question mark in a circle and the word for the status
+
+### Requirement: Header
+The header SHALL stand on the page colour and show the name of the product in the serif typeface. The current entry of the navigation SHALL have the weight 600 and an underline of 2 px in the primary colour. The entries SHALL wrap to a further line before they leave the screen.
+
+#### Scenario: Current entry
+- **WHEN** an organizer is on the list of members
+- **THEN** the entry for members is heavier than the others and underlined in the primary colour
