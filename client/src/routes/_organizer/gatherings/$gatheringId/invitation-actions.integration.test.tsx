@@ -58,7 +58,7 @@ describe('invitation actions', () => {
     const { container } = organizerPage()
     await userEvent.click(await screen.findByRole('button', { name: 'Invite all 2 active members not invited yet' }))
     expect(body).toEqual({})
-    expect(await screen.findByText('2 invitations sent.')).toBeTruthy()
+    expect(await screen.findByText('2 members invited.')).toBeTruthy()
     expect(await violations(container)).toEqual([])
   })
 

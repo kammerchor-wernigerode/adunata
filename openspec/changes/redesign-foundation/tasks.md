@@ -43,9 +43,9 @@
 
 ## 6. Texts
 
-- [ ] 6.1 Change `overview-beds-need`, `overview-beds-offer`, `overview-bed-surplus` and `overview-bed-shortage` so that each count names the bed, in both catalogs. Update `plural_forms_in_german` and `plural_forms_in_english` in `server/src/localization.rs` and `client/src/l10n/bundle.integration.test.ts` and verify that both pass.
-- [ ] 6.2 Change `invitation-resent` and `invitation-revoked` so that each repeats the verb of its button, in both catalogs. Compare every other confirmation of the catalogs with its button and correct the ones that use another verb. Verify with the integration test of the overview that the confirmation after "Link widerrufen" holds "widerrufen".
-- [ ] 6.3 Add a unit test in `server/src/localization.rs` that fails when a text of either catalog holds an exclamation mark. Verify that it passes and that it fails with a mark added for a trial run.
+- [x] 6.1 Change `overview-beds-need`, `overview-beds-offer`, `overview-bed-surplus` and `overview-bed-shortage` so that each count names the bed, in both catalogs. Update `plural_forms_in_german` and `plural_forms_in_english` in `server/src/localization.rs` and `client/src/l10n/bundle.integration.test.ts` and verify that both pass.
+- [x] 6.2 Change `invitation-resent` and `invitation-revoked` so that each repeats the verb of its button, in both catalogs. Compare every other confirmation of the catalogs with its button and correct the ones that use another verb. Verify with the integration test of the overview that the confirmation after "Link widerrufen" holds "widerrufen".
+- [x] 6.3 Add a unit test in `server/src/localization.rs` that fails when a text of either catalog holds an exclamation mark. Verify that it passes and that it fails with a mark added for a trial run.
 
 ## 7. Documentation and reviewer
 

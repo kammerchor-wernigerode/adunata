@@ -106,7 +106,7 @@ describe('overview', () => {
     const { container } = organizerPage()
     const offered = (await screen.findByText('Beds offered')).parentElement!
     expect(within(offered).getByText('3')).toBeTruthy()
-    expect(within(offered).getByText('one more than needed')).toBeTruthy()
+    expect(within(offered).getByText('one bed more than needed')).toBeTruthy()
     expect(within(screen.getByText('Beds needed').parentElement!).getByText('2')).toBeTruthy()
     expect(await violations(container)).toEqual([])
   })

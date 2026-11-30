@@ -154,17 +154,28 @@ mod tests {
     #[test]
     fn plural_forms_in_english() {
         let localizer = Localizer::new();
-        assert_eq!(beds(&localizer, "en", 0), "needs 0");
-        assert_eq!(beds(&localizer, "en", 1), "needs one");
-        assert_eq!(beds(&localizer, "en", 2), "needs 2");
+        assert_eq!(beds(&localizer, "en", 0), "needs 0 beds");
+        assert_eq!(beds(&localizer, "en", 1), "needs one bed");
+        assert_eq!(beds(&localizer, "en", 2), "needs 2 beds");
     }
 
     #[test]
     fn plural_forms_in_german() {
         let localizer = Localizer::new();
-        assert_eq!(beds(&localizer, "de", 0), "braucht 0");
-        assert_eq!(beds(&localizer, "de", 1), "braucht eins");
-        assert_eq!(beds(&localizer, "de", 2), "braucht 2");
+        assert_eq!(beds(&localizer, "de", 0), "braucht 0 Betten");
+        assert_eq!(beds(&localizer, "de", 1), "braucht ein Bett");
+        assert_eq!(beds(&localizer, "de", 2), "braucht 2 Betten");
+    }
+
+    #[test]
+    fn no_text_exclaims() {
+        for (locale, catalog) in CATALOGS {
+            let exclaiming: Vec<&str> = catalog
+                .lines()
+                .filter(|line| !line.trim_start().starts_with('#') && line.contains('!'))
+                .collect();
+            assert!(exclaiming.is_empty(), "{locale}: {exclaiming:?}");
+        }
     }
 
     #[test]
@@ -216,7 +227,7 @@ mod tests {
 
     #[test]
     fn unknown_language_falls_back_to_english() {
-        assert_eq!(beds(&Localizer::new(), "fr", 2), "needs 2");
+        assert_eq!(beds(&Localizer::new(), "fr", 2), "needs 2 beds");
     }
 
     mod integration {

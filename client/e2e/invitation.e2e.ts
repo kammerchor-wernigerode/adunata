@@ -140,7 +140,7 @@ async function createAndInvite(page: Page, title: string, firstDay: number, last
   await expect(page.getByRole('heading', { level: 1, name: title })).toBeVisible()
   await fetch(`${mailpit()}/api/v1/messages`, { method: 'DELETE' })
   await page.getByRole('button', { name: 'Invite the one active member not invited yet' }).click()
-  await expect(page.getByText('One invitation sent.')).toBeVisible()
+  await expect(page.getByText('One member invited.')).toBeVisible()
 }
 
 /** The boxes of the labels of the days that show, left to right, each with the next label in the same row. */
@@ -164,7 +164,7 @@ test('organizer invites and a member answers through the personal link', async (
   await page.goto('/sign-in')
   await page.getByLabel('Mail address').fill('organizer@example.org')
   await page.getByRole('button', { name: 'Send sign-in link' }).click()
-  await expect(page.getByRole('status')).toContainText('sign-in link is on its way')
+  await expect(page.getByRole('status')).toContainText('a sign-in link was sent')
   await page.goto(await newestLink('sign-in'))
   await page.getByRole('button', { name: 'Sign in' }).click()
   await expect(page.getByRole('heading', { level: 1, name: 'Gatherings' })).toBeVisible()
@@ -200,7 +200,7 @@ test('organizer invites and a member answers through the personal link', async (
   await page.getByRole('button', { name: 'Save', exact: true }).click()
   await expect(page.getByRole('heading', { level: 1, name: 'Rehearsal weekend' })).toBeVisible()
   await page.getByRole('button', { name: 'Invite the one active member not invited yet' }).click()
-  await expect(page.getByText('One invitation sent.')).toBeVisible()
+  await expect(page.getByText('One member invited.')).toBeVisible()
 
   const member = await context.newPage()
   await member.goto(await newestLink('invitation'))
@@ -232,7 +232,7 @@ test('organizer invites and a member answers through the personal link', async (
 
   await page.reload()
   await expect(page.getByRole('cell', { name: /Ada Lovelace/ })).toBeVisible()
-  await expect(page.getByText('offers 2')).toBeVisible()
+  await expect(page.getByText('offers 2 beds')).toBeVisible()
   await expect(page.getByText('3 free seats')).toBeVisible()
   expect(await alertColourLeaks(page), 'alert colours on the overview').toEqual([])
   for (const colorScheme of ['light', 'dark'] as const) {
