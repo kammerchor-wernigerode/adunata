@@ -3,6 +3,7 @@
 import { useMemo } from "react"
 import { cva, type VariantProps } from "class-variance-authority"
 import { cn } from "cn"
+import { CircleAlert } from "lucide-react"
 
 import { Label } from "@/components/ui/label"
 import { Separator } from "@/components/ui/separator"
@@ -215,10 +216,11 @@ function FieldError({
     <div
       role="alert"
       data-slot="field-error"
-      className={cn("text-sm font-normal text-destructive", className)}
+      className={cn("flex items-start gap-2 text-sm font-normal text-foreground", className)}
       {...props}
     >
-      {content}
+      <CircleAlert aria-hidden="true" className="size-5 shrink-0 text-destructive" />
+      <div className="min-w-0 pt-px">{content}</div>
     </div>
   )
 }

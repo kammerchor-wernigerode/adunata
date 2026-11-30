@@ -123,7 +123,23 @@ describe('response page', () => {
       'Anna Becker',
       'Felix Richter (Maybe)',
     ])
+    const tentative = within(attendees).getAllByRole('listitem')[1]!
+    expect(tentative.querySelector('[aria-hidden="true"].rounded-full')).toBeTruthy()
+    expect(tentative.innerHTML).not.toContain('border-dashed')
     expect(within(attendees).getByText('Declined: 2. No response yet: 5.')).toBeTruthy()
+  })
+
+  it('offers the status as a choice group named by its question that the arrow keys move', async () => {
+    openLink(() => HttpResponse.json(page))
+    const group = (await screen.findAllByRole('radiogroup'))[0]!
+    const question = document.getElementById(group.getAttribute('aria-labelledby')!)!.textContent
+    expect(screen.getByRole('radiogroup', { name: question })).toBe(group)
+    const [first, second] = within(group).getAllByRole('radio')
+    await userEvent.click(first!)
+    await userEvent.keyboard('{ArrowRight>}')
+    await waitFor(() => expect(document.activeElement).toBe(second))
+    await userEvent.keyboard('{/ArrowRight}')
+    expect(second!.getAttribute('aria-checked')).toBe('true')
   })
 
   it('saves a response and states its values', async () => {

@@ -4,7 +4,7 @@ import { useQueryClient } from '@tanstack/react-query'
 import { useState } from 'react'
 import { getListInvitationsQueryKey, getOverviewQueryKey, useOverview } from '@/api/generated/api'
 import type { Gathering, InvitationStatus } from '@/api/generated/model'
-import { ToggleGroup, ToggleGroupItem } from '@/components/ui/toggle-group'
+import { RadioGroup, RadioGroupChip } from '@/components/ui/radio-group'
 import { useTranslate, type Translate } from '@/l10n/translate'
 import { dataOf } from '@/lib/dataOf'
 import { DownloadOverview } from './DownloadOverview'
@@ -87,19 +87,20 @@ export function Overview({ gathering }: { gathering: Gathering }) {
         </dl>
       </Section>
       <div className="flex flex-wrap items-center justify-between gap-3">
-        <ToggleGroup
-          type="single"
+        <RadioGroup
+          variant="chip"
+          className="w-auto"
           value={filter}
-          onValueChange={(value) => value && setFilter(value as Filter)}
+          onValueChange={(value) => setFilter(value as Filter)}
           aria-label={translate('overview-filter')}
         >
-          <ToggleGroupItem value="all">{translate('overview-filter-all', { count: rows.length })}</ToggleGroupItem>
+          <RadioGroupChip value="all">{translate('overview-filter-all', { count: rows.length })}</RadioGroupChip>
           {statuses.map((status) => (
-            <ToggleGroupItem key={status} value={status}>
+            <RadioGroupChip key={status} value={status}>
               {translate(`overview-filter-${status}`)}
-            </ToggleGroupItem>
+            </RadioGroupChip>
           ))}
-        </ToggleGroup>
+        </RadioGroup>
         {remindOpen && remindable > 0 && <RemindPending gathering={gathering} count={remindable} onReminded={reminded} />}
       </div>
       <p role="status" className="text-sm empty:hidden">

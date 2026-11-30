@@ -1,10 +1,11 @@
 import { useId, useState, type FormEvent } from 'react'
 import type { Beds, FieldError as ServerFieldError, ResponseStatus as Status, ResponseValues } from '@/api/generated/model'
 import { DatePicker } from '@/components/DatePicker'
+import { StatusSign } from '@/components/StatusSign'
 import { Button } from '@/components/ui/button'
 import { Field, FieldDescription, FieldError, FieldGroup, FieldLabel, FieldLegend, FieldSet } from '@/components/ui/field'
 import { Input } from '@/components/ui/input'
-import { RadioGroup, RadioGroupItem } from '@/components/ui/radio-group'
+import { RadioGroup, RadioGroupChoice } from '@/components/ui/radio-group'
 import { Textarea } from '@/components/ui/textarea'
 import { formatWallClock, wallClock } from '@/l10n/dates'
 import { useLocale, useTranslate, type Translate } from '@/l10n/translate'
@@ -221,21 +222,18 @@ export function ResponseForm({
     <form noValidate onSubmit={submit} aria-label={question}>
       <FieldGroup>
         <FieldSet>
-          <FieldLegend>{question}</FieldLegend>
-          <RadioGroup id={`${id}-status`} value={status} onValueChange={(value) => setStatus(value as Status)}>
+          <FieldLegend id={`${id}-status-legend`}>{question}</FieldLegend>
+          <RadioGroup
+            variant="choice"
+            id={`${id}-status`}
+            aria-labelledby={`${id}-status-legend`}
+            value={status}
+            onValueChange={(value) => setStatus(value as Status)}
+          >
             {(declineOnly ? (['declined'] as Status[]) : statuses).map((option) => (
-              <FieldLabel key={option} htmlFor={`${id}-status-${option}`}>
-                <Field orientation="horizontal">
-                  <RadioGroupItem
-                    id={`${id}-status-${option}`}
-                    value={option}
-                    aria-labelledby={`${id}-status-${option}-label`}
-                  />
-                  <span id={`${id}-status-${option}-label`} className="font-medium">
-                    {translate(`response-status-${option}`)}
-                  </span>
-                </Field>
-              </FieldLabel>
+              <RadioGroupChoice key={option} id={`${id}-status-${option}`} value={option} sign={<StatusSign status={option} className="size-6" />}>
+                {translate(`response-status-${option}`)}
+              </RadioGroupChoice>
             ))}
           </RadioGroup>
         </FieldSet>
@@ -253,26 +251,19 @@ export function ResponseForm({
 
         {coming && (
           <FieldSet data-invalid={errors.beds ? true : undefined}>
-            <FieldLegend>{translate('response-beds')}</FieldLegend>
+            <FieldLegend id={`${id}-beds-legend`}>{translate('response-beds')}</FieldLegend>
             <RadioGroup
+              variant="choice"
               id={`${id}-beds`}
+              aria-labelledby={`${id}-beds-legend`}
               value={beds}
               onValueChange={(value) => setBeds(value as Beds)}
               {...described('beds')}
             >
               {bedChoices.map((option) => (
-                <FieldLabel key={option} htmlFor={`${id}-beds-${option}`}>
-                  <Field orientation="horizontal">
-                    <RadioGroupItem
-                      id={`${id}-beds-${option}`}
-                      value={option}
-                      aria-labelledby={`${id}-beds-${option}-label`}
-                    />
-                    <span id={`${id}-beds-${option}-label`} className="font-medium">
-                      {translate(`response-beds-${option}`)}
-                    </span>
-                  </Field>
-                </FieldLabel>
+                <RadioGroupChoice key={option} id={`${id}-beds-${option}`} value={option}>
+                  {translate(`response-beds-${option}`)}
+                </RadioGroupChoice>
               ))}
             </RadioGroup>
             {error('beds')}
@@ -298,27 +289,20 @@ export function ResponseForm({
 
         {coming && (
           <FieldSet data-invalid={errors.car ? true : undefined}>
-            <FieldLegend>{translate('response-car')}</FieldLegend>
+            <FieldLegend id={`${id}-car-legend`}>{translate('response-car')}</FieldLegend>
             <FieldDescription id={`${id}-car-hint`}>{translate('response-car-hint')}</FieldDescription>
             <RadioGroup
+              variant="choice"
               id={`${id}-car`}
+              aria-labelledby={`${id}-car-legend`}
               value={car}
               onValueChange={(value) => setCar(value as Car)}
               {...described('car', `${id}-car-hint`)}
             >
               {carChoices.map((option) => (
-                <FieldLabel key={option} htmlFor={`${id}-car-${option}`}>
-                  <Field orientation="horizontal">
-                    <RadioGroupItem
-                      id={`${id}-car-${option}`}
-                      value={option}
-                      aria-labelledby={`${id}-car-${option}-label`}
-                    />
-                    <span id={`${id}-car-${option}-label`} className="font-medium">
-                      {translate(`response-car-${option}`)}
-                    </span>
-                  </Field>
-                </FieldLabel>
+                <RadioGroupChoice key={option} id={`${id}-car-${option}`} value={option}>
+                  {translate(`response-car-${option}`)}
+                </RadioGroupChoice>
               ))}
             </RadioGroup>
             {error('car')}

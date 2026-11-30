@@ -269,6 +269,10 @@ describe('gathering form', () => {
     const line = screen.getByRole('status')
     expect(line.textContent.replace(/\s/g, ' ')).toBe('Probenwochenende, Fri, March 12 – Sun, March 14, 2027 saved.')
     expect(within(line).getByRole('link', { name: 'Probenwochenende' }).getAttribute('href')).toBe('/gatherings/20')
+    const alert = line.querySelector('[data-slot="alert"]')!
+    expect(alert.getAttribute('data-variant')).toBe('success')
+    expect(alert.getAttribute('role')).toBeNull()
+    expect(line.compareDocumentPosition(screen.getByLabelText('Title')) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
     const title = screen.getByLabelText('Title')
     expect((title as HTMLInputElement).value).toBe('Probenwochenende')
     expect(screen.getByLabelText<HTMLInputElement>('Location').value).toBe('Wernigerode')

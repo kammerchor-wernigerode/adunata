@@ -97,6 +97,38 @@ async function sectionShape(page: Page, width: number): Promise<'edge to edge' |
   return shape
 }
 
+/** Elements that carry an alert colour where the rules forbid it. An alert colour may only colour the surface and the edge of an alert, a sign and the edge of an invalid field. */
+async function alertColourLeaks(page: Page): Promise<string[]> {
+  return page.evaluate(() => {
+    const resolve = (token: string) => {
+      const probe = document.createElement('div')
+      probe.style.color = `var(${token})`
+      document.body.append(probe)
+      const color = getComputedStyle(probe).color
+      probe.remove()
+      return color
+    }
+    const alertColours = new Set(['--destructive', '--destructive-soft', '--warning', '--warning-soft', '--success', '--success-soft'].map(resolve))
+    const leaks: string[] = []
+    for (const element of document.body.querySelectorAll('*')) {
+      const style = getComputedStyle(element)
+      const isAlert = element.matches('[data-slot="alert"]')
+      const isSign = element.closest('[data-slot="alert"] svg, [data-slot="field-error"] svg') !== null
+      const isInvalid = element.matches('[aria-invalid="true"]')
+      const edges = ['Top', 'Right', 'Bottom', 'Left']
+        .filter((side) => style.getPropertyValue(`border-${side.toLowerCase()}-width`) !== '0px')
+        .map((side) => style.getPropertyValue(`border-${side.toLowerCase()}-color`))
+      const found = [
+        ...(isSign ? [] : [style.color]),
+        ...(isAlert ? [] : [style.backgroundColor]),
+        ...(isAlert || isInvalid ? [] : edges),
+      ].filter((color) => alertColours.has(color))
+      if (found.length > 0) leaks.push(`${element.tagName.toLowerCase()}.${String(element.getAttribute('class')).slice(0, 80)}`)
+    }
+    return leaks
+  })
+}
+
 test('organizer invites and a member answers through the personal link', async ({ page, context }) => {
   const policyViolations: string[] = []
   page.on('console', (message) => {
@@ -110,6 +142,7 @@ test('organizer invites and a member answers through the personal link', async (
   await page.goto(await newestLink('sign-in'))
   await page.getByRole('button', { name: 'Sign in' }).click()
   await expect(page.getByRole('heading', { level: 1, name: 'Gatherings' })).toBeVisible()
+  expect(await alertColourLeaks(page), 'alert colours on the gatherings').toEqual([])
   const accountMenu = page.getByRole('button', { name: 'Account of Ada Lovelace' })
   await expect(accountMenu).toHaveText('Ada Lovelace')
   expect(await reflowsAt200Percent(page), 'header at 200 %').toBe(true)
@@ -127,6 +160,12 @@ test('organizer invites and a member answers through the personal link', async (
   await expect(page.getByRole('menu')).toBeHidden()
   await page.emulateMedia({ reducedMotion: 'no-preference' })
 
+  await page.goto('/members/new')
+  await page.getByRole('button', { name: 'Save', exact: true }).click()
+  await expect(page.getByLabel('First name')).toHaveAttribute('aria-invalid', 'true')
+  expect(await alertColourLeaks(page), 'alert colours on the form with errors').toEqual([])
+  await page.goto('/gatherings')
+
   await page.getByRole('link', { name: 'Create gathering' }).click()
   await page.getByLabel('Title').fill('Rehearsal weekend')
   await page.getByLabel('Location').fill('Drübeck Abbey')
@@ -140,6 +179,11 @@ test('organizer invites and a member answers through the personal link', async (
   const member = await context.newPage()
   await member.goto(await newestLink('invitation'))
   await expect(member.getByRole('heading', { level: 1, name: 'Rehearsal weekend' })).toBeVisible()
+  const place = await member.getByText('Drübeck Abbey').evaluate((element) => {
+    const style = getComputedStyle(element)
+    return { style: style.fontStyle, family: style.fontFamily }
+  })
+  expect(place).toEqual({ style: 'italic', family: expect.stringContaining('Literata') })
   await member.getByRole('button', { name: /Day of arrival/ }).click()
   await member.locator('[role="grid"][aria-label="Day of arrival"] button:not([disabled])').first().click()
   await member.getByLabel('Time of arrival').fill('18:00')
@@ -152,6 +196,7 @@ test('organizer invites and a member answers through the personal link', async (
   expect(await sectionShape(member, 390), 'section at 390 px').toBe('edge to edge')
   expect(await sectionShape(member, 600), 'section at 600 px').toBe('card')
   expect(await sectionShape(member, 1280), 'section at 1280 px').toBe('card')
+  expect(await alertColourLeaks(member), 'alert colours on the response page').toEqual([])
 
   for (const colorScheme of ['light', 'dark'] as const) {
     await member.emulateMedia({ colorScheme })
@@ -163,6 +208,7 @@ test('organizer invites and a member answers through the personal link', async (
   await expect(page.getByRole('cell', { name: /Ada Lovelace/ })).toBeVisible()
   await expect(page.getByText('offers 2')).toBeVisible()
   await expect(page.getByText('3 free seats')).toBeVisible()
+  expect(await alertColourLeaks(page), 'alert colours on the overview').toEqual([])
   for (const colorScheme of ['light', 'dark'] as const) {
     await page.emulateMedia({ colorScheme })
     expect(await violations(page), `overview in ${colorScheme} mode`).toEqual([])

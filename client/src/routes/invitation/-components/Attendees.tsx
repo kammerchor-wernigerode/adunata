@@ -1,14 +1,14 @@
 import { useState } from 'react'
 import { Section } from '@/components/Section'
 import type { Attendees as AttendeeList } from '@/api/generated/model'
+import { StatusSign } from '@/components/StatusSign'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { useTranslate } from '@/l10n/translate'
-import { cn } from '@/lib/utils'
 
 const shownAtFirst = 12
 
-/** Names of everyone who comes as chips. A tentative attendee has a dashed outline and a hidden word for screen readers. */
+/** Names of everyone who comes as tags. A tentative attendee has the sign for tentative before the name and a hidden word for screen readers. */
 export function Attendees({ attendees }: { attendees: AttendeeList }) {
   const translate = useTranslate()
   const [all, setAll] = useState(false)
@@ -25,13 +25,8 @@ export function Attendees({ attendees }: { attendees: AttendeeList }) {
       <ul className="flex flex-wrap gap-2">
         {shown.map((attendee) => (
           <li key={attendee.name}>
-            <Badge
-              variant={attendee.status === 'tentative' ? 'outline' : 'secondary'}
-              className={cn(
-                'px-3 font-medium',
-                attendee.status === 'tentative' ? 'border-dashed border-muted-foreground' : 'bg-muted',
-              )}
-            >
+            <Badge variant="secondary" className="px-3 font-medium">
+              {attendee.status === 'tentative' && <StatusSign status="tentative" className="-ml-1.5" />}
               {attendee.name}
               {attendee.status === 'tentative' && <span className="sr-only"> ({translate('response-status-tentative')})</span>}
             </Badge>
@@ -39,7 +34,7 @@ export function Attendees({ attendees }: { attendees: AttendeeList }) {
         ))}
         {hidden > 0 && (
           <li>
-            <Button variant="secondary" size="sm" onClick={() => setAll(true)} className="h-auto rounded-full bg-muted px-3 py-0.5 underline underline-offset-4">
+            <Button variant="secondary" size="sm" onClick={() => setAll(true)} className="rounded-full">
               {translate('attendees-more', { count: hidden })}
             </Button>
           </li>

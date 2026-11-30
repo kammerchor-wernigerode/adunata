@@ -65,7 +65,7 @@ function ResponsePage() {
     <>
       <PageTitle title={gathering.title} />
       <div className="-mt-3">
-        <p className="text-muted-foreground">{gathering.location}</p>
+        <p className="font-heading font-medium text-muted-foreground italic">{gathering.location}</p>
         {gathering.description && <p className="mt-2 whitespace-pre-line">{gathering.description}</p>}
         <DayStrip firstDay={gathering.firstDay} lastDay={gathering.lastDay} />
       </div>

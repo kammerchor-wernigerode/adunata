@@ -9,7 +9,7 @@ import { Button } from '@/components/ui/button'
 import { Field, FieldLabel } from '@/components/ui/field'
 import { Input } from '@/components/ui/input'
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table'
-import { ToggleGroup, ToggleGroupItem } from '@/components/ui/toggle-group'
+import { RadioGroup, RadioGroupChip } from '@/components/ui/radio-group'
 import { useCopyToClipboard } from '@/hooks/useCopyToClipboard'
 import { useTranslate } from '@/l10n/translate'
 import { dataOf } from '@/lib/dataOf'
@@ -54,18 +54,18 @@ function MemberListPage() {
           <FieldLabel htmlFor={`${id}-search`}>{translate('members-search')}</FieldLabel>
           <Input id={`${id}-search`} type="search" value={search} onChange={(event) => setSearch(event.target.value)} />
         </Field>
-        <ToggleGroup
-          type="single"
+        <RadioGroup
+          variant="chip"
           value={filter}
-          onValueChange={(value) => value && setFilter(value as Filter)}
+          onValueChange={(value) => setFilter(value as Filter)}
           aria-label={translate('members-filter')}
         >
           {(['all', 'active', 'inactive'] as const).map((option) => (
-            <ToggleGroupItem key={option} value={option}>
+            <RadioGroupChip key={option} value={option}>
               {translate(`members-filter-${option}`)}
-            </ToggleGroupItem>
+            </RadioGroupChip>
           ))}
-        </ToggleGroup>
+        </RadioGroup>
         <p role="status" className="text-sm text-muted-foreground">
           {list ? translate('members-count', { count: shown.length }) : ''}
         </p>

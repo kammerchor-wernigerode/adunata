@@ -139,6 +139,9 @@ describe('overview', () => {
     expect(names()).toEqual([expect.stringContaining('Sophie Graf')])
     await userEvent.click(screen.getByRole('radio', { name: 'All 5' }))
     expect(names()).toHaveLength(5)
+    const chosen = screen.getByRole('radio', { checked: true })
+    expect(chosen.querySelector('svg')?.getAttribute('aria-hidden')).toBe('true')
+    expect(screen.getByRole('radio', { name: 'All 5', checked: true })).toBe(chosen)
   })
 
   it('shows a member without a period as present throughout and marks a period outside the days', async () => {
