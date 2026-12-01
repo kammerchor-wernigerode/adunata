@@ -195,7 +195,7 @@ A list SHALL show its rows in columns when the list itself is wide enough for th
 - **THEN** the page scrolls only vertically
 
 ### Requirement: Day strip
-The day strip SHALL show the days of a gathering as one cell per day with the weekday and the day of the month. When the gathering lasts more than 7 days or a cell would be narrower than 2.5rem, the strip SHALL instead show three cells of equal width: the first day, the number of days and the last day. A screen reader SHALL read the strip as one image named with the full date or date range.
+The day strip SHALL show the days of a gathering as one cell per day with the weekday and the day of the month. When the gathering lasts more than 7 days, or lasts several days and a cell would be narrower than 2.5rem, the strip SHALL instead show three cells of equal width: the first day, the number of days and the last day. A screen reader SHALL read the strip as one image named with the full date or date range.
 
 #### Scenario: One day
 - **WHEN** a gathering lasts one day

@@ -88,7 +88,7 @@ A button SHALL say what happens when someone uses it. An action SHALL keep its n
 - **THEN** the confirmation starts with "Antwort gespeichert"
 
 ### Requirement: Words for a status
-A label that names a status of an invitation SHALL come from one of three series, each with its place. An answer that a member chooses, and a count of answers per gathering, SHALL read "Ja", "Vielleicht" and "Nein" in German. The status of one member and the heading of a group of members SHALL read "Zugesagt", "Vorläufig zugesagt", "Abgesagt" and "Offen". The tally and the filters of the overview SHALL read "Zusagen", "Vorläufig", "Absagen" and "Offen". No further series SHALL exist.
+A label that names a status of an invitation SHALL come from one of three series. In German, an answer that a member chooses and the counts in the list of gatherings SHALL read "Ja", "Vielleicht" and "Nein". The status of one member and the heading of a group of members SHALL read "Zugesagt", "Vorläufig zugesagt", "Abgesagt" and "Offen". The tally and the filters of the overview SHALL read "Zusagen", "Vorläufig", "Absagen" and "Offen". No further series SHALL exist. English keeps the places.
 
 #### Scenario: Tally of the overview
 - **WHEN** an organizer with a German interface opens the overview of a gathering with 5 accepted invitations
