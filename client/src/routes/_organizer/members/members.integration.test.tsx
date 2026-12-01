@@ -121,7 +121,7 @@ describe('member list', () => {
     await act(() => vi.advanceTimersByTimeAsync(1999))
     expect(button.getAttribute('aria-label')).toBe('Mail address copied')
     await act(() => vi.advanceTimersByTimeAsync(1))
-    expect(button.getAttribute('aria-label')).toBe('Copy mail address')
+    expect(button.getAttribute('aria-label')).toBe('Copy mail address of Ada Lovelace')
     expect(button.querySelector('.lucide-copy')).not.toBeNull()
     expect(copyStatus().textContent).toBe('')
   })
@@ -133,7 +133,7 @@ describe('member list', () => {
     signedIn([{ ...ada, ...name }])
     const user = userEvent.setup()
     renderApp('/members')
-    await user.click(await screen.findByRole('button', { name: 'Copy mail address' }))
+    await user.click(await screen.findByRole('button', { name: /^Copy mail address of / }))
     expect(await navigator.clipboard.readText()).toBe('ada@example.org')
   })
 
@@ -141,7 +141,7 @@ describe('member list', () => {
     signedIn()
     renderApp('/members')
     await screen.findByRole('link', { name: 'Brahms, Johannes' })
-    expect(copyButton('Brahms, Johannes').getAttribute('aria-label')).toBe('Copy mail address')
+    expect(copyButton('Brahms, Johannes').getAttribute('aria-label')).toBe('Copy mail address of Johannes Brahms')
   })
 
   it.each([
@@ -156,7 +156,7 @@ describe('member list', () => {
     await user.click(copyButton('Lovelace, Ada'))
     expect(copyStatus().textContent).toBe('Could not copy the mail address. Select and copy it by hand.')
     const button = copyButton('Lovelace, Ada')
-    expect(button.getAttribute('aria-label')).toBe('Copy mail address')
+    expect(button.getAttribute('aria-label')).toBe('Copy mail address of Ada Lovelace')
     expect(button.querySelector('.lucide-copy')).not.toBeNull()
     expect(countStatus().textContent).toBe('3 members')
     expect(await violations(container)).toEqual([])
@@ -175,7 +175,7 @@ describe('member list', () => {
     await user.click(copyButton('Schumann, Clara'))
     await act(async () => finishFirst?.())
     expect(copyStatus().textContent).toBe('Could not copy the mail address. Select and copy it by hand.')
-    expect(copyButton('Lovelace, Ada').getAttribute('aria-label')).toBe('Copy mail address')
+    expect(copyButton('Lovelace, Ada').getAttribute('aria-label')).toBe('Copy mail address of Ada Lovelace')
   })
 
   it('names a failed load of the list instead of showing an empty list', async () => {
@@ -190,7 +190,12 @@ describe('member list', () => {
     signedIn()
     renderApp('/members')
     const navigation = await screen.findByRole('navigation', { name: 'Main navigation' })
-    expect(within(navigation).getByRole('link', { name: 'Members' }).getAttribute('aria-current')).toBe('page')
+    const current = within(navigation).getByRole('link', { name: 'Members' })
+    expect(current.getAttribute('aria-current')).toBe('page')
+    expect(current.className.split(' ')).toEqual(
+      expect.arrayContaining(['aria-[current=page]:font-semibold', 'aria-[current=page]:decoration-primary', 'aria-[current=page]:decoration-2']),
+    )
+    expect(within(navigation).getByRole('link', { name: 'Gatherings' }).getAttribute('aria-current')).toBeNull()
     expect(within(navigation).queryAllByRole('button')).toEqual([])
     expect(within(navigation).getAllByRole('link').map((link) => link.textContent)).toEqual(['Gatherings', 'Members'])
     expect(screen.getByRole('button', { name: 'Account of Ada Lovelace' }).textContent).toBe('Ada Lovelace')

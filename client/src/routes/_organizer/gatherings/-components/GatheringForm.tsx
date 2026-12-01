@@ -11,12 +11,14 @@ import {
 } from '@/api/generated/api'
 import type { FieldError as ServerFieldError, Gathering, GatheringInput } from '@/api/generated/model'
 import { DatePicker } from '@/components/DatePicker'
+import { Section } from '@/components/Section'
 import { Alert } from '@/components/ui/alert'
 import { Button } from '@/components/ui/button'
 import { Field, FieldDescription, FieldError, FieldGroup, FieldLabel, FieldLegend, FieldSet } from '@/components/ui/field'
 import { Input } from '@/components/ui/input'
+import { RadioGroup } from '@/components/ui/radio-group'
+import { RadioGroupChoice } from '@/components/ui/radio-group-choice'
 import { Textarea } from '@/components/ui/textarea'
-import { ToggleGroup, ToggleGroupItem } from '@/components/ui/toggle-group'
 import { formatSpan } from '@/l10n/dates'
 import { useLocale, useTranslate, type Translate } from '@/l10n/translate'
 import { finished } from '@/lib/succeeded'
@@ -137,7 +139,7 @@ export function GatheringForm({ gathering }: { gathering?: Gathering }) {
     return (
       <p>
         {before}
-        <Link to="/gatherings/$gatheringId" params={{ gatheringId: String(stored.id) }} className="underline underline-offset-4">
+        <Link to="/gatherings/$gatheringId" params={{ gatheringId: String(stored.id) }}>
           {stored.title}
         </Link>
         {after}
@@ -215,22 +217,23 @@ export function GatheringForm({ gathering }: { gathering?: Gathering }) {
             inputMode="numeric"
             min={1}
             step={1}
-            className="h-9.5 w-20"
+            className="w-20"
             aria-label={translate('gathering-deadline-amount')}
             value={deadlineAmount}
             onChange={(event) => setDeadlineAmount(event.target.value)}
             aria-invalid={errors[name] ? true : undefined}
             aria-describedby={[`${id}-${name}-hint`, errors[name] ? `${id}-${name}-error` : ''].filter(Boolean).join(' ')}
           />
-          <ToggleGroup
-            type="single"
+          <RadioGroup
+            variant="choice"
+            className="w-auto min-w-48 flex-1"
             value={deadlineUnit}
-            onValueChange={(value) => value && setDeadlineUnit(value as DeadlineUnit)}
+            onValueChange={(value) => setDeadlineUnit(value as DeadlineUnit)}
             aria-label={translate('gathering-deadline-unit')}
           >
-            <ToggleGroupItem value="days">{translate('gathering-deadline-days')}</ToggleGroupItem>
-            <ToggleGroupItem value="weeks">{translate('gathering-deadline-weeks')}</ToggleGroupItem>
-          </ToggleGroup>
+            <RadioGroupChoice value="days" className="py-2">{translate('gathering-deadline-days')}</RadioGroupChoice>
+            <RadioGroupChoice value="weeks" className="py-2">{translate('gathering-deadline-weeks')}</RadioGroupChoice>
+          </RadioGroup>
           <span id={`${id}-${name}-day-label`} className="sr-only">
             {translate('gathering-deadline-last-day')}
           </span>
@@ -246,7 +249,7 @@ export function GatheringForm({ gathering }: { gathering?: Gathering }) {
               firstDay={today}
               lastDay={lastDay}
               disabled={!chosenFirstDay}
-              className="h-9.5 w-full justify-between border-input font-normal"
+              className="w-full justify-between border-input font-normal"
               gridLabel={translate('gathering-deadline-last-day')}
               navigationLabel={translate('gathering-deadline-last-day-months')}
               displayFormat={{ weekday: 'short', day: 'numeric', month: 'long', year: 'numeric' }}
@@ -259,38 +262,40 @@ export function GatheringForm({ gathering }: { gathering?: Gathering }) {
   }
 
   return (
-    <form noValidate onSubmit={submit(false)} className="max-w-xl">
-      <FieldGroup>
-        {field('title', translate('gathering-title'), <Input autoComplete="off" {...control('title')} />)}
-        {field('location', translate('gathering-location'), <Input autoComplete="off" {...control('location')} />)}
-        {field(
-          'description',
-          translate('gathering-description'),
-          <Textarea rows={4} {...control('description')} />,
-        )}
-        <div className="grid gap-4 sm:grid-cols-2">
-          {field('firstDay', translate('gathering-first-day'), day('firstDay'))}
-          {field('lastDay', translate('gathering-last-day'), day('lastDay'))}
-        </div>
-        {deadline()}
-        <div className="flex flex-wrap gap-3">
-          <Button type="submit" disabled={isSubmitting}>
-            {translate('gathering-save')}
-          </Button>
-          {!gathering && (
-            <Button type="button" variant="outline" disabled={isSubmitting} onClick={submit(true)}>
-              {translate('gathering-save-next')}
-            </Button>
+    <Section>
+      <form noValidate onSubmit={submit(false)}>
+        <FieldGroup>
+          <div role="status" className={saved ? undefined : 'sr-only'}>
+            {saved && <Alert variant="success">{savedLine(saved)}</Alert>}
+          </div>
+          {field('title', translate('gathering-title'), <Input autoComplete="off" {...control('title')} />)}
+          {field('location', translate('gathering-location'), <Input autoComplete="off" {...control('location')} />)}
+          {field(
+            'description',
+            translate('gathering-description'),
+            <Textarea rows={4} {...control('description')} />,
           )}
-          <Button type="button" variant="outline" onClick={() => navigate({ to: '/gatherings' })}>
-            {translate('member-cancel')}
-          </Button>
-        </div>
-        <div role="status" className={saved ? undefined : 'sr-only'}>
-          {saved && <Alert role={undefined}>{savedLine(saved)}</Alert>}
-        </div>
-        <p role="alert">{refusal}</p>
-      </FieldGroup>
-    </form>
+          <div className="grid gap-4 @field/field-group:grid-cols-2">
+            {field('firstDay', translate('gathering-first-day'), day('firstDay'))}
+            {field('lastDay', translate('gathering-last-day'), day('lastDay'))}
+          </div>
+          {deadline()}
+          <div className="flex flex-wrap gap-3">
+            <Button type="submit" disabled={isSubmitting}>
+              {translate('gathering-save')}
+            </Button>
+            {!gathering && (
+              <Button type="button" variant="outline" disabled={isSubmitting} onClick={submit(true)}>
+                {translate('gathering-save-next')}
+              </Button>
+            )}
+            <Button type="button" variant="outline" onClick={() => navigate({ to: '/gatherings' })}>
+              {translate('member-cancel')}
+            </Button>
+          </div>
+          <p role="alert">{refusal}</p>
+        </FieldGroup>
+      </form>
+    </Section>
   )
 }

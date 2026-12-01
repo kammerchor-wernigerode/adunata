@@ -1,27 +1,27 @@
+import { CheckIcon } from 'lucide-react'
 import { ToggleGroup as ToggleGroupPrimitive } from 'radix-ui'
 import type * as React from 'react'
+import { chipClassName } from '@/components/ui/radio-group-chip'
 import { cn } from '@/lib/utils'
 
+/** Chips that switch on and off on their own. Each reports whether it is pressed. */
 function ToggleGroup({ className, ...props }: React.ComponentProps<typeof ToggleGroupPrimitive.Root>) {
   return (
     <ToggleGroupPrimitive.Root
       data-slot="toggle-group"
-      className={cn('flex w-fit max-w-full flex-wrap overflow-hidden rounded-lg border border-input', className)}
+      className={cn('flex flex-wrap gap-1.5', className)}
       {...props}
     />
   )
 }
 
-function ToggleGroupItem({ className, ...props }: React.ComponentProps<typeof ToggleGroupPrimitive.Item>) {
+/** A chip with a check mark that a screen reader skips while it is pressed. */
+function ToggleGroupItem({ className, children, ...props }: React.ComponentProps<typeof ToggleGroupPrimitive.Item>) {
   return (
-    <ToggleGroupPrimitive.Item
-      data-slot="toggle-group-item"
-      className={cn(
-        'min-h-9 border-input bg-card px-3 text-sm text-foreground outline-none not-first:border-l hover:bg-muted focus-visible:ring-3 focus-visible:ring-ring focus-visible:ring-inset data-[state=on]:bg-foreground data-[state=on]:text-background',
-        className,
-      )}
-      {...props}
-    />
+    <ToggleGroupPrimitive.Item data-slot="toggle-group-item" className={cn(chipClassName, 'group/chip', className)} {...props}>
+      <CheckIcon aria-hidden="true" strokeWidth={3} className="hidden size-3.5 group-data-[state=on]/chip:block" />
+      {children}
+    </ToggleGroupPrimitive.Item>
   )
 }
 

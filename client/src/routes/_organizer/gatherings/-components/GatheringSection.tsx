@@ -13,8 +13,8 @@ export function GatheringSection({
 }) {
   const translate = useTranslate()
   return (
-    <section className="mb-8">
-      <h2 className="mb-3 font-heading text-lg font-semibold">{title}</h2>
+    <section className="flex flex-col gap-3">
+      <h2>{title}</h2>
       {gatherings.length === 0 ? <p className="text-muted-foreground">{translate('gatherings-none')}</p> : children}
     </section>
   )

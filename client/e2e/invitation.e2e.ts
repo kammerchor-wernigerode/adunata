@@ -82,6 +82,79 @@ async function reflowsAt200Percent(page: Page): Promise<boolean> {
   return fits
 }
 
+/** Whether the first section of the page runs from edge to edge of the screen, or is a card with four edges, at a width of the viewport. */
+async function sectionShape(page: Page, width: number): Promise<'edge to edge' | 'card' | 'neither'> {
+  await page.setViewportSize({ width, height: 844 })
+  const shape = await page.locator('[data-slot="section"]').first().evaluate((section) => {
+    const style = getComputedStyle(section)
+    const box = section.getBoundingClientRect()
+    const sides = [style.borderLeftWidth, style.borderRightWidth, style.borderTopWidth, style.borderBottomWidth]
+    if (box.left === 0 && box.right === document.documentElement.clientWidth && sides[0] === '0px' && sides[1] === '0px') return 'edge to edge'
+    if (box.left > 0 && sides.every((side) => side === '1px') && style.borderTopLeftRadius === '12px') return 'card'
+    return 'neither'
+  })
+  await page.setViewportSize({ width: 1280, height: 720 })
+  return shape
+}
+
+/** Elements that carry an alert colour where the rules forbid it. An alert colour may only colour the surface and the edge of an alert, a sign and the edge of an invalid field. */
+async function alertColourLeaks(page: Page): Promise<string[]> {
+  return page.evaluate(() => {
+    const resolve = (token: string) => {
+      const probe = document.createElement('div')
+      probe.style.color = `var(${token})`
+      document.body.append(probe)
+      const color = getComputedStyle(probe).color
+      probe.remove()
+      return color
+    }
+    const alertColours = new Set(['--destructive', '--destructive-soft', '--warning', '--warning-soft', '--success', '--success-soft'].map(resolve))
+    const leaks: string[] = []
+    for (const element of document.body.querySelectorAll('*')) {
+      const style = getComputedStyle(element)
+      const isAlert = element.matches('[data-slot="alert"]')
+      const isSign = element.closest('[data-slot="alert"] svg, [data-slot="field-error"] svg, [data-slot="sign"]') !== null
+      const isInvalid = element.matches('[aria-invalid="true"]')
+      const edges = ['Top', 'Right', 'Bottom', 'Left']
+        .filter((side) => style.getPropertyValue(`border-${side.toLowerCase()}-width`) !== '0px')
+        .map((side) => style.getPropertyValue(`border-${side.toLowerCase()}-color`))
+      const found = [
+        ...(isSign ? [] : [style.color]),
+        ...(isAlert ? [] : [style.backgroundColor]),
+        ...(isAlert || isInvalid ? [] : edges),
+      ].filter((color) => alertColours.has(color))
+      if (found.length > 0) leaks.push(`${element.tagName.toLowerCase()}.${String(element.getAttribute('class')).slice(0, 80)}`)
+    }
+    return leaks
+  })
+}
+
+/** Creates a gathering from one day to another, counted from today, and invites the one active member. Empties Mailpit first, so that the newest link is the new invitation. */
+async function createAndInvite(page: Page, title: string, firstDay: number, lastDay: number): Promise<void> {
+  await page.goto('/gatherings/new')
+  await page.getByLabel('Title').fill(title)
+  await page.getByLabel('Location').fill('Drübeck Abbey')
+  await pickDay(page, 'First day', isoDay(firstDay))
+  await pickDay(page, 'Last day', isoDay(lastDay))
+  await page.getByRole('button', { name: 'Save', exact: true }).click()
+  await expect(page.getByRole('heading', { level: 1, name: title })).toBeVisible()
+  await fetch(`${mailpit()}/api/v1/messages`, { method: 'DELETE' })
+  await page.getByRole('button', { name: 'Invite the one active member not invited yet' }).click()
+  await expect(page.getByText('One member invited.')).toBeVisible()
+}
+
+/** The boxes of the labels of the days that show, left to right, each with the next label in the same row. */
+async function labelGaps(page: Page): Promise<number[]> {
+  return page.evaluate(() =>
+    Array.from(document.querySelectorAll('[data-slot="day-labels"]'))
+      .filter((labels) => labels.getBoundingClientRect().width > 0)
+      .flatMap((labels) => {
+        const boxes = Array.from(labels.children).map((label) => label.getBoundingClientRect())
+        return boxes.slice(1).map((box, index) => box.left - boxes[index]!.right)
+      }),
+  )
+}
+
 test('organizer invites and a member answers through the personal link', async ({ page, context }) => {
   const policyViolations: string[] = []
   page.on('console', (message) => {
@@ -91,10 +164,11 @@ test('organizer invites and a member answers through the personal link', async (
   await page.goto('/sign-in')
   await page.getByLabel('Mail address').fill('organizer@example.org')
   await page.getByRole('button', { name: 'Send sign-in link' }).click()
-  await expect(page.getByRole('status')).toContainText('sign-in link is on its way')
+  await expect(page.getByRole('status')).toContainText('a sign-in link was sent')
   await page.goto(await newestLink('sign-in'))
   await page.getByRole('button', { name: 'Sign in' }).click()
   await expect(page.getByRole('heading', { level: 1, name: 'Gatherings' })).toBeVisible()
+  expect(await alertColourLeaks(page), 'alert colours on the gatherings').toEqual([])
   const accountMenu = page.getByRole('button', { name: 'Account of Ada Lovelace' })
   await expect(accountMenu).toHaveText('Ada Lovelace')
   expect(await reflowsAt200Percent(page), 'header at 200 %').toBe(true)
@@ -103,6 +177,20 @@ test('organizer invites and a member answers through the personal link', async (
   expect(await violations(page), 'open account menu').toEqual([])
   await page.keyboard.press('Escape')
   await expect(page.getByRole('menu')).toBeHidden()
+  await page.emulateMedia({ reducedMotion: 'reduce' })
+  await accountMenu.click()
+  await expect(page.getByRole('menu')).toBeVisible()
+  expect(await page.getByRole('menu').evaluate((menu) => getComputedStyle(menu).animationName)).toBe('none')
+  expect(await page.evaluate(() => document.getAnimations().length), 'animations with reduced motion').toBe(0)
+  await page.keyboard.press('Escape')
+  await expect(page.getByRole('menu')).toBeHidden()
+  await page.emulateMedia({ reducedMotion: 'no-preference' })
+
+  await page.goto('/members/new')
+  await page.getByRole('button', { name: 'Save', exact: true }).click()
+  await expect(page.getByLabel('First name')).toHaveAttribute('aria-invalid', 'true')
+  expect(await alertColourLeaks(page), 'alert colours on the form with errors').toEqual([])
+  await page.goto('/gatherings')
 
   await page.getByRole('link', { name: 'Create gathering' }).click()
   await page.getByLabel('Title').fill('Rehearsal weekend')
@@ -112,11 +200,16 @@ test('organizer invites and a member answers through the personal link', async (
   await page.getByRole('button', { name: 'Save', exact: true }).click()
   await expect(page.getByRole('heading', { level: 1, name: 'Rehearsal weekend' })).toBeVisible()
   await page.getByRole('button', { name: 'Invite the one active member not invited yet' }).click()
-  await expect(page.getByText('One invitation sent.')).toBeVisible()
+  await expect(page.getByText('One member invited.')).toBeVisible()
 
   const member = await context.newPage()
   await member.goto(await newestLink('invitation'))
   await expect(member.getByRole('heading', { level: 1, name: 'Rehearsal weekend' })).toBeVisible()
+  const place = await member.getByText('Drübeck Abbey').evaluate((element) => {
+    const style = getComputedStyle(element)
+    return { style: style.fontStyle, family: style.fontFamily }
+  })
+  expect(place).toEqual({ style: 'italic', family: expect.stringContaining('Literata') })
   await member.getByRole('button', { name: /Day of arrival/ }).click()
   await member.locator('[role="grid"][aria-label="Day of arrival"] button:not([disabled])').first().click()
   await member.getByLabel('Time of arrival').fill('18:00')
@@ -126,6 +219,10 @@ test('organizer invites and a member answers through the personal link', async (
   await member.getByLabel('How many seats are free, not counting you?').fill('3')
   await member.getByRole('button', { name: 'Save response' }).click()
   await expect(member.getByRole('status').filter({ hasText: 'Response saved' })).toContainText('18:00')
+  expect(await sectionShape(member, 390), 'section at 390 px').toBe('edge to edge')
+  expect(await sectionShape(member, 600), 'section at 600 px').toBe('card')
+  expect(await sectionShape(member, 1280), 'section at 1280 px').toBe('card')
+  expect(await alertColourLeaks(member), 'alert colours on the response page').toEqual([])
 
   for (const colorScheme of ['light', 'dark'] as const) {
     await member.emulateMedia({ colorScheme })
@@ -135,12 +232,58 @@ test('organizer invites and a member answers through the personal link', async (
 
   await page.reload()
   await expect(page.getByRole('cell', { name: /Ada Lovelace/ })).toBeVisible()
-  await expect(page.getByText('offers 2')).toBeVisible()
+  await expect(page.getByText('offers 2 beds')).toBeVisible()
   await expect(page.getByText('3 free seats')).toBeVisible()
+  expect(await alertColourLeaks(page), 'alert colours on the overview').toEqual([])
   for (const colorScheme of ['light', 'dark'] as const) {
     await page.emulateMedia({ colorScheme })
     expect(await violations(page), `overview in ${colorScheme} mode`).toEqual([])
     expect(await reflowsAt200Percent(page), `overview at 200 % in ${colorScheme} mode`).toBe(true)
   }
+
+  await createAndInvite(page, 'Summer camp', 40, 46)
+  const camp = await context.newPage()
+  await camp.goto(await newestLink('invitation'))
+  await expect(camp.getByRole('heading', { level: 1, name: 'Summer camp' })).toBeVisible()
+  await camp.evaluate(() => {
+    document.documentElement.style.fontSize = '200%'
+  })
+  await camp.evaluate(() => document.fonts.ready)
+  await camp.setViewportSize({ width: 320, height: 800 })
+  await expect(camp.locator('[role="img"][data-short] [data-slot="length"]')).toHaveText('7 days')
+  expect(await camp.evaluate(() => document.documentElement.scrollWidth <= document.documentElement.clientWidth), 'strip of 7 days at 320 px and 200 %').toBe(true)
+  await camp.close()
+
+  await createAndInvite(page, 'Concert tour', 50, 63)
+  const tour = await context.newPage()
+  await tour.goto(await newestLink('invitation'))
+  await tour.getByRole('radio', { name: 'Neither' }).check()
+  await tour.getByRole('radio', { name: 'No car' }).check()
+  await tour.getByRole('button', { name: 'Save response' }).click()
+  await expect(tour.getByRole('status').filter({ hasText: 'Response saved' })).toBeVisible()
+  await tour.close()
+  await page.reload()
+  await expect(page.getByRole('img', { name: 'whole gathering' })).toBeVisible()
+  const tableFits = () => page.locator('[data-slot="table-container"]').evaluate((table) => table.scrollWidth <= table.clientWidth)
+  expect(await tableFits(), 'overview of 14 days in the listing width').toBe(true)
+  for (const width of [720, 390]) {
+    await page.setViewportSize({ width, height: 800 })
+    expect(await tableFits(), `overview of 14 days at ${width} px`).toBe(true)
+  }
+  await page.evaluate(() => {
+    document.documentElement.style.fontSize = '200%'
+  })
+  await page.setViewportSize({ width: 391, height: 800 })
+  expect(await tableFits(), 'overview of 14 days at 390 px with 200 %').toBe(true)
+  await page.evaluate(() => {
+    document.documentElement.style.fontSize = ''
+  })
+  for (const width of [1280, 390]) {
+    await page.setViewportSize({ width, height: 800 })
+    await expect.poll(async () => (await labelGaps(page)).length, { message: `labels of 14 days at ${width} px` }).toBeGreaterThanOrEqual(2)
+    const gaps = await labelGaps(page)
+    for (const gap of gaps) expect(gap, `gap between labels at ${width} px`).toBeGreaterThan(0)
+  }
+  await page.setViewportSize({ width: 1280, height: 720 })
   expect(policyViolations).toEqual([])
 })

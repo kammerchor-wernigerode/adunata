@@ -1,6 +1,7 @@
 import type { QueryClient } from '@tanstack/react-query'
 import { createRouter, type RouterHistory } from '@tanstack/react-router'
 import { RouteError } from '@/components/RouteError'
+import type { PageWidth } from '@/hooks/usePageWidth'
 import { onExpiredSession } from '@/lib/expiredSession'
 import { routeTree } from './routeTree.gen'
 
@@ -18,5 +19,10 @@ declare module '@tanstack/react-router' {
   // oxlint-disable-next-line typescript/consistent-type-definitions -- module augmentation needs an interface
   interface Register {
     router: ReturnType<typeof createAppRouter>
+  }
+
+  // oxlint-disable-next-line typescript/consistent-type-definitions -- module augmentation needs an interface
+  interface StaticDataRouteOption {
+    width?: PageWidth
   }
 }

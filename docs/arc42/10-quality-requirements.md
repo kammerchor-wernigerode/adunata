@@ -33,7 +33,7 @@ The quality goals in [Introduction and goals](01-introduction-and-goals.md) name
 
 |Scenario|Context|Stimulus|Response|Verified by|
 |-|-|-|-|-|
-|Plural forms|A member reads the client or a mail in German or English.|A text states a count of 0, 1 or 2.|Each count uses the grammatically correct form of the language, such as "braucht eins" and "braucht 2"|`plural_forms_in_german` and `plural_forms_in_english` in [`server/src/localization.rs`](../../server/src/localization.rs) and [`client/src/l10n/bundle.test.ts`](../../client/src/l10n/bundle.test.ts)|
+|Plural forms|A member reads the client or a mail in German or English.|A text states a count of 0, 1 or 2.|Each count uses the grammatically correct form of the language, such as "braucht ein Bett" and "braucht 2 Betten"|`plural_forms_in_german` and `plural_forms_in_english` in [`server/src/localization.rs`](../../server/src/localization.rs) and [`client/src/l10n/bundle.integration.test.ts`](../../client/src/l10n/bundle.integration.test.ts)|
 
 ## Changeability
 

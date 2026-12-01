@@ -25,13 +25,31 @@ async function contrast(page: Page, foreground: string, background: string): Pro
   )
 }
 
-/** The opaque color among the shadows that draw a focus ring. Tailwind puts a transparent offset shadow first. */
-function ringColor(boxShadow: string): string {
-  const colors = boxShadow.match(/(rgba?|oklch|oklab|lab|color)\([^)]*\)/g) ?? []
-  const opaque = colors.filter((color) => !/[,/]\s*0\)$/.test(color))
-  if (opaque.length !== 1) throw new Error(`expected one opaque ring in ${boxShadow}`)
-  return opaque[0]!
+/** The computed color of a token, such as `--selected`, as the page resolves it in its current color scheme. */
+async function token(page: Page, name: string): Promise<string> {
+  return page.evaluate((property) => {
+    const probe = document.createElement('div')
+    probe.style.color = `var(${property})`
+    document.body.append(probe)
+    const color = getComputedStyle(probe).color
+    probe.remove()
+    return color
+  }, name)
 }
+
+const pairs: { foreground: string; background: string; minimum: number }[] = [
+  { foreground: '--foreground', background: '--selected', minimum: 4.5 },
+  { foreground: '--muted-foreground', background: '--selected', minimum: 4.5 },
+  { foreground: '--primary', background: '--selected', minimum: 3 },
+  { foreground: '--destructive', background: '--destructive-soft', minimum: 3 },
+  { foreground: '--warning', background: '--warning-soft', minimum: 3 },
+  { foreground: '--success', background: '--success-soft', minimum: 3 },
+  { foreground: '--destructive', background: '--card', minimum: 3 },
+  { foreground: '--warning', background: '--card', minimum: 3 },
+  { foreground: '--foreground', background: '--destructive-soft', minimum: 4.5 },
+  { foreground: '--foreground', background: '--warning-soft', minimum: 4.5 },
+  { foreground: '--foreground', background: '--success-soft', minimum: 4.5 },
+]
 
 for (const colorScheme of ['light', 'dark'] as const) {
   test(`controls stand out from the page in ${colorScheme} mode`, async ({ page }) => {
@@ -47,11 +65,23 @@ for (const colorScheme of ['light', 'dark'] as const) {
     await input.focus()
     await page.keyboard.press('Shift+Tab')
     await page.keyboard.press('Tab')
-    const focused = await input.evaluate((element) => ({
-      border: getComputedStyle(element).borderTopColor,
-      ring: getComputedStyle(element).boxShadow,
-    }))
+    const focused = await input.evaluate((element) => {
+      const style = getComputedStyle(element)
+      return { border: style.borderTopColor, outline: style.outlineColor, width: style.outlineWidth, offset: style.outlineOffset }
+    })
     expect(await contrast(page, focused.border, background)).toBeGreaterThanOrEqual(3)
-    expect(await contrast(page, ringColor(focused.ring), background)).toBeGreaterThanOrEqual(3)
+    expect(focused.outline).toBe(await token(page, '--foreground'))
+    expect(focused).toMatchObject({ width: '2px', offset: '2px' })
+    expect(await contrast(page, focused.outline, background)).toBeGreaterThanOrEqual(3)
+  })
+
+  test(`signs, chosen options and the selected surface reach their contrast in ${colorScheme} mode`, async ({ page }) => {
+    await page.emulateMedia({ colorScheme })
+    await page.goto('/')
+    await expect(page.locator('main input').first()).toBeVisible()
+    for (const { foreground, background, minimum } of pairs) {
+      const ratio = await contrast(page, await token(page, foreground), await token(page, background))
+      expect(ratio, `${foreground} on ${background}`).toBeGreaterThanOrEqual(minimum)
+    }
   })
 }

@@ -19,7 +19,7 @@ import { setupApiServer } from '@/testing/server'
 
 const server = setupApiServer()
 
-function renderLayout() {
+function renderLayout(pathname = '/') {
   server.use(http.get('*/api/session', () => new HttpResponse(null, { status: 401 })))
   const root = createRootRoute({ component: RootLayout })
   const first = createRoute({
@@ -32,8 +32,14 @@ function renderLayout() {
     path: '/members',
     component: () => <PageTitle title="Members" />,
   })
-  const history = createMemoryHistory({ initialEntries: ['/'] })
-  const router = createRouter({ routeTree: root.addChildren([first, second]), history })
+  const reading = createRoute({
+    getParentRoute: () => root,
+    path: '/invitation',
+    staticData: { width: 'reading' },
+    component: () => <PageTitle title="Rehearsal weekend" />,
+  })
+  const history = createMemoryHistory({ initialEntries: [pathname] })
+  const router = createRouter({ routeTree: root.addChildren([first, second, reading]), history })
   const rendered = render(
     <QueryClientProvider client={new QueryClient()}>
       <EnglishLocalization>
@@ -44,7 +50,26 @@ function renderLayout() {
   return { ...rendered, history }
 }
 
+/** The classes of the main area and of the inner row of the header, which carry the width of the page. */
+function widths() {
+  return [screen.getByRole('main').className, screen.getByRole('banner').firstElementChild?.className]
+}
+
 describe('root layout', () => {
+  it('gives the response page the reading width in header and content', async () => {
+    server.use(getLegalLinksMockHandler({}))
+    renderLayout('/invitation')
+    await screen.findByRole('heading', { level: 1, name: 'Rehearsal weekend' })
+    for (const className of widths()) expect(className).toContain('max-w-reading')
+  })
+
+  it('gives the list of members the listing width in header and content', async () => {
+    server.use(getLegalLinksMockHandler({}))
+    renderLayout('/members')
+    await screen.findByRole('heading', { level: 1, name: 'Members' })
+    for (const className of widths()) expect(className).toContain('max-w-listing')
+  })
+
   it('links privacy notice and imprint when both addresses are set', async () => {
     server.use(
       getLegalLinksMockHandler({

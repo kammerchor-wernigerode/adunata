@@ -53,7 +53,7 @@ account-own-entry = Mein Mitgliedseintrag
 sign-in-title = Anmelden
 sign-in-mail = Mailadresse
 sign-in-send = Anmeldelink senden
-sign-in-sent = Wenn diese Adresse einem Organisator gehört, ist ein Anmeldelink unterwegs. Er funktioniert einmal innerhalb einer Stunde.
+sign-in-sent = Wenn diese Adresse einem Organisator gehört, wurde ein Anmeldelink gesendet. Er funktioniert einmal innerhalb einer Stunde.
 sign-in-confirm-title = Anmeldung bestätigen
 sign-in-confirm-text = Drücke den Knopf, um dich auf diesem Gerät anzumelden.
 sign-in-confirm = Anmelden
@@ -112,8 +112,8 @@ invitations-invite-chosen = { $count ->
 invitations-everyone-invited = Alle aktiven Mitglieder sind eingeladen.
 invitations-sent = { $count ->
         [0] Niemand Neues einzuladen.
-        [one] Eine Einladung verschickt.
-       *[other] { $count } Einladungen verschickt.
+        [one] Ein Mitglied eingeladen.
+       *[other] { $count } Mitglieder eingeladen.
     }
 invitation-link-active = Link gültig
 invitation-link-revoked = Link widerrufen
@@ -122,13 +122,17 @@ invitation-mail-sent = Mail verschickt
 invitation-mail-failed = Mail gescheitert
 invitation-resend = Neu senden
 invitation-revoke = Link widerrufen
-invitation-resent = Neuer Link an { $name } verschickt.
-invitation-revoked = Der Link von { $name } funktioniert nicht mehr.
+invitation-resent = Neuen Link an { $name } gesendet.
+invitation-revoked = Link von { $name } widerrufen.
 gathering-cancel = Treffen absagen
 gathering-cancel-confirm = { $title } absagen und alle Eingeladenen per Mail informieren?
 gathering-cancel-yes = Treffen absagen
 
-response-days = Tage des Treffens
+day-strip-length = { $count ->
+        [one] ein Tag
+       *[other] { $count } Tage
+    }
+day-of-month = { $day }.
 invitation-invalid-title = Link ungültig
 invitation-invalid = Dieser Link ist nicht gültig. Vielleicht wurde er durch einen neueren ersetzt. Bitte deine Organisatoren um einen neuen Link.
 invitation-state-begun = Das Treffen hat begonnen. Deine Rückmeldung lässt sich hier nicht mehr ändern.
@@ -147,12 +151,12 @@ overview-cars = Autos
 overview-free-seats-total = Freie Plätze
 overview-bed-even = so viele wie gesucht
 overview-bed-surplus = { $count ->
-        [one] eins mehr als gesucht
-       *[other] { $count } mehr als gesucht
+        [one] ein Bett mehr als gesucht
+       *[other] { $count } Betten mehr als gesucht
     }
 overview-bed-shortage = { $count ->
-        [one] eins weniger als gesucht
-       *[other] { $count } weniger als gesucht
+        [one] ein Bett weniger als gesucht
+       *[other] { $count } Betten weniger als gesucht
     }
 overview-filter = Nach Status filtern
 overview-filter-all = Alle { $count }
@@ -184,12 +188,12 @@ overview-column-car = Auto
 overview-column-comment = Kommentar
 overview-column-actions = Aktionen
 overview-beds-need = { $count ->
-        [one] braucht eins
-       *[other] braucht { $count }
+        [one] braucht ein Bett
+       *[other] braucht { $count } Betten
     }
 overview-beds-offer = { $count ->
-        [one] bietet eins
-       *[other] bietet { $count }
+        [one] bietet ein Bett
+       *[other] bietet { $count } Betten
     }
 overview-car-none = kein Auto
 overview-free-seats = { $count ->
@@ -284,7 +288,7 @@ members-filter-all = Alle
 members-filter-active = Aktive
 members-filter-inactive = Inaktive
 members-empty = Kein Mitglied passt.
-members-copy-mail = Mailadresse kopieren
+members-copy-mail = Mailadresse von { $name } kopieren
 members-mail-copied = Mailadresse kopiert
 members-copy-failed = Die Mailadresse ließ sich nicht kopieren. Markiere und kopiere sie von Hand.
 members-count = { $count ->

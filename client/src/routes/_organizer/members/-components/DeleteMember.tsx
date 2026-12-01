@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react'
 import { deleteMember } from '@/api/generated/api'
 import type { Member } from '@/api/generated/model'
+import { Section } from '@/components/Section'
 import { Button } from '@/components/ui/button'
 import { useSubmission } from '@/hooks/useSubmission'
 import { useTranslate } from '@/l10n/translate'
@@ -39,14 +40,14 @@ export function DeleteMember({
   }
 
   return (
-    <section className="mt-10 border-t border-border pt-6">
+    <Section>
       {asking ? (
         <div className="flex flex-col items-start gap-3">
           <p id="delete-member-question" tabIndex={-1}>
             {translate('member-delete-confirm', { name })}
           </p>
           <div className="flex flex-wrap gap-3">
-            <Button type="button" variant="destructive" disabled={pending} onClick={remove}>
+            <Button type="button" variant="outline" disabled={pending} onClick={remove}>
               {translate('member-delete-yes')}
             </Button>
             <Button type="button" variant="outline" onClick={() => setAsking(false)}>
@@ -60,6 +61,6 @@ export function DeleteMember({
           {translate('member-delete')}
         </Button>
       )}
-    </section>
+    </Section>
   )
 }

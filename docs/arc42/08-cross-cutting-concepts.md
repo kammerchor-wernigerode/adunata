@@ -109,14 +109,17 @@ Other failures answer with a status and no field errors. A missing session ends 
 
 ## User interface
 
-The client builds on the components and libraries of [ADR 0008](../decisions/0008-client-libraries.md). These rules hold for every page. The specifications describe what each page shows.
+The client builds on the components and libraries of [ADR 0008](../decisions/0008-client-libraries.md). These rules hold for every page. The capability `user-interface` in the [specifications](../../openspec/specs/) holds the values, such as colors, sizes and spacing, and the specifications of the other capabilities describe what each page shows.
 
 |Rule|Reason|
 |-|-|
-|Components use only the semantic tokens of shadcn/ui and never a fixed color. The brand color enters through the primary token alone.|Branding per instance can later set one token.|
+|Components use only the semantic tokens of `client/src/index.css` and never a fixed color. The brand color enters through the primary token alone, and the selected surface derives from it.|Branding per instance can later set one token.|
 |The boundary of a control and the focus indicator reach a contrast of at least 3:1 against their background in both color schemes.|WCAG 2.2 asks for it.|
 |The client follows the color scheme of the operating system.|People keep the scheme they chose.|
-|Sizes are in `rem`.|The interface scales with the text size of the browser.|
+|Sizes are in `rem`. Mails state their sizes in `px`.|The interface scales with the text size of the browser. Mail clients handle `rem` unreliably.|
+|The colors for error, warning and success appear only on an alert, on a sign and on the edge of an invalid field.|A color that marks a problem keeps that meaning everywhere.|
+|Every page has one of two named widths, one for reading and filling in and one for lists.|Lines of text stay readable, and lists get room for their columns.|
+|Layout follows the width of its container and never the width of the screen.|Enlarged text and narrow containers get the layout that fits them.|
 |The binary serves the fonts with their licenses.|The Content Security Policy allows no other origin, see [security headers](#security-headers).|
 |A state such as a chosen option or a status shows through shape or text and never through color alone.|People who do not see the color still read the state.|
 |Every route sets its page title through the main heading. Focus moves there after a route change.|A screen reader announces the new page.|
@@ -165,6 +168,8 @@ A failed delivery is logged with the outbox entry and the kind of failure, as [l
 A mail loses its recipient, subject, both bodies and its calendar file in the statement that marks it as sent or as failed for good, see [ADR 0013](../decisions/0013-mail-loses-its-content-once-its-delivery-ends.md). Personal links therefore stay in the database only while their mail waits. The outbox stores the bare address and references the member and, for an invitation mail, the invitation. Delivery adds the member's name to the address.
 
 Every value that organizers or members entered, such as titles, locations and names, passes through the function `escape_html` of the module `mail` before it goes into an HTML part.
+
+When a mail enters the outbox, the module `mail` puts its HTML part into one frame with the language of the recipient, so every mail shares one layout and both color schemes.
 
 ## Health
 

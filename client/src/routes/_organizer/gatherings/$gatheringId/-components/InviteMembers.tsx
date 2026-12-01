@@ -61,7 +61,7 @@ export function InviteMembers({
                     setChosen(checked === true ? [...chosen, member.id] : chosen.filter((other) => other !== member.id))
                   }
                 />
-                <FieldLabel htmlFor={`${id}-${member.id}`} className="font-normal">
+                <FieldLabel htmlFor={`${id}-${member.id}`} className="font-medium">
                   {member.lastName}, {member.firstName}
                 </FieldLabel>
               </Field>

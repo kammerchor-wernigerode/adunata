@@ -1,6 +1,7 @@
 import { useId, useState, type FormEvent } from 'react'
 import { requestSignIn } from '@/api/generated/api'
 import { PageTitle } from '@/components/PageTitle'
+import { Section } from '@/components/Section'
 import { Button } from '@/components/ui/button'
 import { useSubmission } from '@/hooks/useSubmission'
 import { Field, FieldGroup, FieldLabel } from '@/components/ui/field'
@@ -27,30 +28,32 @@ export function RequestSignIn() {
   return (
     <>
       <PageTitle title={translate('sign-in-title')} />
-      <form onSubmit={send} className="max-w-md">
-        <FieldGroup>
-          <Field>
-            <FieldLabel htmlFor={`${id}-mail`}>{translate('sign-in-mail')}</FieldLabel>
-            <Input
-              id={`${id}-mail`}
-              type="email"
-              autoComplete="email"
-              required
-              value={mail}
-              onChange={(event) => {
-                setMail(event.target.value)
-                setSent(false)
-                reset()
-              }}
-            />
-          </Field>
-          <Button type="submit" disabled={pending}>
-            {translate('sign-in-send')}
-          </Button>
-          <p role="status">{sent ? translate('sign-in-sent') : ''}</p>
-          <p role="alert">{failed ? translate('error-unexpected') : ''}</p>
-        </FieldGroup>
-      </form>
+      <Section>
+        <form onSubmit={send}>
+          <FieldGroup>
+            <Field>
+              <FieldLabel htmlFor={`${id}-mail`}>{translate('sign-in-mail')}</FieldLabel>
+              <Input
+                id={`${id}-mail`}
+                type="email"
+                autoComplete="email"
+                required
+                value={mail}
+                onChange={(event) => {
+                  setMail(event.target.value)
+                  setSent(false)
+                  reset()
+                }}
+              />
+            </Field>
+            <Button type="submit" disabled={pending}>
+              {translate('sign-in-send')}
+            </Button>
+            <p role="status">{sent ? translate('sign-in-sent') : ''}</p>
+            <p role="alert">{failed ? translate('error-unexpected') : ''}</p>
+          </FieldGroup>
+        </form>
+      </Section>
     </>
   )
 }

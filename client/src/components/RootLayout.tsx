@@ -4,13 +4,16 @@ import { AccountMenu } from '@/components/AccountMenu'
 import { LegalFooter } from '@/components/LegalFooter'
 import { OrganizerNavigation } from '@/components/OrganizerNavigation'
 import { useOrganizer } from '@/hooks/useOrganizer'
+import { pageWidths, usePageWidth } from '@/hooks/usePageWidth'
 import { LanguageSwitcher } from '@/l10n/LanguageSwitcher'
 import { useTranslate } from '@/l10n/translate'
+import { cn } from '@/lib/utils'
 
-/** Header, main area and footer around every page. Moves focus to the main heading after each route change. */
+/** Header, main area and footer around every page, all of the width the page states. The main area sits in the query container `page`, which spans the viewport, so that sections and lists follow the width of the screen without a screen breakpoint. Moves focus to the main heading after each route change. */
 export function RootLayout() {
   const translate = useTranslate()
   const organizer = useOrganizer()
+  const width = pageWidths[usePageWidth()]
   const main = useRef<HTMLElement>(null)
   const pathname = useRouterState({ select: (state) => state.resolvedLocation?.pathname })
   const shownPathname = useRef(pathname)
@@ -24,9 +27,9 @@ export function RootLayout() {
 
   return (
     <div className="flex min-h-screen flex-col">
-      <header className="bg-primary text-primary-foreground">
-        <div className="mx-auto flex max-w-5xl flex-wrap items-center justify-between gap-4 px-4 py-3">
-          <span className="font-heading text-lg font-semibold">{translate('product-name')}</span>
+      <header>
+        <div className={cn('mx-auto flex flex-wrap items-center justify-between gap-x-6 gap-y-2 px-4 py-3', width)}>
+          <span className="font-heading text-lg font-[650]">{translate('product-name')}</span>
           <div className="flex min-w-0 flex-wrap items-center gap-x-6 gap-y-2">
             {organizer && <OrganizerNavigation />}
             {organizer && <AccountMenu organizer={organizer} />}
@@ -34,9 +37,11 @@ export function RootLayout() {
           </div>
         </div>
       </header>
-      <main ref={main} className="mx-auto w-full max-w-5xl flex-1 px-4 py-5 sm:px-5">
-        <Outlet />
-      </main>
+      <div className="@container/page flex-1">
+        <main ref={main} className={cn('mx-auto flex flex-col gap-4 px-4 pt-2 pb-12', width)}>
+          <Outlet />
+        </main>
+      </div>
       <LegalFooter />
     </div>
   )

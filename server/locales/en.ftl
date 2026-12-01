@@ -53,7 +53,7 @@ account-own-entry = My member entry
 sign-in-title = Sign in
 sign-in-mail = Mail address
 sign-in-send = Send sign-in link
-sign-in-sent = If this address belongs to an organizer, a sign-in link is on its way. It works once within one hour.
+sign-in-sent = If this address belongs to an organizer, a sign-in link was sent. It works once within one hour.
 sign-in-confirm-title = Confirm sign-in
 sign-in-confirm-text = Press the button to sign in on this device.
 sign-in-confirm = Sign in
@@ -115,8 +115,8 @@ invitations-invite-chosen = { $count ->
 invitations-everyone-invited = Every active member is invited.
 invitations-sent = { $count ->
         [0] Nobody new to invite.
-        [one] One invitation sent.
-       *[other] { $count } invitations sent.
+        [one] One member invited.
+       *[other] { $count } members invited.
     }
 invitation-link-active = link works
 invitation-link-revoked = link revoked
@@ -125,13 +125,17 @@ invitation-mail-sent = mail sent
 invitation-mail-failed = mail failed
 invitation-resend = Resend
 invitation-revoke = Revoke link
-invitation-resent = New link sent to { $name }.
-invitation-revoked = The link of { $name } no longer works.
+invitation-resent = New link resent to { $name }.
+invitation-revoked = Link of { $name } revoked.
 gathering-cancel = Cancel gathering
 gathering-cancel-confirm = Cancel { $title } and inform every invited member by mail?
 gathering-cancel-yes = Cancel gathering
 
-response-days = Days of the gathering
+day-strip-length = { $count ->
+        [one] one day
+       *[other] { $count } days
+    }
+day-of-month = { $day }
 invitation-invalid-title = Link not valid
 invitation-invalid = This link is not valid. It may have been replaced by a newer one. Ask your organizers for a new link.
 invitation-state-begun = The gathering has begun. Your response can no longer change here.
@@ -150,12 +154,12 @@ overview-cars = Cars
 overview-free-seats-total = Free seats
 overview-bed-even = as many as needed
 overview-bed-surplus = { $count ->
-        [one] one more than needed
-       *[other] { $count } more than needed
+        [one] one bed more than needed
+       *[other] { $count } beds more than needed
     }
 overview-bed-shortage = { $count ->
-        [one] one fewer than needed
-       *[other] { $count } fewer than needed
+        [one] one bed fewer than needed
+       *[other] { $count } beds fewer than needed
     }
 overview-filter = Filter by status
 overview-filter-all = All { $count }
@@ -187,12 +191,12 @@ overview-column-car = Car
 overview-column-comment = Comment
 overview-column-actions = Actions
 overview-beds-need = { $count ->
-        [one] needs one
-       *[other] needs { $count }
+        [one] needs one bed
+       *[other] needs { $count } beds
     }
 overview-beds-offer = { $count ->
-        [one] offers one
-       *[other] offers { $count }
+        [one] offers one bed
+       *[other] offers { $count } beds
     }
 overview-car-none = no car
 overview-free-seats = { $count ->
@@ -287,7 +291,7 @@ members-filter-all = All
 members-filter-active = Active
 members-filter-inactive = Inactive
 members-empty = No member matches.
-members-copy-mail = Copy mail address
+members-copy-mail = Copy mail address of { $name }
 members-mail-copied = Mail address copied
 members-copy-failed = Could not copy the mail address. Select and copy it by hand.
 members-count = { $count ->

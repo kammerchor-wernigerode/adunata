@@ -16,7 +16,7 @@ const texts: Record<ResponseStatus, string> = {
 
 describe('status badge', () => {
   for (const [status, text] of Object.entries(texts) as [ResponseStatus, string][]) {
-    it(`names ${status} by its text alone`, async () => {
+    it(`names ${status} by its word alone next to a hidden round sign`, async () => {
       const { container } = render(
         <EnglishLocalization>
           <ul>
@@ -29,7 +29,9 @@ describe('status badge', () => {
       const badge = container.querySelector('li > span')!
       const results = await axe.run(container)
       expect(results.violations.map((violation) => violation.id)).toEqual([])
-      expect(badge.querySelector('svg')?.getAttribute('aria-hidden')).toBe('true')
+      const sign = badge.firstElementChild!
+      expect(sign.getAttribute('aria-hidden')).toBe('true')
+      expect(sign.className).toContain('rounded-full')
       expect(badge.textContent).toBe(text)
       axe.setup(container)
       expect(axe.commons.text.accessibleText(badge as HTMLElement)).toBe(text)

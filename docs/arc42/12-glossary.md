@@ -32,3 +32,7 @@
 |Mail confinement|The state in which Adunata sends every mail to one redirect address instead of its recipient. Two settings turn it on, and only `adunata serve --dev` accepts them.|
 |Feature module|A module of the server that owns one part of the domain with its routes, its rules and its tables.|
 |Technical module|A module of the server that solves one problem for several feature modules.|
+|Day strip|The row of cells that shows the days of a gathering, one cell per day or, for a long gathering, its first day, its number of days and its last day.|
+|Presence bar|The line divided into the days of a gathering on which a member's period of presence shows, filled when firm and hatched when tentative.|
+|Reading width|The width of pages that people read or fill in, such as the response page and the forms.|
+|Listing width|The width of pages with a list, such as the overview of a gathering and the list of members.|
