@@ -202,7 +202,7 @@ The day strip SHALL show the days of a gathering as one cell per day with the we
 - **THEN** the strip shows one cell
 
 #### Scenario: Seven days
-- **WHEN** a gathering lasts 7 days and the strip is 358 px wide
+- **WHEN** a gathering lasts 7 days, the strip is 358 px wide and the text has its default size of 16 px
 - **THEN** the strip shows seven cells
 
 #### Scenario: Eight days and more
