@@ -2,6 +2,26 @@ date-span-same-year = { $startDay }. { $startMonth } – { $endDay }. { $endMont
 date-span-across-years = { $startDay }. { $startMonth } { $startYear } – { $endDay }. { $endMonth } { $endYear }
 date-single-day = { $day }. { $month } { $year }
 date-span-same-month = { $startDay }.–{ $endDay }. { $month } { $year }
+full-date-single-day = { $weekday }, { $day }. { $month } { $year }
+full-date-same-month = { $startWeekday }, { $startDay }. bis { $endWeekday }, { $endDay }. { $month } { $year }
+full-date-same-year = { $startWeekday }, { $startDay }. { $startMonth } bis { $endWeekday }, { $endDay }. { $endMonth } { $year }
+full-date-across-years = { $startWeekday }, { $startDay }. { $startMonth } { $startYear } bis { $endWeekday }, { $endDay }. { $endMonth } { $endYear }
+mail-place = { $location }, { $month } { $year }
+
+weekday-1 = Montag
+weekday-2 = Dienstag
+weekday-3 = Mittwoch
+weekday-4 = Donnerstag
+weekday-5 = Freitag
+weekday-6 = Samstag
+weekday-7 = Sonntag
+weekday-short-1 = Mo
+weekday-short-2 = Di
+weekday-short-3 = Mi
+weekday-short-4 = Do
+weekday-short-5 = Fr
+weekday-short-6 = Sa
+weekday-short-7 = So
 
 month-1 = Januar
 month-2 = Februar
@@ -27,21 +47,26 @@ status-declined = Abgesagt
 
 invitation-mail-subject = Einladung: { $title }, { $span }
 invitation-mail-greeting = Hallo { $firstName },
-invitation-mail-details = du bist zu { $title } in { $location } eingeladen, { $span }.
-invitation-mail-answer = Sag uns über deinen persönlichen Link, ob und wann du kommst. Bitte leite ihn nicht weiter, denn er funktioniert ohne Passwort.
-invitation-mail-calendar = Die angehängte Datei trägt das Treffen in deinen Kalender ein. Das Speichern beantwortet die Einladung nicht.
-invitation-mail-deadline = Bitte antworte bis zum { $day }.
-invitation-mail-deadline-passed = Die Frist für Antworten ist am { $day } abgelaufen. Absagen kannst du über deinen persönlichen Link weiterhin.
+invitation-mail-ask = sag uns, ob und wann du kommst.
+invitation-mail-deadline = Bitte antworte bis einschließlich { $day }.
+invitation-mail-deadline-passed = die Frist für Antworten ist am { $day } abgelaufen. Absagen kannst du über deinen persönlichen Link weiterhin.
+invitation-mail-button = Jetzt antworten
+invitation-mail-personal = Dieser Link ist persönlich. Bitte leite diese Mail nicht weiter, denn er funktioniert ohne Passwort.
+invitation-mail-calendar = Die angehängte Datei trägt das Treffen in deinen Kalender ein. Damit hast du noch nicht geantwortet.
 
 reminder-mail-subject = Erinnerung: { $title }, { $span }
-reminder-mail-details = von dir ist noch keine Antwort zu { $title } in { $location }, { $span }, eingegangen.
+reminder-mail-pending = von dir ist noch keine Antwort eingegangen.
+reminder-mail-pending-deadline = bitte antworte bis einschließlich { $day }. Von dir ist noch keine Antwort eingegangen.
+reminder-mail-reply-button = Antworte über den Knopf. Eine Antwort auf diese Mail kommt bei Adunata nicht an.
+reminder-mail-reply-link = Antworte über den Link. Eine Antwort auf diese Mail kommt bei Adunata nicht an.
 
 cancellation-mail-subject = Abgesagt: { $title }, { $span }
-cancellation-mail-body = { $title } in { $location }, { $span }, findet nicht statt.
+cancellation-mail-body = { $title } in { $location }, { $span }, findet nicht statt. Du musst nichts weiter tun.
 cancellation-mail-calendar = Die angehängte Datei markiert den Eintrag in deinem Kalender als abgesagt.
 
 sign-in-mail-subject = Dein Anmeldelink für Adunata
-sign-in-mail-body = Hallo { $firstName }, öffne diesen Link innerhalb einer Stunde, um dich bei Adunata anzumelden. Er funktioniert einmal.
+sign-in-mail-body = öffne diesen Link innerhalb einer Stunde, um dich bei Adunata anzumelden. Er funktioniert einmal. Öffne ihn auf dem Gerät, auf dem du arbeiten willst.
+sign-in-mail-button = Bei Adunata anmelden
 sign-in-mail-ignore = Wenn du keine Anmeldung angefordert hast, ignoriere diese Mail.
 
 nav-label = Hauptnavigation

@@ -228,6 +228,7 @@ fn cancellation_mail(
         "span",
         localizer.date_span(language, gathering.first_day, gathering.last_day),
     );
+    let heading = localizer.message(language, "invitation-cancelled-tab", &args);
     let greeting = localizer.message(language, "invitation-mail-greeting", &args);
     let body = localizer.message(language, "cancellation-mail-body", &args);
     let attached = localizer.message(language, "cancellation-mail-calendar", &args);
@@ -236,16 +237,128 @@ fn cancellation_mail(
         member_id: Some(member.id),
         invitation_id: Some(invitation_id),
         subject: localizer.message(language, "cancellation-mail-subject", &args),
-        text: format!("{greeting}\n\n{body}\n\n{attached}\n"),
+        text: format!(
+            "{}{greeting}\n\n{body}\n\n{attached}\n",
+            text_head(gathering, &heading, language)
+        ),
         html: format!(
-            "<p>{}</p><p>{}</p><p>{}</p>",
+            "{}<p style=\"margin: 20px 0 12px;\">{}</p><p style=\"margin: 0 0 12px;\">{}</p>{}",
+            html_head(gathering, &heading, language, Strip::Cancelled),
             mail::escape_html(&greeting),
             mail::escape_html(&body),
-            mail::escape_html(&attached)
+            mail::muted(&attached, "0")
         ),
         language: member.language.clone(),
         calendar: Some(calendar.to_owned()),
     }
+}
+
+/// Whether the day strip of a mail shows a gathering that takes place or one that is cancelled.
+#[derive(Clone, Copy, PartialEq)]
+enum Strip {
+    Planned,
+    Cancelled,
+}
+
+/// The head of the plain text part of a mail about a gathering: place, heading and full date, one per line.
+fn text_head(gathering: &Gathering, heading: &str, language: &str) -> String {
+    let localizer = localization::localizer();
+    format!(
+        "{}\n{heading}\n{}\n\n",
+        localizer.place(language, &gathering.location, gathering.first_day),
+        localizer.full_date(language, gathering.first_day, gathering.last_day)
+    )
+}
+
+/// The head of the HTML part of a mail about a gathering: place in italics, heading, day strip and full date.
+fn html_head(gathering: &Gathering, heading: &str, language: &str, strip: Strip) -> String {
+    let localizer = localization::localizer();
+    let place = localizer.place(language, &gathering.location, gathering.first_day);
+    let full_date = localizer.full_date(language, gathering.first_day, gathering.last_day);
+    format!(
+        "<p class=\"muted\" style=\"margin: 0 0 4px; color: {}; font-family: Georgia, serif; font-style: italic;\">{}</p>{}{}{}",
+        mail::MUTED.0,
+        mail::escape_html(&place),
+        mail::heading(heading),
+        day_strip(gathering, language, strip),
+        mail::muted(&full_date, "6px 0 0")
+    )
+}
+
+/// The days of a gathering as a table of cells of equal width: one per day up to 7 days, else first day, number of days and last day. Screen readers skip it, because the full date follows as text.
+fn day_strip(gathering: &Gathering, language: &str, strip: Strip) -> String {
+    let localizer = localization::localizer();
+    let (first, last) = (gathering.first_day, gathering.last_day);
+    let days = (last - first).whole_days() + 1;
+    let cells: Vec<String> = if days > 7 {
+        let mut args = FluentArgs::new();
+        args.set("count", days);
+        let length = localizer.message(language, "day-strip-length", &args);
+        vec![
+            day_cell(first, language, strip),
+            format!(
+                "<span class=\"muted\" style=\"color: {};\">{}</span>",
+                mail::MUTED.0,
+                mail::escape_html(&length)
+            ),
+            day_cell(last, language, strip),
+        ]
+    } else {
+        std::iter::successors(Some(first), |day| day.next_day())
+            .take_while(|day| *day <= last)
+            .map(|day| day_cell(day, language, strip))
+            .collect()
+    };
+    let width = 100 / cells.len();
+    let separator = mail::SEPARATOR.0;
+    let mut row = String::new();
+    for (index, cell) in cells.iter().enumerate() {
+        let border = if index == 0 {
+            String::new()
+        } else {
+            format!(" border-left: 1px solid {separator};")
+        };
+        write!(
+            row,
+            "<td width=\"{width}%\" style=\"padding: 8px 4px;{border}\">{cell}</td>"
+        )
+        .expect("writing to a string cannot fail");
+    }
+    let (class, edge, color) = match strip {
+        Strip::Planned => ("strip", "solid", String::new()),
+        Strip::Cancelled => (
+            "strip muted",
+            "dashed",
+            format!(" color: {};", mail::MUTED.0),
+        ),
+    };
+    format!(
+        "<table role=\"presentation\" aria-hidden=\"true\" class=\"{class}\" width=\"100%\" cellpadding=\"0\" cellspacing=\"0\" border=\"0\" style=\"margin-top: 16px; border: 1px {edge} {}; border-radius: 8px; table-layout: fixed; text-align: center;{color}\"><tr>{row}</tr></table>",
+        mail::STRIP_EDGE.0
+    )
+}
+
+/// One day in the strip: the short weekday above the day of the month, each struck through on its own when the gathering is cancelled.
+fn day_cell(day: time::Date, language: &str, strip: Strip) -> String {
+    let localizer = localization::localizer();
+    let mut args = FluentArgs::new();
+    args.set("day", day.day());
+    let number = localizer.message(language, "day-of-month", &args);
+    let weekday = mail::escape_html(&localizer.short_weekday(language, day));
+    let strike = if strip == Strip::Cancelled {
+        " text-decoration: line-through;"
+    } else {
+        ""
+    };
+    let weekday = if strike.is_empty() {
+        weekday
+    } else {
+        format!("<span style=\"text-decoration: line-through;\">{weekday}</span>")
+    };
+    format!(
+        "{weekday}<br><span style=\"font-family: Georgia, serif; font-weight: 700; font-size: 24px; line-height: 1.1; white-space: nowrap;{strike}\">{}</span>",
+        mail::escape_html(&number)
+    )
 }
 
 #[utoipa::path(
@@ -339,7 +452,7 @@ async fn resend_invitation(state: &AppState, id: i64) -> Result<Outcome<()>, sql
         &member,
         &gathering,
         &calendar,
-        &INVITATION,
+        MailKind::Invitation,
     )
     .await?;
     transaction.commit().await?;
@@ -354,7 +467,7 @@ async fn rotate_and_enqueue(
     member: &Member,
     gathering: &Gathering,
     calendar: &str,
-    texts: &MailTexts,
+    kind: MailKind,
 ) -> Result<(), sqlx::Error> {
     let secret = secret::generate();
     sqlx::query("UPDATE invitations SET secret_hash = $2 WHERE id = $1")
@@ -372,7 +485,7 @@ async fn rotate_and_enqueue(
             &state.legal_links,
             invitation_id,
             calendar,
-            texts,
+            kind,
         ),
     )
     .await
@@ -431,7 +544,7 @@ async fn remind_pending(
                 &member,
                 &gathering,
                 &calendar,
-                &REMINDER,
+                MailKind::Reminder,
             )
             .await?;
             count += 1;
@@ -552,7 +665,7 @@ async fn invite_members(
             &state.legal_links,
             invitation_id,
             &calendar,
-            &INVITATION,
+            MailKind::Invitation,
         );
         mail::enqueue(&mut transaction, &mail).await?;
         count += 1;
@@ -566,21 +679,12 @@ fn personal_link(public_url: &PublicUrl, secret: &str) -> String {
     public_url.link(&format!("/invitation#{secret}"))
 }
 
-/// The message ids of the lines that tell an invitation from a reminder.
-struct MailTexts {
-    subject: &'static str,
-    details: &'static str,
+/// Whether a mail with a personal link invites a member or reminds one who has not answered.
+#[derive(Clone, Copy, PartialEq)]
+enum MailKind {
+    Invitation,
+    Reminder,
 }
-
-const INVITATION: MailTexts = MailTexts {
-    subject: "invitation-mail-subject",
-    details: "invitation-mail-details",
-};
-
-const REMINDER: MailTexts = MailTexts {
-    subject: "reminder-mail-subject",
-    details: "reminder-mail-details",
-};
 
 fn invitation_mail(
     member: &Member,
@@ -589,51 +693,74 @@ fn invitation_mail(
     legal_links: &LegalLinks,
     invitation_id: i64,
     calendar: &str,
-    texts: &MailTexts,
+    kind: MailKind,
 ) -> Mail {
     let localizer = localization::localizer();
     let language = member.language.as_str();
     let mut args = FluentArgs::new();
     args.set("firstName", member.first_name.clone());
     args.set("title", gathering.title.clone());
-    args.set("location", gathering.location.clone());
     args.set(
         "span",
         localizer.date_span(language, gathering.first_day, gathering.last_day),
     );
-    let subject = localizer.message(language, texts.subject, &args);
+    let subject_id = match kind {
+        MailKind::Invitation => "invitation-mail-subject",
+        MailKind::Reminder => "reminder-mail-subject",
+    };
+    let subject = localizer.message(language, subject_id, &args);
     let greeting = localizer.message(language, "invitation-mail-greeting", &args);
-    let details = localizer.message(language, texts.details, &args);
-    let answer = localizer.message(language, "invitation-mail-answer", &args);
+    let request = request(gathering, language, kind);
+    let button = localizer.message(language, "invitation-mail-button", &args);
+    let personal = localizer.message(language, "invitation-mail-personal", &args);
     let attached = localizer.message(language, "invitation-mail-calendar", &args);
-    let mut text = format!("{greeting}\n\n{details}\n\n");
-    let mut html = format!(
-        "<p>{}</p><p>{}</p>",
-        mail::escape_html(&greeting),
-        mail::escape_html(&details)
+    let mut text = format!(
+        "{}{greeting}\n\n{request}\n\n",
+        text_head(gathering, &gathering.title, language)
     );
-    if let Some(deadline) = deadline_line(gathering, language) {
-        write!(text, "{deadline}\n\n").expect("writing to a string cannot fail");
-        write!(html, "<p>{}</p>", mail::escape_html(&deadline))
-            .expect("writing to a string cannot fail");
+    let mut html = format!(
+        "{}<p style=\"margin: 20px 0 12px;\">{}</p>",
+        html_head(gathering, &gathering.title, language, Strip::Planned),
+        mail::escape_html(&greeting)
+    );
+    if kind == MailKind::Reminder {
+        let by_button = localizer.message(language, "reminder-mail-reply-button", &args);
+        let by_link = localizer.message(language, "reminder-mail-reply-link", &args);
+        write!(text, "{by_link}\n\n").expect("writing to a string cannot fail");
+        write!(
+            html,
+            "<p style=\"margin: 0 0 12px;\">{}</p><p style=\"margin: 0 0 20px;\">{}</p>",
+            mail::escape_html(&request),
+            mail::escape_html(&by_button)
+        )
+        .expect("writing to a string cannot fail");
+    } else {
+        write!(
+            html,
+            "<p style=\"margin: 0 0 20px;\">{}</p>",
+            mail::escape_html(&request)
+        )
+        .expect("writing to a string cannot fail");
     }
-    write!(text, "{answer}\n{link}\n\n{attached}\n").expect("writing to a string cannot fail");
+    write!(text, "{link}\n\n{personal}\n\n").expect("writing to a string cannot fail");
     write!(
         html,
-        "<p>{}<br><a href=\"{link}\">{link}</a></p><p>{}</p>",
-        mail::escape_html(&answer),
-        mail::escape_html(&attached)
+        "{}{}<hr style=\"margin: 24px 0 16px;\">",
+        mail::button(link, &button),
+        mail::muted(&personal, "16px 0 0")
     )
     .expect("writing to a string cannot fail");
     if let Some(description) = &gathering.description {
-        write!(text, "\n{description}\n").expect("writing to a string cannot fail");
+        write!(text, "{description}\n\n").expect("writing to a string cannot fail");
         write!(
             html,
-            "<p>{}</p>",
+            "<p style=\"margin: 0 0 12px;\">{}</p>",
             mail::escape_html(description).replace('\n', "<br>")
         )
         .expect("writing to a string cannot fail");
     }
+    writeln!(text, "{attached}").expect("writing to a string cannot fail");
+    html.push_str(&mail::muted(&attached, "0"));
     let footer: Vec<(String, &String)> = [
         ("privacy-notice", &legal_links.privacy),
         ("imprint", &legal_links.imprint),
@@ -670,18 +797,27 @@ fn invitation_mail(
     }
 }
 
-/// The line that names the last day to answer, or that it has passed, or `None` without a deadline.
-fn deadline_line(gathering: &Gathering, language: &str) -> Option<String> {
-    let day = gathering.last_day_to_answer?;
+/// The sentence after the greeting: the request to answer with the last day to answer, the note that the deadline passed, or in a reminder that no answer has arrived yet.
+fn request(gathering: &Gathering, language: &str, kind: MailKind) -> String {
     let localizer = localization::localizer();
     let mut args = FluentArgs::new();
-    args.set("day", localizer.date_span(language, day, day));
-    let id = if gathering.deadline_passed {
-        "invitation-mail-deadline-passed"
-    } else {
-        "invitation-mail-deadline"
-    };
-    Some(localizer.message(language, id, &args))
+    if let Some(day) = gathering.last_day_to_answer {
+        args.set("day", localizer.date_span(language, day, day));
+    }
+    let ask = |id: &str| localizer.message(language, id, &args);
+    match (kind, gathering.last_day_to_answer) {
+        (MailKind::Reminder, Some(_)) => ask("reminder-mail-pending-deadline"),
+        (MailKind::Reminder, None) => ask("reminder-mail-pending"),
+        (MailKind::Invitation, Some(_)) if gathering.deadline_passed => {
+            ask("invitation-mail-deadline-passed")
+        }
+        (MailKind::Invitation, Some(_)) => format!(
+            "{} {}",
+            ask("invitation-mail-ask"),
+            ask("invitation-mail-deadline")
+        ),
+        (MailKind::Invitation, None) => ask("invitation-mail-ask"),
+    }
 }
 
 #[cfg(test)]
@@ -750,6 +886,32 @@ mod tests {
 
     const CALENDAR: &str = "BEGIN:VCALENDAR\r\nEND:VCALENDAR\r\n";
 
+    const LINK: &str = "https://adunata.example.org/invitation#abc";
+
+    fn invitation(member: &Member, gathering: &Gathering, kind: MailKind) -> Mail {
+        invitation_mail(
+            member,
+            gathering,
+            LINK,
+            &LegalLinks::default(),
+            11,
+            CALENDAR,
+            kind,
+        )
+    }
+
+    fn lasting(mut gathering: Gathering, first: time::Date, last: time::Date) -> Gathering {
+        gathering.first_day = first;
+        gathering.last_day = last;
+        gathering
+    }
+
+    fn strip_of(html: &str) -> &str {
+        let start = html.find("<table").unwrap();
+        let end = html.find("</table>").unwrap();
+        &html[start..end]
+    }
+
     #[test]
     fn cancellation_mail_in_german() {
         let (member, gathering) = sample();
@@ -759,48 +921,80 @@ mod tests {
             "Abgesagt: Probenwochenende, 12.–14. März 2027"
         );
         assert!(mail.text.contains("Hallo Clara"), "{}", mail.text);
-        assert!(
-            mail.text.contains(
-                "Probenwochenende in Kloster Drübeck, 12.–14. März 2027, findet nicht statt."
-            ),
-            "{}",
-            mail.text
-        );
+        let sentence = "Probenwochenende in Kloster Drübeck, 12.–14. März 2027, findet nicht statt. Du musst nichts weiter tun.";
+        assert!(mail.text.contains(sentence), "{}", mail.text);
+        assert!(mail.html.contains(sentence), "{}", mail.html);
     }
 
     #[test]
-    fn calendar_sentence_after_the_link() {
+    fn content_of_the_cancellation_mail() {
+        let (member, gathering) = sample();
+        let mail = cancellation_mail(&member, &gathering, 11, CALENDAR);
+        assert!(
+            mail.html
+                .contains("font-style: italic;\">Kloster Drübeck, März 2027</p>"),
+            "{}",
+            mail.html
+        );
+        assert!(mail.html.contains(">Abgesagt: Probenwochenende</h1>"));
+        assert!(
+            mail.html
+                .contains(">Freitag, 12. bis Sonntag, 14. März 2027</p>")
+        );
+        let strip = strip_of(&mail.html);
+        assert!(strip.contains("border: 1px dashed"), "{strip}");
+        for weekday in ["Fr", "Sa", "So"] {
+            assert!(
+                strip.contains(&format!(
+                    "<span style=\"text-decoration: line-through;\">{weekday}</span>"
+                )),
+                "{strip}"
+            );
+        }
+        for number in ["12.", "13.", "14."] {
+            assert!(
+                strip.contains(&format!("text-decoration: line-through;\">{number}</span>")),
+                "{strip}"
+            );
+        }
+        assert!(mail.text.starts_with(
+            "Kloster Drübeck, März 2027\nAbgesagt: Probenwochenende\nFreitag, 12. bis Sonntag, 14. März 2027\n"
+        ));
+    }
+
+    #[test]
+    fn no_button_in_the_cancellation() {
+        let (member, gathering) = sample();
+        let mail = cancellation_mail(&member, &gathering, 11, CALENDAR);
+        assert!(!mail.html.contains("<a "), "{}", mail.html);
+        assert!(!mail.html.contains("button"), "{}", mail.html);
+    }
+
+    #[test]
+    fn calendar_sentence_after_the_description() {
         let (mut member, gathering) = sample();
-        let link = "https://adunata.example.org/invitation#abc";
         for (language, sentence) in [
             (
                 "de",
-                "Die angehängte Datei trägt das Treffen in deinen Kalender ein. Das Speichern beantwortet die Einladung nicht.",
+                "Die angehängte Datei trägt das Treffen in deinen Kalender ein. Damit hast du noch nicht geantwortet.",
             ),
             (
                 "en",
-                "The attached file adds the gathering to your calendar. Saving it does not answer the invitation.",
+                "The attached file adds the gathering to your calendar. That does not answer the invitation yet.",
             ),
         ] {
             member.language = language.to_owned();
-            for texts in [&INVITATION, &REMINDER] {
-                let mail = invitation_mail(
-                    &member,
-                    &gathering,
-                    link,
-                    &LegalLinks::default(),
-                    11,
-                    CALENDAR,
-                    texts,
-                );
+            for kind in [MailKind::Invitation, MailKind::Reminder] {
+                let mail = invitation(&member, &gathering, kind);
                 assert!(
-                    mail.text.contains(&format!("{link}\n\n{sentence}\n")),
+                    mail.text.contains(&format!("für April.\n\n{sentence}\n")),
                     "{}",
                     mail.text
                 );
                 assert!(
-                    mail.html
-                        .contains(&format!("{link}</a></p><p>{sentence}</p>")),
+                    mail.html.contains(&format!(
+                        "für April.</p><p class=\"muted\" style=\"margin: 0; color: #55646d; font-size: 14px; line-height: 20px;\">{sentence}</p>"
+                    )),
                     "{}",
                     mail.html
                 );
@@ -830,11 +1024,12 @@ mod tests {
                 mail.text
             );
             assert!(
-                mail.html.ends_with(&format!("<p>{sentence}</p>")),
+                mail.html.ends_with(&format!("{sentence}</p>")),
                 "{}",
                 mail.html
             );
             assert!(!mail.text.contains("answer") && !mail.text.contains("beantwortet"));
+            assert!(!mail.text.contains("antworte"), "{}", mail.text);
             assert_eq!(mail.calendar.as_deref(), Some(CALENDAR));
         }
     }
@@ -853,7 +1048,7 @@ mod tests {
             id: 3,
             title: "Probenwochenende".to_owned(),
             location: "Kloster Drübeck".to_owned(),
-            description: Some("Wir proben das Programm\\nfür April.".to_owned()),
+            description: Some("Wir proben das Programm\nfür April.".to_owned()),
             first_day: time::macros::date!(2027 - 03 - 12),
             last_day: time::macros::date!(2027 - 03 - 14),
             response_deadline_days: None,
@@ -869,12 +1064,19 @@ mod tests {
     #[test]
     fn mail_content() {
         let (member, gathering) = sample();
-        let link = "https://adunata.example.org/invitation#abc";
         let legal = LegalLinks {
-            privacy: Some("https://choir.example.org/privacy".to_owned()),
-            imprint: Some("https://choir.example.org/imprint".to_owned()),
+            privacy: Some("https://ensemble.example.org/privacy".to_owned()),
+            imprint: Some("https://ensemble.example.org/imprint".to_owned()),
         };
-        let mail = invitation_mail(&member, &gathering, link, &legal, 11, CALENDAR, &INVITATION);
+        let mail = invitation_mail(
+            &member,
+            &gathering,
+            LINK,
+            &legal,
+            11,
+            CALENDAR,
+            MailKind::Invitation,
+        );
         assert_eq!(
             mail.subject,
             "Einladung: Probenwochenende, 12.–14. März 2027"
@@ -883,10 +1085,10 @@ mod tests {
             "Hallo Clara",
             "Probenwochenende",
             "Kloster Drübeck",
-            "12.–14. März 2027",
-            link,
-            "Datenschutzerklärung: https://choir.example.org/privacy",
-            "Impressum: https://choir.example.org/imprint",
+            "12. bis Sonntag, 14. März 2027",
+            LINK,
+            "Datenschutzerklärung: https://ensemble.example.org/privacy",
+            "Impressum: https://ensemble.example.org/imprint",
         ] {
             assert!(
                 mail.text.contains(expected),
@@ -894,41 +1096,227 @@ mod tests {
                 mail.text
             );
         }
-        assert!(mail.html.contains(&format!("href=\"{link}\"")));
+        assert!(mail.html.contains(&format!("href=\"{LINK}\"")));
         assert!(
             mail.html
-                .contains("href=\"https://choir.example.org/imprint\"")
+                .contains("href=\"https://ensemble.example.org/imprint\"")
         );
+        assert!(mail.text.ends_with(
+            "\n\n--\nDatenschutzerklärung: https://ensemble.example.org/privacy\nImpressum: https://ensemble.example.org/imprint\n"
+        ), "{}", mail.text);
         assert_eq!((mail.member_id, mail.invitation_id), (Some(7), Some(11)));
+    }
+
+    #[test]
+    fn head_and_button_of_the_html_part() {
+        let (member, gathering) = sample();
+        let html = invitation(&member, &gathering, MailKind::Invitation).html;
+        let place = html.find(">Kloster Drübeck, März 2027</p>").unwrap();
+        let heading = html.find(">Probenwochenende</h1>").unwrap();
+        let strip = html.find("<table").unwrap();
+        let date = html
+            .find(">Freitag, 12. bis Sonntag, 14. März 2027</p>")
+            .unwrap();
+        let button = html
+            .find(&format!("<a class=\"button\" href=\"{LINK}\""))
+            .unwrap();
+        assert!(place < heading && heading < strip && strip < date && date < button);
+        assert!(html[..place].contains("font-style: italic;"));
+        assert!(html[button..].contains(">Jetzt antworten</a>"));
+        let strip = strip_of(&html);
+        for (weekday, number) in [("Fr", "12."), ("Sa", "13."), ("So", "14.")] {
+            assert!(
+                strip.contains(&format!("\">{weekday}<br><span"))
+                    && strip.contains(&format!(">{number}</span>")),
+                "{strip}"
+            );
+        }
+    }
+
+    #[test]
+    fn order_of_the_invitation() {
+        let (member, gathering) = sample();
+        let html = invitation(&member, &gathering, MailKind::Invitation).html;
+        let positions: Vec<usize> = [
+            ">Hallo Clara,</p>",
+            ">sag uns, ob und wann du kommst.</p>",
+            ">Jetzt antworten</a>",
+            ">Dieser Link ist persönlich.",
+            "<hr",
+            ">Wir proben das Programm<br>für April.</p>",
+            ">Die angehängte Datei",
+        ]
+        .iter()
+        .map(|part| html.find(part).unwrap_or_else(|| panic!("{part}: {html}")))
+        .collect();
+        assert!(positions.is_sorted(), "{html}");
+    }
+
+    #[test]
+    fn note_about_the_link() {
+        let (member, gathering) = sample();
+        let mail = invitation(&member, &gathering, MailKind::Invitation);
+        let note = "Dieser Link ist persönlich. Bitte leite diese Mail nicht weiter, denn er funktioniert ohne Passwort.";
+        assert!(mail.text.contains(note), "{}", mail.text);
+        assert!(
+            mail.html.contains(&format!("class=\"muted\" style=\"margin: 16px 0 0; color: #55646d; font-size: 14px; line-height: 20px;\">{note}</p>")),
+            "{}",
+            mail.html
+        );
+    }
+
+    #[test]
+    fn plain_text_part() {
+        let (member, gathering) = sample();
+        let text = invitation(&member, &gathering, MailKind::Invitation).text;
+        assert!(
+            text.starts_with("Kloster Drübeck, März 2027\nProbenwochenende\nFreitag, 12. bis Sonntag, 14. März 2027\n\nHallo Clara,\n\nsag uns, ob und wann du kommst.\n\n"),
+            "{text}"
+        );
+        assert!(text.contains(&format!("\n{LINK}\n")), "{text}");
+    }
+
+    #[test]
+    fn without_a_description() {
+        let (member, mut gathering) = sample();
+        gathering.description = None;
+        let html = invitation(&member, &gathering, MailKind::Invitation).html;
+        assert!(
+            html.contains("<hr style=\"margin: 24px 0 16px;\"><p class=\"muted\" style=\"margin: 0; color: #55646d; font-size: 14px; line-height: 20px;\">Die angehängte Datei"),
+            "{html}"
+        );
+    }
+
+    #[test]
+    fn entered_values_in_the_head() {
+        let (member, mut gathering) = sample();
+        gathering.title = "<b>Probe</b>".to_owned();
+        gathering.location = "<i>Saal</i>".to_owned();
+        for mail in [
+            invitation(&member, &gathering, MailKind::Invitation),
+            invitation(&member, &gathering, MailKind::Reminder),
+            cancellation_mail(&member, &gathering, 11, CALENDAR),
+        ] {
+            assert!(
+                mail.html.contains("&lt;b&gt;Probe&lt;/b&gt;</h1>"),
+                "{}",
+                mail.html
+            );
+            assert!(
+                mail.html
+                    .contains(">&lt;i&gt;Saal&lt;/i&gt;, März 2027</p>"),
+                "{}",
+                mail.html
+            );
+            assert!(!mail.html.contains("<b>"), "{}", mail.html);
+            assert!(!mail.html.contains("<i>"), "{}", mail.html);
+        }
+    }
+
+    #[test]
+    fn strip_of_one_day() {
+        let (member, gathering) = sample();
+        let day = time::macros::date!(2027 - 03 - 12);
+        let html = invitation(&member, &lasting(gathering, day, day), MailKind::Invitation).html;
+        let strip = strip_of(&html);
+        assert_eq!(strip.matches("<td width=\"100%\"").count(), 1, "{strip}");
+        assert!(html.contains(">Freitag, 12. März 2027</p>"), "{html}");
+    }
+
+    #[test]
+    fn strip_of_three_and_seven_days() {
+        let (member, gathering) = sample();
+        let first = time::macros::date!(2027 - 03 - 08);
+        for (last, cells, width) in [
+            (time::macros::date!(2027 - 03 - 10), 3, 33),
+            (time::macros::date!(2027 - 03 - 14), 7, 14),
+        ] {
+            let html = invitation(
+                &member,
+                &lasting(gathering.clone(), first, last),
+                MailKind::Invitation,
+            )
+            .html;
+            let strip = strip_of(&html);
+            assert_eq!(
+                strip.matches(&format!("<td width=\"{width}%\"")).count(),
+                cells,
+                "{strip}"
+            );
+            assert_eq!(strip.matches("<td").count(), cells, "{strip}");
+            assert_eq!(
+                strip.matches("white-space: nowrap;").count(),
+                cells,
+                "{strip}"
+            );
+        }
+    }
+
+    #[test]
+    fn strip_of_fourteen_days() {
+        let (member, gathering) = sample();
+        let gathering = lasting(
+            gathering,
+            time::macros::date!(2027 - 07 - 05),
+            time::macros::date!(2027 - 07 - 18),
+        );
+        let html = invitation(&member, &gathering, MailKind::Invitation).html;
+        let strip = strip_of(&html);
+        assert_eq!(strip.matches("<td width=\"33%\"").count(), 3, "{strip}");
+        assert_eq!(strip.matches("<td").count(), 3, "{strip}");
+        for part in [
+            "\">Mo<br>",
+            ">5.</span>",
+            ">14 Tage</span>",
+            "\">So<br>",
+            ">18.</span>",
+        ] {
+            assert!(strip.contains(part), "{part}: {strip}");
+        }
+        assert!(
+            html.contains(">Montag, 5. bis Sonntag, 18. Juli 2027</p>"),
+            "{html}"
+        );
+    }
+
+    #[test]
+    fn screen_reader_skips_the_strip() {
+        let (member, gathering) = sample();
+        let html = invitation(&member, &gathering, MailKind::Invitation).html;
+        assert!(
+            strip_of(&html).starts_with("<table role=\"presentation\" aria-hidden=\"true\""),
+            "{html}"
+        );
+        assert_eq!(
+            html.matches("Freitag, 12. bis Sonntag, 14. März 2027")
+                .count(),
+            1
+        );
+    }
+
+    #[test]
+    fn weight_of_the_heading_and_the_numbers() {
+        let (member, gathering) = sample();
+        let html = invitation(&member, &gathering, MailKind::Invitation).html;
+        assert_eq!(
+            html.matches("font-weight: 700;").count(),
+            4,
+            "heading and three numbers: {html}"
+        );
+        assert!(html.contains("font-family: Georgia, 'Times New Roman', serif; font-size: 26px; line-height: 1.2; font-weight: 700;"));
+        assert!(!html.contains("font-weight: 800") && !html.contains("font-weight: bold"));
     }
 
     #[test]
     fn reminder_subjects() {
         let (mut member, gathering) = sample();
-        let link = "https://adunata.example.org/invitation#abc";
-        let mail = invitation_mail(
-            &member,
-            &gathering,
-            link,
-            &LegalLinks::default(),
-            11,
-            CALENDAR,
-            &REMINDER,
-        );
+        let mail = invitation(&member, &gathering, MailKind::Reminder);
         assert_eq!(
             mail.subject,
             "Erinnerung: Probenwochenende, 12.–14. März 2027"
         );
         member.language = "en".to_owned();
-        let mail = invitation_mail(
-            &member,
-            &gathering,
-            link,
-            &LegalLinks::default(),
-            11,
-            CALENDAR,
-            &REMINDER,
-        );
+        let mail = invitation(&member, &gathering, MailKind::Reminder);
         assert!(
             mail.subject.starts_with("Reminder: Probenwochenende, "),
             "{}",
@@ -939,20 +1327,27 @@ mod tests {
     #[test]
     fn reminder_content() {
         let (member, gathering) = sample();
-        let link = "https://adunata.example.org/invitation#abc";
         let legal = LegalLinks {
-            privacy: Some("https://choir.example.org/privacy".to_owned()),
-            imprint: Some("https://choir.example.org/imprint".to_owned()),
+            privacy: Some("https://ensemble.example.org/privacy".to_owned()),
+            imprint: Some("https://ensemble.example.org/imprint".to_owned()),
         };
-        let mail = invitation_mail(&member, &gathering, link, &legal, 11, CALENDAR, &REMINDER);
+        let mail = invitation_mail(
+            &member,
+            &gathering,
+            LINK,
+            &legal,
+            11,
+            CALENDAR,
+            MailKind::Reminder,
+        );
         for expected in [
             "noch keine Antwort",
             "Probenwochenende",
             "Kloster Drübeck",
-            "12.–14. März 2027",
-            link,
-            "Datenschutzerklärung: https://choir.example.org/privacy",
-            "Impressum: https://choir.example.org/imprint",
+            "12. bis Sonntag, 14. März 2027",
+            LINK,
+            "Datenschutzerklärung: https://ensemble.example.org/privacy",
+            "Impressum: https://ensemble.example.org/imprint",
         ] {
             assert!(
                 mail.text.contains(expected),
@@ -960,43 +1355,44 @@ mod tests {
                 mail.text
             );
         }
+        assert!(mail.html.contains(&format!("href=\"{LINK}\"")));
+        assert!(mail.html.contains(">Jetzt antworten</a>"), "{}", mail.html);
     }
 
     #[test]
-    fn mail_without_legal_links() {
+    fn reply_by_mail() {
         let (member, gathering) = sample();
-        let mail = invitation_mail(
-            &member,
-            &gathering,
-            "https://adunata.example.org/invitation#abc",
-            &LegalLinks::default(),
-            11,
-            CALENDAR,
-            &INVITATION,
-        );
-        assert!(!mail.text.contains("Datenschutz"), "{}", mail.text);
-        assert!(!mail.html.contains("<hr>"));
-    }
-
-    #[test]
-    fn title_with_markup() {
-        let (member, mut gathering) = sample();
-        gathering.title = "<b>Probe</b>".to_owned();
-        let mail = invitation_mail(
-            &member,
-            &gathering,
-            "https://adunata.example.org/invitation#abc",
-            &LegalLinks::default(),
-            11,
-            CALENDAR,
-            &INVITATION,
-        );
+        let mail = invitation(&member, &gathering, MailKind::Reminder);
         assert!(
-            mail.html.contains("&lt;b&gt;Probe&lt;/b&gt;"),
+            mail.html.contains(
+                "Antworte über den Knopf. Eine Antwort auf diese Mail kommt bei Adunata nicht an."
+            ),
             "{}",
             mail.html
         );
-        assert!(!mail.html.contains("<b>"), "{}", mail.html);
+        assert!(
+            mail.text.contains(&format!("Antworte über den Link. Eine Antwort auf diese Mail kommt bei Adunata nicht an.\n\n{LINK}\n")),
+            "{}",
+            mail.text
+        );
+        let invitation = invitation(&member, &gathering, MailKind::Invitation);
+        assert!(
+            !invitation.text.contains("Antworte über"),
+            "{}",
+            invitation.text
+        );
+    }
+
+    #[test]
+    fn reminder_without_a_deadline() {
+        let (member, gathering) = sample();
+        let mail = invitation(&member, &gathering, MailKind::Reminder);
+        assert!(
+            mail.text
+                .contains("Hallo Clara,\n\nvon dir ist noch keine Antwort eingegangen.\n"),
+            "{}",
+            mail.text
+        );
     }
 
     fn with_deadline(mut gathering: Gathering, passed: bool) -> Gathering {
@@ -1009,71 +1405,93 @@ mod tests {
     #[test]
     fn invitation_with_a_deadline() {
         let (member, gathering) = sample();
-        let mail = invitation_mail(
+        let mail = invitation(
             &member,
             &with_deadline(gathering, false),
-            "https://adunata.example.org/invitation#abc",
-            &LegalLinks::default(),
-            11,
-            CALENDAR,
-            &INVITATION,
+            MailKind::Invitation,
         );
-        assert!(mail.text.contains("6. März 2027"), "{}", mail.text);
-        assert!(mail.html.contains("6. März 2027"), "{}", mail.html);
+        let sentence =
+            "sag uns, ob und wann du kommst. Bitte antworte bis einschließlich 6. März 2027.";
+        assert!(mail.text.contains(sentence), "{}", mail.text);
+        assert!(mail.html.contains(sentence), "{}", mail.html);
+        assert!(!mail.text.contains("bis zum") && !mail.html.contains("bis zum"));
     }
 
     #[test]
     fn reminder_with_a_deadline() {
         let (mut member, gathering) = sample();
-        member.language = "en".to_owned();
-        let mail = invitation_mail(
+        let mail = invitation(
             &member,
-            &with_deadline(gathering, false),
-            "https://adunata.example.org/invitation#abc",
-            &LegalLinks::default(),
-            11,
-            CALENDAR,
-            &REMINDER,
-        );
-        assert!(mail.text.contains("March 6, 2027"), "{}", mail.text);
-    }
-
-    #[test]
-    fn invitation_after_the_deadline() {
-        let (mut member, gathering) = sample();
-        member.language = "en".to_owned();
-        let mail = invitation_mail(
-            &member,
-            &with_deadline(gathering, true),
-            "https://adunata.example.org/invitation#abc",
-            &LegalLinks::default(),
-            11,
-            CALENDAR,
-            &INVITATION,
+            &with_deadline(gathering.clone(), false),
+            MailKind::Reminder,
         );
         assert!(
+            mail.text.contains("bitte antworte bis einschließlich 6. März 2027. Von dir ist noch keine Antwort eingegangen."),
+            "{}",
             mail.text
-                .contains("The deadline for responses passed on March 6, 2027. You can still decline through your personal link."),
+        );
+        member.language = "en".to_owned();
+        let mail = invitation(
+            &member,
+            &with_deadline(gathering, false),
+            MailKind::Reminder,
+        );
+        assert!(
+            mail.text.contains(
+                "please answer by the end of March 6, 2027. We have no answer from you yet."
+            ),
             "{}",
             mail.text
         );
     }
 
     #[test]
+    fn invitation_after_the_deadline() {
+        let (mut member, gathering) = sample();
+        member.language = "en".to_owned();
+        let mail = invitation(
+            &member,
+            &with_deadline(gathering.clone(), true),
+            MailKind::Invitation,
+        );
+        assert!(
+            mail.text
+                .contains("Hello Clara,\n\nthe deadline for responses passed on March 6, 2027. You can still decline through your personal link."),
+            "{}",
+            mail.text
+        );
+        assert!(mail.html.contains(">Answer now</a>"), "{}", mail.html);
+        member.language = "de".to_owned();
+        let mail = invitation(
+            &member,
+            &with_deadline(gathering, true),
+            MailKind::Invitation,
+        );
+        assert!(
+            !mail.text.contains("ob und wann du kommst"),
+            "{}",
+            mail.text
+        );
+        assert!(mail.html.contains(">Jetzt antworten</a>"), "{}", mail.html);
+    }
+
+    #[test]
     fn invitation_without_a_deadline() {
         let (mut member, gathering) = sample();
         member.language = "en".to_owned();
-        let mail = invitation_mail(
-            &member,
-            &gathering,
-            "https://adunata.example.org/invitation#abc",
-            &LegalLinks::default(),
-            11,
-            CALENDAR,
-            &INVITATION,
-        );
+        let mail = invitation(&member, &gathering, MailKind::Invitation);
         assert!(!mail.text.contains("March 6"), "{}", mail.text);
         assert!(!mail.text.contains("deadline"), "{}", mail.text);
+        assert!(!mail.text.contains("by the end of"), "{}", mail.text);
+    }
+
+    #[test]
+    fn links_keep_their_secret_in_the_fragment() {
+        let (member, gathering) = sample();
+        let html = invitation(&member, &gathering, MailKind::Invitation).html;
+        assert!(!html.contains("src="), "{html}");
+        assert!(!html.contains("url("), "{html}");
+        assert_eq!(html.matches("href=").count(), 1, "{html}");
     }
 
     mod integration {

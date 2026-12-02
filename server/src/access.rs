@@ -299,19 +299,25 @@ fn sign_in_mail(organizer: &Member, link: &str) -> Mail {
     let mut args = FluentArgs::new();
     args.set("firstName", organizer.first_name.clone());
     let language = organizer.language.as_str();
+    let subject = localizer.message(language, "sign-in-mail-subject", &args);
+    let greeting = localizer.message(language, "invitation-mail-greeting", &args);
     let body = localizer.message(language, "sign-in-mail-body", &args);
+    let button = localizer.message(language, "sign-in-mail-button", &args);
     let ignore = localizer.message(language, "sign-in-mail-ignore", &args);
     Mail {
         recipient: organizer.mail.clone(),
         member_id: Some(organizer.id),
         invitation_id: None,
-        subject: localizer.message(language, "sign-in-mail-subject", &args),
-        text: format!("{body}\n\n{link}\n\n{ignore}"),
+        text: format!("{greeting}\n\n{body}\n\n{link}\n\n{ignore}\n"),
         html: format!(
-            "<p>{}</p><p><a href=\"{link}\">{link}</a></p><p>{}</p>",
+            "{}<p style=\"margin: 20px 0 12px;\">{}</p><p style=\"margin: 0 0 20px;\">{}</p>{}{}",
+            mail::heading(&subject),
+            mail::escape_html(&greeting),
             mail::escape_html(&body),
-            mail::escape_html(&ignore)
+            mail::button(link, &button),
+            mail::muted(&ignore, "16px 0 0")
         ),
+        subject,
         language: organizer.language.clone(),
         calendar: None,
     }
@@ -531,6 +537,47 @@ mod tests {
             );
             assert_eq!(client_address(proxy, &HeaderMap::new(), &trusted), proxy);
             assert_eq!(client_address(proxy, &headers("garbage"), &trusted), proxy);
+        }
+
+        fn organizer() -> Member {
+            Member {
+                id: 5,
+                first_name: "Ada".to_owned(),
+                last_name: "Lovelace".to_owned(),
+                mail: "ada@example.org".to_owned(),
+                language: "de".to_owned(),
+                active: true,
+                organizer: true,
+            }
+        }
+
+        const LINK: &str = "https://adunata.example.org/sign-in#abc";
+
+        #[test]
+        fn content_of_the_sign_in_mail() {
+            let html = sign_in_mail(&organizer(), LINK).html;
+            for part in [
+                ">Dein Anmeldelink für Adunata</h1>",
+                ">Hallo Ada,</p>",
+                ">öffne diesen Link innerhalb einer Stunde, um dich bei Adunata anzumelden. Er funktioniert einmal. Öffne ihn auf dem Gerät, auf dem du arbeiten willst.</p>",
+                &format!("<a class=\"button\" href=\"{LINK}\""),
+                ">Bei Adunata anmelden</a>",
+                ">Wenn du keine Anmeldung angefordert hast, ignoriere diese Mail.</p>",
+            ] {
+                assert!(html.contains(part), "{part}: {html}");
+            }
+            assert!(!html.contains("<table"), "{html}");
+        }
+
+        #[test]
+        fn plain_text_of_the_sign_in_mail() {
+            let text = sign_in_mail(&organizer(), LINK).text;
+            assert_eq!(
+                text,
+                format!(
+                    "Hallo Ada,\n\nöffne diesen Link innerhalb einer Stunde, um dich bei Adunata anzumelden. Er funktioniert einmal. Öffne ihn auf dem Gerät, auf dem du arbeiten willst.\n\n{LINK}\n\nWenn du keine Anmeldung angefordert hast, ignoriere diese Mail.\n"
+                )
+            );
         }
 
         #[test]
