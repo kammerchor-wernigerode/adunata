@@ -21,7 +21,7 @@ export function renderApp(path: string) {
       </EnglishLocalization>
     </QueryClientProvider>,
   )
-  return { ...rendered, router }
+  return { ...rendered, router, queryClient }
 }
 
 /** Cancels and clears the queries of every client rendered since the last call, so no request outlives its test. */

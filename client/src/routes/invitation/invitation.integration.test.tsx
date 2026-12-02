@@ -280,18 +280,16 @@ describe('response page', () => {
 
   it('offers only a decline with a comment after the deadline', async () => {
     let sent: unknown = null
+    const declined: ResponseValues = { status: 'declined', arrival: null, departure: null, beds: null, bedCount: null, car: null, freeSeats: null, comment: 'Krank' }
+    let response: ResponseValues = { status: 'accepted', arrival: null, departure: null, beds: 'none', bedCount: null, comment: null }
     const { container } = openLink(() =>
-      HttpResponse.json({
-        ...page,
-        state: 'deadlinePassed',
-        gathering: { ...page.gathering, lastDayToAnswer: '2027-03-06' },
-        response: { status: 'accepted', arrival: null, departure: null, beds: 'none', bedCount: null, comment: null },
-      }),
+      HttpResponse.json({ ...page, state: 'deadlinePassed', gathering: { ...page.gathering, lastDayToAnswer: '2027-03-06' }, response }),
     )
     server.use(
       http.put('*/api/invitation/response', async ({ request }) => {
         sent = await request.json()
-        return HttpResponse.json({ status: 'declined', arrival: null, departure: null, beds: null, bedCount: null, car: null, freeSeats: null, comment: 'Krank' })
+        response = declined
+        return HttpResponse.json(declined)
       }),
     )
     expect(await screen.findByRole('heading', { level: 2, name: 'The deadline has passed' })).toBeTruthy()
@@ -604,6 +602,51 @@ describe('switching links in one tab', () => {
     })
     expect(await screen.findByRole('heading', { level: 2, name: 'Are you coming, Paul?' })).toBeTruthy()
     expect(screen.queryByRole('heading', { level: 2, name: 'Response saved' })).toBeNull()
+  })
+
+  it('keeps the form of the current link when a save of the previous link finishes late', async () => {
+    const other = 'e'.repeat(64)
+    const stored: ResponseValues = { status: 'accepted', arrival: null, departure: null, beds: 'none', bedCount: null, car: false, freeSeats: null, comment: null }
+    const gate: { open?: () => void } = {}
+    openLink((request) =>
+      request.headers.get('authorization') === `Bearer ${other}`
+        ? HttpResponse.json({ ...page, firstName: 'Paul', response: stored })
+        : HttpResponse.json(page),
+    )
+    server.use(
+      http.put('*/api/invitation/response', async ({ request }) => {
+        const values = (await request.json()) as ResponseValues
+        await new Promise<void>((resolve) => {
+          gate.open = resolve
+        })
+        return HttpResponse.json(values)
+      }),
+    )
+    await userEvent.click(await screen.findByRole('radio', { name: 'No' }))
+    await userEvent.click(screen.getByRole('button', { name: 'Save response' }))
+    await act(async () => {
+      window.location.hash = other
+      window.dispatchEvent(new HashChangeEvent('hashchange'))
+    })
+    await userEvent.click(await screen.findByRole('button', { name: 'Change response' }))
+    expect(await screen.findByRole('heading', { level: 2, name: 'Are you coming, Paul?' })).toBeTruthy()
+    await act(async () => gate.open?.())
+    await new Promise((resolve) => setTimeout(resolve, 50))
+    expect(screen.getByRole('heading', { level: 2, name: 'Are you coming, Paul?' })).toBeTruthy()
+    expect(screen.queryByRole('heading', { level: 2, name: 'Your response' })).toBeNull()
+  })
+
+  it('shows the newer response after the deadline when an organizer replaced a decline', async () => {
+    let current: InvitationPage = { ...page, state: 'deadlinePassed', gathering: { ...page.gathering, lastDayToAnswer: '2027-03-06' }, response: null }
+    const { queryClient } = openLink(() => HttpResponse.json(current))
+    server.use(http.put('*/api/invitation/response', async ({ request }) => HttpResponse.json((current = { ...current, response: (await request.json()) as ResponseValues }).response)))
+    await userEvent.click(await screen.findByRole('button', { name: 'I decline' }))
+    await userEvent.click(screen.getByRole('button', { name: 'Save decline' }))
+    await screen.findByRole('heading', { level: 2, name: 'Response saved' })
+    current = { ...current, response: { status: 'accepted', arrival: null, departure: null, beds: 'none', bedCount: null, car: false, freeSeats: null, comment: null } }
+    await act(async () => queryClient.invalidateQueries())
+    expect(await screen.findByRole('button', { name: 'I decline' })).toBeTruthy()
+    expect(screen.getByText('Your response remains: Yes, without a car')).toBeTruthy()
   })
 })
 
