@@ -6,4 +6,4 @@ overrides:
   cross-spawn: ^7.1.0
   minimatch: ^11.0.9
 minimumReleaseAgeExclude:
-  - cross-spawn
+  - cross-spawn@7.1.2
