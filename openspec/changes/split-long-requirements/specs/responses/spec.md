@@ -380,11 +380,11 @@ Once the deadline has passed, a member who already declined SHALL see no button 
 Once the deadline has passed and the first day has not begun, a member without a response SHALL be able to decline too. Adunata SHALL store a decline from the member, with its comment.
 
 #### Scenario: Member without a response
-- **WHEN** the deadline has passed and a member without a response declines
+- **WHEN** the deadline has passed, the first day has not begun and a member without a response declines
 - **THEN** Adunata stores the decline
 
 #### Scenario: Decline with a comment
-- **WHEN** the deadline has passed and a member declines with a comment
+- **WHEN** the deadline has passed, the first day has not begun and a member declines with a comment
 - **THEN** Adunata stores the decline with its comment
 
 ### Requirement: Refuse other statuses after the deadline
