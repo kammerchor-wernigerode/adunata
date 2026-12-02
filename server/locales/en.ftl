@@ -388,13 +388,31 @@ members-filter-all = All
 members-filter-active = Active
 members-filter-inactive = Inactive
 members-empty = No member matches.
+members-range = { $first } to { $last } of { $total } { $filter ->
+        [active] active { $total ->
+            [one] member
+           *[other] members
+        }
+        [inactive] inactive { $total ->
+            [one] member
+           *[other] members
+        }
+       *[all] { $total ->
+            [one] member
+           *[other] members
+        }
+    }
+members-empty-search = No member matches the search “{ $term }”.
+members-empty-filter = No member matches the filter.
+members-empty-both = No member matches the search “{ $term }” and the filter.
+members-deleted = { $name } was deleted.
+paging-label = Pages
+paging-previous = Previous
+paging-next = Next
+paging-page = Page { $page } of { $pages }
 members-copy-mail = Copy mail address of { $name }
 members-mail-copied = Mail address copied
 members-copy-failed = Could not copy the mail address. Select and copy it by hand.
-members-count = { $count ->
-        [one] One member
-       *[other] { $count } members
-    }
 
 member-first-name = First name
 member-last-name = Last name

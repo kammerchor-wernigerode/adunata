@@ -25,4 +25,10 @@ declare module '@tanstack/react-router' {
   interface StaticDataRouteOption {
     width?: PageWidth
   }
+
+  // oxlint-disable-next-line typescript/consistent-type-definitions -- module augmentation needs an interface
+  interface HistoryState {
+    /** The name of a member just deleted, which the member list names in its alert. */
+    deleted?: string
+  }
 }
