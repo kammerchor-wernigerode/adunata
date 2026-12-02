@@ -513,7 +513,8 @@ def wait_until_quiet(job):
         res = run(["gh", "pr", "checks", str(job["pr"]), "--json", "name,bucket"], check=False)
         checks = json.loads(res.stdout) if res.stdout.strip().startswith("[") else []
         failed_call = res.returncode not in {0, 8} and "no checks reported" not in res.stderr
-        if not failed_call and not any(c["name"] in ci["wait_for"] and c["bucket"] == "pending" for c in checks):
+        waited = set(ci["wait_for"]) | set(ci["wait_if_reported"])
+        if not failed_call and not any(c["name"] in waited and c["bucket"] == "pending" for c in checks):
             return "quiet"
         if time.monotonic() > deadline:
             return "timeout"
@@ -1106,7 +1107,8 @@ def await_checks(job):
         res = run(["gh", "pr", "checks", str(job["pr"]), "--json", "name,bucket,link"], check=False)
         checks = json.loads(res.stdout) if res.stdout.strip().startswith("[") else []
         done = {c["name"] for c in checks if c["bucket"] != "pending" and c.get("link") not in stale}
-        if all(w in done for w in ci["wait_for"]):
+        optional_pending = any(c["name"] in ci["wait_if_reported"] and c["bucket"] == "pending" for c in checks)
+        if all(w in done for w in ci["wait_for"]) and not optional_pending:
             return checks
         if time.monotonic() > deadline:
             return None
