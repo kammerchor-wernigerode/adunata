@@ -58,7 +58,7 @@ export function RequestSignIn({ focusTitle = false }: { focusTitle?: boolean }) 
               type="email"
               autoComplete="email"
               required
-              disabled={pending}
+              readOnly={pending}
               value={mail}
               onChange={(event) => {
                 setMail(event.target.value)

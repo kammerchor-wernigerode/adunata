@@ -66,18 +66,18 @@ describe('sign-in page', () => {
     expect(await screen.findByRole('heading', { level: 1, name: 'Check your inbox' })).toBeTruthy()
   })
 
-  it('names a failure of sending in an error alert below the button and keeps the form', async () => {
+  it('names a failure of sending in an error alert below the button and keeps the focus in the form', async () => {
     signedOut()
     silenceProvokedErrors('fetch failed')
     server.use(http.post('*/api/sign-in-requests', () => HttpResponse.error()))
     const { container } = renderApp('/sign-in')
-    await userEvent.type(await screen.findByLabelText('Mail address'), 'ada@example.org')
-    await userEvent.click(screen.getByRole('button', { name: 'Send sign-in link' }))
+    const mail = await screen.findByLabelText('Mail address')
+    await userEvent.type(mail, 'ada@example.org{Enter}')
     const alert = await screen.findByRole('alert')
     await waitFor(() => expect(alert.textContent).toBe('Something went wrong. Try again.'))
     expect(alert.querySelector('[data-slot="alert"]')?.getAttribute('data-variant')).toBe('error')
     expect(screen.getByRole('button', { name: 'Send sign-in link' }).compareDocumentPosition(alert) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
-    expect(screen.getByLabelText('Mail address')).toBeTruthy()
+    expect(document.activeElement).toBe(mail)
     expect(await violations(container)).toEqual([])
   })
 
