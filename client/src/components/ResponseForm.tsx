@@ -346,7 +346,7 @@ export function ResponseForm({
               size="lg"
               aria-pressed={status === 'declined'}
               onClick={() => setStatus(status === 'declined' ? '' : 'declined')}
-              className="w-full aria-pressed:border-primary aria-pressed:bg-selected"
+              className="relative w-full overflow-hidden aria-pressed:border-primary aria-pressed:bg-selected aria-pressed:after:absolute aria-pressed:after:inset-x-0 aria-pressed:after:bottom-0 aria-pressed:after:h-0.75 aria-pressed:after:bg-primary forced-colors:aria-pressed:border-3 forced-colors:aria-pressed:border-[Highlight]"
             >
               <StatusSign status="declined" className="size-6" />
               {translate('response-decline')}

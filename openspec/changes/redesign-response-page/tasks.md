@@ -34,9 +34,9 @@ Each group is one commit that passes `factory/checks.sh` on its own, so catalogu
 
 ## 5. Documentation and evidence
 
-- [ ] 5.1 Update the end-to-end test to the new flow. Verify with `pnpm run e2e`.
-- [ ] 5.2 Look at every state for 1, 3, 7 and 14 days, light and dark, at 390 px and at 1280 px with 7 days. Verify with screenshots from the worktree stack with invented test data.
-- [ ] 5.3 Run `factory/checks.sh`. Verify that it passes.
+- [x] 5.1 Update the end-to-end test to the new flow. Verify with `pnpm run e2e`.
+- [x] 5.2 Look at every state for 1, 3, 7 and 14 days, light and dark, at 390 px and at 1280 px with 7 days. Verify with screenshots from the worktree stack with invented test data.
+- [x] 5.3 Run `factory/checks.sh`. Verify that it passes.
 
 ## Workflow follow-up
 
