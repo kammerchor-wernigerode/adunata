@@ -1,10 +1,11 @@
 import { addDays } from 'date-fns'
-import { useId, useState, type FormEvent } from 'react'
+import { useEffect, useId, useState, type FormEvent, type ReactNode } from 'react'
 import type { Beds, FieldError as ServerFieldError, ResponseStatus as Status, ResponseValues } from '@/api/generated/model'
 import { DatePicker } from '@/components/DatePicker'
 import { DayLabels } from '@/components/DayLabels'
 import { PresenceBar } from '@/components/PresenceBar'
 import { StatusSign } from '@/components/StatusSign'
+import { Alert } from '@/components/ui/alert'
 import { Button } from '@/components/ui/button'
 import { Field, FieldDescription, FieldError, FieldGroup, FieldLabel, FieldLegend, FieldSet } from '@/components/ui/field'
 import { Input } from '@/components/ui/input'
@@ -112,10 +113,10 @@ function wholeSpan(firstDay: string, lastDay: string, days: number, locale: stri
   })
 }
 
-/** The questions of a response in their order: status, then for those who come the period, beds with their count and car with its free seats, and the comment. Without a stored status nothing is chosen and only the first question shows. With `declineOnly` it offers only the status declined and the comment. */
+/** The questions of a response in their order: status, then for those who come the period, beds with their count and car with its free seats, and the comment. Without a stored status nothing is chosen and only the first question shows. With `declineOnly` a single button "I decline" replaces the status and reveals the comment. With `onSaved` the caller shows the saved response, otherwise the form states it below the save button. */
 export function ResponseForm({
   question,
-  deadline,
+  intro,
   visibility,
   changeable,
   firstDay,
@@ -123,18 +124,22 @@ export function ResponseForm({
   initial,
   saveNotice,
   declineOnly = false,
+  focusQuestion = false,
   onSave,
+  onSaved,
 }: {
   question: string
-  deadline?: string
+  intro?: ReactNode
   visibility?: string
   changeable?: string
   firstDay: string
   lastDay: string
   initial: ResponseValues | null | undefined
-  saveNotice: string
+  saveNotice?: string
   declineOnly?: boolean
+  focusQuestion?: boolean
   onSave: (values: ResponseValues) => Promise<SaveResult>
+  onSaved?: (values: ResponseValues) => void
 }) {
   const id = useId()
   const translate = useTranslate()
@@ -142,7 +147,7 @@ export function ResponseForm({
   const days = dayCount(firstDay, lastDay)
   const oneDay = days === 1
   const fallback = defaultMoments(firstDay, lastDay, oneDay)
-  const [status, setStatus] = useState<Status | ''>(declineOnly ? 'declined' : (initial?.status ?? ''))
+  const [status, setStatus] = useState<Status | ''>(declineOnly ? '' : (initial?.status ?? ''))
   const [partial, setPartial] = useState(Boolean(initial?.arrival || initial?.departure))
   const [stated, setStated] = useState<Record<End, Moment | null>>({ arrival: moment(initial?.arrival), departure: moment(initial?.departure) })
   const [moved, setMoved] = useState('')
@@ -159,6 +164,10 @@ export function ResponseForm({
   const arrival = combined(shown('arrival'))
   const departure = combined(shown('departure'))
   const wrongOrder = coming && partial && arrival !== null && departure !== null && departure <= arrival
+
+  useEffect(() => {
+    if (focusQuestion) document.getElementById(`${id}-question`)?.focus()
+  }, [focusQuestion, id])
 
   function choosePartial(value: string) {
     setPartial(value === 'partial')
@@ -219,7 +228,8 @@ export function ResponseForm({
       setBusy(false)
       if (result.status === 'saved') {
         setErrors({})
-        setSaved(result.values)
+        if (onSaved) onSaved(result.values)
+        else setSaved(result.values)
         return
       }
       if (result.status === 'invalid') {
@@ -329,20 +339,34 @@ export function ResponseForm({
               {question}
             </h2>
           </FieldLegend>
-          {deadline && <p>{deadline}</p>}
-          <RadioGroup
-            variant="choice"
-            id={`${id}-status`}
-            aria-labelledby={`${id}-question`}
-            value={status}
-            onValueChange={(value) => setStatus(value as Status)}
-          >
-            {(declineOnly ? (['declined'] as Status[]) : statuses).map((option) => (
-              <RadioGroupChoice key={option} id={`${id}-status-${option}`} value={option} sign={<StatusSign status={option} className="size-6" />}>
-                {translate(`response-status-${option}`)}
-              </RadioGroupChoice>
-            ))}
-          </RadioGroup>
+          {intro}
+          {declineOnly ? (
+            <Button
+              type="button"
+              variant="outline"
+              size="lg"
+              aria-pressed={status === 'declined'}
+              onClick={() => setStatus(status === 'declined' ? '' : 'declined')}
+              className="w-full aria-pressed:border-primary aria-pressed:bg-selected"
+            >
+              <StatusSign status="declined" className="size-6" />
+              {translate('response-decline')}
+            </Button>
+          ) : (
+            <RadioGroup
+              variant="choice"
+              id={`${id}-status`}
+              aria-labelledby={`${id}-question`}
+              value={status}
+              onValueChange={(value) => setStatus(value as Status)}
+            >
+              {statuses.map((option) => (
+                <RadioGroupChoice key={option} id={`${id}-status-${option}`} value={option} sign={<StatusSign status={option} className="size-6" />}>
+                  {translate(`response-status-${option}`)}
+                </RadioGroupChoice>
+              ))}
+            </RadioGroup>
+          )}
           {visibility && <FieldDescription>{visibility}</FieldDescription>}
         </FieldSet>
 
@@ -473,7 +497,7 @@ export function ResponseForm({
             <div className="flex flex-col gap-2">
               {changeable && <p className="text-sm text-muted-foreground">{changeable}</p>}
               <Button type="submit" size="lg" className="w-full" disabled={busy}>
-                {translate('response-save')}
+                {translate(declineOnly ? 'response-save-decline' : 'response-save')}
               </Button>
             </div>
           </>
@@ -494,7 +518,7 @@ export function ResponseForm({
             </>
           )}
         </div>
-        <p role="alert">{errors.form ?? ''}</p>
+        <div role="alert">{errors.form && <Alert variant="error">{errors.form}</Alert>}</div>
       </FieldGroup>
     </form>
   )

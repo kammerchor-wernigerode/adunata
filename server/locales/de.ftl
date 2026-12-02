@@ -135,10 +135,15 @@ day-strip-length = { $count ->
 day-of-month = { $day }.
 invitation-invalid-title = Dieser Link ist nicht gültig
 invitation-invalid = Du hast nichts falsch gemacht. Vielleicht wurde der Link durch einen neueren ersetzt. Sieh nach der neuesten Mail zu diesem Treffen. Findest du keine, bitte die Leute, die das Treffen planen, um einen neuen Link.
-invitation-state-begun = Das Treffen hat begonnen. Deine Rückmeldung lässt sich hier nicht mehr ändern.
+invitation-cancelled-tab = Abgesagt: { $title }
+invitation-closed-cancelled-title = Dieses Treffen ist abgesagt
+invitation-closed-cancelled = Du musst nichts weiter tun.
+invitation-closed-ended-title = Das Treffen ist vorbei
+invitation-closed-ended = Deine Antwort lässt sich nicht mehr ändern.
+invitation-closed-begun-title = Das Treffen hat begonnen
+invitation-closed-begun = Deine Antwort lässt sich hier nicht mehr ändern. Sprich mit den Leuten, die das Treffen planen.
 invitation-state-ended = Das Treffen ist vorbei.
 invitation-state-cancelled = Dieses Treffen ist abgesagt.
-invitation-state-deadlinePassed = Die Frist für Antworten ist am { $day } abgelaufen. Absagen kannst du weiterhin.
 
 overview-title = Rückmeldungen
 overview-total-accepted = Zusagen
@@ -251,17 +256,46 @@ response-departure-moved = Abreise auf { $day } gesetzt
 response-preview = Anwesend von { $period }
 response-changeable = Du kannst deine Antwort bis einschließlich { $day } ändern.
 response-error-departure-before-arrival-one-day = Die Abreise liegt vor der Anreise. Wähle eine spätere Uhrzeit.
+response-saved-title = Antwort gespeichert
+response-yours-title = Deine Antwort
+response-change = Antwort ändern
+response-summary-status = Antwort
+response-summary-period = Zeitraum
+response-summary-car = Auto
+response-summary-comment = Kommentar
+response-summary-beds-need = { $count ->
+        [one] Ich brauche ein Bett
+       *[other] Ich brauche { $count } Betten
+    }
+response-summary-beds-offer = { $count ->
+        [one] Ich biete ein Bett
+       *[other] Ich biete { $count } Betten
+    }
+response-summary-car-yes = { $count ->
+        [0] Ja, kein Platz frei
+        [one] Ja, ein Platz frei
+       *[other] Ja, { $count } Plätze frei
+    }
+response-yours = Deine Antwort: { $answer }
+response-yours-remains = Deine Antwort bleibt: { $answer }
+response-own-car-none = ohne Auto
+response-own-car-yes = { $count ->
+        [0] mit Auto, kein Platz frei
+        [one] mit Auto, ein Platz frei
+       *[other] mit Auto, { $count } Plätze frei
+    }
+response-deadline-passed-title = Die Frist ist abgelaufen
+response-deadline-passed = Antworten waren bis einschließlich { $day } möglich.
+response-decline-only = Du kannst nur noch absagen.
+response-decline = Ich sage ab
+response-save-decline = Absage speichern
 response-save = Antwort speichern
-response-saved = Antwort gespeichert. Du kannst sie bis { $day } ändern.
 response-saved-for = Antwort von { $name } gespeichert.
-response-saved-deadline = Antwort gespeichert. Du kannst sie bis einschließlich { $day } ändern.
-response-saved-late = Antwort gespeichert.
 response-last-day = Bitte antworte bis einschließlich { $day }.
 response-calendar = In Kalender eintragen
 response-calendar-hint = Dein Kalender übernimmt spätere Änderungen nicht von selbst. Ein neuer Download ersetzt den Eintrag.
 response-calendar-failed = Die Kalenderdatei ließ sich nicht laden. Lade die Seite neu und versuche es noch einmal.
 response-visibility = Andere Eingeladene sehen deinen Namen und ob du kommst.
-response-yours = Deine Antwort
 response-error-begun = Das Treffen hat begonnen, deshalb lässt sich deine Antwort hier nicht mehr ändern. Wende dich an deine Organisatoren.
 response-error-deadline-passed = Die Frist für Antworten ist abgelaufen, du kannst nur noch absagen.
 response-error-beds = Wähle, ob du Betten brauchst oder anbietest.

@@ -138,10 +138,15 @@ day-strip-length = { $count ->
 day-of-month = { $day }
 invitation-invalid-title = This link is not valid
 invitation-invalid = You did nothing wrong. The link may have been replaced by a newer one. Look for the newest mail about this gathering. If you find none, ask the people who plan the gathering for a new link.
-invitation-state-begun = The gathering has begun. Your response can no longer change here.
+invitation-cancelled-tab = Cancelled: { $title }
+invitation-closed-cancelled-title = This gathering is cancelled
+invitation-closed-cancelled = You need to do nothing more.
+invitation-closed-ended-title = The gathering is over
+invitation-closed-ended = Your response can no longer change.
+invitation-closed-begun-title = The gathering has begun
+invitation-closed-begun = Your response can no longer change here. Speak with the people who plan the gathering.
 invitation-state-ended = The gathering is over.
 invitation-state-cancelled = This gathering is cancelled.
-invitation-state-deadlinePassed = The deadline for responses passed on { $day }. You can still decline.
 
 overview-title = Responses
 overview-total-accepted = Accepted
@@ -254,17 +259,46 @@ response-departure-moved = Departure set to { $day }
 response-preview = Present from { $period }
 response-changeable = You can change your response until the end of { $day }.
 response-error-departure-before-arrival-one-day = Departure lies before arrival. Choose a later time.
+response-saved-title = Response saved
+response-yours-title = Your response
+response-change = Change response
+response-summary-status = Response
+response-summary-period = Period
+response-summary-car = Car
+response-summary-comment = Comment
+response-summary-beds-need = { $count ->
+        [one] I need a bed
+       *[other] I need { $count } beds
+    }
+response-summary-beds-offer = { $count ->
+        [one] I offer a bed
+       *[other] I offer { $count } beds
+    }
+response-summary-car-yes = { $count ->
+        [0] Yes, no seat free
+        [one] Yes, one seat free
+       *[other] Yes, { $count } seats free
+    }
+response-yours = Your response: { $answer }
+response-yours-remains = Your response remains: { $answer }
+response-own-car-none = without a car
+response-own-car-yes = { $count ->
+        [0] by car, no seat free
+        [one] by car, one seat free
+       *[other] by car, { $count } seats free
+    }
+response-deadline-passed-title = The deadline has passed
+response-deadline-passed = Responses were possible until the end of { $day }.
+response-decline-only = You can only decline now.
+response-decline = I decline
+response-save-decline = Save decline
 response-save = Save response
-response-saved = Response saved. You can change it until { $day }.
 response-saved-for = Response of { $name } saved.
-response-saved-deadline = Response saved. You can change it until the end of { $day }.
-response-saved-late = Response saved.
 response-last-day = Please answer by the end of { $day }.
 response-calendar = Add to calendar
 response-calendar-hint = Your calendar does not follow later changes on its own. A new download replaces the entry.
 response-calendar-failed = The calendar file could not be loaded. Reload the page and try again.
 response-visibility = Other invited members see your name and whether you come.
-response-yours = Your response
 response-error-begun = The gathering has begun, so your response can no longer change here. Ask your organizers.
 response-error-deadline-passed = The deadline for responses has passed, so you can only decline.
 response-error-beds = Choose whether you need or offer beds.

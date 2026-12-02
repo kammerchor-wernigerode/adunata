@@ -21,11 +21,11 @@ Each group is one commit that passes `factory/checks.sh` on its own, so catalogu
 
 ## 3. Saved, returned and closed views
 
-- [ ] 3.1 Show the summary with success alert, values, sentence on the deadline and "Antwort ändern" after a save, and focus its heading. Verify with a test, including the own name under "Dabei" after the refetch.
-- [ ] 3.2 Show the summary "Deine Antwort" on return and the form with every stored value after "Antwort ändern", with the focus on the question. Verify with a test.
-- [ ] 3.3 Build the deadline view with heading, own response, "Ich sage ab" and "Absage speichern", and the view of a member who already declined. Verify with tests.
-- [ ] 3.4 Build the views of cancelled, begun and ended with their texts and the tab title "Abgesagt: ". Verify with tests.
-- [ ] 3.5 Show a failed save and a failed calendar download as error alerts in live regions present before the alert. Verify with tests that the region exists before the failure.
+- [x] 3.1 Show the summary with success alert, values, sentence on the deadline and "Antwort ändern" after a save, and focus its heading. Verify with a test, including the own name under "Dabei" after the refetch.
+- [x] 3.2 Show the summary "Deine Antwort" on return and the form with every stored value after "Antwort ändern", with the focus on the question. Verify with a test.
+- [x] 3.3 Build the deadline view with heading, own response, "Ich sage ab" and "Absage speichern", and the view of a member who already declined. Verify with tests.
+- [x] 3.4 Build the views of cancelled, begun and ended with their texts and the tab title "Abgesagt: ". Verify with tests.
+- [x] 3.5 Show a failed save and a failed calendar download as error alerts in live regions present before the alert. Verify with tests that the region exists before the failure.
 
 ## 4. Attendees and organizer page
 

@@ -1,6 +1,7 @@
 import { useState } from 'react'
 import { calendarFile } from '@/api/generated/api'
 import { Section } from '@/components/Section'
+import { Alert } from '@/components/ui/alert'
 import { Button } from '@/components/ui/button'
 import { useTranslate } from '@/l10n/translate'
 import { authorization } from '../-personalLink'
@@ -31,9 +32,9 @@ export function CalendarDownload({ secret }: { secret: string }) {
         {translate('response-calendar')}
       </Button>
       <p className="mt-2 text-sm text-muted-foreground">{translate('response-calendar-hint')}</p>
-      <p role="alert" className="mt-2 empty:mt-0">
-        {failed ? translate('response-calendar-failed') : ''}
-      </p>
+      <div role="alert" className="mt-2 empty:mt-0">
+        {failed && <Alert variant="error">{translate('response-calendar-failed')}</Alert>}
+      </div>
     </Section>
   )
 }
