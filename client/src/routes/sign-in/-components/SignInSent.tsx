@@ -15,7 +15,7 @@ export function SignInSent({ onOtherAddress }: { onOtherAddress: () => void }) {
     <Section ref={section}>
       <PageTitle title={translate('sign-in-sent-title')} />
       <p className="mt-2">{translate('sign-in-sent')}</p>
-      <Button variant="outline" className="mt-4" onClick={onOtherAddress}>
+      <Button variant="outline" className="mt-6 h-auto min-h-11 py-2 text-left whitespace-normal" onClick={onOtherAddress}>
         {translate('sign-in-other-address')}
       </Button>
     </Section>

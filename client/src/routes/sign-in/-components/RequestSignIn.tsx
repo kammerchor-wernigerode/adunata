@@ -66,7 +66,7 @@ export function RequestSignIn({ focusTitle = false }: { focusTitle?: boolean }) 
               }}
             />
           </Field>
-          <Button type="submit" disabled={pending} className="self-start">
+          <Button type="submit" size="lg" disabled={pending} className="mt-2 h-auto min-h-12 w-full py-2 whitespace-normal">
             {translate('sign-in-send')}
           </Button>
           <div role="alert" className="empty:-mt-4">

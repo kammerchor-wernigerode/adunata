@@ -33,7 +33,7 @@ export function RouteError() {
         <p role="alert" className="mt-2 first:mt-0">
           {translate('error-page-text')}
         </p>
-        <Button className="mt-4" disabled={pending} onClick={retry}>
+        <Button className="mt-6 h-auto min-h-11 py-2 text-left whitespace-normal" disabled={pending} onClick={retry}>
           {translate('error-retry')}
         </Button>
       </Section>
