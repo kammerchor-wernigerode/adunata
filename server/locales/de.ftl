@@ -133,12 +133,17 @@ day-strip-length = { $count ->
        *[other] { $count } Tage
     }
 day-of-month = { $day }.
-invitation-invalid-title = Link ungültig
-invitation-invalid = Dieser Link ist nicht gültig. Vielleicht wurde er durch einen neueren ersetzt. Bitte deine Organisatoren um einen neuen Link.
-invitation-state-begun = Das Treffen hat begonnen. Deine Rückmeldung lässt sich hier nicht mehr ändern.
+invitation-invalid-title = Dieser Link ist nicht gültig
+invitation-invalid = Du hast nichts falsch gemacht. Vielleicht wurde der Link durch einen neueren ersetzt. Sieh nach der neuesten Mail zu diesem Treffen. Findest du keine, bitte die Leute, die das Treffen planen, um einen neuen Link.
+invitation-cancelled-tab = Abgesagt: { $title }
+invitation-closed-cancelled-title = Dieses Treffen ist abgesagt
+invitation-closed-cancelled = Du musst nichts weiter tun.
+invitation-closed-ended-title = Das Treffen ist vorbei
+invitation-closed-ended = Deine Antwort lässt sich nicht mehr ändern.
+invitation-closed-begun-title = Das Treffen hat begonnen
+invitation-closed-begun = Deine Antwort lässt sich hier nicht mehr ändern. Sprich mit den Leuten, die das Treffen planen.
 invitation-state-ended = Das Treffen ist vorbei.
 invitation-state-cancelled = Dieses Treffen ist abgesagt.
-invitation-state-deadlinePassed = Die Frist für Antworten ist am { $day } abgelaufen. Absagen kannst du weiterhin.
 
 overview-title = Rückmeldungen
 overview-total-accepted = Zusagen
@@ -231,33 +236,66 @@ response-arrival-months = Monate für die Anreise
 response-departure-months = Monate für die Abreise
 response-arrival-time = Uhrzeit der Anreise
 response-departure-time = Uhrzeit der Abreise
-response-when-hint = { $days ->
-        [one] Ohne Uhrzeit planen wir dich für den ganzen Tag ein.
-       *[other] Ohne Angabe planen wir dich für alle { $days } Tage ein.
-    }
 response-beds = Übernachtung
 response-beds-need = Ich brauche ein Bett
 response-beds-offer = Ich biete Betten an
 response-beds-none = Nichts davon
-response-bed-count = Wie viele?
+response-bed-count = Wie viele Betten?
 response-car = Kommst du mit dem Auto?
 response-car-yes = Ja, mit dem Auto
 response-car-no = Kein Auto
 response-free-seats = Wie viele Plätze sind frei, ohne dich?
-response-car-hint = Nur Organisatoren sehen dein Auto und die freien Plätze.
-response-comment = Kommentar
-response-comment-hint = Nur Organisatoren lesen deinen Kommentar.
+response-comment = Kommentar (freiwillig)
+response-arrival-one-day = Ankunft
+response-departure-one-day = Abfahrt
+response-when-whole = Die ganze Zeit
+response-when-partial = Nur zeitweise
+response-when-partial-hint = Anreise und Abreise nennen
+response-when-partial-one-day-hint = Ankunft und Abfahrt nennen
+response-departure-moved = Abreise auf { $day } gesetzt
+response-preview = Anwesend von { $period }
+response-changeable = Du kannst deine Antwort bis einschließlich { $day } ändern.
+response-error-departure-before-arrival-one-day = Die Abfahrt liegt vor der Ankunft. Wähle eine spätere Uhrzeit.
+response-saved-title = Antwort gespeichert
+response-yours-title = Deine Antwort
+response-change = Antwort ändern
+response-summary-status = Antwort
+response-summary-period = Zeitraum
+response-summary-car = Auto
+response-summary-comment = Kommentar
+response-summary-beds-need = { $count ->
+        [one] Ich brauche ein Bett
+       *[other] Ich brauche { $count } Betten
+    }
+response-summary-beds-offer = { $count ->
+        [one] Ich biete ein Bett
+       *[other] Ich biete { $count } Betten
+    }
+response-summary-car-yes = { $count ->
+        [0] Ja, kein Platz frei
+        [one] Ja, ein Platz frei
+       *[other] Ja, { $count } Plätze frei
+    }
+response-yours = Deine Antwort: { $answer }
+response-yours-remains = Deine Antwort bleibt: { $answer }
+response-own-car-none = ohne Auto
+response-own-car-yes = { $count ->
+        [0] mit Auto, kein Platz frei
+        [one] mit Auto, ein Platz frei
+       *[other] mit Auto, { $count } Plätze frei
+    }
+response-deadline-passed-title = Die Frist ist abgelaufen
+response-deadline-passed = Antworten waren bis einschließlich { $day } möglich.
+response-decline-only = Du kannst nur noch absagen.
+response-decline = Ich sage ab
+response-save-decline = Absage speichern
 response-save = Antwort speichern
-response-saved = Antwort gespeichert. Du kannst sie bis { $day } ändern.
 response-saved-for = Antwort von { $name } gespeichert.
-response-saved-deadline = Antwort gespeichert. Du kannst sie bis einschließlich { $day } ändern.
-response-saved-late = Antwort gespeichert.
-response-last-day = Bitte antworte bis zum { $day }.
+response-last-day = Bitte antworte bis einschließlich { $day }.
 response-calendar = In Kalender eintragen
 response-calendar-hint = Dein Kalender übernimmt spätere Änderungen nicht von selbst. Ein neuer Download ersetzt den Eintrag.
 response-calendar-failed = Die Kalenderdatei ließ sich nicht laden. Lade die Seite neu und versuche es noch einmal.
 response-visibility = Andere Eingeladene sehen deinen Namen und ob du kommst.
-response-yours = Deine Antwort
 response-error-begun = Das Treffen hat begonnen, deshalb lässt sich deine Antwort hier nicht mehr ändern. Wende dich an deine Organisatoren.
 response-error-deadline-passed = Die Frist für Antworten ist abgelaufen, du kannst nur noch absagen.
 response-error-beds = Wähle, ob du Betten brauchst oder anbietest.
@@ -266,13 +304,13 @@ response-error-bed-count-too-large = Gib höchstens 20 Betten an.
 response-error-car = Wähle, ob du mit dem Auto kommst.
 response-error-free-seats = Gib die freien Plätze an, von 0 bis 8.
 response-error-comment-too-long = Der Kommentar darf höchstens 2000 Zeichen haben.
-response-error-departure-before-arrival = Die Abreise kann nicht vor der Anreise liegen.
+response-error-departure-before-arrival = Die Abreise liegt vor der Anreise. Wähle eine spätere Uhrzeit oder einen späteren Tag.
 response-error-time = Wähle eine Uhrzeit innerhalb der Tage des Treffens in Schritten von 30 Minuten.
 response-error-day-and-time = Wähle Tag und Uhrzeit.
-attendees-title = { $tentative ->
-        [0] Dabei sind { $accepted }
-       *[other] Dabei sind { $accepted }, vielleicht { $tentative }
-    }
+response-error-time-required = Gib eine Uhrzeit an.
+attendees-heading = Wer kommt
+attendees-accepted = Dabei ({ $count })
+attendees-tentative = Vielleicht ({ $count })
 attendees-more = und { $count } weitere
 attendees-others = Abgesagt: { $declined }. Noch keine Antwort: { $pending }.
 invitation-page-title = Einladung von { $name }

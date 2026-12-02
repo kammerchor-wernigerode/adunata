@@ -1,10 +1,11 @@
 // @vitest-environment jsdom
-import { screen, waitFor, within } from '@testing-library/react'
+import { act, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
+import type { QueryClient } from '@tanstack/react-query'
 import { http, HttpResponse } from 'msw'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { getLegalLinksMockHandler } from '@/api/generated/api.msw'
-import type { InvitationPage } from '@/api/generated/model'
+import type { InvitationPage, ResponseValues } from '@/api/generated/model'
 import { renderApp, violations } from '@/testing/app'
 import { setupApiServer } from '@/testing/server'
 
@@ -42,10 +43,42 @@ function openLink(answer: (request: Request) => Response) {
   return { requests, ...renderApp('/invitation') }
 }
 
+/** Lets a save that waits at `gate` answer, and returns once the page has handled its result. The page awaits the invalidation of the query of its link before it hands the result to the form, so waiting for that invalidation and the work queued after it covers the whole save. */
+async function releaseSave(queryClient: QueryClient, gate: { open?: () => void }) {
+  const invalidation = vi.spyOn(queryClient, 'invalidateQueries')
+  await waitFor(() => expect(gate.open).toBeDefined())
+  await act(async () => gate.open?.())
+  await waitFor(() => expect(invalidation).toHaveBeenCalled())
+  await act(async () => {
+    await invalidation.mock.results[0]?.value
+  })
+  await act(async () => undefined)
+}
+
+/** Opens another personal link in the same tab, which changes only the fragment. */
+function openFragment(target: string) {
+  return act(async () => {
+    window.location.hash = target
+    window.dispatchEvent(new HashChangeEvent('hashchange'))
+  })
+}
+
+async function accept() {
+  await userEvent.click(await screen.findByRole('radio', { name: 'Yes' }))
+}
+
+function gatheringOf(firstDay: string, lastDay: string): InvitationPage {
+  return { ...page, gathering: { ...page.gathering, firstDay, lastDay } }
+}
+
 describe('response page', () => {
   it('sends the secret only in the Authorization header', async () => {
     const { requests, container } = openLink(() => HttpResponse.json(page))
-    expect(await screen.findByRole('heading', { level: 1, name: 'Rehearsal weekend' })).toBeTruthy()
+    const heading = await screen.findByRole('heading', { level: 1, name: 'Rehearsal weekend' })
+    const first = heading.closest('section')!
+    expect(first.textContent).toMatch(/^Drübeck Abbey, March 2027Rehearsal weekend.*We rehearse the April programme\.$/)
+    expect(within(first).getByRole('img', { name: /March/ })).toBeTruthy()
+    expect(document.title).toBe('Rehearsal weekend · Adunata')
     expect(requests).toHaveLength(1)
     expect(requests[0]!.url).not.toContain(secret)
     expect(requests[0]!.headers.get('authorization')).toBe(`Bearer ${secret}`)
@@ -56,15 +89,20 @@ describe('response page', () => {
 
   it('says that a link is not valid and names nothing else', async () => {
     const { container } = openLink(() => new HttpResponse(null, { status: 404 }))
-    expect(await screen.findByRole('heading', { level: 1, name: 'Link not valid' })).toBeTruthy()
+    const heading = await screen.findByRole('heading', { level: 1, name: 'This link is not valid' })
+    expect(within(heading.closest('section')!).getByText(/^You did nothing wrong\./)).toBeTruthy()
+    expect(screen.queryByRole('button')).toBeNull()
     expect(screen.queryByText(/Rehearsal/)).toBeNull()
     expect(await violations(container)).toEqual([])
   })
 
   it('shows a cancelled gathering without a form', async () => {
-    openLink(() => HttpResponse.json({ ...page, state: 'cancelled' }))
-    expect(await screen.findByText('This gathering is cancelled.')).toBeTruthy()
+    openLink(() => HttpResponse.json({ ...page, state: 'cancelled', attendees: null, response: { status: 'accepted', arrival: null, departure: null, beds: 'none', bedCount: null, car: false, freeSeats: null, comment: null } }))
+    const heading = await screen.findByRole('heading', { level: 2, name: 'This gathering is cancelled' })
+    const section = heading.closest('section')!
+    expect([...section.querySelectorAll('p')].map((paragraph) => paragraph.textContent)).toEqual(['You need to do nothing more.'])
     expect(screen.queryByRole('form')).toBeNull()
+    await waitFor(() => expect(document.title).toBe('Cancelled: Rehearsal weekend · Adunata'))
   })
 
   it('offers no calendar file when the page says so', async () => {
@@ -104,29 +142,66 @@ describe('response page', () => {
     openLink(() => HttpResponse.json({ ...page, calendar: true }))
     await userEvent.click(await screen.findByRole('button', { name: 'Add to calendar' }))
     const message = await screen.findByText('The calendar file could not be loaded. Reload the page and try again.')
-    expect(message.getAttribute('role')).toBe('alert')
+    expect(message.closest('[data-slot="alert"]')?.getAttribute('data-variant')).toBe('error')
+    expect(message.closest('[role="alert"]')).toBeTruthy()
   })
 
-  it('lets the member read who sees name, status and comment', async () => {
+  it('states who sees name and status and names the comment as optional without a hint', async () => {
     openLink(() => HttpResponse.json(page))
     expect(await screen.findByText('Other invited members see your name and whether you come.')).toBeTruthy()
-    const comment = screen.getByLabelText('Comment')
-    expect(document.getElementById(comment.getAttribute('aria-describedby') ?? '')?.textContent).toBe(
-      'Only organizers read your comment.',
-    )
+    await accept()
+    const comment = screen.getByLabelText('Comment (optional)')
+    expect(comment.getAttribute('aria-describedby')).toBeNull()
+    expect(screen.queryByText(/Only organizers/)).toBeNull()
   })
 
-  it('lists who comes with a hidden word for tentative attendees', async () => {
+  it('asks only for the status until one is chosen', async () => {
     openLink(() => HttpResponse.json(page))
-    const attendees = (await screen.findByRole('heading', { level: 2, name: 'Coming: 1, maybe 1' })).closest('section')!
-    expect(within(attendees).getAllByRole('listitem').map((item) => item.textContent)).toEqual([
-      'Anna Becker',
-      'Felix Richter (Maybe)',
-    ])
-    const tentative = within(attendees).getAllByRole('listitem')[1]!
-    expect(tentative.querySelector('[aria-hidden="true"].rounded-full')).toBeTruthy()
-    expect(tentative.innerHTML).not.toContain('border-dashed')
+    const yes = await screen.findByRole('radio', { name: 'Yes' })
+    expect(screen.getAllByRole('radio').filter((radio) => radio.getAttribute('aria-checked') === 'true')).toEqual([])
+    expect(screen.queryByText('When are you there?')).toBeNull()
+    expect(screen.queryByRole('button', { name: 'Save response' })).toBeNull()
+    await userEvent.click(screen.getByRole('radio', { name: 'No' }))
+    expect(screen.getByLabelText('Comment (optional)')).toBeTruthy()
+    expect(screen.queryByText('Overnight stay')).toBeNull()
+    await userEvent.click(yes)
+    expect(screen.getByText('When are you there?')).toBeTruthy()
+    expect(screen.getByText('Overnight stay')).toBeTruthy()
+    expect(screen.getByRole('button', { name: 'Save response' })).toBeTruthy()
+  })
+
+  it('puts the sentence on changes right above the save button', async () => {
+    openLink(() => HttpResponse.json({ ...page, gathering: { ...page.gathering, lastDayToAnswer: '2027-03-06' } }))
+    await accept()
+    const save = screen.getByRole('button', { name: 'Save response' })
+    expect(save.previousElementSibling?.textContent).toBe('You can change your response until the end of Mar 6, 2027.')
+  })
+
+  it('takes the day before the first day as the last day to change without a deadline', async () => {
+    openLink(() => HttpResponse.json(page))
+    await accept()
+    expect(screen.getByText('You can change your response until the end of Mar 11, 2027.')).toBeTruthy()
+  })
+
+  it('lists who comes under "Coming" and "Maybe" with a list each', async () => {
+    const { container } = openLink(() => HttpResponse.json(page))
+    const attendees = (await screen.findByRole('heading', { level: 2, name: 'Who is coming' })).closest('section')!
+    const coming = within(attendees).getByRole('heading', { level: 3, name: 'Coming (1)' })
+    const maybe = within(attendees).getByRole('heading', { level: 3, name: 'Maybe (1)' })
+    expect(within(coming.nextElementSibling as HTMLElement).getAllByRole('listitem').map((item) => item.textContent)).toEqual(['Anna Becker'])
+    expect(within(maybe.nextElementSibling as HTMLElement).getAllByRole('listitem').map((item) => item.textContent)).toEqual(['Felix Richter'])
     expect(within(attendees).getByText('Declined: 2. No response yet: 5.')).toBeTruthy()
+    expect(await violations(container)).toEqual([])
+  })
+
+  it('leaves out a heading without names and shortens a long list', async () => {
+    const coming = Array.from({ length: 14 }, (_, index) => ({ name: `Member ${index + 1}`, status: 'accepted' as const }))
+    openLink(() => HttpResponse.json({ ...page, attendees: { coming, declined: 0, pending: 0 } }))
+    const heading = await screen.findByRole('heading', { level: 3, name: 'Coming (14)' })
+    expect(screen.queryByRole('heading', { level: 3, name: /^Maybe/ })).toBeNull()
+    const list = heading.nextElementSibling as HTMLElement
+    await userEvent.click(within(list).getByRole('button', { name: 'and 3 more' }))
+    expect(within(list).getAllByRole('listitem')).toHaveLength(14)
   })
 
   it('offers the status as a choice group named by its question that the arrow keys move', async () => {
@@ -144,31 +219,38 @@ describe('response page', () => {
 
   it('saves a response and states its values', async () => {
     let sent: unknown = null
-    openLink(() => HttpResponse.json(page))
+    let current: InvitationPage = page
+    openLink(() => HttpResponse.json(current))
     server.use(
       http.put('*/api/invitation/response', async ({ request }) => {
         sent = await request.json()
-        return HttpResponse.json({ status: 'accepted', arrival: '2027-03-12T18:00', departure: null, beds: 'offer', bedCount: 2, car: true, freeSeats: 3, comment: null })
+        const stored: ResponseValues = { status: 'accepted', arrival: '2027-03-12T18:00', departure: '2027-03-14T15:00', beds: 'offer', bedCount: 2, car: true, freeSeats: 3, comment: null }
+        current = { ...page, response: stored }
+        return HttpResponse.json(stored)
       }),
     )
-    await userEvent.click(await screen.findByRole('button', { name: 'Day of arrival Choose a day' }))
-    await userEvent.click(await screen.findByRole('button', { name: /March 12th, 2027/ }))
-    await userEvent.type(screen.getByLabelText('Time of arrival'), '18:00')
+    await accept()
+    await userEvent.click(screen.getByRole('radio', { name: /Only part of the time/ }))
     await userEvent.click(screen.getByRole('radio', { name: 'I offer beds' }))
-    await userEvent.type(screen.getByLabelText('How many?'), '2')
+    await userEvent.type(screen.getByLabelText('How many beds?'), '2')
     await userEvent.click(screen.getByRole('radio', { name: 'Yes, by car' }))
     await userEvent.type(screen.getByLabelText('How many seats are free, not counting you?'), '3')
     await userEvent.click(screen.getByRole('button', { name: 'Save response' }))
-    const status = await screen.findByText(/Response saved/)
-    expect(status.closest('[role="status"]')?.textContent).toContain('Arrival Fri 18:00')
-    expect(status.closest('[role="status"]')?.textContent).toContain('3 free seats')
-    expect(sent).toEqual({ status: 'accepted', arrival: '2027-03-12T18:00', departure: null, beds: 'offer', bedCount: 2, car: true, freeSeats: 3, comment: null })
+    const heading = await screen.findByRole('heading', { level: 2, name: 'Response saved' })
+    await waitFor(() => expect(document.activeElement).toBe(heading))
+    expect(heading.closest('[data-slot="alert"]')?.getAttribute('data-variant')).toBe('success')
+    const values = [...heading.closest('section')!.querySelectorAll('dt, dd')].map((cell) => cell.textContent)
+    expect(values).toEqual(['Response', 'Yes', 'Period', 'Fri 18:00 to Sun 15:00', 'Overnight stay', 'I offer 2 beds', 'Car', 'Yes, 3 seats free'])
+    expect(screen.getByText('You can change your response until the end of Mar 11, 2027.')).toBeTruthy()
+    expect(screen.queryByRole('form')).toBeNull()
+    expect(sent).toEqual({ status: 'accepted', arrival: '2027-03-12T18:00', departure: '2027-03-14T15:00', beds: 'offer', bedCount: 2, car: true, freeSeats: 3, comment: null })
   })
 
   it('shows times of the instance whatever time zone the browser uses', async () => {
     openLink(() =>
       HttpResponse.json({ ...page, response: { status: 'accepted', arrival: '2027-03-12T18:00', departure: null, beds: 'none', bedCount: null, comment: null } }),
     )
+    await userEvent.click(await screen.findByRole('button', { name: 'Change response' }))
     const time = await screen.findByLabelText<HTMLInputElement>('Time of arrival')
     expect(time.value).toBe('18:00')
     expect(screen.getByRole('button', { name: /Fri, March 12/ })).toBeTruthy()
@@ -176,7 +258,9 @@ describe('response page', () => {
 
   it('operates the calendar by keyboard and offers only the days of the gathering', async () => {
     const { container } = openLink(() => HttpResponse.json(page))
-    const trigger = await screen.findByRole('button', { name: 'Day of arrival Choose a day' })
+    await accept()
+    await userEvent.click(screen.getByRole('radio', { name: /Only part of the time/ }))
+    const trigger = screen.getByRole('button', { name: /^Day of arrival Fri, March 12/ })
     trigger.focus()
     await userEvent.keyboard('{Enter}')
     const grid = await screen.findByRole('grid', { name: 'Day of arrival' })
@@ -185,8 +269,8 @@ describe('response page', () => {
       .getAllByRole('button')
       .filter((day) => !day.hasAttribute('disabled'))
       .map((day) => day.getAttribute('aria-label'))
-    expect(enabled).toEqual(['Friday, March 12th, 2027', 'Saturday, March 13th, 2027', 'Sunday, March 14th, 2027'])
-    within(grid).getByRole('button', { name: 'Friday, March 12th, 2027' }).focus()
+    expect(enabled).toEqual(['Friday, March 12th, 2027, selected', 'Saturday, March 13th, 2027', 'Sunday, March 14th, 2027'])
+    within(grid).getByRole('button', { name: 'Friday, March 12th, 2027, selected' }).focus()
     await userEvent.keyboard('{ArrowRight}')
     expect(document.activeElement?.getAttribute('aria-label')).toBe('Saturday, March 13th, 2027')
     await userEvent.keyboard('{Enter}')
@@ -209,7 +293,7 @@ describe('response page', () => {
 
   it('names the last day to answer while the link is open', async () => {
     openLink(() => HttpResponse.json({ ...page, gathering: { ...page.gathering, lastDayToAnswer: '2027-03-06' } }))
-    expect(await screen.findByText('Please answer by Mar 6, 2027.')).toBeTruthy()
+    expect(await screen.findByText('Please answer by the end of Mar 6, 2027.')).toBeTruthy()
   })
 
   it('names no last day to answer without a deadline', async () => {
@@ -220,29 +304,33 @@ describe('response page', () => {
 
   it('offers only a decline with a comment after the deadline', async () => {
     let sent: unknown = null
+    const declined: ResponseValues = { status: 'declined', arrival: null, departure: null, beds: null, bedCount: null, car: null, freeSeats: null, comment: 'Krank' }
+    let response: ResponseValues = { status: 'accepted', arrival: null, departure: null, beds: 'none', bedCount: null, comment: null }
     const { container } = openLink(() =>
-      HttpResponse.json({
-        ...page,
-        state: 'deadlinePassed',
-        gathering: { ...page.gathering, lastDayToAnswer: '2027-03-06' },
-        response: { status: 'accepted', arrival: null, departure: null, beds: 'none', bedCount: null, comment: null },
-      }),
+      HttpResponse.json({ ...page, state: 'deadlinePassed', gathering: { ...page.gathering, lastDayToAnswer: '2027-03-06' }, response }),
     )
     server.use(
       http.put('*/api/invitation/response', async ({ request }) => {
         sent = await request.json()
-        return HttpResponse.json({ status: 'declined', arrival: null, departure: null, beds: null, bedCount: null, car: null, freeSeats: null, comment: 'Krank' })
+        response = declined
+        return HttpResponse.json(declined)
       }),
     )
-    expect(await screen.findByText('The deadline for responses passed on Mar 6, 2027. You can still decline.')).toBeTruthy()
-    expect(screen.getByText(/Your response/).textContent).toContain('Yes')
-    expect(screen.getAllByRole('radio')).toHaveLength(1)
-    expect(screen.getByRole('radio', { name: 'No' }).getAttribute('aria-checked')).toBe('true')
+    expect(await screen.findByRole('heading', { level: 2, name: 'The deadline has passed' })).toBeTruthy()
+    expect(screen.getByText('Responses were possible until the end of Mar 6, 2027. You can only decline now.')).toBeTruthy()
+    expect(screen.getByText('Your response remains: Yes')).toBeTruthy()
+    expect(screen.queryAllByRole('radio')).toHaveLength(0)
+    const decline = screen.getByRole('button', { name: 'I decline' })
+    expect(decline.getAttribute('aria-pressed')).toBe('false')
+    expect(screen.queryByRole('button', { name: 'Save decline' })).toBeNull()
+    expect(screen.getByRole('heading', { level: 2, name: 'Who is coming' })).toBeTruthy()
+    await userEvent.click(decline)
+    expect(decline.getAttribute('aria-pressed')).toBe('true')
     expect(screen.queryByText('I offer beds')).toBeNull()
-    expect(screen.getByRole('heading', { level: 2, name: 'Coming: 1, maybe 1' })).toBeTruthy()
-    await userEvent.type(screen.getByLabelText('Comment'), 'Krank')
-    await userEvent.click(screen.getByRole('button', { name: 'Save response' }))
-    await screen.findByText('Response saved.')
+    await userEvent.type(screen.getByLabelText('Comment (optional)'), 'Krank')
+    await userEvent.click(screen.getByRole('button', { name: 'Save decline' }))
+    await screen.findByRole('heading', { level: 2, name: 'Response saved' })
+    expect(screen.queryByRole('button', { name: 'Change response' })).toBeNull()
     expect(sent).toEqual({ status: 'declined', arrival: null, departure: null, beds: null, bedCount: null, car: null, freeSeats: null, comment: 'Krank' })
     expect(await violations(container)).toEqual([])
   })
@@ -258,19 +346,20 @@ describe('response page', () => {
 
   it('rejects a bed count that is no whole number from 1 to 20', async () => {
     openLink(() => HttpResponse.json(page))
-    await userEvent.click(await screen.findByRole('radio', { name: 'I need a bed' }))
-    await userEvent.type(screen.getByLabelText('How many?'), '2.5')
+    await accept()
+    await userEvent.click(screen.getByRole('radio', { name: 'I need a bed' }))
+    await userEvent.type(screen.getByLabelText('How many beds?'), '2.5')
     await userEvent.click(screen.getByRole('button', { name: 'Save response' }))
-    const count = screen.getByLabelText('How many?')
+    const count = screen.getByLabelText('How many beds?')
     expect(count.getAttribute('aria-invalid')).toBe('true')
     expect(document.activeElement).toBe(count)
   })
 
-  it('tells at the car question that only organizers see the car', async () => {
+  it('asks about the car without a hint for organizers', async () => {
     const { container } = openLink(() => HttpResponse.json(page))
-    const question = (await screen.findByText('Do you come by car?')).closest('fieldset')!
-    expect(within(question).getByText('Only organizers see your car and free seats.')).toBeTruthy()
-    expect(screen.getByRole('radiogroup', { description: /Only organizers see your car/ })).toBeTruthy()
+    await accept()
+    const group = screen.getByRole('radiogroup', { name: 'Do you come by car?' })
+    expect(group.getAttribute('aria-describedby')).toBeNull()
     expect(await violations(container)).toEqual([])
   })
 
@@ -285,6 +374,7 @@ describe('response page', () => {
         return new HttpResponse(null, { status: 500 })
       }),
     )
+    await userEvent.click(await screen.findByRole('button', { name: 'Change response' }))
     const yes = await screen.findByRole('radio', { name: 'Yes, by car' })
     expect(yes.getAttribute('aria-checked')).toBe('false')
     expect(screen.getByRole('radio', { name: 'No car' }).getAttribute('aria-checked')).toBe('false')
@@ -300,17 +390,21 @@ describe('response page', () => {
         HttpResponse.json({ errors: [{ field: 'freeSeats', code: 'invalid' }] }, { status: 422 }),
       ),
     )
-    await userEvent.click(await screen.findByRole('radio', { name: 'Neither' }))
+    await accept()
+    await userEvent.click(screen.getByRole('radio', { name: 'Neither' }))
     await userEvent.click(screen.getByRole('radio', { name: 'Yes, by car' }))
     await userEvent.type(screen.getByLabelText('How many seats are free, not counting you?'), '8')
     await userEvent.click(screen.getByRole('button', { name: 'Save response' }))
     expect(await screen.findByText('State the free seats, from 0 to 8.')).toBeTruthy()
-    expect(screen.getByLabelText('How many seats are free, not counting you?').getAttribute('aria-invalid')).toBe('true')
+    const seats = screen.getByLabelText('How many seats are free, not counting you?')
+    expect(seats.getAttribute('aria-invalid')).toBe('true')
+    expect(document.activeElement).toBe(seats)
   })
 
   it('rejects free seats outside 0 to 8 in the form', async () => {
     openLink(() => HttpResponse.json(page))
-    await userEvent.click(await screen.findByRole('radio', { name: 'Yes, by car' }))
+    await accept()
+    await userEvent.click(screen.getByRole('radio', { name: 'Yes, by car' }))
     await userEvent.type(screen.getByLabelText('How many seats are free, not counting you?'), '9')
     await userEvent.click(screen.getByRole('button', { name: 'Save response' }))
     const seats = screen.getByLabelText('How many seats are free, not counting you?')
@@ -325,6 +419,409 @@ describe('response page', () => {
         response: { status: 'accepted', arrival: null, departure: null, beds: 'none', bedCount: null, car: true, freeSeats: 2, comment: null },
       }),
     )
-    expect((await screen.findByText(/^Your response:/)).textContent).toBe('Your response: Yes, 2 free seats')
+    expect(await screen.findByRole('heading', { level: 2, name: 'The gathering has begun' })).toBeTruthy()
+    expect(screen.getByText(/^Your response can no longer change here\./)).toBeTruthy()
+    expect(screen.getByText('Your response: Yes, by car, 2 seats free')).toBeTruthy()
   })
 })
+
+describe('period on the response page', () => {
+  it.each([
+    ['2027-07-03', '2027-07-03', 'Saturday'],
+    ['2027-03-12', '2027-03-14', 'Friday to Sunday'],
+    ['2027-07-05', '2027-07-11', 'Monday to Sunday'],
+    ['2027-07-05', '2027-07-18', '5 to July 18'],
+  ])('names the days of a gathering from %s to %s on "the whole time"', async (firstDay, lastDay, span) => {
+    openLink(() => HttpResponse.json(gatheringOf(firstDay, lastDay)))
+    await accept()
+    const whole = screen.getByRole('radio', { name: new RegExp(`^The whole time`) })
+    expect(whole.getAttribute('aria-checked')).toBe('true')
+    expect(whole.textContent).toBe(`The whole time${span}`)
+  })
+
+  it('starts a period on the first evening and ends it on the last afternoon with a preview', async () => {
+    const { container } = openLink(() => HttpResponse.json(page))
+    await accept()
+    await userEvent.click(screen.getByRole('radio', { name: /Only part of the time/ }))
+    const arrival = screen.getByRole('group', { name: 'Arrival' })
+    expect(within(arrival).getByRole('button', { name: /^Day of arrival Fri, March 12/ })).toBeTruthy()
+    expect(within(arrival).getByLabelText<HTMLInputElement>('Time of arrival').value).toBe('18:00')
+    const departure = screen.getByRole('group', { name: 'Departure' })
+    expect(within(departure).getByLabelText<HTMLInputElement>('Time of departure').value).toBe('15:00')
+    expect(screen.getByRole('img', { name: 'Present from Fri 18:00 to Sun 15:00' })).toBeTruthy()
+    expect(await violations(container)).toEqual([])
+  })
+
+  it('asks only for two times on a gathering of one day and blocks a departure before arrival', async () => {
+    let sent = false
+    openLink(() => HttpResponse.json(gatheringOf('2027-07-03', '2027-07-03')))
+    server.use(
+      http.put('*/api/invitation/response', () => {
+        sent = true
+        return new HttpResponse(null, { status: 500 })
+      }),
+    )
+    await accept()
+    await userEvent.click(screen.getByRole('radio', { name: /Only part of the time/ }))
+    expect(screen.queryByRole('button', { name: /^Day of/ })).toBeNull()
+    expect(screen.getByRole('radio', { name: /Only part of the time/ }).textContent).toContain('State arrival and departure')
+    const leave = within(screen.getByRole('group', { name: 'Departure' })).getByLabelText<HTMLInputElement>('Time of departure')
+    expect(screen.getByLabelText<HTMLInputElement>('Time of arrival').value).toBe('10:00')
+    expect(leave.value).toBe('18:00')
+    await userEvent.clear(leave)
+    await userEvent.type(leave, '09:00')
+    expect(leave.getAttribute('aria-invalid')).toBe('true')
+    expect(document.getElementById(leave.getAttribute('aria-describedby')!)?.textContent).toBe('Departure lies before arrival. Choose a later time.')
+    expect(screen.queryByRole('img', { name: /^Present from/ })).toBeNull()
+    await userEvent.click(screen.getByRole('radio', { name: 'Neither' }))
+    await userEvent.click(screen.getByRole('radio', { name: 'No car' }))
+    await userEvent.click(screen.getByRole('button', { name: 'Save response' }))
+    expect(document.activeElement).toBe(leave)
+    expect(sent).toBe(false)
+  })
+
+  it('moves the day of departure with a later arrival and says so', async () => {
+    openLink(() => HttpResponse.json(page))
+    await accept()
+    await userEvent.click(screen.getByRole('radio', { name: /Only part of the time/ }))
+    await userEvent.click(screen.getByRole('button', { name: /^Day of departure/ }))
+    await userEvent.click(await screen.findByRole('button', { name: /March 13th, 2027/ }))
+    await userEvent.click(screen.getByRole('button', { name: /^Day of arrival/ }))
+    await userEvent.click(await screen.findByRole('button', { name: /March 14th, 2027/ }))
+    await waitFor(() => expect(screen.getByRole('button', { name: /^Day of departure Sun, March 14/ })).toBeTruthy())
+    expect(screen.getByText('Departure set to Sun, March 14')).toBeTruthy()
+  })
+
+  it('keeps an end that was never stated', async () => {
+    let sent: unknown = null
+    openLink(() =>
+      HttpResponse.json({ ...page, response: { status: 'accepted', arrival: '2027-03-13T06:00', departure: null, beds: 'none', bedCount: null, car: false, freeSeats: null, comment: null } }),
+    )
+    server.use(
+      http.put('*/api/invitation/response', async ({ request }) => {
+        sent = await request.json()
+        return HttpResponse.json(sent as ResponseValues)
+      }),
+    )
+    await userEvent.click(await screen.findByRole('button', { name: 'Change response' }))
+    expect((await screen.findByRole('radio', { name: /Only part of the time/ })).getAttribute('aria-checked')).toBe('true')
+    expect(screen.getByLabelText<HTMLInputElement>('Time of arrival').value).toBe('06:00')
+    await userEvent.click(screen.getByRole('button', { name: 'Save response' }))
+    await waitFor(() => expect(sent).toMatchObject({ arrival: '2027-03-13T06:00', departure: null }))
+  })
+})
+
+describe('stored responses on the response page', () => {
+  const stored: ResponseValues = { status: 'tentative', arrival: null, departure: null, beds: 'need', bedCount: 1, car: false, freeSeats: null, comment: 'Ich komme später.' }
+
+  it('shows the stored response as "Your response" and opens the form with its values on request', async () => {
+    const { container } = openLink(() => HttpResponse.json({ ...page, response: stored }))
+    const heading = await screen.findByRole('heading', { level: 2, name: 'Your response' })
+    expect(heading.closest('[data-slot="alert"]')).toBeNull()
+    const values = [...heading.closest('section')!.querySelectorAll('dt, dd')].map((cell) => cell.textContent)
+    expect(values).toEqual(['Response', 'Maybe', 'Period', 'The whole time', 'Overnight stay', 'I need a bed', 'Car', 'No car', 'Comment', 'Ich komme später.'])
+    expect(await violations(container)).toEqual([])
+    await userEvent.click(screen.getByRole('button', { name: 'Change response' }))
+    const question = await screen.findByRole('heading', { level: 2, name: 'Are you coming, Clara?' })
+    await waitFor(() => expect(document.activeElement).toBe(question))
+    expect(screen.getByRole('radio', { name: 'Maybe' }).getAttribute('aria-checked')).toBe('true')
+    expect(screen.getByRole('radio', { name: 'I need a bed' }).getAttribute('aria-checked')).toBe('true')
+    expect(screen.getByLabelText<HTMLTextAreaElement>('Comment (optional)').value).toBe('Ich komme später.')
+  })
+
+  it('lists the own name under those who come after saving', async () => {
+    let current: InvitationPage = page
+    openLink(() => HttpResponse.json(current))
+    server.use(
+      http.put('*/api/invitation/response', async ({ request }) => {
+        const values = (await request.json()) as ResponseValues
+        current = { ...page, response: values, attendees: { ...page.attendees!, coming: [...page.attendees!.coming, { name: 'Clara Lindner', status: 'accepted' }] } }
+        return HttpResponse.json(values)
+      }),
+    )
+    await accept()
+    await userEvent.click(screen.getByRole('radio', { name: 'Neither' }))
+    await userEvent.click(screen.getByRole('radio', { name: 'No car' }))
+    await userEvent.click(screen.getByRole('button', { name: 'Save response' }))
+    await screen.findByRole('heading', { level: 2, name: 'Response saved' })
+    expect(await screen.findByText('Clara Lindner')).toBeTruthy()
+  })
+
+  it('offers no decline after the deadline to a member who declined', async () => {
+    openLink(() =>
+      HttpResponse.json({ ...page, state: 'deadlinePassed', gathering: { ...page.gathering, lastDayToAnswer: '2027-03-06' }, response: { ...stored, status: 'declined', beds: null, bedCount: null, car: null } }),
+    )
+    expect(await screen.findByRole('heading', { level: 2, name: 'The deadline has passed' })).toBeTruthy()
+    expect(screen.getByText('Responses were possible until the end of Mar 6, 2027.')).toBeTruthy()
+    expect(screen.getByText('Your response: No')).toBeTruthy()
+    expect(screen.queryByRole('button', { name: 'I decline' })).toBeNull()
+  })
+
+  it('says that an ended gathering keeps the response', async () => {
+    openLink(() => HttpResponse.json({ ...page, state: 'ended', attendees: null, response: { ...stored, status: 'accepted' } }))
+    expect(await screen.findByRole('heading', { level: 2, name: 'The gathering is over' })).toBeTruthy()
+    expect(screen.getByText('Your response can no longer change.')).toBeTruthy()
+    expect(screen.getByText('Your response: Yes, without a car')).toBeTruthy()
+  })
+
+  it('shows a failed save as an error alert in a region that was there before', async () => {
+    openLink(() => HttpResponse.json(page))
+    server.use(http.put('*/api/invitation/response', () => HttpResponse.error()))
+    await userEvent.click(await screen.findByRole('radio', { name: 'No' }))
+    const region = screen.getByRole('alert')
+    expect(region.textContent).toBe('')
+    await userEvent.type(screen.getByLabelText('Comment (optional)'), 'Krank')
+    await userEvent.click(screen.getByRole('button', { name: 'Save response' }))
+    await waitFor(() => expect(region.querySelector('[data-slot="alert"]')?.getAttribute('data-variant')).toBe('error'))
+    expect(screen.getByLabelText<HTMLTextAreaElement>('Comment (optional)').value).toBe('Krank')
+  })
+})
+
+describe('review of the period', () => {
+  it('saves a late arrival on the last day without a departure', async () => {
+    let sent: unknown = null
+    openLink(() =>
+      HttpResponse.json({ ...page, response: { status: 'accepted', arrival: '2027-03-14T16:00', departure: null, beds: 'none', bedCount: null, car: false, freeSeats: null, comment: null } }),
+    )
+    server.use(
+      http.put('*/api/invitation/response', async ({ request }) => {
+        sent = await request.json()
+        return HttpResponse.json(sent as ResponseValues)
+      }),
+    )
+    await userEvent.click(await screen.findByRole('button', { name: 'Change response' }))
+    expect(screen.queryByText(/^Departure lies before arrival/)).toBeNull()
+    expect(screen.getByRole('img', { name: /^Present from Sun 16:00/ })).toBeTruthy()
+    await userEvent.click(screen.getByRole('button', { name: 'Save response' }))
+    await waitFor(() => expect(sent).toMatchObject({ arrival: '2027-03-14T16:00', departure: null }))
+  })
+
+  it('asks only for a time on a gathering of one day and focuses that field', async () => {
+    openLink(() => HttpResponse.json(gatheringOf('2027-07-03', '2027-07-03')))
+    await accept()
+    await userEvent.click(screen.getByRole('radio', { name: /Only part of the time/ }))
+    await userEvent.click(screen.getByRole('radio', { name: 'Neither' }))
+    await userEvent.click(screen.getByRole('radio', { name: 'No car' }))
+    const arrive = screen.getByLabelText('Time of arrival')
+    await userEvent.clear(arrive)
+    await userEvent.click(screen.getByRole('button', { name: 'Save response' }))
+    expect(screen.getByText('State a time.')).toBeTruthy()
+    expect(document.activeElement).toBe(arrive)
+  })
+})
+
+describe('switching links in one tab', () => {
+  it('drops the saved response of the previous link', async () => {
+    const other = 'e'.repeat(64)
+    let first: InvitationPage = page
+    openLink((request) =>
+      request.headers.get('authorization') === `Bearer ${other}`
+        ? HttpResponse.json({ ...page, firstName: 'Paul', response: null })
+        : HttpResponse.json(first),
+    )
+    server.use(
+      http.put('*/api/invitation/response', async ({ request }) => {
+        const values = (await request.json()) as ResponseValues
+        first = { ...page, response: values }
+        return HttpResponse.json(values)
+      }),
+    )
+    await userEvent.click(await screen.findByRole('radio', { name: 'No' }))
+    await userEvent.click(screen.getByRole('button', { name: 'Save response' }))
+    await screen.findByRole('heading', { level: 2, name: 'Response saved' })
+    await act(async () => {
+      window.location.hash = other
+      window.dispatchEvent(new HashChangeEvent('hashchange'))
+    })
+    expect(await screen.findByRole('heading', { level: 2, name: 'Are you coming, Paul?' })).toBeTruthy()
+    expect(screen.queryByRole('heading', { level: 2, name: 'Response saved' })).toBeNull()
+  })
+
+  it('keeps the form of the current link when a save of the previous link finishes late', async () => {
+    const other = 'e'.repeat(64)
+    const stored: ResponseValues = { status: 'accepted', arrival: null, departure: null, beds: 'none', bedCount: null, car: false, freeSeats: null, comment: null }
+    const gate: { open?: () => void } = {}
+    const { queryClient } = openLink((request) =>
+      request.headers.get('authorization') === `Bearer ${other}`
+        ? HttpResponse.json({ ...page, firstName: 'Paul', response: stored })
+        : HttpResponse.json(page),
+    )
+    server.use(
+      http.put('*/api/invitation/response', async ({ request }) => {
+        const values = (await request.json()) as ResponseValues
+        await new Promise<void>((resolve) => {
+          gate.open = resolve
+        })
+        return HttpResponse.json(values)
+      }),
+    )
+    await userEvent.click(await screen.findByRole('radio', { name: 'No' }))
+    await userEvent.click(screen.getByRole('button', { name: 'Save response' }))
+    await act(async () => {
+      window.location.hash = other
+      window.dispatchEvent(new HashChangeEvent('hashchange'))
+    })
+    await userEvent.click(await screen.findByRole('button', { name: 'Change response' }))
+    expect(await screen.findByRole('heading', { level: 2, name: 'Are you coming, Paul?' })).toBeTruthy()
+    await releaseSave(queryClient, gate)
+    expect(screen.getByRole('heading', { level: 2, name: 'Are you coming, Paul?' })).toBeTruthy()
+    expect(screen.queryByRole('heading', { level: 2, name: 'Your response' })).toBeNull()
+  })
+
+  it('keeps a new draft when a save of the same link finishes after leaving and returning', async () => {
+    const other = 'e'.repeat(64)
+    const gate: { open?: () => void } = {}
+    let first: InvitationPage = page
+    const { queryClient } = openLink((request) =>
+      request.headers.get('authorization') === `Bearer ${other}` ? HttpResponse.json({ ...page, firstName: 'Paul' }) : HttpResponse.json(first),
+    )
+    server.use(
+      http.put('*/api/invitation/response', async ({ request }) => {
+        const values = (await request.json()) as ResponseValues
+        await new Promise<void>((resolve) => {
+          gate.open = resolve
+        })
+        first = { ...page, response: values }
+        return HttpResponse.json(values)
+      }),
+    )
+    await userEvent.click(await screen.findByRole('radio', { name: 'No' }))
+    await userEvent.click(screen.getByRole('button', { name: 'Save response' }))
+    await openFragment(other)
+    await screen.findByRole('heading', { level: 2, name: 'Are you coming, Paul?' })
+    await openFragment(secret)
+    await userEvent.click(await screen.findByRole('radio', { name: 'No' }))
+    await userEvent.type(screen.getByLabelText('Comment (optional)'), 'Entwurf')
+    await releaseSave(queryClient, gate)
+    expect(screen.getByLabelText<HTMLTextAreaElement>('Comment (optional)').value).toBe('Entwurf')
+  })
+
+  it('keeps a form opened before the deadline once the deadline passes', async () => {
+    const stored: ResponseValues = { status: 'accepted', arrival: null, departure: null, beds: 'none', bedCount: null, car: false, freeSeats: null, comment: null }
+    let current: InvitationPage = { ...page, response: stored }
+    const { queryClient } = openLink(() => HttpResponse.json(current))
+    await userEvent.click(await screen.findByRole('button', { name: 'Change response' }))
+    current = { ...current, state: 'deadlinePassed', gathering: { ...page.gathering, lastDayToAnswer: '2027-03-06' } }
+    await act(async () => queryClient.invalidateQueries())
+    await userEvent.click(await screen.findByRole('button', { name: 'I decline' }))
+    await userEvent.type(screen.getByLabelText('Comment (optional)'), 'Entwurf')
+    current = { ...current, response: { ...stored, status: 'declined', beds: null, car: null } }
+    await act(async () => queryClient.invalidateQueries())
+    expect(screen.getByLabelText<HTMLTextAreaElement>('Comment (optional)').value).toBe('Entwurf')
+  })
+
+  it('shows a stored decline read-only after leaving a pending decline and returning', async () => {
+    const other = 'e'.repeat(64)
+    const gate: { open?: () => void } = {}
+    let first: InvitationPage = { ...page, state: 'deadlinePassed', gathering: { ...page.gathering, lastDayToAnswer: '2027-03-06' }, response: null }
+    const { queryClient } = openLink((request) =>
+      request.headers.get('authorization') === `Bearer ${other}` ? HttpResponse.json({ ...page, firstName: 'Paul' }) : HttpResponse.json(first),
+    )
+    server.use(
+      http.put('*/api/invitation/response', async ({ request }) => {
+        const values = (await request.json()) as ResponseValues
+        await new Promise<void>((resolve) => {
+          gate.open = resolve
+        })
+        first = { ...first, response: values }
+        return HttpResponse.json(values)
+      }),
+    )
+    await userEvent.click(await screen.findByRole('button', { name: 'I decline' }))
+    await userEvent.click(screen.getByRole('button', { name: 'Save decline' }))
+    await openFragment(other)
+    await screen.findByRole('heading', { level: 2, name: 'Are you coming, Paul?' })
+    await releaseSave(queryClient, gate)
+    await openFragment(secret)
+    expect(await screen.findByText('Your response: No')).toBeTruthy()
+    expect(screen.queryByRole('button', { name: 'I decline' })).toBeNull()
+  })
+
+  it('accepts no edit while a save is pending', async () => {
+    const gate: { open?: () => void } = {}
+    const { queryClient } = openLink(() => HttpResponse.json(page))
+    server.use(
+      http.put('*/api/invitation/response', async ({ request }) => {
+        const values = (await request.json()) as ResponseValues
+        await new Promise<void>((resolve) => {
+          gate.open = resolve
+        })
+        return HttpResponse.json(values)
+      }),
+    )
+    await userEvent.click(await screen.findByRole('radio', { name: 'No' }))
+    const comment = screen.getByLabelText<HTMLTextAreaElement>('Comment (optional)')
+    await userEvent.type(comment, 'A')
+    await userEvent.click(screen.getByRole('button', { name: 'Save response' }))
+    await waitFor(() => expect(gate.open).toBeDefined())
+    expect(comment.matches(':disabled')).toBe(true)
+    await userEvent.type(comment, 'B')
+    expect(comment.value).toBe('A')
+    expect(screen.getByRole('radio', { name: 'Yes' }).matches(':disabled')).toBe(true)
+    await releaseSave(queryClient, gate)
+  })
+
+  it('confirms a late decline even when the refetch arrives before the form hears of the save', async () => {
+    const gate: { open?: () => void } = {}
+    let current: InvitationPage = { ...page, state: 'deadlinePassed', gathering: { ...page.gathering, lastDayToAnswer: '2027-03-06' }, response: null }
+    const { queryClient } = openLink(() => HttpResponse.json(current))
+    server.use(
+      http.put('*/api/invitation/response', async ({ request }) => {
+        const values = (await request.json()) as ResponseValues
+        current = { ...current, response: values }
+        await new Promise<void>((resolve) => {
+          gate.open = resolve
+        })
+        return HttpResponse.json(values)
+      }),
+    )
+    await userEvent.click(await screen.findByRole('button', { name: 'I decline' }))
+    await userEvent.click(screen.getByRole('button', { name: 'Save decline' }))
+    await waitFor(() => expect(gate.open).toBeDefined())
+    await act(async () => queryClient.invalidateQueries())
+    await releaseSave(queryClient, gate)
+    expect(await screen.findByRole('heading', { level: 2, name: 'Response saved' })).toBeTruthy()
+  })
+
+  it('shows the response of the server after a save, also when an organizer changed it since', async () => {
+    let current: InvitationPage = page
+    const { queryClient } = openLink(() => HttpResponse.json(current))
+    server.use(
+      http.put('*/api/invitation/response', async ({ request }) => {
+        const values = (await request.json()) as ResponseValues
+        current = { ...page, response: values }
+        return HttpResponse.json(values)
+      }),
+    )
+    await accept()
+    await userEvent.click(screen.getByRole('radio', { name: 'Neither' }))
+    await userEvent.click(screen.getByRole('radio', { name: 'No car' }))
+    await userEvent.click(screen.getByRole('button', { name: 'Save response' }))
+    const heading = await screen.findByRole('heading', { level: 2, name: 'Response saved' })
+    expect(heading.closest('section')!.querySelector('dd')?.textContent).toBe('Yes')
+    current = { ...page, response: { status: 'declined', arrival: null, departure: null, beds: null, bedCount: null, car: null, freeSeats: null, comment: null } }
+    await act(async () => queryClient.invalidateQueries())
+    const returned = await screen.findByRole('heading', { level: 2, name: 'Your response' })
+    expect(returned.closest('section')!.querySelector('dd')?.textContent).toBe('No')
+    expect(screen.queryByRole('heading', { level: 2, name: 'Response saved' })).toBeNull()
+  })
+
+  it('shows the newer response after the deadline when an organizer replaced a decline', async () => {
+    let current: InvitationPage = { ...page, state: 'deadlinePassed', gathering: { ...page.gathering, lastDayToAnswer: '2027-03-06' }, response: null }
+    const { queryClient } = openLink(() => HttpResponse.json(current))
+    server.use(http.put('*/api/invitation/response', async ({ request }) => HttpResponse.json((current = { ...current, response: (await request.json()) as ResponseValues }).response)))
+    await userEvent.click(await screen.findByRole('button', { name: 'I decline' }))
+    await userEvent.click(screen.getByRole('button', { name: 'Save decline' }))
+    await screen.findByRole('heading', { level: 2, name: 'Response saved' })
+    current = { ...current, response: { status: 'accepted', arrival: null, departure: null, beds: 'none', bedCount: null, car: false, freeSeats: null, comment: null } }
+    await act(async () => queryClient.invalidateQueries())
+    expect(await screen.findByRole('button', { name: 'I decline' })).toBeTruthy()
+    expect(screen.getByText('Your response remains: Yes, without a car')).toBeTruthy()
+    await userEvent.click(screen.getByRole('button', { name: 'I decline' }))
+    await userEvent.type(screen.getByLabelText('Comment (optional)'), 'Entwurf')
+    current = { ...current, response: { status: 'declined', arrival: null, departure: null, beds: null, bedCount: null, car: null, freeSeats: null, comment: null } }
+    await act(async () => queryClient.invalidateQueries())
+    expect(screen.getByLabelText<HTMLTextAreaElement>('Comment (optional)').value).toBe('Entwurf')
+  })
+})
+

@@ -136,12 +136,17 @@ day-strip-length = { $count ->
        *[other] { $count } days
     }
 day-of-month = { $day }
-invitation-invalid-title = Link not valid
-invitation-invalid = This link is not valid. It may have been replaced by a newer one. Ask your organizers for a new link.
-invitation-state-begun = The gathering has begun. Your response can no longer change here.
+invitation-invalid-title = This link is not valid
+invitation-invalid = You did nothing wrong. The link may have been replaced by a newer one. Look for the newest mail about this gathering. If you find none, ask the people who plan the gathering for a new link.
+invitation-cancelled-tab = Cancelled: { $title }
+invitation-closed-cancelled-title = This gathering is cancelled
+invitation-closed-cancelled = You need to do nothing more.
+invitation-closed-ended-title = The gathering is over
+invitation-closed-ended = Your response can no longer change.
+invitation-closed-begun-title = The gathering has begun
+invitation-closed-begun = Your response can no longer change here. Speak with the people who plan the gathering.
 invitation-state-ended = The gathering is over.
 invitation-state-cancelled = This gathering is cancelled.
-invitation-state-deadlinePassed = The deadline for responses passed on { $day }. You can still decline.
 
 overview-title = Responses
 overview-total-accepted = Accepted
@@ -234,33 +239,66 @@ response-arrival-months = Months for arrival
 response-departure-months = Months for departure
 response-arrival-time = Time of arrival
 response-departure-time = Time of departure
-response-when-hint = { $days ->
-        [one] Without a time we plan you for the whole day.
-       *[other] Without times we plan you for all { $days } days.
-    }
 response-beds = Overnight stay
 response-beds-need = I need a bed
 response-beds-offer = I offer beds
 response-beds-none = Neither
-response-bed-count = How many?
+response-bed-count = How many beds?
 response-car = Do you come by car?
 response-car-yes = Yes, by car
 response-car-no = No car
 response-free-seats = How many seats are free, not counting you?
-response-car-hint = Only organizers see your car and free seats.
-response-comment = Comment
-response-comment-hint = Only organizers read your comment.
+response-comment = Comment (optional)
+response-arrival-one-day = Arrival
+response-departure-one-day = Departure
+response-when-whole = The whole time
+response-when-partial = Only part of the time
+response-when-partial-hint = State arrival and departure
+response-when-partial-one-day-hint = State arrival and departure
+response-departure-moved = Departure set to { $day }
+response-preview = Present from { $period }
+response-changeable = You can change your response until the end of { $day }.
+response-error-departure-before-arrival-one-day = Departure lies before arrival. Choose a later time.
+response-saved-title = Response saved
+response-yours-title = Your response
+response-change = Change response
+response-summary-status = Response
+response-summary-period = Period
+response-summary-car = Car
+response-summary-comment = Comment
+response-summary-beds-need = { $count ->
+        [one] I need a bed
+       *[other] I need { $count } beds
+    }
+response-summary-beds-offer = { $count ->
+        [one] I offer a bed
+       *[other] I offer { $count } beds
+    }
+response-summary-car-yes = { $count ->
+        [0] Yes, no seat free
+        [one] Yes, one seat free
+       *[other] Yes, { $count } seats free
+    }
+response-yours = Your response: { $answer }
+response-yours-remains = Your response remains: { $answer }
+response-own-car-none = without a car
+response-own-car-yes = { $count ->
+        [0] by car, no seat free
+        [one] by car, one seat free
+       *[other] by car, { $count } seats free
+    }
+response-deadline-passed-title = The deadline has passed
+response-deadline-passed = Responses were possible until the end of { $day }.
+response-decline-only = You can only decline now.
+response-decline = I decline
+response-save-decline = Save decline
 response-save = Save response
-response-saved = Response saved. You can change it until { $day }.
 response-saved-for = Response of { $name } saved.
-response-saved-deadline = Response saved. You can change it until the end of { $day }.
-response-saved-late = Response saved.
-response-last-day = Please answer by { $day }.
+response-last-day = Please answer by the end of { $day }.
 response-calendar = Add to calendar
 response-calendar-hint = Your calendar does not follow later changes on its own. A new download replaces the entry.
 response-calendar-failed = The calendar file could not be loaded. Reload the page and try again.
 response-visibility = Other invited members see your name and whether you come.
-response-yours = Your response
 response-error-begun = The gathering has begun, so your response can no longer change here. Ask your organizers.
 response-error-deadline-passed = The deadline for responses has passed, so you can only decline.
 response-error-beds = Choose whether you need or offer beds.
@@ -269,13 +307,13 @@ response-error-bed-count-too-large = State at most 20 beds.
 response-error-car = Choose whether you come by car.
 response-error-free-seats = State the free seats, from 0 to 8.
 response-error-comment-too-long = The comment can have at most 2000 characters.
-response-error-departure-before-arrival = Departure cannot lie before arrival.
+response-error-departure-before-arrival = Departure lies before arrival. Choose a later time or a later day.
 response-error-time = Choose a time within the days of the gathering in steps of 30 minutes.
 response-error-day-and-time = Choose both a day and a time.
-attendees-title = { $tentative ->
-        [0] Coming: { $accepted }
-       *[other] Coming: { $accepted }, maybe { $tentative }
-    }
+response-error-time-required = State a time.
+attendees-heading = Who is coming
+attendees-accepted = Coming ({ $count })
+attendees-tentative = Maybe ({ $count })
 attendees-more = and { $count } more
 attendees-others = Declined: { $declined }. No response yet: { $pending }.
 invitation-page-title = Invitation of { $name }

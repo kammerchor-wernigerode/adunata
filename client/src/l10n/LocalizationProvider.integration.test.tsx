@@ -50,7 +50,8 @@ describe('language of the client', () => {
   it('shows German text in a browser that prefers German', async () => {
     preferLanguages(['de-DE', 'en'])
     openClient()
-    expect(await screen.findByLabelText('Sprache')).toBeTruthy()
+    const switcher = await screen.findByLabelText('Sprache')
+    expect(switcher.getAttribute('data-size')).toBe('default')
     expect(document.documentElement.lang).toBe('de')
   })
 
