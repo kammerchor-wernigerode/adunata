@@ -19,8 +19,8 @@ export function GatheringList({ gatherings }: { gatherings: ListedGathering[] })
           >
             <DateBlock firstDay={gathering.firstDay} lastDay={gathering.lastDay} cancelled={gathering.cancelled} />
             <div className="min-w-0">
-              <span className="flex flex-wrap items-center gap-x-2 gap-y-1">
-                <Link to="/gatherings/$gatheringId" params={{ gatheringId: String(gathering.id) }} className="font-medium break-words">
+              <span className="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1">
+                <Link to="/gatherings/$gatheringId" params={{ gatheringId: String(gathering.id) }} className="min-w-0 font-medium wrap-anywhere">
                   {gathering.title}
                 </Link>
                 {gathering.cancelled && (
@@ -29,7 +29,7 @@ export function GatheringList({ gatherings }: { gatherings: ListedGathering[] })
                   </Badge>
                 )}
               </span>
-              <p className="font-heading break-words text-muted-foreground italic">{gathering.location}</p>
+              <p className="font-heading wrap-anywhere text-muted-foreground italic">{gathering.location}</p>
             </div>
             <div className="col-start-2 min-w-0 text-sm text-muted-foreground @columns/page:col-start-3 @columns/page:row-start-1 @columns/page:text-right">
               <GatheringResponses listed={listed} />

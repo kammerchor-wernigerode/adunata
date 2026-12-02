@@ -39,7 +39,7 @@ export function PastYears({ gatherings }: { gatherings: ListedGathering[] }) {
           <Section padded={false} className="overflow-hidden">
             <h3>
               <CollapsibleTrigger asChild>
-                <Button variant="ghost" className="group h-auto w-full justify-start rounded-none px-4 py-3 font-heading font-[650]">
+                <Button variant="ghost" className="group h-auto w-full justify-start rounded-none px-4 py-3 font-heading font-[650] aria-expanded:bg-transparent">
                   {year}{' '}
                   <span className="font-sans text-sm font-normal text-muted-foreground">
                     {translate('gatherings-count', { count: ofYear.length })}
