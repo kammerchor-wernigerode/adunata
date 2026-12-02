@@ -91,7 +91,7 @@ function ResponsePage() {
   function deadlinePassed() {
     if (receipt && response?.status === 'declined') return <ResponseSummary values={response} firstDay={firstDay} lastDay={lastDay} saved />
     const closedDay = translate('response-deadline-passed', { day: lastDayToAnswer ?? '' })
-    if (response?.status === 'declined') {
+    if (response?.status === 'declined' && view !== 'answering') {
       return (
         <Section>
           <h2>{translate('response-deadline-passed-title')}</h2>
@@ -119,6 +119,7 @@ function ResponsePage() {
           declineOnly
           onSave={save}
           onSaved={saved}
+          onAnswer={view === null ? () => choose('answering') : undefined}
         />
       </Section>
     )

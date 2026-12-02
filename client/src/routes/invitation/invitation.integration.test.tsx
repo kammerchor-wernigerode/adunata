@@ -694,6 +694,28 @@ describe('switching links in one tab', () => {
     expect(screen.getByLabelText<HTMLTextAreaElement>('Comment (optional)').value).toBe('Entwurf')
   })
 
+  it('confirms a late decline even when the refetch arrives before the form hears of the save', async () => {
+    const gate: { open?: () => void } = {}
+    let current: InvitationPage = { ...page, state: 'deadlinePassed', gathering: { ...page.gathering, lastDayToAnswer: '2027-03-06' }, response: null }
+    const { queryClient } = openLink(() => HttpResponse.json(current))
+    server.use(
+      http.put('*/api/invitation/response', async ({ request }) => {
+        const values = (await request.json()) as ResponseValues
+        current = { ...current, response: values }
+        await new Promise<void>((resolve) => {
+          gate.open = resolve
+        })
+        return HttpResponse.json(values)
+      }),
+    )
+    await userEvent.click(await screen.findByRole('button', { name: 'I decline' }))
+    await userEvent.click(screen.getByRole('button', { name: 'Save decline' }))
+    await waitFor(() => expect(gate.open).toBeDefined())
+    await act(async () => queryClient.invalidateQueries())
+    await releaseSave(queryClient, gate)
+    expect(await screen.findByRole('heading', { level: 2, name: 'Response saved' })).toBeTruthy()
+  })
+
   it('shows the response of the server after a save, also when an organizer changed it since', async () => {
     let current: InvitationPage = page
     const { queryClient } = openLink(() => HttpResponse.json(current))
