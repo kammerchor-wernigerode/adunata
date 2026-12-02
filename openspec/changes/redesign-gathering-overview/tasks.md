@@ -30,8 +30,8 @@ Before the first task, read the section "Redesign" of the local instructions, th
 
 - [x] 4.1 Verify in an end-to-end test that the overview scrolls only vertically at 390 px and at 1280 px with 200 % text. Verify with `pnpm run e2e`.
 - [x] 4.2 View `#filter,need`, `#leer` and `#suche` equivalents in the app, every state for 1, 3, 7 and 14 days, light and dark, with invented test data. Record the screenshots in the pull request, or name these checks as open if the worktree has no services of its own. Name screen readers, Windows in contrast mode and the largest text on a phone as open in the pull request.
-- [ ] 4.3 Run `factory/checks.sh`. Verify that it passes.
+- [x] 4.3 Run `factory/checks.sh`. Verify that it passes.
 
 ## 5. Write-back before merge
 
-- [ ] 5.1 In the redesign folder that the local instructions name, write the section "Stand nach dem Change" into `pages/overview.md` with what is built, what is dropped and why, and the pull request number. Write what the gathering list and the member list take over (search field, tally bar, empty list rule) into `pages/lists.md` under "Offene Befunde". Write the lessons for every page into `pages/README.md` under "Für alle Seiten". These files lie outside the repository, so no commit holds them. Verify by reading the three files.
+- [x] 5.1 In the redesign folder that the local instructions name, write the section "Stand nach dem Change" into `pages/overview.md` with what is built, what is dropped and why, and the pull request number. Write what the gathering list and the member list take over (search field, tally bar, empty list rule) into `pages/lists.md` under "Offene Befunde". Write the lessons for every page into `pages/README.md` under "Für alle Seiten". These files lie outside the repository, so no commit holds them. Verify by reading the three files.
