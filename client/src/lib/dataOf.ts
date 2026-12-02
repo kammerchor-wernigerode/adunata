@@ -15,3 +15,8 @@ export function dataOf<R extends { status: number; data: unknown }>(response: R 
 export function hasFailed(state: { status: string; data: unknown }): boolean {
   return state.status === 'error' || (statusOf(state.data) ?? 0) >= 400
 }
+
+/** Whether a query failed for another reason than a missing session, which sends the organizer to the sign-in page instead. */
+export function failedToLoad(state: { status: string; data: unknown }): boolean {
+  return hasFailed(state) && statusOf(state.data) !== 401
+}

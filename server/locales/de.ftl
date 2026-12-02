@@ -66,6 +66,16 @@ gatherings-create = Treffen anlegen
 gatherings-upcoming = Kommende
 gatherings-past = Vergangene
 gatherings-none = Noch keine.
+gatherings-counts = { $accepted } Ja, { $tentative } vielleicht, { $declined } Nein, { $pending } offen
+gatherings-answer-until = Antworten bis { $day }
+gatherings-deadline-passed = Die Frist ist abgelaufen.
+gatherings-no-invitations = Noch niemand eingeladen.
+gatherings-cancelled-invitees = { $count ->
+        [0] Niemand war eingeladen.
+        [one] Eine eingeladene Person hat eine Absage bekommen.
+       *[other] { $count } Eingeladene haben eine Absage bekommen.
+    }
+date-block-to = bis
 gatherings-count = { $count } Treffen
 gathering-new-title = Treffen anlegen
 gathering-edit-title = { $title } bearbeiten

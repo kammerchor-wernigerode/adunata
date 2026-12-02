@@ -90,7 +90,7 @@ Every module with routes takes the shared state of the server, such as the conne
 |`client`|Assembly|Serves the files of the built client from the binary.|The router for all paths outside the API.|none|
 |`access`|Feature|Signs organizers in, keeps their sessions and decides whether a request may change data.|The sign-in and session routes, the extractor `Organizer` and the layer for the `Origin` check.|`members`, `mail`, `localization`, `secret`, `configuration`|
 |`members`|Feature|Keeps the member list with the organizer role.|The member routes and functions that read members.|`access`, `localization`, `validation`|
-|`gatherings`|Feature|Keeps gatherings with their days.|The gathering routes and functions that find a gathering.|`access`, `validation`|
+|`gatherings`|Feature|Keeps gatherings with their days and serves the gathering list with the counts of responses of each gathering.|The gathering routes and functions that find a gathering.|`access`, `validation`|
 |`invitations`|Feature|Keeps the invitations of members to gatherings with their personal links and queues the mail about a gathering.|The invitation routes and the extractor `PersonalLink`.|`gatherings`, `members`, `access`, `mail`, `calendar`, `localization`, `secret`, `validation`, `configuration`|
 |`responses`|Feature|Stores the response to each invitation, serves the overview of a gathering and applies the retention periods.|The routes behind a personal link, the response and overview routes for organizers and the retention task.|`invitations`, `gatherings`, `access`, `calendar`, `localization`, `validation`, `configuration`|
 |`configuration`|Technical|Reads and checks the settings of the instance.|The settings as one typed value.|`localization`|

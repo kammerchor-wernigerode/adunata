@@ -1,27 +1,27 @@
 import { ChevronDownIcon } from 'lucide-react'
 import { useState } from 'react'
-import type { Gathering } from '@/api/generated/model'
+import type { ListedGathering } from '@/api/generated/model'
 import { Button } from '@/components/ui/button'
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from '@/components/ui/collapsible'
 import { useTranslate } from '@/l10n/translate'
 import { GatheringList } from './GatheringList'
 import { readYearChoices, storeYearChoices } from './pastYearsStorage'
 
-type Year = { year: string; gatherings: Gathering[] }
+type Year = { year: string; gatherings: ListedGathering[] }
 
 /** Groups gatherings by the year of their first day, keeping the order of the list. */
-function groupByYear(gatherings: Gathering[]): Year[] {
+function groupByYear(gatherings: ListedGathering[]): Year[] {
   const years: Year[] = []
-  for (const gathering of gatherings) {
-    const year = gathering.firstDay.slice(0, 4)
+  for (const listed of gatherings) {
+    const year = listed.gathering.firstDay.slice(0, 4)
     const last = years.at(-1)
-    if (last?.year === year) last.gatherings.push(gathering)
-    else years.push({ year, gatherings: [gathering] })
+    if (last?.year === year) last.gatherings.push(listed)
+    else years.push({ year, gatherings: [listed] })
   }
   return years
 }
 
-export function PastYears({ gatherings }: { gatherings: Gathering[] }) {
+export function PastYears({ gatherings }: { gatherings: ListedGathering[] }) {
   const translate = useTranslate()
   const [choices, setChoices] = useState(readYearChoices)
 

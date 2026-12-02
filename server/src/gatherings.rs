@@ -122,11 +122,35 @@ pub struct GatheringInput {
     pub response_deadline_days: Option<i32>,
 }
 
+/// The invitations of a gathering per status. An invitation without a response is pending.
+#[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize, ToSchema, FromRow)]
+pub struct ResponseCounts {
+    pub accepted: i64,
+    pub tentative: i64,
+    pub declined: i64,
+    pub pending: i64,
+}
+
+/// A gathering in the list, with the counts of its responses.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, ToSchema)]
+pub struct ListedGathering {
+    pub gathering: Gathering,
+    pub counts: ResponseCounts,
+}
+
+#[derive(sqlx::FromRow)]
+struct ListedRow {
+    #[sqlx(flatten)]
+    row: Row,
+    #[sqlx(flatten)]
+    counts: ResponseCounts,
+}
+
 /// Gatherings split at the present. Upcoming ones come first, ordered by first day. Past ones follow with the latest first.
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, ToSchema)]
 pub struct GatheringList {
-    pub upcoming: Vec<Gathering>,
-    pub past: Vec<Gathering>,
+    pub upcoming: Vec<ListedGathering>,
+    pub past: Vec<ListedGathering>,
 }
 
 pub fn router() -> OpenApiRouter<AppState> {
@@ -144,18 +168,23 @@ pub fn router() -> OpenApiRouter<AppState> {
     )
 )]
 async fn list_gatherings(_: Organizer, State(state): State<AppState>) -> Response {
-    let query = format!("SELECT {COLUMNS} FROM gatherings ORDER BY first_day, id");
-    let Ok(rows) = sqlx::query_as::<_, Row>(sqlx::AssertSqlSafe(query))
+    let query = format!(
+        "SELECT {COLUMNS}, counts.* FROM gatherings LEFT JOIN LATERAL (SELECT count(*) FILTER (WHERE responses.status = 'accepted') AS accepted, count(*) FILTER (WHERE responses.status = 'tentative') AS tentative, count(*) FILTER (WHERE responses.status = 'declined') AS declined, count(*) FILTER (WHERE responses.invitation_id IS NULL) AS pending FROM invitations LEFT JOIN responses ON responses.invitation_id = invitations.id WHERE invitations.gathering_id = gatherings.id) counts ON true ORDER BY first_day, id"
+    );
+    let Ok(rows) = sqlx::query_as::<_, ListedRow>(sqlx::AssertSqlSafe(query))
         .fetch_all(&state.pool)
         .await
     else {
         return StatusCode::INTERNAL_SERVER_ERROR.into_response();
     };
     let today = state.time_zone.today();
-    let (past, upcoming): (Vec<Gathering>, Vec<Gathering>) = rows
+    let (past, upcoming): (Vec<ListedGathering>, Vec<ListedGathering>) = rows
         .into_iter()
-        .map(|row| Gathering::from_row(row, today))
-        .partition(|gathering| gathering.ended);
+        .map(|listed| ListedGathering {
+            gathering: Gathering::from_row(listed.row, today),
+            counts: listed.counts,
+        })
+        .partition(|listed| listed.gathering.ended);
     Json(GatheringList {
         upcoming,
         past: past.into_iter().rev().collect(),
@@ -701,7 +730,7 @@ mod tests {
             assert_eq!(created["ended"], false);
             assert_eq!(created["description"], Value::Null);
             let (_, list) = send(&pool, &cookie, "GET", "/api/gatherings", &Value::Null).await;
-            assert_eq!(list["upcoming"][0]["id"], created["id"]);
+            assert_eq!(list["upcoming"][0]["gathering"]["id"], created["id"]);
             assert_eq!(list["past"], json!([]));
         }
 
@@ -824,7 +853,7 @@ mod tests {
                     .as_array()
                     .unwrap()
                     .iter()
-                    .map(|gathering| gathering["firstDay"].as_str().unwrap().to_owned())
+                    .map(|listed| listed["gathering"]["firstDay"].as_str().unwrap().to_owned())
                     .collect()
             };
             assert_eq!(firsts("upcoming"), vec![day(0), day(2), day(5)]);
@@ -834,8 +863,86 @@ mod tests {
                     .as_array()
                     .unwrap()
                     .iter()
-                    .all(|gathering| gathering["ended"] == true)
+                    .all(|listed| listed["gathering"]["ended"] == true)
             );
+        }
+
+        /// Invites a member per status to the gathering, `None` leaving the invitation without a response.
+        async fn invite(pool: &sqlx::PgPool, gathering_id: i64, statuses: &[Option<&str>]) {
+            for (index, status) in statuses.iter().enumerate() {
+                let member_id =
+                    crate::invitations::testing::member(pool, &format!("Member{index}"), "de")
+                        .await;
+                let invitation_id: i64 = sqlx::query_scalar(
+                    "INSERT INTO invitations (gathering_id, member_id) VALUES ($1, $2) RETURNING id",
+                )
+                .bind(gathering_id)
+                .bind(member_id)
+                .fetch_one(pool)
+                .await
+                .unwrap();
+                if let Some(status) = status {
+                    sqlx::query("INSERT INTO responses (invitation_id, status, changed_by) VALUES ($1, $2, 'member')")
+                        .bind(invitation_id)
+                        .bind(status)
+                        .execute(pool)
+                        .await
+                        .unwrap();
+                }
+            }
+        }
+
+        #[tokio::test]
+        async fn list_counts_responses_like_the_overview() {
+            let database = fresh_database().await;
+            let pool = database.pool();
+            let (_, cookie) = signed_in_organizer(&pool).await;
+            let counted =
+                crate::invitations::testing::gathering(&pool, "Probenwochenende", 10, 12).await;
+            let empty = crate::invitations::testing::gathering(&pool, "Sommerfest", 20, 20).await;
+            let statuses: Vec<Option<&str>> = [
+                vec![Some("accepted"); 5],
+                vec![Some("tentative"); 2],
+                vec![Some("declined"); 2],
+                vec![None; 5],
+            ]
+            .concat();
+            invite(&pool, counted, &statuses).await;
+            let (_, list) = send(&pool, &cookie, "GET", "/api/gatherings", &Value::Null).await;
+            assert_eq!(list["upcoming"][0]["gathering"]["id"], counted);
+            assert_eq!(
+                list["upcoming"][0]["counts"],
+                json!({ "accepted": 5, "tentative": 2, "declined": 2, "pending": 5 })
+            );
+            assert_eq!(list["upcoming"][1]["gathering"]["id"], empty);
+            assert_eq!(
+                list["upcoming"][1]["counts"],
+                json!({ "accepted": 0, "tentative": 0, "declined": 0, "pending": 0 })
+            );
+            let (_, overview) = send(
+                &pool,
+                &cookie,
+                "GET",
+                &format!("/api/gatherings/{counted}/overview"),
+                &Value::Null,
+            )
+            .await;
+            for status in ["accepted", "tentative", "declined", "pending"] {
+                assert_eq!(
+                    list["upcoming"][0]["counts"][status],
+                    overview["totals"][status]
+                );
+            }
+            let (_, single) = send(
+                &pool,
+                &cookie,
+                "GET",
+                &format!("/api/gatherings/{counted}"),
+                &Value::Null,
+            )
+            .await;
+            assert_eq!(single["id"], counted);
+            assert!(single.get("counts").is_none());
         }
 
         #[tokio::test]

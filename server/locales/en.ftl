@@ -66,6 +66,16 @@ gatherings-create = Create gathering
 gatherings-upcoming = Upcoming
 gatherings-past = Past
 gatherings-none = None yet.
+gatherings-counts = { $accepted } yes, { $tentative } maybe, { $declined } no, { $pending } pending
+gatherings-answer-until = Answers until { $day }
+gatherings-deadline-passed = The deadline has passed.
+gatherings-no-invitations = Nobody invited yet.
+gatherings-cancelled-invitees = { $count ->
+        [0] Nobody was invited.
+        [one] One invited person was told of the cancellation.
+       *[other] { $count } invitees were told of the cancellation.
+    }
+date-block-to = to
 gatherings-count = { $count ->
         [one] { $count } gathering
        *[other] { $count } gatherings

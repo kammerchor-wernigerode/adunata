@@ -15,6 +15,7 @@ export const CatalogResponse = zod.string()
 
 export const ListGatheringsResponse = zod.object({
   "upcoming": zod.array(zod.object({
+  "gathering": zod.object({
   "id": zod.int(),
   "title": zod.string(),
   "location": zod.string(),
@@ -27,8 +28,16 @@ export const ListGatheringsResponse = zod.object({
   "cancelled": zod.boolean(),
   "begun": zod.boolean().describe('Whether the first day has begun in the time zone of the instance.'),
   "ended": zod.boolean().describe('Whether the last day has passed in the time zone of the instance.')
-}).describe('A span of days on which the ensemble meets, as organizers see it.')),
+}).describe('A span of days on which the ensemble meets, as organizers see it.'),
+  "counts": zod.object({
+  "accepted": zod.int(),
+  "tentative": zod.int(),
+  "declined": zod.int(),
+  "pending": zod.int()
+}).describe('The invitations of a gathering per status. An invitation without a response is pending.')
+}).describe('A gathering in the list, with the counts of its responses.')),
   "past": zod.array(zod.object({
+  "gathering": zod.object({
   "id": zod.int(),
   "title": zod.string(),
   "location": zod.string(),
@@ -41,7 +50,14 @@ export const ListGatheringsResponse = zod.object({
   "cancelled": zod.boolean(),
   "begun": zod.boolean().describe('Whether the first day has begun in the time zone of the instance.'),
   "ended": zod.boolean().describe('Whether the last day has passed in the time zone of the instance.')
-}).describe('A span of days on which the ensemble meets, as organizers see it.'))
+}).describe('A span of days on which the ensemble meets, as organizers see it.'),
+  "counts": zod.object({
+  "accepted": zod.int(),
+  "tentative": zod.int(),
+  "declined": zod.int(),
+  "pending": zod.int()
+}).describe('The invitations of a gathering per status. An invitation without a response is pending.')
+}).describe('A gathering in the list, with the counts of its responses.'))
 }).describe('Gatherings split at the present. Upcoming ones come first, ordered by first day. Past ones follow with the latest first.')
 
 

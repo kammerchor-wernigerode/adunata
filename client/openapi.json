@@ -1139,13 +1139,13 @@
           "upcoming": {
             "type": "array",
             "items": {
-              "$ref": "#/components/schemas/Gathering"
+              "$ref": "#/components/schemas/ListedGathering"
             }
           },
           "past": {
             "type": "array",
             "items": {
-              "$ref": "#/components/schemas/Gathering"
+              "$ref": "#/components/schemas/ListedGathering"
             }
           }
         }
@@ -1367,6 +1367,22 @@
           "ended",
           "cancelled"
         ]
+      },
+      "ListedGathering": {
+        "type": "object",
+        "description": "A gathering in the list, with the counts of its responses.",
+        "required": [
+          "gathering",
+          "counts"
+        ],
+        "properties": {
+          "gathering": {
+            "$ref": "#/components/schemas/Gathering"
+          },
+          "counts": {
+            "$ref": "#/components/schemas/ResponseCounts"
+          }
+        }
       },
       "MailState": {
         "type": "string",
@@ -1599,6 +1615,34 @@
                 "type": "null"
               }
             ]
+          }
+        }
+      },
+      "ResponseCounts": {
+        "type": "object",
+        "description": "The invitations of a gathering per status. An invitation without a response is pending.",
+        "required": [
+          "accepted",
+          "tentative",
+          "declined",
+          "pending"
+        ],
+        "properties": {
+          "accepted": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "tentative": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "declined": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "pending": {
+            "type": "integer",
+            "format": "int64"
           }
         }
       },
