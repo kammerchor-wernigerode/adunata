@@ -696,6 +696,20 @@ describe('switching links in one tab', () => {
     expect(screen.getByLabelText<HTMLTextAreaElement>('Comment (optional)').value).toBe('Entwurf')
   })
 
+  it('keeps a form opened before the deadline once the deadline passes', async () => {
+    const stored: ResponseValues = { status: 'accepted', arrival: null, departure: null, beds: 'none', bedCount: null, car: false, freeSeats: null, comment: null }
+    let current: InvitationPage = { ...page, response: stored }
+    const { queryClient } = openLink(() => HttpResponse.json(current))
+    await userEvent.click(await screen.findByRole('button', { name: 'Change response' }))
+    current = { ...current, state: 'deadlinePassed', gathering: { ...page.gathering, lastDayToAnswer: '2027-03-06' } }
+    await act(async () => queryClient.invalidateQueries())
+    await userEvent.click(await screen.findByRole('button', { name: 'I decline' }))
+    await userEvent.type(screen.getByLabelText('Comment (optional)'), 'Entwurf')
+    current = { ...current, response: { ...stored, status: 'declined', beds: null, car: null } }
+    await act(async () => queryClient.invalidateQueries())
+    expect(screen.getByLabelText<HTMLTextAreaElement>('Comment (optional)').value).toBe('Entwurf')
+  })
+
   it('accepts no edit while a save is pending', async () => {
     const gate: { open?: () => void } = {}
     const { queryClient } = openLink(() => HttpResponse.json(page))

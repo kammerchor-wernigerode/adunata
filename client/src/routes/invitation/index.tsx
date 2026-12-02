@@ -62,10 +62,11 @@ function ResponsePage() {
   const choose = (next: View) => setViews((previous) => ({ ...previous, [secret]: next }))
   const saved = (values: ResponseValues) => choose({ saved: values })
   const change = () => choose('form')
+  const editing = view === 'form' || view === 'answering'
   const receipt = typeof view === 'object' && view !== null && Boolean(response && sameResponse(view.saved, response))
 
   function open() {
-    if (response && view !== 'form' && view !== 'answering') {
+    if (response && !editing) {
       return <ResponseSummary values={response} firstDay={firstDay} lastDay={lastDay} saved={receipt} changeable={changeable} onChange={change} />
     }
     return (
@@ -82,7 +83,7 @@ function ResponsePage() {
           focusQuestion={view === 'form'}
           onSave={save}
           onSaved={saved}
-          onAnswer={view === 'answering' || view === 'form' ? undefined : () => choose('answering')}
+          onAnswer={editing ? undefined : () => choose('answering')}
         />
       </Section>
     )
@@ -91,7 +92,7 @@ function ResponsePage() {
   function deadlinePassed() {
     if (receipt && response?.status === 'declined') return <ResponseSummary values={response} firstDay={firstDay} lastDay={lastDay} saved />
     const closedDay = translate('response-deadline-passed', { day: lastDayToAnswer ?? '' })
-    if (response?.status === 'declined' && view !== 'answering') {
+    if (response?.status === 'declined' && !editing) {
       return (
         <Section>
           <h2>{translate('response-deadline-passed-title')}</h2>
@@ -119,7 +120,7 @@ function ResponsePage() {
           declineOnly
           onSave={save}
           onSaved={saved}
-          onAnswer={view === 'answering' || view === 'form' ? undefined : () => choose('answering')}
+          onAnswer={editing ? undefined : () => choose('answering')}
         />
       </Section>
     )
