@@ -710,6 +710,33 @@ describe('switching links in one tab', () => {
     expect(screen.getByLabelText<HTMLTextAreaElement>('Comment (optional)').value).toBe('Entwurf')
   })
 
+  it('shows a stored decline read-only after leaving a pending decline and returning', async () => {
+    const other = 'e'.repeat(64)
+    const gate: { open?: () => void } = {}
+    let first: InvitationPage = { ...page, state: 'deadlinePassed', gathering: { ...page.gathering, lastDayToAnswer: '2027-03-06' }, response: null }
+    const { queryClient } = openLink((request) =>
+      request.headers.get('authorization') === `Bearer ${other}` ? HttpResponse.json({ ...page, firstName: 'Paul' }) : HttpResponse.json(first),
+    )
+    server.use(
+      http.put('*/api/invitation/response', async ({ request }) => {
+        const values = (await request.json()) as ResponseValues
+        await new Promise<void>((resolve) => {
+          gate.open = resolve
+        })
+        first = { ...first, response: values }
+        return HttpResponse.json(values)
+      }),
+    )
+    await userEvent.click(await screen.findByRole('button', { name: 'I decline' }))
+    await userEvent.click(screen.getByRole('button', { name: 'Save decline' }))
+    await openFragment(other)
+    await screen.findByRole('heading', { level: 2, name: 'Are you coming, Paul?' })
+    await releaseSave(queryClient, gate)
+    await openFragment(secret)
+    expect(await screen.findByText('Your response: No')).toBeTruthy()
+    expect(screen.queryByRole('button', { name: 'I decline' })).toBeNull()
+  })
+
   it('accepts no edit while a save is pending', async () => {
     const gate: { open?: () => void } = {}
     const { queryClient } = openLink(() => HttpResponse.json(page))

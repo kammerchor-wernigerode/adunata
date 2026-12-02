@@ -30,8 +30,9 @@ function ResponsePage() {
   const queryClient = useQueryClient()
   const secret = usePersonalLinkSecret()
   const page = useInvitationPage(secret)
-  const [views, setViews] = useState<Record<string, View>>({})
-  const view = views[secret] ?? null
+  const [chosen, setChosen] = useState<{ secret: string; view: View } | null>(null)
+  if (chosen !== null && chosen.secret !== secret) setChosen(null)
+  const view = chosen?.secret === secret ? chosen.view : null
 
   if (secret === '' || page.data?.status === 404) {
     return (
@@ -59,7 +60,7 @@ function ResponsePage() {
     return { status: 'failed' }
   }
 
-  const choose = (next: View) => setViews((previous) => ({ ...previous, [secret]: next }))
+  const choose = (next: View) => setChosen({ secret, view: next })
   const saved = (values: ResponseValues) => choose({ saved: values })
   const change = () => choose('form')
   const editing = view === 'form' || view === 'answering'
