@@ -66,6 +66,16 @@ gatherings-create = Treffen anlegen
 gatherings-upcoming = Kommende
 gatherings-past = Vergangene
 gatherings-none = Noch keine.
+gatherings-counts = { $accepted } Ja, { $tentative } vielleicht, { $declined } Nein, { $pending } offen
+gatherings-answer-until = Antworten bis { $day }
+gatherings-deadline-passed = Die Frist ist abgelaufen.
+gatherings-no-invitations = Noch niemand eingeladen.
+gatherings-cancelled-invitees = { $count ->
+        [0] Niemand war eingeladen.
+        [one] Eine eingeladene Person hat eine Absage bekommen.
+       *[other] { $count } Eingeladene haben eine Absage bekommen.
+    }
+date-block-to = bis
 gatherings-count = { $count } Treffen
 gathering-new-title = Treffen anlegen
 gathering-edit-title = { $title } bearbeiten
@@ -375,13 +385,31 @@ members-filter-all = Alle
 members-filter-active = Aktive
 members-filter-inactive = Inaktive
 members-empty = Kein Mitglied passt.
+members-range = { $first } bis { $last } von { $total } { $filter ->
+        [active] { $total ->
+            [one] aktiven Mitglied
+           *[other] aktiven Mitgliedern
+        }
+        [inactive] { $total ->
+            [one] inaktiven Mitglied
+           *[other] inaktiven Mitgliedern
+        }
+       *[all] { $total ->
+            [one] Mitglied
+           *[other] Mitgliedern
+        }
+    }
+members-empty-search = Kein Mitglied passt auf die Suche „{ $term }“.
+members-empty-filter = Kein Mitglied passt auf den Filter.
+members-empty-both = Kein Mitglied passt auf die Suche „{ $term }“ und den Filter.
+members-deleted = { $name } ist gelöscht.
+paging-label = Seiten
+paging-previous = Zurück
+paging-next = Weiter
+paging-page = Seite { $page } von { $pages }
 members-copy-mail = Mailadresse von { $name } kopieren
 members-mail-copied = Mailadresse kopiert
 members-copy-failed = Die Mailadresse ließ sich nicht kopieren. Markiere und kopiere sie von Hand.
-members-count = { $count ->
-        [one] Ein Mitglied
-       *[other] { $count } Mitglieder
-    }
 
 member-first-name = Vorname
 member-last-name = Nachname

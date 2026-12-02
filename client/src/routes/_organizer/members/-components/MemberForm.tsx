@@ -29,9 +29,9 @@ export function MemberForm({ member }: { member?: Member }) {
   })
   const { errors, isSubmitting } = form.formState
 
-  async function done() {
+  async function done(state?: { deleted: string }) {
     await queryClient.invalidateQueries({ queryKey: getListMembersQueryKey() })
-    await navigate({ to: '/members' })
+    await navigate({ to: '/members', state })
   }
 
   function report(serverErrors: ServerFieldError[]) {
@@ -150,7 +150,7 @@ export function MemberForm({ member }: { member?: Member }) {
           </FieldGroup>
         </form>
       </Section>
-      {member && <DeleteMember member={member} onDeleted={done} onRefused={setRefusal} />}
+      {member && <DeleteMember member={member} onDeleted={() => done({ deleted: `${member.firstName} ${member.lastName}` })} onRefused={setRefusal} />}
     </>
   )
 }

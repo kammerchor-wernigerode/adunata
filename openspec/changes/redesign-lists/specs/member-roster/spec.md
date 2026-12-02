@@ -1,0 +1,84 @@
+## MODIFIED Requirements
+
+### Requirement: Member list
+Adunata SHALL show organizers the members sorted by last name, with a filter for active and inactive members and a search by name or mail address. Each row SHALL offer a button that copies only the member's mail address to the clipboard, without name and without angle brackets. The page SHALL announce the result of a copy in a status region of its own, separate from the member count. Each row SHALL show on its first line the name as a link with the labels "Inaktiv" and "Organisator" where they apply, then the mail address and the copy button. The search SHALL be the shared search field.
+
+#### Scenario: Search
+- **WHEN** an organizer searches for part of a last name
+- **THEN** the list shows only members whose name or mail address contains that text, ignoring case
+
+#### Scenario: Copy a mail address
+- **WHEN** an organizer clicks the button "Copy mail address" in the row of Ada Lovelace with the mail address `ada@example.org`
+- **THEN** the clipboard holds exactly `ada@example.org`, the button's accessible name is "Mail address copied" and the copy status region reads "Mail address copied"
+
+#### Scenario: Confirmation ends
+- **WHEN** two seconds have passed since a successful copy
+- **THEN** the button shows the copy icon again, its accessible name is "Copy mail address" and the copy status region is empty
+
+#### Scenario: Name with a comma
+- **WHEN** an organizer copies the mail address of a member with first name `Ada`, last name `Lovelace, Countess` and mail address `ada@example.org`
+- **THEN** the clipboard holds exactly `ada@example.org`
+
+#### Scenario: Name with a double quote
+- **WHEN** an organizer copies the mail address of a member with first name `Ada "Bird"`, last name `Lovelace` and mail address `ada@example.org`
+- **THEN** the clipboard holds exactly `ada@example.org`
+
+#### Scenario: Inactive member
+- **WHEN** an organizer opens the member list and it shows an inactive member
+- **THEN** the row of the inactive member offers the button "Copy mail address" too
+
+#### Scenario: Copy fails
+- **WHEN** an organizer clicks "Copy mail address" and the browser offers no clipboard or rejects the write, for example outside a secure context
+- **THEN** the copy status region reads "Could not copy the mail address. Select and copy it by hand." and the button keeps the copy icon
+
+#### Scenario: Member count stays
+- **WHEN** an organizer copies a mail address while the list shows three members
+- **THEN** the status region of the member count still reads "1 bis 3 von 3 Mitgliedern"
+
+#### Scenario: Row of an inactive organizer
+- **WHEN** the list shows an inactive member who is an organizer
+- **THEN** the first line of the row shows the name, "Inaktiv" with a dashed edge and "Organisator", with a gap between name and label at 390 px
+
+#### Scenario: Count with a filter
+- **WHEN** the filter "Aktive" is on and 40 members are active
+- **THEN** the count reads "1 bis 25 von 40 aktiven Mitgliedern"
+
+#### Scenario: Empty after search
+- **WHEN** an organizer searches for "xyz" and no member matches
+- **THEN** the list reads "Kein Mitglied passt auf die Suche „xyz“." and offers "Suche und Filter zurücksetzen", which clears the search, sets the filter to "Alle" and shows page 1
+
+#### Scenario: Failure while loading
+- **WHEN** the request for the member list fails
+- **THEN** the page shows an alert of the kind error in place of the list
+
+## ADDED Requirements
+
+### Requirement: Paging of the member list
+The member list SHALL show 25 members per page of the filtered and sorted members, as "Paging of a list" describes. Search and filter SHALL return to the first page.
+
+#### Scenario: Next page
+- **WHEN** an organizer on page 1 of 97 members scrolled down chooses "Weiter"
+- **THEN** the list shows members 26 to 50, the window is scrolled to the top and the focus is on the count "26 bis 50 von 97 Mitgliedern"
+
+#### Scenario: Search returns to page 1
+- **WHEN** an organizer on page 3 types into the search field
+- **THEN** the list shows the first page of the matching members
+
+#### Scenario: One page
+- **WHEN** the filtered list holds 25 members or fewer
+- **THEN** the page shows no paging
+
+### Requirement: Alert after deleting a member
+After an organizer deletes a member, the member list SHALL open with a success alert that names the member, such as "Anna Bergmann ist gelöscht.", and SHALL move the focus to it. The name SHALL travel in the state of the navigation, never in the address of the page. Opening the member list any other way SHALL show no such alert.
+
+#### Scenario: Delete a member
+- **WHEN** an organizer deletes Anna Bergmann from a list of 97 members
+- **THEN** the member list shows "Anna Bergmann ist gelöscht." with the focus on it, Anna Bergmann is not in the list and the count reads "1 bis 25 von 96 Mitgliedern"
+
+#### Scenario: Name not in the address
+- **WHEN** the member list shows the alert after a deletion
+- **THEN** the address of the page is `/members` without the name
+
+#### Scenario: Reload
+- **WHEN** an organizer opens `/members` from the navigation
+- **THEN** the page shows no alert about a deletion

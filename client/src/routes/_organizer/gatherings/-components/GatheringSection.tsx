@@ -1,5 +1,5 @@
 import type { ReactNode } from 'react'
-import type { Gathering } from '@/api/generated/model'
+import type { ListedGathering } from '@/api/generated/model'
 import { useTranslate } from '@/l10n/translate'
 
 export function GatheringSection({
@@ -8,7 +8,7 @@ export function GatheringSection({
   children,
 }: {
   title: string
-  gatherings: Gathering[]
+  gatherings: ListedGathering[]
   children: ReactNode
 }) {
   const translate = useTranslate()

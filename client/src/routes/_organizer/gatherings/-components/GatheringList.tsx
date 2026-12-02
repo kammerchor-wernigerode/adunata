@@ -1,37 +1,42 @@
 import { Link } from '@tanstack/react-router'
-import type { Gathering } from '@/api/generated/model'
-import { Section } from '@/components/Section'
+import type { ListedGathering } from '@/api/generated/model'
 import { Badge } from '@/components/ui/badge'
-import { formatSpan } from '@/l10n/dates'
-import { useLocale, useTranslate } from '@/l10n/translate'
+import { useTranslate } from '@/l10n/translate'
+import { DateBlock } from './DateBlock'
+import { GatheringResponses } from './GatheringResponses'
 
-export function GatheringList({ gatherings }: { gatherings: Gathering[] }) {
+/** Gatherings as rows inside a section: date block, title with location, and where their responses stand. */
+export function GatheringList({ gatherings }: { gatherings: ListedGathering[] }) {
   const translate = useTranslate()
-  const { locale } = useLocale()
   return (
-    <Section padded={false} className="overflow-hidden">
-      <ul className="divide-y divide-border">
-        {gatherings.map((gathering) => (
-          <li key={gathering.id} className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1 px-4 py-3">
+    <ul className="divide-y divide-border">
+      {gatherings.map((listed) => {
+        const { gathering } = listed
+        return (
+          <li
+            key={gathering.id}
+            className="grid grid-cols-[4.5rem_minmax(0,1fr)] items-center gap-x-4 gap-y-1 px-4 py-3 @columns/page:grid-cols-[4.5rem_minmax(0,1fr)_14rem]"
+          >
+            <DateBlock firstDay={gathering.firstDay} lastDay={gathering.lastDay} cancelled={gathering.cancelled} />
             <div className="min-w-0">
-              <Link
-                to="/gatherings/$gatheringId"
-                params={{ gatheringId: String(gathering.id) }}
-              >
-                {gathering.title}
-              </Link>
-              <p className="text-sm text-muted-foreground">
-                {formatSpan(gathering.firstDay, gathering.lastDay, locale)}, {gathering.location}
-              </p>
+              <span className="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1">
+                <Link to="/gatherings/$gatheringId" params={{ gatheringId: String(gathering.id) }} className="min-w-0 font-medium wrap-anywhere">
+                  {gathering.title}
+                </Link>
+                {gathering.cancelled && (
+                  <Badge variant="outline" className="border-dashed text-muted-foreground">
+                    {translate('gathering-cancelled')}
+                  </Badge>
+                )}
+              </span>
+              <p className="font-heading wrap-anywhere text-muted-foreground italic">{gathering.location}</p>
             </div>
-            {gathering.cancelled && (
-              <Badge variant="outline" className="border-dashed text-muted-foreground">
-                {translate('gathering-cancelled')}
-              </Badge>
-            )}
+            <div className="col-start-2 min-w-0 text-sm text-muted-foreground @columns/page:col-start-3 @columns/page:row-start-1 @columns/page:text-right">
+              <GatheringResponses listed={listed} />
+            </div>
           </li>
-        ))}
-      </ul>
-    </Section>
+        )
+      })}
+    </ul>
   )
 }

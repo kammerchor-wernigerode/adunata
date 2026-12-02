@@ -36,7 +36,7 @@ export function SearchField({ label, value, onChange, className }: SearchFieldPr
         placeholder={label}
         value={value}
         onChange={(event) => onChange(event.target.value)}
-        className="pl-9 pr-16 @max-columns/page:pr-3 [@media(hover:none)]:pr-3"
+        className="pl-9 pr-16 @max-columns/page:pr-3 [@media(hover:none)]:pr-3 [&::-webkit-search-cancel-button]:appearance-none"
       />
       <kbd
         aria-hidden="true"

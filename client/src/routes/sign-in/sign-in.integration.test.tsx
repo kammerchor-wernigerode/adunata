@@ -81,7 +81,7 @@ describe('sign-in page', () => {
       http.get('*/api/members', () => (expired ? new HttpResponse(null, { status: 401 }) : HttpResponse.json([ada]))),
     )
     const { router } = renderApp('/members')
-    await screen.findByRole('link', { name: 'Lovelace, Ada' })
+    await screen.findByRole('link', { name: 'Ada Lovelace' })
     expired = true
     await act(() => router.options.context.queryClient.refetchQueries())
     await screen.findByRole('heading', { level: 1, name: 'Sign in' })

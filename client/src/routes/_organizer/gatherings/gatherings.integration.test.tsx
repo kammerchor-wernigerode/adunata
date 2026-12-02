@@ -1,4 +1,6 @@
 // @vitest-environment jsdom
+import { readFileSync } from 'node:fs'
+import path from 'node:path'
 import { screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { http, HttpResponse } from 'msw'
@@ -12,11 +14,25 @@ import {
   getListMembersMockHandler,
   getOverviewMockHandler,
 } from '@/api/generated/api.msw'
-import type { Gathering } from '@/api/generated/model'
-import { renderApp, violations } from '@/testing/app'
+import type { Gathering, ListedGathering, ResponseCounts } from '@/api/generated/model'
+import { createBundle, formatMessage } from '@/l10n/bundle'
+import type { Translate } from '@/l10n/translate'
+import { renderApp, silenceProvokedErrors, violations } from '@/testing/app'
 import { setupApiServer } from '@/testing/server'
 
 const server = setupApiServer()
+
+const german = createBundle('de', readFileSync(path.join(import.meta.dirname, '../../../../../server/locales/de.ftl'), 'utf8'))
+const deutsch: Translate = (id, args) => formatMessage([german], id, args)
+const noCounts: ResponseCounts = { accepted: 0, tentative: 0, declined: 0, pending: 0 }
+
+function listed(gathering: Gathering, counts: ResponseCounts = noCounts): ListedGathering {
+  return { gathering, counts }
+}
+
+function listing(upcoming: Gathering[], past: Gathering[]) {
+  return getListGatheringsMockHandler({ upcoming: upcoming.map((gathering) => listed(gathering)), past: past.map((gathering) => listed(gathering)) })
+}
 
 beforeEach(() => {
   localStorage.clear()
@@ -69,7 +85,7 @@ function signedIn() {
 describe('gathering list', () => {
   it('shows upcoming gatherings first ordered by first day and past ones separately', async () => {
     signedIn()
-    server.use(getListGatheringsMockHandler({ upcoming: [march, april], past: [autumn] }))
+    server.use(listing([march, april], [autumn]))
     const { container } = renderApp('/gatherings')
     const upcoming = (await screen.findByRole('heading', { level: 2, name: 'Upcoming' })).closest('section')!
     const past = screen.getByRole('heading', { level: 2, name: 'Past' }).closest('section')!
@@ -78,13 +94,15 @@ describe('gathering list', () => {
       'Concert in April',
     ])
     expect(within(past).getAllByRole('link').map((link) => link.textContent)).toEqual(['Autumn camp'])
-    expect(within(upcoming).getAllByText(/Drübeck Abbey/)[0]!.textContent).toContain('2027')
+    const first = within(upcoming).getByRole('link', { name: 'Rehearsal weekend in March' }).closest('li')!
+    expect(within(first).getByRole('img', { name: 'March 12 to 14' }).textContent).toBe('Mar12–14')
+    expect(within(first).getByText('Drübeck Abbey')).toBeTruthy()
     expect(await violations(container)).toEqual([])
   })
 
   it('offers to create a gathering in the page header', async () => {
     signedIn()
-    server.use(getListGatheringsMockHandler({ upcoming: [march], past: [] }))
+    server.use(listing([march], []))
     renderApp('/gatherings')
     const heading = await screen.findByRole('heading', { level: 1, name: 'Gatherings' })
     const create = screen.getByRole('link', { name: 'Create gathering' })
@@ -97,7 +115,7 @@ describe('gathering list', () => {
 /** Renders the gathering list with the given past gatherings and returns its section "Past". */
 async function renderPast(past: Gathering[]) {
   signedIn()
-  server.use(getListGatheringsMockHandler({ upcoming: [], past }))
+  server.use(listing([], past))
   const rendered = renderApp('/gatherings')
   const section = (await screen.findByRole('heading', { level: 2, name: 'Past' })).closest('section')!
   return { ...rendered, section }
@@ -179,11 +197,15 @@ describe('past gatherings by year', () => {
     expect(within(year2025).getByRole('link', { name: 'New Year retreat' })).toBeTruthy()
   })
 
-  it('shows the badge and the date line of a cancelled gathering', async () => {
-    const { section } = await renderPast(pastWithoutCurrentYear)
-    const row = within(section).getByRole('link', { name: 'Summer tour' }).closest('li')!
-    expect(within(row).getByText('Cancelled')).toBeTruthy()
-    expect(within(row).getByText(/Drübeck Abbey/).textContent).toContain('2025')
+  it('shows the label and the members told of a cancelled gathering in a year', async () => {
+    signedIn()
+    server.use(getListGatheringsMockHandler({ upcoming: [], past: [listed(newYear), listed(summer2025, { ...noCounts, accepted: 2, pending: 1 })] }))
+    renderApp('/gatherings')
+    const row = (await screen.findByRole('link', { name: 'Summer tour' })).closest('li')!
+    expect(within(row).getByText('Cancelled').className).toContain('border-dashed')
+    expect(within(row).getByText('3 invitees were told of the cancellation.')).toBeTruthy()
+    expect(row.querySelector('[data-slot="tally-bar"]')).toBeNull()
+    expect(deutsch('gatherings-cancelled-invitees', { count: 3 })).toBe('3 Eingeladene haben eine Absage bekommen.')
   })
 
   it('shows no year without past gatherings', async () => {
@@ -219,7 +241,7 @@ function storing() {
       stored.push(gathering)
       return HttpResponse.json(gathering, { status: 201 })
     }),
-    http.get('*/api/gatherings', () => HttpResponse.json({ upcoming: stored, past: [] })),
+    http.get('*/api/gatherings', () => HttpResponse.json({ upcoming: stored.map((gathering) => listed(gathering)), past: [] })),
   )
   return stored
 }
@@ -643,5 +665,89 @@ describe('gathering form', () => {
     renderApp('/gatherings/3')
     expect(await screen.findByRole('heading', { level: 1, name: 'Autumn camp' })).toBeTruthy()
     expect(screen.queryByRole('link', { name: 'Edit gathering' })).toBeNull()
+  })
+})
+
+/** Renders the given gatherings and returns the row of the given title. */
+async function rowOf(upcoming: ListedGathering[], past: ListedGathering[], title: string) {
+  signedIn()
+  server.use(getListGatheringsMockHandler({ upcoming, past }))
+  const rendered = renderApp('/gatherings')
+  return { ...rendered, row: (await screen.findByRole('link', { name: title })).closest('li')! }
+}
+
+describe('rows of the gathering list', () => {
+  const counted: ResponseCounts = { accepted: 18, tentative: 3, declined: 6, pending: 4 }
+
+  it('shows the tally bar, the counts and the last day to answer', async () => {
+    const { row: found, container } = await rowOf([listed({ ...march, lastDayToAnswer: '2027-02-25' }, counted)], [], march.title)
+    expect(found.querySelector('[data-slot="tally-bar"]')?.getAttribute('aria-hidden')).toBe('true')
+    expect(within(found).getByText('18 yes, 3 maybe, 6 no, 4 pending')).toBeTruthy()
+    expect(within(found).getByText('Answers until 02/25/2027')).toBeTruthy()
+    expect(deutsch('gatherings-counts', { ...counted })).toBe('18 Ja, 3 vielleicht, 6 Nein, 4 offen')
+    expect(deutsch('gatherings-answer-until', { day: '25.02.2027' })).toBe('Antworten bis 25.02.2027')
+    expect(await violations(container)).toEqual([])
+  })
+
+  it('names a passed deadline below the counts', async () => {
+    const { row: found } = await rowOf([listed({ ...march, lastDayToAnswer: '2027-02-25', deadlinePassed: true }, counted)], [], march.title)
+    expect(within(found).getByText('The deadline has passed.')).toBeTruthy()
+    expect(deutsch('gatherings-deadline-passed')).toBe('Die Frist ist abgelaufen.')
+  })
+
+  it('shows no note without a deadline or for a past gathering', async () => {
+    const { row: upcoming } = await rowOf(
+      [listed(march, counted)],
+      [listed({ ...autumn, lastDayToAnswer: '2026-09-01', deadlinePassed: true }, counted)],
+      march.title,
+    )
+    expect(upcoming.textContent).not.toMatch(/Answers until|deadline/)
+    const past = screen.getByRole('link', { name: autumn.title }).closest('li')!
+    expect(within(past).getByText('18 yes, 3 maybe, 6 no, 4 pending')).toBeTruthy()
+    expect(past.textContent).not.toMatch(/Answers until|deadline/)
+  })
+
+  it('says that nobody is invited yet', async () => {
+    const { row: found } = await rowOf([listed(march)], [], march.title)
+    expect(within(found).getByText('Nobody invited yet.')).toBeTruthy()
+    expect(found.querySelector('[data-slot="tally-bar"]')).toBeNull()
+    expect(deutsch('gatherings-no-invitations')).toBe('Noch niemand eingeladen.')
+  })
+
+  it('names one or no invitee of a cancelled gathering', async () => {
+    const { row: one } = await rowOf(
+      [listed({ ...march, cancelled: true }, { ...noCounts, declined: 1 }), listed({ ...april, cancelled: true })],
+      [],
+      march.title,
+    )
+    expect(within(one).getByText('One invited person was told of the cancellation.')).toBeTruthy()
+    const none = screen.getByRole('link', { name: april.title }).closest('li')!
+    expect(within(none).getByText('Nobody was invited.')).toBeTruthy()
+    expect(deutsch('gatherings-cancelled-invitees', { count: 1 })).toBe('Eine eingeladene Person hat eine Absage bekommen.')
+    expect(deutsch('gatherings-cancelled-invitees', { count: 0 })).toBe('Niemand war eingeladen.')
+  })
+
+  it('names a span in words and shows one day as it reads', async () => {
+    const day = { ...march, id: 5, title: 'Summer party', firstDay: '2027-06-19', lastDay: '2027-06-19' }
+    const across = { ...march, id: 6, title: 'Advent trip', firstDay: '2027-11-29', lastDay: '2027-12-01' }
+    const { row: found } = await rowOf([listed(day), listed(across)], [], day.title)
+    expect(within(found).queryByRole('img')).toBeNull()
+    expect(within(found).getByText('Jun').textContent).toBe('Jun19')
+    const other = screen.getByRole('link', { name: across.title }).closest('li')!
+    expect(within(other).getByRole('img', { name: 'November 29 to December 1' }).textContent).toBe('Nov–Dec29–1')
+  })
+
+  it.each([
+    ['answers with an error', () => new HttpResponse(null, { status: 500 })],
+    ['cannot reach the server', () => HttpResponse.error()],
+  ])('shows an error alert in place of the sections when the API %s', async (_, answer) => {
+    silenceProvokedErrors('Failed to fetch')
+    signedIn()
+    server.use(http.get('*/api/gatherings', answer))
+    renderApp('/gatherings')
+    expect(await screen.findByText('Something went wrong. Try again.')).toBeTruthy()
+    expect(screen.getByText('Something went wrong. Try again.').closest('[data-slot="alert"]')?.getAttribute('data-variant')).toBe('error')
+    expect(screen.queryByRole('heading', { level: 2, name: 'Upcoming' })).toBeNull()
+    expect(screen.getByRole('heading', { level: 1, name: 'Gatherings' })).toBeTruthy()
   })
 })

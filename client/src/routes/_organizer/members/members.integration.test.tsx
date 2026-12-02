@@ -1,4 +1,6 @@
 // @vitest-environment jsdom
+import { readFileSync } from 'node:fs'
+import path from 'node:path'
 import { act, fireEvent, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { http, HttpResponse } from 'msw'
@@ -9,10 +11,15 @@ import {
   getListMembersMockHandler,
 } from '@/api/generated/api.msw'
 import type { Member } from '@/api/generated/model'
+import { createBundle, formatMessage } from '@/l10n/bundle'
+import type { Translate } from '@/l10n/translate'
 import { renderApp, silenceProvokedErrors, violations } from '@/testing/app'
 import { setupApiServer } from '@/testing/server'
 
 const server = setupApiServer()
+
+const german = createBundle('de', readFileSync(path.join(import.meta.dirname, '../../../../../server/locales/de.ftl'), 'utf8'))
+const deutsch: Translate = (id, args) => formatMessage([german], id, args)
 
 const ada: Member = {
   id: 1,
@@ -47,11 +54,11 @@ function copyStatus(): HTMLElement {
 }
 
 function copyButton(row: string): HTMLElement {
-  return within(screen.getByRole('row', { name: new RegExp(row) })).getByRole('button')
+  return within(screen.getByRole('link', { name: row }).closest('li')!).getByRole('button')
 }
 
 function names(): string[] {
-  return within(screen.getByRole('table'))
+  return within(screen.getByRole('main').querySelector('ul')!)
     .getAllByRole('link')
     .map((link) => link.textContent)
 }
@@ -65,11 +72,11 @@ describe('member list', () => {
   it('searches by part of a last name ignoring case', async () => {
     signedIn()
     const { container } = renderApp('/members')
-    await screen.findByRole('link', { name: 'Lovelace, Ada' })
+    await screen.findByRole('link', { name: 'Ada Lovelace' })
     expect(await violations(container)).toEqual([])
     await userEvent.type(screen.getByLabelText('Search by name or mail address'), 'SCHU')
-    expect(names()).toEqual(['Schumann, Clara'])
-    expect(countStatus().textContent).toBe('One member')
+    expect(names()).toEqual(['Clara Schumann'])
+    expect(countStatus().textContent).toBe('1 to 1 of 1 member')
   })
 
   it('offers to add a member in the page header before the search field', async () => {
@@ -86,25 +93,25 @@ describe('member list', () => {
   it('filters active and inactive members', async () => {
     signedIn()
     renderApp('/members')
-    await screen.findByRole('link', { name: 'Lovelace, Ada' })
+    await screen.findByRole('link', { name: 'Ada Lovelace' })
     await userEvent.click(screen.getByRole('radio', { name: 'Inactive' }))
-    expect(names()).toEqual(['Brahms, Johannes'])
+    expect(names()).toEqual(['Johannes Brahms'])
     await userEvent.click(screen.getByRole('radio', { name: 'Active' }))
-    expect(names()).toEqual(['Lovelace, Ada', 'Schumann, Clara'])
+    expect(names()).toEqual(['Ada Lovelace', 'Clara Schumann'])
   })
 
   it('copies the mail address of a member and confirms it', async () => {
     signedIn()
     const user = userEvent.setup()
     const { container } = renderApp('/members')
-    await screen.findByRole('link', { name: 'Lovelace, Ada' })
-    await user.click(copyButton('Lovelace, Ada'))
+    await screen.findByRole('link', { name: 'Ada Lovelace' })
+    await user.click(copyButton('Ada Lovelace'))
     expect(await navigator.clipboard.readText()).toBe('ada@example.org')
-    const button = copyButton('Lovelace, Ada')
+    const button = copyButton('Ada Lovelace')
     expect(button.getAttribute('aria-label')).toBe('Mail address copied')
     expect(button.querySelector('.lucide-check')).not.toBeNull()
     expect(copyStatus().textContent).toBe('Mail address copied')
-    expect(countStatus().textContent).toBe('3 members')
+    expect(countStatus().textContent).toBe('1 to 3 of 3 members')
     expect(await violations(container)).toEqual([])
   })
 
@@ -112,9 +119,9 @@ describe('member list', () => {
     signedIn()
     userEvent.setup()
     renderApp('/members')
-    await screen.findByRole('link', { name: 'Lovelace, Ada' })
+    await screen.findByRole('link', { name: 'Ada Lovelace' })
     vi.useFakeTimers()
-    const button = copyButton('Lovelace, Ada')
+    const button = copyButton('Ada Lovelace')
     fireEvent.click(button)
     await act(() => vi.advanceTimersByTimeAsync(0))
     expect(button.getAttribute('aria-label')).toBe('Mail address copied')
@@ -140,8 +147,8 @@ describe('member list', () => {
   it('offers to copy the mail address of an inactive member', async () => {
     signedIn()
     renderApp('/members')
-    await screen.findByRole('link', { name: 'Brahms, Johannes' })
-    expect(copyButton('Brahms, Johannes').getAttribute('aria-label')).toBe('Copy mail address of Johannes Brahms')
+    await screen.findByRole('link', { name: 'Johannes Brahms' })
+    expect(copyButton('Johannes Brahms').getAttribute('aria-label')).toBe('Copy mail address of Johannes Brahms')
   })
 
   it.each([
@@ -151,14 +158,14 @@ describe('member list', () => {
     signedIn()
     const user = userEvent.setup()
     const { container } = renderApp('/members')
-    await screen.findByRole('link', { name: 'Lovelace, Ada' })
+    await screen.findByRole('link', { name: 'Ada Lovelace' })
     breakClipboard()
-    await user.click(copyButton('Lovelace, Ada'))
+    await user.click(copyButton('Ada Lovelace'))
     expect(copyStatus().textContent).toBe('Could not copy the mail address. Select and copy it by hand.')
-    const button = copyButton('Lovelace, Ada')
+    const button = copyButton('Ada Lovelace')
     expect(button.getAttribute('aria-label')).toBe('Copy mail address of Ada Lovelace')
     expect(button.querySelector('.lucide-copy')).not.toBeNull()
-    expect(countStatus().textContent).toBe('3 members')
+    expect(countStatus().textContent).toBe('1 to 3 of 3 members')
     expect(await violations(container)).toEqual([])
   })
 
@@ -166,23 +173,26 @@ describe('member list', () => {
     signedIn()
     const user = userEvent.setup()
     renderApp('/members')
-    await screen.findByRole('link', { name: 'Lovelace, Ada' })
+    await screen.findByRole('link', { name: 'Ada Lovelace' })
     let finishFirst: (() => void) | undefined
     vi.spyOn(navigator.clipboard, 'writeText')
       .mockReturnValueOnce(new Promise<void>((resolve) => (finishFirst = resolve)))
       .mockRejectedValueOnce(new DOMException('denied', 'NotAllowedError'))
-    await user.click(copyButton('Lovelace, Ada'))
-    await user.click(copyButton('Schumann, Clara'))
+    await user.click(copyButton('Ada Lovelace'))
+    await user.click(copyButton('Clara Schumann'))
     await act(async () => finishFirst?.())
     expect(copyStatus().textContent).toBe('Could not copy the mail address. Select and copy it by hand.')
-    expect(copyButton('Lovelace, Ada').getAttribute('aria-label')).toBe('Copy mail address of Ada Lovelace')
+    expect(copyButton('Ada Lovelace').getAttribute('aria-label')).toBe('Copy mail address of Ada Lovelace')
   })
 
   it('names a failed load of the list instead of showing an empty list', async () => {
     silenceProvokedErrors('The API answered with status 500')
     server.use(getLegalLinksMockHandler({}), getCurrentSessionMockHandler(ada), http.get('*/api/members', () => new HttpResponse(null, { status: 500 })))
     renderApp('/members')
-    expect(await screen.findByRole('heading', { level: 1, name: 'Page unavailable' })).toBeTruthy()
+    const alert = (await screen.findByText('Something went wrong. Try again.')).closest('[data-slot="alert"]')!
+    expect(alert.getAttribute('data-variant')).toBe('error')
+    expect(screen.getByRole('heading', { level: 1, name: 'Members' })).toBeTruthy()
+    expect(screen.getByRole('main').querySelector('ul')).toBeNull()
     expect(screen.queryByText('No member matches.')).toBeNull()
   })
 
@@ -256,5 +266,118 @@ describe('member form', () => {
     await userEvent.click(screen.getByRole('button', { name: 'Delete' }))
     await waitFor(() => expect(router.state.location.pathname).toBe('/members'))
     expect(deleted).toBe(true)
+    const alert = await screen.findByText('Clara Schumann was deleted.')
+    expect(alert.closest('[data-slot="alert"]')).toBe(document.activeElement)
+    expect(alert.closest('[data-slot="alert"]')?.getAttribute('data-variant')).toBe('success')
+    expect(alert.closest('[role="status"], [role="alert"]')).toBeNull()
+    expect(router.state.location.href).toBe('/members')
+    expect(deutsch('members-deleted', { name: 'Anna Bergmann' })).toBe('Anna Bergmann ist gelöscht.')
+  })
+
+  it('shows no alert about a deletion on a plain visit', async () => {
+    signedIn()
+    renderApp('/members')
+    await screen.findByRole('link', { name: 'Ada Lovelace' })
+    expect(screen.queryByText(/was deleted/)).toBeNull()
+  })
+})
+
+/** 97 active members whose last names sort in the order of their numbers. */
+function many(count = 97): Member[] {
+  return Array.from({ length: count }, (_, index) => ({
+    ...ada,
+    id: 100 + index,
+    firstName: 'Member',
+    lastName: `M${String(index + 1).padStart(3, '0')}`,
+    mail: `m${index + 1}@example.org`,
+    organizer: false,
+    active: index % 2 === 0,
+  }))
+}
+
+describe('rows and pages of the member list', () => {
+  afterEach(() => {
+    vi.restoreAllMocks()
+  })
+
+  it('shows the name, the labels and the mail address in a row', async () => {
+    signedIn([{ ...johannes, organizer: true }])
+    const { container } = renderApp('/members')
+    const row = (await screen.findByRole('link', { name: 'Johannes Brahms' })).closest('li')!
+    expect(within(row).getByText('Inactive').className).toContain('border-dashed')
+    expect(within(row).getByText('Organizer')).toBeTruthy()
+    expect(within(row).getByText('jb@example.org')).toBeTruthy()
+    expect(within(row).getByRole('button').getAttribute('data-variant')).toBe('ghost')
+    expect(await violations(container)).toEqual([])
+  })
+
+  it('turns to the next page, scrolls to the top and focuses the count', async () => {
+    signedIn(many())
+    const scroll = vi.spyOn(window, 'scrollTo').mockImplementation(() => {})
+    const { container } = renderApp('/members')
+    await screen.findByRole('link', { name: 'Member M001' })
+    const paging = screen.getByRole('navigation', { name: 'Pages' })
+    expect(within(paging).getByText('Page 1 of 4')).toBeTruthy()
+    expect(within(paging).getByRole<HTMLButtonElement>('button', { name: 'Previous' }).disabled).toBe(true)
+    expect(names()).toHaveLength(25)
+    await userEvent.click(within(paging).getByRole('button', { name: 'Next' }))
+    expect(names()[0]).toBe('Member M026')
+    expect(countStatus().textContent).toBe('26 to 50 of 97 members')
+    expect(document.activeElement).toBe(countStatus())
+    expect(scroll).toHaveBeenCalledWith(0, 0)
+    expect(deutsch('members-range', { first: 26, last: 50, total: 97, filter: 'all' })).toBe('26 bis 50 von 97 Mitgliedern')
+    expect(await violations(container)).toEqual([])
+  })
+
+  it('disables the next button on the last page and returns with the keyboard', async () => {
+    signedIn(many())
+    vi.spyOn(window, 'scrollTo').mockImplementation(() => {})
+    renderApp('/members')
+    await screen.findByRole('link', { name: 'Member M001' })
+    const paging = screen.getByRole('navigation', { name: 'Pages' })
+    for (let turn = 0; turn < 3; turn++) await userEvent.click(within(paging).getByRole('button', { name: 'Next' }))
+    expect(within(paging).getByText('Page 4 of 4')).toBeTruthy()
+    expect(within(paging).getByRole<HTMLButtonElement>('button', { name: 'Next' }).disabled).toBe(true)
+    within(paging).getByRole('button', { name: 'Previous' }).focus()
+    await userEvent.keyboard('{Enter}')
+    expect(document.activeElement).toBe(countStatus())
+    expect(countStatus().textContent).toBe('51 to 75 of 97 members')
+  })
+
+  it('names the filter in the count and returns to page 1 on search', async () => {
+    signedIn(many())
+    vi.spyOn(window, 'scrollTo').mockImplementation(() => {})
+    renderApp('/members')
+    await screen.findByRole('link', { name: 'Member M001' })
+    await userEvent.click(screen.getByRole('button', { name: 'Next' }))
+    await userEvent.click(screen.getByRole('radio', { name: 'Active' }))
+    expect(countStatus().textContent).toBe('1 to 25 of 49 active members')
+    await userEvent.click(screen.getByRole('button', { name: 'Next' }))
+    await userEvent.type(screen.getByLabelText('Search by name or mail address'), 'm0')
+    expect(names()[0]).toBe('Member M001')
+    expect(deutsch('members-range', { first: 1, last: 25, total: 40, filter: 'active' })).toBe('1 bis 25 von 40 aktiven Mitgliedern')
+  })
+
+  it('shows no paging with 25 members or fewer', async () => {
+    signedIn(many(25))
+    renderApp('/members')
+    await screen.findByRole('link', { name: 'Member M001' })
+    expect(screen.queryByRole('navigation', { name: 'Pages' })).toBeNull()
+  })
+
+  it('names the cause of an empty result and resets search and filter', async () => {
+    signedIn(many())
+    const { container } = renderApp('/members')
+    await screen.findByRole('link', { name: 'Member M001' })
+    await userEvent.click(screen.getByRole('radio', { name: 'Inactive' }))
+    await userEvent.type(screen.getByLabelText('Search by name or mail address'), 'xyz')
+    expect(screen.getByText('No member matches the search “xyz” and the filter.')).toBeTruthy()
+    expect(await violations(container)).toEqual([])
+    await userEvent.click(screen.getByRole('button', { name: 'Reset search and filters' }))
+    expect(screen.getByLabelText<HTMLInputElement>('Search by name or mail address').value).toBe('')
+    expect(screen.getByRole('radio', { name: 'All' }).getAttribute('aria-checked')).toBe('true')
+    expect(countStatus().textContent).toBe('1 to 25 of 97 members')
+    expect(deutsch('members-empty-search', { term: 'xyz' })).toBe('Kein Mitglied passt auf die Suche „xyz“.')
+    expect(deutsch('members-empty-filter')).toBe('Kein Mitglied passt auf den Filter.')
   })
 })

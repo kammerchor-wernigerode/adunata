@@ -4,12 +4,12 @@
  * Adunata
  * OpenAPI spec version: 0.0.0
  */
-import type { Gathering } from './gathering';
+import type { ListedGathering } from './listedGathering';
 
 /**
  * Gatherings split at the present. Upcoming ones come first, ordered by first day. Past ones follow with the latest first.
  */
 export interface GatheringList {
-  upcoming: Gathering[];
-  past: Gathering[];
+  upcoming: ListedGathering[];
+  past: ListedGathering[];
 }

@@ -1,26 +1,30 @@
-import { createFileRoute, Link } from '@tanstack/react-router'
+import { createFileRoute, Link, useRouterState } from '@tanstack/react-router'
 import { Check, Copy } from 'lucide-react'
-import { useId, useState } from 'react'
+import { useRef, useState } from 'react'
 import { getListMembersQueryOptions, useListMembers } from '@/api/generated/api'
 import type { Member } from '@/api/generated/model'
+import { LoadFailed } from '@/components/LoadFailed'
 import { PageTitle } from '@/components/PageTitle'
+import { Paging } from '@/components/Paging'
+import { SearchField } from '@/components/SearchField'
 import { Section } from '@/components/Section'
+import { Alert } from '@/components/ui/alert'
+import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
-import { Field, FieldLabel } from '@/components/ui/field'
-import { Input } from '@/components/ui/input'
-import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table'
 import { RadioGroup } from '@/components/ui/radio-group'
 import { RadioGroupChip } from '@/components/ui/radio-group-chip'
 import { useCopyToClipboard } from '@/hooks/useCopyToClipboard'
-import { useTranslate } from '@/l10n/translate'
-import { dataOf } from '@/lib/dataOf'
+import { useTranslate, type Translate } from '@/l10n/translate'
+import { dataOf, failedToLoad } from '@/lib/dataOf'
 
 export const Route = createFileRoute('/_organizer/members/')({
-  loader: ({ context: { queryClient } }) => queryClient.query(getListMembersQueryOptions()),
+  loader: ({ context: { queryClient } }) => queryClient.prefetchQuery(getListMembersQueryOptions()),
   component: MemberListPage,
 })
 
 type Filter = 'all' | 'active' | 'inactive'
+
+const pageSize = 25
 
 function matches(member: Member, search: string, filter: Filter): boolean {
   const needle = search.trim().toLocaleLowerCase()
@@ -29,16 +33,52 @@ function matches(member: Member, search: string, filter: Filter): boolean {
   return status && text.includes(needle)
 }
 
+function emptyMessage(translate: Translate, search: string, filter: Filter): string {
+  const term = search.trim()
+  if (term && filter !== 'all') return translate('members-empty-both', { term })
+  if (term) return translate('members-empty-search', { term })
+  if (filter !== 'all') return translate('members-empty-filter')
+  return translate('members-empty')
+}
+
 function MemberListPage() {
-  const id = useId()
   const translate = useTranslate()
   const [search, setSearch] = useState('')
   const [filter, setFilter] = useState<Filter>('all')
+  const [page, setPage] = useState(1)
+  const count = useRef<HTMLParagraphElement>(null)
+  const deleted = useRouterState({ select: (state) => state.location.state.deleted })
   const members = useListMembers()
-  const { copiedKey, failed, copy } = useCopyToClipboard()
+  const { copiedKey, failed: copyFailed, copy } = useCopyToClipboard()
 
-  const list = dataOf(members.data)
-  const shown = list?.filter((member) => matches(member, search, filter)) ?? []
+  const failed = failedToLoad(members)
+  const list = failed ? undefined : dataOf(members.data)
+  const found = list?.filter((member) => matches(member, search, filter)) ?? []
+  const pages = Math.max(1, Math.ceil(found.length / pageSize))
+  const first = (page - 1) * pageSize
+  const shown = found.slice(first, first + pageSize)
+
+  function changeSearch(value: string) {
+    setSearch(value)
+    setPage(1)
+  }
+
+  function changeFilter(value: Filter) {
+    setFilter(value)
+    setPage(1)
+  }
+
+  function reset() {
+    setSearch('')
+    setFilter('all')
+    setPage(1)
+  }
+
+  function turn(next: number) {
+    setPage(next)
+    window.scrollTo(0, 0)
+    count.current?.focus()
+  }
 
   return (
     <>
@@ -51,14 +91,11 @@ function MemberListPage() {
         }
       />
       <div className="flex flex-col gap-3">
-        <Field className="max-w-field">
-          <FieldLabel htmlFor={`${id}-search`}>{translate('members-search')}</FieldLabel>
-          <Input id={`${id}-search`} type="search" value={search} onChange={(event) => setSearch(event.target.value)} />
-        </Field>
+        <SearchField label={translate('members-search')} value={search} onChange={changeSearch} />
         <RadioGroup
           variant="chip"
           value={filter}
-          onValueChange={(value) => setFilter(value as Filter)}
+          onValueChange={(value) => changeFilter(value as Filter)}
           aria-label={translate('members-filter')}
         >
           {(['all', 'active', 'inactive'] as const).map((option) => (
@@ -67,58 +104,69 @@ function MemberListPage() {
             </RadioGroupChip>
           ))}
         </RadioGroup>
-        <p role="status" className="text-sm text-muted-foreground">
-          {list ? translate('members-count', { count: shown.length }) : ''}
-        </p>
-        <p role="status" className="min-h-5 text-sm">
-          {copiedKey !== undefined ? translate('members-mail-copied') : failed ? translate('members-copy-failed') : ''}
-        </p>
+        {deleted && (
+          <Alert variant="success" tabIndex={-1} data-arrival-focus>
+            {translate('members-deleted', { name: deleted })}
+          </Alert>
+        )}
+        <div className="flex flex-wrap items-baseline gap-x-4 gap-y-1 text-sm">
+          <p ref={count} role="status" tabIndex={-1} className="text-muted-foreground">
+            {found.length > 0
+              ? translate('members-range', { first: first + 1, last: first + shown.length, total: found.length, filter })
+              : ''}
+          </p>
+          <p role="status">
+            {copiedKey !== undefined ? translate('members-mail-copied') : copyFailed ? translate('members-copy-failed') : ''}
+          </p>
+        </div>
       </div>
-      {list && shown.length === 0 ? (
-        <p>{translate('members-empty')}</p>
-      ) : (
+      {failed && <LoadFailed retry={members.refetch} />}
+      {list && found.length === 0 && (
+        <div className="flex flex-col items-start gap-3">
+          <p>{emptyMessage(translate, search, filter)}</p>
+          {(search.trim() || filter !== 'all') && (
+            <Button variant="outline" onClick={reset}>
+              {translate('overview-reset')}
+            </Button>
+          )}
+        </div>
+      )}
+      {shown.length > 0 && (
         <Section padded={false} className="overflow-hidden">
-          <Table>
-            <TableHeader className="bg-muted text-sm">
-              <TableRow className="hover:bg-transparent">
-                <TableHead className="px-4 text-muted-foreground">{translate('member-name')}</TableHead>
-                <TableHead className="px-4 text-muted-foreground">{translate('member-mail')}</TableHead>
-                <TableHead className="px-4 text-muted-foreground">{translate('member-status')}</TableHead>
-                <TableHead className="px-4 text-muted-foreground">{translate('member-role')}</TableHead>
-              </TableRow>
-            </TableHeader>
-            <TableBody>
-              {shown.map((member) => (
-                <TableRow key={member.id} className="even:bg-muted/50">
-                  <TableCell className="px-4 py-2">
-                    <Link
-                      to="/members/$memberId"
-                      params={{ memberId: String(member.id) }}
-                    >
-                      {member.lastName}, {member.firstName}
-                    </Link>
-                  </TableCell>
-                  <TableCell className="px-4 py-2 whitespace-normal">
-                    <span className="flex items-center gap-1">
-                      <span className="min-w-0 break-words">{member.mail}</span>
-                      <Button
-                        variant="ghost"
-                        size="icon"
-                        aria-label={copiedKey === member.id ? translate('members-mail-copied') : translate('members-copy-mail', { name: `${member.firstName} ${member.lastName}` })}
-                        onClick={() => copy(member.id, member.mail)}
-                      >
-                        {copiedKey === member.id ? <Check aria-hidden="true" /> : <Copy aria-hidden="true" />}
-                      </Button>
-                    </span>
-                  </TableCell>
-                  <TableCell className="px-4 py-2">{translate(member.active ? 'member-active' : 'member-inactive')}</TableCell>
-                  <TableCell className="px-4 py-2">{member.organizer ? translate('member-organizer') : ''}</TableCell>
-                </TableRow>
-              ))}
-            </TableBody>
-          </Table>
+          <ul className="divide-y divide-border">
+            {shown.map((member) => (
+              <li key={member.id} className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-x-3 px-4 py-2.5">
+                <span className="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1">
+                  <Link to="/members/$memberId" params={{ memberId: String(member.id) }} className="font-medium break-words">
+                    {member.firstName} {member.lastName}
+                  </Link>
+                  {!member.active && (
+                    <Badge variant="outline" className="border-dashed text-muted-foreground">
+                      {translate('member-inactive')}
+                    </Badge>
+                  )}
+                  {member.organizer && <Badge variant="outline">{translate('member-organizer')}</Badge>}
+                </span>
+                <Button
+                  variant="ghost"
+                  size="icon"
+                  className="row-span-2 text-muted-foreground"
+                  aria-label={
+                    copiedKey === member.id
+                      ? translate('members-mail-copied')
+                      : translate('members-copy-mail', { name: `${member.firstName} ${member.lastName}` })
+                  }
+                  onClick={() => copy(member.id, member.mail)}
+                >
+                  {copiedKey === member.id ? <Check aria-hidden="true" /> : <Copy aria-hidden="true" />}
+                </Button>
+                <span className="min-w-0 text-sm break-words text-muted-foreground">{member.mail}</span>
+              </li>
+            ))}
+          </ul>
         </Section>
       )}
+      <Paging page={page} pages={pages} onTurn={turn} />
     </>
   )
 }

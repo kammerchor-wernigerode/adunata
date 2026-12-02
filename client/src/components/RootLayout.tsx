@@ -9,7 +9,7 @@ import { LanguageSwitcher } from '@/l10n/LanguageSwitcher'
 import { useTranslate } from '@/l10n/translate'
 import { cn } from '@/lib/utils'
 
-/** Header, main area and footer around every page, all of the width the page states. The main area sits in the query container `page`, which spans the viewport, so that sections and lists follow the width of the screen without a screen breakpoint. Moves focus to the main heading after each route change. */
+/** Header, main area and footer around every page, all of the width the page states. The main area sits in the query container `page`, which spans the viewport, so that sections and lists follow the width of the screen without a screen breakpoint. Moves focus after each route change to the element the page marks with `data-arrival-focus`, otherwise to the main heading. */
 export function RootLayout() {
   const translate = useTranslate()
   const organizer = useOrganizer()
@@ -22,7 +22,7 @@ export function RootLayout() {
     if (shownPathname.current === pathname) return
     const firstPage = shownPathname.current === undefined
     shownPathname.current = pathname
-    if (!firstPage) main.current?.querySelector<HTMLElement>('h1')?.focus()
+    if (!firstPage) (main.current?.querySelector<HTMLElement>('[data-arrival-focus]') ?? main.current?.querySelector<HTMLElement>('h1'))?.focus()
   }, [pathname])
 
   return (
