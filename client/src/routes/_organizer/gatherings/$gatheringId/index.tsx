@@ -1,8 +1,9 @@
 import { createFileRoute, Link } from '@tanstack/react-router'
 import { useGetGathering } from '@/api/generated/api'
+import { DayStrip } from '@/components/DayStrip'
 import { PageTitle } from '@/components/PageTitle'
 import { Button } from '@/components/ui/button'
-import { formatDay, formatSpan } from '@/l10n/dates'
+import { formatDay } from '@/l10n/dates'
 import { useLocale, useTranslate } from '@/l10n/translate'
 import { dataOf } from '@/lib/dataOf'
 import { InvitationActions } from './-components/InvitationActions'
@@ -10,7 +11,7 @@ import { Overview } from './-components/Overview'
 
 export const Route = createFileRoute('/_organizer/gatherings/$gatheringId/')({ component: GatheringPage })
 
-/** The organizer's view of one gathering. It opens with title and the action to edit it, followed by span and location. */
+/** The organizer's view of one gathering. It opens on the page colour with the place, the title with the action to edit it, the day strip, the deadline and the description. */
 function GatheringPage() {
   const translate = useTranslate()
   const { locale } = useLocale()
@@ -22,23 +23,26 @@ function GatheringPage() {
 
   return (
     <>
-      <PageTitle
-        title={title}
-        action={
-          !ended &&
-          !cancelled && (
-            <Button asChild variant="outline">
-              <Link to="/gatherings/$gatheringId/edit" params={{ gatheringId }}>
-                {translate('gathering-edit')}
-              </Link>
-            </Button>
-          )
-        }
-      />
-      <div className="-mt-3 min-w-0">
-        <p className="text-muted-foreground">
-          {formatSpan(firstDay, lastDay, locale)}, {location}
+      <div className="flex min-w-0 flex-col gap-3">
+        <p className="font-heading font-medium text-muted-foreground italic">
+          {location}, {formatDay(firstDay, locale, { month: 'long', year: 'numeric' })}
         </p>
+        <PageTitle
+          title={title}
+          action={
+            !ended &&
+            !cancelled && (
+              <Button asChild variant="outline">
+                <Link to="/gatherings/$gatheringId/edit" params={{ gatheringId }}>
+                  {translate('gathering-edit')}
+                </Link>
+              </Button>
+            )
+          }
+        />
+        <DayStrip firstDay={firstDay} lastDay={lastDay} cancelled={cancelled} />
+        {cancelled && <p className="font-semibold">{translate('gathering-cancelled')}</p>}
+        {ended && <p className="font-semibold">{translate('gathering-ended')}</p>}
         {lastDayToAnswer && (
           <p className="text-muted-foreground">
             {translate(deadlinePassed ? 'gathering-deadline-passed' : 'gathering-deadline-ahead', {
@@ -46,8 +50,7 @@ function GatheringPage() {
             })}
           </p>
         )}
-        {description && <p className="mt-2 max-w-reading whitespace-pre-line">{description}</p>}
-        {cancelled && <p className="mt-2 font-semibold">{translate('gathering-cancelled')}</p>}
+        {description && <p className="max-w-reading whitespace-pre-line">{description}</p>}
       </div>
       <Overview gathering={data} />
       <InvitationActions gathering={data} />

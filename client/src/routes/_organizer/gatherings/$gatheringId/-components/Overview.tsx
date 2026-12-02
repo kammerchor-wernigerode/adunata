@@ -1,38 +1,64 @@
 import { useQueryClient } from '@tanstack/react-query'
-import { useState } from 'react'
+import { useId, useRef, useState } from 'react'
+import { flushSync } from 'react-dom'
 import { getListInvitationsQueryKey, getOverviewQueryKey, useOverview } from '@/api/generated/api'
-import type { Gathering, InvitationStatus } from '@/api/generated/model'
-import { Section } from '@/components/Section'
-import { StatusSign } from '@/components/StatusSign'
-import { RadioGroup } from '@/components/ui/radio-group'
-import { RadioGroupChip } from '@/components/ui/radio-group-chip'
-import { useTranslate, type Translate } from '@/l10n/translate'
+import type { Gathering } from '@/api/generated/model'
+import { SearchField } from '@/components/SearchField'
+import { Button } from '@/components/ui/button'
+import { Checkbox } from '@/components/ui/checkbox'
+import { Label } from '@/components/ui/label'
+import { NativeSelect, NativeSelectOption } from '@/components/ui/native-select'
+import { useLocale, useTranslate, type Translate } from '@/l10n/translate'
 import { dataOf } from '@/lib/dataOf'
 import { DownloadOverview } from './DownloadOverview'
-import { OverviewTable } from './OverviewTable'
-import { RemindPending } from './RemindPending'
+import { OverviewFilters } from './OverviewFilters'
+import { OverviewList } from './OverviewList'
+import { OverviewSummary } from './OverviewSummary'
+import { matches, sortRows, type Criteria, type Sort } from './rows'
 
-type Filter = 'all' | InvitationStatus
-const statuses: InvitationStatus[] = ['accepted', 'tentative', 'declined', 'pending']
-function bedBalance(translate: Translate, balance: number): string {
-  if (balance > 0) return translate('overview-bed-surplus', { count: balance })
-  if (balance < 0) return translate('overview-bed-shortage', { count: -balance })
-  return translate('overview-bed-even')
+const noFilter: Criteria = { term: '', status: 'all', beds: [], cars: [] }
+
+function filterNames(translate: Translate, { term, status, beds, cars }: Criteria): string[] {
+  return [
+    ...(status === 'all' ? [] : [translate(`overview-filter-${status}`)]),
+    ...beds.map((bed) => translate(`overview-filter-${bed}`)),
+    ...cars.map((car) => translate(`overview-filter-${car}`)),
+    ...(term.trim() ? [translate('overview-count-search', { term: term.trim() })] : []),
+  ]
 }
 
-/** Totals, filter and the table of every invitation of a gathering. */
+function emptyMessage(translate: Translate, criteria: Criteria): string {
+  const term = criteria.term.trim()
+  const filtered = filterNames(translate, { ...criteria, term: '' }).length > 0
+  if (term && filtered) return translate('overview-empty-both', { term })
+  if (term) return translate('overview-empty-search', { term })
+  return translate('overview-empty-filters')
+}
+
+/** Summary, search, filters, view and the rows of every invitation of a gathering. An open gathering without invitations shows none of it, because the section to invite stands in its place. */
 export function Overview({ gathering }: { gathering: Gathering }) {
   const translate = useTranslate()
+  const { locale } = useLocale()
+  const id = useId()
   const overview = useOverview(gathering.id)
   const queryClient = useQueryClient()
-  const [filter, setFilter] = useState<Filter>('all')
+  const [criteria, setCriteria] = useState<Criteria>(noFilter)
+  const [expanded, setExpanded] = useState(false)
+  const [sort, setSort] = useState<Sort>('name')
+  const [grouped, setGrouped] = useState(true)
   const [notice, setNotice] = useState('')
+  const needChip = useRef<HTMLButtonElement>(null)
   const data = dataOf(overview.data)
   if (!data) return null
-  const { rows, totals } = data
-  const shown = filter === 'all' ? rows : rows.filter((row) => row.status === filter)
-  const remindable = rows.filter((row) => row.status === 'pending' && row.linkActive).length
-  const remindOpen = !gathering.cancelled && !gathering.begun && !gathering.deadlinePassed
+  const { rows } = data
+  if (rows.length === 0 && !gathering.cancelled && !gathering.ended) return null
+  const shown = sortRows(
+    rows.filter((row) => matches(row, criteria)),
+    sort,
+    gathering.firstDay,
+    locale,
+  )
+  const names = filterNames(translate, criteria)
 
   async function reminded(message: string) {
     await queryClient.invalidateQueries({ queryKey: getOverviewQueryKey(gathering.id) })
@@ -40,65 +66,57 @@ export function Overview({ gathering }: { gathering: Gathering }) {
     setNotice(message)
   }
 
+  function showMissingBeds() {
+    flushSync(() => {
+      setExpanded(true)
+      setCriteria((current) => (current.beds.includes('need') ? current : { ...current, beds: [...current.beds, 'need'] }))
+    })
+    needChip.current?.focus()
+  }
+
   return (
-    <section aria-labelledby="overview-heading" className="flex flex-col gap-4">
-      <h2 id="overview-heading" className="sr-only">
-        {translate('overview-title')}
-      </h2>
-      <Section padded={false} className="overflow-hidden">
-        <dl className="grid grid-cols-[repeat(auto-fit,minmax(6.5rem,1fr))]">
-          {statuses.map((status) => (
-            <div key={status} className="-ml-px border-l border-border px-3 py-2">
-              <dt className="text-sm text-muted-foreground">{translate(`overview-total-${status}`)}</dt>
-              <dd className="flex items-center gap-1.5 font-heading text-2xl font-[650] tabular-nums">
-                <StatusSign status={status} />
-                {totals[status]}
-              </dd>
-            </div>
-          ))}
-          <div className="-ml-px border-l border-border px-3 py-2">
-            <dt className="text-sm text-muted-foreground">{translate('overview-beds-needed')}</dt>
-            <dd className="font-heading text-2xl font-[650] tabular-nums">{totals.bedsNeeded}</dd>
-          </div>
-          <div className="-ml-px border-l border-border px-3 py-2">
-            <dt className="text-sm text-muted-foreground">{translate('overview-beds-offered')}</dt>
-            <dd className="font-heading text-2xl font-[650] tabular-nums">{totals.bedsOffered}</dd>
-            <dd className="text-sm text-muted-foreground">
-              {bedBalance(translate, totals.bedsOffered - totals.bedsNeeded)}
-            </dd>
-          </div>
-          <div className="-ml-px border-l border-border px-3 py-2">
-            <dt className="text-sm text-muted-foreground">{translate('overview-cars')}</dt>
-            <dd className="font-heading text-2xl font-[650] tabular-nums">{totals.cars}</dd>
-          </div>
-          <div className="-ml-px border-l border-border px-3 py-2">
-            <dt className="text-sm text-muted-foreground">{translate('overview-free-seats-total')}</dt>
-            <dd className="font-heading text-2xl font-[650] tabular-nums">{totals.freeSeats}</dd>
-          </div>
-        </dl>
-      </Section>
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <RadioGroup
-          variant="chip"
-          className="w-auto"
-          value={filter}
-          onValueChange={(value) => setFilter(value as Filter)}
-          aria-label={translate('overview-filter')}
-        >
-          <RadioGroupChip value="all">{translate('overview-filter-all', { count: rows.length })}</RadioGroupChip>
-          {statuses.map((status) => (
-            <RadioGroupChip key={status} value={status}>
-              {translate(`overview-filter-${status}`)}
-            </RadioGroupChip>
-          ))}
-        </RadioGroup>
-        {remindOpen && remindable > 0 && <RemindPending gathering={gathering} count={remindable} onReminded={reminded} />}
+    <div className="flex flex-col gap-4">
+      <OverviewSummary gathering={gathering} overview={data} notice={notice} onReminded={reminded} onMissingBeds={showMissingBeds} />
+      <SearchField label={translate('overview-search')} value={criteria.term} onChange={(term) => setCriteria({ ...criteria, term })} />
+      <OverviewFilters
+        rows={rows}
+        criteria={criteria}
+        onChange={setCriteria}
+        expanded={expanded}
+        onExpandedChange={setExpanded}
+        needChip={needChip}
+      />
+      <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
+        <Label htmlFor={`${id}-sort`} className="font-normal">
+          {translate('overview-sort')}
+        </Label>
+        <NativeSelect id={`${id}-sort`} value={sort} onChange={(event) => setSort(event.target.value as Sort)}>
+          <NativeSelectOption value="name">{translate('overview-sort-name')}</NativeSelectOption>
+          <NativeSelectOption value="arrival">{translate('overview-sort-arrival')}</NativeSelectOption>
+        </NativeSelect>
+        <span className="flex items-center gap-2">
+          <Checkbox id={`${id}-group`} checked={grouped} onCheckedChange={(checked) => setGrouped(checked === true)} />
+          <Label htmlFor={`${id}-group`} className="font-normal">
+            {translate('overview-group')}
+          </Label>
+        </span>
       </div>
-      <p role="status" className="text-sm empty:hidden">
-        {notice}
+      <p role="status" className="text-sm text-muted-foreground">
+        {names.length === 0
+          ? translate('overview-count', { total: rows.length })
+          : translate('overview-count-filtered', { shown: shown.length, total: rows.length, filters: names.join(', ') })}
       </p>
-      <OverviewTable gathering={gathering} rows={shown} />
+      {shown.length > 0 ? (
+        <OverviewList gathering={gathering} rows={shown} grouped={grouped} />
+      ) : (
+        <div className="flex flex-col items-start gap-3">
+          <p>{emptyMessage(translate, criteria)}</p>
+          <Button variant="outline" onClick={() => setCriteria(noFilter)}>
+            {translate('overview-reset')}
+          </Button>
+        </div>
+      )}
       <DownloadOverview gatheringId={gathering.id} />
-    </section>
+    </div>
   )
 }

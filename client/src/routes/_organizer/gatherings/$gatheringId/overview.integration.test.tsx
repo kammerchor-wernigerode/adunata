@@ -13,7 +13,7 @@ import {
   getListMembersMockHandler,
   getOverviewMockHandler,
 } from '@/api/generated/api.msw'
-import type { Gathering, Overview, OverviewRow } from '@/api/generated/model'
+import type { Gathering, Overview, OverviewRow, Totals } from '@/api/generated/model'
 import { createBundle, formatMessage } from '@/l10n/bundle'
 import { LocalizationContext, type Translate } from '@/l10n/translate'
 import { carSummary } from '@/lib/car'
@@ -22,6 +22,9 @@ import { setupApiServer } from '@/testing/server'
 import { DownloadOverview } from './-components/DownloadOverview'
 
 const server = setupApiServer()
+
+const german = createBundle('de', readFileSync(path.join(import.meta.dirname, '../../../../../../server/locales/de.ftl'), 'utf8'))
+const deutsch: Translate = (id, args) => formatMessage([german], id, args)
 
 const weekend: Gathering = {
   id: 5,
@@ -53,17 +56,35 @@ const base: OverviewRow = {
   linkActive: true,
   mail: 'sent',
 }
+const silent = { beds: null, bedCount: null, car: null, freeSeats: null }
 const rows: OverviewRow[] = [
   base,
   { ...base, invitationId: 2, firstName: 'Ben', lastName: 'Kraus', beds: 'need', bedCount: 1, freeSeats: 0, arrival: '2027-03-12T18:00', departure: '2027-03-14T15:00' },
   { ...base, invitationId: 3, firstName: 'Lena', lastName: 'Wolf', beds: 'offer', bedCount: 3, car: false, freeSeats: null, comment: 'Brings scores for the altos', arrival: '2027-03-11T18:00', outsideSpan: true },
-  { ...base, invitationId: 4, firstName: 'Moritz', lastName: 'Lange', status: 'declined', beds: null, bedCount: null, car: null, freeSeats: null, comment: 'Holiday' },
-  { ...base, invitationId: 5, firstName: 'Sophie', lastName: 'Graf', status: 'pending', beds: null, bedCount: null, car: null, freeSeats: null, changedBy: null, changedAt: null, mail: 'failed' },
+  { ...base, ...silent, invitationId: 4, firstName: 'Moritz', lastName: 'Lange', status: 'declined', comment: 'Holiday' },
+  { ...base, ...silent, invitationId: 5, firstName: 'Sophie', lastName: 'Graf', status: 'pending', changedBy: null, changedAt: null, mail: 'failed' },
 ]
-const overview: Overview = {
-  rows,
-  totals: { accepted: 3, tentative: 0, declined: 1, pending: 1, bedsNeeded: 2, bedsOffered: 3, cars: 2, freeSeats: 3 },
+
+function totalsOf(shown: OverviewRow[]): Totals {
+  const sum = (test: (row: OverviewRow) => boolean, value: (row: OverviewRow) => number = () => 1) =>
+    shown.filter(test).reduce((total, row) => total + value(row), 0)
+  return {
+    accepted: sum((row) => row.status === 'accepted'),
+    tentative: sum((row) => row.status === 'tentative'),
+    declined: sum((row) => row.status === 'declined'),
+    pending: sum((row) => row.status === 'pending'),
+    bedsNeeded: sum((row) => row.beds === 'need', (row) => row.bedCount ?? 0),
+    bedsOffered: sum((row) => row.beds === 'offer', (row) => row.bedCount ?? 0),
+    cars: sum((row) => row.car === true),
+    freeSeats: sum((row) => row.car === true, (row) => row.freeSeats ?? 0),
+  }
 }
+
+function overviewOf(shown: OverviewRow[]): Overview {
+  return { rows: shown, totals: totalsOf(shown) }
+}
+
+const overview = overviewOf(rows)
 
 function organizerPage(gathering: Gathering = weekend, shown: Overview = overview) {
   server.use(
@@ -77,19 +98,157 @@ function organizerPage(gathering: Gathering = weekend, shown: Overview = overvie
   return renderApp('/gatherings/5')
 }
 
+/** The names of the rows that show, in their order. */
 function names(): string[] {
-  return within(screen.getByRole('table'))
-    .getAllByRole('row')
-    .slice(1)
-    .map((row) => within(row).getAllByRole('cell')[0]!.textContent)
+  return screen
+    .getAllByRole('listitem')
+    .filter((item) => item.closest('main'))
+    .map((item) => within(item).getAllByRole('link')[0]!.textContent)
 }
 
-async function actionsOf(name: string): Promise<HTMLElement> {
-  const row = (await screen.findByText(name)).closest('tr')!
-  return within(row).getAllByRole('cell').at(-1)!
+async function rowOf(name: string): Promise<HTMLElement> {
+  return (await screen.findByRole('link', { name })).closest('li')!
 }
 
-describe('overview', () => {
+function summary(): HTMLElement {
+  return screen.getByRole('region', { name: 'Responses' })
+}
+
+function count(): string {
+  return screen.getAllByRole('status').find((status) => /invitation/.test(status.textContent))!.textContent
+}
+
+describe('head of the overview', () => {
+  it('shows place with month and year, title and day strip on the page colour, in this order', async () => {
+    organizerPage()
+    const title = await screen.findByRole('heading', { level: 1, name: 'Rehearsal weekend' })
+    const place = screen.getByText('Drübeck Abbey, March 2027')
+    const strip = screen.getByRole('img', { name: /Friday, March 12.*Sunday, March 14, 2027/ })
+    expect(place.className).toContain('italic')
+    expect(place.compareDocumentPosition(title) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
+    expect(title.compareDocumentPosition(strip) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
+    expect(title.closest('section')).toBeNull()
+    expect(strip.closest('section')).toBeNull()
+    expect(screen.getByRole('link', { name: 'Edit gathering' })).toBeTruthy()
+  })
+
+  it('shows a cancelled gathering with a dashed day strip and its line', async () => {
+    organizerPage({ ...weekend, cancelled: true })
+    expect(await screen.findByText('Cancelled')).toBeTruthy()
+    expect(screen.getByRole('img', { name: /March 12/ }).className).toContain('border-dashed')
+    expect(screen.queryByRole('link', { name: 'Edit gathering' })).toBeNull()
+  })
+
+  it('says that an ended gathering is over and offers no action on it', async () => {
+    const { container } = organizerPage({ ...weekend, begun: true, ended: true })
+    expect(await screen.findByText('This gathering is over.')).toBeTruthy()
+    await rowOf('Sophie Graf')
+    for (const name of [/Edit gathering/, /Invite/, /Remind/, /Resend/, /Cancel gathering/]) expect(screen.queryByRole('button', { name })).toBeNull()
+    expect(screen.queryByRole('link', { name: 'Edit gathering' })).toBeNull()
+    expect(await violations(container)).toEqual([])
+    expect(deutsch('gathering-ended')).toBe('Das Treffen ist vorbei.')
+  })
+})
+
+describe('summary of the overview', () => {
+  const fourteen: OverviewRow[] = [
+    ...Array.from({ length: 5 }, (_, index) => ({ ...base, ...silent, invitationId: 10 + index, firstName: `A${index}` })),
+    ...Array.from({ length: 2 }, (_, index) => ({ ...base, ...silent, invitationId: 20 + index, firstName: `T${index}`, status: 'tentative' as const })),
+    ...Array.from({ length: 2 }, (_, index) => ({ ...base, ...silent, invitationId: 30 + index, firstName: `D${index}`, status: 'declined' as const })),
+    ...Array.from({ length: 5 }, (_, index) => ({ ...base, ...silent, invitationId: 40 + index, firstName: `P${index}`, status: 'pending' as const })),
+  ]
+
+  it('names how many answered and the count per status, next to a hidden tally bar', async () => {
+    const { container } = organizerPage(weekend, overviewOf(fourteen))
+    expect(await screen.findByRole('heading', { level: 2, name: '9 of 14 have answered' })).toBeTruthy()
+    expect(summary().textContent).toContain('5 Accepted2 Tentative2 Declined5 Pending')
+    const bar = container.querySelector('[data-slot="tally-bar"]')!
+    expect(bar.getAttribute('aria-hidden')).toBe('true')
+    expect(container.querySelector('[class*="grid-cols-[repeat(auto-fit"]')).toBeNull()
+    expect(await violations(container)).toEqual([])
+    expect(deutsch('overview-answered', { answered: 9, total: 14 })).toBe('9 von 14 haben geantwortet')
+    expect(['accepted', 'tentative', 'declined', 'pending'].map((status) => deutsch(`overview-total-${status}`))).toEqual(['Zusagen', 'Vorläufig', 'Absagen', 'Offen'])
+  })
+
+  const beds: OverviewRow[] = [
+    { ...base, invitationId: 1, firstName: 'Anna', lastName: 'Bergmann', car: false, freeSeats: null },
+    { ...base, invitationId: 2, firstName: 'Tobias', lastName: 'Fuchs', status: 'tentative', car: false, freeSeats: null },
+    { ...base, invitationId: 3, firstName: 'Friedrich', lastName: 'Dornbusch', bedCount: 2, car: false, freeSeats: null },
+    { ...base, invitationId: 4, firstName: 'Jonas', lastName: 'Albrecht', beds: 'offer', bedCount: 3 },
+    { ...base, ...silent, invitationId: 5, firstName: 'Lea', lastName: 'Ehrlich', car: false },
+  ]
+
+  it('names people and beds with the same numbers as the chip and the rows', async () => {
+    organizerPage(weekend, overviewOf(beds))
+    await screen.findByText(/3 people need 4 beds, one person offers 3\./)
+    expect(screen.getByRole('button', { name: 'One bed is missing.' })).toBeTruthy()
+    expect(screen.getByRole('button', { name: 'Needs beds 3' })).toBeTruthy()
+    expect(beds.filter((row) => row.beds === 'need').reduce((total, row) => total + (row.bedCount ?? 0), 0)).toBe(totalsOf(beds).bedsNeeded)
+    const details = await Promise.all(['Anna Bergmann', 'Tobias Fuchs', 'Friedrich Dornbusch'].map(async (name) => (await rowOf(name)).textContent))
+    expect(details).toEqual([expect.stringContaining('needs one bed'), expect.stringContaining('needs one bed'), expect.stringContaining('needs 2 beds')])
+    const need = deutsch('overview-beds-people-need', { people: 3, beds: 4 })
+    const offer = deutsch('overview-beds-people-offer', { people: 1, beds: 3 })
+    expect(`${need}, ${offer}. ${deutsch('overview-beds-missing', { count: 1 })}`).toBe('3 Personen brauchen 4 Betten, eine Person bietet 3. Ein Bett fehlt.')
+    expect(deutsch('overview-filter-need')).toBe('Braucht Betten')
+    expect(['braucht ein Bett', 'braucht 2 Betten']).toEqual([deutsch('overview-beds-need', { count: 1 }), deutsch('overview-beds-need', { count: 2 })])
+  })
+
+  it('sets, shows and focuses the filter of needed beds from the missing bed', async () => {
+    organizerPage(weekend, overviewOf(beds))
+    await userEvent.click(await screen.findByRole('button', { name: 'One bed is missing.' }))
+    const chip = screen.getByRole('button', { name: 'Needs beds 3' })
+    expect(chip.getAttribute('aria-pressed')).toBe('true')
+    expect(document.activeElement).toBe(chip)
+    expect(chip.closest('details')!.open).toBe(true)
+    expect(names()).toEqual(['Anna Bergmann', 'Friedrich Dornbusch', 'Tobias Fuchs'])
+    await userEvent.click(screen.getByRole('button', { name: 'One bed is missing.' }))
+    expect(chip.getAttribute('aria-pressed')).toBe('true')
+  })
+
+  it.each([
+    [[], 'Nobody needs a bed.', 'Niemand braucht ein Bett.'],
+    [[{ ...base, bedCount: 2 }, { ...base, invitationId: 2, beds: 'offer' as const, bedCount: 2 }], 'One person needs 2 beds, one person offers 2.', 'Eine Person braucht 2 Betten, eine Person bietet 2.'],
+  ])('reads a sentence about beds without shortage', async (shown, english, germanText) => {
+    organizerPage(weekend, overviewOf([{ ...base, ...silent, invitationId: 9, firstName: 'Paul', lastName: 'Roth' }, ...shown]))
+    expect((await screen.findByText(new RegExp(english.replace('.', '\\.')))).textContent).toContain(english)
+    expect(screen.queryByRole('button', { name: /missing/ })).toBeNull()
+    const people = shown.filter((row) => row.beds === 'need').length
+    const sentence = people === 0 ? deutsch('overview-beds-nobody') : `${deutsch('overview-beds-people-need', { people, beds: 2 })}, ${deutsch('overview-beds-people-offer', { people: 1, beds: 2 })}`
+    expect(`${sentence}.`).toBe(germanText)
+  })
+
+  it('names beds to spare', async () => {
+    organizerPage(weekend, overviewOf([base, { ...base, invitationId: 2, firstName: 'Ole', beds: 'offer', bedCount: 3 }]))
+    expect((await screen.findByText(/One person needs one bed/)).textContent).toContain('one person offers 3. 2 beds to spare.')
+  })
+
+  it('plans rides and leaves out a response without a statement about a car', async () => {
+    const rides: OverviewRow[] = [
+      { ...base, invitationId: 1, firstName: 'Jonas', freeSeats: 3 },
+      { ...base, invitationId: 2, firstName: 'Miriam', freeSeats: 0 },
+      { ...base, invitationId: 3, firstName: 'Lea', car: false, freeSeats: null },
+      { ...base, invitationId: 4, firstName: 'Paul', car: null, freeSeats: null },
+    ]
+    organizerPage(weekend, overviewOf(rides))
+    expect(await screen.findByText('2 cars with 3 free seats.')).toBeTruthy()
+    const cars = await Promise.all(['Jonas Becker', 'Miriam Becker', 'Lea Becker', 'Paul Becker'].map(async (name) => (await rowOf(name)).textContent))
+    expect(cars[0]).toContain('car, 3 free seats')
+    expect(cars[1]).toContain('car, no free seat')
+    expect(cars[2]).toContain('no car')
+    expect(cars[3]).not.toMatch(/car/)
+    expect(deutsch('overview-cars-sentence', { cars: 2, seats: 3 })).toBe('2 Autos mit 3 freien Plätzen.')
+    expect([0, 3].map((seats) => carSummary(deutsch, { car: true, freeSeats: seats }))).toEqual(['Auto, kein Platz frei', 'Auto, 3 Plätze frei'])
+    expect(carSummary(deutsch, { car: false, freeSeats: null })).toBe('ohne Auto')
+    expect(carSummary(deutsch, { car: null, freeSeats: null })).toBe('')
+  })
+
+  it('names the failed mails with the sign of a warning', async () => {
+    organizerPage()
+    const failed = await within(await screen.findByRole('region', { name: 'Responses' })).findByText('1 mail failed')
+    expect(failed.querySelector('svg')?.getAttribute('aria-hidden')).toBe('true')
+    expect(deutsch('overview-mails-failed', { count: 1 })).toBe('1 Mail gescheitert')
+  })
+
   it('recovers from a failed overview once the server answers again', async () => {
     silenceProvokedErrors('The API answered with status 500')
     let failing = true
@@ -101,70 +260,137 @@ describe('overview', () => {
     expect(await screen.findByRole('heading', { level: 1, name: 'Rehearsal weekend' })).toBeTruthy()
     expect(await screen.findByText('Sophie Graf')).toBeTruthy()
   })
+})
 
-  it('plans beds with the totals and the balance', async () => {
-    const { container } = organizerPage()
-    const offered = (await screen.findByText('Beds offered')).parentElement!
-    expect(within(offered).getByText('3')).toBeTruthy()
-    expect(within(offered).getByText('one bed more than needed')).toBeTruthy()
-    expect(within(screen.getByText('Beds needed').parentElement!).getByText('2')).toBeTruthy()
-    expect(await violations(container)).toEqual([])
-  })
-
-  it('plans rides with cars, free seats and a dash without a statement', async () => {
-    const noStatement: OverviewRow = { ...base, invitationId: 6, firstName: 'Paul', lastName: 'Roth', car: null, freeSeats: null }
-    organizerPage(weekend, { ...overview, rows: [...rows, noStatement] })
-    const table = await screen.findByRole('table')
-    const carColumn = within(table).getAllByRole('columnheader').findIndex((header) => header.textContent === 'Car')
-    const cars = within(table)
-      .getAllByRole('row')
-      .slice(1)
-      .map((row) => within(row).getAllByRole('cell')[carColumn]!.lastElementChild?.textContent)
-    expect(cars).toEqual(['3 free seats', '0 free seats', 'no car', '–', '–', '–'])
-    expect(within(screen.getByText('Cars').parentElement!).getByText('2')).toBeTruthy()
-    expect(within(screen.getByText('Free seats').parentElement!).getByText('3')).toBeTruthy()
-  })
-
-  it('reads kein Auto for a member without a car in German', () => {
-    const german = createBundle('de', readFileSync(path.join(import.meta.dirname, '../../../../../../server/locales/de.ftl'), 'utf8'))
-    const translate: Translate = (id, args) => formatMessage([german], id, args)
-    expect(carSummary(translate, { car: false, freeSeats: null })).toBe('kein Auto')
-    expect(carSummary(translate, { car: true, freeSeats: 1 })).toBe('ein freier Platz')
-  })
-
-  it('filters by status', async () => {
+describe('search, filters and view', () => {
+  it('finds members by first or last name, ignoring case', async () => {
     organizerPage()
-    await screen.findByRole('table')
-    await userEvent.click(screen.getByRole('radio', { name: 'Pending' }))
-    expect(names()).toEqual([expect.stringContaining('Sophie Graf')])
+    await rowOf('Anna Becker')
+    await userEvent.type(screen.getByRole('searchbox', { name: 'Search name' }), 'BEC')
+    expect(names()).toEqual(['Anna Becker'])
+    expect(count()).toBe('1 of 5 invitations: search “BEC”')
+    await userEvent.clear(screen.getByRole('searchbox'))
+    await userEvent.type(screen.getByRole('searchbox'), 'len')
+    expect(names()).toEqual(['Lena Wolf'])
+  })
+
+  it('filters by status with the chips', async () => {
+    organizerPage()
+    await rowOf('Anna Becker')
+    await userEvent.click(screen.getByRole('radio', { name: 'Pending 1' }))
+    expect(names()).toEqual(['Sophie Graf'])
     await userEvent.click(screen.getByRole('radio', { name: 'All 5' }))
     expect(names()).toHaveLength(5)
     const chosen = screen.getByRole('radio', { checked: true })
     expect(chosen.querySelector('svg')?.getAttribute('aria-hidden')).toBe('true')
-    expect(screen.getByRole('radio', { name: 'All 5', checked: true })).toBe(chosen)
   })
 
-  it('shows a member without a period as present throughout and marks a period outside the days', async () => {
+  it('adds rows within a group and narrows them across groups', async () => {
     organizerPage()
-    const table = await screen.findByRole('table')
-    const anna = within(table).getByText('Anna Becker').closest('tr')!
-    expect(within(anna).getByText('whole gathering')).toBeTruthy()
-    const lena = within(table).getByText('Lena Wolf').closest('tr')!
-    expect(within(lena).getByText('outside the days')).toBeTruthy()
-    const ben = within(table).getByText('Ben Kraus').closest('tr')!
-    expect(within(ben).getByText('Fri 18:00 to Sun 15:00')).toBeTruthy()
+    await rowOf('Anna Becker')
+    await userEvent.click(screen.getByRole('button', { name: 'Needs beds 2' }))
+    await userEvent.click(screen.getByRole('button', { name: 'Offers beds 1' }))
+    expect(names()).toEqual(['Anna Becker', 'Ben Kraus', 'Lena Wolf'])
+    await userEvent.click(screen.getByRole('button', { name: 'Without car 1' }))
+    expect(names()).toEqual(['Lena Wolf'])
+    expect(screen.getByText('More filters (3 active)')).toBeTruthy()
+  })
+
+  it('counts the shown rows and names the filters', async () => {
+    organizerPage()
+    await rowOf('Anna Becker')
+    expect(count()).toBe('5 invitations')
+    await userEvent.click(screen.getByRole('radio', { name: 'Accepted 3' }))
+    expect(count()).toBe('3 of 5 invitations: Accepted')
+    await userEvent.click(screen.getByRole('button', { name: 'Needs beds 2' }))
+    await userEvent.type(screen.getByRole('searchbox'), 'Ben')
+    expect(count()).toBe('1 of 5 invitations: Accepted, Needs beds, search “Ben”')
+    expect(deutsch('overview-count-filtered', { shown: 5, total: 14, filters: deutsch('overview-filter-accepted') })).toBe('5 von 14 Einladungen: Zusagen')
+    expect(deutsch('overview-count', { total: 14 })).toBe('14 Einladungen')
+  })
+
+  it('names the active filters on the closed disclosure', async () => {
+    organizerPage()
+    await rowOf('Anna Becker')
+    const disclosure = screen.getByText('More filters').closest('details')!
+    expect(disclosure.open).toBe(false)
+    await userEvent.click(screen.getByRole('button', { name: 'Needs beds 2' }))
+    expect(disclosure.querySelector('summary')!.textContent).toBe('More filters (1 active)')
+    expect(deutsch('overview-filter-active', { count: 1 })).toBe('(1 aktiv)')
+  })
+
+  it('groups by status under headings of level 2 and lists every row in one list without groups', async () => {
+    organizerPage()
+    expect(await screen.findByRole('heading', { level: 2, name: 'Accepted (3)' })).toBeTruthy()
+    expect(screen.getByRole('heading', { level: 2, name: 'Pending (1)' })).toBeTruthy()
+    expect(screen.getAllByRole('list').filter((list) => list.closest('main'))).toHaveLength(3)
+    await userEvent.click(screen.getByRole('checkbox', { name: 'Group by status' }))
+    expect(screen.queryByRole('heading', { level: 2, name: /\(\d\)/ })).toBeNull()
+    expect(screen.getAllByRole('list').filter((list) => list.closest('main'))).toHaveLength(1)
+    expect(deutsch('overview-group-heading', { status: deutsch('status-accepted'), count: 5 })).toBe('Zugesagt (5)')
+  })
+
+  it('sorts by name and by arrival, with members without an arrival last', async () => {
+    organizerPage()
+    await rowOf('Anna Becker')
+    await userEvent.click(screen.getByRole('checkbox', { name: 'Group by status' }))
+    expect(names()).toEqual(['Anna Becker', 'Sophie Graf', 'Ben Kraus', 'Moritz Lange', 'Lena Wolf'])
+    await userEvent.selectOptions(screen.getByRole('combobox', { name: 'Sort by' }), 'arrival')
+    expect(names()).toEqual(['Lena Wolf', 'Anna Becker', 'Ben Kraus', 'Sophie Graf', 'Moritz Lange'])
+  })
+
+  it('names the cause of an empty list and resets search and filters', async () => {
+    const { container } = organizerPage()
+    await rowOf('Anna Becker')
+    await userEvent.click(screen.getByRole('radio', { name: 'Pending 1' }))
+    await userEvent.type(screen.getByRole('searchbox'), 'xyz')
+    expect(screen.getByText('Nobody matches the search “xyz” and the filters.')).toBeTruthy()
+    expect(await violations(container)).toEqual([])
+    await userEvent.click(screen.getByRole('button', { name: 'Reset search and filters' }))
+    expect(screen.getByRole<HTMLInputElement>('searchbox').value).toBe('')
+    expect(screen.getByRole('radio', { name: 'All 5' }).getAttribute('aria-checked')).toBe('true')
+    expect(names()).toHaveLength(5)
+    expect(deutsch('overview-empty-search', { term: 'xyz' })).toBe('Niemand passt auf die Suche „xyz“.')
+    expect(deutsch('overview-reset')).toBe('Suche und Filter zurücksetzen')
+  })
+})
+
+describe('rows of the overview', () => {
+  it('shows status, presence bar and details, and marks a period outside the days', async () => {
+    organizerPage()
+    const anna = await rowOf('Anna Becker')
+    expect(within(anna).getByText('Accepted')).toBeTruthy()
+    expect(within(anna).getByRole('img', { name: 'whole gathering' })).toBeTruthy()
+    expect(within(anna).getByText('needs one bed, car, 3 free seats')).toBeTruthy()
+    const ben = await rowOf('Ben Kraus')
     expect(within(ben).getByRole('img', { name: 'Fri 18:00 to Sun 15:00' })).toBeTruthy()
+    expect(within(ben).getByText('Fri 18:00 to Sun 15:00, needs one bed, car, no free seat')).toBeTruthy()
+    const lena = await rowOf('Lena Wolf')
+    expect(within(lena).getByText('outside the days')).toBeTruthy()
+    expect(within(lena).getByText('“Brings scores for the altos”')).toBeTruthy()
+    const moritz = await rowOf('Moritz Lange')
+    expect(within(moritz).queryByRole('img')).toBeNull()
+    expect(within(moritz).getByText('“Holiday”')).toBeTruthy()
+    expect(deutsch('overview-comment', { comment: 'Leider im Urlaub.' })).toBe('„Leider im Urlaub.“')
+  })
+
+  it('puts name and status first in a row and the labels of the days above each group with bars', async () => {
+    const { container } = organizerPage()
+    const anna = await rowOf('Anna Becker')
+    expect([...anna.children].slice(0, 2).map((child) => child.textContent)).toEqual(['Anna Becker', 'Accepted'])
+    const labels = container.querySelectorAll('li[aria-hidden="true"] [data-slot="day-labels"]')
+    expect(labels).toHaveLength(1)
+    expect(labels[0]!.closest('ul')).toBe(anna.closest('ul'))
   })
 
   it('names the period of a long gathering with its dates', async () => {
     const summer: Gathering = { ...weekend, firstDay: '2027-07-05', lastDay: '2027-07-18' }
     const stay: OverviewRow = { ...base, arrival: '2027-07-11T10:00', departure: '2027-07-16T18:00' }
-    organizerPage(summer, { ...overview, rows: [stay] })
-    const table = await screen.findByRole('table')
-    expect(within(table).getByRole('img', { name: 'Sun, July 11, 10:00 to Fri, July 16, 18:00' })).toBeTruthy()
+    organizerPage(summer, overviewOf([stay]))
+    expect(await screen.findByRole('img', { name: 'Sun, July 11, 10:00 to Fri, July 16, 18:00' })).toBeTruthy()
   })
 
-  it('shows a failed invitation mail at its invitation and resends it', async () => {
+  it('shows a failed mail as a warning with a resend named after the member', async () => {
     let resent = false
     server.use(
       http.post('*/api/invitations/5/resend', () => {
@@ -172,59 +398,58 @@ describe('overview', () => {
         return new HttpResponse(null, { status: 204 })
       }),
     )
-    organizerPage()
-    const sophie = await actionsOf('Sophie Graf')
-    expect(within(sophie).getByText(/mail failed/)).toBeTruthy()
-    const name = within(sophie.closest('tr')!).getAllByRole('cell')[0]!
-    expect(within(name).queryByRole('button')).toBeNull()
-    expect(within(name).queryByText(/mail failed/)).toBeNull()
-    expect(within(name).getByRole('link').textContent).toBe('Sophie Graf')
-    await userEvent.click(within(sophie).getByRole('button', { name: 'Resend: Sophie Graf' }))
+    const { container } = organizerPage()
+    const sophie = await rowOf('Sophie Graf')
+    const warning = within(sophie).getByText('mail failed')
+    expect(warning.querySelector('[data-slot="sign"]')!.getAttribute('class')).toContain('text-warning')
+    expect(warning.closest('[data-slot="alert"]')).toBeNull()
+    const button = within(sophie).getByRole('button', { name: 'Resend mail to Sophie Graf' })
+    expect(button.textContent).toBe('Resend')
+    expect(await violations(container)).toEqual([])
+    await userEvent.click(button)
     expect(resent).toBe(true)
-    await waitFor(() => expect(within(sophie).queryByRole('button', { name: 'Resend: Sophie Graf' })).toBeNull())
-    expect(within(sophie).getByRole('alert').textContent).toBe('')
+    await waitFor(() => expect(within(sophie).queryByRole('button', { name: /Resend/ })).toBeNull())
+    expect(deutsch('overview-resend-name', { name: 'Emil Petersen' })).toBe('Mail neu senden an Emil Petersen')
+    expect([deutsch('invitation-mail-failed'), deutsch('invitation-link-revoked'), deutsch('invitation-resend')]).toEqual([
+      'Mail gescheitert',
+      'Link widerrufen',
+      'Neu senden',
+    ])
   })
 
-  it('keeps the resend action and names the failure when the server refuses it', async () => {
+  it('keeps the resend action and shows an error alert when the server refuses it', async () => {
     server.use(http.post('*/api/invitations/5/resend', () => HttpResponse.json({ errors: [] }, { status: 422 })))
     organizerPage()
-    const sophie = await actionsOf('Sophie Graf')
-    await userEvent.click(within(sophie).getByRole('button', { name: 'Resend: Sophie Graf' }))
-    await waitFor(() => expect(within(sophie).getByRole('alert').textContent).toBe('Something went wrong. Try again.'))
-    expect(within(sophie).getByRole('button', { name: 'Resend: Sophie Graf' })).toBeTruthy()
+    const sophie = await rowOf('Sophie Graf')
+    await userEvent.click(within(sophie).getByRole('button', { name: 'Resend mail to Sophie Graf' }))
+    const alert = await within(sophie).findByRole('alert')
+    await waitFor(() => expect(alert.textContent).toBe('Something went wrong. Try again.'))
+    expect(alert.querySelector('[data-slot="alert"]')!.getAttribute('data-variant')).toBe('error')
+    expect(within(sophie).getByRole('button', { name: 'Resend mail to Sophie Graf' })).toBeTruthy()
   })
 
-  it('names every column of a member in the cell, so the narrow layout keeps them all', async () => {
-    organizerPage()
-    const table = await screen.findByRole('table')
-    expect(within(table).getAllByRole('columnheader').at(-1)!.textContent).toBe('Actions')
-    const cells = within(table)
-      .getAllByRole('row')
-      .slice(1)
-      .map((row) => within(row).getAllByRole('cell'))
-    const columns = ['Name', 'Status', 'Period', 'Beds', 'Car', 'Comment']
-    expect(cells.map((row) => row.map((cell) => cell.firstElementChild?.textContent))).toEqual([
-      ...Array.from({ length: 4 }, () => [...columns, undefined]),
-      [...columns, 'Actions'],
-    ])
-    expect(cells.map((row) => row.at(-1)!.childNodes.length)).toEqual([0, 0, 0, 0, 2])
-  })
-
-  it('shows a revoked link with the resend action in the last cell', async () => {
+  it('shows a revoked link with the resend action', async () => {
     const revoked = { ...base, invitationId: 6, firstName: 'Paul', lastName: 'Roth', linkActive: false }
-    organizerPage(weekend, { ...overview, rows: [...rows, revoked] })
-    const paul = await actionsOf('Paul Roth')
-    expect(within(paul).getByText(/link revoked/)).toBeTruthy()
-    expect(within(paul).getByRole('button', { name: 'Resend: Paul Roth' })).toBeTruthy()
+    organizerPage(weekend, overviewOf([...rows, revoked]))
+    const paul = await rowOf('Paul Roth')
+    expect(within(paul).getByText('link revoked')).toBeTruthy()
+    expect(within(paul).getByRole('button', { name: 'Resend mail to Paul Roth' }).textContent).toBe('Resend')
   })
 
-  it('shows the notice without the resend action on an ended gathering', async () => {
-    const { container } = organizerPage({ ...weekend, begun: true, ended: true })
-    const sophie = await actionsOf('Sophie Graf')
-    expect(sophie.firstElementChild?.textContent).toBe('Actions')
-    expect(within(sophie).getByText(/mail failed/)).toBeTruthy()
+  it.each([
+    ['ended', { ...weekend, begun: true, ended: true }],
+    ['cancelled', { ...weekend, cancelled: true }],
+  ])('shows the warning without the resend action on a %s gathering', async (_, gathering) => {
+    organizerPage(gathering)
+    const sophie = await rowOf('Sophie Graf')
+    expect(within(sophie).getByText('mail failed')).toBeTruthy()
     expect(within(sophie).queryByRole('button')).toBeNull()
-    expect(await violations(container)).toEqual([])
+  })
+
+  it('shows no initials', async () => {
+    organizerPage()
+    const anna = await rowOf('Anna Becker')
+    expect(within(anna).queryByText('AB')).toBeNull()
   })
 })
 
@@ -240,18 +465,19 @@ function remindCalls(status = 201) {
 }
 
 describe('remind pending members', () => {
-  const pending = { ...base, status: 'pending' as const, beds: null, bedCount: null, car: null, freeSeats: null, changedBy: null, changedAt: null }
+  const pending = { ...base, ...silent, status: 'pending' as const, changedBy: null, changedAt: null }
   const remindRows: OverviewRow[] = [
     base,
     { ...pending, invitationId: 7, firstName: 'Clara', lastName: 'Schmidt' },
     { ...pending, invitationId: 8, firstName: 'Jonas', lastName: 'Weber', mail: 'failed' },
     { ...pending, invitationId: 9, firstName: 'Paul', lastName: 'Roth', linkActive: false },
   ]
-  const remindOverview: Overview = { ...overview, rows: remindRows }
+  const remindOverview = overviewOf(remindRows)
 
-  it('names the members with a pending invitation and an active link', async () => {
+  it('names the members with a pending invitation and an active link in the summary', async () => {
     organizerPage(weekend, remindOverview)
-    expect(await screen.findByRole('button', { name: 'Remind 2 members' })).toBeTruthy()
+    await screen.findByRole('region', { name: 'Responses' })
+    expect(within(summary()).getByRole('button', { name: 'Remind 2 members' })).toBeTruthy()
   })
 
   it('sends nothing when the organizer goes back', async () => {
@@ -265,7 +491,7 @@ describe('remind pending members', () => {
     expect(calls).toEqual([])
   })
 
-  it('closes the dialog, reloads the overview and reports the count after confirmation', async () => {
+  it('closes the dialog, reloads the overview and reports the count in a success alert', async () => {
     const calls = remindCalls()
     let loads = 0
     organizerPage(weekend, remindOverview)
@@ -282,23 +508,26 @@ describe('remind pending members', () => {
     await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull())
     expect(calls).toHaveLength(1)
     await waitFor(() => expect(loads).toBeGreaterThan(loadsBefore))
-    const notice = within(screen.getByRole('region', { name: 'Responses' })).getByRole('status')
+    const notice = within(summary()).getByRole('status')
     await waitFor(() => expect(notice.textContent).toBe('2 reminders sent.'))
+    expect(notice.querySelector('[data-slot="alert"]')!.getAttribute('data-variant')).toBe('success')
   })
 
-  it('keeps the dialog open and names the failure when the server refuses', async () => {
+  it('keeps the dialog open and shows an error alert when the server refuses', async () => {
     remindCalls(422)
     organizerPage(weekend, remindOverview)
     await userEvent.click(await screen.findByRole('button', { name: 'Remind 2 members' }))
     const dialog = await screen.findByRole('dialog')
     await userEvent.click(within(dialog).getByRole('button', { name: 'Send reminders' }))
-    expect((await within(dialog).findByRole('alert')).textContent).toBe('Something went wrong. Try again.')
+    const alert = await within(dialog).findByRole('alert')
+    await waitFor(() => expect(alert.textContent).toBe('Something went wrong. Try again.'))
+    expect(alert.querySelector('[data-slot="alert"]')!.getAttribute('data-variant')).toBe('error')
     expect(screen.getByRole('dialog')).toBeTruthy()
   })
 
   it('offers no reminder when nobody is pending with an active link', async () => {
-    organizerPage(weekend, { ...overview, rows: [base, remindRows[3]!] })
-    await screen.findByRole('table')
+    organizerPage(weekend, overviewOf([base, remindRows[3]!]))
+    await rowOf('Anna Becker')
     expect(screen.queryByRole('button', { name: /Remind/ })).toBeNull()
   })
 
@@ -309,7 +538,7 @@ describe('remind pending members', () => {
     ['deadline passed', { ...weekend, responseDeadlineDays: 7, lastDayToAnswer: '2027-03-04', deadlinePassed: true }],
   ])('offers no reminder for a %s gathering', async (_, gathering) => {
     organizerPage(gathering, remindOverview)
-    await screen.findByRole('table')
+    await rowOf('Anna Becker')
     expect(screen.queryByRole('button', { name: /Remind/ })).toBeNull()
   })
 })
@@ -327,7 +556,7 @@ describe('deadline on the page of the gathering', () => {
 
   it('names no deadline without one', async () => {
     organizerPage()
-    await screen.findByRole('table')
+    await rowOf('Anna Becker')
     expect(screen.queryByText(/Last day to answer|Responses closed/)).toBeNull()
   })
 })
@@ -344,9 +573,8 @@ describe('download the overview', () => {
   })
 
   it('names the German language in the address', () => {
-    const german = createBundle('de', readFileSync(path.join(import.meta.dirname, '../../../../../../server/locales/de.ftl'), 'utf8'))
     render(
-      <LocalizationContext.Provider value={{ locale: 'de', translate: (id, args) => formatMessage([german], id, args), setLocale: () => {} }}>
+      <LocalizationContext.Provider value={{ locale: 'de', translate: deutsch, setLocale: () => {} }}>
         <DownloadOverview gatheringId={5} />
       </LocalizationContext.Provider>,
     )

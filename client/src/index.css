@@ -177,4 +177,37 @@
       outline-color: CanvasText;
     }
   }
+  .tally-bar {
+    display: flex;
+    gap: 2px;
+    height: 0.5rem;
+    overflow: hidden;
+    border: 1px solid var(--input);
+    border-radius: 999px;
+  }
+  .tally-bar [data-status='accepted'] {
+    background: var(--primary);
+  }
+  .tally-bar [data-status='tentative'] {
+    background: repeating-linear-gradient(135deg, var(--primary) 0 3px, transparent 3px 6px);
+  }
+  .tally-bar [data-status='declined'] {
+    background: repeating-linear-gradient(90deg, var(--muted-foreground) 0 2px, transparent 2px 5px);
+  }
+  @media (forced-colors: active) {
+    .tally-bar [data-status] {
+      forced-color-adjust: none;
+      background: CanvasText;
+    }
+    .tally-bar [data-status='tentative'] {
+      background: repeating-linear-gradient(135deg, CanvasText 0 3px, Canvas 3px 6px);
+      outline: 1px solid CanvasText;
+      outline-offset: -1px;
+    }
+    .tally-bar [data-status='declined'] {
+      background: repeating-linear-gradient(90deg, CanvasText 0 2px, Canvas 2px 5px);
+      outline: 1px solid CanvasText;
+      outline-offset: -1px;
+    }
+  }
 }

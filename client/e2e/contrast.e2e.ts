@@ -46,6 +46,8 @@ const pairs: { foreground: string; background: string; minimum: number }[] = [
   { foreground: '--success', background: '--success-soft', minimum: 3 },
   { foreground: '--destructive', background: '--card', minimum: 3 },
   { foreground: '--warning', background: '--card', minimum: 3 },
+  { foreground: '--primary', background: '--card', minimum: 3 },
+  { foreground: '--muted-foreground', background: '--card', minimum: 3 },
   { foreground: '--foreground', background: '--destructive-soft', minimum: 4.5 },
   { foreground: '--foreground', background: '--warning-soft', minimum: 4.5 },
   { foreground: '--foreground', background: '--success-soft', minimum: 4.5 },

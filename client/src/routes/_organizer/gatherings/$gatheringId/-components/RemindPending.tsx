@@ -1,6 +1,7 @@
 import { useState } from 'react'
 import { remind } from '@/api/generated/api'
 import type { Gathering } from '@/api/generated/model'
+import { Alert } from '@/components/ui/alert'
 import { Button } from '@/components/ui/button'
 import {
   Dialog,
@@ -55,11 +56,9 @@ export function RemindPending({
           <DialogTitle>{translate('overview-remind-title')}</DialogTitle>
           <DialogDescription>{translate('overview-remind-text', { count })}</DialogDescription>
         </DialogHeader>
-        {failed && (
-          <p role="alert">
-            {translate('error-unexpected')}
-          </p>
-        )}
+        <div role="alert" className="empty:hidden">
+          {failed && <Alert variant="error">{translate('error-unexpected')}</Alert>}
+        </div>
         <DialogFooter>
           <DialogClose asChild>
             <Button variant="outline">{translate('overview-remind-back')}</Button>

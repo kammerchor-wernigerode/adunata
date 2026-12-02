@@ -1,6 +1,7 @@
 import { useId, useState } from 'react'
 import { invite, useListMembers } from '@/api/generated/api'
 import type { Gathering, Invitation } from '@/api/generated/model'
+import { Alert } from '@/components/ui/alert'
 import { Button } from '@/components/ui/button'
 import { useSubmission } from '@/hooks/useSubmission'
 import { dataOf } from '@/lib/dataOf'
@@ -42,7 +43,9 @@ export function InviteMembers({
 
   return (
     <div className="flex flex-col items-start gap-3">
-      <Button disabled={pending} onClick={() => send()}>{translate('invitations-invite-all', { count: candidates.length })}</Button>
+      <Button className="h-auto min-h-11 py-2 text-left whitespace-normal" disabled={pending} onClick={() => send()}>
+        {translate('invitations-invite-all', { count: candidates.length })}
+      </Button>
       <Collapsible className="w-full">
         <CollapsibleTrigger asChild>
           <Button variant="link" className="px-0">
@@ -72,7 +75,9 @@ export function InviteMembers({
           </FieldSet>
         </CollapsibleContent>
       </Collapsible>
-      <p role="alert">{failed ? translate('error-unexpected') : ''}</p>
+      <div role="alert" className="empty:hidden">
+        {failed && <Alert variant="error">{translate('error-unexpected')}</Alert>}
+      </div>
     </div>
   )
 }

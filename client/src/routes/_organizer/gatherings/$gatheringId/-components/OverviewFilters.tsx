@@ -1,0 +1,100 @@
+import { useId, type Ref } from 'react'
+import type { OverviewRow } from '@/api/generated/model'
+import { RadioGroup } from '@/components/ui/radio-group'
+import { RadioGroupChip } from '@/components/ui/radio-group-chip'
+import { ToggleGroup, ToggleGroupItem } from '@/components/ui/toggle-group'
+import { useWidthInRem } from '@/hooks/useWidthInRem'
+import { useTranslate } from '@/l10n/translate'
+import { bedTests, carTests, statuses, type BedFilter, type CarFilter, type Criteria, type StatusFilter } from './rows'
+
+/** The width in rem from which the groups of beds and cars stand open. */
+const wide = 48
+
+type OverviewFiltersProps = {
+  rows: OverviewRow[]
+  criteria: Criteria
+  onChange: (criteria: Criteria) => void
+  expanded: boolean
+  onExpandedChange: (expanded: boolean) => void
+  needChip: Ref<HTMLButtonElement>
+}
+
+/** The status chips as a radio group, and the chips of beds and cars that switch on and off on their own. In a narrow container the chips of beds and cars sit in a disclosure that names how many are on. */
+export function OverviewFilters({ rows, criteria, onChange, expanded, onExpandedChange, needChip }: OverviewFiltersProps) {
+  const translate = useTranslate()
+  const id = useId()
+  const [measure, width] = useWidthInRem()
+  const open = width >= wide
+  const active = criteria.beds.length + criteria.cars.length
+  const label = 'basis-full text-sm text-muted-foreground @[48rem]/filters:basis-18'
+  const line = 'flex flex-wrap items-center gap-x-3 gap-y-1.5'
+  const count = (test: (row: OverviewRow) => boolean) => rows.filter(test).length
+
+  return (
+    <div ref={measure} className="@container/filters flex flex-col gap-2">
+      <div className={line}>
+        <span id={`${id}-status`} className={label}>
+          {translate('overview-filter-status')}
+        </span>
+        <RadioGroup
+          variant="chip"
+          className="w-auto"
+          value={criteria.status}
+          onValueChange={(value) => onChange({ ...criteria, status: value as StatusFilter })}
+          aria-labelledby={`${id}-status`}
+        >
+          <RadioGroupChip value="all">{translate('overview-filter-all', { count: rows.length })}</RadioGroupChip>
+          {statuses.map((status) => (
+            <RadioGroupChip key={status} value={status}>
+              {translate(`overview-filter-${status}`)} {count((row) => row.status === status)}
+            </RadioGroupChip>
+          ))}
+        </RadioGroup>
+      </div>
+      <details open={open || expanded} onToggle={(event) => !open && onExpandedChange(event.currentTarget.open)}>
+        <summary className="cursor-pointer py-2 font-medium" hidden={open}>
+          {translate('overview-filter-more')}
+          {active > 0 && ` ${translate('overview-filter-active', { count: active })}`}
+        </summary>
+        <div className="flex flex-col gap-2">
+          <div className={line}>
+            <span id={`${id}-beds`} className={label}>
+              {translate('overview-filter-beds')}
+            </span>
+            <ToggleGroup
+              type="multiple"
+              value={criteria.beds}
+              onValueChange={(beds) => onChange({ ...criteria, beds: beds as BedFilter[] })}
+              aria-labelledby={`${id}-beds`}
+            >
+              <ToggleGroupItem ref={needChip} value="need">
+                {translate('overview-filter-need')} {count(bedTests.need)}
+              </ToggleGroupItem>
+              <ToggleGroupItem value="offer">
+                {translate('overview-filter-offer')} {count(bedTests.offer)}
+              </ToggleGroupItem>
+            </ToggleGroup>
+          </div>
+          <div className={line}>
+            <span id={`${id}-cars`} className={label}>
+              {translate('overview-filter-cars')}
+            </span>
+            <ToggleGroup
+              type="multiple"
+              value={criteria.cars}
+              onValueChange={(cars) => onChange({ ...criteria, cars: cars as CarFilter[] })}
+              aria-labelledby={`${id}-cars`}
+            >
+              <ToggleGroupItem value="car">
+                {translate('overview-filter-car')} {count(carTests.car)}
+              </ToggleGroupItem>
+              <ToggleGroupItem value="no-car">
+                {translate('overview-filter-no-car')} {count(carTests['no-car'])}
+              </ToggleGroupItem>
+            </ToggleGroup>
+          </div>
+        </div>
+      </details>
+    </div>
+  )
+}

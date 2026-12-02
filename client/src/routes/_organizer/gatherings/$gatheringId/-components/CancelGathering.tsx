@@ -1,6 +1,7 @@
 import { useState } from 'react'
 import { cancel } from '@/api/generated/api'
 import type { Gathering } from '@/api/generated/model'
+import { Alert } from '@/components/ui/alert'
 import { Button } from '@/components/ui/button'
 import { useSubmission } from '@/hooks/useSubmission'
 import { useTranslate } from '@/l10n/translate'
@@ -32,7 +33,9 @@ export function CancelGathering({ gathering, onCancelled }: { gathering: Gatheri
               {translate('member-cancel')}
             </Button>
           </div>
-          <p role="alert">{failed ? translate('error-unexpected') : ''}</p>
+          <div role="alert" className="empty:hidden">
+            {failed && <Alert variant="error">{translate('error-unexpected')}</Alert>}
+          </div>
         </div>
       ) : (
         <Button variant="outline" onClick={() => setAsking(true)}>
