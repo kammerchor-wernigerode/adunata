@@ -164,7 +164,7 @@ test('organizer invites and a member answers through the personal link', async (
   await page.goto('/sign-in')
   await page.getByLabel('Mail address').fill('organizer@example.org')
   await page.getByRole('button', { name: 'Send sign-in link' }).click()
-  await expect(page.getByRole('status')).toContainText('a sign-in link was sent')
+  await expect(page.getByRole('heading', { level: 1, name: 'Check your inbox' })).toBeFocused()
   await page.goto(await newestLink('sign-in'))
   await page.getByRole('button', { name: 'Sign in' }).click()
   await expect(page.getByRole('heading', { level: 1, name: 'Gatherings' })).toBeVisible()
