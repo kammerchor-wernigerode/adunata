@@ -1,20 +1,27 @@
 import { useQueryClient } from '@tanstack/react-query'
 import { useNavigate } from '@tanstack/react-router'
-import { useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { getCurrentSessionQueryKey, signIn } from '@/api/generated/api'
 import { PageTitle } from '@/components/PageTitle'
 import { Section } from '@/components/Section'
+import { Alert } from '@/components/ui/alert'
 import { Button } from '@/components/ui/button'
 import { useSubmission } from '@/hooks/useSubmission'
 import { useTranslate } from '@/l10n/translate'
 
-export function ConfirmSignIn({ secret, onRequestNew }: { secret: string; onRequestNew: () => void }) {
+/** The confirmation of a sign-in link, which gives way to the expired link. `focusTitle` moves the focus to its heading when it replaces another step of the page. */
+export function ConfirmSignIn({ secret, focusTitle, onRequestNew }: { secret: string; focusTitle: boolean; onRequestNew: () => void }) {
   const translate = useTranslate()
   const navigate = useNavigate()
   const queryClient = useQueryClient()
   const [invalid, setInvalid] = useState(false)
 
+  const section = useRef<HTMLElement>(null)
   const { pending, failed, submit } = useSubmission()
+
+  useEffect(() => {
+    if (invalid || focusTitle) section.current?.querySelector<HTMLElement>('h1')?.focus()
+  }, [invalid, focusTitle])
 
   function confirm() {
     return submit(async () => {
@@ -37,25 +44,32 @@ export function ConfirmSignIn({ secret, onRequestNew }: { secret: string; onRequ
     onRequestNew()
   }
 
-  return (
-    <>
-      <PageTitle title={translate('sign-in-confirm-title')} />
-      <Section className="flex flex-col items-start gap-4">
-        {invalid ? (
-          <>
-            <p role="alert">{translate('sign-in-invalid')}</p>
-            <Button onClick={requestNew}>{translate('sign-in-request-new')}</Button>
-          </>
-        ) : (
-          <>
-            <p>{translate('sign-in-confirm-text')}</p>
-            <Button disabled={pending} onClick={confirm}>
-              {translate('sign-in-confirm')}
-            </Button>
-            <p role="alert">{failed ? translate('error-unexpected') : ''}</p>
-          </>
-        )}
+  if (invalid) {
+    return (
+      <Section ref={section}>
+        <PageTitle title={translate('sign-in-invalid-title')} />
+        <p className="mt-2">{translate('sign-in-invalid')}</p>
+        <Button className="mt-6 h-auto min-h-11 py-2 text-left whitespace-normal" onClick={requestNew}>
+          {translate('sign-in-request-new')}
+        </Button>
       </Section>
-    </>
+    )
+  }
+
+  return (
+    <Section ref={section}>
+      <PageTitle title={translate('sign-in-confirm-title')} />
+      <p className="mt-2">{translate('sign-in-confirm-text')}</p>
+      <Button className="mt-6 h-auto min-h-11 py-2 text-left whitespace-normal" disabled={pending} onClick={confirm}>
+        {translate('sign-in-confirm')}
+      </Button>
+      <div role="alert" className="mt-4 empty:mt-0">
+        {failed && (
+          <Alert variant="error">
+            <p>{translate('error-unexpected')}</p>
+          </Alert>
+        )}
+      </div>
+    </Section>
   )
 }

@@ -1,0 +1,59 @@
+// @vitest-environment jsdom
+import { screen } from '@testing-library/react'
+import userEvent from '@testing-library/user-event'
+import { http, HttpResponse } from 'msw'
+import { describe, expect, it } from 'vitest'
+import { getCurrentSessionMockHandler, getLegalLinksMockHandler } from '@/api/generated/api.msw'
+import type { Member } from '@/api/generated/model'
+import { renderApp, silenceProvokedErrors, violations } from '@/testing/app'
+import { setupApiServer } from '@/testing/server'
+
+const server = setupApiServer()
+
+const ada: Member = {
+  id: 1,
+  firstName: 'Ada',
+  lastName: 'Lovelace',
+  mail: 'ada@example.org',
+  language: 'en',
+  active: true,
+  organizer: true,
+}
+
+describe('page that does not load', () => {
+  it('shows its heading inside the only section without navigation and loads the page again', async () => {
+    silenceProvokedErrors('fetch failed')
+    let answering = false
+    server.use(
+      getLegalLinksMockHandler({}),
+      http.get('*/api/session', () => (answering ? new HttpResponse(null, { status: 401 }) : HttpResponse.error())),
+    )
+    const { container } = renderApp('/members')
+    const heading = await screen.findByRole('heading', { level: 1, name: 'The page is not loading right now' })
+    const section = heading.closest('section')!
+    expect(section).toBeTruthy()
+    expect(screen.getByRole('alert').textContent).toBe('Adunata did not answer. Try again in a moment.')
+    expect(section.contains(screen.getByRole('button', { name: 'Try again' }))).toBe(true)
+    expect(await violations(container)).toEqual([])
+    answering = true
+    await userEvent.click(screen.getByRole('button', { name: 'Try again' }))
+    expect(await screen.findByRole('heading', { level: 1, name: 'Sign in' })).toBeTruthy()
+  })
+
+  it('shows its heading above the section on a page of an organizer', async () => {
+    silenceProvokedErrors('fetch failed')
+    server.use(
+      getLegalLinksMockHandler({}),
+      getCurrentSessionMockHandler(ada),
+      http.get('*/api/gatherings/1', () => HttpResponse.error()),
+    )
+    const { container } = renderApp('/gatherings/1')
+    const heading = await screen.findByRole('heading', { level: 1, name: 'The page is not loading right now' })
+    expect(heading.closest('section')).toBeNull()
+    expect(screen.getByRole('navigation', { name: 'Main navigation' })).toBeTruthy()
+    const alert = screen.getByText('Adunata did not answer. Try again in a moment.')
+    expect(alert.getAttribute('role')).toBe('alert')
+    expect(alert.closest('section')?.contains(screen.getByRole('button', { name: 'Try again' }))).toBe(true)
+    expect(await violations(container)).toEqual([])
+  })
+})
