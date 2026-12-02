@@ -320,7 +320,7 @@ fn day_strip(gathering: &Gathering, language: &str, strip: Strip) -> String {
         };
         write!(
             row,
-            "<td width=\"{width}%\" style=\"padding: 8px 4px;{border}\">{cell}</td>"
+            "<td width=\"{width}%\" style=\"padding: 8px 0;{border}\">{cell}</td>"
         )
         .expect("writing to a string cannot fail");
     }
@@ -350,11 +350,7 @@ fn day_cell(day: time::Date, language: &str, strip: Strip) -> String {
     } else {
         ""
     };
-    let weekday = if strike.is_empty() {
-        weekday
-    } else {
-        format!("<span style=\"text-decoration: line-through;\">{weekday}</span>")
-    };
+    let weekday = format!("<span style=\"white-space: nowrap;{strike}\">{weekday}</span>");
     format!(
         "{weekday}<br><span style=\"font-family: Georgia, serif; font-weight: 700; font-size: 24px; line-height: 1.1; white-space: nowrap;{strike}\">{}</span>",
         mail::escape_html(&number)
@@ -946,7 +942,7 @@ mod tests {
         for weekday in ["Fr", "Sa", "So"] {
             assert!(
                 strip.contains(&format!(
-                    "<span style=\"text-decoration: line-through;\">{weekday}</span>"
+                    "<span style=\"white-space: nowrap; text-decoration: line-through;\">{weekday}</span>"
                 )),
                 "{strip}"
             );
@@ -1126,7 +1122,7 @@ mod tests {
         let strip = strip_of(&html);
         for (weekday, number) in [("Fr", "12."), ("Sa", "13."), ("So", "14.")] {
             assert!(
-                strip.contains(&format!("\">{weekday}<br><span"))
+                strip.contains(&format!("nowrap;\">{weekday}</span><br><span"))
                     && strip.contains(&format!(">{number}</span>")),
                 "{strip}"
             );
@@ -1246,7 +1242,7 @@ mod tests {
             assert_eq!(strip.matches("<td").count(), cells, "{strip}");
             assert_eq!(
                 strip.matches("white-space: nowrap;").count(),
-                cells,
+                2 * cells,
                 "{strip}"
             );
         }
@@ -1265,10 +1261,10 @@ mod tests {
         assert_eq!(strip.matches("<td width=\"33%\"").count(), 3, "{strip}");
         assert_eq!(strip.matches("<td").count(), 3, "{strip}");
         for part in [
-            "\">Mo<br>",
+            "nowrap;\">Mo</span><br>",
             ">5.</span>",
             ">14 Tage</span>",
-            "\">So<br>",
+            "nowrap;\">So</span><br>",
             ">18.</span>",
         ] {
             assert!(strip.contains(part), "{part}: {strip}");
