@@ -18,5 +18,5 @@
 ## 3. Documentation and handover
 
 - [x] 3.1 Change "titles, locations and names" to "titles, places and names" in "Mail delivery" of `docs/arc42/08-cross-cutting-concepts.md`
-- [ ] 3.2 Name in `build.md` of the job and in the pull request as open for people with real devices: the Backspace key and word suggestions on Android, VoiceOver in Safari and the contrast theme of Windows
-- [ ] 3.3 Write back to the redesign folder outside the repository: "Stand nach dem Change" under "Mehrere Orte" in `pages/forms.md` with "PR folgt" for the number
+- [x] 3.2 Name in `build.md` of the job and in the pull request as open for people with real devices: the Backspace key and word suggestions on Android, VoiceOver in Safari and the contrast theme of Windows
+- [x] 3.3 Write back to the redesign folder outside the repository: "Stand nach dem Change" under "Mehrere Orte" in `pages/forms.md` with "PR folgt" for the number
