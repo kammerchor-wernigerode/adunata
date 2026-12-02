@@ -12,6 +12,10 @@ The job `changes` runs first. If a pull request or a push changes only files tha
 
 The job `Verdict` needs every other job and fails if one of them failed or was cancelled. It is the only check that the ruleset of `main` requires, so the matrix can change without touching the ruleset. A draft run reports it as `Verdict (draft)`, so its result cannot stand in for the full run of the same commit.
 
+## Workflow `review`
+
+The workflow `review` lets Claude Sonnet review a pull request that is ready for review. It runs again on every push. Claude posts each finding as a comment on a changed line. It posts nothing when it finds nothing. Claude reads the earlier threads with their replies. It does not raise a finding again that a thread already raised. The check is `Review`. A draft run reports it as `Review (draft)`. Pull requests from forks or of bots skip the review, and so does the pull request that archives OpenSpec changes. The review also runs only when the author of the pull request and the author and committer of each of its commits are public members of the organization. Each run stops after 40 turns or 30 minutes. The action itself refuses to run when `review.yaml` on the branch differs from `main`, so a pull request cannot change the review that runs on it. In each of these cases the check passes without a review. The software factory waits for the check and treats every open thread of Claude as a remark that goes back to the builder.
+
 ## Workflow `client-dependencies`
 
 The workflow `client-dependencies` writes the hash of the client dependencies to `client/pnpm-deps.hash` on pull requests of Dependabot, so the flake can fetch them. It pushes with the token of a GitHub App, so the push starts CI on the pull request. [Dependency updates](dependency-updates.md) describes what a maintainer does with the hash.

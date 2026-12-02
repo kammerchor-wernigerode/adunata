@@ -49,7 +49,7 @@ jobs:
           esac
           changed=$(git diff --name-only --no-renames "$range") || everything
           echo "$changed"
-          if [ -z "$changed" ] || grep --invert-match --quiet --extended-regexp '^(openspec/|factory/|\.claude/|\.agents/|docs/|AGENTS\.md$|CLAUDE\.md$|\.coderabbit\.yaml$)' <<< "$changed"; then everything; fi
+          if [ -z "$changed" ] || grep --invert-match --quiet --extended-regexp '^(openspec/|factory/|\.claude/|\.agents/|docs/|AGENTS\.md$|CLAUDE\.md$)' <<< "$changed"; then everything; fi
           echo "code=false" >> "$GITHUB_OUTPUT"
       - uses: cachix/install-nix-action@382a9ed9481c7c1f94f68b72ef105b3417c73877 # v32.1.0
         if: steps.paths.outputs.code == 'false'
