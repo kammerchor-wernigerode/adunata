@@ -370,14 +370,14 @@ In the CSV file free seats SHALL be a whole number for a member with a car, 0 in
 - **THEN** the free seats cell is empty
 
 ### Requirement: No decline button for a declined member
-A member who already declined SHALL see no button.
+Once the deadline has passed, a member who already declined SHALL see no button to decline.
 
 #### Scenario: Member has declined
 - **WHEN** the deadline has passed and a member who already declined opens the link
-- **THEN** the page shows no button
+- **THEN** the page shows no button to decline
 
 ### Requirement: Storing a decline after the deadline
-A member without a response SHALL be able to decline too. Adunata SHALL store a decline from the member, with its comment.
+Once the deadline has passed and the first day has not begun, a member without a response SHALL be able to decline too. Adunata SHALL store a decline from the member, with its comment.
 
 #### Scenario: Member without a response
 - **WHEN** the deadline has passed and a member without a response declines
@@ -388,10 +388,10 @@ A member without a response SHALL be able to decline too. Adunata SHALL store a 
 - **THEN** Adunata stores the decline with its comment
 
 ### Requirement: Refuse other statuses after the deadline
-Adunata SHALL refuse every other status from the member with status 422 and the error code `deadlinePassed` on the field `gathering` and store nothing.
+Once the deadline has passed and the first day has not begun, Adunata SHALL refuse every other status from the member with status 422 and the error code `deadlinePassed` on the field `gathering` and store nothing.
 
 #### Scenario: Other status refused
-- **WHEN** the deadline has passed and a member sends a status other than declined
+- **WHEN** the deadline has passed, the first day has not begun and a member sends a status other than declined
 - **THEN** Adunata answers with status 422 and the error code `deadlinePassed` on the field `gathering` and stores nothing
 
 ### Requirement: Precedence of the link states

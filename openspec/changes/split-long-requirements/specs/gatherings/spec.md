@@ -162,7 +162,7 @@ Adunata SHALL refuse a number below 1 with the error code `invalid` on `response
 Adunata SHALL refuse a last day to answer before today with the error code `deadlineInPast` on `responseDeadlineDays`, unless the gathering changes and its last day to answer equals the stored one. A number so large that the date cannot be computed SHALL count as a last day to answer before today.
 
 #### Scenario: Last day before today refused
-- **WHEN** an organizer sends a deadline whose last day to answer lies before today
+- **WHEN** an organizer creates a gathering, or changes a gathering so that its last day to answer differs from the stored one, and the new last day to answer lies before today
 - **THEN** Adunata refuses it with the error code `deadlineInPast` on `responseDeadlineDays`
 
 #### Scenario: Stored last day to answer stays valid
