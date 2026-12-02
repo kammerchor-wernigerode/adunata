@@ -62,7 +62,7 @@ A member SHALL be able to add a comment of up to 2000 characters to a response w
 - **THEN** Adunata stores the comment with the response
 
 ### Requirement: Change a response
-A member SHALL be able to change a response through the same link until the deadline for responses has passed or, without a deadline, until the first day of the gathering begins in the time zone of the instance. Adunata SHALL show the stored values when the member opens the link again. After the deadline has passed and before the first day begins, the member SHALL only be able to decline, as the requirement "Decline after the deadline" describes. After the gathering has begun the link SHALL show the response without a form.
+A member SHALL be able to change a response through the same link until the deadline for responses has passed or, without a deadline, until the first day of the gathering begins in the time zone of the instance. After the deadline has passed and before the first day begins, the member SHALL only be able to decline, as the requirement "Decline after the deadline" describes. After the gathering has begun the link SHALL show the response without a form.
 
 #### Scenario: Change from tentative to accepted
 - **WHEN** a member who answered tentative opens the link again, presses "Antwort ändern" and chooses accepted
@@ -164,7 +164,7 @@ The response page SHALL state below the question for the status that other invit
 - **THEN** neither the car question nor the comment field carries a hint about what only organizers see
 
 ### Requirement: Overview for organizers
-Adunata SHALL show organizers every invitation of a gathering with member, status, period, beds, car, comment and who made the last change. The car column SHALL show the free seats for a member with a car, "no car" for a member without one and a dash for a response without a statement. It SHALL show the count per status, the total of beds needed and beds offered, the number of cars and the total of free seats. A response without a statement about a car SHALL add to neither total. It SHALL show an invitation whose mail failed for good and offer to resend it.
+Adunata SHALL show organizers every invitation of a gathering with member, status, period, beds, car, comment and who made the last change. The car column SHALL show the free seats for a member with a car, "no car" for a member without one and a dash for a response without a statement.
 
 #### Scenario: Plan beds
 - **WHEN** two members need one bed each and one member offers three beds
@@ -210,7 +210,7 @@ The overview table SHALL end with a column "Actions". For an invitation whose ma
 - **THEN** the actions cell of that row is empty and carries no label, so the card layout shows no actions line for it
 
 ### Requirement: Remind action on the overview
-While the first day of a gathering has not begun in the time zone of the instance, the gathering is not cancelled and at least one invitation is pending with an active link, the overview SHALL offer a button next to the status filter that names the number of these members, "Remind N members" in English and "N Mitglieder erinnern" in German. The overview SHALL take whether the gathering has begun from the server, not from the clock of the browser. A click SHALL open a dialog that names the number of members, says that each of them receives a new link and that the old link stops working, and offers to confirm or to go back. Adunata SHALL send nothing before the organizer confirms. After the server accepts, the dialog SHALL close, the overview SHALL reload and the page SHALL show the number of reminders queued. If the server refuses or fails, the dialog SHALL stay open and name the failure. The button and the dialog SHALL be shadcn components.
+While the first day of a gathering has not begun in the time zone of the instance, the gathering is not cancelled and at least one invitation is pending with an active link, the overview SHALL offer a button next to the status filter that names the number of these members, "Remind N members" in English and "N Mitglieder erinnern" in German. The overview SHALL take whether the gathering has begun from the server, not from the clock of the browser.
 
 #### Scenario: Button names the count
 - **WHEN** an organizer opens the overview of an open gathering with three pending invitations, one of them with a revoked link
@@ -241,7 +241,7 @@ While the first day of a gathering has not begun in the time zone of the instanc
 - **THEN** the overview shows no remind button
 
 ### Requirement: Calendar file on the response page
-The response page SHALL offer the button "Add to calendar" ("In Kalender eintragen") to a member whose response is accepted or tentative, as long as the last day of the gathering has not passed in the time zone of the instance. It SHALL offer it also when the gathering is cancelled. It SHALL not offer it to a member who declined or has not answered, nor after the gathering has ended. The button SHALL save the file as `gathering.ics`. Next to the button one sentence SHALL state that the calendar does not follow later changes on its own and that a new download replaces the entry. The route `GET /api/invitation/calendar` SHALL expect the secret of the personal link in the header `Authorization` and SHALL answer 404 when the link is unknown or revoked or when the page offers no file.
+The response page SHALL offer the button "Add to calendar" ("In Kalender eintragen") to a member whose response is accepted or tentative, as long as the last day of the gathering has not passed in the time zone of the instance. It SHALL offer it also when the gathering is cancelled. It SHALL not offer it to a member who declined or has not answered, nor after the gathering has ended. The button SHALL save the file as `gathering.ics`.
 
 #### Scenario: Accepted member adds the gathering
 - **WHEN** a member who accepted opens the personal link of a gathering that has not ended and presses "Add to calendar"
@@ -264,7 +264,7 @@ The response page SHALL offer the button "Add to calendar" ("In Kalender eintrag
 - **THEN** it answers 404 and the response holds no data of a gathering
 
 ### Requirement: Content of the calendar file
-The calendar file SHALL follow RFC 5545. It SHALL hold `VERSION:2.0`, `PRODID:-//Adunata//Adunata//EN`, `CALSCALE:GREGORIAN` and one `VEVENT` with, in this order, `UID`, `DTSTAMP`, `DTSTART;VALUE=DATE`, `DTEND;VALUE=DATE`, `SUMMARY`, `LOCATION`, `DESCRIPTION` only when the gathering has one, `STATUS`, `TRANSP:OPAQUE`, `CREATED`, `LAST-MODIFIED` and `SEQUENCE`. `DTSTART` SHALL be the first day and `DTEND` the day after the last day. `STATUS` SHALL be `CANCELLED` for a cancelled gathering and `CONFIRMED` otherwise. The file SHALL hold no `METHOD`, `ORGANIZER`, `ATTENDEE`, `URL`, `VALARM` or `VTIMEZONE`, and nothing of the member. Every line SHALL end with CRLF. Text SHALL escape backslash, comma and semicolon with a backslash and write a line break as `\n`. A line longer than 75 octets SHALL be folded without splitting a UTF-8 character.
+The calendar file SHALL follow RFC 5545. It SHALL hold `VERSION:2.0`, `PRODID:-//Adunata//Adunata//EN`, `CALSCALE:GREGORIAN` and one `VEVENT` with, in this order, `UID`, `DTSTAMP`, `DTSTART;VALUE=DATE`, `DTEND;VALUE=DATE`, `SUMMARY`, `LOCATION`, `DESCRIPTION` only when the gathering has one, `STATUS`, `TRANSP:OPAQUE`, `CREATED`, `LAST-MODIFIED` and `SEQUENCE`.
 
 #### Scenario: Gathering over three days
 - **WHEN** a member downloads the file of "Rehearsal weekend" at "Music academy, Springfield" from 12 to 14 March 2027 with the description "Please bring your scores." and "We start with dinner." on two lines
@@ -283,7 +283,7 @@ The calendar file SHALL follow RFC 5545. It SHALL hold `VERSION:2.0`, `PRODID:-/
 - **THEN** no line of the file exceeds 75 octets before its CRLF, each continuation line starts with one space, every line is valid UTF-8 and unfolding gives the escaped title back
 
 ### Requirement: Identity and updates of the calendar entry
-The `UID` SHALL be a UUID of version 5 per RFC 4122 in the namespace `81aa7074-4fe3-41aa-8af7-5d34430bdd9d` with the name `gathering:<id>:<created>`, where `<id>` is the id of the gathering and `<created>` is its creation time as microseconds since the Unix epoch in decimal digits. It SHALL be the same for every member and every download of a gathering. `SEQUENCE` SHALL count the stored changes and cancellations of the gathering, starting at 0. `DTSTAMP` and `LAST-MODIFIED` SHALL be the time of the last stored change, and `CREATED` the creation time, each in UTC as `YYYYMMDDTHHMMSSZ`. Every stored change of a gathering and its cancellation SHALL raise `SEQUENCE` by one and set the time of the last change.
+The `UID` SHALL be a UUID of version 5 per RFC 4122 in the namespace `81aa7074-4fe3-41aa-8af7-5d34430bdd9d` with the name `gathering:<id>:<created>`, where `<id>` is the id of the gathering and `<created>` is its creation time as microseconds since the Unix epoch in decimal digits. It SHALL be the same for every member and every download of a gathering.
 
 #### Scenario: Stable UID
 - **WHEN** the name `gathering:7:1799571600123456` is hashed in that namespace
@@ -321,7 +321,7 @@ Adunata SHALL let an organizer download the overview of a gathering as a CSV fil
 - **THEN** Adunata answers 404
 
 ### Requirement: Columns of the CSV file
-The file SHALL have the columns last name, first name, status, arrival, departure, beds needed, beds offered, free seats and comment, in this order. Each cell SHALL hold one plain value. Arrival and departure SHALL be wall-clock times of the instance in the form `YYYY-MM-DD HH:MM` in every language, and empty when the member stated none. Beds needed and beds offered SHALL be whole numbers, and empty when the response neither needs nor offers beds. Free seats SHALL be a whole number for a member with a car, 0 included, and empty without a car or without a statement.
+The file SHALL have the columns last name, first name, status, arrival, departure, beds needed, beds offered, free seats and comment, in this order. Each cell SHALL hold one plain value. Arrival and departure SHALL be wall-clock times of the instance in the form `YYYY-MM-DD HH:MM` in every language, and empty when the member stated none. Beds needed and beds offered SHALL be whole numbers, and empty when the response neither needs nor offers beds.
 
 #### Scenario: Member needs beds
 - **WHEN** Anna Becker accepted, arrives on 14 March 2027 at 18:00, leaves on 16 March 2027 at 15:00, needs 2 beds, has no car and commented "vegan"
@@ -407,7 +407,7 @@ The overview SHALL offer a link that downloads the file in the language of the i
 - **THEN** the overview still shows the link and the notice
 
 ### Requirement: Decline after the deadline
-Once the deadline for responses has passed and the first day has not begun, the personal link SHALL report the state `deadlinePassed`. The page SHALL show the heading "Die Frist ist abgelaufen", the last day to answer, the stored response in a paragraph of its own, the attendees and a button "Ich sage ab" with no choice made. The button SHALL reveal the optional comment and "Absage speichern". A member who already declined SHALL see no button. A member without a response SHALL be able to decline too. Adunata SHALL store a decline from the member, with its comment. Adunata SHALL refuse every other status from the member with status 422 and the error code `deadlinePassed` on the field `gathering` and store nothing. The states SHALL take precedence in this order: cancelled, ended, begun, `deadlinePassed`, open. The response form of organizers SHALL stay as it is.
+Once the deadline for responses has passed and the first day has not begun, the personal link SHALL report the state `deadlinePassed`. The page SHALL show the heading "Die Frist ist abgelaufen", the last day to answer, the stored response in a paragraph of its own, the attendees and a button "Ich sage ab" with no choice made. The button SHALL reveal the optional comment and "Absage speichern".
 
 #### Scenario: Open the link after the deadline
 - **WHEN** today is 7 March 2027 and a member who accepted opens the link of a gathering with the first day 14 March 2027 and a deadline of 7 days
@@ -475,7 +475,7 @@ The overview SHALL hide the remind button once the server reports `deadlinePasse
 - **THEN** the overview shows no remind button
 
 ### Requirement: Car and free seats
-A member who accepts or accepts tentatively SHALL state whether they arrive by car. A member who arrives by car SHALL state how many seats are free, not counting the driver, as a whole number from 0 to 8. 0 SHALL still count as a car. Without a car the response SHALL hold no count. Adunata SHALL reject a missing answer, a missing count and a count outside 0 to 8 on the server and in the form and mark the field. The API SHALL carry the answer in the field `car`, a boolean or null, and the count in the field `freeSeats`, a number or null. A response stored before this change SHALL have no statement about a car, and its form SHALL open with the question unanswered.
+A member who accepts or accepts tentatively SHALL state whether they arrive by car. A member who arrives by car SHALL state how many seats are free, not counting the driver, as a whole number from 0 to 8. 0 SHALL still count as a car. Without a car the response SHALL hold no count.
 
 #### Scenario: Car with free seats
 - **WHEN** a member accepts and states a car with 3 free seats
@@ -616,3 +616,211 @@ The page of an organizer for one invitation SHALL keep the form open after savin
 #### Scenario: Save on a member's behalf
 - **WHEN** an organizer saves the response of Anna Bergmann
 - **THEN** the form stays open with the saved values and a success alert reads "Antwort von Anna Bergmann gespeichert."
+
+### Requirement: Stored values when the link opens again
+Adunata SHALL show the stored values when the member opens the link again.
+
+#### Scenario: Link opened again
+- **WHEN** a member opens the link again after a response
+- **THEN** Adunata shows the stored values
+
+### Requirement: Totals of the overview
+The overview SHALL show the count per status, the total of beds needed and beds offered, the number of cars and the total of free seats. A response without a statement about a car SHALL add to neither total.
+
+#### Scenario: Counts and totals
+- **WHEN** an organizer opens the overview of a gathering
+- **THEN** the overview shows the count per status, the total of beds needed and beds offered, the number of cars and the total of free seats
+
+#### Scenario: Response without a statement about a car
+- **WHEN** a response has no statement about a car
+- **THEN** it adds to neither total
+
+### Requirement: Failed invitation mail in the overview
+The overview SHALL show an invitation whose mail failed for good and offer to resend it.
+
+#### Scenario: Invitation with a failed mail
+- **WHEN** the mail of an invitation failed for good
+- **THEN** the overview shows the invitation and offers to resend it
+
+### Requirement: Confirmation before reminders are sent
+A click on the remind button SHALL open a dialog that names the number of members, says that each of them receives a new link and that the old link stops working, and offers to confirm or to go back. Adunata SHALL send nothing before the organizer confirms.
+
+#### Scenario: Dialog after the click
+- **WHEN** an organizer clicks the remind button
+- **THEN** a dialog opens that names the number of members, says that each of them receives a new link and that the old link stops working, and offers to confirm or to go back
+
+#### Scenario: Nothing sent before confirmation
+- **WHEN** the dialog is open and the organizer has not confirmed
+- **THEN** Adunata sends nothing
+
+### Requirement: Outcome of the remind action
+After the server accepts, the dialog SHALL close, the overview SHALL reload and the page SHALL show the number of reminders queued. If the server refuses or fails, the dialog SHALL stay open and name the failure.
+
+#### Scenario: Server accepts
+- **WHEN** an organizer confirms and the server accepts
+- **THEN** the dialog closes, the overview reloads and the page shows the number of reminders queued
+
+#### Scenario: Server refuses or fails
+- **WHEN** an organizer confirms and the server refuses or fails
+- **THEN** the dialog stays open and names the failure
+
+### Requirement: Components of the remind action
+The remind button and the dialog SHALL be shadcn components.
+
+#### Scenario: Shadcn components
+- **WHEN** the overview offers the remind action
+- **THEN** the button and the dialog are shadcn components
+
+### Requirement: Note next to the calendar button
+Next to the button "Add to calendar" one sentence SHALL state that the calendar does not follow later changes on its own and that a new download replaces the entry.
+
+#### Scenario: Sentence beside the button
+- **WHEN** the response page shows the button "Add to calendar"
+- **THEN** one sentence next to it states that the calendar does not follow later changes on its own and that a new download replaces the entry
+
+### Requirement: Route of the calendar file
+The route `GET /api/invitation/calendar` SHALL expect the secret of the personal link in the header `Authorization` and SHALL answer 404 when the link is unknown or revoked or when the page offers no file.
+
+#### Scenario: Secret in the header
+- **WHEN** a request calls `GET /api/invitation/calendar` with the secret of an active personal link in the header `Authorization` and the page offers a file
+- **THEN** the route serves the file
+
+#### Scenario: Unknown or revoked link
+- **WHEN** the route is called with the secret of an unknown or revoked link
+- **THEN** it answers 404
+
+#### Scenario: Page offers no file
+- **WHEN** the route is called with the secret of a link whose page offers no file
+- **THEN** it answers 404
+
+### Requirement: Dates in the calendar file
+`DTSTART` SHALL be the first day and `DTEND` the day after the last day.
+
+#### Scenario: Start and end of the entry
+- **WHEN** a member downloads the calendar file of a gathering
+- **THEN** `DTSTART` is the first day and `DTEND` is the day after the last day
+
+### Requirement: Status in the calendar file
+`STATUS` SHALL be `CANCELLED` for a cancelled gathering and `CONFIRMED` otherwise.
+
+#### Scenario: Cancelled gathering
+- **WHEN** a member downloads the file of a cancelled gathering
+- **THEN** `STATUS` is `CANCELLED`
+
+#### Scenario: Gathering that is not cancelled
+- **WHEN** a member downloads the file of a gathering that is not cancelled
+- **THEN** `STATUS` is `CONFIRMED`
+
+### Requirement: Properties left out of the calendar file
+The calendar file SHALL hold no `METHOD`, `ORGANIZER`, `ATTENDEE`, `URL`, `VALARM` or `VTIMEZONE`, and nothing of the member.
+
+#### Scenario: No excluded property
+- **WHEN** a member downloads the calendar file of a gathering
+- **THEN** the file holds no `METHOD`, `ORGANIZER`, `ATTENDEE`, `URL`, `VALARM` or `VTIMEZONE` and nothing of the member
+
+### Requirement: Line ends of the calendar file
+Every line of the calendar file SHALL end with CRLF.
+
+#### Scenario: CRLF at every line end
+- **WHEN** a member downloads the calendar file
+- **THEN** every line ends with CRLF
+
+### Requirement: Escaping and folding in the calendar file
+Text in the calendar file SHALL escape backslash, comma and semicolon with a backslash and write a line break as `\n`. A line longer than 75 octets SHALL be folded without splitting a UTF-8 character.
+
+#### Scenario: Escaped characters
+- **WHEN** a text holds a backslash, a comma, a semicolon or a line break
+- **THEN** the file escapes backslash, comma and semicolon with a backslash and writes the line break as `\n`
+
+#### Scenario: Folded long line
+- **WHEN** a line is longer than 75 octets
+- **THEN** the file folds it without splitting a UTF-8 character
+
+### Requirement: Sequence of the calendar entry
+`SEQUENCE` SHALL count the stored changes and cancellations of the gathering, starting at 0. Every stored change of a gathering and its cancellation SHALL raise `SEQUENCE` by one and set the time of the last change.
+
+#### Scenario: Start of the count
+- **WHEN** a gathering was never changed or cancelled
+- **THEN** `SEQUENCE` is 0
+
+#### Scenario: Change or cancellation raises the count
+- **WHEN** an organizer stores a change of a gathering or cancels it
+- **THEN** `SEQUENCE` rises by one and the time of the last change is set
+
+### Requirement: Timestamps of the calendar entry
+`DTSTAMP` and `LAST-MODIFIED` SHALL be the time of the last stored change, and `CREATED` the creation time, each in UTC as `YYYYMMDDTHHMMSSZ`.
+
+#### Scenario: Timestamps in the file
+- **WHEN** a member downloads the calendar file of a gathering
+- **THEN** `DTSTAMP` and `LAST-MODIFIED` hold the time of the last stored change and `CREATED` holds the creation time, each in UTC as `YYYYMMDDTHHMMSSZ`
+
+### Requirement: Free seats column of the CSV file
+In the CSV file free seats SHALL be a whole number for a member with a car, 0 included, and empty without a car or without a statement.
+
+#### Scenario: Member with a car
+- **WHEN** a member has a car
+- **THEN** the free seats cell holds a whole number, 0 included
+
+#### Scenario: No car or no statement
+- **WHEN** a member has no car or made no statement about a car
+- **THEN** the free seats cell is empty
+
+### Requirement: No decline button for a declined member
+Once the deadline has passed, a member who already declined SHALL see no button to decline.
+
+#### Scenario: Member has declined
+- **WHEN** the deadline has passed and a member who already declined opens the link
+- **THEN** the page shows no button to decline
+
+### Requirement: Storing a decline after the deadline
+Once the deadline has passed and the first day has not begun, a member without a response SHALL be able to decline too. Adunata SHALL store a decline from the member, with its comment.
+
+#### Scenario: Member without a response
+- **WHEN** the deadline has passed, the first day has not begun and a member without a response declines
+- **THEN** Adunata stores the decline
+
+#### Scenario: Decline with a comment
+- **WHEN** the deadline has passed, the first day has not begun and a member declines with a comment
+- **THEN** Adunata stores the decline with its comment
+
+### Requirement: Refuse other statuses after the deadline
+Once the deadline has passed and the first day has not begun, Adunata SHALL refuse every other status from the member with status 422 and the error code `deadlinePassed` on the field `gathering` and store nothing.
+
+#### Scenario: Other status refused
+- **WHEN** the deadline has passed, the first day has not begun and a member sends a status other than declined
+- **THEN** Adunata answers with status 422 and the error code `deadlinePassed` on the field `gathering` and stores nothing
+
+### Requirement: Precedence of the link states
+The states of the personal link SHALL take precedence in this order: cancelled, ended, begun, `deadlinePassed`, open.
+
+#### Scenario: Several states apply
+- **WHEN** more than one state of the personal link applies
+- **THEN** the state that comes first in the order cancelled, ended, begun, `deadlinePassed`, open takes precedence
+
+### Requirement: Response form of organizers after the deadline
+The response form of organizers SHALL stay as it is.
+
+#### Scenario: Organizer form unchanged
+- **WHEN** the deadline has passed and an organizer uses the response form
+- **THEN** the form stays as it is
+
+### Requirement: Validation of the car statement
+Adunata SHALL reject a missing answer, a missing count and a count outside 0 to 8 on the server and in the form and mark the field.
+
+#### Scenario: Invalid car statement
+- **WHEN** a member sends a missing answer, a missing count or a count outside 0 to 8
+- **THEN** Adunata rejects it on the server and in the form and marks the field
+
+### Requirement: Car fields of the API
+The API SHALL carry the answer in the field `car`, a boolean or null, and the count in the field `freeSeats`, a number or null.
+
+#### Scenario: Fields of a response
+- **WHEN** the API carries a response with a car statement
+- **THEN** the answer is in the field `car`, a boolean or null, and the count is in the field `freeSeats`, a number or null
+
+### Requirement: Responses from before the car statement
+A response stored before this change SHALL have no statement about a car, and its form SHALL open with the question unanswered.
+
+#### Scenario: Older response
+- **WHEN** a member opens the form of a response stored before this change
+- **THEN** the response has no statement about a car and the form opens with the question unanswered
