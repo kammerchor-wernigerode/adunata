@@ -29,8 +29,8 @@ Each group is one commit that passes `factory/checks.sh` on its own, so catalogu
 
 ## 4. Attendees and organizer page
 
-- [ ] 4.1 Show "Dabei" and "Vielleicht" as `h3` with a `ul` each and keep the "more" button per list. Verify with the attendee tests.
-- [ ] 4.2 Keep the form of the organizer page open after a save, with a success alert above the save button, and show results and failures of the link section as alerts. Verify with the organizer tests.
+- [x] 4.1 Show "Dabei" and "Vielleicht" as `h3` with a `ul` each and keep the "more" button per list. Verify with the attendee tests.
+- [x] 4.2 Keep the form of the organizer page open after a save, with a success alert above the save button, and show results and failures of the link section as alerts. Verify with the organizer tests.
 
 ## 5. Documentation and evidence
 

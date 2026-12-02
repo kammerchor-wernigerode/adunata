@@ -162,17 +162,25 @@ describe('response page', () => {
     expect(screen.getByText('You can change your response until the end of Mar 11, 2027.')).toBeTruthy()
   })
 
-  it('lists who comes with a hidden word for tentative attendees', async () => {
-    openLink(() => HttpResponse.json(page))
-    const attendees = (await screen.findByRole('heading', { level: 2, name: 'Coming: 1, maybe 1' })).closest('section')!
-    expect(within(attendees).getAllByRole('listitem').map((item) => item.textContent)).toEqual([
-      'Anna Becker',
-      'Felix Richter (Maybe)',
-    ])
-    const tentative = within(attendees).getAllByRole('listitem')[1]!
-    expect(tentative.querySelector('[aria-hidden="true"].rounded-full')).toBeTruthy()
-    expect(tentative.innerHTML).not.toContain('border-dashed')
+  it('lists who comes under "Coming" and "Maybe" with a list each', async () => {
+    const { container } = openLink(() => HttpResponse.json(page))
+    const attendees = (await screen.findByRole('heading', { level: 2, name: 'Who is coming' })).closest('section')!
+    const coming = within(attendees).getByRole('heading', { level: 3, name: 'Coming (1)' })
+    const maybe = within(attendees).getByRole('heading', { level: 3, name: 'Maybe (1)' })
+    expect(within(coming.nextElementSibling as HTMLElement).getAllByRole('listitem').map((item) => item.textContent)).toEqual(['Anna Becker'])
+    expect(within(maybe.nextElementSibling as HTMLElement).getAllByRole('listitem').map((item) => item.textContent)).toEqual(['Felix Richter'])
     expect(within(attendees).getByText('Declined: 2. No response yet: 5.')).toBeTruthy()
+    expect(await violations(container)).toEqual([])
+  })
+
+  it('leaves out a heading without names and shortens a long list', async () => {
+    const coming = Array.from({ length: 14 }, (_, index) => ({ name: `Member ${index + 1}`, status: 'accepted' as const }))
+    openLink(() => HttpResponse.json({ ...page, attendees: { coming, declined: 0, pending: 0 } }))
+    const heading = await screen.findByRole('heading', { level: 3, name: 'Coming (14)' })
+    expect(screen.queryByRole('heading', { level: 3, name: /^Maybe/ })).toBeNull()
+    const list = heading.nextElementSibling as HTMLElement
+    await userEvent.click(within(list).getByRole('button', { name: 'and 3 more' }))
+    expect(within(list).getAllByRole('listitem')).toHaveLength(14)
   })
 
   it('offers the status as a choice group named by its question that the arrow keys move', async () => {
@@ -293,7 +301,7 @@ describe('response page', () => {
     const decline = screen.getByRole('button', { name: 'I decline' })
     expect(decline.getAttribute('aria-pressed')).toBe('false')
     expect(screen.queryByRole('button', { name: 'Save decline' })).toBeNull()
-    expect(screen.getByRole('heading', { level: 2, name: 'Coming: 1, maybe 1' })).toBeTruthy()
+    expect(screen.getByRole('heading', { level: 2, name: 'Who is coming' })).toBeTruthy()
     await userEvent.click(decline)
     expect(decline.getAttribute('aria-pressed')).toBe('true')
     expect(screen.queryByText('I offer beds')).toBeNull()

@@ -14,6 +14,7 @@ import { PageTitle } from '@/components/PageTitle'
 import { Section } from '@/components/Section'
 import { ResponseForm, type SaveResult } from '@/components/ResponseForm'
 import { StatusBadge } from '@/components/StatusBadge'
+import { Alert } from '@/components/ui/alert'
 import { Button } from '@/components/ui/button'
 import { useTranslate } from '@/l10n/translate'
 import { useSubmission } from '@/hooks/useSubmission'
@@ -124,12 +125,12 @@ function InvitationPage() {
               </Button>
             )}
           </div>
-          <p role="status" className="mt-3 text-sm">
-            {notice}
-          </p>
-          <p role="alert" className="text-sm">
-            {failed ? translate('error-unexpected') : ''}
-          </p>
+          <div role="status" className="mt-3 empty:mt-0">
+            {notice && <Alert variant="success">{notice}</Alert>}
+          </div>
+          <div role="alert" className="mt-3 empty:mt-0">
+            {failed && <Alert variant="error">{translate('error-unexpected')}</Alert>}
+          </div>
         </Section>
       )}
     </>

@@ -307,10 +307,9 @@ response-error-comment-too-long = Der Kommentar darf höchstens 2000 Zeichen hab
 response-error-departure-before-arrival = Die Abreise liegt vor der Anreise. Wähle eine spätere Uhrzeit oder einen späteren Tag.
 response-error-time = Wähle eine Uhrzeit innerhalb der Tage des Treffens in Schritten von 30 Minuten.
 response-error-day-and-time = Wähle Tag und Uhrzeit.
-attendees-title = { $tentative ->
-        [0] Dabei sind { $accepted }
-       *[other] Dabei sind { $accepted }, vielleicht { $tentative }
-    }
+attendees-heading = Wer kommt
+attendees-accepted = Dabei ({ $count })
+attendees-tentative = Vielleicht ({ $count })
 attendees-more = und { $count } weitere
 attendees-others = Abgesagt: { $declined }. Noch keine Antwort: { $pending }.
 invitation-page-title = Einladung von { $name }

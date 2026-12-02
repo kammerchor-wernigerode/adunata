@@ -310,10 +310,9 @@ response-error-comment-too-long = The comment can have at most 2000 characters.
 response-error-departure-before-arrival = Departure lies before arrival. Choose a later time or a later day.
 response-error-time = Choose a time within the days of the gathering in steps of 30 minutes.
 response-error-day-and-time = Choose both a day and a time.
-attendees-title = { $tentative ->
-        [0] Coming: { $accepted }
-       *[other] Coming: { $accepted }, maybe { $tentative }
-    }
+attendees-heading = Who is coming
+attendees-accepted = Coming ({ $count })
+attendees-tentative = Maybe ({ $count })
 attendees-more = and { $count } more
 attendees-others = Declined: { $declined }. No response yet: { $pending }.
 invitation-page-title = Invitation of { $name }

@@ -12,9 +12,8 @@ import { Input } from '@/components/ui/input'
 import { RadioGroup } from '@/components/ui/radio-group'
 import { RadioGroupChoice } from '@/components/ui/radio-group-choice'
 import { Textarea } from '@/components/ui/textarea'
-import { dayCount, formatDay, formatPeriod, formatWallClock, wallClock } from '@/l10n/dates'
+import { dayCount, formatDay, formatPeriod, wallClock } from '@/l10n/dates'
 import { useLocale, useTranslate, type Translate } from '@/l10n/translate'
-import { carSummary } from '@/lib/car'
 import { orFallback } from '@/lib/succeeded'
 
 const formFields = ['status', 'arrival', 'departure', 'order', 'beds', 'bedCount', 'car', 'freeSeats', 'comment']
@@ -157,7 +156,7 @@ export function ResponseForm({
   const [freeSeats, setFreeSeats] = useState(typeof initial?.freeSeats === 'number' ? String(initial.freeSeats) : '')
   const [comment, setComment] = useState(initial?.comment ?? '')
   const [errors, setErrors] = useState<Record<string, string>>({})
-  const [saved, setSaved] = useState<ResponseValues | null>(null)
+  const [saved, setSaved] = useState(false)
   const [busy, setBusy] = useState(false)
   const coming = status === 'accepted' || status === 'tentative'
   const shown = (end: End): Moment => stated[end] ?? fallback[end]
@@ -206,7 +205,7 @@ export function ResponseForm({
 
   async function submit(event: FormEvent) {
     event.preventDefault()
-    setSaved(null)
+    setSaved(false)
     const found = incomplete()
     if (Object.keys(found).length === 0 && status !== '') {
       setBusy(true)
@@ -229,7 +228,7 @@ export function ResponseForm({
       if (result.status === 'saved') {
         setErrors({})
         if (onSaved) onSaved(result.values)
-        else setSaved(result.values)
+        else setSaved(true)
         return
       }
       if (result.status === 'invalid') {
@@ -495,6 +494,7 @@ export function ResponseForm({
             </Field>
 
             <div className="flex flex-col gap-2">
+              <div role="status">{saved && saveNotice && <Alert variant="success">{saveNotice}</Alert>}</div>
               {changeable && <p className="text-sm text-muted-foreground">{changeable}</p>}
               <Button type="submit" size="lg" className="w-full" disabled={busy}>
                 {translate(declineOnly ? 'response-save-decline' : 'response-save')}
@@ -502,22 +502,6 @@ export function ResponseForm({
             </div>
           </>
         )}
-        <div role="status" className={saved ? 'rounded-lg bg-muted px-3 py-2 text-sm' : ''}>
-          {saved && (
-            <>
-              <p>{saveNotice}</p>
-              <p>
-                {translate(`response-status-${saved.status}`)}
-                {saved.arrival ? `, ${translate('response-arrival')} ${formatWallClock(saved.arrival, locale)}` : ''}
-                {saved.departure ? `, ${translate('response-departure')} ${formatWallClock(saved.departure, locale)}` : ''}
-                {saved.beds === 'need' || saved.beds === 'offer'
-                  ? `, ${translate(`overview-beds-${saved.beds}`, { count: saved.bedCount ?? 0 })}`
-                  : ''}
-                {typeof saved.car === 'boolean' ? `, ${carSummary(translate, saved)}` : ''}
-              </p>
-            </>
-          )}
-        </div>
         <div role="alert">{errors.form && <Alert variant="error">{errors.form}</Alert>}</div>
       </FieldGroup>
     </form>
