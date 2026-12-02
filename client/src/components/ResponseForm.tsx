@@ -349,6 +349,7 @@ export function ResponseForm({
 
   return (
     <form noValidate onSubmit={submit} aria-label={question}>
+      <fieldset disabled={busy} className="m-0 min-w-0 border-0 p-0">
       <FieldGroup>
         <FieldSet>
           <FieldLegend id={`${id}-status-legend`} className="mb-0">
@@ -522,6 +523,7 @@ export function ResponseForm({
         )}
         <div role="alert">{errors.form && <Alert variant="error">{errors.form}</Alert>}</div>
       </FieldGroup>
+      </fieldset>
     </form>
   )
 }

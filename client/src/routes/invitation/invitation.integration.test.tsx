@@ -694,6 +694,30 @@ describe('switching links in one tab', () => {
     expect(screen.getByLabelText<HTMLTextAreaElement>('Comment (optional)').value).toBe('Entwurf')
   })
 
+  it('accepts no edit while a save is pending', async () => {
+    const gate: { open?: () => void } = {}
+    const { queryClient } = openLink(() => HttpResponse.json(page))
+    server.use(
+      http.put('*/api/invitation/response', async ({ request }) => {
+        const values = (await request.json()) as ResponseValues
+        await new Promise<void>((resolve) => {
+          gate.open = resolve
+        })
+        return HttpResponse.json(values)
+      }),
+    )
+    await userEvent.click(await screen.findByRole('radio', { name: 'No' }))
+    const comment = screen.getByLabelText<HTMLTextAreaElement>('Comment (optional)')
+    await userEvent.type(comment, 'A')
+    await userEvent.click(screen.getByRole('button', { name: 'Save response' }))
+    await waitFor(() => expect(gate.open).toBeDefined())
+    expect(comment.matches(':disabled')).toBe(true)
+    await userEvent.type(comment, 'B')
+    expect(comment.value).toBe('A')
+    expect(screen.getByRole('radio', { name: 'Yes' }).matches(':disabled')).toBe(true)
+    await releaseSave(queryClient, gate)
+  })
+
   it('confirms a late decline even when the refetch arrives before the form hears of the save', async () => {
     const gate: { open?: () => void } = {}
     let current: InvitationPage = { ...page, state: 'deadlinePassed', gathering: { ...page.gathering, lastDayToAnswer: '2027-03-06' }, response: null }
