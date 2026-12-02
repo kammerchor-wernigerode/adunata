@@ -1,0 +1,56 @@
+import type { InvitationStatus, OverviewRow } from '@/api/generated/model'
+
+export const statuses: InvitationStatus[] = ['accepted', 'tentative', 'declined', 'pending']
+
+export type StatusFilter = 'all' | InvitationStatus
+export type BedFilter = 'need' | 'offer'
+export type CarFilter = 'car' | 'no-car'
+export type Sort = 'name' | 'arrival'
+
+export type Criteria = { term: string; status: StatusFilter; beds: BedFilter[]; cars: CarFilter[] }
+
+export const bedTests: Record<BedFilter, (row: OverviewRow) => boolean> = {
+  need: (row) => row.beds === 'need',
+  offer: (row) => row.beds === 'offer',
+}
+
+export const carTests: Record<CarFilter, (row: OverviewRow) => boolean> = {
+  car: (row) => row.car === true,
+  'no-car': (row) => row.car === false,
+}
+
+function anyOf<Key extends string>(chosen: Key[], tests: Record<Key, (row: OverviewRow) => boolean>, row: OverviewRow): boolean {
+  return chosen.length === 0 || chosen.some((key) => tests[key](row))
+}
+
+/** Whether a row passes the search and every filter. Chips of one group add rows, groups and the search narrow them. */
+export function matches(row: OverviewRow, { term, status, beds, cars }: Criteria): boolean {
+  const wanted = term.trim().toLocaleLowerCase()
+  const named = [row.firstName, row.lastName].some((name) => name.toLocaleLowerCase().includes(wanted))
+  return named && (status === 'all' || row.status === status) && anyOf(beds, bedTests, row) && anyOf(cars, carTests, row)
+}
+
+function byName(locale: string) {
+  return (a: OverviewRow, b: OverviewRow) => a.lastName.localeCompare(b.lastName, locale) || a.firstName.localeCompare(b.firstName, locale)
+}
+
+/** The arrival of a member who comes, from the first day on when the response names none. A member who does not come has none. */
+function arrivalOf(row: OverviewRow, firstDay: string): string | null {
+  if (row.status !== 'accepted' && row.status !== 'tentative') return null
+  return row.arrival ?? `${firstDay}T00:00`
+}
+
+/** Sorts by last and first name, or by arrival with members without one last and ties by name. */
+export function sortRows(rows: OverviewRow[], sort: Sort, firstDay: string, locale: string): OverviewRow[] {
+  const names = byName(locale)
+  if (sort === 'name') return rows.toSorted(names)
+  return rows.toSorted((a, b) => {
+    const [first, second] = [arrivalOf(a, firstDay), arrivalOf(b, firstDay)]
+    if (first !== second) {
+      if (first === null) return 1
+      if (second === null) return -1
+      return first < second ? -1 : 1
+    }
+    return names(a, b)
+  })
+}

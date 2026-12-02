@@ -1,0 +1,81 @@
+import { TriangleAlert } from 'lucide-react'
+import type { Gathering, Overview } from '@/api/generated/model'
+import { Section } from '@/components/Section'
+import { TallyBar } from '@/components/TallyBar'
+import { Alert } from '@/components/ui/alert'
+import { Button } from '@/components/ui/button'
+import { useTranslate, type Translate } from '@/l10n/translate'
+import { bedTests, statuses } from './rows'
+import { RemindPending } from './RemindPending'
+
+function bedSentence(translate: Translate, { rows, totals }: Overview): string {
+  const needing = rows.filter(bedTests.need).length
+  const offering = rows.filter(bedTests.offer).length
+  const need = needing > 0 ? translate('overview-beds-people-need', { people: needing, beds: totals.bedsNeeded }) : translate('overview-beds-nobody')
+  const offer = offering > 0 ? `, ${translate('overview-beds-people-offer', { people: offering, beds: totals.bedsOffered })}` : ''
+  return `${need}${offer}.`
+}
+
+type OverviewSummaryProps = {
+  gathering: Gathering
+  overview: Overview
+  notice: string
+  onReminded: (message: string) => Promise<void>
+  onMissingBeds: () => void
+}
+
+/** The summary of the overview: how many answered, the tally bar, the count per status, the remind action, failed mails and one sentence each about beds and cars. */
+export function OverviewSummary({ gathering, overview, notice, onReminded, onMissingBeds }: OverviewSummaryProps) {
+  const translate = useTranslate()
+  const { rows, totals } = overview
+  const answered = totals.accepted + totals.tentative + totals.declined
+  const remindable = rows.filter((row) => row.status === 'pending' && row.linkActive).length
+  const remindOpen = !gathering.cancelled && !gathering.begun && !gathering.deadlinePassed
+  const failedMails = rows.filter((row) => row.mail === 'failed').length
+  const balance = totals.bedsOffered - totals.bedsNeeded
+
+  return (
+    <Section aria-label={translate('overview-title')} className="grid gap-4 @columns/page:grid-cols-[1.4fr_1fr] @columns/page:gap-8">
+      <div className="flex flex-col gap-3">
+        <h2>{translate('overview-answered', { answered, total: rows.length })}</h2>
+        <TallyBar accepted={totals.accepted} tentative={totals.tentative} declined={totals.declined} total={rows.length} />
+        <p className="flex flex-wrap gap-x-5 gap-y-1">
+          {statuses.map((status) => (
+            <span key={status}>
+              <b className="font-heading text-xl font-[650] tabular-nums">{totals[status]}</b> {translate(`overview-total-${status}`)}
+            </span>
+          ))}
+        </p>
+        {((remindOpen && remindable > 0) || failedMails > 0) && (
+          <div className="flex flex-wrap items-center gap-3">
+            {remindOpen && remindable > 0 && <RemindPending gathering={gathering} count={remindable} onReminded={onReminded} />}
+            {failedMails > 0 && (
+              <span className="inline-flex items-center gap-2">
+                <TriangleAlert aria-hidden="true" className="size-5 shrink-0 text-warning" />
+                {translate('overview-mails-failed', { count: failedMails })}
+              </span>
+            )}
+          </div>
+        )}
+        <div role="status" className="empty:hidden">
+          {notice && <Alert variant="success">{notice}</Alert>}
+        </div>
+      </div>
+      <div className="flex flex-col justify-center gap-1 border-t border-border pt-4 @columns/page:border-t-0 @columns/page:border-l @columns/page:pt-0 @columns/page:pl-8">
+        <p>
+          <strong>{translate('overview-beds-label')}</strong> {bedSentence(translate, overview)}
+          {balance !== 0 && ' '}
+          {balance < 0 && (
+            <Button variant="link" className="h-auto p-0 text-base font-normal whitespace-normal" onClick={onMissingBeds}>
+              {translate('overview-beds-missing', { count: -balance })}
+            </Button>
+          )}
+          {balance > 0 && totals.bedsNeeded > 0 && translate('overview-beds-spare', { count: balance })}
+        </p>
+        <p>
+          <strong>{translate('overview-cars-label')}</strong> {translate('overview-cars-sentence', { cars: totals.cars, seats: totals.freeSeats })}
+        </p>
+      </div>
+    </Section>
+  )
+}

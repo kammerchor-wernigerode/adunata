@@ -151,20 +151,6 @@ overview-total-accepted = Zusagen
 overview-total-tentative = Vorläufig
 overview-total-declined = Absagen
 overview-total-pending = Offen
-overview-beds-needed = Betten gesucht
-overview-beds-offered = Betten angeboten
-overview-cars = Autos
-overview-free-seats-total = Freie Plätze
-overview-bed-even = so viele wie gesucht
-overview-bed-surplus = { $count ->
-        [one] ein Bett mehr als gesucht
-       *[other] { $count } Betten mehr als gesucht
-    }
-overview-bed-shortage = { $count ->
-        [one] ein Bett weniger als gesucht
-       *[other] { $count } Betten weniger als gesucht
-    }
-overview-filter = Nach Status filtern
 overview-filter-all = Alle { $count }
 overview-filter-accepted = Zusagen
 overview-filter-tentative = Vorläufig
@@ -186,13 +172,6 @@ reminders-sent = { $count ->
         [one] Eine Erinnerung gesendet.
        *[other] { $count } Erinnerungen gesendet.
     }
-overview-column-name = Name
-overview-column-status = Status
-overview-column-period = Zeitraum
-overview-column-beds = Betten
-overview-column-car = Auto
-overview-column-comment = Kommentar
-overview-column-actions = Aktionen
 overview-beds-need = { $count ->
         [one] braucht ein Bett
        *[other] braucht { $count } Betten
@@ -201,16 +180,18 @@ overview-beds-offer = { $count ->
         [one] bietet ein Bett
        *[other] bietet { $count } Betten
     }
-overview-car-none = kein Auto
+overview-car-none = ohne Auto
 overview-free-seats = { $count ->
-        [one] ein freier Platz
-       *[other] { $count } freie Plätze
+        [0] Auto, kein Platz frei
+        [one] Auto, ein Platz frei
+       *[other] Auto, { $count } Plätze frei
     }
 overview-whole-gathering = ganzes Treffen
 overview-period = { $arrival } bis { $departure }
 overview-period-start = Beginn
 overview-period-end = Ende
 overview-outside-span = außerhalb der Tage
+overview-comment = „{ $comment }“
 overview-csv-last-name = Nachname
 overview-csv-first-name = Vorname
 overview-csv-status = Status
@@ -222,6 +203,73 @@ overview-csv-free-seats = Freie Plätze
 overview-csv-comment = Kommentar
 overview-download = CSV herunterladen
 overview-download-notice = Die Datei enthält personenbezogene Daten. Adunata löscht sie nicht, also lösche sie, sobald du sie nicht mehr brauchst.
+gathering-ended = Das Treffen ist vorbei.
+overview-answered = { $answered } von { $total } haben geantwortet
+overview-mails-failed = { $count ->
+        [one] 1 Mail gescheitert
+       *[other] { $count } Mails gescheitert
+    }
+overview-beds-label = Betten:
+overview-cars-label = Autos:
+overview-beds-nobody = Niemand braucht ein Bett
+overview-beds-people-need = { $people ->
+        [one] Eine Person braucht
+       *[other] { $people } Personen brauchen
+    } { $beds ->
+        [one] ein Bett
+       *[other] { $beds } Betten
+    }
+overview-beds-people-offer = { $people ->
+        [one] eine Person bietet
+       *[other] { $people } Personen bieten
+    } { $beds }
+overview-beds-missing = { $count ->
+        [one] Ein Bett fehlt.
+       *[other] { $count } Betten fehlen.
+    }
+overview-beds-spare = { $count ->
+        [one] Ein Bett ist übrig.
+       *[other] { $count } Betten sind übrig.
+    }
+overview-cars-sentence = { $cars ->
+        [0] Niemand kommt mit dem Auto.
+        [one] Ein Auto mit { $seats ->
+            [one] einem freien Platz.
+           *[other] { $seats } freien Plätzen.
+        }
+       *[other] { $cars } Autos mit { $seats ->
+            [one] einem freien Platz.
+           *[other] { $seats } freien Plätzen.
+        }
+    }
+overview-search = Name suchen
+overview-filter-status = Status
+overview-filter-beds = Betten
+overview-filter-cars = Auto
+overview-filter-need = Braucht Betten
+overview-filter-offer = Bietet Betten
+overview-filter-car = Mit Auto
+overview-filter-no-car = Ohne Auto
+overview-filter-more = Weitere Filter
+overview-filter-active = ({ $count } aktiv)
+overview-sort = Sortieren nach
+overview-sort-name = Name
+overview-sort-arrival = Anreise
+overview-group = Nach Status gruppieren
+overview-group-heading = { $status } ({ $count })
+overview-count = { $total ->
+        [one] 1 Einladung
+       *[other] { $total } Einladungen
+    }
+overview-count-filtered = { $shown } von { $total } Einladungen: { $filters }
+overview-count-search = Suche „{ $term }“
+overview-empty-search = Niemand passt auf die Suche „{ $term }“.
+overview-empty-filters = Niemand passt auf die Filter.
+overview-empty-both = Niemand passt auf die Suche „{ $term }“ und die Filter.
+overview-reset = Suche und Filter zurücksetzen
+overview-resend-name = Mail neu senden an { $name }
+overview-nobody-title = Noch niemand eingeladen
+overview-nobody-text = Lade Mitglieder ein. Jedes bekommt eine Mail mit seinem persönlichen Link.
 
 response-question = Kommst du, { $firstName }?
 response-question-for = Kommt { $name }?

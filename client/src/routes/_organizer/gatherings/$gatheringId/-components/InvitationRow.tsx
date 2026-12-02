@@ -1,0 +1,49 @@
+import { Link } from '@tanstack/react-router'
+import type { Gathering, OverviewRow } from '@/api/generated/model'
+import { StatusBadge } from '@/components/StatusBadge'
+import { dayCount, formatPeriod } from '@/l10n/dates'
+import { useLocale, useTranslate, type Translate } from '@/l10n/translate'
+import { carSummary } from '@/lib/car'
+import { MailNotice } from './MailNotice'
+import { Period } from './Period'
+
+/** The columns of a row in a wide list. The list stacks its rows below the width of its columns. */
+export const rowColumns = '@columns/list:grid @columns/list:grid-cols-[minmax(9rem,13rem)_minmax(8rem,11rem)_minmax(8rem,12rem)_minmax(10rem,1fr)] @columns/list:gap-x-3'
+
+function beds(translate: Translate, row: OverviewRow): string {
+  if (row.beds === 'need') return translate('overview-beds-need', { count: row.bedCount ?? 0 })
+  if (row.beds === 'offer') return translate('overview-beds-offer', { count: row.bedCount ?? 0 })
+  return ''
+}
+
+/** One invitation of the overview: name and status on the first line of a stacked row, the presence bar of a member who comes, the details and comment, and the notice about a failed mail or a revoked link. */
+export function InvitationRow({ gathering, row }: { gathering: Gathering; row: OverviewRow }) {
+  const translate = useTranslate()
+  const { locale } = useLocale()
+  const comes = row.status === 'accepted' || row.status === 'tentative'
+  const period = formatPeriod(row, dayCount(gathering.firstDay, gathering.lastDay), locale, translate)
+  const details = comes
+    ? [period === translate('overview-whole-gathering') ? '' : period, beds(translate, row), carSummary(translate, row)].filter(Boolean).join(', ')
+    : ''
+  return (
+    <li className={`flex flex-wrap items-start justify-between gap-x-3 gap-y-1 px-4 py-2.5 ${rowColumns} @columns/list:items-center`}>
+      <Link
+        to="/gatherings/$gatheringId/invitations/$invitationId"
+        params={{ gatheringId: String(gathering.id), invitationId: String(row.invitationId) }}
+        className="min-w-0 font-medium break-words"
+      >
+        {row.firstName} {row.lastName}
+      </Link>
+      <span className="min-w-0">
+        <StatusBadge status={row.status} />
+      </span>
+      <span className="min-w-0 basis-full @max-columns/list:empty:hidden">{comes && <Period gathering={gathering} row={row} label={period} />}</span>
+      <span className="flex min-w-0 basis-full flex-col gap-1 text-sm text-muted-foreground @max-columns/list:empty:hidden">
+        {details && <span>{details}</span>}
+        {comes && row.outsideSpan && <span className="font-semibold text-foreground">{translate('overview-outside-span')}</span>}
+        {row.comment && <span className="break-words">{translate('overview-comment', { comment: row.comment })}</span>}
+        <MailNotice row={row} gathering={gathering} />
+      </span>
+    </li>
+  )
+}

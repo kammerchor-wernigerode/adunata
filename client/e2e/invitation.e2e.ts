@@ -243,9 +243,9 @@ test('organizer invites and a member answers through the personal link', async (
   }
 
   await page.reload()
-  await expect(page.getByRole('cell', { name: /Ada Lovelace/ })).toBeVisible()
+  await expect(page.getByRole('link', { name: 'Ada Lovelace' })).toBeVisible()
   await expect(page.getByText('offers 2 beds')).toBeVisible()
-  await expect(page.getByText('3 free seats')).toBeVisible()
+  await expect(page.getByText(/car, 3 free seats/)).toBeVisible()
   expect(await alertColourLeaks(page), 'alert colours on the overview').toEqual([])
   for (const colorScheme of ['light', 'dark'] as const) {
     await page.emulateMedia({ colorScheme })
@@ -277,17 +277,19 @@ test('organizer invites and a member answers through the personal link', async (
   await tour.close()
   await page.reload()
   await expect(page.getByRole('img', { name: 'whole gathering' })).toBeVisible()
-  const tableFits = () => page.locator('[data-slot="table-container"]').evaluate((table) => table.scrollWidth <= table.clientWidth)
-  expect(await tableFits(), 'overview of 14 days in the listing width').toBe(true)
-  for (const width of [720, 390]) {
+  const pageFits = () => page.evaluate(() => document.documentElement.scrollWidth <= document.documentElement.clientWidth)
+  for (const width of [1280, 720, 390]) {
     await page.setViewportSize({ width, height: 800 })
-    expect(await tableFits(), `overview of 14 days at ${width} px`).toBe(true)
+    expect(await pageFits(), `overview of 14 days at ${width} px`).toBe(true)
   }
   await page.evaluate(() => {
     document.documentElement.style.fontSize = '200%'
   })
-  await page.setViewportSize({ width: 391, height: 800 })
-  expect(await tableFits(), 'overview of 14 days at 390 px with 200 %').toBe(true)
+  await page.evaluate(() => document.fonts.ready)
+  for (const width of [1280, 390]) {
+    await page.setViewportSize({ width, height: 800 })
+    expect(await pageFits(), `overview of 14 days at ${width} px with 200 %`).toBe(true)
+  }
   await page.evaluate(() => {
     document.documentElement.style.fontSize = ''
   })

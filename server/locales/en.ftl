@@ -154,20 +154,6 @@ overview-total-accepted = Accepted
 overview-total-tentative = Tentative
 overview-total-declined = Declined
 overview-total-pending = Pending
-overview-beds-needed = Beds needed
-overview-beds-offered = Beds offered
-overview-cars = Cars
-overview-free-seats-total = Free seats
-overview-bed-even = as many as needed
-overview-bed-surplus = { $count ->
-        [one] one bed more than needed
-       *[other] { $count } beds more than needed
-    }
-overview-bed-shortage = { $count ->
-        [one] one bed fewer than needed
-       *[other] { $count } beds fewer than needed
-    }
-overview-filter = Filter by status
 overview-filter-all = All { $count }
 overview-filter-accepted = Accepted
 overview-filter-tentative = Tentative
@@ -189,13 +175,6 @@ reminders-sent = { $count ->
         [one] One reminder sent.
        *[other] { $count } reminders sent.
     }
-overview-column-name = Name
-overview-column-status = Status
-overview-column-period = Period
-overview-column-beds = Beds
-overview-column-car = Car
-overview-column-comment = Comment
-overview-column-actions = Actions
 overview-beds-need = { $count ->
         [one] needs one bed
        *[other] needs { $count } beds
@@ -206,14 +185,16 @@ overview-beds-offer = { $count ->
     }
 overview-car-none = no car
 overview-free-seats = { $count ->
-        [one] one free seat
-       *[other] { $count } free seats
+        [0] car, no free seat
+        [one] car, one free seat
+       *[other] car, { $count } free seats
     }
 overview-whole-gathering = whole gathering
 overview-period = { $arrival } to { $departure }
 overview-period-start = start
 overview-period-end = end
 overview-outside-span = outside the days
+overview-comment = “{ $comment }”
 overview-csv-last-name = Last name
 overview-csv-first-name = First name
 overview-csv-status = Status
@@ -225,6 +206,73 @@ overview-csv-free-seats = Free seats
 overview-csv-comment = Comment
 overview-download = Download CSV
 overview-download-notice = The file holds personal data. Adunata does not delete it, so delete it once you no longer need it.
+gathering-ended = This gathering is over.
+overview-answered = { $answered } of { $total } have answered
+overview-mails-failed = { $count ->
+        [one] 1 mail failed
+       *[other] { $count } mails failed
+    }
+overview-beds-label = Beds:
+overview-cars-label = Cars:
+overview-beds-nobody = Nobody needs a bed
+overview-beds-people-need = { $people ->
+        [one] One person needs
+       *[other] { $people } people need
+    } { $beds ->
+        [one] one bed
+       *[other] { $beds } beds
+    }
+overview-beds-people-offer = { $people ->
+        [one] one person offers
+       *[other] { $people } people offer
+    } { $beds }
+overview-beds-missing = { $count ->
+        [one] One bed is missing.
+       *[other] { $count } beds are missing.
+    }
+overview-beds-spare = { $count ->
+        [one] One bed to spare.
+       *[other] { $count } beds to spare.
+    }
+overview-cars-sentence = { $cars ->
+        [0] Nobody comes by car.
+        [one] One car with { $seats ->
+            [one] one free seat.
+           *[other] { $seats } free seats.
+        }
+       *[other] { $cars } cars with { $seats ->
+            [one] one free seat.
+           *[other] { $seats } free seats.
+        }
+    }
+overview-search = Search name
+overview-filter-status = Status
+overview-filter-beds = Beds
+overview-filter-cars = Car
+overview-filter-need = Needs beds
+overview-filter-offer = Offers beds
+overview-filter-car = With car
+overview-filter-no-car = Without car
+overview-filter-more = More filters
+overview-filter-active = ({ $count } active)
+overview-sort = Sort by
+overview-sort-name = Name
+overview-sort-arrival = Arrival
+overview-group = Group by status
+overview-group-heading = { $status } ({ $count })
+overview-count = { $total ->
+        [one] 1 invitation
+       *[other] { $total } invitations
+    }
+overview-count-filtered = { $shown } of { $total } invitations: { $filters }
+overview-count-search = search “{ $term }”
+overview-empty-search = Nobody matches the search “{ $term }”.
+overview-empty-filters = Nobody matches the filters.
+overview-empty-both = Nobody matches the search “{ $term }” and the filters.
+overview-reset = Reset search and filters
+overview-resend-name = Resend mail to { $name }
+overview-nobody-title = Nobody invited yet
+overview-nobody-text = Invite members. Each receives a mail with a personal link.
 
 response-question = Are you coming, { $firstName }?
 response-question-for = Is { $name } coming?

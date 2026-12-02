@@ -105,4 +105,34 @@ describe('invitation actions', () => {
     await userEvent.click(screen.getAllByRole('button', { name: 'Cancel gathering' })[0]!)
     await waitFor(() => expect(cancelled).toBe(true))
   })
+
+  it('shows a gathering without invitations as nobody invited yet, without summary', async () => {
+    const { container } = organizerPage([])
+    expect(await screen.findByRole('heading', { level: 2, name: 'Nobody invited yet' })).toBeTruthy()
+    expect(screen.getByText('Invite members. Each receives a mail with a personal link.')).toBeTruthy()
+    expect(await screen.findByRole('button', { name: 'Invite all 3 active members not invited yet' })).toBeTruthy()
+    expect(screen.getByRole('button', { name: 'Choose members to invite' })).toBeTruthy()
+    expect(screen.queryByRole('region', { name: 'Responses' })).toBeNull()
+    expect(screen.queryByRole('searchbox')).toBeNull()
+    expect(await violations(container)).toEqual([])
+  })
+
+  it('shows an error alert next to the action when inviting fails', async () => {
+    server.use(http.post('*/api/gatherings/5/invitations', () => new HttpResponse(null, { status: 500 })))
+    organizerPage()
+    await userEvent.click(await screen.findByRole('button', { name: 'Invite all 2 active members not invited yet' }))
+    const alert = screen.getAllByRole('alert').find((element) => element.closest('section'))!
+    await waitFor(() => expect(alert.textContent).toBe('Something went wrong. Try again.'))
+    expect(alert.querySelector('[data-slot="alert"]')!.getAttribute('data-variant')).toBe('error')
+  })
+
+  it('keeps the confirmation and shows an error alert when cancelling fails', async () => {
+    server.use(http.post('*/api/gatherings/5/cancellation', () => new HttpResponse(null, { status: 500 })))
+    organizerPage()
+    await userEvent.click(await screen.findByRole('button', { name: 'Cancel gathering' }))
+    await userEvent.click(screen.getAllByRole('button', { name: 'Cancel gathering' })[0]!)
+    await waitFor(() => expect(screen.getByText('Something went wrong. Try again.')).toBeTruthy())
+    expect(screen.getByText('Something went wrong. Try again.').closest('[data-slot="alert"]')!.getAttribute('data-variant')).toBe('error')
+    expect(screen.getByText('Cancel Rehearsal weekend and inform every invited member by mail?')).toBeTruthy()
+  })
 })

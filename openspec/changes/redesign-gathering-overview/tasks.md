@@ -10,25 +10,25 @@ Before the first task, read the section "Redesign" of the local instructions, th
 
 ## 2. Head and summary
 
-- [ ] 2.1 Rebuild the head of the route as "Head of the overview": italic place with month and year, `PageTitle` with the edit action, `DayStrip` with `cancelled`, deadline line, description, the lines "Abgesagt" and "Das Treffen ist vorbei." Verify with tests for open, cancelled and ended gatherings and the order of the elements.
-- [ ] 2.2 Replace the `dl` grid of `Overview.tsx` by the summary of "Totals of the overview" with heading, tally bar, counts, remind button, failed mails and the sentences about beds and cars, in German and English. Verify with tests for each scenario, including the same numbers for beds in summary, chip and rows.
-- [ ] 2.3 Show the outcome of the remind action as a success `Alert` and its failure as an error `Alert`. Verify with the remind tests.
-- [ ] 2.4 Build the state "Gathering without invitations" with `InviteMembers`. Verify with a test.
+- [x] 2.1 Rebuild the head of the route as "Head of the overview": italic place with month and year, `PageTitle` with the edit action, `DayStrip` with `cancelled`, deadline line, description, the lines "Abgesagt" and "Das Treffen ist vorbei." Verify with tests for open, cancelled and ended gatherings and the order of the elements.
+- [x] 2.2 Replace the `dl` grid of `Overview.tsx` by the summary of "Totals of the overview" with heading, tally bar, counts, remind button, failed mails and the sentences about beds and cars, in German and English. Verify with tests for each scenario, including the same numbers for beds in summary, chip and rows.
+- [x] 2.3 Show the outcome of the remind action as a success `Alert` and its failure as an error `Alert`. Verify with the remind tests.
+- [x] 2.4 Build the state "Gathering without invitations" with `InviteMembers`. Verify with a test.
 - [ ] 2.5 Start the services of the worktree and the app if it has its own, and look at the head and the summary for 1, 3, 7 and 14 days, light and dark.
 
 ## 3. Search, filters, view and list
 
-- [ ] 3.1 Add the search, the status chips, the bed and car chips with `ToggleGroup` and the disclosure "Weitere Filter" as "Search and filters of the overview" describes. Verify with tests for search, two groups, the active count and "Ein Bett fehlt.".
-- [ ] 3.2 Add sorting with `NativeSelect` and grouping with `Checkbox`, the `h2` group headings and the count in a live region. Verify with tests for both sort orders, groups and the count wording.
-- [ ] 3.3 Replace `OverviewTable.tsx` by the list of rows of "Rows of the overview", with day labels above each group, presence bar, details and comment, and adapt `Period.tsx`. Verify with tests for a stacked row and for the details texts.
-- [ ] 3.4 Move `MailNotice.tsx` to a warning `Alert` in the row with the resend button below it when space runs out, named "Mail neu senden an" and the name. Verify with tests for failed mail, revoked link, accepted and refused resend and a closed gathering.
-- [ ] 3.5 Add the empty list after filter or search with its reset button. Verify with a test that the reset clears search and every filter.
-- [ ] 3.6 Turn the failures of invite and cancel into error `Alert`s. Verify with tests.
-- [ ] 3.7 Remove the catalogue keys that no code uses any more from `server/locales/de.ftl` and `server/locales/en.ftl`. Verify that the catalogue tests pass.
+- [x] 3.1 Add the search, the status chips, the bed and car chips with `ToggleGroup` and the disclosure "Weitere Filter" as "Search and filters of the overview" describes. Verify with tests for search, two groups, the active count and "Ein Bett fehlt.".
+- [x] 3.2 Add sorting with `NativeSelect` and grouping with `Checkbox`, the `h2` group headings and the count in a live region. Verify with tests for both sort orders, groups and the count wording.
+- [x] 3.3 Replace `OverviewTable.tsx` by the list of rows of "Rows of the overview", with day labels above each group, presence bar, details and comment, and adapt `Period.tsx`. Verify with tests for a stacked row and for the details texts.
+- [x] 3.4 Move `MailNotice.tsx` to a warning `Alert` in the row with the resend button below it when space runs out, named "Mail neu senden an" and the name. Verify with tests for failed mail, revoked link, accepted and refused resend and a closed gathering.
+- [x] 3.5 Add the empty list after filter or search with its reset button. Verify with a test that the reset clears search and every filter.
+- [x] 3.6 Turn the failures of invite and cancel into error `Alert`s. Verify with tests.
+- [x] 3.7 Remove the catalogue keys that no code uses any more from `server/locales/de.ftl` and `server/locales/en.ftl`. Verify that the catalogue tests pass.
 
 ## 4. Evidence and checks
 
-- [ ] 4.1 Verify in an end-to-end test that the overview scrolls only vertically at 390 px and at 1280 px with 200 % text. Verify with `pnpm run e2e`.
+- [x] 4.1 Verify in an end-to-end test that the overview scrolls only vertically at 390 px and at 1280 px with 200 % text. Verify with `pnpm run e2e`.
 - [ ] 4.2 View `#filter,need`, `#leer` and `#suche` equivalents in the app, every state for 1, 3, 7 and 14 days, light and dark, with invented test data. Record the screenshots in the pull request, or name these checks as open if the worktree has no services of its own. Name screen readers, Windows in contrast mode and the largest text on a phone as open in the pull request.
 - [ ] 4.3 Run `factory/checks.sh`. Verify that it passes.
 
