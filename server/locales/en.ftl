@@ -136,6 +136,7 @@ day-strip-length = { $count ->
        *[other] { $count } days
     }
 day-of-month = { $day }
+search-shortcut = Ctrl K
 invitation-invalid-title = This link is not valid
 invitation-invalid = You did nothing wrong. The link may have been replaced by a newer one. Look for the newest mail about this gathering. If you find none, ask the people who plan the gathering for a new link.
 invitation-cancelled-tab = Cancelled: { $title }

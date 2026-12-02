@@ -4,9 +4,9 @@ Before the first task, read the section "Redesign" of the local instructions, th
 
 ## 1. Shared components
 
-- [ ] 1.1 Build the tally bar in `client/src/components/` with the shapes, the 2 px gap, `aria-hidden` and the forced-colours rules of "Tally bar". Verify with an integration test of segment widths, shapes and `aria-hidden`.
-- [ ] 1.2 Build the search field in `client/src/components/` from the shadcn `Input`, with magnifier, accessible name, shortcut hint per platform and the shortcut that focuses it. Verify with integration tests for Ctrl K, ⌘ K and the hint text.
-- [ ] 1.3 Measure the contrast of each tally segment in light and dark in `client/e2e/contrast.e2e.ts`. Verify with `pnpm run e2e`.
+- [x] 1.1 Build the tally bar in `client/src/components/` with the shapes, the 2 px gap, `aria-hidden` and the forced-colours rules of "Tally bar". Verify with an integration test of segment widths, shapes and `aria-hidden`.
+- [x] 1.2 Build the search field in `client/src/components/` from the shadcn `Input`, with magnifier, accessible name, shortcut hint per platform and the shortcut that focuses it. Verify with integration tests for Ctrl K, ⌘ K and the hint text.
+- [x] 1.3 Measure the contrast of each tally segment in light and dark in `client/e2e/contrast.e2e.ts`. Verify with `pnpm run e2e`.
 
 ## 2. Head and summary
 
