@@ -2,6 +2,7 @@
 reviews:
   sequence_diagrams: false
   auto_review:
+    auto_incremental_review: false
     ignore_title_keywords:
       - "Archive completed OpenSpec changes"
   path_filters:

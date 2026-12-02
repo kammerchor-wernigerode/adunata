@@ -11,7 +11,7 @@ Usage:
   job create <issue>             new job for an open `factory` issue; prints the job id
   job advance <job> <stage>      move a job to <stage>, or refuse
   job publish <job>              review (all PASS) → sync with the base branch, push once, open or ready
-                                 the PR, then wait for CI and CodeRabbit and write review-remote.md
+                                 the PR, then wait for CI and the reviews and write review-remote.md
   job merge <job>                APPROVE → merge the PR that publish verified, or needs-human on a conflict
   job feedback <job>             needs-human, publish, remote, approve or merging → build, with your
                                  feedback (stdin) as feedback-<k>.md; a job in another stage escalates first.
@@ -210,7 +210,12 @@ def round_dir(job, n=None):
 
 
 def reviewers(job):
-    return list(job["agents"]["reviewers"])
+    """The routed reviewers, or only `code` to judge the threads in a round right after a remote CHANGES."""
+    return ["code"] if follows_remote_changes(job) else list(job["agents"]["reviewers"])
+
+
+def follows_remote_changes(job):
+    return job["round"] > 1 and first_line(round_dir(job, job["round"] - 1) / "review-remote.md") == "VERDICT: CHANGES"
 
 
 # ---- Issue → issue.md ------------------------------------------------------
@@ -508,7 +513,8 @@ def wait_until_quiet(job):
         res = run(["gh", "pr", "checks", str(job["pr"]), "--json", "name,bucket"], check=False)
         checks = json.loads(res.stdout) if res.stdout.strip().startswith("[") else []
         failed_call = res.returncode not in {0, 8} and "no checks reported" not in res.stderr
-        if not failed_call and not any(c["name"] in ci["wait_for"] and c["bucket"] == "pending" for c in checks):
+        waited = set(ci["wait_for"]) | set(ci["wait_if_reported"])
+        if not failed_call and not any(c["name"] in waited and c["bucket"] == "pending" for c in checks):
             return "quiet"
         if time.monotonic() > deadline:
             return "timeout"
@@ -660,8 +666,6 @@ def advance(job, stage, push_unpushed=True, why=None):
                     f"review-remote.md starts with {verdict!r}, not VERDICT: CHANGES")
             require(job["round"] < job["round_limit"],
                     f"round {job['round']} of {job['round_limit']}: go to needs-human")
-            if gh_json("pr", "view", str(job["pr"]), "--json", "isDraft")["isDraft"] is False:
-                gh("pr", "ready", "--undo", str(job["pr"]))
             next_round(job)
         else:
             require(verdict != "VERDICT: PASS", "the remote review passed")
@@ -679,8 +683,6 @@ def advance(job, stage, push_unpushed=True, why=None):
                 "use `job feedback` to send a job back to the builder")
         require_slot(job["id"])
         job["round_limit"] = job["round"] + CONFIG["max_rounds"]
-        if job["pr"] and gh_json("pr", "view", str(job["pr"]), "--json", "isDraft")["isDraft"] is False:
-            gh("pr", "ready", "--undo", str(job["pr"]))
         next_round(job)
         label("issue", job["issue"], remove=LABELS["needs_human"])
 
@@ -928,7 +930,7 @@ def publish_branch(job):
             outcome = wait_until_quiet(job)
             require(outcome != "moved", f"{job_id} moved on while waiting for pending checks")
             if outcome == "timeout":
-                give_up(job_id, "publish", f"CI or CodeRabbit were still running after "
+                give_up(job_id, "publish", f"CI or the reviews were still running after "
                         f"{CONFIG['ci']['timeout_minutes']} minutes, so nothing was pushed. "
                         f"Check PR #{job['pr']}.", push_unpushed=False, rnd=rnd)
                 return False
@@ -968,9 +970,9 @@ def publish_branch(job):
 
 
 def await_remote(job):
-    """Wait for CI and CodeRabbit and write round-N/review-remote.md.
+    """Wait for CI and the reviews and write round-N/review-remote.md.
 
-    PASS → approve. CHANGES → build with the PR back in draft, or needs-human on the last round.
+    PASS → approve. CHANGES → build with the PR still ready, or needs-human on the last round.
     """
     job_id, rnd = job["id"], job["round"]
     (round_dir(job) / "review-remote.md").unlink(missing_ok=True)
@@ -984,7 +986,7 @@ def await_remote(job):
         print(f"{job_id}: merged PR #{job['pr']}")
         return
     if checks is None:
-        return give_up(job_id, "remote", f"CI or CodeRabbit didn't finish within "
+        return give_up(job_id, "remote", f"CI or the reviews didn't finish within "
                        f"{CONFIG['ci']['timeout_minutes']} minutes. Check PR #{job['pr']}.", rnd=rnd)
     head = gh_json("pr", "view", str(job["pr"]), "--json", "headRefOid")["headRefOid"]
     if job.get("published_head") and head != job["published_head"]:
@@ -999,7 +1001,7 @@ def await_remote(job):
         return
     write_remote_md(job, "CHANGES", head, checks, failed, threads, remarks)
     if rnd >= job["round_limit"]:
-        return give_up(job_id, "remote", f"CI or CodeRabbit still object in round {rnd}, the last allowed round. "
+        return give_up(job_id, "remote", f"CI or the reviews still object in round {rnd}, the last allowed round. "
                        f"See round-{rnd}/review-remote.md.", rnd=rnd)
     save(advance(sync(job), "build"))
     print(f"{job_id}: remote CHANGES ({len(failed)} checks, {len(threads)} threads, {len(remarks)} remarks), "
@@ -1007,7 +1009,7 @@ def await_remote(job):
 
 
 def cmd_publish(job):
-    """Publish a reviewed job, then wait for CI and CodeRabbit.
+    """Publish a reviewed job, then wait for CI and the reviews.
 
     From review with every review PASS: sync with the base branch, push once, open the
     PR or mark it ready and write round-N/review-remote.md. Run it again to resume.
@@ -1105,7 +1107,8 @@ def await_checks(job):
         res = run(["gh", "pr", "checks", str(job["pr"]), "--json", "name,bucket,link"], check=False)
         checks = json.loads(res.stdout) if res.stdout.strip().startswith("[") else []
         done = {c["name"] for c in checks if c["bucket"] != "pending" and c.get("link") not in stale}
-        if all(w in done for w in ci["wait_for"]):
+        optional_pending = any(c["name"] in ci["wait_if_reported"] and c["bucket"] == "pending" for c in checks)
+        if all(w in done for w in ci["wait_for"]) and not optional_pending:
             return checks
         if time.monotonic() > deadline:
             return None
@@ -1268,8 +1271,8 @@ def self_check():
     assert not has_evidence("VERDICT: PASS\n\n## Evidence\n- <file read or command run>: <what it showed>\n")
     checks = [{"name": "Verdict", "bucket": "fail"}, {"name": "Verdict (draft)", "bucket": "fail"},
               {"name": "End-to-end tests", "bucket": "cancel"}, {"name": "Changes", "bucket": "pass"}]
-    assert [c["name"] for c in uncounted_failures(checks, ["Verdict", "CodeRabbit"])] == ["Verdict (draft)", "End-to-end tests"]
-    assert not uncounted_failures(checks[:1] + checks[3:], ["Verdict", "CodeRabbit"])
+    assert [c["name"] for c in uncounted_failures(checks, ["Verdict", "Review"])] == ["Verdict (draft)", "End-to-end tests"]
+    assert not uncounted_failures(checks[:1] + checks[3:], ["Verdict", "Review"])
     print("self-check passed")
 
 
