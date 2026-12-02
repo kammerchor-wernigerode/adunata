@@ -19,8 +19,8 @@ import { authorization, invitationQueryKey, useInvitationPage, usePersonalLinkSe
 
 export const Route = createFileRoute('/invitation/')({ staticData: { width: 'reading' }, component: ResponsePage })
 
-/** What the section of the response shows: the form, or the response the member has just saved. Without a choice the page shows the stored response or, without one, the form. */
-type View = { kind: 'form' } | { kind: 'saved'; values: ResponseValues }
+/** What the section of the response shows for the link with `secret`: the form, or the response the member has just saved through it. Without a choice for the current link the page shows the stored response or, without one, the form. */
+type View = { secret: string } & ({ kind: 'form' } | { kind: 'saved'; values: ResponseValues })
 
 /** The page a member reaches through the personal link of an invitation. */
 function ResponsePage() {
@@ -29,7 +29,8 @@ function ResponsePage() {
   const queryClient = useQueryClient()
   const secret = usePersonalLinkSecret()
   const page = useInvitationPage(secret)
-  const [view, setView] = useState<View | null>(null)
+  const [chosen, setView] = useState<View | null>(null)
+  const view = chosen?.secret === secret ? chosen : null
 
   if (secret === '' || page.data?.status === 404) {
     return (
@@ -57,14 +58,15 @@ function ResponsePage() {
     return { status: 'failed' }
   }
 
-  const saved = (values: ResponseValues) => setView({ kind: 'saved', values })
+  const saved = (values: ResponseValues) => setView({ secret, kind: 'saved', values })
+  const change = () => setView({ secret, kind: 'form' })
 
   function open() {
     if (view?.kind === 'saved') {
-      return <ResponseSummary values={view.values} firstDay={firstDay} lastDay={lastDay} saved changeable={changeable} onChange={() => setView({ kind: 'form' })} />
+      return <ResponseSummary values={view.values} firstDay={firstDay} lastDay={lastDay} saved changeable={changeable} onChange={change} />
     }
     if (response && view === null) {
-      return <ResponseSummary values={response} firstDay={firstDay} lastDay={lastDay} saved={false} changeable={changeable} onChange={() => setView({ kind: 'form' })} />
+      return <ResponseSummary values={response} firstDay={firstDay} lastDay={lastDay} saved={false} changeable={changeable} onChange={change} />
     }
     return (
       <Section>
@@ -86,7 +88,7 @@ function ResponsePage() {
   }
 
   function deadlinePassed() {
-    if (view?.kind === 'saved') return <ResponseSummary values={view.values} firstDay={firstDay} lastDay={lastDay} saved />
+    if (view?.kind === 'saved' && view.values.status === 'declined') return <ResponseSummary values={view.values} firstDay={firstDay} lastDay={lastDay} saved />
     const closedDay = translate('response-deadline-passed', { day: lastDayToAnswer ?? '' })
     if (response?.status === 'declined') {
       return (

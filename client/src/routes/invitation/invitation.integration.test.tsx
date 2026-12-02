@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { screen, waitFor, within } from '@testing-library/react'
+import { act, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { http, HttpResponse } from 'msw'
 import { afterEach, describe, expect, it, vi } from 'vitest'
@@ -583,6 +583,27 @@ describe('review of the period', () => {
     await userEvent.click(screen.getByRole('button', { name: 'Save response' }))
     expect(screen.getByText('State a time.')).toBeTruthy()
     expect(document.activeElement).toBe(arrive)
+  })
+})
+
+describe('switching links in one tab', () => {
+  it('drops the saved response of the previous link', async () => {
+    const other = 'e'.repeat(64)
+    openLink((request) =>
+      request.headers.get('authorization') === `Bearer ${other}`
+        ? HttpResponse.json({ ...page, firstName: 'Paul', response: null })
+        : HttpResponse.json(page),
+    )
+    server.use(http.put('*/api/invitation/response', async ({ request }) => HttpResponse.json((await request.json()) as ResponseValues)))
+    await userEvent.click(await screen.findByRole('radio', { name: 'No' }))
+    await userEvent.click(screen.getByRole('button', { name: 'Save response' }))
+    await screen.findByRole('heading', { level: 2, name: 'Response saved' })
+    await act(async () => {
+      window.location.hash = other
+      window.dispatchEvent(new HashChangeEvent('hashchange'))
+    })
+    expect(await screen.findByRole('heading', { level: 2, name: 'Are you coming, Paul?' })).toBeTruthy()
+    expect(screen.queryByRole('heading', { level: 2, name: 'Response saved' })).toBeNull()
   })
 })
 
