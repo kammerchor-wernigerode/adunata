@@ -10,7 +10,8 @@
  */
 export interface GatheringInput {
   title: string;
-  location: string;
+  /** The places in order. Each is trimmed and holds no comma. */
+  places: string[];
   /** @nullable */
   description?: string | null;
   firstDay: string;

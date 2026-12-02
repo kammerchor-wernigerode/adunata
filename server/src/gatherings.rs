@@ -16,15 +16,16 @@ use crate::validation::{ErrorCode, FieldError, field_error, invalid};
 time::serde::format_description!(iso_date, Date, "[year]-[month]-[day]");
 
 const MAX_TITLE_LENGTH: usize = 200;
-const MAX_LOCATION_LENGTH: usize = 200;
+const MAX_PLACE_LENGTH: usize = 200;
+const MAX_PLACES: usize = 20;
 const MAX_DESCRIPTION_LENGTH: usize = 5000;
-const COLUMNS: &str = "id, title, location, description, first_day, last_day, response_deadline_days, cancelled_at IS NOT NULL AS cancelled";
+const COLUMNS: &str = "id, title, places, description, first_day, last_day, response_deadline_days, cancelled_at IS NOT NULL AS cancelled";
 
 #[derive(sqlx::FromRow)]
 struct Row {
     id: i64,
     title: String,
-    location: String,
+    places: Vec<String>,
     description: Option<String>,
     first_day: Date,
     last_day: Date,
@@ -42,7 +43,8 @@ struct Row {
 pub struct Gathering {
     pub id: i64,
     pub title: String,
-    pub location: String,
+    /// The places in the order the organizer entered them.
+    pub places: Vec<String>,
     pub description: Option<String>,
     #[serde(with = "iso_date")]
     #[schema(value_type = String, format = Date)]
@@ -73,7 +75,7 @@ impl Gathering {
         Self {
             id: row.id,
             title: row.title,
-            location: row.location,
+            places: row.places,
             description: row.description,
             first_day: row.first_day,
             last_day: row.last_day,
@@ -107,7 +109,8 @@ pub struct Revision {
 #[serde(rename_all = "camelCase")]
 pub struct GatheringInput {
     pub title: String,
-    pub location: String,
+    /// The places in order. Each is trimmed and holds no comma.
+    pub places: Vec<String>,
     #[serde(default)]
     pub description: Option<String>,
     #[serde(with = "iso_date")]
@@ -212,7 +215,7 @@ async fn create_gathering(
         return invalid(errors);
     }
     let query = format!(
-        "INSERT INTO gatherings (title, location, description, first_day, last_day, response_deadline_days) VALUES ($1, $2, $3, $4, $5, $6) RETURNING {COLUMNS}"
+        "INSERT INTO gatherings (title, places, description, first_day, last_day, response_deadline_days) VALUES ($1, $2, $3, $4, $5, $6) RETURNING {COLUMNS}"
     );
     match bind(sqlx::query_as::<_, Row>(sqlx::AssertSqlSafe(query)), &input)
         .fetch_one(&state.pool)
@@ -294,7 +297,7 @@ async fn change(
         return Ok(invalid(errors));
     }
     let query = format!(
-        "UPDATE gatherings SET title = $1, location = $2, description = $3, first_day = $4, last_day = $5, response_deadline_days = $6, version = version + 1, changed_at = statement_timestamp() WHERE id = $7 RETURNING {COLUMNS}"
+        "UPDATE gatherings SET title = $1, places = $2, description = $3, first_day = $4, last_day = $5, response_deadline_days = $6, version = version + 1, changed_at = statement_timestamp() WHERE id = $7 RETURNING {COLUMNS}"
     );
     let row = bind(sqlx::query_as::<_, Row>(sqlx::AssertSqlSafe(query)), input)
         .bind(id)
@@ -380,7 +383,13 @@ fn bind<'q>(
 ) -> sqlx::query::QueryAs<'q, sqlx::Postgres, Row, sqlx::postgres::PgArguments> {
     query
         .bind(input.title.trim())
-        .bind(input.location.trim())
+        .bind(
+            input
+                .places
+                .iter()
+                .map(|place| place.trim())
+                .collect::<Vec<_>>(),
+        )
         .bind(
             input
                 .description
@@ -397,16 +406,14 @@ fn bind<'q>(
 fn validate(input: &GatheringInput, today: Date, stored: Option<&Gathering>) -> Vec<FieldError> {
     let stored_first_day = stored.map(|gathering| gathering.first_day);
     let mut errors = Vec::new();
-    for (field, value, limit) in [
-        ("title", &input.title, MAX_TITLE_LENGTH),
-        ("location", &input.location, MAX_LOCATION_LENGTH),
-    ] {
-        let length = value.trim().chars().count();
-        if length == 0 {
-            errors.push(field_error(field, ErrorCode::Required));
-        } else if length > limit {
-            errors.push(field_error(field, ErrorCode::TooLong));
-        }
+    let title_length = input.title.trim().chars().count();
+    if title_length == 0 {
+        errors.push(field_error("title", ErrorCode::Required));
+    } else if title_length > MAX_TITLE_LENGTH {
+        errors.push(field_error("title", ErrorCode::TooLong));
+    }
+    if let Some(code) = places_error(&input.places) {
+        errors.push(field_error("places", code));
     }
     if input
         .description
@@ -427,6 +434,33 @@ fn validate(input: &GatheringInput, today: Date, stored: Option<&Gathering>) -> 
         errors.push(field_error("responseDeadlineDays", code));
     }
     errors
+}
+
+fn places_error(places: &[String]) -> Option<ErrorCode> {
+    let trimmed: Vec<&str> = places.iter().map(|place| place.trim()).collect();
+    if trimmed.is_empty() || trimmed.iter().any(|place| place.is_empty()) {
+        return Some(ErrorCode::Required);
+    }
+    if trimmed.len() > MAX_PLACES {
+        return Some(ErrorCode::TooMany);
+    }
+    if trimmed
+        .iter()
+        .any(|place| place.chars().count() > MAX_PLACE_LENGTH)
+    {
+        return Some(ErrorCode::TooLong);
+    }
+    if trimmed.iter().any(|place| place.contains(',')) {
+        return Some(ErrorCode::Comma);
+    }
+    let mut seen = std::collections::HashSet::new();
+    if !trimmed
+        .iter()
+        .all(|place| seen.insert(place.to_lowercase()))
+    {
+        return Some(ErrorCode::Duplicate);
+    }
+    None
 }
 
 fn deadline_error(
@@ -461,7 +495,7 @@ mod tests {
         Row {
             id: 1,
             title: "t".to_owned(),
-            location: "l".to_owned(),
+            places: vec!["l".to_owned()],
             description: None,
             first_day,
             last_day: first_day,
@@ -482,7 +516,7 @@ mod tests {
     fn input(first_day: Date, last_day: Date) -> GatheringInput {
         GatheringInput {
             title: "Probenwochenende".to_owned(),
-            location: "Kloster Drübeck".to_owned(),
+            places: vec!["Kloster Drübeck".to_owned()],
             description: None,
             first_day,
             last_day,
@@ -548,6 +582,57 @@ mod tests {
             ),
             first_day_in_past()
         );
+    }
+
+    fn places_error_of(places: &[&str]) -> Vec<FieldError> {
+        let input = GatheringInput {
+            places: places.iter().map(|&place| place.to_owned()).collect(),
+            ..input(fixed_day(), fixed_day())
+        };
+        validate(&input, fixed_day(), None)
+    }
+
+    fn places(code: ErrorCode) -> Vec<FieldError> {
+        vec![field_error("places", code)]
+    }
+
+    #[test]
+    fn refuses_empty_places() {
+        assert_eq!(places_error_of(&[]), places(ErrorCode::Required));
+        assert_eq!(
+            places_error_of(&["Köln", "  "]),
+            places(ErrorCode::Required)
+        );
+    }
+
+    #[test]
+    fn refuses_place_with_a_comma() {
+        assert_eq!(places_error_of(&["Köln, Dom"]), places(ErrorCode::Comma));
+    }
+
+    #[test]
+    fn refuses_place_too_long() {
+        assert_eq!(places_error_of(&[&"x".repeat(200)]), vec![]);
+        assert_eq!(
+            places_error_of(&[&"x".repeat(201)]),
+            places(ErrorCode::TooLong)
+        );
+    }
+
+    #[test]
+    fn refuses_same_place_twice_without_regard_to_case() {
+        assert_eq!(
+            places_error_of(&["Köln", "köln"]),
+            places(ErrorCode::Duplicate)
+        );
+    }
+
+    #[test]
+    fn refuses_more_than_twenty_places() {
+        let names: Vec<String> = (1..=21).map(|number| format!("Ort {number}")).collect();
+        let names: Vec<&str> = names.iter().map(String::as_str).collect();
+        assert_eq!(places_error_of(&names[..20]), vec![]);
+        assert_eq!(places_error_of(&names), places(ErrorCode::TooMany));
     }
 
     fn with_deadline(first_day: Date, days: i32) -> GatheringInput {
@@ -715,7 +800,7 @@ mod tests {
         }
 
         fn weekend(first: i64, last: i64) -> Value {
-            json!({ "title": "Probenwochenende", "location": "Kloster Drübeck", "firstDay": day(first), "lastDay": day(last) })
+            json!({ "title": "Probenwochenende", "places": ["Kloster Drübeck"], "firstDay": day(first), "lastDay": day(last) })
         }
 
         #[tokio::test]
@@ -732,6 +817,33 @@ mod tests {
             let (_, list) = send(&pool, &cookie, "GET", "/api/gatherings", &Value::Null).await;
             assert_eq!(list["upcoming"][0]["gathering"]["id"], created["id"]);
             assert_eq!(list["past"], json!([]));
+        }
+
+        #[tokio::test]
+        async fn places_keep_their_order_and_are_trimmed() {
+            let database = fresh_database().await;
+            let pool = database.pool();
+            let (_, cookie) = signed_in_organizer(&pool).await;
+            let mut body = weekend(10, 12);
+            body["places"] = json!([" Düsseldorf ", "Köln"]);
+            let (status, created) = send(&pool, &cookie, "POST", "/api/gatherings", &body).await;
+            assert_eq!(status, StatusCode::CREATED);
+            assert_eq!(created["places"], json!(["Düsseldorf", "Köln"]));
+        }
+
+        #[tokio::test]
+        async fn refuses_empty_list_of_places() {
+            let database = fresh_database().await;
+            let pool = database.pool();
+            let (_, cookie) = signed_in_organizer(&pool).await;
+            let mut body = weekend(10, 12);
+            body["places"] = json!([]);
+            let (status, refused) = send(&pool, &cookie, "POST", "/api/gatherings", &body).await;
+            assert_eq!(status, StatusCode::UNPROCESSABLE_ENTITY);
+            assert_eq!(
+                refused,
+                json!({ "errors": [{ "field": "places", "code": "required" }] })
+            );
         }
 
         #[tokio::test]

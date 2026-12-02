@@ -1,7 +1,7 @@
 import { useQueryClient } from '@tanstack/react-query'
 import { Link, useNavigate } from '@tanstack/react-router'
 import { addDays, differenceInCalendarDays, format, parseISO } from 'date-fns'
-import { useEffect, useId, useState, type BaseSyntheticEvent, type ReactNode } from 'react'
+import { useEffect, useId, useRef, useState, type BaseSyntheticEvent, type ReactNode } from 'react'
 import { Controller, useForm, useWatch, type FieldPath } from 'react-hook-form'
 import {
   changeGathering,
@@ -22,11 +22,22 @@ import { Textarea } from '@/components/ui/textarea'
 import { formatSpan } from '@/l10n/dates'
 import { useLocale, useTranslate, type Translate } from '@/l10n/translate'
 import { finished } from '@/lib/succeeded'
+import { PlacesField, type PlacesFieldHandle } from './PlacesField'
 import { deadlineDays, deadlineProblem, lastDayToAnswer, type DeadlineUnit } from './deadline'
 
-const fields = ['title', 'location', 'description', 'firstDay', 'lastDay', 'responseDeadlineDays'] as const
+const fields = ['title', 'places', 'description', 'firstDay', 'lastDay', 'responseDeadlineDays'] as const
+
+const placeMessages: Partial<Record<ServerFieldError['code'], string>> = {
+  required: 'error-places-required',
+  tooLong: 'error-places-too-long',
+  comma: 'error-places-comma',
+  duplicate: 'error-places-duplicate',
+  tooMany: 'error-places-too-many',
+}
 
 function message(translate: Translate, error: ServerFieldError): string {
+  const placeMessage = error.field === 'places' ? placeMessages[error.code] : undefined
+  if (placeMessage) return translate(placeMessage)
   switch (error.code) {
     case 'required':
       return translate('error-field-required')
@@ -56,16 +67,17 @@ export function GatheringForm({ gathering }: { gathering?: Gathering }) {
   const { locale } = useLocale()
   const [refusal, setRefusal] = useState('')
   const [saved, setSaved] = useState<Gathering>()
+  const places = useRef<PlacesFieldHandle>(null)
   const form = useForm<GatheringInput>({
     defaultValues: gathering
       ? {
           title: gathering.title,
-          location: gathering.location,
+          places: gathering.places,
           description: gathering.description ?? '',
           firstDay: gathering.firstDay,
           lastDay: gathering.lastDay,
         }
-      : { title: '', location: '', description: '', firstDay: '', lastDay: '' },
+      : { title: '', places: [], description: '', firstDay: '', lastDay: '' },
   })
   const { errors, isSubmitting } = form.formState
   const chosenFirstDay = useWatch({ control: form.control, name: 'firstDay' })
@@ -98,6 +110,7 @@ export function GatheringForm({ gathering }: { gathering?: Gathering }) {
   function submit(addAnother: boolean) {
     return (event?: BaseSyntheticEvent) => {
       form.clearErrors('responseDeadlineDays')
+      places.current?.commit()
       return form.handleSubmit(saveOrRefuse(addAnother))(event)
     }
   }
@@ -147,7 +160,7 @@ export function GatheringForm({ gathering }: { gathering?: Gathering }) {
     )
   }
 
-  function field(name: FieldPath<GatheringInput>, label: string, input: ReactNode) {
+  function field(name: keyof GatheringInput, label: string, input: ReactNode) {
     return (
       <Field data-invalid={errors[name] ? true : undefined}>
         <FieldLabel id={`${id}-${name}-label`} htmlFor={`${id}-${name}`}>
@@ -166,14 +179,14 @@ export function GatheringForm({ gathering }: { gathering?: Gathering }) {
     form.setValue('lastDay', format(moved, 'yyyy-MM-dd'))
   }
 
-  function described(name: FieldPath<GatheringInput>) {
+  function described(name: keyof GatheringInput) {
     return {
       'aria-invalid': errors[name] ? true : undefined,
       'aria-describedby': errors[name] ? `${id}-${name}-error` : undefined,
     }
   }
 
-  function control(name: FieldPath<GatheringInput>) {
+  function control(name: keyof GatheringInput) {
     return { id: `${id}-${name}`, ...described(name), ...form.register(name) }
   }
 
@@ -269,7 +282,13 @@ export function GatheringForm({ gathering }: { gathering?: Gathering }) {
             {saved && <Alert variant="success">{savedLine(saved)}</Alert>}
           </div>
           {field('title', translate('gathering-title'), <Input autoComplete="off" {...control('title')} />)}
-          {field('location', translate('gathering-location'), <Input autoComplete="off" {...control('location')} />)}
+          <Controller
+            control={form.control}
+            name="places"
+            render={({ field: { value, onChange } }) => (
+              <PlacesField ref={places} id={`${id}-places`} value={value} onChange={onChange} error={errors.places?.message} />
+            )}
+          />
           {field(
             'description',
             translate('gathering-description'),

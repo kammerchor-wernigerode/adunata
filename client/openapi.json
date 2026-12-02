@@ -990,7 +990,10 @@
           "begun",
           "beforeArrival",
           "deadlinePassed",
-          "deadlineInPast"
+          "deadlineInPast",
+          "comma",
+          "duplicate",
+          "tooMany"
         ]
       },
       "FieldError": {
@@ -1021,7 +1024,7 @@
         "required": [
           "id",
           "title",
-          "location",
+          "places",
           "firstDay",
           "lastDay",
           "deadlinePassed",
@@ -1037,8 +1040,12 @@
           "title": {
             "type": "string"
           },
-          "location": {
-            "type": "string"
+          "places": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "The places in the order the organizer entered them."
           },
           "description": {
             "type": [
@@ -1092,7 +1099,7 @@
         "description": "What an organizer enters for a gathering.",
         "required": [
           "title",
-          "location",
+          "places",
           "firstDay",
           "lastDay"
         ],
@@ -1100,8 +1107,12 @@
           "title": {
             "type": "string"
           },
-          "location": {
-            "type": "string"
+          "places": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "The places in order. Each is trimmed and holds no comma."
           },
           "description": {
             "type": [
@@ -1304,7 +1315,7 @@
         "description": "What a member sees of the gathering on the response page.",
         "required": [
           "title",
-          "location",
+          "places",
           "firstDay",
           "lastDay"
         ],
@@ -1312,8 +1323,12 @@
           "title": {
             "type": "string"
           },
-          "location": {
-            "type": "string"
+          "places": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "The places in the order the organizer entered them."
           },
           "description": {
             "type": [

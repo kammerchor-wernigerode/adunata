@@ -4,6 +4,7 @@ import { DayStrip } from '@/components/DayStrip'
 import { PageTitle } from '@/components/PageTitle'
 import { Button } from '@/components/ui/button'
 import { formatDay } from '@/l10n/dates'
+import { joinPlaces } from '@/l10n/places'
 import { useLocale, useTranslate } from '@/l10n/translate'
 import { dataOf } from '@/lib/dataOf'
 import { InvitationActions } from './-components/InvitationActions'
@@ -19,13 +20,13 @@ function GatheringPage() {
   const gathering = useGetGathering(Number(gatheringId))
   const data = dataOf(gathering.data)
   if (!data) return null
-  const { title, firstDay, lastDay, location, description, cancelled, ended, lastDayToAnswer, deadlinePassed } = data
+  const { title, firstDay, lastDay, places, description, cancelled, ended, lastDayToAnswer, deadlinePassed } = data
 
   return (
     <>
       <div className="flex min-w-0 flex-col gap-3">
         <p className="font-heading font-medium text-muted-foreground italic">
-          {location}, {formatDay(firstDay, locale, { month: 'long', year: 'numeric' })}
+          {joinPlaces(places, locale)}, {formatDay(firstDay, locale, { month: 'long', year: 'numeric' })}
         </p>
         <PageTitle
           title={title}

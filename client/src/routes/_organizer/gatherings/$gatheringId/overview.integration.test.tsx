@@ -29,7 +29,7 @@ const deutsch: Translate = (id, args) => formatMessage([german], id, args)
 const weekend: Gathering = {
   id: 5,
   title: 'Rehearsal weekend',
-  location: 'Drübeck Abbey',
+  places: ['Drübeck Abbey'],
   description: null,
   firstDay: '2027-03-12',
   lastDay: '2027-03-14',

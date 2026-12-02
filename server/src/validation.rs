@@ -22,6 +22,9 @@ pub enum ErrorCode {
     BeforeArrival,
     DeadlinePassed,
     DeadlineInPast,
+    Comma,
+    Duplicate,
+    TooMany,
 }
 
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, ToSchema)]

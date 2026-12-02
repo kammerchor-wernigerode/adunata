@@ -23,7 +23,7 @@ const johannes: Member = { ...ada, id: 3, firstName: 'Johannes', lastName: 'Brah
 const weekend: Gathering = {
   id: 5,
   title: 'Rehearsal weekend',
-  location: 'Drübeck Abbey',
+  places: ['Drübeck Abbey'],
   description: null,
   firstDay: '2027-03-12',
   lastDay: '2027-03-14',

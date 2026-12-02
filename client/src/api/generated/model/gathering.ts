@@ -11,7 +11,8 @@
 export interface Gathering {
   id: number;
   title: string;
-  location: string;
+  /** The places in the order the organizer entered them. */
+  places: string[];
   /** @nullable */
   description?: string | null;
   firstDay: string;

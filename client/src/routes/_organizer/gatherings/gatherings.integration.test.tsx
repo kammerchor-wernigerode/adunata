@@ -41,7 +41,7 @@ beforeEach(() => {
 const march: Gathering = {
   id: 1,
   title: 'Rehearsal weekend in March',
-  location: 'Drübeck Abbey',
+  places: ['Drübeck Abbey'],
   description: null,
   firstDay: '2027-03-12',
   lastDay: '2027-03-14',
@@ -246,9 +246,19 @@ function storing() {
   return stored
 }
 
+/** The text input of the field of the places. */
+function placesInput() {
+  return screen.getByRole<HTMLInputElement>('textbox', { name: 'Places' })
+}
+
+/** The line that names the gathering stored with save and add another. It comes before the announcements of the places. */
+function savedLine() {
+  return screen.getAllByRole('status')[0]!
+}
+
 async function fillNew() {
   await userEvent.type(await screen.findByLabelText('Title'), 'Probenwochenende')
-  await userEvent.type(screen.getByLabelText('Location'), 'Wernigerode')
+  await userEvent.type(placesInput(), 'Wernigerode')
   await userEvent.type(screen.getByLabelText('Description'), 'We rehearse.')
   await pickDay('First day', '12')
   await pickDay('Last day', '14')
@@ -288,7 +298,7 @@ describe('gathering form', () => {
     await fillNew()
     await userEvent.click(screen.getByRole('button', { name: 'Save & add another' }))
     await screen.findByRole('link', { name: 'Probenwochenende' })
-    const line = screen.getByRole('status')
+    const line = savedLine()
     expect(line.textContent.replace(/\s/g, ' ')).toBe('Probenwochenende, Fri, March 12 – Sun, March 14, 2027 saved.')
     expect(within(line).getByRole('link', { name: 'Probenwochenende' }).getAttribute('href')).toBe('/gatherings/20')
     const alert = line.querySelector('[data-slot="alert"]')!
@@ -297,7 +307,8 @@ describe('gathering form', () => {
     expect(line.compareDocumentPosition(screen.getByLabelText('Title')) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
     const title = screen.getByLabelText('Title')
     expect((title as HTMLInputElement).value).toBe('Probenwochenende')
-    expect(screen.getByLabelText<HTMLInputElement>('Location').value).toBe('Wernigerode')
+    expect(screen.getByRole('button', { name: 'Change Wernigerode' })).toBeTruthy()
+    expect(placesInput().value).toBe('')
     expect(screen.getByLabelText<HTMLInputElement>('Description').value).toBe('We rehearse.')
     expect(screen.getByLabelText('First day').textContent).not.toMatch(/2027/)
     expect(screen.getByLabelText('Last day').textContent).not.toMatch(/2027/)
@@ -315,8 +326,8 @@ describe('gathering form', () => {
     await pickDay('First day', '19')
     await pickDay('Last day', '21')
     await userEvent.click(screen.getByRole('button', { name: 'Save & add another' }))
-    await waitFor(() => expect(screen.getByRole('status').textContent.replace(/\s/g, ' ')).toBe('Probenwochenende, Fri, March 19 – Sun, March 21, 2027 saved.'))
-    expect(screen.getAllByRole('status')).toHaveLength(1)
+    await waitFor(() => expect(savedLine().textContent.replace(/\s/g, ' ')).toBe('Probenwochenende, Fri, March 19 – Sun, March 21, 2027 saved.'))
+    expect(screen.getAllByRole('status')).toHaveLength(2)
   })
 
   it('removes the line when the next save is refused', async () => {
@@ -336,7 +347,7 @@ describe('gathering form', () => {
     await userEvent.click(screen.getByRole('button', { name: 'Save & add another' }))
     const firstDay = screen.getByLabelText('First day')
     await waitFor(() => expect(firstDay.getAttribute('aria-invalid')).toBe('true'))
-    expect(screen.getByRole('status').textContent).toBe('')
+    expect(savedLine().textContent).toBe('')
     expect(document.activeElement).toBe(firstDay)
     expect(screen.getByLabelText<HTMLInputElement>('Title').value).toBe('Probenwochenende')
     expect(firstDay.textContent).toBe('Thu, March 18, 2027')
@@ -400,7 +411,7 @@ describe('gathering form', () => {
     )
     const { container } = renderApp('/gatherings/new')
     await userEvent.type(await screen.findByLabelText('Title'), 'Rehearsal weekend')
-    await userEvent.type(screen.getByLabelText('Location'), 'Drübeck Abbey')
+    await userEvent.type(placesInput(), 'Drübeck Abbey')
     await pickDay('Last day', '18')
     await pickDay('First day', '20')
     await userEvent.click(screen.getByRole('button', { name: 'Save' }))
@@ -422,7 +433,7 @@ describe('gathering form', () => {
     )
     const { container } = renderApp('/gatherings/new')
     await userEvent.type(await screen.findByLabelText('Title'), 'Rehearsal weekend')
-    await userEvent.type(screen.getByLabelText('Location'), 'Drübeck Abbey')
+    await userEvent.type(placesInput(), 'Drübeck Abbey')
     await pickDay('First day', '18')
     await pickDay('Last day', '20')
     await userEvent.click(screen.getByRole('button', { name: 'Save' }))

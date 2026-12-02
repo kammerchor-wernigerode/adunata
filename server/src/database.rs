@@ -455,6 +455,36 @@ mod integration {
     }
 
     #[tokio::test]
+    async fn stored_locations_become_one_place_each() {
+        let database = empty_database().await;
+        let options = database.options();
+        let older = PgPoolOptions::new()
+            .connect_with(options.clone())
+            .await
+            .unwrap();
+        MIGRATOR.run_to(6, &older).await.unwrap();
+        sqlx::query("INSERT INTO gatherings (title, location, first_day, last_day) VALUES ('Probenwochenende', 'Köln / Düsseldorf', '2027-03-12', '2027-03-14'), ('Konzert', 'Music academy, Springfield', '2027-04-02', '2027-04-02')")
+            .execute(&older)
+            .await
+            .unwrap();
+        older.close().await;
+
+        let pool = connect(options).await.unwrap();
+        let places: Vec<Vec<String>> =
+            sqlx::query_scalar("SELECT places FROM gatherings ORDER BY id")
+                .fetch_all(&pool)
+                .await
+                .unwrap();
+        assert_eq!(
+            places,
+            [
+                vec!["Köln / Düsseldorf"],
+                vec!["Music academy, Springfield"]
+            ]
+        );
+    }
+
+    #[tokio::test]
     async fn start_after_a_downgrade() {
         let database = fresh_database().await;
         let pool = database.pool();

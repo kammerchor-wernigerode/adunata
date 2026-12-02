@@ -39,7 +39,7 @@ function invitationPage() {
     getGetGatheringMockHandler({
       id: 5,
       title: 'Rehearsal weekend',
-      location: 'Drübeck Abbey',
+      places: ['Drübeck Abbey'],
       description: null,
       firstDay: '2027-03-12',
       lastDay: '2027-03-14',

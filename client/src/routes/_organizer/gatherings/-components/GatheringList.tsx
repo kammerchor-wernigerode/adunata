@@ -1,13 +1,15 @@
 import { Link } from '@tanstack/react-router'
 import type { ListedGathering } from '@/api/generated/model'
 import { Badge } from '@/components/ui/badge'
-import { useTranslate } from '@/l10n/translate'
+import { joinPlaces } from '@/l10n/places'
+import { useLocale, useTranslate } from '@/l10n/translate'
 import { DateBlock } from './DateBlock'
 import { GatheringResponses } from './GatheringResponses'
 
-/** Gatherings as rows inside a section: date block, title with location, and where their responses stand. */
+/** Gatherings as rows inside a section: date block, title with places, and where their responses stand. */
 export function GatheringList({ gatherings }: { gatherings: ListedGathering[] }) {
   const translate = useTranslate()
+  const { locale } = useLocale()
   return (
     <ul className="divide-y divide-border">
       {gatherings.map((listed) => {
@@ -29,7 +31,7 @@ export function GatheringList({ gatherings }: { gatherings: ListedGathering[] })
                   </Badge>
                 )}
               </span>
-              <p className="font-heading wrap-anywhere text-muted-foreground italic">{gathering.location}</p>
+              <p className="font-heading wrap-anywhere text-muted-foreground italic">{joinPlaces(gathering.places, locale)}</p>
             </div>
             <div className="col-start-2 min-w-0 text-sm text-muted-foreground @columns/page:col-start-3 @columns/page:row-start-1 @columns/page:text-right">
               <GatheringResponses listed={listed} />
