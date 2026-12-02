@@ -143,15 +143,15 @@ In a wide container the rows SHALL show name, status, presence bar and details i
 - **THEN** the page scrolls only vertically and every status label and button is complete
 
 ### Requirement: Notice in a row of the overview
-For an invitation whose mail failed or whose link is revoked, the row SHALL show a warning alert "Mail gescheitert" or "Link widerrufen" and, while the gathering is neither cancelled nor ended, the button "Neu senden" in German and "Resend" in English. The accessible name of the button SHALL name the member, such as "Mail neu senden an Emil Petersen". When the row lacks the space, the button SHALL move below the notice.
+For an invitation whose mail failed or whose link is revoked, the row SHALL show the notice "Mail gescheitert" or "Link widerrufen" after the sign of a warning, with no alert box, and, while the gathering is neither cancelled nor ended, the button "Neu senden" in German and "Resend" in English. The accessible name of the button SHALL name the member, such as "Mail neu senden an Emil Petersen". When the row lacks the space, the button SHALL move below the notice.
 
 #### Scenario: Failed mail
 - **WHEN** the invitation mail of Emil Petersen failed and the gathering is open
-- **THEN** his row shows the warning "Mail gescheitert" and a button with the accessible name "Mail neu senden an Emil Petersen"
+- **THEN** his row shows the sign of a warning and "Mail gescheitert" and a button with the accessible name "Mail neu senden an Emil Petersen"
 
 #### Scenario: Revoked link
 - **WHEN** the link of a member is revoked and the gathering is open
-- **THEN** the row shows the warning "Link widerrufen" and the button "Neu senden"
+- **THEN** the row shows the sign of a warning and "Link widerrufen" and the button "Neu senden"
 
 ### Requirement: Outcome of resending from the overview
 After the server accepts a resend from a row of the overview, the button SHALL disappear. If the server refuses or fails, the button SHALL stay and an error alert SHALL name the failure.
@@ -166,7 +166,7 @@ After the server accepts a resend from a row of the overview, the button SHALL d
 
 #### Scenario: Closed gathering
 - **WHEN** the gathering has ended or is cancelled and a member's mail failed
-- **THEN** the row shows the warning and no button "Neu senden"
+- **THEN** the row shows the sign of a warning with the notice and no button "Neu senden"
 
 ### Requirement: Gathering without invitations
 An overview of an open gathering without invitations SHALL show, instead of summary, search, filters and list, a section "Noch niemand eingeladen" that says each member receives a mail with a personal link and offers to invite all active members or to choose members.

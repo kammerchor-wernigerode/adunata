@@ -11,7 +11,7 @@ An organizer opens the page of a gathering to learn who comes, who stays for whi
 - A new shared search field with a magnifier and a shortcut hint finds members by name. `⌘ K` on macOS and `Strg K` elsewhere focus it.
 - The status chips stay a radio group. New chips for beds and cars switch on and off on their own. On a narrow page they sit in a disclosure "Weitere Filter" with the number of active filters. On a wide page they stand open.
 - The list sorts by name or arrival and groups by status under `h2` headings. A count names how many rows show and which filters and search apply.
-- The table becomes a list of rows with name, status, presence bar and details. A stacked row shows name and status on its first line. Day labels stand above each group. A failed mail or a revoked link is a warning alert in the row with the resend button below it when space runs out.
+- The table becomes a list of rows with name, status, presence bar and details. A stacked row shows name and status on its first line. Day labels stand above each group. A failed mail or a revoked link is a notice with the sign of a warning in the row with the resend button below it when space runs out.
 - A list that search or filters leave empty names the cause and offers to reset both. A gathering without invitations has a state of its own that offers both ways to invite.
 - Failures of resend, remind, invite and cancel become error alerts.
 - **BREAKING** for the spec only: the overview has no table and no actions column any more. "Actions column of the overview" is removed and replaced.

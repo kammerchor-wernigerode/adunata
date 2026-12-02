@@ -31,7 +31,7 @@ Decisions of the issue, kept as they are:
 - Sorting by name or arrival and grouping by status are built as drawn. The sort is a shadcn `NativeSelect`, the grouping a shadcn `Checkbox`.
 - A gathering without invitations has a state of its own.
 - The cancelled, past, reminding and cancel-confirmation states are built from the rules of `user-interface` and the drawn states.
-- Failures of resend, remind, invite and cancel become `Alert` with the variant `error`. The notice about a failed mail or a revoked link is an `Alert` with the variant `warning`.
+- Failures of resend, remind, invite and cancel become `Alert` with the variant `error`. The notice about a failed mail or a revoked link is a line in the row with the sign of a warning, plain text and the resend button, as the prototype draws it, because inside a row only the sign carries an alert colour ("Places of an alert colour").
 - Checks at 1, 3, 7 and 14 days, light and dark. Screen readers, Windows in contrast mode and the largest text on a phone stay open in the pull request.
 
 Decisions made here:

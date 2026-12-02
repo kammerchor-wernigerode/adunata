@@ -21,7 +21,7 @@ Before the first task, read the section "Redesign" of the local instructions, th
 - [x] 3.1 Add the search, the status chips, the bed and car chips with `ToggleGroup` and the disclosure "Weitere Filter" as "Search and filters of the overview" describes. Verify with tests for search, two groups, the active count and "Ein Bett fehlt.".
 - [x] 3.2 Add sorting with `NativeSelect` and grouping with `Checkbox`, the `h2` group headings and the count in a live region. Verify with tests for both sort orders, groups and the count wording.
 - [x] 3.3 Replace `OverviewTable.tsx` by the list of rows of "Rows of the overview", with day labels above each group, presence bar, details and comment, and adapt `Period.tsx`. Verify with tests for a stacked row and for the details texts.
-- [x] 3.4 Move `MailNotice.tsx` to a warning `Alert` in the row with the resend button below it when space runs out, named "Mail neu senden an" and the name. Verify with tests for failed mail, revoked link, accepted and refused resend and a closed gathering.
+- [x] 3.4 Move `MailNotice.tsx` to a line in the row with the sign of a warning and plain text with the resend button below it when space runs out, named "Mail neu senden an" and the name. Verify with tests for failed mail, revoked link, accepted and refused resend and a closed gathering.
 - [x] 3.5 Add the empty list after filter or search with its reset button. Verify with a test that the reset clears search and every filter.
 - [x] 3.6 Turn the failures of invite and cancel into error `Alert`s. Verify with tests.
 - [x] 3.7 Remove the catalogue keys that no code uses any more from `server/locales/de.ftl` and `server/locales/en.ftl`. Verify that the catalogue tests pass.
