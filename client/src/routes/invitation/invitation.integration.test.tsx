@@ -396,7 +396,9 @@ describe('response page', () => {
     await userEvent.type(screen.getByLabelText('How many seats are free, not counting you?'), '8')
     await userEvent.click(screen.getByRole('button', { name: 'Save response' }))
     expect(await screen.findByText('State the free seats, from 0 to 8.')).toBeTruthy()
-    expect(screen.getByLabelText('How many seats are free, not counting you?').getAttribute('aria-invalid')).toBe('true')
+    const seats = screen.getByLabelText('How many seats are free, not counting you?')
+    expect(seats.getAttribute('aria-invalid')).toBe('true')
+    expect(document.activeElement).toBe(seats)
   })
 
   it('rejects free seats outside 0 to 8 in the form', async () => {
@@ -774,6 +776,11 @@ describe('switching links in one tab', () => {
     await act(async () => queryClient.invalidateQueries())
     expect(await screen.findByRole('button', { name: 'I decline' })).toBeTruthy()
     expect(screen.getByText('Your response remains: Yes, without a car')).toBeTruthy()
+    await userEvent.click(screen.getByRole('button', { name: 'I decline' }))
+    await userEvent.type(screen.getByLabelText('Comment (optional)'), 'Entwurf')
+    current = { ...current, response: { status: 'declined', arrival: null, departure: null, beds: null, bedCount: null, car: null, freeSeats: null, comment: null } }
+    await act(async () => queryClient.invalidateQueries())
+    expect(screen.getByLabelText<HTMLTextAreaElement>('Comment (optional)').value).toBe('Entwurf')
   })
 })
 

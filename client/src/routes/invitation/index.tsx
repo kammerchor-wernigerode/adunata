@@ -82,7 +82,7 @@ function ResponsePage() {
           focusQuestion={view === 'form'}
           onSave={save}
           onSaved={saved}
-          onAnswer={view === null ? () => choose('answering') : undefined}
+          onAnswer={view === 'answering' || view === 'form' ? undefined : () => choose('answering')}
         />
       </Section>
     )
@@ -119,7 +119,7 @@ function ResponsePage() {
           declineOnly
           onSave={save}
           onSaved={saved}
-          onAnswer={view === null ? () => choose('answering') : undefined}
+          onAnswer={view === 'answering' || view === 'form' ? undefined : () => choose('answering')}
         />
       </Section>
     )

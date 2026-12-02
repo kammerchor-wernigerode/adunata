@@ -1,5 +1,6 @@
 import { addDays } from 'date-fns'
 import { useEffect, useId, useRef, useState, type FormEvent, type ReactNode } from 'react'
+import { flushSync } from 'react-dom'
 import type { Beds, FieldError as ServerFieldError, ResponseStatus as Status, ResponseValues } from '@/api/generated/model'
 import { DatePicker } from '@/components/DatePicker'
 import { DayLabels } from '@/components/DayLabels'
@@ -241,8 +242,8 @@ export function ResponseForm({
       }
       const result = await orFallback(() => onSave(values), { status: 'failed' })
       if (!mounted.current) return
-      setBusy(false)
       if (result.status === 'saved') {
+        setBusy(false)
         setErrors({})
         if (onSaved) onSaved(result.values)
         else setSaved(true)
@@ -256,7 +257,10 @@ export function ResponseForm({
         found.form = translate('error-unexpected')
       }
     }
-    setErrors(found)
+    flushSync(() => {
+      setBusy(false)
+      setErrors(found)
+    })
     const first = formFields.find((field) => found[field])
     const timeOnly = oneDay && (first === 'arrival' || first === 'departure')
     if (first) document.getElementById(`${id}-${focusTarget[first] ?? (timeOnly ? `${first}-time` : first)}`)?.focus()
