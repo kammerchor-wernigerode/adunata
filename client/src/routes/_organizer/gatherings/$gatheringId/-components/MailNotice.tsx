@@ -1,4 +1,5 @@
 import { useQueryClient } from '@tanstack/react-query'
+import { TriangleAlert } from 'lucide-react'
 import { useState } from 'react'
 import { getOverviewQueryKey, resend } from '@/api/generated/api'
 import type { Gathering, OverviewRow } from '@/api/generated/model'
@@ -7,7 +8,7 @@ import { Button } from '@/components/ui/button'
 import { useSubmission } from '@/hooks/useSubmission'
 import { useTranslate } from '@/l10n/translate'
 
-/** The warning about a failed mail or a revoked link in a row of the overview, with the action to resend while the gathering is open. The action moves below the warning when the row lacks the space. Renders nothing for a row without a notice. */
+/** The notice with the sign of a warning about a failed mail or a revoked link in a row of the overview, with the action to resend while the gathering is open. The action moves below the warning when the row lacks the space. Renders nothing for a row without a notice. */
 export function MailNotice({ row, gathering }: { row: OverviewRow; gathering: Gathering }) {
   const translate = useTranslate()
   const queryClient = useQueryClient()
@@ -17,29 +18,30 @@ export function MailNotice({ row, gathering }: { row: OverviewRow; gathering: Ga
   const open = !gathering.cancelled && !gathering.ended
   return (
     <div className="flex flex-col gap-2">
-      <Alert variant="warning">
-        <div className="flex flex-wrap items-center justify-between gap-2">
+      <div className="flex flex-wrap items-center gap-x-3 gap-y-2 text-foreground">
+        <span className="inline-flex items-center gap-2">
+          <TriangleAlert data-slot="sign" aria-hidden="true" className="size-5 shrink-0 text-warning" />
           {row.mail === 'failed' ? translate('invitation-mail-failed') : translate('invitation-link-revoked')}
-          {open && !sent && (
-            <Button
-              size="sm"
-              variant="outline"
-              disabled={pending}
-              aria-label={translate('overview-resend-name', { name: `${row.firstName} ${row.lastName}` })}
-              onClick={() =>
-                submit(async () => {
-                  if ((await resend(row.invitationId)).status !== 204) return false
-                  setSent(true)
-                  await queryClient.invalidateQueries({ queryKey: getOverviewQueryKey(gathering.id) })
-                  return true
-                })
-              }
-            >
-              {translate('invitation-resend')}
-            </Button>
-          )}
-        </div>
-      </Alert>
+        </span>
+        {open && !sent && (
+          <Button
+            size="sm"
+            variant="outline"
+            disabled={pending}
+            aria-label={translate('overview-resend-name', { name: `${row.firstName} ${row.lastName}` })}
+            onClick={() =>
+              submit(async () => {
+                if ((await resend(row.invitationId)).status !== 204) return false
+                setSent(true)
+                await queryClient.invalidateQueries({ queryKey: getOverviewQueryKey(gathering.id) })
+                return true
+              })
+            }
+          >
+            {translate('invitation-resend')}
+          </Button>
+        )}
+      </div>
       <div role="alert" className="empty:hidden">
         {failed && <Alert variant="error">{translate('error-unexpected')}</Alert>}
       </div>

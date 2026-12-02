@@ -400,8 +400,9 @@ describe('rows of the overview', () => {
     )
     const { container } = organizerPage()
     const sophie = await rowOf('Sophie Graf')
-    const warning = within(sophie).getByText('mail failed').closest('[data-slot="alert"]')!
-    expect(warning.getAttribute('data-variant')).toBe('warning')
+    const warning = within(sophie).getByText('mail failed')
+    expect(warning.querySelector('[data-slot="sign"]')!.getAttribute('class')).toContain('text-warning')
+    expect(warning.closest('[data-slot="alert"]')).toBeNull()
     const button = within(sophie).getByRole('button', { name: 'Resend mail to Sophie Graf' })
     expect(button.textContent).toBe('Resend')
     expect(await violations(container)).toEqual([])
