@@ -2,6 +2,7 @@ import { createFileRoute, Link } from '@tanstack/react-router'
 import { getListGatheringsQueryOptions, useListGatherings } from '@/api/generated/api'
 import { LoadFailed } from '@/components/LoadFailed'
 import { PageTitle } from '@/components/PageTitle'
+import { Section } from '@/components/Section'
 import { Button } from '@/components/ui/button'
 import { useTranslate } from '@/l10n/translate'
 import { dataOf, failedToLoad } from '@/lib/dataOf'
@@ -34,7 +35,9 @@ function GatheringListPage() {
       {list && (
         <>
           <GatheringSection title={translate('gatherings-upcoming')} gatherings={list.upcoming}>
-            <GatheringList gatherings={list.upcoming} />
+            <Section padded={false} className="overflow-hidden">
+              <GatheringList gatherings={list.upcoming} />
+            </Section>
           </GatheringSection>
           <GatheringSection title={translate('gatherings-past')} gatherings={list.past}>
             <PastYears gatherings={list.past} />

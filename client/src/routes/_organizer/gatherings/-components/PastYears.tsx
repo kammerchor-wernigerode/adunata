@@ -1,6 +1,7 @@
 import { ChevronDownIcon } from 'lucide-react'
 import { useState } from 'react'
 import type { ListedGathering } from '@/api/generated/model'
+import { Section } from '@/components/Section'
 import { Button } from '@/components/ui/button'
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from '@/components/ui/collapsible'
 import { useTranslate } from '@/l10n/translate'
@@ -31,22 +32,28 @@ export function PastYears({ gatherings }: { gatherings: ListedGathering[] }) {
     storeYearChoices(next)
   }
 
-  return groupByYear(gatherings).map(({ year, gatherings: ofYear }, index) => (
-    <Collapsible key={year} open={choices[year] ?? index === 0} onOpenChange={(open) => choose(year, open)} className="mb-2">
-      <h3 className="mb-2">
-        <CollapsibleTrigger asChild>
-          <Button variant="ghost" className="group -ml-2 px-2 font-heading font-[650]">
-            {year}{' '}
-            <span className="font-sans text-sm font-normal text-muted-foreground">
-              {translate('gatherings-count', { count: ofYear.length })}
-            </span>
-            <ChevronDownIcon aria-hidden className="transition-transform group-data-[state=open]:rotate-180" />
-          </Button>
-        </CollapsibleTrigger>
-      </h3>
-      <CollapsibleContent>
-        <GatheringList gatherings={ofYear} />
-      </CollapsibleContent>
-    </Collapsible>
-  ))
+  return (
+    <div className="flex flex-col gap-2">
+      {groupByYear(gatherings).map(({ year, gatherings: ofYear }, index) => (
+        <Collapsible key={year} open={choices[year] ?? index === 0} onOpenChange={(open) => choose(year, open)} asChild>
+          <Section padded={false} className="overflow-hidden">
+            <h3>
+              <CollapsibleTrigger asChild>
+                <Button variant="ghost" className="group h-auto w-full justify-start rounded-none px-4 py-3 font-heading font-[650]">
+                  {year}{' '}
+                  <span className="font-sans text-sm font-normal text-muted-foreground">
+                    {translate('gatherings-count', { count: ofYear.length })}
+                  </span>
+                  <ChevronDownIcon aria-hidden className="transition-transform group-data-[state=open]:rotate-180" />
+                </Button>
+              </CollapsibleTrigger>
+            </h3>
+            <CollapsibleContent className="border-t border-border">
+              <GatheringList gatherings={ofYear} />
+            </CollapsibleContent>
+          </Section>
+        </Collapsible>
+      ))}
+    </div>
+  )
 }
