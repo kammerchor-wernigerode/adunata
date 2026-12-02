@@ -29,7 +29,6 @@
   ],
   "ci": {
     "wait_for": ["Verdict", "Review"],
-    "wait_if_reported": ["CodeRabbit"],
     "review_bots": ["claude", "coderabbitai"],
     "timeout_minutes": 120,
     "poll_seconds": 60
