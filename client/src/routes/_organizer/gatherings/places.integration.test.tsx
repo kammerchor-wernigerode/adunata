@@ -94,6 +94,7 @@ describe('field of the places', () => {
     expect(screen.getByRole('button', { name: 'Change Köln' })).toBeTruthy()
     expect(screen.getByRole('button', { name: 'Remove Düsseldorf' })).toBeTruthy()
     expect(input().value).toBe('')
+    expect(input().getAttribute('aria-required')).toBe('true')
     const described = input().getAttribute('aria-describedby')!.split(' ').map((id) => document.getElementById(id)?.textContent)
     expect(described).toEqual(['Separate several places with a comma or Enter.', 'Backspace in the empty field opens the last place for changes.'])
     expect(screen.getByRole('group', { name: 'Places' })).toBeTruthy()
@@ -148,6 +149,18 @@ describe('field of the places', () => {
     await userEvent.clear(input())
     await userEvent.type(input(), 'Bonn{Enter}')
     expect(entries()).toEqual(['Bonn', 'Düsseldorf'])
+  })
+
+  it('opens the clicked place after committing typed text before it', async () => {
+    server.use(getGetGatheringMockHandler({ ...twoPlaces, places: ['Köln', 'Bonn', 'Halle'] }))
+    renderApp('/gatherings/1/edit')
+    await screen.findByRole('textbox', { name: 'Places' })
+    await userEvent.click(screen.getByRole('button', { name: 'Change Köln' }))
+    await userEvent.clear(input())
+    await userEvent.type(input(), 'Berlin')
+    await userEvent.click(screen.getByRole('button', { name: 'Change Halle' }))
+    expect(entries()).toEqual(['Berlin', 'Bonn'])
+    expect(input().value).toBe('Halle')
   })
 
   it('moves the focus to the next remove button after a removal by keyboard', async () => {

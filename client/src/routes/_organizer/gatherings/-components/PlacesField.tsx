@@ -97,8 +97,9 @@ export function PlacesField({ id, value, onChange, error, ref }: Props) {
     return () => field?.removeEventListener('click', focusInput)
   }, [])
 
-  function reopen(index: number) {
-    const opened = open(commitTyped(), index)
+  function reopen(place: string) {
+    const committed = commitTyped()
+    const opened = open(committed, committed.places.indexOf(place))
     if (opened) {
       apply(opened.entries)
       say(translate('gathering-place-opened', { place: opened.place }))
@@ -128,7 +129,7 @@ export function PlacesField({ id, value, onChange, error, ref }: Props) {
         className="flex min-h-11 min-w-0 cursor-text flex-wrap items-center gap-1.5 rounded-lg border border-input bg-card px-2 py-1.25 has-[input:focus-visible]:outline-2 has-[input:focus-visible]:outline-offset-2 has-[input:focus-visible]:outline-ring has-aria-invalid:border-2 has-aria-invalid:border-destructive"
       >
         <ul aria-label={translate('gathering-places-chosen')} className="contents">
-          {value.map((place, index) => (
+          {value.map((place) => (
             <li
               key={place}
               className="inline-flex max-w-full min-w-0 items-start rounded-md border border-input bg-selected pl-2 forced-colors:border-[CanvasText]"
@@ -137,7 +138,7 @@ export function PlacesField({ id, value, onChange, error, ref }: Props) {
                 type="button"
                 variant="ghost"
                 aria-label={translate('gathering-place-change', { place })}
-                onClick={() => reopen(index)}
+                onClick={() => reopen(place)}
                 className="h-auto min-h-8 min-w-8 shrink cursor-text justify-start rounded-sm border-0 px-0 py-1 text-left font-normal whitespace-normal wrap-anywhere hover:bg-transparent pointer-coarse:min-h-11 pointer-coarse:min-w-11"
               >
                 {place}
@@ -161,6 +162,7 @@ export function PlacesField({ id, value, onChange, error, ref }: Props) {
           id={id}
           autoComplete="off"
           enterKeyHint="enter"
+          aria-required="true"
           aria-invalid={error ? true : undefined}
           aria-describedby={described}
           value={typed}
@@ -176,9 +178,10 @@ export function PlacesField({ id, value, onChange, error, ref }: Props) {
               event.preventDefault()
               commitTyped()
             }
-            if (event.key === 'Backspace' && !event.repeat && !typed && value.length) {
+            const last = value.at(-1)
+            if (event.key === 'Backspace' && !event.repeat && !typed && last !== undefined) {
               event.preventDefault()
-              reopen(value.length - 1)
+              reopen(last)
             }
           }}
           onBlur={() => {
