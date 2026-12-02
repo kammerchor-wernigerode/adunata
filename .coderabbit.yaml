@@ -1,0 +1,14 @@
+# yaml-language-server: $schema=https://coderabbit.ai/integrations/schema.v2.json
+reviews:
+  sequence_diagrams: false
+  auto_review:
+    auto_incremental_review: false
+    ignore_title_keywords:
+      - "Archive completed OpenSpec changes"
+  path_filters:
+    - "!openspec/changes/archive/**"
+    - "!client/openapi.json"
+    - "!client/src/api/generated/**"
+    - "!client/src/routeTree.gen.ts"
+    - "!.agents/skills/openspec-*/**"
+    - "!.claude/skills/openspec-*/**"
