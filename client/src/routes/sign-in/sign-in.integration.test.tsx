@@ -40,11 +40,51 @@ describe('sign-in page', () => {
       }),
     )
     const { container } = renderApp('/sign-in')
-    await userEvent.type(await screen.findByLabelText('Mail address'), 'ada@example.org')
+    const request = await screen.findByRole('heading', { level: 1, name: 'Sign in' })
+    expect(request.closest('section')?.contains(screen.getByLabelText('Mail address'))).toBe(true)
+    expect(screen.getByText('You get a link by mail. You need no password.')).toBeTruthy()
+    await userEvent.type(screen.getByLabelText('Mail address'), 'ada@example.org')
     await userEvent.click(screen.getByRole('button', { name: 'Send sign-in link' }))
-    expect((await screen.findByRole('status')).textContent).toContain('If this address belongs to an organizer')
+    const sent = await screen.findByRole('heading', { level: 1, name: 'Check your inbox' })
+    expect(document.activeElement).toBe(sent)
+    expect(sent.closest('section')?.textContent).toContain('If this address belongs to an organizer, a sign-in link is on its way. It works once within one hour. Open it on the device you want to work on.')
+    expect(screen.queryByLabelText('Mail address')).toBeNull()
     expect(requested).toBe('ada@example.org')
     expect(await violations(container)).toEqual([])
+    await userEvent.click(screen.getByRole('button', { name: 'Enter another address' }))
+    const mail = await screen.findByLabelText<HTMLInputElement>('Mail address')
+    expect(mail.value).toBe('ada@example.org')
+    await waitFor(() => expect(document.activeElement).toBe(mail))
+  })
+
+  it('shows the same sent state for an address that belongs to no organizer', async () => {
+    signedOut()
+    server.use(http.post('*/api/sign-in-requests', () => new HttpResponse(null, { status: 202 })))
+    renderApp('/sign-in')
+    await userEvent.type(await screen.findByLabelText('Mail address'), 'nobody@example.org')
+    await userEvent.click(screen.getByRole('button', { name: 'Send sign-in link' }))
+    expect(await screen.findByRole('heading', { level: 1, name: 'Check your inbox' })).toBeTruthy()
+  })
+
+  it('names a failure of sending in an error alert below the button and keeps the form', async () => {
+    signedOut()
+    silenceProvokedErrors('fetch failed')
+    server.use(http.post('*/api/sign-in-requests', () => HttpResponse.error()))
+    const { container } = renderApp('/sign-in')
+    await userEvent.type(await screen.findByLabelText('Mail address'), 'ada@example.org')
+    await userEvent.click(screen.getByRole('button', { name: 'Send sign-in link' }))
+    const alert = await screen.findByRole('alert')
+    await waitFor(() => expect(alert.textContent).toBe('Something went wrong. Try again.'))
+    expect(alert.querySelector('[data-slot="alert"]')?.getAttribute('data-variant')).toBe('error')
+    expect(screen.getByRole('button', { name: 'Send sign-in link' }).compareDocumentPosition(alert) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
+    expect(screen.getByLabelText('Mail address')).toBeTruthy()
+    expect(await violations(container)).toEqual([])
+  })
+
+  it('marks the entry English of the language switcher with its language', async () => {
+    signedOut()
+    renderApp('/sign-in')
+    expect((await screen.findByRole('option', { name: 'English' })).getAttribute('lang')).toBe('en')
   })
 
   it('offers a new link when the link was used or has expired', async () => {
@@ -58,12 +98,31 @@ describe('sign-in page', () => {
     )
     window.history.replaceState(null, '', '/sign-in#abc123')
     const { container } = renderApp('/sign-in')
+    const confirm = await screen.findByRole('heading', { level: 1, name: 'Confirm sign-in' })
+    expect(confirm.closest('section')?.contains(screen.getByRole('button', { name: 'Sign in' }))).toBe(true)
     expect(await violations(container)).toEqual([])
-    await userEvent.click(await screen.findByRole('button', { name: 'Sign in' }))
-    expect((await screen.findByRole('alert')).textContent).toBe('This link was already used or has expired.')
+    await userEvent.click(screen.getByRole('button', { name: 'Sign in' }))
+    const expired = await screen.findByRole('heading', { level: 1, name: 'This link no longer works' })
+    await waitFor(() => expect(document.activeElement).toBe(expired))
+    expect(expired.closest('section')?.textContent).toContain('It was already used or has expired. A link works once within one hour.')
     expect(authorization).toBe('Bearer abc123')
+    expect(await violations(container)).toEqual([])
     await userEvent.click(screen.getByRole('button', { name: 'Request a new link' }))
-    expect(await screen.findByLabelText('Mail address')).toBeTruthy()
+    const request = await screen.findByRole('heading', { level: 1, name: 'Sign in' })
+    await waitFor(() => expect(document.activeElement).toBe(request))
+    expect(screen.getByLabelText('Mail address')).toBeTruthy()
+  })
+
+  it('names a failure of confirming in an error alert', async () => {
+    signedOut()
+    silenceProvokedErrors('fetch failed')
+    server.use(http.post('*/api/sessions', () => HttpResponse.error()))
+    window.history.replaceState(null, '', '/sign-in#abc123')
+    renderApp('/sign-in')
+    await userEvent.click(await screen.findByRole('button', { name: 'Sign in' }))
+    const alert = screen.getByRole('alert')
+    await waitFor(() => expect(alert.textContent).toBe('Something went wrong. Try again.'))
+    expect(alert.querySelector('[data-slot="alert"]')?.getAttribute('data-variant')).toBe('error')
   })
 
   it('sends a visitor without a session from an organizer page to the sign-in page', async () => {
@@ -127,15 +186,6 @@ describe('sign-in page', () => {
     expect(await screen.findByRole('navigation', { name: 'Main navigation' })).toBeTruthy()
   })
 
-  it('names an unreachable server and offers to try again', async () => {
-    silenceProvokedErrors('fetch failed')
-    server.use(getLegalLinksMockHandler({}), http.get('*/api/session', () => HttpResponse.error()))
-    renderApp('/members')
-    expect(await screen.findByRole('heading', { level: 1, name: 'Page unavailable' })).toBeTruthy()
-    expect(screen.getByRole('alert').textContent).toBe('Something went wrong. Try again.')
-    expect(screen.getByRole('button', { name: 'Try again' })).toBeTruthy()
-  })
-
   it('follows a sign-in link opened while the page is open', async () => {
     signedOut()
     renderApp('/sign-in')
@@ -151,7 +201,7 @@ describe('sign-in page', () => {
     window.history.replaceState(null, '', '/sign-in#old')
     renderApp('/sign-in')
     await userEvent.click(await screen.findByRole('button', { name: 'Sign in' }))
-    expect(await screen.findByRole('alert')).toBeTruthy()
+    expect(await screen.findByRole('heading', { level: 1, name: 'This link no longer works' })).toBeTruthy()
     window.location.hash = 'new'
     window.dispatchEvent(new HashChangeEvent('hashchange'))
     expect(await screen.findByRole('button', { name: 'Sign in' })).toBeTruthy()

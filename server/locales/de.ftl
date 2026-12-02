@@ -51,13 +51,17 @@ account-menu-label = Konto von { $name }
 account-own-entry = Mein Mitgliedseintrag
 
 sign-in-title = Anmelden
+sign-in-intro = Du bekommst einen Link per Mail. Ein Passwort brauchst du nicht.
 sign-in-mail = Mailadresse
 sign-in-send = Anmeldelink senden
-sign-in-sent = Wenn diese Adresse einem Organisator gehört, wurde ein Anmeldelink gesendet. Er funktioniert einmal innerhalb einer Stunde.
+sign-in-sent-title = Sieh in dein Postfach
+sign-in-sent = Wenn diese Adresse einem Organisator gehört, ist ein Anmeldelink unterwegs. Er funktioniert einmal innerhalb einer Stunde. Öffne ihn auf dem Gerät, auf dem du arbeiten willst.
+sign-in-other-address = Andere Adresse eingeben
 sign-in-confirm-title = Anmeldung bestätigen
 sign-in-confirm-text = Drücke den Knopf, um dich auf diesem Gerät anzumelden.
 sign-in-confirm = Anmelden
-sign-in-invalid = Dieser Link wurde schon benutzt oder ist abgelaufen.
+sign-in-invalid-title = Dieser Link gilt nicht mehr
+sign-in-invalid = Er wurde schon benutzt oder ist abgelaufen. Ein Link funktioniert einmal innerhalb einer Stunde.
 sign-in-request-new = Neuen Link anfordern
 
 nav-gatherings = Treffen
@@ -438,7 +442,8 @@ error-mail-taken = Die Adresse { $conflict } ist schon vergeben.
 error-last-organizer = Die Instanz braucht mindestens einen aktiven Organisator.
 error-organizer-inactive = Nur aktive Mitglieder können Organisatoren sein.
 error-unexpected = Etwas ist schiefgegangen. Versuch es noch einmal.
-error-page-title = Seite nicht verfügbar
+error-page-title = Die Seite lädt gerade nicht
+error-page-text = Adunata hat nicht geantwortet. Versuch es in einem Moment noch einmal.
 error-retry = Erneut versuchen
 
 language-name-de = Deutsch

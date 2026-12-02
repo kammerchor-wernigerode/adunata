@@ -1,19 +1,32 @@
-import { useId, useState, type FormEvent } from 'react'
+import { useEffect, useId, useRef, useState, type FormEvent } from 'react'
 import { requestSignIn } from '@/api/generated/api'
 import { PageTitle } from '@/components/PageTitle'
 import { Section } from '@/components/Section'
+import { Alert } from '@/components/ui/alert'
 import { Button } from '@/components/ui/button'
 import { useSubmission } from '@/hooks/useSubmission'
 import { Field, FieldGroup, FieldLabel } from '@/components/ui/field'
 import { Input } from '@/components/ui/input'
 import { useTranslate } from '@/l10n/translate'
+import { SignInSent } from './SignInSent'
 
-export function RequestSignIn() {
+/** The request for a sign-in link, which gives way to the sent state. `focusTitle` moves the focus to its heading when it replaces another step of the page. */
+export function RequestSignIn({ focusTitle = false }: { focusTitle?: boolean }) {
   const id = useId()
   const translate = useTranslate()
   const [mail, setMail] = useState('')
   const [sent, setSent] = useState(false)
+  const [returned, setReturned] = useState(false)
+  const section = useRef<HTMLElement>(null)
   const { pending, failed, submit, reset } = useSubmission()
+
+  useEffect(() => {
+    if (focusTitle) section.current?.querySelector<HTMLElement>('h1')?.focus()
+  }, [focusTitle])
+
+  useEffect(() => {
+    if (returned && !sent) document.getElementById(`${id}-mail`)?.focus()
+  }, [returned, sent, id])
 
   function send(event: FormEvent) {
     event.preventDefault()
@@ -25,35 +38,46 @@ export function RequestSignIn() {
     })
   }
 
+  function enterOtherAddress() {
+    setReturned(true)
+    setSent(false)
+  }
+
+  if (sent) return <SignInSent onOtherAddress={enterOtherAddress} />
+
   return (
-    <>
-      <PageTitle title={translate('sign-in-title')} />
-      <Section>
-        <form onSubmit={send}>
-          <FieldGroup>
-            <Field>
-              <FieldLabel htmlFor={`${id}-mail`}>{translate('sign-in-mail')}</FieldLabel>
-              <Input
-                id={`${id}-mail`}
-                type="email"
-                autoComplete="email"
-                required
-                value={mail}
-                onChange={(event) => {
-                  setMail(event.target.value)
-                  setSent(false)
-                  reset()
-                }}
-              />
-            </Field>
-            <Button type="submit" disabled={pending}>
-              {translate('sign-in-send')}
-            </Button>
-            <p role="status">{sent ? translate('sign-in-sent') : ''}</p>
-            <p role="alert">{failed ? translate('error-unexpected') : ''}</p>
-          </FieldGroup>
-        </form>
-      </Section>
-    </>
+    <Section ref={section}>
+      <form onSubmit={send}>
+        <PageTitle title={translate('sign-in-title')} />
+        <p className="mt-2 mb-4">{translate('sign-in-intro')}</p>
+        <FieldGroup>
+          <Field>
+            <FieldLabel htmlFor={`${id}-mail`}>{translate('sign-in-mail')}</FieldLabel>
+            <Input
+              id={`${id}-mail`}
+              type="email"
+              autoComplete="email"
+              required
+              disabled={pending}
+              value={mail}
+              onChange={(event) => {
+                setMail(event.target.value)
+                reset()
+              }}
+            />
+          </Field>
+          <Button type="submit" disabled={pending} className="self-start">
+            {translate('sign-in-send')}
+          </Button>
+          <div role="alert" className="empty:-mt-4">
+            {failed && (
+              <Alert variant="error">
+                <p>{translate('error-unexpected')}</p>
+              </Alert>
+            )}
+          </div>
+        </FieldGroup>
+      </form>
+    </Section>
   )
 }

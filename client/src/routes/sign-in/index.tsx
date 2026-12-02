@@ -1,4 +1,5 @@
 import { createFileRoute } from '@tanstack/react-router'
+import { useState } from 'react'
 import { useFragmentSecret } from '@/hooks/useFragmentSecret'
 import { ConfirmSignIn } from './-components/ConfirmSignIn'
 import { RequestSignIn } from './-components/RequestSignIn'
@@ -7,5 +8,12 @@ export const Route = createFileRoute('/sign-in/')({ staticData: { width: 'readin
 
 function SignInPage() {
   const [secret, setSecret] = useFragmentSecret()
-  return secret ? <ConfirmSignIn key={secret} secret={secret} onRequestNew={() => setSecret('')} /> : <RequestSignIn />
+  const [requestedNew, setRequestedNew] = useState(false)
+
+  function requestNew() {
+    setRequestedNew(true)
+    setSecret('')
+  }
+
+  return secret ? <ConfirmSignIn key={secret} secret={secret} onRequestNew={requestNew} /> : <RequestSignIn focusTitle={requestedNew} />
 }

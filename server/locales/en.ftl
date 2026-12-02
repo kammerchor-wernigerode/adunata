@@ -51,13 +51,17 @@ account-menu-label = Account of { $name }
 account-own-entry = My member entry
 
 sign-in-title = Sign in
+sign-in-intro = You get a link by mail. You need no password.
 sign-in-mail = Mail address
 sign-in-send = Send sign-in link
-sign-in-sent = If this address belongs to an organizer, a sign-in link was sent. It works once within one hour.
+sign-in-sent-title = Check your inbox
+sign-in-sent = If this address belongs to an organizer, a sign-in link is on its way. It works once within one hour. Open it on the device you want to work on.
+sign-in-other-address = Enter another address
 sign-in-confirm-title = Confirm sign-in
 sign-in-confirm-text = Press the button to sign in on this device.
 sign-in-confirm = Sign in
-sign-in-invalid = This link was already used or has expired.
+sign-in-invalid-title = This link no longer works
+sign-in-invalid = It was already used or has expired. A link works once within one hour.
 sign-in-request-new = Request a new link
 
 nav-gatherings = Gatherings
@@ -441,7 +445,8 @@ error-mail-taken = The address { $conflict } is already taken.
 error-last-organizer = The instance needs at least one active organizer.
 error-organizer-inactive = Only active members can be organizers.
 error-unexpected = Something went wrong. Try again.
-error-page-title = Page unavailable
+error-page-title = The page is not loading right now
+error-page-text = Adunata did not answer. Try again in a moment.
 error-retry = Try again
 
 language-name-de = Deutsch
