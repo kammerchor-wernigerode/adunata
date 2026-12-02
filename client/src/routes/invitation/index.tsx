@@ -26,12 +26,10 @@ function ResponsePage() {
 
   if (secret === '' || page.data?.status === 404) {
     return (
-      <>
+      <Section>
         <PageTitle title={translate('invitation-invalid-title')} />
-        <Section>
-          <p>{translate('invitation-invalid')}</p>
-        </Section>
-      </>
+        <p className="mt-2">{translate('invitation-invalid')}</p>
+      </Section>
     )
   }
   if (page.isError) throw page.error
@@ -63,14 +61,16 @@ function ResponsePage() {
 
   return (
     <>
-      <PageTitle title={gathering.title} />
-      <div className="-mt-3">
-        <p className="font-heading font-medium text-muted-foreground italic">{gathering.location}</p>
-        {gathering.description && <p className="mt-2 whitespace-pre-line">{gathering.description}</p>}
-        <div className="mt-4">
+      <Section>
+        <p className="font-heading font-medium text-muted-foreground italic">
+          {gathering.location}, {formatDay(gathering.firstDay, locale, { month: 'long', year: 'numeric' })}
+        </p>
+        <PageTitle title={gathering.title} />
+        <div className="mt-3">
           <DayStrip firstDay={gathering.firstDay} lastDay={gathering.lastDay} cancelled={state === 'cancelled'} />
         </div>
-      </div>
+        {gathering.description && <p className="mt-4 whitespace-pre-line">{gathering.description}</p>}
+      </Section>
       <Section>
         {state === 'open' && (
           <>

@@ -136,8 +136,8 @@ day-strip-length = { $count ->
        *[other] { $count } days
     }
 day-of-month = { $day }
-invitation-invalid-title = Link not valid
-invitation-invalid = This link is not valid. It may have been replaced by a newer one. Ask your organizers for a new link.
+invitation-invalid-title = This link is not valid
+invitation-invalid = You did nothing wrong. The link may have been replaced by a newer one. Look for the newest mail about this gathering. If you find none, ask the people who plan the gathering for a new link.
 invitation-state-begun = The gathering has begun. Your response can no longer change here.
 invitation-state-ended = The gathering is over.
 invitation-state-cancelled = This gathering is cancelled.

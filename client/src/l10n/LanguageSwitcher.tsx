@@ -13,7 +13,6 @@ export function LanguageSwitcher() {
       <Label htmlFor={id}>{translate('language-label')}</Label>
       <NativeSelect
         id={id}
-        size="sm"
         value={locale}
         onChange={(event) => isLocale(event.target.value) && setLocale(event.target.value)}
         className="rounded-lg bg-background text-foreground"

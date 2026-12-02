@@ -4,11 +4,11 @@ Each group is one commit that passes `factory/checks.sh` on its own, so catalogu
 
 ## 1. Gathering and title in the first section
 
-- [ ] 1.1 Give `PageTitle` a form that renders inside a section and a separate title for the browser tab. Verify with a test that the `h1` sits inside the section and still takes the focus after a route change.
-- [ ] 1.2 Build the first section of the response page with place, month and year in italics, title, day strip and description, for every state. Verify with a test for the order and with the existing test of the italic place.
-- [ ] 1.3 Move the invalid link into one section with the heading and the text of the prototype. Replace both catalogue texts in German and English. Verify with the test of the invalid link.
-- [ ] 1.4 Give the language switch the default height of `NativeSelect`. Verify with a test that its select is at least 2.75rem high.
-- [ ] 1.5 Start the services of the worktree and the app, open the response page with test data and stop for review in the browser.
+- [x] 1.1 Give `PageTitle` a form that renders inside a section and a separate title for the browser tab. Verify with a test that the `h1` sits inside the section and still takes the focus after a route change.
+- [x] 1.2 Build the first section of the response page with place, month and year in italics, title, day strip and description, for every state. Verify with a test for the order and with the existing test of the italic place.
+- [x] 1.3 Move the invalid link into one section with the heading and the text of the prototype. Replace both catalogue texts in German and English. Verify with the test of the invalid link.
+- [x] 1.4 Give the language switch the default height of `NativeSelect`. Verify with a test that its select is at least 2.75rem high.
+- [x] 1.5 Start the services of the worktree and the app, open the response page with test data and stop for review in the browser.
 
 ## 2. Questions in order and the period
 

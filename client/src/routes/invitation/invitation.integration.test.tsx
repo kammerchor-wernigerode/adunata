@@ -45,7 +45,11 @@ function openLink(answer: (request: Request) => Response) {
 describe('response page', () => {
   it('sends the secret only in the Authorization header', async () => {
     const { requests, container } = openLink(() => HttpResponse.json(page))
-    expect(await screen.findByRole('heading', { level: 1, name: 'Rehearsal weekend' })).toBeTruthy()
+    const heading = await screen.findByRole('heading', { level: 1, name: 'Rehearsal weekend' })
+    const first = heading.closest('section')!
+    expect(first.textContent).toMatch(/^Drübeck Abbey, March 2027Rehearsal weekend.*We rehearse the April programme\.$/)
+    expect(within(first).getByRole('img', { name: /March/ })).toBeTruthy()
+    expect(document.title).toBe('Rehearsal weekend · Adunata')
     expect(requests).toHaveLength(1)
     expect(requests[0]!.url).not.toContain(secret)
     expect(requests[0]!.headers.get('authorization')).toBe(`Bearer ${secret}`)
@@ -56,7 +60,9 @@ describe('response page', () => {
 
   it('says that a link is not valid and names nothing else', async () => {
     const { container } = openLink(() => new HttpResponse(null, { status: 404 }))
-    expect(await screen.findByRole('heading', { level: 1, name: 'Link not valid' })).toBeTruthy()
+    const heading = await screen.findByRole('heading', { level: 1, name: 'This link is not valid' })
+    expect(within(heading.closest('section')!).getByText(/^You did nothing wrong\./)).toBeTruthy()
+    expect(screen.queryByRole('button')).toBeNull()
     expect(screen.queryByText(/Rehearsal/)).toBeNull()
     expect(await violations(container)).toEqual([])
   })
