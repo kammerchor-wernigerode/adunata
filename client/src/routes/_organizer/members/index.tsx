@@ -109,14 +109,16 @@ function MemberListPage() {
             {translate('members-deleted', { name: deleted })}
           </Alert>
         )}
-        <p ref={count} role="status" tabIndex={-1} className="text-sm text-muted-foreground">
-          {found.length > 0
-            ? translate('members-range', { first: first + 1, last: first + shown.length, total: found.length, filter })
-            : ''}
-        </p>
-        <p role="status" className="min-h-5 text-sm">
-          {copiedKey !== undefined ? translate('members-mail-copied') : copyFailed ? translate('members-copy-failed') : ''}
-        </p>
+        <div className="flex flex-wrap items-baseline gap-x-4 gap-y-1 text-sm">
+          <p ref={count} role="status" tabIndex={-1} className="text-muted-foreground">
+            {found.length > 0
+              ? translate('members-range', { first: first + 1, last: first + shown.length, total: found.length, filter })
+              : ''}
+          </p>
+          <p role="status">
+            {copiedKey !== undefined ? translate('members-mail-copied') : copyFailed ? translate('members-copy-failed') : ''}
+          </p>
+        </div>
       </div>
       {failed && <LoadFailed retry={members.refetch} />}
       {list && found.length === 0 && (
