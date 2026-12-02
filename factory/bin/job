@@ -210,7 +210,12 @@ def round_dir(job, n=None):
 
 
 def reviewers(job):
-    return list(job["agents"]["reviewers"])
+    """The routed reviewers, or only `code` to judge the threads in a round right after a remote CHANGES."""
+    return ["code"] if follows_remote_changes(job) else list(job["agents"]["reviewers"])
+
+
+def follows_remote_changes(job):
+    return job["round"] > 1 and first_line(round_dir(job, job["round"] - 1) / "review-remote.md") == "VERDICT: CHANGES"
 
 
 # ---- Issue → issue.md ------------------------------------------------------
@@ -658,8 +663,6 @@ def advance(job, stage, push_unpushed=True, why=None):
                     f"review-remote.md starts with {verdict!r}, not VERDICT: CHANGES")
             require(job["round"] < job["round_limit"],
                     f"round {job['round']} of {job['round_limit']}: go to needs-human")
-            if gh_json("pr", "view", str(job["pr"]), "--json", "isDraft")["isDraft"] is False:
-                gh("pr", "ready", "--undo", str(job["pr"]))
             next_round(job)
         else:
             require(verdict != "VERDICT: PASS", "the remote review passed")
@@ -677,8 +680,6 @@ def advance(job, stage, push_unpushed=True, why=None):
                 "use `job feedback` to send a job back to the builder")
         require_slot(job["id"])
         job["round_limit"] = job["round"] + CONFIG["max_rounds"]
-        if job["pr"] and gh_json("pr", "view", str(job["pr"]), "--json", "isDraft")["isDraft"] is False:
-            gh("pr", "ready", "--undo", str(job["pr"]))
         next_round(job)
         label("issue", job["issue"], remove=LABELS["needs_human"])
 
@@ -966,7 +967,7 @@ def publish_branch(job):
 def await_remote(job):
     """Wait for CI and its review and write round-N/review-remote.md.
 
-    PASS → approve. CHANGES → build with the PR back in draft, or needs-human on the last round.
+    PASS → approve. CHANGES → build with the PR still ready, or needs-human on the last round.
     """
     job_id, rnd = job["id"], job["round"]
     (round_dir(job) / "review-remote.md").unlink(missing_ok=True)

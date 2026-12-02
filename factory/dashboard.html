@@ -380,7 +380,8 @@ async function roundVerdicts(job, n, jobNames) {
     : null
   const v = { gate: verdictOf(await first('checks.md'), 'gate'), reviews: {} }
   if (v.gate === 'PASS') {
-    await Promise.all(Object.keys(job.agents?.reviewers || {}).map(async (r) => {
+    const routed = await followsRemoteChanges(job, n, tolerate) ? ['code'] : Object.keys(job.agents?.reviewers || {})
+    await Promise.all(routed.map(async (r) => {
       v.reviews[r] = verdictOf(await first(`review-${r}.md`), 'review')
     }))
   }
@@ -409,11 +410,20 @@ function tally(cells) {
   return `<span class="chip tally ${done ? 'PASS done' : ''} ${waiting ? 'wait' : ''}" role="img" title="${text}" aria-label="${text}">${passed}/${cells.length}</span>`
 }
 
+// The round right after a remote CHANGES runs only the code reviewer, which judges the threads.
+async function followsRemoteChanges(job, n, tolerate) {
+  if (n < 2) return false
+  const dir = `jobs/${job.id}/round-${n - 1}/`
+  if (!(await tolerate(listNames(dir), [])).includes('review-remote.md')) return false
+  const line = await tolerate(fetchText(dir + 'review-remote.md').then((text) => text.split('\n')[0].trim()), null)
+  return verdictOf(line, 'review') === 'CHANGES'
+}
+
 function roundRow(job, n, v) {
   const current = n === job.round
   const cells = [{ label: 'gate', v: v.gate, waiting: current && job.stage === 'gate', title: 'gate' }]
   if (v.gate === 'PASS') {
-    for (const r of Object.keys(job.agents.reviewers)) {
+    for (const r of Object.keys(v.reviews)) {
       cells.push({ label: SHORT[r] || r, v: v.reviews[r], waiting: current && job.stage === 'review', title: r })
     }
     const waiting = current && (job.stage === 'publish' || job.stage === 'remote')
