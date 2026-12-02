@@ -138,7 +138,7 @@ export function PlacesField({ id, value, onChange, error, ref }: Props) {
                 variant="ghost"
                 aria-label={translate('gathering-place-change', { place })}
                 onClick={() => reopen(index)}
-                className="h-auto min-h-8 min-w-8 shrink cursor-text justify-start rounded-sm border-0 px-0 py-1 text-left font-normal whitespace-normal wrap-anywhere hover:bg-transparent pointer-coarse:min-h-11"
+                className="h-auto min-h-8 min-w-8 shrink cursor-text justify-start rounded-sm border-0 px-0 py-1 text-left font-normal whitespace-normal wrap-anywhere hover:bg-transparent pointer-coarse:min-h-11 pointer-coarse:min-w-11"
               >
                 {place}
               </Button>
