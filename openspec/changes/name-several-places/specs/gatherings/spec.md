@@ -192,43 +192,32 @@ The field SHALL not add a place that the list already holds without regard to ca
 - **THEN** the line is gone
 
 ### Requirement: Places for screen readers
-The list of entries SHALL be named "Gewählte Orte", in English "Chosen places". The input SHALL be described by the hint and by the sentence "Die Rücktaste im leeren Feld öffnet den letzten Ort zum Ändern.", in English "Backspace in the empty field opens the last place for changes.".
-
-#### Scenario: Description of the input
-- **WHEN** an organizer reaches the input of the places in German
-- **THEN** the list of entries is named "Gewählte Orte" and the input is described by "Mehrere Orte trennst du mit Komma oder Enter." and "Die Rücktaste im leeren Feld öffnet den letzten Ort zum Ändern."
-
-### Requirement: Announcements of the places
-Each change SHALL be announced in an element with `role="status"`: "<places> hinzugefügt.", "<place> entfernt.", "<place> zum Ändern geöffnet." and the line about a duplicate, in English "<places> added.", "<place> removed.", "<place> opened for changes.".
+The list of entries SHALL be named "Gewählte Orte", in English "Chosen places". The input SHALL be described by the hint and by the sentence "Die Rücktaste im leeren Feld öffnet den letzten Ort zum Ändern.", in English "Backspace in the empty field opens the last place for changes.". Adding places SHALL be announced in an element with `role="status"` as "<places> hinzugefügt.", in English "<places> added.".
 
 #### Scenario: Added
 - **WHEN** an organizer adds "Köln" in German
 - **THEN** the status element reads "Köln hinzugefügt."
+
+### Requirement: Announcements of the places
+Every other change SHALL be announced in the same element with `role="status"`: "<place> entfernt.", "<place> zum Ändern geöffnet." and the line about a duplicate, in English "<place> removed.", "<place> opened for changes.".
 
 #### Scenario: Removed
 - **WHEN** an organizer removes "Köln" in English
 - **THEN** the status element reads "Köln removed."
 
 ### Requirement: Errors of the field of the places
-The field of the places SHALL show a refusal of the server as the other fields of the form do, with an edge in the error colour and the message below. A refused save with an error at `places` SHALL move the focus to the input of the places.
+The field of the places SHALL show a refusal of the server as the other fields of the form do, with an edge in the error colour and the message below. A refused save with an error at `places` SHALL move the focus to the input of the places. The code `required` SHALL read "Gib mindestens einen Ort an.", in English "Enter at least one place.".
 
 #### Scenario: Save without a place
 - **WHEN** an organizer saves a gathering with an empty field of the places
 - **THEN** the field shows "Gib mindestens einen Ort an." with the error edge and the focus is on the input of the places
 
 ### Requirement: Messages of the places
-In German the codes at the field `places` SHALL read: `required` "Gib mindestens einen Ort an.", `tooLong` "Ein Ort hat höchstens 200 Zeichen.", `comma` "Ein Ort enthält kein Komma. Öffne ihn und trenne die Orte mit Enter.", `duplicate` "Jeder Ort darf nur einmal vorkommen." and `tooMany` "Ein Treffen hat höchstens 20 Orte.".
+The other codes at the field `places` SHALL read: `tooLong` "Ein Ort hat höchstens 200 Zeichen.", `comma` "Ein Ort enthält kein Komma. Öffne ihn und trenne die Orte mit Enter.", `duplicate` "Jeder Ort darf nur einmal vorkommen." and `tooMany` "Ein Treffen hat höchstens 20 Orte.", in English "A place has at most 200 characters.", "A place holds no comma. Open it and separate the places with Enter.", "Each place may appear only once." and "A gathering has at most 20 places.".
 
 #### Scenario: Stored place with a comma
 - **WHEN** an organizer saves a gathering whose stored place is "Music academy, Springfield"
 - **THEN** the field shows "Ein Ort enthält kein Komma. Öffne ihn und trenne die Orte mit Enter." and keeps the entry
-
-### Requirement: English messages of the places
-In English the codes at the field `places` SHALL read: `required` "Enter at least one place.", `tooLong` "A place has at most 200 characters.", `comma` "A place holds no comma. Open it and separate the places with Enter.", `duplicate` "Each place may appear only once." and `tooMany` "A gathering has at most 20 places.".
-
-#### Scenario: Save without a place in English
-- **WHEN** an organizer whose language is English saves a gathering with an empty field of the places
-- **THEN** the field shows "Enter at least one place."
 
 ### Requirement: Joined places
 Every page and every mail that names the place of a gathering SHALL show its places joined as a list in the language of the reader: German joins the last two with " und " and the others with ", ", English joins two with " and " and three or more with ", " and ", and " before the last.
