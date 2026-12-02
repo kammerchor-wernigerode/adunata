@@ -43,7 +43,7 @@ export function InviteMembers({
 
   return (
     <div className="flex flex-col items-start gap-3">
-      <Button disabled={pending} onClick={() => send()}>{translate('invitations-invite-all', { count: candidates.length })}</Button>
+      <Button className="h-auto min-h-11 py-2 text-left whitespace-normal" disabled={pending} onClick={() => send()}>{translate('invitations-invite-all', { count: candidates.length })}</Button>
       <Collapsible className="w-full">
         <CollapsibleTrigger asChild>
           <Button variant="link" className="px-0">

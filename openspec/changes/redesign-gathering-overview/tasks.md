@@ -14,7 +14,7 @@ Before the first task, read the section "Redesign" of the local instructions, th
 - [x] 2.2 Replace the `dl` grid of `Overview.tsx` by the summary of "Totals of the overview" with heading, tally bar, counts, remind button, failed mails and the sentences about beds and cars, in German and English. Verify with tests for each scenario, including the same numbers for beds in summary, chip and rows.
 - [x] 2.3 Show the outcome of the remind action as a success `Alert` and its failure as an error `Alert`. Verify with the remind tests.
 - [x] 2.4 Build the state "Gathering without invitations" with `InviteMembers`. Verify with a test.
-- [ ] 2.5 Start the services of the worktree and the app if it has its own, and look at the head and the summary for 1, 3, 7 and 14 days, light and dark.
+- [x] 2.5 Start the services of the worktree and the app if it has its own, and look at the head and the summary for 1, 3, 7 and 14 days, light and dark.
 
 ## 3. Search, filters, view and list
 
@@ -29,7 +29,7 @@ Before the first task, read the section "Redesign" of the local instructions, th
 ## 4. Evidence and checks
 
 - [x] 4.1 Verify in an end-to-end test that the overview scrolls only vertically at 390 px and at 1280 px with 200 % text. Verify with `pnpm run e2e`.
-- [ ] 4.2 View `#filter,need`, `#leer` and `#suche` equivalents in the app, every state for 1, 3, 7 and 14 days, light and dark, with invented test data. Record the screenshots in the pull request, or name these checks as open if the worktree has no services of its own. Name screen readers, Windows in contrast mode and the largest text on a phone as open in the pull request.
+- [x] 4.2 View `#filter,need`, `#leer` and `#suche` equivalents in the app, every state for 1, 3, 7 and 14 days, light and dark, with invented test data. Record the screenshots in the pull request, or name these checks as open if the worktree has no services of its own. Name screen readers, Windows in contrast mode and the largest text on a phone as open in the pull request.
 - [ ] 4.3 Run `factory/checks.sh`. Verify that it passes.
 
 ## 5. Write-back before merge
