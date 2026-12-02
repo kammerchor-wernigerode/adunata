@@ -192,7 +192,8 @@ describe('sign-in page', () => {
     expect(await screen.findByLabelText('Mail address')).toBeTruthy()
     window.location.hash = 'abc123'
     window.dispatchEvent(new HashChangeEvent('hashchange'))
-    expect(await screen.findByRole('button', { name: 'Sign in' })).toBeTruthy()
+    const confirm = await screen.findByRole('heading', { level: 1, name: 'Confirm sign-in' })
+    await waitFor(() => expect(document.activeElement).toBe(confirm))
   })
 
   it('forgets an invalid link when a new one opens in the same tab', async () => {

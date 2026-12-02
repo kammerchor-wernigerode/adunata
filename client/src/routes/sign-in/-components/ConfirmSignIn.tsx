@@ -9,7 +9,8 @@ import { Button } from '@/components/ui/button'
 import { useSubmission } from '@/hooks/useSubmission'
 import { useTranslate } from '@/l10n/translate'
 
-export function ConfirmSignIn({ secret, onRequestNew }: { secret: string; onRequestNew: () => void }) {
+/** The confirmation of a sign-in link, which gives way to the expired link. `focusTitle` moves the focus to its heading when it replaces another step of the page. */
+export function ConfirmSignIn({ secret, focusTitle, onRequestNew }: { secret: string; focusTitle: boolean; onRequestNew: () => void }) {
   const translate = useTranslate()
   const navigate = useNavigate()
   const queryClient = useQueryClient()
@@ -19,8 +20,8 @@ export function ConfirmSignIn({ secret, onRequestNew }: { secret: string; onRequ
   const { pending, failed, submit } = useSubmission()
 
   useEffect(() => {
-    if (invalid) section.current?.querySelector<HTMLElement>('h1')?.focus()
-  }, [invalid])
+    if (invalid || focusTitle) section.current?.querySelector<HTMLElement>('h1')?.focus()
+  }, [invalid, focusTitle])
 
   function confirm() {
     return submit(async () => {
@@ -56,7 +57,7 @@ export function ConfirmSignIn({ secret, onRequestNew }: { secret: string; onRequ
   }
 
   return (
-    <Section>
+    <Section ref={section}>
       <PageTitle title={translate('sign-in-confirm-title')} />
       <p className="mt-2">{translate('sign-in-confirm-text')}</p>
       <Button className="mt-6 h-auto min-h-11 py-2 text-left whitespace-normal" disabled={pending} onClick={confirm}>
