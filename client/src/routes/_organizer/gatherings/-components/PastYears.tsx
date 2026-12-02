@@ -33,7 +33,7 @@ export function PastYears({ gatherings }: { gatherings: ListedGathering[] }) {
   }
 
   return (
-    <div className="flex flex-col gap-2">
+    <div className="flex flex-col gap-4 @max-columns/page:gap-2">
       {groupByYear(gatherings).map(({ year, gatherings: ofYear }, index) => (
         <Collapsible key={year} open={choices[year] ?? index === 0} onOpenChange={(open) => choose(year, open)} asChild>
           <Section padded={false} className="overflow-hidden">
