@@ -1,6 +1,7 @@
 // @vitest-environment jsdom
 import { act, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
+import type { QueryClient } from '@tanstack/react-query'
 import { http, HttpResponse } from 'msw'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { getLegalLinksMockHandler } from '@/api/generated/api.msw'
@@ -40,6 +41,18 @@ function openLink(answer: (request: Request) => Response) {
   )
   window.history.replaceState(null, '', `/invitation#${secret}`)
   return { requests, ...renderApp('/invitation') }
+}
+
+/** Lets a save that waits at `gate` answer, and returns once the page has handled its result. The page awaits the invalidation of the query of its link before it hands the result to the form, so waiting for that invalidation and the work queued after it covers the whole save. */
+async function releaseSave(queryClient: QueryClient, gate: { open?: () => void }) {
+  const invalidation = vi.spyOn(queryClient, 'invalidateQueries')
+  await waitFor(() => expect(gate.open).toBeDefined())
+  await act(async () => gate.open?.())
+  await waitFor(() => expect(invalidation).toHaveBeenCalled())
+  await act(async () => {
+    await invalidation.mock.results[0]?.value
+  })
+  await act(async () => undefined)
 }
 
 /** Opens another personal link in the same tab, which changes only the fragment. */
@@ -648,10 +661,7 @@ describe('switching links in one tab', () => {
     })
     await userEvent.click(await screen.findByRole('button', { name: 'Change response' }))
     expect(await screen.findByRole('heading', { level: 2, name: 'Are you coming, Paul?' })).toBeTruthy()
-    await waitFor(() => expect(gate.open).toBeDefined())
-    await act(async () => gate.open?.())
-    await waitFor(() => expect(queryClient.getQueryState(['invitation', secret])?.isInvalidated).toBe(true))
-    await act(async () => undefined)
+    await releaseSave(queryClient, gate)
     expect(screen.getByRole('heading', { level: 2, name: 'Are you coming, Paul?' })).toBeTruthy()
     expect(screen.queryByRole('heading', { level: 2, name: 'Your response' })).toBeNull()
   })
@@ -680,10 +690,7 @@ describe('switching links in one tab', () => {
     await openFragment(secret)
     await userEvent.click(await screen.findByRole('radio', { name: 'No' }))
     await userEvent.type(screen.getByLabelText('Comment (optional)'), 'Entwurf')
-    await waitFor(() => expect(gate.open).toBeDefined())
-    await act(async () => gate.open?.())
-    await waitFor(() => expect(queryClient.getQueryState(['invitation', secret])?.isInvalidated).toBe(true))
-    await act(async () => undefined)
+    await releaseSave(queryClient, gate)
     expect(screen.getByLabelText<HTMLTextAreaElement>('Comment (optional)').value).toBe('Entwurf')
   })
 
@@ -705,7 +712,9 @@ describe('switching links in one tab', () => {
     expect(heading.closest('section')!.querySelector('dd')?.textContent).toBe('Yes')
     current = { ...page, response: { status: 'declined', arrival: null, departure: null, beds: null, bedCount: null, car: null, freeSeats: null, comment: null } }
     await act(async () => queryClient.invalidateQueries())
-    await waitFor(() => expect(heading.closest('section')!.querySelector('dd')?.textContent).toBe('No'))
+    const returned = await screen.findByRole('heading', { level: 2, name: 'Your response' })
+    expect(returned.closest('section')!.querySelector('dd')?.textContent).toBe('No')
+    expect(screen.queryByRole('heading', { level: 2, name: 'Response saved' })).toBeNull()
   })
 
   it('shows the newer response after the deadline when an organizer replaced a decline', async () => {

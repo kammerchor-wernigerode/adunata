@@ -15,12 +15,13 @@ import { Attendees } from './-components/Attendees'
 import { CalendarDownload } from './-components/CalendarDownload'
 import { ownAnswer } from './-components/ownAnswer'
 import { ResponseSummary } from './-components/ResponseSummary'
+import { sameResponse } from './-components/sameResponse'
 import { authorization, invitationQueryKey, useInvitationPage, usePersonalLinkSecret } from './-personalLink'
 
 export const Route = createFileRoute('/invitation/')({ staticData: { width: 'reading' }, component: ResponsePage })
 
-/** What the section of the response shows for one personal link: the form, or the stored response with the receipt of a save just made through it. Without a choice for the current link the page shows the stored response or, without one, the form. The values always come from the server. */
-type View = 'form' | 'saved'
+/** What the section of the response shows for one personal link: the form, or the stored response after a save made through it. The values always come from the server. The receipt of the save shows only while the server still reports what was saved. `form` comes from changing a stored response and moves the focus to the question, `answering` keeps the form while the member answers, so a refetch never replaces a draft. Without a choice for the current link the page shows the stored response or, without one, the form. */
+type View = 'form' | 'answering' | { saved: ResponseValues }
 
 /** The page a member reaches through the personal link of an invitation. */
 function ResponsePage() {
@@ -59,12 +60,13 @@ function ResponsePage() {
   }
 
   const choose = (next: View) => setViews((previous) => ({ ...previous, [secret]: next }))
-  const saved = () => choose('saved')
+  const saved = (values: ResponseValues) => choose({ saved: values })
   const change = () => choose('form')
+  const receipt = typeof view === 'object' && view !== null && Boolean(response && sameResponse(view.saved, response))
 
   function open() {
-    if (response && view !== 'form') {
-      return <ResponseSummary values={response} firstDay={firstDay} lastDay={lastDay} saved={view === 'saved'} changeable={changeable} onChange={change} />
+    if (response && view !== 'form' && view !== 'answering') {
+      return <ResponseSummary values={response} firstDay={firstDay} lastDay={lastDay} saved={receipt} changeable={changeable} onChange={change} />
     }
     return (
       <Section>
@@ -80,13 +82,14 @@ function ResponsePage() {
           focusQuestion={view === 'form'}
           onSave={save}
           onSaved={saved}
+          onAnswer={view === null ? () => choose('answering') : undefined}
         />
       </Section>
     )
   }
 
   function deadlinePassed() {
-    if (view === 'saved' && response?.status === 'declined') return <ResponseSummary values={response} firstDay={firstDay} lastDay={lastDay} saved />
+    if (receipt && response?.status === 'declined') return <ResponseSummary values={response} firstDay={firstDay} lastDay={lastDay} saved />
     const closedDay = translate('response-deadline-passed', { day: lastDayToAnswer ?? '' })
     if (response?.status === 'declined') {
       return (

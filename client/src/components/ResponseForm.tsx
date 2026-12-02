@@ -112,7 +112,7 @@ function wholeSpan(firstDay: string, lastDay: string, days: number, locale: stri
   })
 }
 
-/** The questions of a response in their order: status, then for those who come the period, beds with their count and car with its free seats, and the comment. Without a stored status nothing is chosen and only the first question shows. With `declineOnly` a single button "I decline" replaces the status and reveals the comment. With `onSaved` the caller shows the saved response, otherwise the form states it below the save button. */
+/** The questions of a response in their order: status, then for those who come the period, beds with their count and car with its free seats, and the comment. Without a stored status nothing is chosen and only the first question shows. With `declineOnly` a single button "I decline" replaces the status and reveals the comment. With `onSaved` the caller shows the saved response, otherwise the form states it below the save button. `onAnswer` tells the caller that the person has started to answer. */
 export function ResponseForm({
   question,
   intro,
@@ -126,6 +126,7 @@ export function ResponseForm({
   focusQuestion = false,
   onSave,
   onSaved,
+  onAnswer,
 }: {
   question: string
   intro?: ReactNode
@@ -138,7 +139,8 @@ export function ResponseForm({
   declineOnly?: boolean
   focusQuestion?: boolean
   onSave: (values: ResponseValues) => Promise<SaveResult>
-  onSaved?: () => void
+  onSaved?: (values: ResponseValues) => void
+  onAnswer?: () => void
 }) {
   const id = useId()
   const translate = useTranslate()
@@ -175,6 +177,11 @@ export function ResponseForm({
   useEffect(() => {
     if (focusQuestion) document.getElementById(`${id}-question`)?.focus()
   }, [focusQuestion, id])
+
+  function answer(next: Status | '') {
+    setStatus(next)
+    onAnswer?.()
+  }
 
   function choosePartial(value: string) {
     setPartial(value === 'partial')
@@ -237,7 +244,7 @@ export function ResponseForm({
       setBusy(false)
       if (result.status === 'saved') {
         setErrors({})
-        if (onSaved) onSaved()
+        if (onSaved) onSaved(result.values)
         else setSaved(true)
         return
       }
@@ -356,7 +363,7 @@ export function ResponseForm({
               variant="outline"
               size="lg"
               aria-pressed={status === 'declined'}
-              onClick={() => setStatus(status === 'declined' ? '' : 'declined')}
+              onClick={() => answer(status === 'declined' ? '' : 'declined')}
               className="relative w-full overflow-hidden aria-pressed:border-primary aria-pressed:bg-selected aria-pressed:after:absolute aria-pressed:after:inset-x-0 aria-pressed:after:bottom-0 aria-pressed:after:h-0.75 aria-pressed:after:bg-primary forced-colors:aria-pressed:border-3 forced-colors:aria-pressed:border-[Highlight]"
             >
               <StatusSign status="declined" className="size-6" />
@@ -368,7 +375,7 @@ export function ResponseForm({
               id={`${id}-status`}
               aria-labelledby={`${id}-question`}
               value={status}
-              onValueChange={(value) => setStatus(value as Status)}
+              onValueChange={(value) => answer(value as Status)}
             >
               {statuses.map((option) => (
                 <RadioGroupChoice key={option} id={`${id}-status-${option}`} value={option} sign={<StatusSign status={option} className="size-6" />}>
