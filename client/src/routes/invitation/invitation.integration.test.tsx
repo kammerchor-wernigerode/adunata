@@ -42,6 +42,14 @@ function openLink(answer: (request: Request) => Response) {
   return { requests, ...renderApp('/invitation') }
 }
 
+/** Opens another personal link in the same tab, which changes only the fragment. */
+function openFragment(target: string) {
+  return act(async () => {
+    window.location.hash = target
+    window.dispatchEvent(new HashChangeEvent('hashchange'))
+  })
+}
+
 async function accept() {
   await userEvent.click(await screen.findByRole('radio', { name: 'Yes' }))
 }
@@ -198,11 +206,14 @@ describe('response page', () => {
 
   it('saves a response and states its values', async () => {
     let sent: unknown = null
-    openLink(() => HttpResponse.json(page))
+    let current: InvitationPage = page
+    openLink(() => HttpResponse.json(current))
     server.use(
       http.put('*/api/invitation/response', async ({ request }) => {
         sent = await request.json()
-        return HttpResponse.json({ status: 'accepted', arrival: '2027-03-12T18:00', departure: '2027-03-14T15:00', beds: 'offer', bedCount: 2, car: true, freeSeats: 3, comment: null })
+        const stored: ResponseValues = { status: 'accepted', arrival: '2027-03-12T18:00', departure: '2027-03-14T15:00', beds: 'offer', bedCount: 2, car: true, freeSeats: 3, comment: null }
+        current = { ...page, response: stored }
+        return HttpResponse.json(stored)
       }),
     )
     await accept()
@@ -587,12 +598,19 @@ describe('review of the period', () => {
 describe('switching links in one tab', () => {
   it('drops the saved response of the previous link', async () => {
     const other = 'e'.repeat(64)
+    let first: InvitationPage = page
     openLink((request) =>
       request.headers.get('authorization') === `Bearer ${other}`
         ? HttpResponse.json({ ...page, firstName: 'Paul', response: null })
-        : HttpResponse.json(page),
+        : HttpResponse.json(first),
     )
-    server.use(http.put('*/api/invitation/response', async ({ request }) => HttpResponse.json((await request.json()) as ResponseValues)))
+    server.use(
+      http.put('*/api/invitation/response', async ({ request }) => {
+        const values = (await request.json()) as ResponseValues
+        first = { ...page, response: values }
+        return HttpResponse.json(values)
+      }),
+    )
     await userEvent.click(await screen.findByRole('radio', { name: 'No' }))
     await userEvent.click(screen.getByRole('button', { name: 'Save response' }))
     await screen.findByRole('heading', { level: 2, name: 'Response saved' })
@@ -608,7 +626,7 @@ describe('switching links in one tab', () => {
     const other = 'e'.repeat(64)
     const stored: ResponseValues = { status: 'accepted', arrival: null, departure: null, beds: 'none', bedCount: null, car: false, freeSeats: null, comment: null }
     const gate: { open?: () => void } = {}
-    openLink((request) =>
+    const { queryClient } = openLink((request) =>
       request.headers.get('authorization') === `Bearer ${other}`
         ? HttpResponse.json({ ...page, firstName: 'Paul', response: stored })
         : HttpResponse.json(page),
@@ -630,10 +648,64 @@ describe('switching links in one tab', () => {
     })
     await userEvent.click(await screen.findByRole('button', { name: 'Change response' }))
     expect(await screen.findByRole('heading', { level: 2, name: 'Are you coming, Paul?' })).toBeTruthy()
+    await waitFor(() => expect(gate.open).toBeDefined())
     await act(async () => gate.open?.())
-    await new Promise((resolve) => setTimeout(resolve, 50))
+    await waitFor(() => expect(queryClient.getQueryState(['invitation', secret])?.isInvalidated).toBe(true))
+    await act(async () => undefined)
     expect(screen.getByRole('heading', { level: 2, name: 'Are you coming, Paul?' })).toBeTruthy()
     expect(screen.queryByRole('heading', { level: 2, name: 'Your response' })).toBeNull()
+  })
+
+  it('keeps a new draft when a save of the same link finishes after leaving and returning', async () => {
+    const other = 'e'.repeat(64)
+    const gate: { open?: () => void } = {}
+    let first: InvitationPage = page
+    const { queryClient } = openLink((request) =>
+      request.headers.get('authorization') === `Bearer ${other}` ? HttpResponse.json({ ...page, firstName: 'Paul' }) : HttpResponse.json(first),
+    )
+    server.use(
+      http.put('*/api/invitation/response', async ({ request }) => {
+        const values = (await request.json()) as ResponseValues
+        await new Promise<void>((resolve) => {
+          gate.open = resolve
+        })
+        first = { ...page, response: values }
+        return HttpResponse.json(values)
+      }),
+    )
+    await userEvent.click(await screen.findByRole('radio', { name: 'No' }))
+    await userEvent.click(screen.getByRole('button', { name: 'Save response' }))
+    await openFragment(other)
+    await screen.findByRole('heading', { level: 2, name: 'Are you coming, Paul?' })
+    await openFragment(secret)
+    await userEvent.click(await screen.findByRole('radio', { name: 'No' }))
+    await userEvent.type(screen.getByLabelText('Comment (optional)'), 'Entwurf')
+    await waitFor(() => expect(gate.open).toBeDefined())
+    await act(async () => gate.open?.())
+    await waitFor(() => expect(queryClient.getQueryState(['invitation', secret])?.isInvalidated).toBe(true))
+    await act(async () => undefined)
+    expect(screen.getByLabelText<HTMLTextAreaElement>('Comment (optional)').value).toBe('Entwurf')
+  })
+
+  it('shows the response of the server after a save, also when an organizer changed it since', async () => {
+    let current: InvitationPage = page
+    const { queryClient } = openLink(() => HttpResponse.json(current))
+    server.use(
+      http.put('*/api/invitation/response', async ({ request }) => {
+        const values = (await request.json()) as ResponseValues
+        current = { ...page, response: values }
+        return HttpResponse.json(values)
+      }),
+    )
+    await accept()
+    await userEvent.click(screen.getByRole('radio', { name: 'Neither' }))
+    await userEvent.click(screen.getByRole('radio', { name: 'No car' }))
+    await userEvent.click(screen.getByRole('button', { name: 'Save response' }))
+    const heading = await screen.findByRole('heading', { level: 2, name: 'Response saved' })
+    expect(heading.closest('section')!.querySelector('dd')?.textContent).toBe('Yes')
+    current = { ...page, response: { status: 'declined', arrival: null, departure: null, beds: null, bedCount: null, car: null, freeSeats: null, comment: null } }
+    await act(async () => queryClient.invalidateQueries())
+    await waitFor(() => expect(heading.closest('section')!.querySelector('dd')?.textContent).toBe('No'))
   })
 
   it('shows the newer response after the deadline when an organizer replaced a decline', async () => {

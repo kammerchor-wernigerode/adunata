@@ -1,5 +1,5 @@
 import { addDays } from 'date-fns'
-import { useEffect, useId, useState, type FormEvent, type ReactNode } from 'react'
+import { useEffect, useId, useRef, useState, type FormEvent, type ReactNode } from 'react'
 import type { Beds, FieldError as ServerFieldError, ResponseStatus as Status, ResponseValues } from '@/api/generated/model'
 import { DatePicker } from '@/components/DatePicker'
 import { DayLabels } from '@/components/DayLabels'
@@ -138,7 +138,7 @@ export function ResponseForm({
   declineOnly?: boolean
   focusQuestion?: boolean
   onSave: (values: ResponseValues) => Promise<SaveResult>
-  onSaved?: (values: ResponseValues) => void
+  onSaved?: () => void
 }) {
   const id = useId()
   const translate = useTranslate()
@@ -158,6 +158,14 @@ export function ResponseForm({
   const [errors, setErrors] = useState<Record<string, string>>({})
   const [saved, setSaved] = useState(false)
   const [busy, setBusy] = useState(false)
+  const mounted = useRef(true)
+
+  useEffect(() => {
+    mounted.current = true
+    return () => {
+      mounted.current = false
+    }
+  }, [])
   const coming = status === 'accepted' || status === 'tentative'
   const shown = (end: End): Moment => stated[end] ?? fallback[end]
   const arrival = stated.arrival ? combined(stated.arrival) : null
@@ -225,10 +233,11 @@ export function ResponseForm({
         comment: comment.trim() === '' ? null : comment,
       }
       const result = await orFallback(() => onSave(values), { status: 'failed' })
+      if (!mounted.current) return
       setBusy(false)
       if (result.status === 'saved') {
         setErrors({})
-        if (onSaved) onSaved(result.values)
+        if (onSaved) onSaved()
         else setSaved(true)
         return
       }

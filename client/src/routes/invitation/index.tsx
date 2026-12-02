@@ -19,8 +19,8 @@ import { authorization, invitationQueryKey, useInvitationPage, usePersonalLinkSe
 
 export const Route = createFileRoute('/invitation/')({ staticData: { width: 'reading' }, component: ResponsePage })
 
-/** What the section of the response shows for one personal link: the form, or the response the member has just saved through it. Without a choice for the current link the page shows the stored response or, without one, the form. */
-type View = { kind: 'form' } | { kind: 'saved'; values: ResponseValues }
+/** What the section of the response shows for one personal link: the form, or the stored response with the receipt of a save just made through it. Without a choice for the current link the page shows the stored response or, without one, the form. The values always come from the server. */
+type View = 'form' | 'saved'
 
 /** The page a member reaches through the personal link of an invitation. */
 function ResponsePage() {
@@ -59,15 +59,12 @@ function ResponsePage() {
   }
 
   const choose = (next: View) => setViews((previous) => ({ ...previous, [secret]: next }))
-  const saved = (values: ResponseValues) => choose({ kind: 'saved', values })
-  const change = () => choose({ kind: 'form' })
+  const saved = () => choose('saved')
+  const change = () => choose('form')
 
   function open() {
-    if (view?.kind === 'saved') {
-      return <ResponseSummary values={view.values} firstDay={firstDay} lastDay={lastDay} saved changeable={changeable} onChange={change} />
-    }
-    if (response && view === null) {
-      return <ResponseSummary values={response} firstDay={firstDay} lastDay={lastDay} saved={false} changeable={changeable} onChange={change} />
+    if (response && view !== 'form') {
+      return <ResponseSummary values={response} firstDay={firstDay} lastDay={lastDay} saved={view === 'saved'} changeable={changeable} onChange={change} />
     }
     return (
       <Section>
@@ -80,7 +77,7 @@ function ResponsePage() {
           firstDay={firstDay}
           lastDay={lastDay}
           initial={response}
-          focusQuestion={view?.kind === 'form'}
+          focusQuestion={view === 'form'}
           onSave={save}
           onSaved={saved}
         />
@@ -89,7 +86,7 @@ function ResponsePage() {
   }
 
   function deadlinePassed() {
-    if (view?.kind === 'saved' && view.values.status === 'declined' && response?.status === 'declined') return <ResponseSummary values={view.values} firstDay={firstDay} lastDay={lastDay} saved />
+    if (view === 'saved' && response?.status === 'declined') return <ResponseSummary values={response} firstDay={firstDay} lastDay={lastDay} saved />
     const closedDay = translate('response-deadline-passed', { day: lastDayToAnswer ?? '' })
     if (response?.status === 'declined') {
       return (
