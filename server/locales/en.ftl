@@ -2,6 +2,26 @@ date-span-same-month = { $month } { $startDay }–{ $endDay }, { $year }
 date-span-same-year = { $startMonth } { $startDay } – { $endMonth } { $endDay }, { $year }
 date-span-across-years = { $startMonth } { $startDay }, { $startYear } – { $endMonth } { $endDay }, { $endYear }
 date-single-day = { $month } { $day }, { $year }
+full-date-single-day = { $weekday }, { $month } { $day }, { $year }
+full-date-same-month = { $startWeekday }, { $month } { $startDay } to { $endWeekday }, { $month } { $endDay }, { $year }
+full-date-same-year = { $startWeekday }, { $startMonth } { $startDay } to { $endWeekday }, { $endMonth } { $endDay }, { $year }
+full-date-across-years = { $startWeekday }, { $startMonth } { $startDay }, { $startYear } to { $endWeekday }, { $endMonth } { $endDay }, { $endYear }
+mail-place = { $location }, { $month } { $year }
+
+weekday-1 = Monday
+weekday-2 = Tuesday
+weekday-3 = Wednesday
+weekday-4 = Thursday
+weekday-5 = Friday
+weekday-6 = Saturday
+weekday-7 = Sunday
+weekday-short-1 = Mon
+weekday-short-2 = Tue
+weekday-short-3 = Wed
+weekday-short-4 = Thu
+weekday-short-5 = Fri
+weekday-short-6 = Sat
+weekday-short-7 = Sun
 
 month-1 = January
 month-2 = February
@@ -27,21 +47,26 @@ status-declined = Declined
 
 invitation-mail-subject = Invitation: { $title }, { $span }
 invitation-mail-greeting = Hello { $firstName },
-invitation-mail-details = you are invited to { $title } in { $location }, { $span }.
-invitation-mail-answer = Tell us through your personal link whether and when you come. Please do not forward it, because it works without a password.
-invitation-mail-calendar = The attached file adds the gathering to your calendar. Saving it does not answer the invitation.
-invitation-mail-deadline = Please answer by { $day }.
-invitation-mail-deadline-passed = The deadline for responses passed on { $day }. You can still decline through your personal link.
+invitation-mail-ask = tell us whether and when you come.
+invitation-mail-deadline = Please answer by the end of { $day }.
+invitation-mail-deadline-passed = the deadline for responses passed on { $day }. You can still decline through your personal link.
+invitation-mail-button = Answer now
+invitation-mail-personal = This link is personal. Please do not forward this mail, because it works without a password.
+invitation-mail-calendar = The attached file adds the gathering to your calendar. That does not answer the invitation yet.
 
 reminder-mail-subject = Reminder: { $title }, { $span }
-reminder-mail-details = we have no answer from you yet for { $title } in { $location }, { $span }.
+reminder-mail-pending = we have no answer from you yet.
+reminder-mail-pending-deadline = please answer by the end of { $day }. We have no answer from you yet.
+reminder-mail-reply-button = Answer with the button. A reply to this mail does not reach Adunata.
+reminder-mail-reply-link = Answer through the link. A reply to this mail does not reach Adunata.
 
 cancellation-mail-subject = Cancelled: { $title }, { $span }
-cancellation-mail-body = { $title } in { $location }, { $span }, does not take place.
+cancellation-mail-body = { $title } in { $location }, { $span }, does not take place. There is nothing more for you to do.
 cancellation-mail-calendar = The attached file marks the entry in your calendar as cancelled.
 
 sign-in-mail-subject = Your sign-in link for Adunata
-sign-in-mail-body = Hello { $firstName }, open this link within one hour to sign in to Adunata. It works once.
+sign-in-mail-body = open this link within one hour to sign in to Adunata. It works once. Open it on the device you want to work on.
+sign-in-mail-button = Sign in to Adunata
 sign-in-mail-ignore = If you did not ask to sign in, ignore this mail.
 
 nav-label = Main navigation

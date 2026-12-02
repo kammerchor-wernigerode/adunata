@@ -64,18 +64,55 @@ const SURFACE: (&str, &str) = ("#ffffff", "#1a2329");
 /// Text colour of the frame in the light and in the dark scheme.
 const TEXT: (&str, &str) = ("#17232b", "#f1f4f5");
 /// Separator colour of the frame in the light and in the dark scheme.
-const SEPARATOR: (&str, &str) = ("#c9d1d6", "#36434b");
+pub const SEPARATOR: (&str, &str) = ("#c9d1d6", "#36434b");
+/// Colour of muted text, such as notes and dates, in the light and in the dark scheme.
+pub const MUTED: (&str, &str) = ("#55646d", "#a9b6bd");
+/// Edge of the day strip in the light and in the dark scheme.
+pub const STRIP_EDGE: (&str, &str) = ("#7c8a93", "#7f8d96");
+/// Background of the button in the light and in the dark scheme.
+const BUTTON: (&str, &str) = ("#2f4a5a", "#9cc3d5");
+/// Label of the button in the light and in the dark scheme.
+const BUTTON_LABEL: (&str, &str) = ("#ffffff", "#0d1b22");
 /// The fonts of the device, so that the mail loads nothing.
 const FONTS: &str = "-apple-system, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif";
 
-/// The style element of the frame: links in the text colour, the dark scheme for mail clients that honour it and a surface from edge to edge on screens up to 480 px.
+/// The style element of the frame: links in the text colour, the dark scheme for mail clients that honour it and a surface from edge to edge on screens up to 480 px. No rule for the text colour reaches the button or muted text, which have their own colours in each scheme.
 fn frame_style() -> String {
     let (page_light, page_dark) = PAGE;
     let (surface_dark, separator_dark) = (SURFACE.1, SEPARATOR.1);
     let (text_light, text_dark) = TEXT;
     let separator_light = SEPARATOR.0;
+    let (muted_dark, edge_dark) = (MUTED.1, STRIP_EDGE.1);
+    let (button_dark, label_dark) = (BUTTON.1, BUTTON_LABEL.1);
     format!(
-        "a {{ color: {text_light}; text-decoration: underline; }} hr {{ border: 0; border-top: 1px solid {separator_light}; }} @media (prefers-color-scheme: dark) {{ body, .page {{ background: {page_dark} !important; }} .surface {{ background: {surface_dark} !important; border-color: {separator_dark} !important; }} .content, .content p, a {{ color: {text_dark} !important; }} hr {{ border-top-color: {separator_dark} !important; }} }} @media (max-width: 480px) {{ .gutter {{ padding: 0 !important; }} .surface {{ border-left: 0 !important; border-right: 0 !important; border-radius: 0 !important; }} }} body {{ margin: 0; background: {page_light}; }}"
+        "a {{ color: {text_light}; text-decoration: underline; }} hr {{ border: 0; border-top: 1px solid {separator_light}; }} @media (prefers-color-scheme: dark) {{ body, .page {{ background: {page_dark} !important; }} .surface {{ background: {surface_dark} !important; border-color: {separator_dark} !important; }} .content, .content p:not(.muted), a:not(.button) {{ color: {text_dark} !important; }} .content .muted {{ color: {muted_dark} !important; }} .content a.button {{ background: {button_dark} !important; color: {label_dark} !important; }} .content .strip {{ border-color: {edge_dark} !important; }} .content .strip td {{ border-color: {separator_dark} !important; }} hr {{ border-top-color: {separator_dark} !important; }} }} @media (max-width: 480px) {{ .gutter {{ padding: 0 !important; }} .surface {{ border-left: 0 !important; border-right: 0 !important; border-radius: 0 !important; }} }} body {{ margin: 0; background: {page_light}; }}"
+    )
+}
+
+/// The main action of a mail: a link styled as a button. Inline styles carry the light scheme, the style element the dark one.
+pub fn button(link: &str, label: &str) -> String {
+    let (background, color) = (BUTTON.0, BUTTON_LABEL.0);
+    format!(
+        "<a class=\"button\" href=\"{}\" style=\"display: inline-block; background: {background}; color: {color}; font-weight: 600; text-decoration: none; padding: 13px 28px; border-radius: 8px;\">{}</a>",
+        escape_html(link),
+        escape_html(label)
+    )
+}
+
+/// The heading of a mail in the serif font of the device.
+pub fn heading(text: &str) -> String {
+    format!(
+        "<h1 style=\"margin: 0; font-family: Georgia, 'Times New Roman', serif; font-size: 26px; line-height: 1.2; font-weight: 700;\">{}</h1>",
+        escape_html(text)
+    )
+}
+
+/// A paragraph in muted text at 14 px with the given margin.
+pub fn muted(text: &str, margin: &str) -> String {
+    let color = MUTED.0;
+    format!(
+        "<p class=\"muted\" style=\"margin: {margin}; color: {color}; font-size: 14px; line-height: 20px;\">{}</p>",
+        escape_html(text)
     )
 }
 
@@ -296,9 +333,60 @@ mod tests {
             "{style}"
         );
         assert!(
-            dark.contains(&format!("a {{ color: {} !important;", TEXT.1)),
+            dark.contains(&format!("a:not(.button) {{ color: {} !important;", TEXT.1)),
             "{style}"
         );
+    }
+
+    #[test]
+    fn rules_of_the_style() {
+        let style = frame_style();
+        let (light, rest) = style
+            .split_once("@media (prefers-color-scheme: dark)")
+            .unwrap();
+        let (dark, narrow) = rest.split_once("@media (max-width: 480px)").unwrap();
+        assert!(
+            dark.contains(
+                ".content a.button { background: #9cc3d5 !important; color: #0d1b22 !important; }"
+            ),
+            "{style}"
+        );
+        assert!(
+            dark.contains(".content .muted { color: #a9b6bd !important; }"),
+            "{style}"
+        );
+        assert!(!light.contains("#9cc3d5") && !narrow.contains("#9cc3d5"));
+        assert!(!narrow.contains("button"), "{narrow}");
+        for rule in style
+            .split('}')
+            .filter(|rule| rule.contains("color:") && rule.contains("!important"))
+        {
+            let selectors = rule.split('{').next().unwrap();
+            for selector in selectors.split(',').map(str::trim) {
+                let reaches_button =
+                    selector == "a" || selector == ".content a" || selector.ends_with(" a");
+                let reaches_muted = selector == ".content p" || selector == "p";
+                assert!(!reaches_button && !reaches_muted, "{rule}");
+            }
+        }
+    }
+
+    #[test]
+    fn button_carries_the_light_scheme_inline() {
+        let button = button(
+            "https://adunata.example.org/invitation#1",
+            "Jetzt antworten",
+        );
+        assert!(
+            button.starts_with(
+                "<a class=\"button\" href=\"https://adunata.example.org/invitation#1\""
+            )
+        );
+        assert!(button.contains(
+            "background: #2f4a5a; color: #ffffff; font-weight: 600; text-decoration: none;"
+        ));
+        assert!(button.contains("border-radius: 8px;"));
+        assert!(button.ends_with(">Jetzt antworten</a>"));
     }
 
     #[test]

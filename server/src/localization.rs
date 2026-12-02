@@ -52,13 +52,7 @@ impl Localizer {
 
     /// Spells out the days of a gathering, such as 14.–16. März 2027 or 30. April – 2. Mai 2027.
     pub fn date_span(&self, locale: &str, start: Date, end: Date) -> String {
-        let month = |date: Date| {
-            self.message(
-                locale,
-                &format!("month-{}", u8::from(date.month())),
-                &FluentArgs::new(),
-            )
-        };
+        let month = |date: Date| self.month(locale, date);
         let mut args = FluentArgs::new();
         if start == end {
             args.set("day", start.day());
@@ -82,6 +76,66 @@ impl Localizer {
             "date-span-same-month"
         };
         self.message(locale, id, &args)
+    }
+
+    /// Spells out the days of a gathering with their weekdays, such as Freitag, 12. bis Sonntag, 14. März 2027.
+    pub fn full_date(&self, locale: &str, start: Date, end: Date) -> String {
+        let mut args = FluentArgs::new();
+        if start == end {
+            args.set("weekday", self.weekday(locale, start, "weekday"));
+            args.set("day", start.day());
+            args.set("month", self.month(locale, start));
+            args.set("year", start.year());
+            return self.message(locale, "full-date-single-day", &args);
+        }
+        args.set("startWeekday", self.weekday(locale, start, "weekday"));
+        args.set("endWeekday", self.weekday(locale, end, "weekday"));
+        args.set("startDay", start.day());
+        args.set("endDay", end.day());
+        args.set("startMonth", self.month(locale, start));
+        args.set("endMonth", self.month(locale, end));
+        args.set("month", self.month(locale, start));
+        args.set("year", start.year());
+        args.set("startYear", start.year());
+        args.set("endYear", end.year());
+        let id = if start.year() != end.year() {
+            "full-date-across-years"
+        } else if start.month() != end.month() {
+            "full-date-same-year"
+        } else {
+            "full-date-same-month"
+        };
+        self.message(locale, id, &args)
+    }
+
+    /// The place of a gathering in mail: its location, then month and year of its first day, such as Kloster Drübeck, März 2027.
+    pub fn place(&self, locale: &str, location: &str, first_day: Date) -> String {
+        let mut args = FluentArgs::new();
+        args.set("location", location.to_owned());
+        args.set("month", self.month(locale, first_day));
+        args.set("year", first_day.year());
+        self.message(locale, "mail-place", &args)
+    }
+
+    /// The short name of the weekday of a date, such as Fr.
+    pub fn short_weekday(&self, locale: &str, date: Date) -> String {
+        self.weekday(locale, date, "weekday-short")
+    }
+
+    fn weekday(&self, locale: &str, date: Date, prefix: &str) -> String {
+        self.message(
+            locale,
+            &format!("{prefix}-{}", date.weekday().number_from_monday()),
+            &FluentArgs::new(),
+        )
+    }
+
+    fn month(&self, locale: &str, date: Date) -> String {
+        self.message(
+            locale,
+            &format!("month-{}", u8::from(date.month())),
+            &FluentArgs::new(),
+        )
     }
 }
 
@@ -209,6 +263,56 @@ mod tests {
         );
         assert_eq!(localizer.date_span("de", april, april), "30. April 2027");
         assert_eq!(localizer.date_span("en", april, april), "April 30, 2027");
+    }
+
+    #[test]
+    fn full_date_per_language() {
+        let localizer = Localizer::new();
+        for (start, end, german, english) in [
+            (
+                date!(2027 - 03 - 12),
+                date!(2027 - 03 - 12),
+                "Freitag, 12. März 2027",
+                "Friday, March 12, 2027",
+            ),
+            (
+                date!(2027 - 03 - 12),
+                date!(2027 - 03 - 14),
+                "Freitag, 12. bis Sonntag, 14. März 2027",
+                "Friday, March 12 to Sunday, March 14, 2027",
+            ),
+            (
+                date!(2027 - 04 - 30),
+                date!(2027 - 05 - 02),
+                "Freitag, 30. April bis Sonntag, 2. Mai 2027",
+                "Friday, April 30 to Sunday, May 2, 2027",
+            ),
+            (
+                date!(2027 - 12 - 30),
+                date!(2028 - 01 - 02),
+                "Donnerstag, 30. Dezember 2027 bis Sonntag, 2. Januar 2028",
+                "Thursday, December 30, 2027 to Sunday, January 2, 2028",
+            ),
+        ] {
+            assert_eq!(localizer.full_date("de", start, end), german);
+            assert_eq!(localizer.full_date("en", start, end), english);
+        }
+    }
+
+    #[test]
+    fn place_and_short_weekday_per_language() {
+        let localizer = Localizer::new();
+        let day = date!(2027 - 03 - 12);
+        assert_eq!(
+            localizer.place("de", "Kloster Drübeck", day),
+            "Kloster Drübeck, März 2027"
+        );
+        assert_eq!(
+            localizer.place("en", "Kloster Drübeck", day),
+            "Kloster Drübeck, March 2027"
+        );
+        assert_eq!(localizer.short_weekday("de", day), "Fr");
+        assert_eq!(localizer.short_weekday("en", day), "Fri");
     }
 
     #[test]
