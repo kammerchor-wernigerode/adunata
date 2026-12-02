@@ -30,5 +30,5 @@ Read first: `pages/README.md`, `pages/lists.md`, `pages/aus-dem-fundament.md`, t
 
 - [x] 4.1 Update the row of `gatherings` in `docs/arc42/05-building-block-view.md`
 - [x] 4.2 Check both lists with gatherings of 1, 3, 7 and 14 days, in light and dark, at 390 px and 1280 px with 200 % text, with test data only, and view the member list with an active search. Record the evidence in the pull request, and name as open what the worktree cannot check
-- [ ] 4.3 Name screen readers, Windows in contrast mode and the largest text on a phone as open in the pull request
-- [ ] 4.4 Write back to the redesign folder before the merge, with the number of the pull request: the section "Stand nach dem Change" in `pages/lists.md`, what passes on to other pages in their briefs, and what holds for every page under "Für alle Seiten" in `pages/README.md`. These files are outside the repository
+- [x] 4.3 Name screen readers, Windows in contrast mode and the largest text on a phone as open in the pull request
+- [x] 4.4 Write back to the redesign folder before the merge, with the number of the pull request: the section "Stand nach dem Change" in `pages/lists.md`, what passes on to other pages in their briefs, and what holds for every page under "Für alle Seiten" in `pages/README.md`. These files are outside the repository
