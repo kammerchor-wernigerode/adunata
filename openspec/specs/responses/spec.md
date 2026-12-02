@@ -110,7 +110,7 @@ Adunata SHALL delete comments 30 days and whole responses 365 days after the las
 Adunata SHALL confirm a stored response on the page right away. It SHALL send no mail for a response. The confirmation and the read-only view of a member's own response SHALL show the car with its free seats, or that the member arrives without a car. They SHALL show nothing about a car for a response without a statement about a car, such as a decline.
 
 #### Scenario: Save a response
-- **WHEN** a member saves a response
+- **WHEN** a member saves a response while the link is open
 - **THEN** the form gives way to a success alert with the heading "Antwort gespeichert", which takes the focus, followed by a list of the saved values, the sentence on how long the response can change and the button "Antwort ändern"
 
 #### Scenario: Confirmation names the period
@@ -416,6 +416,10 @@ Once the deadline for responses has passed and the first day has not begun, the 
 #### Scenario: Late decline
 - **WHEN** the deadline has passed, the gathering has not begun and a member presses "Ich sage ab", enters the comment "Krank" and presses "Absage speichern"
 - **THEN** Adunata stores the status declined with the comment and the change by the member
+
+#### Scenario: Confirmation of a late decline
+- **WHEN** a member saves a decline after the deadline
+- **THEN** the form gives way to a success alert with the heading "Antwort gespeichert" and a list of the saved values, without the sentence on how long the response can change and without the button "Antwort ändern"
 
 #### Scenario: Already declined
 - **WHEN** the deadline has passed and a member who declined opens the link
