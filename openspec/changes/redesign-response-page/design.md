@@ -36,7 +36,7 @@ Each end is held as a value or as unstated. An unstated end shows the default of
 
 ### Order of arrival and departure
 
-The form checks the order on each change. A departure at or before the arrival sets `aria-invalid` on the time of departure, shows the error message with `aria-describedby` and hides the preview. Equal times count as wrong, as in the prototype, although the server accepts them. A response stored with equal times opens with the message and can be saved only after a fix. The date picker of the departure disables the days before the day of arrival. When a change of the arrival moves the day of departure, a polite live region states the new day. Without date pickers the message drops "oder einen späteren Tag", because there is no day to choose.
+The form checks the order on each change. A departure at or before the arrival sets `aria-invalid` on the time of departure, shows the error message with `aria-describedby` and hides the preview. Equal times count as wrong, as in the prototype, although the server accepts them. A response stored with equal times opens with the message and can be saved only after a fix. The date picker of the departure disables the days before the day of arrival. When a change of the arrival moves the day of departure, a polite live region states the new day. Without date pickers the message drops "oder einen späteren Tag", because there is no day to choose, and names the fields as the one-day form labels them. An unstated end puts no limit on the other, because it stands for the edge of the gathering.
 
 ### Saved, returned and closed views
 

@@ -49,12 +49,16 @@ Opening and saving a form SHALL not change a stored arrival or departure that th
 - **WHEN** a response holds an arrival and no departure and the member saves it without touching the departure
 - **THEN** Adunata stores the same arrival and no departure
 
+#### Scenario: Late arrival without a departure
+- **WHEN** a response holds an arrival at 16:00 on the last day and no departure and the member saves it
+- **THEN** the form reports no wrong order, because an unstated departure means the end of the gathering, and Adunata stores the response
+
 ### Requirement: Order of arrival and departure in the form
 The form SHALL mark a departure at or before the arrival as invalid with an edge in the error colour and the message "Die Abreise liegt vor der Anreise. Wähle eine spätere Uhrzeit oder einen späteren Tag." below it, and hide the preview. The date picker for the departure SHALL disable the days before the day of arrival. A change that moves the day of departure SHALL be announced.
 
 #### Scenario: Departure before arrival
 - **WHEN** a member of a gathering of one day chooses arrival 18:00 and departure 15:00
-- **THEN** the departure has an edge in the error colour, the message names the problem, the field refers to the message, the preview disappears, and for one day the message ends after "Uhrzeit."
+- **THEN** the departure has an edge in the error colour, the field refers to the message "Die Abfahrt liegt vor der Ankunft. Wähle eine spätere Uhrzeit.", which uses the labels of the one-day form, and the preview disappears
 
 #### Scenario: Save with the wrong order
 - **WHEN** the member presses "Antwort speichern" while the departure is invalid

@@ -160,8 +160,8 @@ export function ResponseForm({
   const [busy, setBusy] = useState(false)
   const coming = status === 'accepted' || status === 'tentative'
   const shown = (end: End): Moment => stated[end] ?? fallback[end]
-  const arrival = combined(shown('arrival'))
-  const departure = combined(shown('departure'))
+  const arrival = stated.arrival ? combined(stated.arrival) : null
+  const departure = stated.departure ? combined(stated.departure) : null
   const wrongOrder = coming && partial && arrival !== null && departure !== null && departure <= arrival
 
   useEffect(() => {
@@ -170,6 +170,7 @@ export function ResponseForm({
 
   function choosePartial(value: string) {
     setPartial(value === 'partial')
+    setMoved('')
     if (value === 'partial') setStated(({ arrival: from, departure: to }) => ({ arrival: from ?? fallback.arrival, departure: to ?? fallback.departure }))
   }
 
@@ -190,7 +191,7 @@ export function ResponseForm({
     if (partial) {
       for (const end of ends) {
         const value = stated[end]
-        if (value && Boolean(value.day) !== Boolean(value.time)) found[end] = translate('response-error-day-and-time')
+        if (value && Boolean(value.day) !== Boolean(value.time)) found[end] = translate(oneDay ? 'response-error-time-required' : 'response-error-day-and-time')
       }
       if (wrongOrder) found.order = translate(orderMessage(oneDay))
     }
@@ -241,7 +242,8 @@ export function ResponseForm({
     }
     setErrors(found)
     const first = formFields.find((field) => found[field])
-    if (first) document.getElementById(`${id}-${focusTarget[first] ?? first}`)?.focus()
+    const timeOnly = oneDay && (first === 'arrival' || first === 'departure')
+    if (first) document.getElementById(`${id}-${focusTarget[first] ?? (timeOnly ? `${first}-time` : first)}`)?.focus()
   }
 
   function fieldError(field: string, text: string | undefined) {
@@ -309,7 +311,7 @@ export function ResponseForm({
   }
 
   function preview() {
-    if (!arrival || !departure || wrongOrder) return null
+    if (wrongOrder) return null
     const start = wallClock(`${firstDay}T00:00`).getTime()
     const span = addDays(start, days).getTime() - start
     const share = (value: string) => Math.min(1, Math.max(0, (wallClock(value).getTime() - start) / span))
@@ -319,8 +321,8 @@ export function ResponseForm({
         <DayLabels firstDay={firstDay} lastDay={lastDay} className="w-full" />
         <PresenceBar
           days={days}
-          from={share(arrival)}
-          to={share(departure)}
+          from={arrival ? share(arrival) : 0}
+          to={departure ? share(departure) : 1}
           tentative={status === 'tentative'}
           label={translate('response-preview', { period })}
           className="w-full"

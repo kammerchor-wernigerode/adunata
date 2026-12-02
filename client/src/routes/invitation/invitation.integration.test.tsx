@@ -552,3 +552,37 @@ describe('stored responses on the response page', () => {
     expect(screen.getByLabelText<HTMLTextAreaElement>('Comment (optional)').value).toBe('Krank')
   })
 })
+
+describe('review of the period', () => {
+  it('saves a late arrival on the last day without a departure', async () => {
+    let sent: unknown = null
+    openLink(() =>
+      HttpResponse.json({ ...page, response: { status: 'accepted', arrival: '2027-03-14T16:00', departure: null, beds: 'none', bedCount: null, car: false, freeSeats: null, comment: null } }),
+    )
+    server.use(
+      http.put('*/api/invitation/response', async ({ request }) => {
+        sent = await request.json()
+        return HttpResponse.json(sent as ResponseValues)
+      }),
+    )
+    await userEvent.click(await screen.findByRole('button', { name: 'Change response' }))
+    expect(screen.queryByText(/^Departure lies before arrival/)).toBeNull()
+    expect(screen.getByRole('img', { name: /^Present from Sun 16:00/ })).toBeTruthy()
+    await userEvent.click(screen.getByRole('button', { name: 'Save response' }))
+    await waitFor(() => expect(sent).toMatchObject({ arrival: '2027-03-14T16:00', departure: null }))
+  })
+
+  it('asks only for a time on a gathering of one day and focuses that field', async () => {
+    openLink(() => HttpResponse.json(gatheringOf('2027-07-03', '2027-07-03')))
+    await accept()
+    await userEvent.click(screen.getByRole('radio', { name: /Only part of the time/ }))
+    await userEvent.click(screen.getByRole('radio', { name: 'Neither' }))
+    await userEvent.click(screen.getByRole('radio', { name: 'No car' }))
+    const arrive = screen.getByLabelText('Time of arrival')
+    await userEvent.clear(arrive)
+    await userEvent.click(screen.getByRole('button', { name: 'Save response' }))
+    expect(screen.getByText('State a time.')).toBeTruthy()
+    expect(document.activeElement).toBe(arrive)
+  })
+})
+
