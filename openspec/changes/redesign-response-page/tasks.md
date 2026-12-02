@@ -12,12 +12,12 @@ Each group is one commit that passes `factory/checks.sh` on its own, so catalogu
 
 ## 2. Questions in order and the period
 
-- [ ] 2.1 Let `ResponseForm` start without a status for a pending invitation and reveal the further questions after the first choice, only the comment for "Nein". Verify with tests for the first visit, accept and decline.
-- [ ] 2.2 Put the date picker and the time field behind the choice "Die ganze Zeit" or "Nur zeitweise", as two `fieldset` pairs with the defaults of the prototype, the one-day form with time fields only and the preview with `PresenceBar` and `DayLabels`. Verify with tests for 1, 3, 7 and 14 days.
-- [ ] 2.3 Keep untouched ends unstated. Verify with tests that saving untouched values sends the stored ones.
-- [ ] 2.4 Check the order of arrival and departure, disable the days before the arrival in the date picker of the departure, announce a moved day and focus the first invalid field on save. Verify with tests for each scenario of the requirement.
-- [ ] 2.5 Rename the questions for the counts and the comment, remove both hints for organizers, put the sentence on changes above "Antwort speichern" and use "bis einschließlich" on the page. Remove the unused catalogue keys and their tests. Verify with the tests of the notice.
-- [ ] 2.6 Let the choice groups and fields wrap. Verify in the end-to-end test that the form scrolls only vertically at 390 px with 200 % and at 320 px with 150 %.
+- [x] 2.1 Let `ResponseForm` start without a status for a pending invitation and reveal the further questions after the first choice, only the comment for "Nein". Verify with tests for the first visit, accept and decline.
+- [x] 2.2 Put the date picker and the time field behind the choice "Die ganze Zeit" or "Nur zeitweise", as two `fieldset` pairs with the defaults of the prototype, the one-day form with time fields only and the preview with `PresenceBar` and `DayLabels`. Verify with tests for 1, 3, 7 and 14 days.
+- [x] 2.3 Keep untouched ends unstated. Verify with tests that saving untouched values sends the stored ones.
+- [x] 2.4 Check the order of arrival and departure, disable the days before the arrival in the date picker of the departure, announce a moved day and focus the first invalid field on save. Verify with tests for each scenario of the requirement.
+- [x] 2.5 Rename the questions for the counts and the comment, remove both hints for organizers, put the sentence on changes above "Antwort speichern" and use "bis einschließlich" on the page. Remove the unused catalogue keys and their tests. Verify with the tests of the notice.
+- [x] 2.6 Let the choice groups and fields wrap. Verify in the end-to-end test that the form scrolls only vertically at 390 px with 200 % and at 320 px with 150 %.
 
 ## 3. Saved, returned and closed views
 

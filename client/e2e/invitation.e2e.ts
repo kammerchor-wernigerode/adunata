@@ -210,12 +210,23 @@ test('organizer invites and a member answers through the personal link', async (
     return { style: style.fontStyle, family: style.fontFamily }
   })
   expect(place).toEqual({ style: 'italic', family: expect.stringContaining('Literata') })
-  await member.getByRole('button', { name: /Day of arrival/ }).click()
-  await member.locator('[role="grid"][aria-label="Day of arrival"] button:not([disabled])').first().click()
-  await member.getByLabel('Time of arrival').fill('18:00')
+  await member.getByRole('radio', { name: 'Yes', exact: true }).check()
+  await member.getByRole('radio', { name: /Only part of the time/ }).check()
+  await expect(member.getByLabel('Time of arrival')).toHaveValue('18:00')
   await member.getByRole('radio', { name: 'I offer beds' }).check()
-  await member.getByLabel('How many?').fill('2')
+  await member.getByLabel('How many beds?').fill('2')
   await member.getByRole('radio', { name: 'Yes, by car' }).check()
+  expect(await reflowsAt200Percent(member), 'open response form at 200 %').toBe(true)
+  await member.setViewportSize({ width: 320, height: 844 })
+  await member.evaluate(() => {
+    document.documentElement.style.fontSize = '150%'
+  })
+  await member.evaluate(() => document.fonts.ready)
+  expect(await member.evaluate(() => document.documentElement.scrollWidth <= document.documentElement.clientWidth), 'open response form at 320 px and 150 %').toBe(true)
+  await member.evaluate(() => {
+    document.documentElement.style.fontSize = ''
+  })
+  await member.setViewportSize({ width: 1280, height: 720 })
   await member.getByLabel('How many seats are free, not counting you?').fill('3')
   await member.getByRole('button', { name: 'Save response' }).click()
   await expect(member.getByRole('status').filter({ hasText: 'Response saved' })).toContainText('18:00')
@@ -257,6 +268,7 @@ test('organizer invites and a member answers through the personal link', async (
   await createAndInvite(page, 'Concert tour', 50, 63)
   const tour = await context.newPage()
   await tour.goto(await newestLink('invitation'))
+  await tour.getByRole('radio', { name: 'Yes', exact: true }).check()
   await tour.getByRole('radio', { name: 'Neither' }).check()
   await tour.getByRole('radio', { name: 'No car' }).check()
   await tour.getByRole('button', { name: 'Save response' }).click()

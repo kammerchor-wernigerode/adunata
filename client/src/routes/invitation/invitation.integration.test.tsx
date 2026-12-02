@@ -4,7 +4,7 @@ import userEvent from '@testing-library/user-event'
 import { http, HttpResponse } from 'msw'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { getLegalLinksMockHandler } from '@/api/generated/api.msw'
-import type { InvitationPage } from '@/api/generated/model'
+import type { InvitationPage, ResponseValues } from '@/api/generated/model'
 import { renderApp, violations } from '@/testing/app'
 import { setupApiServer } from '@/testing/server'
 
@@ -40,6 +40,14 @@ function openLink(answer: (request: Request) => Response) {
   )
   window.history.replaceState(null, '', `/invitation#${secret}`)
   return { requests, ...renderApp('/invitation') }
+}
+
+async function accept() {
+  await userEvent.click(await screen.findByRole('radio', { name: 'Yes' }))
+}
+
+function gatheringOf(firstDay: string, lastDay: string): InvitationPage {
+  return { ...page, gathering: { ...page.gathering, firstDay, lastDay } }
 }
 
 describe('response page', () => {
@@ -113,13 +121,41 @@ describe('response page', () => {
     expect(message.getAttribute('role')).toBe('alert')
   })
 
-  it('lets the member read who sees name, status and comment', async () => {
+  it('states who sees name and status and names the comment as optional without a hint', async () => {
     openLink(() => HttpResponse.json(page))
     expect(await screen.findByText('Other invited members see your name and whether you come.')).toBeTruthy()
-    const comment = screen.getByLabelText('Comment')
-    expect(document.getElementById(comment.getAttribute('aria-describedby') ?? '')?.textContent).toBe(
-      'Only organizers read your comment.',
-    )
+    await accept()
+    const comment = screen.getByLabelText('Comment (optional)')
+    expect(comment.getAttribute('aria-describedby')).toBeNull()
+    expect(screen.queryByText(/Only organizers/)).toBeNull()
+  })
+
+  it('asks only for the status until one is chosen', async () => {
+    openLink(() => HttpResponse.json(page))
+    const yes = await screen.findByRole('radio', { name: 'Yes' })
+    expect(screen.getAllByRole('radio').filter((radio) => radio.getAttribute('aria-checked') === 'true')).toEqual([])
+    expect(screen.queryByText('When are you there?')).toBeNull()
+    expect(screen.queryByRole('button', { name: 'Save response' })).toBeNull()
+    await userEvent.click(screen.getByRole('radio', { name: 'No' }))
+    expect(screen.getByLabelText('Comment (optional)')).toBeTruthy()
+    expect(screen.queryByText('Overnight stay')).toBeNull()
+    await userEvent.click(yes)
+    expect(screen.getByText('When are you there?')).toBeTruthy()
+    expect(screen.getByText('Overnight stay')).toBeTruthy()
+    expect(screen.getByRole('button', { name: 'Save response' })).toBeTruthy()
+  })
+
+  it('puts the sentence on changes right above the save button', async () => {
+    openLink(() => HttpResponse.json({ ...page, gathering: { ...page.gathering, lastDayToAnswer: '2027-03-06' } }))
+    await accept()
+    const save = screen.getByRole('button', { name: 'Save response' })
+    expect(save.previousElementSibling?.textContent).toBe('You can change your response until the end of Mar 6, 2027.')
+  })
+
+  it('takes the day before the first day as the last day to change without a deadline', async () => {
+    openLink(() => HttpResponse.json(page))
+    await accept()
+    expect(screen.getByText('You can change your response until the end of Mar 11, 2027.')).toBeTruthy()
   })
 
   it('lists who comes with a hidden word for tentative attendees', async () => {
@@ -157,18 +193,17 @@ describe('response page', () => {
         return HttpResponse.json({ status: 'accepted', arrival: '2027-03-12T18:00', departure: null, beds: 'offer', bedCount: 2, car: true, freeSeats: 3, comment: null })
       }),
     )
-    await userEvent.click(await screen.findByRole('button', { name: 'Day of arrival Choose a day' }))
-    await userEvent.click(await screen.findByRole('button', { name: /March 12th, 2027/ }))
-    await userEvent.type(screen.getByLabelText('Time of arrival'), '18:00')
+    await accept()
+    await userEvent.click(screen.getByRole('radio', { name: /Only part of the time/ }))
     await userEvent.click(screen.getByRole('radio', { name: 'I offer beds' }))
-    await userEvent.type(screen.getByLabelText('How many?'), '2')
+    await userEvent.type(screen.getByLabelText('How many beds?'), '2')
     await userEvent.click(screen.getByRole('radio', { name: 'Yes, by car' }))
     await userEvent.type(screen.getByLabelText('How many seats are free, not counting you?'), '3')
     await userEvent.click(screen.getByRole('button', { name: 'Save response' }))
     const status = await screen.findByText(/Response saved/)
     expect(status.closest('[role="status"]')?.textContent).toContain('Arrival Fri 18:00')
     expect(status.closest('[role="status"]')?.textContent).toContain('3 free seats')
-    expect(sent).toEqual({ status: 'accepted', arrival: '2027-03-12T18:00', departure: null, beds: 'offer', bedCount: 2, car: true, freeSeats: 3, comment: null })
+    expect(sent).toEqual({ status: 'accepted', arrival: '2027-03-12T18:00', departure: '2027-03-14T15:00', beds: 'offer', bedCount: 2, car: true, freeSeats: 3, comment: null })
   })
 
   it('shows times of the instance whatever time zone the browser uses', async () => {
@@ -182,7 +217,9 @@ describe('response page', () => {
 
   it('operates the calendar by keyboard and offers only the days of the gathering', async () => {
     const { container } = openLink(() => HttpResponse.json(page))
-    const trigger = await screen.findByRole('button', { name: 'Day of arrival Choose a day' })
+    await accept()
+    await userEvent.click(screen.getByRole('radio', { name: /Only part of the time/ }))
+    const trigger = screen.getByRole('button', { name: /^Day of arrival Fri, March 12/ })
     trigger.focus()
     await userEvent.keyboard('{Enter}')
     const grid = await screen.findByRole('grid', { name: 'Day of arrival' })
@@ -191,8 +228,8 @@ describe('response page', () => {
       .getAllByRole('button')
       .filter((day) => !day.hasAttribute('disabled'))
       .map((day) => day.getAttribute('aria-label'))
-    expect(enabled).toEqual(['Friday, March 12th, 2027', 'Saturday, March 13th, 2027', 'Sunday, March 14th, 2027'])
-    within(grid).getByRole('button', { name: 'Friday, March 12th, 2027' }).focus()
+    expect(enabled).toEqual(['Friday, March 12th, 2027, selected', 'Saturday, March 13th, 2027', 'Sunday, March 14th, 2027'])
+    within(grid).getByRole('button', { name: 'Friday, March 12th, 2027, selected' }).focus()
     await userEvent.keyboard('{ArrowRight}')
     expect(document.activeElement?.getAttribute('aria-label')).toBe('Saturday, March 13th, 2027')
     await userEvent.keyboard('{Enter}')
@@ -215,7 +252,7 @@ describe('response page', () => {
 
   it('names the last day to answer while the link is open', async () => {
     openLink(() => HttpResponse.json({ ...page, gathering: { ...page.gathering, lastDayToAnswer: '2027-03-06' } }))
-    expect(await screen.findByText('Please answer by Mar 6, 2027.')).toBeTruthy()
+    expect(await screen.findByText('Please answer by the end of Mar 6, 2027.')).toBeTruthy()
   })
 
   it('names no last day to answer without a deadline', async () => {
@@ -246,7 +283,7 @@ describe('response page', () => {
     expect(screen.getByRole('radio', { name: 'No' }).getAttribute('aria-checked')).toBe('true')
     expect(screen.queryByText('I offer beds')).toBeNull()
     expect(screen.getByRole('heading', { level: 2, name: 'Coming: 1, maybe 1' })).toBeTruthy()
-    await userEvent.type(screen.getByLabelText('Comment'), 'Krank')
+    await userEvent.type(screen.getByLabelText('Comment (optional)'), 'Krank')
     await userEvent.click(screen.getByRole('button', { name: 'Save response' }))
     await screen.findByText('Response saved.')
     expect(sent).toEqual({ status: 'declined', arrival: null, departure: null, beds: null, bedCount: null, car: null, freeSeats: null, comment: 'Krank' })
@@ -264,19 +301,20 @@ describe('response page', () => {
 
   it('rejects a bed count that is no whole number from 1 to 20', async () => {
     openLink(() => HttpResponse.json(page))
-    await userEvent.click(await screen.findByRole('radio', { name: 'I need a bed' }))
-    await userEvent.type(screen.getByLabelText('How many?'), '2.5')
+    await accept()
+    await userEvent.click(screen.getByRole('radio', { name: 'I need a bed' }))
+    await userEvent.type(screen.getByLabelText('How many beds?'), '2.5')
     await userEvent.click(screen.getByRole('button', { name: 'Save response' }))
-    const count = screen.getByLabelText('How many?')
+    const count = screen.getByLabelText('How many beds?')
     expect(count.getAttribute('aria-invalid')).toBe('true')
     expect(document.activeElement).toBe(count)
   })
 
-  it('tells at the car question that only organizers see the car', async () => {
+  it('asks about the car without a hint for organizers', async () => {
     const { container } = openLink(() => HttpResponse.json(page))
-    const question = (await screen.findByText('Do you come by car?')).closest('fieldset')!
-    expect(within(question).getByText('Only organizers see your car and free seats.')).toBeTruthy()
-    expect(screen.getByRole('radiogroup', { description: /Only organizers see your car/ })).toBeTruthy()
+    await accept()
+    const group = screen.getByRole('radiogroup', { name: 'Do you come by car?' })
+    expect(group.getAttribute('aria-describedby')).toBeNull()
     expect(await violations(container)).toEqual([])
   })
 
@@ -306,7 +344,8 @@ describe('response page', () => {
         HttpResponse.json({ errors: [{ field: 'freeSeats', code: 'invalid' }] }, { status: 422 }),
       ),
     )
-    await userEvent.click(await screen.findByRole('radio', { name: 'Neither' }))
+    await accept()
+    await userEvent.click(screen.getByRole('radio', { name: 'Neither' }))
     await userEvent.click(screen.getByRole('radio', { name: 'Yes, by car' }))
     await userEvent.type(screen.getByLabelText('How many seats are free, not counting you?'), '8')
     await userEvent.click(screen.getByRole('button', { name: 'Save response' }))
@@ -316,7 +355,8 @@ describe('response page', () => {
 
   it('rejects free seats outside 0 to 8 in the form', async () => {
     openLink(() => HttpResponse.json(page))
-    await userEvent.click(await screen.findByRole('radio', { name: 'Yes, by car' }))
+    await accept()
+    await userEvent.click(screen.getByRole('radio', { name: 'Yes, by car' }))
     await userEvent.type(screen.getByLabelText('How many seats are free, not counting you?'), '9')
     await userEvent.click(screen.getByRole('button', { name: 'Save response' }))
     const seats = screen.getByLabelText('How many seats are free, not counting you?')
@@ -332,5 +372,90 @@ describe('response page', () => {
       }),
     )
     expect((await screen.findByText(/^Your response:/)).textContent).toBe('Your response: Yes, 2 free seats')
+  })
+})
+
+describe('period on the response page', () => {
+  it.each([
+    ['2027-07-03', '2027-07-03', 'Saturday'],
+    ['2027-03-12', '2027-03-14', 'Friday to Sunday'],
+    ['2027-07-05', '2027-07-11', 'Monday to Sunday'],
+    ['2027-07-05', '2027-07-18', '5 to July 18'],
+  ])('names the days of a gathering from %s to %s on "the whole time"', async (firstDay, lastDay, span) => {
+    openLink(() => HttpResponse.json(gatheringOf(firstDay, lastDay)))
+    await accept()
+    const whole = screen.getByRole('radio', { name: new RegExp(`^The whole time`) })
+    expect(whole.getAttribute('aria-checked')).toBe('true')
+    expect(whole.textContent).toBe(`The whole time${span}`)
+  })
+
+  it('starts a period on the first evening and ends it on the last afternoon with a preview', async () => {
+    const { container } = openLink(() => HttpResponse.json(page))
+    await accept()
+    await userEvent.click(screen.getByRole('radio', { name: /Only part of the time/ }))
+    const arrival = screen.getByRole('group', { name: 'Arrival' })
+    expect(within(arrival).getByRole('button', { name: /^Day of arrival Fri, March 12/ })).toBeTruthy()
+    expect(within(arrival).getByLabelText<HTMLInputElement>('Time of arrival').value).toBe('18:00')
+    const departure = screen.getByRole('group', { name: 'Departure' })
+    expect(within(departure).getByLabelText<HTMLInputElement>('Time of departure').value).toBe('15:00')
+    expect(screen.getByRole('img', { name: 'Present from Fri 18:00 to Sun 15:00' })).toBeTruthy()
+    expect(await violations(container)).toEqual([])
+  })
+
+  it('asks only for two times on a gathering of one day and blocks a departure before arrival', async () => {
+    let sent = false
+    openLink(() => HttpResponse.json(gatheringOf('2027-07-03', '2027-07-03')))
+    server.use(
+      http.put('*/api/invitation/response', () => {
+        sent = true
+        return new HttpResponse(null, { status: 500 })
+      }),
+    )
+    await accept()
+    await userEvent.click(screen.getByRole('radio', { name: /Only part of the time/ }))
+    expect(screen.queryByRole('button', { name: /^Day of/ })).toBeNull()
+    expect(screen.getByRole('radio', { name: /Only part of the time/ }).textContent).toContain('State arrival and departure')
+    const leave = within(screen.getByRole('group', { name: 'Departure' })).getByLabelText<HTMLInputElement>('Time of departure')
+    expect(screen.getByLabelText<HTMLInputElement>('Time of arrival').value).toBe('10:00')
+    expect(leave.value).toBe('18:00')
+    await userEvent.clear(leave)
+    await userEvent.type(leave, '09:00')
+    expect(leave.getAttribute('aria-invalid')).toBe('true')
+    expect(document.getElementById(leave.getAttribute('aria-describedby')!)?.textContent).toBe('Departure lies before arrival. Choose a later time.')
+    expect(screen.queryByRole('img', { name: /^Present from/ })).toBeNull()
+    await userEvent.click(screen.getByRole('radio', { name: 'Neither' }))
+    await userEvent.click(screen.getByRole('radio', { name: 'No car' }))
+    await userEvent.click(screen.getByRole('button', { name: 'Save response' }))
+    expect(document.activeElement).toBe(leave)
+    expect(sent).toBe(false)
+  })
+
+  it('moves the day of departure with a later arrival and says so', async () => {
+    openLink(() => HttpResponse.json(page))
+    await accept()
+    await userEvent.click(screen.getByRole('radio', { name: /Only part of the time/ }))
+    await userEvent.click(screen.getByRole('button', { name: /^Day of departure/ }))
+    await userEvent.click(await screen.findByRole('button', { name: /March 13th, 2027/ }))
+    await userEvent.click(screen.getByRole('button', { name: /^Day of arrival/ }))
+    await userEvent.click(await screen.findByRole('button', { name: /March 14th, 2027/ }))
+    await waitFor(() => expect(screen.getByRole('button', { name: /^Day of departure Sun, March 14/ })).toBeTruthy())
+    expect(screen.getByText('Departure set to Sun, March 14')).toBeTruthy()
+  })
+
+  it('keeps an end that was never stated', async () => {
+    let sent: unknown = null
+    openLink(() =>
+      HttpResponse.json({ ...page, response: { status: 'accepted', arrival: '2027-03-13T06:00', departure: null, beds: 'none', bedCount: null, car: false, freeSeats: null, comment: null } }),
+    )
+    server.use(
+      http.put('*/api/invitation/response', async ({ request }) => {
+        sent = await request.json()
+        return HttpResponse.json(sent as ResponseValues)
+      }),
+    )
+    expect((await screen.findByRole('radio', { name: /Only part of the time/ })).getAttribute('aria-checked')).toBe('true')
+    expect(screen.getByLabelText<HTMLInputElement>('Time of arrival').value).toBe('06:00')
+    await userEvent.click(screen.getByRole('button', { name: 'Save response' }))
+    await waitFor(() => expect(sent).toMatchObject({ arrival: '2027-03-13T06:00', departure: null }))
   })
 })

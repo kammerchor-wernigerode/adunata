@@ -1,6 +1,9 @@
+import { addDays } from 'date-fns'
 import { useId, useState, type FormEvent } from 'react'
 import type { Beds, FieldError as ServerFieldError, ResponseStatus as Status, ResponseValues } from '@/api/generated/model'
 import { DatePicker } from '@/components/DatePicker'
+import { DayLabels } from '@/components/DayLabels'
+import { PresenceBar } from '@/components/PresenceBar'
 import { StatusSign } from '@/components/StatusSign'
 import { Button } from '@/components/ui/button'
 import { Field, FieldDescription, FieldError, FieldGroup, FieldLabel, FieldLegend, FieldSet } from '@/components/ui/field'
@@ -8,17 +11,20 @@ import { Input } from '@/components/ui/input'
 import { RadioGroup } from '@/components/ui/radio-group'
 import { RadioGroupChoice } from '@/components/ui/radio-group-choice'
 import { Textarea } from '@/components/ui/textarea'
-import { formatWallClock, wallClock } from '@/l10n/dates'
+import { dayCount, formatDay, formatPeriod, formatWallClock, wallClock } from '@/l10n/dates'
 import { useLocale, useTranslate, type Translate } from '@/l10n/translate'
 import { carSummary } from '@/lib/car'
 import { orFallback } from '@/lib/succeeded'
 
-const formFields = ['status', 'arrival', 'departure', 'beds', 'bedCount', 'car', 'freeSeats', 'comment']
+const formFields = ['status', 'arrival', 'departure', 'order', 'beds', 'bedCount', 'car', 'freeSeats', 'comment']
+const focusTarget: Record<string, string> = { order: 'departure-time' }
 const statuses: Status[] = ['accepted', 'tentative', 'declined']
 const bedChoices: Beds[] = ['need', 'offer', 'none']
 const carChoices = ['yes', 'no'] as const
+const ends = ['arrival', 'departure'] as const
 
 type Car = (typeof carChoices)[number]
+type End = (typeof ends)[number]
 
 export type SaveResult = { status: 'saved'; values: ResponseValues } | { status: 'invalid'; errors: ServerFieldError[] } | { status: 'failed' }
 
@@ -27,8 +33,9 @@ type Moment = {
   time: string
 }
 
-function moment(value: string | null | undefined): Moment {
-  const [day = '', time = ''] = value?.split('T') ?? []
+function moment(value: string | null | undefined): Moment | null {
+  if (!value) return null
+  const [day = '', time = ''] = value.split('T')
   return { day, time }
 }
 
@@ -40,6 +47,14 @@ function carChoice(car: boolean | null | undefined): Car | '' {
   if (car === true) return 'yes'
   if (car === false) return 'no'
   return ''
+}
+
+/** The moments a period starts from before the person states one: the evening of the first day to the afternoon of the last, or the day itself for a gathering of one day. */
+function defaultMoments(firstDay: string, lastDay: string, oneDay: boolean): Record<End, Moment> {
+  return {
+    arrival: { day: firstDay, time: oneDay ? '10:00' : '18:00' },
+    departure: { day: lastDay, time: oneDay ? '18:00' : '15:00' },
+  }
 }
 
 function requiredMessage(field: string): string {
@@ -55,7 +70,11 @@ function requiredMessage(field: string): string {
   }
 }
 
-function message(translate: Translate, error: ServerFieldError): string {
+function orderMessage(oneDay: boolean): string {
+  return oneDay ? 'response-error-departure-before-arrival-one-day' : 'response-error-departure-before-arrival'
+}
+
+function message(translate: Translate, error: ServerFieldError, oneDay: boolean): string {
   if (error.field === 'freeSeats' && error.code === 'invalid') return translate('response-error-free-seats')
   switch (error.code) {
     case 'required':
@@ -65,7 +84,7 @@ function message(translate: Translate, error: ServerFieldError): string {
     case 'tooLong':
       return translate('response-error-comment-too-long')
     case 'beforeArrival':
-      return translate('response-error-departure-before-arrival')
+      return translate(orderMessage(oneDay))
     case 'invalid':
       return translate('response-error-time')
     case 'begun':
@@ -81,9 +100,24 @@ function message(translate: Translate, error: ServerFieldError): string {
   }
 }
 
-/** The questions of a response in their order: status, arrival and departure, beds with their count, car with its free seats and comment. With `declineOnly` it offers only the status declined and the comment. */
+/** The second line of "the whole time": the weekdays of the gathering, or its dates from 8 days on, because weekdays then repeat. */
+function wholeSpan(firstDay: string, lastDay: string, days: number, locale: string, translate: Translate): string {
+  const weekday = { weekday: 'long' } as const
+  if (days === 1) return formatDay(firstDay, locale, weekday)
+  if (days <= 7) return translate('overview-period', { arrival: formatDay(firstDay, locale, weekday), departure: formatDay(lastDay, locale, weekday) })
+  const sameMonth = firstDay.slice(0, 7) === lastDay.slice(0, 7)
+  return translate('overview-period', {
+    arrival: formatDay(firstDay, locale, sameMonth ? { day: 'numeric' } : { day: 'numeric', month: 'long' }),
+    departure: formatDay(lastDay, locale, { day: 'numeric', month: 'long' }),
+  })
+}
+
+/** The questions of a response in their order: status, then for those who come the period, beds with their count and car with its free seats, and the comment. Without a stored status nothing is chosen and only the first question shows. With `declineOnly` it offers only the status declined and the comment. */
 export function ResponseForm({
   question,
+  deadline,
+  visibility,
+  changeable,
   firstDay,
   lastDay,
   initial,
@@ -92,6 +126,9 @@ export function ResponseForm({
   onSave,
 }: {
   question: string
+  deadline?: string
+  visibility?: string
+  changeable?: string
   firstDay: string
   lastDay: string
   initial: ResponseValues | null | undefined
@@ -102,9 +139,13 @@ export function ResponseForm({
   const id = useId()
   const translate = useTranslate()
   const { locale } = useLocale()
-  const [status, setStatus] = useState<Status>(declineOnly ? 'declined' : (initial?.status ?? 'accepted'))
-  const [arrival, setArrival] = useState<Moment>(moment(initial?.arrival))
-  const [departure, setDeparture] = useState<Moment>(moment(initial?.departure))
+  const days = dayCount(firstDay, lastDay)
+  const oneDay = days === 1
+  const fallback = defaultMoments(firstDay, lastDay, oneDay)
+  const [status, setStatus] = useState<Status | ''>(declineOnly ? 'declined' : (initial?.status ?? ''))
+  const [partial, setPartial] = useState(Boolean(initial?.arrival || initial?.departure))
+  const [stated, setStated] = useState<Record<End, Moment | null>>({ arrival: moment(initial?.arrival), departure: moment(initial?.departure) })
+  const [moved, setMoved] = useState('')
   const [beds, setBeds] = useState<Beds | ''>(initial?.beds ?? '')
   const [bedCount, setBedCount] = useState(initial?.bedCount ? String(initial.bedCount) : '')
   const [car, setCar] = useState<Car | ''>(carChoice(initial?.car))
@@ -113,14 +154,37 @@ export function ResponseForm({
   const [errors, setErrors] = useState<Record<string, string>>({})
   const [saved, setSaved] = useState<ResponseValues | null>(null)
   const [busy, setBusy] = useState(false)
-  const coming = status !== 'declined'
-  const days = Math.round((wallClock(`${lastDay}T00:00`).getTime() - wallClock(`${firstDay}T00:00`).getTime()) / 86_400_000) + 1
+  const coming = status === 'accepted' || status === 'tentative'
+  const shown = (end: End): Moment => stated[end] ?? fallback[end]
+  const arrival = combined(shown('arrival'))
+  const departure = combined(shown('departure'))
+  const wrongOrder = coming && partial && arrival !== null && departure !== null && departure <= arrival
+
+  function choosePartial(value: string) {
+    setPartial(value === 'partial')
+    if (value === 'partial') setStated(({ arrival: from, departure: to }) => ({ arrival: from ?? fallback.arrival, departure: to ?? fallback.departure }))
+  }
+
+  function change(end: End, next: Moment) {
+    const leave = shown('departure')
+    if (end === 'arrival' && next.day && leave.day && leave.day < next.day) {
+      setStated({ arrival: next, departure: { ...leave, day: next.day } })
+      setMoved(translate('response-departure-moved', { day: formatDay(next.day, locale, { weekday: 'short', day: 'numeric', month: 'long' }) }))
+      return
+    }
+    setStated({ ...stated, [end]: next })
+    setMoved('')
+  }
 
   function incomplete(): Record<string, string> {
     const found: Record<string, string> = {}
     if (!coming) return found
-    for (const [field, value] of [['arrival', arrival], ['departure', departure]] as const) {
-      if (Boolean(value.day) !== Boolean(value.time)) found[field] = translate('response-error-day-and-time')
+    if (partial) {
+      for (const end of ends) {
+        const value = stated[end]
+        if (value && Boolean(value.day) !== Boolean(value.time)) found[end] = translate('response-error-day-and-time')
+      }
+      if (wrongOrder) found.order = translate(orderMessage(oneDay))
     }
     if (beds === '') found.beds = translate('response-error-beds')
     if ((beds === 'need' || beds === 'offer') && !/^(?:[1-9]|1\d|20)$/.test(bedCount.trim())) {
@@ -135,12 +199,16 @@ export function ResponseForm({
     event.preventDefault()
     setSaved(null)
     const found = incomplete()
-    if (Object.keys(found).length === 0) {
+    if (Object.keys(found).length === 0 && status !== '') {
       setBusy(true)
+      const statedEnd = (end: End) => {
+        const value = stated[end]
+        return coming && partial && value ? combined(value) : null
+      }
       const values: ResponseValues = {
         status,
-        arrival: coming ? combined(arrival) : null,
-        departure: coming ? combined(departure) : null,
+        arrival: statedEnd('arrival'),
+        departure: statedEnd('departure'),
         beds: coming && beds !== '' ? beds : null,
         bedCount: coming && (beds === 'need' || beds === 'offer') ? Number(bedCount) : null,
         car: coming && car !== '' ? car === 'yes' : null,
@@ -156,7 +224,7 @@ export function ResponseForm({
       }
       if (result.status === 'invalid') {
         for (const serverError of result.errors) {
-          found[formFields.includes(serverError.field) ? serverError.field : 'form'] = message(translate, serverError)
+          found[formFields.includes(serverError.field) ? serverError.field : 'form'] = message(translate, serverError, oneDay)
         }
       } else {
         found.form = translate('error-unexpected')
@@ -164,58 +232,91 @@ export function ResponseForm({
     }
     setErrors(found)
     const first = formFields.find((field) => found[field])
-    if (first) document.getElementById(`${id}-${first}`)?.focus()
+    if (first) document.getElementById(`${id}-${focusTarget[first] ?? first}`)?.focus()
+  }
+
+  function fieldError(field: string, text: string | undefined) {
+    return <FieldError id={`${id}-${field}-error`} errors={text ? [{ message: text }] : []} />
   }
 
   function error(field: string) {
-    return <FieldError id={`${id}-${field}-error`} errors={errors[field] ? [{ message: errors[field] }] : []} />
+    return fieldError(field, errors[field])
   }
 
-  function described(field: string, hint?: string) {
-    const ids = [hint, errors[field] ? `${id}-${field}-error` : undefined].filter(Boolean).join(' ')
-    return { 'aria-invalid': errors[field] ? true : undefined, 'aria-describedby': ids || undefined }
+  function described(field: string, forced?: boolean) {
+    const invalid = forced ?? Boolean(errors[field])
+    return { 'aria-invalid': invalid ? true : undefined, 'aria-describedby': invalid ? `${id}-${field}-error` : undefined }
   }
 
-  function when(field: 'arrival' | 'departure', value: Moment, change: (next: Moment) => void) {
-    const dayLabel = translate(`response-${field}-day`)
+  function when(end: End) {
+    const value = shown(end)
+    const name = oneDay ? `response-${end}-one-day` : `response-${end}`
+    const dayLabel = translate(`response-${end}-day`)
+    const orderField = end === 'departure' && wrongOrder
     return (
-      <FieldSet data-invalid={errors[field] ? true : undefined} className="min-w-0">
-        <FieldLegend variant="label">{translate(`response-${field}`)}</FieldLegend>
-        <div className="grid grid-cols-[repeat(auto-fit,minmax(min(100%,8.5rem),1fr))] gap-2">
+      <FieldSet data-invalid={errors[end] || orderField ? true : undefined} className="min-w-0 gap-2">
+        <FieldLegend variant="label" className="mb-0">
+          {translate(name)}
+        </FieldLegend>
+        <div className="grid grid-cols-[repeat(auto-fit,minmax(min(100%,9rem),1fr))] gap-2">
+          {!oneDay && (
+            <Field>
+              <FieldLabel id={`${id}-${end}-label`} htmlFor={`${id}-${end}`} className="sr-only">
+                {dayLabel}
+              </FieldLabel>
+              <DatePicker
+                id={`${id}-${end}`}
+                labelId={`${id}-${end}-label`}
+                value={value.day}
+                onChange={(day) => change(end, { ...value, day })}
+                gridLabel={dayLabel}
+                navigationLabel={translate(`response-${end}-months`)}
+                displayFormat={{ weekday: 'short', day: 'numeric', month: 'long' }}
+                firstDay={end === 'departure' ? shown('arrival').day || firstDay : firstDay}
+                lastDay={lastDay}
+                {...described(end)}
+              />
+            </Field>
+          )}
           <Field>
-            <FieldLabel id={`${id}-${field}-label`} htmlFor={`${id}-${field}`} className="sr-only">
-              {dayLabel}
-            </FieldLabel>
-            <DatePicker
-              id={`${id}-${field}`}
-              labelId={`${id}-${field}-label`}
-              value={value.day}
-              onChange={(day) => change({ ...value, day })}
-              gridLabel={dayLabel}
-              navigationLabel={translate(`response-${field}-months`)}
-              displayFormat={{ weekday: 'short', day: 'numeric', month: 'long' }}
-              firstDay={firstDay}
-              lastDay={lastDay}
-              {...described(field)}
-            />
-          </Field>
-          <Field>
-            <FieldLabel htmlFor={`${id}-${field}-time`} className="sr-only">
-              {translate(`response-${field}-time`)}
+            <FieldLabel htmlFor={`${id}-${end}-time`} className="sr-only">
+              {translate(`response-${end}-time`)}
             </FieldLabel>
             <Input
-              id={`${id}-${field}-time`}
+              id={`${id}-${end}-time`}
               type="time"
               step={1800}
               value={value.time}
-              onChange={(event) => change({ ...value, time: event.target.value.slice(0, 5) })}
+              onChange={(event) => change(end, { ...value, time: event.target.value.slice(0, 5) })}
               className="appearance-none [&::-webkit-calendar-picker-indicator]:hidden"
-              {...described(field)}
+              {...(orderField ? described('order', true) : described(end))}
             />
           </Field>
         </div>
-        {error(field)}
+        {error(end)}
+        {end === 'departure' && fieldError('order', wrongOrder ? translate(orderMessage(oneDay)) : undefined)}
       </FieldSet>
+    )
+  }
+
+  function preview() {
+    if (!arrival || !departure || wrongOrder) return null
+    const start = wallClock(`${firstDay}T00:00`).getTime()
+    const span = addDays(start, days).getTime() - start
+    const share = (value: string) => Math.min(1, Math.max(0, (wallClock(value).getTime() - start) / span))
+    const period = formatPeriod({ arrival, departure }, days, locale, translate)
+    return (
+      <div className="flex flex-col gap-1">
+        <DayLabels firstDay={firstDay} lastDay={lastDay} className="w-full" />
+        <PresenceBar
+          days={days}
+          from={share(arrival)}
+          to={share(departure)}
+          tentative={status === 'tentative'}
+          label={translate('response-preview', { period })}
+          className="w-full"
+        />
+      </div>
     )
   }
 
@@ -223,11 +324,16 @@ export function ResponseForm({
     <form noValidate onSubmit={submit} aria-label={question}>
       <FieldGroup>
         <FieldSet>
-          <FieldLegend id={`${id}-status-legend`}>{question}</FieldLegend>
+          <FieldLegend id={`${id}-status-legend`} className="mb-0">
+            <h2 id={`${id}-question`} tabIndex={-1}>
+              {question}
+            </h2>
+          </FieldLegend>
+          {deadline && <p>{deadline}</p>}
           <RadioGroup
             variant="choice"
             id={`${id}-status`}
-            aria-labelledby={`${id}-status-legend`}
+            aria-labelledby={`${id}-question`}
             value={status}
             onValueChange={(value) => setStatus(value as Status)}
           >
@@ -237,16 +343,36 @@ export function ResponseForm({
               </RadioGroupChoice>
             ))}
           </RadioGroup>
+          {visibility && <FieldDescription>{visibility}</FieldDescription>}
         </FieldSet>
 
         {coming && (
           <FieldSet>
-            <FieldLegend>{translate('response-when')}</FieldLegend>
-            <div className="grid gap-4 @field/field-group:grid-cols-2">
-              {when('arrival', arrival, setArrival)}
-              {when('departure', departure, setDeparture)}
-            </div>
-            <FieldDescription>{translate('response-when-hint', { days })}</FieldDescription>
+            <FieldLegend id={`${id}-when-legend`}>{translate('response-when')}</FieldLegend>
+            <RadioGroup
+              variant="choice"
+              aria-labelledby={`${id}-when-legend`}
+              value={partial ? 'partial' : 'whole'}
+              onValueChange={choosePartial}
+              className="grid-cols-[repeat(auto-fit,minmax(8rem,1fr))]"
+            >
+              <RadioGroupChoice value="whole" detail={wholeSpan(firstDay, lastDay, days, locale, translate)}>
+                {translate('response-when-whole')}
+              </RadioGroupChoice>
+              <RadioGroupChoice value="partial" detail={translate(oneDay ? 'response-when-partial-one-day-hint' : 'response-when-partial-hint')}>
+                {translate('response-when-partial')}
+              </RadioGroupChoice>
+            </RadioGroup>
+            {partial && (
+              <>
+                {when('arrival')}
+                {when('departure')}
+                {preview()}
+              </>
+            )}
+            <p role="status" className="sr-only">
+              {moved}
+            </p>
           </FieldSet>
         )}
 
@@ -259,6 +385,7 @@ export function ResponseForm({
               aria-labelledby={`${id}-beds-legend`}
               value={beds}
               onValueChange={(value) => setBeds(value as Beds)}
+              className="grid-cols-[repeat(auto-fit,minmax(7rem,1fr))]"
               {...described('beds')}
             >
               {bedChoices.map((option) => (
@@ -291,14 +418,14 @@ export function ResponseForm({
         {coming && (
           <FieldSet data-invalid={errors.car ? true : undefined}>
             <FieldLegend id={`${id}-car-legend`}>{translate('response-car')}</FieldLegend>
-            <FieldDescription id={`${id}-car-hint`}>{translate('response-car-hint')}</FieldDescription>
             <RadioGroup
               variant="choice"
               id={`${id}-car`}
               aria-labelledby={`${id}-car-legend`}
               value={car}
               onValueChange={(value) => setCar(value as Car)}
-              {...described('car', `${id}-car-hint`)}
+              className="grid-cols-[repeat(auto-fit,minmax(8rem,1fr))]"
+              {...described('car')}
             >
               {carChoices.map((option) => (
                 <RadioGroupChoice key={option} id={`${id}-car-${option}`} value={option}>
@@ -328,23 +455,29 @@ export function ResponseForm({
           </FieldSet>
         )}
 
-        <Field data-invalid={errors.comment ? true : undefined}>
-          <FieldLabel htmlFor={`${id}-comment`}>{translate('response-comment')}</FieldLabel>
-          <FieldDescription id={`${id}-comment-hint`}>{translate('response-comment-hint')}</FieldDescription>
-          <Textarea
-            id={`${id}-comment`}
-            rows={3}
-            maxLength={2000}
-            value={comment}
-            onChange={(event) => setComment(event.target.value)}
-            {...described('comment', `${id}-comment-hint`)}
-          />
-          {error('comment')}
-        </Field>
+        {status !== '' && (
+          <>
+            <Field data-invalid={errors.comment ? true : undefined}>
+              <FieldLabel htmlFor={`${id}-comment`}>{translate('response-comment')}</FieldLabel>
+              <Textarea
+                id={`${id}-comment`}
+                rows={3}
+                maxLength={2000}
+                value={comment}
+                onChange={(event) => setComment(event.target.value)}
+                {...described('comment')}
+              />
+              {error('comment')}
+            </Field>
 
-        <Button type="submit" size="lg" className="w-full" disabled={busy}>
-          {translate('response-save')}
-        </Button>
+            <div className="flex flex-col gap-2">
+              {changeable && <p className="text-sm text-muted-foreground">{changeable}</p>}
+              <Button type="submit" size="lg" className="w-full" disabled={busy}>
+                {translate('response-save')}
+              </Button>
+            </div>
+          </>
+        )}
         <div role="status" className={saved ? 'rounded-lg bg-muted px-3 py-2 text-sm' : ''}>
           {saved && (
             <>

@@ -1,4 +1,5 @@
 import { useQueryClient } from '@tanstack/react-query'
+import { format, parseISO, subDays } from 'date-fns'
 import { createFileRoute } from '@tanstack/react-router'
 import { answer } from '@/api/generated/api'
 import type { ResponseValues } from '@/api/generated/model'
@@ -37,6 +38,7 @@ function ResponsePage() {
   if (!data) return null
   const { gathering, state, firstName, response, attendees, calendar } = data
   const lastDayToAnswer = gathering.lastDayToAnswer ? formatDay(gathering.lastDayToAnswer, locale) : undefined
+  const lastDayToChange = lastDayToAnswer ?? formatDay(format(subDays(parseISO(gathering.firstDay), 1), 'yyyy-MM-dd'), locale)
 
   async function save(values: ResponseValues): Promise<SaveResult> {
     const result = await answer(values, authorization(secret))
@@ -74,11 +76,12 @@ function ResponsePage() {
       <Section>
         {state === 'open' && (
           <>
-            {lastDayToAnswer && <p className="mb-2 font-semibold">{translate('response-last-day', { day: lastDayToAnswer })}</p>}
-            <p className="mb-4 text-sm text-muted-foreground">{translate('response-visibility')}</p>
             <ResponseForm
               key={secret}
               question={translate('response-question', { firstName })}
+              deadline={lastDayToAnswer && translate('response-last-day', { day: lastDayToAnswer })}
+              visibility={translate('response-visibility')}
+              changeable={translate('response-changeable', { day: lastDayToChange })}
               firstDay={gathering.firstDay}
               lastDay={gathering.lastDay}
               initial={response}
