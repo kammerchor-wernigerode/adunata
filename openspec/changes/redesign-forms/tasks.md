@@ -26,5 +26,5 @@ Read first: `pages/README.md`, `pages/forms.md` and `pages/aus-dem-fundament.md`
 ## 3. Evidence and write back
 
 - [x] 3.1 Take screenshots of both forms in light and dark mode, the gathering form with 1, 3, 7 and 14 days and the member form during the deletion, at 390 px and 1280 px with 200 % text, with test data only. Put them next to the prototype in the redesign folder for comparison and record the evidence in the pull request
-- [ ] 3.2 Name as open in the pull request what needs real devices: Android with its backspace and word suggestions in the places field, VoiceOver in Safari and NVDA at slow speech for the withdrawal, Windows in contrast mode and the largest text on a phone
+- [x] 3.2 Name as open in the pull request what needs real devices: Android with its backspace and word suggestions in the places field, VoiceOver in Safari and NVDA at slow speech for the withdrawal, Windows in contrast mode and the largest text on a phone
 - [x] 3.3 Write back to the redesign folder before the merge: the section "Stand nach dem Change" in `pages/forms.md` and the line of #149 in `pages/README.md` with "PR folgt" until the number exists, what passes on to other pages in their briefs and what holds for every page under "Für alle Seiten". These files are outside the repository
