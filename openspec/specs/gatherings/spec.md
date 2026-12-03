@@ -71,7 +71,7 @@ An organizer SHALL be able to cancel a gathering that has not ended. A cancelled
 - **THEN** Adunata shows that the gathering is cancelled and offers no form
 
 ### Requirement: Gathering list
-Adunata SHALL show organizers upcoming gatherings first, ordered by first day, and past gatherings separately. Adunata SHALL group past gatherings by the year of their first day, latest year first and latest gathering first within a year. Each year SHALL show its number of gatherings and SHALL open and close on its own. The client SHALL remember on the device which years the organizer opened or closed. A year without a remembered choice SHALL start open only if it is the latest year.
+Adunata SHALL show organizers upcoming gatherings first, ordered by first day, and past gatherings separately. Adunata SHALL group past gatherings by the year of their first day, latest year first and latest gathering first within a year. Each year SHALL show its number of gatherings and SHALL open and close on its own. The client SHALL remember on the device which years the organizer opened or closed. A year without a remembered choice SHALL start open only if it is the latest year. Each row SHALL show a date block, the title as a link, the location and the state of the responses: for a gathering with invitations that is not cancelled, a tally bar and the counts accepted, tentative, declined and pending as text, and for an upcoming one the note about the deadline. A cancelled gathering SHALL show the label "Abgesagt" and one sentence with the number of members invited, never a tally bar.
 
 #### Scenario: Gathering has ended
 - **WHEN** the last day of a gathering has passed
@@ -110,8 +110,32 @@ Adunata SHALL show organizers upcoming gatherings first, ordered by first day, a
 - **THEN** Adunata shows "1 gathering" and "2 gatherings" in English and "1 Treffen" and "2 Treffen" in German
 
 #### Scenario: Cancelled gathering in a year
-- **WHEN** an open year holds a cancelled past gathering
-- **THEN** its row shows the badge for a cancelled gathering and its date line with the year
+- **WHEN** an open year holds a cancelled past gathering to which 3 members were invited
+- **THEN** its row shows the label "Abgesagt" with a dashed edge, no tally bar and "3 Eingeladene haben eine Absage bekommen."
+
+#### Scenario: Row with responses
+- **WHEN** an upcoming gathering has 18 accepted, 3 tentative, 6 declined and 4 pending invitations and its last day to answer is 25 February 2027
+- **THEN** its row shows a date block, the title as a link, the location, a tally bar, "18 Ja, 3 vielleicht, 6 Nein, 4 offen" and "Antworten bis 25.02.2027"
+
+#### Scenario: Deadline passed
+- **WHEN** the last day to answer of an upcoming gathering with invitations has passed
+- **THEN** its row reads "Die Frist ist abgelaufen." below the counts
+
+#### Scenario: No deadline or past gathering
+- **WHEN** an upcoming gathering with invitations has no deadline, or a gathering with invitations is past
+- **THEN** its row shows the counts and no note about the deadline
+
+#### Scenario: No invitations
+- **WHEN** a gathering that is not cancelled has no invitations
+- **THEN** its row reads "Noch niemand eingeladen." and shows no tally bar
+
+#### Scenario: Cancelled with one or no invitee
+- **WHEN** a cancelled gathering had one invitation, or none
+- **THEN** its row reads "Eine eingeladene Person hat eine Absage bekommen." or "Niemand war eingeladen."
+
+#### Scenario: Failure while loading
+- **WHEN** the request for the gathering list fails
+- **THEN** the page shows an alert of the kind error in place of the sections
 
 #### Scenario: No past gatherings
 - **WHEN** an organizer opens the gathering list without past gatherings
@@ -375,3 +399,18 @@ The number, the unit and the calendar of the deadline SHALL be shadcn components
 #### Scenario: Number and unit stay
 - **WHEN** an organizer chooses "Save & add another"
 - **THEN** the form keeps the number and the unit of the deadline
+
+### Requirement: Counts in the gathering list API
+The response of `GET /api/gatherings` SHALL carry for each gathering in `upcoming` and `past` the gathering and its counts `accepted`, `tentative`, `declined` and `pending`. An invitation without a response SHALL count as pending, as in the totals of the overview. The sum of the four counts SHALL be the number of invitations of the gathering. Reading, creating and changing a single gathering SHALL keep their response.
+
+#### Scenario: Counts match the overview
+- **WHEN** a gathering has 5 accepted, 2 tentative, 2 declined and 5 invitations without a response
+- **THEN** its entry in `GET /api/gatherings` carries the counts 5, 2, 2 and 5, the same as the totals of its overview
+
+#### Scenario: No invitations
+- **WHEN** a gathering has no invitations
+- **THEN** its entry carries four counts of 0
+
+#### Scenario: Single gathering unchanged
+- **WHEN** an organizer reads a gathering with `GET /api/gatherings/{id}`
+- **THEN** the response carries no counts
