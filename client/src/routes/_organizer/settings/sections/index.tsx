@@ -60,6 +60,7 @@ function SectionListPage() {
     const other = direction === 'up' ? 'down' : 'up'
     focusAfterMove.current = buttonId(section, blocked ? other : direction)
     setMoved(translate('sections-moved', { name: section.name, place: place + 1, total: order.length }))
+    await queryClient.cancelQueries({ queryKey: getListSectionsQueryKey() })
     queryClient.setQueryData(getListSectionsQueryKey(), result)
   }
 
