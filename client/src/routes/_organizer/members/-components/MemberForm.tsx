@@ -25,6 +25,7 @@ export function MemberForm({ member }: { member?: Member }) {
   const navigate = useNavigate()
   const queryClient = useQueryClient()
   const [refusal, setRefusal] = useState('')
+  const [deleting, setDeleting] = useState(false)
   const form = useForm<MemberChange>({
     defaultValues: member ?? { firstName: '', lastName: '', mail: '', language: 'de', active: true, organizer: false },
   })
@@ -99,7 +100,7 @@ export function MemberForm({ member }: { member?: Member }) {
     <>
       <Section>
         <form noValidate onSubmit={(event) => form.handleSubmit(saveOrRefuse)(event)}>
-          <fieldset disabled={isSubmitting} className="contents">
+          <fieldset disabled={isSubmitting || deleting} className="contents">
             <FieldGroup>
               <div className="grid gap-4 @field/field-group:grid-cols-2">
                 <Field data-invalid={errors.firstName ? true : undefined}>
@@ -164,7 +165,16 @@ export function MemberForm({ member }: { member?: Member }) {
           </fieldset>
         </form>
       </Section>
-      {member && <DeleteMember member={member} onDeleted={() => done({ deleted: `${member.firstName} ${member.lastName}` })} onRefused={setRefusal} />}
+      {member && (
+        <DeleteMember
+          key={member.id}
+          member={member}
+          locked={isSubmitting}
+          onCountdown={setDeleting}
+          onDeleted={() => done({ deleted: `${member.firstName} ${member.lastName}` })}
+          onRefused={setRefusal}
+        />
+      )}
     </>
   )
 }

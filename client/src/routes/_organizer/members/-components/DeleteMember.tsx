@@ -14,10 +14,14 @@ const period = 10
 /** Deletes a member after a period in which the same button withdraws the deletion. Leaving the page within the period withdraws it too. */
 export function DeleteMember({
   member,
+  locked,
+  onCountdown,
   onDeleted,
   onRefused,
 }: {
   member: Member
+  locked: boolean
+  onCountdown: (running: boolean) => void
   onDeleted: () => Promise<void>
   onRefused: (message: string) => void
 }) {
@@ -38,7 +42,10 @@ export function DeleteMember({
       const [reason] = result.status === 422 ? result.data.errors : []
       onRefused(reason ? memberErrorMessage(translate, reason) : translate('error-unexpected'))
       return true
-    }).finally(() => setLeft(undefined))
+    }).finally(() => {
+      setLeft(undefined)
+      onCountdown(false)
+    })
   }
 
   const removeLatest = useRef(remove)
@@ -63,6 +70,7 @@ export function DeleteMember({
   function toggle() {
     setWithdrawn(counting)
     setLeft(counting ? undefined : period)
+    onCountdown(!counting)
   }
 
   return (
@@ -71,7 +79,7 @@ export function DeleteMember({
         {translate('member-delete')}
       </h2>
       <p className="mt-2">{translate('member-delete-consequence', { name })}</p>
-      <Button type="button" variant="outline" disabled={pending} onClick={toggle} className="relative mt-3 h-auto min-h-11 max-w-full overflow-hidden py-2 whitespace-normal">
+      <Button type="button" variant="outline" disabled={pending || (locked && !counting)} onClick={toggle} className="relative mt-3 h-auto min-h-11 max-w-full overflow-hidden py-2 whitespace-normal">
         {counting ? (
           <>
             {translate('member-delete-undo')} <span aria-hidden="true">({left})</span>

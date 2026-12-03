@@ -319,6 +319,7 @@ describe('member form', () => {
     const form = save.closest('form')!
     await waitFor(() => expect(save.matches(':disabled')).toBe(true))
     for (const control of form.querySelectorAll('input, select, button')) expect(control.matches(':disabled')).toBe(true)
+    expect(screen.getByRole('button', { name: 'Delete member' }).matches(':disabled')).toBe(true)
     for (const answer of pending) answer()
     await waitFor(() => expect(router.state.location.pathname).toBe('/members'))
   })
@@ -344,6 +345,7 @@ describe('member form', () => {
       await act(() => vi.advanceTimersByTimeAsync(3000))
       expect(status.textContent).not.toMatch(/\d/)
       expect(requests).toEqual([])
+      expect(screen.getByRole('button', { name: 'Save' }).matches(':disabled')).toBe(true)
       expect(await violations(container)).toEqual([])
     })
 
