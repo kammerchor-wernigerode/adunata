@@ -1,6 +1,6 @@
 import { useQueryClient } from '@tanstack/react-query'
 import { useNavigate } from '@tanstack/react-router'
-import { useId, useState, type ComponentProps } from 'react'
+import { useEffect, useId, useRef, useState, type ComponentProps } from 'react'
 import { Controller, useForm, type FieldPath } from 'react-hook-form'
 import { addMember, changeMember, getListMembersQueryKey } from '@/api/generated/api'
 import type { FieldError as ServerFieldError, Member, MemberChange } from '@/api/generated/model'
@@ -29,6 +29,13 @@ export function MemberForm({ member }: { member?: Member }) {
     defaultValues: member ?? { firstName: '', lastName: '', mail: '', language: 'de', active: true, organizer: false },
   })
   const { errors, isSubmitting } = form.formState
+  const focusAfterSave = useRef<FieldPath<MemberChange>>(undefined)
+
+  useEffect(() => {
+    if (isSubmitting || !focusAfterSave.current) return
+    form.setFocus(focusAfterSave.current)
+    focusAfterSave.current = undefined
+  }, [isSubmitting, form])
 
   async function done(state?: { deleted: string }) {
     await queryClient.invalidateQueries({ queryKey: getListMembersQueryKey() })
@@ -42,7 +49,7 @@ export function MemberForm({ member }: { member?: Member }) {
       else setRefusal(memberErrorMessage(translate, error))
     }
     const first = fields.find((field) => serverErrors.some((error) => error.field === field))
-    if (first) form.setFocus(first)
+    if (first) focusAfterSave.current = first
   }
 
   async function saveOrRefuse(values: MemberChange) {
@@ -91,7 +98,7 @@ export function MemberForm({ member }: { member?: Member }) {
   return (
     <>
       <Section>
-        <form noValidate onSubmit={form.handleSubmit(saveOrRefuse)}>
+        <form noValidate onSubmit={(event) => form.handleSubmit(saveOrRefuse)(event)}>
           <fieldset disabled={isSubmitting} className="contents">
             <FieldGroup>
               <div className="grid gap-4 @field/field-group:grid-cols-2">

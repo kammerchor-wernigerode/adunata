@@ -250,7 +250,7 @@ describe('member form', () => {
     await userEvent.click(screen.getByRole('button', { name: 'Save' }))
     const mail = screen.getByLabelText('Mail address')
     await waitFor(() => expect(mail.getAttribute('aria-invalid')).toBe('true'))
-    expect(document.activeElement).toBe(mail)
+    await waitFor(() => expect(document.activeElement).toBe(mail))
     const message = document.getElementById(mail.getAttribute('aria-describedby') ?? '')
     expect(message?.textContent).toBe('The address Ada@Example.org is already taken.')
     expect(await violations(container)).toEqual([])
