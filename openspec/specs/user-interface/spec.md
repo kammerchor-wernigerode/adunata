@@ -137,11 +137,15 @@ A control that has keyboard focus SHALL show an outline of 2 px in the text colo
 - **THEN** its edge in the primary colour and the outline in the text colour are two separate lines
 
 ### Requirement: Size of controls
-A button, a field and an option of a choice group SHALL be at least 2.75rem high. A chip SHALL be at least 2.5rem high. A button inside a row of a list or inside an alert SHALL be at least 2rem high.
+A button, a field and an option of a choice group SHALL be at least 2.75rem high. A chip SHALL be at least 2.5rem high. A button inside a row of a list or inside an alert SHALL be at least 2rem high. A button inside an entry of the field of the places SHALL be at least 2rem high and wide, and at least 2.75rem on a device with a coarse pointer.
 
 #### Scenario: Button on a phone
 - **WHEN** a member taps a button on a phone
 - **THEN** the button is at least 2.75rem high
+
+#### Scenario: Remove a place on a phone
+- **WHEN** an organizer opens the form of a gathering on a device with a coarse pointer
+- **THEN** the button that removes a place is at least 2.75rem high and wide
 
 ### Requirement: Spacing
 Content SHALL keep 1rem from the edge of the screen. A card SHALL have a padding of 1.25rem and a section that runs edge to edge a padding of 1rem. Two cards SHALL stand 1rem apart, and the band between two sections that run edge to edge SHALL be 0.5rem high. The main heading SHALL stand 1rem above the first section. Two fields of a form SHALL stand 1rem apart, also when fields that share a line on a wide page stack on a narrow one. Two options of a choice group SHALL stand 0.5rem apart.

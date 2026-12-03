@@ -25,11 +25,11 @@ An organizer SHALL be able to invite all active members who are not yet invited 
 - **THEN** Adunata invites only the new member
 
 ### Requirement: Invitation mail
-The invitation mail SHALL name the gathering, its location and its span and SHALL contain the member's personal link. Its subject SHALL name the title and the span of the gathering, separated by a comma. It SHALL be written in the member's language. It SHALL link the privacy notice and the imprint when the operator configured them, inside the surface after the content. Its HTML part SHALL show, in this order, the head of a mail about a gathering, the greeting, the request to answer with the last day to answer, the button "Jetzt antworten" with the personal link, the note "Dieser Link ist persönlich." followed by the request not to forward the mail, a separator, the description of the gathering when it has one and the sentence about the calendar file. Its plain text part SHALL carry the same content in the same order, opening with the place line, the title and the full date on their own lines and showing the full personal link where the HTML part shows the button.
+The invitation mail SHALL name the gathering, its places joined as "Joined places" of `gatherings` describes, and its span and SHALL contain the member's personal link. Its subject SHALL name the title and the span of the gathering, separated by a comma. It SHALL be written in the member's language. It SHALL link the privacy notice and the imprint when the operator configured them, inside the surface after the content. Its HTML part SHALL show, in this order, the head of a mail about a gathering, the greeting, the request to answer with the last day to answer, the button "Jetzt antworten" with the personal link, the note "Dieser Link ist persönlich." followed by the request not to forward the mail, a separator, the description of the gathering when it has one and the sentence about the calendar file. Its plain text part SHALL carry the same content in the same order, opening with the place line, the title and the full date on their own lines and showing the full personal link where the HTML part shows the button.
 
 #### Scenario: Mail content
 - **WHEN** Adunata sends an invitation to a member whose language is German
-- **THEN** the mail is in German and contains the title, location, span and personal link of the gathering
+- **THEN** the mail is in German and contains the title, the joined places, span and personal link of the gathering
 
 #### Scenario: Subject names title and span
 - **WHEN** Adunata sends an invitation for the gathering "Probenwochenende" from 12 to 14 March 2027 to a member whose language is German
@@ -52,8 +52,12 @@ The invitation mail SHALL name the gathering, its location and its span and SHAL
 - **THEN** the separator is followed only by the sentence about the calendar file
 
 #### Scenario: Entered values in the head
-- **WHEN** an organizer names a gathering `<b>Probe</b>` at the location `<i>Saal</i>` and Adunata sends the invitation
+- **WHEN** an organizer names a gathering `<b>Probe</b>` at the place `<i>Saal</i>` and Adunata sends the invitation
 - **THEN** the heading and the place line of the HTML part show the text as written and the HTML part holds no `<b>` or `<i>` element from it
+
+#### Scenario: Two places in the head
+- **WHEN** Adunata invites a member whose language is German to a gathering at "Köln" and "Düsseldorf" in March 2027
+- **THEN** both parts open with the place line "Köln und Düsseldorf, März 2027"
 
 ### Requirement: Personal link
 Each invitation SHALL have its own link that identifies it through a random secret of at least 128 bits. Adunata SHALL store only a hash of the secret. The link SHALL grant access to that one invitation and nothing else.
