@@ -212,6 +212,26 @@ describe('member list', () => {
   })
 })
 
+/** Records every request to delete Clara Schumann and answers it with the status. */
+function deleting(status = 204) {
+  const requests: string[] = []
+  server.use(
+    http.delete('*/api/members/2', () => {
+      requests.push('delete')
+      return status === 204 ? new HttpResponse(null, { status }) : HttpResponse.json({ errors: [] }, { status })
+    }),
+  )
+  return requests
+}
+
+/** Presses the button of the deletion with fake timers that the test advances. */
+async function pressDelete() {
+  vi.useFakeTimers({ shouldAdvanceTime: true })
+  const user = userEvent.setup({ advanceTimers: vi.advanceTimersByTime })
+  await user.click(await screen.findByRole('button', { name: 'Delete member' }))
+  return user
+}
+
 describe('member form', () => {
   it('names the address a new member collides with at the mail field', async () => {
     signedIn()
@@ -250,28 +270,135 @@ describe('member form', () => {
     expect(await violations(container)).toEqual([])
   })
 
-  it('asks before it deletes a member', async () => {
+  it('describes the active flag with its hint', async () => {
     signedIn()
-    let deleted = false
+    renderApp('/members/2')
+    const active = await screen.findByLabelText('Active')
+    expect(document.getElementById(active.getAttribute('aria-describedby') ?? '')?.textContent).toBe('Only active members receive invitations.')
+    expect(deutsch('member-active-hint')).toBe('Nur aktive Mitglieder bekommen Einladungen.')
+  })
+
+  it('says that an invalid mail address is incomplete', async () => {
+    signedIn()
+    server.use(http.put('*/api/members/2', () => HttpResponse.json({ errors: [{ field: 'mail', code: 'invalid' }] }, { status: 422 })))
+    renderApp('/members/2')
+    await userEvent.click(await screen.findByRole('button', { name: 'Save' }))
+    const mail = screen.getByLabelText('Mail address')
+    await waitFor(() => expect(mail.getAttribute('aria-invalid')).toBe('true'))
+    expect(mail.className).toMatch(/aria-invalid:border-2/)
+    expect(document.getElementById(mail.getAttribute('aria-describedby') ?? '')?.textContent).toBe(
+      'This mail address is incomplete. Enter an address such as name@example.org.',
+    )
+    expect(deutsch('error-mail-invalid')).toBe('Diese Mailadresse ist unvollständig. Gib eine Adresse wie name@example.org ein.')
+  })
+
+  it('shows a failed save as an error alert in a region that was there before', async () => {
+    signedIn()
+    server.use(http.put('*/api/members/2', () => new HttpResponse(null, { status: 500 })))
+    renderApp('/members/2')
+    const save = await screen.findByRole('button', { name: 'Save' })
+    const region = save.closest('form')!.querySelector('[role="alert"]')!
+    expect(region.textContent).toBe('')
+    await userEvent.click(save)
+    const alert = await within(region as HTMLElement).findByText('Something went wrong. Try again.')
+    expect(alert.closest('[data-slot="alert"]')?.getAttribute('data-variant')).toBe('error')
+  })
+
+  it('locks every field and button while a save runs', async () => {
+    signedIn()
+    const pending: (() => void)[] = []
     server.use(
-      http.delete('*/api/members/2', () => {
-        deleted = true
-        return new HttpResponse(null, { status: 204 })
+      http.put('*/api/members/2', async () => {
+        await new Promise<void>((resolve) => pending.push(resolve))
+        return HttpResponse.json(clara)
       }),
     )
     const { router } = renderApp('/members/2')
-    await userEvent.click(await screen.findByRole('button', { name: 'Delete member' }))
-    expect(screen.getByText('Delete Clara Schumann with all invitations, responses and waiting mail?')).toBeTruthy()
-    expect(deleted).toBe(false)
-    await userEvent.click(screen.getByRole('button', { name: 'Delete' }))
+    const save = await screen.findByRole('button', { name: 'Save' })
+    await userEvent.click(save)
+    const form = save.closest('form')!
+    await waitFor(() => expect(save.matches(':disabled')).toBe(true))
+    for (const control of form.querySelectorAll('input, select, button')) expect(control.matches(':disabled')).toBe(true)
+    for (const answer of pending) answer()
     await waitFor(() => expect(router.state.location.pathname).toBe('/members'))
-    expect(deleted).toBe(true)
-    const alert = await screen.findByText('Clara Schumann was deleted.')
-    expect(alert.closest('[data-slot="alert"]')).toBe(document.activeElement)
-    expect(alert.closest('[data-slot="alert"]')?.getAttribute('data-variant')).toBe('success')
-    expect(alert.closest('[role="status"], [role="alert"]')).toBeNull()
-    expect(router.state.location.href).toBe('/members')
-    expect(deutsch('members-deleted', { name: 'Anna Bergmann' })).toBe('Anna Bergmann ist gelöscht.')
+  })
+
+  describe('deletion', () => {
+    afterEach(() => {
+      vi.useRealTimers()
+    })
+
+    it('offers to withdraw instead of asking', async () => {
+      signedIn()
+      const requests = deleting()
+      const { container } = renderApp('/members/2')
+      await pressDelete()
+      expect(screen.queryByRole('dialog')).toBeNull()
+      const undo = screen.getByRole('button', { name: 'Withdraw deletion' })
+      expect(undo.getAttribute('data-variant')).toBe('outline')
+      const status = screen.getAllByRole('status').find((region) => region.querySelector('[data-variant="warning"]'))!
+      expect(status.textContent).toBe('Clara Schumann will be deleted shortly. Press the button again to withdraw it. The member list opens afterwards.')
+      expect(deutsch('member-delete-pending', { name: 'Anna Bergmann' })).toBe(
+        'Anna Bergmann wird gleich gelöscht. Drücke den Knopf noch einmal, um das zu widerrufen. Danach geht es zur Mitgliederliste.',
+      )
+      await act(() => vi.advanceTimersByTimeAsync(3000))
+      expect(status.textContent).not.toMatch(/\d/)
+      expect(requests).toEqual([])
+      expect(await violations(container)).toEqual([])
+    })
+
+    it('withdraws the deletion', async () => {
+      signedIn()
+      const requests = deleting()
+      renderApp('/members/2')
+      const user = await pressDelete()
+      await user.click(screen.getByRole('button', { name: 'Withdraw deletion' }))
+      await act(() => vi.advanceTimersByTimeAsync(15000))
+      expect(requests).toEqual([])
+      expect(screen.getByRole('button', { name: 'Delete member' }).getAttribute('data-variant')).toBe('outline')
+      expect(screen.getByText('Clara Schumann stays.')).toBeTruthy()
+      expect(deutsch('member-delete-withdrawn', { name: 'Anna Bergmann' })).toBe('Anna Bergmann bleibt.')
+    })
+
+    it('deletes after ten seconds and opens the member list', async () => {
+      signedIn()
+      const requests = deleting()
+      const { router } = renderApp('/members/2')
+      await pressDelete()
+      await act(() => vi.advanceTimersByTimeAsync(9000))
+      expect(requests).toEqual([])
+      await act(() => vi.advanceTimersByTimeAsync(1000))
+      await waitFor(() => expect(router.state.location.pathname).toBe('/members'))
+      expect(requests).toEqual(['delete'])
+      const alert = await screen.findByText('Clara Schumann was deleted.')
+      expect(alert.closest('[data-slot="alert"]')).toBe(document.activeElement)
+      expect(alert.closest('[data-slot="alert"]')?.getAttribute('data-variant')).toBe('success')
+      expect(alert.closest('[role="status"], [role="alert"]')).toBeNull()
+      expect(router.state.location.href).toBe('/members')
+      expect(deutsch('members-deleted', { name: 'Anna Bergmann' })).toBe('Anna Bergmann ist gelöscht.')
+    })
+
+    it('sends nothing when the organizer leaves the page', async () => {
+      signedIn()
+      const requests = deleting()
+      const { router } = renderApp('/members/2')
+      await pressDelete()
+      await act(() => router.navigate({ to: '/members' }))
+      await act(() => vi.advanceTimersByTimeAsync(15000))
+      expect(requests).toEqual([])
+    })
+
+    it('returns the button and names a refused deletion', async () => {
+      signedIn()
+      deleting(500)
+      renderApp('/members/2')
+      await pressDelete()
+      await act(() => vi.advanceTimersByTimeAsync(10000))
+      expect(await screen.findByRole('button', { name: 'Delete member' })).toBeTruthy()
+      const alert = await screen.findByText('Something went wrong. Try again.')
+      expect(alert.closest('[data-slot="alert"]')?.getAttribute('data-variant')).toBe('error')
+      expect(alert.closest('[role="alert"]')).toBeTruthy()
+    })
   })
 
   it('shows no alert about a deletion on a plain visit', async () => {

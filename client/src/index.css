@@ -13,6 +13,13 @@
     --container-columns: 44rem;
     --container-field: 24rem;
     --container-presence: 21rem;
+    --animate-drain: drain 10s linear forwards;
+
+    @keyframes drain {
+        to {
+            transform: scaleX(0);
+        }
+    }
 }
 
 @theme inline {

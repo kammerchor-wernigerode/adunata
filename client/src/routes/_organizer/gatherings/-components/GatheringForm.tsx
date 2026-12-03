@@ -11,6 +11,7 @@ import {
 } from '@/api/generated/api'
 import type { FieldError as ServerFieldError, Gathering, GatheringInput } from '@/api/generated/model'
 import { DatePicker } from '@/components/DatePicker'
+import { DayStrip } from '@/components/DayStrip'
 import { Section } from '@/components/Section'
 import { Alert } from '@/components/ui/alert'
 import { Button } from '@/components/ui/button'
@@ -19,7 +20,7 @@ import { Input } from '@/components/ui/input'
 import { RadioGroup } from '@/components/ui/radio-group'
 import { RadioGroupChoice } from '@/components/ui/radio-group-choice'
 import { Textarea } from '@/components/ui/textarea'
-import { formatSpan } from '@/l10n/dates'
+import { formatDay, formatSpan } from '@/l10n/dates'
 import { useLocale, useTranslate, type Translate } from '@/l10n/translate'
 import { finished } from '@/lib/succeeded'
 import { PlacesField, type PlacesFieldHandle } from './PlacesField'
@@ -68,6 +69,7 @@ export function GatheringForm({ gathering }: { gathering?: Gathering }) {
   const [refusal, setRefusal] = useState('')
   const [saved, setSaved] = useState<Gathering>()
   const places = useRef<PlacesFieldHandle>(null)
+  const focusAfterSave = useRef<string>(undefined)
   const form = useForm<GatheringInput>({
     defaultValues: gathering
       ? {
@@ -81,6 +83,7 @@ export function GatheringForm({ gathering }: { gathering?: Gathering }) {
   })
   const { errors, isSubmitting } = form.formState
   const chosenFirstDay = useWatch({ control: form.control, name: 'firstDay' })
+  const chosenLastDay = useWatch({ control: form.control, name: 'lastDay' })
   const [today] = useState(() => format(new Date(), 'yyyy-MM-dd'))
   const [deadlineAmount, setDeadlineAmount] = useState(gathering?.responseDeadlineDays ? String(gathering.responseDeadlineDays) : '')
   const [deadlineUnit, setDeadlineUnit] = useState<DeadlineUnit>('days')
@@ -89,6 +92,12 @@ export function GatheringForm({ gathering }: { gathering?: Gathering }) {
   useEffect(() => {
     if (saved) form.setFocus('title')
   }, [saved, form])
+
+  useEffect(() => {
+    if (isSubmitting || !focusAfterSave.current) return
+    document.getElementById(focusAfterSave.current)?.focus()
+    focusAfterSave.current = undefined
+  }, [isSubmitting])
 
   function saveOrRefuse(addAnother: boolean) {
     return async (values: GatheringInput) => {
@@ -99,7 +108,7 @@ export function GatheringForm({ gathering }: { gathering?: Gathering }) {
           type: 'client',
           message: translate(problem === 'deadlineInPast' ? 'error-deadline-in-past' : 'error-deadline-invalid'),
         })
-        document.getElementById(`${id}-responseDeadlineDays`)?.focus()
+        focusAfterSave.current = `${id}-responseDeadlineDays`
         return
       }
       const input = { ...values, responseDeadlineDays }
@@ -135,11 +144,11 @@ export function GatheringForm({ gathering }: { gathering?: Gathering }) {
       }
     }
     const first = fields.find((name) => result.data.errors.some((error) => error.field === name))
-    if (first) document.getElementById(`${id}-${first}`)?.focus()
+    if (first) focusAfterSave.current = `${id}-${first}`
   }
 
   function startNext(stored: Gathering) {
-    form.reset({ ...form.getValues(), firstDay: '', lastDay: '' })
+    form.reset({ title: stored.title, places: stored.places, description: stored.description ?? '', firstDay: '', lastDay: '' })
     setSaved(stored)
   }
 
@@ -216,30 +225,46 @@ export function GatheringForm({ gathering }: { gathering?: Gathering }) {
     )
   }
 
+  function lastDaySentence(lastDay: string) {
+    if (!lastDay) return null
+    const marker = '\u0000'
+    const [before, after] = translate('gathering-deadline-sentence', { day: marker }).split(marker)
+    return (
+      <p>
+        {before}
+        <strong>{formatDay(lastDay, locale, { weekday: 'short', day: 'numeric', month: 'long', year: 'numeric' })}</strong>
+        {after}
+      </p>
+    )
+  }
+
   function deadline() {
     const name = 'responseDeadlineDays'
     const lastDay = chosenFirstDay ? lastDayToAnswer(chosenFirstDay, 1) : undefined
     return (
       <FieldSet data-invalid={errors[name] ? true : undefined}>
         <FieldLegend variant="label">{translate('gathering-deadline')}</FieldLegend>
-        <FieldDescription id={`${id}-${name}-hint`}>{translate('gathering-deadline-hint')}</FieldDescription>
-        <div className="flex flex-wrap items-center gap-2">
-          <Input
-            id={`${id}-${name}`}
-            type="number"
-            inputMode="numeric"
-            min={1}
-            step={1}
-            className="w-20"
-            aria-label={translate('gathering-deadline-amount')}
-            value={deadlineAmount}
-            onChange={(event) => setDeadlineAmount(event.target.value)}
-            aria-invalid={errors[name] ? true : undefined}
-            aria-describedby={[`${id}-${name}-hint`, errors[name] ? `${id}-${name}-error` : ''].filter(Boolean).join(' ')}
-          />
+        <p id={`${id}-${name}-question`}>{translate('gathering-deadline-question')}</p>
+        <div className="flex flex-wrap items-start gap-2">
+          <div className="flex flex-col gap-1">
+            <Input
+              id={`${id}-${name}`}
+              type="number"
+              inputMode="numeric"
+              min={1}
+              step={1}
+              className="w-20"
+              aria-label={translate('gathering-deadline-amount')}
+              value={deadlineAmount}
+              onChange={(event) => setDeadlineAmount(event.target.value)}
+              aria-invalid={errors[name] ? true : undefined}
+              aria-describedby={[`${id}-${name}-question`, `${id}-${name}-hint`, errors[name] ? `${id}-${name}-error` : ''].filter(Boolean).join(' ')}
+            />
+            <FieldDescription id={`${id}-${name}-hint`}>{translate('gathering-deadline-hint')}</FieldDescription>
+          </div>
           <RadioGroup
             variant="choice"
-            className="w-auto min-w-48 flex-1"
+            className="w-auto min-w-0 flex-1 basis-48"
             value={deadlineUnit}
             onValueChange={(value) => setDeadlineUnit(value as DeadlineUnit)}
             aria-label={translate('gathering-deadline-unit')}
@@ -250,7 +275,7 @@ export function GatheringForm({ gathering }: { gathering?: Gathering }) {
           <span id={`${id}-${name}-day-label`} className="sr-only">
             {translate('gathering-deadline-last-day')}
           </span>
-          <div className="min-w-56 flex-1">
+          <div className="min-w-0 flex-1 basis-56">
             <DatePicker
               id={`${id}-${name}-day`}
               labelId={`${id}-${name}-day-label`}
@@ -269,6 +294,7 @@ export function GatheringForm({ gathering }: { gathering?: Gathering }) {
             />
           </div>
         </div>
+        {chosenFirstDay && chosenDeadline ? lastDaySentence(lastDayToAnswer(chosenFirstDay, chosenDeadline)) : null}
         <FieldError id={`${id}-${name}-error`} errors={errors[name] ? [{ message: errors[name].message }] : []} />
       </FieldSet>
     )
@@ -277,43 +303,46 @@ export function GatheringForm({ gathering }: { gathering?: Gathering }) {
   return (
     <Section>
       <form noValidate onSubmit={submit(false)}>
-        <FieldGroup>
-          <div role="status" className={saved ? undefined : 'sr-only'}>
-            {saved && <Alert variant="success">{savedLine(saved)}</Alert>}
-          </div>
-          {field('title', translate('gathering-title'), <Input autoComplete="off" {...control('title')} />)}
-          <Controller
-            control={form.control}
-            name="places"
-            render={({ field: { value, onChange } }) => (
-              <PlacesField ref={places} id={`${id}-places`} value={value} onChange={onChange} error={errors.places?.message} />
+        <fieldset disabled={isSubmitting} className="contents">
+          <FieldGroup>
+            <div role="status" className={saved ? undefined : 'sr-only'}>
+              {saved && <Alert variant="success">{savedLine(saved)}</Alert>}
+            </div>
+            {field('title', translate('gathering-title'), <Input autoComplete="off" {...control('title')} />)}
+            <Controller
+              control={form.control}
+              name="places"
+              render={({ field: { value, onChange } }) => (
+                <PlacesField ref={places} id={`${id}-places`} value={value} onChange={onChange} error={errors.places?.message} />
+              )}
+            />
+            {field(
+              'description',
+              translate('gathering-description'),
+              <Textarea rows={4} {...control('description')} />,
             )}
-          />
-          {field(
-            'description',
-            translate('gathering-description'),
-            <Textarea rows={4} {...control('description')} />,
-          )}
-          <div className="grid gap-4 @field/field-group:grid-cols-2">
-            {field('firstDay', translate('gathering-first-day'), day('firstDay'))}
-            {field('lastDay', translate('gathering-last-day'), day('lastDay'))}
-          </div>
-          {deadline()}
-          <div className="flex flex-wrap gap-3">
-            <Button type="submit" disabled={isSubmitting}>
-              {translate('gathering-save')}
-            </Button>
-            {!gathering && (
-              <Button type="button" variant="outline" disabled={isSubmitting} onClick={submit(true)}>
-                {translate('gathering-save-next')}
+            <div className="grid gap-4 @field/field-group:grid-cols-2">
+              {field('firstDay', translate('gathering-first-day'), day('firstDay'))}
+              {field('lastDay', translate('gathering-last-day'), day('lastDay'))}
+            </div>
+            {chosenFirstDay && chosenLastDay && chosenLastDay >= chosenFirstDay && <DayStrip firstDay={chosenFirstDay} lastDay={chosenLastDay} />}
+            {deadline()}
+            <div className="flex flex-wrap gap-3">
+              <Button type="submit" disabled={isSubmitting}>
+                {translate('gathering-save')}
               </Button>
-            )}
-            <Button type="button" variant="outline" onClick={() => navigate({ to: '/gatherings' })}>
-              {translate('member-cancel')}
-            </Button>
-          </div>
-          <p role="alert">{refusal}</p>
-        </FieldGroup>
+              {!gathering && (
+                <Button type="button" variant="outline" disabled={isSubmitting} onClick={submit(true)}>
+                  {translate('gathering-save-next')}
+                </Button>
+              )}
+              <Button type="button" variant="outline" onClick={() => navigate({ to: '/gatherings' })}>
+                {translate('member-cancel')}
+              </Button>
+            </div>
+            <div role="alert">{refusal && <Alert variant="error">{refusal}</Alert>}</div>
+          </FieldGroup>
+        </fieldset>
       </form>
     </Section>
   )
