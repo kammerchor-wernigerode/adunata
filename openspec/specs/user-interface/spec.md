@@ -60,16 +60,23 @@ Each kind of alert SHALL have a sign of its own shape, so that the kinds differ 
 - **WHEN** an error and a warning stand on the same page and someone sees no colour
 - **THEN** the circle and the triangle tell them apart
 
+### Requirement: Typefaces
+Headings, the place of a gathering and the numbers of the day strip and of a tally SHALL use the serif typeface. Every other text SHALL use the sans-serif typeface. The place of a gathering SHALL be italic.
+
+#### Scenario: Place of a gathering
+- **WHEN** a member opens the response page
+- **THEN** the place of the gathering is set in the italic serif typeface
+
 ### Requirement: Type
-Headings, the place of a gathering and the numbers of the day strip and of a tally SHALL use the serif typeface. Every other text SHALL use the sans-serif typeface. Body text SHALL have the weight 400, buttons, links and names 500, and labels, headings of fields and the main action 600. Headings SHALL have the weight 650. No text SHALL be heavier than 650. The place of a gathering SHALL be italic.
+Body text SHALL have the weight 400, buttons, links and names 500, and labels, headings of fields and the main action 600. Headings SHALL have the weight 650. No text SHALL be heavier than 650, except in a mail: there the heading and the numbers of the day strip SHALL use Georgia, the serif font of the device, at the weight 700, because it has no weight between 400 and 700.
 
 #### Scenario: Bold markup
 - **WHEN** a text marks a word as strong
 - **THEN** the word has the weight 600
 
-#### Scenario: Place of a gathering
-- **WHEN** a member opens the response page
-- **THEN** the place of the gathering is set in the italic serif typeface
+#### Scenario: Heading of a mail
+- **WHEN** someone reads the HTML part of an invitation mail
+- **THEN** its heading and the numbers of its day strip are set in Georgia at the weight 700, and no other text of the mail is heavier than 600
 
 ### Requirement: Size of text
 Body text SHALL be 1rem. No text SHALL be smaller than 0.875rem, except the labels of the days above a presence bar and the hint for a keyboard shortcut, which SHALL be 0.75rem.
@@ -133,11 +140,15 @@ A control that has keyboard focus SHALL show an outline of 2 px in the text colo
 - **THEN** its edge in the primary colour and the outline in the text colour are two separate lines
 
 ### Requirement: Size of controls
-A button, a field and an option of a choice group SHALL be at least 2.75rem high. A chip SHALL be at least 2.5rem high. A button inside a row of a list or inside an alert SHALL be at least 2rem high.
+A button, a field and an option of a choice group SHALL be at least 2.75rem high. A chip SHALL be at least 2.5rem high. A button inside a row of a list or inside an alert SHALL be at least 2rem high. A button inside an entry of the field of the places SHALL be at least 2rem high and wide, and at least 2.75rem on a device with a coarse pointer.
 
 #### Scenario: Button on a phone
 - **WHEN** a member taps a button on a phone
 - **THEN** the button is at least 2.75rem high
+
+#### Scenario: Remove a place on a phone
+- **WHEN** an organizer opens the form of a gathering on a device with a coarse pointer
+- **THEN** the button that removes a place is at least 2.75rem high and wide
 
 ### Requirement: Spacing
 Content SHALL keep 1rem from the edge of the screen. A card SHALL have a padding of 1.25rem and a section that runs edge to edge a padding of 1rem. Two cards SHALL stand 1rem apart, and the band between two sections that run edge to edge SHALL be 0.5rem high. The main heading SHALL stand 1rem above the first section. Two fields of a form SHALL stand 1rem apart, also when fields that share a line on a wide page stack on a narrow one. Two options of a choice group SHALL stand 0.5rem apart.
@@ -212,6 +223,25 @@ The day strip SHALL show the days of a gathering as one cell per day with the we
 #### Scenario: Seven days with enlarged text
 - **WHEN** a gathering lasts 7 days and the strip is 288 px wide with the text enlarged to 200 %
 - **THEN** the strip shows the first day, the number of days and the last day, and no cell leaves the strip
+
+### Requirement: Day strip in a mail
+In a mail, which cannot measure its width, the day strip SHALL switch to three cells by the number of days alone, every cell SHALL have the same width, the numbers SHALL not wrap, and the full date SHALL stand as text below the strip, which a screen reader then skips.
+
+#### Scenario: Seven days in a mail at 320 px
+- **WHEN** a mail client 320 px wide shows the invitation mail of a gathering of 7 days
+- **THEN** the strip shows seven cells of the same width, each number stays on one line and the mail does not scroll sideways
+
+#### Scenario: Fourteen days in a mail
+- **WHEN** Adunata invites a member whose language is German to a gathering from Monday 5 to Sunday 18 July 2027
+- **THEN** the strip of the HTML part shows three cells of the same width with "Mo 5.", "14 Tage" and "So 18.", and the line below reads "Montag, 5. bis Sonntag, 18. Juli 2027"
+
+#### Scenario: Full date in a mail
+- **WHEN** Adunata queues a mail about a gathering of one day, of several days within a month, across two months or across two years
+- **THEN** the line below the strip reads, in German, "Freitag, 12. März 2027", "Freitag, 12. bis Sonntag, 14. März 2027", "Freitag, 30. April bis Sonntag, 2. Mai 2027" or "Donnerstag, 30. Dezember 2027 bis Sonntag, 2. Januar 2028", and in English "Friday, March 12, 2027", "Friday, March 12 to Sunday, March 14, 2027", "Friday, April 30 to Sunday, May 2, 2027" or "Thursday, December 30, 2027 to Sunday, January 2, 2028"
+
+#### Scenario: Screen reader in a mail
+- **WHEN** a screen reader reads the HTML part of a mail about a gathering
+- **THEN** it announces no table for the strip and reads the full date once
 
 ### Requirement: Presence bar
 The presence bar SHALL show a period of presence on a line that is divided into the days of the gathering, whatever their number. A firm period SHALL be filled with the primary colour and a tentative period hatched. A screen reader SHALL read the bar as one image named with the period. While the operating system forces its own colours, the bar SHALL stay visible in the text colour of the system.
@@ -320,7 +350,7 @@ The header SHALL stand on the page colour and show the name of the product in th
 - **THEN** the entry for members is heavier than the others and underlined in the primary colour
 
 ### Requirement: Page about one gathering
-A page or a mail about one gathering SHALL show, in this order, the place of the gathering in italics, its title and its day strip. The response page, the overview of a gathering, the form of a gathering and the mails about a gathering are such pages.
+A page or a mail about one gathering SHALL show, in this order, the place of the gathering in italics, its title and its day strip. The response page, the overview of a gathering and the mails about a gathering are such pages. The form of a gathering SHALL instead show title and places as fields and the day strip of the chosen days below the fields of the first and the last day.
 
 #### Scenario: Response page
 - **WHEN** a member opens the personal link of a gathering at Kloster Drübeck in March 2027
@@ -329,6 +359,10 @@ A page or a mail about one gathering SHALL show, in this order, the place of the
 #### Scenario: Cancelled gathering
 - **WHEN** a member opens the personal link of a cancelled gathering
 - **THEN** the page still shows the place, the title and the day strip, with a dashed edge on the strip
+
+#### Scenario: Form of a gathering
+- **WHEN** an organizer edits a gathering of 3 days
+- **THEN** the form shows no italic line of the place, and the day strip with three cells stands below the fields of the first and the last day
 
 ### Requirement: Place of the main heading
 A page without navigation SHALL carry its main heading inside its first section. A page with navigation SHALL carry its main heading on the page colour above its first section.
@@ -344,3 +378,139 @@ A page without navigation SHALL carry its main heading inside its first section.
 #### Scenario: Page of an organizer
 - **WHEN** an organizer opens the page of one invitation
 - **THEN** the main heading stands on the page colour above the first section
+
+#### Scenario: Sign-in pages
+- **WHEN** someone without a session sees the request, the sent state, the confirmation or the expired link of the sign-in page
+- **THEN** the main heading stands inside the only section of the page
+
+#### Scenario: Error page without navigation
+- **WHEN** a page without navigation fails to load
+- **THEN** the heading "Die Seite lädt gerade nicht" stands inside the only section of the error page
+
+#### Scenario: Error page with navigation
+- **WHEN** a page of a signed-in organizer fails to load
+- **THEN** the heading "Die Seite lädt gerade nicht" stands on the page colour above the section with the text and the button
+
+### Requirement: Tally bar
+A tally bar SHALL show the shares of accepted, tentative and declined invitations of a total as segments in this order, with a gap of 2 px between segments. Accepted SHALL be filled, tentative hatched diagonally and declined dashed vertically, so that the shape tells them apart without colour. The bar SHALL be hidden from screen readers, because text next to it carries the numbers.
+
+#### Scenario: Shapes
+- **WHEN** a tally bar shows 5 accepted, 2 tentative and 2 declined of 14
+- **THEN** it shows a filled, a hatched and a dashed segment of 5/14, 2/14 and 2/14 of its width, separated by gaps
+
+#### Scenario: Screen reader
+- **WHEN** a screen reader reads a page with a tally bar
+- **THEN** it skips the bar, because the bar carries `aria-hidden="true"`
+
+### Requirement: Contrast of the tally bar
+Each segment of a tally bar SHALL reach a contrast of at least 3:1 against its background in both colour schemes. In forced colours the segments SHALL use `CanvasText` and a hatched or dashed segment SHALL get an edge.
+
+#### Scenario: Contrast
+- **WHEN** the end-to-end test of contrast measures each segment in light and dark
+- **THEN** each segment reaches at least 3:1 against the surface behind it
+
+### Requirement: Search field
+A search field SHALL show a magnifier or a visible label, an accessible name and a placeholder that reaches the contrast of muted text in both colour schemes. On a page with a pointer and a wide container it SHALL show the hint of its shortcut, "⌘ K" on macOS and "Strg K" in German or "Ctrl K" in English elsewhere. The shortcut SHALL focus the field. A screen reader SHALL not read the hint.
+
+#### Scenario: Shortcut
+- **WHEN** someone on Windows presses Ctrl and K on a page with a search field
+- **THEN** the field has the focus and the browser does not open its own search
+
+#### Scenario: Hint on macOS
+- **WHEN** someone on macOS views a search field in a wide container
+- **THEN** the field shows the hint "⌘ K"
+
+### Requirement: Empty list after filter or search
+A list that a filter or a search leaves empty SHALL name the cause, the search term and that filters apply, and offer one button that resets both. The message SHALL keep the inset of the rest of the page.
+
+#### Scenario: Search finds nobody
+- **WHEN** an organizer searches the overview for "xyz" and nobody matches
+- **THEN** the list reads "Niemand passt auf die Suche „xyz“." and offers "Suche und Filter zurücksetzen"
+
+#### Scenario: Reset
+- **WHEN** the organizer chooses "Suche und Filter zurücksetzen"
+- **THEN** the search is empty, every filter is off and the list shows every row
+
+### Requirement: First line of a stacked row
+A stacked row of a list SHALL show the name and the status on its first line. A status that does not fit SHALL wrap or move below the name and never leave the row.
+
+#### Scenario: Long status at 200 %
+- **WHEN** a row of a tentative member stacks at 390 px with the text enlarged to 200 %
+- **THEN** the label "Vorläufig zugesagt" stays complete within the row and the page scrolls only vertically
+
+### Requirement: Names and totals without stand-ins
+No avatar or circle with initials SHALL stand in for or next to a name. No row of equally weighted number cards SHALL sum up a page. A page SHALL sum up with a count, a tally bar or sentences instead.
+
+#### Scenario: Overview of a gathering
+- **WHEN** an organizer opens the overview of a gathering
+- **THEN** the page shows no initials and no grid of equal number cards
+
+### Requirement: Date block
+A list of gatherings SHALL start each row with a date block that shows the abbreviated month above and the day or days large below it, in the language of the interface. A span within one month SHALL show "Mär" over "12.–14.". A span across two months SHALL show "Nov–Dez" over "29.–1.". A block that shows a span SHALL have an accessible name that says the span in words.
+
+#### Scenario: One day
+- **WHEN** a gathering lasts only 19 June
+- **THEN** its block shows "Jun" over "19."
+
+#### Scenario: Seven days
+- **WHEN** a gathering runs from 5 to 11 July
+- **THEN** its block shows "Jul" over "5.–11." and a screen reader reads "5. bis 11. Juli"
+
+#### Scenario: Two months
+- **WHEN** a gathering runs from 29 November to 1 December
+- **THEN** its block shows "Nov–Dez" over "29.–1." and a screen reader reads "29. November bis 1. Dezember"
+
+### Requirement: Paging of a list
+A list that pages SHALL show below it a navigation named "Seiten" with "Zurück", the text "Seite N von M" and "Weiter", and SHALL hide it when there is only one page. "Zurück" SHALL be disabled on the first page and "Weiter" on the last. After a turn of the page the window SHALL scroll to the top and the focus SHALL move to the count of the list, which names the range, the total and an active filter.
+
+#### Scenario: Last page
+- **WHEN** an organizer is on page 4 of 4
+- **THEN** "Weiter" is disabled and the navigation reads "Seite 4 von 4"
+
+#### Scenario: Keyboard
+- **WHEN** someone activates "Zurück" with the keyboard
+- **THEN** the focus is on the count of the list and the window is at the top
+
+### Requirement: Page that does not load
+A page whose data does not load SHALL show the heading "Die Seite lädt gerade nicht", the text "Adunata hat nicht geantwortet. Versuch es in einem Moment noch einmal." and the button "Erneut versuchen", which loads the page again. Other failures SHALL keep their own texts.
+
+#### Scenario: Server unreachable
+- **WHEN** someone opens a page while the server does not answer
+- **THEN** the page shows the heading, the text and the button "Erneut versuchen", and a screen reader announces the text
+
+#### Scenario: Retry succeeds
+- **WHEN** the server answers again and someone presses "Erneut versuchen"
+- **THEN** the page that failed shows its content
+
+#### Scenario: English
+- **WHEN** a page fails to load in the English interface
+- **THEN** the heading, the text and the button are English
+
+### Requirement: Withdraw instead of confirm
+No dialog or second step SHALL ask "Are you sure?" before a deletion. The button of the deletion SHALL instead turn into a button that withdraws it for a period, and the deletion SHALL happen only when the period ends. The button SHALL keep the neutral look of a button in both states.
+
+#### Scenario: No question
+- **WHEN** an organizer presses a button that deletes something
+- **THEN** no dialog and no question appear, and the same place offers to withdraw the deletion
+
+#### Scenario: Neutral button
+- **WHEN** a button of a deletion shows either of its states
+- **THEN** it has the look of a button with the variant `outline` and no warning colour
+
+### Requirement: Refused save
+A form SHALL show a refused save that no field explains as an `Alert` of the kind error. The alert SHALL stand in a region with `role="alert"` that exists before the failure. A field that the server marks SHALL carry `aria-invalid` and an edge of 2 px in the error colour.
+
+#### Scenario: Server fails
+- **WHEN** an organizer saves a member and the server answers with status 500
+- **THEN** an error alert with its sign appears inside a region with `role="alert"` that was in the page before the save
+
+#### Scenario: Invalid field
+- **WHEN** the server refuses the mail address of a member
+- **THEN** the field of the mail address has `aria-invalid="true"` and an edge of 2 px
+
+### Requirement: Form while it saves
+A form SHALL lock every field and button while a save runs. After a save that keeps the form open, the form SHALL show the values the server reports.
+
+#### Scenario: Locked fields
+- **WHEN** a save of a gathering or a member runs
+- **THEN** every field and every button of the form is disabled until the server answers

@@ -6,11 +6,11 @@ Lets organizers describe the gatherings an ensemble meets for, such as a rehears
 ## Requirements
 
 ### Requirement: Gathering data
-A gathering SHALL have a title, a location, a first day and a last day. The description SHALL be optional. The last day SHALL NOT be before the first day. A first day equal to the last day SHALL be valid. A new first day SHALL NOT be before today in the time zone of the instance. When a gathering changes, this applies only if its first day differs from the stored one. The form SHALL offer only days that can be valid and SHALL move the last day along with the first day.
+A gathering SHALL have a title, an ordered list of places, a first day and a last day. The description SHALL be optional. The last day SHALL NOT be before the first day. A first day equal to the last day SHALL be valid. A new first day SHALL NOT be before today in the time zone of the instance. When a gathering changes, this applies only if its first day differs from the stored one. The form SHALL offer only days that can be valid and SHALL move the last day along with the first day.
 
 #### Scenario: Create a gathering
-- **WHEN** an organizer creates a gathering with title, location, first day and last day
-- **THEN** Adunata stores the gathering and lists it among upcoming gatherings
+- **WHEN** an organizer creates a gathering with title, the places "Köln" and "Düsseldorf", first day and last day
+- **THEN** Adunata stores the gathering with the places in this order and lists it among upcoming gatherings
 
 #### Scenario: Last day before first day
 - **WHEN** an organizer enters a last day that lies before the first day
@@ -56,11 +56,25 @@ An organizer SHALL be able to change every field of a gathering that has not end
 - **THEN** Adunata keeps existing responses and marks each response whose period lies partly or wholly outside the new span
 
 ### Requirement: Cancel gatherings
-An organizer SHALL be able to cancel a gathering that has not ended. A cancelled gathering SHALL stay visible to organizers as cancelled. Adunata SHALL inform every invited member by mail. The subject of that mail SHALL name the title and the span of the gathering, separated by a comma. Its invitation links SHALL show that it is cancelled and accept no responses.
+An organizer SHALL be able to cancel a gathering that has not ended. A cancelled gathering SHALL stay visible to organizers as cancelled. Adunata SHALL inform every invited member by mail. The subject of that mail SHALL name the title and the span of the gathering, separated by a comma, with the same prefix as the browser tab of a cancelled response page.
 
 #### Scenario: Cancellation mail
 - **WHEN** an organizer cancels a gathering
 - **THEN** Adunata sends every invited member a mail in the member's language that names the cancelled gathering, and its subject reads `<prefix>: <title>, <span>` with the span in the member's language, for example `Abgesagt: Probenwochenende, 12.–14. März 2027` in German or `Cancelled: Probenwochenende, March 12–14, 2027` in English
+
+### Requirement: Cancellation mail content
+The HTML part of the mail SHALL show the head of a mail about a gathering with the heading "Abgesagt: " and the title, a day strip with a dashed edge whose every weekday and every number is struck through on its own, then the greeting, the sentence that the gathering does not take place followed by "Du musst nichts weiter tun." and the sentence about the calendar file. The mail SHALL have no button. Its plain text part SHALL carry the same content.
+
+#### Scenario: Content of the cancellation mail
+- **WHEN** an organizer cancels the gathering "Probenwochenende" at Kloster Drübeck from 12 to 14 March 2027 and a member's language is German
+- **THEN** the HTML part shows "Kloster Drübeck, März 2027" in italics, the heading "Abgesagt: Probenwochenende", a day strip with a dashed edge in which "Fr", "12.", "Sa", "13.", "So" and "14." are each struck through on their own, and "Freitag, 12. bis Sonntag, 14. März 2027", and both parts read "Probenwochenende in Kloster Drübeck, 12.–14. März 2027, findet nicht statt. Du musst nichts weiter tun."
+
+#### Scenario: No button in the cancellation
+- **WHEN** Adunata queues a cancellation mail
+- **THEN** the HTML part holds no link to an invitation and no button
+
+### Requirement: Cancelled invitation links
+The invitation links of a cancelled gathering SHALL show that it is cancelled and accept no responses.
 
 #### Scenario: Cancelled gathering takes no invitations
 - **WHEN** an organizer tries to invite members to a cancelled gathering
@@ -109,13 +123,40 @@ Adunata SHALL show organizers upcoming gatherings first, ordered by first day, a
 - **WHEN** a year holds one past gathering and another year holds two
 - **THEN** Adunata shows "1 gathering" and "2 gatherings" in English and "1 Treffen" and "2 Treffen" in German
 
-#### Scenario: Cancelled gathering in a year
-- **WHEN** an open year holds a cancelled past gathering
-- **THEN** its row shows the badge for a cancelled gathering and its date line with the year
+#### Scenario: Failure while loading
+- **WHEN** the request for the gathering list fails
+- **THEN** the page shows an alert of the kind error in place of the sections
 
 #### Scenario: No past gatherings
 - **WHEN** an organizer opens the gathering list without past gatherings
 - **THEN** Adunata shows no year below "Past" and shows the message it shows for an empty section
+
+### Requirement: Rows of the gathering list
+Each row SHALL show a date block, the title as a link, the location and the state of the responses: for a gathering with invitations that is not cancelled, a tally bar and the counts accepted, tentative, declined and pending as text, and for an upcoming one the note about the deadline. A cancelled gathering SHALL show the label "Abgesagt" and one sentence with the number of members invited, never a tally bar.
+
+#### Scenario: Cancelled gathering in a year
+- **WHEN** an open year holds a cancelled past gathering to which 3 members were invited
+- **THEN** its row shows the label "Abgesagt" with a dashed edge, no tally bar and "3 Eingeladene haben eine Absage bekommen."
+
+#### Scenario: Row with responses
+- **WHEN** an upcoming gathering has 18 accepted, 3 tentative, 6 declined and 4 pending invitations and its last day to answer is 25 February 2027
+- **THEN** its row shows a date block, the title as a link, the location, a tally bar, "18 Ja, 3 vielleicht, 6 Nein, 4 offen" and "Antworten bis 25.02.2027"
+
+#### Scenario: Deadline passed
+- **WHEN** the last day to answer of an upcoming gathering with invitations has passed
+- **THEN** its row reads "Die Frist ist abgelaufen." below the counts
+
+#### Scenario: No deadline or past gathering
+- **WHEN** an upcoming gathering with invitations has no deadline, or a gathering with invitations is past
+- **THEN** its row shows the counts and no note about the deadline
+
+#### Scenario: No invitations
+- **WHEN** a gathering that is not cancelled has no invitations
+- **THEN** its row reads "Noch niemand eingeladen." and shows no tally bar
+
+#### Scenario: Cancelled with one or no invitee
+- **WHEN** a cancelled gathering had one invitation, or none
+- **THEN** its row reads "Eine eingeladene Person hat eine Absage bekommen." or "Niemand war eingeladen."
 
 ### Requirement: Page actions of gatherings
 The gathering list SHALL offer "Create gathering" and the page of a gathering SHALL offer "Edit gathering" as the page action in the page header. The page action SHALL sit at the top right on the line of the main heading, outside the heading. When heading and action do not fit on one line, the action SHALL wrap below the heading. The page of a gathering that is cancelled or has ended SHALL offer no page action.
@@ -140,8 +181,8 @@ The form for a new gathering SHALL offer a second button "Save & add another", i
 - **THEN** the first form shows "Save" followed by "Save & add another" and the second form shows "Save" without "Save & add another"
 
 #### Scenario: Save and add another
-- **WHEN** an organizer fills the form for a new gathering with title "Probenwochenende", location "Wernigerode", a description and the days 12 to 14 March 2027 and chooses "Save & add another"
-- **THEN** Adunata stores the gathering, the form stays open with title, location and description unchanged, first and last day are empty, the focus is on the title and an element with `role="status"` reads the title and "Fri, March 12 – Sun, March 14, 2027" with a link to the page of the stored gathering
+- **WHEN** an organizer fills the form for a new gathering with title "Probenwochenende", the place "Wernigerode", a description and the days 12 to 14 March 2027 and chooses "Save & add another"
+- **THEN** Adunata stores the gathering, the form stays open with title, places and description unchanged, first and last day are empty, the focus is on the title and an element with `role="status"` reads the title and "Fri, March 12 – Sun, March 14, 2027" with a link to the page of the stored gathering
 
 #### Scenario: Next save replaces the line
 - **WHEN** an organizer stores a gathering with "Save & add another" and then another one with different days the same way
@@ -250,11 +291,11 @@ The cancellation mail SHALL carry the calendar file of the cancelled gathering a
 - **THEN** the plain text part and the HTML part each hold the English sentence that the attached file marks the entry in the calendar as cancelled
 
 ### Requirement: Form after Save & add another
-The button "Save & add another" SHALL store the gathering and keep the form open with its title, location and description, empty first and last day and the focus on the title.
+The button "Save & add another" SHALL store the gathering and keep the form open with its title, every place in its order and its description, empty first and last day and the focus on the title.
 
 #### Scenario: Form stays open after the second button
-- **WHEN** an organizer chooses "Save & add another" for a valid new gathering
-- **THEN** Adunata stores the gathering and keeps the form open with its title, location and description, empty first and last day and the focus on the title
+- **WHEN** an organizer chooses "Save & add another" for a valid new gathering with the places "Köln" and "Düsseldorf"
+- **THEN** Adunata stores the gathering and keeps the form open with its title, the entries "Köln" and "Düsseldorf" in this order and its description, empty first and last day and the focus on the title
 
 ### Requirement: Line for the stored gathering
 The form SHALL then show a line, announced to screen readers, that names the title and the span of the stored gathering and links to its page. The line SHALL stay until the next save or refusal replaces it.
@@ -375,3 +416,206 @@ The number, the unit and the calendar of the deadline SHALL be shadcn components
 #### Scenario: Number and unit stay
 - **WHEN** an organizer chooses "Save & add another"
 - **THEN** the form keeps the number and the unit of the deadline
+
+### Requirement: Counts in the gathering list API
+The response of `GET /api/gatherings` SHALL carry for each gathering in `upcoming` and `past` the gathering and its counts `accepted`, `tentative`, `declined` and `pending`. An invitation without a response SHALL count as pending, as in the totals of the overview. The sum of the four counts SHALL be the number of invitations of the gathering. Reading, creating and changing a single gathering SHALL keep their response.
+
+#### Scenario: Counts match the overview
+- **WHEN** a gathering has 5 accepted, 2 tentative, 2 declined and 5 invitations without a response
+- **THEN** its entry in `GET /api/gatherings` carries the counts 5, 2, 2 and 5, the same as the totals of its overview
+
+#### Scenario: No invitations
+- **WHEN** a gathering has no invitations
+- **THEN** its entry carries four counts of 0
+
+#### Scenario: Single gathering unchanged
+- **WHEN** an organizer reads a gathering with `GET /api/gatherings/{id}`
+- **THEN** the response carries no counts
+
+### Requirement: Places of a gathering
+The API SHALL carry the places of a gathering as the list of texts `places` in `Gathering`, `GatheringInput` and `InvitedGathering`, in the order the organizer entered them. Adunata SHALL trim each place and SHALL neither drop nor reorder a place.
+
+#### Scenario: Order kept
+- **WHEN** an organizer stores the places " Düsseldorf " and "Köln"
+- **THEN** the API returns `places` as `["Düsseldorf", "Köln"]`
+
+### Requirement: Validation of the places
+Adunata SHALL refuse a list with the error at the field `places` and the code `required` when the list is empty or a place is empty after trimming, `tooLong` when a place has more than 200 characters after trimming, `comma` when a place holds a comma, `duplicate` when two places are equal without regard to case and `tooMany` when the list holds more than 20 places. The rule on commas SHALL live in the validation of the server, not in the database.
+
+#### Scenario: Empty list
+- **WHEN** an organizer stores a gathering with `places` `[]`
+- **THEN** Adunata refuses it with status 422 and the code `required` at the field `places`
+
+#### Scenario: Place with a comma
+- **WHEN** an organizer stores a gathering with the place "Köln, Dom"
+- **THEN** Adunata refuses it with the code `comma` at the field `places`
+
+#### Scenario: Place too long
+- **WHEN** an organizer stores a place of 201 characters
+- **THEN** Adunata refuses it with the code `tooLong` at the field `places`
+
+#### Scenario: Same place twice
+- **WHEN** an organizer stores the places "Köln" and "köln"
+- **THEN** Adunata refuses it with the code `duplicate` at the field `places`
+
+#### Scenario: Too many places
+- **WHEN** an organizer stores 21 places
+- **THEN** Adunata refuses it with the code `tooMany` at the field `places`, and 20 places are stored
+
+### Requirement: Stored locations become places
+Upgrading an instance SHALL turn the location of every stored gathering into a list with that one place, unchanged. Adunata SHALL split no stored text. A stored place with a comma SHALL load unchanged and SHALL be refused with the code `comma` on the next save of its gathering.
+
+#### Scenario: Location with separators
+- **WHEN** an instance with a gathering at "Köln / Düsseldorf" is upgraded
+- **THEN** the gathering has the one place "Köln / Düsseldorf"
+
+#### Scenario: Location with a comma
+- **WHEN** an instance with a gathering at "Music academy, Springfield" is upgraded and an organizer saves the gathering unchanged
+- **THEN** the form showed one entry "Music academy, Springfield" and Adunata refuses the save with the code `comma` at the field `places`
+
+### Requirement: Field of the places
+The form of a gathering SHALL show the places in one field labelled "Orte", in English "Places", with one entry per place followed by a text input, and the hint "Mehrere Orte trennst du mit Komma oder Enter.", in English "Separate several places with a comma or Enter.", below it. The field SHALL offer no selection and no suggestions.
+
+#### Scenario: Two places
+- **WHEN** an organizer opens the form of a gathering at "Köln" and "Düsseldorf" in German
+- **THEN** the field "Orte" shows the entries "Köln" and "Düsseldorf" in this order, an empty input and the hint below
+
+### Requirement: Entries of the field of the places
+An entry SHALL show the name of the place as a button named "<place> ändern", in English "Change <place>", and a button that removes it named "<place> entfernen", in English "Remove <place>". A long name SHALL wrap inside its entry, and the page SHALL never scroll sideways.
+
+#### Scenario: Long name at 390 px
+- **WHEN** a place of 200 characters without spaces is shown at a width of 390 px
+- **THEN** the name wraps inside its entry and the page has no horizontal scrollbar
+
+### Requirement: Entering places
+A comma or the Enter key SHALL turn the typed text into an entry at the end of the list. Pasted text with commas SHALL give one entry per part, in order, without empty parts. Leaving the input SHALL turn the typed text into an entry, after the pointer is released when a pointer caused it. Saving with either button SHALL first turn the typed text into an entry. The window losing the focus SHALL NOT turn it into an entry. Enter with typed text SHALL NOT save the form.
+
+#### Scenario: Comma ends a place
+- **WHEN** an organizer types "Köln,"
+- **THEN** the field shows the entry "Köln" and an empty input
+
+#### Scenario: Paste
+- **WHEN** an organizer pastes "Köln, Düsseldorf,, Halle (Saale), köln"
+- **THEN** the field shows the entries "Köln", "Düsseldorf" and "Halle (Saale)" in this order and no message
+
+#### Scenario: Typed text when saving
+- **WHEN** an organizer types "Halle" without a comma and chooses "Save" or "Save & add another"
+- **THEN** the stored gathering has "Halle" as its last place
+
+#### Scenario: Click below the field
+- **WHEN** an organizer has typed "Halle" and clicks "Save & add another"
+- **THEN** the click reaches the button and the stored gathering has "Halle" as its last place
+
+### Requirement: Changing places
+The Backspace key in the empty input SHALL open the last entry as text in the input. A click or a tap on the name of an entry, or the keyboard on its button, SHALL open that entry as text in the input, and the changed place SHALL return to its old position. Removing an entry SHALL move the focus to the button that removes the next entry, or the previous when it was the last. Without an entry left the focus SHALL move to the input when the keyboard removed it and to the field otherwise.
+
+#### Scenario: Backspace
+- **WHEN** the field holds "Köln" and "Düsseldorf" and the organizer presses Backspace in the empty input
+- **THEN** the field holds the entry "Köln" and the input holds "Düsseldorf"
+
+#### Scenario: Replace the only place
+- **WHEN** the field holds "Köln", the organizer clicks its name, replaces the text by "Bonn" and presses Enter
+- **THEN** the field holds the one entry "Bonn"
+
+#### Scenario: Change the first of two
+- **WHEN** the field holds "Köln" and "Düsseldorf" and the organizer opens "Köln", changes it to "Bonn" and presses Enter
+- **THEN** the field holds "Bonn" and "Düsseldorf" in this order
+
+#### Scenario: Remove with the keyboard
+- **WHEN** the field holds "Köln" and "Düsseldorf" and the organizer removes "Köln" with the keyboard
+- **THEN** the field holds "Düsseldorf" and the focus is on the button "Düsseldorf entfernen"
+
+#### Scenario: Remove the last entry by pointer
+- **WHEN** the field holds only "Köln" and the organizer removes it with a click
+- **THEN** the focus is on the field and not on the input
+
+### Requirement: Duplicate places in the form
+The field SHALL not add a place that the list already holds without regard to case. The typed text SHALL stay in the input and a line below the hint SHALL read "<place> steht schon in der Liste.", in English "<place> is already in the list.", in the muted text colour and without a status colour, until the organizer types again.
+
+#### Scenario: Duplicate typed
+- **WHEN** the field holds "Köln" and the organizer types "köln" and presses Enter
+- **THEN** the field still holds one entry, the input holds "köln" and the line reads "köln steht schon in der Liste."
+
+#### Scenario: Line goes away
+- **WHEN** the line about a duplicate shows and the organizer types a letter
+- **THEN** the line is gone
+
+### Requirement: Places for screen readers
+The list of entries SHALL be named "Gewählte Orte", in English "Chosen places". The input SHALL be described by the hint and by the sentence "Die Rücktaste im leeren Feld öffnet den letzten Ort zum Ändern.", in English "Backspace in the empty field opens the last place for changes.". Adding places SHALL be announced in an element with `role="status"` as "<places> hinzugefügt.", in English "<places> added.".
+
+#### Scenario: Added
+- **WHEN** an organizer adds "Köln" in German
+- **THEN** the status element reads "Köln hinzugefügt."
+
+### Requirement: Announcements of the places
+Every other change SHALL be announced in the same element with `role="status"`: "<place> entfernt.", "<place> zum Ändern geöffnet." and the line about a duplicate, in English "<place> removed.", "<place> opened for changes.".
+
+#### Scenario: Removed
+- **WHEN** an organizer removes "Köln" in English
+- **THEN** the status element reads "Köln removed."
+
+### Requirement: Errors of the field of the places
+The field of the places SHALL show a refusal of the server as the other fields of the form do, with an edge in the error colour and the message below. A refused save with an error at `places` SHALL move the focus to the input of the places. The code `required` SHALL read "Gib mindestens einen Ort an.", in English "Enter at least one place.".
+
+#### Scenario: Save without a place
+- **WHEN** an organizer saves a gathering with an empty field of the places
+- **THEN** the field shows "Gib mindestens einen Ort an." with the error edge and the focus is on the input of the places
+
+### Requirement: Messages of the places
+The other codes at the field `places` SHALL read: `tooLong` "Ein Ort hat höchstens 200 Zeichen.", `comma` "Ein Ort enthält kein Komma. Öffne ihn und trenne die Orte mit Enter.", `duplicate` "Jeder Ort darf nur einmal vorkommen." and `tooMany` "Ein Treffen hat höchstens 20 Orte.", in English "A place has at most 200 characters.", "A place holds no comma. Open it and separate the places with Enter.", "Each place may appear only once." and "A gathering has at most 20 places.".
+
+#### Scenario: Stored place with a comma
+- **WHEN** an organizer saves a gathering whose stored place is "Music academy, Springfield"
+- **THEN** the field shows "Ein Ort enthält kein Komma. Öffne ihn und trenne die Orte mit Enter." and keeps the entry
+
+### Requirement: Joined places
+Every page and every mail that names the place of a gathering SHALL show its places joined as a list in the language of the reader: German joins the last two with " und " and the others with ", ", English joins two with " and " and three or more with ", " and ", and " before the last.
+
+#### Scenario: German
+- **WHEN** a gathering has the places "Köln", "Düsseldorf" and "Halle"
+- **THEN** a German page and a German mail show "Köln, Düsseldorf und Halle"
+
+#### Scenario: English
+- **WHEN** the same gathering is shown in English
+- **THEN** page and mail show "Köln, Düsseldorf, and Halle", and with only "Köln" and "Düsseldorf" they show "Köln and Düsseldorf"
+
+### Requirement: Where places are joined
+Pages and mails SHALL give the same text for the same list and language. The gathering list, the overview of a gathering, the response page and the place line and cancellation sentence of the mails are such places. Text of a place SHALL stay escaped in the HTML of mails.
+
+#### Scenario: Response page
+- **WHEN** a member whose language is German opens the personal link of a gathering at "Köln" and "Düsseldorf" in March 2027
+- **THEN** the italic line reads "Köln und Düsseldorf, März 2027"
+
+#### Scenario: Cancellation mail
+- **WHEN** an organizer cancels "Probenwochenende" at "Köln" and "Düsseldorf" from 12 to 14 March 2027 and a member's language is German
+- **THEN** both parts read "Probenwochenende in Köln und Düsseldorf, 12.–14. März 2027, findet nicht statt. Du musst nichts weiter tun."
+
+### Requirement: Day strip in the form
+The form of a gathering SHALL show the day strip of the chosen first and last day below the two fields. The strip SHALL follow the fields as they change. It SHALL be absent while either day is missing.
+
+#### Scenario: New gathering
+- **WHEN** an organizer opens the form for a new gathering
+- **THEN** the form shows no day strip
+
+#### Scenario: Days chosen
+- **WHEN** an organizer chooses 12 March 2027 as first day and 14 March 2027 as last day
+- **THEN** the form shows a day strip with three cells for Friday 12, Saturday 13 and Sunday 14
+
+#### Scenario: Longer gathering
+- **WHEN** the chosen days span 14 days
+- **THEN** the strip shows the first day, the number of days and the last day
+
+### Requirement: Texts of the deadline in the form
+The deadline of the form SHALL carry the legend "Frist für Antworten", the question "Wie lange vor dem ersten Tag endet die Frist?" and below the number the hint "Leer heißt keine Frist.". While the form has a first day and a number, a sentence SHALL name the last day to answer computed from the days in the form, followed by "Danach können Mitglieder nur noch absagen.". The calendar for the last day to answer SHALL stay.
+
+#### Scenario: Sentence from the form
+- **WHEN** an organizer enters 14 March 2027 as first day and 7 days as deadline
+- **THEN** the form says "Letzter Tag für Antworten: Sa., 6. März 2027. Danach können Mitglieder nur noch absagen." and the calendar shows 6 March 2027
+
+#### Scenario: No number
+- **WHEN** the number of the deadline is empty
+- **THEN** the form shows no sentence about the last day to answer
+
+#### Scenario: Narrow screen
+- **WHEN** the form is 390 px wide with the text enlarged to 200 %
+- **THEN** the fields of the deadline wrap and the page does not scroll sideways

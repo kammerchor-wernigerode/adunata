@@ -164,7 +164,7 @@ The response page SHALL state below the question for the status that other invit
 - **THEN** neither the car question nor the comment field carries a hint about what only organizers see
 
 ### Requirement: Overview for organizers
-Adunata SHALL show organizers every invitation of a gathering with member, status, period, beds, car, comment and who made the last change. The car column SHALL show the free seats for a member with a car, "no car" for a member without one and a dash for a response without a statement.
+Adunata SHALL show organizers every invitation of a gathering as a row with the linked name, the status, a presence bar for an accepted or tentative member and the details: the period in words unless it is the whole gathering, beds, car and comment. The car detail SHALL read "Auto, N Plätze frei" for a member with a car and "ohne Auto" for a member without one, and SHALL be left out for a response without a statement. The status chips SHALL filter the rows by status.
 
 #### Scenario: Plan beds
 - **WHEN** two members need one bed each and one member offers three beds
@@ -172,49 +172,22 @@ Adunata SHALL show organizers every invitation of a gathering with member, statu
 
 #### Scenario: Plan rides
 - **WHEN** one member arrives by car with 3 free seats, one by car with 0 free seats, one without a car and one accepted response has no statement about a car
-- **THEN** the overview shows 2 cars and 3 free seats, the rows read "3 free seats", "0 free seats", "no car" and "–", and the German interface reads "kein Auto" for the member without a car
+- **THEN** the summary reads "2 Autos mit 3 freien Plätzen", the rows read "Auto, 3 Plätze frei", "Auto, kein Platz frei" and "ohne Auto", and the fourth row names no car
 
 #### Scenario: Filter by status
-- **WHEN** an organizer filters the overview by pending
+- **WHEN** an organizer chooses the chip "Offen"
 - **THEN** the overview lists only the members who have not answered yet
 
-### Requirement: Actions column of the overview
-The overview table SHALL end with a column "Actions". For an invitation whose mail failed or whose link is revoked, this column SHALL hold the notice and, while the gathering is neither cancelled nor ended, the action "Resend". The name cell SHALL hold only the linked name. In the card layout below a container width of 40rem, the actions SHALL be one more labelled line of the card, which a row with an empty actions cell SHALL not show.
-
-#### Scenario: Last column names the actions
-- **WHEN** an organizer opens the overview of a gathering
-- **THEN** the last column heading reads "Actions" in English and "Aktionen" in German
-
-#### Scenario: Failed mail in the actions column
-- **WHEN** the invitation mail of a member failed and the gathering is neither cancelled nor ended
-- **THEN** the last cell of the member's row shows "mail failed" and the button "Resend" while the name cell shows only the linked name
-
-#### Scenario: Revoked link in the actions column
-- **WHEN** the link of a member is revoked and the gathering is neither cancelled nor ended
-- **THEN** the last cell of the member's row shows "link revoked" and the button "Resend"
-
-#### Scenario: Resend accepted
-- **WHEN** an organizer resends an invitation from the actions column and the server accepts it
-- **THEN** the button "Resend" disappears from that row
-
-#### Scenario: Resend refused
-- **WHEN** an organizer resends an invitation from the actions column and the server refuses it
-- **THEN** the button "Resend" stays and the cell names the failure
-
-#### Scenario: Notice without action on a closed gathering
-- **WHEN** the gathering has ended or is cancelled and a member's mail failed
-- **THEN** the actions cell of that row shows the notice with its label "Actions" and no button "Resend"
-
-#### Scenario: Row without actions
-- **WHEN** a member's mail did not fail and the link is active
-- **THEN** the actions cell of that row is empty and carries no label, so the card layout shows no actions line for it
+#### Scenario: Comment
+- **WHEN** a member left the comment "Leider im Urlaub."
+- **THEN** the member's row shows the comment in quotation marks
 
 ### Requirement: Remind action on the overview
-While the first day of a gathering has not begun in the time zone of the instance, the gathering is not cancelled and at least one invitation is pending with an active link, the overview SHALL offer a button next to the status filter that names the number of these members, "Remind N members" in English and "N Mitglieder erinnern" in German. The overview SHALL take whether the gathering has begun from the server, not from the clock of the browser.
+While the first day of a gathering has not begun in the time zone of the instance, the gathering is not cancelled and at least one invitation is pending with an active link, the summary of the overview SHALL offer a button that names the number of these members, "Remind N members" in English and "N Mitglieder erinnern" in German. The overview SHALL take whether the gathering has begun from the server, not from the clock of the browser.
 
 #### Scenario: Button names the count
 - **WHEN** an organizer opens the overview of an open gathering with three pending invitations, one of them with a revoked link
-- **THEN** the overview shows the button "Remind 2 members"
+- **THEN** the summary shows the button "Remind 2 members"
 
 #### Scenario: Go back
 - **WHEN** an organizer clicks the button and then goes back in the dialog
@@ -222,11 +195,11 @@ While the first day of a gathering has not begun in the time zone of the instanc
 
 #### Scenario: Confirm
 - **WHEN** an organizer clicks the button and confirms in the dialog
-- **THEN** the dialog closes, the overview reloads and the page shows that 2 reminders were sent
+- **THEN** the dialog closes, the overview reloads and the page shows a success alert that 2 reminders were sent
 
 #### Scenario: Server refuses
 - **WHEN** an organizer confirms and the server refuses or fails
-- **THEN** the dialog stays open and names the failure
+- **THEN** the dialog stays open and shows an error alert
 
 #### Scenario: Nobody to remind
 - **WHEN** no invitation of the gathering is pending with an active link
@@ -264,11 +237,11 @@ The response page SHALL offer the button "Add to calendar" ("In Kalender eintrag
 - **THEN** it answers 404 and the response holds no data of a gathering
 
 ### Requirement: Content of the calendar file
-The calendar file SHALL follow RFC 5545. It SHALL hold `VERSION:2.0`, `PRODID:-//Adunata//Adunata//EN`, `CALSCALE:GREGORIAN` and one `VEVENT` with, in this order, `UID`, `DTSTAMP`, `DTSTART;VALUE=DATE`, `DTEND;VALUE=DATE`, `SUMMARY`, `LOCATION`, `DESCRIPTION` only when the gathering has one, `STATUS`, `TRANSP:OPAQUE`, `CREATED`, `LAST-MODIFIED` and `SEQUENCE`.
+The calendar file SHALL follow RFC 5545. It SHALL hold `VERSION:2.0`, `PRODID:-//Adunata//Adunata//EN`, `CALSCALE:GREGORIAN` and one `VEVENT` with, in this order, `UID`, `DTSTAMP`, `DTSTART;VALUE=DATE`, `DTEND;VALUE=DATE`, `SUMMARY`, `LOCATION`, `DESCRIPTION` only when the gathering has one, `STATUS`, `TRANSP:OPAQUE`, `CREATED`, `LAST-MODIFIED` and `SEQUENCE`. `LOCATION` SHALL hold every place in order, joined by a comma and a space, and escaped like every text of the file.
 
 #### Scenario: Gathering over three days
-- **WHEN** a member downloads the file of "Rehearsal weekend" at "Music academy, Springfield" from 12 to 14 March 2027 with the description "Please bring your scores." and "We start with dinner." on two lines
-- **THEN** the file holds `DTSTART;VALUE=DATE:20270312`, `DTEND;VALUE=DATE:20270315`, `SUMMARY:Rehearsal weekend`, `LOCATION:Music academy\, Springfield`, `DESCRIPTION:Please bring your scores.\nWe start with dinner.`, `STATUS:CONFIRMED` and `TRANSP:OPAQUE`, each line ends with CRLF and the file holds no `METHOD`, `URL` or `ATTENDEE`
+- **WHEN** a member downloads the file of "Rehearsal weekend" at the places "Music academy" and "Town hall Springfield" from 12 to 14 March 2027 with the description "Please bring your scores." and "We start with dinner." on two lines
+- **THEN** the file holds `DTSTART;VALUE=DATE:20270312`, `DTEND;VALUE=DATE:20270315`, `SUMMARY:Rehearsal weekend`, `LOCATION:Music academy\, Town hall Springfield`, `DESCRIPTION:Please bring your scores.\nWe start with dinner.`, `STATUS:CONFIRMED` and `TRANSP:OPAQUE`, each line ends with CRLF and the file holds no `METHOD`, `URL` or `ATTENDEE`
 
 #### Scenario: Gathering of one day
 - **WHEN** a gathering lasts only 12 March 2027
@@ -625,22 +598,33 @@ Adunata SHALL show the stored values when the member opens the link again.
 - **THEN** Adunata shows the stored values
 
 ### Requirement: Totals of the overview
-The overview SHALL show the count per status, the total of beds needed and beds offered, the number of cars and the total of free seats. A response without a statement about a car SHALL add to neither total.
+The overview SHALL open with a summary: the heading "N von M haben geantwortet", a tally bar of accepted, tentative and declined, the count per status, one sentence about beds and one about cars. A response without a statement about a car SHALL add to neither total of cars and free seats.
 
 #### Scenario: Counts and totals
-- **WHEN** an organizer opens the overview of a gathering
-- **THEN** the overview shows the count per status, the total of beds needed and beds offered, the number of cars and the total of free seats
+- **WHEN** an organizer opens the overview of a gathering with 5 accepted, 2 tentative, 2 declined and 5 pending invitations
+- **THEN** the summary reads "9 von 14 haben geantwortet" and "5 Zusagen", "2 Vorläufig", "2 Absagen" and "5 Offen"
 
 #### Scenario: Response without a statement about a car
 - **WHEN** a response has no statement about a car
 - **THEN** it adds to neither total
 
+### Requirement: Beds in the overview
+The sentence about beds SHALL name people and beds, such as "3 Personen brauchen 4 Betten, eine Person bietet 3." The number of people who need beds SHALL count the rows that state a need for beds, the same rows the filter "Braucht Betten" shows. While fewer beds are offered than needed, the sentence SHALL end with a button such as "Ein Bett fehlt." that looks like a link and sets the filter "Braucht Betten".
+
+#### Scenario: Same numbers for beds
+- **WHEN** three members need 1, 1 and 2 beds and one member offers 3
+- **THEN** the summary reads "3 Personen brauchen 4 Betten, eine Person bietet 3. Ein Bett fehlt.", the chip reads "Braucht Betten 3" and the three rows read "braucht ein Bett", "braucht ein Bett" and "braucht 2 Betten"
+
+#### Scenario: Missing bed sets the filter
+- **WHEN** an organizer activates "Ein Bett fehlt."
+- **THEN** the filter "Braucht Betten" is on, shown and focused, and the list shows only the three members who need beds
+
 ### Requirement: Failed invitation mail in the overview
-The overview SHALL show an invitation whose mail failed for good and offer to resend it.
+The overview SHALL show an invitation whose mail failed for good and offer to resend it. The summary SHALL name the number of failed mails, such as "1 Mail gescheitert", with the sign of a warning.
 
 #### Scenario: Invitation with a failed mail
 - **WHEN** the mail of an invitation failed for good
-- **THEN** the overview shows the invitation and offers to resend it
+- **THEN** the overview shows the invitation, offers to resend it and the summary reads "1 Mail gescheitert"
 
 ### Requirement: Confirmation before reminders are sent
 A click on the remind button SHALL open a dialog that names the number of members, says that each of them receives a new link and that the old link stops working, and offers to confirm or to go back. Adunata SHALL send nothing before the organizer confirms.
@@ -824,3 +808,105 @@ A response stored before this change SHALL have no statement about a car, and it
 #### Scenario: Older response
 - **WHEN** a member opens the form of a response stored before this change
 - **THEN** the response has no statement about a car and the form opens with the question unanswered
+
+### Requirement: Head of the overview
+The overview SHALL show on the page colour, in this order, the place in italics with month and year, the title as main heading with the action "Treffen bearbeiten" while the gathering is neither ended nor cancelled, the day strip, the line about the last day to answer and the description. A cancelled gathering SHALL show its day strip with a dashed edge and the line "Abgesagt". An ended gathering SHALL show the line "Das Treffen ist vorbei." in German and "This gathering is over." in English.
+
+#### Scenario: Open gathering
+- **WHEN** an organizer opens the overview of a gathering at Kloster Drübeck in March 2027
+- **THEN** the page shows "Kloster Drübeck, März 2027" in italics, then the title as `h1`, then the day strip, and no section surrounds them
+
+#### Scenario: Ended gathering
+- **WHEN** an organizer opens the overview of a gathering that has ended
+- **THEN** the page shows "Das Treffen ist vorbei." and neither the action to edit nor the actions to invite, remind, resend and cancel
+
+### Requirement: Search and filters of the overview
+The overview SHALL offer a search field that keeps the rows whose first or last name contains the term, ignoring case. Next to the status chips it SHALL offer the chips "Braucht Betten N" and "Bietet Betten N" in the group "Betten" and "Mit Auto N" and "Ohne Auto N" in the group "Auto", which switch on and off on their own. Chips within one group SHALL add rows, and groups and the search SHALL narrow the rows.
+
+#### Scenario: Search by name
+- **WHEN** an organizer types "berg" into the search
+- **THEN** the list shows "Anna Bergmann" and no member whose name lacks "berg"
+
+#### Scenario: Two groups
+- **WHEN** an organizer turns on "Braucht Betten" and "Ohne Auto"
+- **THEN** the list shows only members who need beds and have no car
+
+### Requirement: Further filters of the overview
+In a narrow container the groups "Betten" and "Auto" SHALL sit in a disclosure "Weitere Filter" with a visible triangle that names the active filters, such as "(1 aktiv)". In a wide container they SHALL stand open without a head that collapses them.
+
+#### Scenario: Narrow page
+- **WHEN** an organizer turns on "Braucht Betten" in a container narrower than 48rem
+- **THEN** the disclosure reads "Weitere Filter (1 aktiv)"
+
+### Requirement: View of the overview
+The overview SHALL sort its rows by name or by arrival, with a select "Sortieren nach" whose options are "Name" and "Anreise", and SHALL group them by status under `h2` headings such as "Zugesagt (5)" while the checkbox "Nach Status gruppieren" is on. It is on and sorted by name when the page opens. Sorting by arrival SHALL put members without an arrival last and break ties by name.
+
+#### Scenario: Groups
+- **WHEN** an organizer opens the overview of a gathering with 5 accepted members
+- **THEN** a heading of level 2 reads "Zugesagt (5)" above their rows
+
+#### Scenario: Without groups
+- **WHEN** the organizer turns off "Nach Status gruppieren"
+- **THEN** the list shows every row in one list without status headings
+
+### Requirement: Count of the overview list
+Above the list the overview SHALL name, in a live region, how many rows it shows and which filters and search apply. Without filter and search it SHALL read "14 Einladungen". With them it SHALL read, for example, "3 von 14 Einladungen: Zusagen, Braucht Betten, Suche „Ann“".
+
+#### Scenario: Filtered
+- **WHEN** an organizer chooses "Zusagen" of 14 invitations with 5 accepted
+- **THEN** the count reads "5 von 14 Einladungen: Zusagen"
+
+### Requirement: Rows of the overview
+In a wide container the rows SHALL show name, status, presence bar and details in columns. In a narrow container a row SHALL stack, with name and status on its first line. The labels of the days SHALL stand above the rows of each group that holds a presence bar, also in a wide container. The presence bar SHALL stay an image named by the period in words. A period that lies outside the days SHALL show the notice "außerhalb der Tage".
+
+#### Scenario: Fourteen days
+- **WHEN** an organizer opens the overview of a gathering of 14 days at 1280 px
+- **THEN** the labels of the days stand above the rows of each group with presence bars and the page scrolls only vertically
+
+#### Scenario: Enlarged text
+- **WHEN** an organizer opens the overview at 390 px and at 1280 px with the text enlarged to 200 %
+- **THEN** the page scrolls only vertically and every status label and button is complete
+
+### Requirement: Notice in a row of the overview
+For an invitation whose mail failed or whose link is revoked, the row SHALL show the notice "Mail gescheitert" or "Link widerrufen" after the sign of a warning, with no alert box, and, while the gathering is neither cancelled nor ended, the button "Neu senden" in German and "Resend" in English. The accessible name of the button SHALL name the member, such as "Mail neu senden an Emil Petersen". When the row lacks the space, the button SHALL move below the notice.
+
+#### Scenario: Failed mail
+- **WHEN** the invitation mail of Emil Petersen failed and the gathering is open
+- **THEN** his row shows the sign of a warning and "Mail gescheitert" and a button with the accessible name "Mail neu senden an Emil Petersen"
+
+#### Scenario: Revoked link
+- **WHEN** the link of a member is revoked and the gathering is open
+- **THEN** the row shows the sign of a warning and "Link widerrufen" and the button "Neu senden"
+
+### Requirement: Outcome of resending from the overview
+After the server accepts a resend from a row of the overview, the button SHALL disappear. If the server refuses or fails, the button SHALL stay and an error alert SHALL name the failure.
+
+#### Scenario: Resend accepted
+- **WHEN** an organizer resends and the server accepts
+- **THEN** the button "Neu senden" disappears from that row
+
+#### Scenario: Resend refused
+- **WHEN** an organizer resends and the server refuses
+- **THEN** the button stays and the row shows an error alert
+
+#### Scenario: Closed gathering
+- **WHEN** the gathering has ended or is cancelled and a member's mail failed
+- **THEN** the row shows the sign of a warning with the notice and no button "Neu senden"
+
+### Requirement: Gathering without invitations
+An overview of an open gathering without invitations SHALL show, instead of summary, search, filters and list, a section "Noch niemand eingeladen" that says each member receives a mail with a personal link and offers to invite all active members or to choose members.
+
+#### Scenario: No invitations
+- **WHEN** an organizer opens the overview of an open gathering without invitations and 97 active members
+- **THEN** the page shows "Noch niemand eingeladen", a primary button that invites all 97 active members and the choice of members, and no summary
+
+### Requirement: Failures on the overview
+A failure to resend, remind, invite or cancel SHALL show as an alert of the kind error.
+
+#### Scenario: Invite fails
+- **WHEN** an organizer invites all members and the server fails
+- **THEN** an error alert names the failure next to the action
+
+#### Scenario: Cancel fails
+- **WHEN** an organizer confirms the cancellation and the server fails
+- **THEN** the confirmation stays and an error alert names the failure
