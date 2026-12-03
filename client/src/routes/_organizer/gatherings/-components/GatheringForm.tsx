@@ -247,22 +247,19 @@ export function GatheringForm({ gathering }: { gathering?: Gathering }) {
         <FieldLegend variant="label">{translate('gathering-deadline')}</FieldLegend>
         <p id={`${id}-${name}-question`}>{translate('gathering-deadline-question')}</p>
         <div className="flex flex-wrap items-start gap-2">
-          <div className="flex flex-col gap-1">
-            <Input
-              id={`${id}-${name}`}
-              type="number"
-              inputMode="numeric"
-              min={1}
-              step={1}
-              className="w-20"
-              aria-label={translate('gathering-deadline-amount')}
-              value={deadlineAmount}
-              onChange={(event) => setDeadlineAmount(event.target.value)}
-              aria-invalid={errors[name] ? true : undefined}
-              aria-describedby={[`${id}-${name}-question`, `${id}-${name}-hint`, errors[name] ? `${id}-${name}-error` : ''].filter(Boolean).join(' ')}
-            />
-            <FieldDescription id={`${id}-${name}-hint`}>{translate('gathering-deadline-hint')}</FieldDescription>
-          </div>
+          <Input
+            id={`${id}-${name}`}
+            type="number"
+            inputMode="numeric"
+            min={1}
+            step={1}
+            className="w-20"
+            aria-label={translate('gathering-deadline-amount')}
+            value={deadlineAmount}
+            onChange={(event) => setDeadlineAmount(event.target.value)}
+            aria-invalid={errors[name] ? true : undefined}
+            aria-describedby={[`${id}-${name}-question`, `${id}-${name}-hint`, errors[name] ? `${id}-${name}-error` : ''].filter(Boolean).join(' ')}
+          />
           <RadioGroup
             variant="choice"
             className="w-auto min-w-0 flex-1 basis-48"
@@ -295,6 +292,7 @@ export function GatheringForm({ gathering }: { gathering?: Gathering }) {
             />
           </div>
         </div>
+        <FieldDescription id={`${id}-${name}-hint`}>{translate('gathering-deadline-hint')}</FieldDescription>
         {chosenFirstDay && chosenDeadline ? lastDaySentence(lastDayToAnswer(chosenFirstDay, chosenDeadline)) : null}
         <FieldError id={`${id}-${name}-error`} errors={errors[name] ? [{ message: errors[name].message }] : []} />
       </FieldSet>

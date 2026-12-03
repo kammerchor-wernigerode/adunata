@@ -67,7 +67,7 @@ export function DeleteMember({
 
   return (
     <Section aria-labelledby="delete-member-heading">
-      <h2 id="delete-member-heading" className="font-heading text-lg font-semibold">
+      <h2 id="delete-member-heading" className="font-heading text-lg">
         {translate('member-delete')}
       </h2>
       <p className="mt-2">{translate('member-delete-consequence', { name })}</p>
