@@ -250,6 +250,27 @@ describe('deletion of a section', () => {
     expect(deutsch('sections-deleted', { name: 'Alt' })).toBe('Alt ist gelöscht.')
   })
 
+  it('offers no withdrawal once the deletion is sent', async () => {
+    signedIn()
+    const pending: (() => void)[] = []
+    server.use(
+      http.delete('*/api/sections/:id', async () => {
+        await new Promise<void>((resolve) => pending.push(resolve))
+        return new HttpResponse(null, { status: 204 })
+      }),
+    )
+    const { router } = renderApp('/settings/sections/2')
+    await pressDelete()
+    await act(() => vi.advanceTimersByTimeAsync(10000))
+    await waitFor(() => expect(pending).toHaveLength(1))
+    expect(screen.queryByRole('button', { name: 'Withdraw deletion' })).toBeNull()
+    expect(screen.getByRole('button', { name: 'Delete section' }).matches(':disabled')).toBe(true)
+    expect(screen.getByLabelText('Name').matches(':disabled')).toBe(true)
+    expect(screen.getByRole('main').querySelector('[data-variant="warning"]')).toBeNull()
+    for (const answer of pending) answer()
+    await waitFor(() => expect(router.state.location.pathname).toBe('/settings/sections'))
+  })
+
   it('sends nothing when the organizer leaves the page', async () => {
     const requests = signedIn()
     const { router } = renderApp('/settings/sections/2')
