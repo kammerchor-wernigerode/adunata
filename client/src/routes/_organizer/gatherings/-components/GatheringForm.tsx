@@ -217,6 +217,7 @@ export function GatheringForm({ gathering }: { gathering?: Gathering }) {
             firstDay={name === 'firstDay' ? today : chosenFirstDay || undefined}
             gridLabel={translate(name === 'firstDay' ? 'gathering-first-day' : 'gathering-last-day')}
             navigationLabel={translate(name === 'firstDay' ? 'gathering-first-day-months' : 'gathering-last-day-months')}
+            className="h-auto min-h-11 w-full justify-between border-input py-2 text-left font-normal whitespace-normal"
             displayFormat={{ weekday: 'short', day: 'numeric', month: 'long', year: 'numeric' }}
             {...described(name)}
           />
@@ -242,7 +243,7 @@ export function GatheringForm({ gathering }: { gathering?: Gathering }) {
     const name = 'responseDeadlineDays'
     const lastDay = chosenFirstDay ? lastDayToAnswer(chosenFirstDay, 1) : undefined
     return (
-      <FieldSet data-invalid={errors[name] ? true : undefined}>
+      <FieldSet data-invalid={errors[name] ? true : undefined} className="min-w-0">
         <FieldLegend variant="label">{translate('gathering-deadline')}</FieldLegend>
         <p id={`${id}-${name}-question`}>{translate('gathering-deadline-question')}</p>
         <div className="flex flex-wrap items-start gap-2">
@@ -287,7 +288,7 @@ export function GatheringForm({ gathering }: { gathering?: Gathering }) {
               firstDay={today}
               lastDay={lastDay}
               disabled={!chosenFirstDay}
-              className="w-full justify-between border-input font-normal"
+              className="h-auto min-h-11 w-full justify-between border-input py-2 text-left font-normal whitespace-normal"
               gridLabel={translate('gathering-deadline-last-day')}
               navigationLabel={translate('gathering-deadline-last-day-months')}
               displayFormat={{ weekday: 'short', day: 'numeric', month: 'long', year: 'numeric' }}

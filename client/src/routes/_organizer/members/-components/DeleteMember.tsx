@@ -71,7 +71,7 @@ export function DeleteMember({
         {translate('member-delete')}
       </h2>
       <p className="mt-2">{translate('member-delete-consequence', { name })}</p>
-      <Button type="button" variant="outline" disabled={pending} onClick={toggle} className="relative mt-3 overflow-hidden">
+      <Button type="button" variant="outline" disabled={pending} onClick={toggle} className="relative mt-3 h-auto min-h-11 max-w-full overflow-hidden py-2 whitespace-normal">
         {counting ? (
           <>
             {translate('member-delete-undo')} <span aria-hidden="true">({left})</span>
