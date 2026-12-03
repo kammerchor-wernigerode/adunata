@@ -19,6 +19,11 @@ export function OrganizerNavigation() {
             {translate('nav-members')}
           </Link>
         </li>
+        <li>
+          <Link to="/settings/sections" className={item}>
+            {translate('nav-settings')}
+          </Link>
+        </li>
       </ul>
     </nav>
   )

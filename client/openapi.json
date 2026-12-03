@@ -837,6 +837,196 @@
         }
       }
     },
+    "/api/sections": {
+      "get": {
+        "operationId": "list_sections",
+        "responses": {
+          "200": {
+            "description": "Every section in its order",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/Section"
+                  }
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "No valid organizer session"
+          }
+        }
+      },
+      "post": {
+        "operationId": "add_section",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SectionChange"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "description": "Section added as the last one",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Section"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "No valid organizer session"
+          },
+          "422": {
+            "description": "Section invalid",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ValidationErrors"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/sections/{id}": {
+      "put": {
+        "operationId": "change_section",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "description": "Id of the section",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int64"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SectionChange"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Section renamed",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Section"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "No valid organizer session"
+          },
+          "404": {
+            "description": "No such section"
+          },
+          "422": {
+            "description": "Section invalid",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ValidationErrors"
+                }
+              }
+            }
+          }
+        }
+      },
+      "delete": {
+        "operationId": "delete_section",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "description": "Id of the section",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int64"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Section deleted, the others keep their order"
+          },
+          "401": {
+            "description": "No valid organizer session"
+          },
+          "404": {
+            "description": "No such section"
+          }
+        }
+      }
+    },
+    "/api/sections/{id}/move": {
+      "post": {
+        "operationId": "move_section",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "description": "Id of the section",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int64"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/Move"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Every section in its new order. A move past either end changes nothing",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/Section"
+                  }
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "No valid organizer session"
+          },
+          "404": {
+            "description": "No such section"
+          }
+        }
+      }
+    },
     "/api/session": {
       "get": {
         "operationId": "current_session",
@@ -971,6 +1161,14 @@
         "enum": [
           "member",
           "organizer"
+        ]
+      },
+      "Direction": {
+        "type": "string",
+        "description": "Where a section moves by one place in the order.",
+        "enum": [
+          "up",
+          "down"
         ]
       },
       "ErrorCode": {
@@ -1478,6 +1676,17 @@
           }
         }
       },
+      "Move": {
+        "type": "object",
+        "required": [
+          "direction"
+        ],
+        "properties": {
+          "direction": {
+            "$ref": "#/components/schemas/Direction"
+          }
+        }
+      },
       "NewMember": {
         "type": "object",
         "description": "What an organizer enters for a new member. A new member is active and holds no role.",
@@ -1736,6 +1945,35 @@
               "null"
             ],
             "maxLength": 2000
+          }
+        }
+      },
+      "Section": {
+        "type": "object",
+        "description": "A voice or instrument group of the ensemble.",
+        "required": [
+          "id",
+          "name"
+        ],
+        "properties": {
+          "id": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "name": {
+            "type": "string"
+          }
+        }
+      },
+      "SectionChange": {
+        "type": "object",
+        "description": "What an organizer enters for a section.",
+        "required": [
+          "name"
+        ],
+        "properties": {
+          "name": {
+            "type": "string"
           }
         }
       },

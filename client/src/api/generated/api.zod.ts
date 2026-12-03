@@ -474,6 +474,59 @@ export const DeleteMemberParams = zod.object({
 export const DeleteMemberResponse = zod.void()
 
 
+export const ListSectionsResponseItem = zod.object({
+  "id": zod.int(),
+  "name": zod.string()
+}).describe('A voice or instrument group of the ensemble.')
+export const ListSectionsResponse = zod.array(ListSectionsResponseItem)
+
+
+export const AddSectionBody = zod.object({
+  "name": zod.string()
+}).describe('What an organizer enters for a section.')
+
+export const AddSectionResponse = zod.object({
+  "id": zod.int(),
+  "name": zod.string()
+}).describe('A voice or instrument group of the ensemble.')
+
+
+export const ChangeSectionParams = zod.object({
+  "id": zod.int().describe('Id of the section')
+})
+
+export const ChangeSectionBody = zod.object({
+  "name": zod.string()
+}).describe('What an organizer enters for a section.')
+
+export const ChangeSectionResponse = zod.object({
+  "id": zod.int(),
+  "name": zod.string()
+}).describe('A voice or instrument group of the ensemble.')
+
+
+export const DeleteSectionParams = zod.object({
+  "id": zod.int().describe('Id of the section')
+})
+
+export const DeleteSectionResponse = zod.void()
+
+
+export const MoveSectionParams = zod.object({
+  "id": zod.int().describe('Id of the section')
+})
+
+export const MoveSectionBody = zod.object({
+  "direction": zod.enum(['up', 'down']).describe('Where a section moves by one place in the order.')
+})
+
+export const MoveSectionResponseItem = zod.object({
+  "id": zod.int(),
+  "name": zod.string()
+}).describe('A voice or instrument group of the ensemble.')
+export const MoveSectionResponse = zod.array(MoveSectionResponseItem)
+
+
 export const CurrentSessionResponse = zod.object({
   "id": zod.int(),
   "firstName": zod.string(),

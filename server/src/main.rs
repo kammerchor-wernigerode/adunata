@@ -13,6 +13,7 @@ mod mail;
 mod members;
 mod responses;
 mod secret;
+mod sections;
 mod serving;
 #[cfg(test)]
 mod test_logs;

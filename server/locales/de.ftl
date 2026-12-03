@@ -71,6 +71,7 @@ sign-in-mail-ignore = Wenn du keine Anmeldung angefordert hast, ignoriere diese 
 
 nav-label = Hauptnavigation
 nav-members = Mitglieder
+nav-settings = Einstellungen
 nav-sign-out = Abmelden
 account-menu-label = Konto von { $name }
 account-own-entry = Mein Mitgliedseintrag
@@ -479,6 +480,23 @@ member-delete-undo = Löschen widerrufen
 member-delete-pending = { $name } wird gleich gelöscht. Drücke den Knopf noch einmal, um das zu widerrufen. Danach geht es zur Mitgliederliste.
 member-delete-withdrawn = { $name } bleibt.
 member-cancel = Abbrechen
+
+sections-title = Register
+sections-add = Register hinzufügen
+sections-hint = Die Reihenfolge gilt überall, wo Adunata Register zeigt.
+sections-empty-title = Noch keine Register
+sections-empty-text = Lege für jede Stimme oder jedes Instrument ein Register an, etwa Sopran oder Violine.
+sections-move-up = { $name } nach oben
+sections-move-down = { $name } nach unten
+sections-moved = { $name } steht jetzt an Stelle { $place } von { $total }.
+sections-saved = { $name } ist gespeichert.
+sections-deleted = { $name } ist gelöscht.
+section-new-title = Register hinzufügen
+section-edit-title = { $name } bearbeiten
+section-name = Name
+section-delete = Register löschen
+section-delete-pending = { $name } wird gleich gelöscht. Drücke den Knopf noch einmal, um das zu widerrufen. Danach geht es zur Liste der Register. Das Löschen lässt sich dann nicht mehr widerrufen.
+error-section-taken = Ein Register mit dem Namen { $conflict } gibt es schon. Wähle einen anderen Namen.
 
 error-field-required = Fülle dieses Feld aus.
 error-field-too-long = Das ist zu lang.

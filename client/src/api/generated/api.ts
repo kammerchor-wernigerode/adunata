@@ -35,10 +35,13 @@ import type {
   LegalLinks,
   Member,
   MemberChange,
+  Move,
   NewMember,
   Overview,
   OverviewCsvParams,
   ResponseValues,
+  Section,
+  SectionChange,
   SignInRequest,
   ValidationErrors
 } from './model';
@@ -2670,6 +2673,529 @@ const {mutation: mutationOptions, fetch: fetchOptions} = options ?
         TContext
       > => {
       return useMutation(getDeleteMemberMutationOptions(options), queryClient);
+    }
+
+export type listSectionsResponse200 = {
+  data: Section[]
+  status: 200
+}
+
+export type listSectionsResponse401 = {
+  data: void
+  status: 401
+}
+
+export type listSectionsResponseSuccess = (listSectionsResponse200) & {
+  headers: Headers;
+};
+export type listSectionsResponseError = (listSectionsResponse401) & {
+  headers: Headers;
+};
+
+export type listSectionsResponse = (listSectionsResponseSuccess | listSectionsResponseError)
+
+export const getListSectionsUrl = () => {
+
+
+
+
+  return `/api/sections`
+}
+
+export const listSections = async ( options?: RequestInit): Promise<listSectionsResponse> => {
+
+  const res = await fetch(getListSectionsUrl(),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+)
+
+
+  const body = [204, 205, 304].includes(res.status) ? null : await res.text();
+
+  const data: listSectionsResponse['data'] = body ? JSON.parse(body) : {}
+  return { data, status: res.status, headers: res.headers } as listSectionsResponse
+}
+
+
+
+
+
+export const getListSectionsQueryKey = () => {
+    return [
+    `/api/sections`
+    ] as const;
+    }
+
+
+export const getListSectionsQueryOptions = <TData = Awaited<ReturnType<typeof listSections>>, TError = void>( options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listSections>>, TError, TData>>, fetch?: RequestInit}
+) => {
+
+const {query: queryOptions, fetch: fetchOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getListSectionsQueryKey();
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof listSections>>> = ({ signal }) => listSections({ signal, ...fetchOptions });
+
+
+
+
+
+   return  { queryKey, queryFn, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof listSections>>, TError, TData> & { queryKey: DataTag<QueryKey, TData, TError> }
+}
+
+export type ListSectionsQueryResult = NonNullable<Awaited<ReturnType<typeof listSections>>>
+export type ListSectionsQueryError = void
+
+
+export function useListSections<TData = Awaited<ReturnType<typeof listSections>>, TError = void>(
+  options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof listSections>>, TError, TData>> & Pick<
+        DefinedInitialDataOptions<
+          Awaited<ReturnType<typeof listSections>>,
+          TError,
+          Awaited<ReturnType<typeof listSections>>
+        > , 'initialData'
+      >, fetch?: RequestInit}
+ , queryClient?: QueryClient
+  ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+export function useListSections<TData = Awaited<ReturnType<typeof listSections>>, TError = void>(
+  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listSections>>, TError, TData>> & Pick<
+        UndefinedInitialDataOptions<
+          Awaited<ReturnType<typeof listSections>>,
+          TError,
+          Awaited<ReturnType<typeof listSections>>
+        > , 'initialData'
+      >, fetch?: RequestInit}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+export function useListSections<TData = Awaited<ReturnType<typeof listSections>>, TError = void>(
+  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listSections>>, TError, TData>>, fetch?: RequestInit}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+export function useListSections<TData = Awaited<ReturnType<typeof listSections>>, TError = void>(
+  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listSections>>, TError, TData>>, fetch?: RequestInit}
+ , queryClient?: QueryClient
+ ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
+
+  const queryOptions = getListSectionsQueryOptions(options)
+
+  const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+
+
+
+
+
+
+export type addSectionResponse201 = {
+  data: Section
+  status: 201
+}
+
+export type addSectionResponse401 = {
+  data: void
+  status: 401
+}
+
+export type addSectionResponse422 = {
+  data: ValidationErrors
+  status: 422
+}
+
+export type addSectionResponseSuccess = (addSectionResponse201) & {
+  headers: Headers;
+};
+export type addSectionResponseError = (addSectionResponse401 | addSectionResponse422) & {
+  headers: Headers;
+};
+
+export type addSectionResponse = (addSectionResponseSuccess | addSectionResponseError)
+
+export const getAddSectionUrl = () => {
+
+
+
+
+  return `/api/sections`
+}
+
+export const addSection = async (sectionChange: SectionChange, options?: RequestInit): Promise<addSectionResponse> => {
+
+  const res = await fetch(getAddSectionUrl(),
+  {
+    ...options,
+    method: 'POST',
+    headers: getHeaders({ 'Content-Type': 'application/json' }, options?.headers),
+    body: JSON.stringify(sectionChange)
+  }
+)
+
+
+  const body = [204, 205, 304].includes(res.status) ? null : await res.text();
+
+  const data: addSectionResponse['data'] = body ? JSON.parse(body) : {}
+  return { data, status: res.status, headers: res.headers } as addSectionResponse
+}
+
+
+
+
+
+export const getAddSectionMutationKey = () => ['addSection'] as const;
+
+export const getAddSectionMutationOptions = <TError = void | ValidationErrors,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof addSection>>, TError,AddSectionMutationVariables, TContext>, fetch?: RequestInit}
+): UseMutationOptions<Awaited<ReturnType<typeof addSection>>, TError,AddSectionMutationVariables, TContext> => {
+
+const mutationKey = getAddSectionMutationKey();
+const {mutation: mutationOptions, fetch: fetchOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, fetch: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof addSection>>, AddSectionMutationVariables> = (props) => {
+          const {data} = props ?? {};
+
+          return  addSection(data,fetchOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type AddSectionMutationResult = NonNullable<Awaited<ReturnType<typeof addSection>>>
+    export type AddSectionMutationBody = SectionChange
+    export type AddSectionMutationError = void | ValidationErrors
+    export type AddSectionMutationVariables = {data: SectionChange}
+
+    export const useAddSection = <TError = void | ValidationErrors,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof addSection>>, TError,AddSectionMutationVariables, TContext>, fetch?: RequestInit}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof addSection>>,
+        TError,
+        AddSectionMutationVariables,
+        TContext
+      > => {
+      return useMutation(getAddSectionMutationOptions(options), queryClient);
+    }
+
+export type changeSectionResponse200 = {
+  data: Section
+  status: 200
+}
+
+export type changeSectionResponse401 = {
+  data: void
+  status: 401
+}
+
+export type changeSectionResponse404 = {
+  data: void
+  status: 404
+}
+
+export type changeSectionResponse422 = {
+  data: ValidationErrors
+  status: 422
+}
+
+export type changeSectionResponseSuccess = (changeSectionResponse200) & {
+  headers: Headers;
+};
+export type changeSectionResponseError = (changeSectionResponse401 | changeSectionResponse404 | changeSectionResponse422) & {
+  headers: Headers;
+};
+
+export type changeSectionResponse = (changeSectionResponseSuccess | changeSectionResponseError)
+
+export const getChangeSectionUrl = (id: number,) => {
+
+
+
+
+  return `/api/sections/${id}`
+}
+
+export const changeSection = async (id: number,
+    sectionChange: SectionChange, options?: RequestInit): Promise<changeSectionResponse> => {
+
+  const res = await fetch(getChangeSectionUrl(id),
+  {
+    ...options,
+    method: 'PUT',
+    headers: getHeaders({ 'Content-Type': 'application/json' }, options?.headers),
+    body: JSON.stringify(sectionChange)
+  }
+)
+
+
+  const body = [204, 205, 304].includes(res.status) ? null : await res.text();
+
+  const data: changeSectionResponse['data'] = body ? JSON.parse(body) : {}
+  return { data, status: res.status, headers: res.headers } as changeSectionResponse
+}
+
+
+
+
+
+export const getChangeSectionMutationKey = () => ['changeSection'] as const;
+
+export const getChangeSectionMutationOptions = <TError = void | ValidationErrors,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof changeSection>>, TError,ChangeSectionMutationVariables, TContext>, fetch?: RequestInit}
+): UseMutationOptions<Awaited<ReturnType<typeof changeSection>>, TError,ChangeSectionMutationVariables, TContext> => {
+
+const mutationKey = getChangeSectionMutationKey();
+const {mutation: mutationOptions, fetch: fetchOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, fetch: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof changeSection>>, ChangeSectionMutationVariables> = (props) => {
+          const {id,data} = props ?? {};
+
+          return  changeSection(id,data,fetchOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type ChangeSectionMutationResult = NonNullable<Awaited<ReturnType<typeof changeSection>>>
+    export type ChangeSectionMutationBody = SectionChange
+    export type ChangeSectionMutationError = void | ValidationErrors
+    export type ChangeSectionMutationVariables = {id: number;data: SectionChange}
+
+    export const useChangeSection = <TError = void | ValidationErrors,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof changeSection>>, TError,ChangeSectionMutationVariables, TContext>, fetch?: RequestInit}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof changeSection>>,
+        TError,
+        ChangeSectionMutationVariables,
+        TContext
+      > => {
+      return useMutation(getChangeSectionMutationOptions(options), queryClient);
+    }
+
+export type deleteSectionResponse204 = {
+  data: void
+  status: 204
+}
+
+export type deleteSectionResponse401 = {
+  data: void
+  status: 401
+}
+
+export type deleteSectionResponse404 = {
+  data: void
+  status: 404
+}
+
+export type deleteSectionResponseSuccess = (deleteSectionResponse204) & {
+  headers: Headers;
+};
+export type deleteSectionResponseError = (deleteSectionResponse401 | deleteSectionResponse404) & {
+  headers: Headers;
+};
+
+export type deleteSectionResponse = (deleteSectionResponseSuccess | deleteSectionResponseError)
+
+export const getDeleteSectionUrl = (id: number,) => {
+
+
+
+
+  return `/api/sections/${id}`
+}
+
+export const deleteSection = async (id: number, options?: RequestInit): Promise<deleteSectionResponse> => {
+
+  const res = await fetch(getDeleteSectionUrl(id),
+  {
+    ...options,
+    method: 'DELETE'
+
+
+  }
+)
+
+
+  const body = [204, 205, 304].includes(res.status) ? null : await res.text();
+
+  const data: deleteSectionResponse['data'] = body ? JSON.parse(body) : undefined
+  return { data, status: res.status, headers: res.headers } as deleteSectionResponse
+}
+
+
+
+
+
+export const getDeleteSectionMutationKey = () => ['deleteSection'] as const;
+
+export const getDeleteSectionMutationOptions = <TError = void,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof deleteSection>>, TError,DeleteSectionMutationVariables, TContext>, fetch?: RequestInit}
+): UseMutationOptions<Awaited<ReturnType<typeof deleteSection>>, TError,DeleteSectionMutationVariables, TContext> => {
+
+const mutationKey = getDeleteSectionMutationKey();
+const {mutation: mutationOptions, fetch: fetchOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, fetch: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof deleteSection>>, DeleteSectionMutationVariables> = (props) => {
+          const {id} = props ?? {};
+
+          return  deleteSection(id,fetchOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type DeleteSectionMutationResult = NonNullable<Awaited<ReturnType<typeof deleteSection>>>
+
+    export type DeleteSectionMutationError = void
+    export type DeleteSectionMutationVariables = {id: number}
+
+    export const useDeleteSection = <TError = void,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof deleteSection>>, TError,DeleteSectionMutationVariables, TContext>, fetch?: RequestInit}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof deleteSection>>,
+        TError,
+        DeleteSectionMutationVariables,
+        TContext
+      > => {
+      return useMutation(getDeleteSectionMutationOptions(options), queryClient);
+    }
+
+export type moveSectionResponse200 = {
+  data: Section[]
+  status: 200
+}
+
+export type moveSectionResponse401 = {
+  data: void
+  status: 401
+}
+
+export type moveSectionResponse404 = {
+  data: void
+  status: 404
+}
+
+export type moveSectionResponseSuccess = (moveSectionResponse200) & {
+  headers: Headers;
+};
+export type moveSectionResponseError = (moveSectionResponse401 | moveSectionResponse404) & {
+  headers: Headers;
+};
+
+export type moveSectionResponse = (moveSectionResponseSuccess | moveSectionResponseError)
+
+export const getMoveSectionUrl = (id: number,) => {
+
+
+
+
+  return `/api/sections/${id}/move`
+}
+
+export const moveSection = async (id: number,
+    move: Move, options?: RequestInit): Promise<moveSectionResponse> => {
+
+  const res = await fetch(getMoveSectionUrl(id),
+  {
+    ...options,
+    method: 'POST',
+    headers: getHeaders({ 'Content-Type': 'application/json' }, options?.headers),
+    body: JSON.stringify(move)
+  }
+)
+
+
+  const body = [204, 205, 304].includes(res.status) ? null : await res.text();
+
+  const data: moveSectionResponse['data'] = body ? JSON.parse(body) : {}
+  return { data, status: res.status, headers: res.headers } as moveSectionResponse
+}
+
+
+
+
+
+export const getMoveSectionMutationKey = () => ['moveSection'] as const;
+
+export const getMoveSectionMutationOptions = <TError = void,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof moveSection>>, TError,MoveSectionMutationVariables, TContext>, fetch?: RequestInit}
+): UseMutationOptions<Awaited<ReturnType<typeof moveSection>>, TError,MoveSectionMutationVariables, TContext> => {
+
+const mutationKey = getMoveSectionMutationKey();
+const {mutation: mutationOptions, fetch: fetchOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, fetch: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof moveSection>>, MoveSectionMutationVariables> = (props) => {
+          const {id,data} = props ?? {};
+
+          return  moveSection(id,data,fetchOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type MoveSectionMutationResult = NonNullable<Awaited<ReturnType<typeof moveSection>>>
+    export type MoveSectionMutationBody = Move
+    export type MoveSectionMutationError = void
+    export type MoveSectionMutationVariables = {id: number;data: Move}
+
+    export const useMoveSection = <TError = void,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof moveSection>>, TError,MoveSectionMutationVariables, TContext>, fetch?: RequestInit}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof moveSection>>,
+        TError,
+        MoveSectionMutationVariables,
+        TContext
+      > => {
+      return useMutation(getMoveSectionMutationOptions(options), queryClient);
     }
 
 export type currentSessionResponse200 = {

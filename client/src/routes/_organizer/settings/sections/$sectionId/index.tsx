@@ -1,0 +1,32 @@
+import { createFileRoute, Navigate, redirect } from '@tanstack/react-router'
+import { getListSectionsQueryOptions, useListSections } from '@/api/generated/api'
+import { PageTitle } from '@/components/PageTitle'
+import { useTranslate } from '@/l10n/translate'
+import { dataOf } from '@/lib/dataOf'
+import { SectionForm } from '../-components/SectionForm'
+
+export const Route = createFileRoute('/_organizer/settings/sections/$sectionId/')({
+  loader: async ({ context: { queryClient }, params: { sectionId } }) => {
+    const sections = await queryClient.query(getListSectionsQueryOptions())
+    const list = dataOf(sections)
+    if (list && !list.some((section) => String(section.id) === sectionId)) throw redirect({ to: '/settings/sections' })
+  },
+  staticData: { width: 'reading' },
+  component: EditSectionPage,
+})
+
+function EditSectionPage() {
+  const translate = useTranslate()
+  const { sectionId } = Route.useParams()
+  const sections = useListSections()
+  const list = dataOf(sections.data)
+  if (!list) return null
+  const section = list.find((candidate) => String(candidate.id) === sectionId)
+  if (!section) return <Navigate to="/settings/sections" />
+  return (
+    <>
+      <PageTitle title={translate('section-edit-title', { name: section.name })} />
+      <SectionForm section={section} />
+    </>
+  )
+}

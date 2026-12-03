@@ -1,0 +1,140 @@
+import { useQueryClient } from '@tanstack/react-query'
+import { createFileRoute, Link, useRouterState } from '@tanstack/react-router'
+import { ArrowDown, ArrowUp } from 'lucide-react'
+import { useEffect, useId, useRef, useState } from 'react'
+import { getListSectionsQueryKey, getListSectionsQueryOptions, moveSection, useListSections } from '@/api/generated/api'
+import type { Direction, Section as EnsembleSection } from '@/api/generated/model'
+import { LoadFailed } from '@/components/LoadFailed'
+import { PageTitle } from '@/components/PageTitle'
+import { Section } from '@/components/Section'
+import { Alert } from '@/components/ui/alert'
+import { Button } from '@/components/ui/button'
+import { useTranslate } from '@/l10n/translate'
+import { dataOf, failedToLoad } from '@/lib/dataOf'
+import { orFallback } from '@/lib/succeeded'
+
+export const Route = createFileRoute('/_organizer/settings/sections/')({
+  loader: ({ context: { queryClient } }) => queryClient.prefetchQuery(getListSectionsQueryOptions()),
+  component: SectionListPage,
+})
+
+function SectionListPage() {
+  const id = useId()
+  const translate = useTranslate()
+  const queryClient = useQueryClient()
+  const saved = useRouterState({ select: (state) => state.location.state.saved })
+  const deleted = useRouterState({ select: (state) => state.location.state.deleted })
+  const sections = useListSections()
+  const [moved, setMoved] = useState('')
+  const [moveFailed, setMoveFailed] = useState(false)
+  const moving = useRef(false)
+  const focusAfterMove = useRef<string>(undefined)
+
+  const failed = failedToLoad(sections)
+  const list = failed ? undefined : dataOf(sections.data)
+
+  useEffect(() => {
+    if (!focusAfterMove.current) return
+    document.getElementById(focusAfterMove.current)?.focus()
+    focusAfterMove.current = undefined
+  })
+
+  function buttonId(section: EnsembleSection, direction: Direction) {
+    return `${id}-${section.id}-${direction}`
+  }
+
+  async function shift(section: EnsembleSection, direction: Direction) {
+    if (moving.current) return
+    moving.current = true
+    setMoveFailed(false)
+    const result = await orFallback(() => moveSection(section.id, { direction }), undefined)
+    moving.current = false
+    if (result?.status !== 200) {
+      setMoveFailed(true)
+      await queryClient.invalidateQueries({ queryKey: getListSectionsQueryKey() })
+      return
+    }
+    const order = result.data
+    const place = order.findIndex((candidate) => candidate.id === section.id)
+    const blocked = direction === 'up' ? place === 0 : place === order.length - 1
+    const other = direction === 'up' ? 'down' : 'up'
+    focusAfterMove.current = buttonId(section, blocked ? other : direction)
+    setMoved(translate('sections-moved', { name: section.name, place: place + 1, total: order.length }))
+    await queryClient.cancelQueries({ queryKey: getListSectionsQueryKey() })
+    queryClient.setQueryData(getListSectionsQueryKey(), result)
+  }
+
+  const add = (
+    <Button asChild>
+      <Link to="/settings/sections/new">{translate('sections-add')}</Link>
+    </Button>
+  )
+
+  return (
+    <>
+      <PageTitle title={translate('sections-title')} action={list && list.length > 0 ? add : undefined} />
+      <p className="-mt-2 text-muted-foreground">{translate('sections-hint')}</p>
+      {saved && (
+        <Alert variant="success" tabIndex={-1} data-arrival-focus>
+          {translate('sections-saved', { name: saved })}
+        </Alert>
+      )}
+      {deleted && (
+        <Alert variant="success" tabIndex={-1} data-arrival-focus>
+          {translate('sections-deleted', { name: deleted })}
+        </Alert>
+      )}
+      <p role="status" className="sr-only">
+        {moved}
+      </p>
+      <div role="alert" className="empty:hidden">
+        {moveFailed && <Alert variant="error">{translate('error-unexpected')}</Alert>}
+      </div>
+      {failed && <LoadFailed retry={sections.refetch} />}
+      {list && list.length === 0 && (
+        <Section aria-labelledby={`${id}-empty`} className="flex flex-col items-start gap-3">
+          <h2 id={`${id}-empty`} className="font-heading text-lg">
+            {translate('sections-empty-title')}
+          </h2>
+          <p>{translate('sections-empty-text')}</p>
+          {add}
+        </Section>
+      )}
+      {list && list.length > 0 && (
+        <Section padded={false} className="overflow-hidden">
+          <ul className="divide-y divide-border">
+            {list.map((section, index) => (
+              <li key={section.id} className="grid grid-cols-[minmax(0,1fr)_auto_auto] items-center gap-x-1 px-4 py-1.5">
+                <Link to="/settings/sections/$sectionId" params={{ sectionId: String(section.id) }} className="font-medium break-words">
+                  {section.name}
+                </Link>
+                <Button
+                  id={buttonId(section, 'up')}
+                  variant="ghost"
+                  size="icon"
+                  className="text-muted-foreground"
+                  aria-label={translate('sections-move-up', { name: section.name })}
+                  disabled={index === 0}
+                  onClick={() => void shift(section, 'up')}
+                >
+                  <ArrowUp aria-hidden="true" />
+                </Button>
+                <Button
+                  id={buttonId(section, 'down')}
+                  variant="ghost"
+                  size="icon"
+                  className="text-muted-foreground"
+                  aria-label={translate('sections-move-down', { name: section.name })}
+                  disabled={index === list.length - 1}
+                  onClick={() => void shift(section, 'down')}
+                >
+                  <ArrowDown aria-hidden="true" />
+                </Button>
+              </li>
+            ))}
+          </ul>
+        </Section>
+      )}
+    </>
+  )
+}
