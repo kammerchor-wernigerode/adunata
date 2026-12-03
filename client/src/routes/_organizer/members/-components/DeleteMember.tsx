@@ -1,15 +1,12 @@
-import { useEffect, useRef, useState } from 'react'
 import { deleteMember } from '@/api/generated/api'
 import type { Member } from '@/api/generated/model'
 import { Section } from '@/components/Section'
 import { Alert } from '@/components/ui/alert'
 import { Button } from '@/components/ui/button'
 import { useSubmission } from '@/hooks/useSubmission'
+import { useWithdrawPeriod } from '@/hooks/useWithdrawPeriod'
 import { useTranslate } from '@/l10n/translate'
 import { memberErrorMessage } from './memberErrorMessage'
-
-/** Seconds in which the organizer can withdraw a deletion before it is sent. */
-const period = 10
 
 /** Deletes a member after a period in which the same button withdraws the deletion. Leaving the page within the period withdraws it too. */
 export function DeleteMember({
@@ -26,11 +23,9 @@ export function DeleteMember({
   onRefused: (message: string) => void
 }) {
   const translate = useTranslate()
-  const [left, setLeft] = useState<number>()
-  const [withdrawn, setWithdrawn] = useState(false)
   const name = `${member.firstName} ${member.lastName}`
-  const counting = left !== undefined
   const { pending, failed, submit } = useSubmission()
+  const { left, counting, withdrawn, toggle, stop } = useWithdrawPeriod(remove, onCountdown)
 
   function remove() {
     return submit(async () => {
@@ -42,35 +37,7 @@ export function DeleteMember({
       const [reason] = result.status === 422 ? result.data.errors : []
       onRefused(reason ? memberErrorMessage(translate, reason) : translate('error-unexpected'))
       return true
-    }).finally(() => {
-      setLeft(undefined)
-      onCountdown(false)
-    })
-  }
-
-  const removeLatest = useRef(remove)
-  useEffect(() => {
-    removeLatest.current = remove
-  })
-
-  useEffect(() => {
-    if (!counting) return undefined
-    let rest = period
-    const timer = setInterval(() => {
-      rest -= 1
-      setLeft(rest)
-      if (rest === 0) {
-        clearInterval(timer)
-        void removeLatest.current()
-      }
-    }, 1000)
-    return () => clearInterval(timer)
-  }, [counting])
-
-  function toggle() {
-    setWithdrawn(counting)
-    setLeft(counting ? undefined : period)
-    onCountdown(!counting)
+    }).finally(stop)
   }
 
   return (
