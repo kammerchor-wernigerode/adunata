@@ -27,7 +27,7 @@ pub fn file(gathering: &Gathering, revision: &Revision) -> String {
                 .expect("validation keeps a day after the last day"))
         ),
         format!("SUMMARY:{}", escaped(&gathering.title)),
-        format!("LOCATION:{}", escaped(&gathering.location)),
+        format!("LOCATION:{}", escaped(&gathering.places.join(", "))),
     ];
     if let Some(description) = &gathering.description {
         lines.push(format!("DESCRIPTION:{}", escaped(description)));
@@ -114,7 +114,10 @@ mod tests {
         Gathering {
             id: 7,
             title: "Rehearsal weekend".to_owned(),
-            location: "Music academy, Springfield".to_owned(),
+            places: vec![
+                "Music academy".to_owned(),
+                "Town hall Springfield".to_owned(),
+            ],
             description: Some("Please bring your scores.\nWe start with dinner.".to_owned()),
             first_day: date!(2027 - 03 - 12),
             last_day: date!(2027 - 03 - 14),
@@ -171,7 +174,7 @@ mod tests {
             "DTSTART;VALUE=DATE:20270312",
             "DTEND;VALUE=DATE:20270315",
             "SUMMARY:Rehearsal weekend",
-            "LOCATION:Music academy\\, Springfield",
+            "LOCATION:Music academy\\, Town hall Springfield",
             "DESCRIPTION:Please bring your scores.\\nWe start with dinner.",
             "STATUS:CONFIRMED",
             "TRANSP:OPAQUE",

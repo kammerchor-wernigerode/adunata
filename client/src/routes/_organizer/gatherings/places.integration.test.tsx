@@ -1,0 +1,231 @@
+// @vitest-environment jsdom
+import { screen, waitFor, within } from '@testing-library/react'
+import userEvent from '@testing-library/user-event'
+import { http, HttpResponse } from 'msw'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { getCurrentSessionMockHandler, getGetGatheringMockHandler, getLegalLinksMockHandler } from '@/api/generated/api.msw'
+import type { Gathering, GatheringInput } from '@/api/generated/model'
+import { renderApp, violations } from '@/testing/app'
+import { setupApiServer } from '@/testing/server'
+
+const server = setupApiServer()
+
+const twoPlaces: Gathering = {
+  id: 1,
+  title: 'Rehearsal weekend',
+  places: ['Köln', 'Düsseldorf'],
+  description: null,
+  firstDay: '2027-03-12',
+  lastDay: '2027-03-14',
+  cancelled: false,
+  deadlinePassed: false,
+  begun: false,
+  ended: false,
+}
+
+function signedIn() {
+  server.use(
+    getLegalLinksMockHandler({}),
+    getCurrentSessionMockHandler({ id: 9, firstName: 'Ada', lastName: 'Lovelace', mail: 'ada@example.org', language: 'en', active: true, organizer: true }),
+  )
+}
+
+/** Answers each save with the stored gathering and returns what the form sent. */
+function storing() {
+  const sent: GatheringInput[] = []
+  const answer = async ({ request }: { request: Request }) => {
+    const body = (await request.json()) as GatheringInput
+    sent.push(body)
+    if (!body.firstDay) return HttpResponse.json({ errors: [{ field: 'firstDay', code: 'required' }] }, { status: 422 })
+    return HttpResponse.json({ ...twoPlaces, ...body, id: 20 }, { status: 201 })
+  }
+  server.use(http.post('*/api/gatherings', answer))
+  return sent
+}
+
+function input() {
+  return screen.getByRole<HTMLInputElement>('textbox', { name: 'Places' })
+}
+
+function entries() {
+  return within(screen.getByRole('list', { name: 'Chosen places' }))
+    .queryAllByRole('listitem')
+    .map((item) => within(item).getAllByRole('button')[0]!.textContent)
+}
+
+function announcement() {
+  return screen.getAllByRole('status').at(-1)!.textContent
+}
+
+async function pickDay(label: string, dayOfMonth: string) {
+  await userEvent.click(screen.getByLabelText(label))
+  const grid = await screen.findByRole('grid', { name: label })
+  await userEvent.click(within(grid).getByText(dayOfMonth))
+  await userEvent.keyboard('{Escape}')
+}
+
+async function editTwoPlaces() {
+  server.use(getGetGatheringMockHandler(twoPlaces))
+  const rendered = renderApp('/gatherings/1/edit')
+  await screen.findByRole('textbox', { name: 'Places' })
+  return rendered
+}
+
+async function newGathering() {
+  renderApp('/gatherings/new')
+  await userEvent.type(await screen.findByLabelText('Title'), 'Probenwochenende')
+}
+
+beforeEach(() => {
+  localStorage.clear()
+  vi.useFakeTimers({ toFake: ['Date'] })
+  vi.setSystemTime(new Date(2027, 2, 10, 12))
+  signedIn()
+})
+
+afterEach(() => {
+  vi.useRealTimers()
+})
+
+describe('field of the places', () => {
+  it('shows each place as an entry with an empty input and the hint', async () => {
+    const { container } = await editTwoPlaces()
+    expect(entries()).toEqual(['Köln', 'Düsseldorf'])
+    expect(screen.getByRole('button', { name: 'Change Köln' })).toBeTruthy()
+    expect(screen.getByRole('button', { name: 'Remove Düsseldorf' })).toBeTruthy()
+    expect(input().value).toBe('')
+    expect(input().getAttribute('aria-required')).toBe('true')
+    const described = input().getAttribute('aria-describedby')!.split(' ').map((id) => document.getElementById(id)?.textContent)
+    expect(described).toEqual(['Separate several places with a comma or Enter.', 'Backspace in the empty field opens the last place for changes.'])
+    expect(screen.getByRole('group', { name: 'Places' })).toBeTruthy()
+    expect(await violations(container)).toEqual([])
+  })
+
+  it('ends a place with a comma and announces it', async () => {
+    await newGathering()
+    await userEvent.type(input(), 'Köln,')
+    expect(entries()).toEqual(['Köln'])
+    expect(input().value).toBe('')
+    await waitFor(() => expect(announcement()).toBe('Köln added.'))
+  })
+
+  it('turns pasted text into one entry per part', async () => {
+    await newGathering()
+    await userEvent.click(input())
+    await userEvent.paste('Köln, Düsseldorf,, Halle (Saale), köln')
+    expect(entries()).toEqual(['Köln', 'Düsseldorf', 'Halle (Saale)'])
+    expect(screen.queryByText(/is already in the list/)).toBeNull()
+  })
+
+  it.each(['Save', 'Save & add another'])('keeps typed text as the last place on %s', async (button) => {
+    const sent = storing()
+    await newGathering()
+    await userEvent.type(input(), 'Halle')
+    await userEvent.click(screen.getByRole('button', { name: button }))
+    await waitFor(() => expect(sent).toHaveLength(1))
+    expect(sent[0]!.places.at(-1)).toBe('Halle')
+  })
+
+  it('does not save on Enter with typed text', async () => {
+    const sent = storing()
+    await newGathering()
+    await userEvent.type(input(), 'Köln,Düsseldorf,Halle{Enter}')
+    expect(entries()).toEqual(['Köln', 'Düsseldorf', 'Halle'])
+    expect(sent).toEqual([])
+  })
+
+  it('opens the last place with Backspace', async () => {
+    await editTwoPlaces()
+    await userEvent.type(input(), '{Backspace}')
+    expect(entries()).toEqual(['Köln'])
+    expect(input().value).toBe('Düsseldorf')
+    await waitFor(() => expect(announcement()).toBe('Düsseldorf opened for changes.'))
+  })
+
+  it('returns a changed place to its position', async () => {
+    await editTwoPlaces()
+    await userEvent.click(screen.getByRole('button', { name: 'Change Köln' }))
+    expect(document.activeElement).toBe(input())
+    await userEvent.clear(input())
+    await userEvent.type(input(), 'Bonn{Enter}')
+    expect(entries()).toEqual(['Bonn', 'Düsseldorf'])
+  })
+
+  it('opens the clicked place after committing typed text before it', async () => {
+    server.use(getGetGatheringMockHandler({ ...twoPlaces, places: ['Köln', 'Bonn', 'Halle'] }))
+    renderApp('/gatherings/1/edit')
+    await screen.findByRole('textbox', { name: 'Places' })
+    await userEvent.click(screen.getByRole('button', { name: 'Change Köln' }))
+    await userEvent.clear(input())
+    await userEvent.type(input(), 'Berlin')
+    await userEvent.click(screen.getByRole('button', { name: 'Change Halle' }))
+    expect(entries()).toEqual(['Berlin', 'Bonn'])
+    expect(input().value).toBe('Halle')
+  })
+
+  it('moves the focus to the next remove button after a removal by keyboard', async () => {
+    await editTwoPlaces()
+    screen.getByRole('button', { name: 'Remove Köln' }).focus()
+    await userEvent.keyboard('{Enter}')
+    expect(entries()).toEqual(['Düsseldorf'])
+    expect(document.activeElement).toBe(screen.getByRole('button', { name: 'Remove Düsseldorf' }))
+    await waitFor(() => expect(announcement()).toBe('Köln removed.'))
+  })
+
+  it('moves the focus to the field after the last entry went by pointer', async () => {
+    await editTwoPlaces()
+    await userEvent.click(screen.getByRole('button', { name: 'Remove Köln' }))
+    await userEvent.click(screen.getByRole('button', { name: 'Remove Düsseldorf' }))
+    expect(entries()).toEqual([])
+    expect(document.activeElement).toBe(screen.getByRole('group', { name: 'Places' }))
+  })
+
+  it('keeps a duplicate typed and names it until the next key', async () => {
+    await editTwoPlaces()
+    await userEvent.type(input(), 'köln{Enter}')
+    expect(entries()).toEqual(['Köln', 'Düsseldorf'])
+    expect(input().value).toBe('köln')
+    const line = screen.getByText('köln is already in the list.', { selector: 'p:not([role])' })
+    expect(line.className).toContain('text-muted-foreground')
+    await userEvent.type(input(), 'x')
+    expect(screen.queryByText('köln is already in the list.', { selector: 'p:not([role])' })).toBeNull()
+  })
+
+  it('keeps the places after save and add another', async () => {
+    storing()
+    await newGathering()
+    await userEvent.type(input(), 'Köln,Düsseldorf,')
+    await pickDay('First day', '12')
+    await pickDay('Last day', '14')
+    await userEvent.click(screen.getByRole('button', { name: 'Save & add another' }))
+    await screen.findByRole('link', { name: 'Probenwochenende' })
+    expect(entries()).toEqual(['Köln', 'Düsseldorf'])
+  })
+})
+
+describe('errors of the field of the places', () => {
+  it('names a missing place and moves the focus to the input', async () => {
+    server.use(http.post('*/api/gatherings', () => HttpResponse.json({ errors: [{ field: 'places', code: 'required' }] }, { status: 422 })))
+    const { container } = renderApp('/gatherings/new')
+    await userEvent.type(await screen.findByLabelText('Title'), 'Probenwochenende')
+    await userEvent.click(screen.getByRole('button', { name: 'Save' }))
+    await waitFor(() => expect(input().getAttribute('aria-invalid')).toBe('true'))
+    expect(document.activeElement).toBe(input())
+    expect(screen.getByText('Enter at least one place.')).toBeTruthy()
+    expect(await violations(container)).toEqual([])
+  })
+
+  it('keeps a stored place with a comma and tells how to split it', async () => {
+    server.use(
+      getGetGatheringMockHandler({ ...twoPlaces, places: ['Music academy, Springfield'] }),
+      http.put('*/api/gatherings/1', () => HttpResponse.json({ errors: [{ field: 'places', code: 'comma' }] }, { status: 422 })),
+    )
+    renderApp('/gatherings/1/edit')
+    await screen.findByRole('textbox', { name: 'Places' })
+    expect(entries()).toEqual(['Music academy, Springfield'])
+    await userEvent.click(screen.getByRole('button', { name: 'Save' }))
+    expect(await screen.findByText('A place holds no comma. Open it and separate the places with Enter.')).toBeTruthy()
+    expect(entries()).toEqual(['Music academy, Springfield'])
+  })
+})
+

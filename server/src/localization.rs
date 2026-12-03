@@ -108,10 +108,10 @@ impl Localizer {
         self.message(locale, id, &args)
     }
 
-    /// The place of a gathering in mail: its location, then month and year of its first day, such as Kloster Drübeck, März 2027.
-    pub fn place(&self, locale: &str, location: &str, first_day: Date) -> String {
+    /// The place line of a gathering in mail: its joined places, then month and year of its first day, such as Köln und Düsseldorf, März 2027.
+    pub fn place(&self, locale: &str, places: &[String], first_day: Date) -> String {
         let mut args = FluentArgs::new();
-        args.set("location", location.to_owned());
+        args.set("location", joined_places(locale, places));
         args.set("month", self.month(locale, first_day));
         args.set("year", first_day.year());
         self.message(locale, "mail-place", &args)
@@ -141,6 +141,25 @@ impl Localizer {
 
 pub fn is_supported(language: &str) -> bool {
     CATALOGS.iter().any(|(locale, _)| *locale == language)
+}
+
+/// Joins places as a list in the language of the reader, like `Intl.ListFormat` with the type conjunction: Köln, Düsseldorf und Halle or Köln, Düsseldorf, and Halle.
+pub fn joined_places(locale: &str, places: &[String]) -> String {
+    let Some((last, others)) = places.split_last() else {
+        return String::new();
+    };
+    if others.is_empty() {
+        return last.clone();
+    }
+    let english = locale != "de";
+    let separator = if english && others.len() > 1 {
+        ", and "
+    } else if english {
+        " and "
+    } else {
+        " und "
+    };
+    format!("{}{separator}{last}", others.join(", "))
 }
 
 fn bundle(locale: &str, source: &str) -> FluentBundle<FluentResource> {
@@ -304,15 +323,42 @@ mod tests {
         let localizer = Localizer::new();
         let day = date!(2027 - 03 - 12);
         assert_eq!(
-            localizer.place("de", "Kloster Drübeck", day),
+            localizer.place("de", &["Kloster Drübeck".to_owned()], day),
             "Kloster Drübeck, März 2027"
         );
         assert_eq!(
-            localizer.place("en", "Kloster Drübeck", day),
+            localizer.place("en", &["Kloster Drübeck".to_owned()], day),
             "Kloster Drübeck, March 2027"
         );
         assert_eq!(localizer.short_weekday("de", day), "Fr");
         assert_eq!(localizer.short_weekday("en", day), "Fri");
+    }
+
+    #[test]
+    fn joined_places_per_language() {
+        let places =
+            |names: &[&str]| -> Vec<String> { names.iter().map(|&name| name.to_owned()).collect() };
+        for (names, german, english) in [
+            (&["Köln"][..], "Köln", "Köln"),
+            (
+                &["Köln", "Düsseldorf"][..],
+                "Köln und Düsseldorf",
+                "Köln and Düsseldorf",
+            ),
+            (
+                &["Köln", "Düsseldorf", "Halle"][..],
+                "Köln, Düsseldorf und Halle",
+                "Köln, Düsseldorf, and Halle",
+            ),
+            (
+                &["Köln", "Düsseldorf", "Halle", "Bonn"][..],
+                "Köln, Düsseldorf, Halle und Bonn",
+                "Köln, Düsseldorf, Halle, and Bonn",
+            ),
+        ] {
+            assert_eq!(joined_places("de", &places(names)), german);
+            assert_eq!(joined_places("en", &places(names)), english);
+        }
     }
 
     #[test]

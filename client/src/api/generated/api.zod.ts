@@ -18,7 +18,7 @@ export const ListGatheringsResponse = zod.object({
   "gathering": zod.object({
   "id": zod.int(),
   "title": zod.string(),
-  "location": zod.string(),
+  "places": zod.array(zod.string()).describe('The places in the order the organizer entered them.'),
   "description": zod.string().nullish(),
   "firstDay": zod.iso.date(),
   "lastDay": zod.iso.date(),
@@ -40,7 +40,7 @@ export const ListGatheringsResponse = zod.object({
   "gathering": zod.object({
   "id": zod.int(),
   "title": zod.string(),
-  "location": zod.string(),
+  "places": zod.array(zod.string()).describe('The places in the order the organizer entered them.'),
   "description": zod.string().nullish(),
   "firstDay": zod.iso.date(),
   "lastDay": zod.iso.date(),
@@ -67,7 +67,7 @@ export const createGatheringBodyResponseDeadlineDaysMin = 1;
 
 export const CreateGatheringBody = zod.object({
   "title": zod.string(),
-  "location": zod.string(),
+  "places": zod.array(zod.string()).describe('The places in order. Each is trimmed and holds no comma.'),
   "description": zod.string().nullish(),
   "firstDay": zod.iso.date(),
   "lastDay": zod.iso.date(),
@@ -77,7 +77,7 @@ export const CreateGatheringBody = zod.object({
 export const CreateGatheringResponse = zod.object({
   "id": zod.int(),
   "title": zod.string(),
-  "location": zod.string(),
+  "places": zod.array(zod.string()).describe('The places in the order the organizer entered them.'),
   "description": zod.string().nullish(),
   "firstDay": zod.iso.date(),
   "lastDay": zod.iso.date(),
@@ -97,7 +97,7 @@ export const GetGatheringParams = zod.object({
 export const GetGatheringResponse = zod.object({
   "id": zod.int(),
   "title": zod.string(),
-  "location": zod.string(),
+  "places": zod.array(zod.string()).describe('The places in the order the organizer entered them.'),
   "description": zod.string().nullish(),
   "firstDay": zod.iso.date(),
   "lastDay": zod.iso.date(),
@@ -120,7 +120,7 @@ export const changeGatheringBodyResponseDeadlineDaysMin = 1;
 
 export const ChangeGatheringBody = zod.object({
   "title": zod.string(),
-  "location": zod.string(),
+  "places": zod.array(zod.string()).describe('The places in order. Each is trimmed and holds no comma.'),
   "description": zod.string().nullish(),
   "firstDay": zod.iso.date(),
   "lastDay": zod.iso.date(),
@@ -130,7 +130,7 @@ export const ChangeGatheringBody = zod.object({
 export const ChangeGatheringResponse = zod.object({
   "id": zod.int(),
   "title": zod.string(),
-  "location": zod.string(),
+  "places": zod.array(zod.string()).describe('The places in the order the organizer entered them.'),
   "description": zod.string().nullish(),
   "firstDay": zod.iso.date(),
   "lastDay": zod.iso.date(),
@@ -265,7 +265,7 @@ export const InvitationPageResponse = zod.object({
   "firstName": zod.string(),
   "gathering": zod.object({
   "title": zod.string(),
-  "location": zod.string(),
+  "places": zod.array(zod.string()).describe('The places in the order the organizer entered them.'),
   "description": zod.string().nullish(),
   "firstDay": zod.iso.date(),
   "lastDay": zod.iso.date(),

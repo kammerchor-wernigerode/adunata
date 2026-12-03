@@ -223,7 +223,10 @@ fn cancellation_mail(
     let mut args = FluentArgs::new();
     args.set("firstName", member.first_name.clone());
     args.set("title", gathering.title.clone());
-    args.set("location", gathering.location.clone());
+    args.set(
+        "location",
+        localization::joined_places(language, &gathering.places),
+    );
     args.set(
         "span",
         localizer.date_span(language, gathering.first_day, gathering.last_day),
@@ -265,7 +268,7 @@ fn text_head(gathering: &Gathering, heading: &str, language: &str) -> String {
     let localizer = localization::localizer();
     format!(
         "{}\n{heading}\n{}\n\n",
-        localizer.place(language, &gathering.location, gathering.first_day),
+        localizer.place(language, &gathering.places, gathering.first_day),
         localizer.full_date(language, gathering.first_day, gathering.last_day)
     )
 }
@@ -273,7 +276,7 @@ fn text_head(gathering: &Gathering, heading: &str, language: &str) -> String {
 /// The head of the HTML part of a mail about a gathering: place in italics, heading, day strip and full date.
 fn html_head(gathering: &Gathering, heading: &str, language: &str, strip: Strip) -> String {
     let localizer = localization::localizer();
-    let place = localizer.place(language, &gathering.location, gathering.first_day);
+    let place = localizer.place(language, &gathering.places, gathering.first_day);
     let full_date = localizer.full_date(language, gathering.first_day, gathering.last_day);
     format!(
         "<p class=\"muted\" style=\"margin: 0 0 4px; color: {}; font-family: Georgia, serif; font-style: italic;\">{}</p>{}{}{}",
@@ -865,7 +868,7 @@ pub mod testing {
     /// Stores a gathering whose days lie the given number of days from today and returns the id.
     pub async fn gathering(pool: &PgPool, title: &str, first: i32, last: i32) -> i64 {
         sqlx::query_scalar(
-            "INSERT INTO gatherings (title, location, first_day, last_day) VALUES ($1, 'Kloster Drübeck', $2, $3) RETURNING id",
+            "INSERT INTO gatherings (title, places, first_day, last_day) VALUES ($1, ARRAY['Kloster Drübeck'], $2, $3) RETURNING id",
         )
         .bind(title)
         .bind(crate::api::testing::day(first))
@@ -1043,7 +1046,7 @@ mod tests {
         let gathering = Gathering {
             id: 3,
             title: "Probenwochenende".to_owned(),
-            location: "Kloster Drübeck".to_owned(),
+            places: vec!["Kloster Drübeck".to_owned()],
             description: Some("Wir proben das Programm\nfür April.".to_owned()),
             first_day: time::macros::date!(2027 - 03 - 12),
             last_day: time::macros::date!(2027 - 03 - 14),
@@ -1173,6 +1176,36 @@ mod tests {
     }
 
     #[test]
+    fn two_places_in_the_head() {
+        let (member, mut gathering) = sample();
+        gathering.places = vec!["Köln".to_owned(), "Düsseldorf".to_owned()];
+        let mail = invitation(&member, &gathering, MailKind::Invitation);
+        assert!(
+            mail.text.starts_with("Köln und Düsseldorf, März 2027\n"),
+            "{}",
+            mail.text
+        );
+        assert!(
+            mail.html
+                .contains("font-style: italic;\">Köln und Düsseldorf, März 2027</p>"),
+            "{}",
+            mail.html
+        );
+        let cancellation = cancellation_mail(&member, &gathering, 11, CALENDAR);
+        let sentence = "Probenwochenende in Köln und Düsseldorf, 12.–14. März 2027, findet nicht statt. Du musst nichts weiter tun.";
+        assert!(
+            cancellation.text.contains(sentence),
+            "{}",
+            cancellation.text
+        );
+        assert!(
+            cancellation.html.contains(sentence),
+            "{}",
+            cancellation.html
+        );
+    }
+
+    #[test]
     fn without_a_description() {
         let (member, mut gathering) = sample();
         gathering.description = None;
@@ -1187,7 +1220,7 @@ mod tests {
     fn entered_values_in_the_head() {
         let (member, mut gathering) = sample();
         gathering.title = "<b>Probe</b>".to_owned();
-        gathering.location = "<i>Saal</i>".to_owned();
+        gathering.places = vec!["<i>Saal</i>".to_owned()];
         for mail in [
             invitation(&member, &gathering, MailKind::Invitation),
             invitation(&member, &gathering, MailKind::Reminder),

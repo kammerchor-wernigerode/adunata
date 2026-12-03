@@ -26,4 +26,7 @@ export const ErrorCode = {
   beforeArrival: 'beforeArrival',
   deadlinePassed: 'deadlinePassed',
   deadlineInPast: 'deadlineInPast',
+  comma: 'comma',
+  duplicate: 'duplicate',
+  tooMany: 'tooMany',
 } as const;

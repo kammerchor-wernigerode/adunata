@@ -133,7 +133,7 @@ async function alertColourLeaks(page: Page): Promise<string[]> {
 async function createAndInvite(page: Page, title: string, firstDay: number, lastDay: number): Promise<void> {
   await page.goto('/gatherings/new')
   await page.getByLabel('Title').fill(title)
-  await page.getByLabel('Location').fill('Drübeck Abbey')
+  await page.getByRole('textbox', { name: 'Places' }).fill('Drübeck Abbey')
   await pickDay(page, 'First day', isoDay(firstDay))
   await pickDay(page, 'Last day', isoDay(lastDay))
   await page.getByRole('button', { name: 'Save', exact: true }).click()
@@ -194,7 +194,7 @@ test('organizer invites and a member answers through the personal link', async (
 
   await page.getByRole('link', { name: 'Create gathering' }).click()
   await page.getByLabel('Title').fill('Rehearsal weekend')
-  await page.getByLabel('Location').fill('Drübeck Abbey')
+  await page.getByRole('textbox', { name: 'Places' }).fill('Drübeck Abbey')
   await pickDay(page, 'First day', isoDay(30))
   await pickDay(page, 'Last day', isoDay(32))
   await page.getByRole('button', { name: 'Save', exact: true }).click()

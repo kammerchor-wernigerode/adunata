@@ -167,7 +167,7 @@ A failed delivery is logged with the outbox entry and the kind of failure, as [l
 
 A mail loses its recipient, subject, both bodies and its calendar file in the statement that marks it as sent or as failed for good, see [ADR 0013](../decisions/0013-mail-loses-its-content-once-its-delivery-ends.md). Personal links therefore stay in the database only while their mail waits. The outbox stores the bare address and references the member and, for an invitation mail, the invitation. Delivery adds the member's name to the address.
 
-Every value that organizers or members entered, such as titles, locations and names, passes through the function `escape_html` of the module `mail` before it goes into an HTML part.
+Every value that organizers or members entered, such as titles, places and names, passes through the function `escape_html` of the module `mail` before it goes into an HTML part.
 
 When a mail enters the outbox, the module `mail` puts its HTML part into one frame with the language of the recipient, so every mail shares one layout and both color schemes.
 

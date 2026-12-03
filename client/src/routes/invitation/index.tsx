@@ -9,6 +9,7 @@ import { PageTitle } from '@/components/PageTitle'
 import { Section } from '@/components/Section'
 import { ResponseForm, type SaveResult } from '@/components/ResponseForm'
 import { formatDay } from '@/l10n/dates'
+import { joinPlaces } from '@/l10n/places'
 import { useLocale, useTranslate } from '@/l10n/translate'
 import { dataOf } from '@/lib/dataOf'
 import { Attendees } from './-components/Attendees'
@@ -141,7 +142,7 @@ function ResponsePage() {
     <>
       <Section>
         <p className="font-heading font-medium text-muted-foreground italic">
-          {gathering.location}, {formatDay(firstDay, locale, { month: 'long', year: 'numeric' })}
+          {joinPlaces(gathering.places, locale)}, {formatDay(firstDay, locale, { month: 'long', year: 'numeric' })}
         </p>
         <PageTitle
           title={gathering.title}

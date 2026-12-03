@@ -274,7 +274,8 @@ pub enum LinkState {
 #[serde(rename_all = "camelCase")]
 pub struct InvitedGathering {
     pub title: String,
-    pub location: String,
+    /// The places in the order the organizer entered them.
+    pub places: Vec<String>,
     pub description: Option<String>,
     #[serde(with = "iso_date")]
     #[schema(value_type = String, format = Date)]
@@ -832,7 +833,7 @@ async fn invitation_page(State(state): State<AppState>, link: PersonalLink) -> R
         state: link_state,
         gathering: InvitedGathering {
             title: gathering.title,
-            location: gathering.location,
+            places: gathering.places,
             description: gathering.description,
             first_day: gathering.first_day,
             last_day: gathering.last_day,
@@ -2008,7 +2009,7 @@ mod integration {
             .fetch_one(&pool)
             .await
             .unwrap();
-        let shorter = json!({ "title": "Probenwochenende", "location": "Kloster Drübeck", "firstDay": api::testing::day(11).to_string(), "lastDay": api::testing::day(12).to_string() });
+        let shorter = json!({ "title": "Probenwochenende", "places": ["Kloster Drübeck"], "firstDay": api::testing::day(11).to_string(), "lastDay": api::testing::day(12).to_string() });
         let (status, _) = send(
             api::testing::state(pool.clone()),
             &cookie,
@@ -2347,7 +2348,7 @@ mod integration {
             .unwrap()
             .to_owned();
         let (cookie, id) = organizer_and_gathering(&pool).await;
-        let change = json!({ "title": "Probenwochenende", "location": "Kloster Drübeck", "firstDay": api::testing::day(10).to_string(), "lastDay": api::testing::day(13).to_string() });
+        let change = json!({ "title": "Probenwochenende", "places": ["Kloster Drübeck"], "firstDay": api::testing::day(10).to_string(), "lastDay": api::testing::day(13).to_string() });
         for _ in 0..2 {
             let (status, _) = send(
                 api::testing::state(pool.clone()),
