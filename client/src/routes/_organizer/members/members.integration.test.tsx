@@ -49,6 +49,10 @@ function countStatus(): HTMLElement {
   return screen.getAllByRole('status')[0]!
 }
 
+function visibleCount(): HTMLElement {
+  return screen.getByRole('main').querySelector<HTMLElement>('p[tabindex="-1"]')!
+}
+
 function copyStatus(): HTMLElement {
   return screen.getAllByRole('status')[1]!
 }
@@ -76,7 +80,45 @@ describe('member list', () => {
     expect(await violations(container)).toEqual([])
     await userEvent.type(screen.getByLabelText('Search by name or mail address'), 'SCHU')
     expect(names()).toEqual(['Clara Schumann'])
+    await waitFor(() => expect(countStatus().textContent).toBe('1 to 1 of 1 member'))
+  })
+
+  it('shows the count after each key press', async () => {
+    signedIn()
+    renderApp('/members')
+    await screen.findByRole('link', { name: 'Ada Lovelace' })
+    const search = screen.getByLabelText('Search by name or mail address')
+    await userEvent.type(search, 'L')
+    expect(visibleCount().textContent).toBe('1 to 3 of 3 members')
+    await userEvent.type(search, 'o')
+    expect(visibleCount().textContent).toBe('1 to 1 of 1 member')
+    await userEvent.type(search, 'v')
+    expect(visibleCount().textContent).toBe('1 to 1 of 1 member')
+  })
+
+  it('announces the count of a search once typing pauses', async () => {
+    signedIn()
+    renderApp('/members')
+    await screen.findByRole('link', { name: 'Ada Lovelace' })
+    vi.useFakeTimers()
+    const search = screen.getByLabelText('Search by name or mail address')
+    for (const key of ['L', 'Lo', 'Lov']) {
+      fireEvent.change(search, { target: { value: key } })
+      await act(() => vi.advanceTimersByTimeAsync(300))
+      expect(countStatus().textContent).toBe('1 to 3 of 3 members')
+    }
+    await act(() => vi.advanceTimersByTimeAsync(199))
+    expect(countStatus().textContent).toBe('1 to 3 of 3 members')
+    await act(() => vi.advanceTimersByTimeAsync(1))
     expect(countStatus().textContent).toBe('1 to 1 of 1 member')
+  })
+
+  it('announces a filter change at once', async () => {
+    signedIn()
+    renderApp('/members')
+    await screen.findByRole('link', { name: 'Ada Lovelace' })
+    await userEvent.click(screen.getByRole('radio', { name: 'Active' }))
+    expect(countStatus().textContent).toBe('1 to 2 of 2 active members')
   })
 
   it('offers to add a member in the page header before the search field', async () => {
@@ -108,7 +150,7 @@ describe('member list', () => {
     await user.click(copyButton('Ada Lovelace'))
     expect(await navigator.clipboard.readText()).toBe('ada@example.org')
     const button = copyButton('Ada Lovelace')
-    expect(button.getAttribute('aria-label')).toBe('Mail address copied')
+    expect(button.getAttribute('aria-label')).toBe('Mail address of Ada Lovelace copied')
     expect(button.querySelector('.lucide-check')).not.toBeNull()
     expect(copyStatus().textContent).toBe('Mail address copied')
     expect(countStatus().textContent).toBe('1 to 3 of 3 members')
@@ -124,9 +166,9 @@ describe('member list', () => {
     const button = copyButton('Ada Lovelace')
     fireEvent.click(button)
     await act(() => vi.advanceTimersByTimeAsync(0))
-    expect(button.getAttribute('aria-label')).toBe('Mail address copied')
+    expect(button.getAttribute('aria-label')).toBe('Mail address of Ada Lovelace copied')
     await act(() => vi.advanceTimersByTimeAsync(1999))
-    expect(button.getAttribute('aria-label')).toBe('Mail address copied')
+    expect(button.getAttribute('aria-label')).toBe('Mail address of Ada Lovelace copied')
     await act(() => vi.advanceTimersByTimeAsync(1))
     expect(button.getAttribute('aria-label')).toBe('Copy mail address of Ada Lovelace')
     expect(button.querySelector('.lucide-copy')).not.toBeNull()
@@ -452,7 +494,7 @@ describe('rows and pages of the member list', () => {
     await userEvent.click(within(paging).getByRole('button', { name: 'Next' }))
     expect(names()[0]).toBe('Member M026')
     expect(countStatus().textContent).toBe('26 to 50 of 97 members')
-    expect(document.activeElement).toBe(countStatus())
+    expect(document.activeElement).toBe(visibleCount())
     expect(scroll).toHaveBeenCalledWith(0, 0)
     expect(deutsch('members-range', { first: 26, last: 50, total: 97, filter: 'all' })).toBe('26 bis 50 von 97 Mitgliedern')
     expect(await violations(container)).toEqual([])
@@ -469,7 +511,7 @@ describe('rows and pages of the member list', () => {
     expect(within(paging).getByRole<HTMLButtonElement>('button', { name: 'Next' }).disabled).toBe(true)
     within(paging).getByRole('button', { name: 'Previous' }).focus()
     await userEvent.keyboard('{Enter}')
-    expect(document.activeElement).toBe(countStatus())
+    expect(document.activeElement).toBe(visibleCount())
     expect(countStatus().textContent).toBe('51 to 75 of 97 members')
   })
 
@@ -505,7 +547,7 @@ describe('rows and pages of the member list', () => {
     await userEvent.click(screen.getByRole('button', { name: 'Reset search and filters' }))
     expect(screen.getByLabelText<HTMLInputElement>('Search by name or mail address').value).toBe('')
     expect(screen.getByRole('radio', { name: 'All' }).getAttribute('aria-checked')).toBe('true')
-    expect(countStatus().textContent).toBe('1 to 25 of 97 members')
+    await waitFor(() => expect(countStatus().textContent).toBe('1 to 25 of 97 members'))
     expect(deutsch('members-empty-search', { term: 'xyz' })).toBe('Kein Mitglied passt auf die Suche „xyz“.')
     expect(deutsch('members-empty-filter')).toBe('Kein Mitglied passt auf den Filter.')
   })

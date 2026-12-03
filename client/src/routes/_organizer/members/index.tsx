@@ -1,6 +1,6 @@
 import { createFileRoute, Link, useRouterState } from '@tanstack/react-router'
 import { Check, Copy } from 'lucide-react'
-import { useRef, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { getListMembersQueryOptions, useListMembers } from '@/api/generated/api'
 import type { Member } from '@/api/generated/model'
 import { LoadFailed } from '@/components/LoadFailed'
@@ -25,6 +25,7 @@ export const Route = createFileRoute('/_organizer/members/')({
 type Filter = 'all' | 'active' | 'inactive'
 
 const pageSize = 25
+const searchPause = 500
 
 function matches(member: Member, search: string, filter: Filter): boolean {
   const needle = search.trim().toLocaleLowerCase()
@@ -57,6 +58,24 @@ function MemberListPage() {
   const pages = Math.max(1, Math.ceil(found.length / pageSize))
   const first = (page - 1) * pageSize
   const shown = found.slice(first, first + pageSize)
+  const range =
+    found.length > 0
+      ? translate('members-range', { first: first + 1, last: first + shown.length, total: found.length, filter })
+      : ''
+  const [announced, setAnnounced] = useState(range)
+  const announcedSearch = useRef(search)
+
+  useEffect(() => {
+    if (search === announcedSearch.current) {
+      setAnnounced(range)
+      return undefined
+    }
+    const timer = setTimeout(() => {
+      announcedSearch.current = search
+      setAnnounced(range)
+    }, searchPause)
+    return () => clearTimeout(timer)
+  }, [range, search])
 
   function changeSearch(value: string) {
     setSearch(value)
@@ -110,10 +129,11 @@ function MemberListPage() {
           </Alert>
         )}
         <div className="flex flex-wrap items-baseline gap-x-4 gap-y-1 text-sm">
-          <p ref={count} role="status" tabIndex={-1} className="text-muted-foreground">
-            {found.length > 0
-              ? translate('members-range', { first: first + 1, last: first + shown.length, total: found.length, filter })
-              : ''}
+          <p ref={count} tabIndex={-1} className="text-muted-foreground">
+            {range}
+          </p>
+          <p role="status" className="sr-only">
+            {announced}
           </p>
           <p role="status">
             {copiedKey !== undefined ? translate('members-mail-copied') : copyFailed ? translate('members-copy-failed') : ''}
@@ -153,7 +173,7 @@ function MemberListPage() {
                   className="row-span-2 text-muted-foreground"
                   aria-label={
                     copiedKey === member.id
-                      ? translate('members-mail-copied')
+                      ? translate('members-mail-copied-of', { name: `${member.firstName} ${member.lastName}` })
                       : translate('members-copy-mail', { name: `${member.firstName} ${member.lastName}` })
                   }
                   onClick={() => copy(member.id, member.mail)}
