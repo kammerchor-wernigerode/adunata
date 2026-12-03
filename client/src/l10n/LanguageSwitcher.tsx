@@ -9,13 +9,13 @@ export function LanguageSwitcher() {
   const translate = useTranslate()
   const { locale, setLocale } = useLocale()
   return (
-    <div className="flex shrink-0 items-center gap-2">
+    <div className="flex flex-wrap items-center gap-2">
       <Label htmlFor={id}>{translate('language-label')}</Label>
       <NativeSelect
         id={id}
         value={locale}
         onChange={(event) => isLocale(event.target.value) && setLocale(event.target.value)}
-        className="rounded-lg bg-background text-foreground"
+        className="shrink-0 rounded-lg bg-background text-foreground"
       >
         {supportedLocales.map((language) => (
           <NativeSelectOption key={language} value={language} lang={language}>

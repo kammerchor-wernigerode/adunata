@@ -48,5 +48,11 @@ for (const { locale, label, name } of [
       return element.clientWidth - parseFloat(style.paddingLeft) - parseFloat(style.paddingRight) - text
     })
     expect(room, `room left for ${name} in the select`).toBeGreaterThanOrEqual(0)
+    const overhang = await select.evaluate((element) => {
+      const content = element.closest('header > div')!
+      const edge = content.getBoundingClientRect().right - parseFloat(getComputedStyle(content).paddingRight)
+      return element.getBoundingClientRect().right - edge
+    })
+    expect(overhang, `${name} select past the content edge of the header`).toBeLessThanOrEqual(0)
   })
 }
