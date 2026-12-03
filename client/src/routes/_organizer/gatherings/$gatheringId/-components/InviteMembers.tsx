@@ -48,7 +48,7 @@ export function InviteMembers({
       </Button>
       <Collapsible className="w-full">
         <CollapsibleTrigger asChild>
-          <Button variant="link" className="px-0">
+          <Button variant="link" className="h-auto min-h-11 px-0 text-left whitespace-normal">
             {translate('invitations-choose')}
           </Button>
         </CollapsibleTrigger>

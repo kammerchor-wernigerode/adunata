@@ -458,6 +458,7 @@ paging-next = Next
 paging-page = Page { $page } of { $pages }
 members-copy-mail = Copy mail address of { $name }
 members-mail-copied = Mail address copied
+members-mail-copied-of = Mail address of { $name } copied
 members-copy-failed = Could not copy the mail address. Select and copy it by hand.
 
 member-first-name = First name

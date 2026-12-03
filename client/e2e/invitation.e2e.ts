@@ -300,5 +300,28 @@ test('organizer invites and a member answers through the personal link', async (
     for (const gap of gaps) expect(gap, `gap between labels at ${width} px`).toBeGreaterThan(0)
   }
   await page.setViewportSize({ width: 1280, height: 720 })
+
+  const overview = page.url()
+  await page.goto('/members/new')
+  await page.getByLabel('First name').fill('Grace')
+  await page.getByLabel('Last name').fill('Hopper')
+  await page.getByLabel('Mail address').fill('grace@example.org')
+  await page.getByRole('button', { name: 'Save', exact: true }).click()
+  await expect(page.getByRole('heading', { level: 1, name: 'Members' })).toBeVisible()
+  await page.evaluate(() => localStorage.setItem('adunata.locale', 'de'))
+  await page.goto(overview)
+  const choose = page.getByRole('button', { name: 'Mitglieder zum Einladen auswählen' })
+  const download = page.getByRole('link', { name: 'CSV herunterladen' })
+  await expect(choose).toBeVisible()
+  await expect(download).toBeVisible()
+  await page.setViewportSize({ width: 390, height: 844 })
+  await page.evaluate(() => {
+    document.documentElement.style.fontSize = '200%'
+  })
+  await page.evaluate(() => document.fonts.ready)
+  expect(await pageFits(), 'overview in German with an uninvited member at 390 px with 200 %').toBe(true)
+  for (const control of [choose, download]) {
+    expect((await control.boundingBox())!.height, 'height of an overview control').toBeGreaterThanOrEqual(44)
+  }
   expect(policyViolations).toEqual([])
 })
