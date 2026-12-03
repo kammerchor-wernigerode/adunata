@@ -121,6 +121,18 @@ describe('member list', () => {
     expect(countStatus().textContent).toBe('1 to 2 of 2 active members')
   })
 
+  it('announces a filter change at once while a search waits for its pause', async () => {
+    signedIn()
+    renderApp('/members')
+    await screen.findByRole('link', { name: 'Ada Lovelace' })
+    vi.useFakeTimers()
+    fireEvent.change(screen.getByLabelText('Search by name or mail address'), { target: { value: 'L' } })
+    await act(() => vi.advanceTimersByTimeAsync(100))
+    fireEvent.click(screen.getByRole('radio', { name: 'Active' }))
+    await act(() => vi.advanceTimersByTimeAsync(0))
+    expect(countStatus().textContent).toBe('1 to 2 of 2 active members')
+  })
+
   it('offers to add a member in the page header before the search field', async () => {
     signedIn()
     renderApp('/members')

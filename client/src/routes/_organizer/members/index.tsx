@@ -63,17 +63,16 @@ function MemberListPage() {
       ? translate('members-range', { first: first + 1, last: first + shown.length, total: found.length, filter })
       : ''
   const [announced, setAnnounced] = useState(range)
-  const announcedSearch = useRef(search)
+  const previousSearch = useRef(search)
 
   useEffect(() => {
-    if (search === announcedSearch.current) {
+    const searchChanged = search !== previousSearch.current
+    previousSearch.current = search
+    if (!searchChanged) {
       setAnnounced(range)
       return undefined
     }
-    const timer = setTimeout(() => {
-      announcedSearch.current = search
-      setAnnounced(range)
-    }, searchPause)
+    const timer = setTimeout(() => setAnnounced(range), searchPause)
     return () => clearTimeout(timer)
   }, [range, search])
 
