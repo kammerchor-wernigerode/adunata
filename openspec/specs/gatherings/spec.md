@@ -56,11 +56,14 @@ An organizer SHALL be able to change every field of a gathering that has not end
 - **THEN** Adunata keeps existing responses and marks each response whose period lies partly or wholly outside the new span
 
 ### Requirement: Cancel gatherings
-An organizer SHALL be able to cancel a gathering that has not ended. A cancelled gathering SHALL stay visible to organizers as cancelled. Adunata SHALL inform every invited member by mail. The subject of that mail SHALL name the title and the span of the gathering, separated by a comma, with the same prefix as the browser tab of a cancelled response page. The HTML part of the mail SHALL show the head of a mail about a gathering with the heading "Abgesagt: " and the title, a day strip with a dashed edge whose every weekday and every number is struck through on its own, then the greeting, the sentence that the gathering does not take place followed by "Du musst nichts weiter tun." and the sentence about the calendar file. The mail SHALL have no button. Its plain text part SHALL carry the same content. Its invitation links SHALL show that it is cancelled and accept no responses.
+An organizer SHALL be able to cancel a gathering that has not ended. A cancelled gathering SHALL stay visible to organizers as cancelled. Adunata SHALL inform every invited member by mail. The subject of that mail SHALL name the title and the span of the gathering, separated by a comma, with the same prefix as the browser tab of a cancelled response page.
 
 #### Scenario: Cancellation mail
 - **WHEN** an organizer cancels a gathering
 - **THEN** Adunata sends every invited member a mail in the member's language that names the cancelled gathering, and its subject reads `<prefix>: <title>, <span>` with the span in the member's language, for example `Abgesagt: Probenwochenende, 12.–14. März 2027` in German or `Cancelled: Probenwochenende, March 12–14, 2027` in English
+
+### Requirement: Cancellation mail content
+The HTML part of the mail SHALL show the head of a mail about a gathering with the heading "Abgesagt: " and the title, a day strip with a dashed edge whose every weekday and every number is struck through on its own, then the greeting, the sentence that the gathering does not take place followed by "Du musst nichts weiter tun." and the sentence about the calendar file. The mail SHALL have no button. Its plain text part SHALL carry the same content.
 
 #### Scenario: Content of the cancellation mail
 - **WHEN** an organizer cancels the gathering "Probenwochenende" at Kloster Drübeck from 12 to 14 March 2027 and a member's language is German
@@ -69,6 +72,9 @@ An organizer SHALL be able to cancel a gathering that has not ended. A cancelled
 #### Scenario: No button in the cancellation
 - **WHEN** Adunata queues a cancellation mail
 - **THEN** the HTML part holds no link to an invitation and no button
+
+### Requirement: Cancelled invitation links
+The invitation links of a cancelled gathering SHALL show that it is cancelled and accept no responses.
 
 #### Scenario: Cancelled gathering takes no invitations
 - **WHEN** an organizer tries to invite members to a cancelled gathering
@@ -79,7 +85,7 @@ An organizer SHALL be able to cancel a gathering that has not ended. A cancelled
 - **THEN** Adunata shows that the gathering is cancelled and offers no form
 
 ### Requirement: Gathering list
-Adunata SHALL show organizers upcoming gatherings first, ordered by first day, and past gatherings separately. Adunata SHALL group past gatherings by the year of their first day, latest year first and latest gathering first within a year. Each year SHALL show its number of gatherings and SHALL open and close on its own. The client SHALL remember on the device which years the organizer opened or closed. A year without a remembered choice SHALL start open only if it is the latest year. Each row SHALL show a date block, the title as a link, the location and the state of the responses: for a gathering with invitations that is not cancelled, a tally bar and the counts accepted, tentative, declined and pending as text, and for an upcoming one the note about the deadline. A cancelled gathering SHALL show the label "Abgesagt" and one sentence with the number of members invited, never a tally bar.
+Adunata SHALL show organizers upcoming gatherings first, ordered by first day, and past gatherings separately. Adunata SHALL group past gatherings by the year of their first day, latest year first and latest gathering first within a year. Each year SHALL show its number of gatherings and SHALL open and close on its own. The client SHALL remember on the device which years the organizer opened or closed. A year without a remembered choice SHALL start open only if it is the latest year.
 
 #### Scenario: Gathering has ended
 - **WHEN** the last day of a gathering has passed
@@ -117,6 +123,17 @@ Adunata SHALL show organizers upcoming gatherings first, ordered by first day, a
 - **WHEN** a year holds one past gathering and another year holds two
 - **THEN** Adunata shows "1 gathering" and "2 gatherings" in English and "1 Treffen" and "2 Treffen" in German
 
+#### Scenario: Failure while loading
+- **WHEN** the request for the gathering list fails
+- **THEN** the page shows an alert of the kind error in place of the sections
+
+#### Scenario: No past gatherings
+- **WHEN** an organizer opens the gathering list without past gatherings
+- **THEN** Adunata shows no year below "Past" and shows the message it shows for an empty section
+
+### Requirement: Rows of the gathering list
+Each row SHALL show a date block, the title as a link, the location and the state of the responses: for a gathering with invitations that is not cancelled, a tally bar and the counts accepted, tentative, declined and pending as text, and for an upcoming one the note about the deadline. A cancelled gathering SHALL show the label "Abgesagt" and one sentence with the number of members invited, never a tally bar.
+
 #### Scenario: Cancelled gathering in a year
 - **WHEN** an open year holds a cancelled past gathering to which 3 members were invited
 - **THEN** its row shows the label "Abgesagt" with a dashed edge, no tally bar and "3 Eingeladene haben eine Absage bekommen."
@@ -140,14 +157,6 @@ Adunata SHALL show organizers upcoming gatherings first, ordered by first day, a
 #### Scenario: Cancelled with one or no invitee
 - **WHEN** a cancelled gathering had one invitation, or none
 - **THEN** its row reads "Eine eingeladene Person hat eine Absage bekommen." or "Niemand war eingeladen."
-
-#### Scenario: Failure while loading
-- **WHEN** the request for the gathering list fails
-- **THEN** the page shows an alert of the kind error in place of the sections
-
-#### Scenario: No past gatherings
-- **WHEN** an organizer opens the gathering list without past gatherings
-- **THEN** Adunata shows no year below "Past" and shows the message it shows for an empty section
 
 ### Requirement: Page actions of gatherings
 The gathering list SHALL offer "Create gathering" and the page of a gathering SHALL offer "Edit gathering" as the page action in the page header. The page action SHALL sit at the top right on the line of the main heading, outside the heading. When heading and action do not fit on one line, the action SHALL wrap below the heading. The page of a gathering that is cancelled or has ended SHALL offer no page action.

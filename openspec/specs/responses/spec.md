@@ -598,11 +598,18 @@ Adunata SHALL show the stored values when the member opens the link again.
 - **THEN** Adunata shows the stored values
 
 ### Requirement: Totals of the overview
-The overview SHALL open with a summary: the heading "N von M haben geantwortet", a tally bar of accepted, tentative and declined, the count per status, one sentence about beds and one about cars. The sentence about beds SHALL name people and beds, such as "3 Personen brauchen 4 Betten, eine Person bietet 3." The number of people who need beds SHALL count the rows that state a need for beds, the same rows the filter "Braucht Betten" shows. While fewer beds are offered than needed, the sentence SHALL end with a button such as "Ein Bett fehlt." that looks like a link and sets the filter "Braucht Betten". A response without a statement about a car SHALL add to neither total of cars and free seats.
+The overview SHALL open with a summary: the heading "N von M haben geantwortet", a tally bar of accepted, tentative and declined, the count per status, one sentence about beds and one about cars. A response without a statement about a car SHALL add to neither total of cars and free seats.
 
 #### Scenario: Counts and totals
 - **WHEN** an organizer opens the overview of a gathering with 5 accepted, 2 tentative, 2 declined and 5 pending invitations
 - **THEN** the summary reads "9 von 14 haben geantwortet" and "5 Zusagen", "2 Vorläufig", "2 Absagen" and "5 Offen"
+
+#### Scenario: Response without a statement about a car
+- **WHEN** a response has no statement about a car
+- **THEN** it adds to neither total
+
+### Requirement: Beds in the overview
+The sentence about beds SHALL name people and beds, such as "3 Personen brauchen 4 Betten, eine Person bietet 3." The number of people who need beds SHALL count the rows that state a need for beds, the same rows the filter "Braucht Betten" shows. While fewer beds are offered than needed, the sentence SHALL end with a button such as "Ein Bett fehlt." that looks like a link and sets the filter "Braucht Betten".
 
 #### Scenario: Same numbers for beds
 - **WHEN** three members need 1, 1 and 2 beds and one member offers 3
@@ -611,10 +618,6 @@ The overview SHALL open with a summary: the heading "N von M haben geantwortet",
 #### Scenario: Missing bed sets the filter
 - **WHEN** an organizer activates "Ein Bett fehlt."
 - **THEN** the filter "Braucht Betten" is on, shown and focused, and the list shows only the three members who need beds
-
-#### Scenario: Response without a statement about a car
-- **WHEN** a response has no statement about a car
-- **THEN** it adds to neither total
 
 ### Requirement: Failed invitation mail in the overview
 The overview SHALL show an invitation whose mail failed for good and offer to resend it. The summary SHALL name the number of failed mails, such as "1 Mail gescheitert", with the sign of a warning.

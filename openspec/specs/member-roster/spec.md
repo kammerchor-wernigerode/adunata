@@ -31,15 +31,14 @@ An organizer SHALL be able to deactivate a member and to activate the member aga
 - **THEN** the member stays in the list as inactive and is not invited to new gatherings
 
 ### Requirement: Delete members
-An organizer SHALL be able to delete a member. Adunata SHALL then delete the member together with all of the member's invitations, responses, sessions, sign-in links and mail in the outbox. The form of the member SHALL send the deletion only after ten seconds in which the organizer can withdraw it. During those seconds the button "Mitglied löschen" SHALL read "Löschen widerrufen" with a number of seconds left that is hidden from screen readers and a bar in the primary colour that runs down. Below the button a warning alert with `role="status"` SHALL say that the member will be deleted shortly, that pressing the button again withdraws it and that the member list loads afterwards. It SHALL name no number of seconds and SHALL not be announced every second. In forced colours the bar SHALL disappear. While the operating system asks for reduced motion, the bar SHALL not move and the number SHALL still count.
+An organizer SHALL be able to delete a member. Adunata SHALL then delete the member together with all of the member's invitations, responses, sessions, sign-in links and mail in the outbox.
 
 #### Scenario: Delete a member
 - **WHEN** an organizer deletes a member
 - **THEN** the member, the member's invitations, responses, sessions and queued mail are gone and the member's invitation links no longer work
 
-#### Scenario: Period to withdraw
-- **WHEN** an organizer presses "Mitglied löschen" on the form of Anna Bergmann
-- **THEN** no request to delete goes out, the button has the accessible name "Löschen widerrufen" and a warning alert says "Anna Bergmann wird gleich gelöscht. Drücke den Knopf noch einmal, um das zu widerrufen. Danach geht es zur Mitgliederliste."
+### Requirement: Withdraw period of a deletion
+The form of the member SHALL send the deletion only after ten seconds in which the organizer can withdraw it. During those seconds the button "Mitglied löschen" SHALL read "Löschen widerrufen" with a number of seconds left that is hidden from screen readers and a bar in the primary colour that runs down.
 
 #### Scenario: Withdraw
 - **WHEN** the organizer presses "Löschen widerrufen" within the ten seconds
@@ -57,12 +56,38 @@ An organizer SHALL be able to delete a member. Adunata SHALL then delete the mem
 - **WHEN** the server refuses the deletion after the ten seconds
 - **THEN** the button reads "Mitglied löschen" again and the form shows an error alert with the reason
 
+### Requirement: Notice during the withdraw period
+Below the button a warning alert with `role="status"` SHALL say that the member will be deleted shortly, that pressing the button again withdraws it and that the member list loads afterwards. It SHALL name no number of seconds and SHALL not be announced every second. In forced colours the bar SHALL disappear. While the operating system asks for reduced motion, the bar SHALL not move and the number SHALL still count.
+
+#### Scenario: Period to withdraw
+- **WHEN** an organizer presses "Mitglied löschen" on the form of Anna Bergmann
+- **THEN** no request to delete goes out, the button has the accessible name "Löschen widerrufen" and a warning alert says "Anna Bergmann wird gleich gelöscht. Drücke den Knopf noch einmal, um das zu widerrufen. Danach geht es zur Mitgliederliste."
+
 ### Requirement: Member list
-Adunata SHALL show organizers the members sorted by last name, with a filter for active and inactive members and a search by name or mail address. Each row SHALL offer a button that copies only the member's mail address to the clipboard, without name and without angle brackets. The page SHALL announce the result of a copy in a status region of its own, separate from the member count. Each row SHALL show on its first line the name as a link with the labels "Inaktiv" and "Organisator" where they apply, then the mail address and the copy button. The search SHALL be the shared search field.
+Adunata SHALL show organizers the members sorted by last name, with a filter for active and inactive members and a search by name or mail address. Each row SHALL show on its first line the name as a link with the labels "Inaktiv" and "Organisator" where they apply, then the mail address and the copy button. The search SHALL be the shared search field.
 
 #### Scenario: Search
 - **WHEN** an organizer searches for part of a last name
 - **THEN** the list shows only members whose name or mail address contains that text, ignoring case
+
+#### Scenario: Row of an inactive organizer
+- **WHEN** the list shows an inactive member who is an organizer
+- **THEN** the first line of the row shows the name, "Inaktiv" with a dashed edge and "Organisator", with a gap between name and label at 390 px
+
+#### Scenario: Count with a filter
+- **WHEN** the filter "Aktive" is on and 40 members are active
+- **THEN** the count reads "1 bis 25 von 40 aktiven Mitgliedern"
+
+#### Scenario: Empty after search
+- **WHEN** an organizer searches for "xyz" and no member matches
+- **THEN** the list reads "Kein Mitglied passt auf die Suche „xyz“." and offers "Suche und Filter zurücksetzen", which clears the search, sets the filter to "Alle" and shows page 1
+
+#### Scenario: Failure while loading
+- **WHEN** the request for the member list fails
+- **THEN** the page shows an alert of the kind error in place of the list
+
+### Requirement: Copy mail address of a member
+Each row SHALL offer a button that copies only the member's mail address to the clipboard, without name and without angle brackets. The page SHALL announce the result of a copy in a status region of its own, separate from the member count.
 
 #### Scenario: Copy a mail address
 - **WHEN** an organizer clicks the button "Copy mail address" in the row of Ada Lovelace with the mail address `ada@example.org`
@@ -91,22 +116,6 @@ Adunata SHALL show organizers the members sorted by last name, with a filter for
 #### Scenario: Member count stays
 - **WHEN** an organizer copies a mail address while the list shows three members
 - **THEN** the status region of the member count still reads "1 bis 3 von 3 Mitgliedern"
-
-#### Scenario: Row of an inactive organizer
-- **WHEN** the list shows an inactive member who is an organizer
-- **THEN** the first line of the row shows the name, "Inaktiv" with a dashed edge and "Organisator", with a gap between name and label at 390 px
-
-#### Scenario: Count with a filter
-- **WHEN** the filter "Aktive" is on and 40 members are active
-- **THEN** the count reads "1 bis 25 von 40 aktiven Mitgliedern"
-
-#### Scenario: Empty after search
-- **WHEN** an organizer searches for "xyz" and no member matches
-- **THEN** the list reads "Kein Mitglied passt auf die Suche „xyz“." and offers "Suche und Filter zurücksetzen", which clears the search, sets the filter to "Alle" and shows page 1
-
-#### Scenario: Failure while loading
-- **WHEN** the request for the member list fails
-- **THEN** the page shows an alert of the kind error in place of the list
 
 ### Requirement: Page action of the member list
 The member list SHALL offer "Add member" as the page action in the page header. The page action SHALL sit at the top right on the line of the main heading, outside the heading. When heading and action do not fit on one line, the action SHALL wrap below the heading. The search field SHALL stay below the header.
