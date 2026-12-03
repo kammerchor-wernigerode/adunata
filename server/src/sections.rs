@@ -14,6 +14,8 @@ use crate::validation::{ErrorCode, FieldError, field_error, invalid, is_unique_v
 
 const MAX_NAME_LENGTH: usize = 100;
 const COLUMNS: &str = "id, name";
+/// How often a write runs again when the name it collided with is gone by the time the conflict is looked up.
+const ATTEMPTS: usize = 3;
 /// Key of the advisory lock that serializes every write to the order of the sections.
 const ORDER_LOCK: i64 = 0x5EC7_1045;
 
@@ -90,10 +92,17 @@ async fn add_section(
     if !errors.is_empty() {
         return invalid(errors);
     }
-    match insert(&state.pool, &section).await {
-        Ok(stored) => (StatusCode::CREATED, Json(stored)).into_response(),
-        Err(error) => rejected(&state.pool, &section.name, &error).await,
+    for _ in 0..ATTEMPTS {
+        match insert(&state.pool, &section).await {
+            Ok(stored) => return (StatusCode::CREATED, Json(stored)).into_response(),
+            Err(error) => {
+                if let Some(response) = rejected(&state.pool, &section.name, &error).await {
+                    return response;
+                }
+            }
+        }
     }
+    StatusCode::INTERNAL_SERVER_ERROR.into_response()
 }
 
 #[utoipa::path(
@@ -118,17 +127,31 @@ async fn change_section(
     if !errors.is_empty() {
         return invalid(errors);
     }
+    for _ in 0..ATTEMPTS {
+        match rename(&state.pool, id, &change).await {
+            Ok(Some(stored)) => return Json(stored).into_response(),
+            Ok(None) => return StatusCode::NOT_FOUND.into_response(),
+            Err(error) => {
+                if let Some(response) = rejected(&state.pool, &change.name, &error).await {
+                    return response;
+                }
+            }
+        }
+    }
+    StatusCode::INTERNAL_SERVER_ERROR.into_response()
+}
+
+async fn rename(
+    pool: &PgPool,
+    id: i64,
+    change: &SectionChange,
+) -> Result<Option<Section>, sqlx::Error> {
     let query = format!("UPDATE sections SET name = $2 WHERE id = $1 RETURNING {COLUMNS}");
-    let updated: Result<Option<Section>, sqlx::Error> = sqlx::query_as(sqlx::AssertSqlSafe(query))
+    sqlx::query_as(sqlx::AssertSqlSafe(query))
         .bind(id)
         .bind(change.name.trim())
-        .fetch_optional(&state.pool)
-        .await;
-    match updated {
-        Ok(Some(stored)) => Json(stored).into_response(),
-        Ok(None) => StatusCode::NOT_FOUND.into_response(),
-        Err(error) => rejected(&state.pool, &change.name, &error).await,
-    }
+        .fetch_optional(pool)
+        .await
 }
 
 #[utoipa::path(
@@ -248,22 +271,24 @@ async fn shift(
     Ok(Some(sections))
 }
 
-/// Turns a failed write into a response. A taken name names the stored name it collides with.
-async fn rejected(pool: &PgPool, name: &str, error: &sqlx::Error) -> Response {
+/// Turns a failed write into a response. A taken name names the stored name it collides with. Answers nothing when that name is gone by now, so the caller can try the write again.
+async fn rejected(pool: &PgPool, name: &str, error: &sqlx::Error) -> Option<Response> {
     if !is_unique_violation(error) {
-        return StatusCode::INTERNAL_SERVER_ERROR.into_response();
+        return Some(StatusCode::INTERNAL_SERVER_ERROR.into_response());
     }
-    let conflict: Option<String> =
+    let conflict: Result<Option<String>, sqlx::Error> =
         sqlx::query_scalar("SELECT name FROM sections WHERE lower(name) = lower($1)")
             .bind(name.trim())
             .fetch_optional(pool)
-            .await
-            .ok()
-            .flatten();
-    invalid(vec![FieldError {
-        conflict,
-        ..field_error("name", ErrorCode::Taken)
-    }])
+            .await;
+    match conflict {
+        Ok(Some(conflict)) => Some(invalid(vec![FieldError {
+            conflict: Some(conflict),
+            ..field_error("name", ErrorCode::Taken)
+        }])),
+        Ok(None) => None,
+        Err(_) => Some(StatusCode::INTERNAL_SERVER_ERROR.into_response()),
+    }
 }
 
 fn validate(section: &SectionChange) -> Vec<FieldError> {
