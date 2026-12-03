@@ -71,6 +71,7 @@ sign-in-mail-ignore = If you did not ask to sign in, ignore this mail.
 
 nav-label = Main navigation
 nav-members = Members
+nav-settings = Settings
 nav-sign-out = Sign out
 account-menu-label = Account of { $name }
 account-own-entry = My member entry
@@ -481,6 +482,23 @@ member-delete-undo = Withdraw deletion
 member-delete-pending = { $name } will be deleted shortly. Press the button again to withdraw it. The member list opens afterwards.
 member-delete-withdrawn = { $name } stays.
 member-cancel = Cancel
+
+sections-title = Sections
+sections-add = Add section
+sections-hint = This order applies wherever Adunata shows sections.
+sections-empty-title = No sections yet
+sections-empty-text = Add a section for each voice or instrument, such as soprano or violin.
+sections-move-up = Move { $name } up
+sections-move-down = Move { $name } down
+sections-moved = { $name } is now in place { $place } of { $total }.
+sections-saved = { $name } was saved.
+sections-deleted = { $name } was deleted.
+section-new-title = Add section
+section-edit-title = Edit { $name }
+section-name = Name
+section-delete = Delete section
+section-delete-pending = { $name } will be deleted shortly. Press the button again to withdraw it. The list of sections opens afterwards. The deletion cannot be withdrawn then.
+error-section-taken = A section named { $conflict } already exists. Choose another name.
 
 error-field-required = Fill in this field.
 error-field-too-long = This is too long.

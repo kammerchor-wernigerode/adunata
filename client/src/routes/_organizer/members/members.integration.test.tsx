@@ -207,7 +207,7 @@ describe('member list', () => {
     )
     expect(within(navigation).getByRole('link', { name: 'Gatherings' }).getAttribute('aria-current')).toBeNull()
     expect(within(navigation).queryAllByRole('button')).toEqual([])
-    expect(within(navigation).getAllByRole('link').map((link) => link.textContent)).toEqual(['Gatherings', 'Members'])
+    expect(within(navigation).getAllByRole('link').map((link) => link.textContent)).toEqual(['Gatherings', 'Members', 'Settings'])
     expect(screen.getByRole('button', { name: 'Account of Ada Lovelace' }).textContent).toBe('Ada Lovelace')
   })
 })
