@@ -41,9 +41,12 @@ import type {
   LegalLinks,
   Member,
   MemberChange,
+  Move,
   NewMember,
   Overview,
   ResponseValues,
+  Section,
+  SectionChange,
   SignInRequest
 } from './model';
 
@@ -89,6 +92,14 @@ export const getListMembersResponseMock = (overrideResponse?: Member[]): Member[
 export const getAddMemberResponseMock = (overrideResponse: Partial<Extract<Member, object>> = {}): Member => ({id: faker.number.int(), firstName: faker.string.alpha({length: {min: 10, max: 20}}), lastName: faker.string.alpha({length: {min: 10, max: 20}}), mail: faker.string.alpha({length: {min: 10, max: 20}}), language: faker.string.alpha({length: {min: 10, max: 20}}), active: faker.datatype.boolean(), organizer: faker.datatype.boolean(), ...overrideResponse})
 
 export const getChangeMemberResponseMock = (overrideResponse: Partial<Extract<Member, object>> = {}): Member => ({id: faker.number.int(), firstName: faker.string.alpha({length: {min: 10, max: 20}}), lastName: faker.string.alpha({length: {min: 10, max: 20}}), mail: faker.string.alpha({length: {min: 10, max: 20}}), language: faker.string.alpha({length: {min: 10, max: 20}}), active: faker.datatype.boolean(), organizer: faker.datatype.boolean(), ...overrideResponse})
+
+export const getListSectionsResponseMock = (overrideResponse?: Section[]): Section[] => (overrideResponse ?? Array.from({ length: faker.number.int({min: 1, max: 10}) }, (_, i) => i + 1).map(() => ({id: faker.number.int(), name: faker.string.alpha({length: {min: 10, max: 20}})})))
+
+export const getAddSectionResponseMock = (overrideResponse: Partial<Extract<Section, object>> = {}): Section => ({id: faker.number.int(), name: faker.string.alpha({length: {min: 10, max: 20}}), ...overrideResponse})
+
+export const getChangeSectionResponseMock = (overrideResponse: Partial<Extract<Section, object>> = {}): Section => ({id: faker.number.int(), name: faker.string.alpha({length: {min: 10, max: 20}}), ...overrideResponse})
+
+export const getMoveSectionResponseMock = (overrideResponse?: Section[]): Section[] => (overrideResponse ?? Array.from({ length: faker.number.int({min: 1, max: 10}) }, (_, i) => i + 1).map(() => ({id: faker.number.int(), name: faker.string.alpha({length: {min: 10, max: 20}})})))
 
 export const getCurrentSessionResponseMock = (overrideResponse: Partial<Extract<Member, object>> = {}): Member => ({id: faker.number.int(), firstName: faker.string.alpha({length: {min: 10, max: 20}}), lastName: faker.string.alpha({length: {min: 10, max: 20}}), mail: faker.string.alpha({length: {min: 10, max: 20}}), language: faker.string.alpha({length: {min: 10, max: 20}}), active: faker.datatype.boolean(), organizer: faker.datatype.boolean(), ...overrideResponse})
 
@@ -366,6 +377,64 @@ export const getDeleteMemberMockHandler = (overrideResponse?: void | ((info: Par
   }, options)
 }
 
+export const getListSectionsMockHandler = (overrideResponse?: Section[] | ((info: Parameters<HttpResponseResolver>[0]) => Promise<Section[]> | Section[]), options?: RequestHandlerOptions) => {
+  return http.get('*/api/sections', async (info: Parameters<HttpResponseResolver>[0]) => {
+
+
+    return HttpResponse.json(overrideResponse !== undefined
+    ? (typeof overrideResponse === "function" ? await overrideResponse(info) : overrideResponse)
+    : getListSectionsResponseMock(),
+      { status: 200
+      })
+  }, options)
+}
+
+export const getAddSectionMockHandler = (overrideResponse?: Section | ((info: Parameters<HttpResponseResolver<PathParams, SectionChange>>[0]) => Promise<Section> | Section), options?: RequestHandlerOptions) => {
+  return http.post<PathParams, SectionChange>('*/api/sections', async (info: Parameters<HttpResponseResolver<PathParams, SectionChange>>[0]) => {
+
+
+    return HttpResponse.json(overrideResponse !== undefined
+    ? (typeof overrideResponse === "function" ? await overrideResponse(info) : overrideResponse)
+    : getAddSectionResponseMock(),
+      { status: 201
+      })
+  }, options)
+}
+
+export const getChangeSectionMockHandler = (overrideResponse?: Section | ((info: Parameters<HttpResponseResolver<{ id: string }, SectionChange>>[0]) => Promise<Section> | Section), options?: RequestHandlerOptions) => {
+  return http.put<{ id: string }, SectionChange>('*/api/sections/:id', async (info: Parameters<HttpResponseResolver<{ id: string }, SectionChange>>[0]) => {
+
+
+    return HttpResponse.json(overrideResponse !== undefined
+    ? (typeof overrideResponse === "function" ? await overrideResponse(info) : overrideResponse)
+    : getChangeSectionResponseMock(),
+      { status: 200
+      })
+  }, options)
+}
+
+export const getDeleteSectionMockHandler = (overrideResponse?: void | ((info: Parameters<HttpResponseResolver<{ id: string }>>[0]) => Promise<void> | void), options?: RequestHandlerOptions) => {
+  return http.delete<{ id: string }>('*/api/sections/:id', async (info: Parameters<HttpResponseResolver<{ id: string }>>[0]) => {
+  if (typeof overrideResponse === 'function') {await overrideResponse(info); }
+
+    return new HttpResponse(null,
+      { status: 204
+      })
+  }, options)
+}
+
+export const getMoveSectionMockHandler = (overrideResponse?: Section[] | ((info: Parameters<HttpResponseResolver<{ id: string }, Move>>[0]) => Promise<Section[]> | Section[]), options?: RequestHandlerOptions) => {
+  return http.post<{ id: string }, Move>('*/api/sections/:id/move', async (info: Parameters<HttpResponseResolver<{ id: string }, Move>>[0]) => {
+
+
+    return HttpResponse.json(overrideResponse !== undefined
+    ? (typeof overrideResponse === "function" ? await overrideResponse(info) : overrideResponse)
+    : getMoveSectionResponseMock(),
+      { status: 200
+      })
+  }, options)
+}
+
 export const getCurrentSessionMockHandler = (overrideResponse?: Member | ((info: Parameters<HttpResponseResolver>[0]) => Promise<Member> | Member), options?: RequestHandlerOptions) => {
   return http.get('*/api/session', async (info: Parameters<HttpResponseResolver>[0]) => {
 
@@ -433,6 +502,11 @@ export const getAdunataMock = () => [
   getAddMemberMockHandler(),
   getChangeMemberMockHandler(),
   getDeleteMemberMockHandler(),
+  getListSectionsMockHandler(),
+  getAddSectionMockHandler(),
+  getChangeSectionMockHandler(),
+  getDeleteSectionMockHandler(),
+  getMoveSectionMockHandler(),
   getCurrentSessionMockHandler(),
   getSignOutMockHandler(),
   getSignInMockHandler(),
