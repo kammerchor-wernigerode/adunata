@@ -9,7 +9,7 @@ export function LanguageSwitcher() {
   const translate = useTranslate()
   const { locale, setLocale } = useLocale()
   return (
-    <div className="flex items-center gap-2">
+    <div className="flex shrink-0 items-center gap-2">
       <Label htmlFor={id}>{translate('language-label')}</Label>
       <NativeSelect
         id={id}
