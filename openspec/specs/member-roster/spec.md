@@ -86,16 +86,31 @@ Adunata SHALL show organizers the members sorted by last name, with a filter for
 - **WHEN** the request for the member list fails
 - **THEN** the page shows an alert of the kind error in place of the list
 
+### Requirement: Announcement of the member count
+The member count SHALL announce the result of a search in a status region only once typing has paused for 500 ms, while its visible text follows every key press.
+
+#### Scenario: Visible count while typing
+- **WHEN** an organizer types "Lov" into the search field one key at a time
+- **THEN** the visible count shows the range of the matching members after each key press
+
+#### Scenario: Announce a search once typing pauses
+- **WHEN** an organizer types "Lov" into the search field with less than 500 ms between key presses
+- **THEN** the status region of the member count keeps its previous text until 500 ms after the last key press and then reads the range of the members matching "Lov"
+
+#### Scenario: Announce a filter change
+- **WHEN** an organizer chooses the filter "Aktive" and 40 members are active
+- **THEN** the status region of the member count reads "1 bis 25 von 40 aktiven Mitgliedern" without waiting for a pause
+
 ### Requirement: Copy mail address of a member
 Each row SHALL offer a button that copies only the member's mail address to the clipboard, without name and without angle brackets. The page SHALL announce the result of a copy in a status region of its own, separate from the member count.
 
 #### Scenario: Copy a mail address
 - **WHEN** an organizer clicks the button "Copy mail address" in the row of Ada Lovelace with the mail address `ada@example.org`
-- **THEN** the clipboard holds exactly `ada@example.org`, the button's accessible name is "Mail address copied" and the copy status region reads "Mail address copied"
+- **THEN** the clipboard holds exactly `ada@example.org`, the button's accessible name is "Mail address of Ada Lovelace copied" and the copy status region reads "Mail address copied"
 
 #### Scenario: Confirmation ends
-- **WHEN** two seconds have passed since a successful copy
-- **THEN** the button shows the copy icon again, its accessible name is "Copy mail address" and the copy status region is empty
+- **WHEN** two seconds have passed since a successful copy in the row of Ada Lovelace
+- **THEN** the button shows the copy icon again, its accessible name is "Copy mail address of Ada Lovelace" and the copy status region is empty
 
 #### Scenario: Name with a comma
 - **WHEN** an organizer copies the mail address of a member with first name `Ada`, last name `Lovelace, Countess` and mail address `ada@example.org`

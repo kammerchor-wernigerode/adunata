@@ -343,11 +343,15 @@ A button that shows only an icon SHALL have an accessible name that says what it
 - **THEN** it reads what the button copies and the name of the member
 
 ### Requirement: Header
-The header SHALL stand on the page colour and show the name of the product in the serif typeface. The current entry of the navigation SHALL have the weight 600 and an underline of 2 px in the primary colour. The entries SHALL wrap to a further line before they leave the screen.
+The header SHALL stand on the page colour and show the name of the product in the serif typeface. The navigation of organizers SHALL show the entries "Treffen", "Mitglieder" and "Einstellungen" in this order. The current entry of the navigation SHALL have the weight 600 and an underline of 2 px in the primary colour. The entries SHALL wrap to a further line before they leave the screen.
 
 #### Scenario: Current entry
 - **WHEN** an organizer is on the list of members
 - **THEN** the entry for members is heavier than the others and underlined in the primary colour
+
+#### Scenario: Settings entry
+- **WHEN** an organizer is on the list of sections, on the form of a new section or on the form of an existing section
+- **THEN** the entry "Einstellungen" follows the entry for members and is the current entry
 
 ### Requirement: Page about one gathering
 A page or a mail about one gathering SHALL show, in this order, the place of the gathering in italics, its title and its day strip. The response page, the overview of a gathering and the mails about a gathering are such pages. The form of a gathering SHALL instead show title and places as fields and the day strip of the chosen days below the fields of the first and the last day.
