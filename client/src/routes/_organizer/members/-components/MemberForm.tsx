@@ -1,10 +1,11 @@
 import { useQueryClient } from '@tanstack/react-query'
 import { useNavigate } from '@tanstack/react-router'
-import { useId, useState, type ComponentProps } from 'react'
+import { useEffect, useId, useRef, useState, type ComponentProps } from 'react'
 import { Controller, useForm, type FieldPath } from 'react-hook-form'
 import { addMember, changeMember, getListMembersQueryKey } from '@/api/generated/api'
 import type { FieldError as ServerFieldError, Member, MemberChange } from '@/api/generated/model'
 import { Section } from '@/components/Section'
+import { Alert } from '@/components/ui/alert'
 import { Button } from '@/components/ui/button'
 import { Checkbox } from '@/components/ui/checkbox'
 import { Field, FieldDescription, FieldError, FieldGroup, FieldLabel } from '@/components/ui/field'
@@ -24,10 +25,18 @@ export function MemberForm({ member }: { member?: Member }) {
   const navigate = useNavigate()
   const queryClient = useQueryClient()
   const [refusal, setRefusal] = useState('')
+  const [deleting, setDeleting] = useState(false)
   const form = useForm<MemberChange>({
     defaultValues: member ?? { firstName: '', lastName: '', mail: '', language: 'de', active: true, organizer: false },
   })
   const { errors, isSubmitting } = form.formState
+  const focusAfterSave = useRef<FieldPath<MemberChange>>(undefined)
+
+  useEffect(() => {
+    if (isSubmitting || !focusAfterSave.current) return
+    form.setFocus(focusAfterSave.current)
+    focusAfterSave.current = undefined
+  }, [isSubmitting, form])
 
   async function done(state?: { deleted: string }) {
     await queryClient.invalidateQueries({ queryKey: getListMembersQueryKey() })
@@ -41,7 +50,7 @@ export function MemberForm({ member }: { member?: Member }) {
       else setRefusal(memberErrorMessage(translate, error))
     }
     const first = fields.find((field) => serverErrors.some((error) => error.field === field))
-    if (first) form.setFocus(first)
+    if (first) focusAfterSave.current = first
   }
 
   async function saveOrRefuse(values: MemberChange) {
@@ -90,67 +99,82 @@ export function MemberForm({ member }: { member?: Member }) {
   return (
     <>
       <Section>
-        <form noValidate onSubmit={form.handleSubmit(saveOrRefuse)}>
-          <FieldGroup>
-            <div className="grid gap-4 @field/field-group:grid-cols-2">
-              <Field data-invalid={errors.firstName ? true : undefined}>
-                <FieldLabel htmlFor={`${id}-firstName`}>{translate('member-first-name')}</FieldLabel>
-                <Input id={`${id}-firstName`} autoComplete="off" {...described('firstName')} {...form.register('firstName')} />
-                {errorOf('firstName')}
-              </Field>
-              <Field data-invalid={errors.lastName ? true : undefined}>
-                <FieldLabel htmlFor={`${id}-lastName`}>{translate('member-last-name')}</FieldLabel>
-                <Input id={`${id}-lastName`} autoComplete="off" {...described('lastName')} {...form.register('lastName')} />
-                {errorOf('lastName')}
-              </Field>
-            </div>
-            <Field data-invalid={errors.mail ? true : undefined}>
-              <FieldLabel htmlFor={`${id}-mail`}>{translate('member-mail')}</FieldLabel>
-              <Input id={`${id}-mail`} type="email" autoComplete="off" {...described('mail')} {...form.register('mail')} />
-              {errorOf('mail')}
-            </Field>
-            <Field>
-              <FieldLabel htmlFor={`${id}-language`}>{translate('member-language')}</FieldLabel>
-              <NativeSelect id={`${id}-language`} {...form.register('language')}>
-                <NativeSelectOption value="de" lang="de">
-                  {translate('language-name-de')}
-                </NativeSelectOption>
-                <NativeSelectOption value="en" lang="en">
-                  {translate('language-name-en')}
-                </NativeSelectOption>
-              </NativeSelect>
-            </Field>
-            {member && (
-              <>
-                <Field orientation="horizontal" data-invalid={errors.active ? true : undefined}>
-                  {checkbox('active', described('active'))}
-                  <FieldLabel htmlFor={`${id}-active`}>{translate('member-active')}</FieldLabel>
+        <form noValidate onSubmit={(event) => form.handleSubmit(saveOrRefuse)(event)}>
+          <fieldset disabled={isSubmitting || deleting} className="contents">
+            <FieldGroup>
+              <div className="grid gap-4 @field/field-group:grid-cols-2">
+                <Field data-invalid={errors.firstName ? true : undefined}>
+                  <FieldLabel htmlFor={`${id}-firstName`}>{translate('member-first-name')}</FieldLabel>
+                  <Input id={`${id}-firstName`} autoComplete="off" {...described('firstName')} {...form.register('firstName')} />
+                  {errorOf('firstName')}
                 </Field>
-                {errorOf('active')}
-                <Field orientation="horizontal" data-invalid={errors.organizer ? true : undefined}>
-                  {checkbox('organizer', {
-                    'aria-describedby': `${id}-organizer-hint${errors.organizer ? ` ${id}-organizer-error` : ''}`,
-                    'aria-invalid': errors.organizer ? true : undefined,
-                  })}
-                  <FieldLabel htmlFor={`${id}-organizer`}>{translate('member-organizer')}</FieldLabel>
+                <Field data-invalid={errors.lastName ? true : undefined}>
+                  <FieldLabel htmlFor={`${id}-lastName`}>{translate('member-last-name')}</FieldLabel>
+                  <Input id={`${id}-lastName`} autoComplete="off" {...described('lastName')} {...form.register('lastName')} />
+                  {errorOf('lastName')}
                 </Field>
-                <FieldDescription id={`${id}-organizer-hint`}>{translate('member-organizer-hint')}</FieldDescription>
-                {errorOf('organizer')}
-              </>
-            )}
-            <div className="flex flex-wrap gap-3">
-              <Button type="submit" disabled={isSubmitting}>
-                {translate('member-save')}
-              </Button>
-              <Button type="button" variant="outline" onClick={() => navigate({ to: '/members' })}>
-                {translate('member-cancel')}
-              </Button>
-            </div>
-            <p role="alert">{refusal}</p>
-          </FieldGroup>
+              </div>
+              <Field data-invalid={errors.mail ? true : undefined}>
+                <FieldLabel htmlFor={`${id}-mail`}>{translate('member-mail')}</FieldLabel>
+                <Input id={`${id}-mail`} type="email" autoComplete="off" {...described('mail')} {...form.register('mail')} />
+                {errorOf('mail')}
+              </Field>
+              <Field>
+                <FieldLabel htmlFor={`${id}-language`}>{translate('member-language')}</FieldLabel>
+                <NativeSelect id={`${id}-language`} {...form.register('language')}>
+                  <NativeSelectOption value="de" lang="de">
+                    {translate('language-name-de')}
+                  </NativeSelectOption>
+                  <NativeSelectOption value="en" lang="en">
+                    {translate('language-name-en')}
+                  </NativeSelectOption>
+                </NativeSelect>
+              </Field>
+              {member && (
+                <>
+                  <Field orientation="horizontal" data-invalid={errors.active ? true : undefined}>
+                    {checkbox('active', {
+                      'aria-describedby': `${id}-active-hint${errors.active ? ` ${id}-active-error` : ''}`,
+                      'aria-invalid': errors.active ? true : undefined,
+                    })}
+                    <FieldLabel htmlFor={`${id}-active`}>{translate('member-active')}</FieldLabel>
+                  </Field>
+                  <FieldDescription id={`${id}-active-hint`}>{translate('member-active-hint')}</FieldDescription>
+                  {errorOf('active')}
+                  <Field orientation="horizontal" data-invalid={errors.organizer ? true : undefined}>
+                    {checkbox('organizer', {
+                      'aria-describedby': `${id}-organizer-hint${errors.organizer ? ` ${id}-organizer-error` : ''}`,
+                      'aria-invalid': errors.organizer ? true : undefined,
+                    })}
+                    <FieldLabel htmlFor={`${id}-organizer`}>{translate('member-organizer')}</FieldLabel>
+                  </Field>
+                  <FieldDescription id={`${id}-organizer-hint`}>{translate('member-organizer-hint')}</FieldDescription>
+                  {errorOf('organizer')}
+                </>
+              )}
+              <div className="flex flex-wrap gap-3">
+                <Button type="submit" disabled={isSubmitting}>
+                  {translate('member-save')}
+                </Button>
+                <Button type="button" variant="outline" onClick={() => navigate({ to: '/members' })}>
+                  {translate('member-cancel')}
+                </Button>
+              </div>
+              <div role="alert">{refusal && <Alert variant="error">{refusal}</Alert>}</div>
+            </FieldGroup>
+          </fieldset>
         </form>
       </Section>
-      {member && <DeleteMember member={member} onDeleted={() => done({ deleted: `${member.firstName} ${member.lastName}` })} onRefused={setRefusal} />}
+      {member && (
+        <DeleteMember
+          key={member.id}
+          member={member}
+          locked={isSubmitting}
+          onCountdown={setDeleting}
+          onDeleted={() => done({ deleted: `${member.firstName} ${member.lastName}` })}
+          onRefused={setRefusal}
+        />
+      )}
     </>
   )
 }

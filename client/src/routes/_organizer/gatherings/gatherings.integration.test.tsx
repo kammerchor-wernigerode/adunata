@@ -390,6 +390,80 @@ describe('gathering form', () => {
     expect(save.hasAttribute('disabled')).toBe(false)
   })
 
+  it('locks every field and button while a save runs', async () => {
+    signedIn()
+    const pending: (() => void)[] = []
+    server.use(
+      http.post('*/api/gatherings', async () => {
+        await new Promise<void>((resolve) => pending.push(resolve))
+        return HttpResponse.json({ errors: [] }, { status: 422 })
+      }),
+    )
+    renderApp('/gatherings/new')
+    await fillNew()
+    const save = screen.getByRole('button', { name: 'Save' })
+    await userEvent.click(save)
+    await waitFor(() => expect(save.matches(':disabled')).toBe(true))
+    for (const control of save.closest('form')!.querySelectorAll('input, textarea, button')) expect(control.matches(':disabled')).toBe(true)
+    for (const answer of pending) answer()
+    await waitFor(() => expect(save.matches(':disabled')).toBe(false))
+  })
+
+  it('shows a failed save as an error alert in a region that was there before', async () => {
+    signedIn()
+    server.use(http.post('*/api/gatherings', () => new HttpResponse(null, { status: 500 })))
+    renderApp('/gatherings/new')
+    await fillNew()
+    const save = screen.getByRole('button', { name: 'Save' })
+    const region = save.closest('form')!.querySelector('[role="alert"]:not([data-slot])') as HTMLElement
+    expect(region.textContent).toBe('')
+    await userEvent.click(save)
+    const alert = await within(region).findByText('Something went wrong. Try again.')
+    expect(alert.closest('[data-slot="alert"]')?.getAttribute('data-variant')).toBe('error')
+  })
+
+  it('shows no day strip until both days are chosen', async () => {
+    signedIn()
+    renderApp('/gatherings/new')
+    await screen.findByLabelText('First day')
+    expect(screen.queryByRole('img')).toBeNull()
+    await pickDay('First day', '12')
+    expect(screen.queryByRole('img')).toBeNull()
+    await pickDay('Last day', '14')
+    const strip = screen.getByRole('img')
+    expect(strip.querySelectorAll('[data-slot="day"]')).toHaveLength(3)
+    expect(strip.textContent).toBe('Fri12Sat13Sun14')
+    expect(screen.getByLabelText('Last day').compareDocumentPosition(strip) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
+  })
+
+  it('shows the first day, the length and the last day of 14 days', async () => {
+    signedIn()
+    server.use(getGetGatheringMockHandler({ ...march, firstDay: '2027-03-12', lastDay: '2027-03-25' }))
+    renderApp('/gatherings/1/edit')
+    const strip = await screen.findByRole('img')
+    expect(strip.querySelector('[data-slot="length"]')?.textContent).toBe('14 days')
+    expect(screen.queryByText(/Drübeck Abbey,/)).toBeNull()
+  })
+
+  it('asks for the deadline and names the last day to answer from the form', async () => {
+    vi.setSystemTime(new Date(2027, 2, 1, 12))
+    signedIn()
+    renderApp('/gatherings/new')
+    await screen.findByLabelText('First day')
+    expect(screen.getByText('How long before the first day does the deadline end?')).toBeTruthy()
+    expect(screen.getByText('Leave it empty for no deadline.')).toBeTruthy()
+    await pickDay('First day', '14')
+    expect(screen.queryByText(/After that, members/)).toBeNull()
+    await userEvent.type(screen.getByLabelText('Number of days or weeks'), '7')
+    expect(screen.getByText(/After that, members/).textContent).toBe('Last day to answer: Sat, March 6, 2027. After that, members can only decline.')
+    expect(screen.getByLabelText('Last day to answer').textContent).toBe('Sat, March 6, 2027')
+    expect(deutsch('gathering-deadline-question')).toBe('Wie lange vor dem ersten Tag endet die Frist?')
+    expect(deutsch('gathering-deadline-hint')).toBe('Leer heißt keine Frist.')
+    expect(deutsch('gathering-deadline-sentence', { day: 'Sa., 6. März 2027' })).toBe(
+      'Letzter Tag für Antworten: Sa., 6. März 2027. Danach können Mitglieder nur noch absagen.',
+    )
+  })
+
   it('lists the gathering stored with save and add another', async () => {
     signedIn()
     storing()
