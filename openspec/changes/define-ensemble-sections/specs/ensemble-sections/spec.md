@@ -132,5 +132,5 @@ During the withdraw period a warning alert with `role="status"` below the button
 The English interface SHALL say "Settings" for the header entry, "Sections" for the main heading, "Add section" for the page action and the heading of a new form, "Edit Alto" for the form of Alto, "Name", "Save", "Cancel", "Delete section" and "Withdraw deletion". The other texts SHALL carry the meaning of the German ones.
 
 #### Scenario: English list
-- **WHEN** an organizer with English as the language of the interface opens the list of sections
+- **WHEN** an organizer with English as the language of the interface opens the list of sections while at least one section exists
 - **THEN** the header shows "Settings" and the page shows the heading "Sections" and the page action "Add section"
