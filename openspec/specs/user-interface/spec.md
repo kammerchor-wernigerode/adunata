@@ -345,6 +345,18 @@ A page without navigation SHALL carry its main heading inside its first section.
 - **WHEN** an organizer opens the page of one invitation
 - **THEN** the main heading stands on the page colour above the first section
 
+#### Scenario: Sign-in pages
+- **WHEN** someone without a session sees the request, the sent state, the confirmation or the expired link of the sign-in page
+- **THEN** the main heading stands inside the only section of the page
+
+#### Scenario: Error page without navigation
+- **WHEN** a page without navigation fails to load
+- **THEN** the heading "Die Seite lädt gerade nicht" stands inside the only section of the error page
+
+#### Scenario: Error page with navigation
+- **WHEN** a page of a signed-in organizer fails to load
+- **THEN** the heading "Die Seite lädt gerade nicht" stands on the page colour above the section with the text and the button
+
 ### Requirement: Tally bar
 A tally bar SHALL show the shares of accepted, tentative and declined invitations of a total as segments in this order, with a gap of 2 px between segments. Accepted SHALL be filled, tentative hatched diagonally and declined dashed vertically, so that the shape tells them apart without colour. The bar SHALL be hidden from screen readers, because text next to it carries the numbers.
 
@@ -424,3 +436,18 @@ A list that pages SHALL show below it a navigation named "Seiten" with "Zurück"
 #### Scenario: Keyboard
 - **WHEN** someone activates "Zurück" with the keyboard
 - **THEN** the focus is on the count of the list and the window is at the top
+
+### Requirement: Page that does not load
+A page whose data does not load SHALL show the heading "Die Seite lädt gerade nicht", the text "Adunata hat nicht geantwortet. Versuch es in einem Moment noch einmal." and the button "Erneut versuchen", which loads the page again. Other failures SHALL keep their own texts.
+
+#### Scenario: Server unreachable
+- **WHEN** someone opens a page while the server does not answer
+- **THEN** the page shows the heading, the text and the button "Erneut versuchen", and a screen reader announces the text
+
+#### Scenario: Retry succeeds
+- **WHEN** the server answers again and someone presses "Erneut versuchen"
+- **THEN** the page that failed shows its content
+
+#### Scenario: English
+- **WHEN** a page fails to load in the English interface
+- **THEN** the heading, the text and the button are English
