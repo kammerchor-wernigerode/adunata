@@ -90,8 +90,8 @@ export function GatheringForm({ gathering }: { gathering?: Gathering }) {
   const chosenDeadline = deadlineDays(deadlineAmount, deadlineUnit)
 
   useEffect(() => {
-    if (saved) form.setFocus('title')
-  }, [saved, form])
+    if (saved && !isSubmitting) form.setFocus('title')
+  }, [saved, isSubmitting, form])
 
   useEffect(() => {
     if (isSubmitting || !focusAfterSave.current) return
