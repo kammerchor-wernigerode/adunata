@@ -165,7 +165,7 @@ async function checkStaffing(page: Page, count: number): Promise<void> {
   })
   await page.setViewportSize({ width: 1280, height: 800 })
   await expect(block).toBeVisible()
-  await expect(block.locator('summary'), `no fold control at 1280 px with ${count} sections`).toHaveCount(0)
+  await expect(block.locator('summary'), `no fold control at 1280 px with ${count} sections`).toBeHidden()
   const first = block.getByRole('listitem').first()
   const [name, sentence, boxes] = await Promise.all([
     first.getByRole('button').first().boundingBox(),
@@ -196,6 +196,16 @@ async function checkStaffing(page: Page, count: number): Promise<void> {
     await page.evaluate(() => document.documentElement.scrollWidth <= document.documentElement.clientWidth),
     `staffing with ${count} sections at 390 px and 200 %`,
   ).toBe(true)
+
+  const firstName = block.getByRole('button', { name: /filter list$/ }).first()
+  await firstName.focus()
+  await page.evaluate(() => {
+    document.documentElement.style.fontSize = ''
+  })
+  await page.setViewportSize({ width: 1280, height: 800 })
+  await expect(block.locator('summary'), 'fold control hidden after widening').toBeHidden()
+  await expect(firstName, 'focus kept across the breakpoint').toBeFocused()
+  await page.setViewportSize({ width: 390, height: 844 })
 
   await page.emulateMedia({ forcedColors: 'active' })
   type BoxStyle = { color: string; image: string; edge: string }

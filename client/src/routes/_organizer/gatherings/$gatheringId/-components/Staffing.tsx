@@ -115,20 +115,14 @@ export function Staffing({ rows, sections, criteria, onFilter }: StaffingProps) 
   return (
     <Section aria-labelledby={`${id}-heading`}>
       <div ref={measure} data-slot="staffing" className="@container/staffing">
-        {isWide ? (
-          <>
-            {heading}
-            {body}
-          </>
-        ) : (
-          <details open={open}>
-            <summary className="min-h-11 cursor-pointer py-2" onClick={toggleFold}>
-              {heading}
-              {!open && <span className="ml-2 text-sm text-muted-foreground">{translate('staffing-sections', { count: sections.length })}</span>}
-            </summary>
-            {body}
-          </details>
-        )}
+        <details open={open}>
+          <summary hidden={isWide} className="min-h-11 cursor-pointer py-2" onClick={toggleFold}>
+            {!isWide && heading}
+            {!open && <span className="ml-2 text-sm text-muted-foreground">{translate('staffing-sections', { count: sections.length })}</span>}
+          </summary>
+          {isWide && heading}
+          {body}
+        </details>
       </div>
     </Section>
   )
