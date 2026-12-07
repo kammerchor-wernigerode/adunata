@@ -17,7 +17,7 @@ use utoipa_axum::router::OpenApiRouter;
 use utoipa_axum::routes;
 
 use crate::api::AppState;
-use crate::configuration::{FirstOrganizer, Network, PublicUrl};
+use crate::configuration::{FirstOrganizer, LegalLinks, Network, PublicUrl};
 use crate::mail::{self, Mail};
 use crate::members::{self, Member};
 use crate::{localization, secret};
@@ -257,7 +257,11 @@ async fn send_sign_in_link(state: &AppState, mail_address: &str) -> Result<(), s
         return Ok(());
     }
     let link = store_sign_in_link(&mut transaction, &state.public_url, organizer.id).await?;
-    mail::enqueue(&mut transaction, &sign_in_mail(&organizer, &link)).await?;
+    mail::enqueue(
+        &mut transaction,
+        &sign_in_mail(&organizer, &link, &state.legal_links),
+    )
+    .await?;
     transaction.commit().await?;
     if state.local_mode {
         tracing::info!(link, "sign-in link for local mode");
@@ -294,7 +298,7 @@ async fn store_sign_in_link(
     Ok(public_url.link(&format!("/sign-in#{secret}")))
 }
 
-fn sign_in_mail(organizer: &Member, link: &str) -> Mail {
+fn sign_in_mail(organizer: &Member, link: &str, legal_links: &LegalLinks) -> Mail {
     let localizer = localization::localizer();
     let mut args = FluentArgs::new();
     args.set("firstName", organizer.first_name.clone());
@@ -304,13 +308,14 @@ fn sign_in_mail(organizer: &Member, link: &str) -> Mail {
     let body = localizer.message(language, "sign-in-mail-body", &args);
     let button = localizer.message(language, "sign-in-mail-button", &args);
     let ignore = localizer.message(language, "sign-in-mail-ignore", &args);
+    let (footer_text, footer_html) = mail::legal_footer(legal_links, language);
     Mail {
         recipient: organizer.mail.clone(),
         member_id: Some(organizer.id),
         invitation_id: None,
-        text: format!("{greeting}\n\n{body}\n\n{link}\n\n{ignore}\n"),
+        text: format!("{greeting}\n\n{body}\n\n{link}\n\n{ignore}\n{footer_text}"),
         html: format!(
-            "{}<p style=\"margin: 20px 0 12px;\">{}</p><p style=\"margin: 0 0 20px;\">{}</p>{}{}",
+            "{}<p style=\"margin: 20px 0 12px;\">{}</p><p style=\"margin: 0 0 20px;\">{}</p>{}{}{footer_html}",
             mail::heading(&subject),
             mail::escape_html(&greeting),
             mail::escape_html(&body),
@@ -556,7 +561,7 @@ mod tests {
 
         #[test]
         fn content_of_the_sign_in_mail() {
-            let html = sign_in_mail(&organizer(), LINK).html;
+            let html = sign_in_mail(&organizer(), LINK, &LegalLinks::default()).html;
             for part in [
                 ">Dein Anmeldelink für Adunata</h1>",
                 ">Hallo Ada,</p>",
@@ -572,12 +577,31 @@ mod tests {
 
         #[test]
         fn plain_text_of_the_sign_in_mail() {
-            let text = sign_in_mail(&organizer(), LINK).text;
+            let text = sign_in_mail(&organizer(), LINK, &LegalLinks::default()).text;
             assert_eq!(
                 text,
                 format!(
                     "Hallo Ada,\n\nöffne diesen Link innerhalb einer Stunde, um dich bei Adunata anzumelden. Er funktioniert einmal. Öffne ihn auf dem Gerät, auf dem du arbeiten willst.\n\n{LINK}\n\nWenn du keine Anmeldung angefordert hast, ignoriere diese Mail.\n"
                 )
+            );
+        }
+
+        #[test]
+        fn sign_in_mail_ends_with_the_legal_links() {
+            let legal = LegalLinks {
+                privacy: Some("https://ensemble.example.org/privacy".to_owned()),
+                imprint: Some("https://ensemble.example.org/imprint".to_owned()),
+            };
+            let mail = sign_in_mail(&organizer(), LINK, &legal);
+            assert!(
+                mail.text.ends_with("ignoriere diese Mail.\n\n--\nDatenschutzerklärung: https://ensemble.example.org/privacy\nImpressum: https://ensemble.example.org/imprint\n"),
+                "{}",
+                mail.text
+            );
+            assert!(
+                mail.html.ends_with("ignoriere diese Mail.</p><hr><p><a href=\"https://ensemble.example.org/privacy\">Datenschutzerklärung</a></p><p><a href=\"https://ensemble.example.org/imprint\">Impressum</a></p>"),
+                "{}",
+                mail.html
             );
         }
 

@@ -99,7 +99,7 @@ Every module with routes takes the shared state of the server, such as the conne
 |`responses`|Feature|Stores the response to each invitation, serves the overview of a gathering and applies the retention periods.|The routes behind a personal link, the response and overview routes for organizers and the retention task.|`invitations`, `gatherings`, `sections`, `access`, `calendar`, `localization`, `validation`, `configuration`|
 |`configuration`|Technical|Reads and checks the settings of the instance.|The settings as one typed value.|`localization`|
 |`database`|Technical|Opens the connection pool and applies pending migrations.|A connected pool and the exit status of a failed start.|none|
-|`mail`|Technical|Stores mail in the outbox and delivers it in the background.|A function that adds a mail within a transaction and the delivery task.|`configuration`|
+|`mail`|Technical|Stores mail in the outbox and delivers it in the background.|A function that adds a mail within a transaction, the footer that links the privacy notice and the imprint and the delivery task.|`configuration`, `localization`|
 |`localization`|Technical|Holds one catalog per language and formats messages.|Functions that format messages and date ranges as well as the catalog route.|none|
 |`calendar`|Technical|Writes the calendar file of a gathering without I/O.|A function that turns a gathering into the text of the file.|`gatherings`|
 |`secret`|Technical|Creates the secret of a link and its hash.|Functions that create a secret and hash a given one.|none|
