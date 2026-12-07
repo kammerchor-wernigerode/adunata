@@ -237,7 +237,7 @@ When the operator set the name of the ensemble, the reply line of the reminder S
 
 #### Scenario: Reminder with the name
 - **WHEN** the operator set a name and Adunata sends a German reminder
-- **THEN** the reply line reads "Eine Antwort auf diese Mail kommt nicht an." at its end and the mail holds no "Adunata"
+- **THEN** the reply line reads "Eine Antwort auf diese Mail kommt nicht an." at its end and the reply lines hold no "Adunata"
 
 ### Requirement: Subjects of invitation, reminder and cancellation with the name
 The subjects of invitation, reminder and cancellation SHALL stay as they are when the operator set the name of the ensemble.

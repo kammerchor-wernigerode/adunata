@@ -189,12 +189,19 @@ The body of the reminder mail SHALL follow the invitation mail, with the head of
 - **THEN** the mail says that no answer has arrived yet and contains the title, location, span, the new personal link and both legal links
 
 #### Scenario: Reply by mail
-- **WHEN** Adunata reminds a member whose language is German
+- **WHEN** Adunata reminds a member whose language is German and the operator set no name of the ensemble
 - **THEN** the HTML part holds "Answer with the button. A reply to this mail does not reach Adunata.", in German "Antworte über den Knopf. Eine Antwort auf diese Mail kommt bei Adunata nicht an." and the plain text part holds "Answer through the link. A reply to this mail does not reach Adunata.", in German "Antworte über den Link. Eine Antwort auf diese Mail kommt bei Adunata nicht an."
 
 #### Scenario: Reminder without a deadline
 - **WHEN** Adunata reminds a member whose language is German for a gathering without a deadline
 - **THEN** the sentence after the greeting reads "we have no answer from you yet.", in German "von dir ist noch keine Antwort eingegangen."
+
+### Requirement: Reminder mail with the name of the ensemble
+When the operator set the name of the ensemble, the reply lines of the reminder mail SHALL follow the requirement on the reply lines of the reminder with the name in the capability `mail-delivery`.
+
+#### Scenario: Reply by mail with the name
+- **WHEN** Adunata reminds a member and the operator set the name of the ensemble
+- **THEN** the reply lines of the reminder hold no "Adunata"
 
 ### Requirement: Reminders end at the deadline
 Adunata SHALL refuse to remind pending members once the deadline for responses of the gathering has passed, with status 422 and the error code `deadlinePassed` on the field `gathering`. It SHALL then change no link and queue no mail. A cancelled or ended gathering SHALL keep its error code, and a gathering that has begun SHALL keep the code `begun`. Inviting members and resending an invitation SHALL stay possible after the deadline until the gathering has ended.
@@ -308,7 +315,7 @@ Every invited member SHALL receive the calendar file with these mails, whatever 
 - **THEN** the mail carries the calendar file, whatever the member answered
 
 ### Requirement: Sentence about the calendar file in the mail
-After the description of the gathering, or after the separator when it has none, both the plain text part and the HTML part of these mails SHALL say in the member's language that the attached file adds the gathering to a calendar and that this does not answer the invitation yet. The sentence SHALL stand in muted text in the HTML part.
+After the description of the gathering, or after the separator when it has none, both the plain text part and the HTML part of these mails SHALL say in the member's language that the attached file adds the gathering to a calendar and, while the gathering has not begun, that this does not answer the invitation yet. The sentence SHALL stand in muted text in the HTML part.
 
 #### Scenario: Sentence after the link in both parts
 - **WHEN** Adunata queues one of these mails for a member whose language is English to a gathering that has not begun
