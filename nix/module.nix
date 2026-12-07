@@ -159,6 +159,13 @@ in
       };
     };
 
+    contact.mail = lib.mkOption {
+      type = lib.types.nullOr lib.types.str;
+      default = null;
+      example = "orga@example.org";
+      description = "Contact mail address that the page of an invalid personal link shows publicly.";
+    };
+
     bootstrap = {
       organizerMail = lib.mkOption {
         type = lib.types.nullOr lib.types.str;
@@ -236,6 +243,7 @@ in
       // lib.optionalAttrs (cfg.legal.imprintUrl != null) {
         ADNT_LEGAL_IMPRINT_URL = cfg.legal.imprintUrl;
       }
+      // lib.optionalAttrs (cfg.contact.mail != null) { ADNT_CONTACT_MAIL = cfg.contact.mail; }
       // lib.optionalAttrs (cfg.bootstrap.organizerMail != null) {
         ADNT_BOOTSTRAP_ORGANIZER_MAIL = cfg.bootstrap.organizerMail;
         ADNT_BOOTSTRAP_ORGANIZER_FIRST_NAME = cfg.bootstrap.organizerFirstName;

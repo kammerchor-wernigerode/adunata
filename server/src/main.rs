@@ -249,6 +249,7 @@ async fn serve(configuration: Configuration, local_mode: bool, dev: bool) {
         pool,
         public_url: configuration.public_url,
         legal_links: configuration.legal_links,
+        contact_mail: configuration.contact_mail,
         trusted_proxies: configuration.trusted_proxies,
         sign_in_limiter: access::SignInLimiter::default(),
         time_zone: configuration.time_zone,

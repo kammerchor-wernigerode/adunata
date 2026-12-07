@@ -34,6 +34,7 @@ Each setting has a key in a table of the [configuration file](#configuration-fil
 |`retention`|`response-days`|`ADNT_RETENTION_RESPONSE_DAYS`|no|`365`|Days after the last day of a gathering until Adunata deletes its invitations together with their responses. The gathering itself stays, but organizers then see it without invitations. A whole number or `never`.|
 |`legal`|`privacy-url`|`ADNT_LEGAL_PRIVACY_URL`|no||Address of the privacy notice. Every page and every invitation mail links it.|
 |`legal`|`imprint-url`|`ADNT_LEGAL_IMPRINT_URL`|no||Address of the imprint. Every page and every invitation mail links it.|
+|`contact`|`mail`|`ADNT_CONTACT_MAIL`|no||Contact mail address of the instance. The page of an invalid personal link shows it publicly, so anyone with a link to the instance can read it.|
 |`bootstrap`|`organizer-mail`|`ADNT_BOOTSTRAP_ORGANIZER_MAIL`|no||Mail address of the first organizer. If the instance has no organizer at start-up, Adunata creates this member with the organizer role.|
 |`bootstrap`|`organizer-first-name`|`ADNT_BOOTSTRAP_ORGANIZER_FIRST_NAME`|with the mail address||First name of the first organizer.|
 |`bootstrap`|`organizer-last-name`|`ADNT_BOOTSTRAP_ORGANIZER_LAST_NAME`|with the mail address||Last name of the first organizer.|
