@@ -13,6 +13,7 @@
     --container-columns: 44rem;
     --container-field: 24rem;
     --container-presence: 21rem;
+    --container-staffing-name: 13rem;
     --animate-drain: drain 10s linear forwards;
 
     @keyframes drain {

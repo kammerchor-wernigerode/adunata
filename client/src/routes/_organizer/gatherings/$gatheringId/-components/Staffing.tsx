@@ -53,7 +53,7 @@ export function Staffing({ rows, sections, criteria, onFilter }: StaffingProps) 
         ) : status === 'pending' ? (
           <Button
             variant="link"
-            className="h-auto p-0 text-sm font-normal whitespace-normal text-inherit"
+            className="h-auto min-h-8 p-0 text-sm font-normal whitespace-normal text-muted-foreground"
             aria-label={translate('staffing-filter-pending', { count: staffing.pending, section: name })}
             onClick={() => onFilter({ ...criteria, sections: [key], status: 'pending' })}
           >
@@ -89,7 +89,7 @@ export function Staffing({ rows, sections, criteria, onFilter }: StaffingProps) 
           return (
             <li
               key={key}
-              className="flex flex-wrap items-baseline justify-between gap-x-3 @[48rem]/staffing:grid @[48rem]/staffing:grid-cols-[13rem_21rem_1fr] @[48rem]/staffing:items-center @[48rem]/staffing:gap-4"
+              className="flex flex-wrap items-baseline justify-between gap-x-3 @[48rem]/staffing:grid @[48rem]/staffing:grid-cols-[var(--container-staffing-name)_var(--container-presence)_1fr] @[48rem]/staffing:items-center @[48rem]/staffing:gap-4"
             >
               <Button
                 variant="link"
