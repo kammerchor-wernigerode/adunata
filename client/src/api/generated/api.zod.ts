@@ -415,8 +415,9 @@ export const RevokeResponse = zod.void()
 export const LegalLinksResponse = zod.object({
   "privacyUrl": zod.string().nullish(),
   "imprintUrl": zod.string().nullish(),
-  "contactMail": zod.string().nullish().describe('Mail address the page of an invalid personal link names as contact.')
-}).describe('Addresses of the privacy notice and the imprint that every page links, and the contact mail address of the instance. A missing address means the operator set none.')
+  "contactMail": zod.string().nullish().describe('Mail address the page of an invalid personal link names as contact.'),
+  "ensembleName": zod.string().nullish().describe('Name of the ensemble that header, browser tab and mails show in place of the product name.')
+}).describe('Addresses of the privacy notice and the imprint that every page links, the contact mail address and the name of the ensemble of the instance. A missing value means the operator set none.')
 
 
 export const ListMembersResponseItem = zod.object({

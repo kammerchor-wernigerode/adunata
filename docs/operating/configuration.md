@@ -24,7 +24,7 @@ Each setting has a key in a table of the [configuration file](#configuration-fil
 |`smtp`|`username`|`ADNT_SMTP_USERNAME`|no||User name at the mail server. Adunata signs in only if a password is set as well, as a plain value or as a file.|
 |`smtp`|`password`|`ADNT_SMTP_PASSWORD`|no||The password at the mail server as a plain value. See [Secrets](#secrets).|
 |`smtp`|`password-file`|`ADNT_SMTP_PASSWORD_FILE`|no||Path to a file that holds the password at the mail server.|
-|`mail`|`sender`|`ADNT_MAIL_SENDER`|yes||The sender of every mail, such as `Adunata <adunata@example.org>`.|
+|`mail`|`sender`|`ADNT_MAIL_SENDER`|yes||The sender of every mail, such as `Adunata <adunata@example.org>`. When `name` in `ensemble` is set, give the sender the name of the ensemble as its display name too, because no setting changes the sender.|
 |`mail`|`max-attempts`|`ADNT_MAIL_MAX_ATTEMPTS`|no|`8`|How often Adunata tries to deliver a mail before it marks the mail as failed. A whole number from 1 to 100.|
 |`mail`|`confine`|`ADNT_MAIL_CONFINE`|no||Mail confinement. With `true`, Adunata delivers every mail to `confine-to` instead of its recipient, see [mail confinement](installation.md#mail-confinement). Takes `true` or `false`, as a boolean in the file. Only `serve --dev` accepts it. `serve` without `--dev` exits with status 78 when it is set, even to `false`.|
 |`mail`|`confine-to`|`ADNT_MAIL_CONFINE_TO`|with `confine = true`||The mail address that receives every mail while confinement is on, such as `test@example.org`. Only `serve --dev` accepts it, like `confine`.|
@@ -35,6 +35,7 @@ Each setting has a key in a table of the [configuration file](#configuration-fil
 |`legal`|`privacy-url`|`ADNT_LEGAL_PRIVACY_URL`|no||Address of the privacy notice. Every page and every mail links it.|
 |`legal`|`imprint-url`|`ADNT_LEGAL_IMPRINT_URL`|no||Address of the imprint. Every page and every mail links it.|
 |`contact`|`mail`|`ADNT_CONTACT_MAIL`|no||Contact mail address of the instance. The page of an invalid personal link shows it publicly, so anyone with a link to the instance can read it.|
+|`ensemble`|`name`|`ADNT_ENSEMBLE_NAME`|no||Name of the ensemble, at most 60 characters and without control characters such as a line break. Spaces at both ends are dropped. The header and the browser tab of every page show it in place of "Adunata", and every mail shows it above its content and in the subject of the sign-in mail. It is public.|
 |`bootstrap`|`organizer-mail`|`ADNT_BOOTSTRAP_ORGANIZER_MAIL`|no||Mail address of the first organizer. If the instance has no organizer at start-up, Adunata creates this member with the organizer role.|
 |`bootstrap`|`organizer-first-name`|`ADNT_BOOTSTRAP_ORGANIZER_FIRST_NAME`|with the mail address||First name of the first organizer.|
 |`bootstrap`|`organizer-last-name`|`ADNT_BOOTSTRAP_ORGANIZER_LAST_NAME`|with the mail address||Last name of the first organizer.|
