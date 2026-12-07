@@ -1641,6 +1641,14 @@
           },
           "organizer": {
             "type": "boolean"
+          },
+          "sectionId": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "format": "int64",
+            "description": "The section the member belongs to, if any. Only organizers see it."
           }
         }
       },
@@ -1673,6 +1681,13 @@
           },
           "organizer": {
             "type": "boolean"
+          },
+          "sectionId": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "format": "int64"
           }
         }
       },
@@ -1708,6 +1723,13 @@
           },
           "language": {
             "type": "string"
+          },
+          "sectionId": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "format": "int64"
           }
         }
       },

@@ -539,6 +539,51 @@ mod integration {
     }
 
     #[tokio::test]
+    async fn delete_a_section_with_members() {
+        let instance = instance().await;
+        let alt = instance.add("Alt").await;
+        let (status, anna) = instance
+            .send(
+                "POST",
+                "/api/members",
+                &json!({ "firstName": "Anna", "lastName": "Bergmann", "mail": "anna@example.org", "language": "de", "sectionId": alt }),
+            )
+            .await;
+        assert_eq!(status, StatusCode::CREATED);
+        let gathering =
+            crate::invitations::testing::gathering(&instance.pool, "Probenwochenende", 10, 12)
+                .await;
+        sqlx::query("INSERT INTO invitations (gathering_id, member_id, secret_hash) VALUES ($1, $2, '\\x02')")
+            .bind(gathering)
+            .bind(anna["id"].as_i64().unwrap())
+            .execute(&instance.pool)
+            .await
+            .unwrap();
+        sqlx::query("INSERT INTO responses (invitation_id, status, beds, changed_by) SELECT id, 'accepted', 'none', 'member' FROM invitations")
+            .execute(&instance.pool)
+            .await
+            .unwrap();
+
+        let (status, _) = instance
+            .send("DELETE", &format!("/api/sections/{alt}"), &Value::Null)
+            .await;
+        assert_eq!(status, StatusCode::NO_CONTENT);
+        let (_, members) = instance.send("GET", "/api/members", &Value::Null).await;
+        let stored = members
+            .as_array()
+            .unwrap()
+            .iter()
+            .find(|member| member["id"] == anna["id"])
+            .unwrap();
+        assert_eq!(stored["sectionId"], Value::Null);
+        let responses: i64 = sqlx::query_scalar("SELECT count(*) FROM responses")
+            .fetch_one(&instance.pool)
+            .await
+            .unwrap();
+        assert_eq!(responses, 1);
+    }
+
+    #[tokio::test]
     async fn delete_an_unknown_section() {
         let instance = instance().await;
         let (status, _) = instance

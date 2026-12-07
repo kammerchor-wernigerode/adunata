@@ -1042,6 +1042,7 @@ mod tests {
             language: "de".to_owned(),
             active: true,
             organizer: false,
+            section_id: None,
         };
         let gathering = Gathering {
             id: 3,

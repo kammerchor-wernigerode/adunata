@@ -17,4 +17,9 @@ export interface Member {
   language: string;
   active: boolean;
   organizer: boolean;
+  /**
+     * The section the member belongs to, if any. Only organizers see it.
+     * @nullable
+     */
+  sectionId?: number | null;
 }

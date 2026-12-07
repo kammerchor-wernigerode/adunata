@@ -1,0 +1,1 @@
+ALTER TABLE members ADD COLUMN section_id BIGINT NULL REFERENCES sections (id) ON DELETE SET NULL;
