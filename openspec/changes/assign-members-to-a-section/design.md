@@ -11,7 +11,7 @@
 - Keep the section away from everyone but organizers.
 
 **Non-Goals:**
-- The filter group "Register" of the member list, member counts on the list of sections, the list "Mitglieder" in the form of a section and deletion texts that name members. Each comes with an issue of its own.
+- The filter group "Section" of the member list, member counts on the list of sections, the list "Members" in the form of a section and deletion texts that name members. Each comes with an issue of its own.
 - Showing sections on the overview of a gathering, several sections per member, divisions of a section and projects.
 
 ## Decisions
@@ -21,10 +21,10 @@
 - A member has one section or none, so every count counts a member once.
 - The section of a member is personal data. An ensemble processes it on the ground of legitimate interest, because it cannot plan a rehearsal without it.
 - Only organizers see the section of a member. The response page and the data the server sends for a personal link never hold it.
-- The form of a member gets the select "Register" after the language. Its first option is "Kein Register". The sections follow in their order. The hint reads "Nur Organisatoren sehen das Register." Without a section the field is hidden.
+- The form of a member gets the select "Section" after the language. Its first option is "No section". The sections follow in their order. The hint reads "Only organizers see the section." Without a section the field is hidden.
 - The member list shows the section as plain text, never as a label. In a wide container it stands between name and mail address. In a narrow container it stands before the mail address on the second line. A member without a section shows nothing there.
 - Deleting a section leaves its members without a section. Their invitations and responses stay.
-- The English texts follow the meaning of the German ones, with "Section" for "Register".
+- The German texts are "Register", "Kein Register", "Nur Organisatoren sehen das Register." and "Dieses Register gibt es nicht mehr. Wähle ein anderes."
 
 ### A nullable foreign key with `ON DELETE SET NULL`
 
@@ -40,7 +40,7 @@ Not architecturally significant: it extends an internal API between client and s
 
 ### Unknown section is a field error
 
-A save with a `sectionId` that names no section answers 422 with the code `invalid` at the field `sectionId`, the same shape as every other field error in `validation.rs`. The server detects it from the foreign key violation of the insert or update, so a section deleted between loading the form and saving it is caught too. The form shows "Dieses Register gibt es nicht mehr. Wähle ein anderes." at the field "Register" and reloads the sections.
+A save with a `sectionId` that names no section answers 422 with the code `invalid` at the field `sectionId`, the same shape as every other field error in `validation.rs`. The server detects it from the foreign key violation of the insert or update, so a section deleted between loading the form and saving it is caught too. The form shows "This section no longer exists. Choose another one." at the field "Section" and reloads the sections.
 
 Not architecturally significant: it follows the existing pattern of field errors.
 

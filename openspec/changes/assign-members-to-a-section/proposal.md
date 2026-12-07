@@ -7,12 +7,12 @@ An organizer can define the sections of the ensemble, but no member belongs to o
 - A member has one section or none. A migration adds a nullable reference from `members` to `sections`, and every existing member starts without a section.
 - The API of the members carries the section as `sectionId` on reading, adding and changing a member. A save that names a section that does not exist is refused at the field `sectionId` with the code `invalid`.
 - Deleting a section leaves its members without a section. Their invitations and responses stay. The deletion keeps its current texts.
-- The form of a member gets the select "Register" after the language, with the first option "Kein Register", the sections in their order and the hint "Nur Organisatoren sehen das Register." The field is hidden while no section exists.
+- The form of a member gets the select "Section" after the language, with the first option "No section", the sections in their order and the hint "Only organizers see the section." The field is hidden while no section exists.
 - The member list shows the section of each member as plain text, between name and mail address in a wide container and before the mail address on the second line in a narrow one.
 - Only organizers see the section. The response page, the data of a personal link and every mail never hold it.
 - "Member data" of `member-roster` names the section in place of the sentence that Adunata stores no other personal data.
 
-Left for later issues: the filter group "Register" of the member list, member counts on the list of sections, the list "Mitglieder" in the form of a section and deletion texts that name members.
+Left for later issues: the filter group "Section" of the member list, member counts on the list of sections, the list "Members" in the form of a section and deletion texts that name members.
 
 ## Capabilities
 
@@ -22,7 +22,7 @@ None.
 
 ### Modified Capabilities
 
-- `member-roster`: the member data gains a section, the form of a member gains the select "Register" and the member list shows the section.
+- `member-roster`: the member data gains a section, the form of a member gains the select "Section" and the member list shows the section.
 - `ensemble-sections`: deleting a section leaves its members without a section.
 
 ## Impact

@@ -10,7 +10,7 @@
 ## 2. Client
 
 - [x] 2.1 Regenerate the API client in `client/src/api/generated/`
-- [x] 2.2 Add the select "Register" after the language in `client/src/routes/_organizer/members/-components/MemberForm.tsx` with `NativeSelect`, the sections from the list of sections in their order, the hint and the hidden field without sections
+- [x] 2.2 Add the select "Section" after the language in `client/src/routes/_organizer/members/-components/MemberForm.tsx` with `NativeSelect`, the sections from the list of sections in their order, the hint and the hidden field without sections
 - [x] 2.3 Map the error `invalid` at `sectionId` to its message in `memberErrorMessage.ts`
 - [x] 2.4 Show the section's name as plain text in the rows of `client/src/routes/_organizer/members/index.tsx`, between name and mail address in a wide container and before the mail address in a narrow one
 - [x] 2.5 Add the German and English texts to `server/locales/de.ftl` and `server/locales/en.ftl`
