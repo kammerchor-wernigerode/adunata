@@ -1186,7 +1186,7 @@ mod integration {
         let database = fresh_database().await;
         let pool = database.pool();
         let secret = invited(&pool, 10, 12).await;
-        sqlx::query("WITH alt AS (INSERT INTO sections (name, position) VALUES ('Alt', 1) RETURNING id) UPDATE members SET section_id = (SELECT id FROM alt) WHERE first_name = 'Clara'")
+        sqlx::query("WITH alto AS (INSERT INTO sections (name, position) VALUES ('Alto', 1) RETURNING id) UPDATE members SET section_id = (SELECT id FROM alto) WHERE first_name = 'Clara'")
             .execute(&pool)
             .await
             .unwrap();
@@ -1194,7 +1194,7 @@ mod integration {
         assert_eq!(status, StatusCode::OK);
         let text = page.to_string();
         assert!(!text.contains("sectionId"), "{text}");
-        assert!(!text.contains("Alt"), "{text}");
+        assert!(!text.contains("Alto"), "{text}");
     }
 
     #[tokio::test]

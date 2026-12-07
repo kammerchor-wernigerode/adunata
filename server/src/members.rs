@@ -823,12 +823,12 @@ mod integration {
     #[tokio::test]
     async fn add_change_and_remove_a_section() {
         let instance = instance().await;
-        let alt = section(&instance.pool, "Alt").await;
+        let alto = section(&instance.pool, "Alto").await;
         let tenor = section(&instance.pool, "Tenor").await;
         let mut member = ada();
-        member["sectionId"] = json!(alt);
+        member["sectionId"] = json!(alto);
         let mut change = instance.add(&member).await;
-        assert_eq!(change["sectionId"], alt);
+        assert_eq!(change["sectionId"], alto);
         change["sectionId"] = json!(tenor);
         let (status, stored) = instance.change(&change).await;
         assert_eq!(status, StatusCode::OK);
@@ -855,8 +855,8 @@ mod integration {
                 .contains(&"Ada@Example.org".to_owned())
         );
 
-        let alt = section(&instance.pool, "Alt").await;
-        member["sectionId"] = json!(alt);
+        let alto = section(&instance.pool, "Alto").await;
+        member["sectionId"] = json!(alto);
         let mut change = instance.add(&member).await;
         change["sectionId"] = json!(999);
         let (status, body) = instance.change(&change).await;
@@ -864,7 +864,7 @@ mod integration {
         assert_eq!(body, unknown);
         assert_eq!(
             instance.send("GET", "/api/members", &Value::Null).await.1[0]["sectionId"],
-            alt
+            alto
         );
     }
 

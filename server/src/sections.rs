@@ -541,17 +541,17 @@ mod integration {
     #[tokio::test]
     async fn delete_a_section_with_members() {
         let instance = instance().await;
-        let alt = instance.add("Alt").await;
+        let alto = instance.add("Alto").await;
         let (status, anna) = instance
             .send(
                 "POST",
                 "/api/members",
-                &json!({ "firstName": "Anna", "lastName": "Bergmann", "mail": "anna@example.org", "language": "de", "sectionId": alt }),
+                &json!({ "firstName": "Anna", "lastName": "Bergmann", "mail": "anna@example.org", "language": "de", "sectionId": alto }),
             )
             .await;
         assert_eq!(status, StatusCode::CREATED);
         let gathering =
-            crate::invitations::testing::gathering(&instance.pool, "Probenwochenende", 10, 12)
+            crate::invitations::testing::gathering(&instance.pool, "Rehearsal weekend", 10, 12)
                 .await;
         sqlx::query("INSERT INTO invitations (gathering_id, member_id, secret_hash) VALUES ($1, $2, '\\x02')")
             .bind(gathering)
@@ -565,7 +565,7 @@ mod integration {
             .unwrap();
 
         let (status, _) = instance
-            .send("DELETE", &format!("/api/sections/{alt}"), &Value::Null)
+            .send("DELETE", &format!("/api/sections/{alto}"), &Value::Null)
             .await;
         assert_eq!(status, StatusCode::NO_CONTENT);
         let (_, members) = instance.send("GET", "/api/members", &Value::Null).await;

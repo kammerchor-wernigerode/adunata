@@ -42,9 +42,9 @@ const johannes: Member = {
   organizer: false,
 }
 
-const choir: Section[] = [
-  { id: 11, name: 'Sopran' },
-  { id: 12, name: 'Alt' },
+const voices: Section[] = [
+  { id: 11, name: 'Soprano' },
+  { id: 12, name: 'Alto' },
   { id: 13, name: 'Tenor' },
   { id: 14, name: 'Bass' },
 ]
@@ -373,17 +373,17 @@ describe('member form', () => {
 
   describe('section', () => {
     it('offers the sections in their order after the language', async () => {
-      signedIn(undefined, choir)
+      signedIn(undefined, voices)
       const body = saved()
       const { container } = renderApp('/members/2')
       const select = await screen.findByLabelText('Section')
       const options = within(select).getAllByRole('option').map((option) => option.textContent)
-      expect(options).toEqual(['No section', 'Sopran', 'Alt', 'Tenor', 'Bass'])
+      expect(options).toEqual(['No section', 'Soprano', 'Alto', 'Tenor', 'Bass'])
       const language = screen.getByLabelText('Language of mail')
       expect(language.compareDocumentPosition(select) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
       expect(document.getElementById(select.getAttribute('aria-describedby') ?? '')?.textContent).toBe('Only organizers see the section.')
       expect(await violations(container)).toEqual([])
-      await userEvent.selectOptions(select, 'Alt')
+      await userEvent.selectOptions(select, 'Alto')
       await userEvent.click(screen.getByRole('button', { name: 'Save' }))
       expect((await body).sectionId).toBe(12)
       expect([deutsch('member-section'), deutsch('member-section-none'), deutsch('member-section-hint')]).toEqual([
@@ -394,7 +394,7 @@ describe('member form', () => {
     })
 
     it('removes the section', async () => {
-      signedIn([{ ...clara, sectionId: 12 }], choir)
+      signedIn([{ ...clara, sectionId: 12 }], voices)
       const body = saved()
       renderApp('/members/2')
       const select = await screen.findByLabelText<HTMLSelectElement>('Section')
@@ -412,18 +412,18 @@ describe('member form', () => {
     })
 
     it('says that a section deleted meanwhile is gone and reloads the sections', async () => {
-      signedIn(undefined, choir)
+      signedIn(undefined, voices)
       server.use(http.put('*/api/members/2', () => HttpResponse.json({ errors: [{ field: 'sectionId', code: 'invalid' }] }, { status: 422 })))
       renderApp('/members/2')
       const select = await screen.findByLabelText('Section')
-      await userEvent.selectOptions(select, 'Alt')
-      server.use(getListSectionsMockHandler(choir.filter((section) => section.name !== 'Alt')))
+      await userEvent.selectOptions(select, 'Alto')
+      server.use(getListSectionsMockHandler(voices.filter((section) => section.name !== 'Alto')))
       await userEvent.click(screen.getByRole('button', { name: 'Save' }))
       await waitFor(() => expect(select.getAttribute('aria-invalid')).toBe('true'))
       expect(document.getElementById(select.getAttribute('aria-describedby')?.split(' ')[1] ?? '')?.textContent).toBe(
         'This section no longer exists. Choose another one.',
       )
-      await waitFor(() => expect(within(select).queryByRole('option', { name: 'Alt' })).toBeNull())
+      await waitFor(() => expect(within(select).queryByRole('option', { name: 'Alto' })).toBeNull())
       expect(deutsch('error-section-gone')).toBe('Dieses Register gibt es nicht mehr. Wähle ein anderes.')
     })
   })
@@ -577,10 +577,10 @@ describe('rows and pages of the member list', () => {
   })
 
   it('shows the section as plain text before the mail address', async () => {
-    signedIn([{ ...clara, sectionId: 12 }, johannes], choir)
+    signedIn([{ ...clara, sectionId: 12 }, johannes], voices)
     const { container } = renderApp('/members')
     const row = (await screen.findByRole('link', { name: 'Clara Schumann' })).closest('li')!
-    const section = await within(row).findByText('Alt')
+    const section = await within(row).findByText('Alto')
     expect(section.getAttribute('data-slot')).toBeNull()
     expect(section.nextElementSibling?.textContent).toBe('clara@example.org')
     const other = screen.getByRole('link', { name: 'Johannes Brahms' }).closest('li')!
