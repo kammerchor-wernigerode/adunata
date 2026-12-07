@@ -12,7 +12,7 @@ export const rowColumns = '@columns/list:grid @columns/list:grid-cols-[minmax(9r
 
 /** The columns of a row in a wide list while sections exist, with the section between name and status. */
 export const sectionedRowColumns =
-  '@columns/list:grid @columns/list:grid-cols-[minmax(9rem,13rem)_minmax(5rem,9rem)_minmax(8rem,11rem)_minmax(8rem,12rem)_minmax(10rem,1fr)] @columns/list:gap-x-3'
+  '@columns/list:grid @columns/list:grid-cols-[minmax(9rem,13rem)_minmax(4rem,9rem)_minmax(8rem,11rem)_minmax(8rem,12rem)_minmax(10rem,1fr)] @columns/list:gap-x-3'
 
 function beds(translate: Translate, row: OverviewRow): string {
   if (row.beds === 'need') return translate('overview-beds-need', { count: row.bedCount ?? 0 })
