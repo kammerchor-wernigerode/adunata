@@ -57,7 +57,7 @@ for (const { locale, label, name } of [
   })
 }
 
-test('long name of the ensemble wraps and keeps the language select in the header at 320 px', async ({ page }) => {
+test('long name of the ensemble wraps and keeps the language select beside it at 320 px', async ({ page }) => {
   await page.route('**/api/legal-links', (route) => route.fulfill({ json: { ensembleName: 'Project Ensemble for Early Music Elbaue' } }))
   await page.setViewportSize({ width: 320, height: 800 })
   await page.goto('/sign-in')
@@ -74,4 +74,8 @@ test('long name of the ensemble wraps and keeps the language select in the heade
   const name = header.getByText('Project Ensemble for Early Music Elbaue')
   const lineHeight = await name.evaluate((element) => parseFloat(getComputedStyle(element).lineHeight))
   expect((await name.boundingBox())!.height, 'name wraps').toBeGreaterThan(lineHeight)
+  const nameBox = (await name.boundingBox())!
+  const selectBox = (await header.getByLabel('Language').boundingBox())!
+  expect(selectBox.x, 'select beside the name').toBeGreaterThanOrEqual(nameBox.x + nameBox.width)
+  expect(selectBox.y, 'select on the row of the name').toBeLessThan(nameBox.y + nameBox.height)
 })

@@ -29,7 +29,7 @@ export function RootLayout() {
     <div className="flex min-h-screen flex-col">
       <header>
         <div className={cn('mx-auto flex flex-wrap items-center justify-between gap-x-6 gap-y-2 px-4 py-3', width)}>
-          <span className="min-w-0 font-heading text-lg font-[650] wrap-anywhere">{name}</span>
+          <span className={cn('min-w-0 font-heading text-lg font-[650] wrap-anywhere', organizer === null && 'basis-20 grow')}>{name}</span>
           <div className="flex min-w-0 flex-wrap items-center gap-x-6 gap-y-2">
             {organizer && <OrganizerNavigation />}
             {organizer && <AccountMenu organizer={organizer} />}
