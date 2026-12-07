@@ -185,7 +185,7 @@ function MemberListPage() {
                   {copiedKey === member.id ? <Check aria-hidden="true" /> : <Copy aria-hidden="true" />}
                 </Button>
                 <span className="flex min-w-0 flex-wrap gap-x-3 text-sm text-muted-foreground @columns/list:contents">
-                  <span className="break-words empty:hidden @columns/list:block">{sectionNames.get(member.sectionId ?? 0)}</span>
+                  <span className="break-words @max-columns/list:empty:hidden">{sectionNames.get(member.sectionId ?? 0)}</span>
                   <span className="min-w-0 break-words">{member.mail}</span>
                 </span>
               </li>

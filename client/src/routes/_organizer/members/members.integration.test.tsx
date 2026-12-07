@@ -584,7 +584,10 @@ describe('rows and pages of the member list', () => {
     expect(section.getAttribute('data-slot')).toBeNull()
     expect(section.nextElementSibling?.textContent).toBe('clara@example.org')
     const other = screen.getByRole('link', { name: 'Johannes Brahms' }).closest('li')!
-    expect(within(other).getByText('jb@example.org').previousElementSibling?.textContent).toBe('')
+    const emptyCell = within(other).getByText('jb@example.org').previousElementSibling!
+    expect(emptyCell.textContent).toBe('')
+    expect(emptyCell.className.split(' ')).toContain('@max-columns/list:empty:hidden')
+    expect(emptyCell.className.split(' ')).not.toContain('empty:hidden')
     expect(await violations(container)).toEqual([])
   })
 
