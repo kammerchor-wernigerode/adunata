@@ -233,11 +233,12 @@ In a mail, which cannot measure its width, the day strip SHALL switch to three c
 
 #### Scenario: Fourteen days in a mail
 - **WHEN** Adunata invites a member whose language is German to a gathering from Monday 5 to Sunday 18 July 2027
-- **THEN** the strip of the HTML part shows three cells of the same width with "Mo 5.", "14 Tage" and "So 18.", and the line below reads "Montag, 5. bis Sonntag, 18. Juli 2027"
+- **THEN** the strip of the HTML part shows three cells of the same width with the German "Mo 5.", "14 Tage" and "So 18.", and the line below reads the German "Montag, 5. bis Sonntag, 18. Juli 2027"
+- **AND** for a member whose language is English the cells read "Mon 5", "14 days" and "Sun 18" and the line below "Monday, July 5 to Sunday, July 18, 2027"
 
 #### Scenario: Full date in a mail
 - **WHEN** Adunata queues a mail about a gathering of one day, of several days within a month, across two months or across two years
-- **THEN** the line below the strip reads, in German, "Freitag, 12. März 2027", "Freitag, 12. bis Sonntag, 14. März 2027", "Freitag, 30. April bis Sonntag, 2. Mai 2027" or "Donnerstag, 30. Dezember 2027 bis Sonntag, 2. Januar 2028", and in English "Friday, March 12, 2027", "Friday, March 12 to Sunday, March 14, 2027", "Friday, April 30 to Sunday, May 2, 2027" or "Thursday, December 30, 2027 to Sunday, January 2, 2028"
+- **THEN** the line below the strip reads "Friday, March 12, 2027", "Friday, March 12 to Sunday, March 14, 2027", "Friday, April 30 to Sunday, May 2, 2027" or "Thursday, December 30, 2027 to Sunday, January 2, 2028", in German "Freitag, 12. März 2027", "Freitag, 12. bis Sonntag, 14. März 2027", "Freitag, 30. April bis Sonntag, 2. Mai 2027" or "Donnerstag, 30. Dezember 2027 bis Sonntag, 2. Januar 2028"
 
 #### Scenario: Screen reader in a mail
 - **WHEN** a screen reader reads the HTML part of a mail about a gathering
@@ -267,7 +268,7 @@ Labels above a presence bar SHALL name each day by its weekday when the gatherin
 
 #### Scenario: Fourteen days
 - **WHEN** a gathering lasts from Monday, 5 July to Sunday, 18 July
-- **THEN** the labels read "5.", "12." and "18." in the German interface
+- **THEN** the labels read "5.", "12." and "18." in the German interface and "5", "12" and "18" in the English interface
 
 #### Scenario: Thirty days
 - **WHEN** a gathering lasts 30 days and the bar is 10.5rem wide
@@ -278,11 +279,11 @@ A period of presence in words SHALL name each moment by weekday and time when th
 
 #### Scenario: Three days
 - **WHEN** a member of a gathering of 3 days comes from Friday 18:00 to Sunday 15:00
-- **THEN** the German interface reads "Fr., 18:00 bis So., 15:00"
+- **THEN** the German interface reads "Fr., 18:00 bis So., 15:00", and the English interface "Fri 18:00 to Sun 15:00"
 
 #### Scenario: Fourteen days
 - **WHEN** a member of a gathering of 14 days comes from Sunday, 11 July 10:00 to Friday, 16 July 18:00
-- **THEN** the German interface reads "So., 11. Juli, 10:00 bis Fr., 16. Juli, 18:00"
+- **THEN** the German interface reads "So., 11. Juli, 10:00 bis Fr., 16. Juli, 18:00", and the English interface "Sun, July 11, 10:00 to Fri, July 16, 18:00"
 
 ### Requirement: Alert
 An alert SHALL be of the kind error, warning or success. It SHALL show its sign, a soft surface in its colour, an edge of 1 px in its colour and its text in the text colour. An alert SHALL stand in the flow of the page. A success that follows an action SHALL be announced politely and an error assertively. An alert that is present when the page loads SHALL not be announced as a change. A toast SHALL never be the only confirmation of a saved change.
@@ -343,7 +344,7 @@ A button that shows only an icon SHALL have an accessible name that says what it
 - **THEN** it reads what the button copies and the name of the member
 
 ### Requirement: Header
-The header SHALL stand on the page colour and show the name of the product in the serif typeface. The navigation of organizers SHALL show the entries "Treffen", "Mitglieder" and "Einstellungen" in this order. The current entry of the navigation SHALL have the weight 600 and an underline of 2 px in the primary colour. The entries SHALL wrap to a further line before they leave the screen.
+The header SHALL stand on the page colour and show the name of the product in the serif typeface. The navigation of organizers SHALL show the entries "Gatherings", "Members" and "Settings", in German "Treffen", "Mitglieder" and "Einstellungen", in this order. The current entry of the navigation SHALL have the weight 600 and an underline of 2 px in the primary colour. The entries SHALL wrap to a further line before they leave the screen.
 
 #### Scenario: Current entry
 - **WHEN** an organizer is on the list of members
@@ -351,14 +352,14 @@ The header SHALL stand on the page colour and show the name of the product in th
 
 #### Scenario: Settings entry
 - **WHEN** an organizer is on the list of sections, on the form of a new section or on the form of an existing section
-- **THEN** the entry "Einstellungen" follows the entry for members and is the current entry
+- **THEN** the entry "Settings", in German "Einstellungen", follows the entry for members and is the current entry
 
 ### Requirement: Page about one gathering
 A page or a mail about one gathering SHALL show, in this order, the place of the gathering in italics, its title and its day strip. The response page, the overview of a gathering and the mails about a gathering are such pages. The form of a gathering SHALL instead show title and places as fields and the day strip of the chosen days below the fields of the first and the last day.
 
 #### Scenario: Response page
 - **WHEN** a member opens the personal link of a gathering at Kloster Drübeck in March 2027
-- **THEN** the first section shows "Kloster Drübeck, März 2027" in italics, then the title of the gathering and then its day strip
+- **THEN** the first section shows "Kloster Drübeck, March 2027", in German "Kloster Drübeck, März 2027", in italics, then the title of the gathering and then its day strip
 
 #### Scenario: Cancelled gathering
 - **WHEN** a member opens the personal link of a cancelled gathering
@@ -377,7 +378,7 @@ A page without navigation SHALL carry its main heading inside its first section.
 
 #### Scenario: Invalid link
 - **WHEN** someone opens a personal link that is not valid
-- **THEN** the heading "Dieser Link ist nicht gültig" stands inside the only section of the page
+- **THEN** the heading "This link is not valid", in German "Dieser Link ist nicht gültig", stands inside the only section of the page
 
 #### Scenario: Page of an organizer
 - **WHEN** an organizer opens the page of one invitation
@@ -389,11 +390,11 @@ A page without navigation SHALL carry its main heading inside its first section.
 
 #### Scenario: Error page without navigation
 - **WHEN** a page without navigation fails to load
-- **THEN** the heading "Die Seite lädt gerade nicht" stands inside the only section of the error page
+- **THEN** the heading "The page is not loading right now", in German "Die Seite lädt gerade nicht", stands inside the only section of the error page
 
 #### Scenario: Error page with navigation
 - **WHEN** a page of a signed-in organizer fails to load
-- **THEN** the heading "Die Seite lädt gerade nicht" stands on the page colour above the section with the text and the button
+- **THEN** the heading "The page is not loading right now", in German "Die Seite lädt gerade nicht", stands on the page colour above the section with the text and the button
 
 ### Requirement: Tally bar
 A tally bar SHALL show the shares of accepted, tentative and declined invitations of a total as segments in this order, with a gap of 2 px between segments. Accepted SHALL be filled, tentative hatched diagonally and declined dashed vertically, so that the shape tells them apart without colour. The bar SHALL be hidden from screen readers, because text next to it carries the numbers.
@@ -414,7 +415,7 @@ Each segment of a tally bar SHALL reach a contrast of at least 3:1 against its b
 - **THEN** each segment reaches at least 3:1 against the surface behind it
 
 ### Requirement: Search field
-A search field SHALL show a magnifier or a visible label, an accessible name and a placeholder that reaches the contrast of muted text in both colour schemes. On a page with a pointer and a wide container it SHALL show the hint of its shortcut, "⌘ K" on macOS and "Strg K" in German or "Ctrl K" in English elsewhere. The shortcut SHALL focus the field. A screen reader SHALL not read the hint.
+A search field SHALL show a magnifier or a visible label, an accessible name and a placeholder that reaches the contrast of muted text in both colour schemes. On a page with a pointer and a wide container it SHALL show the hint of its shortcut, "⌘ K" on macOS and "Ctrl K", in German "Strg K", elsewhere. The shortcut SHALL focus the field. A screen reader SHALL not read the hint.
 
 #### Scenario: Shortcut
 - **WHEN** someone on Windows presses Ctrl and K on a page with a search field
@@ -429,10 +430,10 @@ A list that a filter or a search leaves empty SHALL name the cause, the search t
 
 #### Scenario: Search finds nobody
 - **WHEN** an organizer searches the overview for "xyz" and nobody matches
-- **THEN** the list reads "Niemand passt auf die Suche „xyz“." and offers "Suche und Filter zurücksetzen"
+- **THEN** the list reads "Nobody matches the search “xyz”.", in German "Niemand passt auf die Suche „xyz“.", and offers "Reset search and filters", in German "Suche und Filter zurücksetzen"
 
 #### Scenario: Reset
-- **WHEN** the organizer chooses "Suche und Filter zurücksetzen"
+- **WHEN** the organizer chooses "Reset search and filters", in German "Suche und Filter zurücksetzen"
 - **THEN** the search is empty, every filter is off and the list shows every row
 
 ### Requirement: First line of a stacked row
@@ -440,7 +441,7 @@ A stacked row of a list SHALL show the name and the status on its first line. A 
 
 #### Scenario: Long status at 200 %
 - **WHEN** a row of a tentative member stacks at 390 px with the text enlarged to 200 %
-- **THEN** the label "Vorläufig zugesagt" stays complete within the row and the page scrolls only vertically
+- **THEN** the label "Tentative", in German "Vorläufig zugesagt", stays complete within the row and the page scrolls only vertically
 
 ### Requirement: Names and totals without stand-ins
 No avatar or circle with initials SHALL stand in for or next to a name. No row of equally weighted number cards SHALL sum up a page. A page SHALL sum up with a count, a tally bar or sentences instead.
@@ -450,40 +451,43 @@ No avatar or circle with initials SHALL stand in for or next to a name. No row o
 - **THEN** the page shows no initials and no grid of equal number cards
 
 ### Requirement: Date block
-A list of gatherings SHALL start each row with a date block that shows the abbreviated month above and the day or days large below it, in the language of the interface. A span within one month SHALL show "Mär" over "12.–14.". A span across two months SHALL show "Nov–Dez" over "29.–1.". A block that shows a span SHALL have an accessible name that says the span in words.
+A list of gatherings SHALL start each row with a date block that shows the abbreviated month above and the day or days large below it, in the language of the interface. A span within one month SHALL show "Mar" over "12–14", in German "Mär" over "12.–14.". A span across two months SHALL show "Nov–Dec" over "29–1", in German "Nov–Dez" over "29.–1.". A block that shows a span SHALL have an accessible name that says the span in words.
 
 #### Scenario: One day
 - **WHEN** a gathering lasts only 19 June
-- **THEN** its block shows "Jun" over "19."
+- **THEN** its block shows "Jun" over "19", in German "Jun" over "19."
 
 #### Scenario: Seven days
 - **WHEN** a gathering runs from 5 to 11 July
-- **THEN** its block shows "Jul" over "5.–11." and a screen reader reads "5. bis 11. Juli"
+- **THEN** its block shows "Jul" over "5–11" and a screen reader reads "July 5 to 11", in German "Jul" over "5.–11." and "5. bis 11. Juli"
 
 #### Scenario: Two months
 - **WHEN** a gathering runs from 29 November to 1 December
-- **THEN** its block shows "Nov–Dez" over "29.–1." and a screen reader reads "29. November bis 1. Dezember"
+- **THEN** its block shows "Nov–Dec" over "29–1" and a screen reader reads "November 29 to December 1", in German "Nov–Dez" over "29.–1." and "29. November bis 1. Dezember"
 
 ### Requirement: Paging of a list
-A list that pages SHALL show below it a navigation named "Seiten" with "Zurück", the text "Seite N von M" and "Weiter", and SHALL hide it when there is only one page. "Zurück" SHALL be disabled on the first page and "Weiter" on the last. After a turn of the page the window SHALL scroll to the top and the focus SHALL move to the count of the list, which names the range, the total and an active filter.
+A list that pages SHALL show below it a navigation named "Pages", in German "Seiten", with "Previous", in German "Zurück", the text "Page N of M", in German "Seite N von M", and "Next", in German "Weiter", and SHALL hide it when there is only one page. "Previous", in German "Zurück", SHALL be disabled on the first page and "Next", in German "Weiter", on the last.
 
 #### Scenario: Last page
 - **WHEN** an organizer is on page 4 of 4
-- **THEN** "Weiter" is disabled and the navigation reads "Seite 4 von 4"
+- **THEN** "Next", in German "Weiter", is disabled and the navigation reads "Page 4 of 4", in German "Seite 4 von 4"
+
+### Requirement: Focus after a turn of the page
+After a turn of the page the window SHALL scroll to the top and the focus SHALL move to the count of the list, which names the range, the total and an active filter.
 
 #### Scenario: Keyboard
-- **WHEN** someone activates "Zurück" with the keyboard
+- **WHEN** someone activates "Previous", in German "Zurück", with the keyboard
 - **THEN** the focus is on the count of the list and the window is at the top
 
 ### Requirement: Page that does not load
-A page whose data does not load SHALL show the heading "Die Seite lädt gerade nicht", the text "Adunata hat nicht geantwortet. Versuch es in einem Moment noch einmal." and the button "Erneut versuchen", which loads the page again. Other failures SHALL keep their own texts.
+A page whose data does not load SHALL show the heading "The page is not loading right now", in German "Die Seite lädt gerade nicht", the text "Adunata did not answer. Try again in a moment.", in German "Adunata hat nicht geantwortet. Versuch es in einem Moment noch einmal.", and the button "Try again", in German "Erneut versuchen", which loads the page again. Other failures SHALL keep their own texts.
 
 #### Scenario: Server unreachable
 - **WHEN** someone opens a page while the server does not answer
-- **THEN** the page shows the heading, the text and the button "Erneut versuchen", and a screen reader announces the text
+- **THEN** the page shows the heading, the text and the button "Try again", in German "Erneut versuchen", and a screen reader announces the text
 
 #### Scenario: Retry succeeds
-- **WHEN** the server answers again and someone presses "Erneut versuchen"
+- **WHEN** the server answers again and someone presses "Try again", in German "Erneut versuchen"
 - **THEN** the page that failed shows its content
 
 #### Scenario: English

@@ -65,7 +65,7 @@ A member SHALL be able to add a comment of up to 2000 characters to a response w
 A member SHALL be able to change a response through the same link until the deadline for responses has passed or, without a deadline, until the first day of the gathering begins in the time zone of the instance. After the deadline has passed and before the first day begins, the member SHALL only be able to decline, as the requirement "Decline after the deadline" describes. After the gathering has begun the link SHALL show the response without a form.
 
 #### Scenario: Change from tentative to accepted
-- **WHEN** a member who answered tentative opens the link again, presses "Antwort ändern" and chooses accepted
+- **WHEN** a member who answered tentative opens the link again, presses "Change response", in German "Antwort ändern", and chooses accepted
 - **THEN** the form shows the earlier values and Adunata stores the new status
 
 #### Scenario: Open the link after the start
@@ -111,11 +111,11 @@ Adunata SHALL confirm a stored response on the page right away. It SHALL send no
 
 #### Scenario: Save a response
 - **WHEN** a member saves a response while the link is open
-- **THEN** the form gives way to a success alert with the heading "Antwort gespeichert", which takes the focus, followed by a list of the saved values, the sentence on how long the response can change and the button "Antwort ändern"
+- **THEN** the form gives way to a success alert with the heading "Response saved", in German "Antwort gespeichert", which takes the focus, followed by a list of the saved values, the sentence on how long the response can change and the button "Change response", in German "Antwort ändern"
 
 #### Scenario: Confirmation names the period
 - **WHEN** a member of a gathering of 3 days saves a period from Friday 18:00 to Sunday 15:00
-- **THEN** the list names the period as "Fr., 18:00 bis So., 15:00"
+- **THEN** the list names the period as "Fri 18:00 to Sun 15:00", in German "Fr., 18:00 bis So., 15:00"
 
 #### Scenario: Confirmation names the car
 - **WHEN** a member with an English interface saves an acceptance with a car and 3 free seats
@@ -123,10 +123,10 @@ Adunata SHALL confirm a stored response on the page right away. It SHALL send no
 
 #### Scenario: Return with a stored response
 - **WHEN** a member with a stored response opens the link while it is open
-- **THEN** the page shows the same list under the heading "Deine Antwort" without a success alert, and offers "Antwort ändern"
+- **THEN** the page shows the same list under the heading "Your response", in German "Deine Antwort", without a success alert, and offers "Change response", in German "Antwort ändern"
 
 #### Scenario: Change after the confirmation
-- **WHEN** the member presses "Antwort ändern"
+- **WHEN** the member presses "Change response", in German "Antwort ändern"
 - **THEN** the form appears with every stored value chosen and the focus on the question for the status
 
 #### Scenario: Read-only view names the car
@@ -134,15 +134,15 @@ Adunata SHALL confirm a stored response on the page right away. It SHALL send no
 - **THEN** the page shows the status and the car with 2 free seats
 
 ### Requirement: Attendees visible to members
-On the response page Adunata SHALL show a member the names of everyone invited to the same gathering who accepted or accepted tentatively. The page SHALL list them under the headings "Dabei" and "Vielleicht", each with its count and a list of its own. It SHALL show only counts for declined and pending invitations. It SHALL never show another member's period, beds, car, free seats, comment or mail address.
+On the response page Adunata SHALL show a member the names of everyone invited to the same gathering who accepted or accepted tentatively. The page SHALL list them under the headings "Coming", in German "Dabei", and "Maybe", in German "Vielleicht", each with its count and a list of its own. It SHALL show only counts for declined and pending invitations. It SHALL never show another member's period, beds, car, free seats, comment or mail address.
 
 #### Scenario: Member looks at attendees
 - **WHEN** a member opens the personal link of a gathering with three accepted, one tentative and two declined invitations
-- **THEN** the page shows "Dabei (3)" with a list of three names, "Vielleicht (1)" with a list of one name and states that two declined
+- **THEN** the page shows "Coming (3)", in German "Dabei (3)", with a list of three names, "Maybe (1)", in German "Vielleicht (1)", with a list of one name and states that two declined
 
 #### Scenario: Own response after saving
 - **WHEN** a member accepts and saves
-- **THEN** the list under "Dabei" holds the member's name without a reload
+- **THEN** the list under "Coming", in German "Dabei", holds the member's name without a reload
 
 #### Scenario: Comment of another member
 - **WHEN** another invited member has added a comment
@@ -153,7 +153,7 @@ On the response page Adunata SHALL show a member the names of everyone invited t
 - **THEN** neither the page nor the data the server sends for the personal link holds that car or its free seats
 
 ### Requirement: Notice on the response page
-The response page SHALL state below the question for the status that other invited members see the member's name and whether the member comes. It SHALL name the comment field "Kommentar (freiwillig)" and ask "Wie viele Betten?" and "Wie viele Plätze sind frei, ohne dich?" for the counts.
+The response page SHALL state below the question for the status that other invited members see the member's name and whether the member comes. It SHALL name the comment field "Comment (optional)", in German "Kommentar (freiwillig)", and ask "How many beds?", in German "Wie viele Betten?", and "How many seats are free, not counting you?", in German "Wie viele Plätze sind frei, ohne dich?", for the counts.
 
 #### Scenario: Member reads the notice
 - **WHEN** a member opens the response form
@@ -164,26 +164,29 @@ The response page SHALL state below the question for the status that other invit
 - **THEN** neither the car question nor the comment field carries a hint about what only organizers see
 
 ### Requirement: Overview for organizers
-Adunata SHALL show organizers every invitation of a gathering as a row with the linked name, the status, a presence bar for an accepted or tentative member and the details: the period in words unless it is the whole gathering, beds, car and comment. The car detail SHALL read "Auto, N Plätze frei" for a member with a car and "ohne Auto" for a member without one, and SHALL be left out for a response without a statement. The status chips SHALL filter the rows by status.
+Adunata SHALL show organizers every invitation of a gathering as a row with the linked name, the status, a presence bar for an accepted or tentative member and the details: the period in words unless it is the whole gathering, beds, car and comment. The status chips SHALL filter the rows by status.
 
 #### Scenario: Plan beds
 - **WHEN** two members need one bed each and one member offers three beds
 - **THEN** the overview shows two beds needed and three beds offered
 
-#### Scenario: Plan rides
-- **WHEN** one member arrives by car with 3 free seats, one by car with 0 free seats, one without a car and one accepted response has no statement about a car
-- **THEN** the summary reads "2 Autos mit 3 freien Plätzen", the rows read "Auto, 3 Plätze frei", "Auto, kein Platz frei" and "ohne Auto", and the fourth row names no car
-
 #### Scenario: Filter by status
-- **WHEN** an organizer chooses the chip "Offen"
+- **WHEN** an organizer chooses the chip "Pending", in German "Offen"
 - **THEN** the overview lists only the members who have not answered yet
 
 #### Scenario: Comment
 - **WHEN** a member left the comment "Leider im Urlaub."
 - **THEN** the member's row shows the comment in quotation marks
 
+### Requirement: Car detail in the overview
+The car detail SHALL read "car, N free seats", in German "Auto, N Plätze frei", for a member with a car and "no car", in German "ohne Auto", for a member without one, and SHALL be left out for a response without a statement.
+
+#### Scenario: Plan rides
+- **WHEN** one member arrives by car with 3 free seats, one by car with 0 free seats, one without a car and one accepted response has no statement about a car
+- **THEN** the summary reads "2 cars with 3 free seats", in German "2 Autos mit 3 freien Plätzen", the rows read "car, 3 free seats", in German "Auto, 3 Plätze frei", "car, no free seat", in German "Auto, kein Platz frei", and "no car", in German "ohne Auto", and the fourth row names no car
+
 ### Requirement: Remind action on the overview
-While the first day of a gathering has not begun in the time zone of the instance, the gathering is not cancelled and at least one invitation is pending with an active link, the summary of the overview SHALL offer a button that names the number of these members, "Remind N members" in English and "N Mitglieder erinnern" in German. The overview SHALL take whether the gathering has begun from the server, not from the clock of the browser.
+While the first day of a gathering has not begun in the time zone of the instance, the gathering is not cancelled and at least one invitation is pending with an active link, the summary of the overview SHALL offer a button that names the number of these members, "Remind N members", in German "N Mitglieder erinnern". The overview SHALL take whether the gathering has begun from the server, not from the clock of the browser.
 
 #### Scenario: Button names the count
 - **WHEN** an organizer opens the overview of an open gathering with three pending invitations, one of them with a revoked link
@@ -214,7 +217,7 @@ While the first day of a gathering has not begun in the time zone of the instanc
 - **THEN** the overview shows no remind button
 
 ### Requirement: Calendar file on the response page
-The response page SHALL offer the button "Add to calendar" ("In Kalender eintragen") to a member whose response is accepted or tentative, as long as the last day of the gathering has not passed in the time zone of the instance. It SHALL offer it also when the gathering is cancelled. It SHALL not offer it to a member who declined or has not answered, nor after the gathering has ended. The button SHALL save the file as `gathering.ics`.
+The response page SHALL offer the button "Add to calendar", in German "In Kalender eintragen", to a member whose response is accepted or tentative, as long as the last day of the gathering has not passed in the time zone of the instance. It SHALL offer it also when the gathering is cancelled. It SHALL not offer it to a member who declined or has not answered, nor after the gathering has ended. The button SHALL save the file as `gathering.ics`.
 
 #### Scenario: Accepted member adds the gathering
 - **WHEN** a member who accepted opens the personal link of a gathering that has not ended and presses "Add to calendar"
@@ -365,7 +368,7 @@ The file name SHALL be the title of the gathering, a space, its first day as `YY
 - **THEN** the browser saves it as `Probe _Süd__Nord 2027-03-14.csv`, and the ASCII fallback in the header is `Probe _S_d__Nord 2027-03-14.csv`
 
 ### Requirement: Download link on the overview
-The overview SHALL offer a link that downloads the file in the language of the interface, also for a cancelled or ended gathering. Next to it the page SHALL show, without hover or click, the notice "The file holds personal data. Adunata does not delete it, so delete it once you no longer need it." in English and "Die Datei enthält personenbezogene Daten. Adunata löscht sie nicht, also lösche sie, sobald du sie nicht mehr brauchst." in German. The link SHALL be a shadcn component.
+The overview SHALL offer a link that downloads the file in the language of the interface, also for a cancelled or ended gathering. Next to it the page SHALL show, without hover or click, the notice "The file holds personal data. Adunata does not delete it, so delete it once you no longer need it.", in German "Die Datei enthält personenbezogene Daten. Adunata löscht sie nicht, also lösche sie, sobald du sie nicht mehr brauchst." The link SHALL be a shadcn component.
 
 #### Scenario: Link and notice
 - **WHEN** an organizer with an English interface opens the overview of a gathering
@@ -373,30 +376,30 @@ The overview SHALL offer a link that downloads the file in the language of the i
 
 #### Scenario: German interface
 - **WHEN** an organizer with a German interface opens the overview
-- **THEN** the page shows the link "CSV herunterladen", its address names the language `de`, and the German notice is next to it
+- **THEN** the page shows the link "Download CSV", in German "CSV herunterladen", its address names the language `de`, and the German notice is next to it
 
 #### Scenario: Closed gathering
 - **WHEN** the gathering is cancelled or has ended
 - **THEN** the overview still shows the link and the notice
 
 ### Requirement: Decline after the deadline
-Once the deadline for responses has passed and the first day has not begun, the personal link SHALL report the state `deadlinePassed`. The page SHALL show the heading "Die Frist ist abgelaufen", the last day to answer, the stored response in a paragraph of its own, the attendees and a button "Ich sage ab" with no choice made. The button SHALL reveal the optional comment and "Absage speichern".
+Once the deadline for responses has passed and the first day has not begun, the personal link SHALL report the state `deadlinePassed`. The page SHALL show the heading "The deadline has passed", in German "Die Frist ist abgelaufen", the last day to answer, the stored response in a paragraph of its own, the attendees and a button "I decline", in German "Ich sage ab", with no choice made. The button SHALL reveal the optional comment and "Save decline", in German "Absage speichern".
 
 #### Scenario: Open the link after the deadline
 - **WHEN** today is 7 March 2027 and a member who accepted opens the link of a gathering with the first day 14 March 2027 and a deadline of 7 days
-- **THEN** the page shows the heading "Die Frist ist abgelaufen", the acceptance in a paragraph of its own, the attendees and the button "Ich sage ab", and no choice group
+- **THEN** the page shows the heading "The deadline has passed", in German "Die Frist ist abgelaufen", the acceptance in a paragraph of its own, the attendees and the button "I decline", in German "Ich sage ab", and no choice group
 
 #### Scenario: Late decline
-- **WHEN** the deadline has passed, the gathering has not begun and a member presses "Ich sage ab", enters the comment "Krank" and presses "Absage speichern"
+- **WHEN** the deadline has passed, the gathering has not begun and a member presses "I decline", in German "Ich sage ab", enters the comment "Krank" and presses "Save decline", in German "Absage speichern"
 - **THEN** Adunata stores the status declined with the comment and the change by the member
 
 #### Scenario: Confirmation of a late decline
 - **WHEN** a member saves a decline after the deadline
-- **THEN** the form gives way to a success alert with the heading "Antwort gespeichert" and a list of the saved values, without the sentence on how long the response can change and without the button "Antwort ändern"
+- **THEN** the form gives way to a success alert with the heading "Response saved", in German "Antwort gespeichert", and a list of the saved values, without the sentence on how long the response can change and without the button "Change response", in German "Antwort ändern"
 
 #### Scenario: Already declined
 - **WHEN** the deadline has passed and a member who declined opens the link
-- **THEN** the page shows the heading, the last day to answer and "Deine Antwort: Nein" and offers no button
+- **THEN** the page shows the heading, the last day to answer and "Your response: No", in German "Deine Antwort: Nein", and offers no button
 
 #### Scenario: Decline without an earlier answer
 - **WHEN** the deadline has passed and a member who never answered declines
@@ -487,34 +490,30 @@ A response form without a stored status SHALL open with no status chosen and SHA
 
 #### Scenario: First visit
 - **WHEN** a member opens the personal link of a pending invitation
-- **THEN** none of Ja, Vielleicht and Nein is chosen and the form shows neither the period, the beds, the car, the comment nor "Antwort speichern"
+- **THEN** none of "Yes", "Maybe" and "No", in German "Ja", "Vielleicht" and "Nein", is chosen and the form shows neither the period, the beds, the car, the comment nor "Save response", in German "Antwort speichern"
 
 #### Scenario: Accept
 - **WHEN** the member then chooses Ja
-- **THEN** the form shows the period, the beds, the car, the comment and "Antwort speichern"
+- **THEN** the form shows the period, the beds, the car, the comment and "Save response", in German "Antwort speichern"
 
 #### Scenario: Decline
 - **WHEN** the member chooses Nein
-- **THEN** the form shows only the comment and "Antwort speichern"
+- **THEN** the form shows only the comment and "Save response", in German "Antwort speichern"
 
 ### Requirement: Whole gathering or a period
-The form SHALL ask "Wann bist du da?" with the options "Die ganze Zeit" and "Nur zeitweise". "Nur zeitweise" SHALL show the labelled pairs "Anreise" and "Abreise", each a date picker for the day and a field for the time, and a presence bar as preview. The date picker SHALL offer only the days of the gathering. A gathering of one day SHALL show only the two time fields, labelled "Ankunft" and "Abfahrt".
+The form SHALL ask "When are you there?", in German "Wann bist du da?", with the options "The whole time", in German "Die ganze Zeit", and "Only part of the time", in German "Nur zeitweise". "Only part of the time", in German "Nur zeitweise", SHALL show the labelled pairs "Arrival", in German "Anreise", and "Departure", in German "Abreise", each a date picker for the day and a field for the time, and a presence bar as preview. The date picker SHALL offer only the days of the gathering.
 
 #### Scenario: Whole gathering
-- **WHEN** a member of a gathering from Friday to Sunday keeps "Die ganze Zeit" and saves
-- **THEN** the option reads "Freitag bis Sonntag" as its second line and Adunata stores no arrival and no departure
+- **WHEN** a member of a gathering from Friday to Sunday keeps "The whole time", in German "Die ganze Zeit", and saves
+- **THEN** the option reads "Friday to Sunday", in German "Freitag bis Sonntag", as its second line and Adunata stores no arrival and no departure
 
 #### Scenario: Long gathering
 - **WHEN** a gathering lasts from 5 to 18 July
-- **THEN** the second line of "Die ganze Zeit" names "5. bis 18. Juli"
+- **THEN** the second line of "The whole time", in German "Die ganze Zeit", names "5 to July 18", in German "5. bis 18. Juli"
 
 #### Scenario: Defaults of a period
-- **WHEN** a member of a gathering of 3 days chooses "Nur zeitweise" for the first time
+- **WHEN** a member of a gathering of 3 days chooses "Only part of the time", in German "Nur zeitweise", for the first time
 - **THEN** arrival is the first day at 18:00 and departure the last day at 15:00
-
-#### Scenario: One day
-- **WHEN** a member of a gathering of one day chooses "Nur zeitweise"
-- **THEN** the form shows no date picker, and the fields "Ankunft" and "Abfahrt" hold 10:00 and 18:00 as defaults
 
 #### Scenario: Preview
 - **WHEN** a member comes from the evening of the first day to the afternoon of the last day of a gathering of 3 days
@@ -522,10 +521,17 @@ The form SHALL ask "Wann bist du da?" with the options "Die ganze Zeit" and "Nur
 
 #### Scenario: Groups
 - **WHEN** a screen reader reaches the date picker for the day of departure
-- **THEN** it reads the group "Abreise" together with the field
+- **THEN** it reads the group "Departure", in German "Abreise", together with the field
+
+### Requirement: Time fields of a one-day gathering
+A gathering of one day SHALL show only the two time fields, labelled "Arrival", in German "Ankunft", and "Departure", in German "Abfahrt".
+
+#### Scenario: One day
+- **WHEN** a member of a gathering of one day chooses "Only part of the time", in German "Nur zeitweise"
+- **THEN** the form shows no date picker, and the fields "Arrival", in German "Ankunft", and "Departure", in German "Abfahrt", hold 10:00 and 18:00 as defaults
 
 ### Requirement: Stored values the form keeps
-Opening and saving a form SHALL not change a stored arrival or departure that the person did not touch. A response with only one stored end SHALL open with "Nur zeitweise", and the missing end SHALL stay unstated until the person changes it.
+Opening and saving a form SHALL not change a stored arrival or departure that the person did not touch. A response with only one stored end SHALL open with "Only part of the time", in German "Nur zeitweise", and the missing end SHALL stay unstated until the person changes it.
 
 #### Scenario: Only an arrival
 - **WHEN** a response holds an arrival and no departure and the member saves it without touching the departure
@@ -536,51 +542,51 @@ Opening and saving a form SHALL not change a stored arrival or departure that th
 - **THEN** the form reports no wrong order, because an unstated departure means the end of the gathering, and Adunata stores the response
 
 ### Requirement: Order of arrival and departure in the form
-The form SHALL mark a departure at or before the arrival as invalid with an edge in the error colour and the message "Die Abreise liegt vor der Anreise. Wähle eine spätere Uhrzeit oder einen späteren Tag." below it, and hide the preview. The date picker for the departure SHALL disable the days before the day of arrival. A change that moves the day of departure SHALL be announced.
+The form SHALL mark a departure at or before the arrival as invalid with an edge in the error colour and the message "Departure lies before arrival. Choose a later time or a later day.", in German "Die Abreise liegt vor der Anreise. Wähle eine spätere Uhrzeit oder einen späteren Tag.", below it, and hide the preview. The date picker for the departure SHALL disable the days before the day of arrival. A change that moves the day of departure SHALL be announced.
 
 #### Scenario: Departure before arrival
 - **WHEN** a member of a gathering of one day chooses arrival 18:00 and departure 15:00
-- **THEN** the departure has an edge in the error colour, the field refers to the message "Die Abfahrt liegt vor der Ankunft. Wähle eine spätere Uhrzeit.", which uses the labels of the one-day form, and the preview disappears
+- **THEN** the departure has an edge in the error colour, the field refers to the message "Departure lies before arrival. Choose a later time.", in German "Die Abfahrt liegt vor der Ankunft. Wähle eine spätere Uhrzeit.", which uses the labels of the one-day form, and the preview disappears
 
 #### Scenario: Save with the wrong order
-- **WHEN** the member presses "Antwort speichern" while the departure is invalid
+- **WHEN** the member presses "Save response", in German "Antwort speichern", while the departure is invalid
 - **THEN** nothing is sent and the focus moves to the departure
 
 #### Scenario: Day of arrival moves past the departure
 - **WHEN** a member of a gathering from Friday to Sunday sets the arrival to Sunday while the departure is Saturday
-- **THEN** the departure moves to Sunday and a screen reader announces "Abreise auf So., 14. März gesetzt"
+- **THEN** the departure moves to Sunday and a screen reader announces "Departure set to Sun, March 14", in German "Abreise auf So., 14. März gesetzt"
 
 ### Requirement: Wording of the last day to answer
 The response page SHALL name a last day as the last day included, with one wording on the whole page: "bis einschließlich" in the German interface. Without a deadline, the day before the first day SHALL serve as the last day to change a response.
 
 #### Scenario: With a deadline
 - **WHEN** a member opens the link of a gathering whose last day to answer is 25 February 2027
-- **THEN** the page reads "Bitte antworte bis einschließlich 25.02.2027." and "Du kannst deine Antwort bis einschließlich 25.02.2027 ändern." and no line reads "bis zum"
+- **THEN** the page reads "Please answer by the end of Feb 25, 2027." and "You can change your response until the end of Feb 25, 2027.", in German "Bitte antworte bis einschließlich 25.02.2027." and "Du kannst deine Antwort bis einschließlich 25.02.2027 ändern.", and no German line reads "bis zum"
 
 #### Scenario: Without a deadline
 - **WHEN** a member opens the link of a gathering without a deadline whose first day is 12 March 2027
 - **THEN** the page names no day to answer and states that the response can change until 11 March 2027 included
 
 ### Requirement: Closed link
-A link that accepts no response SHALL show a heading and a sentence for its state in the section below the gathering. Cancelled SHALL read "Dieses Treffen ist abgesagt" and "Du musst nichts weiter tun." and name the browser tab "Abgesagt: " with the title. Begun and ended SHALL each read their own heading, a sentence and the member's own response, if one is stored.
+A link that accepts no response SHALL show a heading and a sentence for its state in the section below the gathering. Cancelled SHALL read "This gathering is cancelled", in German "Dieses Treffen ist abgesagt", and "You need to do nothing more.", in German "Du musst nichts weiter tun.", and name the browser tab "Cancelled: ", in German "Abgesagt: ", with the title. Begun and ended SHALL each read their own heading, a sentence and the member's own response, if one is stored.
 
 #### Scenario: Cancelled
 - **WHEN** a member opens the link of a cancelled gathering
-- **THEN** the section reads "Dieses Treffen ist abgesagt" and "Du musst nichts weiter tun.", holds no empty paragraph and the browser tab starts with "Abgesagt: "
+- **THEN** the section reads "This gathering is cancelled", in German "Dieses Treffen ist abgesagt", and "You need to do nothing more.", in German "Du musst nichts weiter tun.", holds no empty paragraph and the browser tab starts with "Cancelled: ", in German "Abgesagt: "
 
 #### Scenario: Ended
 - **WHEN** a member who accepted without a car opens the link after the last day
-- **THEN** the section reads "Das Treffen ist vorbei", "Deine Antwort lässt sich nicht mehr ändern." and "Deine Antwort: Ja, ohne Auto"
+- **THEN** the section reads "The gathering is over", in German "Das Treffen ist vorbei", "Your response can no longer change.", in German "Deine Antwort lässt sich nicht mehr ändern.", and "Your response: Yes, without a car", in German "Deine Antwort: Ja, ohne Auto"
 
 #### Scenario: Begun
 - **WHEN** a member opens the link on the first day
-- **THEN** the section reads "Das Treffen hat begonnen" and says to speak with the people who plan the gathering
+- **THEN** the section reads "The gathering has begun", in German "Das Treffen hat begonnen", and says to speak with the people who plan the gathering
 
 ### Requirement: Failed save
 When saving a response fails, the form SHALL show an error alert in a live region that exists before the alert, and keep every entered value. A failed download of the calendar file SHALL show an error alert the same way.
 
 #### Scenario: Server unreachable
-- **WHEN** a member presses "Antwort speichern" and the server does not answer
+- **WHEN** a member presses "Save response", in German "Antwort speichern", and the server does not answer
 - **THEN** an error alert says that saving failed, a screen reader announces it, and every entry stays as it was
 
 ### Requirement: Form of organizers after saving
@@ -588,7 +594,7 @@ The page of an organizer for one invitation SHALL keep the form open after savin
 
 #### Scenario: Save on a member's behalf
 - **WHEN** an organizer saves the response of Anna Bergmann
-- **THEN** the form stays open with the saved values and a success alert reads "Antwort von Anna Bergmann gespeichert."
+- **THEN** the form stays open with the saved values and a success alert reads "Response of Anna Bergmann saved.", in German "Antwort von Anna Bergmann gespeichert."
 
 ### Requirement: Stored values when the link opens again
 Adunata SHALL show the stored values when the member opens the link again.
@@ -598,33 +604,36 @@ Adunata SHALL show the stored values when the member opens the link again.
 - **THEN** Adunata shows the stored values
 
 ### Requirement: Totals of the overview
-The overview SHALL open with a summary: the heading "N von M haben geantwortet", a tally bar of accepted, tentative and declined, the count per status, one sentence about beds and one about cars. A response without a statement about a car SHALL add to neither total of cars and free seats.
+The overview SHALL open with a summary: the heading "N of M have answered", in German "N von M haben geantwortet", a tally bar of accepted, tentative and declined, the count per status, one sentence about beds and one about cars. A response without a statement about a car SHALL add to neither total of cars and free seats.
 
 #### Scenario: Counts and totals
 - **WHEN** an organizer opens the overview of a gathering with 5 accepted, 2 tentative, 2 declined and 5 pending invitations
-- **THEN** the summary reads "9 von 14 haben geantwortet" and "5 Zusagen", "2 Vorläufig", "2 Absagen" and "5 Offen"
+- **THEN** the summary reads "9 of 14 have answered", in German "9 von 14 haben geantwortet", and "5 Accepted", in German "5 Zusagen", "2 Tentative", in German "2 Vorläufig", "2 Declined", in German "2 Absagen", and "5 Pending", in German "5 Offen"
 
 #### Scenario: Response without a statement about a car
 - **WHEN** a response has no statement about a car
 - **THEN** it adds to neither total
 
 ### Requirement: Beds in the overview
-The sentence about beds SHALL name people and beds, such as "3 Personen brauchen 4 Betten, eine Person bietet 3." The number of people who need beds SHALL count the rows that state a need for beds, the same rows the filter "Braucht Betten" shows. While fewer beds are offered than needed, the sentence SHALL end with a button such as "Ein Bett fehlt." that looks like a link and sets the filter "Braucht Betten".
+The sentence about beds SHALL name people and beds, such as "3 people need 4 beds, one person offers 3.", in German "3 Personen brauchen 4 Betten, eine Person bietet 3." The number of people who need beds SHALL count the rows that state a need for beds, the same rows the filter "Needs beds", in German "Braucht Betten", shows.
 
 #### Scenario: Same numbers for beds
 - **WHEN** three members need 1, 1 and 2 beds and one member offers 3
-- **THEN** the summary reads "3 Personen brauchen 4 Betten, eine Person bietet 3. Ein Bett fehlt.", the chip reads "Braucht Betten 3" and the three rows read "braucht ein Bett", "braucht ein Bett" and "braucht 2 Betten"
+- **THEN** the summary reads "3 people need 4 beds, one person offers 3. One bed is missing.", in German "3 Personen brauchen 4 Betten, eine Person bietet 3. Ein Bett fehlt.", the chip reads "Needs beds 3", in German "Braucht Betten 3", and the three rows read "needs one bed", in German "braucht ein Bett", "needs one bed", in German "braucht ein Bett", and "needs 2 beds", in German "braucht 2 Betten"
+
+### Requirement: Missing beds in the overview
+While fewer beds are offered than needed, the sentence about beds SHALL end with a button such as "One bed is missing.", in German "Ein Bett fehlt.", that looks like a link and sets the filter "Needs beds", in German "Braucht Betten".
 
 #### Scenario: Missing bed sets the filter
-- **WHEN** an organizer activates "Ein Bett fehlt."
-- **THEN** the filter "Braucht Betten" is on, shown and focused, and the list shows only the three members who need beds
+- **WHEN** an organizer activates "One bed is missing.", in German "Ein Bett fehlt."
+- **THEN** the filter "Needs beds", in German "Braucht Betten", is on, shown and focused, and the list shows only the three members who need beds
 
 ### Requirement: Failed invitation mail in the overview
-The overview SHALL show an invitation whose mail failed for good and offer to resend it. The summary SHALL name the number of failed mails, such as "1 Mail gescheitert", with the sign of a warning.
+The overview SHALL show an invitation whose mail failed for good and offer to resend it. The summary SHALL name the number of failed mails, such as "1 mail failed", in German "1 Mail gescheitert", with the sign of a warning.
 
 #### Scenario: Invitation with a failed mail
 - **WHEN** the mail of an invitation failed for good
-- **THEN** the overview shows the invitation, offers to resend it and the summary reads "1 Mail gescheitert"
+- **THEN** the overview shows the invitation, offers to resend it and the summary reads "1 mail failed", in German "1 Mail gescheitert"
 
 ### Requirement: Confirmation before reminders are sent
 A click on the remind button SHALL open a dialog that names the number of members, says that each of them receives a new link and that the old link stops working, and offers to confirm or to go back. Adunata SHALL send nothing before the organizer confirms.
@@ -810,54 +819,60 @@ A response stored before this change SHALL have no statement about a car, and it
 - **THEN** the response has no statement about a car and the form opens with the question unanswered
 
 ### Requirement: Head of the overview
-The overview SHALL show on the page colour, in this order, the place in italics with month and year, the title as main heading with the action "Treffen bearbeiten" while the gathering is neither ended nor cancelled, the day strip, the line about the last day to answer and the description. A cancelled gathering SHALL show its day strip with a dashed edge and the line "Abgesagt". An ended gathering SHALL show the line "Das Treffen ist vorbei." in German and "This gathering is over." in English.
+The overview SHALL show on the page colour, in this order, the place in italics with month and year, the title as main heading with the action "Edit gathering", in German "Treffen bearbeiten", while the gathering is neither ended nor cancelled, the day strip, the line about the last day to answer and the description. A cancelled gathering SHALL show its day strip with a dashed edge and the line "Cancelled", in German "Abgesagt".
 
 #### Scenario: Open gathering
 - **WHEN** an organizer opens the overview of a gathering at Kloster Drübeck in March 2027
-- **THEN** the page shows "Kloster Drübeck, März 2027" in italics, then the title as `h1`, then the day strip, and no section surrounds them
+- **THEN** the page shows "Kloster Drübeck, March 2027", in German "Kloster Drübeck, März 2027", in italics, then the title as `h1`, then the day strip, and no section surrounds them
+
+### Requirement: Head of an ended gathering
+An ended gathering SHALL show the line "This gathering is over.", in German "Das Treffen ist vorbei."
 
 #### Scenario: Ended gathering
 - **WHEN** an organizer opens the overview of a gathering that has ended
-- **THEN** the page shows "Das Treffen ist vorbei." and neither the action to edit nor the actions to invite, remind, resend and cancel
+- **THEN** the page shows "This gathering is over.", in German "Das Treffen ist vorbei.", and neither the action to edit nor the actions to invite, remind, resend and cancel
 
 ### Requirement: Search and filters of the overview
-The overview SHALL offer a search field that keeps the rows whose first or last name contains the term, ignoring case. Next to the status chips it SHALL offer the chips "Braucht Betten N" and "Bietet Betten N" in the group "Betten" and "Mit Auto N" and "Ohne Auto N" in the group "Auto", which switch on and off on their own. Chips within one group SHALL add rows, and groups and the search SHALL narrow the rows.
+The overview SHALL offer a search field that keeps the rows whose first or last name contains the term, ignoring case. Next to the status chips it SHALL offer the chips "Needs beds N", in German "Braucht Betten N", and "Offers beds N", in German "Bietet Betten N", in the group "Beds", in German "Betten", and "With car N", in German "Mit Auto N", and "Without car N", in German "Ohne Auto N", in the group "Car", in German "Auto", which switch on and off on their own.
 
 #### Scenario: Search by name
 - **WHEN** an organizer types "berg" into the search
 - **THEN** the list shows "Anna Bergmann" and no member whose name lacks "berg"
 
+### Requirement: Combining the filters of the overview
+Chips within one group SHALL add rows, and groups and the search SHALL narrow the rows.
+
 #### Scenario: Two groups
-- **WHEN** an organizer turns on "Braucht Betten" and "Ohne Auto"
+- **WHEN** an organizer turns on "Needs beds", in German "Braucht Betten", and "Without car", in German "Ohne Auto"
 - **THEN** the list shows only members who need beds and have no car
 
 ### Requirement: Further filters of the overview
-In a narrow container the groups "Betten" and "Auto" SHALL sit in a disclosure "Weitere Filter" with a visible triangle that names the active filters, such as "(1 aktiv)". In a wide container they SHALL stand open without a head that collapses them.
+In a narrow container the groups "Beds", in German "Betten", and "Car", in German "Auto", SHALL sit in a disclosure "More filters", in German "Weitere Filter", with a visible triangle that names the active filters, such as "(1 active)", in German "(1 aktiv)". In a wide container they SHALL stand open without a head that collapses them.
 
 #### Scenario: Narrow page
-- **WHEN** an organizer turns on "Braucht Betten" in a container narrower than 48rem
-- **THEN** the disclosure reads "Weitere Filter (1 aktiv)"
+- **WHEN** an organizer turns on "Needs beds", in German "Braucht Betten", in a container narrower than 48rem
+- **THEN** the disclosure reads "More filters (1 active)", in German "Weitere Filter (1 aktiv)"
 
 ### Requirement: View of the overview
-The overview SHALL sort its rows by name or by arrival, with a select "Sortieren nach" whose options are "Name" and "Anreise", and SHALL group them by status under `h2` headings such as "Zugesagt (5)" while the checkbox "Nach Status gruppieren" is on. It is on and sorted by name when the page opens. Sorting by arrival SHALL put members without an arrival last and break ties by name.
+The overview SHALL sort its rows by name or by arrival, with a select "Sort by", in German "Sortieren nach", whose options are "Name" and "Arrival", in German "Anreise", and SHALL group them by status under `h2` headings such as "Accepted (5)", in German "Zugesagt (5)", while the checkbox "Group by status", in German "Nach Status gruppieren", is on. It is on and sorted by name when the page opens. Sorting by arrival SHALL put members without an arrival last and break ties by name.
 
 #### Scenario: Groups
 - **WHEN** an organizer opens the overview of a gathering with 5 accepted members
-- **THEN** a heading of level 2 reads "Zugesagt (5)" above their rows
+- **THEN** a heading of level 2 reads "Accepted (5)", in German "Zugesagt (5)", above their rows
 
 #### Scenario: Without groups
-- **WHEN** the organizer turns off "Nach Status gruppieren"
+- **WHEN** the organizer turns off "Group by status", in German "Nach Status gruppieren"
 - **THEN** the list shows every row in one list without status headings
 
 ### Requirement: Count of the overview list
-Above the list the overview SHALL name, in a live region, how many rows it shows and which filters and search apply. Without filter and search it SHALL read "14 Einladungen". With them it SHALL read, for example, "3 von 14 Einladungen: Zusagen, Braucht Betten, Suche „Ann“".
+Above the list the overview SHALL name, in a live region, how many rows it shows and which filters and search apply. Without filter and search it SHALL read "14 invitations", in German "14 Einladungen". With them it SHALL read, for example, "3 of 14 invitations: Accepted, Needs beds, search “Ann”", in German "3 von 14 Einladungen: Zusagen, Braucht Betten, Suche „Ann“".
 
 #### Scenario: Filtered
-- **WHEN** an organizer chooses "Zusagen" of 14 invitations with 5 accepted
-- **THEN** the count reads "5 von 14 Einladungen: Zusagen"
+- **WHEN** an organizer chooses "Accepted", in German "Zusagen", of 14 invitations with 5 accepted
+- **THEN** the count reads "5 of 14 invitations: Accepted", in German "5 von 14 Einladungen: Zusagen"
 
 ### Requirement: Rows of the overview
-In a wide container the rows SHALL show name, status, presence bar and details in columns. In a narrow container a row SHALL stack, with name and status on its first line. The labels of the days SHALL stand above the rows of each group that holds a presence bar, also in a wide container. The presence bar SHALL stay an image named by the period in words. A period that lies outside the days SHALL show the notice "außerhalb der Tage".
+In a wide container the rows SHALL show name, status, presence bar and details in columns. In a narrow container a row SHALL stack, with name and status on its first line. The labels of the days SHALL stand above the rows of each group that holds a presence bar, also in a wide container. The presence bar SHALL stay an image named by the period in words. A period that lies outside the days SHALL show the notice "outside the days", in German "außerhalb der Tage".
 
 #### Scenario: Fourteen days
 - **WHEN** an organizer opens the overview of a gathering of 14 days at 1280 px
@@ -868,22 +883,25 @@ In a wide container the rows SHALL show name, status, presence bar and details i
 - **THEN** the page scrolls only vertically and every status label and button is complete
 
 ### Requirement: Notice in a row of the overview
-For an invitation whose mail failed or whose link is revoked, the row SHALL show the notice "Mail gescheitert" or "Link widerrufen" after the sign of a warning, with no alert box, and, while the gathering is neither cancelled nor ended, the button "Neu senden" in German and "Resend" in English. The accessible name of the button SHALL name the member, such as "Mail neu senden an Emil Petersen". When the row lacks the space, the button SHALL move below the notice.
-
-#### Scenario: Failed mail
-- **WHEN** the invitation mail of Emil Petersen failed and the gathering is open
-- **THEN** his row shows the sign of a warning and "Mail gescheitert" and a button with the accessible name "Mail neu senden an Emil Petersen"
+For an invitation whose mail failed or whose link is revoked, the row SHALL show the notice "mail failed", in German "Mail gescheitert", or "link revoked", in German "Link widerrufen", after the sign of a warning, with no alert box, and, while the gathering is neither cancelled nor ended, the button "Resend", in German "Neu senden". When the row lacks the space, the button SHALL move below the notice.
 
 #### Scenario: Revoked link
 - **WHEN** the link of a member is revoked and the gathering is open
-- **THEN** the row shows the sign of a warning and "Link widerrufen" and the button "Neu senden"
+- **THEN** the row shows the sign of a warning and "link revoked", in German "Link widerrufen", and the button "Resend", in German "Neu senden"
+
+### Requirement: Accessible name of the resend button
+The accessible name of the button "Resend" SHALL name the member, such as "Resend mail to Emil Petersen", in German "Mail neu senden an Emil Petersen".
+
+#### Scenario: Failed mail
+- **WHEN** the invitation mail of Emil Petersen failed and the gathering is open
+- **THEN** his row shows the sign of a warning and "mail failed", in German "Mail gescheitert", and a button with the accessible name "Resend mail to Emil Petersen", in German "Mail neu senden an Emil Petersen"
 
 ### Requirement: Outcome of resending from the overview
 After the server accepts a resend from a row of the overview, the button SHALL disappear. If the server refuses or fails, the button SHALL stay and an error alert SHALL name the failure.
 
 #### Scenario: Resend accepted
 - **WHEN** an organizer resends and the server accepts
-- **THEN** the button "Neu senden" disappears from that row
+- **THEN** the button "Resend", in German "Neu senden", disappears from that row
 
 #### Scenario: Resend refused
 - **WHEN** an organizer resends and the server refuses
@@ -891,14 +909,14 @@ After the server accepts a resend from a row of the overview, the button SHALL d
 
 #### Scenario: Closed gathering
 - **WHEN** the gathering has ended or is cancelled and a member's mail failed
-- **THEN** the row shows the sign of a warning with the notice and no button "Neu senden"
+- **THEN** the row shows the sign of a warning with the notice and no button "Resend", in German "Neu senden"
 
 ### Requirement: Gathering without invitations
-An overview of an open gathering without invitations SHALL show, instead of summary, search, filters and list, a section "Noch niemand eingeladen" that says each member receives a mail with a personal link and offers to invite all active members or to choose members.
+An overview of an open gathering without invitations SHALL show, instead of summary, search, filters and list, a section "Nobody invited yet", in German "Noch niemand eingeladen", that says each member receives a mail with a personal link and offers to invite all active members or to choose members.
 
 #### Scenario: No invitations
 - **WHEN** an organizer opens the overview of an open gathering without invitations and 97 active members
-- **THEN** the page shows "Noch niemand eingeladen", a primary button that invites all 97 active members and the choice of members, and no summary
+- **THEN** the page shows "Nobody invited yet", in German "Noch niemand eingeladen", a primary button that invites all 97 active members and the choice of members, and no summary
 
 ### Requirement: Failures on the overview
 A failure to resend, remind, invite or cancel SHALL show as an alert of the kind error.
@@ -912,8 +930,8 @@ A failure to resend, remind, invite or cancel SHALL show as an alert of the kind
 - **THEN** the confirmation stays and an error alert names the failure
 
 ### Requirement: Invitation buttons of the overview at enlarged text
-The trigger "Mitglieder zum Einladen auswählen" and the link "CSV herunterladen" of the overview SHALL wrap their label within the page when the text is enlarged, keep the size of the text and stay at least 44 px high.
+The trigger "Choose members to invite", in German "Mitglieder zum Einladen auswählen", and the link "Download CSV", in German "CSV herunterladen", of the overview SHALL wrap their label within the page when the text is enlarged, keep the size of the text and stay at least 44 px high.
 
 #### Scenario: German at 390 px and 200 %
 - **WHEN** an organizer with the client in German opens the overview of a gathering at 390 px with the text enlarged to 200 % while at least one active member is not invited
-- **THEN** the trigger "Mitglieder zum Einladen auswählen" and the link "CSV herunterladen" show their whole label inside the page, each is at least 44 px high and the page scrolls only vertically
+- **THEN** the trigger "Choose members to invite", in German "Mitglieder zum Einladen auswählen", and the link "Download CSV", in German "CSV herunterladen", show their whole label inside the page, each is at least 44 px high and the page scrolls only vertically

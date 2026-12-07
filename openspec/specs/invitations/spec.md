@@ -33,22 +33,23 @@ The invitation mail SHALL name the gathering, its places joined as "Joined place
 
 #### Scenario: Subject names title and span
 - **WHEN** Adunata sends an invitation for the gathering "Probenwochenende" from 12 to 14 March 2027 to a member whose language is German
-- **THEN** the subject of the mail is `Einladung: Probenwochenende, 12.–14. März 2027`
+- **THEN** the subject of the mail is the German `Einladung: Probenwochenende, 12.–14. März 2027`, and for a member whose language is English it is `Invitation: Probenwochenende, March 12–14, 2027`
 
 #### Scenario: Two places in the head
 - **WHEN** Adunata invites a member whose language is German to a gathering at "Köln" and "Düsseldorf" in March 2027
-- **THEN** both parts open with the place line "Köln und Düsseldorf, März 2027"
+- **THEN** both parts open with the German place line "Köln und Düsseldorf, März 2027", and for a member whose language is English with "Köln and Düsseldorf, March 2027"
 
 ### Requirement: HTML part of the invitation mail
 The HTML part of the invitation mail SHALL show, in this order, the head, the greeting, the request to answer with the last day, the button with the personal link, the note that the link is personal, a separator, the description if any and the sentence about the calendar file. Once the gathering has begun, the sentence for a begun gathering of "Last day to answer in mails" SHALL replace the request and the button SHALL offer to view the gathering.
 
 #### Scenario: Head and button of the HTML part
 - **WHEN** Adunata invites a member whose language is German to the gathering "Probenwochenende" at Kloster Drübeck from Friday 12 to Sunday 14 March 2027
-- **THEN** the HTML part shows "Kloster Drübeck, März 2027" in italics, then "Probenwochenende" as a heading, then a day strip with the cells "Fr 12.", "Sa 13." and "So 14.", then "Freitag, 12. bis Sonntag, 14. März 2027", and it holds a link with the label "Jetzt antworten" whose target is the personal link
+- **THEN** the HTML part shows the German "Kloster Drübeck, März 2027" in italics, then "Probenwochenende" as a heading, then a day strip with the German cells "Fr 12.", "Sa 13." and "So 14.", then the German "Freitag, 12. bis Sonntag, 14. März 2027", and it holds a link with the label "Answer now", in German "Jetzt antworten", whose target is the personal link
+- **AND** for a member whose language is English the place line reads "Kloster Drübeck, March 2027", the cells "Fri 12", "Sat 13" and "Sun 14" and the date "Friday, March 12 to Sunday, March 14, 2027"
 
 #### Scenario: Button once the gathering has begun
 - **WHEN** a gathering has begun and has not ended and an organizer invites a member whose language is German or resends an invitation to them
-- **THEN** the HTML part holds a link with the label "Treffen ansehen" whose target is the personal link and holds no "Jetzt antworten"
+- **THEN** the HTML part holds a link with the label "View gathering", in German "Treffen ansehen", whose target is the personal link and holds no "Answer now", in German "Jetzt antworten"
 
 #### Scenario: English button once the gathering has begun
 - **WHEN** a gathering has begun and has not ended and an organizer invites a member whose language is English
@@ -56,7 +57,7 @@ The HTML part of the invitation mail SHALL show, in this order, the head, the gr
 
 #### Scenario: Note about the link
 - **WHEN** Adunata queues an invitation mail for a member whose language is German
-- **THEN** both parts hold "Dieser Link ist persönlich. Bitte leite diese Mail nicht weiter, denn er funktioniert ohne Passwort."
+- **THEN** both parts hold "This link is personal. Please do not forward this mail, because it works without a password.", in German "Dieser Link ist persönlich. Bitte leite diese Mail nicht weiter, denn er funktioniert ohne Passwort."
 
 #### Scenario: Without a description
 - **WHEN** Adunata invites a member to a gathering without a description
@@ -71,7 +72,7 @@ The plain text part of the invitation mail SHALL carry the same content in the s
 
 #### Scenario: Plain text part
 - **WHEN** Adunata queues the invitation mail of the scenario "Head and button of the HTML part"
-- **THEN** the plain text part starts with the lines "Kloster Drübeck, März 2027", "Probenwochenende" and "Freitag, 12. bis Sonntag, 14. März 2027" and holds the full personal link on a line of its own
+- **THEN** the plain text part starts with the German lines "Kloster Drübeck, März 2027", "Probenwochenende" and "Freitag, 12. bis Sonntag, 14. März 2027" and holds the full personal link on a line of its own
 
 ### Requirement: Personal link
 Each invitation SHALL have its own link that identifies it through a random secret of at least 128 bits. Adunata SHALL store only a hash of the secret. The link SHALL grant access to that one invitation and nothing else. When the operator set a contact mail address, the page of an invalid link SHALL show it after its text in one sentence, as a link that opens a new mail to that address.
@@ -86,11 +87,11 @@ Each invitation SHALL have its own link that identifies it through a random secr
 
 #### Scenario: Text of an invalid link
 - **WHEN** a member opens a personal link that a newer one replaced and the operator set no contact mail address
-- **THEN** the page reads "Dieser Link ist nicht gültig", says that the member did nothing wrong, points to the newest mail about the gathering and to the people who plan it, and offers no action
+- **THEN** the page reads "This link is not valid", in German "Dieser Link ist nicht gültig", says that the member did nothing wrong, points to the newest mail about the gathering and to the people who plan it, and offers no action
 
 #### Scenario: Contact on the page of an invalid link
 - **WHEN** the operator set the contact mail address `orga@example.org` and a member opens a link that the server does not know, or a link without a secret
-- **THEN** after its text the German page reads "Du kannst auch an orga@example.org schreiben." and the English page "You can also write to orga@example.org."
+- **THEN** after its text the page reads "You can also write to orga@example.org.", in German "Du kannst auch an orga@example.org schreiben."
 - **AND** the address is a link to `mailto:orga@example.org`
 
 #### Scenario: Contact only on the page of an invalid link
@@ -170,18 +171,18 @@ An organizer SHALL be able to remind every member of a gathering who has not ans
 - **THEN** Adunata queues a reminder each time
 
 ### Requirement: Language and subject of the reminder mail
-The reminder mail SHALL be written in the member's language. Its subject SHALL start with `Erinnerung:` in German and `Reminder:` in English and then name the title and the span of the gathering, separated by a comma, as the invitation does.
+The reminder mail SHALL be written in the member's language. Its subject SHALL start with `Reminder:`, in German `Erinnerung:`, and then name the title and the span of the gathering, separated by a comma, as the invitation does.
 
 #### Scenario: Subject of a German reminder
 - **WHEN** Adunata reminds a member whose language is German for the gathering "Probenwochenende" from 12 to 14 March 2027
-- **THEN** the subject of the mail is `Erinnerung: Probenwochenende, 12.–14. März 2027`
+- **THEN** the subject of the mail is the German `Erinnerung: Probenwochenende, 12.–14. März 2027`
 
 #### Scenario: Subject of an English reminder
 - **WHEN** Adunata reminds a member whose language is English for the same gathering
 - **THEN** the subject of the mail starts with `Reminder: Probenwochenende, `
 
 ### Requirement: Reminder mail
-The body of the reminder mail SHALL follow the invitation mail, with the head of a mail about a gathering, the new personal link as the button "Jetzt antworten" and the links to the privacy notice and the imprint when the operator configured them. In place of the request to answer it SHALL say that no answer has arrived yet, with the last day to answer when there is one, and that a reply to the mail does not reach Adunata.
+The body of the reminder mail SHALL follow the invitation mail, with the head of a mail about a gathering, the new personal link as the button "Answer now", in German "Jetzt antworten", and the links to the privacy notice and the imprint when the operator configured them. In place of the request to answer it SHALL say that no answer has arrived yet, with the last day to answer when there is one, and that a reply to the mail does not reach Adunata.
 
 #### Scenario: Reminder content
 - **WHEN** Adunata reminds a member and the operator configured a privacy notice and an imprint
@@ -189,11 +190,11 @@ The body of the reminder mail SHALL follow the invitation mail, with the head of
 
 #### Scenario: Reply by mail
 - **WHEN** Adunata reminds a member whose language is German
-- **THEN** the HTML part holds "Antworte über den Knopf. Eine Antwort auf diese Mail kommt bei Adunata nicht an." and the plain text part holds "Antworte über den Link. Eine Antwort auf diese Mail kommt bei Adunata nicht an."
+- **THEN** the HTML part holds "Answer with the button. A reply to this mail does not reach Adunata.", in German "Antworte über den Knopf. Eine Antwort auf diese Mail kommt bei Adunata nicht an." and the plain text part holds "Answer through the link. A reply to this mail does not reach Adunata.", in German "Antworte über den Link. Eine Antwort auf diese Mail kommt bei Adunata nicht an."
 
 #### Scenario: Reminder without a deadline
 - **WHEN** Adunata reminds a member whose language is German for a gathering without a deadline
-- **THEN** the sentence after the greeting reads "von dir ist noch keine Antwort eingegangen."
+- **THEN** the sentence after the greeting reads "we have no answer from you yet.", in German "von dir ist noch keine Antwort eingegangen."
 
 ### Requirement: Reminders end at the deadline
 Adunata SHALL refuse to remind pending members once the deadline for responses of the gathering has passed, with status 422 and the error code `deadlinePassed` on the field `gathering`. It SHALL then change no link and queue no mail. A cancelled or ended gathering SHALL keep its error code, and a gathering that has begun SHALL keep the code `begun`. Inviting members and resending an invitation SHALL stay possible after the deadline until the gathering has ended.
@@ -215,7 +216,7 @@ When the gathering has a deadline, the invitation and reminder mails SHALL name 
 
 #### Scenario: Invitation with a deadline
 - **WHEN** Adunata invites a member whose language is German to a gathering with the first day 14 March 2027 and a deadline of 7 days before 7 March 2027
-- **THEN** both parts of the mail read "Bitte antworte bis einschließlich 6. März 2027." and no part reads "bis zum"
+- **THEN** both parts of the mail read the German "Bitte antworte bis einschließlich 6. März 2027." and no part reads "bis zum"
 
 #### Scenario: Reminder with a deadline
 - **WHEN** Adunata reminds a member whose language is English for the same gathering
@@ -223,7 +224,7 @@ When the gathering has a deadline, the invitation and reminder mails SHALL name 
 
 #### Scenario: Invitation after the deadline
 - **WHEN** Adunata invites a member to a gathering whose deadline has passed and which has not begun
-- **THEN** the mail says that the deadline passed on the last day to answer and that the member can still decline through the link, holds no request "ob und wann du kommst" and still shows the button
+- **THEN** the mail says that the deadline passed on the last day to answer and that the member can still decline through the link, holds no request "whether and when you come", in German "ob und wann du kommst", and still shows the button
 
 #### Scenario: No deadline
 - **WHEN** Adunata invites a member to a gathering without a deadline
@@ -231,7 +232,7 @@ When the gathering has a deadline, the invitation and reminder mails SHALL name 
 
 #### Scenario: Begun gathering without a deadline
 - **WHEN** a gathering without a deadline has begun and has not ended and an organizer invites a member whose language is German
-- **THEN** both parts of the mail read "das Treffen hat begonnen. Über deinen persönlichen Link kannst du deshalb nicht mehr antworten. Sprich mit den Leuten, die das Treffen planen." and no part reads "ob und wann du kommst"
+- **THEN** both parts of the mail read "the gathering has begun, so you can no longer respond through your personal link. Speak with the people who plan the gathering.", in German "das Treffen hat begonnen. Über deinen persönlichen Link kannst du deshalb nicht mehr antworten. Sprich mit den Leuten, die das Treffen planen.", and no part reads "whether and when you come", in German "ob und wann du kommst"
 
 #### Scenario: Begun gathering with a passed deadline
 - **WHEN** a gathering whose deadline has passed has begun and has not ended and an organizer resends an invitation to a member whose language is English
@@ -250,7 +251,7 @@ The invitation mail, a resent invitation mail and the reminder mail SHALL carry 
 
 #### Scenario: Sentence next to the link
 - **WHEN** Adunata queues an invitation mail for a member whose language is German
-- **THEN** the plain text part and the HTML part each hold, after the description, "Die angehängte Datei trägt das Treffen in deinen Kalender ein. Damit hast du noch nicht geantwortet."
+- **THEN** the plain text part and the HTML part each hold, after the description, "The attached file adds the gathering to your calendar. That does not answer the invitation yet.", in German "Die angehängte Datei trägt das Treffen in deinen Kalender ein. Damit hast du noch nicht geantwortet."
 
 #### Scenario: Resent invitation
 - **WHEN** an organizer resends an invitation
