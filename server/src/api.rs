@@ -7,8 +7,8 @@ use utoipa_axum::router::OpenApiRouter;
 use crate::access::SignInLimiter;
 use crate::configuration::{InstanceTimeZone, LegalLinks, Network, PublicUrl};
 use crate::{
-    access, gatherings, health, invitations, legal, localization, members, responses, sections,
-    serving,
+    access, gatherings, health, invitations, legal, localization, mail, members, responses,
+    sections, serving,
 };
 
 #[derive(Clone)]
@@ -22,6 +22,16 @@ pub struct AppState {
     pub sign_in_limiter: SignInLimiter,
     pub time_zone: InstanceTimeZone,
     pub local_mode: bool,
+}
+
+impl AppState {
+    /// What every mail of the instance shows besides its content.
+    pub fn mail_instance(&self) -> mail::Instance {
+        mail::Instance {
+            legal_links: self.legal_links.clone(),
+            ensemble_name: self.ensemble_name.clone(),
+        }
+    }
 }
 
 #[derive(OpenApi)]
