@@ -155,7 +155,58 @@ async function labelGaps(page: Page): Promise<number[]> {
   )
 }
 
-test('organizer invites and a member answers through the personal link', async ({ page, context }) => {
+type Member = { id: number; firstName: string; lastName: string; mail: string; language: string; active: boolean; organizer: boolean; sectionId?: number | null }
+
+/** Adds 13 sections with long names, puts every member into one of the first four and checks the overview with 13 and then with 4 sections. */
+async function showSectionsInOverview(page: Page, overview: string): Promise<void> {
+  const names = Array.from({ length: 13 }, (_, index) => `Section number ${index + 1} of the ensemble`)
+  const sections: { id: number; name: string }[] = []
+  for (const name of names) {
+    const response = await page.request.post('/api/sections', { data: { name } })
+    expect(response.status(), `add ${name}`).toBe(201)
+    sections.push((await response.json()) as { id: number; name: string })
+  }
+  const members = (await (await page.request.get('/api/members')).json()) as Member[]
+  for (const [index, member] of members.entries()) {
+    const response = await page.request.put(`/api/members/${member.id}`, { data: { ...member, sectionId: sections[index % 4]!.id } })
+    expect(response.ok(), `section of ${member.firstName}`).toBe(true)
+  }
+  for (const count of [13, 4]) {
+    if (count === 4) {
+      for (const section of sections.slice(4)) await page.request.delete(`/api/sections/${section.id}`)
+    }
+    await page.evaluate(() => {
+      document.documentElement.style.fontSize = ''
+    })
+    await page.setViewportSize({ width: 1280, height: 800 })
+    await page.goto(overview)
+    const rows = page.locator('main li:not([aria-hidden="true"])').filter({ has: page.getByRole('link') })
+    await expect(rows.first()).toBeVisible()
+    const first = rows.first()
+    const [name, section, status] = await Promise.all([
+      first.getByRole('link').first().boundingBox(),
+      first.getByText(/^Section number/).boundingBox(),
+      first.locator(':scope > span').first().boundingBox(),
+    ])
+    expect(name!.x < section!.x && section!.x < status!.x, `name, section and status side by side with ${count} sections`).toBe(true)
+    await page.evaluate(() => {
+      document.documentElement.style.fontSize = '200%'
+    })
+    await page.evaluate(() => document.fonts.ready)
+    for (const width of [390, 1280]) {
+      await page.setViewportSize({ width, height: 800 })
+      for (const row of await rows.all()) {
+        await expect(row.getByText(/^Section number/), `section in each row at ${width} px with ${count} sections`).toBeVisible()
+      }
+      expect(
+        await page.evaluate(() => document.documentElement.scrollWidth <= document.documentElement.clientWidth),
+        `overview with ${count} sections at ${width} px and 200 %`,
+      ).toBe(true)
+    }
+  }
+}
+
+test('organizer invites and a member answers through the personal link',async ({ page, context }) => {
   const policyViolations: string[] = []
   page.on('console', (message) => {
     if (message.text().includes('Content Security Policy')) policyViolations.push(message.text())
@@ -323,5 +374,11 @@ test('organizer invites and a member answers through the personal link', async (
   for (const control of [choose, download]) {
     expect((await control.boundingBox())!.height, 'height of an overview control').toBeGreaterThanOrEqual(44)
   }
+
+  await page.evaluate(() => {
+    localStorage.setItem('adunata.locale', 'en')
+    document.documentElement.style.fontSize = ''
+  })
+  await showSectionsInOverview(page, overview)
   expect(policyViolations).toEqual([])
 })
