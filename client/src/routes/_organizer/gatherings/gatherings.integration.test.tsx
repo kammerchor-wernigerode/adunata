@@ -108,7 +108,7 @@ describe('gathering list', () => {
     const create = screen.getByRole('link', { name: 'Create gathering' })
     expectPageAction(heading, create)
     expect(create.getAttribute('href')).toBe('/gatherings/new')
-    expect(document.title).toMatch(/^Gatherings · /)
+    await waitFor(() => expect(document.title).toMatch(/^Gatherings · /))
   })
 })
 

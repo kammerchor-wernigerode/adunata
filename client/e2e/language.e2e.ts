@@ -56,3 +56,22 @@ for (const { locale, label, name } of [
     expect(overhang, `${name} select past the content edge of the header`).toBeLessThanOrEqual(0)
   })
 }
+
+test('long name of the ensemble wraps and keeps the language select in the header at 320 px', async ({ page }) => {
+  await page.route('**/api/legal-links', (route) => route.fulfill({ json: { ensembleName: 'Project Ensemble for Early Music Elbaue' } }))
+  await page.setViewportSize({ width: 320, height: 800 })
+  await page.goto('/sign-in')
+  const header = page.getByRole('banner')
+  await expect(header).toContainText('Project Ensemble for Early Music Elbaue')
+  await expect(header.getByLabel('Language')).toBeVisible()
+  await expect(page).toHaveTitle(/ · Project Ensemble for Early Music Elbaue$/)
+  expect(await page.evaluate(() => document.documentElement.scrollWidth <= document.documentElement.clientWidth), 'page scrolls only vertically').toBe(true)
+  const overhang = await header.getByLabel('Language').evaluate((element) => {
+    const content = element.closest('header > div')!
+    return element.getBoundingClientRect().right - content.getBoundingClientRect().right
+  })
+  expect(overhang, 'select past the edge of the header').toBeLessThanOrEqual(0)
+  const name = header.getByText('Project Ensemble for Early Music Elbaue')
+  const lineHeight = await name.evaluate((element) => parseFloat(getComputedStyle(element).lineHeight))
+  expect((await name.boundingBox())!.height, 'name wraps').toBeGreaterThan(lineHeight)
+})

@@ -5,13 +5,13 @@ import { LegalFooter } from '@/components/LegalFooter'
 import { OrganizerNavigation } from '@/components/OrganizerNavigation'
 import { useOrganizer } from '@/hooks/useOrganizer'
 import { pageWidths, usePageWidth } from '@/hooks/usePageWidth'
+import { useShownName } from '@/hooks/useShownName'
 import { LanguageSwitcher } from '@/l10n/LanguageSwitcher'
-import { useTranslate } from '@/l10n/translate'
 import { cn } from '@/lib/utils'
 
 /** Header, main area and footer around every page, all of the width the page states. The main area sits in the query container `page`, which spans the viewport, so that sections and lists follow the width of the screen without a screen breakpoint. Moves focus after each route change to the element the page marks with `data-arrival-focus`, otherwise to the main heading. */
 export function RootLayout() {
-  const translate = useTranslate()
+  const name = useShownName()
   const organizer = useOrganizer()
   const width = pageWidths[usePageWidth()]
   const main = useRef<HTMLElement>(null)
@@ -29,7 +29,7 @@ export function RootLayout() {
     <div className="flex min-h-screen flex-col">
       <header>
         <div className={cn('mx-auto flex flex-wrap items-center justify-between gap-x-6 gap-y-2 px-4 py-3', width)}>
-          <span className="font-heading text-lg font-[650]">{translate('product-name')}</span>
+          <span className="min-w-0 font-heading text-lg font-[650] wrap-anywhere">{name}</span>
           <div className="flex min-w-0 flex-wrap items-center gap-x-6 gap-y-2">
             {organizer && <OrganizerNavigation />}
             {organizer && <AccountMenu organizer={organizer} />}
