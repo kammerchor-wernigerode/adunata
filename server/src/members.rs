@@ -770,7 +770,7 @@ mod integration {
             .unwrap();
 
         let gathering =
-            crate::invitations::testing::gathering(pool, "Probenwochenende", 10, 12).await;
+            crate::invitations::testing::gathering(pool, "Rehearsal weekend", 10, 12).await;
         sqlx::query("INSERT INTO invitations (gathering_id, member_id, secret_hash) VALUES ($1, $2, '\\x02')")
             .bind(gathering)
             .bind(id)
