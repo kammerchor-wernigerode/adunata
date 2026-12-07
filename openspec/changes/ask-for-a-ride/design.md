@@ -33,7 +33,7 @@ Decisions of this design:
     - row detail: "needs a ride", in German "sucht Mitfahrt"
     - chip: "Needs a ride N", in German "Sucht Mitfahrt N"
     - confirmation, under "Car", in German "Auto": "Looking for a ride", in German "Suche Mitfahrgelegenheit"
-    - own response in a sentence: "looking for a ride", in German "sucht Mitfahrt"
+    - own response in a sentence: "looking for a ride", in German "suche Mitfahrt"
 
 No decision of this change is architecturally significant, so it drafts no record.
 
