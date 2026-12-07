@@ -539,21 +539,21 @@ describe('period on the response page', () => {
 })
 
 describe('stored responses on the response page', () => {
-  const stored: ResponseValues = { status: 'tentative', arrival: null, departure: null, beds: 'need', bedCount: 1, car: false, freeSeats: null, comment: 'Ich komme später.' }
+  const stored: ResponseValues = { status: 'tentative', arrival: null, departure: null, beds: 'need', bedCount: 1, car: false, freeSeats: null, comment: 'I will come later.' }
 
   it('shows the stored response as "Your response" and opens the form with its values on request', async () => {
     const { container } = openLink(() => HttpResponse.json({ ...page, response: stored }))
     const heading = await screen.findByRole('heading', { level: 2, name: 'Your response' })
     expect(heading.closest('[data-slot="alert"]')).toBeNull()
     const values = [...heading.closest('section')!.querySelectorAll('dt, dd')].map((cell) => cell.textContent)
-    expect(values).toEqual(['Response', 'Maybe', 'Period', 'The whole time', 'Overnight stay', 'I need a bed', 'Car', 'No car', 'Comment', 'Ich komme später.'])
+    expect(values).toEqual(['Response', 'Maybe', 'Period', 'The whole time', 'Overnight stay', 'I need a bed', 'Car', 'No car', 'Comment', 'I will come later.'])
     expect(await violations(container)).toEqual([])
     await userEvent.click(screen.getByRole('button', { name: 'Change response' }))
     const question = await screen.findByRole('heading', { level: 2, name: 'Are you coming, Clara?' })
     await waitFor(() => expect(document.activeElement).toBe(question))
     expect(screen.getByRole('radio', { name: 'Maybe' }).getAttribute('aria-checked')).toBe('true')
     expect(screen.getByRole('radio', { name: 'I need a bed' }).getAttribute('aria-checked')).toBe('true')
-    expect(screen.getByLabelText<HTMLTextAreaElement>('Comment (optional)').value).toBe('Ich komme später.')
+    expect(screen.getByLabelText<HTMLTextAreaElement>('Comment (optional)').value).toBe('I will come later.')
   })
 
   it('lists the own name under those who come after saving', async () => {

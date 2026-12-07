@@ -362,7 +362,7 @@ mod integration {
 
         async fn choir(&self) -> Vec<i64> {
             let mut ids = Vec::new();
-            for name in ["Sopran", "Alt", "Tenor", "Bass"] {
+            for name in ["Soprano", "Alto", "Tenor", "Bass"] {
                 ids.push(self.add(name).await);
             }
             ids
@@ -394,7 +394,7 @@ mod integration {
     #[tokio::test]
     async fn request_without_a_session() {
         let instance = instance().await;
-        let id = instance.add("Alt").await;
+        let id = instance.add("Alto").await;
         for (method, path) in [
             ("GET", "/api/sections".to_owned()),
             ("POST", "/api/sections".to_owned()),
@@ -418,39 +418,39 @@ mod integration {
                 "{method} {path}"
             );
         }
-        assert_eq!(instance.names().await, ["Alt"]);
+        assert_eq!(instance.names().await, ["Alto"]);
     }
 
     #[tokio::test]
     async fn add_a_section_as_the_last_one() {
         let instance = instance().await;
-        for name in ["Sopran", "Tenor", "Bass"] {
+        for name in ["Soprano", "Tenor", "Bass"] {
             instance.add(name).await;
         }
-        instance.add(" Alt ").await;
-        assert_eq!(instance.names().await, ["Sopran", "Tenor", "Bass", "Alt"]);
+        instance.add(" Alto ").await;
+        assert_eq!(instance.names().await, ["Soprano", "Tenor", "Bass", "Alto"]);
     }
 
     #[tokio::test]
     async fn rename_a_section() {
         let instance = instance().await;
-        let id = instance.add("Alt").await;
+        let id = instance.add("Alto").await;
         let (status, body) = instance
             .send(
                 "PUT",
                 &format!("/api/sections/{id}"),
-                &json!({ "name": "Alt 1" }),
+                &json!({ "name": "Alto 1" }),
             )
             .await;
         assert_eq!(status, StatusCode::OK);
-        assert_eq!(body, json!({ "id": id, "name": "Alt 1" }));
+        assert_eq!(body, json!({ "id": id, "name": "Alto 1" }));
     }
 
     #[tokio::test]
     async fn rename_an_unknown_section() {
         let instance = instance().await;
         let (status, _) = instance
-            .send("PUT", "/api/sections/999", &json!({ "name": "Alt" }))
+            .send("PUT", "/api/sections/999", &json!({ "name": "Alto" }))
             .await;
         assert_eq!(status, StatusCode::NOT_FOUND);
     }
@@ -458,11 +458,11 @@ mod integration {
     #[tokio::test]
     async fn name_taken_in_any_case() {
         let instance = instance().await;
-        instance.add("Alt").await;
+        instance.add("Alto").await;
         let tenor = instance.add("Tenor").await;
-        let taken = json!({ "errors": [{ "field": "name", "code": "taken", "conflict": "Alt" }] });
+        let taken = json!({ "errors": [{ "field": "name", "code": "taken", "conflict": "Alto" }] });
         let (status, body) = instance
-            .send("POST", "/api/sections", &json!({ "name": "alt" }))
+            .send("POST", "/api/sections", &json!({ "name": "alto" }))
             .await;
         assert_eq!(status, StatusCode::UNPROCESSABLE_ENTITY);
         assert_eq!(body, taken);
@@ -470,7 +470,7 @@ mod integration {
             .send(
                 "PUT",
                 &format!("/api/sections/{tenor}"),
-                &json!({ "name": "ALT" }),
+                &json!({ "name": "ALTO" }),
             )
             .await;
         assert_eq!(status, StatusCode::UNPROCESSABLE_ENTITY);
@@ -499,9 +499,9 @@ mod integration {
         let ids = instance.choir().await;
         let (status, list) = instance.shift(ids[2], "up").await;
         assert_eq!(status, StatusCode::OK);
-        assert_eq!(names(&list), ["Sopran", "Tenor", "Alt", "Bass"]);
+        assert_eq!(names(&list), ["Soprano", "Tenor", "Alto", "Bass"]);
         let (_, list) = instance.shift(ids[0], "down").await;
-        assert_eq!(names(&list), ["Tenor", "Sopran", "Alt", "Bass"]);
+        assert_eq!(names(&list), ["Tenor", "Soprano", "Alto", "Bass"]);
         assert_eq!(instance.names().await, names(&list));
     }
 
@@ -512,7 +512,7 @@ mod integration {
         for (id, direction) in [(ids[0], "up"), (ids[3], "down")] {
             let (status, list) = instance.shift(id, direction).await;
             assert_eq!(status, StatusCode::OK);
-            assert_eq!(names(&list), ["Sopran", "Alt", "Tenor", "Bass"]);
+            assert_eq!(names(&list), ["Soprano", "Alto", "Tenor", "Bass"]);
         }
     }
 
@@ -531,11 +531,11 @@ mod integration {
             .send("DELETE", &format!("/api/sections/{}", ids[1]), &Value::Null)
             .await;
         assert_eq!(status, StatusCode::NO_CONTENT);
-        assert_eq!(instance.names().await, ["Sopran", "Tenor", "Bass"]);
+        assert_eq!(instance.names().await, ["Soprano", "Tenor", "Bass"]);
         let (_, list) = instance.shift(ids[2], "up").await;
-        assert_eq!(names(&list), ["Tenor", "Sopran", "Bass"]);
-        instance.add("Alt").await;
-        assert_eq!(instance.names().await, ["Tenor", "Sopran", "Bass", "Alt"]);
+        assert_eq!(names(&list), ["Tenor", "Soprano", "Bass"]);
+        instance.add("Alto").await;
+        assert_eq!(instance.names().await, ["Tenor", "Soprano", "Bass", "Alto"]);
     }
 
     #[tokio::test]
@@ -624,6 +624,6 @@ mod integration {
         assert_eq!(distinct.len(), 4);
         let mut names = instance.names().await;
         names.sort();
-        assert_eq!(names, ["Alt", "Bass", "Sopran", "Tenor"]);
+        assert_eq!(names, ["Alto", "Bass", "Soprano", "Tenor"]);
     }
 }

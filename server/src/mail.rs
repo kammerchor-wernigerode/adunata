@@ -307,9 +307,9 @@ mod tests {
 
     #[test]
     fn frame_escapes_the_subject_in_its_title() {
-        let document = framed("<p>Text</p>", "<b>Probe</b>", "en");
+        let document = framed("<p>Text</p>", "<b>Rehearsal</b>", "en");
         assert!(
-            document.contains("<title>&lt;b&gt;Probe&lt;/b&gt;</title>"),
+            document.contains("<title>&lt;b&gt;Rehearsal&lt;/b&gt;</title>"),
             "{document}"
         );
         assert!(!document.contains("<b>"), "{document}");
@@ -912,7 +912,7 @@ mod tests {
             let database = fresh_database().await;
             let pool = database.pool();
             let token = unique_token();
-            let title = format!("<b>Probe</b> {token}");
+            let title = format!("<b>Rehearsal</b> {token}");
             let mut connection = pool.acquire().await.unwrap();
             let mail = Mail {
                 recipient: "organizer@example.org".to_owned(),
@@ -933,7 +933,7 @@ mod tests {
                 .as_str()
                 .unwrap()
                 .to_owned();
-            assert!(html.contains("&lt;b&gt;Probe&lt;/b&gt;"), "{html}");
+            assert!(html.contains("&lt;b&gt;Rehearsal&lt;/b&gt;"), "{html}");
             assert!(!html.contains("<b>"), "{html}");
         }
 

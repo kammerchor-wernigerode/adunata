@@ -439,7 +439,7 @@ mod integration {
             .await
             .unwrap();
         MIGRATOR.run_to(2, &older).await.unwrap();
-        sqlx::query("INSERT INTO gatherings (title, location, first_day, last_day, created_at) VALUES ('Probenwochenende', 'Kloster Drübeck', '2027-03-12', '2027-03-14', '2027-01-10T09:00:00.123456Z')")
+        sqlx::query("INSERT INTO gatherings (title, location, first_day, last_day, created_at) VALUES ('Rehearsal weekend', 'Drübeck Abbey', '2027-03-12', '2027-03-14', '2027-01-10T09:00:00.123456Z')")
             .execute(&older)
             .await
             .unwrap();
@@ -463,7 +463,7 @@ mod integration {
             .await
             .unwrap();
         MIGRATOR.run_to(6, &older).await.unwrap();
-        sqlx::query("INSERT INTO gatherings (title, location, first_day, last_day) VALUES ('Probenwochenende', 'Köln / Düsseldorf', '2027-03-12', '2027-03-14'), ('Konzert', 'Music academy, Springfield', '2027-04-02', '2027-04-02')")
+        sqlx::query("INSERT INTO gatherings (title, location, first_day, last_day) VALUES ('Rehearsal weekend', 'Köln / Düsseldorf', '2027-03-12', '2027-03-14'), ('Concert', 'Music academy, Springfield', '2027-04-02', '2027-04-02')")
             .execute(&older)
             .await
             .unwrap();

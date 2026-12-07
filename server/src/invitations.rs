@@ -878,7 +878,7 @@ pub mod testing {
     /// Stores a gathering whose days lie the given number of days from today and returns the id.
     pub async fn gathering(pool: &PgPool, title: &str, first: i32, last: i32) -> i64 {
         sqlx::query_scalar(
-            "INSERT INTO gatherings (title, places, first_day, last_day) VALUES ($1, ARRAY['Kloster Drübeck'], $2, $3) RETURNING id",
+            "INSERT INTO gatherings (title, places, first_day, last_day) VALUES ($1, ARRAY['Drübeck Abbey'], $2, $3) RETURNING id",
         )
         .bind(title)
         .bind(crate::api::testing::day(first))
@@ -927,10 +927,10 @@ mod tests {
         let mail = cancellation_mail(&member, &gathering, 11, CALENDAR);
         assert_eq!(
             mail.subject,
-            "Abgesagt: Probenwochenende, 12.–14. März 2027"
+            "Abgesagt: Rehearsal weekend, 12.–14. März 2027"
         );
         assert!(mail.text.contains("Hallo Clara"), "{}", mail.text);
-        let sentence = "Probenwochenende in Kloster Drübeck, 12.–14. März 2027, findet nicht statt. Du musst nichts weiter tun.";
+        let sentence = "Rehearsal weekend in Drübeck Abbey, 12.–14. März 2027, findet nicht statt. Du musst nichts weiter tun.";
         assert!(mail.text.contains(sentence), "{}", mail.text);
         assert!(mail.html.contains(sentence), "{}", mail.html);
     }
@@ -941,11 +941,11 @@ mod tests {
         let mail = cancellation_mail(&member, &gathering, 11, CALENDAR);
         assert!(
             mail.html
-                .contains("font-style: italic;\">Kloster Drübeck, März 2027</p>"),
+                .contains("font-style: italic;\">Drübeck Abbey, März 2027</p>"),
             "{}",
             mail.html
         );
-        assert!(mail.html.contains(">Abgesagt: Probenwochenende</h1>"));
+        assert!(mail.html.contains(">Abgesagt: Rehearsal weekend</h1>"));
         assert!(
             mail.html
                 .contains(">Freitag, 12. bis Sonntag, 14. März 2027</p>")
@@ -967,7 +967,7 @@ mod tests {
             );
         }
         assert!(mail.text.starts_with(
-            "Kloster Drübeck, März 2027\nAbgesagt: Probenwochenende\nFreitag, 12. bis Sonntag, 14. März 2027\n"
+            "Drübeck Abbey, März 2027\nAbgesagt: Rehearsal weekend\nFreitag, 12. bis Sonntag, 14. März 2027\n"
         ));
     }
 
@@ -996,13 +996,13 @@ mod tests {
             for kind in [MailKind::Invitation, MailKind::Reminder] {
                 let mail = invitation(&member, &gathering, kind);
                 assert!(
-                    mail.text.contains(&format!("für April.\n\n{sentence}\n")),
+                    mail.text.contains(&format!("for April.\n\n{sentence}\n")),
                     "{}",
                     mail.text
                 );
                 assert!(
                     mail.html.contains(&format!(
-                        "für April.</p><p class=\"muted\" style=\"margin: 0; color: #55646d; font-size: 14px; line-height: 20px;\">{sentence}</p>"
+                        "for April.</p><p class=\"muted\" style=\"margin: 0; color: #55646d; font-size: 14px; line-height: 20px;\">{sentence}</p>"
                     )),
                     "{}",
                     mail.html
@@ -1056,9 +1056,9 @@ mod tests {
         };
         let gathering = Gathering {
             id: 3,
-            title: "Probenwochenende".to_owned(),
-            places: vec!["Kloster Drübeck".to_owned()],
-            description: Some("Wir proben das Programm\nfür April.".to_owned()),
+            title: "Rehearsal weekend".to_owned(),
+            places: vec!["Drübeck Abbey".to_owned()],
+            description: Some("We rehearse the programme\nfor April.".to_owned()),
             first_day: time::macros::date!(2027 - 03 - 12),
             last_day: time::macros::date!(2027 - 03 - 14),
             response_deadline_days: None,
@@ -1089,12 +1089,12 @@ mod tests {
         );
         assert_eq!(
             mail.subject,
-            "Einladung: Probenwochenende, 12.–14. März 2027"
+            "Einladung: Rehearsal weekend, 12.–14. März 2027"
         );
         for expected in [
             "Hallo Clara",
-            "Probenwochenende",
-            "Kloster Drübeck",
+            "Rehearsal weekend",
+            "Drübeck Abbey",
             "12. bis Sonntag, 14. März 2027",
             LINK,
             "Datenschutzerklärung: https://ensemble.example.org/privacy",
@@ -1121,8 +1121,8 @@ mod tests {
     fn head_and_button_of_the_html_part() {
         let (member, gathering) = sample();
         let html = invitation(&member, &gathering, MailKind::Invitation).html;
-        let place = html.find(">Kloster Drübeck, März 2027</p>").unwrap();
-        let heading = html.find(">Probenwochenende</h1>").unwrap();
+        let place = html.find(">Drübeck Abbey, März 2027</p>").unwrap();
+        let heading = html.find(">Rehearsal weekend</h1>").unwrap();
         let strip = html.find("<table").unwrap();
         let date = html
             .find(">Freitag, 12. bis Sonntag, 14. März 2027</p>")
@@ -1153,7 +1153,7 @@ mod tests {
             ">Jetzt antworten</a>",
             ">Dieser Link ist persönlich.",
             "<hr",
-            ">Wir proben das Programm<br>für April.</p>",
+            ">We rehearse the programme<br>for April.</p>",
             ">Die angehängte Datei",
         ]
         .iter()
@@ -1180,7 +1180,7 @@ mod tests {
         let (member, gathering) = sample();
         let text = invitation(&member, &gathering, MailKind::Invitation).text;
         assert!(
-            text.starts_with("Kloster Drübeck, März 2027\nProbenwochenende\nFreitag, 12. bis Sonntag, 14. März 2027\n\nHallo Clara,\n\nsag uns, ob und wann du kommst.\n\n"),
+            text.starts_with("Drübeck Abbey, März 2027\nRehearsal weekend\nFreitag, 12. bis Sonntag, 14. März 2027\n\nHallo Clara,\n\nsag uns, ob und wann du kommst.\n\n"),
             "{text}"
         );
         assert!(text.contains(&format!("\n{LINK}\n")), "{text}");
@@ -1203,7 +1203,7 @@ mod tests {
             mail.html
         );
         let cancellation = cancellation_mail(&member, &gathering, 11, CALENDAR);
-        let sentence = "Probenwochenende in Köln und Düsseldorf, 12.–14. März 2027, findet nicht statt. Du musst nichts weiter tun.";
+        let sentence = "Rehearsal weekend in Köln und Düsseldorf, 12.–14. März 2027, findet nicht statt. Du musst nichts weiter tun.";
         assert!(
             cancellation.text.contains(sentence),
             "{}",
@@ -1230,21 +1230,21 @@ mod tests {
     #[test]
     fn entered_values_in_the_head() {
         let (member, mut gathering) = sample();
-        gathering.title = "<b>Probe</b>".to_owned();
-        gathering.places = vec!["<i>Saal</i>".to_owned()];
+        gathering.title = "<b>Rehearsal</b>".to_owned();
+        gathering.places = vec!["<i>Hall</i>".to_owned()];
         for mail in [
             invitation(&member, &gathering, MailKind::Invitation),
             invitation(&member, &gathering, MailKind::Reminder),
             cancellation_mail(&member, &gathering, 11, CALENDAR),
         ] {
             assert!(
-                mail.html.contains("&lt;b&gt;Probe&lt;/b&gt;</h1>"),
+                mail.html.contains("&lt;b&gt;Rehearsal&lt;/b&gt;</h1>"),
                 "{}",
                 mail.html
             );
             assert!(
                 mail.html
-                    .contains(">&lt;i&gt;Saal&lt;/i&gt;, März 2027</p>"),
+                    .contains(">&lt;i&gt;Hall&lt;/i&gt;, März 2027</p>"),
                 "{}",
                 mail.html
             );
@@ -1353,12 +1353,12 @@ mod tests {
         let mail = invitation(&member, &gathering, MailKind::Reminder);
         assert_eq!(
             mail.subject,
-            "Erinnerung: Probenwochenende, 12.–14. März 2027"
+            "Erinnerung: Rehearsal weekend, 12.–14. März 2027"
         );
         member.language = "en".to_owned();
         let mail = invitation(&member, &gathering, MailKind::Reminder);
         assert!(
-            mail.subject.starts_with("Reminder: Probenwochenende, "),
+            mail.subject.starts_with("Reminder: Rehearsal weekend, "),
             "{}",
             mail.subject
         );
@@ -1382,8 +1382,8 @@ mod tests {
         );
         for expected in [
             "noch keine Antwort",
-            "Probenwochenende",
-            "Kloster Drübeck",
+            "Rehearsal weekend",
+            "Drübeck Abbey",
             "12. bis Sonntag, 14. März 2027",
             LINK,
             "Datenschutzerklärung: https://ensemble.example.org/privacy",
@@ -1636,7 +1636,7 @@ mod tests {
                     .execute(&pool)
                     .await
                     .unwrap();
-            let weekend = gathering(&pool, "Probenwochenende", 10, 12).await;
+            let weekend = gathering(&pool, "Rehearsal weekend", 10, 12).await;
             let (status, body) = invite(&pool, &cookie, weekend, json!({})).await;
             assert_eq!(status, StatusCode::CREATED);
             assert_eq!(body, json!({ "count": 3 }));
@@ -1653,7 +1653,7 @@ mod tests {
             let pool = database.pool();
             let (_, cookie) = signed_in_organizer(&pool).await;
             member(&pool, "Clara", "de").await;
-            let weekend = gathering(&pool, "Probenwochenende", 10, 12).await;
+            let weekend = gathering(&pool, "Rehearsal weekend", 10, 12).await;
             let (status, _) = invite(&pool, &cookie, weekend, json!({})).await;
             assert_eq!(status, StatusCode::CREATED);
             let unreachable = mail::Delivery {
@@ -1689,7 +1689,7 @@ mod tests {
             let clara = member(&pool, "Clara", "de").await;
             let johannes = member(&pool, "Johannes", "en").await;
             member(&pool, "Robert", "de").await;
-            let weekend = gathering(&pool, "Probenwochenende", 10, 12).await;
+            let weekend = gathering(&pool, "Rehearsal weekend", 10, 12).await;
             let (status, body) = invite(
                 &pool,
                 &cookie,
@@ -1709,7 +1709,7 @@ mod tests {
             let pool = database.pool();
             let (_, cookie) = signed_in_organizer(&pool).await;
             member(&pool, "Clara", "de").await;
-            let weekend = gathering(&pool, "Probenwochenende", 10, 12).await;
+            let weekend = gathering(&pool, "Rehearsal weekend", 10, 12).await;
             invite(&pool, &cookie, weekend, json!({})).await;
             member(&pool, "Johannes", "en").await;
             let (_, body) = invite(&pool, &cookie, weekend, json!({})).await;
@@ -1744,7 +1744,7 @@ mod tests {
 
         async fn one_invitation(pool: &PgPool, cookie: &str) -> (i64, Value) {
             let clara = member(pool, "Clara", "de").await;
-            let weekend = gathering(pool, "Probenwochenende", 10, 12).await;
+            let weekend = gathering(pool, "Rehearsal weekend", 10, 12).await;
             invite(pool, cookie, weekend, json!({ "memberIds": [clara] })).await;
             let (_, list) = send(
                 api::testing::state(pool.clone()),
@@ -1896,7 +1896,7 @@ mod tests {
             let pool = database.pool();
             let (_, cookie) = signed_in_organizer(&pool).await;
             let clara = member(&pool, "Clara", "de").await;
-            let weekend = gathering(&pool, "Probenwochenende", 10, 12).await;
+            let weekend = gathering(&pool, "Rehearsal weekend", 10, 12).await;
             change_twice(&pool, weekend).await;
             invite(&pool, &cookie, weekend, json!({ "memberIds": [clara] })).await;
             let attached = newest_calendar(&pool, "Clara@example.org").await;
@@ -1970,7 +1970,7 @@ mod tests {
             let pool = database.pool();
             let (_, cookie) = signed_in_organizer(&pool).await;
             member(&pool, "Johannes", "en").await;
-            let weekend = gathering(&pool, "Probenwochenende", 10, 12).await;
+            let weekend = gathering(&pool, "Rehearsal weekend", 10, 12).await;
             invite(&pool, &cookie, weekend, json!({})).await;
             let (status, _) = send(
                 api::testing::state(pool.clone()),
@@ -1986,7 +1986,7 @@ mod tests {
                 api::testing::day(10),
                 api::testing::day(12),
             );
-            let subject = format!("Cancelled: Probenwochenende, {span}");
+            let subject = format!("Cancelled: Rehearsal weekend, {span}");
             let cancellations: Vec<(String, String)> = sqlx::query_as(
                     "SELECT recipient, subject FROM mail_outbox WHERE subject NOT LIKE 'Invitation%' AND subject NOT LIKE 'Einladung%' ORDER BY recipient",
                 )
@@ -2021,7 +2021,7 @@ mod tests {
             let pool = database.pool();
             signed_in_organizer(&pool).await;
             let clara = member(&pool, "Clara", "de").await;
-            let weekend = gathering(&pool, "Probenwochenende", 10, 12).await;
+            let weekend = gathering(&pool, "Rehearsal weekend", 10, 12).await;
             let state = api::testing::state(pool.clone());
 
             let mut transaction = pool.begin().await.unwrap();
@@ -2065,7 +2065,7 @@ mod tests {
             let database = fresh_database().await;
             let pool = database.pool();
             let (_, cookie) = signed_in_organizer(&pool).await;
-            let weekend = gathering(&pool, "Probenwochenende", 10, 12).await;
+            let weekend = gathering(&pool, "Rehearsal weekend", 10, 12).await;
             send(
                 api::testing::state(pool.clone()),
                 &cookie,
@@ -2147,7 +2147,7 @@ mod tests {
             member(&pool, "Clara", "de").await;
             member(&pool, "Johannes", "en").await;
             member(&pool, "Robert", "de").await;
-            let weekend = gathering(&pool, "Probenwochenende", 10, 12).await;
+            let weekend = gathering(&pool, "Rehearsal weekend", 10, 12).await;
             invite(&pool, &cookie, weekend, json!({})).await;
             answer(&pool, weekend, "Root", "accepted").await;
             answer(&pool, weekend, "Robert", "tentative").await;
@@ -2192,7 +2192,7 @@ mod tests {
             let (_, cookie) = signed_in_organizer(&pool).await;
             member(&pool, "Clara", "de").await;
             member(&pool, "Johannes", "en").await;
-            let weekend = gathering(&pool, "Probenwochenende", 10, 12).await;
+            let weekend = gathering(&pool, "Rehearsal weekend", 10, 12).await;
             invite(&pool, &cookie, weekend, json!({})).await;
             answer(&pool, weekend, "Root", "accepted").await;
             sqlx::query("UPDATE invitations SET secret_hash = NULL WHERE member_id = (SELECT id FROM members WHERE first_name = 'Clara')")
@@ -2216,7 +2216,7 @@ mod tests {
             let database = fresh_database().await;
             let pool = database.pool();
             let (_, cookie) = signed_in_organizer(&pool).await;
-            let weekend = gathering(&pool, "Probenwochenende", 10, 12).await;
+            let weekend = gathering(&pool, "Rehearsal weekend", 10, 12).await;
             invite(&pool, &cookie, weekend, json!({})).await;
             answer(&pool, weekend, "Root", "accepted").await;
             let (status, body) = remind(&pool, &cookie, weekend).await;
@@ -2230,7 +2230,7 @@ mod tests {
             let database = fresh_database().await;
             let pool = database.pool();
             let (_, cookie) = signed_in_organizer(&pool).await;
-            let weekend = gathering(&pool, "Probenwochenende", 10, 12).await;
+            let weekend = gathering(&pool, "Rehearsal weekend", 10, 12).await;
             invite(&pool, &cookie, weekend, json!({})).await;
             let before = secret_hash(&pool, weekend, "Root").await;
             sqlx::query("UPDATE gatherings SET first_day = $2, last_day = $3 WHERE id = $1")
@@ -2268,7 +2268,7 @@ mod tests {
             let database = fresh_database().await;
             let pool = database.pool();
             let (_, cookie) = signed_in_organizer(&pool).await;
-            let weekend = gathering(&pool, "Probenwochenende", 0, 2).await;
+            let weekend = gathering(&pool, "Rehearsal weekend", 0, 2).await;
             invite(&pool, &cookie, weekend, json!({})).await;
             let before = secret_hash(&pool, weekend, "Root").await;
             let (status, body) = remind(&pool, &cookie, weekend).await;
@@ -2286,7 +2286,7 @@ mod tests {
             let database = fresh_database().await;
             let pool = database.pool();
             let (_, cookie) = signed_in_organizer(&pool).await;
-            let weekend = gathering(&pool, "Probenwochenende", 1, 2).await;
+            let weekend = gathering(&pool, "Rehearsal weekend", 1, 2).await;
             invite(&pool, &cookie, weekend, json!({})).await;
             let (status, body) = remind(&pool, &cookie, weekend).await;
             assert_eq!(status, StatusCode::CREATED);
@@ -2307,7 +2307,7 @@ mod tests {
             let database = fresh_database().await;
             let pool = database.pool();
             let (_, cookie) = signed_in_organizer(&pool).await;
-            let weekend = gathering(&pool, "Probenwochenende", 10, 12).await;
+            let weekend = gathering(&pool, "Rehearsal weekend", 10, 12).await;
             invite(&pool, &cookie, weekend, json!({})).await;
             set_deadline(&pool, weekend, 10).await;
             let before = secret_hash(&pool, weekend, "Root").await;
@@ -2326,7 +2326,7 @@ mod tests {
             let database = fresh_database().await;
             let pool = database.pool();
             let (_, cookie) = signed_in_organizer(&pool).await;
-            let weekend = gathering(&pool, "Probenwochenende", 10, 12).await;
+            let weekend = gathering(&pool, "Rehearsal weekend", 10, 12).await;
             invite(&pool, &cookie, weekend, json!({})).await;
             set_deadline(&pool, weekend, 9).await;
             let (status, body) = remind(&pool, &cookie, weekend).await;
@@ -2339,7 +2339,7 @@ mod tests {
             let database = fresh_database().await;
             let pool = database.pool();
             let (_, cookie) = signed_in_organizer(&pool).await;
-            let weekend = gathering(&pool, "Probenwochenende", 10, 12).await;
+            let weekend = gathering(&pool, "Rehearsal weekend", 10, 12).await;
             set_deadline(&pool, weekend, 10).await;
             let (status, _) = invite(&pool, &cookie, weekend, json!({})).await;
             assert_eq!(status, StatusCode::CREATED);
@@ -2368,7 +2368,7 @@ mod tests {
             let database = fresh_database().await;
             let pool = database.pool();
             let (_, cookie) = signed_in_organizer(&pool).await;
-            let weekend = gathering(&pool, "Probenwochenende", 0, 2).await;
+            let weekend = gathering(&pool, "Rehearsal weekend", 0, 2).await;
             let (status, _) = invite(&pool, &cookie, weekend, json!({})).await;
             assert_eq!(status, StatusCode::CREATED);
             let (_, list) = send(

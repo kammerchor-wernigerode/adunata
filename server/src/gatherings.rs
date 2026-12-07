@@ -515,8 +515,8 @@ mod tests {
 
     fn input(first_day: Date, last_day: Date) -> GatheringInput {
         GatheringInput {
-            title: "Probenwochenende".to_owned(),
-            places: vec!["Kloster Drübeck".to_owned()],
+            title: "Rehearsal weekend".to_owned(),
+            places: vec!["Drübeck Abbey".to_owned()],
             description: None,
             first_day,
             last_day,
@@ -800,7 +800,7 @@ mod tests {
         }
 
         fn weekend(first: i64, last: i64) -> Value {
-            json!({ "title": "Probenwochenende", "places": ["Kloster Drübeck"], "firstDay": day(first), "lastDay": day(last) })
+            json!({ "title": "Rehearsal weekend", "places": ["Drübeck Abbey"], "firstDay": day(first), "lastDay": day(last) })
         }
 
         #[tokio::test]
@@ -877,7 +877,7 @@ mod tests {
             let database = fresh_database().await;
             let pool = database.pool();
             let (_, cookie) = signed_in_organizer(&pool).await;
-            let id = crate::invitations::testing::gathering(&pool, "Probenwochenende", 7, 9).await;
+            let id = crate::invitations::testing::gathering(&pool, "Rehearsal weekend", 7, 9).await;
             sqlx::query("UPDATE gatherings SET response_deadline_days = 7 WHERE id = $1")
                 .bind(id)
                 .execute(&pool)
@@ -911,7 +911,7 @@ mod tests {
         async fn existing_gatherings_have_no_deadline() {
             let database = fresh_database().await;
             let pool = database.pool();
-            crate::invitations::testing::gathering(&pool, "Probenwochenende", 7, 9).await;
+            crate::invitations::testing::gathering(&pool, "Rehearsal weekend", 7, 9).await;
             let days: Option<i32> =
                 sqlx::query_scalar("SELECT response_deadline_days FROM gatherings")
                     .fetch_one(&pool)
@@ -956,7 +956,7 @@ mod tests {
             let pool = database.pool();
             let (_, cookie) = signed_in_organizer(&pool).await;
             for (first, last) in [(-3, -1), (-10, -8), (0, 0), (5, 6), (2, 3)] {
-                crate::invitations::testing::gathering(&pool, "Probenwochenende", first, last)
+                crate::invitations::testing::gathering(&pool, "Rehearsal weekend", first, last)
                     .await;
             }
             let (_, list) = send(&pool, &cookie, "GET", "/api/gatherings", &Value::Null).await;
@@ -1010,7 +1010,7 @@ mod tests {
             let pool = database.pool();
             let (_, cookie) = signed_in_organizer(&pool).await;
             let counted =
-                crate::invitations::testing::gathering(&pool, "Probenwochenende", 10, 12).await;
+                crate::invitations::testing::gathering(&pool, "Rehearsal weekend", 10, 12).await;
             let empty = crate::invitations::testing::gathering(&pool, "Sommerfest", 20, 20).await;
             let statuses: Vec<Option<&str>> = [
                 vec![Some("accepted"); 5],
@@ -1065,7 +1065,7 @@ mod tests {
             let (_, created) =
                 send(&pool, &cookie, "POST", "/api/gatherings", &weekend(0, 2)).await;
             let mut change = weekend(1, 2);
-            change["description"] = json!("Wir proben das Programm für April.");
+            change["description"] = json!("We rehearse the programme for April.");
             let (status, changed) = send(
                 &pool,
                 &cookie,
@@ -1076,7 +1076,10 @@ mod tests {
             .await;
             assert_eq!(status, StatusCode::OK);
             assert_eq!(changed["firstDay"], day(1));
-            assert_eq!(changed["description"], "Wir proben das Programm für April.");
+            assert_eq!(
+                changed["description"],
+                "We rehearse the programme for April."
+            );
         }
 
         #[tokio::test]
@@ -1085,7 +1088,7 @@ mod tests {
             let pool = database.pool();
             let (_, cookie) = signed_in_organizer(&pool).await;
             let id =
-                crate::invitations::testing::gathering(&pool, "Probenwochenende", -3, -1).await;
+                crate::invitations::testing::gathering(&pool, "Rehearsal weekend", -3, -1).await;
             let (status, body) = send(
                 &pool,
                 &cookie,
@@ -1119,7 +1122,8 @@ mod tests {
             let database = fresh_database().await;
             let pool = database.pool();
             let (_, cookie) = signed_in_organizer(&pool).await;
-            let id = crate::invitations::testing::gathering(&pool, "Probenwochenende", -2, 2).await;
+            let id =
+                crate::invitations::testing::gathering(&pool, "Rehearsal weekend", -2, 2).await;
             let path = format!("/api/gatherings/{id}");
             let (status, changed) = send(&pool, &cookie, "PUT", &path, &weekend(-2, 3)).await;
             assert_eq!(status, StatusCode::OK);

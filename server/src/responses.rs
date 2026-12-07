@@ -1048,8 +1048,8 @@ mod tests {
     #[test]
     fn title_with_umlaut_slash_and_quote() {
         assert_eq!(
-            content_disposition("Probe \"Süd\"/Nord", date!(2027 - 03 - 14)),
-            "attachment; filename=\"Probe _S_d__Nord 2027-03-14.csv\"; filename*=UTF-8''Probe%20_S%C3%BCd__Nord%202027-03-14.csv"
+            content_disposition("Rehearsal \"Süd\"/Nord", date!(2027 - 03 - 14)),
+            "attachment; filename=\"Rehearsal _S_d__Nord 2027-03-14.csv\"; filename*=UTF-8''Rehearsal%20_S%C3%BCd__Nord%202027-03-14.csv"
         );
     }
 }
@@ -1075,7 +1075,7 @@ mod integration {
     async fn invited(pool: &PgPool, first: i32, last: i32) -> String {
         let (_, cookie) = signed_in_organizer(pool).await;
         let clara = member(pool, "Clara", "de").await;
-        let weekend = gathering(pool, "Probenwochenende", first, last).await;
+        let weekend = gathering(pool, "Rehearsal weekend", first, last).await;
         sqlx::query("UPDATE gatherings SET first_day = $2, last_day = $3 WHERE id = $1")
             .bind(weekend)
             .bind(api::testing::day(10))
@@ -1416,11 +1416,11 @@ mod integration {
         let database = fresh_database().await;
         let pool = database.pool();
         let secret = invited(&pool, 10, 12).await;
-        answer(&pool, &secret, &json!({ "status": "tentative", "beds": "need", "bedCount": 1, "car": false, "comment": "Vielleicht später" })).await;
+        answer(&pool, &secret, &json!({ "status": "tentative", "beds": "need", "bedCount": 1, "car": false, "comment": "Maybe later" })).await;
         let (_, page) = open(&pool, Some(&secret)).await;
         assert_eq!(page["response"]["status"], "tentative");
         assert_eq!(page["response"]["bedCount"], 1);
-        assert_eq!(page["response"]["comment"], "Vielleicht später");
+        assert_eq!(page["response"]["comment"], "Maybe later");
         let (status, _) = answer(
             &pool,
             &secret,
@@ -1652,7 +1652,7 @@ mod integration {
         let (status, disposition, file) = download(&pool, "?language=de", true).await;
         assert_eq!(status, StatusCode::OK);
         assert!(
-            disposition.starts_with("attachment; filename=\"Probenwochenende "),
+            disposition.starts_with("attachment; filename=\"Rehearsal weekend "),
             "{disposition}"
         );
         let records: Vec<&str> = file.split_terminator("\r\n").collect();
@@ -2025,7 +2025,7 @@ mod integration {
             .fetch_one(&pool)
             .await
             .unwrap();
-        let shorter = json!({ "title": "Probenwochenende", "places": ["Kloster Drübeck"], "firstDay": api::testing::day(11).to_string(), "lastDay": api::testing::day(12).to_string() });
+        let shorter = json!({ "title": "Rehearsal weekend", "places": ["Drübeck Abbey"], "firstDay": api::testing::day(11).to_string(), "lastDay": api::testing::day(12).to_string() });
         let (status, _) = send(
             api::testing::state(pool.clone()),
             &cookie,
@@ -2209,7 +2209,7 @@ mod integration {
         let (status, page) = open(&pool, Some(&secret)).await;
         assert_eq!(status, StatusCode::OK);
         assert_eq!(page["firstName"], "Clara");
-        assert_eq!(page["gathering"]["title"], "Probenwochenende");
+        assert_eq!(page["gathering"]["title"], "Rehearsal weekend");
         assert_eq!(page["state"], "open");
     }
 
@@ -2318,7 +2318,7 @@ mod integration {
         let (status, content_type, file) = download_calendar(&pool, Some(&secret)).await;
         assert_eq!(status, StatusCode::OK);
         assert_eq!(content_type, "text/calendar; charset=utf-8");
-        assert!(file.contains("SUMMARY:Probenwochenende\r\n"), "{file}");
+        assert!(file.contains("SUMMARY:Rehearsal weekend\r\n"), "{file}");
         assert!(file.contains("STATUS:CONFIRMED\r\n"), "{file}");
         assert!(file.contains("SEQUENCE:0\r\n"), "{file}");
         assert!(
@@ -2364,7 +2364,7 @@ mod integration {
             .unwrap()
             .to_owned();
         let (cookie, id) = organizer_and_gathering(&pool).await;
-        let change = json!({ "title": "Probenwochenende", "places": ["Kloster Drübeck"], "firstDay": api::testing::day(10).to_string(), "lastDay": api::testing::day(13).to_string() });
+        let change = json!({ "title": "Rehearsal weekend", "places": ["Drübeck Abbey"], "firstDay": api::testing::day(10).to_string(), "lastDay": api::testing::day(13).to_string() });
         for _ in 0..2 {
             let (status, _) = send(
                 api::testing::state(pool.clone()),

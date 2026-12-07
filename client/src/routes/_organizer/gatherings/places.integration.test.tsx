@@ -73,7 +73,7 @@ async function editTwoPlaces() {
 
 async function newGathering() {
   renderApp('/gatherings/new')
-  await userEvent.type(await screen.findByLabelText('Title'), 'Probenwochenende')
+  await userEvent.type(await screen.findByLabelText('Title'), 'Rehearsal weekend')
 }
 
 beforeEach(() => {
@@ -198,7 +198,7 @@ describe('field of the places', () => {
     await pickDay('First day', '12')
     await pickDay('Last day', '14')
     await userEvent.click(screen.getByRole('button', { name: 'Save & add another' }))
-    await screen.findByRole('link', { name: 'Probenwochenende' })
+    await screen.findByRole('link', { name: 'Rehearsal weekend' })
     expect(entries()).toEqual(['Köln', 'Düsseldorf'])
   })
 })
@@ -207,7 +207,7 @@ describe('errors of the field of the places', () => {
   it('names a missing place and moves the focus to the input', async () => {
     server.use(http.post('*/api/gatherings', () => HttpResponse.json({ errors: [{ field: 'places', code: 'required' }] }, { status: 422 })))
     const { container } = renderApp('/gatherings/new')
-    await userEvent.type(await screen.findByLabelText('Title'), 'Probenwochenende')
+    await userEvent.type(await screen.findByLabelText('Title'), 'Rehearsal weekend')
     await userEvent.click(screen.getByRole('button', { name: 'Save' }))
     await waitFor(() => expect(input().getAttribute('aria-invalid')).toBe('true'))
     expect(document.activeElement).toBe(input())

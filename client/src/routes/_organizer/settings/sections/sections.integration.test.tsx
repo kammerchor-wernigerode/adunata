@@ -20,8 +20,8 @@ const deutsch: Translate = (id, args) => formatMessage([german], id, args)
 const ada: Member = { id: 1, firstName: 'Ada', lastName: 'Lovelace', mail: 'ada@example.org', language: 'en', active: true, organizer: true }
 
 const choir = (): Section[] => [
-  { id: 1, name: 'Sopran' },
-  { id: 2, name: 'Alt' },
+  { id: 1, name: 'Soprano' },
+  { id: 2, name: 'Alto' },
   { id: 3, name: 'Tenor' },
   { id: 4, name: 'Bass' },
 ]
@@ -89,7 +89,7 @@ describe('list of sections', () => {
     expect(within(navigation).getAllByRole('link').map((link) => link.textContent)).toEqual(['Gatherings', 'Members', 'Settings'])
     await userEvent.click(within(navigation).getByRole('link', { name: 'Settings' }))
     await waitFor(() => expect(router.state.location.pathname).toBe('/settings/sections'))
-    await screen.findByRole('link', { name: 'Alt' })
+    await screen.findByRole('link', { name: 'Alto' })
     expect(screen.getByRole('main').textContent).not.toMatch(/was (saved|deleted)/)
     expect(screen.getByRole('main').querySelector('[data-variant="success"]')).toBeNull()
     for (const page of ['/settings/sections', '/settings/sections/new', '/settings/sections/2']) {
@@ -102,49 +102,49 @@ describe('list of sections', () => {
   it('shows the sections in order with heading, hint, page action and move buttons', async () => {
     signedIn()
     const { container } = renderApp('/settings/sections')
-    await screen.findByRole('link', { name: 'Alt' })
+    await screen.findByRole('link', { name: 'Alto' })
     expect(screen.getByRole('heading', { level: 1, name: 'Sections' })).toBeTruthy()
     expect(screen.getByRole('link', { name: 'Add section' })).toBeTruthy()
     expect(screen.getByText('This order applies wherever Adunata shows sections.').className).toContain('text-muted-foreground')
-    expect(names()).toEqual(['Sopran', 'Alt', 'Tenor', 'Bass'])
+    expect(names()).toEqual(['Soprano', 'Alto', 'Tenor', 'Bass'])
     const disabled = screen.getAllByRole('button', { name: / (up|down)$/ }).filter((button) => button.matches(':disabled'))
-    expect(disabled.map((button) => button.getAttribute('aria-label'))).toEqual(['Move Sopran up', 'Move Bass down'])
-    expect(screen.getByRole('button', { name: 'Move Alt up' }).getAttribute('data-variant')).toBe('ghost')
+    expect(disabled.map((button) => button.getAttribute('aria-label'))).toEqual(['Move Soprano up', 'Move Bass down'])
+    expect(screen.getByRole('button', { name: 'Move Alto up' }).getAttribute('data-variant')).toBe('ghost')
     expect(await violations(container)).toEqual([])
     expect(deutsch('sections-title')).toBe('Register')
     expect(deutsch('sections-add')).toBe('Register hinzufügen')
     expect(deutsch('sections-hint')).toBe('Die Reihenfolge gilt überall, wo Adunata Register zeigt.')
-    expect(deutsch('sections-move-up', { name: 'Alt' })).toBe('Alt nach oben')
-    expect(deutsch('sections-move-down', { name: 'Alt' })).toBe('Alt nach unten')
+    expect(deutsch('sections-move-up', { name: 'Alto' })).toBe('Alto nach oben')
+    expect(deutsch('sections-move-down', { name: 'Alto' })).toBe('Alto nach unten')
   })
 
   it('moves a section to the top and keeps the focus in its row', async () => {
     signedIn()
     renderApp('/settings/sections')
-    await userEvent.click(await screen.findByRole('button', { name: 'Move Alt up' }))
-    await waitFor(() => expect(names()).toEqual(['Alt', 'Sopran', 'Tenor', 'Bass']))
-    expect(moveStatus().textContent).toBe('Alt is now in place 1 of 4.')
-    await waitFor(() => expect(document.activeElement).toBe(screen.getByRole('button', { name: 'Move Alt down' })))
-    expect(deutsch('sections-moved', { name: 'Alt', place: 1, total: 4 })).toBe('Alt steht jetzt an Stelle 1 von 4.')
+    await userEvent.click(await screen.findByRole('button', { name: 'Move Alto up' }))
+    await waitFor(() => expect(names()).toEqual(['Alto', 'Soprano', 'Tenor', 'Bass']))
+    expect(moveStatus().textContent).toBe('Alto is now in place 1 of 4.')
+    await waitFor(() => expect(document.activeElement).toBe(screen.getByRole('button', { name: 'Move Alto down' })))
+    expect(deutsch('sections-moved', { name: 'Alto', place: 1, total: 4 })).toBe('Alto steht jetzt an Stelle 1 von 4.')
   })
 
   it('moves a section within the list and keeps the focus on the pressed button', async () => {
     signedIn()
     renderApp('/settings/sections')
-    await userEvent.click(await screen.findByRole('button', { name: 'Move Alt down' }))
-    await waitFor(() => expect(names()).toEqual(['Sopran', 'Tenor', 'Alt', 'Bass']))
-    expect(moveStatus().textContent).toBe('Alt is now in place 3 of 4.')
-    await waitFor(() => expect(document.activeElement).toBe(screen.getByRole('button', { name: 'Move Alt down' })))
+    await userEvent.click(await screen.findByRole('button', { name: 'Move Alto down' }))
+    await waitFor(() => expect(names()).toEqual(['Soprano', 'Tenor', 'Alto', 'Bass']))
+    expect(moveStatus().textContent).toBe('Alto is now in place 3 of 4.')
+    await waitFor(() => expect(document.activeElement).toBe(screen.getByRole('button', { name: 'Move Alto down' })))
   })
 
   it('keeps the order of the server and names a failed move', async () => {
     signedIn()
     server.use(http.post('*/api/sections/:id/move', () => new HttpResponse(null, { status: 500 })))
     renderApp('/settings/sections')
-    await userEvent.click(await screen.findByRole('button', { name: 'Move Alt up' }))
+    await userEvent.click(await screen.findByRole('button', { name: 'Move Alto up' }))
     const alert = await screen.findByText('Something went wrong. Try again.')
     expect(alert.closest('[data-slot="alert"]')?.getAttribute('data-variant')).toBe('error')
-    expect(names()).toEqual(['Sopran', 'Alt', 'Tenor', 'Bass'])
+    expect(names()).toEqual(['Soprano', 'Alto', 'Tenor', 'Bass'])
   })
 
   it('invites to add the first section without a page action', async () => {
@@ -174,19 +174,19 @@ describe('form of a section', () => {
     await waitFor(() => expect(alert.closest('[data-slot="alert"]')).toBe(document.activeElement))
     expect(router.state.location.href).toBe('/settings/sections')
     expect(names().at(-1)).toBe('Mezzo')
-    expect(deutsch('sections-saved', { name: 'Alt' })).toBe('Alt ist gespeichert.')
+    expect(deutsch('sections-saved', { name: 'Alto' })).toBe('Alto ist gespeichert.')
   })
 
   it('refuses a taken name at the field', async () => {
     signedIn()
     renderApp('/settings/sections/new')
-    await userEvent.type(await screen.findByLabelText('Name'), 'alt')
+    await userEvent.type(await screen.findByLabelText('Name'), 'alto')
     await userEvent.click(screen.getByRole('button', { name: 'Save' }))
     const field = screen.getByLabelText('Name')
     await waitFor(() => expect(field.getAttribute('aria-invalid')).toBe('true'))
     await waitFor(() => expect(document.activeElement).toBe(field))
-    expect(screen.getByText('A section named Alt already exists. Choose another name.')).toBeTruthy()
-    expect(deutsch('error-section-taken', { conflict: 'Alt' })).toBe('Ein Register mit dem Namen Alt gibt es schon. Wähle einen anderen Namen.')
+    expect(screen.getByText('A section named Alto already exists. Choose another name.')).toBeTruthy()
+    expect(deutsch('error-section-taken', { conflict: 'Alto' })).toBe('Ein Register mit dem Namen Alto gibt es schon. Wähle einen anderen Namen.')
   })
 
   it('returns to the list on cancel without adding a section', async () => {
@@ -200,8 +200,8 @@ describe('form of a section', () => {
   it('names the section in the heading of its form', async () => {
     signedIn()
     renderApp('/settings/sections/2')
-    expect(await screen.findByRole('heading', { level: 1, name: 'Edit Alt' })).toBeTruthy()
-    expect(deutsch('section-edit-title', { name: 'Alt' })).toBe('Alt bearbeiten')
+    expect(await screen.findByRole('heading', { level: 1, name: 'Edit Alto' })).toBeTruthy()
+    expect(deutsch('section-edit-title', { name: 'Alto' })).toBe('Alto bearbeiten')
   })
 })
 
@@ -216,9 +216,9 @@ describe('deletion of a section', () => {
     await pressDelete()
     expect(screen.getByRole('button', { name: 'Withdraw deletion' })).toBeTruthy()
     const status = screen.getAllByRole('status').find((region) => region.querySelector('[data-variant="warning"]'))!
-    expect(status.textContent).toBe('Alt will be deleted shortly. Press the button again to withdraw it. The list of sections opens afterwards. The deletion cannot be withdrawn then.')
-    expect(deutsch('section-delete-pending', { name: 'Alt' })).toBe(
-      'Alt wird gleich gelöscht. Drücke den Knopf noch einmal, um das zu widerrufen. Danach geht es zur Liste der Register. Das Löschen lässt sich dann nicht mehr widerrufen.',
+    expect(status.textContent).toBe('Alto will be deleted shortly. Press the button again to withdraw it. The list of sections opens afterwards. The deletion cannot be withdrawn then.')
+    expect(deutsch('section-delete-pending', { name: 'Alto' })).toBe(
+      'Alto wird gleich gelöscht. Drücke den Knopf noch einmal, um das zu widerrufen. Danach geht es zur Liste der Register. Das Löschen lässt sich dann nicht mehr widerrufen.',
     )
     expect(requests).toEqual([])
   })
@@ -231,7 +231,7 @@ describe('deletion of a section', () => {
     await act(() => vi.advanceTimersByTimeAsync(15000))
     expect(requests).toEqual([])
     expect(screen.getByRole('button', { name: 'Delete section' })).toBeTruthy()
-    expect(screen.getByText('Alt stays.')).toBeTruthy()
+    expect(screen.getByText('Alto stays.')).toBeTruthy()
   })
 
   it('deletes after ten seconds and confirms it on the list', async () => {
@@ -243,11 +243,11 @@ describe('deletion of a section', () => {
     await act(() => vi.advanceTimersByTimeAsync(1000))
     await waitFor(() => expect(router.state.location.pathname).toBe('/settings/sections'))
     expect(requests).toEqual(['delete'])
-    const alert = await screen.findByText('Alt was deleted.')
+    const alert = await screen.findByText('Alto was deleted.')
     expect(alert.closest('[data-slot="alert"]')).toBe(document.activeElement)
     expect(router.state.location.href).toBe('/settings/sections')
-    await waitFor(() => expect(names()).toEqual(['Sopran', 'Tenor', 'Bass']))
-    expect(deutsch('sections-deleted', { name: 'Alt' })).toBe('Alt ist gelöscht.')
+    await waitFor(() => expect(names()).toEqual(['Soprano', 'Tenor', 'Bass']))
+    expect(deutsch('sections-deleted', { name: 'Alto' })).toBe('Alto ist gelöscht.')
   })
 
   it('offers no withdrawal once the deletion is sent', async () => {

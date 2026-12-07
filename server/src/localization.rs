@@ -323,12 +323,12 @@ mod tests {
         let localizer = Localizer::new();
         let day = date!(2027 - 03 - 12);
         assert_eq!(
-            localizer.place("de", &["Kloster Drübeck".to_owned()], day),
-            "Kloster Drübeck, März 2027"
+            localizer.place("de", &["Drübeck Abbey".to_owned()], day),
+            "Drübeck Abbey, März 2027"
         );
         assert_eq!(
-            localizer.place("en", &["Kloster Drübeck".to_owned()], day),
-            "Kloster Drübeck, March 2027"
+            localizer.place("en", &["Drübeck Abbey".to_owned()], day),
+            "Drübeck Abbey, March 2027"
         );
         assert_eq!(localizer.short_weekday("de", day), "Fr");
         assert_eq!(localizer.short_weekday("en", day), "Fri");

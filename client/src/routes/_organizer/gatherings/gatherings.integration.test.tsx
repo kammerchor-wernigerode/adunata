@@ -257,7 +257,7 @@ function savedLine() {
 }
 
 async function fillNew() {
-  await userEvent.type(await screen.findByLabelText('Title'), 'Probenwochenende')
+  await userEvent.type(await screen.findByLabelText('Title'), 'Rehearsal weekend')
   await userEvent.type(placesInput(), 'Wernigerode')
   await userEvent.type(screen.getByLabelText('Description'), 'We rehearse.')
   await pickDay('First day', '12')
@@ -297,16 +297,16 @@ describe('gathering form', () => {
     const { container } = renderApp('/gatherings/new')
     await fillNew()
     await userEvent.click(screen.getByRole('button', { name: 'Save & add another' }))
-    await screen.findByRole('link', { name: 'Probenwochenende' })
+    await screen.findByRole('link', { name: 'Rehearsal weekend' })
     const line = savedLine()
-    expect(line.textContent.replace(/\s/g, ' ')).toBe('Probenwochenende, Fri, March 12 – Sun, March 14, 2027 saved.')
-    expect(within(line).getByRole('link', { name: 'Probenwochenende' }).getAttribute('href')).toBe('/gatherings/20')
+    expect(line.textContent.replace(/\s/g, ' ')).toBe('Rehearsal weekend, Fri, March 12 – Sun, March 14, 2027 saved.')
+    expect(within(line).getByRole('link', { name: 'Rehearsal weekend' }).getAttribute('href')).toBe('/gatherings/20')
     const alert = line.querySelector('[data-slot="alert"]')!
     expect(alert.getAttribute('data-variant')).toBe('success')
     expect(alert.getAttribute('role')).toBeNull()
     expect(line.compareDocumentPosition(screen.getByLabelText('Title')) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
     const title = screen.getByLabelText('Title')
-    expect((title as HTMLInputElement).value).toBe('Probenwochenende')
+    expect((title as HTMLInputElement).value).toBe('Rehearsal weekend')
     expect(screen.getByRole('button', { name: 'Change Wernigerode' })).toBeTruthy()
     expect(placesInput().value).toBe('')
     expect(screen.getByLabelText<HTMLInputElement>('Description').value).toBe('We rehearse.')
@@ -322,11 +322,11 @@ describe('gathering form', () => {
     renderApp('/gatherings/new')
     await fillNew()
     await userEvent.click(screen.getByRole('button', { name: 'Save & add another' }))
-    await screen.findByRole('link', { name: 'Probenwochenende' })
+    await screen.findByRole('link', { name: 'Rehearsal weekend' })
     await pickDay('First day', '19')
     await pickDay('Last day', '21')
     await userEvent.click(screen.getByRole('button', { name: 'Save & add another' }))
-    await waitFor(() => expect(savedLine().textContent.replace(/\s/g, ' ')).toBe('Probenwochenende, Fri, March 19 – Sun, March 21, 2027 saved.'))
+    await waitFor(() => expect(savedLine().textContent.replace(/\s/g, ' ')).toBe('Rehearsal weekend, Fri, March 19 – Sun, March 21, 2027 saved.'))
     expect(screen.getAllByRole('status')).toHaveLength(2)
   })
 
@@ -336,7 +336,7 @@ describe('gathering form', () => {
     renderApp('/gatherings/new')
     await fillNew()
     await userEvent.click(screen.getByRole('button', { name: 'Save & add another' }))
-    await screen.findByRole('link', { name: 'Probenwochenende' })
+    await screen.findByRole('link', { name: 'Rehearsal weekend' })
     server.use(
       http.post('*/api/gatherings', () =>
         HttpResponse.json({ errors: [{ field: 'firstDay', code: 'firstDayInPast' }] }, { status: 422 }),
@@ -349,7 +349,7 @@ describe('gathering form', () => {
     await waitFor(() => expect(firstDay.getAttribute('aria-invalid')).toBe('true'))
     expect(savedLine().textContent).toBe('')
     expect(document.activeElement).toBe(firstDay)
-    expect(screen.getByLabelText<HTMLInputElement>('Title').value).toBe('Probenwochenende')
+    expect(screen.getByLabelText<HTMLInputElement>('Title').value).toBe('Rehearsal weekend')
     expect(firstDay.textContent).toBe('Thu, March 18, 2027')
     expect(screen.getByLabelText('Last day').textContent).toBe('Sat, March 20, 2027')
   })
@@ -358,7 +358,7 @@ describe('gathering form', () => {
     signedIn()
     storing()
     server.use(
-      getGetGatheringMockHandler({ ...march, id: 20, title: 'Probenwochenende' }),
+      getGetGatheringMockHandler({ ...march, id: 20, title: 'Rehearsal weekend' }),
       getListInvitationsMockHandler([]),
       getListMembersMockHandler([]),
       getOverviewMockHandler(emptyOverview),
@@ -366,7 +366,7 @@ describe('gathering form', () => {
     renderApp('/gatherings/new')
     await fillNew()
     await userEvent.type(screen.getByLabelText('Title'), '{Enter}')
-    expect(await screen.findByRole('heading', { level: 1, name: 'Probenwochenende' })).toBeTruthy()
+    expect(await screen.findByRole('heading', { level: 1, name: 'Rehearsal weekend' })).toBeTruthy()
   })
 
   it('disables both buttons while a save runs', async () => {
@@ -470,10 +470,10 @@ describe('gathering form', () => {
     renderApp('/gatherings/new')
     await fillNew()
     await userEvent.click(screen.getByRole('button', { name: 'Save & add another' }))
-    await screen.findByRole('link', { name: 'Probenwochenende' })
+    await screen.findByRole('link', { name: 'Rehearsal weekend' })
     await userEvent.click(screen.getByRole('button', { name: 'Cancel' }))
     const upcoming = (await screen.findByRole('heading', { level: 2, name: 'Upcoming' })).closest('section')!
-    expect(within(upcoming).getByRole('link', { name: 'Probenwochenende' })).toBeTruthy()
+    expect(within(upcoming).getByRole('link', { name: 'Rehearsal weekend' })).toBeTruthy()
   })
 
   it('marks a last day before the first day', async () => {
@@ -642,7 +642,7 @@ describe('gathering form', () => {
     renderApp('/gatherings/new')
     await fillNew()
     await userEvent.click(screen.getByRole('button', { name: 'Save & add another' }))
-    await screen.findByRole('link', { name: 'Probenwochenende' })
+    await screen.findByRole('link', { name: 'Rehearsal weekend' })
     expect(stored[0]!.responseDeadlineDays).toBeNull()
   })
 
@@ -655,7 +655,7 @@ describe('gathering form', () => {
     await userEvent.type(screen.getByLabelText('Number of days or weeks'), '1')
     await userEvent.click(screen.getByRole('radio', { name: 'weeks' }))
     await userEvent.click(screen.getByRole('button', { name: 'Save & add another' }))
-    await screen.findByRole('link', { name: 'Probenwochenende' })
+    await screen.findByRole('link', { name: 'Rehearsal weekend' })
     expect(stored[0]!.responseDeadlineDays).toBe(7)
     expect(screen.getByLabelText<HTMLInputElement>('Number of days or weeks').value).toBe('1')
     expect(screen.getByRole('radio', { name: 'weeks' }).getAttribute('aria-checked')).toBe('true')
