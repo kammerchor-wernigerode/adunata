@@ -11,11 +11,13 @@ use utoipa_axum::routes;
 use crate::access::Organizer;
 use crate::api::AppState;
 use crate::localization;
-use crate::validation::{ErrorCode, FieldError, field_error, invalid, is_unique_violation};
+use crate::validation::{
+    ErrorCode, FieldError, field_error, invalid, is_foreign_key_violation, is_unique_violation,
+};
 
 const MAX_NAME_LENGTH: usize = 100;
 const MAX_MAIL_LENGTH: usize = 254;
-const COLUMNS: &str = "id, first_name, last_name, mail, language, active, organizer";
+const COLUMNS: &str = "id, first_name, last_name, mail, language, active, organizer, section_id";
 
 /// A person in the ensemble whom organizers can invite.
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, ToSchema, sqlx::FromRow)]
@@ -29,6 +31,8 @@ pub struct Member {
     pub language: String,
     pub active: bool,
     pub organizer: bool,
+    /// The section the member belongs to, if any. Only organizers see it.
+    pub section_id: Option<i64>,
 }
 
 /// What an organizer enters for a new member. A new member is active and holds no role.
@@ -39,6 +43,7 @@ pub struct NewMember {
     pub last_name: String,
     pub mail: String,
     pub language: String,
+    pub section_id: Option<i64>,
 }
 
 /// Every field of a member that an organizer can change.
@@ -51,6 +56,7 @@ pub struct MemberChange {
     pub language: String,
     pub active: bool,
     pub organizer: bool,
+    pub section_id: Option<i64>,
 }
 
 pub fn router() -> OpenApiRouter<AppState> {
@@ -101,6 +107,7 @@ async fn add_member(
         language: member.language,
         active: true,
         organizer: false,
+        section_id: member.section_id,
     };
     let errors = validate(&member);
     if !errors.is_empty() {
@@ -317,7 +324,7 @@ async fn insert(
     member: &MemberChange,
 ) -> Result<Member, sqlx::Error> {
     let query = format!(
-        "INSERT INTO members (first_name, last_name, mail, language, active, organizer) VALUES ($1, $2, $3, $4, $5, $6) RETURNING {COLUMNS}"
+        "INSERT INTO members (first_name, last_name, mail, language, active, organizer, section_id) VALUES ($1, $2, $3, $4, $5, $6, $7) RETURNING {COLUMNS}"
     );
     sqlx::query_as(sqlx::AssertSqlSafe(query))
         .bind(member.first_name.trim())
@@ -326,6 +333,7 @@ async fn insert(
         .bind(&member.language)
         .bind(member.active)
         .bind(member.organizer)
+        .bind(member.section_id)
         .fetch_one(connection)
         .await
 }
@@ -336,7 +344,7 @@ async fn update(
     change: &MemberChange,
 ) -> Result<Option<Member>, sqlx::Error> {
     let query = format!(
-        "UPDATE members SET first_name = $2, last_name = $3, mail = $4, language = $5, active = $6, organizer = $7 WHERE id = $1 RETURNING {COLUMNS}"
+        "UPDATE members SET first_name = $2, last_name = $3, mail = $4, language = $5, active = $6, organizer = $7, section_id = $8 WHERE id = $1 RETURNING {COLUMNS}"
     );
     sqlx::query_as(sqlx::AssertSqlSafe(query))
         .bind(id)
@@ -346,12 +354,16 @@ async fn update(
         .bind(&change.language)
         .bind(change.active)
         .bind(change.organizer)
+        .bind(change.section_id)
         .fetch_optional(connection)
         .await
 }
 
-/// Turns a failed write into a response. A taken mail address names the stored address it collides with.
+/// Turns a failed write into a response. A taken mail address names the stored address it collides with. A section that does not exist, or no longer does, is invalid.
 async fn rejected(connection: &mut PgConnection, mail: &str, error: &sqlx::Error) -> Response {
+    if is_foreign_key_violation(error) {
+        return invalid(vec![field_error("sectionId", ErrorCode::Invalid)]);
+    }
     if !is_unique_violation(error) {
         return StatusCode::INTERNAL_SERVER_ERROR.into_response();
     }
@@ -790,6 +802,70 @@ mod integration {
             .await
             .unwrap();
         assert_eq!(responses, 0);
+    }
+
+    async fn section(pool: &PgPool, name: &str) -> i64 {
+        sqlx::query_scalar("INSERT INTO sections (name, position) VALUES ($1, (SELECT count(*) FROM sections)) RETURNING id")
+            .bind(name)
+            .fetch_one(pool)
+            .await
+            .unwrap()
+    }
+
+    #[tokio::test]
+    async fn new_member_has_no_section() {
+        let instance = instance().await;
+        let added = instance.add(&ada()).await;
+        assert_eq!(added["sectionId"], Value::Null);
+        assert_eq!(instance.root().await["sectionId"], Value::Null);
+    }
+
+    #[tokio::test]
+    async fn add_change_and_remove_a_section() {
+        let instance = instance().await;
+        let alto = section(&instance.pool, "Alto").await;
+        let tenor = section(&instance.pool, "Tenor").await;
+        let mut member = ada();
+        member["sectionId"] = json!(alto);
+        let mut change = instance.add(&member).await;
+        assert_eq!(change["sectionId"], alto);
+        change["sectionId"] = json!(tenor);
+        let (status, stored) = instance.change(&change).await;
+        assert_eq!(status, StatusCode::OK);
+        assert_eq!(stored["sectionId"], tenor);
+        change["sectionId"] = Value::Null;
+        let (status, stored) = instance.change(&change).await;
+        assert_eq!(status, StatusCode::OK);
+        assert_eq!(stored["sectionId"], Value::Null);
+    }
+
+    #[tokio::test]
+    async fn unknown_section() {
+        let instance = instance().await;
+        let unknown = json!({ "errors": [{ "field": "sectionId", "code": "invalid" }] });
+        let mut member = ada();
+        member["sectionId"] = json!(999);
+        let (status, body) = instance.send("POST", "/api/members", &member).await;
+        assert_eq!(status, StatusCode::UNPROCESSABLE_ENTITY);
+        assert_eq!(body, unknown);
+        assert!(
+            !instance
+                .active_mail_addresses()
+                .await
+                .contains(&"Ada@Example.org".to_owned())
+        );
+
+        let alto = section(&instance.pool, "Alto").await;
+        member["sectionId"] = json!(alto);
+        let mut change = instance.add(&member).await;
+        change["sectionId"] = json!(999);
+        let (status, body) = instance.change(&change).await;
+        assert_eq!(status, StatusCode::UNPROCESSABLE_ENTITY);
+        assert_eq!(body, unknown);
+        assert_eq!(
+            instance.send("GET", "/api/members", &Value::Null).await.1[0]["sectionId"],
+            alto
+        );
     }
 
     #[tokio::test]

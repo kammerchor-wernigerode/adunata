@@ -13,4 +13,6 @@ export interface NewMember {
   lastName: string;
   mail: string;
   language: string;
+  /** @nullable */
+  sectionId?: number | null;
 }

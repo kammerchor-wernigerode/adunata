@@ -548,6 +548,7 @@ mod tests {
                 language: "de".to_owned(),
                 active: true,
                 organizer: true,
+                section_id: None,
             }
         }
 

@@ -15,21 +15,21 @@ erDiagram
   invitations ||--o| responses : answered_by
   members |o--o{ mail_outbox : addressed_to
   invitations |o--o{ mail_outbox : announced_by
-  sections
+  sections |o--o{ members : groups
 ```
 
 |Table|Written by|Holds|
 |-|-|-|
-|`members`|`members`|The people of the ensemble with their language and the organizer role.|
+|`members`|`members`|The people of the ensemble with their language, the organizer role and one section or none.|
 |`sign_in_links`|`access`|The hash of each sign-in link with its expiry.|
 |`sessions`|`access`|The hash of each session secret with its expiry.|
 |`gatherings`|`gatherings`|The gatherings with their days and a counter of changes.|
 |`invitations`|`invitations`|One row per member and gathering with the hash of the personal link.|
 |`responses`|`responses`|At most one response per invitation.|
 |`mail_outbox`|`mail`|Each mail until its delivery ends, then only the result.|
-|`sections`|`sections`|The sections of the ensemble with their names and positions, without relations to other tables.|
+|`sections`|`sections`|The sections of the ensemble with their names and positions.|
 
-Every relation in the diagram is a foreign key that deletes the dependent rows with their parent. A mail names a member and an invitation only when it has one, so a sign-in mail names no invitation. Deleting a member or a gathering removes everything that refers to it. No module has to know which other modules store data about it. The database also holds the rules that must never break, such as the allowed values of a status, as constraints.
+Every relation in the diagram is a foreign key. All but the one from sections to members delete the dependent rows with their parent. A mail names a member and an invitation only when it has one, so a sign-in mail names no invitation. Deleting a member or a gathering removes everything that refers to it. Deleting a section is the one exception, because it leaves its members without a section instead of deleting them. No module has to know which other modules store data about it. The database also holds the rules that must never break, such as the allowed values of a status, as constraints.
 
 ## Configuration
 

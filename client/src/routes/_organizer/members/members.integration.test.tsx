@@ -9,8 +9,9 @@ import {
   getCurrentSessionMockHandler,
   getLegalLinksMockHandler,
   getListMembersMockHandler,
+  getListSectionsMockHandler,
 } from '@/api/generated/api.msw'
-import type { Member } from '@/api/generated/model'
+import type { Member, MemberChange, Section } from '@/api/generated/model'
 import { createBundle, formatMessage } from '@/l10n/bundle'
 import type { Translate } from '@/l10n/translate'
 import { renderApp, silenceProvokedErrors, violations } from '@/testing/app'
@@ -41,8 +42,20 @@ const johannes: Member = {
   organizer: false,
 }
 
-function signedIn(members: Member[] = [johannes, ada, clara]) {
-  server.use(getLegalLinksMockHandler({}), getCurrentSessionMockHandler(ada), getListMembersMockHandler(members))
+const voices: Section[] = [
+  { id: 11, name: 'Soprano' },
+  { id: 12, name: 'Alto' },
+  { id: 13, name: 'Tenor' },
+  { id: 14, name: 'Bass' },
+]
+
+function signedIn(members: Member[] = [johannes, ada, clara], sections: Section[] = []) {
+  server.use(
+    getLegalLinksMockHandler({}),
+    getCurrentSessionMockHandler(ada),
+    getListMembersMockHandler(members),
+    getListSectionsMockHandler(sections),
+  )
 }
 
 function countStatus(): HTMLElement {
@@ -241,13 +254,25 @@ describe('member list', () => {
 
   it('names a failed load of the list instead of showing an empty list', async () => {
     silenceProvokedErrors('The API answered with status 500')
-    server.use(getLegalLinksMockHandler({}), getCurrentSessionMockHandler(ada), http.get('*/api/members', () => new HttpResponse(null, { status: 500 })))
+    server.use(getLegalLinksMockHandler({}), getCurrentSessionMockHandler(ada), getListSectionsMockHandler([]), http.get('*/api/members', () => new HttpResponse(null, { status: 500 })))
     renderApp('/members')
     const alert = (await screen.findByText('Something went wrong. Try again.')).closest('[data-slot="alert"]')!
     expect(alert.getAttribute('data-variant')).toBe('error')
     expect(screen.getByRole('heading', { level: 1, name: 'Members' })).toBeTruthy()
     expect(screen.getByRole('main').querySelector('ul')).toBeNull()
     expect(screen.queryByText('No member matches.')).toBeNull()
+  })
+
+  it('names a failed load of the sections and retries it', async () => {
+    silenceProvokedErrors('The API answered with status 500')
+    signedIn([{ ...clara, sectionId: 12 }])
+    server.use(http.get('*/api/sections', () => new HttpResponse(null, { status: 500 })))
+    renderApp('/members')
+    const retry = await screen.findByRole('button', { name: 'Try again' })
+    expect(screen.getByRole('main').querySelector('ul')).toBeNull()
+    server.use(getListSectionsMockHandler(voices))
+    await userEvent.click(retry)
+    expect(await screen.findByText('Alto')).toBeTruthy()
   })
 
   it('names the organizer pages in the navigation and marks the current one', async () => {
@@ -284,6 +309,18 @@ async function pressDelete() {
   const user = userEvent.setup({ advanceTimers: vi.advanceTimersByTime })
   await user.click(await screen.findByRole('button', { name: 'Delete member' }))
   return user
+}
+
+function saved(): Promise<MemberChange> {
+  return new Promise((resolve) => {
+    server.use(
+      http.put('*/api/members/2', async ({ request }) => {
+        const body = (await request.json()) as MemberChange
+        resolve(body)
+        return HttpResponse.json({ ...clara, ...body })
+      }),
+    )
+  })
 }
 
 describe('member form', () => {
@@ -344,6 +381,84 @@ describe('member form', () => {
       'This mail address is incomplete. Enter an address such as name@example.org.',
     )
     expect(deutsch('error-mail-invalid')).toBe('Diese Mailadresse ist unvollständig. Gib eine Adresse wie name@example.org ein.')
+  })
+
+  describe('section', () => {
+    it('offers the sections in their order after the language', async () => {
+      signedIn(undefined, voices)
+      const body = saved()
+      const { container } = renderApp('/members/2')
+      const select = await screen.findByLabelText('Section')
+      const options = within(select).getAllByRole('option').map((option) => option.textContent)
+      expect(options).toEqual(['No section', 'Soprano', 'Alto', 'Tenor', 'Bass'])
+      const language = screen.getByLabelText('Language of mail')
+      expect(language.compareDocumentPosition(select) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
+      expect(document.getElementById(select.getAttribute('aria-describedby') ?? '')?.textContent).toBe('Only organizers see the section.')
+      expect(await violations(container)).toEqual([])
+      await userEvent.selectOptions(select, 'Alto')
+      await userEvent.click(screen.getByRole('button', { name: 'Save' }))
+      expect((await body).sectionId).toBe(12)
+      expect([deutsch('member-section'), deutsch('member-section-none'), deutsch('member-section-hint')]).toEqual([
+        'Register',
+        'Kein Register',
+        'Nur Organisatoren sehen das Register.',
+      ])
+    })
+
+    it('removes the section', async () => {
+      signedIn([{ ...clara, sectionId: 12 }], voices)
+      const body = saved()
+      renderApp('/members/2')
+      const select = await screen.findByLabelText<HTMLSelectElement>('Section')
+      await waitFor(() => expect(select.value).toBe('12'))
+      await userEvent.selectOptions(select, 'No section')
+      await userEvent.click(screen.getByRole('button', { name: 'Save' }))
+      expect((await body).sectionId).toBeNull()
+    })
+
+    it('keeps the refusal visible when the last section was deleted meanwhile', async () => {
+    signedIn(undefined, [voices[1]!])
+    let sent: MemberChange | undefined
+    server.use(
+      http.put('*/api/members/2', async ({ request }) => {
+        sent = (await request.json()) as MemberChange
+        return sent.sectionId === null
+          ? HttpResponse.json({ ...clara, sectionId: null })
+          : HttpResponse.json({ errors: [{ field: 'sectionId', code: 'invalid' }] }, { status: 422 })
+      }),
+    )
+    renderApp('/members/2')
+    await userEvent.selectOptions(await screen.findByLabelText('Section'), 'Alto')
+    server.use(getListSectionsMockHandler([]))
+    await userEvent.click(screen.getByRole('button', { name: 'Save' }))
+    expect(await screen.findByText('This section no longer exists. Choose another one.')).toBeTruthy()
+    await userEvent.click(screen.getByRole('button', { name: 'Save' }))
+    await waitFor(() => expect(sent?.sectionId).toBeNull())
+  })
+
+  it('hides the field without sections', async () => {
+      signedIn()
+      renderApp('/members/new')
+      await screen.findByLabelText('Language of mail')
+      expect(screen.queryByLabelText('Section')).toBeNull()
+    })
+
+    it('says that a section deleted meanwhile is gone and reloads the sections', async () => {
+      signedIn(undefined, voices)
+      server.use(http.put('*/api/members/2', () => HttpResponse.json({ errors: [{ field: 'sectionId', code: 'invalid' }] }, { status: 422 })))
+      renderApp('/members/2')
+      const select = await screen.findByLabelText('Section')
+      await userEvent.selectOptions(select, 'Alto')
+      server.use(getListSectionsMockHandler(voices.filter((section) => section.name !== 'Alto')))
+      await userEvent.click(screen.getByRole('button', { name: 'Save' }))
+      await waitFor(() => expect(select.getAttribute('aria-invalid')).toBe('true'))
+      expect(document.getElementById(select.getAttribute('aria-describedby')?.split(' ')[1] ?? '')?.textContent).toBe(
+        'This section no longer exists. Choose another one.',
+      )
+      await waitFor(() => expect(within(select).queryByRole('option', { name: 'Alto' })).toBeNull())
+      expect((select as HTMLSelectElement).value).toBe('')
+      expect(deutsch('error-section-gone')).toBe('Dieses Register gibt es nicht mehr. Wähle ein anderes.')
+    })
   })
 
   it('shows a failed save as an error alert in a region that was there before', async () => {
@@ -491,6 +606,21 @@ describe('rows and pages of the member list', () => {
     expect(within(row).getByText('Organizer')).toBeTruthy()
     expect(within(row).getByText('jb@example.org')).toBeTruthy()
     expect(within(row).getByRole('button').getAttribute('data-variant')).toBe('ghost')
+    expect(await violations(container)).toEqual([])
+  })
+
+  it('shows the section as plain text before the mail address', async () => {
+    signedIn([{ ...clara, sectionId: 12 }, johannes], voices)
+    const { container } = renderApp('/members')
+    const row = (await screen.findByRole('link', { name: 'Clara Schumann' })).closest('li')!
+    const section = await within(row).findByText('Alto')
+    expect(section.getAttribute('data-slot')).toBeNull()
+    expect(section.nextElementSibling?.textContent).toBe('clara@example.org')
+    const other = screen.getByRole('link', { name: 'Johannes Brahms' }).closest('li')!
+    const emptyCell = within(other).getByText('jb@example.org').previousElementSibling!
+    expect(emptyCell.textContent).toBe('')
+    expect(emptyCell.className.split(' ')).toContain('@max-columns/list:empty:hidden')
+    expect(emptyCell.className.split(' ')).not.toContain('empty:hidden')
     expect(await violations(container)).toEqual([])
   })
 

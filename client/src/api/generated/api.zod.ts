@@ -421,7 +421,8 @@ export const ListMembersResponseItem = zod.object({
   "mail": zod.string(),
   "language": zod.string().describe('Language of the member\'s mail, `de` or `en`.'),
   "active": zod.boolean(),
-  "organizer": zod.boolean()
+  "organizer": zod.boolean(),
+  "sectionId": zod.int().nullish().describe('The section the member belongs to, if any. Only organizers see it.')
 }).describe('A person in the ensemble whom organizers can invite.')
 export const ListMembersResponse = zod.array(ListMembersResponseItem)
 
@@ -430,7 +431,8 @@ export const AddMemberBody = zod.object({
   "firstName": zod.string(),
   "lastName": zod.string(),
   "mail": zod.string(),
-  "language": zod.string()
+  "language": zod.string(),
+  "sectionId": zod.int().nullish()
 }).describe('What an organizer enters for a new member. A new member is active and holds no role.')
 
 export const AddMemberResponse = zod.object({
@@ -440,7 +442,8 @@ export const AddMemberResponse = zod.object({
   "mail": zod.string(),
   "language": zod.string().describe('Language of the member\'s mail, `de` or `en`.'),
   "active": zod.boolean(),
-  "organizer": zod.boolean()
+  "organizer": zod.boolean(),
+  "sectionId": zod.int().nullish().describe('The section the member belongs to, if any. Only organizers see it.')
 }).describe('A person in the ensemble whom organizers can invite.')
 
 
@@ -454,7 +457,8 @@ export const ChangeMemberBody = zod.object({
   "mail": zod.string(),
   "language": zod.string(),
   "active": zod.boolean(),
-  "organizer": zod.boolean()
+  "organizer": zod.boolean(),
+  "sectionId": zod.int().nullish()
 }).describe('Every field of a member that an organizer can change.')
 
 export const ChangeMemberResponse = zod.object({
@@ -464,7 +468,8 @@ export const ChangeMemberResponse = zod.object({
   "mail": zod.string(),
   "language": zod.string().describe('Language of the member\'s mail, `de` or `en`.'),
   "active": zod.boolean(),
-  "organizer": zod.boolean()
+  "organizer": zod.boolean(),
+  "sectionId": zod.int().nullish().describe('The section the member belongs to, if any. Only organizers see it.')
 }).describe('A person in the ensemble whom organizers can invite.')
 
 
@@ -535,7 +540,8 @@ export const CurrentSessionResponse = zod.object({
   "mail": zod.string(),
   "language": zod.string().describe('Language of the member\'s mail, `de` or `en`.'),
   "active": zod.boolean(),
-  "organizer": zod.boolean()
+  "organizer": zod.boolean(),
+  "sectionId": zod.int().nullish().describe('The section the member belongs to, if any. Only organizers see it.')
 }).describe('A person in the ensemble whom organizers can invite.')
 
 
@@ -552,7 +558,8 @@ export const SignInResponse = zod.object({
   "mail": zod.string(),
   "language": zod.string().describe('Language of the member\'s mail, `de` or `en`.'),
   "active": zod.boolean(),
-  "organizer": zod.boolean()
+  "organizer": zod.boolean(),
+  "sectionId": zod.int().nullish().describe('The section the member belongs to, if any. Only organizers see it.')
 }).describe('A person in the ensemble whom organizers can invite.')
 
 

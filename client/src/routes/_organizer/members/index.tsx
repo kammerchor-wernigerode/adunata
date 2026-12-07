@@ -1,7 +1,7 @@
 import { createFileRoute, Link, useRouterState } from '@tanstack/react-router'
 import { Check, Copy } from 'lucide-react'
 import { useEffect, useRef, useState } from 'react'
-import { getListMembersQueryOptions, useListMembers } from '@/api/generated/api'
+import { getListMembersQueryOptions, getListSectionsQueryOptions, useListMembers, useListSections } from '@/api/generated/api'
 import type { Member } from '@/api/generated/model'
 import { LoadFailed } from '@/components/LoadFailed'
 import { PageTitle } from '@/components/PageTitle'
@@ -18,7 +18,8 @@ import { useTranslate, type Translate } from '@/l10n/translate'
 import { dataOf, failedToLoad } from '@/lib/dataOf'
 
 export const Route = createFileRoute('/_organizer/members/')({
-  loader: ({ context: { queryClient } }) => queryClient.prefetchQuery(getListMembersQueryOptions()),
+  loader: ({ context: { queryClient } }) =>
+    Promise.all([queryClient.prefetchQuery(getListMembersQueryOptions()), queryClient.prefetchQuery(getListSectionsQueryOptions())]),
   component: MemberListPage,
 })
 
@@ -50,10 +51,12 @@ function MemberListPage() {
   const count = useRef<HTMLParagraphElement>(null)
   const deleted = useRouterState({ select: (state) => state.location.state.deleted })
   const members = useListMembers()
+  const sections = useListSections()
   const { copiedKey, failed: copyFailed, copy } = useCopyToClipboard()
 
-  const failed = failedToLoad(members)
+  const failed = failedToLoad(members) || failedToLoad(sections)
   const list = failed ? undefined : dataOf(members.data)
+  const sectionNames = new Map(failed ? [] : dataOf(sections.data)?.map((section) => [section.id, section.name]))
   const found = list?.filter((member) => matches(member, search, filter)) ?? []
   const pages = Math.max(1, Math.ceil(found.length / pageSize))
   const first = (page - 1) * pageSize
@@ -90,6 +93,10 @@ function MemberListPage() {
     setSearch('')
     setFilter('all')
     setPage(1)
+  }
+
+  function retry() {
+    return Promise.all([failedToLoad(members) && members.refetch(), failedToLoad(sections) && sections.refetch()])
   }
 
   function turn(next: number) {
@@ -139,7 +146,7 @@ function MemberListPage() {
           </p>
         </div>
       </div>
-      {failed && <LoadFailed retry={members.refetch} />}
+      {failed && <LoadFailed retry={retry} />}
       {list && found.length === 0 && (
         <div className="flex flex-col items-start gap-3">
           <p>{emptyMessage(translate, search, filter)}</p>
@@ -151,10 +158,13 @@ function MemberListPage() {
         </div>
       )}
       {shown.length > 0 && (
-        <Section padded={false} className="overflow-hidden">
+        <Section padded={false} className="@container/list overflow-hidden">
           <ul className="divide-y divide-border">
             {shown.map((member) => (
-              <li key={member.id} className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-x-3 px-4 py-2.5">
+              <li
+                key={member.id}
+                className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-x-3 px-4 py-2.5 @columns/list:grid-cols-[minmax(12rem,20rem)_minmax(6rem,11rem)_minmax(0,1fr)_auto]"
+              >
                 <span className="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1">
                   <Link to="/members/$memberId" params={{ memberId: String(member.id) }} className="font-medium break-words">
                     {member.firstName} {member.lastName}
@@ -169,7 +179,7 @@ function MemberListPage() {
                 <Button
                   variant="ghost"
                   size="icon"
-                  className="row-span-2 text-muted-foreground"
+                  className="row-span-2 text-muted-foreground @columns/list:col-start-4 @columns/list:row-span-1 @columns/list:row-start-1"
                   aria-label={
                     copiedKey === member.id
                       ? translate('members-mail-copied-of', { name: `${member.firstName} ${member.lastName}` })
@@ -179,7 +189,10 @@ function MemberListPage() {
                 >
                   {copiedKey === member.id ? <Check aria-hidden="true" /> : <Copy aria-hidden="true" />}
                 </Button>
-                <span className="min-w-0 text-sm break-words text-muted-foreground">{member.mail}</span>
+                <span className="flex min-w-0 flex-wrap gap-x-3 text-sm text-muted-foreground @columns/list:contents">
+                  <span className="min-w-0 break-words @max-columns/list:empty:hidden">{sectionNames.get(member.sectionId ?? 0)}</span>
+                  <span className="min-w-0 break-words">{member.mail}</span>
+                </span>
               </li>
             ))}
           </ul>

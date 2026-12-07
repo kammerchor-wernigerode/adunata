@@ -39,6 +39,7 @@ function signedIn() {
     getCurrentSessionMockHandler(ada),
     http.get('*/api/members', () => HttpResponse.json([ada])),
     http.get('*/api/members/1', () => HttpResponse.json(ada)),
+    http.get('*/api/sections', () => HttpResponse.json([])),
   )
 }
 
