@@ -97,6 +97,7 @@ function SectionListPage() {
             {translate('sections-empty-title')}
           </h2>
           <p>{translate('sections-empty-text')}</p>
+          <p>{translate('sections-empty-staffing')}</p>
           {add}
         </Section>
       )}

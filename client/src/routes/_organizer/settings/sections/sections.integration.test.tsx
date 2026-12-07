@@ -152,11 +152,13 @@ describe('list of sections', () => {
     const { container } = renderApp('/settings/sections')
     expect(await screen.findByRole('heading', { level: 2, name: 'No sections yet' })).toBeTruthy()
     expect(screen.getByText('Add a section for each voice or instrument, such as soprano or violin.')).toBeTruthy()
+    expect(screen.getByText('The overview of a gathering then shows how each section is staffed.')).toBeTruthy()
     expect(screen.getAllByRole('link', { name: 'Add section' })).toHaveLength(1)
     expect(screen.getByRole('main').querySelector('ul')).toBeNull()
     expect(await violations(container)).toEqual([])
     expect(deutsch('sections-empty-title')).toBe('Noch keine Register')
     expect(deutsch('sections-empty-text')).toBe('Lege für jede Stimme oder jedes Instrument ein Register an, etwa Sopran oder Violine.')
+    expect(deutsch('sections-empty-staffing')).toBe('Die Übersicht eines Treffens zeigt dann, wie jedes Register besetzt ist.')
   })
 })
 

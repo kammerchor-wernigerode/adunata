@@ -346,6 +346,23 @@ overview-reset = Suche und Filter zurücksetzen
 overview-resend-name = Mail neu senden an { $name }
 overview-nobody-title = Noch niemand eingeladen
 overview-nobody-text = Lade Mitglieder ein. Jedes bekommt eine Mail mit seinem persönlichen Link.
+staffing-title = Besetzung
+staffing-explanation = Ein Kästchen für jedes eingeladene Mitglied, in Fünfergruppen.
+staffing-key-accepted = Zugesagt
+staffing-key-tentative = Vorläufig
+staffing-key-declined = Abgesagt
+staffing-key-pending = Offen
+staffing-accepted = { $accepted } von { $total } zugesagt
+staffing-tentative = { $count } vorläufig
+staffing-declined = { $count } abgesagt
+staffing-pending = { $count } offen
+staffing-nobody = niemand eingeladen
+staffing-filter = { $section }, Liste filtern
+staffing-filter-pending = { $count } offen, { $section }, Liste filtern
+staffing-sections = { $count ->
+        [one] Ein Register
+       *[other] { $count } Register
+    }
 
 response-question = Kommst du, { $firstName }?
 response-question-for = Kommt { $name }?
@@ -511,6 +528,7 @@ sections-add = Register hinzufügen
 sections-hint = Die Reihenfolge gilt überall, wo Adunata Register zeigt.
 sections-empty-title = Noch keine Register
 sections-empty-text = Lege für jede Stimme oder jedes Instrument ein Register an, etwa Sopran oder Violine.
+sections-empty-staffing = Die Übersicht eines Treffens zeigt dann, wie jedes Register besetzt ist.
 sections-move-up = { $name } nach oben
 sections-move-down = { $name } nach unten
 sections-moved = { $name } steht jetzt an Stelle { $place } von { $total }.

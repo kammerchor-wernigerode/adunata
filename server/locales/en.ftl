@@ -349,6 +349,23 @@ overview-reset = Reset search and filters
 overview-resend-name = Resend mail to { $name }
 overview-nobody-title = Nobody invited yet
 overview-nobody-text = Invite members. Each receives a mail with a personal link.
+staffing-title = Staffing
+staffing-explanation = One box for each invited member, in groups of five.
+staffing-key-accepted = Accepted
+staffing-key-tentative = Tentative
+staffing-key-declined = Declined
+staffing-key-pending = Pending
+staffing-accepted = { $accepted } of { $total } accepted
+staffing-tentative = { $count } tentative
+staffing-declined = { $count } declined
+staffing-pending = { $count } pending
+staffing-nobody = nobody invited
+staffing-filter = { $section }, filter list
+staffing-filter-pending = { $count } pending, { $section }, filter list
+staffing-sections = { $count ->
+        [one] One section
+       *[other] { $count } sections
+    }
 
 response-question = Are you coming, { $firstName }?
 response-question-for = Is { $name } coming?
@@ -514,6 +531,7 @@ sections-add = Add section
 sections-hint = This order applies wherever Adunata shows sections.
 sections-empty-title = No sections yet
 sections-empty-text = Add a section for each voice or instrument, such as soprano or violin.
+sections-empty-staffing = The overview of a gathering then shows how each section is staffed.
 sections-move-up = Move { $name } up
 sections-move-down = Move { $name } down
 sections-moved = { $name } is now in place { $place } of { $total }.
