@@ -399,7 +399,7 @@ response-summary-car-yes = { $count ->
 response-yours = Deine Antwort: { $answer }
 response-yours-remains = Deine Antwort bleibt: { $answer }
 response-own-car-none = ohne Auto
-response-own-car-ride = sucht Mitfahrt
+response-own-car-ride = suche Mitfahrt
 response-own-car-yes = { $count ->
         [0] mit Auto, kein Platz frei
         [one] mit Auto, ein Platz frei
