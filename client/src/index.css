@@ -217,4 +217,45 @@
       outline-offset: -1px;
     }
   }
+  [data-slot='staffing-box'] {
+    display: inline-block;
+    width: 0.625rem;
+    height: 0.625rem;
+    border: 1px solid var(--input);
+    border-radius: 2px;
+  }
+  @container staffing (min-width: 48rem) {
+    [data-slot='staffing-box'] {
+      width: 0.75rem;
+      height: 0.75rem;
+    }
+  }
+  [data-slot='staffing-box'][data-status='accepted'] {
+    background: var(--primary);
+    border-color: var(--primary);
+  }
+  [data-slot='staffing-box'][data-status='tentative'] {
+    background: repeating-linear-gradient(135deg, var(--primary) 0 2px, transparent 2px 4px);
+    border-color: var(--primary);
+  }
+  [data-slot='staffing-box'][data-status='declined'] {
+    background: repeating-linear-gradient(90deg, var(--muted-foreground) 0 2px, transparent 2px 4px);
+    border-color: var(--muted-foreground);
+  }
+  @media (forced-colors: active) {
+    [data-slot='staffing-box'][data-status] {
+      forced-color-adjust: none;
+      border-color: CanvasText;
+      background: Canvas;
+    }
+    [data-slot='staffing-box'][data-status='accepted'] {
+      background: CanvasText;
+    }
+    [data-slot='staffing-box'][data-status='tentative'] {
+      background: repeating-linear-gradient(135deg, CanvasText 0 2px, Canvas 2px 4px);
+    }
+    [data-slot='staffing-box'][data-status='declined'] {
+      background: repeating-linear-gradient(90deg, CanvasText 0 2px, Canvas 2px 4px);
+    }
+  }
 }

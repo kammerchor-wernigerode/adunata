@@ -14,6 +14,7 @@ import { DownloadOverview } from './DownloadOverview'
 import { OverviewFilters } from './OverviewFilters'
 import { OverviewList } from './OverviewList'
 import { OverviewSummary } from './OverviewSummary'
+import { Staffing } from './Staffing'
 import { matches, sortRows, withAvailableSections, type Criteria, type SectionFilter, type Sort } from './rows'
 
 const noFilter: Criteria = { term: '', status: 'all', beds: [], cars: [], sections: [] }
@@ -38,7 +39,7 @@ function emptyMessage(translate: Translate, sections: Section[], criteria: Crite
   return translate('overview-empty-filters')
 }
 
-/** Summary, search, filters, view and the rows of every invitation of a gathering. An open gathering without invitations shows none of it, because the section to invite stands in its place. */
+/** Summary, staffing of the sections, search, filters, view and the rows of every invitation of a gathering. An open gathering without invitations shows none of it, because the section to invite stands in its place. */
 export function Overview({ gathering }: { gathering: Gathering }) {
   const translate = useTranslate()
   const { locale } = useLocale()
@@ -51,6 +52,7 @@ export function Overview({ gathering }: { gathering: Gathering }) {
   const [grouped, setGrouped] = useState(true)
   const [notice, setNotice] = useState('')
   const needChip = useRef<HTMLButtonElement>(null)
+  const countLine = useRef<HTMLParagraphElement>(null)
   const data = dataOf(overview.data)
   if (!data) return null
   const { rows, sections } = data
@@ -78,9 +80,16 @@ export function Overview({ gathering }: { gathering: Gathering }) {
     needChip.current?.focus()
   }
 
+  function filterFromStaffing(next: Criteria) {
+    flushSync(() => setCriteria(next))
+    countLine.current?.focus()
+    countLine.current?.scrollIntoView({ block: 'start' })
+  }
+
   return (
     <div className="flex flex-col gap-4">
       <OverviewSummary gathering={gathering} overview={data} notice={notice} onReminded={reminded} onMissingBeds={showMissingBeds} />
+      {sections.length > 0 && <Staffing rows={rows} sections={sections} criteria={criteria} onFilter={filterFromStaffing} />}
       <SearchField label={translate('overview-search')} value={criteria.term} onChange={(term) => setCriteria({ ...criteria, term })} />
       <OverviewFilters
         rows={rows}
@@ -106,7 +115,7 @@ export function Overview({ gathering }: { gathering: Gathering }) {
           </Label>
         </span>
       </div>
-      <p role="status" className="text-sm text-muted-foreground">
+      <p ref={countLine} tabIndex={-1} role="status" className="text-sm text-muted-foreground">
         {names.length === 0
           ? translate('overview-count', { total: rows.length })
           : translate('overview-count-filtered', { shown: shown.length, total: rows.length, filters: names.join(', ') })}

@@ -4,7 +4,7 @@ import path from 'node:path'
 import { render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { http, HttpResponse } from 'msw'
-import { describe, expect, it } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import {
   getCurrentSessionMockHandler,
   getGetGatheringMockHandler,
@@ -103,7 +103,7 @@ function organizerPage(gathering: Gathering = weekend, shown: Overview = overvie
 function names(): string[] {
   return screen
     .getAllByRole('listitem')
-    .filter((item) => item.closest('main'))
+    .filter((item) => item.closest('main') && !item.closest('[data-slot=staffing]'))
     .map((item) => within(item).getAllByRole('link')[0]!.textContent)
 }
 
@@ -570,6 +570,211 @@ describe('sections of the overview', () => {
     await rowOf('Anna Becker')
     expect(screen.queryByText('Sections')).toBeNull()
     expect(container.querySelector('[class*="-order-1"]')).toBeNull()
+  })
+})
+
+/** The block of the staffing of the sections. */
+function staffing(): HTMLElement {
+  return screen.getByRole('region', { name: /^Staffing/ })
+}
+
+/** The rows of the staffing block as name and sentence. */
+function staffingRows(): string[][] {
+  return within(staffing())
+    .getAllByRole('listitem')
+    .map((item) => [...item.children].slice(0, 2).map((child) => child.textContent))
+}
+
+/** Makes every measured container 1280 px wide at a root font size of 16 px. */
+function wideContainers() {
+  document.documentElement.style.fontSize = '16px'
+  vi.stubGlobal(
+    'ResizeObserver',
+    class {
+      private readonly callback: ResizeObserverCallback
+      constructor(callback: ResizeObserverCallback) {
+        this.callback = callback
+      }
+      observe(target: Element) {
+        target.getBoundingClientRect = () => ({ width: 1280 }) as DOMRect
+        this.callback([{ target } as ResizeObserverEntry], this)
+      }
+      unobserve() {}
+      disconnect() {}
+    },
+  )
+}
+
+describe('staffing of the overview', () => {
+  const sections = [
+    { id: 1, name: 'Alto' },
+    { id: 2, name: 'Bass' },
+    { id: 3, name: 'Tenor' },
+  ]
+  const sectioned: OverviewRow[] = [
+    { ...rows[0]!, sectionId: 1 },
+    { ...rows[1]!, sectionId: 2 },
+    { ...rows[2]!, sectionId: 1 },
+    { ...rows[3]!, sectionId: 2 },
+    { ...rows[4]!, sectionId: 1 },
+    { ...base, ...silent, invitationId: 6, firstName: 'Paul', lastName: 'Ernst', status: 'pending', changedBy: null, changedAt: null, sectionId: null },
+  ]
+  const sectionedOverview = { ...overviewOf(sectioned), sections }
+  const allSectioned: OverviewRow[] = [...sectioned.slice(0, 5), { ...sectioned[5]!, sectionId: 1 }]
+  const many = Array.from({ length: 13 }, (_, index) => ({ id: index + 1, name: `Section ${index + 1}` }))
+
+  beforeEach(() => localStorage.clear())
+  afterEach(() => {
+    vi.unstubAllGlobals()
+    document.documentElement.style.fontSize = ''
+  })
+
+  it('stands between summary and search with a row per section in order and the row without a section last', async () => {
+    const { container } = organizerPage(weekend, sectionedOverview)
+    await rowOf('Anna Becker')
+    const block = staffing()
+    expect(summary().compareDocumentPosition(block) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
+    expect(block.compareDocumentPosition(screen.getByRole('searchbox')) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
+    expect(staffingRows()).toEqual([
+      ['Alto', '2 of 3 accepted, 1 pending'],
+      ['Bass', '1 of 2 accepted, 1 declined'],
+      ['Tenor', 'nobody invited'],
+      ['No section', '0 of 1 accepted, 1 pending'],
+    ])
+    expect(within(block).getByText('One box for each invited member, in groups of five.')).toBeTruthy()
+    expect(within(block).getByText('Accepted').closest('[aria-hidden="true"]')).toBeTruthy()
+    expect(await violations(container)).toEqual([])
+    expect(deutsch('staffing-title')).toBe('Besetzung')
+    expect(deutsch('staffing-explanation')).toBe('Ein Kästchen für jedes eingeladene Mitglied, in Fünfergruppen.')
+    expect(['accepted', 'tentative', 'declined', 'pending'].map((status) => deutsch(`staffing-key-${status}`))).toEqual(['Zugesagt', 'Vorläufig', 'Abgesagt', 'Offen'])
+    expect(deutsch('staffing-nobody')).toBe('niemand eingeladen')
+  })
+
+  it('shows boxes in groups of five in the order of the statuses and none for a section without members', async () => {
+    organizerPage(weekend, sectionedOverview)
+    await rowOf('Anna Becker')
+    const [alto, , tenor] = within(staffing()).getAllByRole('listitem')
+    const boxes = [...alto!.querySelectorAll('[data-slot=staffing-box]')]
+    expect(boxes.map((box) => box.getAttribute('data-status'))).toEqual(['accepted', 'accepted', 'pending'])
+    expect(boxes[0]!.closest('[aria-hidden="true"]')).toBeTruthy()
+    expect(tenor!.querySelector('[data-slot=staffing-box]')).toBeNull()
+  })
+
+  it('groups twelve boxes in five, five and two', async () => {
+    const statuses = ['accepted', 'accepted', 'accepted', 'tentative', 'tentative', 'declined', 'declined', 'pending', 'pending', 'pending', 'pending', 'pending'] as const
+    const twelve: OverviewRow[] = Array.from(statuses, (status, index) => ({ ...base, ...silent, invitationId: index + 1, firstName: `M${index}`, status, sectionId: 1 }))
+    organizerPage(weekend, { ...overviewOf(twelve), sections })
+    await rowOf('M0 Becker')
+    const alto = within(staffing()).getAllByRole('listitem')[0]!
+    expect(alto.children[1]!.textContent).toBe('3 of 12 accepted, 2 tentative, 2 declined, 5 pending')
+    const groups = [...alto.children[2]!.children].map((group) => group.children.length)
+    expect(groups).toEqual([5, 5, 2])
+    expect(deutsch('staffing-accepted', { accepted: 3, total: 12 })).toBe('3 von 12 zugesagt')
+    expect(deutsch('staffing-tentative', { count: 2 })).toBe('2 vorläufig')
+    expect(deutsch('staffing-declined', { count: 2 })).toBe('2 abgesagt')
+    expect(deutsch('staffing-pending', { count: 5 })).toBe('5 offen')
+  })
+
+  it('shows no row without a section while every invited member has one', async () => {
+    organizerPage(weekend, { ...overviewOf(sectioned.slice(0, 5)), sections })
+    await rowOf('Anna Becker')
+    expect(staffingRows().map(([name]) => name)).toEqual(['Alto', 'Bass', 'Tenor'])
+  })
+
+  it('shows no block while no section exists', async () => {
+    organizerPage()
+    await rowOf('Anna Becker')
+    expect(screen.queryByRole('region', { name: /^Staffing/ })).toBeNull()
+  })
+
+  it('counts like the chips of the sections', async () => {
+    organizerPage(weekend, sectionedOverview)
+    await rowOf('Anna Becker')
+    expect(chips()).toEqual(['Alto 3', 'Bass 2', 'Tenor 0', 'No section 1'])
+    expect(staffingRows().map(([, sentence]) => sentence)).toEqual(['2 of 3 accepted, 1 pending', '1 of 2 accepted, 1 declined', 'nobody invited', '0 of 1 accepted, 1 pending'])
+  })
+
+  it('switches the filter of a section with its name and moves the focus to the count', async () => {
+    organizerPage(weekend, sectionedOverview)
+    await rowOf('Anna Becker')
+    const alto = within(staffing()).getByRole('button', { name: 'Alto, filter list' })
+    await userEvent.click(alto)
+    expect(screen.getByRole('button', { name: 'Alto 3' }).getAttribute('aria-pressed')).toBe('true')
+    expect(alto.getAttribute('aria-pressed')).toBe('true')
+    expect(alto.querySelector('svg')?.getAttribute('aria-hidden')).toBe('true')
+    expect(count()).toBe('3 of 6 invitations: Alto')
+    expect(document.activeElement?.textContent).toBe('3 of 6 invitations: Alto')
+    await userEvent.click(alto)
+    expect(screen.getByRole('button', { name: 'Alto 3' }).getAttribute('aria-pressed')).toBe('false')
+    expect(alto.getAttribute('aria-pressed')).toBe('false')
+    expect(alto.querySelector('svg')).toBeNull()
+    expect(deutsch('staffing-filter', { section: 'Alt' })).toBe('Alt, Liste filtern')
+  })
+
+  it('acts on the chip without a section from its row', async () => {
+    organizerPage(weekend, sectionedOverview)
+    await rowOf('Anna Becker')
+    await userEvent.click(within(staffing()).getByRole('button', { name: 'No section, filter list' }))
+    expect(screen.getByRole('button', { name: 'No section 1' }).getAttribute('aria-pressed')).toBe('true')
+    expect(names()).toEqual(['Paul Ernst'])
+  })
+
+  it('shows the pending members of one section and keeps the search and other groups', async () => {
+    organizerPage(weekend, sectionedOverview)
+    await rowOf('Anna Becker')
+    await userEvent.click(screen.getByRole('button', { name: 'Bass 2' }))
+    await userEvent.click(screen.getByRole('button', { name: 'Needs beds 2' }))
+    await userEvent.type(screen.getByRole('searchbox'), 'a')
+    await userEvent.click(within(staffing()).getByRole('button', { name: '1 pending, Alto, filter list' }))
+    expect(screen.getByRole('button', { name: 'Alto 3' }).getAttribute('aria-pressed')).toBe('true')
+    expect(screen.getByRole('button', { name: 'Bass 2' }).getAttribute('aria-pressed')).toBe('false')
+    expect(screen.getByRole('button', { name: 'Needs beds 2' }).getAttribute('aria-pressed')).toBe('true')
+    expect(screen.getByRole('radio', { name: 'Pending 2' }).getAttribute('aria-checked')).toBe('true')
+    expect(screen.getByRole<HTMLInputElement>('searchbox').value).toBe('a')
+    expect(document.activeElement?.getAttribute('role')).toBe('status')
+    expect(within(staffing()).queryByRole('button', { name: /pending, Bass/ })).toBeNull()
+    expect(deutsch('staffing-filter-pending', { count: 5, section: 'Alt' })).toBe('5 offen, Alt, Liste filtern')
+  })
+
+  it('folds with more than 6 sections in a narrow container and names their number', async () => {
+    organizerPage(weekend, { ...overviewOf(allSectioned), sections: many })
+    await rowOf('Anna Becker')
+    const disclosure = staffing().querySelector('details')!
+    expect(disclosure.open).toBe(false)
+    expect(disclosure.querySelector('summary')!.textContent).toBe('Staffing13 sections')
+    expect(localStorage.getItem('adunata.staffing-open')).toBeNull()
+    expect(deutsch('staffing-sections', { count: 13 })).toBe('13 Register')
+  })
+
+  it('opens unfolded with up to 6 sections in a narrow container and stores nothing', async () => {
+    organizerPage(weekend, { ...sectionedOverview, sections: [...sections, { id: 4, name: 'Soprano' }] })
+    await rowOf('Anna Becker')
+    const disclosure = staffing().querySelector('details')!
+    expect(disclosure.open).toBe(true)
+    expect(disclosure.querySelector('summary')!.textContent).toBe('Staffing')
+    expect(localStorage.getItem('adunata.staffing-open')).toBeNull()
+  })
+
+  it('remembers a fold choice for every gathering over the rule of 6 sections', async () => {
+    const overviewOfMany = { ...overviewOf(allSectioned), sections: many }
+    const { unmount } = organizerPage(weekend, overviewOfMany)
+    await rowOf('Anna Becker')
+    await userEvent.click(staffing().querySelector('summary')!)
+    expect(staffing().querySelector('details')!.open).toBe(true)
+    expect(localStorage.getItem('adunata.staffing-open')).toBe('true')
+    unmount()
+    organizerPage({ ...weekend, id: 6 }, overviewOfMany)
+    await rowOf('Anna Becker')
+    expect(staffing().querySelector('details')!.open).toBe(true)
+  })
+
+  it('stands open without a control that folds it in a wide container', async () => {
+    wideContainers()
+    organizerPage(weekend, { ...overviewOf(allSectioned), sections: many })
+    await rowOf('Anna Becker')
+    await waitFor(() => expect(staffing().querySelector('details')).toBeNull())
+    expect(staffing().querySelector('summary')).toBeNull()
+    expect(within(staffing()).getAllByRole('listitem')).toHaveLength(13)
   })
 })
 

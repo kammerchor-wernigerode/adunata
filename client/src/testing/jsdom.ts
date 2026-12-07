@@ -15,5 +15,6 @@ if (typeof window !== 'undefined') {
     }
   }
   window.scrollTo = () => {}
+  Element.prototype.scrollIntoView = () => {}
   HTMLCanvasElement.prototype.getContext = () => null
 }
