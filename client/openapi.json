@@ -1149,6 +1149,15 @@
           "none"
         ]
       },
+      "Car": {
+        "type": "string",
+        "description": "Whether a member who comes arrives by car, without one or looks for a ride.",
+        "enum": [
+          "drive",
+          "none",
+          "ride"
+        ]
+      },
       "Cause": {
         "type": "string",
         "enum": [
@@ -1832,9 +1841,13 @@
             "format": "int32"
           },
           "car": {
-            "type": [
-              "boolean",
-              "null"
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/Car"
+              },
+              {
+                "type": "null"
+              }
             ]
           },
           "freeSeats": {
@@ -1968,11 +1981,15 @@
             "minimum": 1
           },
           "car": {
-            "type": [
-              "boolean",
-              "null"
-            ],
-            "description": "Whether the member comes by car. Null when the response holds no statement."
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/Car",
+                "description": "Whether the member comes by car, without one or looks for a ride. Null when the response holds no statement."
+              },
+              {
+                "type": "null"
+              }
+            ]
           },
           "freeSeats": {
             "type": [
@@ -2043,7 +2060,7 @@
       },
       "Totals": {
         "type": "object",
-        "description": "Counts per status, the beds that attending members need and offer, and their cars with free seats.",
+        "description": "Counts per status, the beds that attending members need and offer, their cars with free seats and the members who look for a ride.",
         "required": [
           "accepted",
           "tentative",
@@ -2052,7 +2069,8 @@
           "bedsNeeded",
           "bedsOffered",
           "cars",
-          "freeSeats"
+          "freeSeats",
+          "rides"
         ],
         "properties": {
           "accepted": {
@@ -2084,6 +2102,10 @@
             "format": "int64"
           },
           "freeSeats": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "rides": {
             "type": "integer",
             "format": "int64"
           }

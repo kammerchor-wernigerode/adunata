@@ -124,7 +124,7 @@ describe('response page', () => {
   })
 
   it('shows a cancelled gathering without a form', async () => {
-    openLink(() => HttpResponse.json({ ...page, state: 'cancelled', attendees: null, response: { status: 'accepted', arrival: null, departure: null, beds: 'none', bedCount: null, car: false, freeSeats: null, comment: null } }))
+    openLink(() => HttpResponse.json({ ...page, state: 'cancelled', attendees: null, response: { status: 'accepted', arrival: null, departure: null, beds: 'none', bedCount: null, car: 'none', freeSeats: null, comment: null } }))
     const heading = await screen.findByRole('heading', { level: 2, name: 'This gathering is cancelled' })
     const section = heading.closest('section')!
     expect([...section.querySelectorAll('p')].map((paragraph) => paragraph.textContent)).toEqual(['You need to do nothing more.'])
@@ -256,7 +256,7 @@ describe('response page', () => {
     server.use(
       http.put('*/api/invitation/response', async ({ request }) => {
         sent = await request.json()
-        const stored: ResponseValues = { status: 'accepted', arrival: '2027-03-12T18:00', departure: '2027-03-14T15:00', beds: 'offer', bedCount: 2, car: true, freeSeats: 3, comment: null }
+        const stored: ResponseValues = { status: 'accepted', arrival: '2027-03-12T18:00', departure: '2027-03-14T15:00', beds: 'offer', bedCount: 2, car: 'drive', freeSeats: 3, comment: null }
         current = { ...page, response: stored }
         return HttpResponse.json(stored)
       }),
@@ -275,7 +275,7 @@ describe('response page', () => {
     expect(values).toEqual(['Response', 'Yes', 'Period', 'Fri 18:00 to Sun 15:00', 'Overnight stay', 'I offer 2 beds', 'Car', 'Yes, 3 seats free'])
     expect(screen.getByText('You can change your response until the end of Mar 11, 2027.')).toBeTruthy()
     expect(screen.queryByRole('form')).toBeNull()
-    expect(sent).toEqual({ status: 'accepted', arrival: '2027-03-12T18:00', departure: '2027-03-14T15:00', beds: 'offer', bedCount: 2, car: true, freeSeats: 3, comment: null })
+    expect(sent).toEqual({ status: 'accepted', arrival: '2027-03-12T18:00', departure: '2027-03-14T15:00', beds: 'offer', bedCount: 2, car: 'drive', freeSeats: 3, comment: null })
   })
 
   it('shows times of the instance whatever time zone the browser uses', async () => {
@@ -411,6 +411,7 @@ describe('response page', () => {
     const yes = await screen.findByRole('radio', { name: 'Yes, by car' })
     expect(yes.getAttribute('aria-checked')).toBe('false')
     expect(screen.getByRole('radio', { name: 'No car' }).getAttribute('aria-checked')).toBe('false')
+    expect(screen.getByRole('radio', { name: 'Looking for a ride' }).getAttribute('aria-checked')).toBe('false')
     await userEvent.click(screen.getByRole('button', { name: 'Save response' }))
     expect(await screen.findByText('Choose whether you come by car.')).toBeTruthy()
     expect(sent).toBe(false)
@@ -450,12 +451,50 @@ describe('response page', () => {
       HttpResponse.json({
         ...page,
         state: 'begun',
-        response: { status: 'accepted', arrival: null, departure: null, beds: 'none', bedCount: null, car: true, freeSeats: 2, comment: null },
+        response: { status: 'accepted', arrival: null, departure: null, beds: 'none', bedCount: null, car: 'drive', freeSeats: 2, comment: null },
       }),
     )
     expect(await screen.findByRole('heading', { level: 2, name: 'The gathering has begun' })).toBeTruthy()
     expect(screen.getByText(/^Your response can no longer change here\./)).toBeTruthy()
     expect(screen.getByText('Your response: Yes, by car, 2 seats free')).toBeTruthy()
+  })
+
+  it('offers three answers to the car question and saves a search for a ride', async () => {
+    let sent: unknown = null
+    let current: InvitationPage = page
+    openLink(() => HttpResponse.json(current))
+    server.use(
+      http.put('*/api/invitation/response', async ({ request }) => {
+        const stored = (await request.json()) as ResponseValues
+        sent = stored
+        current = { ...page, response: stored }
+        return HttpResponse.json(stored)
+      }),
+    )
+    await accept()
+    const group = screen.getByRole('radiogroup', { name: 'Do you come by car?' })
+    expect(within(group).getAllByRole('radio').map((radio) => radio.getAttribute('aria-label') ?? radio.textContent)).toEqual(['Yes, by car', 'No car', 'Looking for a ride'])
+    await userEvent.click(screen.getByRole('radio', { name: 'Neither' }))
+    await userEvent.click(screen.getByRole('radio', { name: 'Looking for a ride' }))
+    expect(screen.queryByLabelText('How many seats are free, not counting you?')).toBeNull()
+    await userEvent.click(screen.getByRole('button', { name: 'Save response' }))
+    const heading = await screen.findByRole('heading', { level: 2, name: 'Response saved' })
+    const values = [...heading.closest('section')!.querySelectorAll('dt, dd')].map((cell) => cell.textContent)
+    expect(values.slice(-2)).toEqual(['Car', 'Looking for a ride'])
+    expect(sent).toMatchObject({ status: 'accepted', car: 'ride', freeSeats: null })
+  })
+
+  it('names the search for a ride in the read-only view after the last day', async () => {
+    openLink(() =>
+      HttpResponse.json({
+        ...page,
+        state: 'ended',
+        attendees: null,
+        response: { status: 'accepted', arrival: null, departure: null, beds: 'none', bedCount: null, car: 'ride', freeSeats: null, comment: null },
+      }),
+    )
+    expect(await screen.findByRole('heading', { level: 2, name: 'The gathering is over' })).toBeTruthy()
+    expect(screen.getByText('Your response: Yes, looking for a ride')).toBeTruthy()
   })
 })
 
@@ -529,7 +568,7 @@ describe('period on the response page', () => {
   it('keeps an end that was never stated', async () => {
     let sent: unknown = null
     openLink(() =>
-      HttpResponse.json({ ...page, response: { status: 'accepted', arrival: '2027-03-13T06:00', departure: null, beds: 'none', bedCount: null, car: false, freeSeats: null, comment: null } }),
+      HttpResponse.json({ ...page, response: { status: 'accepted', arrival: '2027-03-13T06:00', departure: null, beds: 'none', bedCount: null, car: 'none', freeSeats: null, comment: null } }),
     )
     server.use(
       http.put('*/api/invitation/response', async ({ request }) => {
@@ -546,7 +585,7 @@ describe('period on the response page', () => {
 })
 
 describe('stored responses on the response page', () => {
-  const stored: ResponseValues = { status: 'tentative', arrival: null, departure: null, beds: 'need', bedCount: 1, car: false, freeSeats: null, comment: 'I will come later.' }
+  const stored: ResponseValues = { status: 'tentative', arrival: null, departure: null, beds: 'need', bedCount: 1, car: 'none', freeSeats: null, comment: 'I will come later.' }
 
   it('shows the stored response as "Your response" and opens the form with its values on request', async () => {
     const { container } = openLink(() => HttpResponse.json({ ...page, response: stored }))
@@ -615,7 +654,7 @@ describe('review of the period', () => {
   it('saves a late arrival on the last day without a departure', async () => {
     let sent: unknown = null
     openLink(() =>
-      HttpResponse.json({ ...page, response: { status: 'accepted', arrival: '2027-03-14T16:00', departure: null, beds: 'none', bedCount: null, car: false, freeSeats: null, comment: null } }),
+      HttpResponse.json({ ...page, response: { status: 'accepted', arrival: '2027-03-14T16:00', departure: null, beds: 'none', bedCount: null, car: 'none', freeSeats: null, comment: null } }),
     )
     server.use(
       http.put('*/api/invitation/response', async ({ request }) => {
@@ -673,7 +712,7 @@ describe('switching links in one tab', () => {
 
   it('keeps the form of the current link when a save of the previous link finishes late', async () => {
     const other = 'e'.repeat(64)
-    const stored: ResponseValues = { status: 'accepted', arrival: null, departure: null, beds: 'none', bedCount: null, car: false, freeSeats: null, comment: null }
+    const stored: ResponseValues = { status: 'accepted', arrival: null, departure: null, beds: 'none', bedCount: null, car: 'none', freeSeats: null, comment: null }
     const gate: { open?: () => void } = {}
     const { queryClient } = openLink((request) =>
       request.headers.get('authorization') === `Bearer ${other}`
@@ -731,7 +770,7 @@ describe('switching links in one tab', () => {
   })
 
   it('keeps a form opened before the deadline once the deadline passes', async () => {
-    const stored: ResponseValues = { status: 'accepted', arrival: null, departure: null, beds: 'none', bedCount: null, car: false, freeSeats: null, comment: null }
+    const stored: ResponseValues = { status: 'accepted', arrival: null, departure: null, beds: 'none', bedCount: null, car: 'none', freeSeats: null, comment: null }
     let current: InvitationPage = { ...page, response: stored }
     const { queryClient } = openLink(() => HttpResponse.json(current))
     await userEvent.click(await screen.findByRole('button', { name: 'Change response' }))
@@ -847,7 +886,7 @@ describe('switching links in one tab', () => {
     await userEvent.click(await screen.findByRole('button', { name: 'I decline' }))
     await userEvent.click(screen.getByRole('button', { name: 'Save decline' }))
     await screen.findByRole('heading', { level: 2, name: 'Response saved' })
-    current = { ...current, response: { status: 'accepted', arrival: null, departure: null, beds: 'none', bedCount: null, car: false, freeSeats: null, comment: null } }
+    current = { ...current, response: { status: 'accepted', arrival: null, departure: null, beds: 'none', bedCount: null, car: 'none', freeSeats: null, comment: null } }
     await act(async () => queryClient.invalidateQueries())
     expect(await screen.findByRole('button', { name: 'I decline' })).toBeTruthy()
     expect(screen.getByText('Your response remains: Yes, without a car')).toBeTruthy()

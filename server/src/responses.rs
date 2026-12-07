@@ -53,6 +53,16 @@ pub enum Beds {
     None,
 }
 
+/// Whether a member who comes arrives by car, without one or looks for a ride.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize, ToSchema, sqlx::Type)]
+#[serde(rename_all = "camelCase")]
+#[sqlx(type_name = "text", rename_all = "lowercase")]
+pub enum Car {
+    Drive,
+    None,
+    Ride,
+}
+
 /// Who changed a response last.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize, ToSchema, sqlx::Type)]
 #[serde(rename_all = "camelCase")]
@@ -78,9 +88,9 @@ pub struct ResponseValues {
     #[serde(default)]
     #[schema(minimum = 1, maximum = 20)]
     pub bed_count: Option<i16>,
-    /// Whether the member comes by car. Null when the response holds no statement.
+    /// Whether the member comes by car, without one or looks for a ride. Null when the response holds no statement.
     #[serde(default)]
-    pub car: Option<bool>,
+    pub car: Option<Car>,
     /// Free seats in the car, not counting the driver.
     #[serde(default)]
     #[schema(minimum = 0, maximum = 8)]
@@ -106,7 +116,7 @@ impl ResponseValues {
                 self.bed_count
             },
             car: if declined { None } else { self.car },
-            free_seats: if declined || self.car != Some(true) {
+            free_seats: if declined || self.car != Some(Car::Drive) {
                 None
             } else {
                 self.free_seats
@@ -150,8 +160,10 @@ impl ResponseValues {
             }
             match (self.car, self.free_seats) {
                 (None, _) => errors.push(field_error("car", ErrorCode::Required)),
-                (Some(true), None) => errors.push(field_error("freeSeats", ErrorCode::Required)),
-                (Some(true), Some(seats)) if !(0..=MAX_FREE_SEATS).contains(&seats) => {
+                (Some(Car::Drive), None) => {
+                    errors.push(field_error("freeSeats", ErrorCode::Required));
+                }
+                (Some(Car::Drive), Some(seats)) if !(0..=MAX_FREE_SEATS).contains(&seats) => {
                     errors.push(field_error("freeSeats", ErrorCode::Invalid));
                 }
                 _ => {}
@@ -224,7 +236,7 @@ async fn store(
     changed_by: ChangedBy,
 ) -> Result<(), sqlx::Error> {
     sqlx::query(
-        "INSERT INTO responses (invitation_id, status, arrival, departure, beds, bed_count, car, free_seats, comment, changed_by, changed_at) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, now()) ON CONFLICT (invitation_id) DO UPDATE SET status = $2, arrival = $3, departure = $4, beds = $5, bed_count = $6, car = $7, free_seats = $8, comment = $9, changed_by = $10, changed_at = now()",
+        "INSERT INTO responses (invitation_id, status, arrival, departure, beds, bed_count, car, needs_ride, free_seats, comment, changed_by, changed_at) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, now()) ON CONFLICT (invitation_id) DO UPDATE SET status = $2, arrival = $3, departure = $4, beds = $5, bed_count = $6, car = $7, needs_ride = $8, free_seats = $9, comment = $10, changed_by = $11, changed_at = now()",
     )
     .bind(invitation_id)
     .bind(values.status)
@@ -232,7 +244,8 @@ async fn store(
     .bind(values.departure)
     .bind(values.beds)
     .bind(values.bed_count)
-    .bind(values.car)
+    .bind(values.car.map(|car| car == Car::Drive))
+    .bind(values.car == Some(Car::Ride))
     .bind(values.free_seats)
     .bind(&values.comment)
     .bind(changed_by)
@@ -247,7 +260,7 @@ async fn stored(
     invitation_id: i64,
 ) -> Result<Option<ResponseValues>, sqlx::Error> {
     sqlx::query_as(
-        "SELECT status, arrival, departure, beds, bed_count, car, free_seats, comment FROM responses WHERE invitation_id = $1",
+        "SELECT status, arrival, departure, beds, bed_count, CASE WHEN car THEN 'drive' WHEN needs_ride THEN 'ride' WHEN NOT car THEN 'none' END AS car, free_seats, comment FROM responses WHERE invitation_id = $1",
     )
     .bind(invitation_id)
     .fetch_optional(connection)
@@ -383,7 +396,7 @@ pub struct OverviewRow {
     pub departure: Option<PrimitiveDateTime>,
     pub beds: Option<Beds>,
     pub bed_count: Option<i16>,
-    pub car: Option<bool>,
+    pub car: Option<Car>,
     pub free_seats: Option<i16>,
     pub comment: Option<String>,
     pub changed_by: Option<ChangedBy>,
@@ -397,7 +410,7 @@ pub struct OverviewRow {
     pub mail: Option<MailState>,
 }
 
-/// Counts per status, the beds that attending members need and offer, and their cars with free seats.
+/// Counts per status, the beds that attending members need and offer, their cars with free seats and the members who look for a ride.
 #[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize, ToSchema)]
 #[serde(rename_all = "camelCase")]
 pub struct Totals {
@@ -409,6 +422,7 @@ pub struct Totals {
     pub beds_offered: i64,
     pub cars: i64,
     pub free_seats: i64,
+    pub rides: i64,
 }
 
 /// Everything organizers plan a gathering with.
@@ -428,7 +442,7 @@ struct StoredResponse {
     departure: Option<PrimitiveDateTime>,
     beds: Option<Beds>,
     bed_count: Option<i16>,
-    car: Option<bool>,
+    car: Option<Car>,
     free_seats: Option<i16>,
     comment: Option<String>,
     changed_by: ChangedBy,
@@ -479,7 +493,7 @@ async fn build_overview(
     };
     let invitations = invitations::of_gathering(connection, gathering_id).await?;
     let responses: std::collections::HashMap<i64, StoredResponse> = sqlx::query_as::<_, StoredResponse>(
-        "SELECT responses.invitation_id, status, arrival, departure, beds, bed_count, car, free_seats, comment, changed_by, changed_at FROM responses JOIN invitations ON invitations.id = responses.invitation_id WHERE invitations.gathering_id = $1",
+        "SELECT responses.invitation_id, status, arrival, departure, beds, bed_count, CASE WHEN car THEN 'drive' WHEN needs_ride THEN 'ride' WHEN NOT car THEN 'none' END AS car, free_seats, comment, changed_by, changed_at FROM responses JOIN invitations ON invitations.id = responses.invitation_id WHERE invitations.gathering_id = $1",
     )
     .bind(gathering_id)
     .fetch_all(&mut *connection)
@@ -551,7 +565,7 @@ struct CsvLanguage {
     language: Option<String>,
 }
 
-const CSV_HEADINGS: [&str; 9] = [
+const CSV_HEADINGS: [&str; 10] = [
     "overview-csv-last-name",
     "overview-csv-first-name",
     "overview-csv-status",
@@ -560,6 +574,7 @@ const CSV_HEADINGS: [&str; 9] = [
     "overview-csv-beds-needed",
     "overview-csv-beds-offered",
     "overview-csv-free-seats",
+    "overview-csv-seats-needed",
     "overview-csv-comment",
 ];
 
@@ -633,6 +648,11 @@ fn csv(rows: &[OverviewRow], language: &str) -> String {
                 row.free_seats
                     .map(|seats| seats.to_string())
                     .unwrap_or_default(),
+                if row.car == Some(Car::Ride) {
+                    "1".to_owned()
+                } else {
+                    String::new()
+                },
                 row.comment.clone().unwrap_or_default(),
             ],
         );
@@ -659,7 +679,7 @@ fn csv_time(time: Option<PrimitiveDateTime>) -> String {
     .unwrap_or_default()
 }
 
-fn push_record(file: &mut String, cells: [String; 9]) {
+fn push_record(file: &mut String, cells: [String; 10]) {
     let cells = cells.map(|cell| csv_cell(&cell));
     file.push_str(&cells.join(","));
     file.push_str("\r\n");
@@ -722,9 +742,13 @@ fn count(totals: &mut Totals, row: &OverviewRow) {
         Some(Beds::Offer) => totals.beds_offered += count,
         _ => {}
     }
-    if row.car == Some(true) {
-        totals.cars += 1;
-        totals.free_seats += i64::from(row.free_seats.unwrap_or(0));
+    match row.car {
+        Some(Car::Drive) => {
+            totals.cars += 1;
+            totals.free_seats += i64::from(row.free_seats.unwrap_or(0));
+        }
+        Some(Car::Ride) => totals.rides += 1,
+        _ => {}
     }
 }
 
@@ -929,7 +953,7 @@ async fn calendar_file(State(state): State<AppState>, link: PersonalLink) -> Res
 mod tests {
     use time::macros::{date, datetime};
 
-    use super::{Beds, InvitationStatus, OverviewRow, content_disposition, csv, csv_cell};
+    use super::{Beds, Car, InvitationStatus, OverviewRow, content_disposition, csv, csv_cell};
 
     fn row(last_name: &str, first_name: &str) -> OverviewRow {
         OverviewRow {
@@ -969,13 +993,13 @@ mod tests {
             departure: Some(datetime!(2027-03-16 15:00)),
             beds: Some(Beds::Need),
             bed_count: Some(2),
-            car: Some(false),
+            car: Some(Car::None),
             comment: Some("vegan".to_owned()),
             ..row("Becker", "Anna")
         };
         assert_eq!(
             records(&[anna], "en")[1],
-            "Becker,Anna,Accepted,2027-03-14 18:00,2027-03-16 15:00,2,,,vegan"
+            "Becker,Anna,Accepted,2027-03-14 18:00,2027-03-16 15:00,2,,,,vegan"
         );
     }
 
@@ -987,7 +1011,7 @@ mod tests {
             bed_count: Some(3),
             ..row("Kraus", "Felix")
         };
-        assert_eq!(records(&[felix], "en")[1], "Kraus,Felix,Accepted,,,,3,,");
+        assert_eq!(records(&[felix], "en")[1], "Kraus,Felix,Accepted,,,,3,,,");
     }
 
     #[test]
@@ -995,18 +1019,29 @@ mod tests {
         let lena = OverviewRow {
             status: InvitationStatus::Accepted,
             beds: Some(Beds::None),
-            car: Some(true),
+            car: Some(Car::Drive),
             free_seats: Some(0),
             ..row("Vogt", "Lena")
         };
-        assert_eq!(records(&[lena], "en")[1], "Vogt,Lena,Accepted,,,,,0,");
+        assert_eq!(records(&[lena], "en")[1], "Vogt,Lena,Accepted,,,,,0,,");
+    }
+
+    #[test]
+    fn member_looks_for_a_ride() {
+        let jonas = OverviewRow {
+            status: InvitationStatus::Accepted,
+            beds: Some(Beds::None),
+            car: Some(Car::Ride),
+            ..row("Weber", "Jonas")
+        };
+        assert_eq!(records(&[jonas], "en")[1], "Weber,Jonas,Accepted,,,,,,1,");
     }
 
     #[test]
     fn pending_invitation() {
         assert_eq!(
             records(&[row("Graf", "Sophie")], "en")[1],
-            "Graf,Sophie,Pending,,,,,,"
+            "Graf,Sophie,Pending,,,,,,,"
         );
     }
 
@@ -1020,7 +1055,7 @@ mod tests {
         };
         assert_eq!(
             records(&[ben], "en")[1],
-            "Kraus,Ben,Accepted,2027-03-14 18:00,,,,,"
+            "Kraus,Ben,Accepted,2027-03-14 18:00,,,,,,"
         );
     }
 
@@ -1033,13 +1068,13 @@ mod tests {
         assert_eq!(
             records(std::slice::from_ref(&accepted), "de"),
             [
-                "Nachname,Vorname,Status,Ankunft,Abreise,Betten gesucht,Betten angeboten,Freie Plätze,Kommentar",
-                "Becker,Anna,Zugesagt,,,,,,"
+                "Nachname,Vorname,Status,Ankunft,Abreise,Betten gesucht,Betten angeboten,Freie Plätze,Plätze gesucht,Kommentar",
+                "Becker,Anna,Zugesagt,,,,,,,"
             ]
         );
         let english = [
-            "Last name,First name,Status,Arrival,Departure,Beds needed,Beds offered,Free seats,Comment",
-            "Becker,Anna,Accepted,,,,,,",
+            "Last name,First name,Status,Arrival,Departure,Beds needed,Beds offered,Free seats,Seats needed,Comment",
+            "Becker,Anna,Accepted,,,,,,,",
         ];
         assert_eq!(records(std::slice::from_ref(&accepted), "en"), english);
         assert_eq!(records(&[accepted], "fr"), english);
@@ -1049,7 +1084,7 @@ mod tests {
     fn byte_order_mark_and_line_ends() {
         let file = csv(&[row("Graf", "Sophie")], "en");
         assert_eq!(&file.as_bytes()[..3], [0xEF, 0xBB, 0xBF]);
-        assert!(file.ends_with("Pending,,,,,,\r\n"), "{file}");
+        assert!(file.ends_with("Pending,,,,,,,\r\n"), "{file}");
         assert_eq!(file.matches("\r\n").count(), 2);
     }
 
@@ -1184,7 +1219,7 @@ mod integration {
 
     async fn row(pool: &PgPool) -> Value {
         let text: String = sqlx::query_scalar(
-            "SELECT row_to_json(stored)::text FROM (SELECT status, to_char(arrival, 'YYYY-MM-DD\"T\"HH24:MI') AS arrival, to_char(departure, 'YYYY-MM-DD\"T\"HH24:MI') AS departure, beds, bed_count AS \"bedCount\", car, free_seats AS \"freeSeats\", comment, changed_by AS \"changedBy\" FROM responses) stored",
+            "SELECT row_to_json(stored)::text FROM (SELECT status, to_char(arrival, 'YYYY-MM-DD\"T\"HH24:MI') AS arrival, to_char(departure, 'YYYY-MM-DD\"T\"HH24:MI') AS departure, beds, bed_count AS \"bedCount\", car, needs_ride AS \"needsRide\", free_seats AS \"freeSeats\", comment, changed_by AS \"changedBy\" FROM responses) stored",
         )
         .fetch_one(pool)
         .await
@@ -1204,7 +1239,7 @@ mod integration {
         let pool = database.pool();
         let secret = invited(&pool, 10, 12).await;
         let day = first_day(&pool).await;
-        let body = json!({ "status": "accepted", "arrival": format!("{day}T18:00"), "beds": "none", "car": false });
+        let body = json!({ "status": "accepted", "arrival": format!("{day}T18:00"), "beds": "none", "car": "none" });
         let (status, stored) = answer(&pool, &secret, &body).await;
         assert_eq!(status, StatusCode::OK);
         assert_eq!(stored["arrival"], format!("{day}T18:00"));
@@ -1250,7 +1285,7 @@ mod integration {
         let pool = database.pool();
         let secret = invited(&pool, 10, 12).await;
         let day = first_day(&pool).await;
-        let body = json!({ "status": "declined", "arrival": format!("{day}T18:00"), "beds": "need", "bedCount": 2, "car": true, "freeSeats": 3 });
+        let body = json!({ "status": "declined", "arrival": format!("{day}T18:00"), "beds": "need", "bedCount": 2, "car": "drive", "freeSeats": 3 });
         assert_eq!(answer(&pool, &secret, &body).await.0, StatusCode::OK);
         let stored = row(&pool).await;
         assert_eq!(stored["status"], "declined");
@@ -1284,7 +1319,7 @@ mod integration {
         let errors = rejected(
             &pool,
             &secret,
-            json!({ "status": "accepted", "arrival": format!("{before}T18:00"), "beds": "none", "car": false }),
+            json!({ "status": "accepted", "arrival": format!("{before}T18:00"), "beds": "none", "car": "none" }),
         )
         .await;
         assert_eq!(
@@ -1299,7 +1334,7 @@ mod integration {
         let pool = database.pool();
         let secret = invited(&pool, 10, 12).await;
         let day = first_day(&pool).await;
-        let errors = rejected(&pool, &secret, json!({ "status": "accepted", "arrival": format!("{day}T18:00"), "departure": format!("{day}T17:30"), "beds": "none", "car": false })).await;
+        let errors = rejected(&pool, &secret, json!({ "status": "accepted", "arrival": format!("{day}T18:00"), "departure": format!("{day}T17:30"), "beds": "none", "car": "none" })).await;
         assert_eq!(
             errors,
             json!({ "errors": [{ "field": "departure", "code": "beforeArrival" }] })
@@ -1315,7 +1350,7 @@ mod integration {
         let errors = rejected(
             &pool,
             &secret,
-            json!({ "status": "accepted", "arrival": format!("{day}T18:10"), "beds": "none", "car": false }),
+            json!({ "status": "accepted", "arrival": format!("{day}T18:10"), "beds": "none", "car": "none" }),
         )
         .await;
         assert_eq!(
@@ -1333,7 +1368,7 @@ mod integration {
             answer(
                 &pool,
                 &secret,
-                &json!({ "status": "tentative", "beds": "offer", "bedCount": 2, "car": false })
+                &json!({ "status": "tentative", "beds": "offer", "bedCount": 2, "car": "none" })
             )
             .await
             .0,
@@ -1354,7 +1389,7 @@ mod integration {
         let errors = rejected(
             &pool,
             &secret,
-            json!({ "status": "accepted", "beds": "need", "car": false }),
+            json!({ "status": "accepted", "beds": "need", "car": "none" }),
         )
         .await;
         assert_eq!(
@@ -1371,7 +1406,7 @@ mod integration {
         let errors = rejected(
             &pool,
             &secret,
-            json!({ "status": "accepted", "beds": "offer", "bedCount": 21, "car": false }),
+            json!({ "status": "accepted", "beds": "offer", "bedCount": 21, "car": "none" }),
         )
         .await;
         assert_eq!(
@@ -1416,7 +1451,7 @@ mod integration {
         let errors = rejected(
             &pool,
             &secret,
-            json!({ "status": "accepted", "car": false }),
+            json!({ "status": "accepted", "car": "none" }),
         )
         .await;
         assert_eq!(
@@ -1463,7 +1498,7 @@ mod integration {
         let database = fresh_database().await;
         let pool = database.pool();
         let secret = invited(&pool, 10, 12).await;
-        answer(&pool, &secret, &json!({ "status": "tentative", "beds": "need", "bedCount": 1, "car": false, "comment": "Maybe later" })).await;
+        answer(&pool, &secret, &json!({ "status": "tentative", "beds": "need", "bedCount": 1, "car": "none", "comment": "Maybe later" })).await;
         let (_, page) = open(&pool, Some(&secret)).await;
         assert_eq!(page["response"]["status"], "tentative");
         assert_eq!(page["response"]["bedCount"], 1);
@@ -1471,7 +1506,7 @@ mod integration {
         let (status, _) = answer(
             &pool,
             &secret,
-            &json!({ "status": "accepted", "beds": "need", "bedCount": 1, "car": false }),
+            &json!({ "status": "accepted", "beds": "need", "bedCount": 1, "car": "none" }),
         )
         .await;
         assert_eq!(status, StatusCode::OK);
@@ -1486,7 +1521,7 @@ mod integration {
         answer(
             &pool,
             &secret,
-            &json!({ "status": "accepted", "beds": "none", "car": false }),
+            &json!({ "status": "accepted", "beds": "none", "car": "none" }),
         )
         .await;
         move_start(&pool, 0, 2).await;
@@ -1508,7 +1543,7 @@ mod integration {
         move_start(&pool, -1, 1).await;
         let (status, _) = answer_as_organizer(
             &pool,
-            &json!({ "status": "accepted", "beds": "none", "car": false }),
+            &json!({ "status": "accepted", "beds": "none", "car": "none" }),
         )
         .await;
         assert_eq!(status, StatusCode::OK);
@@ -1526,7 +1561,7 @@ mod integration {
         let secret = invited(&pool, 10, 12).await;
         answer_as_organizer(
             &pool,
-            &json!({ "status": "tentative", "beds": "offer", "bedCount": 3, "car": false }),
+            &json!({ "status": "tentative", "beds": "offer", "bedCount": 3, "car": "none" }),
         )
         .await;
         let (_, page) = open(&pool, Some(&secret)).await;
@@ -1744,10 +1779,10 @@ mod integration {
         assert_eq!(
             records,
             [
-                "\u{feff}Nachname,Vorname,Status,Ankunft,Abreise,Betten gesucht,Betten angeboten,Freie Plätze,Kommentar",
-                "Tester,Anna,Zugesagt,,,,,,",
-                "Tester,Ben,Offen,,,,,,",
-                "Tester,Clara,Offen,,,,,,",
+                "\u{feff}Nachname,Vorname,Status,Ankunft,Abreise,Betten gesucht,Betten angeboten,Freie Plätze,Plätze gesucht,Kommentar",
+                "Tester,Anna,Zugesagt,,,,,,,",
+                "Tester,Ben,Offen,,,,,,,",
+                "Tester,Clara,Offen,,,,,,,",
             ]
         );
     }
@@ -1761,7 +1796,7 @@ mod integration {
             let (status, _, file) = download(&pool, query, true).await;
             assert_eq!(status, StatusCode::OK);
             assert!(
-                file.starts_with("\u{feff}Last name,First name,Status,Arrival,Departure,Beds needed,Beds offered,Free seats,Comment\r\n"),
+                file.starts_with("\u{feff}Last name,First name,Status,Arrival,Departure,Beds needed,Beds offered,Free seats,Seats needed,Comment\r\n"),
                 "{query}: {file}"
             );
         }
@@ -1827,7 +1862,7 @@ mod integration {
         let overview = overview_of(&pool).await;
         assert_eq!(
             overview["totals"],
-            json!({ "accepted": 3, "tentative": 0, "declined": 1, "pending": 1, "bedsNeeded": 2, "bedsOffered": 3, "cars": 0, "freeSeats": 0 })
+            json!({ "accepted": 3, "tentative": 0, "declined": 1, "pending": 1, "bedsNeeded": 2, "bedsOffered": 3, "cars": 0, "freeSeats": 0, "rides": 0 })
         );
         let anna = overview["rows"]
             .as_array()
@@ -1892,10 +1927,147 @@ mod integration {
                 .unwrap();
             (row["car"].clone(), row["freeSeats"].clone())
         };
-        assert_eq!(car_of("Anna"), (json!(true), json!(3)));
-        assert_eq!(car_of("Ben"), (json!(true), json!(0)));
-        assert_eq!(car_of("Felix"), (json!(false), Value::Null));
+        assert_eq!(car_of("Anna"), (json!("drive"), json!(3)));
+        assert_eq!(car_of("Ben"), (json!("drive"), json!(0)));
+        assert_eq!(car_of("Felix"), (json!("none"), Value::Null));
         assert_eq!(car_of("Moritz"), (Value::Null, Value::Null));
+        assert_eq!(overview["totals"]["rides"], json!(0));
+    }
+
+    #[tokio::test]
+    async fn demand_next_to_supply() {
+        let database = fresh_database().await;
+        let pool = database.pool();
+        gathering_with(
+            &pool,
+            &[
+                ("Anna", None, None),
+                ("Ben", None, None),
+                ("Felix", None, None),
+            ],
+        )
+        .await;
+        for (name, car, needs_ride, seats) in [
+            ("Anna", true, false, Some(3_i16)),
+            ("Ben", false, true, None),
+            ("Felix", false, true, None),
+        ] {
+            sqlx::query("INSERT INTO responses (invitation_id, status, beds, car, needs_ride, free_seats, changed_by) SELECT invitations.id, 'accepted', 'none', $2, $3, $4, 'member' FROM invitations JOIN members ON members.id = invitations.member_id WHERE members.first_name = $1")
+                .bind(name)
+                .bind(car)
+                .bind(needs_ride)
+                .bind(seats)
+                .execute(&pool)
+                .await
+                .unwrap();
+        }
+        let overview = overview_of(&pool).await;
+        assert_eq!(
+            (
+                overview["totals"]["cars"].clone(),
+                overview["totals"]["freeSeats"].clone(),
+                overview["totals"]["rides"].clone()
+            ),
+            (json!(1), json!(3), json!(2))
+        );
+        let rides = overview["rows"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .filter(|row| row["car"] == "ride" && row["freeSeats"].is_null())
+            .count();
+        assert_eq!(rides, 2);
+    }
+
+    #[tokio::test]
+    async fn ride_of_another_member() {
+        let database = fresh_database().await;
+        let pool = database.pool();
+        let secret = gathering_with(&pool, &[("Anna", None, None)]).await;
+        sqlx::query("INSERT INTO responses (invitation_id, status, beds, car, needs_ride, changed_by) SELECT invitations.id, 'accepted', 'none', false, true, 'member' FROM invitations JOIN members ON members.id = invitations.member_id WHERE members.first_name = 'Anna'")
+            .execute(&pool)
+            .await
+            .unwrap();
+        let (_, page) = open(&pool, Some(&secret)).await;
+        let text = page.to_string();
+        assert!(text.contains("Anna"), "{text}");
+        assert!(!text.contains("ride"), "{text}");
+    }
+
+    #[tokio::test]
+    async fn looking_for_a_ride() {
+        let database = fresh_database().await;
+        let pool = database.pool();
+        let secret = invited(&pool, 10, 12).await;
+        let body = json!({ "status": "accepted", "beds": "none", "car": "ride", "freeSeats": 2 });
+        let (status, saved) = answer(&pool, &secret, &body).await;
+        assert_eq!(status, StatusCode::OK);
+        assert_eq!(saved["car"], "ride");
+        let stored = row(&pool).await;
+        assert_eq!(
+            (
+                stored["car"].clone(),
+                stored["needsRide"].clone(),
+                stored["freeSeats"].clone()
+            ),
+            (json!(false), json!(true), Value::Null)
+        );
+        let (_, page) = open(&pool, Some(&secret)).await;
+        assert_eq!(page["response"]["car"], "ride");
+    }
+
+    #[tokio::test]
+    async fn unknown_car_answer() {
+        let database = fresh_database().await;
+        let pool = database.pool();
+        let secret = invited(&pool, 10, 12).await;
+        for car in [json!(true), json!("bus")] {
+            let body = json!({ "status": "accepted", "beds": "none", "car": car });
+            assert!(answer(&pool, &secret, &body).await.0.is_client_error());
+        }
+        let stored: i64 = sqlx::query_scalar("SELECT count(*) FROM responses")
+            .fetch_one(&pool)
+            .await
+            .unwrap();
+        assert_eq!(stored, 0);
+    }
+
+    #[tokio::test]
+    async fn organizer_states_a_ride() {
+        let database = fresh_database().await;
+        let pool = database.pool();
+        invited(&pool, 10, 12).await;
+        let (status, _) = answer_as_organizer(
+            &pool,
+            &json!({ "status": "accepted", "beds": "none", "car": "ride" }),
+        )
+        .await;
+        assert_eq!(status, StatusCode::OK);
+        let stored = row(&pool).await;
+        assert_eq!(
+            (stored["car"].clone(), stored["needsRide"].clone()),
+            (json!(false), json!(true))
+        );
+    }
+
+    #[tokio::test]
+    async fn database_refuses_a_ride_that_contradicts_the_response() {
+        let database = fresh_database().await;
+        let pool = database.pool();
+        invited(&pool, 10, 12).await;
+        for (status, beds, car) in [
+            ("declined", None, None),
+            ("accepted", Some("none"), Some(true)),
+            ("accepted", Some("none"), None),
+        ] {
+            let result = sqlx::query("INSERT INTO responses (invitation_id, status, beds, car, free_seats, needs_ride, changed_by) SELECT id, $1, $2, $3, CASE WHEN $3 THEN 2 END, true, 'member' FROM invitations")
+                .bind(status)
+                .bind(beds)
+                .bind(car)
+                .execute(&pool)
+                .await;
+            assert!(result.is_err(), "{status} {car:?}");
+        }
     }
 
     #[tokio::test]
@@ -1920,7 +2092,8 @@ mod integration {
         let pool = database.pool();
         let secret = invited(&pool, 10, 12).await;
         for (status, seats) in [("accepted", 3), ("tentative", 0)] {
-            let body = json!({ "status": status, "beds": "none", "car": true, "freeSeats": seats });
+            let body =
+                json!({ "status": status, "beds": "none", "car": "drive", "freeSeats": seats });
             assert_eq!(answer(&pool, &secret, &body).await.0, StatusCode::OK);
             let stored = row(&pool).await;
             assert_eq!(
@@ -1935,7 +2108,7 @@ mod integration {
         let database = fresh_database().await;
         let pool = database.pool();
         let secret = invited(&pool, 10, 12).await;
-        let body = json!({ "status": "accepted", "beds": "none", "car": false, "freeSeats": 2 });
+        let body = json!({ "status": "accepted", "beds": "none", "car": "none", "freeSeats": 2 });
         assert_eq!(answer(&pool, &secret, &body).await.0, StatusCode::OK);
         let stored = row(&pool).await;
         assert_eq!(
@@ -1969,7 +2142,7 @@ mod integration {
         let errors = rejected(
             &pool,
             &secret,
-            json!({ "status": "accepted", "beds": "none", "car": true }),
+            json!({ "status": "accepted", "beds": "none", "car": "drive" }),
         )
         .await;
         assert_eq!(
@@ -1987,7 +2160,7 @@ mod integration {
             let errors = rejected(
                 &pool,
                 &secret,
-                json!({ "status": "accepted", "beds": "none", "car": true, "freeSeats": seats }),
+                json!({ "status": "accepted", "beds": "none", "car": "drive", "freeSeats": seats }),
             )
             .await;
             assert_eq!(
@@ -2032,7 +2205,7 @@ mod integration {
         invited(&pool, 10, 12).await;
         let (status, _) = answer_as_organizer(
             &pool,
-            &json!({ "status": "accepted", "beds": "none", "car": true, "freeSeats": 2 }),
+            &json!({ "status": "accepted", "beds": "none", "car": "drive", "freeSeats": 2 }),
         )
         .await;
         assert_eq!(status, StatusCode::OK);
@@ -2074,7 +2247,7 @@ mod integration {
         answer(
             &pool,
             &secret,
-            &json!({ "status": "accepted", "beds": "none", "car": false }),
+            &json!({ "status": "accepted", "beds": "none", "car": "none" }),
         )
         .await;
         let overview = overview_of(&pool).await;
@@ -2098,7 +2271,7 @@ mod integration {
         answer(
             &pool,
             &secret,
-            &json!({ "status": "accepted", "arrival": format!("{day}T18:00"), "beds": "none", "car": false }),
+            &json!({ "status": "accepted", "arrival": format!("{day}T18:00"), "beds": "none", "car": "none" }),
         )
         .await;
         let organizer: i64 = sqlx::query_scalar("SELECT id FROM members WHERE organizer")
@@ -2377,7 +2550,7 @@ mod integration {
         let body = if status == "declined" {
             json!({ "status": status })
         } else {
-            json!({ "status": status, "beds": "none", "car": false })
+            json!({ "status": status, "beds": "none", "car": "none" })
         };
         assert_eq!(answer(pool, secret, &body).await.0, StatusCode::OK);
     }
@@ -2563,7 +2736,7 @@ mod integration {
         let (status, _) = answer(
             &pool,
             &secret,
-            &json!({ "status": "accepted", "beds": "none", "car": false }),
+            &json!({ "status": "accepted", "beds": "none", "car": "none" }),
         )
         .await;
         assert_eq!(status, StatusCode::OK);
@@ -2578,7 +2751,7 @@ mod integration {
         answer(
             &pool,
             &secret,
-            &json!({ "status": "accepted", "beds": "none", "car": false }),
+            &json!({ "status": "accepted", "beds": "none", "car": "none" }),
         )
         .await;
         set_deadline(&pool, 10).await;
@@ -2596,7 +2769,7 @@ mod integration {
         answer(
             &pool,
             &secret,
-            &json!({ "status": "accepted", "beds": "none", "car": true, "freeSeats": 3 }),
+            &json!({ "status": "accepted", "beds": "none", "car": "drive", "freeSeats": 3 }),
         )
         .await;
         set_deadline(&pool, 10).await;
@@ -2627,6 +2800,24 @@ mod integration {
     }
 
     #[tokio::test]
+    async fn late_decline_clears_the_ride() {
+        let database = fresh_database().await;
+        let pool = database.pool();
+        let secret = invited(&pool, 10, 12).await;
+        answer(
+            &pool,
+            &secret,
+            &json!({ "status": "accepted", "beds": "none", "car": "ride" }),
+        )
+        .await;
+        set_deadline(&pool, 10).await;
+        let (status, saved) = answer(&pool, &secret, &json!({ "status": "declined" })).await;
+        assert_eq!(status, StatusCode::OK);
+        assert_eq!(saved["car"], Value::Null);
+        assert_eq!(row(&pool).await["needsRide"], json!(false));
+    }
+
+    #[tokio::test]
     async fn decline_without_an_earlier_answer() {
         let database = fresh_database().await;
         let pool = database.pool();
@@ -2648,7 +2839,7 @@ mod integration {
             let errors = rejected(
                 &pool,
                 &secret,
-                json!({ "status": status, "beds": "none", "car": false }),
+                json!({ "status": status, "beds": "none", "car": "none" }),
             )
             .await;
             assert_eq!(errors, deadline_passed());
@@ -2693,7 +2884,7 @@ mod integration {
         set_deadline(&pool, 10).await;
         let (status, _) = answer_as_organizer(
             &pool,
-            &json!({ "status": "accepted", "beds": "none", "car": false }),
+            &json!({ "status": "accepted", "beds": "none", "car": "none" }),
         )
         .await;
         assert_eq!(status, StatusCode::OK);
