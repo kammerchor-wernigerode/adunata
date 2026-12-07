@@ -123,4 +123,12 @@ describe('root layout', () => {
     expect(document.title).toBe('Members')
     expect(screen.getByRole('banner').textContent).not.toContain('Adunata')
   })
+
+  it('shows the product name as soon as the request for the instance fails', async () => {
+    server.use(http.get('*/api/legal-links', () => HttpResponse.error()))
+    renderLayout('/members')
+    await screen.findByRole('heading', { level: 1, name: 'Members' })
+    await waitFor(() => expect(document.title).toBe('Members · Adunata'), { timeout: 500 })
+    expect(screen.getByRole('banner').textContent).toContain('Adunata')
+  })
 })
