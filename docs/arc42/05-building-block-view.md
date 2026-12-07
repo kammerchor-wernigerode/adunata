@@ -104,7 +104,7 @@ Every module with routes takes the shared state of the server, such as the conne
 |`secret`|Technical|Creates the secret of a link and its hash.|Functions that create a secret and hash a given one.|none|
 |`validation`|Technical|Describes rejected fields the same way for every module.|The types of a field error and the response that carries them.|none|
 |`health`|Technical|Reports whether the instance can serve requests.|The health route and the readiness check behind the command `healthcheck`.|none|
-|`legal`|Technical|Exposes the addresses of the privacy notice and the imprint.|The route for the legal links.|none|
+|`legal`|Technical|Exposes the addresses of the privacy notice and the imprint, and the contact mail address.|The route for the legal links.|none|
 
 The compiler enforces the boundaries in Rust code, because a module reaches into another one only through what that module marks `pub`. It does not see SQL. The [data model](08-cross-cutting-concepts.md#data-model) says which module writes which table.
 
