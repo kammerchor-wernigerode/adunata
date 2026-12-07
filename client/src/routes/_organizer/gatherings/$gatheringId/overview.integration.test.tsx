@@ -455,7 +455,7 @@ describe('rows of the overview', () => {
 
 /** The labels of the section chips, in their order. */
 function chips(): string[] {
-  const group = screen.getByText('Sections').nextElementSibling as HTMLElement
+  const group = screen.getByRole('toolbar', { name: 'Sections', hidden: true })
   return within(group)
     .getAllByRole('button')
     .map((chip) => chip.textContent)
