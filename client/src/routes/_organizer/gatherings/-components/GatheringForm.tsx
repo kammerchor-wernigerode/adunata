@@ -9,7 +9,7 @@ import {
   getGetGatheringQueryKey,
   getListGatheringsQueryKey,
 } from '@/api/generated/api'
-import type { FieldError as ServerFieldError, Gathering, GatheringInput } from '@/api/generated/model'
+import type { Gathering, GatheringInput } from '@/api/generated/model'
 import { DatePicker } from '@/components/DatePicker'
 import { DayStrip } from '@/components/DayStrip'
 import { Section } from '@/components/Section'
@@ -21,43 +21,13 @@ import { RadioGroup } from '@/components/ui/radio-group'
 import { RadioGroupChoice } from '@/components/ui/radio-group-choice'
 import { Textarea } from '@/components/ui/textarea'
 import { formatDay, formatSpan } from '@/l10n/dates'
-import { useLocale, useTranslate, type Translate } from '@/l10n/translate'
+import { useLocale, useTranslate } from '@/l10n/translate'
 import { finished } from '@/lib/succeeded'
 import { PlacesField, type PlacesFieldHandle } from './PlacesField'
+import { message } from './fieldMessage'
 import { deadlineDays, deadlineProblem, lastDayToAnswer, type DeadlineUnit } from './deadline'
 
 const fields = ['title', 'places', 'description', 'firstDay', 'lastDay', 'responseDeadlineDays'] as const
-
-const placeMessages: Partial<Record<ServerFieldError['code'], string>> = {
-  required: 'error-places-required',
-  tooLong: 'error-places-too-long',
-  comma: 'error-places-comma',
-  duplicate: 'error-places-duplicate',
-  tooMany: 'error-places-too-many',
-}
-
-function message(translate: Translate, error: ServerFieldError): string {
-  const placeMessage = error.field === 'places' ? placeMessages[error.code] : undefined
-  if (placeMessage) return translate(placeMessage)
-  switch (error.code) {
-    case 'required':
-      return translate('error-field-required')
-    case 'tooLong':
-      return translate('error-field-too-long')
-    case 'beforeFirstDay':
-      return translate('error-last-day-before-first-day')
-    case 'firstDayInPast':
-      return translate('error-first-day-in-past')
-    case 'ended':
-      return translate('error-gathering-ended')
-    case 'invalid':
-      return translate('error-deadline-invalid')
-    case 'deadlineInPast':
-      return translate('error-deadline-in-past')
-    default:
-      return translate('error-unexpected')
-  }
-}
 
 /** The form that creates a gathering or, given one, changes it. */
 export function GatheringForm({ gathering }: { gathering?: Gathering }) {
