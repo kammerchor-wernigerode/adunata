@@ -70,7 +70,7 @@ A text that speaks to the reader SHALL do so directly and informally, in German 
 
 #### Scenario: Count with its thing
 - **WHEN** the German interface states that a member needs 1 bed and offers none
-- **THEN** the text reads the German "braucht ein Bett", and the English interface reads "needs one bed"
+- **THEN** the text reads "needs one bed", in German "braucht ein Bett"
 
 #### Scenario: No exclamation mark
 - **WHEN** the catalogs of both languages are checked

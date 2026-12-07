@@ -33,11 +33,11 @@ The invitation mail SHALL name the gathering, its places joined as "Joined place
 
 #### Scenario: Subject names title and span
 - **WHEN** Adunata sends an invitation for the gathering "Probenwochenende" from 12 to 14 March 2027 to a member whose language is German
-- **THEN** the subject of the mail is the German `Einladung: Probenwochenende, 12.–14. März 2027`, and for a member whose language is English it is `Invitation: Probenwochenende, March 12–14, 2027`
+- **THEN** the subject of the mail is `Invitation: Probenwochenende, March 12–14, 2027`, in German `Einladung: Probenwochenende, 12.–14. März 2027`
 
 #### Scenario: Two places in the head
 - **WHEN** Adunata invites a member whose language is German to a gathering at "Köln" and "Düsseldorf" in March 2027
-- **THEN** both parts open with the German place line "Köln und Düsseldorf, März 2027", and for a member whose language is English with "Köln and Düsseldorf, March 2027"
+- **THEN** both parts open with the place line "Köln and Düsseldorf, March 2027", in German "Köln und Düsseldorf, März 2027"
 
 ### Requirement: HTML part of the invitation mail
 The HTML part of the invitation mail SHALL show, in this order, the head, the greeting, the request to answer with the last day, the button with the personal link, the note that the link is personal, a separator, the description if any and the sentence about the calendar file. Once the gathering has begun, the sentence for a begun gathering of "Last day to answer in mails" SHALL replace the request and the button SHALL offer to view the gathering.
@@ -72,7 +72,7 @@ The plain text part of the invitation mail SHALL carry the same content in the s
 
 #### Scenario: Plain text part
 - **WHEN** Adunata queues the invitation mail of the scenario "Head and button of the HTML part"
-- **THEN** the plain text part starts with the German lines "Kloster Drübeck, März 2027", "Probenwochenende" and "Freitag, 12. bis Sonntag, 14. März 2027" and holds the full personal link on a line of its own
+- **THEN** the plain text part starts with the lines "Kloster Drübeck, March 2027", "Probenwochenende" and "Friday, March 12 to Sunday, March 14, 2027", in German "Kloster Drübeck, März 2027", "Probenwochenende" and "Freitag, 12. bis Sonntag, 14. März 2027", and holds the full personal link on a line of its own
 
 ### Requirement: Personal link
 Each invitation SHALL have its own link that identifies it through a random secret of at least 128 bits. Adunata SHALL store only a hash of the secret. The link SHALL grant access to that one invitation and nothing else. When the operator set a contact mail address, the page of an invalid link SHALL show it after its text in one sentence, as a link that opens a new mail to that address.
@@ -216,7 +216,7 @@ When the gathering has a deadline, the invitation and reminder mails SHALL name 
 
 #### Scenario: Invitation with a deadline
 - **WHEN** Adunata invites a member whose language is German to a gathering with the first day 14 March 2027 and a deadline of 7 days before 7 March 2027
-- **THEN** both parts of the mail read the German "Bitte antworte bis einschließlich 6. März 2027." and no part reads "bis zum"
+- **THEN** both parts of the mail read "Please answer by the end of March 6, 2027.", in German "Bitte antworte bis einschließlich 6. März 2027.", and no German part reads "bis zum"
 
 #### Scenario: Reminder with a deadline
 - **WHEN** Adunata reminds a member whose language is English for the same gathering
