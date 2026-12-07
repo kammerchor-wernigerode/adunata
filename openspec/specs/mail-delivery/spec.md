@@ -178,7 +178,7 @@ The HTML part SHALL show the main action of a mail as a link styled as a button,
 
 #### Scenario: Light scheme
 - **WHEN** a mail client shows an invitation mail at 390 px or 1280 px in the light scheme
-- **THEN** the button "Jetzt antworten" has the background `#2f4a5a` and a white label
+- **THEN** the button "Answer now", in German "Jetzt antworten", has the background `#2f4a5a` and a white label
 
 #### Scenario: Dark scheme
 - **WHEN** a mail client that honours the style sheet shows the same mail at 390 px or 1280 px in the dark scheme

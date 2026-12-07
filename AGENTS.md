@@ -79,6 +79,7 @@ Rust code stays plain, so that it is easy to read and to change.
 ## Language
 
 - Code, comments, commit messages, specs, agent files, documentation and domain terms are English.
+- A spec quotes an interface text in English, as the English catalog holds it. It may add the German translation after it, as in `"Save & add another", in German "Speichern & Weiter"`, and never quotes a German text alone.
 
 ## Documentation
 

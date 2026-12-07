@@ -2,6 +2,7 @@ schema: spec-driven
 
 context: |
   Write all artifacts in English.
+  Quote an interface text in English as server/locales/en.ftl holds it. Add the German translation only after it, in the form "Save & add another", in German "Speichern & Weiter", and never quote a German text alone.
   Name no maintainer or contributor.
   Plan each change from its own problem and the current code. Archived changes are no template, so do not copy their structure, tasks or decision records.
 

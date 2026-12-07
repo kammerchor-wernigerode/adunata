@@ -35,11 +35,11 @@ An organizer SHALL sign in by entering a mail address and opening the link that 
 - **THEN** Adunata starts a session for that organizer and the link no longer works
 
 #### Scenario: Link sent
-- **WHEN** someone enters a mail address on the German sign-in page and presses "Anmeldelink senden"
-- **THEN** the form gives way to a section with the heading "Sieh in dein Postfach", the text "Wenn diese Adresse einem Organisator gehört, ist ein Anmeldelink unterwegs. Er funktioniert einmal innerhalb einer Stunde. Öffne ihn auf dem Gerät, auf dem du arbeiten willst." and the button "Andere Adresse eingeben", and the heading has keyboard focus
+- **WHEN** someone enters a mail address on the German sign-in page and presses "Send sign-in link", in German "Anmeldelink senden"
+- **THEN** the form gives way to a section with the heading "Check your inbox", in German "Sieh in dein Postfach", the text "If this address belongs to an organizer, a sign-in link is on its way. It works once within one hour. Open it on the device you want to work on.", in German "Wenn diese Adresse einem Organisator gehört, ist ein Anmeldelink unterwegs. Er funktioniert einmal innerhalb einer Stunde. Öffne ihn auf dem Gerät, auf dem du arbeiten willst.", and the button "Enter another address", in German "Andere Adresse eingeben", and the heading has keyboard focus
 
 #### Scenario: Another address
-- **WHEN** someone presses "Andere Adresse eingeben" in the sent state
+- **WHEN** someone presses "Enter another address", in German "Andere Adresse eingeben", in the sent state
 - **THEN** the request returns with the address entered before and the mail field has keyboard focus
 
 #### Scenario: Sending fails
@@ -52,18 +52,18 @@ An organizer SHALL sign in by entering a mail address and opening the link that 
 
 #### Scenario: Link used twice
 - **WHEN** someone opens a sign-in link that was already used and presses the button to sign in
-- **THEN** Adunata starts no session and shows, in place of the confirmation, the heading "Dieser Link gilt nicht mehr" with keyboard focus, the text "Er wurde schon benutzt oder ist abgelaufen. Ein Link funktioniert einmal innerhalb einer Stunde." and the button "Neuen Link anfordern"
+- **THEN** Adunata starts no session and shows, in place of the confirmation, the heading "This link no longer works", in German "Dieser Link gilt nicht mehr", with keyboard focus, the text "It was already used or has expired. A link works once within one hour.", in German "Er wurde schon benutzt oder ist abgelaufen. Ein Link funktioniert einmal innerhalb einer Stunde.", and the button "Request a new link", in German "Neuen Link anfordern"
 
 #### Scenario: Expired link
 - **WHEN** someone opens a sign-in link after it expired and presses the button to sign in
-- **THEN** Adunata starts no session and offers "Neuen Link anfordern", which shows the request with its heading "Anmelden" in keyboard focus
+- **THEN** Adunata starts no session and offers "Request a new link", in German "Neuen Link anfordern", which shows the request with its heading "Sign in", in German "Anmelden", in keyboard focus
 
 ### Requirement: Sign-in mail
-The sign-in mail SHALL be written in the language of the organizer. Its HTML part SHALL show the subject as a heading, the greeting, the sentence that the link works once within one hour followed by the sentence of the sent state to open it on the device the organizer wants to work on, the button "Bei Adunata anmelden" with the sign-in link and the sentence to ignore the mail when no sign-in was requested. It SHALL show no place and no day strip.
+The sign-in mail SHALL be written in the language of the organizer. Its HTML part SHALL show the subject as a heading, the greeting, the sentence that the link works once within one hour followed by the sentence of the sent state to open it on the device the organizer wants to work on, the button "Sign in to Adunata", in German "Bei Adunata anmelden", with the sign-in link and the sentence to ignore the mail when no sign-in was requested. It SHALL show no place and no day strip.
 
 #### Scenario: Content of the sign-in mail
 - **WHEN** an organizer whose language is German requests a sign-in link
-- **THEN** the HTML part shows the heading "Dein Anmeldelink für Adunata", reads "öffne diesen Link innerhalb einer Stunde, um dich bei Adunata anzumelden. Er funktioniert einmal. Öffne ihn auf dem Gerät, auf dem du arbeiten willst." and "Wenn du keine Anmeldung angefordert hast, ignoriere diese Mail.", holds a link with the label "Bei Adunata anmelden" whose target is the sign-in link and holds no day strip
+- **THEN** the HTML part shows the heading "Your sign-in link for Adunata", in German "Dein Anmeldelink für Adunata", reads "open this link within one hour to sign in to Adunata. It works once. Open it on the device you want to work on.", in German "öffne diesen Link innerhalb einer Stunde, um dich bei Adunata anzumelden. Er funktioniert einmal. Öffne ihn auf dem Gerät, auf dem du arbeiten willst.", and "If you did not ask to sign in, ignore this mail.", in German "Wenn du keine Anmeldung angefordert hast, ignoriere diese Mail.", holds a link with the label "Sign in to Adunata", in German "Bei Adunata anmelden", whose target is the sign-in link and holds no day strip
 
 ### Requirement: Plain text of the sign-in mail
 The plain text part of the sign-in mail SHALL carry the same content with the full sign-in link in place of the button.

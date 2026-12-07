@@ -60,14 +60,18 @@ An organizer SHALL be able to cancel a gathering that has not ended. A cancelled
 
 #### Scenario: Cancellation mail
 - **WHEN** an organizer cancels a gathering
-- **THEN** Adunata sends every invited member a mail in the member's language that names the cancelled gathering, and its subject reads `<prefix>: <title>, <span>` with the span in the member's language, for example `Abgesagt: Probenwochenende, 12.–14. März 2027` in German or `Cancelled: Probenwochenende, March 12–14, 2027` in English
+- **THEN** Adunata sends every invited member a mail in the member's language that names the cancelled gathering, and its subject reads `<prefix>: <title>, <span>` with the span in the member's language, for example `Cancelled: Probenwochenende, March 12–14, 2027`, in German `Abgesagt: Probenwochenende, 12.–14. März 2027`
 
 ### Requirement: Cancellation mail content
-The HTML part of the mail SHALL show the head of a mail about a gathering with the heading "Abgesagt: " and the title, a day strip with a dashed edge whose every weekday and every number is struck through on its own, then the greeting, the sentence that the gathering does not take place followed by "Du musst nichts weiter tun." and the sentence about the calendar file. The mail SHALL have no button. Its plain text part SHALL carry the same content.
+The HTML part of the mail SHALL show the head of a mail about a gathering with the heading "Cancelled: ", in German "Abgesagt: ", and the title, a day strip with a dashed edge whose every weekday and every number is struck through on its own, then the greeting, the sentence that the gathering does not take place followed by "There is nothing more for you to do.", in German "Du musst nichts weiter tun.", and the sentence about the calendar file. Its plain text part SHALL carry the same content.
 
 #### Scenario: Content of the cancellation mail
 - **WHEN** an organizer cancels the gathering "Probenwochenende" at Kloster Drübeck from 12 to 14 March 2027 and a member's language is German
-- **THEN** the HTML part shows "Kloster Drübeck, März 2027" in italics, the heading "Abgesagt: Probenwochenende", a day strip with a dashed edge in which "Fr", "12.", "Sa", "13.", "So" and "14." are each struck through on their own, and "Freitag, 12. bis Sonntag, 14. März 2027", and both parts read "Probenwochenende in Kloster Drübeck, 12.–14. März 2027, findet nicht statt. Du musst nichts weiter tun."
+- **THEN** the HTML part shows the German "Kloster Drübeck, März 2027" in italics, the heading "Cancelled: Probenwochenende", in German "Abgesagt: Probenwochenende", a day strip with a dashed edge in which the German "Fr", "12.", "Sa", "13.", "So" and "14." are each struck through on their own, and the German "Freitag, 12. bis Sonntag, 14. März 2027", and both parts read "Probenwochenende in Kloster Drübeck, March 12–14, 2027, does not take place. There is nothing more for you to do.", in German "Probenwochenende in Kloster Drübeck, 12.–14. März 2027, findet nicht statt. Du musst nichts weiter tun."
+- **AND** for a member whose language is English the place line reads "Kloster Drübeck, March 2027", the struck cells "Fri", "12", "Sat", "13", "Sun" and "14" and the date "Friday, March 12 to Sunday, March 14, 2027"
+
+### Requirement: No button in the cancellation mail
+The mail SHALL have no button.
 
 #### Scenario: No button in the cancellation
 - **WHEN** Adunata queues a cancellation mail
@@ -121,7 +125,7 @@ Adunata SHALL show organizers upcoming gatherings first, ordered by first day, a
 
 #### Scenario: Number of gatherings
 - **WHEN** a year holds one past gathering and another year holds two
-- **THEN** Adunata shows "1 gathering" and "2 gatherings" in English and "1 Treffen" and "2 Treffen" in German
+- **THEN** Adunata shows "1 gathering" and "2 gatherings", in German "1 Treffen" and "2 Treffen"
 
 #### Scenario: Failure while loading
 - **WHEN** the request for the gathering list fails
@@ -132,19 +136,19 @@ Adunata SHALL show organizers upcoming gatherings first, ordered by first day, a
 - **THEN** Adunata shows no year below "Past" and shows the message it shows for an empty section
 
 ### Requirement: Rows of the gathering list
-Each row SHALL show a date block, the title as a link, the location and the state of the responses: for a gathering with invitations that is not cancelled, a tally bar and the counts accepted, tentative, declined and pending as text, and for an upcoming one the note about the deadline. A cancelled gathering SHALL show the label "Abgesagt" and one sentence with the number of members invited, never a tally bar.
+Each row SHALL show a date block, the title as a link, the location and the state of the responses: for a gathering with invitations that is not cancelled, a tally bar and the counts accepted, tentative, declined and pending as text, and for an upcoming one the note about the deadline. A cancelled gathering SHALL show the label "Cancelled", in German "Abgesagt", and one sentence with the number of members invited, never a tally bar.
 
 #### Scenario: Cancelled gathering in a year
 - **WHEN** an open year holds a cancelled past gathering to which 3 members were invited
-- **THEN** its row shows the label "Abgesagt" with a dashed edge, no tally bar and "3 Eingeladene haben eine Absage bekommen."
+- **THEN** its row shows the label "Cancelled", in German "Abgesagt", with a dashed edge, no tally bar and "3 invitees were told of the cancellation.", in German "3 Eingeladene haben eine Absage bekommen."
 
 #### Scenario: Row with responses
 - **WHEN** an upcoming gathering has 18 accepted, 3 tentative, 6 declined and 4 pending invitations and its last day to answer is 25 February 2027
-- **THEN** its row shows a date block, the title as a link, the location, a tally bar, "18 Ja, 3 vielleicht, 6 Nein, 4 offen" and "Antworten bis 25.02.2027"
+- **THEN** its row shows a date block, the title as a link, the location, a tally bar, "18 yes, 3 maybe, 6 no, 4 pending", in German "18 Ja, 3 vielleicht, 6 Nein, 4 offen", and "Answers until 02/25/2027", in German "Antworten bis 25.02.2027"
 
 #### Scenario: Deadline passed
 - **WHEN** the last day to answer of an upcoming gathering with invitations has passed
-- **THEN** its row reads "Die Frist ist abgelaufen." below the counts
+- **THEN** its row reads "The deadline has passed.", in German "Die Frist ist abgelaufen.", below the counts
 
 #### Scenario: No deadline or past gathering
 - **WHEN** an upcoming gathering with invitations has no deadline, or a gathering with invitations is past
@@ -152,11 +156,11 @@ Each row SHALL show a date block, the title as a link, the location and the stat
 
 #### Scenario: No invitations
 - **WHEN** a gathering that is not cancelled has no invitations
-- **THEN** its row reads "Noch niemand eingeladen." and shows no tally bar
+- **THEN** its row reads "Nobody invited yet.", in German "Noch niemand eingeladen.", and shows no tally bar
 
 #### Scenario: Cancelled with one or no invitee
 - **WHEN** a cancelled gathering had one invitation, or none
-- **THEN** its row reads "Eine eingeladene Person hat eine Absage bekommen." or "Niemand war eingeladen."
+- **THEN** its row reads "One invited person was told of the cancellation." or "Nobody was invited.", in German "Eine eingeladene Person hat eine Absage bekommen." or "Niemand war eingeladen."
 
 ### Requirement: Page actions of gatherings
 The gathering list SHALL offer "Create gathering" and the page of a gathering SHALL offer "Edit gathering" as the page action in the page header. The page action SHALL sit at the top right on the line of the main heading, outside the heading. When heading and action do not fit on one line, the action SHALL wrap below the heading. The page of a gathering that is cancelled or has ended SHALL offer no page action.
@@ -474,14 +478,14 @@ Upgrading an instance SHALL turn the location of every stored gathering into a l
 - **THEN** the form showed one entry "Music academy, Springfield" and Adunata refuses the save with the code `comma` at the field `places`
 
 ### Requirement: Field of the places
-The form of a gathering SHALL show the places in one field labelled "Orte", in English "Places", with one entry per place followed by a text input, and the hint "Mehrere Orte trennst du mit Komma oder Enter.", in English "Separate several places with a comma or Enter.", below it. The field SHALL offer no selection and no suggestions.
+The form of a gathering SHALL show the places in one field labelled "Places", in German "Orte", with one entry per place followed by a text input, and the hint "Separate several places with a comma or Enter.", in German "Mehrere Orte trennst du mit Komma oder Enter.", below it. The field SHALL offer no selection and no suggestions.
 
 #### Scenario: Two places
 - **WHEN** an organizer opens the form of a gathering at "Köln" and "Düsseldorf" in German
-- **THEN** the field "Orte" shows the entries "Köln" and "Düsseldorf" in this order, an empty input and the hint below
+- **THEN** the field "Places", in German "Orte", shows the entries "Köln" and "Düsseldorf" in this order, an empty input and the hint below
 
 ### Requirement: Entries of the field of the places
-An entry SHALL show the name of the place as a button named "<place> ändern", in English "Change <place>", and a button that removes it named "<place> entfernen", in English "Remove <place>". A long name SHALL wrap inside its entry, and the page SHALL never scroll sideways.
+An entry SHALL show the name of the place as a button named "Change <place>", in German "<place> ändern", and a button that removes it named "Remove <place>", in German "<place> entfernen". A long name SHALL wrap inside its entry, and the page SHALL never scroll sideways.
 
 #### Scenario: Long name at 390 px
 - **WHEN** a place of 200 characters without spaces is shown at a width of 390 px
@@ -523,50 +527,50 @@ The Backspace key in the empty input SHALL open the last entry as text in the in
 
 #### Scenario: Remove with the keyboard
 - **WHEN** the field holds "Köln" and "Düsseldorf" and the organizer removes "Köln" with the keyboard
-- **THEN** the field holds "Düsseldorf" and the focus is on the button "Düsseldorf entfernen"
+- **THEN** the field holds "Düsseldorf" and the focus is on the button "Remove Düsseldorf", in German "Düsseldorf entfernen"
 
 #### Scenario: Remove the last entry by pointer
 - **WHEN** the field holds only "Köln" and the organizer removes it with a click
 - **THEN** the focus is on the field and not on the input
 
 ### Requirement: Duplicate places in the form
-The field SHALL not add a place that the list already holds without regard to case. The typed text SHALL stay in the input and a line below the hint SHALL read "<place> steht schon in der Liste.", in English "<place> is already in the list.", in the muted text colour and without a status colour, until the organizer types again.
+The field SHALL not add a place that the list already holds without regard to case. The typed text SHALL stay in the input and a line below the hint SHALL read "<place> is already in the list.", in German "<place> steht schon in der Liste.", in the muted text colour and without a status colour, until the organizer types again.
 
 #### Scenario: Duplicate typed
 - **WHEN** the field holds "Köln" and the organizer types "köln" and presses Enter
-- **THEN** the field still holds one entry, the input holds "köln" and the line reads "köln steht schon in der Liste."
+- **THEN** the field still holds one entry, the input holds "köln" and the line reads "köln is already in the list.", in German "köln steht schon in der Liste."
 
 #### Scenario: Line goes away
 - **WHEN** the line about a duplicate shows and the organizer types a letter
 - **THEN** the line is gone
 
 ### Requirement: Places for screen readers
-The list of entries SHALL be named "Gewählte Orte", in English "Chosen places". The input SHALL be described by the hint and by the sentence "Die Rücktaste im leeren Feld öffnet den letzten Ort zum Ändern.", in English "Backspace in the empty field opens the last place for changes.". Adding places SHALL be announced in an element with `role="status"` as "<places> hinzugefügt.", in English "<places> added.".
+The list of entries SHALL be named "Chosen places", in German "Gewählte Orte". The input SHALL be described by the hint and by the sentence "Backspace in the empty field opens the last place for changes.", in German "Die Rücktaste im leeren Feld öffnet den letzten Ort zum Ändern." Adding places SHALL be announced in an element with `role="status"` as "<places> added.", in German "<places> hinzugefügt."
 
 #### Scenario: Added
 - **WHEN** an organizer adds "Köln" in German
-- **THEN** the status element reads "Köln hinzugefügt."
+- **THEN** the status element reads "Köln added.", in German "Köln hinzugefügt."
 
 ### Requirement: Announcements of the places
-Every other change SHALL be announced in the same element with `role="status"`: "<place> entfernt.", "<place> zum Ändern geöffnet." and the line about a duplicate, in English "<place> removed.", "<place> opened for changes.".
+Every other change SHALL be announced in the same element with `role="status"`: "<place> removed.", in German "<place> entfernt.", "<place> opened for changes.", in German "<place> zum Ändern geöffnet.", and the line about a duplicate.
 
 #### Scenario: Removed
 - **WHEN** an organizer removes "Köln" in English
 - **THEN** the status element reads "Köln removed."
 
 ### Requirement: Errors of the field of the places
-The field of the places SHALL show a refusal of the server as the other fields of the form do, with an edge in the error colour and the message below. A refused save with an error at `places` SHALL move the focus to the input of the places. The code `required` SHALL read "Gib mindestens einen Ort an.", in English "Enter at least one place.".
+The field of the places SHALL show a refusal of the server as the other fields of the form do, with an edge in the error colour and the message below. A refused save with an error at `places` SHALL move the focus to the input of the places. The code `required` SHALL read "Enter at least one place.", in German "Gib mindestens einen Ort an."
 
 #### Scenario: Save without a place
 - **WHEN** an organizer saves a gathering with an empty field of the places
-- **THEN** the field shows "Gib mindestens einen Ort an." with the error edge and the focus is on the input of the places
+- **THEN** the field shows "Enter at least one place.", in German "Gib mindestens einen Ort an.", with the error edge and the focus is on the input of the places
 
 ### Requirement: Messages of the places
-The other codes at the field `places` SHALL read: `tooLong` "Ein Ort hat höchstens 200 Zeichen.", `comma` "Ein Ort enthält kein Komma. Öffne ihn und trenne die Orte mit Enter.", `duplicate` "Jeder Ort darf nur einmal vorkommen." and `tooMany` "Ein Treffen hat höchstens 20 Orte.", in English "A place has at most 200 characters.", "A place holds no comma. Open it and separate the places with Enter.", "Each place may appear only once." and "A gathering has at most 20 places.".
+The other codes at the field `places` SHALL read: `tooLong` "A place has at most 200 characters.", `comma` "A place holds no comma. Open it and separate the places with Enter.", `duplicate` "Each place may appear only once." and `tooMany` "A gathering has at most 20 places.", in German "Ein Ort hat höchstens 200 Zeichen.", "Ein Ort enthält kein Komma. Öffne ihn und trenne die Orte mit Enter.", "Jeder Ort darf nur einmal vorkommen." and "Ein Treffen hat höchstens 20 Orte."
 
 #### Scenario: Stored place with a comma
 - **WHEN** an organizer saves a gathering whose stored place is "Music academy, Springfield"
-- **THEN** the field shows "Ein Ort enthält kein Komma. Öffne ihn und trenne die Orte mit Enter." and keeps the entry
+- **THEN** the field shows "A place holds no comma. Open it and separate the places with Enter.", in German "Ein Ort enthält kein Komma. Öffne ihn und trenne die Orte mit Enter.", and keeps the entry
 
 ### Requirement: Joined places
 Every page and every mail that names the place of a gathering SHALL show its places joined as a list in the language of the reader: German joins the last two with " und " and the others with ", ", English joins two with " and " and three or more with ", " and ", and " before the last.
@@ -584,11 +588,11 @@ Pages and mails SHALL give the same text for the same list and language. The gat
 
 #### Scenario: Response page
 - **WHEN** a member whose language is German opens the personal link of a gathering at "Köln" and "Düsseldorf" in March 2027
-- **THEN** the italic line reads "Köln und Düsseldorf, März 2027"
+- **THEN** the italic line reads "Köln and Düsseldorf, March 2027", in German "Köln und Düsseldorf, März 2027"
 
 #### Scenario: Cancellation mail
 - **WHEN** an organizer cancels "Probenwochenende" at "Köln" and "Düsseldorf" from 12 to 14 March 2027 and a member's language is German
-- **THEN** both parts read "Probenwochenende in Köln und Düsseldorf, 12.–14. März 2027, findet nicht statt. Du musst nichts weiter tun."
+- **THEN** both parts read "Probenwochenende in Köln and Düsseldorf, March 12–14, 2027, does not take place. There is nothing more for you to do.", in German "Probenwochenende in Köln und Düsseldorf, 12.–14. März 2027, findet nicht statt. Du musst nichts weiter tun."
 
 ### Requirement: Day strip in the form
 The form of a gathering SHALL show the day strip of the chosen first and last day below the two fields. The strip SHALL follow the fields as they change. It SHALL be absent while either day is missing.
@@ -606,16 +610,19 @@ The form of a gathering SHALL show the day strip of the chosen first and last da
 - **THEN** the strip shows the first day, the number of days and the last day
 
 ### Requirement: Texts of the deadline in the form
-The deadline of the form SHALL carry the legend "Frist für Antworten", the question "Wie lange vor dem ersten Tag endet die Frist?" and below the number the hint "Leer heißt keine Frist.". While the form has a first day and a number, a sentence SHALL name the last day to answer computed from the days in the form, followed by "Danach können Mitglieder nur noch absagen.". The calendar for the last day to answer SHALL stay.
-
-#### Scenario: Sentence from the form
-- **WHEN** an organizer enters 14 March 2027 as first day and 7 days as deadline
-- **THEN** the form says "Letzter Tag für Antworten: Sa., 6. März 2027. Danach können Mitglieder nur noch absagen." and the calendar shows 6 March 2027
-
-#### Scenario: No number
-- **WHEN** the number of the deadline is empty
-- **THEN** the form shows no sentence about the last day to answer
+The deadline of the form SHALL carry the legend "Deadline for responses", in German "Frist für Antworten", the question "How long before the first day does the deadline end?", in German "Wie lange vor dem ersten Tag endet die Frist?", and below the number the hint "Leave it empty for no deadline.", in German "Leer heißt keine Frist."
 
 #### Scenario: Narrow screen
 - **WHEN** the form is 390 px wide with the text enlarged to 200 %
 - **THEN** the fields of the deadline wrap and the page does not scroll sideways
+
+### Requirement: Sentence about the last day to answer in the form
+While the form has a first day and a number, a sentence SHALL name the last day to answer computed from the days in the form, followed by "After that, members can only decline.", in German "Danach können Mitglieder nur noch absagen." The calendar for the last day to answer SHALL stay.
+
+#### Scenario: Sentence from the form
+- **WHEN** an organizer enters 14 March 2027 as first day and 7 days as deadline
+- **THEN** the form says "Last day to answer: Sat, March 6, 2027. After that, members can only decline.", in German "Letzter Tag für Antworten: Sa., 6. März 2027. Danach können Mitglieder nur noch absagen.", and the calendar shows 6 March 2027
+
+#### Scenario: No number
+- **WHEN** the number of the deadline is empty
+- **THEN** the form shows no sentence about the last day to answer
