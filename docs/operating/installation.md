@@ -224,7 +224,7 @@ The command reads the same settings as the server, so pass it the same `--config
 
 ## Updates
 
-Install the newer release the same way and restart the service. Adunata applies pending database migrations on start. It exits with status 65 against a database that a newer release has already migrated, so going back to an older release needs a database backup from before the update.
+Install the newer release the same way and restart the service. Adunata applies pending database migrations on start. It exits with status 65 against a database that a newer release has already migrated, so going back to an older release needs a database backup from before the update. A page that was open during the update keeps the old client, so a person reloads it before saving again.
 
 ## Health
 
