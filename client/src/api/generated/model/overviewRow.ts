@@ -16,6 +16,11 @@ export interface OverviewRow {
   invitationId: number;
   firstName: string;
   lastName: string;
+  /**
+     * Id of the section of the member, absent for a member without one.
+     * @nullable
+     */
+  sectionId?: number | null;
   status: InvitationStatus;
   /** @nullable */
   arrival?: string | null;

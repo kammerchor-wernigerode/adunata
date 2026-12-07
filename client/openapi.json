@@ -1745,7 +1745,8 @@
         "description": "Everything organizers plan a gathering with.",
         "required": [
           "rows",
-          "totals"
+          "totals",
+          "sections"
         ],
         "properties": {
           "rows": {
@@ -1756,6 +1757,13 @@
           },
           "totals": {
             "$ref": "#/components/schemas/Totals"
+          },
+          "sections": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/Section"
+            },
+            "description": "Every section of the ensemble in its order."
           }
         }
       },
@@ -1780,6 +1788,14 @@
           },
           "lastName": {
             "type": "string"
+          },
+          "sectionId": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "format": "int64",
+            "description": "Id of the section of the member, absent for a member without one."
           },
           "status": {
             "$ref": "#/components/schemas/InvitationStatus"

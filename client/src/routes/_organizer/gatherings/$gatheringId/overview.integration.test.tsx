@@ -81,7 +81,7 @@ function totalsOf(shown: OverviewRow[]): Totals {
 }
 
 function overviewOf(shown: OverviewRow[]): Overview {
-  return { rows: shown, totals: totalsOf(shown) }
+  return { rows: shown, totals: totalsOf(shown), sections: [] }
 }
 
 const overview = overviewOf(rows)

@@ -50,6 +50,7 @@ function invitationPage() {
     }),
     getOverviewMockHandler({
       rows: [sophie],
+      sections: [],
       totals: { accepted: 0, tentative: 0, declined: 0, pending: 1, bedsNeeded: 0, bedsOffered: 0, cars: 0, freeSeats: 0 },
     }),
   )

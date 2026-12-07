@@ -191,6 +191,7 @@ export const OverviewResponse = zod.object({
   "invitationId": zod.int(),
   "firstName": zod.string(),
   "lastName": zod.string(),
+  "sectionId": zod.int().nullish().describe('Id of the section of the member, absent for a member without one.'),
   "status": zod.enum(['pending', 'accepted', 'tentative', 'declined']).describe('Where an invitation stands. Without a response it is pending.'),
   "arrival": zod.string().nullish(),
   "departure": zod.string().nullish(),
@@ -214,7 +215,11 @@ export const OverviewResponse = zod.object({
   "bedsOffered": zod.int(),
   "cars": zod.int(),
   "freeSeats": zod.int()
-}).describe('Counts per status, the beds that attending members need and offer, and their cars with free seats.')
+}).describe('Counts per status, the beds that attending members need and offer, and their cars with free seats.'),
+  "sections": zod.array(zod.object({
+  "id": zod.int(),
+  "name": zod.string()
+}).describe('A voice or instrument group of the ensemble.')).describe('Every section of the ensemble in its order.')
 }).describe('Everything organizers plan a gathering with.')
 
 
