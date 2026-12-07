@@ -720,7 +720,7 @@ fn invitation_mail(
     let request = request(gathering, language, kind);
     let button = localizer.message(language, button_label(gathering, kind), &args);
     let personal = localizer.message(language, "invitation-mail-personal", &args);
-    let attached = localizer.message(language, "invitation-mail-calendar", &args);
+    let attached = localizer.message(language, calendar_sentence(gathering, kind), &args);
     let mut text = format!(
         "{}{greeting}\n\n{request}\n\n",
         text_head(gathering, &gathering.title, language)
@@ -789,6 +789,15 @@ fn button_label(gathering: &Gathering, kind: MailKind) -> &'static str {
         "invitation-mail-button-begun"
     } else {
         "invitation-mail-button"
+    }
+}
+
+/// The sentence about the calendar file: without the note that it does not answer once the gathering has begun, because the link then takes no response.
+fn calendar_sentence(gathering: &Gathering, kind: MailKind) -> &'static str {
+    if kind == MailKind::Invitation && gathering.begun {
+        "invitation-mail-calendar-begun"
+    } else {
+        "invitation-mail-calendar"
     }
 }
 
@@ -1028,6 +1037,41 @@ mod tests {
                 );
                 assert_eq!(mail.calendar.as_deref(), Some(CALENDAR));
             }
+        }
+    }
+
+    #[test]
+    fn short_calendar_sentence_once_the_gathering_has_begun() {
+        let (mut member, mut gathering) = sample();
+        gathering.begun = true;
+        for (language, sentence, dropped) in [
+            (
+                "de",
+                "Die angehängte Datei trägt das Treffen in deinen Kalender ein.",
+                "Damit hast du noch nicht geantwortet.",
+            ),
+            (
+                "en",
+                "The attached file adds the gathering to your calendar.",
+                "That does not answer the invitation yet.",
+            ),
+        ] {
+            member.language = language.to_owned();
+            let mail = invitation(&member, &gathering, MailKind::Invitation);
+            assert!(
+                mail.text.contains(&format!("for April.\n\n{sentence}\n")),
+                "{}",
+                mail.text
+            );
+            assert!(
+                mail.html.contains(&format!(
+                    "for April.</p><p class=\"muted\" style=\"margin: 0; color: #55646d; font-size: 14px; line-height: 20px;\">{sentence}</p>"
+                )),
+                "{}",
+                mail.html
+            );
+            assert!(!mail.text.contains(dropped), "{}", mail.text);
+            assert!(!mail.html.contains(dropped), "{}", mail.html);
         }
     }
 
