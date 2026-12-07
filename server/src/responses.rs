@@ -446,14 +446,25 @@ struct StoredResponse {
     )
 )]
 async fn overview(_: Organizer, State(state): State<AppState>, Path(id): Path<i64>) -> Response {
-    let Ok(mut connection) = state.pool.acquire().await else {
-        return StatusCode::INTERNAL_SERVER_ERROR.into_response();
-    };
-    match build_overview(&mut connection, &state, id).await {
+    match snapshot_overview(&state, id).await {
         Ok(Some(overview)) => Json(overview).into_response(),
         Ok(None) => StatusCode::NOT_FOUND.into_response(),
         Err(_) => StatusCode::INTERNAL_SERVER_ERROR.into_response(),
     }
+}
+
+/// Builds the overview from one snapshot, so that every section a row names is among the listed sections.
+async fn snapshot_overview(
+    state: &AppState,
+    gathering_id: i64,
+) -> Result<Option<Overview>, sqlx::Error> {
+    let mut transaction = state.pool.begin().await?;
+    sqlx::query("SET TRANSACTION ISOLATION LEVEL REPEATABLE READ, READ ONLY")
+        .execute(&mut *transaction)
+        .await?;
+    let overview = build_overview(&mut transaction, state, gathering_id).await?;
+    transaction.commit().await?;
+    Ok(overview)
 }
 
 async fn build_overview(
