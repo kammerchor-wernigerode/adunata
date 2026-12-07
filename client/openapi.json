@@ -1554,7 +1554,7 @@
       },
       "LegalLinks": {
         "type": "object",
-        "description": "Addresses of the privacy notice and the imprint that every page links. A missing address means the operator set none.",
+        "description": "Addresses of the privacy notice and the imprint that every page links, and the contact mail address of the instance. A missing address means the operator set none.",
         "properties": {
           "privacyUrl": {
             "type": [
@@ -1567,6 +1567,13 @@
               "string",
               "null"
             ]
+          },
+          "contactMail": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "Mail address the page of an invalid personal link names as contact."
           }
         }
       },

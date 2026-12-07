@@ -6,11 +6,16 @@
  */
 
 /**
- * Addresses of the privacy notice and the imprint that every page links. A missing address means the operator set none.
+ * Addresses of the privacy notice and the imprint that every page links, and the contact mail address of the instance. A missing address means the operator set none.
  */
 export interface LegalLinks {
   /** @nullable */
   privacyUrl?: string | null;
   /** @nullable */
   imprintUrl?: string | null;
+  /**
+     * Mail address the page of an invalid personal link names as contact.
+     * @nullable
+     */
+  contactMail?: string | null;
 }

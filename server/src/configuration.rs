@@ -32,6 +32,7 @@ pub struct Configuration {
     pub trusted_proxies: Vec<Network>,
     pub retention: Retention,
     pub legal_links: LegalLinks,
+    pub contact_mail: Option<lettre::Address>,
     pub first_organizer: Option<FirstOrganizer>,
     pub mail_confinement: MailConfinement,
 }
@@ -359,7 +360,7 @@ impl fmt::Display for Problem {
 }
 
 /// Every setting as its table and key. The name of each variable derives from them.
-const SETTINGS: [(&str, &str); 25] = [
+const SETTINGS: [(&str, &str); 26] = [
     ("http", "public-url"),
     ("http", "listen-address"),
     ("http", "trusted-proxies"),
@@ -382,6 +383,7 @@ const SETTINGS: [(&str, &str); 25] = [
     ("retention", "response-days"),
     ("legal", "privacy-url"),
     ("legal", "imprint-url"),
+    ("contact", "mail"),
     ("bootstrap", "organizer-mail"),
     ("bootstrap", "organizer-first-name"),
     ("bootstrap", "organizer-last-name"),
@@ -635,6 +637,7 @@ impl Configuration {
             privacy: optional_link(&mut problems, "ADNT_LEGAL_PRIVACY_URL", variable),
             imprint: optional_link(&mut problems, "ADNT_LEGAL_IMPRINT_URL", variable),
         };
+        let contact_mail = load_contact_mail(&mut problems, variable);
         let first_organizer = load_first_organizer(&mut problems, variable);
         let mail_confinement = load_mail_confinement(&mut problems, variable);
 
@@ -673,6 +676,7 @@ impl Configuration {
                 trusted_proxies,
                 retention,
                 legal_links,
+                contact_mail,
                 first_organizer,
                 mail_confinement,
             }),
@@ -916,6 +920,17 @@ fn optional_link(
         "an absolute HTTP or HTTPS URL such as https://example.org/privacy",
         Some(&value),
         |value| is_web_address(value).then(|| value.to_owned()),
+    )
+}
+
+fn load_contact_mail(problems: &mut Vec<Problem>, variable: Source) -> Option<lettre::Address> {
+    let value = variable("ADNT_CONTACT_MAIL")?;
+    parse(
+        problems,
+        "ADNT_CONTACT_MAIL",
+        "a mail address such as orga@example.org",
+        Some(&value),
+        |value| value.parse::<lettre::Address>().ok(),
     )
 }
 
@@ -1578,6 +1593,50 @@ mod tests {
                 "{value} must be rejected"
             );
         }
+    }
+
+    #[test]
+    fn contact_mail_set() {
+        let mut variables = required();
+        variables.insert("ADNT_CONTACT_MAIL", "orga@example.org".to_owned());
+        let configuration = load(&variables).expect("configuration must be accepted");
+        assert_eq!(
+            configuration.contact_mail.map(|mail| mail.to_string()),
+            Some("orga@example.org".to_owned())
+        );
+    }
+
+    #[test]
+    fn contact_mail_absent_or_empty_in_file() {
+        assert_eq!(load(&required()).unwrap().contact_mail, None);
+        assert_eq!(file_settings("[contact]\nmail = \"\"\n"), HashMap::new());
+    }
+
+    #[test]
+    fn contact_mail_from_file() {
+        let settings = file_settings("[contact]\nmail = \"orga@example.org\"\n");
+        let variables = required();
+        let configuration = Configuration::load(&[&|name| variables.get(name).cloned(), &|name| {
+            settings.get(name).cloned()
+        }])
+        .expect("configuration must be accepted");
+        assert_eq!(
+            configuration.contact_mail.map(|mail| mail.to_string()),
+            Some("orga@example.org".to_owned())
+        );
+    }
+
+    #[test]
+    fn malformed_contact_mail_among_other_problems() {
+        let mut variables = required();
+        variables.remove("ADNT_HTTP_PUBLIC_URL");
+        variables.insert("ADNT_CONTACT_MAIL", "not an address".to_owned());
+        let problems = problems(&variables);
+        assert!(problems.contains(&Problem::Malformed {
+            setting: "ADNT_CONTACT_MAIL",
+            expected: "a mail address such as orga@example.org"
+        }));
+        assert!(problems.len() > 1, "{problems:?}");
     }
 
     #[test]

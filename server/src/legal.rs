@@ -7,7 +7,7 @@ use utoipa_axum::routes;
 
 use crate::api::AppState;
 
-/// Addresses of the privacy notice and the imprint that every page links. A missing address means the operator set none.
+/// Addresses of the privacy notice and the imprint that every page links, and the contact mail address of the instance. A missing address means the operator set none.
 #[derive(Debug, PartialEq, Eq, Serialize, ToSchema)]
 #[serde(rename_all = "camelCase")]
 pub struct LegalLinks {
@@ -15,6 +15,9 @@ pub struct LegalLinks {
     pub privacy_url: Option<String>,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub imprint_url: Option<String>,
+    /// Mail address the page of an invalid personal link names as contact.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub contact_mail: Option<String>,
 }
 
 pub fn router() -> OpenApiRouter<AppState> {
@@ -30,6 +33,7 @@ async fn legal_links(State(state): State<AppState>) -> Json<LegalLinks> {
     Json(LegalLinks {
         privacy_url: state.legal_links.privacy.clone(),
         imprint_url: state.legal_links.imprint.clone(),
+        contact_mail: state.contact_mail.as_ref().map(ToString::to_string),
     })
 }
 
@@ -43,10 +47,11 @@ mod integration {
     use crate::api;
     use crate::configuration::LegalLinks as Configured;
 
-    async fn get(legal_links: Configured) -> Value {
+    async fn get(legal_links: Configured, contact_mail: Option<lettre::Address>) -> Value {
         let pool = sqlx::PgPool::connect_lazy("postgres://localhost").unwrap();
         let state = api::AppState {
             legal_links,
+            contact_mail,
             ..api::testing::state(pool)
         };
         let response = api::router(state)
@@ -62,10 +67,13 @@ mod integration {
 
     #[tokio::test]
     async fn both_addresses_set() {
-        let body = get(Configured {
-            privacy: Some("https://choir.example.org/privacy".to_owned()),
-            imprint: Some("https://choir.example.org/imprint".to_owned()),
-        })
+        let body = get(
+            Configured {
+                privacy: Some("https://choir.example.org/privacy".to_owned()),
+                imprint: Some("https://choir.example.org/imprint".to_owned()),
+            },
+            None,
+        )
         .await;
         assert_eq!(
             body,
@@ -78,6 +86,16 @@ mod integration {
 
     #[tokio::test]
     async fn no_address_set() {
-        assert_eq!(get(Configured::default()).await, json!({}));
+        assert_eq!(get(Configured::default(), None).await, json!({}));
+    }
+
+    #[tokio::test]
+    async fn contact_mail_set() {
+        let body = get(
+            Configured::default(),
+            Some("orga@example.org".parse().unwrap()),
+        )
+        .await;
+        assert_eq!(body, json!({ "contactMail": "orga@example.org" }));
     }
 }
