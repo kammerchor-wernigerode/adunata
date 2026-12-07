@@ -157,7 +157,64 @@ async function labelGaps(page: Page): Promise<number[]> {
 
 type Member = { id: number; firstName: string; lastName: string; mail: string; language: string; active: boolean; organizer: boolean; sectionId?: number | null }
 
-/** Adds 13 sections with long names, puts every member into one of the first four and checks the overview with 13 and then with 4 sections. */
+/** Checks the staffing block: three columns in a wide page, folded with more than 6 sections on a phone at 200 %, no name that overflows, a section of more than 25 members on one page width and the boxes in forced colours. */
+async function checkStaffing(page: Page, count: number): Promise<void> {
+  const block = page.getByRole('region', { name: /^Staffing/ })
+  await page.evaluate(() => {
+    document.documentElement.style.fontSize = ''
+  })
+  await page.setViewportSize({ width: 1280, height: 800 })
+  await expect(block).toBeVisible()
+  await expect(block.locator('summary'), `no fold control at 1280 px with ${count} sections`).toHaveCount(0)
+  const first = block.getByRole('listitem').first()
+  const [name, sentence, boxes] = await Promise.all([
+    first.getByRole('button').first().boundingBox(),
+    first.locator(':scope > span').first().boundingBox(),
+    first.locator(':scope > span[aria-hidden="true"]').boundingBox(),
+  ])
+  expect(name!.x < sentence!.x && sentence!.x < boxes!.x, `name, sentence and boxes in three columns with ${count} sections`).toBe(true)
+  const members = await first.locator('[data-slot="staffing-box"]').count()
+  expect(members, 'a section of more than 25 members').toBeGreaterThan(25)
+  expect(await first.locator(':scope > span[aria-hidden="true"] > span').count(), 'groups of five').toBe(Math.ceil(members / 5))
+
+  await page.setViewportSize({ width: 390, height: 844 })
+  await page.evaluate(() => {
+    document.documentElement.style.fontSize = '200%'
+  })
+  await page.evaluate(() => document.fonts.ready)
+  const summary = block.locator('summary')
+  if (count > 6) {
+    await expect(summary).toHaveText(`Staffing${count} sections`)
+    expect(await block.locator('details').evaluate((details: HTMLDetailsElement) => details.open), `folded with ${count} sections`).toBe(false)
+    await summary.click()
+  }
+  expect(await block.locator('details').evaluate((details: HTMLDetailsElement) => details.open), `unfolded with ${count} sections`).toBe(true)
+  for (const button of await block.getByRole('button', { name: /filter list$/ }).all()) {
+    expect(await button.evaluate((element) => element.scrollWidth <= element.clientWidth), `name without overflow with ${count} sections`).toBe(true)
+  }
+  expect(
+    await page.evaluate(() => document.documentElement.scrollWidth <= document.documentElement.clientWidth),
+    `staffing with ${count} sections at 390 px and 200 %`,
+  ).toBe(true)
+
+  await page.emulateMedia({ forcedColors: 'active' })
+  type BoxStyle = { color: string; image: string; edge: string }
+  const styles: Record<string, BoxStyle> = await block.locator('[data-slot="staffing-box"]').evaluateAll((elements) =>
+    Object.fromEntries(
+      elements.map((element) => {
+        const style = getComputedStyle(element)
+        return [element.getAttribute('data-status') ?? '', { color: style.backgroundColor, image: style.backgroundImage, edge: style.borderTopColor }]
+      }),
+    ),
+  )
+  expect(styles.accepted!.color, 'accepted box in forced colours').toBe(styles.accepted!.edge)
+  expect(styles.tentative!.image, 'tentative box keeps its hatching').toContain('repeating-linear-gradient(135deg')
+  expect(styles.declined!.image, 'declined box keeps its stripes').toContain('repeating-linear-gradient(90deg')
+  await page.emulateMedia({ forcedColors: 'none' })
+  await page.evaluate(() => localStorage.removeItem('adunata.staffing-open'))
+}
+
+/** Adds 13 sections with long names, puts every member into one of the first four, invites 26 more members of the first one and checks the overview with 13 and then with 4 sections. */
 async function showSectionsInOverview(page: Page, overview: string): Promise<void> {
   const names = Array.from({ length: 13 }, (_, index) => `Section number ${index + 1} of the ensemble`)
   const sections: { id: number; name: string }[] = []
@@ -171,6 +228,15 @@ async function showSectionsInOverview(page: Page, overview: string): Promise<voi
     const response = await page.request.put(`/api/members/${member.id}`, { data: { ...member, sectionId: sections[index % 4]!.id } })
     expect(response.ok(), `section of ${member.firstName}`).toBe(true)
   }
+  for (let number = 1; number <= 26; number++) {
+    const response = await page.request.post('/api/members', {
+      data: { firstName: 'Singer', lastName: `${number}`, mail: `singer${number}@example.org`, language: 'en', sectionId: sections[0]!.id },
+    })
+    expect(response.status(), `add singer ${number}`).toBe(201)
+  }
+  const gathering = new URL(overview).pathname.split('/').pop()
+  const invited = await page.request.post(`/api/gatherings/${gathering}/invitations`, { data: {} })
+  expect(invited.ok(), 'invite the singers').toBe(true)
   for (const count of [13, 4]) {
     if (count === 4) {
       for (const section of sections.slice(4)) await page.request.delete(`/api/sections/${section.id}`)
@@ -203,6 +269,7 @@ async function showSectionsInOverview(page: Page, overview: string): Promise<voi
         `overview with ${count} sections at ${width} px and 200 %`,
       ).toBe(true)
     }
+    await checkStaffing(page, count)
   }
 }
 
