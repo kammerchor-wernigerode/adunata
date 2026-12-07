@@ -352,7 +352,7 @@ A button that shows only an icon SHALL have an accessible name that says what it
 - **THEN** it reads what the button copies and the name of the member
 
 ### Requirement: Header
-The header SHALL stand on the page colour and show, in the serif typeface, the name of the ensemble when the operator set one and otherwise the name of the product, "Adunata". While the client does not yet know whether a name is set, the header SHALL show neither name. A long name SHALL wrap and SHALL not push the language select of a page without navigation off the row or out of the screen.
+The header SHALL stand on the page colour and show, in the serif typeface, the name of the ensemble when the operator set one and otherwise the name of the product, "Adunata". While the client does not yet know whether a name is set, the header SHALL show neither name. When the request for the name fails, the header SHALL show "Adunata" from the first failure on. A long name SHALL wrap and SHALL not push the language select of a page without navigation off the row or out of the screen.
 
 #### Scenario: Name of the ensemble set
 - **WHEN** the operator set the name `Vocal Ensemble Lindenhall` and anyone opens any page
@@ -547,7 +547,7 @@ A form SHALL lock every field and button while a save runs. After a save that ke
 - **THEN** every field and every button of the form is disabled until the server answers
 
 ### Requirement: Title of the browser tab
-Every page SHALL name the browser tab with its title, " · " and the name the header shows. While the client does not yet know whether a name of the ensemble is set, the tab SHALL show the title of the page alone.
+Every page SHALL name the browser tab with its title, " · " and the name the header shows. While the client does not yet know whether a name of the ensemble is set, the tab SHALL show the title of the page alone. When the request for the name fails, the tab SHALL name the title, " · " and "Adunata" from the first failure on.
 
 #### Scenario: Tab with the name of the ensemble
 - **WHEN** the operator set the name `Vocal Ensemble Lindenhall` and an organizer opens the list of members

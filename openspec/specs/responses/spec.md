@@ -151,7 +151,7 @@ Adunata SHALL confirm a stored response on the page right away. It SHALL send no
 
 #### Scenario: Read-only view names the ride
 - **WHEN** a member who accepted looking for a ride opens the personal link after the last day
-- **THEN** the page reads "Your response: Yes, looking for a ride", in German "Deine Antwort: Ja, sucht Mitfahrt"
+- **THEN** the page reads "Your response: Yes, looking for a ride", in German "Deine Antwort: Ja, suche Mitfahrt"
 
 ### Requirement: Attendees visible to members
 On the response page Adunata SHALL show a member the names of everyone invited to the same gathering who accepted or accepted tentatively. The page SHALL list them under the headings "Coming", in German "Dabei", and "Maybe", in German "Vielleicht", each with its count and a list of its own. It SHALL show only counts for declined and pending invitations. It SHALL never show another member's period, beds, car, free seats, search for a ride, comment or mail address.
