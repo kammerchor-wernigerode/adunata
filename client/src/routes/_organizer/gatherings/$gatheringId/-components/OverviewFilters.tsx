@@ -1,17 +1,18 @@
 import { useId, type Ref } from 'react'
-import type { OverviewRow } from '@/api/generated/model'
+import type { OverviewRow, Section } from '@/api/generated/model'
 import { RadioGroup } from '@/components/ui/radio-group'
 import { RadioGroupChip } from '@/components/ui/radio-group-chip'
 import { ToggleGroup, ToggleGroupItem } from '@/components/ui/toggle-group'
 import { useWidthInRem } from '@/hooks/useWidthInRem'
 import { useTranslate } from '@/l10n/translate'
-import { bedTests, carTests, statuses, type BedFilter, type CarFilter, type Criteria, type StatusFilter } from './rows'
+import { bedTests, carTests, inSection, statuses, type BedFilter, type CarFilter, type Criteria, type SectionFilter, type StatusFilter } from './rows'
 
-/** The width in rem from which the groups of beds and cars stand open. */
+/** The width in rem from which the groups of sections, beds and cars stand open. */
 const wide = 48
 
 type OverviewFiltersProps = {
   rows: OverviewRow[]
+  sections: Section[]
   criteria: Criteria
   onChange: (criteria: Criteria) => void
   expanded: boolean
@@ -19,16 +20,17 @@ type OverviewFiltersProps = {
   needChip: Ref<HTMLButtonElement>
 }
 
-/** The status chips as a radio group, and the chips of beds and cars that switch on and off on their own. In a narrow container the chips of beds and cars sit in a disclosure that names how many are on. */
-export function OverviewFilters({ rows, criteria, onChange, expanded, onExpandedChange, needChip }: OverviewFiltersProps) {
+/** The status chips as a radio group, and the chips of sections, beds and cars that switch on and off on their own. In a narrow container the chips of sections, beds and cars sit in a disclosure that names how many are on. */
+export function OverviewFilters({ rows, sections, criteria, onChange, expanded, onExpandedChange, needChip }: OverviewFiltersProps) {
   const translate = useTranslate()
   const id = useId()
   const [measure, width] = useWidthInRem()
   const open = width >= wide
-  const active = criteria.beds.length + criteria.cars.length
+  const active = criteria.sections.length + criteria.beds.length + criteria.cars.length
   const label = 'basis-full text-sm text-muted-foreground @[48rem]/filters:basis-18'
   const line = 'flex flex-wrap items-center gap-x-3 gap-y-1.5'
   const count = (test: (row: OverviewRow) => boolean) => rows.filter(test).length
+  const withoutSection = count((row) => inSection(row, 'none'))
 
   return (
     <div ref={measure} className="@container/filters flex flex-col gap-2">
@@ -57,6 +59,30 @@ export function OverviewFilters({ rows, criteria, onChange, expanded, onExpanded
           {active > 0 && ` ${translate('overview-filter-active', { count: active })}`}
         </summary>
         <div className="flex flex-col gap-2">
+          {sections.length > 0 && (
+            <div className={line}>
+              <span id={`${id}-sections`} className={label}>
+                {translate('overview-filter-sections')}
+              </span>
+              <ToggleGroup
+                type="multiple"
+                value={criteria.sections}
+                onValueChange={(chosen) => onChange({ ...criteria, sections: chosen as SectionFilter[] })}
+                aria-labelledby={`${id}-sections`}
+              >
+                {sections.map((section) => (
+                  <ToggleGroupItem key={section.id} value={String(section.id)}>
+                    {section.name} {count((row) => inSection(row, `${section.id}`))}
+                  </ToggleGroupItem>
+                ))}
+                {withoutSection > 0 && (
+                  <ToggleGroupItem value="none">
+                    {translate('overview-filter-no-section')} {withoutSection}
+                  </ToggleGroupItem>
+                )}
+              </ToggleGroup>
+            </div>
+          )}
           <div className={line}>
             <span id={`${id}-beds`} className={label}>
               {translate('overview-filter-beds')}

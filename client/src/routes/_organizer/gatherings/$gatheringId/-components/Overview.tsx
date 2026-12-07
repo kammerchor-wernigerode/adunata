@@ -2,7 +2,7 @@ import { useQueryClient } from '@tanstack/react-query'
 import { useId, useRef, useState } from 'react'
 import { flushSync } from 'react-dom'
 import { getListInvitationsQueryKey, getOverviewQueryKey, useOverview } from '@/api/generated/api'
-import type { Gathering } from '@/api/generated/model'
+import type { Gathering, Section } from '@/api/generated/model'
 import { SearchField } from '@/components/SearchField'
 import { Button } from '@/components/ui/button'
 import { Checkbox } from '@/components/ui/checkbox'
@@ -14,22 +14,25 @@ import { DownloadOverview } from './DownloadOverview'
 import { OverviewFilters } from './OverviewFilters'
 import { OverviewList } from './OverviewList'
 import { OverviewSummary } from './OverviewSummary'
-import { matches, sortRows, type Criteria, type Sort } from './rows'
+import { matches, sortRows, withAvailableSections, type Criteria, type SectionFilter, type Sort } from './rows'
 
-const noFilter: Criteria = { term: '', status: 'all', beds: [], cars: [] }
+const noFilter: Criteria = { term: '', status: 'all', beds: [], cars: [], sections: [] }
 
-function filterNames(translate: Translate, { term, status, beds, cars }: Criteria): string[] {
+function filterNames(translate: Translate, sections: Section[], { term, status, beds, cars, sections: chosen }: Criteria): string[] {
+  const sectionName = (filter: SectionFilter) =>
+    filter === 'none' ? translate('overview-filter-no-section') : (sections.find((section) => String(section.id) === filter)?.name ?? '')
   return [
     ...(status === 'all' ? [] : [translate(`overview-filter-${status}`)]),
+    ...chosen.map(sectionName),
     ...beds.map((bed) => translate(`overview-filter-${bed}`)),
     ...cars.map((car) => translate(`overview-filter-${car}`)),
     ...(term.trim() ? [translate('overview-count-search', { term: term.trim() })] : []),
   ]
 }
 
-function emptyMessage(translate: Translate, criteria: Criteria): string {
+function emptyMessage(translate: Translate, sections: Section[], criteria: Criteria): string {
   const term = criteria.term.trim()
-  const filtered = filterNames(translate, { ...criteria, term: '' }).length > 0
+  const filtered = filterNames(translate, sections, { ...criteria, term: '' }).length > 0
   if (term && filtered) return translate('overview-empty-both', { term })
   if (term) return translate('overview-empty-search', { term })
   return translate('overview-empty-filters')
@@ -42,7 +45,7 @@ export function Overview({ gathering }: { gathering: Gathering }) {
   const id = useId()
   const overview = useOverview(gathering.id)
   const queryClient = useQueryClient()
-  const [criteria, setCriteria] = useState<Criteria>(noFilter)
+  const [chosen, setCriteria] = useState<Criteria>(noFilter)
   const [expanded, setExpanded] = useState(false)
   const [sort, setSort] = useState<Sort>('name')
   const [grouped, setGrouped] = useState(true)
@@ -50,7 +53,8 @@ export function Overview({ gathering }: { gathering: Gathering }) {
   const needChip = useRef<HTMLButtonElement>(null)
   const data = dataOf(overview.data)
   if (!data) return null
-  const { rows } = data
+  const { rows, sections } = data
+  const criteria = withAvailableSections(chosen, rows, sections)
   if (rows.length === 0 && !gathering.cancelled && !gathering.ended) return null
   const shown = sortRows(
     rows.filter((row) => matches(row, criteria)),
@@ -58,7 +62,7 @@ export function Overview({ gathering }: { gathering: Gathering }) {
     gathering.firstDay,
     locale,
   )
-  const names = filterNames(translate, criteria)
+  const names = filterNames(translate, sections, criteria)
 
   async function reminded(message: string) {
     await queryClient.invalidateQueries({ queryKey: getOverviewQueryKey(gathering.id) })
@@ -80,6 +84,7 @@ export function Overview({ gathering }: { gathering: Gathering }) {
       <SearchField label={translate('overview-search')} value={criteria.term} onChange={(term) => setCriteria({ ...criteria, term })} />
       <OverviewFilters
         rows={rows}
+        sections={sections}
         criteria={criteria}
         onChange={setCriteria}
         expanded={expanded}
@@ -107,10 +112,10 @@ export function Overview({ gathering }: { gathering: Gathering }) {
           : translate('overview-count-filtered', { shown: shown.length, total: rows.length, filters: names.join(', ') })}
       </p>
       {shown.length > 0 ? (
-        <OverviewList gathering={gathering} rows={shown} grouped={grouped} />
+        <OverviewList gathering={gathering} rows={shown} sections={sections} grouped={grouped} />
       ) : (
         <div className="flex flex-col items-start gap-3">
-          <p>{emptyMessage(translate, criteria)}</p>
+          <p>{emptyMessage(translate, sections, criteria)}</p>
           <Button variant="outline" onClick={() => setCriteria(noFilter)}>
             {translate('overview-reset')}
           </Button>

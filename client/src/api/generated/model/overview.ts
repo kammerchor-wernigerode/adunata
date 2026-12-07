@@ -5,6 +5,7 @@
  * OpenAPI spec version: 0.0.0
  */
 import type { OverviewRow } from './overviewRow';
+import type { Section } from './section';
 import type { Totals } from './totals';
 
 /**
@@ -13,4 +14,6 @@ import type { Totals } from './totals';
 export interface Overview {
   rows: OverviewRow[];
   totals: Totals;
+  /** Every section of the ensemble in its order. */
+  sections: Section[];
 }

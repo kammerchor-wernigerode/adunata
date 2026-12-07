@@ -18,6 +18,7 @@ use crate::gatherings;
 use crate::gatherings::Gathering;
 use crate::invitations::{self, MailState, PersonalLink};
 use crate::localization;
+use crate::sections::{self, Section};
 use crate::validation::{ErrorCode, FieldError, field_error, invalid};
 
 time::serde::format_description!(iso_date, Date, "[year]-[month]-[day]");
@@ -371,6 +372,8 @@ pub struct OverviewRow {
     pub invitation_id: i64,
     pub first_name: String,
     pub last_name: String,
+    /// Id of the section of the member, absent for a member without one.
+    pub section_id: Option<i64>,
     pub status: InvitationStatus,
     #[serde(with = "wall_clock::option")]
     #[schema(value_type = Option<String>, example = "2027-03-14T18:00")]
@@ -413,6 +416,8 @@ pub struct Totals {
 pub struct Overview {
     pub rows: Vec<OverviewRow>,
     pub totals: Totals,
+    /// Every section of the ensemble in its order.
+    pub sections: Vec<Section>,
 }
 
 #[derive(sqlx::FromRow)]
@@ -441,14 +446,25 @@ struct StoredResponse {
     )
 )]
 async fn overview(_: Organizer, State(state): State<AppState>, Path(id): Path<i64>) -> Response {
-    let Ok(mut connection) = state.pool.acquire().await else {
-        return StatusCode::INTERNAL_SERVER_ERROR.into_response();
-    };
-    match build_overview(&mut connection, &state, id).await {
+    match snapshot_overview(&state, id).await {
         Ok(Some(overview)) => Json(overview).into_response(),
         Ok(None) => StatusCode::NOT_FOUND.into_response(),
         Err(_) => StatusCode::INTERNAL_SERVER_ERROR.into_response(),
     }
+}
+
+/// Builds the overview from one snapshot, so that every section a row names is among the listed sections.
+async fn snapshot_overview(
+    state: &AppState,
+    gathering_id: i64,
+) -> Result<Option<Overview>, sqlx::Error> {
+    let mut transaction = state.pool.begin().await?;
+    sqlx::query("SET TRANSACTION ISOLATION LEVEL REPEATABLE READ, READ ONLY")
+        .execute(&mut *transaction)
+        .await?;
+    let overview = build_overview(&mut transaction, state, gathering_id).await?;
+    transaction.commit().await?;
+    Ok(overview)
 }
 
 async fn build_overview(
@@ -466,11 +482,20 @@ async fn build_overview(
         "SELECT responses.invitation_id, status, arrival, departure, beds, bed_count, car, free_seats, comment, changed_by, changed_at FROM responses JOIN invitations ON invitations.id = responses.invitation_id WHERE invitations.gathering_id = $1",
     )
     .bind(gathering_id)
-    .fetch_all(connection)
+    .fetch_all(&mut *connection)
     .await?
     .into_iter()
     .map(|response| (response.invitation_id, response))
     .collect();
+    let section_ids: std::collections::HashMap<i64, Option<i64>> = sqlx::query_as(
+        "SELECT invitations.id, members.section_id FROM invitations JOIN members ON members.id = invitations.member_id WHERE invitations.gathering_id = $1",
+    )
+    .bind(gathering_id)
+    .fetch_all(&mut *connection)
+    .await?
+    .into_iter()
+    .collect();
+    let sections = sections::ordered(connection).await?;
     let mut totals = Totals::default();
     let rows = invitations
         .into_iter()
@@ -480,6 +505,7 @@ async fn build_overview(
                 invitation_id: invitation.id,
                 first_name: invitation.first_name,
                 last_name: invitation.last_name,
+                section_id: section_ids.get(&invitation.id).copied().flatten(),
                 status: response.map_or(InvitationStatus::Pending, |response| {
                     match response.status {
                         ResponseStatus::Accepted => InvitationStatus::Accepted,
@@ -510,7 +536,11 @@ async fn build_overview(
             row
         })
         .collect();
-    Ok(Some(Overview { rows, totals }))
+    Ok(Some(Overview {
+        rows,
+        totals,
+        sections,
+    }))
 }
 
 /// The language of a downloaded file.
@@ -906,6 +936,7 @@ mod tests {
             invitation_id: 1,
             first_name: first_name.to_owned(),
             last_name: last_name.to_owned(),
+            section_id: None,
             status: InvitationStatus::Pending,
             arrival: None,
             departure: None,
@@ -1194,6 +1225,22 @@ mod integration {
         assert_eq!(status, StatusCode::OK);
         let text = page.to_string();
         assert!(!text.contains("sectionId"), "{text}");
+        assert!(!text.contains("Alto"), "{text}");
+    }
+
+    #[tokio::test]
+    async fn attendees_hold_no_section() {
+        let database = fresh_database().await;
+        let pool = database.pool();
+        let secret = gathering_with(&pool, &[("Anna", Some("accepted"), None)]).await;
+        sqlx::query("WITH alto AS (INSERT INTO sections (name, position) VALUES ('Alto', 1) RETURNING id) UPDATE members SET section_id = (SELECT id FROM alto)")
+            .execute(&pool)
+            .await
+            .unwrap();
+        let (_, page) = open(&pool, Some(&secret)).await;
+        let text = page["attendees"].to_string();
+        assert!(text.contains("Anna"), "{text}");
+        assert!(!text.contains("section"), "{text}");
         assert!(!text.contains("Alto"), "{text}");
     }
 
@@ -1638,6 +1685,44 @@ mod integration {
             disposition,
             String::from_utf8(bytes.to_vec()).unwrap(),
         )
+    }
+
+    #[tokio::test]
+    async fn overview_names_sections() {
+        let database = fresh_database().await;
+        let pool = database.pool();
+        gathering_with(&pool, &[("Ben", None, None)]).await;
+        sqlx::query("INSERT INTO sections (name, position) VALUES ('Tenor', 0), ('Alto', 1)")
+            .execute(&pool)
+            .await
+            .unwrap();
+        sqlx::query("UPDATE members SET section_id = (SELECT id FROM sections WHERE name = 'Alto') WHERE first_name = 'Clara'")
+            .execute(&pool)
+            .await
+            .unwrap();
+        let alto: i64 = sqlx::query_scalar("SELECT id FROM sections WHERE name = 'Alto'")
+            .fetch_one(&pool)
+            .await
+            .unwrap();
+        let overview = overview_of(&pool).await;
+        let names: Vec<&Value> = overview["sections"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .map(|section| &section["name"])
+            .collect();
+        assert_eq!(names, [&json!("Tenor"), &json!("Alto")]);
+        let section_of = |first_name: &str| {
+            overview["rows"]
+                .as_array()
+                .unwrap()
+                .iter()
+                .find(|row| row["firstName"] == first_name)
+                .unwrap()["sectionId"]
+                .clone()
+        };
+        assert_eq!(section_of("Clara"), json!(alto));
+        assert_eq!(section_of("Ben"), Value::Null);
     }
 
     #[tokio::test]

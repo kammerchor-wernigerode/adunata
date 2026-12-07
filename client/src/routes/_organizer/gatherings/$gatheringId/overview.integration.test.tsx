@@ -81,7 +81,7 @@ function totalsOf(shown: OverviewRow[]): Totals {
 }
 
 function overviewOf(shown: OverviewRow[]): Overview {
-  return { rows: shown, totals: totalsOf(shown) }
+  return { rows: shown, totals: totalsOf(shown), sections: [] }
 }
 
 const overview = overviewOf(rows)
@@ -450,6 +450,91 @@ describe('rows of the overview', () => {
     organizerPage()
     const anna = await rowOf('Anna Becker')
     expect(within(anna).queryByText('AB')).toBeNull()
+  })
+})
+
+/** The labels of the section chips, in their order. */
+function chips(): string[] {
+  const group = screen.getByRole('toolbar', { name: 'Sections', hidden: true })
+  return within(group)
+    .getAllByRole('button')
+    .map((chip) => chip.textContent)
+}
+
+describe('sections of the overview', () => {
+  const sections = [
+    { id: 1, name: 'Alto' },
+    { id: 2, name: 'Bass' },
+    { id: 3, name: 'Tenor' },
+  ]
+  const sectioned: OverviewRow[] = [
+    { ...rows[0]!, sectionId: 1 },
+    { ...rows[1]!, sectionId: 2 },
+    { ...rows[2]!, sectionId: 1 },
+    { ...rows[3]!, sectionId: 2 },
+    { ...rows[4]!, sectionId: 1 },
+    { ...base, ...silent, invitationId: 6, firstName: 'Paul', lastName: 'Ernst', status: 'pending', changedBy: null, changedAt: null, sectionId: null },
+  ]
+  const sectionedOverview = { ...overviewOf(sectioned), sections }
+
+  it('offers a counted chip per section in their order and the chip without a section last', async () => {
+    const { container } = organizerPage(weekend, sectionedOverview)
+    await rowOf('Anna Becker')
+    expect(chips()).toEqual(['Alto 3', 'Bass 2', 'Tenor 0', 'No section 1'])
+    expect(deutsch('overview-filter-sections')).toBe('Register')
+    expect(deutsch('overview-filter-no-section')).toBe('Ohne Register')
+    expect(await violations(container)).toEqual([])
+  })
+
+  it('shows no chip without a section while every invited member has one', async () => {
+    organizerPage(weekend, { ...overviewOf(sectioned.slice(0, 5)), sections })
+    await rowOf('Anna Becker')
+    expect(chips()).toEqual(['Alto 3', 'Bass 2', 'Tenor 0'])
+  })
+
+  it('narrows a section by status and adds a second section', async () => {
+    organizerPage(weekend, sectionedOverview)
+    await rowOf('Anna Becker')
+    await userEvent.click(screen.getByRole('button', { name: 'Alto 3' }))
+    await userEvent.click(screen.getByRole('radio', { name: 'Pending 2' }))
+    expect(names()).toEqual(['Sophie Graf'])
+    await userEvent.click(screen.getByRole('radio', { name: 'All 6' }))
+    await userEvent.click(screen.getByRole('button', { name: 'Bass 2' }))
+    expect(names()).toHaveLength(5)
+    expect(names()).not.toContain('Paul Ernst')
+  })
+
+  it('names the chosen sections in the count and on the disclosure, and clears them on reset', async () => {
+    organizerPage(weekend, sectionedOverview)
+    await rowOf('Anna Becker')
+    await userEvent.click(screen.getByRole('button', { name: 'Alto 3' }))
+    expect(count()).toBe('3 of 6 invitations: Alto')
+    await userEvent.click(screen.getByRole('button', { name: 'Needs beds 2' }))
+    const disclosure = screen.getByText(/^More filters/).closest('details')!
+    expect(disclosure.querySelector('summary')!.textContent).toBe('More filters (2 active)')
+    await userEvent.type(screen.getByRole('searchbox'), 'xyz')
+    await userEvent.click(screen.getByRole('button', { name: 'Reset search and filters' }))
+    expect(screen.getByRole('button', { name: 'Alto 3' }).getAttribute('aria-pressed')).toBe('false')
+    expect(count()).toBe('6 invitations')
+    expect(deutsch('overview-count-filtered', { shown: 3, total: 14, filters: 'Alto' })).toBe('3 von 14 Einladungen: Alto')
+    expect(deutsch('overview-filter-active', { count: 2 })).toBe('(2 aktiv)')
+  })
+
+  it('shows the section between name and status, and nothing for a member without one', async () => {
+    organizerPage(weekend, sectionedOverview)
+    const anna = await rowOf('Anna Becker')
+    expect([...anna.children].map((child) => child.textContent)).toContain('Alto')
+    const alto = [...anna.children].find((child) => child.textContent === 'Alto')!
+    expect(alto.className).toContain('@columns/list:-order-1')
+    const paul = await rowOf('Paul Ernst')
+    expect(within(paul).queryByText(/Alto|Bass|Tenor/)).toBeNull()
+  })
+
+  it('shows no group and no section in rows while no section exists', async () => {
+    const { container } = organizerPage()
+    await rowOf('Anna Becker')
+    expect(screen.queryByText('Sections')).toBeNull()
+    expect(container.querySelector('[class*="-order-1"]')).toBeNull()
   })
 })
 
