@@ -1,7 +1,7 @@
 import { createFileRoute, Link, useRouterState } from '@tanstack/react-router'
 import { Check, Copy } from 'lucide-react'
 import { useEffect, useRef, useState } from 'react'
-import { getListMembersQueryOptions, useListMembers } from '@/api/generated/api'
+import { getListMembersQueryOptions, getListSectionsQueryOptions, useListMembers, useListSections } from '@/api/generated/api'
 import type { Member } from '@/api/generated/model'
 import { LoadFailed } from '@/components/LoadFailed'
 import { PageTitle } from '@/components/PageTitle'
@@ -18,7 +18,8 @@ import { useTranslate, type Translate } from '@/l10n/translate'
 import { dataOf, failedToLoad } from '@/lib/dataOf'
 
 export const Route = createFileRoute('/_organizer/members/')({
-  loader: ({ context: { queryClient } }) => queryClient.prefetchQuery(getListMembersQueryOptions()),
+  loader: ({ context: { queryClient } }) =>
+    Promise.all([queryClient.prefetchQuery(getListMembersQueryOptions()), queryClient.prefetchQuery(getListSectionsQueryOptions())]),
   component: MemberListPage,
 })
 
@@ -50,6 +51,7 @@ function MemberListPage() {
   const count = useRef<HTMLParagraphElement>(null)
   const deleted = useRouterState({ select: (state) => state.location.state.deleted })
   const members = useListMembers()
+  const sectionNames = new Map(dataOf(useListSections().data)?.map((section) => [section.id, section.name]))
   const { copiedKey, failed: copyFailed, copy } = useCopyToClipboard()
 
   const failed = failedToLoad(members)
@@ -179,7 +181,10 @@ function MemberListPage() {
                 >
                   {copiedKey === member.id ? <Check aria-hidden="true" /> : <Copy aria-hidden="true" />}
                 </Button>
-                <span className="min-w-0 text-sm break-words text-muted-foreground">{member.mail}</span>
+                <span className="flex min-w-0 flex-wrap gap-x-3 text-sm text-muted-foreground">
+                  {sectionNames.has(member.sectionId ?? 0) && <span>{sectionNames.get(member.sectionId ?? 0)}</span>}
+                  <span className="min-w-0 break-words">{member.mail}</span>
+                </span>
               </li>
             ))}
           </ul>
