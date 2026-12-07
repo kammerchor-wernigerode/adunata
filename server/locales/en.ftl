@@ -50,7 +50,9 @@ invitation-mail-greeting = Hello { $firstName },
 invitation-mail-ask = tell us whether and when you come.
 invitation-mail-deadline = Please answer by the end of { $day }.
 invitation-mail-deadline-passed = the deadline for responses passed on { $day }. You can still decline through your personal link.
+invitation-mail-begun = the gathering has begun, so you can no longer respond through your personal link. Speak with the people who plan the gathering.
 invitation-mail-button = Answer now
+invitation-mail-button-begun = View gathering
 invitation-mail-personal = This link is personal. Please do not forward this mail, because it works without a password.
 invitation-mail-calendar = The attached file adds the gathering to your calendar. That does not answer the invitation yet.
 

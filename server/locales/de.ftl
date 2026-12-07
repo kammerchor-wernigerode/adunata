@@ -50,7 +50,9 @@ invitation-mail-greeting = Hallo { $firstName },
 invitation-mail-ask = sag uns, ob und wann du kommst.
 invitation-mail-deadline = Bitte antworte bis einschließlich { $day }.
 invitation-mail-deadline-passed = die Frist für Antworten ist am { $day } abgelaufen. Absagen kannst du über deinen persönlichen Link weiterhin.
+invitation-mail-begun = das Treffen hat begonnen. Über deinen persönlichen Link kannst du deshalb nicht mehr antworten. Sprich mit den Leuten, die das Treffen planen.
 invitation-mail-button = Jetzt antworten
+invitation-mail-button-begun = Treffen ansehen
 invitation-mail-personal = Dieser Link ist persönlich. Bitte leite diese Mail nicht weiter, denn er funktioniert ohne Passwort.
 invitation-mail-calendar = Die angehängte Datei trägt das Treffen in deinen Kalender ein. Damit hast du noch nicht geantwortet.
 

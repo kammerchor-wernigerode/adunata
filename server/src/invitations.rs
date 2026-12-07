@@ -710,7 +710,7 @@ fn invitation_mail(
     let subject = localizer.message(language, subject_id, &args);
     let greeting = localizer.message(language, "invitation-mail-greeting", &args);
     let request = request(gathering, language, kind);
-    let button = localizer.message(language, "invitation-mail-button", &args);
+    let button = localizer.message(language, button_label(gathering, kind), &args);
     let personal = localizer.message(language, "invitation-mail-personal", &args);
     let attached = localizer.message(language, "invitation-mail-calendar", &args);
     let mut text = format!(
@@ -796,7 +796,16 @@ fn invitation_mail(
     }
 }
 
-/// The sentence after the greeting: the request to answer with the last day to answer, the note that the deadline passed, or in a reminder that no answer has arrived yet.
+/// The label of the button: neutral once the gathering has begun, because the link then takes no response.
+fn button_label(gathering: &Gathering, kind: MailKind) -> &'static str {
+    if kind == MailKind::Invitation && gathering.begun {
+        "invitation-mail-button-begun"
+    } else {
+        "invitation-mail-button"
+    }
+}
+
+/// The sentence after the greeting: the request to answer with the last day to answer, the note that the gathering has begun or that the deadline passed, or in a reminder that no answer has arrived yet.
 fn request(gathering: &Gathering, language: &str, kind: MailKind) -> String {
     let localizer = localization::localizer();
     let mut args = FluentArgs::new();
@@ -807,6 +816,7 @@ fn request(gathering: &Gathering, language: &str, kind: MailKind) -> String {
     match (kind, gathering.last_day_to_answer) {
         (MailKind::Reminder, Some(_)) => ask("reminder-mail-pending-deadline"),
         (MailKind::Reminder, None) => ask("reminder-mail-pending"),
+        (MailKind::Invitation, _) if gathering.begun => ask("invitation-mail-begun"),
         (MailKind::Invitation, Some(_)) if gathering.deadline_passed => {
             ask("invitation-mail-deadline-passed")
         }
@@ -1512,6 +1522,55 @@ mod tests {
         assert!(!mail.text.contains("March 6"), "{}", mail.text);
         assert!(!mail.text.contains("deadline"), "{}", mail.text);
         assert!(!mail.text.contains("by the end of"), "{}", mail.text);
+    }
+
+    #[test]
+    fn button_once_the_gathering_has_begun() {
+        let (mut member, mut gathering) = sample();
+        gathering.begun = true;
+        let mail = invitation(&member, &gathering, MailKind::Invitation);
+        assert!(
+            mail.html.contains(&mail::button(LINK, "Treffen ansehen")),
+            "{}",
+            mail.html
+        );
+        assert!(!mail.html.contains("Jetzt antworten"), "{}", mail.html);
+        member.language = "en".to_owned();
+        let mail = invitation(&member, &gathering, MailKind::Invitation);
+        assert!(
+            mail.html.contains(&mail::button(LINK, "View gathering")),
+            "{}",
+            mail.html
+        );
+        assert!(!mail.html.contains("Answer now"), "{}", mail.html);
+    }
+
+    #[test]
+    fn begun_gathering_without_a_deadline() {
+        let (member, mut gathering) = sample();
+        gathering.begun = true;
+        let mail = invitation(&member, &gathering, MailKind::Invitation);
+        let sentence = "das Treffen hat begonnen. Über deinen persönlichen Link kannst du deshalb nicht mehr antworten. Sprich mit den Leuten, die das Treffen planen.";
+        for part in [&mail.text, &mail.html] {
+            assert!(part.contains(sentence), "{part}");
+            assert!(!part.contains("ob und wann du kommst"), "{part}");
+        }
+    }
+
+    #[test]
+    fn begun_gathering_with_a_passed_deadline() {
+        let (mut member, gathering) = sample();
+        member.language = "en".to_owned();
+        let mut gathering = with_deadline(gathering, true);
+        gathering.begun = true;
+        let mail = invitation(&member, &gathering, MailKind::Invitation);
+        let sentence = "the gathering has begun, so you can no longer respond through your personal link. Speak with the people who plan the gathering.";
+        for part in [&mail.text, &mail.html] {
+            assert!(part.contains(sentence), "{part}");
+            assert!(!part.contains("March 6"), "{part}");
+            assert!(!part.contains("deadline"), "{part}");
+            assert!(!part.contains("decline"), "{part}");
+        }
     }
 
     #[test]
