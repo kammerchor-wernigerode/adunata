@@ -149,6 +149,7 @@ gathering-save-next = Speichern & Weiter
 gathering-saved = { $title }, { $span } gespeichert.
 gathering-cancelled = Abgesagt
 error-last-day-before-first-day = Der letzte Tag kann nicht vor dem ersten liegen.
+error-last-day-invalid = Der letzte Tag kann nicht so weit in der Zukunft liegen.
 error-first-day-in-past = Der erste Tag kann nicht in der Vergangenheit liegen.
 error-gathering-ended = Dieses Treffen ist vorbei und lässt sich nicht mehr ändern.
 error-deadline-invalid = Gib eine ganze Zahl ab 1 ein.
