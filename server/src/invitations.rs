@@ -191,7 +191,13 @@ async fn cancel_gathering(state: &AppState, id: i64) -> Result<Outcome<()>, sqlx
         if let Some(member) = members::find(&mut transaction, member_id).await? {
             mail::enqueue(
                 &mut transaction,
-                &cancellation_mail(&member, &gathering, invitation_id, &calendar),
+                &cancellation_mail(
+                    &member,
+                    &gathering,
+                    invitation_id,
+                    &calendar,
+                    &state.legal_links,
+                ),
             )
             .await?;
         }
@@ -217,6 +223,7 @@ fn cancellation_mail(
     gathering: &Gathering,
     invitation_id: i64,
     calendar: &str,
+    legal_links: &LegalLinks,
 ) -> Mail {
     let localizer = localization::localizer();
     let language = member.language.as_str();
@@ -235,17 +242,18 @@ fn cancellation_mail(
     let greeting = localizer.message(language, "invitation-mail-greeting", &args);
     let body = localizer.message(language, "cancellation-mail-body", &args);
     let attached = localizer.message(language, "cancellation-mail-calendar", &args);
+    let (footer_text, footer_html) = mail::legal_footer(legal_links, language);
     Mail {
         recipient: member.mail.clone(),
         member_id: Some(member.id),
         invitation_id: Some(invitation_id),
         subject: localizer.message(language, "cancellation-mail-subject", &args),
         text: format!(
-            "{}{greeting}\n\n{body}\n\n{attached}\n",
+            "{}{greeting}\n\n{body}\n\n{attached}\n{footer_text}",
             text_head(gathering, &heading, language)
         ),
         html: format!(
-            "{}<p style=\"margin: 20px 0 12px;\">{}</p><p style=\"margin: 0 0 12px;\">{}</p>{}",
+            "{}<p style=\"margin: 20px 0 12px;\">{}</p><p style=\"margin: 0 0 12px;\">{}</p>{}{footer_html}",
             html_head(gathering, &heading, language, Strip::Cancelled),
             mail::escape_html(&greeting),
             mail::escape_html(&body),
@@ -760,30 +768,9 @@ fn invitation_mail(
     }
     writeln!(text, "{attached}").expect("writing to a string cannot fail");
     html.push_str(&mail::muted(&attached, "0"));
-    let footer: Vec<(String, &String)> = [
-        ("privacy-notice", &legal_links.privacy),
-        ("imprint", &legal_links.imprint),
-    ]
-    .into_iter()
-    .filter_map(|(id, url)| {
-        url.as_ref()
-            .map(|url| (localizer.message(language, id, &FluentArgs::new()), url))
-    })
-    .collect();
-    if !footer.is_empty() {
-        text.push_str("\n--\n");
-        html.push_str("<hr>");
-        for (label, url) in footer {
-            writeln!(text, "{label}: {url}").expect("writing to a string cannot fail");
-            write!(
-                html,
-                "<p><a href=\"{}\">{}</a></p>",
-                mail::escape_html(url),
-                mail::escape_html(&label)
-            )
-            .expect("writing to a string cannot fail");
-        }
-    }
+    let (footer_text, footer_html) = mail::legal_footer(legal_links, language);
+    text.push_str(&footer_text);
+    html.push_str(&footer_html);
     Mail {
         recipient: member.mail.clone(),
         member_id: Some(member.id),
@@ -924,7 +911,7 @@ mod tests {
     #[test]
     fn cancellation_mail_in_german() {
         let (member, gathering) = sample();
-        let mail = cancellation_mail(&member, &gathering, 11, CALENDAR);
+        let mail = cancellation_mail(&member, &gathering, 11, CALENDAR, &LegalLinks::default());
         assert_eq!(
             mail.subject,
             "Abgesagt: Rehearsal weekend, 12.–14. März 2027"
@@ -936,9 +923,41 @@ mod tests {
     }
 
     #[test]
+    fn cancellation_mail_ends_with_the_legal_links() {
+        let (member, gathering) = sample();
+        let legal = LegalLinks {
+            privacy: Some("https://ensemble.example.org/privacy".to_owned()),
+            imprint: Some("https://ensemble.example.org/imprint".to_owned()),
+        };
+        let mail = cancellation_mail(&member, &gathering, 11, CALENDAR, &legal);
+        let (footer_text, footer_html) = mail::legal_footer(&legal, &member.language);
+        assert!(footer_text.contains("Datenschutzerklärung: https://ensemble.example.org/privacy"));
+        assert!(
+            mail.text
+                .ends_with(&format!("als abgesagt.\n{footer_text}")),
+            "{}",
+            mail.text
+        );
+        assert!(
+            mail.html
+                .ends_with(&format!("als abgesagt.</p>{footer_html}")),
+            "{}",
+            mail.html
+        );
+    }
+
+    #[test]
+    fn cancellation_mail_has_no_footer_without_legal_links() {
+        let (member, gathering) = sample();
+        let mail = cancellation_mail(&member, &gathering, 11, CALENDAR, &LegalLinks::default());
+        assert!(!mail.text.contains("\n--\n"), "{}", mail.text);
+        assert!(!mail.html.contains("<hr>"), "{}", mail.html);
+    }
+
+    #[test]
     fn content_of_the_cancellation_mail() {
         let (member, gathering) = sample();
-        let mail = cancellation_mail(&member, &gathering, 11, CALENDAR);
+        let mail = cancellation_mail(&member, &gathering, 11, CALENDAR, &LegalLinks::default());
         assert!(
             mail.html
                 .contains("font-style: italic;\">Drübeck Abbey, März 2027</p>"),
@@ -974,7 +993,7 @@ mod tests {
     #[test]
     fn no_button_in_the_cancellation() {
         let (member, gathering) = sample();
-        let mail = cancellation_mail(&member, &gathering, 11, CALENDAR);
+        let mail = cancellation_mail(&member, &gathering, 11, CALENDAR, &LegalLinks::default());
         assert!(!mail.html.contains("<a "), "{}", mail.html);
         assert!(!mail.html.contains("button"), "{}", mail.html);
     }
@@ -1026,7 +1045,7 @@ mod tests {
             ),
         ] {
             member.language = language.to_owned();
-            let mail = cancellation_mail(&member, &gathering, 11, CALENDAR);
+            let mail = cancellation_mail(&member, &gathering, 11, CALENDAR, &LegalLinks::default());
             assert!(
                 mail.text.ends_with(&format!("\n\n{sentence}\n")),
                 "{}",
@@ -1202,7 +1221,8 @@ mod tests {
             "{}",
             mail.html
         );
-        let cancellation = cancellation_mail(&member, &gathering, 11, CALENDAR);
+        let cancellation =
+            cancellation_mail(&member, &gathering, 11, CALENDAR, &LegalLinks::default());
         let sentence = "Rehearsal weekend in Köln und Düsseldorf, 12.–14. März 2027, findet nicht statt. Du musst nichts weiter tun.";
         assert!(
             cancellation.text.contains(sentence),
@@ -1235,7 +1255,7 @@ mod tests {
         for mail in [
             invitation(&member, &gathering, MailKind::Invitation),
             invitation(&member, &gathering, MailKind::Reminder),
-            cancellation_mail(&member, &gathering, 11, CALENDAR),
+            cancellation_mail(&member, &gathering, 11, CALENDAR, &LegalLinks::default()),
         ] {
             assert!(
                 mail.html.contains("&lt;b&gt;Rehearsal&lt;/b&gt;</h1>"),
