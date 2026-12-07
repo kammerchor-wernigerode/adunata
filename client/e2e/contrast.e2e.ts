@@ -86,4 +86,30 @@ for (const colorScheme of ['light', 'dark'] as const) {
       expect(ratio, `${foreground} on ${background}`).toBeGreaterThanOrEqual(minimum)
     }
   })
+
+  test(`staffing boxes stand out from the card in ${colorScheme} mode`, async ({ page }) => {
+    await page.emulateMedia({ colorScheme })
+    await page.goto('/')
+    await expect(page.locator('main input').first()).toBeVisible()
+    const edges = await page.evaluate(() => {
+      const card = document.createElement('div')
+      card.className = 'bg-card'
+      document.body.append(card)
+      const result = Object.fromEntries(
+        ['accepted', 'tentative', 'declined', 'pending'].map((status) => {
+          const box = document.createElement('span')
+          box.dataset.slot = 'staffing-box'
+          box.dataset.status = status
+          card.append(box)
+          return [status, getComputedStyle(box).borderTopColor]
+        }),
+      )
+      const surface = getComputedStyle(card).backgroundColor
+      card.remove()
+      return { result, surface }
+    })
+    for (const [status, edge] of Object.entries(edges.result)) {
+      expect(await contrast(page, edge, edges.surface), `${status} box`).toBeGreaterThanOrEqual(3)
+    }
+  })
 }
