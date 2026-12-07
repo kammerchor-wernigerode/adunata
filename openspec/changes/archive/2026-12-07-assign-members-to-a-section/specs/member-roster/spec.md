@@ -30,7 +30,12 @@ A member SHALL have a first name, a last name, a mail address, a language, an ac
 ## ADDED Requirements
 
 ### Requirement: Section in the form of a member
-The form of a new and of an existing member SHALL offer the select "Section" after the language. Its first option SHALL be "No section" and the sections SHALL follow in their order. The hint "Only organizers see the section." SHALL describe the select. While no section exists, the form SHALL hide the field and save the member without a section. When the server refuses the section with the code `invalid`, the field SHALL say "This section no longer exists. Choose another one." The German texts SHALL be "Register", "Kein Register", "Nur Organisatoren sehen das Register." and "Dieses Register gibt es nicht mehr. Wähle ein anderes."
+The form of a new and of an existing member SHALL offer the select "Section" after the language. Its first option SHALL be "No section" and the sections SHALL follow in their order. The hint "Only organizers see the section." SHALL describe the select. While no section exists, the form SHALL hide the field and save the member without a section. When the server refuses the section with the code `invalid`, the field SHALL say "This section no longer exists. Choose another one."
+
+#### Scenario: German texts
+- **WHEN** the language of the organizer is German and the form of a member is open
+- **THEN** the select reads "Register", its first option "Kein Register" and its hint "Nur Organisatoren sehen das Register."
+- **AND** a refused section reads "Dieses Register gibt es nicht mehr. Wähle ein anderes."
 
 #### Scenario: Choose a section
 - **WHEN** the sections are Soprano, Alto, Tenor and Bass and an organizer opens the form of a member

@@ -136,3 +136,10 @@ The English interface SHALL say "Settings" for the header entry, "Sections" for 
 #### Scenario: English list
 - **WHEN** an organizer with English as the language of the interface opens the list of sections while at least one section exists
 - **THEN** the header shows "Settings" and the page shows the heading "Sections" and the page action "Add section"
+
+### Requirement: Members of a deleted section
+Deleting a section SHALL leave its members without a section. Their invitations, responses and every other field SHALL stay. The texts of the deletion SHALL stay as "Delete a section" describes.
+
+#### Scenario: Delete a section with members
+- **WHEN** an organizer deletes the section Alto while Anna Bergmann belongs to it
+- **THEN** Anna Bergmann is still a member, `GET /api/members` returns `"sectionId": null` for her and her invitations and responses are unchanged
