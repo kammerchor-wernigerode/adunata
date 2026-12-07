@@ -1,3 +1,4 @@
+use std::fmt::Write;
 use std::time::Duration;
 
 use lettre::message::header::ContentType;
@@ -7,7 +8,10 @@ use lettre::transport::smtp::authentication::Credentials;
 use lettre::{AsyncSmtpTransport, AsyncTransport, Message, Tokio1Executor};
 use sqlx::{PgConnection, PgPool};
 
-use crate::configuration::{Encryption, Smtp};
+use fluent_bundle::FluentArgs;
+
+use crate::configuration::{Encryption, LegalLinks, Smtp};
+use crate::localization;
 
 const BATCH_SIZE: usize = 10;
 
@@ -114,6 +118,37 @@ pub fn muted(text: &str, margin: &str) -> String {
         "<p class=\"muted\" style=\"margin: {margin}; color: {color}; font-size: 14px; line-height: 20px;\">{}</p>",
         escape_html(text)
     )
+}
+
+/// The footer that links the privacy notice and the imprint, labelled in the given language, as plain text and as HTML. Both are empty when neither address is set.
+pub fn legal_footer(legal_links: &LegalLinks, language: &str) -> (String, String) {
+    let localizer = localization::localizer();
+    let links: Vec<(String, &String)> = [
+        ("privacy-notice", &legal_links.privacy),
+        ("imprint", &legal_links.imprint),
+    ]
+    .into_iter()
+    .filter_map(|(id, url)| {
+        url.as_ref()
+            .map(|url| (localizer.message(language, id, &FluentArgs::new()), url))
+    })
+    .collect();
+    if links.is_empty() {
+        return (String::new(), String::new());
+    }
+    let mut text = String::from("\n--\n");
+    let mut html = String::from("<hr>");
+    for (label, url) in links {
+        writeln!(text, "{label}: {url}").expect("writing to a string cannot fail");
+        write!(
+            html,
+            "<p><a href=\"{}\">{}</a></p>",
+            escape_html(url),
+            escape_html(&label)
+        )
+        .expect("writing to a string cannot fail");
+    }
+    (text, html)
 }
 
 /// Puts the HTML part of a mail into a complete document with the language of the recipient and the escaped subject as its title. Inline styles carry the light scheme, so a mail client that drops the style element still shows the surface as a card. The surface is at most 560 px wide, and the tables of the frame are marked as presentation.
@@ -291,6 +326,69 @@ async fn schedule_retry(
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    fn legal_links(privacy: Option<&str>, imprint: Option<&str>) -> LegalLinks {
+        LegalLinks {
+            privacy: privacy.map(str::to_owned),
+            imprint: imprint.map(str::to_owned),
+        }
+    }
+
+    #[test]
+    fn legal_footer_with_both_addresses_in_english() {
+        let (text, html) = legal_footer(
+            &legal_links(
+                Some("https://a.example/privacy"),
+                Some("https://a.example/imprint"),
+            ),
+            "en",
+        );
+        assert_eq!(
+            text,
+            "\n--\nPrivacy notice: https://a.example/privacy\nImprint: https://a.example/imprint\n"
+        );
+        assert_eq!(
+            html,
+            "<hr><p><a href=\"https://a.example/privacy\">Privacy notice</a></p><p><a href=\"https://a.example/imprint\">Imprint</a></p>"
+        );
+    }
+
+    #[test]
+    fn legal_footer_with_only_the_imprint_in_german() {
+        let (text, html) =
+            legal_footer(&legal_links(None, Some("https://a.example/imprint")), "de");
+        assert_eq!(text, "\n--\nImpressum: https://a.example/imprint\n");
+        assert_eq!(
+            html,
+            "<hr><p><a href=\"https://a.example/imprint\">Impressum</a></p>"
+        );
+    }
+
+    #[test]
+    fn legal_footer_labels_the_privacy_notice_in_german() {
+        let (text, _) = legal_footer(&legal_links(Some("https://a.example/privacy"), None), "de");
+        assert_eq!(
+            text,
+            "\n--\nDatenschutzerklärung: https://a.example/privacy\n"
+        );
+    }
+
+    #[test]
+    fn legal_footer_is_empty_without_addresses() {
+        assert_eq!(
+            legal_footer(&LegalLinks::default(), "en"),
+            (String::new(), String::new())
+        );
+    }
+
+    #[test]
+    fn legal_footer_escapes_the_address() {
+        let (_, html) = legal_footer(
+            &legal_links(None, Some("https://a.example/?a=1&b=\"2\"")),
+            "en",
+        );
+        assert!(html.contains("href=\"https://a.example/?a=1&amp;b=&quot;2&quot;\""));
+    }
 
     #[test]
     fn escape_every_character_with_meaning_in_html() {
