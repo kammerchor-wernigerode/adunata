@@ -263,6 +263,18 @@ describe('member list', () => {
     expect(screen.queryByText('No member matches.')).toBeNull()
   })
 
+  it('names a failed load of the sections and retries it', async () => {
+    silenceProvokedErrors('The API answered with status 500')
+    signedIn([{ ...clara, sectionId: 12 }])
+    server.use(http.get('*/api/sections', () => new HttpResponse(null, { status: 500 })))
+    renderApp('/members')
+    const retry = await screen.findByRole('button', { name: 'Try again' })
+    expect(screen.getByRole('main').querySelector('ul')).toBeNull()
+    server.use(getListSectionsMockHandler(voices))
+    await userEvent.click(retry)
+    expect(await screen.findByText('Alto')).toBeTruthy()
+  })
+
   it('names the organizer pages in the navigation and marks the current one', async () => {
     signedIn()
     renderApp('/members')
@@ -404,7 +416,27 @@ describe('member form', () => {
       expect((await body).sectionId).toBeNull()
     })
 
-    it('hides the field without sections', async () => {
+    it('keeps the refusal visible when the last section was deleted meanwhile', async () => {
+    signedIn(undefined, [voices[1]!])
+    let sent: MemberChange | undefined
+    server.use(
+      http.put('*/api/members/2', async ({ request }) => {
+        sent = (await request.json()) as MemberChange
+        return sent.sectionId === null
+          ? HttpResponse.json({ ...clara, sectionId: null })
+          : HttpResponse.json({ errors: [{ field: 'sectionId', code: 'invalid' }] }, { status: 422 })
+      }),
+    )
+    renderApp('/members/2')
+    await userEvent.selectOptions(await screen.findByLabelText('Section'), 'Alto')
+    server.use(getListSectionsMockHandler([]))
+    await userEvent.click(screen.getByRole('button', { name: 'Save' }))
+    expect(await screen.findByText('This section no longer exists. Choose another one.')).toBeTruthy()
+    await userEvent.click(screen.getByRole('button', { name: 'Save' }))
+    await waitFor(() => expect(sent?.sectionId).toBeNull())
+  })
+
+  it('hides the field without sections', async () => {
       signedIn()
       renderApp('/members/new')
       await screen.findByLabelText('Language of mail')
@@ -424,6 +456,7 @@ describe('member form', () => {
         'This section no longer exists. Choose another one.',
       )
       await waitFor(() => expect(within(select).queryByRole('option', { name: 'Alto' })).toBeNull())
+      expect((select as HTMLSelectElement).value).toBe('')
       expect(deutsch('error-section-gone')).toBe('Dieses Register gibt es nicht mehr. Wähle ein anderes.')
     })
   })

@@ -46,6 +46,7 @@ export function MemberForm({ member }: { member?: Member }) {
   }
 
   function report(serverErrors: ServerFieldError[]) {
+    if (serverErrors.some((error) => error.field === 'sectionId')) form.setValue('sectionId', null)
     for (const error of serverErrors) {
       const field = (fields as readonly string[]).includes(error.field) ? (error.field as FieldPath<MemberChange>) : null
       if (field) form.setError(field, { type: 'server', message: memberErrorMessage(translate, error) })
@@ -134,7 +135,7 @@ export function MemberForm({ member }: { member?: Member }) {
                   </NativeSelectOption>
                 </NativeSelect>
               </Field>
-              {sections.length > 0 && (
+              {(sections.length > 0 || errors.sectionId) && (
                 <Field data-invalid={errors.sectionId ? true : undefined}>
                   <FieldLabel htmlFor={`${id}-sectionId`}>{translate('member-section')}</FieldLabel>
                   <NativeSelect

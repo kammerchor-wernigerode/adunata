@@ -51,11 +51,12 @@ function MemberListPage() {
   const count = useRef<HTMLParagraphElement>(null)
   const deleted = useRouterState({ select: (state) => state.location.state.deleted })
   const members = useListMembers()
-  const sectionNames = new Map(dataOf(useListSections().data)?.map((section) => [section.id, section.name]))
+  const sections = useListSections()
   const { copiedKey, failed: copyFailed, copy } = useCopyToClipboard()
 
-  const failed = failedToLoad(members)
+  const failed = failedToLoad(members) || failedToLoad(sections)
   const list = failed ? undefined : dataOf(members.data)
+  const sectionNames = new Map(failed ? [] : dataOf(sections.data)?.map((section) => [section.id, section.name]))
   const found = list?.filter((member) => matches(member, search, filter)) ?? []
   const pages = Math.max(1, Math.ceil(found.length / pageSize))
   const first = (page - 1) * pageSize
@@ -92,6 +93,10 @@ function MemberListPage() {
     setSearch('')
     setFilter('all')
     setPage(1)
+  }
+
+  function retry() {
+    return Promise.all([failedToLoad(members) && members.refetch(), failedToLoad(sections) && sections.refetch()])
   }
 
   function turn(next: number) {
@@ -141,7 +146,7 @@ function MemberListPage() {
           </p>
         </div>
       </div>
-      {failed && <LoadFailed retry={members.refetch} />}
+      {failed && <LoadFailed retry={retry} />}
       {list && found.length === 0 && (
         <div className="flex flex-col items-start gap-3">
           <p>{emptyMessage(translate, search, filter)}</p>
@@ -185,7 +190,7 @@ function MemberListPage() {
                   {copiedKey === member.id ? <Check aria-hidden="true" /> : <Copy aria-hidden="true" />}
                 </Button>
                 <span className="flex min-w-0 flex-wrap gap-x-3 text-sm text-muted-foreground @columns/list:contents">
-                  <span className="break-words @max-columns/list:empty:hidden">{sectionNames.get(member.sectionId ?? 0)}</span>
+                  <span className="min-w-0 break-words @max-columns/list:empty:hidden">{sectionNames.get(member.sectionId ?? 0)}</span>
                   <span className="min-w-0 break-words">{member.mail}</span>
                 </span>
               </li>
