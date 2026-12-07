@@ -1,11 +1,7 @@
 ## ADDED Requirements
 
 ### Requirement: Name of the ensemble
-The operator SHALL be able to set the name of the ensemble through the setting `name` in the table `ensemble`, whose variable is `ADNT_ENSEMBLE_NAME`. The setting SHALL be optional. Adunata SHALL trim spaces at both ends of the value and SHALL treat an empty value as not set. Adunata SHALL refuse to start with status 78 when the name is longer than 60 characters or holds a control character, such as a line break, and report it together with every other problem. The route `GET /api/legal-links` SHALL return the name as `ensembleName` without a sign-in when it is set and omit the field when it is not. No setting SHALL override `sender` in the table `mail`.
-
-#### Scenario: Name set
-- **WHEN** an operator starts Adunata with `ADNT_ENSEMBLE_NAME=Vocal Ensemble Lindenhall`
-- **THEN** `GET /api/legal-links` without a session answers with status 200 and a body whose `ensembleName` is `Vocal Ensemble Lindenhall`
+The operator SHALL be able to set the name of the ensemble through the setting `name` in the table `ensemble`, whose variable is `ADNT_ENSEMBLE_NAME`. The setting SHALL be optional. Adunata SHALL trim spaces at both ends of the value and SHALL treat an empty value as not set. No setting SHALL override `sender` in the table `mail`.
 
 #### Scenario: Name not set
 - **WHEN** neither the environment nor the configuration file sets the name, or the configuration file sets `name` in the table `ensemble` to an empty string
@@ -14,6 +10,16 @@ The operator SHALL be able to set the name of the ensemble through the setting `
 #### Scenario: Name from the configuration file
 - **WHEN** the configuration file sets `name = "Vocal Ensemble Lindenhall"` in the table `ensemble`
 - **THEN** `GET /api/legal-links` returns `ensembleName` as `Vocal Ensemble Lindenhall`
+
+### Requirement: Name of the ensemble on the public route
+The route `GET /api/legal-links` SHALL return the name of the ensemble as `ensembleName` without a sign-in when it is set and omit the field when it is not.
+
+#### Scenario: Name set
+- **WHEN** an operator starts Adunata with `ADNT_ENSEMBLE_NAME=Vocal Ensemble Lindenhall`
+- **THEN** `GET /api/legal-links` without a session answers with status 200 and a body whose `ensembleName` is `Vocal Ensemble Lindenhall`
+
+### Requirement: Limits of the name of the ensemble
+Adunata SHALL refuse to start with status 78 when the name of the ensemble is longer than 60 characters or holds a control character, such as a line break. It SHALL report the problem together with every other problem.
 
 #### Scenario: Name too long
 - **WHEN** an operator starts Adunata with a name of 61 characters
