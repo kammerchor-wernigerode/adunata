@@ -44,7 +44,7 @@ A member who accepts or accepts tentatively SHALL be able to state when they arr
 - **THEN** Adunata rejects the response and marks the departure as invalid
 
 ### Requirement: Beds
-A member who accepts or accepts tentatively SHALL state whether they need beds, offer beds or need none. A member who needs or offers beds SHALL state how many, from 1 to 20.
+A member who accepts or accepts tentatively SHALL state whether they need beds, offer beds or need none. A member who needs or offers beds SHALL state how many, from 1 to 20. The response form SHALL mark the field for the number of beds and the field for free seats as required whenever it shows them.
 
 #### Scenario: Offer beds
 - **WHEN** a member states that they offer two beds
@@ -53,6 +53,10 @@ A member who accepts or accepts tentatively SHALL state whether they need beds, 
 #### Scenario: Need without a count
 - **WHEN** a member states that they need beds but gives no count
 - **THEN** Adunata rejects the response and asks for the count
+
+#### Scenario: Required number fields
+- **WHEN** a member chooses to offer beds and to come by car in the response form
+- **THEN** the field for the number of beds and the field for free seats both carry the attribute `required`, and leaving one empty shows the form's own message for that field
 
 ### Requirement: Comment
 A member SHALL be able to add a comment of up to 2000 characters to a response with any status.
@@ -217,11 +221,15 @@ While the first day of a gathering has not begun in the time zone of the instanc
 - **THEN** the overview shows no remind button
 
 ### Requirement: Calendar file on the response page
-The response page SHALL offer the button "Add to calendar", in German "In Kalender eintragen", to a member whose response is accepted or tentative, as long as the last day of the gathering has not passed in the time zone of the instance. It SHALL offer it also when the gathering is cancelled. It SHALL not offer it to a member who declined or has not answered, nor after the gathering has ended. The button SHALL save the file as `gathering.ics`.
+The response page SHALL offer the button "Add to calendar", in German "In Kalender eintragen", to a member whose response is accepted or tentative, also when the gathering is cancelled, as long as its last day has not passed in the time zone of the instance. It SHALL offer it to no other member. The button SHALL save the file as `gathering.ics`. The hint below the button SHALL be its accessible description.
 
 #### Scenario: Accepted member adds the gathering
 - **WHEN** a member who accepted opens the personal link of a gathering that has not ended and presses "Add to calendar"
 - **THEN** the browser saves `gathering.ics`, which the route served with the media type `text/calendar; charset=utf-8`
+
+#### Scenario: Hint describes the button
+- **WHEN** a screen reader reads the button "Add to calendar"
+- **THEN** the button's accessible description is the hint "Your calendar does not follow later changes on its own. A new download replaces the entry."
 
 #### Scenario: Tentative member of a cancelled gathering
 - **WHEN** a member who accepted tentatively opens the personal link of a cancelled gathering whose last day has not passed
@@ -647,11 +655,11 @@ A click on the remind button SHALL open a dialog that names the number of member
 - **THEN** Adunata sends nothing
 
 ### Requirement: Outcome of the remind action
-After the server accepts, the dialog SHALL close, the overview SHALL reload and the page SHALL show the number of reminders queued. If the server refuses or fails, the dialog SHALL stay open and name the failure.
+After the server accepts, the dialog SHALL close, the overview SHALL reload and the page SHALL show the number of reminders sent. If the server refuses or fails, the dialog SHALL stay open and name the failure.
 
 #### Scenario: Server accepts
-- **WHEN** an organizer confirms and the server accepts
-- **THEN** the dialog closes, the overview reloads and the page shows the number of reminders queued
+- **WHEN** an organizer confirms and the server accepts one reminder
+- **THEN** the dialog closes, the overview reloads and the page shows "One reminder sent.", in German "Eine Erinnerung gesendet."
 
 #### Scenario: Server refuses or fails
 - **WHEN** an organizer confirms and the server refuses or fails
@@ -847,11 +855,15 @@ Chips within one group SHALL add rows, and groups and the search SHALL narrow th
 - **THEN** the list shows only members who need beds and have no car
 
 ### Requirement: Further filters of the overview
-In a narrow container the groups "Beds", in German "Betten", and "Car", in German "Auto", SHALL sit in a disclosure "More filters", in German "Weitere Filter", with a visible triangle that names the active filters, such as "(1 active)", in German "(1 aktiv)". In a wide container they SHALL stand open without a head that collapses them.
+In a narrow container the groups "Sections", in German "Register", "Beds", in German "Betten", and "Car", in German "Auto", SHALL sit in a disclosure "More filters", in German "Weitere Filter", with a visible triangle that names the active filters, such as "(1 active)", in German "(1 aktiv)". In a wide container they SHALL stand open without a head that collapses them.
 
 #### Scenario: Narrow page
 - **WHEN** an organizer turns on "Needs beds", in German "Braucht Betten", in a container narrower than 48rem
 - **THEN** the disclosure reads "More filters (1 active)", in German "Weitere Filter (1 aktiv)"
+
+#### Scenario: Section chip in a narrow page
+- **WHEN** an organizer turns on "Alto" and "Needs beds", in German "Braucht Betten", in a container narrower than 48rem
+- **THEN** the disclosure reads "More filters (2 active)", in German "Weitere Filter (2 aktiv)"
 
 ### Requirement: View of the overview
 The overview SHALL sort its rows by name or by arrival, with a select "Sort by", in German "Sortieren nach", whose options are "Name" and "Arrival", in German "Anreise", and SHALL group them by status under `h2` headings such as "Accepted (5)", in German "Zugesagt (5)", while the checkbox "Group by status", in German "Nach Status gruppieren", is on. It is on and sorted by name when the page opens. Sorting by arrival SHALL put members without an arrival last and break ties by name.
@@ -865,11 +877,19 @@ The overview SHALL sort its rows by name or by arrival, with a select "Sort by",
 - **THEN** the list shows every row in one list without status headings
 
 ### Requirement: Count of the overview list
-Above the list the overview SHALL name, in a live region, how many rows it shows and which filters and search apply. Without filter and search it SHALL read "14 invitations", in German "14 Einladungen". With them it SHALL read, for example, "3 of 14 invitations: Accepted, Needs beds, search “Ann”", in German "3 von 14 Einladungen: Zusagen, Braucht Betten, Suche „Ann“".
+Above the list the overview SHALL name, in a live region, how many rows it shows and which filters and search apply, chosen sections included. Without filter and search it SHALL read "14 invitations", in German "14 Einladungen". With them it SHALL read, for example, "3 of 14 invitations: Accepted, Needs beds, search “Ann”", in German "3 von 14 Einladungen: Zusagen, Braucht Betten, Suche „Ann“". Resetting the filters SHALL clear the chosen sections too.
 
 #### Scenario: Filtered
 - **WHEN** an organizer chooses "Accepted", in German "Zusagen", of 14 invitations with 5 accepted
 - **THEN** the count reads "5 of 14 invitations: Accepted", in German "5 von 14 Einladungen: Zusagen"
+
+#### Scenario: Filtered by section
+- **WHEN** an organizer turns on "Alto" of 14 invitations with 3 members of "Alto"
+- **THEN** the count reads "3 of 14 invitations: Alto", in German "3 von 14 Einladungen: Alto"
+
+#### Scenario: Reset
+- **WHEN** the organizer resets the filters after turning on "Alto"
+- **THEN** no section chip is on and the count reads "14 invitations", in German "14 Einladungen"
 
 ### Requirement: Rows of the overview
 In a wide container the rows SHALL show name, status, presence bar and details in columns. In a narrow container a row SHALL stack, with name and status on its first line. The labels of the days SHALL stand above the rows of each group that holds a presence bar, also in a wide container. The presence bar SHALL stay an image named by the period in words. A period that lies outside the days SHALL show the notice "outside the days", in German "außerhalb der Tage".
@@ -935,3 +955,52 @@ The trigger "Choose members to invite", in German "Mitglieder zum Einladen ausw�
 #### Scenario: German at 390 px and 200 %
 - **WHEN** an organizer with the client in German opens the overview of a gathering at 390 px with the text enlarged to 200 % while at least one active member is not invited
 - **THEN** the trigger "Choose members to invite", in German "Mitglieder zum Einladen auswählen", and the link "Download CSV", in German "CSV herunterladen", show their whole label inside the page, each is at least 44 px high and the page scrolls only vertically
+
+### Requirement: Sections in the overview data
+The overview of a gathering for organizers SHALL carry, for each row, the section of the member, or none, and the sections of the ensemble in their order. The response page, the personal link and the list of attendees SHALL carry no section.
+
+#### Scenario: Organizer reads the overview
+- **WHEN** an organizer requests the overview of a gathering that invited Clara of the section "Alto" and Ben without a section
+- **THEN** the row of Clara names the section "Alto", the row of Ben names none and the overview lists every section in the order of the sections
+
+#### Scenario: Member opens the personal link
+- **WHEN** Clara of the section "Alto" opens her personal link and the list of attendees
+- **THEN** neither response holds a section
+
+### Requirement: Section filters of the overview
+While at least one section exists, the further filters of the overview SHALL offer the group "Sections", in German "Register", with one chip per section in the order of the sections. Each chip SHALL name the section and the number of its invited members, such as "Alto 3", where the name is the one the organizers gave the section. While an invited member has no section, the chip "No section N", in German "Ohne Register N", SHALL follow last. The chips SHALL switch on and off on their own.
+
+#### Scenario: Chips wrap
+- **WHEN** the chips of the group "Sections", in German "Register", wrap onto more than one line
+- **THEN** the label of the group stays beside their first line
+
+#### Scenario: Chips of the sections
+- **WHEN** an organizer opens the overview of a gathering that invited 3 members of "Alto", 2 of "Bass" and 1 without a section, with the sections in the order "Alto", "Bass", "Tenor"
+- **THEN** the group "Sections", in German "Register", shows "Alto 3", "Bass 2", "Tenor 0" and "No section 1", in German "Ohne Register 1", in this order
+
+#### Scenario: Filter by section
+- **WHEN** the organizer turns on "Alto" and "Pending", in German "Offen"
+- **THEN** the list shows only the pending members of "Alto"
+
+#### Scenario: Two sections
+- **WHEN** the organizer turns on "Alto" and "Bass"
+- **THEN** the list shows the members of both sections
+
+#### Scenario: Every invited member has a section
+- **WHEN** an organizer opens the overview of a gathering whose invited members all have a section
+- **THEN** the group shows no chip "No section", in German "Ohne Register"
+
+#### Scenario: No section exists
+- **WHEN** an organizer opens the overview while the ensemble has no section
+- **THEN** the filters show no group "Sections", in German "Register", and no row shows a section
+
+### Requirement: Section of a row in the overview
+A row of the overview SHALL show the section of its member. In a wide container the section SHALL stand in a column between name and status. In a narrow container it SHALL stand on a line of its own below name and status. A member without a section SHALL show nothing there. While no section exists, the rows SHALL have no such column or line.
+
+#### Scenario: Wide container
+- **WHEN** an organizer opens the overview at 1280 px and Clara belongs to "Alto"
+- **THEN** her row shows "Alto" between her name and her status
+
+#### Scenario: Narrow container with 13 sections
+- **WHEN** an organizer opens the overview at 390 px and at 1280 px with the text enlarged to 200 % while the ensemble has 13 sections, and again with 4 sections
+- **THEN** every row shows the section of its member, and the page scrolls only vertically

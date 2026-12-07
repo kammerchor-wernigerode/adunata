@@ -186,4 +186,4 @@ The HTML part SHALL show the main action of a mail as a link styled as a button,
 
 #### Scenario: Rules of the style
 - **WHEN** someone reads the style element of a framed mail
-- **THEN** the rule for the button with `#9cc3d5` stands inside the section for the dark scheme, the section for screens up to 480 px names no colour of the button, and no rule that sets the text colour with `!important` applies to the button
+- **THEN** the rule for the button with `#9cc3d5` stands inside the section for the dark scheme, the section for screens up to 480 px names no colour of the button, and the only rule that sets the text colour of the button with `!important` is the rule in the section for the dark scheme that gives its label `#0d1b22`

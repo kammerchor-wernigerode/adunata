@@ -113,15 +113,24 @@ The operator SHALL be able to name the networks of reverse proxies that Adunata 
 - **THEN** Adunata uses the address of the connection and ignores the header
 
 ### Requirement: Privacy notice and imprint
-The operator SHALL be able to set the address of a privacy notice and of an imprint. Adunata SHALL link each one that is set on every page and in every invitation mail.
+The operator SHALL be able to set the address of a privacy notice and of an imprint. Adunata SHALL link each one that is set on every page and in the invitation, reminder, cancellation and sign-in mails. In a mail the links SHALL form the same footer after the content, in the HTML part inside the surface. Each link SHALL carry the label "Privacy notice", in German "Datenschutzerklärung", or "Imprint", in German "Impressum", in the language of the recipient.
 
 #### Scenario: Both addresses set
 - **WHEN** the operator set both addresses and a member opens the response page
 - **THEN** the page links the privacy notice and the imprint
 
+#### Scenario: Same footer in every mail
+- **WHEN** the operator set both addresses and Adunata queues an invitation mail, a reminder mail, a cancellation mail and a sign-in mail to recipients whose language is English
+- **THEN** the HTML part of each mail ends its content with the same footer, which links "Privacy notice" to the address of the privacy notice and "Imprint" to the address of the imprint
+- **AND** the plain text part of each mail ends with the same lines "Privacy notice: <address>" and "Imprint: <address>" after a line "--"
+
+#### Scenario: Only one address set
+- **WHEN** the operator set only the address of the imprint and Adunata queues a mail
+- **THEN** the footer of the mail links the imprint and not the privacy notice
+
 #### Scenario: No address set
 - **WHEN** the operator set neither address
-- **THEN** pages and mail show no such links
+- **THEN** pages and mails show no such links and a mail has no footer
 
 ### Requirement: Configuration file
 Adunata SHALL read an optional configuration file in TOML when the operator names it through the command-line option `--config` or the environment variable `ADNT_CONFIG_FILE`. The option SHALL win over the variable. An empty value SHALL count as not set. Without a name, Adunata SHALL read no configuration file.

@@ -13,7 +13,7 @@ Every page SHALL take its colours from one set of roles: page, surface, text, so
 - **THEN** every role takes its dark value and text on the surface reaches a contrast of at least 4.5:1
 
 ### Requirement: Primary colour
-The primary colour SHALL be the only colour of controls. It SHALL mark the main action, a chosen option, the current entry of the navigation, presence and the sign of an accepted invitation. The selected surface SHALL derive from the primary colour.
+The primary colour SHALL be the only colour of controls. It SHALL mark the main action, a chosen option, the current entry of the navigation, presence, the sign of an accepted invitation and the bar that runs down while a deletion can be withdrawn. The selected surface SHALL derive from the primary colour.
 
 #### Scenario: Main action
 - **WHEN** a page offers a main action
@@ -21,7 +21,7 @@ The primary colour SHALL be the only colour of controls. It SHALL mark the main 
 
 #### Scenario: Brand colour of an instance
 - **WHEN** the value of the primary role changes
-- **THEN** the main action, chosen options, the current entry of the navigation, presence bars and the sign of an accepted invitation follow it, and no other value needs a change
+- **THEN** the main action, chosen options, the current entry of the navigation, presence bars, the sign of an accepted invitation and the bar of a deletion that can be withdrawn follow it, and no other value needs a change
 
 ### Requirement: Alert colours
 Error, warning and success SHALL each have a colour and a soft surface in both colour schemes. Each sign in an alert colour SHALL reach a contrast of at least 3:1 against the surface it sits on. Text on a soft surface SHALL reach at least 4.5:1.
@@ -108,11 +108,15 @@ Motion SHALL only answer an action of the person, such as opening a menu or expa
 - **THEN** the menu appears without an animation
 
 ### Requirement: Edges and corners
-An edge SHALL be 1 px wide. A control SHALL have an edge in the colour for controls, and a separator or a card an edge in the separator colour. A control SHALL have a corner radius of 0.5rem, a card exactly 0.75rem, and a chip or a tag a fully rounded end. Two edges SHALL be wider: a field with an error has 2 px, and a chosen option has 3 px while the operating system forces its own colours.
+An edge SHALL be 1 px wide. A control SHALL have an edge in the colour for controls, and a separator or a card an edge in the separator colour. A control SHALL have a corner radius of 0.5rem, a card exactly 0.75rem, and a chip or a tag a fully rounded end. An entry of the places field SHALL have a corner radius of 0.4rem instead. Two edges SHALL be wider: a field with an error has 2 px, and a chosen option has 3 px while the operating system forces its own colours.
 
 #### Scenario: Chosen option under forced colours
 - **WHEN** the operating system forces its own colours and an option is chosen
 - **THEN** the option has an edge of 3 px in the highlight colour of the system and the other options have 1 px
+
+#### Scenario: Entry of the places field
+- **WHEN** someone reads `client/src/routes/_organizer/gatherings/-components/PlacesField.tsx`
+- **THEN** an entry of the field has the class `rounded-md`, which the theme resolves to 0.4rem
 
 ### Requirement: Flat surfaces
 Nothing SHALL use a shadow or a blur, and no gradient SHALL decorate a surface. A pattern that carries a meaning, such as the hatching of a tentative period or the dividers between days, is no decoration. A layer that floats above the page, such as a menu, SHALL set itself apart by its edge.
@@ -330,11 +334,15 @@ Each status of an invitation SHALL have a round sign next to its word: a check m
 - **THEN** the row shows the question mark in a circle and the word for the status
 
 ### Requirement: Links
-A link SHALL have the text colour, the weight 500 and an underline. A link SHALL never be told apart by colour alone.
+A link on a page SHALL have the text colour, the weight 500 and an underline. A link on a page SHALL never be told apart by colour alone. A link in a mail SHALL follow "Colour scheme of the HTML part" of `mail-delivery` instead and keep the weight of body text.
 
 #### Scenario: Name in a list
 - **WHEN** a list shows the name of a member as a link
 - **THEN** the name has the text colour and an underline
+
+#### Scenario: Link in a mail
+- **WHEN** someone reads the style element of a framed mail
+- **THEN** no rule sets a weight for a link other than the button
 
 ### Requirement: Icon buttons
 A button that shows only an icon SHALL have an accessible name that says what it does and, in a list, for whom.

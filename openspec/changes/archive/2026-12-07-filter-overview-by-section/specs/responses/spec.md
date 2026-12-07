@@ -12,7 +12,11 @@ The overview of a gathering for organizers SHALL carry, for each row, the sectio
 - **THEN** neither response holds a section
 
 ### Requirement: Section filters of the overview
-While at least one section exists, the further filters of the overview SHALL offer the group "Sections", in German "Register", with one chip per section in the order of the sections. Each chip SHALL name the section and the number of its invited members, such as "Alto 3", where the name is the one the organizers gave the section. While an invited member has no section, the chip "No section N", in German "Ohne Register N", SHALL follow last. The chips SHALL switch on and off on their own. When the chips wrap, the label of the group SHALL stay beside their first line.
+While at least one section exists, the further filters of the overview SHALL offer the group "Sections", in German "Register", with one chip per section in the order of the sections. Each chip SHALL name the section and the number of its invited members, such as "Alto 3", where the name is the one the organizers gave the section. While an invited member has no section, the chip "No section N", in German "Ohne Register N", SHALL follow last. The chips SHALL switch on and off on their own.
+
+#### Scenario: Chips wrap
+- **WHEN** the chips of the group "Sections", in German "Register", wrap onto more than one line
+- **THEN** the label of the group stays beside their first line
 
 #### Scenario: Chips of the sections
 - **WHEN** an organizer opens the overview of a gathering that invited 3 members of "Alto", 2 of "Bass" and 1 without a section, with the sections in the order "Alto", "Bass", "Tenor"
