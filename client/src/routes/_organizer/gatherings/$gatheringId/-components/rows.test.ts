@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import type { OverviewRow } from '@/api/generated/model'
-import { matches, type Criteria } from './rows'
+import { matches, withAvailableSections, type Criteria } from './rows'
 
 const row: OverviewRow = {
   invitationId: 1,
@@ -30,5 +30,13 @@ describe('section filters', () => {
 
   it('narrows with the other groups', () => {
     expect(matches(row, { ...noFilter, status: 'accepted', sections: ['7'] })).toBe(false)
+  })
+})
+
+describe('available sections', () => {
+  it('drops a chosen section that no longer exists and keeps the others', () => {
+    const chosen: Criteria = { ...noFilter, sections: ['3', '7', 'none'] }
+    expect(withAvailableSections(chosen, [row], [{ id: 7, name: 'Alto' }]).sections).toEqual(['7'])
+    expect(withAvailableSections(chosen, [{ ...row, sectionId: null }], [{ id: 7, name: 'Alto' }]).sections).toEqual(['7', 'none'])
   })
 })

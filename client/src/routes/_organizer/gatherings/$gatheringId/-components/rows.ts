@@ -1,4 +1,4 @@
-import type { InvitationStatus, OverviewRow } from '@/api/generated/model'
+import type { InvitationStatus, OverviewRow, Section } from '@/api/generated/model'
 
 export const statuses: InvitationStatus[] = ['accepted', 'tentative', 'declined', 'pending']
 
@@ -24,6 +24,13 @@ export const carTests: Record<CarFilter, (row: OverviewRow) => boolean> = {
 /** Whether a row belongs to the section a filter names. */
 export function inSection(row: OverviewRow, section: SectionFilter): boolean {
   return section === 'none' ? (row.sectionId ?? null) === null : String(row.sectionId) === section
+}
+
+/** Drops chosen sections that a refetch no longer offers a chip for, such as a section another organizer deleted. */
+export function withAvailableSections(criteria: Criteria, rows: OverviewRow[], sections: Section[]): Criteria {
+  const available = new Set<SectionFilter>(sections.map((section) => `${section.id}` as const))
+  if (rows.some((row) => inSection(row, 'none'))) available.add('none')
+  return { ...criteria, sections: criteria.sections.filter((section) => available.has(section)) }
 }
 
 function anyOf<Key extends string>(chosen: Key[], tests: Record<Key, (row: OverviewRow) => boolean>, row: OverviewRow): boolean {

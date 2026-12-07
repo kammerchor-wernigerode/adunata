@@ -14,7 +14,7 @@ import { DownloadOverview } from './DownloadOverview'
 import { OverviewFilters } from './OverviewFilters'
 import { OverviewList } from './OverviewList'
 import { OverviewSummary } from './OverviewSummary'
-import { matches, sortRows, type Criteria, type SectionFilter, type Sort } from './rows'
+import { matches, sortRows, withAvailableSections, type Criteria, type SectionFilter, type Sort } from './rows'
 
 const noFilter: Criteria = { term: '', status: 'all', beds: [], cars: [], sections: [] }
 
@@ -45,7 +45,7 @@ export function Overview({ gathering }: { gathering: Gathering }) {
   const id = useId()
   const overview = useOverview(gathering.id)
   const queryClient = useQueryClient()
-  const [criteria, setCriteria] = useState<Criteria>(noFilter)
+  const [chosen, setCriteria] = useState<Criteria>(noFilter)
   const [expanded, setExpanded] = useState(false)
   const [sort, setSort] = useState<Sort>('name')
   const [grouped, setGrouped] = useState(true)
@@ -54,6 +54,7 @@ export function Overview({ gathering }: { gathering: Gathering }) {
   const data = dataOf(overview.data)
   if (!data) return null
   const { rows, sections } = data
+  const criteria = withAvailableSections(chosen, rows, sections)
   if (rows.length === 0 && !gathering.cancelled && !gathering.ended) return null
   const shown = sortRows(
     rows.filter((row) => matches(row, criteria)),
