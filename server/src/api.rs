@@ -7,8 +7,8 @@ use utoipa_axum::router::OpenApiRouter;
 use crate::access::SignInLimiter;
 use crate::configuration::{InstanceTimeZone, LegalLinks, Network, PublicUrl};
 use crate::{
-    access, gatherings, health, invitations, legal, localization, members, responses, sections,
-    serving,
+    access, gatherings, health, invitations, legal, localization, mail, members, responses,
+    sections, serving,
 };
 
 #[derive(Clone)]
@@ -17,10 +17,21 @@ pub struct AppState {
     pub public_url: PublicUrl,
     pub legal_links: LegalLinks,
     pub contact_mail: Option<lettre::Address>,
+    pub ensemble_name: Option<String>,
     pub trusted_proxies: Vec<Network>,
     pub sign_in_limiter: SignInLimiter,
     pub time_zone: InstanceTimeZone,
     pub local_mode: bool,
+}
+
+impl AppState {
+    /// What every mail of the instance shows besides its content.
+    pub fn mail_instance(&self) -> mail::Instance {
+        mail::Instance {
+            legal_links: self.legal_links.clone(),
+            ensemble_name: self.ensemble_name.clone(),
+        }
+    }
 }
 
 #[derive(OpenApi)]
@@ -67,6 +78,7 @@ pub mod testing {
             public_url: PublicUrl::parse(PUBLIC_URL).expect("test URL must be valid"),
             legal_links: LegalLinks::default(),
             contact_mail: None,
+            ensemble_name: None,
             trusted_proxies: vec![Network::parse("127.0.0.1/32").expect("loopback is a network")],
             sign_in_limiter: SignInLimiter::default(),
             time_zone: time_zone(),

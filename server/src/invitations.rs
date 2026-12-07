@@ -15,7 +15,7 @@ use utoipa_axum::routes;
 use crate::access::Organizer;
 use crate::api::AppState;
 use crate::calendar;
-use crate::configuration::{LegalLinks, PublicUrl};
+use crate::configuration::PublicUrl;
 use crate::gatherings::{self, Gathering};
 use crate::localization;
 use crate::mail::{self, Mail};
@@ -196,7 +196,7 @@ async fn cancel_gathering(state: &AppState, id: i64) -> Result<Outcome<()>, sqlx
                     &gathering,
                     invitation_id,
                     &calendar,
-                    &state.legal_links,
+                    &state.mail_instance(),
                 ),
             )
             .await?;
@@ -223,7 +223,7 @@ fn cancellation_mail(
     gathering: &Gathering,
     invitation_id: i64,
     calendar: &str,
-    legal_links: &LegalLinks,
+    instance: &mail::Instance,
 ) -> Mail {
     let localizer = localization::localizer();
     let language = member.language.as_str();
@@ -242,7 +242,7 @@ fn cancellation_mail(
     let greeting = localizer.message(language, "invitation-mail-greeting", &args);
     let body = localizer.message(language, "cancellation-mail-body", &args);
     let attached = localizer.message(language, "cancellation-mail-calendar", &args);
-    let (footer_text, footer_html) = mail::legal_footer(legal_links, language);
+    let (footer_text, footer_html) = mail::legal_footer(&instance.legal_links, language);
     Mail {
         recipient: member.mail.clone(),
         member_id: Some(member.id),
@@ -261,6 +261,7 @@ fn cancellation_mail(
         ),
         language: member.language.clone(),
         calendar: Some(calendar.to_owned()),
+        ensemble_name: instance.ensemble_name.clone(),
     }
 }
 
@@ -489,7 +490,7 @@ async fn rotate_and_enqueue(
             member,
             gathering,
             &link,
-            &state.legal_links,
+            &state.mail_instance(),
             invitation_id,
             calendar,
             kind,
@@ -669,7 +670,7 @@ async fn invite_members(
             &member,
             &gathering,
             &link,
-            &state.legal_links,
+            &state.mail_instance(),
             invitation_id,
             &calendar,
             MailKind::Invitation,
@@ -697,7 +698,7 @@ fn invitation_mail(
     member: &Member,
     gathering: &Gathering,
     link: &str,
-    legal_links: &LegalLinks,
+    instance: &mail::Instance,
     invitation_id: i64,
     calendar: &str,
     kind: MailKind,
@@ -731,8 +732,21 @@ fn invitation_mail(
         mail::escape_html(&greeting)
     );
     if kind == MailKind::Reminder {
-        let by_button = localizer.message(language, "reminder-mail-reply-button", &args);
-        let by_link = localizer.message(language, "reminder-mail-reply-link", &args);
+        let suffix = if instance.ensemble_name.is_some() {
+            "-ensemble"
+        } else {
+            ""
+        };
+        let by_button = localizer.message(
+            language,
+            &format!("reminder-mail-reply-button{suffix}"),
+            &args,
+        );
+        let by_link = localizer.message(
+            language,
+            &format!("reminder-mail-reply-link{suffix}"),
+            &args,
+        );
         write!(text, "{by_link}\n\n").expect("writing to a string cannot fail");
         write!(
             html,
@@ -768,7 +782,7 @@ fn invitation_mail(
     }
     writeln!(text, "{attached}").expect("writing to a string cannot fail");
     html.push_str(&mail::muted(&attached, "0"));
-    let (footer_text, footer_html) = mail::legal_footer(legal_links, language);
+    let (footer_text, footer_html) = mail::legal_footer(&instance.legal_links, language);
     text.push_str(&footer_text);
     html.push_str(&footer_html);
     Mail {
@@ -780,6 +794,7 @@ fn invitation_mail(
         html,
         language: member.language.clone(),
         calendar: Some(calendar.to_owned()),
+        ensemble_name: instance.ensemble_name.clone(),
     }
 }
 
@@ -888,17 +903,88 @@ pub mod testing {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::configuration::LegalLinks;
 
     const CALENDAR: &str = "BEGIN:VCALENDAR\r\nEND:VCALENDAR\r\n";
 
     const LINK: &str = "https://adunata.example.org/invitation#abc";
+
+    fn links(legal: &LegalLinks) -> mail::Instance {
+        mail::Instance {
+            legal_links: legal.clone(),
+            ensemble_name: None,
+        }
+    }
+
+    fn named() -> mail::Instance {
+        mail::Instance {
+            ensemble_name: Some("Vocal Ensemble Lindenhall".to_owned()),
+            ..mail::Instance::default()
+        }
+    }
+
+    #[test]
+    fn reminder_with_the_name_of_the_ensemble() {
+        let (member, gathering) = sample();
+        let mail = invitation_mail(
+            &member,
+            &gathering,
+            LINK,
+            &named(),
+            11,
+            CALENDAR,
+            MailKind::Reminder,
+        );
+        assert!(
+            mail.html
+                .contains("Antworte über den Knopf. Eine Antwort auf diese Mail kommt nicht an."),
+            "{}",
+            mail.html
+        );
+        assert!(
+            mail.text
+                .contains("Antworte über den Link. Eine Antwort auf diese Mail kommt nicht an."),
+            "{}",
+            mail.text
+        );
+        assert!(!mail.html.contains("Adunata") && !mail.text.contains("Adunata"));
+        assert_eq!(
+            mail.ensemble_name.as_deref(),
+            Some("Vocal Ensemble Lindenhall")
+        );
+    }
+
+    #[test]
+    fn invitation_subject_and_cancellation_with_the_name_of_the_ensemble() {
+        let (member, gathering) = sample();
+        let without = invitation(&member, &gathering, MailKind::Invitation);
+        let with = invitation_mail(
+            &member,
+            &gathering,
+            LINK,
+            &named(),
+            11,
+            CALENDAR,
+            MailKind::Invitation,
+        );
+        assert_eq!(with.subject, without.subject);
+        assert_eq!(
+            with.ensemble_name.as_deref(),
+            Some("Vocal Ensemble Lindenhall")
+        );
+        let cancellation = cancellation_mail(&member, &gathering, 11, CALENDAR, &named());
+        assert_eq!(
+            cancellation.ensemble_name.as_deref(),
+            Some("Vocal Ensemble Lindenhall")
+        );
+    }
 
     fn invitation(member: &Member, gathering: &Gathering, kind: MailKind) -> Mail {
         invitation_mail(
             member,
             gathering,
             LINK,
-            &LegalLinks::default(),
+            &mail::Instance::default(),
             11,
             CALENDAR,
             kind,
@@ -920,7 +1006,13 @@ mod tests {
     #[test]
     fn cancellation_mail_in_german() {
         let (member, gathering) = sample();
-        let mail = cancellation_mail(&member, &gathering, 11, CALENDAR, &LegalLinks::default());
+        let mail = cancellation_mail(
+            &member,
+            &gathering,
+            11,
+            CALENDAR,
+            &mail::Instance::default(),
+        );
         assert_eq!(
             mail.subject,
             "Abgesagt: Rehearsal weekend, 12.–14. März 2027"
@@ -938,7 +1030,7 @@ mod tests {
             privacy: Some("https://ensemble.example.org/privacy".to_owned()),
             imprint: Some("https://ensemble.example.org/imprint".to_owned()),
         };
-        let mail = cancellation_mail(&member, &gathering, 11, CALENDAR, &legal);
+        let mail = cancellation_mail(&member, &gathering, 11, CALENDAR, &links(&legal));
         let (footer_text, footer_html) = mail::legal_footer(&legal, &member.language);
         assert!(footer_text.contains("Datenschutzerklärung: https://ensemble.example.org/privacy"));
         assert!(
@@ -958,7 +1050,13 @@ mod tests {
     #[test]
     fn cancellation_mail_has_no_footer_without_legal_links() {
         let (member, gathering) = sample();
-        let mail = cancellation_mail(&member, &gathering, 11, CALENDAR, &LegalLinks::default());
+        let mail = cancellation_mail(
+            &member,
+            &gathering,
+            11,
+            CALENDAR,
+            &mail::Instance::default(),
+        );
         assert!(!mail.text.contains("\n--\n"), "{}", mail.text);
         assert!(!mail.html.contains("<hr>"), "{}", mail.html);
     }
@@ -966,7 +1064,13 @@ mod tests {
     #[test]
     fn content_of_the_cancellation_mail() {
         let (member, gathering) = sample();
-        let mail = cancellation_mail(&member, &gathering, 11, CALENDAR, &LegalLinks::default());
+        let mail = cancellation_mail(
+            &member,
+            &gathering,
+            11,
+            CALENDAR,
+            &mail::Instance::default(),
+        );
         assert!(
             mail.html
                 .contains("font-style: italic;\">Drübeck Abbey, März 2027</p>"),
@@ -1002,7 +1106,13 @@ mod tests {
     #[test]
     fn no_button_in_the_cancellation() {
         let (member, gathering) = sample();
-        let mail = cancellation_mail(&member, &gathering, 11, CALENDAR, &LegalLinks::default());
+        let mail = cancellation_mail(
+            &member,
+            &gathering,
+            11,
+            CALENDAR,
+            &mail::Instance::default(),
+        );
         assert!(!mail.html.contains("<a "), "{}", mail.html);
         assert!(!mail.html.contains("button"), "{}", mail.html);
     }
@@ -1089,7 +1199,13 @@ mod tests {
             ),
         ] {
             member.language = language.to_owned();
-            let mail = cancellation_mail(&member, &gathering, 11, CALENDAR, &LegalLinks::default());
+            let mail = cancellation_mail(
+                &member,
+                &gathering,
+                11,
+                CALENDAR,
+                &mail::Instance::default(),
+            );
             assert!(
                 mail.text.ends_with(&format!("\n\n{sentence}\n")),
                 "{}",
@@ -1145,7 +1261,7 @@ mod tests {
             &member,
             &gathering,
             LINK,
-            &legal,
+            &links(&legal),
             11,
             CALENDAR,
             MailKind::Invitation,
@@ -1265,8 +1381,13 @@ mod tests {
             "{}",
             mail.html
         );
-        let cancellation =
-            cancellation_mail(&member, &gathering, 11, CALENDAR, &LegalLinks::default());
+        let cancellation = cancellation_mail(
+            &member,
+            &gathering,
+            11,
+            CALENDAR,
+            &mail::Instance::default(),
+        );
         let sentence = "Rehearsal weekend in Köln und Düsseldorf, 12.–14. März 2027, findet nicht statt. Du musst nichts weiter tun.";
         assert!(
             cancellation.text.contains(sentence),
@@ -1299,7 +1420,13 @@ mod tests {
         for mail in [
             invitation(&member, &gathering, MailKind::Invitation),
             invitation(&member, &gathering, MailKind::Reminder),
-            cancellation_mail(&member, &gathering, 11, CALENDAR, &LegalLinks::default()),
+            cancellation_mail(
+                &member,
+                &gathering,
+                11,
+                CALENDAR,
+                &mail::Instance::default(),
+            ),
         ] {
             assert!(
                 mail.html.contains("&lt;b&gt;Rehearsal&lt;/b&gt;</h1>"),
@@ -1439,7 +1566,7 @@ mod tests {
             &member,
             &gathering,
             LINK,
-            &legal,
+            &links(&legal),
             11,
             CALENDAR,
             MailKind::Reminder,

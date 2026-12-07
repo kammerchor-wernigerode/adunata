@@ -1563,7 +1563,7 @@
       },
       "LegalLinks": {
         "type": "object",
-        "description": "Addresses of the privacy notice and the imprint that every page links, and the contact mail address of the instance. A missing address means the operator set none.",
+        "description": "Addresses of the privacy notice and the imprint that every page links, the contact mail address and the name of the ensemble of the instance. A missing value means the operator set none.",
         "properties": {
           "privacyUrl": {
             "type": [
@@ -1583,6 +1583,13 @@
               "null"
             ],
             "description": "Mail address the page of an invalid personal link names as contact."
+          },
+          "ensembleName": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "Name of the ensemble that header, browser tab and mails show in place of the product name."
           }
         }
       },

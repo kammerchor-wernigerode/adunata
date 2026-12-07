@@ -17,7 +17,7 @@ use utoipa_axum::router::OpenApiRouter;
 use utoipa_axum::routes;
 
 use crate::api::AppState;
-use crate::configuration::{FirstOrganizer, LegalLinks, Network, PublicUrl};
+use crate::configuration::{FirstOrganizer, Network, PublicUrl};
 use crate::mail::{self, Mail};
 use crate::members::{self, Member};
 use crate::{localization, secret};
@@ -259,7 +259,7 @@ async fn send_sign_in_link(state: &AppState, mail_address: &str) -> Result<(), s
     let link = store_sign_in_link(&mut transaction, &state.public_url, organizer.id).await?;
     mail::enqueue(
         &mut transaction,
-        &sign_in_mail(&organizer, &link, &state.legal_links),
+        &sign_in_mail(&organizer, &link, &state.mail_instance()),
     )
     .await?;
     transaction.commit().await?;
@@ -298,17 +298,29 @@ async fn store_sign_in_link(
     Ok(public_url.link(&format!("/sign-in#{secret}")))
 }
 
-fn sign_in_mail(organizer: &Member, link: &str, legal_links: &LegalLinks) -> Mail {
+fn sign_in_mail(organizer: &Member, link: &str, instance: &mail::Instance) -> Mail {
     let localizer = localization::localizer();
     let mut args = FluentArgs::new();
     args.set("firstName", organizer.first_name.clone());
+    let suffix = if let Some(name) = &instance.ensemble_name {
+        args.set("ensemble", name.clone());
+        "-ensemble"
+    } else {
+        ""
+    };
     let language = organizer.language.as_str();
-    let subject = localizer.message(language, "sign-in-mail-subject", &args);
+    let text = |id: &str| localizer.message(language, &format!("{id}{suffix}"), &args);
+    let subject = text("sign-in-mail-subject");
+    let heading = if instance.ensemble_name.is_some() {
+        text("sign-in-mail-heading")
+    } else {
+        subject.clone()
+    };
+    let body = text("sign-in-mail-body");
+    let button = text("sign-in-mail-button");
     let greeting = localizer.message(language, "invitation-mail-greeting", &args);
-    let body = localizer.message(language, "sign-in-mail-body", &args);
-    let button = localizer.message(language, "sign-in-mail-button", &args);
     let ignore = localizer.message(language, "sign-in-mail-ignore", &args);
-    let (footer_text, footer_html) = mail::legal_footer(legal_links, language);
+    let (footer_text, footer_html) = mail::legal_footer(&instance.legal_links, language);
     Mail {
         recipient: organizer.mail.clone(),
         member_id: Some(organizer.id),
@@ -316,7 +328,7 @@ fn sign_in_mail(organizer: &Member, link: &str, legal_links: &LegalLinks) -> Mai
         text: format!("{greeting}\n\n{body}\n\n{link}\n\n{ignore}\n{footer_text}"),
         html: format!(
             "{}<p style=\"margin: 20px 0 12px;\">{}</p><p style=\"margin: 0 0 20px;\">{}</p>{}{}{footer_html}",
-            mail::heading(&subject),
+            mail::heading(&heading),
             mail::escape_html(&greeting),
             mail::escape_html(&body),
             mail::button(link, &button),
@@ -325,6 +337,7 @@ fn sign_in_mail(organizer: &Member, link: &str, legal_links: &LegalLinks) -> Mai
         subject,
         language: organizer.language.clone(),
         calendar: None,
+        ensemble_name: instance.ensemble_name.clone(),
     }
 }
 
@@ -526,6 +539,7 @@ mod tests {
 
     mod sign_in {
         use super::*;
+        use crate::configuration::LegalLinks;
 
         #[test]
         fn client_address_behind_proxies() {
@@ -561,7 +575,7 @@ mod tests {
 
         #[test]
         fn content_of_the_sign_in_mail() {
-            let html = sign_in_mail(&organizer(), LINK, &LegalLinks::default()).html;
+            let html = sign_in_mail(&organizer(), LINK, &mail::Instance::default()).html;
             for part in [
                 ">Dein Anmeldelink für Adunata</h1>",
                 ">Hallo Ada,</p>",
@@ -577,7 +591,7 @@ mod tests {
 
         #[test]
         fn plain_text_of_the_sign_in_mail() {
-            let text = sign_in_mail(&organizer(), LINK, &LegalLinks::default()).text;
+            let text = sign_in_mail(&organizer(), LINK, &mail::Instance::default()).text;
             assert_eq!(
                 text,
                 format!(
@@ -587,12 +601,62 @@ mod tests {
         }
 
         #[test]
+        fn sign_in_mail_with_the_name_of_the_ensemble() {
+            let mut organizer = organizer();
+            organizer.language = "en".to_owned();
+            let instance = mail::Instance {
+                ensemble_name: Some("Vocal Ensemble Lindenhall".to_owned()),
+                ..mail::Instance::default()
+            };
+            let mail = sign_in_mail(&organizer, LINK, &instance);
+            assert_eq!(
+                mail.subject,
+                "Your sign-in link · Vocal Ensemble Lindenhall"
+            );
+            assert!(
+                mail.html.contains(">Your sign-in link</h1>"),
+                "{}",
+                mail.html
+            );
+            assert!(mail.html.contains(">Sign in now</a>"), "{}", mail.html);
+            assert!(
+                mail.text
+                    .contains("open this link within one hour to sign in. It works once."),
+                "{}",
+                mail.text
+            );
+            assert!(!mail.html.contains("Adunata") && !mail.text.contains("Adunata"));
+            assert_eq!(
+                mail.ensemble_name.as_deref(),
+                Some("Vocal Ensemble Lindenhall")
+            );
+        }
+
+        #[test]
+        fn sign_in_mail_without_the_name_of_the_ensemble() {
+            let mut organizer = organizer();
+            organizer.language = "en".to_owned();
+            let mail = sign_in_mail(&organizer, LINK, &mail::Instance::default());
+            assert_eq!(mail.subject, "Your sign-in link for Adunata");
+            assert!(
+                mail.html.contains(">Sign in to Adunata</a>"),
+                "{}",
+                mail.html
+            );
+            assert_eq!(mail.ensemble_name, None);
+        }
+
+        #[test]
         fn sign_in_mail_ends_with_the_legal_links() {
             let legal = LegalLinks {
                 privacy: Some("https://ensemble.example.org/privacy".to_owned()),
                 imprint: Some("https://ensemble.example.org/imprint".to_owned()),
             };
-            let mail = sign_in_mail(&organizer(), LINK, &legal);
+            let instance = mail::Instance {
+                legal_links: legal,
+                ensemble_name: None,
+            };
+            let mail = sign_in_mail(&organizer(), LINK, &instance);
             assert!(
                 mail.text.ends_with("ignoriere diese Mail.\n\n--\nDatenschutzerklärung: https://ensemble.example.org/privacy\nImpressum: https://ensemble.example.org/imprint\n"),
                 "{}",

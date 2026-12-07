@@ -62,6 +62,8 @@ reminder-mail-pending = we have no answer from you yet.
 reminder-mail-pending-deadline = please answer by the end of { $day }. We have no answer from you yet.
 reminder-mail-reply-button = Answer with the button. A reply to this mail does not reach Adunata.
 reminder-mail-reply-link = Answer through the link. A reply to this mail does not reach Adunata.
+reminder-mail-reply-button-ensemble = Answer with the button. A reply to this mail does not arrive.
+reminder-mail-reply-link-ensemble = Answer through the link. A reply to this mail does not arrive.
 
 cancellation-mail-subject = Cancelled: { $title }, { $span }
 cancellation-mail-body = { $title } in { $location }, { $span }, does not take place. There is nothing more for you to do.
@@ -70,6 +72,10 @@ cancellation-mail-calendar = The attached file marks the entry in your calendar 
 sign-in-mail-subject = Your sign-in link for Adunata
 sign-in-mail-body = open this link within one hour to sign in to Adunata. It works once. Open it on the device you want to work on.
 sign-in-mail-button = Sign in to Adunata
+sign-in-mail-subject-ensemble = Your sign-in link · { $ensemble }
+sign-in-mail-heading-ensemble = Your sign-in link
+sign-in-mail-body-ensemble = open this link within one hour to sign in. It works once. Open it on the device you want to work on.
+sign-in-mail-button-ensemble = Sign in now
 sign-in-mail-ignore = If you did not ask to sign in, ignore this mail.
 
 nav-label = Main navigation

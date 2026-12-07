@@ -6,7 +6,7 @@
  */
 
 /**
- * Addresses of the privacy notice and the imprint that every page links, and the contact mail address of the instance. A missing address means the operator set none.
+ * Addresses of the privacy notice and the imprint that every page links, the contact mail address and the name of the ensemble of the instance. A missing value means the operator set none.
  */
 export interface LegalLinks {
   /** @nullable */
@@ -18,4 +18,9 @@ export interface LegalLinks {
      * @nullable
      */
   contactMail?: string | null;
+  /**
+     * Name of the ensemble that header, browser tab and mails show in place of the product name.
+     * @nullable
+     */
+  ensembleName?: string | null;
 }

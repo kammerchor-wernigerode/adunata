@@ -33,6 +33,7 @@ pub struct Configuration {
     pub retention: Retention,
     pub legal_links: LegalLinks,
     pub contact_mail: Option<lettre::Address>,
+    pub ensemble_name: Option<String>,
     pub first_organizer: Option<FirstOrganizer>,
     pub mail_confinement: MailConfinement,
 }
@@ -360,7 +361,7 @@ impl fmt::Display for Problem {
 }
 
 /// Every setting as its table and key. The name of each variable derives from them.
-const SETTINGS: [(&str, &str); 26] = [
+const SETTINGS: [(&str, &str); 27] = [
     ("http", "public-url"),
     ("http", "listen-address"),
     ("http", "trusted-proxies"),
@@ -384,6 +385,7 @@ const SETTINGS: [(&str, &str); 26] = [
     ("legal", "privacy-url"),
     ("legal", "imprint-url"),
     ("contact", "mail"),
+    ("ensemble", "name"),
     ("bootstrap", "organizer-mail"),
     ("bootstrap", "organizer-first-name"),
     ("bootstrap", "organizer-last-name"),
@@ -638,6 +640,7 @@ impl Configuration {
             imprint: optional_link(&mut problems, "ADNT_LEGAL_IMPRINT_URL", variable),
         };
         let contact_mail = load_contact_mail(&mut problems, variable);
+        let ensemble_name = load_ensemble_name(&mut problems, variable);
         let first_organizer = load_first_organizer(&mut problems, variable);
         let mail_confinement = load_mail_confinement(&mut problems, variable);
 
@@ -677,6 +680,7 @@ impl Configuration {
                 retention,
                 legal_links,
                 contact_mail,
+                ensemble_name,
                 first_organizer,
                 mail_confinement,
             }),
@@ -931,6 +935,24 @@ fn load_contact_mail(problems: &mut Vec<Problem>, variable: Source) -> Option<le
         "a mail address such as orga@example.org",
         Some(&value),
         |value| value.parse::<lettre::Address>().ok(),
+    )
+}
+
+fn load_ensemble_name(problems: &mut Vec<Problem>, variable: Source) -> Option<String> {
+    let value = variable("ADNT_ENSEMBLE_NAME")?;
+    let name = value.trim();
+    if name.is_empty() {
+        return None;
+    }
+    parse(
+        problems,
+        "ADNT_ENSEMBLE_NAME",
+        "a name of at most 60 characters without control characters",
+        Some(name),
+        |name| {
+            (name.chars().count() <= 60 && !name.chars().any(char::is_control))
+                .then(|| name.to_owned())
+        },
     )
 }
 
@@ -1637,6 +1659,69 @@ mod tests {
             expected: "a mail address such as orga@example.org"
         }));
         assert!(problems.len() > 1, "{problems:?}");
+    }
+
+    #[test]
+    fn ensemble_name_set_and_trimmed() {
+        let mut variables = required();
+        variables.insert(
+            "ADNT_ENSEMBLE_NAME",
+            "  Vocal Ensemble Lindenhall ".to_owned(),
+        );
+        let configuration = load(&variables).expect("configuration must be accepted");
+        assert_eq!(
+            configuration.ensemble_name.as_deref(),
+            Some("Vocal Ensemble Lindenhall")
+        );
+    }
+
+    #[test]
+    fn ensemble_name_absent_or_empty() {
+        assert_eq!(load(&required()).unwrap().ensemble_name, None);
+        assert_eq!(file_settings("[ensemble]\nname = \"\"\n"), HashMap::new());
+        let mut variables = required();
+        variables.insert("ADNT_ENSEMBLE_NAME", "   ".to_owned());
+        assert_eq!(load(&variables).unwrap().ensemble_name, None);
+    }
+
+    #[test]
+    fn ensemble_name_from_file() {
+        let settings = file_settings("[ensemble]\nname = \"Vocal Ensemble Lindenhall\"\n");
+        let variables = required();
+        let configuration = Configuration::load(&[&|name| variables.get(name).cloned(), &|name| {
+            settings.get(name).cloned()
+        }])
+        .expect("configuration must be accepted");
+        assert_eq!(
+            configuration.ensemble_name.as_deref(),
+            Some("Vocal Ensemble Lindenhall")
+        );
+    }
+
+    #[test]
+    fn ensemble_name_of_60_characters() {
+        let name = "ä".repeat(60);
+        let mut variables = required();
+        variables.insert("ADNT_ENSEMBLE_NAME", name.clone());
+        assert_eq!(load(&variables).unwrap().ensemble_name, Some(name));
+    }
+
+    #[test]
+    fn ensemble_name_too_long_or_with_line_break() {
+        for name in ["a".repeat(61), "Lindenhall\nBcc: x@example.org".to_owned()] {
+            let mut variables = required();
+            variables.remove("ADNT_HTTP_PUBLIC_URL");
+            variables.insert("ADNT_ENSEMBLE_NAME", name.clone());
+            let problems = problems(&variables);
+            assert!(
+                problems.contains(&Problem::Malformed {
+                    setting: "ADNT_ENSEMBLE_NAME",
+                    expected: "a name of at most 60 characters without control characters"
+                }),
+                "{name:?} must be rejected"
+            );
+            assert!(problems.len() > 1, "{problems:?}");
+        }
     }
 
     #[test]
