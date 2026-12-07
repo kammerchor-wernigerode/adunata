@@ -29,11 +29,11 @@ Decisions of this design:
 4. **Summary: a second sentence after the car sentence**, "One member needs a ride." or "N members need a ride.", in German "Ein Mitglied sucht eine Mitfahrt." or "N Mitglieder suchen eine Mitfahrt.", shown only when the count is above 0. The car sentence stays as it is.
 5. **CSV: a new column "Seats needed", in German "Plätze gesucht", right after "Free seats"**. It holds `1` for a member who looks for a ride and is empty otherwise. It follows the pair "Beds needed" and "Beds offered", and a spreadsheet can sum it against the free seats. The free seats cell stays empty for such a member.
 6. **Texts**, proposed in the style of the catalogs, which the author may correct on the pull request:
-   - answer: "Looking for a ride", in German "Suche Mitfahrgelegenheit"
-   - row detail: "needs a ride", in German "sucht Mitfahrt"
-   - chip: "Needs a ride N", in German "Sucht Mitfahrt N"
-   - confirmation, under "Car", in German "Auto": "Looking for a ride", in German "Suche Mitfahrgelegenheit"
-   - own response in a sentence: "looking for a ride", in German "sucht Mitfahrt"
+    - answer: "Looking for a ride", in German "Suche Mitfahrgelegenheit"
+    - row detail: "needs a ride", in German "sucht Mitfahrt"
+    - chip: "Needs a ride N", in German "Sucht Mitfahrt N"
+    - confirmation, under "Car", in German "Auto": "Looking for a ride", in German "Suche Mitfahrgelegenheit"
+    - own response in a sentence: "looking for a ride", in German "sucht Mitfahrt"
 
 No decision of this change is architecturally significant, so it drafts no record.
 
