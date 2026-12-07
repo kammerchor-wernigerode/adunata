@@ -195,6 +195,7 @@ day-of-month = { $day }
 search-shortcut = Ctrl K
 invitation-invalid-title = This link is not valid
 invitation-invalid = You did nothing wrong. The link may have been replaced by a newer one. Look for the newest mail about this gathering. If you find none, ask the people who plan the gathering for a new link.
+invitation-invalid-contact = You can also write to { $address }.
 invitation-cancelled-tab = Cancelled: { $title }
 invitation-closed-cancelled-title = This gathering is cancelled
 invitation-closed-cancelled = You need to do nothing more.

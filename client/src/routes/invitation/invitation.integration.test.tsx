@@ -29,10 +29,10 @@ const page: InvitationPage = {
   calendar: false,
 }
 
-function openLink(answer: (request: Request) => Response) {
+function openLink(answer: (request: Request) => Response, contactMail?: string) {
   const requests: Request[] = []
   server.use(
-    getLegalLinksMockHandler({ privacyUrl: 'https://choir.example.org/privacy' }),
+    getLegalLinksMockHandler({ privacyUrl: 'https://choir.example.org/privacy', contactMail }),
     http.get('*/api/session', () => new HttpResponse(null, { status: 401 })),
     http.get('*/api/invitation', ({ request }) => {
       requests.push(request)
@@ -94,6 +94,33 @@ describe('response page', () => {
     expect(screen.queryByRole('button')).toBeNull()
     expect(screen.queryByText(/Rehearsal/)).toBeNull()
     expect(await violations(container)).toEqual([])
+  })
+
+  it('names the contact address on the page of a link the server does not know', async () => {
+    const { container } = openLink(() => new HttpResponse(null, { status: 404 }), 'orga@example.org')
+    const link = await screen.findByRole('link', { name: 'orga@example.org' })
+    expect(link.getAttribute('href')).toBe('mailto:orga@example.org')
+    expect(link.closest('p')!.textContent).toBe('You can also write to orga@example.org.')
+    expect(await violations(container)).toEqual([])
+  })
+
+  it('names the contact address on the page of a link without a secret', async () => {
+    server.use(getLegalLinksMockHandler({ contactMail: 'orga@example.org' }), http.get('*/api/session', () => new HttpResponse(null, { status: 401 })))
+    renderApp('/invitation')
+    const link = await screen.findByRole('link', { name: 'orga@example.org' })
+    expect(link.getAttribute('href')).toBe('mailto:orga@example.org')
+  })
+
+  it('names no contact address on an invalid link without one', async () => {
+    openLink(() => new HttpResponse(null, { status: 404 }))
+    await screen.findByRole('heading', { level: 1, name: 'This link is not valid' })
+    expect(screen.queryByText(/write to/)).toBeNull()
+  })
+
+  it('names no contact address on a valid link', async () => {
+    openLink(() => HttpResponse.json(page), 'orga@example.org')
+    await screen.findByRole('heading', { level: 1, name: 'Rehearsal weekend' })
+    expect(screen.queryByText(/orga@example\.org/)).toBeNull()
   })
 
   it('shows a cancelled gathering without a form', async () => {

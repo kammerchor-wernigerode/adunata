@@ -2,7 +2,7 @@ import { useQueryClient } from '@tanstack/react-query'
 import { format, parseISO, subDays } from 'date-fns'
 import { createFileRoute } from '@tanstack/react-router'
 import { useState } from 'react'
-import { answer } from '@/api/generated/api'
+import { answer, useLegalLinks } from '@/api/generated/api'
 import type { ResponseValues } from '@/api/generated/model'
 import { DayStrip } from '@/components/DayStrip'
 import { PageTitle } from '@/components/PageTitle'
@@ -34,12 +34,26 @@ function ResponsePage() {
   const [chosen, setChosen] = useState<{ secret: string; view: View } | null>(null)
   if (chosen !== null && chosen.secret !== secret) setChosen(null)
   const view = chosen?.secret === secret ? chosen.view : null
+  const contactMail = useLegalLinks().data?.data.contactMail
+
+  function contactSentence(address: string) {
+    const marker = '\u0000'
+    const [before, after] = translate('invitation-invalid-contact', { address: marker }).split(marker)
+    return (
+      <p className="mt-2">
+        {before}
+        <a href={`mailto:${address}`}>{address}</a>
+        {after}
+      </p>
+    )
+  }
 
   if (secret === '' || page.data?.status === 404) {
     return (
       <Section>
         <PageTitle title={translate('invitation-invalid-title')} />
         <p className="mt-2">{translate('invitation-invalid')}</p>
+        {contactMail && contactSentence(contactMail)}
       </Section>
     )
   }

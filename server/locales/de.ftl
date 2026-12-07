@@ -192,6 +192,7 @@ day-of-month = { $day }.
 search-shortcut = Strg K
 invitation-invalid-title = Dieser Link ist nicht gültig
 invitation-invalid = Du hast nichts falsch gemacht. Vielleicht wurde der Link durch einen neueren ersetzt. Sieh nach der neuesten Mail zu diesem Treffen. Findest du keine, bitte die Leute, die das Treffen planen, um einen neuen Link.
+invitation-invalid-contact = Du kannst auch an { $address } schreiben.
 invitation-cancelled-tab = Abgesagt: { $title }
 invitation-closed-cancelled-title = Dieses Treffen ist abgesagt
 invitation-closed-cancelled = Du musst nichts weiter tun.
