@@ -450,6 +450,7 @@ export function ResponseForm({
                   inputMode="numeric"
                   min={1}
                   max={20}
+                  required
                   className="w-20"
                   value={bedCount}
                   onChange={(event) => setBedCount(event.target.value)}

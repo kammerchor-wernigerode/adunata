@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useId, useState } from 'react'
 import { calendarFile } from '@/api/generated/api'
 import { Section } from '@/components/Section'
 import { Alert } from '@/components/ui/alert'
@@ -10,6 +10,7 @@ import { authorization } from '../-personalLink'
 export function CalendarDownload({ secret }: { secret: string }) {
   const translate = useTranslate()
   const [failed, setFailed] = useState(false)
+  const hintId = useId()
 
   async function save() {
     setFailed(false)
@@ -28,10 +29,10 @@ export function CalendarDownload({ secret }: { secret: string }) {
 
   return (
     <Section>
-      <Button type="button" variant="outline" onClick={() => void save()}>
+      <Button type="button" variant="outline" aria-describedby={hintId} onClick={() => void save()}>
         {translate('response-calendar')}
       </Button>
-      <p className="mt-2 text-sm text-muted-foreground">{translate('response-calendar-hint')}</p>
+      <p id={hintId} className="mt-2 text-sm text-muted-foreground">{translate('response-calendar-hint')}</p>
       <div role="alert" className="mt-2 empty:mt-0">
         {failed && <Alert variant="error">{translate('response-calendar-failed')}</Alert>}
       </div>
