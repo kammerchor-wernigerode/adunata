@@ -55,6 +55,7 @@ invitation-mail-button = Answer now
 invitation-mail-button-begun = View gathering
 invitation-mail-personal = This link is personal. Please do not forward this mail, because it works without a password.
 invitation-mail-calendar = The attached file adds the gathering to your calendar. That does not answer the invitation yet.
+invitation-mail-calendar-begun = The attached file adds the gathering to your calendar.
 
 reminder-mail-subject = Reminder: { $title }, { $span }
 reminder-mail-pending = we have no answer from you yet.
