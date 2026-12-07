@@ -152,6 +152,7 @@ gathering-save-next = Save & add another
 gathering-saved = { $title }, { $span } saved.
 gathering-cancelled = Cancelled
 error-last-day-before-first-day = The last day cannot lie before the first day.
+error-last-day-invalid = The last day cannot lie this far in the future.
 error-first-day-in-past = The first day cannot lie in the past.
 error-gathering-ended = This gathering has ended and can no longer change.
 error-deadline-invalid = Enter a whole number of at least 1.
