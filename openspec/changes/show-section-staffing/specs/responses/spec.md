@@ -96,10 +96,6 @@ After either button of the staffing block the focus SHALL move to the count abov
 - **WHEN** an organizer presses the name "Alto" or the pending part of its row
 - **THEN** the focus stands on the count above the list and the count is in view
 
-#### Scenario: Row without a section
-- **WHEN** an organizer presses the name "No section", in German "Ohne Register", in the block
-- **THEN** the chip "No section" is on and the focus stands on the count
-
 ### Requirement: Layout of the staffing block
 In a container narrower than 48rem, name and sentence of a row SHALL share a line when both fit, otherwise the sentence SHALL move below the name, and the boxes SHALL stand below them over the whole width. In a container of at least 48rem, name, sentence and boxes SHALL stand in three columns. No name of a section SHALL break inside a word.
 
