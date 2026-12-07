@@ -153,10 +153,13 @@ function MemberListPage() {
         </div>
       )}
       {shown.length > 0 && (
-        <Section padded={false} className="overflow-hidden">
+        <Section padded={false} className="@container/list overflow-hidden">
           <ul className="divide-y divide-border">
             {shown.map((member) => (
-              <li key={member.id} className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-x-3 px-4 py-2.5">
+              <li
+                key={member.id}
+                className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-x-3 px-4 py-2.5 @columns/list:grid-cols-[minmax(12rem,20rem)_minmax(6rem,11rem)_minmax(0,1fr)_auto]"
+              >
                 <span className="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1">
                   <Link to="/members/$memberId" params={{ memberId: String(member.id) }} className="font-medium break-words">
                     {member.firstName} {member.lastName}
@@ -171,7 +174,7 @@ function MemberListPage() {
                 <Button
                   variant="ghost"
                   size="icon"
-                  className="row-span-2 text-muted-foreground"
+                  className="row-span-2 text-muted-foreground @columns/list:col-start-4 @columns/list:row-span-1 @columns/list:row-start-1"
                   aria-label={
                     copiedKey === member.id
                       ? translate('members-mail-copied-of', { name: `${member.firstName} ${member.lastName}` })
@@ -181,8 +184,8 @@ function MemberListPage() {
                 >
                   {copiedKey === member.id ? <Check aria-hidden="true" /> : <Copy aria-hidden="true" />}
                 </Button>
-                <span className="flex min-w-0 flex-wrap gap-x-3 text-sm text-muted-foreground">
-                  {sectionNames.has(member.sectionId ?? 0) && <span>{sectionNames.get(member.sectionId ?? 0)}</span>}
+                <span className="flex min-w-0 flex-wrap gap-x-3 text-sm text-muted-foreground @columns/list:contents">
+                  <span className="break-words empty:hidden @columns/list:block">{sectionNames.get(member.sectionId ?? 0)}</span>
                   <span className="min-w-0 break-words">{member.mail}</span>
                 </span>
               </li>

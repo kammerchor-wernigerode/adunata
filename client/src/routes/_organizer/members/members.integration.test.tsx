@@ -584,7 +584,7 @@ describe('rows and pages of the member list', () => {
     expect(section.getAttribute('data-slot')).toBeNull()
     expect(section.nextElementSibling?.textContent).toBe('clara@example.org')
     const other = screen.getByRole('link', { name: 'Johannes Brahms' }).closest('li')!
-    expect(within(other).getByText('jb@example.org').previousElementSibling).toBeNull()
+    expect(within(other).getByText('jb@example.org').previousElementSibling?.textContent).toBe('')
     expect(await violations(container)).toEqual([])
   })
 
