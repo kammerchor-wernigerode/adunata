@@ -6,7 +6,7 @@
  */
 
 /**
- * Counts per status, the beds that attending members need and offer, and their cars with free seats.
+ * Counts per status, the beds that attending members need and offer, their cars with free seats and the members who look for a ride.
  */
 export interface Totals {
   accepted: number;
@@ -17,4 +17,5 @@ export interface Totals {
   bedsOffered: number;
   cars: number;
   freeSeats: number;
+  rides: number;
 }

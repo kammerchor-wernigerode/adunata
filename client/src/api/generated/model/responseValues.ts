@@ -5,6 +5,7 @@
  * OpenAPI spec version: 0.0.0
  */
 import type { Beds } from './beds';
+import type { Car } from './car';
 import type { ResponseStatus } from './responseStatus';
 
 /**
@@ -23,11 +24,7 @@ export interface ResponseValues {
      * @nullable
      */
   bedCount?: number | null;
-  /**
-     * Whether the member comes by car. Null when the response holds no statement.
-     * @nullable
-     */
-  car?: boolean | null;
+  car?: Car | null;
   /**
      * Free seats in the car, not counting the driver.
      * @minimum 0

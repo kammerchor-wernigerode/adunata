@@ -117,6 +117,9 @@ export function OverviewFilters({ rows, sections, criteria, onChange, expanded, 
               <ToggleGroupItem value="no-car">
                 {translate('overview-filter-no-car')} {count(carTests['no-car'])}
               </ToggleGroupItem>
+              <ToggleGroupItem value="ride">
+                {translate('overview-filter-ride')} {count(carTests.ride)}
+              </ToggleGroupItem>
             </ToggleGroup>
           </div>
         </div>

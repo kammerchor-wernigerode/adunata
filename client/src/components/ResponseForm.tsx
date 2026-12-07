@@ -21,7 +21,7 @@ const formFields = ['status', 'arrival', 'departure', 'order', 'beds', 'bedCount
 const focusTarget: Record<string, string> = { order: 'departure-time' }
 const statuses: Status[] = ['accepted', 'tentative', 'declined']
 const bedChoices: Beds[] = ['need', 'offer', 'none']
-const carChoices = ['yes', 'no'] as const
+const carChoices = ['yes', 'no', 'ride'] as const
 const ends = ['arrival', 'departure'] as const
 
 type Car = (typeof carChoices)[number]
@@ -44,10 +44,10 @@ function combined({ day, time }: Moment): string | null {
   return day && time ? `${day}T${time}` : null
 }
 
-function carChoice(car: boolean | null | undefined): Car | '' {
-  if (car === true) return 'yes'
-  if (car === false) return 'no'
-  return ''
+const carAnswers: Record<Car, ResponseValues['car']> = { yes: 'drive', no: 'none', ride: 'ride' }
+
+function carChoice(car: ResponseValues['car']): Car | '' {
+  return carChoices.find((choice) => carAnswers[choice] === car) ?? ''
 }
 
 /** The moments a period starts from before the person states one: the evening of the first day to the afternoon of the last, or the day itself for a gathering of one day. */
@@ -236,7 +236,7 @@ export function ResponseForm({
         departure: statedEnd('departure'),
         beds: coming && beds !== '' ? beds : null,
         bedCount: coming && (beds === 'need' || beds === 'offer') ? Number(bedCount) : null,
-        car: coming && car !== '' ? car === 'yes' : null,
+        car: coming && car !== '' ? carAnswers[car] : null,
         freeSeats: coming && car === 'yes' ? Number(freeSeats) : null,
         comment: comment.trim() === '' ? null : comment,
       }

@@ -17,8 +17,9 @@ function rows(values: ResponseValues, days: number, locale: string, translate: T
     } else if (values.beds === 'none') {
       found.push([translate('response-beds'), translate('response-beds-none')])
     }
-    if (values.car === true) found.push([translate('response-summary-car'), translate('response-summary-car-yes', { count: values.freeSeats ?? 0 })])
-    if (values.car === false) found.push([translate('response-summary-car'), translate('response-car-no')])
+    if (values.car === 'drive') found.push([translate('response-summary-car'), translate('response-summary-car-yes', { count: values.freeSeats ?? 0 })])
+    if (values.car === 'none') found.push([translate('response-summary-car'), translate('response-car-no')])
+    if (values.car === 'ride') found.push([translate('response-summary-car'), translate('response-car-ride')])
   }
   if (values.comment) found.push([translate('response-summary-comment'), values.comment])
   return found

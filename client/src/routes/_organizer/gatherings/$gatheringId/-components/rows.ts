@@ -4,7 +4,7 @@ export const statuses: InvitationStatus[] = ['accepted', 'tentative', 'declined'
 
 export type StatusFilter = 'all' | InvitationStatus
 export type BedFilter = 'need' | 'offer'
-export type CarFilter = 'car' | 'no-car'
+export type CarFilter = 'car' | 'no-car' | 'ride'
 /** The id of a section as text, or none for members without a section. */
 export type SectionFilter = `${number}` | 'none'
 export type Sort = 'name' | 'arrival'
@@ -17,8 +17,9 @@ export const bedTests: Record<BedFilter, (row: OverviewRow) => boolean> = {
 }
 
 export const carTests: Record<CarFilter, (row: OverviewRow) => boolean> = {
-  car: (row) => row.car === true,
-  'no-car': (row) => row.car === false,
+  car: (row) => row.car === 'drive',
+  'no-car': (row) => row.car === 'none',
+  ride: (row) => row.car === 'ride',
 }
 
 /** Whether a row belongs to the section a filter names. */

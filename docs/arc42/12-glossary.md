@@ -27,7 +27,7 @@
 |Revocation|The act of an organizer that makes a personal link invalid without sending a new one.|
 |Deadline for responses|The optional number of days before the first day of a gathering after which a member can only decline.|
 |Beds|Whether a member who comes needs beds, offers beds or needs none, with their number.|
-|Car|Whether a member who comes arrives by car, and with a car the free seats from 0 to 8, not counting the driver. Only organizers see it.|
+|Car|Whether a member who comes arrives by car, arrives without one or looks for a ride, and with a car the free seats from 0 to 8, not counting the driver. Only organizers see it.|
 |Calendar file|The file in iCalendar format that describes a gathering. Members download it from the response page and receive it with mail about the gathering.|
 |Local mode|The mode of `adunata serve --local` for debug runs on `localhost`, which writes sign-in links to the log.|
 |Mail confinement|The state in which Adunata sends every mail to one redirect address instead of its recipient. Two settings turn it on, and only `adunata serve --dev` accepts them.|

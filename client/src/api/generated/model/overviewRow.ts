@@ -5,6 +5,7 @@
  * OpenAPI spec version: 0.0.0
  */
 import type { Beds } from './beds';
+import type { Car } from './car';
 import type { ChangedBy } from './changedBy';
 import type { InvitationStatus } from './invitationStatus';
 import type { MailState } from './mailState';
@@ -29,8 +30,7 @@ export interface OverviewRow {
   beds?: Beds | null;
   /** @nullable */
   bedCount?: number | null;
-  /** @nullable */
-  car?: boolean | null;
+  car?: Car | null;
   /** @nullable */
   freeSeats?: number | null;
   /** @nullable */

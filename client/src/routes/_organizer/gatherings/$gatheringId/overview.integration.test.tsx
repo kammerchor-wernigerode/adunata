@@ -47,7 +47,7 @@ const base: OverviewRow = {
   departure: null,
   beds: 'need',
   bedCount: 1,
-  car: true,
+  car: 'drive',
   freeSeats: 3,
   comment: null,
   changedBy: 'member',
@@ -60,7 +60,7 @@ const silent = { beds: null, bedCount: null, car: null, freeSeats: null }
 const rows: OverviewRow[] = [
   base,
   { ...base, invitationId: 2, firstName: 'Ben', lastName: 'Kraus', beds: 'need', bedCount: 1, freeSeats: 0, arrival: '2027-03-12T18:00', departure: '2027-03-14T15:00' },
-  { ...base, invitationId: 3, firstName: 'Lena', lastName: 'Wolf', beds: 'offer', bedCount: 3, car: false, freeSeats: null, comment: 'Brings scores for the altos', arrival: '2027-03-11T18:00', outsideSpan: true },
+  { ...base, invitationId: 3, firstName: 'Lena', lastName: 'Wolf', beds: 'offer', bedCount: 3, car: 'none', freeSeats: null, comment: 'Brings scores for the altos', arrival: '2027-03-11T18:00', outsideSpan: true },
   { ...base, ...silent, invitationId: 4, firstName: 'Moritz', lastName: 'Lange', status: 'declined', comment: 'Holiday' },
   { ...base, ...silent, invitationId: 5, firstName: 'Sophie', lastName: 'Graf', status: 'pending', changedBy: null, changedAt: null, mail: 'failed' },
 ]
@@ -75,8 +75,9 @@ function totalsOf(shown: OverviewRow[]): Totals {
     pending: sum((row) => row.status === 'pending'),
     bedsNeeded: sum((row) => row.beds === 'need', (row) => row.bedCount ?? 0),
     bedsOffered: sum((row) => row.beds === 'offer', (row) => row.bedCount ?? 0),
-    cars: sum((row) => row.car === true),
-    freeSeats: sum((row) => row.car === true, (row) => row.freeSeats ?? 0),
+    cars: sum((row) => row.car === 'drive'),
+    freeSeats: sum((row) => row.car === 'drive', (row) => row.freeSeats ?? 0),
+    rides: sum((row) => row.car === 'ride'),
   }
 }
 
@@ -171,11 +172,11 @@ describe('summary of the overview', () => {
   })
 
   const beds: OverviewRow[] = [
-    { ...base, invitationId: 1, firstName: 'Anna', lastName: 'Bergmann', car: false, freeSeats: null },
-    { ...base, invitationId: 2, firstName: 'Tobias', lastName: 'Fuchs', status: 'tentative', car: false, freeSeats: null },
-    { ...base, invitationId: 3, firstName: 'Friedrich', lastName: 'Dornbusch', bedCount: 2, car: false, freeSeats: null },
+    { ...base, invitationId: 1, firstName: 'Anna', lastName: 'Bergmann', car: 'none', freeSeats: null },
+    { ...base, invitationId: 2, firstName: 'Tobias', lastName: 'Fuchs', status: 'tentative', car: 'none', freeSeats: null },
+    { ...base, invitationId: 3, firstName: 'Friedrich', lastName: 'Dornbusch', bedCount: 2, car: 'none', freeSeats: null },
     { ...base, invitationId: 4, firstName: 'Jonas', lastName: 'Albrecht', beds: 'offer', bedCount: 3 },
-    { ...base, ...silent, invitationId: 5, firstName: 'Lea', lastName: 'Ehrlich', car: false },
+    { ...base, ...silent, invitationId: 5, firstName: 'Lea', lastName: 'Ehrlich', car: 'none' },
   ]
 
   it('names people and beds with the same numbers as the chip and the rows', async () => {
@@ -226,7 +227,7 @@ describe('summary of the overview', () => {
     const rides: OverviewRow[] = [
       { ...base, invitationId: 1, firstName: 'Jonas', freeSeats: 3 },
       { ...base, invitationId: 2, firstName: 'Miriam', freeSeats: 0 },
-      { ...base, invitationId: 3, firstName: 'Lea', car: false, freeSeats: null },
+      { ...base, invitationId: 3, firstName: 'Lea', car: 'none', freeSeats: null },
       { ...base, invitationId: 4, firstName: 'Paul', car: null, freeSeats: null },
     ]
     organizerPage(weekend, overviewOf(rides))
@@ -236,9 +237,10 @@ describe('summary of the overview', () => {
     expect(cars[1]).toContain('car, no free seat')
     expect(cars[2]).toContain('no car')
     expect(cars[3]).not.toMatch(/car/)
+    expect(screen.queryByText(/need a ride/)).toBeNull()
     expect(deutsch('overview-cars-sentence', { cars: 2, seats: 3 })).toBe('2 Autos mit 3 freien Plätzen.')
-    expect([0, 3].map((seats) => carSummary(deutsch, { car: true, freeSeats: seats }))).toEqual(['Auto, kein Platz frei', 'Auto, 3 Plätze frei'])
-    expect(carSummary(deutsch, { car: false, freeSeats: null })).toBe('ohne Auto')
+    expect([0, 3].map((seats) => carSummary(deutsch, { car: 'drive', freeSeats: seats }))).toEqual(['Auto, kein Platz frei', 'Auto, 3 Plätze frei'])
+    expect(carSummary(deutsch, { car: 'none', freeSeats: null })).toBe('ohne Auto')
     expect(carSummary(deutsch, { car: null, freeSeats: null })).toBe('')
   })
 
@@ -283,6 +285,39 @@ describe('search, filters and view', () => {
     expect(names()).toHaveLength(5)
     const chosen = screen.getByRole('radio', { checked: true })
     expect(chosen.querySelector('svg')?.getAttribute('aria-hidden')).toBe('true')
+  })
+
+  it('counts members who need a ride next to the free seats', async () => {
+    const shown: OverviewRow[] = [
+      { ...base, invitationId: 1, firstName: 'Jonas', freeSeats: 3 },
+      { ...base, invitationId: 2, firstName: 'Miriam', car: 'ride', freeSeats: null },
+      { ...base, invitationId: 3, firstName: 'Lea', car: 'ride', freeSeats: null },
+    ]
+    organizerPage(weekend, overviewOf(shown))
+    expect(await screen.findByText('One car with 3 free seats.')).toBeTruthy()
+    expect(screen.getByText('2 members need a ride.')).toBeTruthy()
+    expect((await rowOf('Miriam Becker')).textContent).toContain('needs a ride')
+    expect((await rowOf('Lea Becker')).textContent).toContain('needs a ride')
+    expect(deutsch('overview-rides-sentence', { count: 2 })).toBe('2 Mitglieder suchen eine Mitfahrt.')
+    expect(deutsch('overview-rides-sentence', { count: 1 })).toBe('Ein Mitglied sucht eine Mitfahrt.')
+    expect(carSummary(deutsch, { car: 'ride', freeSeats: null })).toBe('sucht Mitfahrt')
+  })
+
+  it('filters members who need a ride and adds those with a car', async () => {
+    const shown: OverviewRow[] = [
+      { ...base, invitationId: 1, firstName: 'Jonas', car: 'ride', freeSeats: null },
+      { ...base, invitationId: 2, firstName: 'Miriam', car: 'ride', freeSeats: null },
+      { ...base, invitationId: 3, firstName: 'Lea', car: 'none', freeSeats: null },
+      { ...base, invitationId: 4, firstName: 'Paul' },
+    ]
+    organizerPage(weekend, overviewOf(shown))
+    await rowOf('Jonas Becker')
+    expect(screen.getByRole('button', { name: 'Without car 1' })).toBeTruthy()
+    await userEvent.click(screen.getByRole('button', { name: 'Needs a ride 2' }))
+    expect(names()).toEqual(['Jonas Becker', 'Miriam Becker'])
+    await userEvent.click(screen.getByRole('button', { name: 'With car 1' }))
+    expect(names()).toEqual(['Jonas Becker', 'Miriam Becker', 'Paul Becker'])
+    expect(deutsch('overview-filter-ride')).toBe('Sucht Mitfahrt')
   })
 
   it('adds rows within a group and narrows them across groups', async () => {

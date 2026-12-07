@@ -8,6 +8,7 @@
 export * from './attendee';
 export * from './attendees';
 export * from './beds';
+export * from './car';
 export * from './cause';
 export * from './changedBy';
 export * from './direction';

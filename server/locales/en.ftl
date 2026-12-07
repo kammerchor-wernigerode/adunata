@@ -245,6 +245,7 @@ overview-beds-offer = { $count ->
        *[other] offers { $count } beds
     }
 overview-car-none = no car
+overview-car-ride = needs a ride
 overview-free-seats = { $count ->
         [0] car, no free seat
         [one] car, one free seat
@@ -264,6 +265,7 @@ overview-csv-departure = Departure
 overview-csv-beds-needed = Beds needed
 overview-csv-beds-offered = Beds offered
 overview-csv-free-seats = Free seats
+overview-csv-seats-needed = Seats needed
 overview-csv-comment = Comment
 overview-download = Download CSV
 overview-download-notice = The file holds personal data. Adunata does not delete it, so delete it once you no longer need it.
@@ -306,6 +308,10 @@ overview-cars-sentence = { $cars ->
            *[other] { $seats } free seats.
         }
     }
+overview-rides-sentence = { $count ->
+        [one] One member needs a ride.
+       *[other] { $count } members need a ride.
+    }
 overview-search = Search name
 overview-filter-status = Status
 overview-filter-beds = Beds
@@ -316,6 +322,7 @@ overview-filter-need = Needs beds
 overview-filter-offer = Offers beds
 overview-filter-car = With car
 overview-filter-no-car = Without car
+overview-filter-ride = Needs a ride
 overview-filter-more = More filters
 overview-filter-active = ({ $count } active)
 overview-sort = Sort by
@@ -359,6 +366,7 @@ response-bed-count = How many beds?
 response-car = Do you come by car?
 response-car-yes = Yes, by car
 response-car-no = No car
+response-car-ride = Looking for a ride
 response-free-seats = How many seats are free, not counting you?
 response-comment = Comment (optional)
 response-arrival-one-day = Arrival
@@ -394,6 +402,7 @@ response-summary-car-yes = { $count ->
 response-yours = Your response: { $answer }
 response-yours-remains = Your response remains: { $answer }
 response-own-car-none = without a car
+response-own-car-ride = looking for a ride
 response-own-car-yes = { $count ->
         [0] by car, no seat free
         [one] by car, one seat free

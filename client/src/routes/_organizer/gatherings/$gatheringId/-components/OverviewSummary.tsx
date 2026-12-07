@@ -24,7 +24,7 @@ type OverviewSummaryProps = {
   onMissingBeds: () => void
 }
 
-/** The summary of the overview: how many answered, the tally bar, the count per status, the remind action, failed mails and one sentence each about beds and cars. */
+/** The summary of the overview: how many answered, the tally bar, the count per status, the remind action, failed mails and one sentence each about beds and cars and one about rides when members look for one. */
 export function OverviewSummary({ gathering, overview, notice, onReminded, onMissingBeds }: OverviewSummaryProps) {
   const translate = useTranslate()
   const { rows, totals } = overview
@@ -75,6 +75,7 @@ export function OverviewSummary({ gathering, overview, notice, onReminded, onMis
         <p>
           <strong>{translate('overview-cars-label')}</strong> {translate('overview-cars-sentence', { cars: totals.cars, seats: totals.freeSeats })}
         </p>
+        {totals.rides > 0 && <p>{translate('overview-rides-sentence', { count: totals.rides })}</p>}
       </div>
     </Section>
   )

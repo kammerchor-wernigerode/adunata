@@ -242,6 +242,7 @@ overview-beds-offer = { $count ->
        *[other] bietet { $count } Betten
     }
 overview-car-none = ohne Auto
+overview-car-ride = sucht Mitfahrt
 overview-free-seats = { $count ->
         [0] Auto, kein Platz frei
         [one] Auto, ein Platz frei
@@ -261,6 +262,7 @@ overview-csv-departure = Abreise
 overview-csv-beds-needed = Betten gesucht
 overview-csv-beds-offered = Betten angeboten
 overview-csv-free-seats = Freie Plätze
+overview-csv-seats-needed = Plätze gesucht
 overview-csv-comment = Kommentar
 overview-download = CSV herunterladen
 overview-download-notice = Die Datei enthält personenbezogene Daten. Adunata löscht sie nicht, also lösche sie, sobald du sie nicht mehr brauchst.
@@ -303,6 +305,10 @@ overview-cars-sentence = { $cars ->
            *[other] { $seats } freien Plätzen.
         }
     }
+overview-rides-sentence = { $count ->
+        [one] Ein Mitglied sucht eine Mitfahrt.
+       *[other] { $count } Mitglieder suchen eine Mitfahrt.
+    }
 overview-search = Name suchen
 overview-filter-status = Status
 overview-filter-beds = Betten
@@ -313,6 +319,7 @@ overview-filter-need = Braucht Betten
 overview-filter-offer = Bietet Betten
 overview-filter-car = Mit Auto
 overview-filter-no-car = Ohne Auto
+overview-filter-ride = Sucht Mitfahrt
 overview-filter-more = Weitere Filter
 overview-filter-active = ({ $count } aktiv)
 overview-sort = Sortieren nach
@@ -356,6 +363,7 @@ response-bed-count = Wie viele Betten?
 response-car = Kommst du mit dem Auto?
 response-car-yes = Ja, mit dem Auto
 response-car-no = Kein Auto
+response-car-ride = Suche Mitfahrgelegenheit
 response-free-seats = Wie viele Plätze sind frei, ohne dich?
 response-comment = Kommentar (freiwillig)
 response-arrival-one-day = Ankunft
@@ -391,6 +399,7 @@ response-summary-car-yes = { $count ->
 response-yours = Deine Antwort: { $answer }
 response-yours-remains = Deine Antwort bleibt: { $answer }
 response-own-car-none = ohne Auto
+response-own-car-ride = suche Mitfahrt
 response-own-car-yes = { $count ->
         [0] mit Auto, kein Platz frei
         [one] mit Auto, ein Platz frei

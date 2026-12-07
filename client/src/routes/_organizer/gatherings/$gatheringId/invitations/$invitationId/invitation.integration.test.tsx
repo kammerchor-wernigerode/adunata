@@ -51,7 +51,7 @@ function invitationPage() {
     getOverviewMockHandler({
       rows: [sophie],
       sections: [],
-      totals: { accepted: 0, tentative: 0, declined: 0, pending: 1, bedsNeeded: 0, bedsOffered: 0, cars: 0, freeSeats: 0 },
+      totals: { accepted: 0, tentative: 0, declined: 0, pending: 1, bedsNeeded: 0, bedsOffered: 0, cars: 0, freeSeats: 0, rides: 0 },
     }),
   )
   return renderApp('/gatherings/5/invitations/40')
@@ -78,6 +78,27 @@ describe('invitation page for organizers', () => {
     expect(screen.getByRole('button', { name: 'Save response' })).toBeTruthy()
     expect(sent).toEqual({ status: 'declined', arrival: null, departure: null, beds: null, bedCount: null, car: null, freeSeats: null, comment: null })
     expect(await violations(container)).toEqual([])
+  })
+
+  it('enters a search for a ride for the member', async () => {
+    let sent: unknown = null
+    server.use(
+      http.put('*/api/invitations/40/response', async ({ request }) => {
+        const body = (await request.json()) as Record<string, unknown>
+        sent = body
+        return HttpResponse.json(body)
+      }),
+    )
+    invitationPage()
+    expect(await screen.findByRole('heading', { level: 1, name: 'Invitation of Sophie Graf' })).toBeTruthy()
+    await userEvent.click(screen.getByRole('radio', { name: 'Yes' }))
+    await userEvent.click(screen.getByRole('radio', { name: 'Neither' }))
+    expect(screen.getByRole('radio', { name: 'Yes, by car' })).toBeTruthy()
+    expect(screen.getByRole('radio', { name: 'No car' })).toBeTruthy()
+    await userEvent.click(screen.getByRole('radio', { name: 'Looking for a ride' }))
+    await userEvent.click(screen.getByRole('button', { name: 'Save response' }))
+    expect(await screen.findByText('Response of Sophie Graf saved.')).toBeTruthy()
+    expect(sent).toMatchObject({ status: 'accepted', car: 'ride', freeSeats: null })
   })
 
   it('resends and revokes the personal link', async () => {

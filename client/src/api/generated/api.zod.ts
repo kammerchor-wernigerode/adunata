@@ -197,7 +197,7 @@ export const OverviewResponse = zod.object({
   "departure": zod.string().nullish(),
   "beds": zod.union([zod.enum(['need', 'offer', 'none']).describe('Whether a member who comes needs beds, offers beds or needs none.'),zod.null()]).optional(),
   "bedCount": zod.int().nullish(),
-  "car": zod.boolean().nullish(),
+  "car": zod.union([zod.enum(['drive', 'none', 'ride']).describe('Whether a member who comes arrives by car, without one or looks for a ride.'),zod.null()]).optional(),
   "freeSeats": zod.int().nullish(),
   "comment": zod.string().nullish(),
   "changedBy": zod.union([zod.enum(['member', 'organizer']).describe('Who changed a response last.'),zod.null()]).optional(),
@@ -214,8 +214,9 @@ export const OverviewResponse = zod.object({
   "bedsNeeded": zod.int(),
   "bedsOffered": zod.int(),
   "cars": zod.int(),
-  "freeSeats": zod.int()
-}).describe('Counts per status, the beds that attending members need and offer, and their cars with free seats.'),
+  "freeSeats": zod.int(),
+  "rides": zod.int()
+}).describe('Counts per status, the beds that attending members need and offer, their cars with free seats and the members who look for a ride.'),
   "sections": zod.array(zod.object({
   "id": zod.int(),
   "name": zod.string()
@@ -283,7 +284,7 @@ export const InvitationPageResponse = zod.object({
   "departure": zod.string().nullish(),
   "beds": zod.union([zod.enum(['need', 'offer', 'none']).describe('Whether a member who comes needs beds, offers beds or needs none.'),zod.null()]).optional(),
   "bedCount": zod.int().min(invitationPageResponseResponseOneBedCountMin).max(invitationPageResponseResponseOneBedCountMax).nullish(),
-  "car": zod.boolean().nullish().describe('Whether the member comes by car. Null when the response holds no statement.'),
+  "car": zod.union([zod.enum(['drive', 'none', 'ride']).describe('Whether the member comes by car, without one or looks for a ride. Null when the response holds no statement.'),zod.null()]).optional(),
   "freeSeats": zod.int().min(invitationPageResponseResponseOneFreeSeatsMin).max(invitationPageResponseResponseOneFreeSeatsMax).nullish().describe('Free seats in the car, not counting the driver.'),
   "comment": zod.string().max(invitationPageResponseResponseOneCommentMax).nullish()
 }).describe('The member\'s stored response, which the form shows again.'),zod.null()]).optional(),
@@ -324,7 +325,7 @@ export const AnswerBody = zod.object({
   "departure": zod.string().nullish(),
   "beds": zod.union([zod.enum(['need', 'offer', 'none']).describe('Whether a member who comes needs beds, offers beds or needs none.'),zod.null()]).optional(),
   "bedCount": zod.int().min(answerBodyBedCountMin).max(answerBodyBedCountMax).nullish(),
-  "car": zod.boolean().nullish().describe('Whether the member comes by car. Null when the response holds no statement.'),
+  "car": zod.union([zod.enum(['drive', 'none', 'ride']).describe('Whether the member comes by car, without one or looks for a ride. Null when the response holds no statement.'),zod.null()]).optional(),
   "freeSeats": zod.int().min(answerBodyFreeSeatsMin).max(answerBodyFreeSeatsMax).nullish().describe('Free seats in the car, not counting the driver.'),
   "comment": zod.string().max(answerBodyCommentMax).nullish()
 }).describe('The answer to an invitation. Times are wall-clock times of the instance without an offset, such as 2027-03-14T18:00.')
@@ -345,7 +346,7 @@ export const AnswerResponse = zod.object({
   "departure": zod.string().nullish(),
   "beds": zod.union([zod.enum(['need', 'offer', 'none']).describe('Whether a member who comes needs beds, offers beds or needs none.'),zod.null()]).optional(),
   "bedCount": zod.int().min(answerResponseBedCountMin).max(answerResponseBedCountMax).nullish(),
-  "car": zod.boolean().nullish().describe('Whether the member comes by car. Null when the response holds no statement.'),
+  "car": zod.union([zod.enum(['drive', 'none', 'ride']).describe('Whether the member comes by car, without one or looks for a ride. Null when the response holds no statement.'),zod.null()]).optional(),
   "freeSeats": zod.int().min(answerResponseFreeSeatsMin).max(answerResponseFreeSeatsMax).nullish().describe('Free seats in the car, not counting the driver.'),
   "comment": zod.string().max(answerResponseCommentMax).nullish()
 }).describe('The answer to an invitation. Times are wall-clock times of the instance without an offset, such as 2027-03-14T18:00.')
@@ -378,7 +379,7 @@ export const AnswerForMemberBody = zod.object({
   "departure": zod.string().nullish(),
   "beds": zod.union([zod.enum(['need', 'offer', 'none']).describe('Whether a member who comes needs beds, offers beds or needs none.'),zod.null()]).optional(),
   "bedCount": zod.int().min(answerForMemberBodyBedCountMin).max(answerForMemberBodyBedCountMax).nullish(),
-  "car": zod.boolean().nullish().describe('Whether the member comes by car. Null when the response holds no statement.'),
+  "car": zod.union([zod.enum(['drive', 'none', 'ride']).describe('Whether the member comes by car, without one or looks for a ride. Null when the response holds no statement.'),zod.null()]).optional(),
   "freeSeats": zod.int().min(answerForMemberBodyFreeSeatsMin).max(answerForMemberBodyFreeSeatsMax).nullish().describe('Free seats in the car, not counting the driver.'),
   "comment": zod.string().max(answerForMemberBodyCommentMax).nullish()
 }).describe('The answer to an invitation. Times are wall-clock times of the instance without an offset, such as 2027-03-14T18:00.')
@@ -399,7 +400,7 @@ export const AnswerForMemberResponse = zod.object({
   "departure": zod.string().nullish(),
   "beds": zod.union([zod.enum(['need', 'offer', 'none']).describe('Whether a member who comes needs beds, offers beds or needs none.'),zod.null()]).optional(),
   "bedCount": zod.int().min(answerForMemberResponseBedCountMin).max(answerForMemberResponseBedCountMax).nullish(),
-  "car": zod.boolean().nullish().describe('Whether the member comes by car. Null when the response holds no statement.'),
+  "car": zod.union([zod.enum(['drive', 'none', 'ride']).describe('Whether the member comes by car, without one or looks for a ride. Null when the response holds no statement.'),zod.null()]).optional(),
   "freeSeats": zod.int().min(answerForMemberResponseFreeSeatsMin).max(answerForMemberResponseFreeSeatsMax).nullish().describe('Free seats in the car, not counting the driver.'),
   "comment": zod.string().max(answerForMemberResponseCommentMax).nullish()
 }).describe('The answer to an invitation. Times are wall-clock times of the instance without an offset, such as 2027-03-14T18:00.')
