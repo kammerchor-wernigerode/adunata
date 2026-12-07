@@ -1,7 +1,7 @@
 import { useQueryClient } from '@tanstack/react-query'
 import { Link, useMatchRoute, useNavigate } from '@tanstack/react-router'
 import { ChevronDownIcon } from 'lucide-react'
-import { useRef, useState } from 'react'
+import { useId, useRef, useState } from 'react'
 import { getCurrentSessionQueryKey, signOut } from '@/api/generated/api'
 import type { Member } from '@/api/generated/model'
 import { Button } from '@/components/ui/button'
@@ -24,6 +24,7 @@ type AccountMenuProps = { organizer: Member }
 /** The signed-in organizer's menu with the own member entry, the language and sign-out. Names a failed sign-out next to its trigger, so the message outlasts the menu. */
 export function AccountMenu({ organizer }: AccountMenuProps) {
   const translate = useTranslate()
+  const languageLabelId = useId()
   const { locale, setLocale } = useLocale()
   const navigate = useNavigate()
   const matchRoute = useMatchRoute()
@@ -73,8 +74,8 @@ export function AccountMenu({ organizer }: AccountMenuProps) {
               {translate('account-own-entry')}
             </Link>
           </DropdownMenuItem>
-          <DropdownMenuLabel>{translate('language-label')}</DropdownMenuLabel>
-          <DropdownMenuRadioGroup value={locale} onValueChange={(value) => isLocale(value) && setLocale(value)}>
+          <DropdownMenuLabel id={languageLabelId}>{translate('language-label')}</DropdownMenuLabel>
+          <DropdownMenuRadioGroup aria-labelledby={languageLabelId} value={locale} onValueChange={(value) => isLocale(value) && setLocale(value)}>
             {supportedLocales.map((language) => (
               <DropdownMenuRadioItem key={language} value={language} lang={language}>
                 {translate(`language-name-${language}`)}

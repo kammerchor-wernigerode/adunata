@@ -153,7 +153,12 @@ describe('response page', () => {
       saved.push(this.download)
     })
     const { container } = openLink(() => HttpResponse.json({ ...page, state: 'cancelled', calendar: true }))
-    await userEvent.click(await screen.findByRole('button', { name: 'Add to calendar' }))
+    const button = await screen.findByRole('button', { name: 'Add to calendar' })
+    expect(button.getAttribute('aria-describedby')).toBeTruthy()
+    expect(document.getElementById(button.getAttribute('aria-describedby')!)?.textContent).toBe(
+      'Your calendar does not follow later changes on its own. A new download replaces the entry.',
+    )
+    await userEvent.click(button)
     expect(screen.getByText('Your calendar does not follow later changes on its own. A new download replaces the entry.')).toBeTruthy()
     await waitFor(() => expect(saved).toEqual(['gathering.ics']))
     expect(downloads).toHaveLength(1)
@@ -378,6 +383,7 @@ describe('response page', () => {
     await userEvent.type(screen.getByLabelText('How many beds?'), '2.5')
     await userEvent.click(screen.getByRole('button', { name: 'Save response' }))
     const count = screen.getByLabelText('How many beds?')
+    expect(count).toHaveProperty('required', true)
     expect(count.getAttribute('aria-invalid')).toBe('true')
     expect(document.activeElement).toBe(count)
   })
@@ -435,6 +441,7 @@ describe('response page', () => {
     await userEvent.type(screen.getByLabelText('How many seats are free, not counting you?'), '9')
     await userEvent.click(screen.getByRole('button', { name: 'Save response' }))
     const seats = screen.getByLabelText('How many seats are free, not counting you?')
+    expect(seats).toHaveProperty('required', true)
     expect(seats.getAttribute('aria-invalid')).toBe('true')
   })
 
