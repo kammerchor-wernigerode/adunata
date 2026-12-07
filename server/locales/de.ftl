@@ -55,6 +55,7 @@ invitation-mail-button = Jetzt antworten
 invitation-mail-button-begun = Treffen ansehen
 invitation-mail-personal = Dieser Link ist persönlich. Bitte leite diese Mail nicht weiter, denn er funktioniert ohne Passwort.
 invitation-mail-calendar = Die angehängte Datei trägt das Treffen in deinen Kalender ein. Damit hast du noch nicht geantwortet.
+invitation-mail-calendar-begun = Die angehängte Datei trägt das Treffen in deinen Kalender ein.
 
 reminder-mail-subject = Erinnerung: { $title }, { $span }
 reminder-mail-pending = von dir ist noch keine Antwort eingegangen.
