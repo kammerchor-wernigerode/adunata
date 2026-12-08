@@ -265,6 +265,7 @@ overview-outside-span = outside the days
 overview-comment = “{ $comment }”
 overview-csv-last-name = Last name
 overview-csv-first-name = First name
+overview-csv-section = Section
 overview-csv-status = Status
 overview-csv-arrival = Arrival
 overview-csv-departure = Departure
@@ -334,8 +335,11 @@ overview-filter-active = ({ $count } active)
 overview-sort = Sort by
 overview-sort-name = Name
 overview-sort-arrival = Arrival
-overview-group = Group by status
-overview-group-heading = { $status } ({ $count })
+overview-group-by = Group by
+overview-group-status = Status
+overview-group-section = Section
+overview-group-none = Nothing
+overview-group-heading = { $name } ({ $count })
 overview-count = { $total ->
         [one] 1 invitation
        *[other] { $total } invitations

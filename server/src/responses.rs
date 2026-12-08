@@ -565,9 +565,10 @@ struct CsvLanguage {
     language: Option<String>,
 }
 
-const CSV_HEADINGS: [&str; 10] = [
+const CSV_HEADINGS: [&str; 11] = [
     "overview-csv-last-name",
     "overview-csv-first-name",
+    "overview-csv-section",
     "overview-csv-status",
     "overview-csv-arrival",
     "overview-csv-departure",
@@ -602,7 +603,8 @@ async fn overview_csv(
         Ok(None) => return StatusCode::NOT_FOUND.into_response(),
         Err(_) => return StatusCode::INTERNAL_SERVER_ERROR.into_response(),
     };
-    match build_overview(&mut connection, &state, id).await {
+    drop(connection);
+    match snapshot_overview(&state, id).await {
         Ok(Some(overview)) => (
             [
                 (header::CONTENT_TYPE, "text/csv; charset=utf-8".to_owned()),
@@ -611,7 +613,11 @@ async fn overview_csv(
                     content_disposition(&gathering.title, gathering.first_day),
                 ),
             ],
-            csv(&overview.rows, query.language.as_deref().unwrap_or("en")),
+            csv(
+                &overview.rows,
+                &overview.sections,
+                query.language.as_deref().unwrap_or("en"),
+            ),
         )
             .into_response(),
         Ok(None) => StatusCode::NOT_FOUND.into_response(),
@@ -620,7 +626,7 @@ async fn overview_csv(
 }
 
 /// Renders the rows as RFC 4180 CSV with a byte order mark, headings and statuses in the given language.
-fn csv(rows: &[OverviewRow], language: &str) -> String {
+fn csv(rows: &[OverviewRow], sections: &[Section], language: &str) -> String {
     let localizer = localization::localizer();
     let text = |id: &str| localizer.message(language, id, &FluentArgs::new());
     let mut file = String::from("\u{feff}");
@@ -640,6 +646,7 @@ fn csv(rows: &[OverviewRow], language: &str) -> String {
             [
                 row.last_name.clone(),
                 row.first_name.clone(),
+                section_name(sections, row.section_id),
                 text(status_message(row.status)),
                 csv_time(row.arrival),
                 csv_time(row.departure),
@@ -658,6 +665,14 @@ fn csv(rows: &[OverviewRow], language: &str) -> String {
         );
     }
     file
+}
+
+fn section_name(sections: &[Section], section_id: Option<i64>) -> String {
+    sections
+        .iter()
+        .find(|section| Some(section.id) == section_id)
+        .map(|section| section.name.clone())
+        .unwrap_or_default()
 }
 
 fn status_message(status: InvitationStatus) -> &'static str {
@@ -679,7 +694,7 @@ fn csv_time(time: Option<PrimitiveDateTime>) -> String {
     .unwrap_or_default()
 }
 
-fn push_record(file: &mut String, cells: [String; 10]) {
+fn push_record(file: &mut String, cells: [String; 11]) {
     let cells = cells.map(|cell| csv_cell(&cell));
     file.push_str(&cells.join(","));
     file.push_str("\r\n");
@@ -953,7 +968,9 @@ async fn calendar_file(State(state): State<AppState>, link: PersonalLink) -> Res
 mod tests {
     use time::macros::{date, datetime};
 
-    use super::{Beds, Car, InvitationStatus, OverviewRow, content_disposition, csv, csv_cell};
+    use super::{
+        Beds, Car, InvitationStatus, OverviewRow, Section, content_disposition, csv, csv_cell,
+    };
 
     fn row(last_name: &str, first_name: &str) -> OverviewRow {
         OverviewRow {
@@ -978,7 +995,11 @@ mod tests {
     }
 
     fn records(rows: &[OverviewRow], language: &str) -> Vec<String> {
-        csv(rows, language)
+        records_with(rows, &[], language)
+    }
+
+    fn records_with(rows: &[OverviewRow], sections: &[Section], language: &str) -> Vec<String> {
+        csv(rows, sections, language)
             .trim_start_matches('\u{feff}')
             .split_terminator("\r\n")
             .map(str::to_owned)
@@ -991,6 +1012,7 @@ mod tests {
             status: InvitationStatus::Accepted,
             arrival: Some(datetime!(2027-03-14 18:00)),
             departure: Some(datetime!(2027-03-16 15:00)),
+            section_id: Some(1),
             beds: Some(Beds::Need),
             bed_count: Some(2),
             car: Some(Car::None),
@@ -998,8 +1020,53 @@ mod tests {
             ..row("Becker", "Anna")
         };
         assert_eq!(
-            records(&[anna], "en")[1],
-            "Becker,Anna,Accepted,2027-03-14 18:00,2027-03-16 15:00,2,,,,vegan"
+            records_with(&[anna], &sections(), "en")[1],
+            "Becker,Anna,Alto,Accepted,2027-03-14 18:00,2027-03-16 15:00,2,,,,vegan"
+        );
+    }
+
+    fn sections() -> Vec<Section> {
+        vec![
+            Section {
+                id: 1,
+                name: "Alto".to_owned(),
+            },
+            Section {
+                id: 2,
+                name: "=Bass".to_owned(),
+            },
+        ]
+    }
+
+    #[test]
+    fn pending_member_with_a_section() {
+        let sophie = OverviewRow {
+            section_id: Some(1),
+            ..row("Graf", "Sophie")
+        };
+        assert_eq!(
+            records_with(&[sophie], &sections(), "en")[1],
+            "Graf,Sophie,Alto,Pending,,,,,,,"
+        );
+    }
+
+    #[test]
+    fn member_without_a_section() {
+        assert_eq!(
+            records_with(&[row("Graf", "Sophie")], &sections(), "en")[1],
+            "Graf,Sophie,,Pending,,,,,,,"
+        );
+    }
+
+    #[test]
+    fn section_name_that_looks_like_a_formula() {
+        let ben = OverviewRow {
+            section_id: Some(2),
+            ..row("Kraus", "Ben")
+        };
+        assert_eq!(
+            records_with(&[ben], &sections(), "en")[1],
+            "Kraus,Ben,'=Bass,Pending,,,,,,,"
         );
     }
 
@@ -1011,7 +1078,7 @@ mod tests {
             bed_count: Some(3),
             ..row("Kraus", "Felix")
         };
-        assert_eq!(records(&[felix], "en")[1], "Kraus,Felix,Accepted,,,,3,,,");
+        assert_eq!(records(&[felix], "en")[1], "Kraus,Felix,,Accepted,,,,3,,,");
     }
 
     #[test]
@@ -1023,7 +1090,7 @@ mod tests {
             free_seats: Some(0),
             ..row("Vogt", "Lena")
         };
-        assert_eq!(records(&[lena], "en")[1], "Vogt,Lena,Accepted,,,,,0,,");
+        assert_eq!(records(&[lena], "en")[1], "Vogt,Lena,,Accepted,,,,,0,,");
     }
 
     #[test]
@@ -1034,14 +1101,14 @@ mod tests {
             car: Some(Car::Ride),
             ..row("Weber", "Jonas")
         };
-        assert_eq!(records(&[jonas], "en")[1], "Weber,Jonas,Accepted,,,,,,1,");
+        assert_eq!(records(&[jonas], "en")[1], "Weber,Jonas,,Accepted,,,,,,1,");
     }
 
     #[test]
     fn pending_invitation() {
         assert_eq!(
             records(&[row("Graf", "Sophie")], "en")[1],
-            "Graf,Sophie,Pending,,,,,,,"
+            "Graf,Sophie,,Pending,,,,,,,"
         );
     }
 
@@ -1055,7 +1122,7 @@ mod tests {
         };
         assert_eq!(
             records(&[ben], "en")[1],
-            "Kraus,Ben,Accepted,2027-03-14 18:00,,,,,,"
+            "Kraus,Ben,,Accepted,2027-03-14 18:00,,,,,,"
         );
     }
 
@@ -1068,13 +1135,13 @@ mod tests {
         assert_eq!(
             records(std::slice::from_ref(&accepted), "de"),
             [
-                "Nachname,Vorname,Status,Ankunft,Abreise,Betten gesucht,Betten angeboten,Freie Plätze,Plätze gesucht,Kommentar",
-                "Becker,Anna,Zugesagt,,,,,,,"
+                "Nachname,Vorname,Register,Status,Ankunft,Abreise,Betten gesucht,Betten angeboten,Freie Plätze,Plätze gesucht,Kommentar",
+                "Becker,Anna,,Zugesagt,,,,,,,"
             ]
         );
         let english = [
-            "Last name,First name,Status,Arrival,Departure,Beds needed,Beds offered,Free seats,Seats needed,Comment",
-            "Becker,Anna,Accepted,,,,,,,",
+            "Last name,First name,Section,Status,Arrival,Departure,Beds needed,Beds offered,Free seats,Seats needed,Comment",
+            "Becker,Anna,,Accepted,,,,,,,",
         ];
         assert_eq!(records(std::slice::from_ref(&accepted), "en"), english);
         assert_eq!(records(&[accepted], "fr"), english);
@@ -1082,9 +1149,9 @@ mod tests {
 
     #[test]
     fn byte_order_mark_and_line_ends() {
-        let file = csv(&[row("Graf", "Sophie")], "en");
+        let file = csv(&[row("Graf", "Sophie")], &[], "en");
         assert_eq!(&file.as_bytes()[..3], [0xEF, 0xBB, 0xBF]);
-        assert!(file.ends_with("Pending,,,,,,,\r\n"), "{file}");
+        assert!(file.ends_with(",Pending,,,,,,,\r\n"), "{file}");
         assert_eq!(file.matches("\r\n").count(), 2);
     }
 
@@ -1779,10 +1846,10 @@ mod integration {
         assert_eq!(
             records,
             [
-                "\u{feff}Nachname,Vorname,Status,Ankunft,Abreise,Betten gesucht,Betten angeboten,Freie Plätze,Plätze gesucht,Kommentar",
-                "Tester,Anna,Zugesagt,,,,,,,",
-                "Tester,Ben,Offen,,,,,,,",
-                "Tester,Clara,Offen,,,,,,,",
+                "\u{feff}Nachname,Vorname,Register,Status,Ankunft,Abreise,Betten gesucht,Betten angeboten,Freie Plätze,Plätze gesucht,Kommentar",
+                "Tester,Anna,,Zugesagt,,,,,,,",
+                "Tester,Ben,,Offen,,,,,,,",
+                "Tester,Clara,,Offen,,,,,,,",
             ]
         );
     }
@@ -1796,7 +1863,7 @@ mod integration {
             let (status, _, file) = download(&pool, query, true).await;
             assert_eq!(status, StatusCode::OK);
             assert!(
-                file.starts_with("\u{feff}Last name,First name,Status,Arrival,Departure,Beds needed,Beds offered,Free seats,Seats needed,Comment\r\n"),
+                file.starts_with("\u{feff}Last name,First name,Section,Status,Arrival,Departure,Beds needed,Beds offered,Free seats,Seats needed,Comment\r\n"),
                 "{query}: {file}"
             );
         }

@@ -274,6 +274,15 @@ async function showSectionsInOverview(page: Page, overview: string): Promise<voi
       for (const row of await rows.all()) {
         await expect(row.getByText(/^Section number/), `section in each row at ${width} px with ${count} sections`).toBeVisible()
       }
+      for (const label of ['Sort by', 'Group by']) {
+        const control = page.getByRole('combobox', { name: label })
+        await control.scrollIntoViewIfNeeded()
+        await expect(control, `${label} at ${width} px and 200 %`).toBeInViewport({ ratio: 1 })
+        expect(
+          await control.evaluate((select) => select.scrollWidth <= select.clientWidth),
+          `${label} complete at ${width} px and 200 %`,
+        ).toBe(true)
+      }
       expect(
         await page.evaluate(() => document.documentElement.scrollWidth <= document.documentElement.clientWidth),
         `overview with ${count} sections at ${width} px and 200 %`,

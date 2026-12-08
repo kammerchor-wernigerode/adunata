@@ -359,16 +359,25 @@ describe('search, filters and view', () => {
     expect(await screen.findByRole('heading', { level: 2, name: 'Accepted (3)' })).toBeTruthy()
     expect(screen.getByRole('heading', { level: 2, name: 'Pending (1)' })).toBeTruthy()
     expect(screen.getAllByRole('list').filter((list) => list.closest('main'))).toHaveLength(3)
-    await userEvent.click(screen.getByRole('checkbox', { name: 'Group by status' }))
+    const groupBy = screen.getByRole<HTMLSelectElement>('combobox', { name: 'Group by' })
+    expect(groupBy.value).toBe('status')
+    expect([...groupBy.options].map((option) => option.text)).toEqual(['Status', 'Nothing'])
+    await userEvent.selectOptions(groupBy, 'none')
     expect(screen.queryByRole('heading', { level: 2, name: /\(\d\)/ })).toBeNull()
     expect(screen.getAllByRole('list').filter((list) => list.closest('main'))).toHaveLength(1)
-    expect(deutsch('overview-group-heading', { status: deutsch('status-accepted'), count: 5 })).toBe('Zugesagt (5)')
+    expect(deutsch('overview-group-heading', { name: deutsch('status-accepted'), count: 5 })).toBe('Zugesagt (5)')
+    expect(['overview-group-by', 'overview-group-status', 'overview-group-section', 'overview-group-none'].map((id) => deutsch(id))).toEqual([
+      'Gruppieren nach',
+      'Status',
+      'Register',
+      'Nichts',
+    ])
   })
 
   it('sorts by name and by arrival, with members without an arrival last', async () => {
     organizerPage()
     await rowOf('Anna Becker')
-    await userEvent.click(screen.getByRole('checkbox', { name: 'Group by status' }))
+    await userEvent.selectOptions(screen.getByRole('combobox', { name: 'Group by' }), 'none')
     expect(names()).toEqual(['Anna Becker', 'Sophie Graf', 'Ben Kraus', 'Moritz Lange', 'Lena Wolf'])
     await userEvent.selectOptions(screen.getByRole('combobox', { name: 'Sort by' }), 'arrival')
     expect(names()).toEqual(['Lena Wolf', 'Anna Becker', 'Ben Kraus', 'Sophie Graf', 'Moritz Lange'])
@@ -496,6 +505,14 @@ function chips(): string[] {
     .map((chip) => chip.textContent)
 }
 
+/** The headings of the groups, in their order. */
+function headings(): string[] {
+  return screen
+    .getAllByRole('heading', { level: 2 })
+    .map((heading) => heading.textContent)
+    .filter((text) => /\(\d+\)$/.test(text))
+}
+
 describe('sections of the overview', () => {
   const sections = [
     { id: 1, name: 'Alto' },
@@ -563,6 +580,39 @@ describe('sections of the overview', () => {
     expect(alto.className).toContain('@columns/list:-order-1')
     const paul = await rowOf('Paul Ernst')
     expect(within(paul).queryByText(/Alto|Bass|Tenor/)).toBeNull()
+  })
+
+  it('groups by section in their order, without a section in the rows and without an empty section', async () => {
+    const { container } = organizerPage(weekend, sectionedOverview)
+    await rowOf('Anna Becker')
+    await userEvent.selectOptions(screen.getByRole('combobox', { name: 'Group by' }), 'section')
+    expect(headings()).toEqual(['Alto (3)', 'Bass (2)', 'No section (1)'])
+    expect(chips()).toEqual(['Alto 3', 'Bass 2', 'Tenor 0', 'No section 1'])
+    const anna = await rowOf('Anna Becker')
+    expect(within(anna).queryByText('Alto')).toBeNull()
+    expect(container.querySelector('[class*="-order-1"]')).toBeNull()
+    expect(await violations(container)).toEqual([])
+  })
+
+  it('counts the shown rows of a section while filtered', async () => {
+    organizerPage(weekend, sectionedOverview)
+    await rowOf('Anna Becker')
+    await userEvent.selectOptions(screen.getByRole('combobox', { name: 'Group by' }), 'section')
+    await userEvent.click(screen.getByRole('radio', { name: 'Accepted 3' }))
+    expect(headings()).toEqual(['Alto (2)', 'Bass (1)'])
+  })
+
+  it('falls back to status when the last section disappears', async () => {
+    const { queryClient } = organizerPage(weekend, sectionedOverview)
+    await rowOf('Anna Becker')
+    const groupBy = screen.getByRole<HTMLSelectElement>('combobox', { name: 'Group by' })
+    expect([...groupBy.options].map((option) => option.text)).toEqual(['Status', 'Section', 'Nothing'])
+    await userEvent.selectOptions(groupBy, 'section')
+    server.use(getOverviewMockHandler(overview))
+    await queryClient.invalidateQueries()
+    await waitFor(() => expect(screen.queryByText('Sections')).toBeNull())
+    expect(groupBy.value).toBe('status')
+    expect(headings()).toEqual(['Accepted (3)', 'Declined (1)', 'Pending (1)'])
   })
 
   it('shows no group and no section in rows while no section exists', async () => {
