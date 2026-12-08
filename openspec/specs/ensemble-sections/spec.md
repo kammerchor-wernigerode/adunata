@@ -87,11 +87,11 @@ After a move the list SHALL show the new order and a status region SHALL say whe
 - **THEN** the list keeps the order of the server and shows an error alert
 
 ### Requirement: List without sections
-Without a section the list SHALL show, below the main heading, a section with the heading "No sections yet", in German "Noch keine Register", the text "Add a section for each voice or instrument, such as soprano or violin.", in German "Lege für jede Stimme oder jedes Instrument ein Register an, etwa Sopran oder Violine.", and the action "Add section", in German "Register hinzufügen". The page action in the header of the page SHALL be hidden then.
+Without a section the list SHALL show, below the main heading, a section with the heading "No sections yet", in German "Noch keine Register", the text "Add a section for each voice or instrument, such as soprano or violin.", the sentence "The overview of a gathering then shows how each section is staffed.", and the action "Add section", in German "Register hinzufügen". The page action in the header of the page SHALL be hidden then.
 
 #### Scenario: First visit
 - **WHEN** an organizer opens the list and no section exists
-- **THEN** the page shows "No sections yet", in German "Noch keine Register", with its text and one link "Add section", in German "Register hinzufügen", and no page action
+- **THEN** the page shows "No sections yet", in German "Noch keine Register", with its text "Add a section for each voice or instrument, such as soprano or violin.", in German "Lege für jede Stimme oder jedes Instrument ein Register an, etwa Sopran oder Violine.", the sentence "The overview of a gathering then shows how each section is staffed.", in German "Die Übersicht eines Treffens zeigt dann, wie jedes Register besetzt ist.", and one link "Add section", in German "Register hinzufügen", and no page action
 
 ### Requirement: Form of a section
 The form SHALL have the reading width, the heading "Add section", in German "Register hinzufügen", for a new section or "Edit Alto" for the section Alto, in German "Alt bearbeiten" for the section Alt, the field "Name" and the buttons "Save", in German "Speichern", and "Cancel", in German "Abbrechen". "Cancel", in German "Abbrechen", SHALL return to the list.
