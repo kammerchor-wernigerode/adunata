@@ -101,14 +101,14 @@ export function Overview({ gathering }: { gathering: Gathering }) {
         needChip={needChip}
       />
       <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
-        <Label htmlFor={`${id}-sort`} className="font-normal">
+        <Label htmlFor={`${id}-sort`}>
           {translate('overview-sort')}
         </Label>
         <NativeSelect id={`${id}-sort`} value={sort} onChange={(event) => setSort(event.target.value as Sort)}>
           <NativeSelectOption value="name">{translate('overview-sort-name')}</NativeSelectOption>
           <NativeSelectOption value="arrival">{translate('overview-sort-arrival')}</NativeSelectOption>
         </NativeSelect>
-        <Label htmlFor={`${id}-group`} className="font-normal">
+        <Label htmlFor={`${id}-group`}>
           {translate('overview-group-by')}
         </Label>
         <NativeSelect id={`${id}-group`} value={grouping} onChange={(event) => setGrouping(event.target.value as Grouping)}>
