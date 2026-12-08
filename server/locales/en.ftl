@@ -265,6 +265,7 @@ overview-outside-span = outside the days
 overview-comment = “{ $comment }”
 overview-csv-last-name = Last name
 overview-csv-first-name = First name
+overview-csv-section = Section
 overview-csv-status = Status
 overview-csv-arrival = Arrival
 overview-csv-departure = Departure

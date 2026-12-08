@@ -262,6 +262,7 @@ overview-outside-span = außerhalb der Tage
 overview-comment = „{ $comment }“
 overview-csv-last-name = Nachname
 overview-csv-first-name = Vorname
+overview-csv-section = Register
 overview-csv-status = Status
 overview-csv-arrival = Ankunft
 overview-csv-departure = Abreise
