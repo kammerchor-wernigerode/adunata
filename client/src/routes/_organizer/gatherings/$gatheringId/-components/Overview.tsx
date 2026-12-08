@@ -5,7 +5,6 @@ import { getListInvitationsQueryKey, getOverviewQueryKey, useOverview } from '@/
 import type { Gathering, Section } from '@/api/generated/model'
 import { SearchField } from '@/components/SearchField'
 import { Button } from '@/components/ui/button'
-import { Checkbox } from '@/components/ui/checkbox'
 import { Label } from '@/components/ui/label'
 import { NativeSelect, NativeSelectOption } from '@/components/ui/native-select'
 import { useLocale, useTranslate, type Translate } from '@/l10n/translate'
@@ -15,7 +14,7 @@ import { OverviewFilters } from './OverviewFilters'
 import { OverviewList } from './OverviewList'
 import { OverviewSummary } from './OverviewSummary'
 import { Staffing } from './Staffing'
-import { matches, sortRows, withAvailableSections, type Criteria, type SectionFilter, type Sort } from './rows'
+import { matches, sortRows, withAvailableSections, type Criteria, type Grouping, type SectionFilter, type Sort } from './rows'
 
 const noFilter: Criteria = { term: '', status: 'all', beds: [], cars: [], sections: [] }
 
@@ -49,7 +48,7 @@ export function Overview({ gathering }: { gathering: Gathering }) {
   const [chosen, setCriteria] = useState<Criteria>(noFilter)
   const [expanded, setExpanded] = useState(false)
   const [sort, setSort] = useState<Sort>('name')
-  const [grouped, setGrouped] = useState(true)
+  const [chosenGrouping, setGrouping] = useState<Grouping>('status')
   const [notice, setNotice] = useState('')
   const needChip = useRef<HTMLButtonElement>(null)
   const countLine = useRef<HTMLParagraphElement>(null)
@@ -57,6 +56,7 @@ export function Overview({ gathering }: { gathering: Gathering }) {
   if (!data) return null
   const { rows, sections } = data
   const criteria = withAvailableSections(chosen, rows, sections)
+  const grouping = chosenGrouping === 'section' && sections.length === 0 ? 'status' : chosenGrouping
   if (rows.length === 0 && !gathering.cancelled && !gathering.ended) return null
   const shown = sortRows(
     rows.filter((row) => matches(row, criteria)),
@@ -108,12 +108,14 @@ export function Overview({ gathering }: { gathering: Gathering }) {
           <NativeSelectOption value="name">{translate('overview-sort-name')}</NativeSelectOption>
           <NativeSelectOption value="arrival">{translate('overview-sort-arrival')}</NativeSelectOption>
         </NativeSelect>
-        <span className="flex items-center gap-2">
-          <Checkbox id={`${id}-group`} checked={grouped} onCheckedChange={(checked) => setGrouped(checked === true)} />
-          <Label htmlFor={`${id}-group`} className="font-normal">
-            {translate('overview-group')}
-          </Label>
-        </span>
+        <Label htmlFor={`${id}-group`} className="font-normal">
+          {translate('overview-group-by')}
+        </Label>
+        <NativeSelect id={`${id}-group`} value={grouping} onChange={(event) => setGrouping(event.target.value as Grouping)}>
+          <NativeSelectOption value="status">{translate('overview-group-status')}</NativeSelectOption>
+          {sections.length > 0 && <NativeSelectOption value="section">{translate('overview-group-section')}</NativeSelectOption>}
+          <NativeSelectOption value="none">{translate('overview-group-none')}</NativeSelectOption>
+        </NativeSelect>
       </div>
       <p ref={countLine} tabIndex={-1} role="status" className="text-sm text-muted-foreground">
         {names.length === 0
@@ -121,7 +123,7 @@ export function Overview({ gathering }: { gathering: Gathering }) {
           : translate('overview-count-filtered', { shown: shown.length, total: rows.length, filters: names.join(', ') })}
       </p>
       {shown.length > 0 ? (
-        <OverviewList gathering={gathering} rows={shown} sections={sections} grouped={grouped} />
+        <OverviewList gathering={gathering} rows={shown} sections={sections} grouping={grouping} />
       ) : (
         <div className="flex flex-col items-start gap-3">
           <p>{emptyMessage(translate, sections, criteria)}</p>

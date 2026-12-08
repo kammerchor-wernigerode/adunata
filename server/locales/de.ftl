@@ -332,8 +332,11 @@ overview-filter-active = ({ $count } aktiv)
 overview-sort = Sortieren nach
 overview-sort-name = Name
 overview-sort-arrival = Anreise
-overview-group = Nach Status gruppieren
-overview-group-heading = { $status } ({ $count })
+overview-group-by = Gruppieren nach
+overview-group-status = Status
+overview-group-section = Register
+overview-group-none = Nichts
+overview-group-heading = { $name } ({ $count })
 overview-count = { $total ->
         [one] 1 Einladung
        *[other] { $total } Einladungen

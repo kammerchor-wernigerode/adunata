@@ -8,6 +8,7 @@ export type CarFilter = 'car' | 'no-car' | 'ride'
 /** The id of a section as text, or none for members without a section. */
 export type SectionFilter = `${number}` | 'none'
 export type Sort = 'name' | 'arrival'
+export type Grouping = 'status' | 'section' | 'none'
 
 export type Criteria = { term: string; status: StatusFilter; beds: BedFilter[]; cars: CarFilter[]; sections: SectionFilter[] }
 
