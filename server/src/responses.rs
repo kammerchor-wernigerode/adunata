@@ -603,7 +603,8 @@ async fn overview_csv(
         Ok(None) => return StatusCode::NOT_FOUND.into_response(),
         Err(_) => return StatusCode::INTERNAL_SERVER_ERROR.into_response(),
     };
-    match build_overview(&mut connection, &state, id).await {
+    drop(connection);
+    match snapshot_overview(&state, id).await {
         Ok(Some(overview)) => (
             [
                 (header::CONTENT_TYPE, "text/csv; charset=utf-8".to_owned()),
