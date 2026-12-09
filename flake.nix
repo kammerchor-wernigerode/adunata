@@ -2,7 +2,7 @@
   description = "Adunata, a web application for choirs and instrumental ensembles to organize gatherings";
 
   inputs = {
-    nixpkgs.url = "github:NixOS/nixpkgs/nixos-26.05";
+    nixpkgs.url = "github:NixOS/nixpkgs/nixos-26.11";
     crane.url = "github:ipetkov/crane/v0.24.0";
   };
 
