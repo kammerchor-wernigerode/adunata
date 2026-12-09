@@ -53,7 +53,7 @@
     "jsdom": "^31.0.1",
     "msw": "^3.0.8",
     "orval": "^8.51.0",
-    "oxc-transform-react": "^0.158.0",
+    "oxc-transform-react": "~0.156.0",
     "oxlint": "^1.96.0",
     "oxlint-tsgolint": "^7.0.2009",
     "shadcn": "^4.23.1",
