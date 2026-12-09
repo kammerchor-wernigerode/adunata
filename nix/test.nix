@@ -150,7 +150,7 @@ pkgs.testers.runNixOSTest {
             ("hashbrown", "/tmp/licenses-rust.html", "the standard library"),
         ]:
             status, _ = machine.execute(f"grep --quiet '{pattern}' {file}")
-            assert status == 0, f"the notices lack {gap}"
+            assert status == 0, f"the notices lack {gap}, the VM received {machine.succeed('wc --bytes ' + file)}"
 
     def request_sign_in(machine):
         machine.wait_for_open_port(1465)
