@@ -154,17 +154,17 @@ pub struct ClientAddress(pub Option<IpAddr>);
 impl FromRequestParts<AppState> for ClientAddress {
     type Rejection = StatusCode;
 
-    async fn from_request_parts(
+    fn from_request_parts(
         parts: &mut Parts,
         state: &AppState,
-    ) -> Result<Self, Self::Rejection> {
+    ) -> impl Future<Output = Result<Self, Self::Rejection>> + Send {
         let peer = parts
             .extensions
             .get::<ConnectInfo<SocketAddr>>()
             .map(|ConnectInfo(address)| address.ip());
-        Ok(Self(peer.map(|peer| {
-            client_address(peer, &parts.headers, &state.trusted_proxies)
-        })))
+        std::future::ready(Ok(Self(
+            peer.map(|peer| client_address(peer, &parts.headers, &state.trusted_proxies)),
+        )))
     }
 }
 
@@ -1189,7 +1189,7 @@ mod tests {
                 let pool = database.pool();
                 let outcome = ensure_first_organizer(&pool, None, "de").await.unwrap();
                 assert_eq!(outcome, FirstOrganizerOutcome::NobodyCanSignIn);
-                assert!(organizers(&pool).await.is_empty());
+                assert_eq!(organizers(&pool).await, Vec::new());
             }
 
             #[tokio::test]

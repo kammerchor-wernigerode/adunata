@@ -2271,7 +2271,7 @@ mod tests {
                 body,
                 json!({ "errors": [{ "field": "gathering", "code": "cancelled" }] })
             );
-            assert!(invitations(&pool, weekend).await.is_empty());
+            assert_eq!(invitations(&pool, weekend).await, Vec::<String>::new());
         }
 
         #[tokio::test]
@@ -2286,7 +2286,7 @@ mod tests {
                 body,
                 json!({ "errors": [{ "field": "gathering", "code": "ended" }] })
             );
-            assert!(invitations(&pool, past).await.is_empty());
+            assert_eq!(invitations(&pool, past).await, Vec::<String>::new());
         }
 
         async fn remind(pool: &PgPool, cookie: &str, gathering_id: i64) -> (StatusCode, Value) {
