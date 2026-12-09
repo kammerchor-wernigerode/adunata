@@ -136,17 +136,20 @@ jobs:
           EXECUTION_FILE: ${{ steps.claude.outputs.execution_file }}
         run: |
           jq -r '
-            [.[] | select(.type == "assistant") | .message.content[]? | select(.type == "tool_use")] as $uses
-            | [$uses[] | select(.name == "mcp__github_inline_comment__create_inline_comment") | .id] as $calls
+            [.[] | select(.type == "assistant") | .message.content[]?
+              | select(.type == "tool_use" and .name == "mcp__github_inline_comment__create_inline_comment") | .id] as $calls
             | [.[] | select(.type == "user") | .message.content[]?
               | select(.type == "tool_result" and .is_error == true and (.tool_use_id | IN($calls[])))] as $failed
-            | if ([$uses[] | select(.name == "Skill")] | length) == 0
-              then "::warning::Claude did not run the skill code-review."
-              else empty end,
-              if ($failed | length) > 0
+            | if ($failed | length) > 0
               then "::warning::Claude failed to post \($failed | length) of \($calls | length) comments."
               else "::notice::Claude posted \($calls | length) comments." end' \
             "$EXECUTION_FILE"
+          skills=$(jq '[.[] | select(.type == "assistant") | .message.content[]?
+            | select(.type == "tool_use" and .name == "Skill")] | length' "$EXECUTION_FILE")
+          if [ "$skills" -eq 0 ]; then
+            echo "::error::Claude did not run the skill code-review, so nobody reviewed the changes."
+            exit 1
+          fi
       - name: Completed review
         if: steps.claude.outcome == 'success' && steps.claude.outputs.conclusion != 'success'
         run: |
