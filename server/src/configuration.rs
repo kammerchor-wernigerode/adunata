@@ -1418,7 +1418,7 @@ mod tests {
     fn without_a_directory_no_file_is_read() {
         let files = SettingsFiles::read(None);
         assert!(files.files.iter().all(HashMap::is_empty));
-        assert!(files.problems.is_empty());
+        assert_eq!(files.problems, Vec::new());
     }
 
     #[test]
@@ -2069,7 +2069,7 @@ mod tests {
             assert_eq!(lookup("SHARED").as_deref(), Some("shared"));
             assert_eq!(lookup("BLANKED").as_deref(), Some("shared"));
             assert_eq!(lookup("UNSET"), None);
-            assert!(files.problems.is_empty());
+            assert_eq!(files.problems, Vec::new());
         }
 
         #[test]
@@ -2095,7 +2095,7 @@ mod tests {
         fn missing_settings_files_count_as_empty() {
             let files = SettingsFiles::read(Some(&settings_directory(&[]).path));
             assert!(files.files.iter().all(HashMap::is_empty));
-            assert!(files.problems.is_empty());
+            assert_eq!(files.problems, Vec::new());
         }
 
         #[test]

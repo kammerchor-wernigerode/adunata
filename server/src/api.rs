@@ -189,10 +189,7 @@ mod integration {
             .lines()
             .zip(current.lines())
             .position(|(found, expected)| found != expected)
-            .map_or(
-                committed.lines().count().min(current.lines().count()),
-                |line| line,
-            )
+            .unwrap_or(committed.lines().count().min(current.lines().count()))
             + 1;
         assert!(
             committed == current,

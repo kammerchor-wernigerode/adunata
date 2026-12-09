@@ -2,7 +2,7 @@
   description = "Adunata, a web application for choirs and instrumental ensembles to organize gatherings";
 
   inputs = {
-    nixpkgs.url = "github:NixOS/nixpkgs/nixos-26.05";
+    nixpkgs.url = "github:NixOS/nixpkgs/nixos-26.11";
     crane.url = "github:ipetkov/crane/v0.24.0";
   };
 
@@ -362,7 +362,7 @@
           ];
 
           versionOf = entry: (builtins.parseDrvName entry.package.name).version;
-          licenseIdsOf = entry: map (license: license.spdxId) (pkgs.lib.toList entry.package.meta.license);
+          licenseIdsOf = entry: map pkgs.lib.licenses.toSPDX (pkgs.lib.toList entry.package.meta.license);
 
           imagePackageNotice =
             entry:
@@ -698,6 +698,7 @@
               let
                 allowed = (fromTOML (builtins.readFile ./server/deny.toml)).licenses.allow ++ nixpkgsOnlyLicenses;
                 packages = builtins.attrValues tools ++ map (entry: entry.package) builtForLinux.imagePackages;
+                isAllowed = license: builtins.elem (license.spdxId or null) allowed;
                 problemsOf =
                   package:
                   let
@@ -708,12 +709,10 @@
                   else
                     pkgs.lib.concatMap (
                       license:
-                      if !(license ? spdxId) then
-                        [ "${package.name} declares ${license.shortName or "a license"} without an SPDX identifier" ]
-                      else if builtins.elem license.spdxId allowed then
+                      if pkgs.lib.licenses.evaluateProperty isAllowed true license then
                         [ ]
                       else
-                        [ "${package.name} is under ${license.spdxId}, which no allowed list names" ]
+                        [ "${package.name} is under ${pkgs.lib.licenses.toSPDX license}, which no allowed list names" ]
                     ) licenses;
                 problems = pkgs.lib.concatMap problemsOf packages;
               in

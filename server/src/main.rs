@@ -442,7 +442,7 @@ mod integration {
                 .await
                 .unwrap();
             assert_eq!(link, None);
-            assert!(organizers(&pool).await.is_empty());
+            assert_eq!(organizers(&pool).await, Vec::<String>::new());
             assert_eq!(count(&pool, "sign_in_links").await, 0);
         }
     }
