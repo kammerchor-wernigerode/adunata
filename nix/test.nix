@@ -140,11 +140,17 @@ pkgs.testers.runNixOSTest {
         assert "<title>Adunata</title>" in page, page
 
     def assert_serves_notices(machine):
-        notices = machine.succeed("curl --fail --silent http://127.0.0.1:8080/licenses.txt")
-        assert "\n- axum " in notices, "the notices lack the crates"
-        assert "\nreact " in notices, "the notices lack the client"
-        rust = machine.succeed("curl --fail --silent http://127.0.0.1:8080/licenses-rust.html")
-        assert "hashbrown" in rust, "the notices lack the standard library"
+        machine.succeed(
+            "curl --fail --silent --output /tmp/licenses.txt http://127.0.0.1:8080/licenses.txt",
+            "curl --fail --silent --output /tmp/licenses-rust.html http://127.0.0.1:8080/licenses-rust.html",
+        )
+        for pattern, file, gap in [
+            ("^- axum ", "/tmp/licenses.txt", "the crates"),
+            ("^react ", "/tmp/licenses.txt", "the client"),
+            ("hashbrown", "/tmp/licenses-rust.html", "the standard library"),
+        ]:
+            status, _ = machine.execute(f"grep --quiet '{pattern}' {file}")
+            assert status == 0, f"the notices lack {gap}, the VM received {machine.succeed('wc --bytes ' + file)}"
 
     def request_sign_in(machine):
         machine.wait_for_open_port(1465)
