@@ -34,7 +34,7 @@ export function Preselection({ options, activeCount, onGathering, onAll }: Prese
           <Button
             variant="outline"
             aria-labelledby="invite-preselection-label invite-preselection-value"
-            className="h-auto min-h-11 w-full justify-between py-2 text-left font-normal whitespace-normal"
+            className="h-auto min-h-11 w-full justify-between py-2 text-left whitespace-normal"
           >
             <span id="invite-preselection-value">{translate('invite-preselection-choose')}</span>
             <ChevronDown aria-hidden="true" />
