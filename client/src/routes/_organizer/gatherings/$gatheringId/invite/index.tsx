@@ -100,6 +100,7 @@ function InvitePage() {
   }
 
   function back() {
+    if (focusContinue.current) return
     focusContinue.current = true
     if (checkFromChoice) {
       router.history.back()
@@ -115,7 +116,7 @@ function InvitePage() {
       await navigate({ to: '/gatherings/$gatheringId', params: { gatheringId }, state: { invited: result.data.count } })
       await Promise.all(
         [getListInvitationsQueryKey(id), getOverviewQueryKey(id), getListGatheringsQueryKey()].map((queryKey) =>
-          queryClient.invalidateQueries({ queryKey }),
+          queryClient.invalidateQueries({ queryKey, refetchType: 'all' }),
         ),
       )
       return true

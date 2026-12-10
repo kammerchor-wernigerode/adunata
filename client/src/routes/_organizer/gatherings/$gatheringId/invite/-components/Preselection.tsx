@@ -1,6 +1,7 @@
 import { ChevronDown } from 'lucide-react'
 import { useState } from 'react'
 import { Button } from '@/components/ui/button'
+import { defaultFilter } from 'cmdk'
 import { Command, CommandEmpty, CommandGroup, CommandInput, CommandItem, CommandList, CommandSeparator } from '@/components/ui/command'
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover'
 import { useLocale, useTranslate } from '@/l10n/translate'
@@ -10,6 +11,10 @@ type PreselectionProps = { options: GatheringOption[]; activeCount: number; onGa
 
 const optionClassName =
   'min-h-11 whitespace-normal wrap-anywhere forced-colors:outline-none forced-colors:data-[selected=true]:outline-2 forced-colors:data-[selected=true]:outline-solid forced-colors:data-[selected=true]:outline-[Highlight]'
+
+function filterByText(value: string, search: string, keywords?: string[]) {
+  return keywords?.length ? defaultFilter(keywords.join(' '), search) : defaultFilter(value, search)
+}
 
 /** The combobox "Apply a preselection", which applies the invitees of a gathering or all active members at once and closes. */
 export function Preselection({ options, activeCount, onGathering, onAll }: PreselectionProps) {
@@ -41,13 +46,13 @@ export function Preselection({ options, activeCount, onGathering, onAll }: Prese
           </Button>
         </PopoverTrigger>
         <PopoverContent align="start" className="w-(--radix-popover-trigger-width) min-w-0 p-0">
-          <Command label={translate('invite-preselection-search')}>
+          <Command label={translate('invite-preselection-search')} filter={filterByText}>
             <CommandInput
               value={term}
               onValueChange={setTerm}
               placeholder={translate('invite-preselection-placeholder')}
             />
-            <CommandList>
+            <CommandList label={translate('invite-preselection')}>
               <CommandEmpty>{translate('invite-preselection-empty', { term })}</CommandEmpty>
               {options.length > 0 && (
                 <CommandGroup heading={translate('invite-preselection-gatherings')}>
