@@ -25,22 +25,24 @@ export function useWithdrawPeriod(onEnd: () => Promise<void>, onCountdown: (runn
   useEffect(() => {
     if (!running) return undefined
     let timer: ReturnType<typeof setTimeout>
-    function schedule() {
-      stepStart.current = performance.now()
-      timer = setTimeout(step, untilNextSecond(rest.current))
+    function schedule(late: number) {
+      const caughtUp = Math.min(late, untilNextSecond(rest.current) - 1)
+      stepStart.current = performance.now() - caughtUp
+      timer = setTimeout(step, untilNextSecond(rest.current) - caughtUp)
     }
     function step() {
+      const late = Math.max(0, performance.now() - stepStart.current - untilNextSecond(rest.current))
       rest.current -= untilNextSecond(rest.current)
       if (rest.current > 0) {
         setLeft(rest.current / 1000)
-        schedule()
+        schedule(late)
         return
       }
       setLeft(undefined)
       setPaused(false)
       void endLatest.current()
     }
-    schedule()
+    schedule(0)
     return () => clearTimeout(timer)
   }, [running])
 

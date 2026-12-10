@@ -299,6 +299,23 @@ describe('deletion of a section', () => {
     await waitFor(() => expect(requests).toEqual(['delete']))
   })
 
+  it('keeps the part of a second that passed before a pause', async () => {
+    const requests = signedIn()
+    renderApp('/settings/sections/2')
+    const user = await pressDelete()
+    await act(() => vi.advanceTimersByTimeAsync(3500))
+    await user.click(screen.getByRole('button', { name: 'Pause the time' }))
+    await act(() => vi.advanceTimersByTimeAsync(60000))
+    expect(screen.getByRole('button', { name: 'Withdraw deletion' }).textContent).toBe('Withdraw deletion (7)')
+    await user.click(screen.getByRole('button', { name: 'Let the time run' }))
+    await act(() => vi.advanceTimersByTimeAsync(500))
+    expect(screen.getByRole('button', { name: 'Withdraw deletion' }).textContent).toBe('Withdraw deletion (6)')
+    await act(() => vi.advanceTimersByTimeAsync(5000))
+    expect(requests).toEqual([])
+    await act(() => vi.advanceTimersByTimeAsync(1000))
+    await waitFor(() => expect(requests).toEqual(['delete']))
+  })
+
   it('withdraws while the time stands', async () => {
     const requests = signedIn()
     renderApp('/settings/sections/2')
