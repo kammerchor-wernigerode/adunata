@@ -528,6 +528,10 @@ member-delete-consequence = This also removes all invitations, responses and wai
 member-delete-undo = Withdraw deletion
 member-delete-pending = { $name } will be deleted shortly. Press the button again to withdraw it. The member list opens afterwards.
 member-delete-withdrawn = { $name } stays.
+withdraw-pause = Pause the time
+withdraw-resume = Let the time run
+withdraw-paused = The time stands still. Nothing is deleted until you let it run.
+withdraw-resumed = The time runs again.
 member-cancel = Cancel
 
 sections-title = Sections
