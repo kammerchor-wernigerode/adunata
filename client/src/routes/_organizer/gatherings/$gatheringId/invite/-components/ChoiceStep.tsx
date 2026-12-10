@@ -139,7 +139,7 @@ export function ChoiceStep({ gathering, active, invited, sectionNames, options, 
           {announced}
         </p>
         {ticked.length > 0 && (
-          <Button variant="link" className="min-h-11 w-fit text-sm font-normal whitespace-normal" onClick={clear}>
+          <Button variant="link" className="min-h-11 w-fit text-sm whitespace-normal" onClick={clear}>
             {translate('invite-clear')}
           </Button>
         )}

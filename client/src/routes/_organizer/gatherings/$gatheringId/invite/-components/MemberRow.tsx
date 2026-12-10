@@ -11,7 +11,7 @@ export function MemberRow({ member, section, invited, ticked, onTick }: MemberRo
   const text = (
     <>
       <span className="flex min-w-0 flex-wrap items-baseline gap-x-2">
-        <span className="min-w-0 wrap-anywhere">
+        <span className="min-w-0 font-medium wrap-anywhere">
           {member.firstName} {member.lastName}
         </span>
         {section && <span className="text-sm text-muted-foreground">{section}</span>}

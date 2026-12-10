@@ -26,7 +26,7 @@ export function Preselection({ options, activeCount, onGathering, onAll }: Prese
 
   return (
     <div className="flex flex-col gap-2">
-      <span id="invite-preselection-label" className="font-medium">
+      <span id="invite-preselection-label" className="font-semibold">
         {translate('invite-preselection')}
       </span>
       <Popover open={open} onOpenChange={setOpen}>
