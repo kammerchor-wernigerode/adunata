@@ -1,10 +1,10 @@
-import { createFileRoute, Link, useRouterState } from '@tanstack/react-router'
+import { createFileRoute, Link, Navigate, useRouterState } from '@tanstack/react-router'
 import { useGetProject } from '@/api/generated/api'
 import { PageTitle } from '@/components/PageTitle'
 import { Alert } from '@/components/ui/alert'
 import { Button } from '@/components/ui/button'
 import { useTranslate } from '@/l10n/translate'
-import { dataOf } from '@/lib/dataOf'
+import { dataOf, statusOf } from '@/lib/dataOf'
 import { loadProject } from '../-components/loadProject'
 import { ProjectDescription } from '../-components/ProjectDescription'
 
@@ -18,7 +18,9 @@ function ProjectPage() {
   const translate = useTranslate()
   const { projectId } = Route.useParams()
   const saved = useRouterState({ select: (state) => state.location.state.saved })
-  const project = dataOf(useGetProject(Number(projectId)).data)
+  const query = useGetProject(Number(projectId))
+  if (statusOf(query.data) === 404) return <Navigate to="/gatherings" />
+  const project = dataOf(query.data)
   if (!project) return null
 
   return (

@@ -191,6 +191,24 @@ describe('form of a project', () => {
     expect(screen.getByLabelText<HTMLTextAreaElement>('Description').value).toBe('Johannes')
   })
 
+  it('sends a save without a session to the sign-in page', async () => {
+    signedIn()
+    server.use(http.post('*/api/projects', () => new HttpResponse(null, { status: 401 })))
+    const { router } = renderApp('/projects/new')
+    await userEvent.type(await screen.findByLabelText('Name'), 'Passion')
+    await save()
+    await waitFor(() => expect(router.state.location.pathname).toBe('/sign-in'))
+  })
+
+  it('sends the form of a project deleted elsewhere to the gathering list', async () => {
+    signedIn()
+    const { router, queryClient } = renderApp('/projects/7/edit')
+    expect(await screen.findByRole('heading', { level: 1, name: 'Edit Weihnachtsoratorium' })).toBeTruthy()
+    server.use(http.get('*/api/projects/:id', () => new HttpResponse(null, { status: 404 })))
+    await act(() => queryClient.refetchQueries())
+    await waitFor(() => expect(router.state.location.pathname).toBe('/gatherings'))
+  })
+
   it('locks every field and button while saving', async () => {
     signedIn()
     const pending: (() => void)[] = []
@@ -271,6 +289,16 @@ describe('deletion of a project', () => {
     expect(deutsch('project-deleted', { name: 'Weihnachtsoratorium' })).toBe('Weihnachtsoratorium ist gelöscht.')
   })
 
+  it('treats a project already gone as deleted and forgets it', async () => {
+    signedIn()
+    server.use(http.delete('*/api/projects/:id', () => new HttpResponse(null, { status: 404 })))
+    const { router, queryClient } = renderApp('/projects/7/edit')
+    await pressDelete()
+    await act(() => vi.advanceTimersByTimeAsync(10000))
+    await waitFor(() => expect(router.state.location.pathname).toBe('/gatherings'))
+    expect(queryClient.getQueryData(['/api/projects/7'])).toBeUndefined()
+  })
+
   it('keeps the form open when the deletion fails', async () => {
     signedIn()
     server.use(http.delete('*/api/projects/:id', () => new HttpResponse(null, { status: 500 })))
@@ -309,7 +337,15 @@ describe('page of a project', () => {
     await userEvent.click(screen.getByRole('button', { name: 'Full description' }))
     expect(text.className).not.toContain('line-clamp-8')
     expect(screen.queryByRole('button', { name: 'Full description' })).toBeNull()
+    expect(document.activeElement).toBe(text)
     expect(deutsch('project-full-description')).toBe('Ganze Beschreibung')
+  })
+
+  it('counts characters, not code units, of a description', async () => {
+    signedIn([{ ...oratorio, description: '🎵'.repeat(500) }])
+    renderApp('/projects/7')
+    await screen.findByText(/^🎵/)
+    expect(screen.queryByRole('button', { name: 'Full description' })).toBeNull()
   })
 
   it('wraps a long name', async () => {

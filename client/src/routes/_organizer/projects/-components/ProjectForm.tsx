@@ -26,7 +26,7 @@ function errorMessage(translate: Translate, error: ServerFieldError, values: Val
       return translate('error-field-required')
     case 'tooLong':
       return error.field === 'description'
-        ? translate('error-project-description-too-long', { count: String(values.description.trim().length) })
+        ? translate('error-project-description-too-long', { count: String(Array.from(values.description.trim()).length) })
         : translate('error-field-too-long')
     case 'taken':
       return translate('error-project-taken', { conflict: error.conflict ?? '' })
@@ -133,7 +133,10 @@ export function ProjectForm({ project }: { project?: Project }) {
           project={project}
           locked={isSubmitting}
           onCountdown={setDeleting}
-          onDeleted={() => navigate({ to: '/gatherings', state: { deleted: project.name } })}
+          onDeleted={() => {
+            queryClient.removeQueries({ queryKey: getGetProjectQueryKey(project.id) })
+            return navigate({ to: '/gatherings', state: { deleted: project.name } })
+          }}
         />
       )}
     </>
