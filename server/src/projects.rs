@@ -221,11 +221,17 @@ fn validate(project: &ProjectChange) -> Vec<FieldError> {
         errors.push(field_error("name", ErrorCode::Required));
     } else if length > MAX_NAME_LENGTH {
         errors.push(field_error("name", ErrorCode::TooLong));
+    } else if project.name.contains('\0') {
+        errors.push(field_error("name", ErrorCode::Invalid));
     }
-    if stored_description(project)
-        .is_some_and(|description| description.chars().count() > MAX_DESCRIPTION_LENGTH)
-    {
-        errors.push(field_error("description", ErrorCode::TooLong));
+    match stored_description(project) {
+        Some(description) if description.chars().count() > MAX_DESCRIPTION_LENGTH => {
+            errors.push(field_error("description", ErrorCode::TooLong));
+        }
+        Some(description) if description.contains('\0') => {
+            errors.push(field_error("description", ErrorCode::Invalid));
+        }
+        _ => {}
     }
     errors
 }
@@ -430,6 +436,12 @@ mod integration {
                 json!({ "name": "Passion", "description": "x".repeat(2001) }),
                 "description",
                 "tooLong",
+            ),
+            (json!({ "name": "Pas\u{0}sion" }), "name", "invalid"),
+            (
+                json!({ "name": "Passion", "description": "a\u{0}b" }),
+                "description",
+                "invalid",
             ),
         ] {
             let (status, body) = instance.send("POST", "/api/projects", &project).await;
