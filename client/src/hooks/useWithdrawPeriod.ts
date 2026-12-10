@@ -1,7 +1,11 @@
 import { useEffect, useRef, useState } from 'react'
 
-/** Seconds in which the organizer can withdraw a deletion before it is sent. */
-const period = 10
+/** Milliseconds in which the organizer can withdraw a deletion before it is sent. */
+const period = 10_000
+
+function untilNextSecond(rest: number) {
+  return rest % 1000 || 1000
+}
 
 /** Counts down the withdraw period of a deletion and runs `onEnd` when it ends. Once it ends, nothing is left to withdraw, while the countdown keeps reporting itself running until `stop`. `toggle` starts the period or withdraws it. `togglePause` stops the time or lets it run on from the rest. Unmounting withdraws the period, whether the time runs or stands. */
 export function useWithdrawPeriod(onEnd: () => Promise<void>, onCountdown: (running: boolean) => void) {
@@ -16,32 +20,43 @@ export function useWithdrawPeriod(onEnd: () => Promise<void>, onCountdown: (runn
   })
 
   const rest = useRef(period)
+  const stepStart = useRef(0)
   const running = counting && !paused
   useEffect(() => {
     if (!running) return undefined
-    const timer = setInterval(() => {
-      rest.current -= 1
+    let timer: ReturnType<typeof setTimeout>
+    function schedule() {
+      stepStart.current = performance.now()
+      timer = setTimeout(step, untilNextSecond(rest.current))
+    }
+    function step() {
+      rest.current -= untilNextSecond(rest.current)
       if (rest.current > 0) {
-        setLeft(rest.current)
+        setLeft(rest.current / 1000)
+        schedule()
         return
       }
-      clearInterval(timer)
       setLeft(undefined)
       setPaused(false)
       void endLatest.current()
-    }, 1000)
-    return () => clearInterval(timer)
+    }
+    schedule()
+    return () => clearTimeout(timer)
   }, [running])
 
   function toggle() {
     setWithdrawn(counting)
     setPaused(false)
     rest.current = period
-    setLeft(counting ? undefined : period)
+    setLeft(counting ? undefined : period / 1000)
     onCountdown(!counting)
   }
 
   function togglePause() {
+    if (!paused) {
+      const passed = Math.max(0, performance.now() - stepStart.current)
+      rest.current -= Math.min(passed, untilNextSecond(rest.current) - 1)
+    }
     setPaused(!paused)
   }
 

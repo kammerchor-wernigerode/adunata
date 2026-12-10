@@ -597,6 +597,24 @@ describe('member form', () => {
       expect(deutsch('withdraw-resumed')).toBe('Die Zeit läuft weiter.')
     })
 
+    it('keeps the part of a second that passed before a pause', async () => {
+      signedIn()
+      const requests = deleting()
+      renderApp('/members/2')
+      const user = await pressDelete()
+      await act(() => vi.advanceTimersByTimeAsync(3900))
+      await user.click(screen.getByRole('button', { name: 'Pause the time' }))
+      await act(() => vi.advanceTimersByTimeAsync(60000))
+      expect(screen.getByRole('button', { name: 'Withdraw deletion' }).textContent).toBe('Withdraw deletion (7)')
+      await user.click(screen.getByRole('button', { name: 'Let the time run' }))
+      await act(() => vi.advanceTimersByTimeAsync(100))
+      expect(screen.getByRole('button', { name: 'Withdraw deletion' }).textContent).toBe('Withdraw deletion (6)')
+      await act(() => vi.advanceTimersByTimeAsync(5800))
+      expect(requests).toEqual([])
+      await act(() => vi.advanceTimersByTimeAsync(200))
+      await waitFor(() => expect(requests).toEqual(['delete']))
+    })
+
     it('withdraws while the time stands', async () => {
       signedIn()
       const requests = deleting()
