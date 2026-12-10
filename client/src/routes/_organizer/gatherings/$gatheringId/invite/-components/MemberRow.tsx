@@ -10,7 +10,7 @@ export function MemberRow({ member, section, invited, ticked, onTick }: MemberRo
   const id = `invite-member-${member.id}`
   const text = (
     <>
-      <span className="flex min-w-0 flex-col">
+      <span className="flex min-w-0 flex-wrap items-baseline gap-x-2">
         <span className="min-w-0 wrap-anywhere">
           {member.firstName} {member.lastName}
         </span>
@@ -19,11 +19,11 @@ export function MemberRow({ member, section, invited, ticked, onTick }: MemberRo
       {invited && <span className="ml-auto text-sm text-muted-foreground">{translate('invite-invited')}</span>}
     </>
   )
-  if (invited) return <li className="flex min-h-11 items-center gap-3 px-4 py-2 pl-12">{text}</li>
+  if (invited) return <li className="flex min-h-11 items-center gap-3 py-2 pl-8">{text}</li>
   return (
-    <li className="flex min-h-11 items-center gap-3 px-4 py-2">
+    <li className="flex items-center gap-3">
       <Checkbox id={id} checked={ticked} onCheckedChange={(checked) => onTick(checked === true)} />
-      <label htmlFor={id} className="flex min-w-0 flex-1 items-center gap-3">
+      <label htmlFor={id} className="flex min-h-11 min-w-0 flex-1 items-center gap-3 py-2">
         {text}
       </label>
     </li>

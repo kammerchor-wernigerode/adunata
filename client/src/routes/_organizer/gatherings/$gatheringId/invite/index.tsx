@@ -85,7 +85,7 @@ function InvitePage() {
   if (!data) return null
 
   function change(next: Choice) {
-    void navigate({ search: (previous) => previous, state: (previous) => ({ ...previous, invite: next }), replace: true, resetScroll: false })
+    void navigate({ search: {}, state: (previous) => ({ ...previous, invite: next }), replace: true, resetScroll: false })
   }
 
   function toCheck() {
@@ -121,7 +121,9 @@ function InvitePage() {
     <>
       <div className="flex flex-col gap-1">
         <PageTitle title={title} tabTitle={translate('invite-title')} />
-        <p className="text-muted-foreground">{translate('invite-gathering', { title: data.title, span: shortSpan(data, locale) })}</p>
+        {shown === 'choice' && (
+          <p className="text-muted-foreground">{translate('invite-gathering', { title: data.title, span: shortSpan(data, locale) })}</p>
+        )}
       </div>
       {loadFailed && <LoadFailed retry={retry} />}
       {ready && shown === 'choice' && (

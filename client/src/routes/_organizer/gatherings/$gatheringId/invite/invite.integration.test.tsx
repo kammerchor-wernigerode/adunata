@@ -114,6 +114,7 @@ describe('choice of members to invite', () => {
     expect(await screen.findByRole('heading', { level: 1, name: 'Invite members' })).toBeTruthy()
     await waitFor(() => expect(statusLine().textContent).toBe('0 of 3 active members selected'))
     expect(screen.getByText(/^to Rehearsal weekend, /)).toBeTruthy()
+    expect(screen.getByRole('radiogroup', { name: 'Show' })).toBeTruthy()
     expect(screen.getAllByRole('checkbox').map((element) => element.getAttribute('aria-checked'))).toEqual(['false', 'false', 'false'])
     expect(screen.queryByText(/Clara/)).toBeNull()
     expect(screen.getAllByRole('listitem').slice(-3).map((row) => row.textContent)).toEqual(['Miriam ÇelikAlto', 'Hannah GrünewaldAlto', 'Ada Lovelace'])
@@ -356,9 +357,31 @@ describe('choice of members to invite', () => {
     expect(await screen.findByText('No section: Ada Lovelace')).toBeTruthy()
   })
 
-  it('shows the choice when the check opens without a tick', async () => {
-    openChoice({}, '/gatherings/5/invite?step=check')
+  it('shows the choice when the check opens without a tick and stays on it after a tick', async () => {
+    const { router } = openChoice({}, '/gatherings/5/invite?step=check')
     expect(await screen.findByRole('heading', { level: 1, name: 'Invite members' })).toBeTruthy()
+    await userEvent.click(await screen.findByRole('checkbox', { name: /Ada Lovelace/ }))
+    expect(box(/Ada Lovelace/).getAttribute('aria-checked')).toBe('true')
+    expect(screen.getByRole('heading', { level: 1, name: 'Invite members' })).toBeTruthy()
+    expect(router.state.location.search).toEqual({})
+  })
+
+  it('checks 12 members per section', async () => {
+    const twelve = Array.from({ length: 12 }, (_, index) => ({
+      ...member,
+      id: 200 + index,
+      firstName: `Singer${String(index).padStart(2, '0')}`,
+      lastName: 'Lindner',
+      sectionId: index < 5 ? 2 : index < 10 ? 1 : null,
+    }))
+    openChoice({ list: twelve })
+    await waitFor(() => expect(screen.getAllByRole('checkbox')).toHaveLength(12))
+    await applyPreselection(/All active members \(12\)/)
+    await continueToCheck()
+    expect(screen.getByText('12 members receive an invitation to Rehearsal weekend.')).toBeTruthy()
+    expect(screen.getAllByText(/^(Soprano|Alto|No section): /).map((line) => line.textContent.split(':')[0])).toEqual(['Soprano', 'Alto', 'No section'])
+    expect(screen.getByText('These are all active members who are not invited yet.')).toBeTruthy()
+    expect(screen.getByRole('button', { name: 'Send 12 invitations' })).toBeTruthy()
   })
 
   it.each([

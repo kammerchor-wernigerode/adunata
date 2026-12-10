@@ -102,78 +102,85 @@ export function ChoiceStep({ gathering, active, invited, sectionNames, options, 
   }
 
   return (
-    <>
-      <Section className="flex flex-col gap-5">
-        <Preselection
-          options={options.filter((option) => option.gathering.id !== gathering.id)}
-          activeCount={active.length}
-          onGathering={(id) => void applyGathering(id)}
-          onAll={() => apply(active.map((member) => member.id))}
+    <Section className="flex flex-col gap-5">
+      <Preselection
+        options={options.filter((option) => option.gathering.id !== gathering.id)}
+        activeCount={active.length}
+        onGathering={(id) => void applyGathering(id)}
+        onAll={() => apply(active.map((member) => member.id))}
+      />
+      <FieldSet ref={members} className="min-w-0 gap-3">
+        <FieldLegend>{translate('invite-members')}</FieldLegend>
+        <SearchField
+          label={translate('invite-search')}
+          placeholder={translate('overview-search')}
+          value={choice.search}
+          onChange={(search) => change({ search })}
         />
-        <FieldSet ref={members} className="min-w-0 gap-3">
-          <FieldLegend>{translate('invite-members')}</FieldLegend>
-          <SearchField
-            label={translate('invite-search')}
-            placeholder={translate('overview-search')}
-            value={choice.search}
-            onChange={(search) => change({ search })}
-          />
-          <RadioGroup variant="chip" value={choice.view} onValueChange={(value) => view(value as Choice['view'])} aria-label={translate('members-filter')}>
+        <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
+          <span id="invite-view-label" className="text-sm text-muted-foreground">
+            {translate('members-filter')}
+          </span>
+          <RadioGroup
+            variant="chip"
+            className="w-auto"
+            value={choice.view}
+            onValueChange={(value) => view(value as Choice['view'])}
+            aria-labelledby="invite-view-label"
+          >
             <RadioGroupChip value="all">{translate('members-filter-all')}</RadioGroupChip>
             <RadioGroupChip value="selected">{translate('invite-filter-selected')}</RadioGroupChip>
           </RadioGroup>
-          <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-1">
-            <p ref={status} tabIndex={-1} className="text-sm text-muted-foreground">
-              {line}
-            </p>
-            <p role="status" className="sr-only">
-              {announced}
-            </p>
-            {ticked.length > 0 && (
-              <Button variant="ghost" className="h-auto min-h-11 py-2 whitespace-normal" onClick={clear}>
-                {translate('invite-clear')}
-              </Button>
-            )}
-          </div>
-        </FieldSet>
-        {rows.length === 0 && term && (
-          <div className="flex flex-col items-start gap-3">
-            <p>{translate('members-empty-search', { term })}</p>
-            <Button variant="outline" onClick={resetSearch}>
-              {translate('invite-reset-search')}
-            </Button>
-          </div>
+        </div>
+        <p ref={status} tabIndex={-1} className="text-sm text-muted-foreground">
+          {line}
+        </p>
+        <p role="status" className="sr-only">
+          {announced}
+        </p>
+        {ticked.length > 0 && (
+          <Button variant="link" className="min-h-11 w-fit text-sm font-normal whitespace-normal" onClick={clear}>
+            {translate('invite-clear')}
+          </Button>
         )}
-        {rows.length > 0 && (
-          <ul className="-mx-5 divide-y divide-border @max-reading/page:-mx-4">
-            {rows.map((member) => (
-              <MemberRow
-                key={member.id}
-                member={member}
-                section={sectionNames.get(member.sectionId ?? 0)}
-                invited={invited.has(String(member.id))}
-                ticked={ticked.includes(String(member.id))}
-                onTick={(on) => tick(String(member.id), on)}
-              />
-            ))}
-          </ul>
-        )}
-      </Section>
+      </FieldSet>
+      {rows.length === 0 && term && (
+        <div className="flex flex-col items-start gap-3">
+          <p>{translate('members-empty-search', { term })}</p>
+          <Button variant="outline" className="h-auto min-h-11 py-2 whitespace-normal" onClick={resetSearch}>
+            {translate('invite-reset-search')}
+          </Button>
+        </div>
+      )}
+      {rows.length > 0 && (
+        <ul className="-mt-2 divide-y divide-border border-t border-border">
+          {rows.map((member) => (
+            <MemberRow
+              key={member.id}
+              member={member}
+              section={sectionNames.get(member.sectionId ?? 0)}
+              invited={invited.has(String(member.id))}
+              ticked={ticked.includes(String(member.id))}
+              onTick={(on) => tick(String(member.id), on)}
+            />
+          ))}
+        </ul>
+      )}
       <ActionBar
         alert={
           (preselectionFailed && <Alert variant="error">{translate('error-unexpected')}</Alert>) ||
           (noneChosen && ticked.length === 0 && <Alert variant="error">{translate('invite-none-chosen')}</Alert>)
         }
       >
-        <Button id="invite-continue" onClick={proceed}>
+        <Button id="invite-continue" className="h-auto min-h-11 py-2 whitespace-normal" onClick={proceed}>
           {translate('invite-continue')}
         </Button>
-        <Button asChild variant="outline">
+        <Button asChild variant="outline" className="h-auto min-h-11 py-2 whitespace-normal">
           <Link to="/gatherings/$gatheringId" params={{ gatheringId: String(gathering.id) }}>
             {translate('member-cancel')}
           </Link>
         </Button>
       </ActionBar>
-    </>
+    </Section>
   )
 }

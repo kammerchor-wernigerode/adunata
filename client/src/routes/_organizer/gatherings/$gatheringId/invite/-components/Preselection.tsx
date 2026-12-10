@@ -1,4 +1,4 @@
-import { ChevronsUpDown } from 'lucide-react'
+import { ChevronDown } from 'lucide-react'
 import { useState } from 'react'
 import { Button } from '@/components/ui/button'
 import { Command, CommandEmpty, CommandGroup, CommandInput, CommandItem, CommandList, CommandSeparator } from '@/components/ui/command'
@@ -8,7 +8,8 @@ import { type GatheringOption, shortSpan } from './choice'
 
 type PreselectionProps = { options: GatheringOption[]; activeCount: number; onGathering: (id: number) => void; onAll: () => void }
 
-const optionClassName = 'min-h-11 whitespace-normal wrap-anywhere forced-colors:data-selected:outline-2 forced-colors:data-selected:outline-[Highlight]'
+const optionClassName =
+  'min-h-11 whitespace-normal wrap-anywhere forced-colors:outline-none forced-colors:data-[selected=true]:outline-2 forced-colors:data-[selected=true]:outline-solid forced-colors:data-[selected=true]:outline-[Highlight]'
 
 /** The combobox "Apply a preselection", which applies the invitees of a gathering or all active members at once and closes. */
 export function Preselection({ options, activeCount, onGathering, onAll }: PreselectionProps) {
@@ -33,10 +34,10 @@ export function Preselection({ options, activeCount, onGathering, onAll }: Prese
           <Button
             variant="outline"
             aria-labelledby="invite-preselection-label invite-preselection-value"
-            className="h-auto min-h-11 w-full max-w-field justify-between py-2 text-left whitespace-normal"
+            className="h-auto min-h-11 w-full justify-between py-2 text-left font-normal whitespace-normal"
           >
             <span id="invite-preselection-value">{translate('invite-preselection-choose')}</span>
-            <ChevronsUpDown aria-hidden="true" className="opacity-50" />
+            <ChevronDown aria-hidden="true" />
           </Button>
         </PopoverTrigger>
         <PopoverContent align="start" className="w-(--radix-popover-trigger-width) min-w-0 p-0">
@@ -60,7 +61,7 @@ export function Preselection({ options, activeCount, onGathering, onAll }: Prese
                   })}
                 </CommandGroup>
               )}
-              <CommandSeparator />
+              {options.length > 0 && <CommandSeparator />}
               <CommandGroup>
                 <CommandItem className={optionClassName} onSelect={() => choose(onAll)}>
                   {translate('invite-preselection-all', { count: activeCount })}
