@@ -7,8 +7,8 @@ use utoipa_axum::router::OpenApiRouter;
 use crate::access::SignInLimiter;
 use crate::configuration::{InstanceTimeZone, LegalLinks, Network, PublicUrl};
 use crate::{
-    access, gatherings, health, invitations, legal, localization, mail, members, responses,
-    sections, serving,
+    access, gatherings, health, invitations, legal, localization, mail, members, projects,
+    responses, sections, serving,
 };
 
 #[derive(Clone)]
@@ -49,6 +49,7 @@ fn routes() -> OpenApiRouter<AppState> {
         .merge(invitations::router())
         .merge(responses::router())
         .merge(sections::router())
+        .merge(projects::router())
 }
 
 pub fn router(state: AppState) -> Router {

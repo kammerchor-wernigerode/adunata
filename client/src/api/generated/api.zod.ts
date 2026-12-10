@@ -487,6 +487,52 @@ export const DeleteMemberParams = zod.object({
 export const DeleteMemberResponse = zod.void()
 
 
+export const CreateProjectBody = zod.object({
+  "name": zod.string(),
+  "description": zod.string().nullish()
+}).describe('What an organizer enters for a project.')
+
+export const CreateProjectResponse = zod.object({
+  "id": zod.int(),
+  "name": zod.string(),
+  "description": zod.string().nullish()
+}).describe('A collection of gatherings with a name and a description.')
+
+
+export const GetProjectParams = zod.object({
+  "id": zod.int().describe('Id of the project')
+})
+
+export const GetProjectResponse = zod.object({
+  "id": zod.int(),
+  "name": zod.string(),
+  "description": zod.string().nullish()
+}).describe('A collection of gatherings with a name and a description.')
+
+
+export const ChangeProjectParams = zod.object({
+  "id": zod.int().describe('Id of the project')
+})
+
+export const ChangeProjectBody = zod.object({
+  "name": zod.string(),
+  "description": zod.string().nullish()
+}).describe('What an organizer enters for a project.')
+
+export const ChangeProjectResponse = zod.object({
+  "id": zod.int(),
+  "name": zod.string(),
+  "description": zod.string().nullish()
+}).describe('A collection of gatherings with a name and a description.')
+
+
+export const DeleteProjectParams = zod.object({
+  "id": zod.int().describe('Id of the project')
+})
+
+export const DeleteProjectResponse = zod.void()
+
+
 export const ListSectionsResponseItem = zod.object({
   "id": zod.int(),
   "name": zod.string()

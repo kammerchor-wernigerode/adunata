@@ -45,6 +45,8 @@ import type {
   Move,
   NewMember,
   Overview,
+  Project,
+  ProjectChange,
   ResponseValues,
   Section,
   SectionChange,
@@ -93,6 +95,12 @@ export const getListMembersResponseMock = (overrideResponse?: Member[]): Member[
 export const getAddMemberResponseMock = (overrideResponse: Partial<Extract<Member, object>> = {}): Member => ({id: faker.number.int(), firstName: faker.string.alpha({length: {min: 10, max: 20}}), lastName: faker.string.alpha({length: {min: 10, max: 20}}), mail: faker.string.alpha({length: {min: 10, max: 20}}), language: faker.string.alpha({length: {min: 10, max: 20}}), active: faker.datatype.boolean(), organizer: faker.datatype.boolean(), sectionId: faker.helpers.arrayElement([faker.number.int(), null]), ...overrideResponse})
 
 export const getChangeMemberResponseMock = (overrideResponse: Partial<Extract<Member, object>> = {}): Member => ({id: faker.number.int(), firstName: faker.string.alpha({length: {min: 10, max: 20}}), lastName: faker.string.alpha({length: {min: 10, max: 20}}), mail: faker.string.alpha({length: {min: 10, max: 20}}), language: faker.string.alpha({length: {min: 10, max: 20}}), active: faker.datatype.boolean(), organizer: faker.datatype.boolean(), sectionId: faker.helpers.arrayElement([faker.number.int(), null]), ...overrideResponse})
+
+export const getCreateProjectResponseMock = (overrideResponse: Partial<Extract<Project, object>> = {}): Project => ({id: faker.number.int(), name: faker.string.alpha({length: {min: 10, max: 20}}), description: faker.helpers.arrayElement([faker.string.alpha({length: {min: 10, max: 20}}), null]), ...overrideResponse})
+
+export const getGetProjectResponseMock = (overrideResponse: Partial<Extract<Project, object>> = {}): Project => ({id: faker.number.int(), name: faker.string.alpha({length: {min: 10, max: 20}}), description: faker.helpers.arrayElement([faker.string.alpha({length: {min: 10, max: 20}}), null]), ...overrideResponse})
+
+export const getChangeProjectResponseMock = (overrideResponse: Partial<Extract<Project, object>> = {}): Project => ({id: faker.number.int(), name: faker.string.alpha({length: {min: 10, max: 20}}), description: faker.helpers.arrayElement([faker.string.alpha({length: {min: 10, max: 20}}), null]), ...overrideResponse})
 
 export const getListSectionsResponseMock = (overrideResponse?: Section[]): Section[] => (overrideResponse ?? Array.from({ length: faker.number.int({min: 1, max: 10}) }, (_, i) => i + 1).map(() => ({id: faker.number.int(), name: faker.string.alpha({length: {min: 10, max: 20}})})))
 
@@ -378,6 +386,52 @@ export const getDeleteMemberMockHandler = (overrideResponse?: void | ((info: Par
   }, options)
 }
 
+export const getCreateProjectMockHandler = (overrideResponse?: Project | ((info: Parameters<HttpResponseResolver<PathParams, ProjectChange>>[0]) => Promise<Project> | Project), options?: RequestHandlerOptions) => {
+  return http.post<PathParams, ProjectChange>('*/api/projects', async (info: Parameters<HttpResponseResolver<PathParams, ProjectChange>>[0]) => {
+
+
+    return HttpResponse.json(overrideResponse !== undefined
+    ? (typeof overrideResponse === "function" ? await overrideResponse(info) : overrideResponse)
+    : getCreateProjectResponseMock(),
+      { status: 201
+      })
+  }, options)
+}
+
+export const getGetProjectMockHandler = (overrideResponse?: Project | ((info: Parameters<HttpResponseResolver<{ id: string }>>[0]) => Promise<Project> | Project), options?: RequestHandlerOptions) => {
+  return http.get<{ id: string }>('*/api/projects/:id', async (info: Parameters<HttpResponseResolver<{ id: string }>>[0]) => {
+
+
+    return HttpResponse.json(overrideResponse !== undefined
+    ? (typeof overrideResponse === "function" ? await overrideResponse(info) : overrideResponse)
+    : getGetProjectResponseMock(),
+      { status: 200
+      })
+  }, options)
+}
+
+export const getChangeProjectMockHandler = (overrideResponse?: Project | ((info: Parameters<HttpResponseResolver<{ id: string }, ProjectChange>>[0]) => Promise<Project> | Project), options?: RequestHandlerOptions) => {
+  return http.put<{ id: string }, ProjectChange>('*/api/projects/:id', async (info: Parameters<HttpResponseResolver<{ id: string }, ProjectChange>>[0]) => {
+
+
+    return HttpResponse.json(overrideResponse !== undefined
+    ? (typeof overrideResponse === "function" ? await overrideResponse(info) : overrideResponse)
+    : getChangeProjectResponseMock(),
+      { status: 200
+      })
+  }, options)
+}
+
+export const getDeleteProjectMockHandler = (overrideResponse?: void | ((info: Parameters<HttpResponseResolver<{ id: string }>>[0]) => Promise<void> | void), options?: RequestHandlerOptions) => {
+  return http.delete<{ id: string }>('*/api/projects/:id', async (info: Parameters<HttpResponseResolver<{ id: string }>>[0]) => {
+  if (typeof overrideResponse === 'function') {await overrideResponse(info); }
+
+    return new HttpResponse(null,
+      { status: 204
+      })
+  }, options)
+}
+
 export const getListSectionsMockHandler = (overrideResponse?: Section[] | ((info: Parameters<HttpResponseResolver>[0]) => Promise<Section[]> | Section[]), options?: RequestHandlerOptions) => {
   return http.get('*/api/sections', async (info: Parameters<HttpResponseResolver>[0]) => {
 
@@ -503,6 +557,10 @@ export const getAdunataMock = () => [
   getAddMemberMockHandler(),
   getChangeMemberMockHandler(),
   getDeleteMemberMockHandler(),
+  getCreateProjectMockHandler(),
+  getGetProjectMockHandler(),
+  getChangeProjectMockHandler(),
+  getDeleteProjectMockHandler(),
   getListSectionsMockHandler(),
   getAddSectionMockHandler(),
   getChangeSectionMockHandler(),
