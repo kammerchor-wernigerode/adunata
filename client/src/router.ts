@@ -28,9 +28,9 @@ declare module '@tanstack/react-router' {
 
   // oxlint-disable-next-line typescript/consistent-type-definitions -- module augmentation needs an interface
   interface HistoryState {
-    /** The name of a member or section just deleted, which its list names in its alert. */
+    /** The name of a member, section or project just deleted, which the list it returns to names in its alert. */
     deleted?: string
-    /** The name of a section just saved, which the list of sections names in its alert. */
+    /** The name of a section or project just saved, which the page it opens names in its alert. */
     saved?: string
   }
 }

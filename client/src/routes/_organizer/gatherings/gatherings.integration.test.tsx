@@ -100,13 +100,15 @@ describe('gathering list', () => {
     expect(await violations(container)).toEqual([])
   })
 
-  it('offers to create a gathering in the page header', async () => {
+  it('offers to create a project and then a gathering in the page header', async () => {
     signedIn()
     server.use(listing([march], []))
     renderApp('/gatherings')
     const heading = await screen.findByRole('heading', { level: 1, name: 'Gatherings' })
+    const project = screen.getByRole('link', { name: 'Create project' })
     const create = screen.getByRole('link', { name: 'Create gathering' })
-    expectPageAction(heading, create)
+    expectPageAction(heading, project)
+    expect(project.compareDocumentPosition(create) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
     expect(create.getAttribute('href')).toBe('/gatherings/new')
     await waitFor(() => expect(document.title).toMatch(/^Gatherings · /))
   })
