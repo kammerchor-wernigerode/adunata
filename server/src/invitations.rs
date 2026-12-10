@@ -819,7 +819,6 @@ fn calendar_sentence(gathering: &Gathering, kind: MailKind) -> &'static str {
     }
 }
 
-/// The sentence after the greeting: the request to answer with the last day to answer, the note that the gathering has begun or that the deadline passed, or in a reminder that no answer has arrived yet.
 fn preheader_id(gathering: &Gathering, kind: MailKind) -> &'static str {
     match kind {
         MailKind::Reminder => "reminder-mail-preheader",
@@ -833,6 +832,7 @@ fn preheader_id(gathering: &Gathering, kind: MailKind) -> &'static str {
     }
 }
 
+/// The sentence after the greeting: the request to answer with the last day to answer, the note that the gathering has begun or that the deadline passed, or in a reminder that no answer has arrived yet.
 fn request(gathering: &Gathering, language: &str, kind: MailKind) -> String {
     let localizer = localization::localizer();
     let mut args = FluentArgs::new();
