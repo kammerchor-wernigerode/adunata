@@ -30,6 +30,8 @@ function errorMessage(translate: Translate, error: ServerFieldError, values: Val
         : translate('error-field-too-long')
     case 'taken':
       return translate('error-project-taken', { conflict: error.conflict ?? '' })
+    case 'invalid':
+      return translate('error-invalid')
     default:
       return translate('error-unexpected')
   }
