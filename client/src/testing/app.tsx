@@ -1,5 +1,5 @@
 import { type QueryClient, QueryClientProvider } from '@tanstack/react-query'
-import { createMemoryHistory, RouterProvider } from '@tanstack/react-router'
+import { createMemoryHistory, type RouterHistory, RouterProvider } from '@tanstack/react-router'
 import { render } from '@testing-library/react'
 import axe from 'axe-core'
 import { onTestFinished, vi } from 'vitest'
@@ -9,11 +9,11 @@ import { createAppRouter } from '@/router'
 
 const renderedClients: QueryClient[] = []
 
-/** Renders the whole client at a path, in English and against the API mocks of the test. */
-export function renderApp(path: string) {
+/** Renders the whole client at a path or on a history, in English and against the API mocks of the test. Rendering again on the same history acts as a reload. */
+export function renderApp(at: string | RouterHistory) {
   const queryClient = createQueryClient({ retry: false })
   renderedClients.push(queryClient)
-  const router = createAppRouter(queryClient, createMemoryHistory({ initialEntries: [path] }))
+  const router = createAppRouter(queryClient, typeof at === 'string' ? createMemoryHistory({ initialEntries: [at] }) : at)
   const rendered = render(
     <QueryClientProvider client={queryClient}>
       <EnglishLocalization>
