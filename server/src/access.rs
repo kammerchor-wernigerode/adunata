@@ -335,6 +335,7 @@ fn sign_in_mail(organizer: &Member, link: &str, instance: &mail::Instance) -> Ma
             mail::muted(&ignore, "16px 0 0")
         ),
         subject,
+        preheader: localizer.message(language, "sign-in-mail-preheader", &args),
         language: organizer.language.clone(),
         calendar: None,
         ensemble_name: instance.ensemble_name.clone(),
@@ -587,6 +588,27 @@ mod tests {
                 assert!(html.contains(part), "{part}: {html}");
             }
             assert!(!html.contains("<table"), "{html}");
+        }
+
+        #[test]
+        fn preheader_of_the_sign_in_mail() {
+            let named = mail::Instance {
+                ensemble_name: Some("Vocal Ensemble Lindenhall".to_owned()),
+                ..mail::Instance::default()
+            };
+            for (language, preheader) in [
+                ("en", "The link works for one hour and only once."),
+                ("de", "Der Link gilt eine Stunde und funktioniert einmal."),
+            ] {
+                let mut organizer = organizer();
+                organizer.language = language.to_owned();
+                for instance in [&mail::Instance::default(), &named] {
+                    let mail = sign_in_mail(&organizer, LINK, instance);
+                    assert_eq!(mail.preheader, preheader);
+                    assert_ne!(mail.preheader, mail.subject);
+                    assert!(!mail.text.contains(preheader), "{}", mail.text);
+                }
+            }
         }
 
         #[test]

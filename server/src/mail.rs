@@ -23,6 +23,8 @@ pub struct Mail {
     pub member_id: Option<i64>,
     pub invitation_id: Option<i64>,
     pub subject: String,
+    /// The hidden text a mail client shows next to the subject in the inbox. Only the HTML part carries it.
+    pub preheader: String,
     pub text: String,
     /// The content of the HTML part. `enqueue` puts it into the frame.
     pub html: String,
@@ -172,14 +174,21 @@ fn letterhead(ensemble_name: Option<&str>) -> String {
 }
 
 /// Puts the HTML part of a mail into a complete document with the language of the recipient and the escaped subject as its title. Inline styles carry the light scheme, so a mail client that drops the style element still shows the surface as a card. The surface is at most 560 px wide, and the tables of the frame are marked as presentation.
-fn framed(html: &str, subject: &str, language: &str, ensemble_name: Option<&str>) -> String {
+fn framed(
+    html: &str,
+    subject: &str,
+    preheader: &str,
+    language: &str,
+    ensemble_name: Option<&str>,
+) -> String {
+    let preheader = escape_html(preheader);
     let letterhead = letterhead(ensemble_name);
     let title = escape_html(subject);
     let language = escape_html(language);
     let style = frame_style();
     let (page, surface, text, separator) = (PAGE.0, SURFACE.0, TEXT.0, SEPARATOR.0);
     format!(
-        "<!DOCTYPE html><html lang=\"{language}\"><head><meta charset=\"utf-8\"><meta name=\"viewport\" content=\"width=device-width, initial-scale=1\"><meta name=\"color-scheme\" content=\"light dark\"><meta name=\"supported-color-schemes\" content=\"light dark\"><title>{title}</title><style>{style}</style></head><body style=\"margin: 0; padding: 0; background: {page};\"><table role=\"presentation\" class=\"page\" width=\"100%\" cellpadding=\"0\" cellspacing=\"0\" border=\"0\" style=\"background: {page};\"><tr><td class=\"gutter\" align=\"center\" style=\"padding: 24px 16px;\">{letterhead}<table role=\"presentation\" class=\"surface\" width=\"100%\" cellpadding=\"0\" cellspacing=\"0\" border=\"0\" style=\"max-width: 560px; background: {surface}; border: 1px solid {separator}; border-radius: 12px;\"><tr><td class=\"content\" style=\"padding: 20px; font-family: {FONTS}; font-size: 16px; line-height: 24px; color: {text}; text-align: left; overflow-wrap: anywhere; word-break: break-word;\">{html}</td></tr></table></td></tr></table></body></html>"
+        "<!DOCTYPE html><html lang=\"{language}\"><head><meta charset=\"utf-8\"><meta name=\"viewport\" content=\"width=device-width, initial-scale=1\"><meta name=\"color-scheme\" content=\"light dark\"><meta name=\"supported-color-schemes\" content=\"light dark\"><title>{title}</title><style>{style}</style></head><body style=\"margin: 0; padding: 0; background: {page};\"><div style=\"display:none; mso-hide:all;\">{preheader}</div><table role=\"presentation\" class=\"page\" width=\"100%\" cellpadding=\"0\" cellspacing=\"0\" border=\"0\" style=\"background: {page};\"><tr><td class=\"gutter\" align=\"center\" style=\"padding: 24px 16px;\">{letterhead}<table role=\"presentation\" class=\"surface\" width=\"100%\" cellpadding=\"0\" cellspacing=\"0\" border=\"0\" style=\"max-width: 560px; background: {surface}; border: 1px solid {separator}; border-radius: 12px;\"><tr><td class=\"content\" style=\"padding: 20px; font-family: {FONTS}; font-size: 16px; line-height: 24px; color: {text}; text-align: left; overflow-wrap: anywhere; word-break: break-word;\">{html}</td></tr></table></td></tr></table></body></html>"
     )
 }
 
@@ -211,6 +220,7 @@ pub async fn enqueue(connection: &mut PgConnection, mail: &Mail) -> Result<(), s
         .bind(framed(
             &mail.html,
             &mail.subject,
+            &mail.preheader,
             &mail.language,
             ensemble_name,
         ))
@@ -431,12 +441,15 @@ mod tests {
 
     #[test]
     fn frame_states_the_language() {
-        assert!(framed("<p>Hallo</p>", "Einladung", "de", None).contains("<html lang=\"de\">"));
+        assert!(
+            framed("<p>Hallo</p>", "Einladung", "Preheader", "de", None)
+                .contains("<html lang=\"de\">")
+        );
     }
 
     #[test]
     fn frame_escapes_the_subject_in_its_title() {
-        let document = framed("<p>Text</p>", "<b>Rehearsal</b>", "en", None);
+        let document = framed("<p>Text</p>", "<b>Rehearsal</b>", "Preheader", "en", None);
         assert!(
             document.contains("<title>&lt;b&gt;Rehearsal&lt;/b&gt;</title>"),
             "{document}"
@@ -446,7 +459,7 @@ mod tests {
 
     #[test]
     fn frame_marks_its_tables_as_presentation() {
-        let document = framed("<p>Text</p>", "Subject", "en", None);
+        let document = framed("<p>Text</p>", "Subject", "Preheader", "en", None);
         assert_eq!(document.matches("<table").count(), 2);
         assert_eq!(document.matches("<table role=\"presentation\"").count(), 2);
     }
@@ -520,21 +533,23 @@ mod tests {
 
     #[test]
     fn frame_loads_nothing_from_a_network() {
-        let document = framed("", "Subject", "en", None);
+        let document = framed("", "Subject", "Preheader", "en", None);
         assert!(!document.contains("http"), "{document}");
         assert!(!document.contains("url("), "{document}");
     }
 
     #[test]
     fn frame_breaks_long_links() {
-        assert!(framed("", "Subject", "en", None).contains("overflow-wrap: anywhere;"));
+        assert!(
+            framed("", "Subject", "Preheader", "en", None).contains("overflow-wrap: anywhere;")
+        );
     }
 
     #[test]
     fn frame_keeps_the_content() {
         let content =
             "<p>Answer <a href=\"https://adunata.example.org/invitation#1\">here</a>.</p>";
-        assert!(framed(content, "Subject", "en", None).contains(content));
+        assert!(framed(content, "Subject", "Preheader", "en", None).contains(content));
     }
 
     #[test]
@@ -542,6 +557,7 @@ mod tests {
         let document = framed(
             "<p>Text</p>",
             "Subject",
+            "Preheader",
             "en",
             Some("<b>Lindenhall</b> & Friends"),
         );
@@ -561,12 +577,25 @@ mod tests {
 
     #[test]
     fn frame_without_a_name_holds_nothing_above_the_surface() {
-        let document = framed("<p>Text</p>", "Subject", "en", None);
+        let document = framed("<p>Text</p>", "Subject", "Preheader", "en", None);
         assert!(
             document.contains(
                 "style=\"padding: 24px 16px;\"><table role=\"presentation\" class=\"surface\""
             ),
             "{document}"
+        );
+    }
+
+    #[test]
+    fn frame_starts_the_body_with_the_hidden_escaped_preheader() {
+        let document = framed("<p>Text</p>", "Subject", "Come & <b>see</b>", "en", None);
+        let (_, body) = document.split_once("<body").unwrap();
+        let (_, body) = body.split_once('>').unwrap();
+        assert!(
+            body.starts_with(
+                "<div style=\"display:none; mso-hide:all;\">Come &amp; &lt;b&gt;see&lt;/b&gt;</div><table role=\"presentation\" class=\"page\""
+            ),
+            "{body}"
         );
     }
 
@@ -695,6 +724,7 @@ mod tests {
                 recipient: "ada@example.org".to_owned(),
                 member_id: Some(member_id),
                 invitation_id: None,
+                preheader: "Preheader".to_owned(),
                 subject: format!("Invitation {token}"),
                 text: format!("Plain {token}"),
                 html: format!("<p>Rich {token}</p>"),
@@ -800,6 +830,7 @@ mod tests {
                 recipient: "organizer@example.org".to_owned(),
                 member_id: None,
                 invitation_id: None,
+                preheader: "Preheader".to_owned(),
                 subject: format!("Response {token}"),
                 text: format!("Plain {token}"),
                 html: format!("<p>Rich {token}</p>"),
@@ -1049,6 +1080,7 @@ mod tests {
                 recipient: "organizer@example.org".to_owned(),
                 member_id: None,
                 invitation_id: None,
+                preheader: "Preheader".to_owned(),
                 subject: format!("Links {token}"),
                 text: format!("Answer here: {link}"),
                 html: format!("<p>Answer <a href=\"{link}\">here</a>.</p>"),
@@ -1076,6 +1108,7 @@ mod tests {
                 recipient: "organizer@example.org".to_owned(),
                 member_id: None,
                 invitation_id: None,
+                preheader: "Preheader".to_owned(),
                 subject: format!("Frame {token}"),
                 text: format!("Plain {token}"),
                 html: format!("<p>Rich {token}</p>"),
@@ -1112,6 +1145,7 @@ mod tests {
                 recipient: "organizer@example.org".to_owned(),
                 member_id: None,
                 invitation_id: None,
+                preheader: "Preheader".to_owned(),
                 subject: title.clone(),
                 text: title.clone(),
                 html: format!("<p>{}</p>", escape_html(&title)),
@@ -1148,6 +1182,7 @@ mod tests {
                 recipient: "ada@example.org".to_owned(),
                 member_id: Some(member_id),
                 invitation_id: None,
+                preheader: "Preheader".to_owned(),
                 subject: format!("Named {token}"),
                 text: token.clone(),
                 html: format!("<p>{token}</p>"),
@@ -1181,6 +1216,7 @@ mod tests {
                 recipient: "old@example.org".to_owned(),
                 member_id: Some(member_id),
                 invitation_id: None,
+                preheader: "Preheader".to_owned(),
                 subject: format!("Moved {token}"),
                 text: token.clone(),
                 html: format!("<p>{token}</p>"),
@@ -1212,6 +1248,7 @@ mod tests {
                 recipient: "organizer@example.org".to_owned(),
                 member_id: None,
                 invitation_id: None,
+                preheader: "Preheader".to_owned(),
                 subject: "Rolled back".to_owned(),
                 text: "Rolled back".to_owned(),
                 html: "<p>Rolled back</p>".to_owned(),
@@ -1236,6 +1273,7 @@ mod tests {
                 recipient: "organizer@example.org".to_owned(),
                 member_id: None,
                 invitation_id: None,
+                preheader: "Preheader".to_owned(),
                 subject: format!("Calendar {token}"),
                 text: format!("Plain {token}"),
                 html: format!("<p>Rich {token}</p>"),

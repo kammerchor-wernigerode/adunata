@@ -46,6 +46,9 @@ status-tentative = Vorläufig zugesagt
 status-declined = Abgesagt
 
 invitation-mail-subject = Einladung: { $title }, { $span }
+invitation-mail-preheader = Sag uns, ob und wann du kommst.
+invitation-mail-preheader-deadline-passed = Die Frist ist abgelaufen. Absagen kannst du noch.
+invitation-mail-preheader-begun = Das Treffen hat begonnen. Antworten geht nicht mehr.
 invitation-mail-greeting = Hallo { $firstName },
 invitation-mail-ask = sag uns, ob und wann du kommst.
 invitation-mail-deadline = Bitte antworte bis einschließlich { $day }.
@@ -58,6 +61,7 @@ invitation-mail-calendar = Die angehängte Datei trägt das Treffen in deinen Ka
 invitation-mail-calendar-begun = Die angehängte Datei trägt das Treffen in deinen Kalender ein.
 
 reminder-mail-subject = Erinnerung: { $title }, { $span }
+reminder-mail-preheader = Von dir ist noch keine Antwort eingegangen.
 reminder-mail-pending = von dir ist noch keine Antwort eingegangen.
 reminder-mail-pending-deadline = bitte antworte bis einschließlich { $day }. Von dir ist noch keine Antwort eingegangen.
 reminder-mail-reply-button = Antworte über den Knopf. Eine Antwort auf diese Mail kommt bei Adunata nicht an.
@@ -66,10 +70,12 @@ reminder-mail-reply-button-ensemble = Antworte über den Knopf. Eine Antwort auf
 reminder-mail-reply-link-ensemble = Antworte über den Link. Eine Antwort auf diese Mail kommt nicht an.
 
 cancellation-mail-subject = Abgesagt: { $title }, { $span }
+cancellation-mail-preheader = Das Treffen findet nicht statt. Du musst nichts weiter tun.
 cancellation-mail-body = { $title } in { $location }, { $span }, findet nicht statt. Du musst nichts weiter tun.
 cancellation-mail-calendar = Die angehängte Datei markiert den Eintrag in deinem Kalender als abgesagt.
 
 sign-in-mail-subject = Dein Anmeldelink für Adunata
+sign-in-mail-preheader = Der Link gilt eine Stunde und funktioniert einmal.
 sign-in-mail-body = öffne diesen Link innerhalb einer Stunde, um dich bei Adunata anzumelden. Er funktioniert einmal. Öffne ihn auf dem Gerät, auf dem du arbeiten willst.
 sign-in-mail-button = Bei Adunata anmelden
 sign-in-mail-subject-ensemble = Dein Anmeldelink · { $ensemble }

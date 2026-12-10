@@ -46,6 +46,9 @@ status-tentative = Tentative
 status-declined = Declined
 
 invitation-mail-subject = Invitation: { $title }, { $span }
+invitation-mail-preheader = Tell us whether and when you come.
+invitation-mail-preheader-deadline-passed = The deadline has passed. You can still decline.
+invitation-mail-preheader-begun = The gathering has begun. Responses are closed.
 invitation-mail-greeting = Hello { $firstName },
 invitation-mail-ask = tell us whether and when you come.
 invitation-mail-deadline = Please answer by the end of { $day }.
@@ -58,6 +61,7 @@ invitation-mail-calendar = The attached file adds the gathering to your calendar
 invitation-mail-calendar-begun = The attached file adds the gathering to your calendar.
 
 reminder-mail-subject = Reminder: { $title }, { $span }
+reminder-mail-preheader = We have no answer from you yet.
 reminder-mail-pending = we have no answer from you yet.
 reminder-mail-pending-deadline = please answer by the end of { $day }. We have no answer from you yet.
 reminder-mail-reply-button = Answer with the button. A reply to this mail does not reach Adunata.
@@ -66,10 +70,12 @@ reminder-mail-reply-button-ensemble = Answer with the button. A reply to this ma
 reminder-mail-reply-link-ensemble = Answer through the link. A reply to this mail does not arrive.
 
 cancellation-mail-subject = Cancelled: { $title }, { $span }
+cancellation-mail-preheader = The gathering does not take place. There is nothing more for you to do.
 cancellation-mail-body = { $title } in { $location }, { $span }, does not take place. There is nothing more for you to do.
 cancellation-mail-calendar = The attached file marks the entry in your calendar as cancelled.
 
 sign-in-mail-subject = Your sign-in link for Adunata
+sign-in-mail-preheader = The link works for one hour and only once.
 sign-in-mail-body = open this link within one hour to sign in to Adunata. It works once. Open it on the device you want to work on.
 sign-in-mail-button = Sign in to Adunata
 sign-in-mail-subject-ensemble = Your sign-in link · { $ensemble }

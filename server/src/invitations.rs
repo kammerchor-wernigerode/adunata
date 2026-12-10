@@ -248,6 +248,7 @@ fn cancellation_mail(
         member_id: Some(member.id),
         invitation_id: Some(invitation_id),
         subject: localizer.message(language, "cancellation-mail-subject", &args),
+        preheader: localizer.message(language, "cancellation-mail-preheader", &args),
         text: format!(
             "{}{greeting}\n\n{body}\n\n{attached}\n{footer_text}",
             text_head(gathering, &heading, language)
@@ -717,6 +718,7 @@ fn invitation_mail(
         MailKind::Reminder => "reminder-mail-subject",
     };
     let subject = localizer.message(language, subject_id, &args);
+    let preheader = localizer.message(language, preheader_id(gathering, kind), &args);
     let greeting = localizer.message(language, "invitation-mail-greeting", &args);
     let request = request(gathering, language, kind);
     let button = localizer.message(language, button_label(gathering, kind), &args);
@@ -790,6 +792,7 @@ fn invitation_mail(
         member_id: Some(member.id),
         invitation_id: Some(invitation_id),
         subject,
+        preheader,
         text,
         html,
         language: member.language.clone(),
@@ -817,6 +820,19 @@ fn calendar_sentence(gathering: &Gathering, kind: MailKind) -> &'static str {
 }
 
 /// The sentence after the greeting: the request to answer with the last day to answer, the note that the gathering has begun or that the deadline passed, or in a reminder that no answer has arrived yet.
+fn preheader_id(gathering: &Gathering, kind: MailKind) -> &'static str {
+    match kind {
+        MailKind::Reminder => "reminder-mail-preheader",
+        MailKind::Invitation if gathering.begun => "invitation-mail-preheader-begun",
+        MailKind::Invitation
+            if gathering.deadline_passed && gathering.last_day_to_answer.is_some() =>
+        {
+            "invitation-mail-preheader-deadline-passed"
+        }
+        MailKind::Invitation => "invitation-mail-preheader",
+    }
+}
+
 fn request(gathering: &Gathering, language: &str, kind: MailKind) -> String {
     let localizer = localization::localizer();
     let mut args = FluentArgs::new();
@@ -977,6 +993,76 @@ mod tests {
             cancellation.ensemble_name.as_deref(),
             Some("Vocal Ensemble Lindenhall")
         );
+    }
+
+    #[test]
+    fn preheader_of_each_invitation_and_the_cancellation() {
+        let (mut member, gathering) = sample();
+        let mut deadline_passed = gathering.clone();
+        deadline_passed.deadline_passed = true;
+        deadline_passed.last_day_to_answer = Some(gathering.first_day);
+        let mut begun = gathering.clone();
+        begun.begun = true;
+        for (language, texts) in [
+            (
+                "en",
+                [
+                    "Tell us whether and when you come.",
+                    "The deadline has passed. You can still decline.",
+                    "The gathering has begun. Responses are closed.",
+                    "We have no answer from you yet.",
+                    "The gathering does not take place. There is nothing more for you to do.",
+                ],
+            ),
+            (
+                "de",
+                [
+                    "Sag uns, ob und wann du kommst.",
+                    "Die Frist ist abgelaufen. Absagen kannst du noch.",
+                    "Das Treffen hat begonnen. Antworten geht nicht mehr.",
+                    "Von dir ist noch keine Antwort eingegangen.",
+                    "Das Treffen findet nicht statt. Du musst nichts weiter tun.",
+                ],
+            ),
+        ] {
+            member.language = language.to_owned();
+            let mut without_deadline = gathering.clone();
+            without_deadline.last_day_to_answer = None;
+            let mails = [
+                (
+                    invitation(&member, &gathering, MailKind::Invitation),
+                    texts[0],
+                ),
+                (
+                    invitation(&member, &deadline_passed, MailKind::Invitation),
+                    texts[1],
+                ),
+                (invitation(&member, &begun, MailKind::Invitation), texts[2]),
+                (
+                    invitation(&member, &gathering, MailKind::Reminder),
+                    texts[3],
+                ),
+                (
+                    invitation(&member, &without_deadline, MailKind::Reminder),
+                    texts[3],
+                ),
+                (
+                    cancellation_mail(
+                        &member,
+                        &gathering,
+                        11,
+                        CALENDAR,
+                        &mail::Instance::default(),
+                    ),
+                    texts[4],
+                ),
+            ];
+            for (mail, text) in mails {
+                assert_eq!(mail.preheader, text);
+                assert_ne!(mail.preheader, mail.subject);
+                assert!(!mail.text.contains(&mail.preheader), "{}", mail.text);
+            }
+        }
     }
 
     fn invitation(member: &Member, gathering: &Gathering, kind: MailKind) -> Mail {
