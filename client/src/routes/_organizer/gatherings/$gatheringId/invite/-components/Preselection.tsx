@@ -1,0 +1,75 @@
+import { ChevronsUpDown } from 'lucide-react'
+import { useState } from 'react'
+import { Button } from '@/components/ui/button'
+import { Command, CommandEmpty, CommandGroup, CommandInput, CommandItem, CommandList, CommandSeparator } from '@/components/ui/command'
+import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover'
+import { useLocale, useTranslate } from '@/l10n/translate'
+import { type GatheringOption, shortSpan } from './choice'
+
+type PreselectionProps = { options: GatheringOption[]; activeCount: number; onGathering: (id: number) => void; onAll: () => void }
+
+const optionClassName = 'min-h-11 whitespace-normal wrap-anywhere forced-colors:data-selected:outline-2 forced-colors:data-selected:outline-[Highlight]'
+
+/** The combobox "Apply a preselection", which applies the invitees of a gathering or all active members at once and closes. */
+export function Preselection({ options, activeCount, onGathering, onAll }: PreselectionProps) {
+  const translate = useTranslate()
+  const { locale } = useLocale()
+  const [open, setOpen] = useState(false)
+  const [term, setTerm] = useState('')
+
+  function choose(apply: () => void) {
+    setOpen(false)
+    setTerm('')
+    apply()
+  }
+
+  return (
+    <div className="flex flex-col gap-2">
+      <span id="invite-preselection-label" className="font-medium">
+        {translate('invite-preselection')}
+      </span>
+      <Popover open={open} onOpenChange={setOpen}>
+        <PopoverTrigger asChild>
+          <Button
+            variant="outline"
+            aria-labelledby="invite-preselection-label invite-preselection-value"
+            className="h-auto min-h-11 w-full max-w-field justify-between py-2 text-left whitespace-normal"
+          >
+            <span id="invite-preselection-value">{translate('invite-preselection-choose')}</span>
+            <ChevronsUpDown aria-hidden="true" className="opacity-50" />
+          </Button>
+        </PopoverTrigger>
+        <PopoverContent align="start" className="w-(--radix-popover-trigger-width) min-w-0 p-0">
+          <Command label={translate('invite-preselection-search')}>
+            <CommandInput
+              value={term}
+              onValueChange={setTerm}
+              placeholder={translate('invite-preselection-placeholder')}
+            />
+            <CommandList>
+              <CommandEmpty>{translate('invite-preselection-empty', { term })}</CommandEmpty>
+              {options.length > 0 && (
+                <CommandGroup heading={translate('invite-preselection-gatherings')}>
+                  {options.map(({ gathering, count }) => {
+                    const label = translate('invite-preselection-gathering', { title: gathering.title, span: shortSpan(gathering, locale), count })
+                    return (
+                      <CommandItem key={gathering.id} value={label} className={optionClassName} onSelect={() => choose(() => onGathering(gathering.id))}>
+                        {label}
+                      </CommandItem>
+                    )
+                  })}
+                </CommandGroup>
+              )}
+              <CommandSeparator />
+              <CommandGroup>
+                <CommandItem className={optionClassName} onSelect={() => choose(onAll)}>
+                  {translate('invite-preselection-all', { count: activeCount })}
+                </CommandItem>
+              </CommandGroup>
+            </CommandList>
+          </Command>
+        </PopoverContent>
+      </Popover>
+    </div>
+  )
+}

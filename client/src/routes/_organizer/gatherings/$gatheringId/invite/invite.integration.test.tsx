@@ -1,0 +1,377 @@
+// @vitest-environment jsdom
+import { createMemoryHistory } from '@tanstack/react-router'
+import { cleanup, screen, waitFor, within } from '@testing-library/react'
+import userEvent from '@testing-library/user-event'
+import { format, subMonths } from 'date-fns'
+import { http, HttpResponse } from 'msw'
+import { describe, expect, it } from 'vitest'
+import {
+  getCurrentSessionMockHandler,
+  getGetGatheringMockHandler,
+  getLegalLinksMockHandler,
+  getListGatheringsMockHandler,
+  getListMembersMockHandler,
+  getListSectionsMockHandler,
+  getOverviewMockHandler,
+} from '@/api/generated/api.msw'
+import type { Gathering, GatheringList, Invitation, Member } from '@/api/generated/model'
+import { renderApp, violations } from '@/testing/app'
+import { setupApiServer } from '@/testing/server'
+
+const server = setupApiServer()
+
+const member: Member = { id: 1, firstName: 'Miriam', lastName: 'Çelik', mail: 'm@example.org', language: 'en', active: true, organizer: true, sectionId: 1 }
+const miriam = member
+const hannah: Member = { ...member, id: 2, firstName: 'Hannah', lastName: 'Grünewald', mail: 'h@example.org', organizer: false }
+const ada: Member = { ...member, id: 3, firstName: 'Ada', lastName: 'Lovelace', mail: 'a@example.org', organizer: false, sectionId: null }
+const clara: Member = { ...member, id: 4, firstName: 'Clara', lastName: 'Schumann', mail: 'c@example.org', organizer: false, active: false }
+const members = [miriam, hannah, ada, clara]
+const weekend: Gathering = {
+  id: 5,
+  title: 'Rehearsal weekend',
+  places: ['Drübeck Abbey'],
+  description: null,
+  firstDay: '2027-03-12',
+  lastDay: '2027-03-14',
+  cancelled: false,
+  deadlinePassed: false,
+  begun: false,
+  ended: false,
+}
+const counts = (pending: number) => ({ accepted: 0, tentative: 0, declined: 0, pending })
+const monthsAgo = (months: number) => format(subMonths(new Date(), months), 'yyyy-MM-dd')
+const summer: Gathering = { ...weekend, id: 6, title: 'Summer concert', firstDay: '2027-07-03', lastDay: '2027-07-03' }
+const gatherings: GatheringList = {
+  upcoming: [
+    { gathering: weekend, counts: counts(1) },
+    { gathering: summer, counts: counts(2) },
+    { gathering: { ...weekend, id: 7, title: 'Empty rehearsal', firstDay: '2027-08-01', lastDay: '2027-08-01' }, counts: counts(0) },
+  ],
+  past: [
+    { gathering: { ...weekend, id: 8, title: 'Spring concert', firstDay: monthsAgo(2), lastDay: monthsAgo(2), ended: true }, counts: counts(3) },
+    { gathering: { ...weekend, id: 9, title: 'Old concert', firstDay: monthsAgo(14), lastDay: monthsAgo(14), ended: true }, counts: counts(3) },
+  ],
+}
+
+function invitation(gatheringId: number, invitee: Member): Invitation {
+  return { id: gatheringId * 100 + invitee.id, memberId: invitee.id, firstName: invitee.firstName, lastName: invitee.lastName, linkActive: true, mail: 'sent' }
+}
+
+type Setup = { invited?: Member[]; list?: Member[]; gathering?: Gathering; summerInvitees?: Member[] }
+
+function handlers({ invited = [], list = members, gathering = weekend, summerInvitees = [hannah, ada] }: Setup) {
+  server.use(
+    getLegalLinksMockHandler({}),
+    getCurrentSessionMockHandler(miriam),
+    getGetGatheringMockHandler(gathering),
+    getListMembersMockHandler(list),
+    getListSectionsMockHandler([
+      { id: 2, name: 'Soprano' },
+      { id: 1, name: 'Alto' },
+    ]),
+    getListGatheringsMockHandler(gatherings),
+    getOverviewMockHandler({ rows: [], totals: { accepted: 0, tentative: 0, declined: 0, pending: 0, bedsNeeded: 0, bedsOffered: 0, cars: 0, freeSeats: 0, rides: 0 }, sections: [] }),
+    http.get('*/api/gatherings/:id/invitations', ({ params }) =>
+      HttpResponse.json(params.id === '6' ? summerInvitees.map((invitee) => invitation(6, invitee)) : invited.map((invitee) => invitation(5, invitee))),
+    ),
+  )
+}
+
+function openChoice(setup: Setup = {}, path = '/gatherings/5/invite') {
+  handlers(setup)
+  return renderApp(path)
+}
+
+function recordInvite(status = 201) {
+  const sent: unknown[] = []
+  server.use(
+    http.post('*/api/gatherings/5/invitations', async ({ request }) => {
+      const body = (await request.json()) as { memberIds: number[] }
+      sent.push(body)
+      return status === 201 ? HttpResponse.json({ count: body.memberIds.length }, { status }) : new HttpResponse(null, { status })
+    }),
+  )
+  return sent
+}
+
+const box = (name: RegExp) => screen.getByRole('checkbox', { name })
+const statusLine = () => screen.getByText(/selected/, { selector: 'p[tabindex="-1"]' })
+
+async function applyPreselection(option: RegExp) {
+  await userEvent.click(await screen.findByRole('button', { name: /Apply a preselection/ }))
+  await userEvent.click(await screen.findByRole('option', { name: option }))
+}
+
+async function continueToCheck() {
+  await userEvent.click(screen.getByRole('button', { name: 'Continue' }))
+  return screen.findByRole('heading', { level: 1, name: 'Check the invitation' })
+}
+
+describe('choice of members to invite', () => {
+  it('starts with every active member unticked and sends nothing', async () => {
+    const sent = recordInvite()
+    const { container } = openChoice()
+    expect(await screen.findByRole('heading', { level: 1, name: 'Invite members' })).toBeTruthy()
+    await waitFor(() => expect(statusLine().textContent).toBe('0 of 3 active members selected'))
+    expect(screen.getByText(/^to Rehearsal weekend, /)).toBeTruthy()
+    expect(screen.getAllByRole('checkbox').map((element) => element.getAttribute('aria-checked'))).toEqual(['false', 'false', 'false'])
+    expect(screen.queryByText(/Clara/)).toBeNull()
+    expect(screen.getAllByRole('listitem').slice(-3).map((row) => row.textContent)).toEqual(['Miriam ÇelikAlto', 'Hannah GrünewaldAlto', 'Ada Lovelace'])
+    expect(screen.getByRole('searchbox', { name: 'Search members by name' }).getAttribute('placeholder')).toBe('Search name')
+    expect(screen.queryByRole('button', { name: 'Clear all ticks' })).toBeNull()
+    await waitFor(() => expect(document.title).toMatch(/^Invite members · /))
+    expect(sent).toEqual([])
+    expect(await violations(container)).toEqual([])
+  })
+
+  it('shows an invited member without check box', async () => {
+    openChoice({ invited: [hannah] })
+    const row = (await screen.findByText('Hannah Grünewald')).closest('li')!
+    expect(row.textContent).toContain('invited')
+    expect(within(row).queryByRole('checkbox')).toBeNull()
+    expect(screen.getAllByRole('checkbox')).toHaveLength(2)
+  })
+
+  it('lists the preselections in order and filters them by the search', async () => {
+    const { container } = openChoice()
+    const trigger = await screen.findByRole('button', { name: /Apply a preselection/ })
+    await waitFor(() => expect(screen.getAllByRole('checkbox')).toHaveLength(3))
+    await userEvent.click(trigger)
+    expect(trigger.getAttribute('aria-expanded')).toBe('true')
+    const group = screen.getByRole('group', { name: 'Invitees of a gathering' })
+    expect(within(group).getAllByRole('option').map((option) => option.textContent)).toEqual([
+      'Summer concert, July 3, 2027 (2)',
+      expect.stringMatching(/^Spring concert, .* \(3\)$/),
+    ])
+    expect(screen.getByRole('option', { name: 'All active members (3)' })).toBeTruthy()
+    const search = screen.getByRole('combobox', { name: 'Search preselections' })
+    expect(search.getAttribute('placeholder')).toBe('Search gathering')
+    expect(await violations(container)).toEqual([])
+    await userEvent.type(search, 'summer')
+    expect(screen.getAllByRole('option').map((option) => option.textContent)).toEqual(['Summer concert, July 3, 2027 (2)'])
+    await userEvent.clear(search)
+    await userEvent.type(search, 'xyz')
+    expect(await screen.findByText('No preselection matches “xyz”.')).toBeTruthy()
+    await userEvent.keyboard('{Escape}')
+    await waitFor(() => expect(document.activeElement).toBe(trigger))
+  })
+
+  it('adds the invitees of a gathering to the ticks and never ticks an invited member', async () => {
+    openChoice({ invited: [ada] })
+    await userEvent.click(await screen.findByRole('checkbox', { name: /Miriam Çelik/ }))
+    await applyPreselection(/Summer concert/)
+    await waitFor(() => expect(box(/Hannah Grünewald/).getAttribute('aria-checked')).toBe('true'))
+    expect(box(/Miriam Çelik/).getAttribute('aria-checked')).toBe('true')
+    expect(screen.getAllByRole('checkbox')).toHaveLength(2)
+    expect(statusLine().textContent).toBe('1 applied. 2 of 3 active members selected')
+    const trigger = screen.getByRole('button', { name: /Apply a preselection/ })
+    await waitFor(() => expect(document.activeElement).toBe(trigger))
+    expect(trigger.textContent).toBe('Choose a preselection')
+  })
+
+  it('applies all active members with the keyboard and counts ticks set before', async () => {
+    openChoice()
+    await userEvent.click(await screen.findByRole('checkbox', { name: /Ada Lovelace/ }))
+    await userEvent.click(screen.getByRole('button', { name: /Apply a preselection/ }))
+    await userEvent.keyboard('{ArrowDown}{ArrowDown}{Enter}')
+    await waitFor(() => expect(screen.getAllByRole('checkbox').every((element) => element.getAttribute('aria-checked') === 'true')).toBe(true))
+    expect(statusLine().textContent).toBe('3 applied, 1 of them were ticked already. 3 of 3 active members selected')
+  })
+
+  it('ticks only a member added after the first round', async () => {
+    openChoice({ invited: [miriam, hannah] })
+    await applyPreselection(/All active members/)
+    await waitFor(() => expect(box(/Ada Lovelace/).getAttribute('aria-checked')).toBe('true'))
+    expect(screen.getAllByRole('checkbox')).toHaveLength(1)
+  })
+
+  it('keeps every tick and shows an error when the invitees of a preselection fail to load', async () => {
+    openChoice()
+    server.use(http.get('*/api/gatherings/6/invitations', () => new HttpResponse(null, { status: 500 })))
+    await userEvent.click(await screen.findByRole('checkbox', { name: /Ada Lovelace/ }))
+    await applyPreselection(/Summer concert/)
+    expect(await screen.findByText('Something went wrong. Try again.')).toBeTruthy()
+    expect(box(/Ada Lovelace/).getAttribute('aria-checked')).toBe('true')
+    expect(box(/Hannah Grünewald/).getAttribute('aria-checked')).toBe('false')
+  })
+
+  it('names the search in the status line and resets it into the search field', async () => {
+    openChoice()
+    const search = await screen.findByRole('searchbox', { name: 'Search members by name' })
+    await userEvent.type(search, 'han')
+    expect(await screen.findByText('0 selected, 1 match “han”')).toBeTruthy()
+    expect(screen.getAllByRole('checkbox')).toHaveLength(1)
+    await userEvent.type(search, 'x')
+    expect(screen.getByText('No member matches the search “hanx”.')).toBeTruthy()
+    await userEvent.click(screen.getByRole('button', { name: 'Reset search' }))
+    expect(document.activeElement).toBe(screen.getByRole('searchbox', { name: 'Search members by name' }))
+    expect(screen.getAllByRole('checkbox')).toHaveLength(3)
+  })
+
+  it('shows the ticked members in the view Selected and keeps a row that loses its tick', async () => {
+    openChoice()
+    await userEvent.click(await screen.findByRole('checkbox', { name: /Ada Lovelace/ }))
+    await userEvent.click(screen.getByRole('radio', { name: 'Selected' }))
+    expect(screen.getAllByRole('checkbox')).toHaveLength(1)
+    await userEvent.click(box(/Ada Lovelace/))
+    expect(box(/Ada Lovelace/).getAttribute('aria-checked')).toBe('false')
+    await userEvent.click(screen.getByRole('radio', { name: 'All' }))
+    await userEvent.click(screen.getByRole('radio', { name: 'Selected' }))
+    expect(screen.queryAllByRole('checkbox')).toHaveLength(0)
+  })
+
+  it('clears all ticks and moves the focus to the status line', async () => {
+    openChoice()
+    await userEvent.click(await screen.findByRole('checkbox', { name: /Ada Lovelace/ }))
+    await userEvent.click(screen.getByRole('button', { name: 'Clear all ticks' }))
+    expect(box(/Ada Lovelace/).getAttribute('aria-checked')).toBe('false')
+    expect(document.activeElement).toBe(statusLine())
+    expect(screen.queryByRole('button', { name: 'Clear all ticks' })).toBeNull()
+  })
+
+  it('speaks the status line in its region once the ticks pause', async () => {
+    openChoice()
+    await userEvent.click(await screen.findByRole('checkbox', { name: /Ada Lovelace/ }))
+    const region = screen.getAllByRole('status').find((element) => element.textContent.includes('selected'))!
+    expect(region.textContent).toBe('0 of 3 active members selected')
+    await waitFor(() => expect(region.textContent).toBe('1 of 3 active members selected'))
+  })
+
+  it('stays on the choice and asks for a member when continuing without a tick', async () => {
+    openChoice()
+    await userEvent.click(await screen.findByRole('button', { name: 'Continue' }))
+    const alert = await screen.findByText('Choose at least one member.')
+    expect(alert.closest('[data-slot="alert"]')!.getAttribute('data-variant')).toBe('error')
+    expect(screen.getByRole('heading', { level: 1, name: 'Invite members' })).toBeTruthy()
+    await userEvent.click(box(/Ada Lovelace/))
+    expect(screen.queryByText('Choose at least one member.')).toBeNull()
+  })
+
+  it('names the chosen members per section in the check and focuses its heading', async () => {
+    const { container } = openChoice({ list: [...members, { ...ada, id: 5, firstName: 'Zoe' }] })
+    await userEvent.click(await screen.findByRole('checkbox', { name: /Miriam Çelik/ }))
+    await userEvent.click(box(/Hannah Grünewald/))
+    const heading = await continueToCheck()
+    await waitFor(() => expect(document.activeElement).toBe(heading))
+    expect(screen.getByText('2 members receive an invitation to Rehearsal weekend.')).toBeTruthy()
+    expect(screen.getByText('Alto: Miriam Çelik, Hannah Grünewald')).toBeTruthy()
+    expect(screen.getByText('A sent mail cannot be called back.')).toBeTruthy()
+    expect(screen.queryByText('These are all active members who are not invited yet.')).toBeNull()
+    expect(screen.getByRole('button', { name: 'Send 2 invitations' })).toBeTruthy()
+    expect(await violations(container)).toEqual([])
+  })
+
+  it('checks one member and says when the choice covers everyone not invited yet', async () => {
+    openChoice({ invited: [miriam, hannah] })
+    await userEvent.click(await screen.findByRole('checkbox', { name: /Ada Lovelace/ }))
+    await continueToCheck()
+    expect(screen.getByText('One member receives an invitation to Rehearsal weekend.')).toBeTruthy()
+    expect(screen.getByText('These are all active members who are not invited yet.').className).toContain('font-semibold')
+    expect(screen.getByText('No section: Ada Lovelace')).toBeTruthy()
+    expect(screen.getByRole('button', { name: 'Send invitation' })).toBeTruthy()
+  })
+
+  it('checks 60 members with long names', async () => {
+    const many = Array.from({ length: 60 }, (_, index) => ({
+      ...member,
+      id: 100 + index,
+      firstName: 'Maximiliane-Friederike',
+      lastName: `Hohenzollern-Sigmaringen ${String(index).padStart(2, '0')}`,
+    }))
+    const { container } = openChoice({ list: many })
+    await waitFor(() => expect(screen.getAllByRole('checkbox')).toHaveLength(60))
+    await applyPreselection(/All active members \(60\)/)
+    await waitFor(() => expect(statusLine().textContent).toBe('60 applied. 60 of 60 active members selected'))
+    await continueToCheck()
+    expect(screen.getByText('60 members receive an invitation to Rehearsal weekend.')).toBeTruthy()
+    expect(screen.getByRole('button', { name: 'Send 60 invitations' })).toBeTruthy()
+    expect(await violations(container)).toEqual([])
+  })
+
+  it('invites everyone through the preselection of all active members', async () => {
+    const sent = recordInvite()
+    openChoice()
+    await waitFor(() => expect(screen.getAllByRole('checkbox')).toHaveLength(3))
+    await applyPreselection(/All active members/)
+    await continueToCheck()
+    await userEvent.click(screen.getByRole('button', { name: 'Send 3 invitations' }))
+    await waitFor(() => expect(sent).toEqual([{ memberIds: [1, 2, 3] }]))
+  })
+
+  it('sends the chosen members and opens the overview with a focused success alert', async () => {
+    const sent = recordInvite()
+    const { router } = openChoice()
+    await userEvent.click(await screen.findByRole('checkbox', { name: /Miriam Çelik/ }))
+    await userEvent.click(box(/Ada Lovelace/))
+    await continueToCheck()
+    await userEvent.click(screen.getByRole('button', { name: 'Send 2 invitations' }))
+    const alert = await screen.findByText('2 members invited.')
+    expect(sent).toEqual([{ memberIds: [1, 3] }])
+    expect(router.state.location.pathname).toBe('/gatherings/5')
+    await waitFor(() => expect(document.activeElement).toBe(alert.closest('[data-slot="alert"]')))
+  })
+
+  it.each([500, 422])('keeps the check with every tick when sending answers %i', async (status) => {
+    recordInvite(status)
+    openChoice()
+    await userEvent.click(await screen.findByRole('checkbox', { name: /Ada Lovelace/ }))
+    await continueToCheck()
+    await userEvent.click(screen.getByRole('button', { name: 'Send invitation' }))
+    const alert = await screen.findByText('The invitations were not sent. Try again.')
+    expect(alert.closest('[data-slot="alert"]')!.getAttribute('data-variant')).toBe('error')
+    expect(screen.getByRole('heading', { level: 1, name: 'Check the invitation' })).toBeTruthy()
+    expect(screen.getByText('No section: Ada Lovelace')).toBeTruthy()
+  })
+
+  it('returns to the choice with every tick on the Back key and focuses its heading', async () => {
+    const { router } = openChoice()
+    await userEvent.click(await screen.findByRole('checkbox', { name: /Miriam Çelik/ }))
+    await userEvent.click(box(/Ada Lovelace/))
+    await continueToCheck()
+    router.history.back()
+    const heading = await screen.findByRole('heading', { level: 1, name: 'Invite members' })
+    await waitFor(() => expect(document.activeElement).toBe(heading))
+    expect(box(/Miriam Çelik/).getAttribute('aria-checked')).toBe('true')
+    expect(box(/Ada Lovelace/).getAttribute('aria-checked')).toBe('true')
+  })
+
+  it('returns to the choice with every tick and focuses Continue', async () => {
+    openChoice()
+    await userEvent.click(await screen.findByRole('checkbox', { name: /Ada Lovelace/ }))
+    await continueToCheck()
+    await userEvent.click(screen.getByRole('button', { name: 'Back to the choice' }))
+    await waitFor(() => expect(document.activeElement).toBe(screen.getByRole('button', { name: 'Continue' })))
+    expect(box(/Ada Lovelace/).getAttribute('aria-checked')).toBe('true')
+  })
+
+  it('keeps the step and its members on a reload', async () => {
+    handlers({})
+    const history = createMemoryHistory({ initialEntries: ['/gatherings/5/invite'] })
+    renderApp(history)
+    await userEvent.click(await screen.findByRole('checkbox', { name: /Ada Lovelace/ }))
+    await continueToCheck()
+    cleanup()
+    renderApp(history)
+    expect(await screen.findByRole('heading', { level: 1, name: 'Check the invitation' })).toBeTruthy()
+    expect(await screen.findByText('No section: Ada Lovelace')).toBeTruthy()
+  })
+
+  it('shows the choice when the check opens without a tick', async () => {
+    openChoice({}, '/gatherings/5/invite?step=check')
+    expect(await screen.findByRole('heading', { level: 1, name: 'Invite members' })).toBeTruthy()
+  })
+
+  it.each([
+    ['cancelled', { ...weekend, cancelled: true }],
+    ['ended', { ...weekend, ended: true }],
+  ])('opens the overview for a %s gathering', async (_, gathering) => {
+    const { router } = openChoice({ gathering })
+    await waitFor(() => expect(router.state.location.pathname).toBe('/gatherings/5'))
+  })
+
+  it('shows a failed list with a retry', async () => {
+    openChoice()
+    server.use(http.get('*/api/sections', () => new HttpResponse(null, { status: 500 })))
+    expect(await screen.findByRole('button', { name: 'Try again' })).toBeTruthy()
+  })
+})

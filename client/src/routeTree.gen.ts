@@ -22,6 +22,7 @@ import { Route as OrganizerMembersMemberIdIndexRouteImport } from './routes/_org
 import { Route as OrganizerMembersNewIndexRouteImport } from './routes/_organizer/members/new/index'
 import { Route as OrganizerSettingsSectionsIndexRouteImport } from './routes/_organizer/settings/sections/index'
 import { Route as OrganizerGatheringsGatheringIdEditIndexRouteImport } from './routes/_organizer/gatherings/$gatheringId/edit/index'
+import { Route as OrganizerGatheringsGatheringIdInviteIndexRouteImport } from './routes/_organizer/gatherings/$gatheringId/invite/index'
 import { Route as OrganizerSettingsSectionsSectionIdIndexRouteImport } from './routes/_organizer/settings/sections/$sectionId/index'
 import { Route as OrganizerSettingsSectionsNewIndexRouteImport } from './routes/_organizer/settings/sections/new/index'
 import { Route as OrganizerGatheringsGatheringIdInvitationsInvitationIdIndexRouteImport } from './routes/_organizer/gatherings/$gatheringId/invitations/$invitationId/index'
@@ -98,6 +99,12 @@ const OrganizerGatheringsGatheringIdEditIndexRoute =
     path: '/edit/',
     getParentRoute: () => OrganizerGatheringsGatheringIdRouteRoute,
   } as any)
+const OrganizerGatheringsGatheringIdInviteIndexRoute =
+  OrganizerGatheringsGatheringIdInviteIndexRouteImport.update({
+    id: '/invite/',
+    path: '/invite/',
+    getParentRoute: () => OrganizerGatheringsGatheringIdRouteRoute,
+  } as any)
 const OrganizerSettingsSectionsSectionIdIndexRoute =
   OrganizerSettingsSectionsSectionIdIndexRouteImport.update({
     id: '/settings/sections/$sectionId/',
@@ -130,6 +137,7 @@ export interface FileRoutesByFullPath {
   '/members/new/': typeof OrganizerMembersNewIndexRoute
   '/settings/sections/': typeof OrganizerSettingsSectionsIndexRoute
   '/gatherings/$gatheringId/edit/': typeof OrganizerGatheringsGatheringIdEditIndexRoute
+  '/gatherings/$gatheringId/invite/': typeof OrganizerGatheringsGatheringIdInviteIndexRoute
   '/settings/sections/$sectionId/': typeof OrganizerSettingsSectionsSectionIdIndexRoute
   '/settings/sections/new/': typeof OrganizerSettingsSectionsNewIndexRoute
   '/gatherings/$gatheringId/invitations/$invitationId/': typeof OrganizerGatheringsGatheringIdInvitationsInvitationIdIndexRoute
@@ -146,6 +154,7 @@ export interface FileRoutesByTo {
   '/members/new': typeof OrganizerMembersNewIndexRoute
   '/settings/sections': typeof OrganizerSettingsSectionsIndexRoute
   '/gatherings/$gatheringId/edit': typeof OrganizerGatheringsGatheringIdEditIndexRoute
+  '/gatherings/$gatheringId/invite': typeof OrganizerGatheringsGatheringIdInviteIndexRoute
   '/settings/sections/$sectionId': typeof OrganizerSettingsSectionsSectionIdIndexRoute
   '/settings/sections/new': typeof OrganizerSettingsSectionsNewIndexRoute
   '/gatherings/$gatheringId/invitations/$invitationId': typeof OrganizerGatheringsGatheringIdInvitationsInvitationIdIndexRoute
@@ -165,6 +174,7 @@ export interface FileRoutesById {
   '/_organizer/members/new/': typeof OrganizerMembersNewIndexRoute
   '/_organizer/settings/sections/': typeof OrganizerSettingsSectionsIndexRoute
   '/_organizer/gatherings/$gatheringId/edit/': typeof OrganizerGatheringsGatheringIdEditIndexRoute
+  '/_organizer/gatherings/$gatheringId/invite/': typeof OrganizerGatheringsGatheringIdInviteIndexRoute
   '/_organizer/settings/sections/$sectionId/': typeof OrganizerSettingsSectionsSectionIdIndexRoute
   '/_organizer/settings/sections/new/': typeof OrganizerSettingsSectionsNewIndexRoute
   '/_organizer/gatherings/$gatheringId/invitations/$invitationId/': typeof OrganizerGatheringsGatheringIdInvitationsInvitationIdIndexRoute
@@ -184,6 +194,7 @@ export interface FileRouteTypes {
     | '/members/new/'
     | '/settings/sections/'
     | '/gatherings/$gatheringId/edit/'
+    | '/gatherings/$gatheringId/invite/'
     | '/settings/sections/$sectionId/'
     | '/settings/sections/new/'
     | '/gatherings/$gatheringId/invitations/$invitationId/'
@@ -200,6 +211,7 @@ export interface FileRouteTypes {
     | '/members/new'
     | '/settings/sections'
     | '/gatherings/$gatheringId/edit'
+    | '/gatherings/$gatheringId/invite'
     | '/settings/sections/$sectionId'
     | '/settings/sections/new'
     | '/gatherings/$gatheringId/invitations/$invitationId'
@@ -218,6 +230,7 @@ export interface FileRouteTypes {
     | '/_organizer/members/new/'
     | '/_organizer/settings/sections/'
     | '/_organizer/gatherings/$gatheringId/edit/'
+    | '/_organizer/gatherings/$gatheringId/invite/'
     | '/_organizer/settings/sections/$sectionId/'
     | '/_organizer/settings/sections/new/'
     | '/_organizer/gatherings/$gatheringId/invitations/$invitationId/'
@@ -323,6 +336,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof OrganizerGatheringsGatheringIdEditIndexRouteImport
       parentRoute: typeof OrganizerGatheringsGatheringIdRouteRoute
     }
+    '/_organizer/gatherings/$gatheringId/invite/': {
+      id: '/_organizer/gatherings/$gatheringId/invite/'
+      path: '/invite'
+      fullPath: '/gatherings/$gatheringId/invite/'
+      preLoaderRoute: typeof OrganizerGatheringsGatheringIdInviteIndexRouteImport
+      parentRoute: typeof OrganizerGatheringsGatheringIdRouteRoute
+    }
     '/_organizer/settings/sections/$sectionId/': {
       id: '/_organizer/settings/sections/$sectionId/'
       path: '/settings/sections/$sectionId'
@@ -350,6 +370,7 @@ declare module '@tanstack/react-router' {
 interface OrganizerGatheringsGatheringIdRouteRouteChildren {
   OrganizerGatheringsGatheringIdIndexRoute: typeof OrganizerGatheringsGatheringIdIndexRoute
   OrganizerGatheringsGatheringIdEditIndexRoute: typeof OrganizerGatheringsGatheringIdEditIndexRoute
+  OrganizerGatheringsGatheringIdInviteIndexRoute: typeof OrganizerGatheringsGatheringIdInviteIndexRoute
   OrganizerGatheringsGatheringIdInvitationsInvitationIdIndexRoute: typeof OrganizerGatheringsGatheringIdInvitationsInvitationIdIndexRoute
 }
 
@@ -359,6 +380,8 @@ const OrganizerGatheringsGatheringIdRouteRouteChildren: OrganizerGatheringsGathe
       OrganizerGatheringsGatheringIdIndexRoute,
     OrganizerGatheringsGatheringIdEditIndexRoute:
       OrganizerGatheringsGatheringIdEditIndexRoute,
+    OrganizerGatheringsGatheringIdInviteIndexRoute:
+      OrganizerGatheringsGatheringIdInviteIndexRoute,
     OrganizerGatheringsGatheringIdInvitationsInvitationIdIndexRoute:
       OrganizerGatheringsGatheringIdInvitationsInvitationIdIndexRoute,
   }

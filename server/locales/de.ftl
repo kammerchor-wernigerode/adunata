@@ -165,22 +165,51 @@ error-deadline-invalid = Gib eine ganze Zahl ab 1 ein.
 error-deadline-in-past = Der letzte Tag für Antworten kann nicht in der Vergangenheit liegen.
 
 invitations-title = Einladungen
-invitations-invite-all = { $count ->
-        [one] Das eine noch nicht eingeladene aktive Mitglied einladen
-       *[other] Alle { $count } noch nicht eingeladenen aktiven Mitglieder einladen
-    }
-invitations-choose = Mitglieder zum Einladen auswählen
-invitations-invite-chosen = { $count ->
-        [0] Ausgewählte einladen
-        [one] Ein ausgewähltes Mitglied einladen
-       *[other] { $count } ausgewählte Mitglieder einladen
-    }
 invitations-everyone-invited = Alle aktiven Mitglieder sind eingeladen.
 invitations-sent = { $count ->
         [0] Niemand Neues einzuladen.
         [one] Ein Mitglied eingeladen.
        *[other] { $count } Mitglieder eingeladen.
     }
+invitations-invite-first = Mitglieder einladen
+invitations-invite-more = Weitere Mitglieder einladen
+invite-title = Mitglieder einladen
+invite-gathering = zu { $title }, { $span }
+invite-preselection = Vorauswahl übernehmen
+invite-preselection-choose = Wähle eine Vorauswahl
+invite-preselection-search = Vorauswahl suchen
+invite-preselection-placeholder = Treffen suchen
+invite-preselection-empty = Keine Vorauswahl passt auf „{ $term }“.
+invite-preselection-gatherings = Eingeladene eines Treffens
+invite-preselection-gathering = { $title }, { $span } ({ $count })
+invite-preselection-all = Alle aktiven Mitglieder ({ $count })
+invite-applied = { $already ->
+        [0] { $count } übernommen.
+       *[other] { $count } übernommen, { $already } davon waren schon angehakt.
+    }
+invite-members = Mitglieder
+invite-search = Mitglieder nach Namen suchen
+invite-filter-selected = Ausgewählte
+invite-status = { $selected } von { $total } aktiven Mitgliedern ausgewählt
+invite-status-search = { $selected } ausgewählt, { $found } passen auf „{ $term }“
+invite-clear = Alle Häkchen entfernen
+invite-invited = eingeladen
+invite-reset-search = Suche zurücksetzen
+invite-continue = Weiter
+invite-none-chosen = Wähle mindestens ein Mitglied.
+invite-check-title = Einladung prüfen
+invite-check-count = { $count ->
+        [one] Ein Mitglied bekommt eine Einladung zu { $title }.
+       *[other] { $count } Mitglieder bekommen eine Einladung zu { $title }.
+    }
+invite-check-everyone = Das sind alle aktiven Mitglieder, die noch nicht eingeladen sind.
+invite-check-warning = Eine verschickte Mail lässt sich nicht zurückholen.
+invite-send = { $count ->
+        [one] Einladung senden
+       *[other] { $count } Einladungen senden
+    }
+invite-back = Zurück zur Auswahl
+invite-send-failed = Die Einladungen sind nicht verschickt. Versuch es noch einmal.
 invitation-link-active = Link gültig
 invitation-link-revoked = Link widerrufen
 invitation-mail-waiting = Mail wartet

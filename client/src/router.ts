@@ -32,5 +32,9 @@ declare module '@tanstack/react-router' {
     deleted?: string
     /** The name of a section just saved, which the list of sections names in its alert. */
     saved?: string
+    /** The ticks, search and view of the choice of members to invite, kept across the steps, the Back key and a reload. */
+    invite?: { ticked: string[]; search: string; view: 'all' | 'selected' }
+    /** The number of members just invited, which the overview of the gathering names in its alert. */
+    invited?: number
   }
 }

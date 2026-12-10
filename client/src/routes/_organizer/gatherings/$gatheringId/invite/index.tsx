@@ -1,0 +1,153 @@
+import { useQueryClient } from '@tanstack/react-query'
+import { createFileRoute, redirect, useRouterState } from '@tanstack/react-router'
+import { useEffect, useRef } from 'react'
+import {
+  getGetGatheringQueryOptions,
+  getListGatheringsQueryKey,
+  getListInvitationsQueryKey,
+  getOverviewQueryKey,
+  invite,
+  useGetGathering,
+  useListGatherings,
+  useListInvitations,
+  useListMembers,
+  useListSections,
+} from '@/api/generated/api'
+import { LoadFailed } from '@/components/LoadFailed'
+import { PageTitle } from '@/components/PageTitle'
+import { useSubmission } from '@/hooks/useSubmission'
+import { useLocale, useTranslate } from '@/l10n/translate'
+import { dataOf, failedToLoad } from '@/lib/dataOf'
+import { CheckStep } from './-components/CheckStep'
+import { type Choice, ChoiceStep } from './-components/ChoiceStep'
+import { activeMembers, gatheringOptions, shortSpan } from './-components/choice'
+
+type InviteSearch = { step?: 'check' }
+
+export const Route = createFileRoute('/_organizer/gatherings/$gatheringId/invite/')({
+  staticData: { width: 'reading' },
+  validateSearch: (search: Record<string, unknown>): InviteSearch => (search.step === 'check' ? { step: 'check' } : {}),
+  loader: async ({ context: { queryClient }, params: { gatheringId } }) => {
+    const gathering = await queryClient.query(getGetGatheringQueryOptions(Number(gatheringId)))
+    if (gathering.status === 200 && (gathering.data.cancelled || gathering.data.ended)) {
+      throw redirect({ to: '/gatherings/$gatheringId', params: { gatheringId } })
+    }
+  },
+  component: InvitePage,
+})
+
+const emptyChoice: Choice = { ticked: [], search: '', view: 'all' }
+
+/** The choice of members to invite to a gathering in the steps "Choice" and "Check". Each step has its own entry in the history, which also keeps the ticks, the search and the view. */
+function InvitePage() {
+  const translate = useTranslate()
+  const { locale } = useLocale()
+  const queryClient = useQueryClient()
+  const { gatheringId } = Route.useParams()
+  const id = Number(gatheringId)
+  const { step } = Route.useSearch()
+  const navigate = Route.useNavigate()
+  const choice = useRouterState({ select: (state) => state.location.state.invite }) ?? emptyChoice
+  const gathering = useGetGathering(id)
+  const members = useListMembers()
+  const sections = useListSections()
+  const invitations = useListInvitations(id)
+  const gatherings = useListGatherings()
+  const { pending, failed, submit } = useSubmission()
+  const focusContinue = useRef(false)
+  const shownStep = useRef<string | undefined>(undefined)
+
+  const lists = [members, sections, invitations, gatherings]
+  const loadFailed = lists.some(failedToLoad)
+  const data = dataOf(gathering.data)
+  const memberList = loadFailed ? undefined : dataOf(members.data)
+  const sectionList = loadFailed ? undefined : dataOf(sections.data)
+  const invitationList = loadFailed ? undefined : dataOf(invitations.data)
+  const gatheringList = loadFailed ? undefined : dataOf(gatherings.data)
+  const ready = memberList && sectionList && invitationList && gatheringList
+
+  const invited = new Set(invitationList?.map((invitation) => String(invitation.memberId)))
+  const active = activeMembers(memberList ?? [])
+  const notInvited = active.filter((member) => !invited.has(String(member.id)))
+  const chosen = notInvited.filter((member) => choice.ticked.includes(String(member.id)))
+  const shown = step === 'check' && chosen.length > 0 ? 'check' : 'choice'
+
+  useEffect(() => {
+    if (!ready) return
+    const previous = shownStep.current
+    shownStep.current = shown
+    if (previous === undefined || previous === shown) return
+    const target = focusContinue.current ? document.getElementById('invite-continue') : document.querySelector<HTMLElement>('main h1')
+    focusContinue.current = false
+    target?.focus()
+  }, [shown, ready])
+
+  if (!data) return null
+
+  function change(next: Choice) {
+    void navigate({ search: (previous) => previous, state: (previous) => ({ ...previous, invite: next }), replace: true, resetScroll: false })
+  }
+
+  function toCheck() {
+    void navigate({ search: { step: 'check' }, state: (previous) => ({ ...previous, invite: choice }) })
+  }
+
+  function back() {
+    focusContinue.current = true
+    void navigate({ search: {}, state: (previous) => ({ ...previous, invite: choice }) })
+  }
+
+  function send() {
+    return submit(async () => {
+      const result = await invite(id, { memberIds: chosen.map((member) => member.id) })
+      if (result.status !== 201) return false
+      await Promise.all(
+        [getListInvitationsQueryKey(id), getOverviewQueryKey(id), getListGatheringsQueryKey()].map((queryKey) =>
+          queryClient.invalidateQueries({ queryKey }),
+        ),
+      )
+      await navigate({ to: '/gatherings/$gatheringId', params: { gatheringId }, state: { invited: result.data.count } })
+      return true
+    })
+  }
+
+  function retry() {
+    return Promise.all(lists.filter(failedToLoad).map((list) => list.refetch()))
+  }
+
+  const title = shown === 'check' ? translate('invite-check-title') : translate('invite-title')
+
+  return (
+    <>
+      <div className="flex flex-col gap-1">
+        <PageTitle title={title} tabTitle={translate('invite-title')} />
+        <p className="text-muted-foreground">{translate('invite-gathering', { title: data.title, span: shortSpan(data, locale) })}</p>
+      </div>
+      {loadFailed && <LoadFailed retry={retry} />}
+      {ready && shown === 'choice' && (
+        <ChoiceStep
+          gathering={data}
+          active={active}
+          invited={invited}
+          sectionNames={new Map(sectionList.map((section) => [section.id, section.name]))}
+          options={gatheringOptions(gatheringList, id)}
+          choice={choice}
+          onChange={change}
+          onContinue={toCheck}
+        />
+      )}
+      {ready && shown === 'check' && (
+        <CheckStep
+          gathering={data}
+          chosen={chosen}
+          everyone={chosen.length === notInvited.length}
+          sections={sectionList}
+          pending={pending}
+          failed={failed}
+          onSend={() => void send()}
+          onBack={back}
+        />
+      )}
+    </>
+  )
+}
