@@ -26,7 +26,7 @@ pub struct Mail {
     /// The hidden text a mail client shows next to the subject in the inbox. Only the HTML part carries it.
     pub preheader: String,
     pub text: String,
-    /// The content of the HTML part. `enqueue` puts it into the frame.
+    /// The content of the HTML part. `enqueue` puts it into the frame after the preheader.
     pub html: String,
     /// The language of the recipient, such as `de`, which the HTML part declares.
     pub language: String,
@@ -173,7 +173,7 @@ fn letterhead(ensemble_name: Option<&str>) -> String {
     })
 }
 
-/// Puts the HTML part of a mail into a complete document with the language of the recipient and the escaped subject as its title. Inline styles carry the light scheme, so a mail client that drops the style element still shows the surface as a card. The surface is at most 560 px wide, and the tables of the frame are marked as presentation.
+/// Puts the HTML part of a mail into a complete document with the language of the recipient and the escaped subject as its title, and starts its body with the hidden escaped preheader. Inline styles carry the light scheme, so a mail client that drops the style element still shows the surface as a card. The surface is at most 560 px wide, and the tables of the frame are marked as presentation.
 fn framed(
     html: &str,
     subject: &str,
@@ -208,7 +208,7 @@ pub fn transport(smtp: &Smtp) -> Result<Transport, lettre::transport::smtp::Erro
     Ok(builder.build())
 }
 
-/// Adds a mail to the outbox. The HTML part goes in inside the frame, and the plain text starts with the name of the ensemble if it is set.
+/// Adds a mail to the outbox. The HTML part goes in inside the frame with its preheader, and the plain text starts with the name of the ensemble if it is set.
 pub async fn enqueue(connection: &mut PgConnection, mail: &Mail) -> Result<(), sqlx::Error> {
     let ensemble_name = mail.ensemble_name.as_deref();
     sqlx::query("INSERT INTO mail_outbox (recipient, member_id, invitation_id, subject, text_body, html_body, calendar) VALUES ($1, $2, $3, $4, $5, $6, $7)")
