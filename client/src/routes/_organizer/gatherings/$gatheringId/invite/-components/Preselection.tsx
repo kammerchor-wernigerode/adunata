@@ -54,7 +54,7 @@ export function Preselection({ options, activeCount, onGathering, onAll }: Prese
                   {options.map(({ gathering, count }) => {
                     const label = translate('invite-preselection-gathering', { title: gathering.title, span: shortSpan(gathering, locale), count })
                     return (
-                      <CommandItem key={gathering.id} value={label} className={optionClassName} onSelect={() => choose(() => onGathering(gathering.id))}>
+                      <CommandItem key={gathering.id} value={String(gathering.id)} keywords={[label]} className={optionClassName} onSelect={() => choose(() => onGathering(gathering.id))}>
                         {label}
                       </CommandItem>
                     )

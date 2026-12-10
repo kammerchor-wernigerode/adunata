@@ -1,5 +1,5 @@
 import { type HistoryState, Link } from '@tanstack/react-router'
-import { useRef, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { listInvitations } from '@/api/generated/api'
 import type { Gathering, Member } from '@/api/generated/model'
 import { SearchField } from '@/components/SearchField'
@@ -25,7 +25,7 @@ type ChoiceStepProps = {
   sectionNames: Map<number, string>
   options: GatheringOption[]
   choice: Choice
-  onChange: (choice: Choice) => void
+  onChange: (update: (current: Choice) => Choice) => void
   onContinue: () => void
 }
 
@@ -40,6 +40,7 @@ export function ChoiceStep({ gathering, active, invited, sectionNames, options, 
   const [shownSelected, setShownSelected] = useState(choice.ticked)
   const status = useRef<HTMLParagraphElement>(null)
   const members = useRef<HTMLFieldSetElement>(null)
+  const mounted = useRef(true)
   const eligible = new Set(active.filter((member) => !invited.has(String(member.id))).map((member) => String(member.id)))
   const ticked = choice.ticked.filter((id) => eligible.has(id))
   const term = choice.search.trim()
@@ -51,10 +52,18 @@ export function ChoiceStep({ gathering, active, invited, sectionNames, options, 
   const line = applied ? `${applied} ${selection}` : selection
   const announced = usePausedValue(line, announcePause)
 
+  useEffect(() => {
+    mounted.current = true
+    return () => {
+      mounted.current = false
+    }
+  }, [])
+
   function change(next: Partial<Choice>) {
     setApplied('')
     setPreselectionFailed(false)
-    onChange({ ...choice, ...next })
+    setNoneChosen(false)
+    onChange((current) => ({ ...current, ...next }))
   }
 
   function tick(id: string, on: boolean) {
@@ -68,13 +77,15 @@ export function ChoiceStep({ gathering, active, invited, sectionNames, options, 
 
   function apply(memberIds: number[]) {
     const result = applyPreselection(choice.ticked, memberIds, eligible)
-    onChange({ ...choice, ticked: result.ticked })
+    onChange((current) => ({ ...current, ticked: applyPreselection(current.ticked, memberIds, eligible).ticked }))
+    setShownSelected((shown) => [...shown, ...result.ticked])
     setPreselectionFailed(false)
     setApplied(translate('invite-applied', { count: result.count, already: result.already }))
   }
 
   async function applyGathering(id: number) {
     const answer = await listInvitations(id).catch(() => undefined)
+    if (!mounted.current) return
     if (answer?.status !== 200) {
       setApplied('')
       setPreselectionFailed(true)
@@ -104,7 +115,7 @@ export function ChoiceStep({ gathering, active, invited, sectionNames, options, 
   return (
     <Section className="flex flex-col gap-5">
       <Preselection
-        options={options.filter((option) => option.gathering.id !== gathering.id)}
+        options={options}
         activeCount={active.length}
         onGathering={(id) => void applyGathering(id)}
         onAll={() => apply(active.map((member) => member.id))}

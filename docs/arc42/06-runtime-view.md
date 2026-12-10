@@ -64,7 +64,7 @@ sequenceDiagram
 
 |Step|Building block|What happens|
 |-|-|-|
-|Choose|Client|The organizer ticks members by hand or applies the invitees of another gathering or all active members, which only adds ticks. The step "Check" names the count and the names before anything is sent.|
+|Choose|Client|The organizer ticks members by hand or applies the invitees of another gathering or all active members, which only adds ticks. The step "Check" names the count and the names before anything is sent. This step of the page is no check of the server.|
 |Check|`invitations`, `gatherings`|A cancelled or ended gathering takes no invitations.|
 |Invite|`invitations`|One transaction stores every new invitation and its mail, so a failure leaves neither behind. A unique key per gathering and member skips members who are invited already.|
 |Deliver|`mail`|Each mail goes out with the member's name and loses recipient, subject and bodies once the mail server accepts it or it fails for good. The list of invitations shows where the newest mail of each stands.|

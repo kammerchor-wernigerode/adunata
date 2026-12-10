@@ -1,5 +1,5 @@
 import { useQueryClient } from '@tanstack/react-query'
-import { createFileRoute, redirect, useRouterState } from '@tanstack/react-router'
+import { createFileRoute, redirect, useRouter, useRouterState } from '@tanstack/react-router'
 import { useEffect, useRef } from 'react'
 import {
   getGetGatheringQueryOptions,
@@ -47,7 +47,9 @@ function InvitePage() {
   const id = Number(gatheringId)
   const { step } = Route.useSearch()
   const navigate = Route.useNavigate()
+  const router = useRouter()
   const choice = useRouterState({ select: (state) => state.location.state.invite }) ?? emptyChoice
+  const checkFromChoice = useRouterState({ select: (state) => state.location.state.checkFromChoice })
   const gathering = useGetGathering(id)
   const members = useListMembers()
   const sections = useListSections()
@@ -84,29 +86,38 @@ function InvitePage() {
 
   if (!data) return null
 
-  function change(next: Choice) {
-    void navigate({ search: {}, state: (previous) => ({ ...previous, invite: next }), replace: true, resetScroll: false })
+  function change(update: (current: Choice) => Choice) {
+    void navigate({
+      search: {},
+      state: (previous) => ({ ...previous, invite: update(previous.invite ?? emptyChoice) }),
+      replace: true,
+      resetScroll: false,
+    })
   }
 
   function toCheck() {
-    void navigate({ search: { step: 'check' }, state: (previous) => ({ ...previous, invite: choice }) })
+    void navigate({ search: { step: 'check' }, state: (previous) => ({ ...previous, invite: choice, checkFromChoice: true }) })
   }
 
   function back() {
     focusContinue.current = true
-    void navigate({ search: {}, state: (previous) => ({ ...previous, invite: choice }) })
+    if (checkFromChoice) {
+      router.history.back()
+      return
+    }
+    void navigate({ search: {}, state: (previous) => ({ ...previous, invite: choice, checkFromChoice: undefined }) })
   }
 
   function send() {
     return submit(async () => {
       const result = await invite(id, { memberIds: chosen.map((member) => member.id) })
       if (result.status !== 201) return false
+      await navigate({ to: '/gatherings/$gatheringId', params: { gatheringId }, state: { invited: result.data.count } })
       await Promise.all(
         [getListInvitationsQueryKey(id), getOverviewQueryKey(id), getListGatheringsQueryKey()].map((queryKey) =>
           queryClient.invalidateQueries({ queryKey }),
         ),
       )
-      await navigate({ to: '/gatherings/$gatheringId', params: { gatheringId }, state: { invited: result.data.count } })
       return true
     })
   }
