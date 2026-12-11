@@ -34,7 +34,7 @@ Look for the newest `round-<M>/review-remote.md` in the job folder, with M below
   - `HOLDS`: the reply of the builder holds against the code and no change is needed.
   - `OPEN`: neither. The review is then `VERDICT: CHANGES`.
 - Every verdict needs a short reason. The approver and a person read it later.
-- A thread on a file under `openspec/changes/<name>/` is judged only as `HOLDS` or `OPEN`, since the builder never edits an artifact for a review bot.
+- A thread on a file under `openspec/changes/<name>/` is judged like any other thread, since the builder fixes an artifact when the remark holds. Then check that edit as `reviewer-openspec` checks artifact edits: it keeps the issue and its decisions, drops no requirement of the issue unless a `feedback-*.md` asks for it, sits in a commit that touches only artifacts and has its reason in build.md. A failed check is a finding that gives `VERDICT: CHANGES`.
 
 ## What to look for
 

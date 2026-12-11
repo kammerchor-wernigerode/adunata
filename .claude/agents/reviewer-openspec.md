@@ -38,13 +38,13 @@ Run three more checks, because the skill lacks them.
 
 - **Ticked tasks are done.** For each ticked task of `tasks.md`, the diff of the branch shows the work that the task describes. The skill only counts checkboxes, so a task that is ticked and not done would pass it.
 - **The change validates.** `openspec validate <name>` passes. Run it in the worktree.
-- **The artifacts are unchanged.** The proposal, the design, the delta specs and `tasks.md` are unchanged since the spec writer's commit, apart from ticked checkboxes and edits that a `feedback-*.md` asks for. The spec writer's commit is the first one that added the artifact, found with `git log --diff-filter=A --format=%h -- openspec/changes/<name>/proposal.md`. Compare the artifacts with that commit. A task that is deleted or reworded counts as a change, because the skill and the check above see only the tasks that remain. Check each edit that a `feedback-*.md` asks for against that feedback, and check the code against the edited artifact.
+- **The artifact edits hold.** The builder may fix an artifact that is wrong. Find every edit since the spec writer's commit, the first one that added the artifact, found with `git log --diff-filter=A --format=%h -- openspec/changes/<name>/proposal.md`. A revision that the spec writer made for a `feedback-*.md` in the spec step lies before the builder's first commit and needs no reason in build.md. Each other edit apart from ticked checkboxes sits in a commit that touches only artifacts, and build.md names its reason. Check that each edit keeps the issue and its decisions, settles what it claims to settle, and drops no requirement of the issue. An edit that a `feedback-*.md` asks for may drop one: check it against that feedback, which wins over the issue. A task that is deleted or reworded counts as an edit, because the skill and the check above see only the tasks that remain. Check the code against the edited artifacts.
 
 ## Verdict
 
 - A CRITICAL issue, a WARNING and a check that the skill marks "Not verified" each give `VERDICT: CHANGES`. A check that did not run has not passed, so its reason is the finding.
-- A failed check of the three above is a finding too. These are a ticked task without its work in the diff, a failed `openspec validate` and an artifact edit that no feedback asks for.
-- Some checks stay "Not verified" until an artifact changes, for example a scenario that names no observable result. The builder may not edit an artifact without feedback. In such a finding, say that only an edit of the artifact can fix it and name the artifact.
+- A failed check of the three above is a finding too. These are a ticked task without its work in the diff, a failed `openspec validate` and an artifact edit that breaks a decision of the issue, settles less than it claims, drops a requirement of the issue without a feedback that asks for it, sits in a commit that also touches code or has no reason in build.md.
+- Some checks stay "Not verified" until an artifact changes, for example a scenario that names no observable result. In such a finding, name the artifact and the edit that fixes it, so the builder can make it.
 - A SUGGESTION goes under Notes and blocks nothing. The approver reads the Notes of every review.
 - "Not applicable" is neither a finding nor a note.
 - Without a finding the verdict is `VERDICT: PASS`.
