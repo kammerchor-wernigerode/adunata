@@ -1,11 +1,16 @@
 import { useEffect, useRef, useState } from 'react'
 
-/** Seconds in which the organizer can withdraw a deletion before it is sent. */
-const period = 10
+/** Milliseconds in which the organizer can withdraw a deletion before it is sent. */
+const period = 10_000
 
-/** Counts down the withdraw period of a deletion and runs `onEnd` when it ends. Once it ends, nothing is left to withdraw, while the countdown keeps reporting itself running until `stop`. `toggle` starts the period or withdraws it. Unmounting withdraws it too. */
+function untilNextSecond(rest: number) {
+  return rest % 1000 || 1000
+}
+
+/** Counts down the withdraw period of a deletion and runs `onEnd` when it ends. Once it ends, nothing is left to withdraw, while the countdown keeps reporting itself running until `stop`. `toggle` starts the period or withdraws it. `togglePause` stops the time or lets it run on from the rest. Unmounting withdraws the period, whether the time runs or stands. */
 export function useWithdrawPeriod(onEnd: () => Promise<void>, onCountdown: (running: boolean) => void) {
   const [left, setLeft] = useState<number>()
+  const [paused, setPaused] = useState(false)
   const [withdrawn, setWithdrawn] = useState(false)
   const counting = left !== undefined
 
@@ -14,32 +19,55 @@ export function useWithdrawPeriod(onEnd: () => Promise<void>, onCountdown: (runn
     endLatest.current = onEnd
   })
 
+  const rest = useRef(period)
+  const stepStart = useRef(0)
+  const running = counting && !paused
   useEffect(() => {
-    if (!counting) return undefined
-    let rest = period
-    const timer = setInterval(() => {
-      rest -= 1
-      if (rest > 0) {
-        setLeft(rest)
+    if (!running) return undefined
+    let timer: ReturnType<typeof setTimeout>
+    function schedule(late: number) {
+      const next = untilNextSecond(rest.current)
+      const caughtUp = late < next ? Math.min(late, next / 2) : 0
+      stepStart.current = performance.now() - caughtUp
+      timer = setTimeout(step, next - caughtUp)
+    }
+    function step() {
+      const late = Math.max(0, performance.now() - stepStart.current - untilNextSecond(rest.current))
+      rest.current -= untilNextSecond(rest.current)
+      if (rest.current > 0) {
+        setLeft(rest.current / 1000)
+        schedule(late)
         return
       }
-      clearInterval(timer)
       setLeft(undefined)
+      setPaused(false)
       void endLatest.current()
-    }, 1000)
-    return () => clearInterval(timer)
-  }, [counting])
+    }
+    schedule(0)
+    return () => clearTimeout(timer)
+  }, [running])
 
   function toggle() {
     setWithdrawn(counting)
-    setLeft(counting ? undefined : period)
+    setPaused(false)
+    rest.current = period
+    setLeft(counting ? undefined : period / 1000)
     onCountdown(!counting)
+  }
+
+  function togglePause() {
+    if (!paused) {
+      const passed = Math.max(0, performance.now() - stepStart.current)
+      rest.current -= Math.min(passed, untilNextSecond(rest.current) - 1)
+    }
+    setPaused(!paused)
   }
 
   function stop() {
     setLeft(undefined)
+    setPaused(false)
     onCountdown(false)
   }
 
-  return { left, counting, withdrawn, toggle, stop }
+  return { left, counting, paused, withdrawn, toggle, togglePause, stop }
 }

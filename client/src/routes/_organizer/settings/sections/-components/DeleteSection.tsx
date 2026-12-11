@@ -3,7 +3,7 @@ import { deleteSection } from '@/api/generated/api'
 import type { Section as EnsembleSection } from '@/api/generated/model'
 import { Section } from '@/components/Section'
 import { Alert } from '@/components/ui/alert'
-import { Button } from '@/components/ui/button'
+import { WithdrawButtons } from '@/components/WithdrawButtons'
 import { useSubmission } from '@/hooks/useSubmission'
 import { useWithdrawPeriod } from '@/hooks/useWithdrawPeriod'
 import { useTranslate } from '@/l10n/translate'
@@ -23,7 +23,8 @@ export function DeleteSection({
   const id = useId()
   const translate = useTranslate()
   const { pending, failed, submit } = useSubmission()
-  const { left, counting, withdrawn, toggle, stop } = useWithdrawPeriod(remove, onCountdown)
+  const period = useWithdrawPeriod(remove, onCountdown)
+  const { counting, withdrawn, stop } = period
 
   function remove() {
     return submit(async () => {
@@ -39,16 +40,7 @@ export function DeleteSection({
       <h2 id={`${id}-heading`} className="font-heading text-lg">
         {translate('section-delete')}
       </h2>
-      <Button type="button" variant="outline" disabled={pending || (locked && !counting)} onClick={toggle} className="relative mt-3 h-auto min-h-11 max-w-full overflow-hidden py-2 whitespace-normal">
-        {counting ? (
-          <>
-            {translate('member-delete-undo')} <span aria-hidden="true">({left})</span>
-            <span aria-hidden="true" className="absolute bottom-0 left-0 h-0.75 w-full origin-left animate-drain bg-primary motion-reduce:animate-none forced-colors:hidden" />
-          </>
-        ) : (
-          translate('section-delete')
-        )}
-      </Button>
+      <WithdrawButtons period={period} label={translate('section-delete')} disabled={pending || (locked && !counting)} />
       <div role="status" className="mt-2 empty:hidden">
         {counting ? (
           <Alert variant="warning">{translate('section-delete-pending', { name: section.name })}</Alert>
