@@ -14,15 +14,18 @@ type Props = {
   id: string
   projects: Project[]
   gathering?: Gathering
+  /** The project the form was opened from, which stands open like a ticked one. */
+  origin?: number
   value: number[]
   onChange: (projectIds: number[]) => void
   error?: string
 }
 
 /** The projects a gathering lies in, as check boxes. A gathering with invited members or a cancelled one sees only the projects it lies in, because it can only leave them. */
-export function ProjectsField({ id, projects, gathering, value, onChange, error }: Props) {
+export function ProjectsField({ id, projects, gathering, origin, value, onChange, error }: Props) {
   const translate = useTranslate()
-  const [tickedAtStart] = useState(value)
+  const [firstTicks] = useState(value)
+  const tickedAtStart = origin === undefined ? firstTicks : [...firstTicks, origin]
   const stored = gathering?.projectIds ?? []
   const onlyLeaves = gathering !== undefined && (gathering.invited || gathering.cancelled)
   const invitedOnly = gathering !== undefined && gathering.invited && !gathering.cancelled

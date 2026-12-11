@@ -67,6 +67,14 @@ export function GatheringForm({ gathering, project }: { gathering?: Gathering; p
   const [deadlineAmount, setDeadlineAmount] = useState(gathering?.responseDeadlineDays ? String(gathering.responseDeadlineDays) : '')
   const [deadlineUnit, setDeadlineUnit] = useState<DeadlineUnit>('days')
   const chosenDeadline = deadlineDays(deadlineAmount, deadlineUnit)
+  const originApplied = useRef(gathering !== undefined || projects !== undefined)
+  const listLoaded = projects !== undefined
+
+  useEffect(() => {
+    if (originApplied.current || !listLoaded) return
+    originApplied.current = true
+    if (origin !== undefined) form.setValue('projectIds', [origin])
+  }, [listLoaded, origin, form])
 
   useEffect(() => {
     if (saved && !isSubmitting) form.setFocus('title')
@@ -315,7 +323,7 @@ export function GatheringForm({ gathering, project }: { gathering?: Gathering; p
                 control={form.control}
                 name="projectIds"
                 render={({ field: { value, onChange } }) => (
-                  <ProjectsField id={`${id}-projectIds`} projects={projects ?? []} gathering={gathering} value={value ?? []} onChange={onChange} error={errors.projectIds?.message} />
+                  <ProjectsField id={`${id}-projectIds`} projects={projects ?? []} gathering={gathering} origin={origin} value={value ?? []} onChange={onChange} error={errors.projectIds?.message} />
                 )}
               />
             )}

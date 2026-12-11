@@ -5,6 +5,7 @@ import { screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { http, HttpResponse } from 'msw'
 import { describe, expect, it } from 'vitest'
+import { getListProjectsQueryKey } from '@/api/generated/api'
 import { getCurrentSessionMockHandler, getGetGatheringMockHandler, getLegalLinksMockHandler, getListGatheringsMockHandler, getListProjectsMockHandler } from '@/api/generated/api.msw'
 import type { Gathering, GatheringInput, Project } from '@/api/generated/model'
 import { createBundle, formatMessage } from '@/l10n/bundle'
@@ -171,6 +172,41 @@ describe('field of the projects', () => {
     renderApp('/gatherings/new?project=7')
     await screen.findByRole('checkbox', { name: 'Sommer' })
     expect(ticks()).toEqual(['[ ] Passion', '[x] Sommer'])
+  })
+
+  it('keeps what was typed when the list arrives late', async () => {
+    signedIn([project(1, 'Passion'), project(7, 'Sommer', { past: true })])
+    const pending: (() => void)[] = []
+    server.use(
+      http.get('*/api/projects', () => HttpResponse.error(), { once: true }),
+      http.get(
+        '*/api/projects',
+        async () => {
+          await new Promise<void>((resolve) => pending.push(resolve))
+          return HttpResponse.json([project(1, 'Passion'), project(7, 'Sommer', { past: true })])
+        },
+        { once: true },
+      ),
+    )
+    renderApp('/gatherings/new?project=7')
+    await userEvent.type(await screen.findByLabelText('Title'), 'Probe')
+    await waitFor(() => expect(pending).toHaveLength(1))
+    for (const answer of pending) answer()
+    await screen.findByRole('checkbox', { name: 'Sommer' })
+    expect(ticks()).toEqual(['[ ] Passion', '[x] Sommer'])
+    expect(screen.getByLabelText<HTMLInputElement>('Title').value).toBe('Probe')
+  })
+
+  it('ticks the project it was opened from once a list answered with an error status loads again', async () => {
+    signedIn([project(1, 'Passion'), project(7, 'Sommer', { past: true })])
+    server.use(http.get('*/api/projects', () => new HttpResponse(null, { status: 500 }), { once: true }))
+    const { queryClient } = renderApp('/gatherings/new?project=7')
+    await userEvent.type(await screen.findByLabelText('Title'), 'Probe')
+    expect(screen.queryByRole('group', { name: 'Projects' })).toBeNull()
+    await queryClient.invalidateQueries({ queryKey: getListProjectsQueryKey() })
+    await screen.findByRole('checkbox', { name: 'Sommer' })
+    expect(ticks()).toEqual(['[ ] Passion', '[x] Sommer'])
+    expect(screen.getByLabelText<HTMLInputElement>('Title').value).toBe('Probe')
   })
 
   it('returns to the project it was opened from when the list fails', async () => {
