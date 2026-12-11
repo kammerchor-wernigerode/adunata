@@ -1,7 +1,7 @@
 ## 1. Hook
 
-- [x] 1.1 Track the rest of the period in milliseconds with a deadline from `Date.now()` and a `setTimeout` to the next whole second in `client/src/hooks/useWithdrawPeriod.ts`, keeping `left` as whole seconds rounded up
-- [x] 1.2 Add `paused` and `togglePause`. Pausing stores the rest and clears the timeout, running on sets a new deadline. Withdrawing, `stop` and unmounting clear the pause and send no deletion. Update the doc comment
+- [x] 1.1 Track the rest of the period in milliseconds with a `setTimeout` to the next whole second in `client/src/hooks/useWithdrawPeriod.ts`, keeping `left` as whole seconds rounded up. Each step takes its lateness, measured with `performance.now()` and capped below a second, off the next timeout
+- [x] 1.2 Add `paused` and `togglePause`. Pausing subtracts the part of the current second that passed, capped one millisecond below the step, and clears the timeout. Running on sets a timeout to the next whole second of the rest. Withdrawing, `stop` and unmounting clear the pause and send no deletion. Update the doc comment
 
 ## 2. Texts
 
