@@ -157,6 +157,34 @@ describe('field of the projects', () => {
     expect(within(field()).queryByText('Only a gathering without invited members can join a project.')).toBeNull()
   })
 
+  it('names no invited members for a cancelled gathering that has them', async () => {
+    signedIn([project(1, 'Weihnachtsoratorium'), project(2, 'Passion')], { ...rehearsal, projectIds: [1], cancelled: true, invited: true })
+    renderApp('/gatherings/1/edit')
+    await screen.findByRole('checkbox', { name: 'Weihnachtsoratorium' })
+    expect(ticks()).toEqual(['[x] Weihnachtsoratorium'])
+    expect(within(field()).queryByText('Only a gathering without invited members can join a project.')).toBeNull()
+  })
+
+  it('ticks the project it was opened from once a failed list loads again', async () => {
+    signedIn([project(1, 'Passion'), project(7, 'Sommer', { past: true })])
+    server.use(http.get('*/api/projects', () => HttpResponse.error(), { once: true }))
+    renderApp('/gatherings/new?project=7')
+    await screen.findByRole('checkbox', { name: 'Sommer' })
+    expect(ticks()).toEqual(['[ ] Passion', '[x] Sommer'])
+  })
+
+  it('returns to the project it was opened from when the list fails', async () => {
+    signedIn([])
+    server.use(
+      http.get('*/api/projects', () => HttpResponse.error()),
+      http.get('*/api/projects/:id', () => HttpResponse.error()),
+      http.get('*/api/projects/:id/gatherings', () => HttpResponse.error()),
+    )
+    const { router } = renderApp('/gatherings/new?project=7')
+    await userEvent.click(await screen.findByRole('button', { name: 'Cancel' }))
+    await waitFor(() => expect(router.state.location.pathname).toBe('/projects/7'))
+  })
+
   it('removes the new ticks when the gathering was cancelled meanwhile', async () => {
     signedIn([project(1, 'Weihnachtsoratorium'), project(2, 'Passion')], { ...rehearsal, projectIds: [1] })
     answering(() => HttpResponse.json({ errors: [{ field: 'projectIds', code: 'cancelled' }] }, { status: 422 }))
@@ -187,14 +215,18 @@ describe('field of the projects', () => {
 
   it('removes the new ticks when members were invited meanwhile', async () => {
     signedIn([project(1, 'Weihnachtsoratorium'), project(2, 'Passion')], { ...rehearsal, projectIds: [1] })
-    answering(() => HttpResponse.json({ errors: [{ field: 'projectIds', code: 'invited' }] }, { status: 422 }))
+    answering(() => {
+      server.use(getGetGatheringMockHandler({ ...rehearsal, projectIds: [1], invited: true }))
+      return HttpResponse.json({ errors: [{ field: 'projectIds', code: 'invited' }] }, { status: 422 })
+    })
     renderApp('/gatherings/1/edit')
     await userEvent.click(await screen.findByRole('checkbox', { name: 'Passion' }))
     await userEvent.click(screen.getByRole('button', { name: 'Save' }))
     const text = await screen.findByText('Members were invited to this gathering in the meantime. Only a gathering without invited members can join a project.')
     await waitFor(() => expect(document.activeElement).toBe(text.closest('[data-slot="field-error"]')))
-    expect(ticks()).toEqual(['[x] Weihnachtsoratorium', '[ ] Passion'])
     expect(screen.getByLabelText<HTMLInputElement>('Title').value).toBe('Rehearsal weekend')
+    await waitFor(() => expect(ticks()).toEqual(['[x] Weihnachtsoratorium']))
+    expect(within(field()).getByText('Only a gathering without invited members can join a project.')).toBeTruthy()
     expect(deutsch('error-projects-invited')).toBe('Inzwischen sind Mitglieder zu diesem Treffen eingeladen. In ein Projekt kommt nur ein Treffen ohne Eingeladene.')
   })
 

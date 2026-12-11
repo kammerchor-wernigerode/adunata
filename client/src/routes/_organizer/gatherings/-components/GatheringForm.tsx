@@ -47,6 +47,7 @@ export function GatheringForm({ gathering, project }: { gathering?: Gathering; p
   const projectsQuery = useListProjects()
   const projects = failedToLoad(projectsQuery) ? undefined : dataOf(projectsQuery.data)
   const origin = projects?.some((candidate) => candidate.id === project) ? project : undefined
+  const returnTo = projects && !origin ? undefined : project
   const form = useForm<GatheringInput>({
     defaultValues: gathering
       ? {
@@ -113,7 +114,7 @@ export function GatheringForm({ gathering, project }: { gathering?: Gathering; p
       await queryClient.invalidateQueries({ predicate: ({ queryKey }) => String(queryKey[0]).startsWith('/api/projects/') })
       if (addAnother) return startNext(result.data)
       const { title, firstDay, lastDay } = result.data
-      if (origin) return navigate({ to: '/projects/$projectId', params: { projectId: String(origin) }, state: { savedGathering: { title, firstDay, lastDay } } })
+      if (returnTo) return navigate({ to: '/projects/$projectId', params: { projectId: String(returnTo) }, state: { savedGathering: { title, firstDay, lastDay } } })
       return navigate({ to: '/gatherings/$gatheringId', params: { gatheringId: String(result.data.id) } })
     }
     if (result.status === 401) return navigate({ to: '/sign-in' })
@@ -146,6 +147,7 @@ export function GatheringForm({ gathering, project }: { gathering?: Gathering; p
     })
     form.setError('projectIds', { type: 'server', message: texts.join(' ') })
     if (deleted.length > 0) void queryClient.invalidateQueries({ queryKey: getListProjectsQueryKey() })
+    if (joinRefused && gathering) void queryClient.invalidateQueries({ queryKey: getGetGatheringQueryKey(gathering.id) })
   }
 
   function startNext(stored: Gathering) {
@@ -348,7 +350,7 @@ export function GatheringForm({ gathering, project }: { gathering?: Gathering; p
               <Button
                 type="button"
                 variant="outline"
-                onClick={() => (origin ? navigate({ to: '/projects/$projectId', params: { projectId: String(origin) } }) : navigate({ to: '/gatherings' }))}
+                onClick={() => (returnTo ? navigate({ to: '/projects/$projectId', params: { projectId: String(returnTo) } }) : navigate({ to: '/gatherings' }))}
               >
                 {translate('member-cancel')}
               </Button>

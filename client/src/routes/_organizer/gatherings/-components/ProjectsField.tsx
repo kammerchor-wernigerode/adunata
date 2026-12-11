@@ -25,10 +25,11 @@ export function ProjectsField({ id, projects, gathering, value, onChange, error 
   const [tickedAtStart] = useState(value)
   const stored = gathering?.projectIds ?? []
   const onlyLeaves = gathering !== undefined && (gathering.invited || gathering.cancelled)
+  const invitedOnly = gathering !== undefined && gathering.invited && !gathering.cancelled
   const shown = projects.filter((project) => stored.includes(project.id) || (!onlyLeaves && (!project.past || tickedAtStart.includes(project.id))))
   const open = shown.filter((project, index) => index < openProjects || tickedAtStart.includes(project.id))
   const more = shown.filter((project) => !open.includes(project))
-  if (shown.length === 0 && !gathering?.invited && !error) return null
+  if (shown.length === 0 && !invitedOnly && !error) return null
 
   function checkbox(project: Project) {
     const checkboxId = `${id}-${project.id}`
@@ -63,7 +64,7 @@ export function ProjectsField({ id, projects, gathering, value, onChange, error 
           <CollapsibleContent>{more.map(checkbox)}</CollapsibleContent>
         </Collapsible>
       )}
-      {gathering?.invited && <FieldDescription>{translate('projects-invited-only')}</FieldDescription>}
+      {invitedOnly && <FieldDescription>{translate('projects-invited-only')}</FieldDescription>}
       <FieldError id={`${id}-error`} tabIndex={-1} errors={error ? [{ message: error }] : []} />
     </FieldSet>
   )
