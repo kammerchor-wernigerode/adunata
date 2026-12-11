@@ -1019,18 +1019,14 @@ mod tests {
     #[test]
     fn preheader_of_each_invitation_and_the_cancellation() {
         let (mut member, gathering) = sample();
-        let mut deadline_passed = gathering.clone();
-        deadline_passed.deadline_passed = true;
-        deadline_passed.last_day_to_answer = Some(gathering.first_day);
+        let deadline_passed = with_deadline(gathering.clone(), true);
         let mut begun = gathering.clone();
         begun.begun = true;
         let mut begun_after_deadline = deadline_passed.clone();
         begun_after_deadline.begun = true;
-        let mut passed_without_deadline = gathering.clone();
-        passed_without_deadline.deadline_passed = true;
+        let mut passed_without_deadline = with_deadline(gathering.clone(), true);
         passed_without_deadline.last_day_to_answer = None;
-        let mut with_deadline = gathering.clone();
-        with_deadline.last_day_to_answer = Some(gathering.first_day);
+        let open_with_deadline = with_deadline(gathering.clone(), false);
         for (language, texts) in [
             (
                 "en",
@@ -1081,12 +1077,12 @@ mod tests {
                     1,
                 ),
                 (
-                    invitation(&member, &with_deadline, MailKind::Invitation),
+                    invitation(&member, &open_with_deadline, MailKind::Invitation),
                     texts[0],
                     1,
                 ),
                 (
-                    invitation(&member, &with_deadline, MailKind::Reminder),
+                    invitation(&member, &open_with_deadline, MailKind::Reminder),
                     texts[3],
                     1,
                 ),
@@ -1121,10 +1117,14 @@ mod tests {
     fn assert_preheader(mail: &Mail, text: &str, body_repeats_preheader: usize, case: &str) {
         assert_eq!(mail.preheader, text, "{case}");
         assert_ne!(mail.preheader, mail.subject, "{case}");
-        let preheader = mail.preheader.to_lowercase();
-        for part in [&mail.html, &mail.text] {
+        for (part, preheader) in [
+            (&mail.html, mail::escape_html(&mail.preheader)),
+            (&mail.text, mail.preheader.clone()),
+        ] {
             assert_eq!(
-                part.to_lowercase().matches(&preheader).count(),
+                part.to_lowercase()
+                    .matches(&preheader.to_lowercase())
+                    .count(),
                 body_repeats_preheader,
                 "{case}: {part}"
             );
