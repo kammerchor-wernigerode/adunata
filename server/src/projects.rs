@@ -201,6 +201,7 @@ async fn project_gatherings(
         .fetch_one(&mut *transaction)
         .await?;
     if !exists {
+        transaction.rollback().await?;
         return Ok(None);
     }
     let listed = gatherings::list_in_project(&mut transaction, id, state.time_zone.today()).await?;
@@ -685,6 +686,10 @@ mod integration {
             let (status, _) = instance.send(method, "/api/projects/999", &body).await;
             assert_eq!(status, StatusCode::NOT_FOUND, "{method}");
         }
+        let (status, _) = instance
+            .send("GET", "/api/projects/999/gatherings", &Value::Null)
+            .await;
+        assert_eq!(status, StatusCode::NOT_FOUND);
     }
 
     #[tokio::test]
