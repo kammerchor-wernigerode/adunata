@@ -25,4 +25,5 @@ None.
 - `server/src/mail.rs`: the struct `Mail` gains a field for the preheader, and `framed` writes it after `<body>`.
 - `server/src/invitations.rs` and `server/src/access.rs`: the four mail builders set the preheader.
 - `server/locales/en.ftl` and `server/locales/de.ftl`: six entries each.
+- `docs/arc42/08-cross-cutting-concepts.md`: the mail section names the preheader as the one part only the HTML part carries.
 - No migration, no change to outbox, retry or delivery.
