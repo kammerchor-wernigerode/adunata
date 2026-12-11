@@ -8,7 +8,7 @@ import { Button } from '@/components/ui/button'
 import { useArrivalNotice } from '@/hooks/useArrivalNotice'
 import { useTranslate } from '@/l10n/translate'
 import { dataOf, failedToLoad } from '@/lib/dataOf'
-import { GatheringList } from './-components/GatheringList'
+import { GatheringList } from '@/components/GatheringList'
 import { GatheringSection } from './-components/GatheringSection'
 import { PastYears } from './-components/PastYears'
 

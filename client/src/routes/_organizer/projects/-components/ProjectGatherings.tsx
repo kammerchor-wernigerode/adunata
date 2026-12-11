@@ -5,7 +5,7 @@ import { Section } from '@/components/Section'
 import { Button } from '@/components/ui/button'
 import { useTranslate } from '@/l10n/translate'
 import { dataOf, failedToLoad } from '@/lib/dataOf'
-import { GatheringList } from '../../gatherings/-components/GatheringList'
+import { GatheringList } from '@/components/GatheringList'
 import { MoreGatherings } from './MoreGatherings'
 
 /** Upcoming gatherings up to this number stand open. Above it only the first three do. */

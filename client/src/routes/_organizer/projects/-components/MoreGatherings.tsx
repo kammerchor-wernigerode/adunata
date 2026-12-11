@@ -3,7 +3,7 @@ import type { ProjectGathering } from '@/api/generated/model'
 import { Section } from '@/components/Section'
 import { Button } from '@/components/ui/button'
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from '@/components/ui/collapsible'
-import { GatheringList } from '../../gatherings/-components/GatheringList'
+import { GatheringList } from '@/components/GatheringList'
 
 /** Gatherings behind a trigger that starts closed and looks like a year of past gatherings. */
 export function MoreGatherings({ label, heading: Heading, gatherings }: { label: string; heading: 'h3' | 'h4'; gatherings: ProjectGathering[] }) {

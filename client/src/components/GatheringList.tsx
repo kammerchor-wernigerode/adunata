@@ -3,8 +3,8 @@ import type { ListedGathering } from '@/api/generated/model'
 import { Badge } from '@/components/ui/badge'
 import { joinPlaces } from '@/l10n/places'
 import { useLocale, useTranslate } from '@/l10n/translate'
-import { DateBlock } from './DateBlock'
-import { GatheringResponses } from './GatheringResponses'
+import { DateBlock } from '@/components/DateBlock'
+import { GatheringResponses } from '@/components/GatheringResponses'
 
 type Row = ListedGathering & { otherProjects?: string[] }
 

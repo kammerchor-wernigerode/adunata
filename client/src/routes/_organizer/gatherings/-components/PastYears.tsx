@@ -5,7 +5,7 @@ import { Section } from '@/components/Section'
 import { Button } from '@/components/ui/button'
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from '@/components/ui/collapsible'
 import { useTranslate } from '@/l10n/translate'
-import { GatheringList } from './GatheringList'
+import { GatheringList } from '@/components/GatheringList'
 import { readYearChoices, storeYearChoices } from './pastYearsStorage'
 
 type Year = { year: string; gatherings: ListedGathering[] }
