@@ -609,6 +609,7 @@ projects-field = Projects
 projects-more = More projects ({ $count })
 projects-invited-only = Only a gathering without invited members can join a project.
 error-projects-invited = Members were invited to this gathering in the meantime. Only a gathering without invited members can join a project.
+error-projects-cancelled = This gathering was cancelled in the meantime. A cancelled gathering cannot join a project.
 error-project-deleted = The project { $name } no longer exists. Its tick is removed. Save again.
 error-unexpected = Something went wrong. Try again.
 error-page-title = The page is not loading right now

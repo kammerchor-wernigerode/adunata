@@ -7,7 +7,7 @@ import { GatheringForm } from '../-components/GatheringForm'
 export const Route = createFileRoute('/_organizer/gatherings/new/')({
   validateSearch: (search: Record<string, unknown>): { project?: number } => {
     const project = Number(search.project)
-    return Number.isInteger(project) && project > 0 ? { project } : {}
+    return Number.isSafeInteger(project) && project > 0 ? { project } : {}
   },
   loader: ({ context: { queryClient } }) => queryClient.prefetchQuery(getListProjectsQueryOptions()),
   staticData: { width: 'reading' },

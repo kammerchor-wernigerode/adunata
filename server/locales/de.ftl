@@ -606,6 +606,7 @@ projects-field = Projekte
 projects-more = Weitere Projekte ({ $count })
 projects-invited-only = In ein Projekt kommt nur ein Treffen ohne Eingeladene.
 error-projects-invited = Inzwischen sind Mitglieder zu diesem Treffen eingeladen. In ein Projekt kommt nur ein Treffen ohne Eingeladene.
+error-projects-cancelled = Dieses Treffen wurde inzwischen abgesagt. Ein abgesagtes Treffen kommt in kein Projekt.
 error-project-deleted = Das Projekt { $name } gibt es nicht mehr. Sein Häkchen ist entfernt. Speichere noch einmal.
 error-unexpected = Etwas ist schiefgegangen. Versuch es noch einmal.
 error-page-title = Die Seite lädt gerade nicht

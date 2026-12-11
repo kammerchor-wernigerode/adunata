@@ -46,6 +46,7 @@ export function GatheringForm({ gathering, project }: { gathering?: Gathering; p
   const focusAfterSave = useRef<string>(undefined)
   const projectsQuery = useListProjects()
   const projects = failedToLoad(projectsQuery) ? undefined : dataOf(projectsQuery.data)
+  const origin = projects?.some((candidate) => candidate.id === project) ? project : undefined
   const form = useForm<GatheringInput>({
     defaultValues: gathering
       ? {
@@ -56,7 +57,7 @@ export function GatheringForm({ gathering, project }: { gathering?: Gathering; p
           lastDay: gathering.lastDay,
           projectIds: gathering.projectIds,
         }
-      : { title: '', places: [], description: '', firstDay: '', lastDay: '', projectIds: project ? [project] : [] },
+      : { title: '', places: [], description: '', firstDay: '', lastDay: '', projectIds: origin ? [origin] : [] },
   })
   const { errors, isSubmitting } = form.formState
   const chosenFirstDay = useWatch({ control: form.control, name: 'firstDay' })
@@ -112,7 +113,7 @@ export function GatheringForm({ gathering, project }: { gathering?: Gathering; p
       await queryClient.invalidateQueries({ predicate: ({ queryKey }) => String(queryKey[0]).startsWith('/api/projects/') })
       if (addAnother) return startNext(result.data)
       const { title, firstDay, lastDay } = result.data
-      if (project) return navigate({ to: '/projects/$projectId', params: { projectId: String(project) }, state: { savedGathering: { title, firstDay, lastDay } } })
+      if (origin) return navigate({ to: '/projects/$projectId', params: { projectId: String(origin) }, state: { savedGathering: { title, firstDay, lastDay } } })
       return navigate({ to: '/gatherings/$gatheringId', params: { gatheringId: String(result.data.id) } })
     }
     if (result.status === 401) return navigate({ to: '/sign-in' })
@@ -134,11 +135,12 @@ export function GatheringForm({ gathering, project }: { gathering?: Gathering; p
   /** Removes the ticks the server refused, names why at the field and keeps every other value. */
   function refuseProjects(ticked: number[], refused: ServerFieldError[]) {
     const deleted = refused.filter((error) => error.code === 'deleted').map((error) => Number(error.conflict))
-    const invited = refused.some((error) => error.code === 'invited')
-    const kept = ticked.filter((projectId) => !deleted.includes(projectId) && (!invited || (gathering?.projectIds ?? []).includes(projectId)))
+    const joinRefused = refused.some((error) => error.code === 'invited' || error.code === 'cancelled')
+    const kept = ticked.filter((projectId) => !deleted.includes(projectId) && (!joinRefused || (gathering?.projectIds ?? []).includes(projectId)))
     form.setValue('projectIds', kept)
     const texts = refused.map((error) => {
       if (error.code === 'invited') return translate('error-projects-invited')
+      if (error.code === 'cancelled') return translate('error-projects-cancelled')
       if (error.code === 'deleted') return translate('error-project-deleted', { name: projects?.find((candidate) => String(candidate.id) === error.conflict)?.name ?? '' })
       return message(translate, error)
     })
@@ -346,7 +348,7 @@ export function GatheringForm({ gathering, project }: { gathering?: Gathering; p
               <Button
                 type="button"
                 variant="outline"
-                onClick={() => (project ? navigate({ to: '/projects/$projectId', params: { projectId: String(project) } }) : navigate({ to: '/gatherings' }))}
+                onClick={() => (origin ? navigate({ to: '/projects/$projectId', params: { projectId: String(origin) } }) : navigate({ to: '/gatherings' }))}
               >
                 {translate('member-cancel')}
               </Button>

@@ -5,7 +5,7 @@ import { screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { http, HttpResponse } from 'msw'
 import { describe, expect, it } from 'vitest'
-import { getCurrentSessionMockHandler, getGetGatheringMockHandler, getLegalLinksMockHandler, getListProjectsMockHandler } from '@/api/generated/api.msw'
+import { getCurrentSessionMockHandler, getGetGatheringMockHandler, getLegalLinksMockHandler, getListGatheringsMockHandler, getListProjectsMockHandler } from '@/api/generated/api.msw'
 import type { Gathering, GatheringInput, Project } from '@/api/generated/model'
 import { createBundle, formatMessage } from '@/l10n/bundle'
 import type { Translate } from '@/l10n/translate'
@@ -120,6 +120,53 @@ describe('field of the projects', () => {
     renderApp('/gatherings/new')
     await screen.findByLabelText('Title')
     expect(screen.queryByRole('group', { name: 'Projects' })).toBeNull()
+  })
+
+  it('lists a past project the form was opened from, ticked', async () => {
+    signedIn([project(1, 'Passion'), project(7, 'Sommer', { past: true })])
+    const sent = answering(() => new HttpResponse(null, { status: 500 }))
+    renderApp('/gatherings/new?project=7')
+    await screen.findByRole('checkbox', { name: 'Sommer' })
+    expect(ticks()).toEqual(['[ ] Passion', '[x] Sommer'])
+    await userEvent.type(screen.getByLabelText('Title'), 'Probe')
+    await userEvent.click(screen.getByRole('button', { name: 'Save' }))
+    await waitFor(() => expect(sent).toHaveLength(1))
+    expect(sent[0]!.projectIds).toEqual([7])
+  })
+
+  it.each(['999', '1e21'])('ignores the unknown project %s it was opened with', async (unknown) => {
+    signedIn([project(1, 'Passion')])
+    const sent = answering(() => new HttpResponse(null, { status: 500 }))
+    const { router } = renderApp(`/gatherings/new?project=${unknown}`)
+    await screen.findByRole('checkbox', { name: 'Passion' })
+    expect(ticks()).toEqual(['[ ] Passion'])
+    await userEvent.type(screen.getByLabelText('Title'), 'Probe')
+    await userEvent.click(screen.getByRole('button', { name: 'Save' }))
+    await waitFor(() => expect(sent).toHaveLength(1))
+    expect(sent[0]!.projectIds).toEqual([])
+    server.use(getListGatheringsMockHandler({ upcoming: [], past: [] }))
+    await userEvent.click(screen.getByRole('button', { name: 'Cancel' }))
+    await waitFor(() => expect(router.state.location.pathname).toBe('/gatherings'))
+  })
+
+  it('lets a cancelled gathering only leave its projects', async () => {
+    signedIn([project(1, 'Weihnachtsoratorium'), project(2, 'Passion')], { ...rehearsal, projectIds: [1], cancelled: true })
+    renderApp('/gatherings/1/edit')
+    await screen.findByRole('checkbox', { name: 'Weihnachtsoratorium' })
+    expect(ticks()).toEqual(['[x] Weihnachtsoratorium'])
+    expect(within(field()).queryByText('Only a gathering without invited members can join a project.')).toBeNull()
+  })
+
+  it('removes the new ticks when the gathering was cancelled meanwhile', async () => {
+    signedIn([project(1, 'Weihnachtsoratorium'), project(2, 'Passion')], { ...rehearsal, projectIds: [1] })
+    answering(() => HttpResponse.json({ errors: [{ field: 'projectIds', code: 'cancelled' }] }, { status: 422 }))
+    renderApp('/gatherings/1/edit')
+    await userEvent.click(await screen.findByRole('checkbox', { name: 'Passion' }))
+    await userEvent.click(screen.getByRole('button', { name: 'Save' }))
+    const text = await screen.findByText('This gathering was cancelled in the meantime. A cancelled gathering cannot join a project.')
+    await waitFor(() => expect(document.activeElement).toBe(text.closest('[data-slot="field-error"]')))
+    expect(ticks()).toEqual(['[x] Weihnachtsoratorium', '[ ] Passion'])
+    expect(deutsch('error-projects-cancelled')).toBe('Dieses Treffen wurde inzwischen abgesagt. Ein abgesagtes Treffen kommt in kein Projekt.')
   })
 
   it('lets a gathering with invited members only leave its projects', async () => {

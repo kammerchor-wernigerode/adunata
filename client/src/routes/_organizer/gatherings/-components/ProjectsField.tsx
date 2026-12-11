@@ -19,12 +19,13 @@ type Props = {
   error?: string
 }
 
-/** The projects a gathering lies in, as check boxes. A gathering with invited members sees only the projects it lies in, because it can only leave them. */
+/** The projects a gathering lies in, as check boxes. A gathering with invited members or a cancelled one sees only the projects it lies in, because it can only leave them. */
 export function ProjectsField({ id, projects, gathering, value, onChange, error }: Props) {
   const translate = useTranslate()
   const [tickedAtStart] = useState(value)
   const stored = gathering?.projectIds ?? []
-  const shown = projects.filter((project) => (gathering?.invited ? stored.includes(project.id) : !project.past || stored.includes(project.id)))
+  const onlyLeaves = gathering !== undefined && (gathering.invited || gathering.cancelled)
+  const shown = projects.filter((project) => stored.includes(project.id) || (!onlyLeaves && (!project.past || tickedAtStart.includes(project.id))))
   const open = shown.filter((project, index) => index < openProjects || tickedAtStart.includes(project.id))
   const more = shown.filter((project) => !open.includes(project))
   if (shown.length === 0 && !gathering?.invited && !error) return null
