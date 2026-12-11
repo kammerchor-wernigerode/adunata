@@ -22,7 +22,7 @@ Many ensembles work in projects, such as the rehearsals and concerts of a Christ
 
 ### Modified Capabilities
 - `gatherings`: "Gathering data" gains the projects of a gathering, the form of a gathering gains the field "Projects", "Page actions of gatherings" gains "Create project" and the gathering list shows the notice after a project was deleted.
-- `user-interface`: "Navigation in the header" marks "Gatherings" on every page under `/projects`.
+- `user-interface`: "Navigation in the header" marks "Gatherings" on every page under `/projects`. "Typefaces" and "Type" set the sub-heading "Upcoming" on the page of a project in the sans-serif typeface at the weight 600, as the issue asks.
 
 ## Impact
 
