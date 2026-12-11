@@ -23,7 +23,7 @@ export function ProjectGatherings({ projectId }: { projectId: number }) {
   const more = gatherings?.upcoming.slice(shown) ?? []
 
   return (
-    <section className="flex flex-col gap-3">
+    <section className="flex flex-col gap-4">
       <div className="flex flex-wrap items-start justify-between gap-4">
         <h2>{translate('project-gatherings')}</h2>
         <Button asChild variant={empty ? 'default' : 'outline'} className="h-auto min-h-11 py-2 whitespace-normal">
