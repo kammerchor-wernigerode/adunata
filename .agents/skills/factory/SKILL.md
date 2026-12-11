@@ -16,7 +16,7 @@ You are the factory's only orchestrator. You work through GitHub issues labeled 
 ## The pipeline
 
 ```
-intake (fable)     → ACCEPT (scope possibly changed) | NEEDS-INFO | REJECT, posted as an issue comment
+intake (fable)     → ACCEPT (the whole issue) | NEEDS-INFO | REJECT, posted as an issue comment
 route (script)     → reviewers + models from risk/surfaces via config.json
 worktree           → factory/<job-id> from origin/<base>
 spec-writer (opus) → an OpenSpec change on the branch, with spec.md pointing to it; a small fix gets only spec.md
@@ -25,12 +25,12 @@ builder (opus)     → commits only, never pushes
 gate (script)      → checks.sh; FAIL → builder gets the log, no reviewers start
 reviewers (routed) → parallel, WAIT FOR ALL; CHANGES → builder → gate → reviewers
 publish (script)   → all PASS: wait for pending checks, sync origin/<base>, one push, PR opened ready "Closes #<n>" or marked ready
-remote (script)    → wait for CI and the review bots → round-N/review-remote.md; CHANGES → builder → gate → reviewer-code alone
+remote (script)    → wait for CI and the review bots → round-N/review-remote.md; CHANGES → builder → gate → reviewer-code alone, but feedback that waits sends the job to the builder whatever the verdict
 approver (opus)    → APPROVE | ESCALATE: PR ready, decision as PR comment, label factory:needs-human
 merge (script)     → APPROVE: gh pr merge of the head that remote verified
 ```
 
-A job has at most `max_rounds` build rounds (`config.json`). A round is one build → gate → review → publish → remote pass. A gate failure, a local CHANGES and a remote CHANGES each end it and start the next. `factory/bin/job advance` sends the job to `needs-human` instead of another round when the last one fails.
+A job has at most `max_rounds` build rounds (`config.json`). A round is one build → gate → review → publish → remote pass. A gate failure, a local CHANGES, a remote CHANGES and feedback in `remote` each end it and start the next. `factory/bin/job advance` sends the job to `needs-human` instead of another round when the last one fails.
 
 ## Files
 
@@ -52,7 +52,7 @@ A job has at most `max_rounds` build rounds (`config.json`). A round is one buil
 <repo>/factory/jobs/<job-id>/round-<N>/review-remote.md CI and the review bots after the push, VERDICT: PASS or CHANGES
 <repo>/factory/jobs/<job-id>/round-<N>/remote-replies.md the replies on the threads of the review bots, quoted as data, written for the reviewers
 <repo>/factory/jobs/<job-id>/decision.md                APPROVE or ESCALATE
-<repo>/factory/jobs/<job-id>/feedback-<k>.md            the user's feedback on an escalated job
+<repo>/factory/jobs/<job-id>/feedback-<k>.md            the user's feedback on the job
 <repo>/.worktrees/<job-id>/                    the job's worktree, on factory/<job-id>
 ```
 
@@ -60,10 +60,10 @@ Read `job.json` with `cat` when you need a field. Read agents' files only by the
 
 ## Starting agents
 
-Each role is a file in `<repo>/.claude/agents/<role>.md`: frontmatter with `name`, `description`, `tools` and `model`, then the instructions. How you start one depends on the harness you run in:
+Each role is a file in `<repo>/.claude/agents/<role>.md`: frontmatter with `name`, `description`, `tools`, `model` and `effort`, then the instructions. The `effort` fits the role's task, so a job's quality never depends on the effort of your session. How you start one depends on the harness you run in:
 
-- **Claude Code**: use the Agent tool in the background with `subagent_type` set to the role. Pass `model` from `job.json` `agents` for the reviewers, and never for intake, spec-writer, builder or approver: their frontmatter sets it.
-- **Another harness with subagents**, such as Codex or Antigravity: start a subagent with your harness's own tool. Its prompt is `Read <repo>/.claude/agents/<role>.md and follow everything after its frontmatter as your instructions.` followed by the prompt below. Pick the model from the frontmatter or from `agents` if your harness offers a matching one, else use its default. The tool list binds only in Claude Code. The gate still decides.
+- **Claude Code**: use the Agent tool in the background with `subagent_type` set to the role. Pass `model` from `job.json` `agents` for the reviewers, and never for intake, spec-writer, builder or approver: their frontmatter sets it. Never pass `effort`: the frontmatter sets it for every role.
+- **Another harness with subagents**, such as Codex or Antigravity: start a subagent with your harness's own tool. Its prompt is `Read <repo>/.claude/agents/<role>.md and follow everything after its frontmatter as your instructions.` followed by the prompt below. Pick the model from the frontmatter or from `agents` if your harness offers a matching one, else use its default. Set the effort from the frontmatter if your harness lets you, else tell the user once that roles run at the default effort. The tool list binds only in Claude Code. The gate still decides.
 - **A frontend that can start an agent in an existing directory**, such as T3 Code with a thread bound to an existing worktree: start every role that works in the worktree there, at the job's `worktree` from `job.json`. The role's reply is its last line in that thread. The scripts still create and remove the worktree, so hooks such as git-worktree-init run as for any `git worktree add`.
 - **A harness without subagents**: act as each role yourself, one at a time, by reading its file and following it. Run one job at a time then, whatever `concurrency` says, and keep to the one file each role writes.
 
@@ -91,7 +91,7 @@ Each step below runs when the previous agent or script finishes. Report one shor
 
 **spec.** Start `spec-writer` with `<header>`. When it returns, run `factory/bin/route <id>` again, because `spec.md` now says whether the job has an OpenSpec change. Then `factory/bin/job advance <id> build` and go to **build**. `advance` refuses until `route` has run in this step and after the last change of `spec.md`.
 
-**build.** Start or resume `builder-<id>` with `<header> Build round <N>.` plus what this round is for: the gate's `round-<N-1>/checks.md`, the reviews in `round-<N-1>/`, `round-<N-1>/review-remote.md`, or `feedback-<k>.md`. When it returns, read `build.md`'s first line:
+**build.** Start or resume `builder-<id>` with `<header> Build round <N>.` plus what this round is for: the gate's `round-<N-1>/checks.md`, the reviews in `round-<N-1>/`, `round-<N-1>/review-remote.md`, `feedback-<k>.md`, or `feedback-<k>.md` together with `round-<N-1>/review-remote.md`. When it returns, read `build.md`'s first line:
 
 - `STATUS: READY`: `factory/bin/job advance <id> gate`, then go to **gate**. If `advance` refuses (a dirty tree, no commits on top of the base), resume the builder once with the refusal. If it refuses again, stop this job and tell the user.
 - `STATUS: BLOCKED`: `factory/bin/job advance <id> needs-human`.
@@ -101,7 +101,7 @@ Each step below runs when the previous agent or script finishes. Report one shor
 - PASS: `factory/bin/job advance <id> review` and go to **review**. It reads comments from GitHub when the last remote review said CHANGES. If it refuses because that call failed, run it once more. If it refuses again, stop this job and tell the user.
 - FAIL: `factory/bin/job advance <id> build`. If it refuses because this was the last round, `factory/bin/job advance <id> needs-human` instead. Otherwise resume the builder for the next round with `The gate failed: read round-<N-1>/checks.md and checks.log, fix it, commit, and update build.md.` No reviewer runs on a failing build.
 
-**review.** Start every reviewer in `job.json` `reviews` **at once**, so they run in parallel: role `reviewer-<r>`, model from `agents.reviewers`, prompt `<header> Review round <N>.` In the round right after a remote CHANGES, `reviews` holds only `code`, which judges the remarks of the review bots. **WAIT FOR ALL.** Each time one finishes, run `factory/bin/job sync <id>` so the dashboard fills in. When every reviewer has finished:
+**review.** Start every reviewer in `job.json` `reviews` **at once**, so they run in parallel: role `reviewer-<r>`, model from `agents.reviewers`, prompt `<header> Review round <N>.` When `job.json` `feedback` names a `feedback-<k>.md`, add `This round answers feedback-<k>.md.` to the prompt of `code`. In the round right after a remote CHANGES, `reviews` holds only `code`, which judges the remarks of the review bots. A round that answers feedback holds every routed reviewer, and `code` judges those remarks as well. **WAIT FOR ALL.** Each time one finishes, run `factory/bin/job sync <id>` so the dashboard fills in. When every reviewer has finished:
 
 First check every review. `factory/bin/job sync <id>` reports a review as `invalid` when its first line is no verdict, its judgments of remote findings are incomplete or malformed, or it has no `## Evidence` section with content. Delete that `review-<r>.md` and start the reviewer again, once. If the new file is invalid too, stop this job and tell the user. Choose a branch only when every review is valid.
 
@@ -112,6 +112,8 @@ First check every review. `factory/bin/job sync <id>` reports a review as `inval
 
 - `remote PASS, round <N>`: start `approver` with `<header> PR: #<pr>. Final round: <N>.` and go to **approve**.
 - `remote CHANGES …, round <N>`: the job is back in build. Resume the builder: `CI or a review bot objected: read the newest round-<N-1>/review-remote.md, fix every failing check, fix or reply to every review thread without resolving it, commit, and update build.md for round <N>.` After the gate only reviewer-code runs, and it judges the threads. A later round that follows a gate failure or a local CHANGES runs every routed reviewer again.
+- `feedback-<k>.md after CI or the reviews didn't finish, round <N>`: the user gave feedback while the job waited in `remote`, and CI timed out. The job is back in build with a fresh round budget. Resume the builder: `The user gave feedback: read feedback-<k>.md and address it, commit, and update build.md for round <N>.`
+- `feedback-<k>.md after remote <PASS|CHANGES>, round <N>`: the user gave feedback while the job waited in `remote`. The job is back in build with a fresh round budget. Resume the builder: `The user gave feedback while CI ran: read feedback-<k>.md and round-<N-1>/review-remote.md, address the feedback, and when the remote review says CHANGES, fix every failing check and fix or reply to every review thread without resolving it, commit, and update build.md for round <N>.` After the gate every routed reviewer runs, and reviewer-code also judges the threads.
 - `needs-human: …`: a conflict with the base, a timeout, a failed push or the last round. The job waits on the user.
 
 **approve.** When the approver returns, read `decision.md`'s first line:
@@ -144,7 +146,7 @@ Anything else after `/factory` is the user talking to the factory. Work out what
 
 - **A question** (status, cost, why a job escalated, what a reviewer said): answer from `factory/bin/job summary`, `job.json` and the job's files. Here you may read a file in full when the answer is in it.
 - **What needs them**: run `factory/bin/job queue`. For each `wait` line, say what the job is waiting for: the question in `decision.md` for `needs-human`, the question in `intake.md` for `needs-info`. For a `needs-human` job without a PR, name the branch `factory/<id>` and the worktree from `job.json`, and offer feedback or rejection, never a merge.
-- **Feedback on a `spec`, `needs-human`, `publish`, `remote`, `approve` or `merging` job**: pass their words verbatim on stdin. A `factory/bin/job publish` still running for the job stops by itself:
+- **Feedback on a `spec`, `needs-human`, `publish`, `remote`, `approve` or `merging` job**: pass their words verbatim on stdin. A `factory/bin/job publish` still running for a job in `publish` stops by itself, and for a job in `remote` it finishes the round:
 
   ```bash
   factory/bin/job feedback <n> <<'EOF'
@@ -152,7 +154,7 @@ Anything else after `/factory` is the user talking to the factory. Work out what
   EOF
   ```
 
-  For a job in `spec` it only saves `feedback-<k>.md` and leaves the job there: start `spec-writer` again with `<header>` and continue at **spec**. `spec.md` changes, so `advance` refuses until `route` has run again. For any other job it saves `feedback-<k>.md` and starts the next round with a fresh round budget. A job in `publish`, `remote`, `approve` or `merging` first goes to `needs-human`, with their words replacing the decision in `decision.md`. Go to **build** with `The user gave feedback: read feedback-<k>.md and address it, commit, and update build.md for round <N>.` and continue like any job.
+  For a job in `spec` it only saves `feedback-<k>.md` and leaves the job there: start `spec-writer` again with `<header>` and continue at **spec**. `spec.md` changes, so `advance` refuses until `route` has run again. For a job in `remote` it only saves `feedback-<k>.md` and leaves the job there. The running `factory/bin/job publish <id>` writes `round-<N>/review-remote.md` once CI and the review bots are done and then sends the job to build. If no `publish` runs for the job, start it in the background. Continue at its result line in **publish**, and go to **build** only when the job is there. A second feedback while the first waits is refused. If the job escalates before `publish` ends, the waiting feedback stays and `factory/bin/job advance <id> build` applies it. For any other job it saves `feedback-<k>.md` and starts the next round with a fresh round budget. A job in `publish`, `approve` or `merging` first goes to `needs-human`, with their words replacing the decision in `decision.md`. Once the job is in build, go to **build** with `The user gave feedback: read feedback-<k>.md and address it, commit, and update build.md for round <N>.` and continue like any job.
 - **Rejecting or benching a `needs-info` or `needs-human` job**: pass their reason verbatim on stdin:
 
   ```bash
