@@ -554,6 +554,10 @@ member-delete-consequence = Das entfernt auch alle Einladungen, Rückmeldungen u
 member-delete-undo = Löschen widerrufen
 member-delete-pending = { $name } wird gleich gelöscht. Drücke den Knopf noch einmal, um das zu widerrufen. Danach geht es zur Mitgliederliste.
 member-delete-withdrawn = { $name } bleibt.
+withdraw-pause = Zeit anhalten
+withdraw-resume = Zeit weiterlaufen lassen
+withdraw-paused = Die Zeit steht. Nichts wird gelöscht, bis du sie weiterlaufen lässt.
+withdraw-resumed = Die Zeit läuft weiter.
 member-cancel = Abbrechen
 
 sections-title = Register
