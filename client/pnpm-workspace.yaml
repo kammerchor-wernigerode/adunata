@@ -7,3 +7,10 @@ overrides:
   minimatch: ^11.0.9
 minimumReleaseAgeExclude:
   - cross-spawn@7.1.2
+packageExtensions:
+  cmdk:
+    peerDependencies:
+      '@types/react': '*'
+    peerDependenciesMeta:
+      '@types/react':
+        optional: true

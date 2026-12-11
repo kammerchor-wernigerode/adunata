@@ -129,6 +129,16 @@ async function alertColourLeaks(page: Page): Promise<string[]> {
   })
 }
 
+/** Invites every active member not invited yet from the overview of a gathering through the choice and its check. */
+async function inviteEveryone(page: Page): Promise<void> {
+  await page.getByRole('link', { name: /^Invite (more )?members$/ }).click()
+  await page.getByRole('button', { name: /Apply a preselection/ }).click()
+  await page.getByRole('option', { name: /^All active members/ }).click()
+  await page.getByRole('button', { name: 'Continue' }).click()
+  await page.getByRole('button', { name: /^Send/ }).click()
+  await expect(page.getByText(/members? invited\.$/)).toBeVisible()
+}
+
 /** Creates a gathering from one day to another, counted from today, and invites the one active member. Empties Mailpit first, so that the newest link is the new invitation. */
 async function createAndInvite(page: Page, title: string, firstDay: number, lastDay: number): Promise<void> {
   await page.goto('/gatherings/new')
@@ -139,8 +149,7 @@ async function createAndInvite(page: Page, title: string, firstDay: number, last
   await page.getByRole('button', { name: 'Save', exact: true }).click()
   await expect(page.getByRole('heading', { level: 1, name: title })).toBeVisible()
   await fetch(`${mailpit()}/api/v1/messages`, { method: 'DELETE' })
-  await page.getByRole('button', { name: 'Invite the one active member not invited yet' }).click()
-  await expect(page.getByText('One member invited.')).toBeVisible()
+  await inviteEveryone(page)
 }
 
 /** The boxes of the labels of the days that show, left to right, each with the next label in the same row. */
@@ -336,8 +345,7 @@ test('organizer invites and a member answers through the personal link',async ({
   await pickDay(page, 'Last day', isoDay(32))
   await page.getByRole('button', { name: 'Save', exact: true }).click()
   await expect(page.getByRole('heading', { level: 1, name: 'Rehearsal weekend' })).toBeVisible()
-  await page.getByRole('button', { name: 'Invite the one active member not invited yet' }).click()
-  await expect(page.getByText('One member invited.')).toBeVisible()
+  await inviteEveryone(page)
 
   const member = await context.newPage()
   await member.goto(await newestLink('invitation'))
@@ -447,7 +455,7 @@ test('organizer invites and a member answers through the personal link',async ({
   await expect(page.getByRole('heading', { level: 1, name: 'Members' })).toBeVisible()
   await page.evaluate(() => localStorage.setItem('adunata.locale', 'de'))
   await page.goto(overview)
-  const choose = page.getByRole('button', { name: 'Mitglieder zum Einladen auswählen' })
+  const choose = page.getByRole('link', { name: 'Weitere Mitglieder einladen' })
   const download = page.getByRole('link', { name: 'CSV herunterladen' })
   await expect(choose).toBeVisible()
   await expect(download).toBeVisible()
@@ -460,6 +468,12 @@ test('organizer invites and a member answers through the personal link',async ({
   for (const control of [choose, download]) {
     expect((await control.boundingBox())!.height, 'height of an overview control').toBeGreaterThanOrEqual(44)
   }
+  await choose.click()
+  await expect(page.getByRole('heading', { level: 1, name: 'Mitglieder einladen' })).toBeVisible()
+  await page.getByRole('button', { name: /Vorauswahl übernehmen/ }).click()
+  await expect(page.getByRole('option', { name: /^Alle aktiven Mitglieder/ })).toBeVisible()
+  expect(await pageFits(), 'choice of members in German at 390 px with 200 %').toBe(true)
+  await page.keyboard.press('Escape')
 
   await page.evaluate(() => {
     localStorage.setItem('adunata.locale', 'en')

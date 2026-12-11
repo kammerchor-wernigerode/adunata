@@ -168,22 +168,51 @@ error-deadline-invalid = Enter a whole number of at least 1.
 error-deadline-in-past = The last day to answer cannot lie in the past.
 
 invitations-title = Invitations
-invitations-invite-all = { $count ->
-        [one] Invite the one active member not invited yet
-       *[other] Invite all { $count } active members not invited yet
-    }
-invitations-choose = Choose members to invite
-invitations-invite-chosen = { $count ->
-        [0] Invite chosen members
-        [one] Invite one chosen member
-       *[other] Invite { $count } chosen members
-    }
 invitations-everyone-invited = Every active member is invited.
 invitations-sent = { $count ->
         [0] Nobody new to invite.
         [one] One member invited.
        *[other] { $count } members invited.
     }
+invitations-invite-first = Invite members
+invitations-invite-more = Invite more members
+invite-title = Invite members
+invite-gathering = to { $title }, { $span }
+invite-preselection = Apply a preselection
+invite-preselection-choose = Choose a preselection
+invite-preselection-search = Search preselections
+invite-preselection-placeholder = Search gathering
+invite-preselection-empty = No preselection matches “{ $term }”.
+invite-preselection-gatherings = Invitees of a gathering
+invite-preselection-gathering = { $title }, { $span } ({ $count })
+invite-preselection-all = All active members ({ $count })
+invite-applied = { $already ->
+        [0] { $count } applied.
+       *[other] { $count } applied, { $already } of them were ticked already.
+    }
+invite-members = Members
+invite-search = Search members by name
+invite-filter-selected = Selected
+invite-status = { $selected } of { $total } active members selected
+invite-status-search = { $selected } selected, { $found } match “{ $term }”
+invite-clear = Clear all ticks
+invite-invited = invited
+invite-reset-search = Reset search
+invite-continue = Continue
+invite-none-chosen = Choose at least one member.
+invite-check-title = Check the invitation
+invite-check-count = { $count ->
+        [one] One member receives an invitation to { $title }.
+       *[other] { $count } members receive an invitation to { $title }.
+    }
+invite-check-everyone = These are all active members who are not invited yet.
+invite-check-warning = A sent mail cannot be called back.
+invite-send = { $count ->
+        [one] Send invitation
+       *[other] Send { $count } invitations
+    }
+invite-back = Back to the choice
+invite-send-failed = The invitations were not sent. Try again.
 invitation-link-active = link works
 invitation-link-revoked = link revoked
 invitation-mail-waiting = mail waits

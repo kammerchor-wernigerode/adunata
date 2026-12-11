@@ -1,4 +1,5 @@
 // @vitest-environment jsdom
+import { createMemoryHistory, type RouterHistory } from '@tanstack/react-router'
 import { screen, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { http, HttpResponse } from 'msw'
@@ -34,47 +35,48 @@ const weekend: Gathering = {
 }
 const adaInvited: Invitation = { id: 40, memberId: 1, firstName: 'Ada', lastName: 'Lovelace', linkActive: true, mail: 'failed' }
 
-function organizerPage(invitations: Invitation[] = [adaInvited]) {
+function organizerPage(invitations: Invitation[] = [adaInvited], history?: RouterHistory, gathering = weekend) {
   server.use(
     getLegalLinksMockHandler({}),
     getCurrentSessionMockHandler(ada),
-    getGetGatheringMockHandler(weekend),
+    getGetGatheringMockHandler(gathering),
     getListMembersMockHandler([ada, clara, johannes]),
     getListInvitationsMockHandler(invitations),
     getOverviewMockHandler({ rows: [], totals: { accepted: 0, tentative: 0, declined: 0, pending: 0, bedsNeeded: 0, bedsOffered: 0, cars: 0, freeSeats: 0, rides: 0 }, sections: [] }),
   )
-  return renderApp('/gatherings/5')
+  return renderApp(history ?? '/gatherings/5')
 }
 
 describe('invitation actions', () => {
-  it('invites every active member who is not invited yet', async () => {
-    let body: unknown = null
-    server.use(
-      http.post('*/api/gatherings/5/invitations', async ({ request }) => {
-        body = await request.json()
-        return HttpResponse.json({ count: 2 }, { status: 201 })
-      }),
-    )
+  it('offers to invite more members while an active member is not invited', async () => {
     const { container } = organizerPage()
-    await userEvent.click(await screen.findByRole('button', { name: 'Invite all 2 active members not invited yet' }))
-    expect(body).toEqual({})
-    expect(await screen.findByText('2 members invited.')).toBeTruthy()
+    const link = await screen.findByRole('link', { name: 'Invite more members' })
+    expect(link.getAttribute('href')).toBe('/gatherings/5/invite')
+    expect(link.getAttribute('data-variant')).toBe('outline')
+    expect(screen.queryByRole('button', { name: /invite/i })).toBeNull()
     expect(await violations(container)).toEqual([])
   })
 
-  it('invites a chosen member', async () => {
-    let body: unknown = null
-    server.use(
-      http.post('*/api/gatherings/5/invitations', async ({ request }) => {
-        body = await request.json()
-        return HttpResponse.json({ count: 1 }, { status: 201 })
-      }),
-    )
-    organizerPage()
-    await userEvent.click(await screen.findByRole('button', { name: 'Choose members to invite' }))
-    await userEvent.click(screen.getByLabelText('Schumann, Clara'))
-    await userEvent.click(screen.getByRole('button', { name: 'Invite one chosen member' }))
-    await waitFor(() => expect(body).toEqual({ memberIds: [2] }))
+  it('says every active member is invited and offers no link', async () => {
+    organizerPage([adaInvited, { ...adaInvited, id: 41, memberId: 2 }, { ...adaInvited, id: 42, memberId: 3 }])
+    expect(await screen.findByText('Every active member is invited.')).toBeTruthy()
+    expect(screen.queryByRole('link', { name: /Invite/ })).toBeNull()
+  })
+
+  it('offers no link on a cancelled gathering', async () => {
+    organizerPage([adaInvited], undefined, { ...weekend, cancelled: true })
+    expect(await screen.findByText('Cancelled')).toBeTruthy()
+    expect(await screen.findByRole('heading', { level: 2, name: 'Invitations' })).toBeTruthy()
+    expect(screen.queryByRole('link', { name: /Invite/ })).toBeNull()
+  })
+
+  it('shows the invited members as a success alert that takes the focus on arrival', async () => {
+    const history = createMemoryHistory({ initialEntries: ['/gatherings'] })
+    history.push('/gatherings/5', { invited: 12 })
+    organizerPage([adaInvited], history)
+    const alert = await screen.findByText('12 members invited.')
+    expect(alert.closest('[data-slot="alert"]')!.getAttribute('data-variant')).toBe('success')
+    expect(alert.closest('[data-arrival-focus]')).toBeTruthy()
   })
 
   it('sends an organizer whose session ended to the sign-in page when an action fails', async () => {
@@ -110,20 +112,12 @@ describe('invitation actions', () => {
     const { container } = organizerPage([])
     expect(await screen.findByRole('heading', { level: 2, name: 'Nobody invited yet' })).toBeTruthy()
     expect(screen.getByText('Invite members. Each receives a mail with a personal link.')).toBeTruthy()
-    expect(await screen.findByRole('button', { name: 'Invite all 3 active members not invited yet' })).toBeTruthy()
-    expect(screen.getByRole('button', { name: 'Choose members to invite' })).toBeTruthy()
+    const link = await screen.findByRole('link', { name: 'Invite members' })
+    expect(link.getAttribute('data-variant')).toBe('default')
+    expect(screen.queryByRole('button', { name: /^Invite/ })).toBeNull()
     expect(screen.queryByRole('region', { name: 'Responses' })).toBeNull()
     expect(screen.queryByRole('searchbox')).toBeNull()
     expect(await violations(container)).toEqual([])
-  })
-
-  it('shows an error alert next to the action when inviting fails', async () => {
-    server.use(http.post('*/api/gatherings/5/invitations', () => new HttpResponse(null, { status: 500 })))
-    organizerPage()
-    await userEvent.click(await screen.findByRole('button', { name: 'Invite all 2 active members not invited yet' }))
-    const alert = screen.getAllByRole('alert').find((element) => element.closest('section'))!
-    await waitFor(() => expect(alert.textContent).toBe('Something went wrong. Try again.'))
-    expect(alert.querySelector('[data-slot="alert"]')!.getAttribute('data-variant')).toBe('error')
   })
 
   it('keeps the confirmation and shows an error alert when cancelling fails', async () => {
