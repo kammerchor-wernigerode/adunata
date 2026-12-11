@@ -39,7 +39,7 @@ sequenceDiagram
 
 ## Inviting members
 
-An organizer invites the active members to a gathering. Mail leaves through the outbox, see [ADR 0006](../decisions/0006-outbox-for-mail.md), and loses its content once its delivery ends, see [ADR 0013](../decisions/0013-mail-loses-its-content-once-its-delivery-ends.md).
+An organizer chooses active members, checks the choice and invites them to a gathering. Mail leaves through the outbox, see [ADR 0006](../decisions/0006-outbox-for-mail.md), and loses its content once its delivery ends, see [ADR 0013](../decisions/0013-mail-loses-its-content-once-its-delivery-ends.md).
 
 ```mermaid
 sequenceDiagram
@@ -50,11 +50,11 @@ sequenceDiagram
   participant members
   participant mail
   participant Mailserver as Mail server
-  Organizer->>Client: invites all members not invited yet
-  Client->>invitations: POST /api/gatherings/{id}/invitations
+  Organizer->>Client: ticks members, applies preselections, checks the choice and sends
+  Client->>invitations: POST /api/gatherings/{id}/invitations with the chosen memberIds
   invitations->>gatherings: finds the gathering, refuses if cancelled or ended
-  invitations->>members: lists the active members
-  loop each member not invited yet
+  invitations->>members: lists the chosen active members
+  loop each chosen member not invited yet
     invitations->>invitations: stores the invitation with the hash of a new secret
     invitations->>mail: adds the mail with the personal link in the member's language
   end
@@ -64,6 +64,7 @@ sequenceDiagram
 
 |Step|Building block|What happens|
 |-|-|-|
+|Choose|Client|The organizer chooses the members on a page of the client, as the [invitations specification](../../openspec/specs/invitations/spec.md) describes. This step is no check of the server.|
 |Check|`invitations`, `gatherings`|A cancelled or ended gathering takes no invitations.|
 |Invite|`invitations`|One transaction stores every new invitation and its mail, so a failure leaves neither behind. A unique key per gathering and member skips members who are invited already.|
 |Deliver|`mail`|Each mail goes out with the member's name and loses recipient, subject and bodies once the mail server accepts it or it fails for good. The list of invitations shows where the newest mail of each stands.|

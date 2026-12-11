@@ -42,4 +42,14 @@ describe('search field', () => {
     renderOn('Linux x86_64')
     expect(screen.getByRole('searchbox').getAttribute('placeholder')).toBe('Search name')
   })
+
+  it('shows a placeholder apart from its accessible name', () => {
+    render(
+      <EnglishLocalization>
+        <SearchField label="Search members by name" placeholder="Search name" value="" onChange={() => {}} />
+      </EnglishLocalization>,
+    )
+    const field = screen.getByRole('searchbox', { name: 'Search members by name' })
+    expect(field.getAttribute('placeholder')).toBe('Search name')
+  })
 })

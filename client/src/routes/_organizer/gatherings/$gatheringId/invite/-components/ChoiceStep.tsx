@@ -1,0 +1,197 @@
+import { type HistoryState, Link } from '@tanstack/react-router'
+import { useEffect, useRef, useState } from 'react'
+import { listInvitations } from '@/api/generated/api'
+import type { Gathering, Member } from '@/api/generated/model'
+import { SearchField } from '@/components/SearchField'
+import { Section } from '@/components/Section'
+import { Alert } from '@/components/ui/alert'
+import { Button } from '@/components/ui/button'
+import { FieldLegend, FieldSet } from '@/components/ui/field'
+import { RadioGroup } from '@/components/ui/radio-group'
+import { RadioGroupChip } from '@/components/ui/radio-group-chip'
+import { usePausedValue } from '@/hooks/usePausedValue'
+import { useTranslate } from '@/l10n/translate'
+import { ActionBar } from './ActionBar'
+import { applyPreselection, type GatheringOption, matchesName } from './choice'
+import { MemberRow } from './MemberRow'
+import { Preselection } from './Preselection'
+
+export type Choice = NonNullable<HistoryState['invite']>
+
+type ChoiceStepProps = {
+  gathering: Gathering
+  active: Member[]
+  invited: Set<string>
+  sectionNames: Map<number, string>
+  options: GatheringOption[]
+  choice: Choice
+  onChange: (update: (current: Choice) => Choice) => void
+  onContinue: () => void
+}
+
+const announcePause = 500
+
+/** The step "Choice": a preselection, the search and the view of the members, the status line and the rows to tick. */
+export function ChoiceStep({ gathering, active, invited, sectionNames, options, choice, onChange, onContinue }: ChoiceStepProps) {
+  const translate = useTranslate()
+  const [applied, setApplied] = useState('')
+  const [noneChosen, setNoneChosen] = useState(false)
+  const [preselectionFailed, setPreselectionFailed] = useState(false)
+  const [shownSelected, setShownSelected] = useState(choice.ticked)
+  const status = useRef<HTMLParagraphElement>(null)
+  const members = useRef<HTMLFieldSetElement>(null)
+  const mounted = useRef(true)
+  const eligible = new Set(active.filter((member) => !invited.has(String(member.id))).map((member) => String(member.id)))
+  const ticked = choice.ticked.filter((id) => eligible.has(id))
+  const term = choice.search.trim()
+  const inView = choice.view === 'selected' ? active.filter((member) => shownSelected.includes(String(member.id))) : active
+  const rows = inView.filter((member) => matchesName(member, choice.search))
+  const selection = term
+    ? translate('invite-status-search', { selected: ticked.length, found: active.filter((member) => matchesName(member, term)).length, term })
+    : translate('invite-status', { selected: ticked.length, total: active.length })
+  const line = applied ? `${applied} ${selection}` : selection
+  const announced = usePausedValue(line, announcePause)
+
+  useEffect(() => {
+    mounted.current = true
+    return () => {
+      mounted.current = false
+    }
+  }, [])
+
+  function change(next: Partial<Choice>) {
+    setApplied('')
+    setPreselectionFailed(false)
+    setNoneChosen(false)
+    onChange((current) => ({ ...current, ...next }))
+  }
+
+  function tick(id: string, on: boolean) {
+    change({ ticked: on ? [...choice.ticked, id] : choice.ticked.filter((other) => other !== id) })
+  }
+
+  function view(next: Choice['view']) {
+    setShownSelected(ticked)
+    change({ view: next })
+  }
+
+  function apply(memberIds: number[]) {
+    const result = applyPreselection(choice.ticked, memberIds, eligible)
+    onChange((current) => ({ ...current, ticked: applyPreselection(current.ticked, memberIds, eligible).ticked }))
+    setShownSelected((shown) => [...shown, ...result.ticked])
+    setPreselectionFailed(false)
+    setApplied(translate('invite-applied', { count: result.count, already: result.already }))
+  }
+
+  async function applyGathering(id: number) {
+    const answer = await listInvitations(id).catch(() => undefined)
+    if (!mounted.current) return
+    if (answer?.status !== 200) {
+      setApplied('')
+      setPreselectionFailed(true)
+      return
+    }
+    apply(answer.data.map((invitation) => invitation.memberId))
+  }
+
+  function clear() {
+    change({ ticked: [] })
+    status.current?.focus()
+  }
+
+  function resetSearch() {
+    change({ search: '' })
+    members.current?.querySelector<HTMLInputElement>('input[type="search"]')?.focus()
+  }
+
+  function proceed() {
+    if (ticked.length === 0) {
+      setNoneChosen(true)
+      return
+    }
+    onContinue()
+  }
+
+  return (
+    <Section className="flex flex-col gap-5">
+      <Preselection
+        options={options}
+        activeCount={active.length}
+        onGathering={(id) => void applyGathering(id)}
+        onAll={() => apply(active.map((member) => member.id))}
+      />
+      <FieldSet ref={members} className="min-w-0 gap-3">
+        <FieldLegend>{translate('invite-members')}</FieldLegend>
+        <SearchField
+          label={translate('invite-search')}
+          placeholder={translate('overview-search')}
+          value={choice.search}
+          onChange={(search) => change({ search })}
+        />
+        <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
+          <span id="invite-view-label" className="text-sm text-muted-foreground">
+            {translate('members-filter')}
+          </span>
+          <RadioGroup
+            variant="chip"
+            className="w-auto"
+            value={choice.view}
+            onValueChange={(value) => view(value as Choice['view'])}
+            aria-labelledby="invite-view-label"
+          >
+            <RadioGroupChip value="all">{translate('members-filter-all')}</RadioGroupChip>
+            <RadioGroupChip value="selected">{translate('invite-filter-selected')}</RadioGroupChip>
+          </RadioGroup>
+        </div>
+        <p ref={status} tabIndex={-1} className="text-sm text-muted-foreground">
+          {line}
+        </p>
+        <p role="status" className="sr-only">
+          {announced}
+        </p>
+        {ticked.length > 0 && (
+          <Button variant="link" className="min-h-11 w-fit text-sm whitespace-normal" onClick={clear}>
+            {translate('invite-clear')}
+          </Button>
+        )}
+      </FieldSet>
+      {rows.length === 0 && term && (
+        <div className="flex flex-col items-start gap-3">
+          <p>{translate('members-empty-search', { term })}</p>
+          <Button variant="outline" className="h-auto min-h-11 py-2 whitespace-normal" onClick={resetSearch}>
+            {translate('invite-reset-search')}
+          </Button>
+        </div>
+      )}
+      {rows.length > 0 && (
+        <ul className="-mt-2 divide-y divide-border border-t border-border">
+          {rows.map((member) => (
+            <MemberRow
+              key={member.id}
+              member={member}
+              section={sectionNames.get(member.sectionId ?? 0)}
+              invited={invited.has(String(member.id))}
+              ticked={ticked.includes(String(member.id))}
+              onTick={(on) => tick(String(member.id), on)}
+            />
+          ))}
+        </ul>
+      )}
+      <ActionBar
+        alert={
+          (preselectionFailed && <Alert variant="error">{translate('error-unexpected')}</Alert>) ||
+          (noneChosen && ticked.length === 0 && <Alert variant="error">{translate('invite-none-chosen')}</Alert>)
+        }
+      >
+        <Button id="invite-continue" className="h-auto min-h-11 py-2 whitespace-normal" onClick={proceed}>
+          {translate('invite-continue')}
+        </Button>
+        <Button asChild variant="outline" className="h-auto min-h-11 py-2 whitespace-normal">
+          <Link to="/gatherings/$gatheringId" params={{ gatheringId: String(gathering.id) }}>
+            {translate('member-cancel')}
+          </Link>
+        </Button>
+      </ActionBar>
+    </Section>
+  )
+}
