@@ -27,6 +27,8 @@
 - [x] 3.8 Add `ProjectsField.tsx` to the form of a gathering with the search parameter `project` of `/gatherings/new`, the ticks kept by "Save & add another", the return to the page of a project, the gathering with invited members and both refusals; verify with 3.10
 - [x] 3.9 Add `useArrivalNotice` and use it for the notices of the gathering list and the page of a project, key the form of a project by its id, reset the description when it changes, open the gathering list when a save answers 404, and trim the description by `White_Space` before counting it; verify with 3.10
 - [x] 3.10 Extend `projects.integration.test.tsx` and the tests of the gathering form for the page with 0, 1, 4, 5, 8 and 20 gatherings, a gathering in two projects, a failed load of the gatherings, the notice after creating a gathering, the sentence of consequence, the field "Projects" with 0, 1, 5 and 12 projects, a gathering with invited members, a deleted project, the return to the page of a project and Back after a notice; verify with `pnpm run test:integration` in `client/`
+- [ ] 3.11 List only its projects in the form of a cancelled gathering, refuse a join with `cancelled` at the field, keep a ticked past project from the search parameter `project` and drop one the loaded list lacks; verify with 3.10
+- [ ] 3.12 Move `GatheringList.tsx`, `DateBlock.tsx` and `GatheringResponses.tsx` to `client/src/components/` and `blockText.ts` to `client/src/lib/`, since the gathering list and the page of a project share them; verify with `pnpm run build` and `pnpm run test` in `client/`
 
 ## 4. Documentation
 
