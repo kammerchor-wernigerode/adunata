@@ -21,6 +21,8 @@ const twoPlaces: Gathering = {
   deadlinePassed: false,
   begun: false,
   ended: false,
+  projectIds: [],
+  invited: false,
 }
 
 function signedIn() {

@@ -87,7 +87,7 @@
             "description": "No valid organizer session"
           },
           "422": {
-            "description": "Gathering invalid",
+            "description": "Gathering invalid or a project gone",
             "content": {
               "application/json": {
                 "schema": {
@@ -175,7 +175,7 @@
             "description": "No such gathering"
           },
           "422": {
-            "description": "Change invalid or the gathering has ended",
+            "description": "Change invalid, a join refused, a project gone or the gathering has ended",
             "content": {
               "application/json": {
                 "schema": {
@@ -838,6 +838,27 @@
       }
     },
     "/api/projects": {
+      "get": {
+        "operationId": "list_projects",
+        "responses": {
+          "200": {
+            "description": "Current projects in their order, then past projects with the latest last day first",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/Project"
+                  }
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "No valid organizer session"
+          }
+        }
+      },
       "post": {
         "operationId": "create_project",
         "requestBody": {
@@ -981,6 +1002,41 @@
         "responses": {
           "204": {
             "description": "Project deleted"
+          },
+          "401": {
+            "description": "No valid organizer session"
+          },
+          "404": {
+            "description": "No such project"
+          }
+        }
+      }
+    },
+    "/api/projects/{id}/gatherings": {
+      "get": {
+        "operationId": "list_project_gatherings",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "description": "Id of the project",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int64"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The gatherings of the project",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProjectGatherings"
+                }
+              }
+            }
           },
           "401": {
             "description": "No valid organizer session"
@@ -1354,7 +1410,9 @@
           "deadlineInPast",
           "comma",
           "duplicate",
-          "tooMany"
+          "tooMany",
+          "invited",
+          "deleted"
         ]
       },
       "FieldError": {
@@ -1375,7 +1433,7 @@
               "string",
               "null"
             ],
-            "description": "The stored value that a taken value collides with, such as a mail address that differs only in case."
+            "description": "The stored value that a taken value collides with, such as a mail address that differs only in case, or the id of a project that no longer exists."
           }
         }
       },
@@ -1391,7 +1449,9 @@
           "deadlinePassed",
           "cancelled",
           "begun",
-          "ended"
+          "ended",
+          "projectIds",
+          "invited"
         ],
         "properties": {
           "id": {
@@ -1452,6 +1512,18 @@
           "ended": {
             "type": "boolean",
             "description": "Whether the last day has passed in the time zone of the instance."
+          },
+          "projectIds": {
+            "type": "array",
+            "items": {
+              "type": "integer",
+              "format": "int64"
+            },
+            "description": "The ids of the projects the gathering lies in, in ascending order."
+          },
+          "invited": {
+            "type": "boolean",
+            "description": "Whether any member is invited to the gathering."
           }
         }
       },
@@ -1497,6 +1569,14 @@
             "format": "int32",
             "description": "Days before the first day at which responses close. Null or absent means no deadline.",
             "minimum": 1
+          },
+          "projectIds": {
+            "type": "array",
+            "items": {
+              "type": "integer",
+              "format": "int64"
+            },
+            "description": "The projects the gathering lies in. Absent means none."
           }
         }
       },
@@ -2063,10 +2143,12 @@
       },
       "Project": {
         "type": "object",
-        "description": "A collection of gatherings with a name and a description.",
+        "description": "A collection of gatherings with a name and a description. It spans from the first day of its first gathering to the last day of its last one, counting cancelled gatherings.",
         "required": [
           "id",
-          "name"
+          "name",
+          "gatheringCount",
+          "past"
         ],
         "properties": {
           "id": {
@@ -2081,6 +2163,30 @@
               "string",
               "null"
             ]
+          },
+          "firstDay": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "date",
+            "description": "The first day of the first gathering, or null without a gathering."
+          },
+          "lastDay": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "date",
+            "description": "The last day of the last gathering, or null without a gathering."
+          },
+          "gatheringCount": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "past": {
+            "type": "boolean",
+            "description": "Whether the last day has passed in the time zone of the instance. A project without a gathering is never past."
           }
         }
       },
@@ -2099,6 +2205,52 @@
               "string",
               "null"
             ]
+          }
+        }
+      },
+      "ProjectGathering": {
+        "type": "object",
+        "description": "A gathering on the page of a project, with the names of the other projects it lies in.",
+        "required": [
+          "gathering",
+          "counts",
+          "otherProjects"
+        ],
+        "properties": {
+          "gathering": {
+            "$ref": "#/components/schemas/Gathering"
+          },
+          "counts": {
+            "$ref": "#/components/schemas/ResponseCounts"
+          },
+          "otherProjects": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "The names of the other projects of the gathering, by name."
+          }
+        }
+      },
+      "ProjectGatherings": {
+        "type": "object",
+        "description": "The gatherings of a project. Upcoming ones are neither cancelled nor ended and come by first day. The others follow with the latest first day first.",
+        "required": [
+          "upcoming",
+          "pastAndCancelled"
+        ],
+        "properties": {
+          "upcoming": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ProjectGathering"
+            }
+          },
+          "pastAndCancelled": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ProjectGathering"
+            }
           }
         }
       },

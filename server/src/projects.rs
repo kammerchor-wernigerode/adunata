@@ -4,27 +4,123 @@ use axum::http::StatusCode;
 use axum::response::{IntoResponse, Response};
 use serde::{Deserialize, Serialize};
 use sqlx::PgPool;
+use std::cmp::Ordering;
+use time::{Date, OffsetDateTime};
 use utoipa::ToSchema;
 use utoipa_axum::router::OpenApiRouter;
 use utoipa_axum::routes;
 
 use crate::access::Organizer;
 use crate::api::AppState;
+use crate::gatherings::{self, Gathering, ResponseCounts};
 use crate::validation::{ErrorCode, FieldError, field_error, invalid, is_unique_violation};
+
+time::serde::format_description!(iso_date, Date, "[year]-[month]-[day]");
 
 const MAX_NAME_LENGTH: usize = 100;
 const MAX_DESCRIPTION_LENGTH: usize = 2000;
-const COLUMNS: &str = "id, name, description";
+/// Each project with its span, the number of its gatherings and the first day of its next gathering. `$1` is today.
+const SUMMARY: &str = "SELECT projects.id, projects.name, projects.description, projects.created_at, min(gatherings.first_day) AS first_day, max(gatherings.last_day) AS last_day, count(gatherings.id) AS gathering_count, min(gatherings.first_day) FILTER (WHERE gatherings.cancelled_at IS NULL AND gatherings.last_day >= $1) AS next_day FROM projects LEFT JOIN gathering_projects ON gathering_projects.project_id = projects.id LEFT JOIN gatherings ON gatherings.id = gathering_projects.gathering_id";
 /// How often a write runs again when the name it collided with is gone by the time the conflict is looked up.
 const ATTEMPTS: usize = 3;
 
-/// A collection of gatherings with a name and a description.
-#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, ToSchema, sqlx::FromRow)]
+#[derive(sqlx::FromRow)]
+struct Row {
+    id: i64,
+    name: String,
+    description: Option<String>,
+    created_at: OffsetDateTime,
+    first_day: Option<Date>,
+    last_day: Option<Date>,
+    gathering_count: i64,
+    next_day: Option<Date>,
+}
+
+/// A collection of gatherings with a name and a description. It spans from the first day of its first gathering to the last day of its last one, counting cancelled gatherings.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, ToSchema)]
 #[serde(rename_all = "camelCase")]
 pub struct Project {
     pub id: i64,
     pub name: String,
     pub description: Option<String>,
+    /// The first day of the first gathering, or null without a gathering.
+    #[serde(with = "iso_date::option")]
+    #[schema(value_type = Option<String>, format = Date)]
+    pub first_day: Option<Date>,
+    /// The last day of the last gathering, or null without a gathering.
+    #[serde(with = "iso_date::option")]
+    #[schema(value_type = Option<String>, format = Date)]
+    pub last_day: Option<Date>,
+    pub gathering_count: i64,
+    /// Whether the last day has passed in the time zone of the instance. A project without a gathering is never past.
+    pub past: bool,
+}
+
+impl Project {
+    fn from_row(row: Row, today: Date) -> Self {
+        Self {
+            id: row.id,
+            name: row.name,
+            description: row.description,
+            first_day: row.first_day,
+            last_day: row.last_day,
+            gathering_count: row.gathering_count,
+            past: row.last_day.is_some_and(|day| day < today),
+        }
+    }
+}
+
+/// Where a project stands in the order of projects.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord)]
+enum Group {
+    WithoutGathering,
+    WithNextGathering,
+    OnlyCancelledAhead,
+    Past,
+}
+
+fn group(row: &Row, today: Date) -> Group {
+    if row.last_day.is_some_and(|day| day < today) {
+        Group::Past
+    } else if row.gathering_count == 0 {
+        Group::WithoutGathering
+    } else if row.next_day.is_some() {
+        Group::WithNextGathering
+    } else {
+        Group::OnlyCancelledAhead
+    }
+}
+
+/// Current projects first: without a gathering, newest first, then by the first day of the next gathering, then those with only cancelled gatherings ahead by their last day. Past projects follow, the latest last day first.
+fn compare(a: &Row, b: &Row, today: Date) -> Ordering {
+    let group_a = group(a, today);
+    group_a
+        .cmp(&group(b, today))
+        .then_with(|| match group_a {
+            Group::WithoutGathering => b.created_at.cmp(&a.created_at),
+            Group::WithNextGathering => a.next_day.cmp(&b.next_day),
+            Group::OnlyCancelledAhead => a.last_day.cmp(&b.last_day),
+            Group::Past => b.last_day.cmp(&a.last_day),
+        })
+        .then(a.id.cmp(&b.id))
+}
+
+/// A gathering on the page of a project, with the names of the other projects it lies in.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, ToSchema)]
+#[serde(rename_all = "camelCase")]
+pub struct ProjectGathering {
+    pub gathering: Gathering,
+    pub counts: ResponseCounts,
+    /// The names of the other projects of the gathering, by name.
+    pub other_projects: Vec<String>,
+}
+
+/// The gatherings of a project. Upcoming ones are neither cancelled nor ended and come by first day. The others follow with the latest first day first.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, ToSchema)]
+#[serde(rename_all = "camelCase")]
+pub struct ProjectGatherings {
+    pub upcoming: Vec<ProjectGathering>,
+    pub past_and_cancelled: Vec<ProjectGathering>,
 }
 
 /// What an organizer enters for a project.
@@ -38,8 +134,106 @@ pub struct ProjectChange {
 
 pub fn router() -> OpenApiRouter<AppState> {
     OpenApiRouter::new()
-        .routes(routes!(create_project))
+        .routes(routes!(list_projects, create_project))
         .routes(routes!(get_project, change_project, delete_project))
+        .routes(routes!(list_project_gatherings))
+}
+
+#[utoipa::path(
+    get,
+    path = "/api/projects",
+    responses(
+        (status = 200, description = "Current projects in their order, then past projects with the latest last day first", body = Vec<Project>),
+        (status = 401, description = "No valid organizer session"),
+    )
+)]
+async fn list_projects(_: Organizer, State(state): State<AppState>) -> Response {
+    let today = state.time_zone.today();
+    let query = format!("{SUMMARY} GROUP BY projects.id");
+    let Ok(mut rows) = sqlx::query_as::<_, Row>(sqlx::AssertSqlSafe(query))
+        .bind(today)
+        .fetch_all(&state.pool)
+        .await
+    else {
+        return StatusCode::INTERNAL_SERVER_ERROR.into_response();
+    };
+    rows.sort_by(|a, b| compare(a, b, today));
+    let projects: Vec<Project> = rows
+        .into_iter()
+        .map(|row| Project::from_row(row, today))
+        .collect();
+    Json(projects).into_response()
+}
+
+#[utoipa::path(
+    get,
+    path = "/api/projects/{id}/gatherings",
+    params(("id" = i64, Path, description = "Id of the project")),
+    responses(
+        (status = 200, description = "The gatherings of the project", body = ProjectGatherings),
+        (status = 401, description = "No valid organizer session"),
+        (status = 404, description = "No such project"),
+    )
+)]
+async fn list_project_gatherings(
+    _: Organizer,
+    State(state): State<AppState>,
+    Path(id): Path<i64>,
+) -> Response {
+    match project_gatherings(&state, id).await {
+        Ok(Some(found)) => Json(found).into_response(),
+        Ok(None) => StatusCode::NOT_FOUND.into_response(),
+        Err(_) => StatusCode::INTERNAL_SERVER_ERROR.into_response(),
+    }
+}
+
+async fn project_gatherings(
+    state: &AppState,
+    id: i64,
+) -> Result<Option<ProjectGatherings>, sqlx::Error> {
+    let mut connection = state.pool.acquire().await?;
+    let exists: bool = sqlx::query_scalar("SELECT EXISTS (SELECT 1 FROM projects WHERE id = $1)")
+        .bind(id)
+        .fetch_one(&mut *connection)
+        .await?;
+    if !exists {
+        return Ok(None);
+    }
+    let listed = gatherings::list_in_project(&mut connection, id, state.time_zone.today()).await?;
+    let ids: Vec<i64> = listed.iter().map(|listed| listed.gathering.id).collect();
+    let others: Vec<(i64, String)> = sqlx::query_as("SELECT gathering_projects.gathering_id, projects.name FROM gathering_projects JOIN projects ON projects.id = gathering_projects.project_id WHERE gathering_projects.gathering_id = ANY($1) AND projects.id <> $2 ORDER BY lower(projects.name)")
+        .bind(&ids)
+        .bind(id)
+        .fetch_all(&mut *connection)
+        .await?;
+    let (upcoming, mut past_and_cancelled): (Vec<ProjectGathering>, Vec<ProjectGathering>) = listed
+        .into_iter()
+        .map(|listed| ProjectGathering {
+            other_projects: others
+                .iter()
+                .filter(|(gathering_id, _)| *gathering_id == listed.gathering.id)
+                .map(|(_, name)| name.clone())
+                .collect(),
+            gathering: listed.gathering,
+            counts: listed.counts,
+        })
+        .partition(|entry| !entry.gathering.cancelled && !entry.gathering.ended);
+    past_and_cancelled.reverse();
+    Ok(Some(ProjectGatherings {
+        upcoming,
+        past_and_cancelled,
+    }))
+}
+
+/// The project with this id with its span, judged against the given date.
+async fn find(pool: &PgPool, id: i64, today: Date) -> Result<Option<Project>, sqlx::Error> {
+    let query = format!("{SUMMARY} WHERE projects.id = $2 GROUP BY projects.id");
+    Ok(sqlx::query_as::<_, Row>(sqlx::AssertSqlSafe(query))
+        .bind(today)
+        .bind(id)
+        .fetch_optional(pool)
+        .await?
+        .map(|row| Project::from_row(row, today)))
 }
 
 #[utoipa::path(
@@ -63,7 +257,12 @@ async fn create_project(
     }
     for _ in 0..ATTEMPTS {
         match insert(&state.pool, &project).await {
-            Ok(stored) => return (StatusCode::CREATED, Json(stored)).into_response(),
+            Ok(id) => {
+                return match find(&state.pool, id, state.time_zone.today()).await {
+                    Ok(Some(stored)) => (StatusCode::CREATED, Json(stored)).into_response(),
+                    _ => StatusCode::INTERNAL_SERVER_ERROR.into_response(),
+                };
+            }
             Err(error) => {
                 if let Some(response) = rejected(&state.pool, &project.name, &error).await {
                     return response;
@@ -85,12 +284,7 @@ async fn create_project(
     )
 )]
 async fn get_project(_: Organizer, State(state): State<AppState>, Path(id): Path<i64>) -> Response {
-    let query = format!("SELECT {COLUMNS} FROM projects WHERE id = $1");
-    let found: Result<Option<Project>, sqlx::Error> = sqlx::query_as(sqlx::AssertSqlSafe(query))
-        .bind(id)
-        .fetch_optional(&state.pool)
-        .await;
-    match found {
+    match find(&state.pool, id, state.time_zone.today()).await {
         Ok(Some(project)) => Json(project).into_response(),
         Ok(None) => StatusCode::NOT_FOUND.into_response(),
         Err(_) => StatusCode::INTERNAL_SERVER_ERROR.into_response(),
@@ -121,7 +315,12 @@ async fn change_project(
     }
     for _ in 0..ATTEMPTS {
         match update(&state.pool, id, &change).await {
-            Ok(Some(stored)) => return Json(stored).into_response(),
+            Ok(Some(id)) => {
+                return match find(&state.pool, id, state.time_zone.today()).await {
+                    Ok(Some(stored)) => Json(stored).into_response(),
+                    _ => StatusCode::INTERNAL_SERVER_ERROR.into_response(),
+                };
+            }
             Ok(None) => return StatusCode::NOT_FOUND.into_response(),
             Err(error) => {
                 if let Some(response) = rejected(&state.pool, &change.name, &error).await {
@@ -159,10 +358,8 @@ async fn delete_project(
     }
 }
 
-async fn insert(pool: &PgPool, project: &ProjectChange) -> Result<Project, sqlx::Error> {
-    let query =
-        format!("INSERT INTO projects (name, description) VALUES ($1, $2) RETURNING {COLUMNS}");
-    sqlx::query_as(sqlx::AssertSqlSafe(query))
+async fn insert(pool: &PgPool, project: &ProjectChange) -> Result<i64, sqlx::Error> {
+    sqlx::query_scalar("INSERT INTO projects (name, description) VALUES ($1, $2) RETURNING id")
         .bind(project.name.trim())
         .bind(stored_description(project))
         .fetch_one(pool)
@@ -173,11 +370,8 @@ async fn update(
     pool: &PgPool,
     id: i64,
     change: &ProjectChange,
-) -> Result<Option<Project>, sqlx::Error> {
-    let query = format!(
-        "UPDATE projects SET name = $2, description = $3 WHERE id = $1 RETURNING {COLUMNS}"
-    );
-    sqlx::query_as(sqlx::AssertSqlSafe(query))
+) -> Result<Option<i64>, sqlx::Error> {
+    sqlx::query_scalar("UPDATE projects SET name = $2, description = $3 WHERE id = $1 RETURNING id")
         .bind(id)
         .bind(change.name.trim())
         .bind(stored_description(change))
@@ -234,6 +428,96 @@ fn validate(project: &ProjectChange) -> Vec<FieldError> {
         _ => {}
     }
     errors
+}
+
+#[cfg(test)]
+mod tests {
+    use time::Duration;
+    use time::macros::{date, datetime};
+
+    use super::*;
+
+    fn today() -> Date {
+        date!(2027 - 03 - 14)
+    }
+
+    fn row(id: i64, gatherings: &[(i64, i64, bool)]) -> Row {
+        let day = |offset: i64| today() + Duration::days(offset);
+        Row {
+            id,
+            name: format!("Project {id}"),
+            description: None,
+            created_at: datetime!(2027-01-01 0:00 UTC) + Duration::days(id),
+            first_day: gatherings.iter().map(|&(first, _, _)| day(first)).min(),
+            last_day: gatherings.iter().map(|&(_, last, _)| day(last)).max(),
+            gathering_count: i64::try_from(gatherings.len()).unwrap(),
+            next_day: gatherings
+                .iter()
+                .filter(|&&(_, last, cancelled)| !cancelled && last >= 0)
+                .map(|&(first, _, _)| day(first))
+                .min(),
+        }
+    }
+
+    fn ordered(mut rows: Vec<Row>) -> Vec<i64> {
+        rows.sort_by(|a, b| compare(a, b, today()));
+        rows.iter().map(|row| row.id).collect()
+    }
+
+    #[test]
+    fn span_counts_cancelled_gatherings_at_either_end() {
+        let project = Project::from_row(
+            row(1, &[(-13, -12, true), (-4, 2, false), (6, 7, true)]),
+            today(),
+        );
+        assert_eq!(project.first_day, Some(date!(2027 - 03 - 01)));
+        assert_eq!(project.last_day, Some(date!(2027 - 03 - 21)));
+        assert_eq!(project.gathering_count, 3);
+        assert!(!project.past);
+    }
+
+    #[test]
+    fn past_after_the_last_day_of_the_last_gathering() {
+        assert!(Project::from_row(row(1, &[(-3, -1, false)]), today()).past);
+        assert!(!Project::from_row(row(1, &[(-3, 0, false)]), today()).past);
+        assert!(!Project::from_row(row(1, &[]), today()).past);
+    }
+
+    #[test]
+    fn order_of_projects() {
+        let without_older = row(1, &[]);
+        let without_newer = row(2, &[]);
+        let in_two_weeks = row(3, &[(14, 15, false)]);
+        let in_one_week = row(4, &[(-20, -19, false), (7, 8, false)]);
+        let only_cancelled_ahead = row(5, &[(-10, -9, false), (3, 4, true)]);
+        let cancelled_later = row(6, &[(9, 10, true)]);
+        let past_earlier = row(7, &[(-30, -29, false)]);
+        let past_later = row(8, &[(-5, -1, false)]);
+        assert_eq!(
+            ordered(vec![
+                past_earlier,
+                cancelled_later,
+                in_two_weeks,
+                without_older,
+                only_cancelled_ahead,
+                past_later,
+                in_one_week,
+                without_newer,
+            ]),
+            vec![2, 1, 4, 3, 5, 6, 8, 7]
+        );
+    }
+
+    #[test]
+    fn next_gathering_skips_a_cancelled_one() {
+        assert_eq!(
+            ordered(vec![
+                row(1, &[(2, 3, true), (10, 11, false)]),
+                row(2, &[(5, 6, false)]),
+            ]),
+            vec![2, 1]
+        );
+    }
 }
 
 #[cfg(test)]
@@ -307,7 +591,9 @@ mod integration {
         let instance = instance().await;
         let id = instance.create("Weihnachtsoratorium").await;
         for (method, path) in [
+            ("GET", "/api/projects".to_owned()),
             ("GET", format!("/api/projects/{id}")),
+            ("GET", format!("/api/projects/{id}/gatherings")),
             ("POST", "/api/projects".to_owned()),
             ("PUT", format!("/api/projects/{id}")),
             ("DELETE", format!("/api/projects/{id}")),
@@ -353,7 +639,7 @@ mod integration {
         let id = created["id"].as_i64().unwrap();
         assert_eq!(
             created,
-            json!({ "id": id, "name": "Weihnachtsoratorium", "description": "Bach, BWV 248" })
+            json!({ "id": id, "name": "Weihnachtsoratorium", "description": "Bach, BWV 248", "firstDay": null, "lastDay": null, "gatheringCount": 0, "past": false })
         );
         let (status, changed) = instance
             .send(
@@ -365,7 +651,7 @@ mod integration {
         assert_eq!(status, StatusCode::OK);
         assert_eq!(
             changed,
-            json!({ "id": id, "name": "Passion", "description": null })
+            json!({ "id": id, "name": "Passion", "description": null, "firstDay": null, "lastDay": null, "gatheringCount": 0, "past": false })
         );
         let (status, read) = instance
             .send("GET", &format!("/api/projects/{id}"), &Value::Null)
@@ -460,5 +746,303 @@ mod integration {
             .await;
         assert_eq!(status, StatusCode::CREATED);
         assert_eq!(created["name"], "x".repeat(100));
+    }
+    fn day(offset: i32) -> String {
+        api::testing::day(offset).to_string()
+    }
+
+    fn gathering_with(first: i32, last: i32, projects: &[i64]) -> Value {
+        json!({ "title": "Probe", "places": ["Wernigerode"], "firstDay": day(first), "lastDay": day(last), "projectIds": projects })
+    }
+
+    async fn join(pool: &PgPool, gathering: i64, project: i64) {
+        sqlx::query("INSERT INTO gathering_projects (gathering_id, project_id) VALUES ($1, $2)")
+            .bind(gathering)
+            .bind(project)
+            .execute(pool)
+            .await
+            .unwrap();
+    }
+
+    /// Invites a new member to the gathering and stores an acceptance.
+    async fn invite_and_accept(pool: &PgPool, gathering: i64) {
+        let member = crate::invitations::testing::member(pool, "Clara", "de").await;
+        let invitation: i64 = sqlx::query_scalar(
+            "INSERT INTO invitations (gathering_id, member_id) VALUES ($1, $2) RETURNING id",
+        )
+        .bind(gathering)
+        .bind(member)
+        .fetch_one(pool)
+        .await
+        .unwrap();
+        sqlx::query("INSERT INTO responses (invitation_id, status, changed_by) VALUES ($1, 'accepted', 'member')")
+            .bind(invitation)
+            .execute(pool)
+            .await
+            .unwrap();
+    }
+
+    fn refused(code: &str) -> Value {
+        json!({ "errors": [{ "field": "projectIds", "code": code }] })
+    }
+
+    #[tokio::test]
+    async fn gathering_in_two_projects() {
+        let instance = instance().await;
+        let oratorio = instance.create("Weihnachtsoratorium").await;
+        let passion = instance.create("Passion").await;
+        let (status, created) = instance
+            .send(
+                "POST",
+                "/api/gatherings",
+                &gathering_with(3, 4, &[passion, oratorio]),
+            )
+            .await;
+        assert_eq!(status, StatusCode::CREATED, "{created}");
+        assert_eq!(created["projectIds"], json!([oratorio, passion]));
+        assert_eq!(created["invited"], false);
+        let (status, listed) = instance
+            .send(
+                "GET",
+                &format!("/api/projects/{oratorio}/gatherings"),
+                &Value::Null,
+            )
+            .await;
+        assert_eq!(status, StatusCode::OK);
+        assert_eq!(listed["upcoming"][0]["gathering"]["id"], created["id"]);
+        assert_eq!(listed["upcoming"][0]["otherProjects"], json!(["Passion"]));
+        assert_eq!(listed["pastAndCancelled"], json!([]));
+        assert_eq!(instance.mails().await, 0);
+    }
+
+    #[tokio::test]
+    async fn join_refused_with_invitations() {
+        let instance = instance().await;
+        let project = instance.create("Weihnachtsoratorium").await;
+        let gathering = crate::invitations::testing::gathering(&instance.pool, "Probe", 3, 4).await;
+        invite_and_accept(&instance.pool, gathering).await;
+        let path = format!("/api/gatherings/{gathering}");
+        let (status, body) = instance
+            .send("PUT", &path, &gathering_with(3, 4, &[project]))
+            .await;
+        assert_eq!(status, StatusCode::UNPROCESSABLE_ENTITY);
+        assert_eq!(body, refused("invited"));
+        let (_, stored) = instance.send("GET", &path, &Value::Null).await;
+        assert_eq!(stored["projectIds"], json!([]));
+        assert_eq!(stored["invited"], true);
+    }
+
+    #[tokio::test]
+    async fn join_waits_for_an_invitation_in_progress() {
+        let instance = instance().await;
+        let project = instance.create("Weihnachtsoratorium").await;
+        let gathering = crate::invitations::testing::gathering(&instance.pool, "Probe", 3, 4).await;
+        let member = crate::invitations::testing::member(&instance.pool, "Clara", "de").await;
+        let mut inviting = instance.pool.begin().await.unwrap();
+        sqlx::query("SELECT 1 FROM gatherings WHERE id = $1 FOR UPDATE")
+            .bind(gathering)
+            .execute(&mut *inviting)
+            .await
+            .unwrap();
+        sqlx::query("INSERT INTO invitations (gathering_id, member_id) VALUES ($1, $2)")
+            .bind(gathering)
+            .bind(member)
+            .execute(&mut *inviting)
+            .await
+            .unwrap();
+        let joining = tokio::spawn({
+            let pool = instance.pool.clone();
+            let cookie = instance.cookie.clone();
+            async move {
+                crate::invitations::testing::send(
+                    api::testing::state(pool),
+                    &cookie,
+                    "PUT",
+                    &format!("/api/gatherings/{gathering}"),
+                    &gathering_with(3, 4, &[project]),
+                )
+                .await
+            }
+        });
+        tokio::time::sleep(std::time::Duration::from_millis(200)).await;
+        inviting.commit().await.unwrap();
+        let (status, body) = joining.await.unwrap();
+        assert_eq!(status, StatusCode::UNPROCESSABLE_ENTITY);
+        assert_eq!(body, refused("invited"));
+    }
+
+    #[tokio::test]
+    async fn join_refused_for_cancelled_and_ended() {
+        let instance = instance().await;
+        let project = instance.create("Weihnachtsoratorium").await;
+        let cancelled = crate::invitations::testing::gathering(&instance.pool, "Probe", 3, 4).await;
+        sqlx::query("UPDATE gatherings SET cancelled_at = now() WHERE id = $1")
+            .bind(cancelled)
+            .execute(&instance.pool)
+            .await
+            .unwrap();
+        let (status, body) = instance
+            .send(
+                "PUT",
+                &format!("/api/gatherings/{cancelled}"),
+                &gathering_with(3, 4, &[project]),
+            )
+            .await;
+        assert_eq!(status, StatusCode::UNPROCESSABLE_ENTITY);
+        assert_eq!(body, refused("cancelled"));
+        let ended = crate::invitations::testing::gathering(&instance.pool, "Probe", -3, -1).await;
+        let (status, body) = instance
+            .send(
+                "PUT",
+                &format!("/api/gatherings/{ended}"),
+                &gathering_with(-3, -1, &[project]),
+            )
+            .await;
+        assert_eq!(status, StatusCode::UNPROCESSABLE_ENTITY);
+        assert_eq!(
+            body,
+            json!({ "errors": [{ "field": "gathering", "code": "ended" }] })
+        );
+    }
+
+    #[tokio::test]
+    async fn leave_with_invitations() {
+        let instance = instance().await;
+        let project = instance.create("Weihnachtsoratorium").await;
+        let gathering = crate::invitations::testing::gathering(&instance.pool, "Probe", 3, 4).await;
+        join(&instance.pool, gathering, project).await;
+        invite_and_accept(&instance.pool, gathering).await;
+        let path = format!("/api/gatherings/{gathering}");
+        let (status, kept) = instance
+            .send("PUT", &path, &gathering_with(3, 4, &[project]))
+            .await;
+        assert_eq!(status, StatusCode::OK, "{kept}");
+        let (status, left) = instance
+            .send("PUT", &path, &gathering_with(3, 4, &[]))
+            .await;
+        assert_eq!(status, StatusCode::OK, "{left}");
+        assert_eq!(left["projectIds"], json!([]));
+        assert_eq!(left["invited"], true);
+        assert_eq!(instance.mails().await, 0);
+    }
+
+    #[tokio::test]
+    async fn project_deleted_meanwhile() {
+        let instance = instance().await;
+        let project = instance.create("Weihnachtsoratorium").await;
+        let (status, body) = instance
+            .send(
+                "POST",
+                "/api/gatherings",
+                &gathering_with(3, 4, &[project, 999]),
+            )
+            .await;
+        assert_eq!(status, StatusCode::UNPROCESSABLE_ENTITY);
+        assert_eq!(
+            body,
+            json!({ "errors": [{ "field": "projectIds", "code": "deleted", "conflict": "999" }] })
+        );
+        let count: i64 = sqlx::query_scalar("SELECT count(*) FROM gatherings")
+            .fetch_one(&instance.pool)
+            .await
+            .unwrap();
+        assert_eq!(count, 0);
+    }
+
+    #[tokio::test]
+    async fn deleting_keeps_the_gatherings() {
+        let instance = instance().await;
+        let project = instance.create("Weihnachtsoratorium").await;
+        let gathering = crate::invitations::testing::gathering(&instance.pool, "Probe", 3, 4).await;
+        join(&instance.pool, gathering, project).await;
+        invite_and_accept(&instance.pool, gathering).await;
+        let (status, _) = instance
+            .send("DELETE", &format!("/api/projects/{project}"), &Value::Null)
+            .await;
+        assert_eq!(status, StatusCode::NO_CONTENT);
+        let (status, stored) = instance
+            .send("GET", &format!("/api/gatherings/{gathering}"), &Value::Null)
+            .await;
+        assert_eq!(status, StatusCode::OK);
+        assert_eq!(stored["projectIds"], json!([]));
+        let responses: i64 = sqlx::query_scalar("SELECT count(*) FROM responses JOIN invitations ON invitations.id = responses.invitation_id WHERE invitations.gathering_id = $1")
+            .bind(gathering)
+            .fetch_one(&instance.pool)
+            .await
+            .unwrap();
+        assert_eq!(responses, 1);
+        assert_eq!(instance.mails().await, 0);
+    }
+
+    #[tokio::test]
+    async fn span_and_order_of_projects() {
+        let instance = instance().await;
+        let empty = instance.create("Neu").await;
+        let later = instance.create("Passion").await;
+        let sooner = instance.create("Weihnachtsoratorium").await;
+        let past = instance.create("Sommer").await;
+        let pool = &instance.pool;
+        for (project, first, last, cancelled) in [
+            (sooner, -2, -2, true),
+            (sooner, 5, 6, false),
+            (sooner, 9, 10, true),
+            (later, 12, 13, false),
+            (past, -9, -8, false),
+        ] {
+            let gathering =
+                crate::invitations::testing::gathering(pool, "Probe", first, last).await;
+            if cancelled {
+                sqlx::query("UPDATE gatherings SET cancelled_at = now() WHERE id = $1")
+                    .bind(gathering)
+                    .execute(pool)
+                    .await
+                    .unwrap();
+            }
+            join(pool, gathering, project).await;
+        }
+        let (status, projects) = instance.send("GET", "/api/projects", &Value::Null).await;
+        assert_eq!(status, StatusCode::OK);
+        let ids: Vec<i64> = projects
+            .as_array()
+            .unwrap()
+            .iter()
+            .map(|project| project["id"].as_i64().unwrap())
+            .collect();
+        assert_eq!(ids, vec![empty, sooner, later, past]);
+        assert_eq!(projects[0]["firstDay"], Value::Null);
+        assert_eq!(projects[0]["gatheringCount"], 0);
+        assert_eq!(projects[0]["past"], false);
+        assert_eq!(projects[1]["firstDay"], day(-2));
+        assert_eq!(projects[1]["lastDay"], day(10));
+        assert_eq!(projects[1]["gatheringCount"], 3);
+        assert_eq!(projects[3]["past"], true);
+        let (_, single) = instance
+            .send("GET", &format!("/api/projects/{sooner}"), &Value::Null)
+            .await;
+        assert_eq!(single, projects[1]);
+        let (_, listed) = instance
+            .send(
+                "GET",
+                &format!("/api/projects/{sooner}/gatherings"),
+                &Value::Null,
+            )
+            .await;
+        let first_days = |key: &str| -> Vec<Value> {
+            listed[key]
+                .as_array()
+                .unwrap()
+                .iter()
+                .map(|entry| entry["gathering"]["firstDay"].clone())
+                .collect()
+        };
+        assert_eq!(first_days("upcoming"), vec![json!(day(5))]);
+        assert_eq!(
+            first_days("pastAndCancelled"),
+            vec![json!(day(9)), json!(day(-2))]
+        );
+        let (status, _) = instance
+            .send("GET", "/api/projects/999/gatherings", &Value::Null)
+            .await;
+        assert_eq!(status, StatusCode::NOT_FOUND);
     }
 }

@@ -19,7 +19,10 @@ const deutsch: Translate = (id, args) => formatMessage([german], id, args)
 
 const ada: Member = { id: 1, firstName: 'Ada', lastName: 'Lovelace', mail: 'ada@example.org', language: 'en', active: true, organizer: true }
 
-const oratorio: Project = { id: 7, name: 'Weihnachtsoratorium', description: null }
+/** What a project without a gathering carries besides id, name and description. */
+const unspanned = { firstDay: null, lastDay: null, gatheringCount: 0, past: false }
+
+const oratorio: Project = { id: 7, name: 'Weihnachtsoratorium', description: null, ...unspanned }
 
 /** Serves the projects like the server does and records every request that changes them. */
 function signedIn(initial: Project[] = [oratorio]) {
@@ -41,7 +44,7 @@ function signedIn(initial: Project[] = [oratorio]) {
       const { name, description } = (await request.json()) as { name: string; description: string }
       const refusal = taken(name)
       if (refusal) return refusal
-      const created = { id: 99, name: name.trim(), description: description.trim() || null }
+      const created = { ...unspanned, id: 99, name: name.trim(), description: description.trim() || null }
       projects = [...projects, created]
       requests.push('create')
       return HttpResponse.json(created, { status: 201 })
@@ -50,7 +53,7 @@ function signedIn(initial: Project[] = [oratorio]) {
       const { name, description } = (await request.json()) as { name: string; description: string }
       const refusal = taken(name, Number(params.id))
       if (refusal) return refusal
-      const changed = { id: Number(params.id), name: name.trim(), description: description.trim() || null }
+      const changed = { ...unspanned, id: Number(params.id), name: name.trim(), description: description.trim() || null }
       projects = projects.map((project) => (project.id === changed.id ? changed : project))
       requests.push('change')
       return HttpResponse.json(changed)

@@ -10,7 +10,7 @@ export interface FieldError {
   field: string;
   code: ErrorCode;
   /**
-     * The stored value that a taken value collides with, such as a mail address that differs only in case.
+     * The stored value that a taken value collides with, such as a mail address that differs only in case, or the id of a project that no longer exists.
      * @nullable
      */
   conflict?: string | null;

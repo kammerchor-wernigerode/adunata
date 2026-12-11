@@ -25,13 +25,15 @@ pub enum ErrorCode {
     Comma,
     Duplicate,
     TooMany,
+    Invited,
+    Deleted,
 }
 
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, ToSchema)]
 pub struct FieldError {
     pub field: String,
     pub code: ErrorCode,
-    /// The stored value that a taken value collides with, such as a mail address that differs only in case.
+    /// The stored value that a taken value collides with, such as a mail address that differs only in case, or the id of a project that no longer exists.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub conflict: Option<String>,
 }

@@ -37,6 +37,8 @@ const weekend: Gathering = {
   deadlinePassed: false,
   begun: false,
   ended: false,
+  projectIds: [],
+  invited: false,
 }
 const counts = (pending: number) => ({ accepted: 0, tentative: 0, declined: 0, pending })
 const monthsAgo = (months: number) => format(subMonths(new Date(), months), 'yyyy-MM-dd')

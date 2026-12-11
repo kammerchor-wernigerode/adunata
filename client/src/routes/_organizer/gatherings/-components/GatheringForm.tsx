@@ -48,8 +48,9 @@ export function GatheringForm({ gathering }: { gathering?: Gathering }) {
           description: gathering.description ?? '',
           firstDay: gathering.firstDay,
           lastDay: gathering.lastDay,
+          projectIds: gathering.projectIds,
         }
-      : { title: '', places: [], description: '', firstDay: '', lastDay: '' },
+      : { title: '', places: [], description: '', firstDay: '', lastDay: '', projectIds: [] },
   })
   const { errors, isSubmitting } = form.formState
   const chosenFirstDay = useWatch({ control: form.control, name: 'firstDay' })

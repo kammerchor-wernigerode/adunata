@@ -37,6 +37,8 @@ export * from './overviewCsvParams';
 export * from './overviewRow';
 export * from './project';
 export * from './projectChange';
+export * from './projectGathering';
+export * from './projectGatherings';
 export * from './responseCounts';
 export * from './responseStatus';
 export * from './responseValues';

@@ -49,6 +49,8 @@ const march: Gathering = {
   deadlinePassed: false,
   begun: false,
   ended: false,
+  projectIds: [],
+  invited: false,
 }
 const april: Gathering = { ...march, id: 2, title: 'Concert in April', firstDay: '2027-04-30', lastDay: '2027-05-02' }
 const autumn: Gathering = { ...march, id: 3, title: 'Autumn camp', firstDay: '2026-10-01', lastDay: '2026-10-04', begun: true, ended: true }
@@ -239,7 +241,7 @@ function storing() {
   server.use(
     http.post('*/api/gatherings', async ({ request }) => {
       const input = (await request.json()) as Omit<Gathering, 'id' | 'cancelled' | 'ended'>
-      const gathering = { ...input, id: 20 + stored.length, cancelled: false, ended: false }
+      const gathering = { ...input, id: 20 + stored.length, cancelled: false, ended: false, invited: false }
       stored.push(gathering)
       return HttpResponse.json(gathering, { status: 201 })
     }),
