@@ -19,10 +19,12 @@ type Props = {
   value: number[]
   onChange: (projectIds: number[]) => void
   error?: string
+  /** The error is the refusal for invited members, which already holds the sentence why only leaving is possible. */
+  invitedRefused?: boolean
 }
 
 /** The projects a gathering lies in, as check boxes. A gathering with invited members or a cancelled one sees only the projects it lies in, because it can only leave them. */
-export function ProjectsField({ id, projects, gathering, origin, value, onChange, error }: Props) {
+export function ProjectsField({ id, projects, gathering, origin, value, onChange, error, invitedRefused }: Props) {
   const translate = useTranslate()
   const [firstTicks] = useState(value)
   const tickedAtStart = origin === undefined ? firstTicks : [...firstTicks, origin]
@@ -67,7 +69,7 @@ export function ProjectsField({ id, projects, gathering, origin, value, onChange
           <CollapsibleContent>{more.map(checkbox)}</CollapsibleContent>
         </Collapsible>
       )}
-      {invitedOnly && !error && <FieldDescription>{translate('projects-invited-only')}</FieldDescription>}
+      {invitedOnly && !invitedRefused && <FieldDescription>{translate('projects-invited-only')}</FieldDescription>}
       <FieldError id={`${id}-error`} tabIndex={-1} errors={error ? [{ message: error }] : []} />
     </FieldSet>
   )

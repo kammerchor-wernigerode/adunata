@@ -266,6 +266,16 @@ describe('field of the projects', () => {
     expect(deutsch('error-projects-invited')).toBe('Inzwischen sind Mitglieder zu diesem Treffen eingeladen. In ein Projekt kommt nur ein Treffen ohne Eingeladene.')
   })
 
+  it('keeps the sentence for invited members when a project of the gathering was deleted meanwhile', async () => {
+    signedIn([project(1, 'Weihnachtsoratorium')], { ...rehearsal, projectIds: [1], invited: true })
+    answering(() => HttpResponse.json({ errors: [{ field: 'projectIds', code: 'deleted', conflict: '1' }] }, { status: 422 }))
+    renderApp('/gatherings/1/edit')
+    await screen.findByRole('checkbox', { name: 'Weihnachtsoratorium' })
+    await userEvent.click(screen.getByRole('button', { name: 'Save' }))
+    expect(await screen.findByText('The project Weihnachtsoratorium no longer exists. Its tick is removed. Save again.')).toBeTruthy()
+    expect(within(field()).getByText('Only a gathering without invited members can join a project.')).toBeTruthy()
+  })
+
   it('removes the tick of the only project, deleted meanwhile', async () => {
     signedIn([project(2, 'Passion')])
     answering(() => {

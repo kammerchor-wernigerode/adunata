@@ -153,7 +153,7 @@ export function GatheringForm({ gathering, project }: { gathering?: Gathering; p
       if (error.code === 'deleted') return translate('error-project-deleted', { name: projects?.find((candidate) => String(candidate.id) === error.conflict)?.name ?? '' })
       return message(translate, error)
     })
-    form.setError('projectIds', { type: 'server', message: texts.join(' ') })
+    form.setError('projectIds', { type: refused.some((error) => error.code === 'invited') ? 'invited' : 'server', message: texts.join(' ') })
     if (deleted.length > 0) void queryClient.invalidateQueries({ queryKey: getListProjectsQueryKey() })
     if (joinRefused && gathering) void queryClient.invalidateQueries({ queryKey: getGetGatheringQueryKey(gathering.id) })
   }
@@ -323,7 +323,7 @@ export function GatheringForm({ gathering, project }: { gathering?: Gathering; p
                 control={form.control}
                 name="projectIds"
                 render={({ field: { value, onChange } }) => (
-                  <ProjectsField id={`${id}-projectIds`} projects={projects ?? []} gathering={gathering} origin={origin} value={value ?? []} onChange={onChange} error={errors.projectIds?.message} />
+                  <ProjectsField id={`${id}-projectIds`} projects={projects ?? []} gathering={gathering} origin={origin} value={value ?? []} onChange={onChange} error={errors.projectIds?.message} invitedRefused={errors.projectIds?.type === 'invited'} />
                 )}
               />
             )}
