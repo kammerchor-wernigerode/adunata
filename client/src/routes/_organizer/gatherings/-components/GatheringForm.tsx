@@ -1,7 +1,7 @@
 import { useQueryClient } from '@tanstack/react-query'
 import { Link, useNavigate } from '@tanstack/react-router'
 import { addDays, differenceInCalendarDays, format, parseISO } from 'date-fns'
-import { useEffect, useId, useRef, useState, type BaseSyntheticEvent, type ReactNode } from 'react'
+import { useEffect, useId, useLayoutEffect, useRef, useState, type BaseSyntheticEvent, type ReactNode } from 'react'
 import { Controller, useForm, useWatch, type FieldPath } from 'react-hook-form'
 import {
   changeGathering,
@@ -11,7 +11,7 @@ import {
   getListProjectsQueryKey,
   useListProjects,
 } from '@/api/generated/api'
-import type { Gathering, GatheringInput, FieldError as ServerFieldError } from '@/api/generated/model'
+import type { Gathering, GatheringInput, Project, FieldError as ServerFieldError } from '@/api/generated/model'
 import { DatePicker } from '@/components/DatePicker'
 import { DayStrip } from '@/components/DayStrip'
 import { Section } from '@/components/Section'
@@ -46,8 +46,10 @@ export function GatheringForm({ gathering, project }: { gathering?: Gathering; p
   const focusAfterSave = useRef<string>(undefined)
   const projectsQuery = useListProjects()
   const projects = failedToLoad(projectsQuery) ? undefined : dataOf(projectsQuery.data)
-  const origin = projects?.some((candidate) => candidate.id === project) ? project : undefined
-  const returnTo = projects && !origin ? undefined : project
+  const [settledOrigin, setSettledOrigin] = useState(() => originIn(projects, project))
+  if (settledOrigin === undefined && projects !== undefined) setSettledOrigin(originIn(projects, project))
+  const origin = settledOrigin?.project
+  const returnTo = settledOrigin && !origin ? undefined : project
   const form = useForm<GatheringInput>({
     defaultValues: gathering
       ? {
@@ -67,14 +69,13 @@ export function GatheringForm({ gathering, project }: { gathering?: Gathering; p
   const [deadlineAmount, setDeadlineAmount] = useState(gathering?.responseDeadlineDays ? String(gathering.responseDeadlineDays) : '')
   const [deadlineUnit, setDeadlineUnit] = useState<DeadlineUnit>('days')
   const chosenDeadline = deadlineDays(deadlineAmount, deadlineUnit)
-  const originApplied = useRef(gathering !== undefined || projects !== undefined)
-  const listLoaded = projects !== undefined
+  const originApplied = useRef(gathering !== undefined || origin !== undefined)
 
-  useEffect(() => {
-    if (originApplied.current || !listLoaded) return
+  useLayoutEffect(() => {
+    if (originApplied.current || origin === undefined) return
     originApplied.current = true
-    if (origin !== undefined) form.setValue('projectIds', [origin])
-  }, [listLoaded, origin, form])
+    form.setValue('projectIds', [origin])
+  }, [origin, form])
 
   useEffect(() => {
     if (saved && !isSubmitting) form.setFocus('title')
@@ -369,4 +370,9 @@ export function GatheringForm({ gathering, project }: { gathering?: Gathering; p
       </form>
     </Section>
   )
+}
+
+/** The project of origin as the first usable list settles it once: kept when the list holds it, dropped when not. Undefined while no list has loaded. */
+function originIn(projects: Project[] | undefined, project: number | undefined) {
+  return projects && { project: projects.some((candidate) => candidate.id === project) ? project : undefined }
 }

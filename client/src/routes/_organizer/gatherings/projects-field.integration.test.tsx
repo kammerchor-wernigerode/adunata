@@ -199,14 +199,29 @@ describe('field of the projects', () => {
 
   it('ticks the project it was opened from once a list answered with an error status loads again', async () => {
     signedIn([project(1, 'Passion'), project(7, 'Sommer', { past: true })])
-    server.use(http.get('*/api/projects', () => new HttpResponse(null, { status: 500 }), { once: true }))
+    server.use(http.get('*/api/projects', () => new HttpResponse(null, { status: 500 })))
     const { queryClient } = renderApp('/gatherings/new?project=7')
     await userEvent.type(await screen.findByLabelText('Title'), 'Probe')
     expect(screen.queryByRole('group', { name: 'Projects' })).toBeNull()
+    server.use(getListProjectsMockHandler([project(1, 'Passion'), project(7, 'Sommer', { past: true })]))
     await queryClient.invalidateQueries({ queryKey: getListProjectsQueryKey() })
     await screen.findByRole('checkbox', { name: 'Sommer' })
     expect(ticks()).toEqual(['[ ] Passion', '[x] Sommer'])
     expect(screen.getByLabelText<HTMLInputElement>('Title').value).toBe('Probe')
+  })
+
+  it('treats a project missing from the first list as unknown when a later list holds it', async () => {
+    signedIn([project(1, 'Passion')])
+    const sent = answering((body) => HttpResponse.json({ ...rehearsal, title: body.title, projectIds: body.projectIds ?? [], id: 20 }, { status: 201 }))
+    const { queryClient, router } = renderApp('/gatherings/new?project=7')
+    await screen.findByRole('checkbox', { name: 'Passion' })
+    server.use(getListProjectsMockHandler([project(1, 'Passion'), project(7, 'Sommer', { past: true })]))
+    await queryClient.invalidateQueries({ queryKey: getListProjectsQueryKey() })
+    expect(ticks()).toEqual(['[ ] Passion'])
+    await userEvent.type(screen.getByLabelText('Title'), 'Probe')
+    await userEvent.click(screen.getByRole('button', { name: 'Save' }))
+    await waitFor(() => expect(router.state.location.pathname).toBe('/gatherings/20'))
+    expect(sent[0]!.projectIds).toEqual([])
   })
 
   it('returns to the project it was opened from when the list fails', async () => {
@@ -305,6 +320,17 @@ describe('field of the projects', () => {
     expect(sent[0]!.projectIds).toEqual([1])
     await waitFor(() => expect(document.activeElement).toBe(screen.getByLabelText('Title')))
     expect(ticks()).toEqual(['[x] Weihnachtsoratorium', '[ ] Passion'])
+  })
+
+  it('keeps the tick of the project it was opened from after save and add another', async () => {
+    signedIn([project(1, 'Passion'), project(7, 'Sommer')])
+    const sent = answering((body) => HttpResponse.json({ ...rehearsal, title: body.title, projectIds: body.projectIds ?? [], id: 20 }, { status: 201 }))
+    renderApp('/gatherings/new?project=7')
+    await userEvent.type(await screen.findByLabelText('Title'), 'Probe')
+    await userEvent.click(screen.getByRole('button', { name: 'Save & add another' }))
+    await waitFor(() => expect(document.activeElement).toBe(screen.getByLabelText('Title')))
+    expect(sent[0]!.projectIds).toEqual([7])
+    expect(ticks()).toEqual(['[ ] Passion', '[x] Sommer'])
   })
 
   it('sends the projects a changed gathering keeps', async () => {
