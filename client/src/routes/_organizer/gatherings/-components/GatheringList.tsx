@@ -6,8 +6,10 @@ import { useLocale, useTranslate } from '@/l10n/translate'
 import { DateBlock } from './DateBlock'
 import { GatheringResponses } from './GatheringResponses'
 
-/** Gatherings as rows inside a section: date block, title with places, and where their responses stand. */
-export function GatheringList({ gatherings }: { gatherings: ListedGathering[] }) {
+type Row = ListedGathering & { otherProjects?: string[] }
+
+/** Gatherings as rows inside a section: date block, title with places and the other projects a row names, and where their responses stand. */
+export function GatheringList({ gatherings }: { gatherings: Row[] }) {
   const translate = useTranslate()
   const { locale } = useLocale()
   return (
@@ -32,6 +34,9 @@ export function GatheringList({ gatherings }: { gatherings: ListedGathering[] })
                 )}
               </span>
               <p className="font-heading wrap-anywhere text-muted-foreground italic">{joinPlaces(gathering.places, locale)}</p>
+              {listed.otherProjects && listed.otherProjects.length > 0 && (
+                <p className="text-sm wrap-anywhere text-muted-foreground">{translate('project-also-in', { names: joinPlaces(listed.otherProjects, locale) })}</p>
+              )}
             </div>
             <div className="col-start-2 min-w-0 text-sm text-muted-foreground @columns/page:col-start-3 @columns/page:row-start-1 @columns/page:text-right">
               <GatheringResponses listed={listed} />

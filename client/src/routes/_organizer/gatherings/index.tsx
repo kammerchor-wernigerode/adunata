@@ -1,10 +1,11 @@
-import { createFileRoute, Link, useRouterState } from '@tanstack/react-router'
+import { createFileRoute, Link } from '@tanstack/react-router'
 import { getListGatheringsQueryOptions, useListGatherings } from '@/api/generated/api'
 import { LoadFailed } from '@/components/LoadFailed'
 import { PageTitle } from '@/components/PageTitle'
 import { Section } from '@/components/Section'
 import { Alert } from '@/components/ui/alert'
 import { Button } from '@/components/ui/button'
+import { useArrivalNotice } from '@/hooks/useArrivalNotice'
 import { useTranslate } from '@/l10n/translate'
 import { dataOf, failedToLoad } from '@/lib/dataOf'
 import { GatheringList } from './-components/GatheringList'
@@ -18,7 +19,7 @@ export const Route = createFileRoute('/_organizer/gatherings/')({
 
 function GatheringListPage() {
   const translate = useTranslate()
-  const deleted = useRouterState({ select: (state) => state.location.state.deleted })
+  const deleted = useArrivalNotice('deleted')
   const gatherings = useListGatherings()
   const failed = failedToLoad(gatherings)
   const list = failed ? undefined : dataOf(gatherings.data)

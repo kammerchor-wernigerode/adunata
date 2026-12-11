@@ -9,6 +9,7 @@ import {
   getCurrentSessionMockHandler,
   getGetGatheringMockHandler,
   getLegalLinksMockHandler,
+  getListProjectsMockHandler,
   getListGatheringsMockHandler,
   getListInvitationsMockHandler,
   getListMembersMockHandler,
@@ -72,6 +73,7 @@ function expectPageAction(heading: HTMLElement, action: HTMLElement) {
 function signedIn() {
   server.use(
     getLegalLinksMockHandler({}),
+    getListProjectsMockHandler([]),
     getCurrentSessionMockHandler({
       id: 9,
       firstName: 'Ada',

@@ -39,6 +39,7 @@ export function DeleteProject({
       <h2 id={`${id}-heading`} className="font-heading text-lg">
         {translate('project-delete')}
       </h2>
+      {project.gatheringCount > 0 && <p className="mt-1">{translate('project-delete-consequence', { count: project.gatheringCount })}</p>}
       <Button type="button" variant="outline" disabled={pending || (locked && !counting)} onClick={toggle} className="relative mt-3 h-auto min-h-11 max-w-full overflow-hidden py-2 whitespace-normal">
         {counting ? (
           <>

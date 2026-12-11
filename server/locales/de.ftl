@@ -593,6 +593,20 @@ project-edit = Projekt bearbeiten
 project-full-description = Ganze Beschreibung
 error-project-taken = Ein Projekt mit dem Namen { $conflict } gibt es schon. Wähle einen anderen Namen.
 error-project-description-too-long = Die Beschreibung hat { $count } Zeichen. Erlaubt sind höchstens 2000.
+project-delete-consequence = { $count ->
+        [one] Das Treffen bleibt mit allen, die daran stehen.
+       *[other] Die { $count } Treffen bleiben mit allen, die daran stehen.
+    }
+project-gatherings = Treffen
+project-gatherings-none = Noch keine Treffen. Lege eines an oder hake dieses Projekt im Formular eines vorhandenen Treffens an.
+project-more-upcoming = Weitere kommende Treffen ({ $count })
+project-past-and-cancelled = Vergangen und abgesagt ({ $count })
+project-also-in = auch in { $names }
+projects-field = Projekte
+projects-more = Weitere Projekte ({ $count })
+projects-invited-only = In ein Projekt kommt nur ein Treffen ohne Eingeladene.
+error-projects-invited = Inzwischen sind Mitglieder zu diesem Treffen eingeladen. In ein Projekt kommt nur ein Treffen ohne Eingeladene.
+error-project-deleted = Das Projekt { $name } gibt es nicht mehr. Sein Häkchen ist entfernt. Speichere noch einmal.
 error-unexpected = Etwas ist schiefgegangen. Versuch es noch einmal.
 error-page-title = Die Seite lädt gerade nicht
 error-page-text = Adunata hat nicht geantwortet. Versuch es in einem Moment noch einmal.

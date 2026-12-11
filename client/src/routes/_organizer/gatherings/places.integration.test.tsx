@@ -3,7 +3,7 @@ import { screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { http, HttpResponse } from 'msw'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { getCurrentSessionMockHandler, getGetGatheringMockHandler, getLegalLinksMockHandler } from '@/api/generated/api.msw'
+import { getCurrentSessionMockHandler, getGetGatheringMockHandler, getLegalLinksMockHandler, getListProjectsMockHandler } from '@/api/generated/api.msw'
 import type { Gathering, GatheringInput } from '@/api/generated/model'
 import { renderApp, violations } from '@/testing/app'
 import { setupApiServer } from '@/testing/server'
@@ -28,6 +28,7 @@ const twoPlaces: Gathering = {
 function signedIn() {
   server.use(
     getLegalLinksMockHandler({}),
+    getListProjectsMockHandler([]),
     getCurrentSessionMockHandler({ id: 9, firstName: 'Ada', lastName: 'Lovelace', mail: 'ada@example.org', language: 'en', active: true, organizer: true }),
   )
 }

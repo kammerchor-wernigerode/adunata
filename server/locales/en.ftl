@@ -596,6 +596,20 @@ project-edit = Edit project
 project-full-description = Full description
 error-project-taken = A project named { $conflict } already exists. Choose another name.
 error-project-description-too-long = The description has { $count } characters. At most 2,000 are allowed.
+project-delete-consequence = { $count ->
+        [one] The gathering stays with everyone who stands at it.
+       *[other] The { $count } gatherings stay with everyone who stands at them.
+    }
+project-gatherings = Gatherings
+project-gatherings-none = No gatherings yet. Create one or tick this project in the form of an existing gathering.
+project-more-upcoming = More upcoming gatherings ({ $count })
+project-past-and-cancelled = Past and cancelled ({ $count })
+project-also-in = also in { $names }
+projects-field = Projects
+projects-more = More projects ({ $count })
+projects-invited-only = Only a gathering without invited members can join a project.
+error-projects-invited = Members were invited to this gathering in the meantime. Only a gathering without invited members can join a project.
+error-project-deleted = The project { $name } no longer exists. Its tick is removed. Save again.
 error-unexpected = Something went wrong. Try again.
 error-page-title = The page is not loading right now
 error-page-text = Adunata did not answer. Try again in a moment.

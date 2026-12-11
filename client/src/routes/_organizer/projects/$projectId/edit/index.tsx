@@ -22,7 +22,7 @@ function EditProjectPage() {
   return (
     <>
       <PageTitle title={translate('project-edit-title', { name: project.name })} />
-      <ProjectForm project={project} />
+      <ProjectForm key={project.id} project={project} />
     </>
   )
 }

@@ -5,8 +5,14 @@ import { act, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { http, HttpResponse } from 'msw'
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import { getCurrentSessionMockHandler, getLegalLinksMockHandler, getListGatheringsMockHandler } from '@/api/generated/api.msw'
-import type { Member, Project } from '@/api/generated/model'
+import {
+  getCurrentSessionMockHandler,
+  getLegalLinksMockHandler,
+  getListGatheringsMockHandler,
+  getListProjectGatheringsMockHandler,
+  getListProjectsMockHandler,
+} from '@/api/generated/api.msw'
+import type { Gathering, Member, Project, ProjectGathering, ProjectGatherings } from '@/api/generated/model'
 import { createBundle, formatMessage } from '@/l10n/bundle'
 import type { Translate } from '@/l10n/translate'
 import { renderApp, violations } from '@/testing/app'
@@ -36,6 +42,7 @@ function signedIn(initial: Project[] = [oratorio]) {
     getLegalLinksMockHandler({}),
     getCurrentSessionMockHandler(ada),
     getListGatheringsMockHandler({ upcoming: [], past: [] }),
+    getListProjectGatheringsMockHandler({ upcoming: [], pastAndCancelled: [] }),
     http.get('*/api/projects/:id', ({ params }) => {
       const project = projects.find((candidate) => String(candidate.id) === params.id)
       return project ? HttpResponse.json(project) : new HttpResponse(null, { status: 404 })
@@ -65,6 +72,41 @@ function signedIn(initial: Project[] = [oratorio]) {
     }),
   )
   return requests
+}
+
+const rehearsal: Gathering = {
+  id: 31,
+  title: 'Probe',
+  places: ['Wernigerode'],
+  description: null,
+  firstDay: '2026-12-05',
+  lastDay: '2026-12-05',
+  cancelled: false,
+  deadlinePassed: false,
+  begun: false,
+  ended: false,
+  projectIds: [7],
+  invited: false,
+}
+
+/** A gathering of the project on the given day of December 2026, with the names of its other projects. */
+function entry(day: number, changes: Partial<Gathering> = {}, otherProjects: string[] = []): ProjectGathering {
+  const date = `2026-12-${String(day).padStart(2, '0')}`
+  return {
+    gathering: { ...rehearsal, id: 100 + day, title: `Probe ${day}`, firstDay: date, lastDay: date, ...changes },
+    counts: { accepted: 0, tentative: 0, declined: 0, pending: 0 },
+    otherProjects,
+  }
+}
+
+/** Serves the gatherings of every project. */
+function withGatherings(gatherings: ProjectGatherings) {
+  server.use(getListProjectGatheringsMockHandler(gatherings))
+}
+
+/** The project Weihnachtsoratorium with the given number of gatherings in December 2026. */
+function spanned(count: number): Project {
+  return { ...oratorio, firstDay: '2026-12-01', lastDay: '2026-12-24', gatheringCount: count }
 }
 
 async function save() {
@@ -253,11 +295,51 @@ describe('form of a project', () => {
     const { router } = renderApp('/projects/5/edit')
     await waitFor(() => expect(router.state.location.pathname).toBe('/gatherings'))
   })
+
+  it('sends a save of a project deleted meanwhile to the gathering list', async () => {
+    signedIn()
+    const { router, queryClient } = renderApp('/projects/7/edit')
+    await screen.findByRole('heading', { level: 1, name: 'Edit Weihnachtsoratorium' })
+    server.use(http.put('*/api/projects/:id', () => new HttpResponse(null, { status: 404 })))
+    await save()
+    await waitFor(() => expect(router.state.location.pathname).toBe('/gatherings'))
+    expect(queryClient.getQueryData(['/api/projects/7'])).toBeUndefined()
+  })
+
+  it('counts a too long description after trimming white space as the server does', async () => {
+    signedIn()
+    server.use(http.post('*/api/projects', () => HttpResponse.json({ errors: [{ field: 'description', code: 'tooLong' }] }, { status: 422 })))
+    renderApp('/projects/new')
+    await userEvent.type(await screen.findByLabelText('Name'), 'Passion')
+    await userEvent.click(screen.getByLabelText('Description'))
+    await userEvent.paste(`\uFEFF${'x'.repeat(2009)}\u00A0`)
+    await save()
+    expect(await screen.findByText('The description has 2010 characters. At most 2,000 are allowed.')).toBeTruthy()
+  })
+
+  it('shows the values of the project it opens', async () => {
+    signedIn([oratorio, { ...oratorio, id: 8, name: 'Passion' }])
+    const { router } = renderApp('/projects/7/edit')
+    await userEvent.type(await screen.findByLabelText('Name'), ' unsaved')
+    await act(() => router.navigate({ to: '/projects/$projectId/edit', params: { projectId: '8' } }))
+    await screen.findByRole('heading', { level: 1, name: 'Edit Passion' })
+    expect(screen.getByLabelText<HTMLInputElement>('Name').value).toBe('Passion')
+  })
 })
 
 describe('deletion of a project', () => {
   afterEach(() => {
     vi.useRealTimers()
+  })
+
+  it('names how many gatherings stay', async () => {
+    signedIn([spanned(4), { ...spanned(1), id: 8, name: 'Passion' }])
+    const { router } = renderApp('/projects/7/edit')
+    expect(await screen.findByText('The 4 gatherings stay with everyone who stands at them.')).toBeTruthy()
+    await act(() => router.navigate({ to: '/projects/$projectId/edit', params: { projectId: '8' } }))
+    expect(await screen.findByText('The gathering stays with everyone who stands at it.')).toBeTruthy()
+    expect(deutsch('project-delete-consequence', { count: 4 })).toBe('Die 4 Treffen bleiben mit allen, die daran stehen.')
+    expect(deutsch('project-delete-consequence', { count: 1 })).toBe('Das Treffen bleibt mit allen, die daran stehen.')
   })
 
   it('warns without a sentence of consequence and withdraws', async () => {
@@ -290,6 +372,12 @@ describe('deletion of a project', () => {
     await waitFor(() => expect(alert.closest('[data-slot="alert"]')).toBe(document.activeElement))
     expect(router.state.location.href).toBe('/gatherings')
     expect(deutsch('project-deleted', { name: 'Weihnachtsoratorium' })).toBe('Weihnachtsoratorium ist gelöscht.')
+    vi.useRealTimers()
+    await act(() => router.navigate({ to: '/projects/new' }))
+    await screen.findByRole('heading', { level: 1, name: 'Create project' })
+    act(() => router.history.back())
+    await screen.findByRole('heading', { level: 1, name: 'Gatherings' })
+    expect(screen.queryByText('Weihnachtsoratorium was deleted.')).toBeNull()
   })
 
   it('treats a project already gone as deleted and forgets it', async () => {
@@ -368,5 +456,136 @@ describe('page of a project', () => {
     signedIn()
     const { router } = renderApp('/projects/5')
     await waitFor(() => expect(router.state.location.pathname).toBe('/gatherings'))
+  })
+
+  it('shows no saved alert again after Back', async () => {
+    signedIn()
+    const { router } = renderApp('/projects/7/edit')
+    await screen.findByRole('heading', { level: 1, name: 'Edit Weihnachtsoratorium' })
+    await save()
+    expect(await screen.findByText('Weihnachtsoratorium was saved.')).toBeTruthy()
+    await userEvent.click(screen.getByRole('link', { name: 'Edit project' }))
+    await screen.findByRole('heading', { level: 1, name: 'Edit Weihnachtsoratorium' })
+    act(() => router.history.back())
+    await screen.findByRole('heading', { level: 1, name: 'Weihnachtsoratorium' })
+    expect(screen.queryByText('Weihnachtsoratorium was saved.')).toBeNull()
+  })
+
+  it('shows the span and the number of gatherings below the name', async () => {
+    signedIn([{ ...spanned(4), firstDay: '2026-12-04', lastDay: '2026-12-20' }])
+    renderApp('/projects/7')
+    expect(await screen.findByText('Fri, December 4 – Sun, December 20, 2026, 4 gatherings')).toBeTruthy()
+  })
+
+  it('cuts a description that grows on a refetch', async () => {
+    signedIn()
+    const { queryClient } = renderApp('/projects/7')
+    await screen.findByRole('heading', { level: 1, name: 'Weihnachtsoratorium' })
+    server.use(http.get('*/api/projects/:id', () => HttpResponse.json({ ...oratorio, description: 'x'.repeat(2000) })))
+    await act(() => queryClient.refetchQueries({ queryKey: ['/api/projects/7'] }))
+    expect(await screen.findByRole('button', { name: 'Full description' })).toBeTruthy()
+  })
+})
+
+describe('gatherings of a project', () => {
+  it('invites to create the first gathering', async () => {
+    signedIn()
+    const { container } = renderApp('/projects/7')
+    expect(await screen.findByText('No gatherings yet. Create one or tick this project in the form of an existing gathering.')).toBeTruthy()
+    expect(screen.getByRole('heading', { level: 2, name: 'Gatherings' })).toBeTruthy()
+    const create = screen.getByRole('link', { name: 'Create gathering' })
+    expect(create.getAttribute('data-variant')).toBe('default')
+    expect(create.getAttribute('href')).toBe('/gatherings/new?project=7')
+    expect(screen.queryByRole('heading', { name: 'Upcoming' })).toBeNull()
+    expect(await violations(container)).toEqual([])
+    expect(deutsch('project-gatherings-none')).toBe('Noch keine Treffen. Lege eines an oder hake dieses Projekt im Formular eines vorhandenen Treffens an.')
+  })
+
+  it.each([
+    { upcoming: 1, past: 0, open: 1, more: undefined },
+    { upcoming: 4, past: 0, open: 4, more: undefined },
+    { upcoming: 5, past: 0, open: 3, more: 'More upcoming gatherings (2)' },
+    { upcoming: 5, past: 3, open: 3, more: 'More upcoming gatherings (2)' },
+    { upcoming: 14, past: 6, open: 3, more: 'More upcoming gatherings (11)' },
+  ])('shows $upcoming upcoming and $past past gatherings', async ({ upcoming, past, open, more }) => {
+    signedIn([spanned(upcoming + past)])
+    withGatherings({
+      upcoming: Array.from({ length: upcoming }, (_, index) => entry(index + 5)),
+      pastAndCancelled: Array.from({ length: past }, (_, index) => entry(index + 1, index === 0 ? { cancelled: true } : { begun: true, ended: true })),
+    })
+    renderApp('/projects/7')
+    const heading = await screen.findByRole('heading', { level: 3, name: 'Upcoming' })
+    expect(heading.className).toContain('font-sans')
+    expect(screen.getByRole('link', { name: 'Create gathering' }).getAttribute('data-variant')).toBe('outline')
+    expect(screen.getAllByRole('link', { name: /^Probe/ })).toHaveLength(open)
+    const triggers = within(screen.getByRole('main')).queryAllByRole('button', { expanded: false })
+    expect(triggers.map((trigger) => trigger.textContent)).toEqual([more, past > 0 ? `Past and cancelled (${past})` : undefined].filter(Boolean))
+  })
+
+  it('opens past and cancelled gatherings on request', async () => {
+    signedIn([spanned(3)])
+    withGatherings({ upcoming: [entry(5)], pastAndCancelled: [entry(2, { cancelled: true }), entry(1, { ended: true })] })
+    renderApp('/projects/7')
+    const trigger = await screen.findByRole('button', { name: 'Past and cancelled (2)' })
+    expect(trigger.closest('h3')).toBeTruthy()
+    await userEvent.click(trigger)
+    expect(trigger.getAttribute('aria-expanded')).toBe('true')
+    expect(screen.getAllByRole('link', { name: /^Probe/ }).map((link) => link.textContent)).toEqual(['Probe 5', 'Probe 2', 'Probe 1'])
+  })
+
+  it('leaves out the upcoming part when only past gatherings remain', async () => {
+    signedIn([spanned(2)])
+    withGatherings({ upcoming: [], pastAndCancelled: [entry(2, { ended: true }), entry(1, { ended: true })] })
+    renderApp('/projects/7')
+    expect(await screen.findByRole('button', { name: 'Past and cancelled (2)' })).toBeTruthy()
+    expect(screen.queryByRole('heading', { name: 'Upcoming' })).toBeNull()
+    expect(deutsch('project-past-and-cancelled', { count: 2 })).toBe('Vergangen und abgesagt (2)')
+    expect(deutsch('project-more-upcoming', { count: 2 })).toBe('Weitere kommende Treffen (2)')
+  })
+
+  it('names the other projects of a gathering', async () => {
+    signedIn([spanned(1)])
+    withGatherings({ upcoming: [entry(5, {}, ['Passion', 'Requiem'])], pastAndCancelled: [] })
+    renderApp('/projects/7')
+    expect(await screen.findByText('also in Passion and Requiem')).toBeTruthy()
+    expect(deutsch('project-also-in', { names: 'Passion' })).toBe('auch in Passion')
+  })
+
+  it('shows a failed load of the gatherings below the head', async () => {
+    signedIn()
+    server.use(http.get('*/api/projects/:id/gatherings', () => new HttpResponse(null, { status: 500 })))
+    renderApp('/projects/7')
+    expect(await screen.findByRole('button', { name: 'Try again' })).toBeTruthy()
+    expect(screen.getByRole('heading', { level: 1, name: 'Weihnachtsoratorium' })).toBeTruthy()
+  })
+
+  it('creates a gathering in the project and returns to it', async () => {
+    signedIn()
+    server.use(getListProjectsMockHandler([oratorio]))
+    let sent: unknown
+    server.use(
+      http.post('*/api/gatherings', async ({ request }) => {
+        sent = await request.json()
+        return HttpResponse.json(rehearsal, { status: 201 })
+      }),
+    )
+    const { router } = renderApp('/projects/7')
+    await userEvent.click(await screen.findByRole('link', { name: 'Create gathering' }))
+    const tick = await screen.findByRole('checkbox', { name: 'Weihnachtsoratorium' })
+    expect(tick.getAttribute('aria-checked')).toBe('true')
+    await userEvent.type(screen.getByLabelText('Title'), 'Probe')
+    await userEvent.click(screen.getByRole('button', { name: 'Save' }))
+    await waitFor(() => expect(router.state.location.pathname).toBe('/projects/7'))
+    expect(sent).toMatchObject({ title: 'Probe', projectIds: [7] })
+    const alert = await screen.findByText('Probe, Sat, December 5, 2026 saved.')
+    await waitFor(() => expect(alert.closest('[data-slot="alert"]')).toBe(document.activeElement))
+  })
+
+  it('cancels a gathering created from the project to the project', async () => {
+    signedIn()
+    server.use(getListProjectsMockHandler([oratorio]))
+    const { router } = renderApp('/gatherings/new?project=7')
+    await userEvent.click(await screen.findByRole('button', { name: 'Cancel' }))
+    await waitFor(() => expect(router.state.location.pathname).toBe('/projects/7'))
   })
 })

@@ -1,0 +1,194 @@
+// @vitest-environment jsdom
+import { readFileSync } from 'node:fs'
+import path from 'node:path'
+import { screen, waitFor, within } from '@testing-library/react'
+import userEvent from '@testing-library/user-event'
+import { http, HttpResponse } from 'msw'
+import { describe, expect, it } from 'vitest'
+import { getCurrentSessionMockHandler, getGetGatheringMockHandler, getLegalLinksMockHandler, getListProjectsMockHandler } from '@/api/generated/api.msw'
+import type { Gathering, GatheringInput, Project } from '@/api/generated/model'
+import { createBundle, formatMessage } from '@/l10n/bundle'
+import type { Translate } from '@/l10n/translate'
+import { renderApp, violations } from '@/testing/app'
+import { setupApiServer } from '@/testing/server'
+
+const server = setupApiServer()
+
+const german = createBundle('de', readFileSync(path.join(import.meta.dirname, '../../../../../server/locales/de.ftl'), 'utf8'))
+const deutsch: Translate = (id, args) => formatMessage([german], id, args)
+
+const rehearsal: Gathering = {
+  id: 1,
+  title: 'Rehearsal weekend',
+  places: ['Wernigerode'],
+  description: null,
+  firstDay: '2027-03-12',
+  lastDay: '2027-03-14',
+  cancelled: false,
+  deadlinePassed: false,
+  begun: false,
+  ended: false,
+  projectIds: [],
+  invited: false,
+}
+
+function project(id: number, name: string, changes: Partial<Project> = {}): Project {
+  return { id, name, description: null, firstDay: null, lastDay: null, gatheringCount: 0, past: false, ...changes }
+}
+
+/** The current projects "Project 1" to "Project count", in this order. */
+function numbered(count: number) {
+  return Array.from({ length: count }, (_, index) => project(index + 1, `Project ${index + 1}`))
+}
+
+function signedIn(projects: Project[], gathering: Gathering = rehearsal) {
+  server.use(
+    getLegalLinksMockHandler({}),
+    getCurrentSessionMockHandler({ id: 9, firstName: 'Ada', lastName: 'Lovelace', mail: 'ada@example.org', language: 'en', active: true, organizer: true }),
+    getListProjectsMockHandler(projects),
+    getGetGatheringMockHandler(gathering),
+  )
+}
+
+/** Answers each save with the given answer and returns what the form sent. */
+function answering(answer: (body: GatheringInput) => Response) {
+  const sent: GatheringInput[] = []
+  const handle = async ({ request }: { request: Request }) => {
+    const body = (await request.json()) as GatheringInput
+    sent.push(body)
+    return answer(body)
+  }
+  server.use(http.post('*/api/gatherings', handle), http.put('*/api/gatherings/:id', handle))
+  return sent
+}
+
+function field() {
+  return screen.getByRole('group', { name: 'Projects' })
+}
+
+/** Each check box of the field with its name, marked when ticked. */
+function ticks() {
+  return within(field())
+    .getAllByRole('checkbox')
+    .map((checkbox) => `${checkbox.getAttribute('aria-checked') === 'true' ? '[x]' : '[ ]'} ${document.querySelector(`label[for="${checkbox.id}"]`)?.textContent}`)
+}
+
+describe('field of the projects', () => {
+  it('is left out without any project', async () => {
+    signedIn([])
+    renderApp('/gatherings/new')
+    await screen.findByLabelText('Title')
+    expect(screen.queryByRole('group', { name: 'Projects' })).toBeNull()
+  })
+
+  it('lists one project unticked before the title', async () => {
+    signedIn(numbered(1))
+    const { container } = renderApp('/gatherings/new')
+    await screen.findByRole('checkbox', { name: 'Project 1' })
+    expect(ticks()).toEqual(['[ ] Project 1'])
+    expect(field().compareDocumentPosition(screen.getByLabelText('Title')) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
+    expect(await violations(container)).toEqual([])
+    expect(deutsch('projects-field')).toBe('Projekte')
+  })
+
+  it.each([
+    { count: 5, more: 'More projects (1)' },
+    { count: 12, more: 'More projects (8)' },
+  ])('shows four of $count projects and the rest behind a trigger', async ({ count, more }) => {
+    signedIn(numbered(count))
+    renderApp('/gatherings/new')
+    await screen.findByRole('checkbox', { name: 'Project 1' })
+    expect(ticks()).toEqual(['[ ] Project 1', '[ ] Project 2', '[ ] Project 3', '[ ] Project 4'])
+    const trigger = within(field()).getByRole('button', { name: more })
+    expect(trigger.getAttribute('aria-expanded')).toBe('false')
+    await userEvent.click(trigger)
+    expect(ticks()).toHaveLength(count)
+    expect(deutsch('projects-more', { count: 8 })).toBe('Weitere Projekte (8)')
+  })
+
+  it('keeps a ticked project open and lists a past one only when the gathering lies in it', async () => {
+    const projects = [...numbered(6), project(7, 'Sommer', { past: true })]
+    signedIn(projects, { ...rehearsal, projectIds: [6, 7] })
+    renderApp('/gatherings/1/edit')
+    await screen.findByRole('checkbox', { name: 'Project 6' })
+    expect(ticks()).toEqual(['[ ] Project 1', '[ ] Project 2', '[ ] Project 3', '[ ] Project 4', '[x] Project 6', '[x] Sommer'])
+    expect(within(field()).getByRole('button', { name: 'More projects (1)' })).toBeTruthy()
+  })
+
+  it('leaves out a past project the gathering does not lie in', async () => {
+    signedIn([project(7, 'Sommer', { past: true })])
+    renderApp('/gatherings/new')
+    await screen.findByLabelText('Title')
+    expect(screen.queryByRole('group', { name: 'Projects' })).toBeNull()
+  })
+
+  it('lets a gathering with invited members only leave its projects', async () => {
+    signedIn([project(1, 'Weihnachtsoratorium'), project(2, 'Passion')], { ...rehearsal, projectIds: [1], invited: true })
+    renderApp('/gatherings/1/edit')
+    await screen.findByRole('checkbox', { name: 'Weihnachtsoratorium' })
+    expect(ticks()).toEqual(['[x] Weihnachtsoratorium'])
+    expect(within(field()).getByText('Only a gathering without invited members can join a project.')).toBeTruthy()
+    expect(deutsch('projects-invited-only')).toBe('In ein Projekt kommt nur ein Treffen ohne Eingeladene.')
+  })
+
+  it('shows only the sentence for a gathering with invited members in no project', async () => {
+    signedIn([project(1, 'Weihnachtsoratorium')], { ...rehearsal, invited: true })
+    renderApp('/gatherings/1/edit')
+    expect(await screen.findByText('Only a gathering without invited members can join a project.')).toBeTruthy()
+    expect(within(field()).queryAllByRole('checkbox')).toEqual([])
+  })
+
+  it('removes the new ticks when members were invited meanwhile', async () => {
+    signedIn([project(1, 'Weihnachtsoratorium'), project(2, 'Passion')], { ...rehearsal, projectIds: [1] })
+    answering(() => HttpResponse.json({ errors: [{ field: 'projectIds', code: 'invited' }] }, { status: 422 }))
+    renderApp('/gatherings/1/edit')
+    await userEvent.click(await screen.findByRole('checkbox', { name: 'Passion' }))
+    await userEvent.click(screen.getByRole('button', { name: 'Save' }))
+    const text = await screen.findByText('Members were invited to this gathering in the meantime. Only a gathering without invited members can join a project.')
+    await waitFor(() => expect(document.activeElement).toBe(text.closest('[data-slot="field-error"]')))
+    expect(ticks()).toEqual(['[x] Weihnachtsoratorium', '[ ] Passion'])
+    expect(screen.getByLabelText<HTMLInputElement>('Title').value).toBe('Rehearsal weekend')
+    expect(deutsch('error-projects-invited')).toBe('Inzwischen sind Mitglieder zu diesem Treffen eingeladen. In ein Projekt kommt nur ein Treffen ohne Eingeladene.')
+  })
+
+  it('removes the tick of the only project, deleted meanwhile', async () => {
+    signedIn([project(2, 'Passion')])
+    answering(() => {
+      server.use(getListProjectsMockHandler([]))
+      return HttpResponse.json({ errors: [{ field: 'projectIds', code: 'deleted', conflict: '2' }] }, { status: 422 })
+    })
+    renderApp('/gatherings/new')
+    await userEvent.click(await screen.findByRole('checkbox', { name: 'Passion' }))
+    await userEvent.type(screen.getByLabelText('Title'), 'Probe')
+    await userEvent.click(screen.getByRole('button', { name: 'Save' }))
+    const text = await screen.findByText('The project Passion no longer exists. Its tick is removed. Save again.')
+    await waitFor(() => expect(document.activeElement).toBe(text.closest('[data-slot="field-error"]')))
+    expect(screen.getByLabelText<HTMLInputElement>('Title').value).toBe('Probe')
+    await waitFor(() => expect(screen.queryByRole('checkbox', { name: 'Passion' })).toBeNull())
+    expect(screen.getByText('The project Passion no longer exists. Its tick is removed. Save again.')).toBeTruthy()
+    expect(deutsch('error-project-deleted', { name: 'Passion' })).toBe('Das Projekt Passion gibt es nicht mehr. Sein Häkchen ist entfernt. Speichere noch einmal.')
+  })
+
+  it('keeps the ticks after save and add another', async () => {
+    signedIn([project(1, 'Weihnachtsoratorium'), project(2, 'Passion')])
+    const sent = answering((body) => HttpResponse.json({ ...rehearsal, title: body.title, projectIds: body.projectIds ?? [], id: 20 }, { status: 201 }))
+    renderApp('/gatherings/new')
+    await userEvent.click(await screen.findByRole('checkbox', { name: 'Weihnachtsoratorium' }))
+    await userEvent.type(screen.getByLabelText('Title'), 'Probe')
+    await userEvent.click(screen.getByRole('button', { name: 'Save & add another' }))
+    await waitFor(() => expect(sent).toHaveLength(1))
+    expect(sent[0]!.projectIds).toEqual([1])
+    await waitFor(() => expect(document.activeElement).toBe(screen.getByLabelText('Title')))
+    expect(ticks()).toEqual(['[x] Weihnachtsoratorium', '[ ] Passion'])
+  })
+
+  it('sends the projects a changed gathering keeps', async () => {
+    signedIn([project(1, 'Weihnachtsoratorium'), project(2, 'Passion')], { ...rehearsal, projectIds: [1, 2], invited: true })
+    const sent = answering(() => new HttpResponse(null, { status: 500 }))
+    renderApp('/gatherings/1/edit')
+    await userEvent.click(await screen.findByRole('checkbox', { name: 'Passion' }))
+    await userEvent.click(screen.getByRole('button', { name: 'Save' }))
+    expect(await screen.findByText('Something went wrong. Try again.')).toBeTruthy()
+    expect(sent.map((body) => body.projectIds)).toEqual([[1]])
+  })
+})

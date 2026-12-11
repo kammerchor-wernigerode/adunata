@@ -8,8 +8,10 @@ import {
   createGathering,
   getGetGatheringQueryKey,
   getListGatheringsQueryKey,
+  getListProjectsQueryKey,
+  useListProjects,
 } from '@/api/generated/api'
-import type { Gathering, GatheringInput } from '@/api/generated/model'
+import type { Gathering, GatheringInput, FieldError as ServerFieldError } from '@/api/generated/model'
 import { DatePicker } from '@/components/DatePicker'
 import { DayStrip } from '@/components/DayStrip'
 import { Section } from '@/components/Section'
@@ -22,15 +24,17 @@ import { RadioGroupChoice } from '@/components/ui/radio-group-choice'
 import { Textarea } from '@/components/ui/textarea'
 import { formatDay, formatSpan } from '@/l10n/dates'
 import { useLocale, useTranslate } from '@/l10n/translate'
+import { dataOf, failedToLoad } from '@/lib/dataOf'
 import { finished } from '@/lib/succeeded'
 import { PlacesField, type PlacesFieldHandle } from './PlacesField'
+import { ProjectsField } from './ProjectsField'
 import { message } from './fieldMessage'
 import { deadlineDays, deadlineProblem, lastDayToAnswer, type DeadlineUnit } from './deadline'
 
-const fields = ['title', 'places', 'description', 'firstDay', 'lastDay', 'responseDeadlineDays'] as const
+const fields = ['projectIds', 'title', 'places', 'description', 'firstDay', 'lastDay', 'responseDeadlineDays'] as const
 
-/** The form that creates a gathering or, given one, changes it. */
-export function GatheringForm({ gathering }: { gathering?: Gathering }) {
+/** The form that creates a gathering or, given one, changes it. Opened from the page of a project, it starts with that project ticked and returns there. */
+export function GatheringForm({ gathering, project }: { gathering?: Gathering; project?: number }) {
   const id = useId()
   const translate = useTranslate()
   const navigate = useNavigate()
@@ -40,6 +44,8 @@ export function GatheringForm({ gathering }: { gathering?: Gathering }) {
   const [saved, setSaved] = useState<Gathering>()
   const places = useRef<PlacesFieldHandle>(null)
   const focusAfterSave = useRef<string>(undefined)
+  const projectsQuery = useListProjects()
+  const projects = failedToLoad(projectsQuery) ? undefined : dataOf(projectsQuery.data)
   const form = useForm<GatheringInput>({
     defaultValues: gathering
       ? {
@@ -50,7 +56,7 @@ export function GatheringForm({ gathering }: { gathering?: Gathering }) {
           lastDay: gathering.lastDay,
           projectIds: gathering.projectIds,
         }
-      : { title: '', places: [], description: '', firstDay: '', lastDay: '', projectIds: [] },
+      : { title: '', places: [], description: '', firstDay: '', lastDay: '', projectIds: project ? [project] : [] },
   })
   const { errors, isSubmitting } = form.formState
   const chosenFirstDay = useWatch({ control: form.control, name: 'firstDay' })
@@ -102,12 +108,19 @@ export function GatheringForm({ gathering }: { gathering?: Gathering }) {
     if (result.status === 200 || result.status === 201) {
       await queryClient.invalidateQueries({ queryKey: getListGatheringsQueryKey() })
       await queryClient.invalidateQueries({ queryKey: getGetGatheringQueryKey(result.data.id) })
+      await queryClient.invalidateQueries({ queryKey: getListProjectsQueryKey() })
+      await queryClient.invalidateQueries({ predicate: ({ queryKey }) => String(queryKey[0]).startsWith('/api/projects/') })
       if (addAnother) return startNext(result.data)
+      const { title, firstDay, lastDay } = result.data
+      if (project) return navigate({ to: '/projects/$projectId', params: { projectId: String(project) }, state: { savedGathering: { title, firstDay, lastDay } } })
       return navigate({ to: '/gatherings/$gatheringId', params: { gatheringId: String(result.data.id) } })
     }
     if (result.status === 401) return navigate({ to: '/sign-in' })
     if (result.status !== 422) return setRefusal(translate('error-unexpected'))
+    const projectErrors = result.data.errors.filter((error) => error.field === 'projectIds')
+    if (projectErrors.length > 0) refuseProjects(values.projectIds ?? [], projectErrors)
     for (const error of result.data.errors) {
+      if (error.field === 'projectIds') continue
       if ((fields as readonly string[]).includes(error.field)) {
         form.setError(error.field as FieldPath<GatheringInput>, { type: 'server', message: message(translate, error) })
       } else {
@@ -115,11 +128,26 @@ export function GatheringForm({ gathering }: { gathering?: Gathering }) {
       }
     }
     const first = fields.find((name) => result.data.errors.some((error) => error.field === name))
-    if (first) focusAfterSave.current = `${id}-${first}`
+    if (first) focusAfterSave.current = first === 'projectIds' ? `${id}-projectIds-error` : `${id}-${first}`
+  }
+
+  /** Removes the ticks the server refused, names why at the field and keeps every other value. */
+  function refuseProjects(ticked: number[], refused: ServerFieldError[]) {
+    const deleted = refused.filter((error) => error.code === 'deleted').map((error) => Number(error.conflict))
+    const invited = refused.some((error) => error.code === 'invited')
+    const kept = ticked.filter((projectId) => !deleted.includes(projectId) && (!invited || (gathering?.projectIds ?? []).includes(projectId)))
+    form.setValue('projectIds', kept)
+    const texts = refused.map((error) => {
+      if (error.code === 'invited') return translate('error-projects-invited')
+      if (error.code === 'deleted') return translate('error-project-deleted', { name: projects?.find((candidate) => String(candidate.id) === error.conflict)?.name ?? '' })
+      return message(translate, error)
+    })
+    form.setError('projectIds', { type: 'server', message: texts.join(' ') })
+    if (deleted.length > 0) void queryClient.invalidateQueries({ queryKey: getListProjectsQueryKey() })
   }
 
   function startNext(stored: Gathering) {
-    form.reset({ title: stored.title, places: stored.places, description: stored.description ?? '', firstDay: '', lastDay: '' })
+    form.reset({ title: stored.title, places: stored.places, description: stored.description ?? '', firstDay: '', lastDay: '', projectIds: stored.projectIds })
     setSaved(stored)
   }
 
@@ -278,6 +306,15 @@ export function GatheringForm({ gathering }: { gathering?: Gathering }) {
             <div role="status" className={saved ? undefined : 'sr-only'}>
               {saved && <Alert variant="success">{savedLine(saved)}</Alert>}
             </div>
+            {((projects?.length ?? 0) > 0 || errors.projectIds !== undefined) && (
+              <Controller
+                control={form.control}
+                name="projectIds"
+                render={({ field: { value, onChange } }) => (
+                  <ProjectsField id={`${id}-projectIds`} projects={projects ?? []} gathering={gathering} value={value ?? []} onChange={onChange} error={errors.projectIds?.message} />
+                )}
+              />
+            )}
             {field('title', translate('gathering-title'), <Input autoComplete="off" {...control('title')} />)}
             <Controller
               control={form.control}
@@ -306,7 +343,11 @@ export function GatheringForm({ gathering }: { gathering?: Gathering }) {
                   {translate('gathering-save-next')}
                 </Button>
               )}
-              <Button type="button" variant="outline" onClick={() => navigate({ to: '/gatherings' })}>
+              <Button
+                type="button"
+                variant="outline"
+                onClick={() => (project ? navigate({ to: '/projects/$projectId', params: { projectId: String(project) } }) : navigate({ to: '/gatherings' }))}
+              >
                 {translate('member-cancel')}
               </Button>
             </div>

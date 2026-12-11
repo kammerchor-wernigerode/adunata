@@ -3,7 +3,7 @@ import { useNavigate } from '@tanstack/react-router'
 import type { ReactElement } from 'react'
 import { useEffect, useId, useRef, useState } from 'react'
 import { useForm } from 'react-hook-form'
-import { changeProject, createProject, getGetProjectQueryKey } from '@/api/generated/api'
+import { changeProject, createProject, getGetProjectQueryKey, getListProjectsQueryKey } from '@/api/generated/api'
 import type { Project, ProjectChange, FieldError as ServerFieldError } from '@/api/generated/model'
 import { Section } from '@/components/Section'
 import { Alert } from '@/components/ui/alert'
@@ -13,6 +13,7 @@ import { Input } from '@/components/ui/input'
 import { Textarea } from '@/components/ui/textarea'
 import type { Translate } from '@/l10n/translate'
 import { useTranslate } from '@/l10n/translate'
+import { statusOf } from '@/lib/dataOf'
 import { finished } from '@/lib/succeeded'
 import { DeleteProject } from './DeleteProject'
 
@@ -20,13 +21,18 @@ type Values = { name: string; description: string }
 
 const fields = ['name', 'description'] as const
 
+/** The text without leading and trailing white space as the server trims it, by the Unicode property `White_Space`. */
+function trimmed(text: string) {
+  return text.replace(/^\p{White_Space}+|\p{White_Space}+$/gu, '')
+}
+
 function errorMessage(translate: Translate, error: ServerFieldError, values: Values): string {
   switch (error.code) {
     case 'required':
       return translate('error-field-required')
     case 'tooLong':
       return error.field === 'description'
-        ? translate('error-project-description-too-long', { count: String(Array.from(values.description.trim()).length) })
+        ? translate('error-project-description-too-long', { count: String(Array.from(trimmed(values.description)).length) })
         : translate('error-field-too-long')
     case 'taken':
       return translate('error-project-taken', { conflict: error.conflict ?? '' })
@@ -65,6 +71,7 @@ export function ProjectForm({ project }: { project?: Project }) {
     const result = project ? await changeProject(project.id, change) : await createProject(change)
     if (result.status === 200 || result.status === 201) {
       await queryClient.invalidateQueries({ queryKey: getGetProjectQueryKey(result.data.id) })
+      await queryClient.invalidateQueries({ queryKey: getListProjectsQueryKey() })
       return navigate({ to: '/projects/$projectId', params: { projectId: String(result.data.id) }, state: { saved: result.data.name } })
     }
     if (result.status === 422) {
@@ -77,7 +84,14 @@ export function ProjectForm({ project }: { project?: Project }) {
       return
     }
     if (result.status === 401) return navigate({ to: '/sign-in' })
+    if (project && statusOf(result) === 404) return gone(project)
     setRefusal(translate('error-unexpected'))
+  }
+
+  function gone(deleted: Project) {
+    queryClient.removeQueries({ queryKey: getGetProjectQueryKey(deleted.id) })
+    void queryClient.invalidateQueries({ queryKey: getListProjectsQueryKey() })
+    return navigate({ to: '/gatherings' })
   }
 
   function cancel() {
@@ -137,6 +151,7 @@ export function ProjectForm({ project }: { project?: Project }) {
           onCountdown={setDeleting}
           onDeleted={() => {
             queryClient.removeQueries({ queryKey: getGetProjectQueryKey(project.id) })
+            void queryClient.invalidateQueries({ queryKey: getListProjectsQueryKey() })
             return navigate({ to: '/gatherings', state: { deleted: project.name } })
           }}
         />
