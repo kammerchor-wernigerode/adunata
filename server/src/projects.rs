@@ -187,25 +187,30 @@ async fn list_project_gatherings(
     }
 }
 
+/// The gatherings of the project with this id, read from one snapshot so the gatherings and the other projects they name agree.
 async fn project_gatherings(
     state: &AppState,
     id: i64,
 ) -> Result<Option<ProjectGatherings>, sqlx::Error> {
-    let mut connection = state.pool.acquire().await?;
+    let mut transaction = state.pool.begin().await?;
+    sqlx::query("SET TRANSACTION ISOLATION LEVEL REPEATABLE READ, READ ONLY")
+        .execute(&mut *transaction)
+        .await?;
     let exists: bool = sqlx::query_scalar("SELECT EXISTS (SELECT 1 FROM projects WHERE id = $1)")
         .bind(id)
-        .fetch_one(&mut *connection)
+        .fetch_one(&mut *transaction)
         .await?;
     if !exists {
         return Ok(None);
     }
-    let listed = gatherings::list_in_project(&mut connection, id, state.time_zone.today()).await?;
+    let listed = gatherings::list_in_project(&mut transaction, id, state.time_zone.today()).await?;
     let ids: Vec<i64> = listed.iter().map(|listed| listed.gathering.id).collect();
     let others: Vec<(i64, String)> = sqlx::query_as("SELECT gathering_projects.gathering_id, projects.name FROM gathering_projects JOIN projects ON projects.id = gathering_projects.project_id WHERE gathering_projects.gathering_id = ANY($1) AND projects.id <> $2 ORDER BY lower(projects.name)")
         .bind(&ids)
         .bind(id)
-        .fetch_all(&mut *connection)
+        .fetch_all(&mut *transaction)
         .await?;
+    transaction.commit().await?;
     let (upcoming, mut past_and_cancelled): (Vec<ProjectGathering>, Vec<ProjectGathering>) = listed
         .into_iter()
         .map(|listed| ProjectGathering {
@@ -934,7 +939,7 @@ mod integration {
             .send(
                 "POST",
                 "/api/gatherings",
-                &gathering_with(3, 4, &[project, 999]),
+                &gathering_with(3, 4, &[999, project, 999]),
             )
             .await;
         assert_eq!(status, StatusCode::UNPROCESSABLE_ENTITY);

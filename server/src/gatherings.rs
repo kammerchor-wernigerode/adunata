@@ -269,7 +269,7 @@ async fn create(state: &AppState, input: &GatheringInput) -> Result<Response, sq
     Ok((StatusCode::CREATED, Json(gathering)).into_response())
 }
 
-/// An error at `projectIds` for each named project that no longer exists, naming its id as `conflict`. Locks the rows of the others until the transaction ends, so none of them disappears before the memberships are written.
+/// One error at `projectIds` for each distinct named project that no longer exists, naming its id as `conflict`. Locks the rows of the others until the transaction ends, so none of them disappears before the memberships are written.
 async fn deleted_projects(
     connection: &mut PgConnection,
     project_ids: &[i64],
@@ -279,7 +279,10 @@ async fn deleted_projects(
             .bind(project_ids)
             .fetch_all(connection)
             .await?;
-    Ok(project_ids
+    let mut named = project_ids.to_vec();
+    named.sort_unstable();
+    named.dedup();
+    Ok(named
         .iter()
         .filter(|id| !existing.contains(id))
         .map(|id| FieldError {
