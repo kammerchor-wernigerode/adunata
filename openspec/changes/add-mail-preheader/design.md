@@ -48,7 +48,7 @@ The preheader is hidden and stands before the cell `gutter`, so the HTML part st
 
 ## arc42
 
-The mail section of `docs/arc42/08-cross-cutting-concepts.md` says that both parts carry the same content. It names the hidden preheader as the one part only the HTML part carries. No decision record is drafted.
+The mail section of `docs/arc42/08-cross-cutting-concepts.md` says that both parts carry the same content. It now says the same visible content, which leaves room for the hidden preheader. The preheader itself stays a fact of the spec `mail-delivery`, which section 1 of arc42 links. No decision record is drafted.
 
 ## Risks / Trade-offs
 
