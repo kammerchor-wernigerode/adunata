@@ -394,10 +394,12 @@ describe('deletion of a project', () => {
     signedIn()
     server.use(http.delete('*/api/projects/:id', () => new HttpResponse(null, { status: 404 })))
     const { router, queryClient } = renderApp('/projects/7/edit')
+    queryClient.setQueryData(['/api/projects/8/gatherings'], { status: 200, data: { upcoming: [], pastAndCancelled: [] } })
     await pressDelete()
     await act(() => vi.advanceTimersByTimeAsync(10000))
     await waitFor(() => expect(router.state.location.pathname).toBe('/gatherings'))
     expect(queryClient.getQueryData(['/api/projects/7'])).toBeUndefined()
+    expect(queryClient.getQueryState(['/api/projects/8/gatherings'])?.isInvalidated).toBe(true)
   })
 
   it('keeps the form open when the deletion fails', async () => {
