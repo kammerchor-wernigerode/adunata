@@ -806,7 +806,9 @@ fn invitation_mail(
 fn button_label(situation: Situation) -> &'static str {
     match situation {
         Situation::Begun => "invitation-mail-button-begun",
-        _ => "invitation-mail-button",
+        Situation::Reminder(_) | Situation::DeadlinePassed(_) | Situation::Open(_) => {
+            "invitation-mail-button"
+        }
     }
 }
 
@@ -814,7 +816,9 @@ fn button_label(situation: Situation) -> &'static str {
 fn calendar_sentence(situation: Situation) -> &'static str {
     match situation {
         Situation::Begun => "invitation-mail-calendar-begun",
-        _ => "invitation-mail-calendar",
+        Situation::Reminder(_) | Situation::DeadlinePassed(_) | Situation::Open(_) => {
+            "invitation-mail-calendar"
+        }
     }
 }
 
