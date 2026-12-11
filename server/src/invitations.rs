@@ -1037,27 +1037,37 @@ mod tests {
                 (
                     invitation(&member, &gathering, MailKind::Invitation),
                     texts[0],
+                    1,
                 ),
                 (
                     invitation(&member, &deadline_passed, MailKind::Invitation),
                     texts[1],
+                    0,
                 ),
-                (invitation(&member, &begun, MailKind::Invitation), texts[2]),
+                (
+                    invitation(&member, &begun, MailKind::Invitation),
+                    texts[2],
+                    0,
+                ),
                 (
                     invitation(&member, &begun_after_deadline, MailKind::Invitation),
                     texts[2],
+                    0,
                 ),
                 (
                     invitation(&member, &passed_without_deadline, MailKind::Invitation),
                     texts[0],
+                    1,
                 ),
                 (
                     invitation(&member, &with_deadline, MailKind::Reminder),
                     texts[3],
+                    1,
                 ),
                 (
                     invitation(&member, &gathering, MailKind::Reminder),
                     texts[3],
+                    1,
                 ),
                 (
                     cancellation_mail(
@@ -1068,14 +1078,16 @@ mod tests {
                         &mail::Instance::default(),
                     ),
                     texts[4],
+                    0,
                 ),
             ];
-            for (mail, text) in mails {
+            for (mail, text, expected) in mails {
                 assert_eq!(mail.preheader, text);
                 assert_ne!(mail.preheader, mail.subject);
                 let preheader = mail.preheader.to_lowercase();
                 let count = |part: &str| part.to_lowercase().matches(&preheader).count();
-                assert_eq!(count(&mail.text), count(&mail.html), "{}", mail.text);
+                assert_eq!(count(&mail.html), expected, "{}", mail.html);
+                assert_eq!(count(&mail.text), expected, "{}", mail.text);
             }
         }
     }
@@ -2463,8 +2475,9 @@ mod tests {
                         "{html}"
                     );
                     let (_, body) = html.split_once("<body").unwrap();
-                    let (_, body) = body
-                        .split_once("><div style=\"display:none; mso-hide:all;\">")
+                    let (_, body) = body.split_once('>').unwrap();
+                    let body = body
+                        .strip_prefix("<div style=\"display:none; mso-hide:all;\">")
                         .unwrap();
                     body.split_once("</div><table role=\"presentation\" class=\"page\"")
                         .unwrap()

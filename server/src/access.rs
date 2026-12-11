@@ -608,7 +608,8 @@ mod tests {
                     assert_ne!(mail.preheader, mail.subject);
                     let preheader = preheader.to_lowercase();
                     let count = |part: &str| part.to_lowercase().matches(&preheader).count();
-                    assert_eq!(count(&mail.text), count(&mail.html), "{}", mail.text);
+                    assert_eq!(count(&mail.text), 0, "{}", mail.text);
+                    assert_eq!(count(&mail.html), 0, "{}", mail.html);
                 }
             }
         }
