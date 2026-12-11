@@ -380,7 +380,9 @@ async function roundVerdicts(job, n, jobNames) {
     : null
   const v = { gate: verdictOf(await first('checks.md'), 'gate'), reviews: {} }
   if (v.gate === 'PASS') {
-    const routed = await followsRemoteChanges(job, n, tolerate) ? ['code'] : Object.keys(job.agents?.reviewers || {})
+    const all = Object.keys(job.agents?.reviewers || {})
+    const answersFeedback = (n === job.round && job.feedback) || all.some((r) => r !== 'code' && names.has(`review-${r}.md`))
+    const routed = !answersFeedback && await followsRemoteChanges(job, n, tolerate) ? ['code'] : all
     await Promise.all(routed.map(async (r) => {
       v.reviews[r] = verdictOf(await first(`review-${r}.md`), 'review')
     }))
@@ -410,7 +412,7 @@ function tally(cells) {
   return `<span class="chip tally ${done ? 'PASS done' : ''} ${waiting ? 'wait' : ''}" role="img" title="${text}" aria-label="${text}">${passed}/${cells.length}</span>`
 }
 
-// The round right after a remote CHANGES runs only the code reviewer, which judges the threads.
+// The round right after a remote CHANGES runs only the code reviewer, which judges the threads, unless it answers feedback.
 async function followsRemoteChanges(job, n, tolerate) {
   if (n < 2) return false
   const dir = `jobs/${job.id}/round-${n - 1}/`
@@ -485,7 +487,7 @@ function card(job, rounds) {
       <div class="links">${links(job)}</div>
       ${rounds.length ? `<div class="rounds">${rounds.join('')}</div>` : ''}
       <div class="meta">${meta}</div>
-      ${human ? `<div class="hint">${job.pr ? `merge PR #${job.pr} to approve<br>` : ''}or give feedback: /factory &lt;anything&gt;</div>` : ''}
+      ${job.feedback_waiting || human ? `<div class="hint">${job.feedback_waiting ? `${esc(job.feedback_waiting)} waits for the builder<br>` : ''}${human ? `${job.pr ? `merge PR #${job.pr} to approve<br>` : ''}or give feedback: /factory &lt;anything&gt;` : ''}</div>` : ''}
     </article>`
 }
 

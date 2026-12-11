@@ -14,13 +14,17 @@ Usage:
                                  the PR, then wait for CI and the reviews and write review-remote.md
   job merge <job>                APPROVE → merge the PR that publish verified, or needs-human on a conflict
   job feedback <job>             needs-human, publish, remote, approve or merging → build, with your
-                                 feedback (stdin) as feedback-<k>.md; a job in another stage escalates first.
-                                 A job in spec stays there: the spec writer reads the feedback
+                                 feedback (stdin) as feedback-<k>.md; a job in publish, approve or merging
+                                 escalates first. A job in spec stays there: the spec writer reads the feedback.
+                                 A job in remote stays there until `job publish` has waited for CI and the
+                                 review bots, then goes to build with feedback-<k>.md and, unless the wait
+                                 timed out, review-remote.md. A second feedback in remote is refused.
   job reject <job>               needs-info or needs-human → rejected, with your reason (stdin) as rejection.md
   job agents <job> <json>        record the routed agent set in the stage intake or spec (called by factory/bin/route)
   job sync <job>                 refresh reviews, gate and cost from the job's files
   job summary [<job>...]         table of jobs: issue, stage, PR, cost, time
-  job self-check                 assert the parser of the remote findings; run by hand, wired into nothing
+  job self-check                 assert the parser of the remote findings and the moves of feedback in
+                                 remote; run by hand, wired into nothing
 
 <job> is a job id (004-dark-mode) or an issue number (12).
 
@@ -28,13 +32,16 @@ The environment variable FACTORY_JOBS names another jobs folder, such as one und
 for a test. It moves only the state. gh and git still act on the real repository.
 """
 
+import contextlib
 import fcntl
 import hashlib
+import io
 import json
 import os
 import re
 import subprocess
 import sys
+import tempfile
 import time
 from datetime import datetime, timezone
 from pathlib import Path
@@ -210,8 +217,12 @@ def round_dir(job, n=None):
 
 
 def reviewers(job):
-    """The routed reviewers, or only `code` to judge the threads in a round right after a remote CHANGES."""
-    return ["code"] if follows_remote_changes(job) else list(job["agents"]["reviewers"])
+    """The routed reviewers, or only `code` to judge the threads in a round right after a remote CHANGES.
+
+    A round that answers feedback runs every routed reviewer.
+    """
+    only_threads = follows_remote_changes(job) and not job.get("feedback")
+    return ["code"] if only_threads else list(job["agents"]["reviewers"])
 
 
 def follows_remote_changes(job):
@@ -399,8 +410,13 @@ def require(cond, msg):
 
 
 def escalate(job, why):
-    """Write decision.md for an escalation the approver didn't make."""
-    (job_dir(job["id"]) / "decision.md").write_text(f"ESCALATE\n\n## Why\n{why}\n")
+    """Write decision.md for an escalation the approver didn't make.
+
+    Feedback that still waits stays in job.json, and `advance` sends the job to build with it.
+    """
+    waiting = job.get("feedback_waiting")
+    note = f"\n\n{waiting} waits for the builder. `factory/bin/job advance {job['id']} build` applies it." if waiting else ""
+    (job_dir(job["id"]) / "decision.md").write_text(f"ESCALATE\n\n## Why\n{why}{note}\n")
 
 
 def git(job, *args, check=True):
@@ -463,7 +479,8 @@ def check_reviews_done(job):
     require(not bad, f"review-{bad[0]}.md is invalid: no verdict on its first line, incomplete remote findings or no Evidence" if bad else "")
 
 
-def next_round(job):
+def next_round(job, feedback=None):
+    """Start the next round. `feedback` names the feedback-<k>.md that the round answers."""
     job["round"] += 1
     round_dir(job).mkdir(exist_ok=True)
     job["gate"] = None
@@ -473,6 +490,8 @@ def next_round(job):
     job["published_head"] = None
     job["stale_checks"] = []
     job["synced_head"] = None
+    job["feedback"] = feedback
+    job["feedback_waiting"] = None
 
 
 def local_head(job):
@@ -659,8 +678,13 @@ def advance(job, stage, push_unpushed=True, why=None):
 
     elif old == "remote":
         verdict = first_line(round_dir(job) / "review-remote.md")
+        waiting = job.get("feedback_waiting")
         if stage == "approve":
+            require(not waiting, f"{waiting} waits for the builder")
             require(verdict == "VERDICT: PASS", f"review-remote.md starts with {verdict!r}, not VERDICT: PASS")
+        elif stage == "build" and waiting:
+            job["round_limit"] = job["round"] + CONFIG["max_rounds"]
+            next_round(job, feedback=waiting)
         elif stage == "build":
             require(verdict == "VERDICT: CHANGES",
                     f"review-remote.md starts with {verdict!r}, not VERDICT: CHANGES")
@@ -678,12 +702,12 @@ def advance(job, stage, push_unpushed=True, why=None):
         require(line == want, f"decision.md starts with {line!r}, not {want}")
 
     elif old == "needs-human":
-        feedback = sorted(d.glob("feedback-*.md"))
-        require(feedback and feedback[-1].stat().st_mtime > (d / "decision.md").stat().st_mtime,
+        newest = newest_feedback(d)
+        require(newest and (job.get("feedback_waiting") or newest.stat().st_mtime > (d / "decision.md").stat().st_mtime),
                 "use `job feedback` to send a job back to the builder")
         require_slot(job["id"])
         job["round_limit"] = job["round"] + CONFIG["max_rounds"]
-        next_round(job)
+        next_round(job, feedback=newest.name)
         label("issue", job["issue"], remove=LABELS["needs_human"])
 
     if stage == "needs-human":
@@ -770,6 +794,20 @@ def ignore_jobs():
     exclude.write_text(text + ("\n" if text and not text.endswith("\n") else "") + line + "\n")
 
 
+def human_action(job):
+    """What a person does with a job in needs-human. No I/O."""
+    merge = f", or merge PR #{job['pr']}" if job["pr"] else ""
+    if job.get("feedback_waiting"):
+        return f"{job['feedback_waiting']} waits: `job advance {job['id']} build` applies it, or give more feedback{merge}"
+    return f"merge PR #{job['pr']}, or give feedback" if job["pr"] else "give feedback"
+
+
+def newest_feedback(job_folder):
+    """The feedback-<k>.md with the highest k, or None. Sorts by the number, so 10 follows 9."""
+    numbered = [p for p in job_folder.glob("feedback-*.md") if re.fullmatch(r"feedback-\d+\.md", p.name)]
+    return max(numbered, key=lambda p: int(p.stem.split("-")[1]), default=None)
+
+
 def cmd_queue():
     """Rows in the order to start them. `resume` and `new` rows fit in the
     concurrency slots; the rest show as `hold` until a running job finishes."""
@@ -793,8 +831,7 @@ def cmd_queue():
             else:
                 other_rows.append(("wait", n, j["id"], j["stage"], "waiting for the author"))
         elif j["stage"] == "needs-human":
-            other_rows.append(("wait", n, j["id"], j["stage"], f"merge PR #{j['pr']}, or give feedback"
-                               if j["pr"] else "give feedback"))
+            other_rows.append(("wait", n, j["id"], j["stage"], human_action(j)))
         elif j["stage"] == "rejected":
             other_rows.append(("skip", n, j["id"], j["stage"], f"rejected; delete factory/jobs/{j['id']} to retry"))
         elif j["stage"] == "merged":
@@ -973,6 +1010,8 @@ def await_remote(job):
     """Wait for CI and the reviews and write round-N/review-remote.md.
 
     PASS → approve. CHANGES → build with the PR still ready, or needs-human on the last round.
+    Feedback that waits sends the job to build whatever the verdict, even after a timeout, unless
+    someone else pushed to the branch.
     """
     job_id, rnd = job["id"], job["round"]
     (round_dir(job) / "review-remote.md").unlink(missing_ok=True)
@@ -981,31 +1020,47 @@ def await_remote(job):
     job = sync(load(job_id))
     if job["stage"] != "remote" or job["round"] != rnd:
         die(f"{job_id} moved to {job['stage']} while waiting for CI")
+    feedback = job.get("feedback_waiting")
     if pr_state(job) == "MERGED":
         save(advance(job, "merged"))
-        print(f"{job_id}: merged PR #{job['pr']}")
+        print(f"{job_id}: merged PR #{job['pr']}" + (f"; {feedback} was not applied" if feedback else ""))
         return
-    if checks is None:
+    if checks is None and not feedback:
         return give_up(job_id, "remote", f"CI or the reviews didn't finish within "
                        f"{CONFIG['ci']['timeout_minutes']} minutes. Check PR #{job['pr']}.", rnd=rnd)
     head = gh_json("pr", "view", str(job["pr"]), "--json", "headRefOid")["headRefOid"]
     if job.get("published_head") and head != job["published_head"]:
         return give_up(job_id, "remote", f"The head of PR #{job['pr']} is {head[:7]}, not the pushed {job['published_head'][:7]}. "
                        "Someone pushed to the branch while the checks ran.", rnd=rnd)
+    if checks is None:
+        save(advance(job, "build"))
+        print(f"{job_id}: {feedback} after CI or the reviews didn't finish, round {job['round']}")
+        return
     failed = [c for c in checks if c["name"] in CONFIG["ci"]["wait_for"] and c["bucket"] in {"fail", "cancel"}]
     threads, remarks = open_bot_threads(job), bot_review_remarks(job)
-    if not (failed or threads or remarks):
-        write_remote_md(job, "PASS", head, checks, [], [], [])
-        save(advance(sync(job), "approve"))
-        print(f"{job_id}: remote PASS, round {rnd}")
-        return
-    write_remote_md(job, "CHANGES", head, checks, failed, threads, remarks)
-    if rnd >= job["round_limit"]:
+    verdict = "CHANGES" if failed or threads or remarks else "PASS"
+    write_remote_md(job, verdict, head, checks, failed, threads, remarks)
+    stage = after_remote(verdict, feedback, rnd >= job["round_limit"])
+    if stage == "needs-human":
         return give_up(job_id, "remote", f"CI or the reviews still object in round {rnd}, the last allowed round. "
                        f"See round-{rnd}/review-remote.md.", rnd=rnd)
-    save(advance(sync(job), "build"))
-    print(f"{job_id}: remote CHANGES ({len(failed)} checks, {len(threads)} threads, {len(remarks)} remarks), "
-          f"round {job['round']}")
+    save(advance(sync(job), stage))
+    if feedback:
+        print(f"{job_id}: {feedback} after remote {verdict}, round {job['round']}")
+    elif verdict == "PASS":
+        print(f"{job_id}: remote PASS, round {rnd}")
+    else:
+        print(f"{job_id}: remote CHANGES ({len(failed)} checks, {len(threads)} threads, {len(remarks)} remarks), "
+              f"round {job['round']}")
+
+
+def after_remote(verdict, feedback, last_round):
+    """The stage after a finished remote review. Feedback that waits wins over the verdict. No I/O."""
+    if feedback:
+        return "build"
+    if verdict == "PASS":
+        return "approve"
+    return "needs-human" if last_round else "build"
 
 
 def cmd_publish(job):
@@ -1095,7 +1150,7 @@ def await_checks(job):
     Converting the PR to draft and back to ready then starts one, once per wait.
     Checks that were finished before the PR went ready (`stale_checks`) belong to an
     earlier run of the same head. They do not count, and they start no restart.
-    The wait ends early when the job leaves `remote`, as after `job feedback`.
+    The wait ends early when the job leaves `remote`, as after `job advance` by hand.
     """
     ci = CONFIG["ci"]
     deadline = time.monotonic() + ci["timeout_minutes"] * 60
@@ -1188,8 +1243,8 @@ def write_remote_md(job, verdict, head, checks, failed, threads, remarks):
 
 
 def cmd_feedback(job, text):
-    """Send a job back to the builder. An approved job escalates first, with
-    the person's feedback replacing the approver's decision."""
+    """Send a job back to the builder. A job in publish, approve or merging escalates first, with
+    the person's feedback replacing the decision. A job in remote waits for `job publish`."""
     approved = job["stage"] in {"publish", "remote", "approve", "merging"}
     if job["stage"] not in {"needs-human", "spec"} and not approved:
         die(f"{job['id']} is in {job['stage']}, not spec, needs-human, publish, remote, approve or merging")
@@ -1200,18 +1255,37 @@ def cmd_feedback(job, text):
         require_slot(job["id"])
     except Refused as e:
         die(f"{e}; the job keeps waiting")
+    if origin == "remote":
+        return feedback_during_remote(job, text)
     if approved:
         escalate(job, f"@{operator()} sent the job back from {origin}:\n\n{text.strip()}")
         save(advance(sync(job), "needs-human", push_unpushed=False))
-    d = job_dir(job["id"])
-    k = len(list(d.glob("feedback-*.md"))) + 1
     after = "the job escalated" if origin == "needs-human" else f"the job was in {origin}"
-    (d / f"feedback-{k}.md").write_text(f"# Feedback {k}\n\nFrom @{operator()} after {after}.\n\n{text.strip()}\n")
+    k = write_feedback(job, text, after)
     if origin == "spec":
         print(f"{job['id']}: feedback-{k}.md, still in spec")
         return
     save(advance(sync(job), "build"))
     print(f"{job['id']}: feedback-{k}.md, round {job['round']}")
+
+
+def write_feedback(job, text, after):
+    """Save the person's feedback as the next feedback-<k>.md and return k."""
+    d = job_dir(job["id"])
+    k = len(list(d.glob("feedback-*.md"))) + 1
+    (d / f"feedback-{k}.md").write_text(f"# Feedback {k}\n\nFrom @{operator()} after {after}.\n\n{text.strip()}\n")
+    return k
+
+
+def feedback_during_remote(job, text):
+    """Keep the job in remote, so that `job publish` writes review-remote.md before the job goes to build."""
+    waiting = job.get("feedback_waiting")
+    require(not waiting, f"{waiting} already waits for CI and the review bots")
+    k = write_feedback(job, text, "the job was in remote")
+    job["feedback_waiting"] = f"feedback-{k}.md"
+    save(job)
+    print(f"{job['id']}: feedback-{k}.md waits for CI and the review bots of round {job['round']}; "
+          f"`job publish {job['id']}` then sends the job to build")
 
 
 def cmd_reject(job, text):
@@ -1273,7 +1347,165 @@ def self_check():
               {"name": "End-to-end tests", "bucket": "cancel"}, {"name": "Changes", "bucket": "pass"}]
     assert [c["name"] for c in uncounted_failures(checks, ["Verdict", "Review"])] == ["Verdict (draft)", "End-to-end tests"]
     assert not uncounted_failures(checks[:1] + checks[3:], ["Verdict", "Review"])
+    assert after_remote("PASS", None, False) == "approve"
+    assert after_remote("CHANGES", None, False) == "build"
+    assert after_remote("CHANGES", None, True) == "needs-human"
+    assert after_remote("PASS", "feedback-2.md", False) == "build"
+    assert after_remote("CHANGES", "feedback-2.md", True) == "build"
+    check_feedback_during_remote()
     print("self-check passed")
+
+
+def check_feedback_during_remote():
+    """Assert how a job in remote takes feedback. Every job lives in a folder under /tmp, never in factory/jobs/."""
+    global JOBS, _operator
+    previous_operator = _operator
+    _operator = "tester"
+    previous_jobs, count = JOBS, 0
+    replaced = {name: globals()[name] for name in
+                ("await_checks", "pr_state", "gh_json", "open_bot_threads", "bot_review_remarks", "cost_usd", "give_up", "label")}
+
+    def fake_job(stage, rnd, verdicts=None, **extra):
+        """A job as an old job.json has it, without the fields `feedback` and `feedback_waiting`."""
+        nonlocal count
+        global JOBS
+        count += 1
+        JOBS = Path(tmp) / str(count)
+        job = {"id": "001-demo", "issue": 1, "stage": stage, "round": rnd, "round_limit": rnd + 1, "reviews": {},
+               "agents": {"reviewers": ["code", "ui"]}, "worktree": str(Path(tmp) / "worktree"), **extra}
+        for n in range(1, rnd + 1):
+            round_dir(job, n).mkdir(parents=True)
+        for n, verdict in (verdicts or {}).items():
+            (round_dir(job, n) / "review-remote.md").write_text(f"VERDICT: {verdict}\n")
+        save(job)
+        return job
+
+    def refused(call, *args):
+        try:
+            call(*args)
+        except Refused:
+            return True
+        return False
+
+    try:
+        with tempfile.TemporaryDirectory(dir="/tmp") as tmp, contextlib.redirect_stdout(io.StringIO()):
+            job = fake_job("remote", 2, {2: "CHANGES"})
+            cmd_feedback(job, "Rename it.")
+            saved = load(job["id"])
+            assert (saved["stage"], saved["round"], saved["feedback_waiting"]) == ("remote", 2, "feedback-1.md")
+            assert "Rename it." in (job_dir(job["id"]) / "feedback-1.md").read_text()
+            assert refused(cmd_feedback, job, "A second one.")
+            assert not (job_dir(job["id"]) / "feedback-2.md").exists()
+            assert refused(advance, job, "approve")
+            advance(job, "build")
+            assert (job["stage"], job["round"], job["feedback"], job["feedback_waiting"]) == ("build", 3, "feedback-1.md", None)
+            assert job["round_limit"] == 2 + CONFIG["max_rounds"]
+            assert round_dir(job).is_dir()
+
+            job = fake_job("remote", 2, {2: "PASS"}, feedback_waiting="feedback-1.md")
+            assert refused(advance, job, "approve")
+
+            job = fake_job("remote", 2, feedback_waiting="feedback-1.md")
+            advance(job, "build")
+            assert (job["round"], job["feedback"]) == (3, "feedback-1.md")
+            assert reviewers(job) == ["code", "ui"]
+
+            job = fake_job("remote", 2, {2: "CHANGES"}, feedback_waiting="feedback-1.md")
+            advance(job, "build")
+            assert reviewers(job) == ["code", "ui"]
+
+            job = fake_job("remote", 1, {1: "CHANGES"})
+            advance(job, "build")
+            assert job["round"] == 2 and job["feedback"] is None and reviewers(job) == ["code"]
+
+            job = fake_job("remote", 1)
+            assert refused(advance, job, "build")
+
+            job = fake_job("build", 2, {1: "CHANGES"})
+            assert reviewers(job) == ["code"]
+
+            job = fake_job("remote", 1, {1: "PASS"})
+            advance(job, "approve")
+            assert job["stage"] == "approve"
+
+            passed = [{"name": "Verdict", "bucket": "pass"}]
+
+            def await_with(checks, head="abc", state="OPEN", **extra):
+                """Run await_remote on a job published at `abc`, with every call to GitHub replaced."""
+                give_ups = []
+
+                def pull_request(*args):
+                    require(head, "gh pr view failed")
+                    return {"headRefOid": head}
+
+                globals().update(await_checks=lambda job: checks, pr_state=lambda job: state,
+                                 gh_json=pull_request, open_bot_threads=lambda job: [],
+                                 bot_review_remarks=lambda job: [], cost_usd=lambda job: 0.0,
+                                 give_up=lambda job_id, stage, why, **kw: give_ups.append(why))
+                job = fake_job("remote", 2, pr=7, published_head="abc", **extra)
+                await_remote(job)
+                return load(job["id"]), give_ups
+
+            saved, give_ups = await_with(passed, feedback_waiting="feedback-1.md")
+            assert (saved["stage"], saved["round"], saved["feedback"]) == ("build", 3, "feedback-1.md") and not give_ups
+            assert first_line(round_dir(saved, 2) / "review-remote.md") == "VERDICT: PASS"
+
+            saved, give_ups = await_with(None, feedback_waiting="feedback-1.md")
+            assert (saved["stage"], saved["round"]) == ("build", 3) and not give_ups
+            assert not (round_dir(saved, 2) / "review-remote.md").exists()
+
+            saved, give_ups = await_with(None, head="def", feedback_waiting="feedback-1.md")
+            assert saved["stage"] == "remote" and len(give_ups) == 1 and "pushed" in give_ups[0]
+
+            saved, give_ups = await_with(None, head=None)
+            assert saved["stage"] == "remote" and len(give_ups) == 1 and "didn't finish" in give_ups[0]
+
+            job = fake_job("remote", 2, feedback_waiting="feedback-1.md")
+            escalate(job, "Someone pushed to the branch.")
+            assert "feedback-1.md" in (job_dir(job["id"]) / "decision.md").read_text()
+            job = fake_job("remote", 2)
+            escalate(job, "Someone pushed to the branch.")
+            assert "feedback" not in (job_dir(job["id"]) / "decision.md").read_text()
+
+            globals().update(label=lambda *args, **kwargs: None)
+            job = fake_job("needs-human", 2, feedback_waiting="feedback-1.md")
+            (job_dir(job["id"]) / "feedback-1.md").write_text("# Feedback 1\n")
+            escalate(job, "Someone pushed to the branch.")
+            os.utime(job_dir(job["id"]) / "feedback-1.md", (0, 0))
+            advance(job, "build")
+            assert (job["stage"], job["round"], job["feedback"], job["feedback_waiting"]) == ("build", 3, "feedback-1.md", None)
+
+            saved, give_ups = await_with(passed)
+            assert saved["stage"] == "approve" and not give_ups
+
+            printed = io.StringIO()
+            with contextlib.redirect_stdout(printed):
+                saved, give_ups = await_with(passed, state="MERGED", feedback_waiting="feedback-1.md")
+            assert saved["stage"] == "merged" and "feedback-1.md" in printed.getvalue() and "not applied" in printed.getvalue()
+
+            job = fake_job("needs-human", 2, feedback_waiting="feedback-1.md")
+            for k in (1, 2):
+                (job_dir(job["id"]) / f"feedback-{k}.md").write_text(f"# Feedback {k}\n")
+            escalate(job, "Someone pushed to the branch.")
+            assert "advance 001-demo build" in (job_dir(job["id"]) / "decision.md").read_text()
+            advance(job, "build")
+            assert job["feedback"] == "feedback-2.md"
+
+            job = fake_job("needs-human", 2, feedback_waiting="feedback-1.md", pr=7)
+            assert "advance 001-demo build" in human_action(job) and "merge PR #7" in human_action(job)
+            assert "merge" not in human_action({**job, "pr": None})
+            assert human_action({**job, "feedback_waiting": None}) == "merge PR #7, or give feedback"
+            for name in ("feedback-2.md", "feedback-10.md", "feedback-notes.md"):
+                (job_dir(job["id"]) / name).write_text("# Feedback\n")
+            assert newest_feedback(job_dir(job["id"])).name == "feedback-10.md"
+
+            job = fake_job("needs-human", 2, feedback_waiting="feedback-1.md")
+            escalate(job, "Someone pushed to the branch.")
+            assert refused(advance, job, "build")
+            assert human_action({**job, "feedback_waiting": None, "pr": None}) == "give feedback"
+    finally:
+        JOBS, _operator = previous_jobs, previous_operator
+        globals().update(replaced)
 
 
 def main(argv):

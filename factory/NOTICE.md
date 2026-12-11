@@ -17,8 +17,8 @@ The main changes:
 - The factory runs in coding agents other than Claude Code too.
 - `factory/bin/job` keeps the job state out of Git through `info/exclude`, holds no lock while it waits for CI and prices long prompts of Haiku 5.5 at their own rate.
 - `factory/bin/job` opens a new pull request ready, so no draft run exists. It marks an existing draft ready only after CI has started a run for the pushed commit. It also starts a missing ready run of CI, so the wait does not hang on a check that never comes.
-- A pull request stays ready once it is open. A round right after a remote CHANGES runs only `reviewer-code`, which judges the remarks of the review bots.
-- `factory/bin/job feedback` also sends an approved job back to the builder, with the person's feedback in place of the approver's decision.
+- A pull request stays ready once it is open. A round right after a remote CHANGES runs only `reviewer-code`, which judges the remarks of the review bots, unless it answers feedback. Then every routed reviewer runs.
+- `factory/bin/job feedback` also sends an approved job back to the builder, with the person's feedback in place of the approver's decision. A job in remote stays there until `job publish` has written `review-remote.md`, then goes to the builder.
 - The dashboard is fixed for keyboard use and for answers that arrive out of order.
 - The dashboard fits small screens. Its board scrolls sideways. A round that does not fit shows its passed checks as a count. The Done column folds every earlier day. It fetches only the files of a round that exist.
 - A job has up to five rounds instead of three.
