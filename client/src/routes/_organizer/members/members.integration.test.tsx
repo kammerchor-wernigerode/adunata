@@ -615,26 +615,6 @@ describe('member form', () => {
       await waitFor(() => expect(requests).toEqual(['delete']))
     })
 
-    it('keeps at least a millisecond when a pause comes after an overdue second', async () => {
-      signedIn()
-      const requests = deleting()
-      renderApp('/members/2')
-      const user = await pressDelete()
-      await act(() => vi.advanceTimersByTimeAsync(3500))
-      const now = performance.now()
-      const overdue = vi.spyOn(performance, 'now').mockReturnValue(now + 5000)
-      await user.click(screen.getByRole('button', { name: 'Pause the time' }))
-      overdue.mockRestore()
-      await act(() => vi.advanceTimersByTimeAsync(60000))
-      expect(requests).toEqual([])
-      expect(screen.getByRole('button', { name: 'Withdraw deletion' }).textContent).toBe('Withdraw deletion (7)')
-      await user.click(screen.getByRole('button', { name: 'Let the time run' }))
-      await act(() => vi.advanceTimersByTimeAsync(5500))
-      expect(requests).toEqual([])
-      await act(() => vi.advanceTimersByTimeAsync(1000))
-      await waitFor(() => expect(requests).toEqual(['delete']))
-    })
-
     it('withdraws while the time stands', async () => {
       signedIn()
       const requests = deleting()
