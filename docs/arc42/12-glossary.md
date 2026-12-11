@@ -17,7 +17,7 @@
 |Tentative|The status of a member who will probably come but cannot promise it yet. Tentative attendees count separately from those who accepted.|
 |Retention period|The number of days after the last day of a gathering for which Adunata keeps comments or responses. Operators set each period or keep the data.|
 |Response|A member's answer to an invitation, with status, period of presence, beds, car and comment.|
-|Project|A collection of gatherings with a name and a description, such as the rehearsals and concerts of a Christmas oratorio. A project is never a gathering.|
+|Project|A collection of gatherings with a name and a description, such as the rehearsals and concerts of a Christmas oratorio. A gathering lies in no, one or several projects. A project spans from the first day of its first gathering to the last day of its last one. A project is never a gathering.|
 |Instance|One installation of Adunata, run by one ensemble.|
 |Operator|The person who installs, configures and updates an instance.|
 |Outbox|The table in which Adunata stores each mail before a background task sends it.|

@@ -2,7 +2,7 @@
 
 ## Data model
 
-Each table has one module that writes it. Three modules also read tables of other modules in a join. `mail` reads `members`. `invitations` reads `members`, `responses` and `mail_outbox`. `responses` reads `gatherings`, `invitations` and `members`. No decision covers this yet, see [risks and technical debt](11-risks-and-technical-debt.md).
+Each table has one module that writes it. Five modules also read tables of other modules in a join. `mail` reads `members`. `invitations` reads `members`, `responses` and `mail_outbox`. `responses` reads `gatherings`, `invitations` and `members`. `gatherings` reads `projects`, `invitations` and `responses`. `projects` reads `gatherings` and `gathering_projects`. No decision covers this yet, see [risks and technical debt](11-risks-and-technical-debt.md).
 
 The diagram shows the tables and how their rows depend on each other.
 
@@ -16,7 +16,8 @@ erDiagram
   members |o--o{ mail_outbox : addressed_to
   invitations |o--o{ mail_outbox : announced_by
   sections |o--o{ members : groups
-  projects
+  gatherings ||--o{ gathering_projects : lies_in
+  projects ||--o{ gathering_projects : collects
 ```
 
 |Table|Written by|Holds|
@@ -30,6 +31,7 @@ erDiagram
 |`mail_outbox`|`mail`|Each mail until its delivery ends, then only the result.|
 |`sections`|`sections`|The sections of the ensemble with their names and positions.|
 |`projects`|`projects`|The projects of the ensemble with their names and descriptions.|
+|`gathering_projects`|`gatherings`|One row per gathering and project it lies in.|
 
 Every relation in the diagram is a foreign key. All but the one from sections to members delete the dependent rows with their parent. A mail names a member and an invitation only when it has one, so a sign-in mail names no invitation. Deleting a member or a gathering removes everything that refers to it. Deleting a section is the one exception, because it leaves its members without a section instead of deleting them. No module has to know which other modules store data about it. The database also holds the rules that must never break, such as the allowed values of a status, as constraints.
 
