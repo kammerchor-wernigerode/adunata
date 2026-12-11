@@ -1,6 +1,6 @@
 ## 1. Hook
 
-- [x] 1.1 Track the rest of the period in milliseconds with a `setTimeout` to the next whole second in `client/src/hooks/useWithdrawPeriod.ts`, keeping `left` as whole seconds rounded up. Each step takes its lateness, measured with `performance.now()`, off the next timeout, at most half that step. A step that fires a whole step late or later counts as a stall, and the next step runs in full
+- [x] 1.1 Track the rest of the period in milliseconds with a `setTimeout` to the next whole second in `client/src/hooks/useWithdrawPeriod.ts`, keeping `left` as whole seconds rounded up. Each step takes its lateness, measured with `performance.now()`, off the next timeout. A lateness below half a step comes off in full, and one from half a step up to just below a whole step comes off by half a step. A step that fires a whole step late or later counts as a stall, and the next step runs in full
 - [x] 1.2 Add `paused` and `togglePause`. Pausing subtracts the part of the current second that passed, capped one millisecond below the step, and clears the timeout. Running on sets a timeout to the next whole second of the rest. Withdrawing, `stop` and unmounting clear the pause and send no deletion. Update the doc comment
 
 ## 2. Texts
