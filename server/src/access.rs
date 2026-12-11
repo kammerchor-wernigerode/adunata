@@ -606,7 +606,9 @@ mod tests {
                     let mail = sign_in_mail(&organizer, LINK, instance);
                     assert_eq!(mail.preheader, preheader);
                     assert_ne!(mail.preheader, mail.subject);
-                    assert!(!mail.text.contains(preheader), "{}", mail.text);
+                    let preheader = preheader.to_lowercase();
+                    let count = |part: &str| part.to_lowercase().matches(&preheader).count();
+                    assert_eq!(count(&mail.text), count(&mail.html), "{}", mail.text);
                 }
             }
         }
@@ -776,6 +778,40 @@ mod tests {
                     .fetch_one(pool)
                     .await
                     .unwrap()
+            }
+
+            #[tokio::test]
+            async fn outbox_starts_the_sign_in_mail_with_its_preheader() {
+                let database = fresh_database().await;
+                let pool = database.pool();
+                organizer(&pool).await;
+                for (language, preheader) in [
+                    ("de", "Der Link gilt eine Stunde und funktioniert einmal."),
+                    ("en", "The link works for one hour and only once."),
+                ] {
+                    sqlx::query("UPDATE members SET language = $1")
+                        .bind(language)
+                        .execute(&pool)
+                        .await
+                        .unwrap();
+                    request_link(&pool, "ada@example.org").await;
+                    let (subject, html): (String, String) = sqlx::query_as(
+                        "SELECT subject, html_body FROM mail_outbox ORDER BY id DESC LIMIT 1",
+                    )
+                    .fetch_one(&pool)
+                    .await
+                    .unwrap();
+                    assert!(
+                        html.contains(&format!("<title>{subject}</title>")),
+                        "{html}"
+                    );
+                    let (_, body) = html.split_once("<body").unwrap();
+                    let (_, body) = body.split_once('>').unwrap();
+                    assert!(
+                        body.starts_with(&format!("<div style=\"display:none; mso-hide:all;\">{preheader}</div><table role=\"presentation\" class=\"page\"")),
+                        "{body}"
+                    );
+                }
             }
 
             #[tokio::test]

@@ -1003,6 +1003,13 @@ mod tests {
         deadline_passed.last_day_to_answer = Some(gathering.first_day);
         let mut begun = gathering.clone();
         begun.begun = true;
+        let mut begun_after_deadline = deadline_passed.clone();
+        begun_after_deadline.begun = true;
+        let mut passed_without_deadline = gathering.clone();
+        passed_without_deadline.deadline_passed = true;
+        passed_without_deadline.last_day_to_answer = None;
+        let mut with_deadline = gathering.clone();
+        with_deadline.last_day_to_answer = Some(gathering.first_day);
         for (language, texts) in [
             (
                 "en",
@@ -1026,8 +1033,6 @@ mod tests {
             ),
         ] {
             member.language = language.to_owned();
-            let mut without_deadline = gathering.clone();
-            without_deadline.last_day_to_answer = None;
             let mails = [
                 (
                     invitation(&member, &gathering, MailKind::Invitation),
@@ -1039,11 +1044,19 @@ mod tests {
                 ),
                 (invitation(&member, &begun, MailKind::Invitation), texts[2]),
                 (
-                    invitation(&member, &gathering, MailKind::Reminder),
+                    invitation(&member, &begun_after_deadline, MailKind::Invitation),
+                    texts[2],
+                ),
+                (
+                    invitation(&member, &passed_without_deadline, MailKind::Invitation),
+                    texts[0],
+                ),
+                (
+                    invitation(&member, &with_deadline, MailKind::Reminder),
                     texts[3],
                 ),
                 (
-                    invitation(&member, &without_deadline, MailKind::Reminder),
+                    invitation(&member, &gathering, MailKind::Reminder),
                     texts[3],
                 ),
                 (
@@ -1060,7 +1073,9 @@ mod tests {
             for (mail, text) in mails {
                 assert_eq!(mail.preheader, text);
                 assert_ne!(mail.preheader, mail.subject);
-                assert!(!mail.text.contains(&mail.preheader), "{}", mail.text);
+                let preheader = mail.preheader.to_lowercase();
+                let count = |part: &str| part.to_lowercase().matches(&preheader).count();
+                assert_eq!(count(&mail.text), count(&mail.html), "{}", mail.text);
             }
         }
     }
@@ -2414,6 +2429,59 @@ mod tests {
                 .fetch_one(pool)
                 .await
                 .unwrap()
+        }
+
+        #[tokio::test]
+        async fn outbox_starts_each_mail_with_its_preheader() {
+            let database = fresh_database().await;
+            let pool = database.pool();
+            let (_, cookie) = signed_in_organizer(&pool).await;
+            member(&pool, "Clara", "de").await;
+            member(&pool, "Johannes", "en").await;
+            let weekend = gathering(&pool, "Rehearsal weekend", 10, 12).await;
+            invite(&pool, &cookie, weekend, json!({})).await;
+            remind(&pool, &cookie, weekend).await;
+            send(
+                api::testing::state(pool.clone()),
+                &cookie,
+                "POST",
+                &format!("/api/gatherings/{weekend}/cancellation"),
+                &Value::Null,
+            )
+            .await;
+            let mails: Vec<(String, String)> = sqlx::query_as(
+                    "SELECT subject, html_body FROM mail_outbox WHERE recipient IN ('Clara@example.org', 'Johannes@example.org') ORDER BY recipient, id",
+                )
+                .fetch_all(&pool)
+                .await
+                .unwrap();
+            let preheaders: Vec<&str> = mails
+                .iter()
+                .map(|(subject, html)| {
+                    assert!(
+                        html.contains(&format!("<title>{subject}</title>")),
+                        "{html}"
+                    );
+                    let (_, body) = html.split_once("<body").unwrap();
+                    let (_, body) = body
+                        .split_once("><div style=\"display:none; mso-hide:all;\">")
+                        .unwrap();
+                    body.split_once("</div><table role=\"presentation\" class=\"page\"")
+                        .unwrap()
+                        .0
+                })
+                .collect();
+            assert_eq!(
+                preheaders,
+                vec![
+                    "Sag uns, ob und wann du kommst.",
+                    "Von dir ist noch keine Antwort eingegangen.",
+                    "Das Treffen findet nicht statt. Du musst nichts weiter tun.",
+                    "Tell us whether and when you come.",
+                    "We have no answer from you yet.",
+                    "The gathering does not take place. There is nothing more for you to do.",
+                ]
+            );
         }
 
         #[tokio::test]

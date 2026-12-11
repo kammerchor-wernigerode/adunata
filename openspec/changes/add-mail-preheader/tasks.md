@@ -17,6 +17,6 @@
 
 ## 4. Tests
 
-- [ ] 4.1 Test each of the four mails in English and German: the preheader has the text of design.md, and once a built mail goes through `enqueue`, it is the first element in `<body>`, hidden with `display:none` and `mso-hide:all`
-- [ ] 4.2 Test the invitation after the deadline, once the gathering has begun, both together, and with `deadline_passed` but no last day to answer, and the reminder with and without a deadline
-- [ ] 4.3 Test that no preheader equals the subject of its mail and that, compared without regard to case, no plain text part holds the preheader more often than the HTML content
+- [x] 4.1 Test each of the four mails in English and German: the preheader has the text of design.md, and once a built mail goes through `enqueue`, it is the first element in `<body>`, hidden with `display:none` and `mso-hide:all`
+- [x] 4.2 Test the invitation after the deadline, once the gathering has begun, both together, and with `deadline_passed` but no last day to answer, and the reminder with and without a deadline
+- [x] 4.3 Test that no preheader equals the subject of its mail and that, compared without regard to case, no plain text part holds the preheader more often than the HTML content
