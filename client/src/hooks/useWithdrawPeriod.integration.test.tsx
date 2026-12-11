@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { act, renderHook } from '@testing-library/react'
+import { act, cleanup, renderHook } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { useWithdrawPeriod } from './useWithdrawPeriod'
 
@@ -8,6 +8,7 @@ beforeEach(() => {
 })
 
 afterEach(() => {
+  cleanup()
   vi.restoreAllMocks()
   vi.useRealTimers()
 })
@@ -45,6 +46,39 @@ describe('withdraw period', () => {
     expect(result.current.left).toBe(8)
   })
 
+  it.each([
+    [400, 600],
+    [999, 500],
+    [1000, 1000],
+  ])('after a step %i ms late runs the next step in %i ms', (lateness, nextStep) => {
+    const { result } = startPeriod()
+    const late = lateBy(lateness)
+    advance(1000)
+    late.mockRestore()
+    advance(nextStep - 1)
+    expect(result.current.left).toBe(9)
+    advance(1)
+    expect(result.current.left).toBe(8)
+  })
+
+  it('keeps the cadence over consecutive late steps', () => {
+    const { result } = startPeriod()
+    const late = lateBy(300)
+    advance(1000)
+    late.mockRestore()
+    lateBy(500)
+    advance(700)
+    expect(result.current.left).toBe(8)
+    advance(799)
+    expect(result.current.left).toBe(8)
+    advance(1)
+    expect(result.current.left).toBe(7)
+    advance(999)
+    expect(result.current.left).toBe(7)
+    advance(1)
+    expect(result.current.left).toBe(6)
+  })
+
   it('runs a full step after a stalled one, so the last second stays visible', () => {
     const { result, onEnd } = startPeriod()
     advance(8000)
@@ -73,9 +107,15 @@ describe('withdraw period', () => {
     act(() => {
       result.current.togglePause()
     })
-    advance(5500)
+    advance(1)
+    expect(result.current.left).toBe(6)
+    advance(999)
+    expect(result.current.left).toBe(6)
+    advance(1)
+    expect(result.current.left).toBe(5)
+    advance(4999)
     expect(onEnd).not.toHaveBeenCalled()
-    advance(1000)
+    advance(1)
     expect(onEnd).toHaveBeenCalledOnce()
   })
 })

@@ -26,9 +26,10 @@ export function useWithdrawPeriod(onEnd: () => Promise<void>, onCountdown: (runn
     if (!running) return undefined
     let timer: ReturnType<typeof setTimeout>
     function schedule(late: number) {
-      const caughtUp = late < untilNextSecond(rest.current) / 2 ? late : 0
+      const next = untilNextSecond(rest.current)
+      const caughtUp = late < next ? Math.min(late, next / 2) : 0
       stepStart.current = performance.now() - caughtUp
-      timer = setTimeout(step, untilNextSecond(rest.current) - caughtUp)
+      timer = setTimeout(step, next - caughtUp)
     }
     function step() {
       const late = Math.max(0, performance.now() - stepStart.current - untilNextSecond(rest.current))
