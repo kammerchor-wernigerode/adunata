@@ -236,6 +236,16 @@ describe('form of a project', () => {
     expect(screen.getByLabelText<HTMLTextAreaElement>('Description').value).toBe('Johannes')
   })
 
+  it('names an unexpected failure when a refusal names no field of the form', async () => {
+    signedIn()
+    server.use(http.post('*/api/projects', () => HttpResponse.json({ errors: [{ field: 'body', code: 'invalid' }] }, { status: 422 })))
+    renderApp('/projects/new')
+    await userEvent.type(await screen.findByLabelText('Name'), 'Passion')
+    await save()
+    expect(await screen.findByText('Something went wrong. Try again.')).toBeTruthy()
+    expect(screen.getByLabelText<HTMLInputElement>('Name').value).toBe('Passion')
+  })
+
   it('sends a save without a session to the sign-in page', async () => {
     signedIn()
     server.use(http.post('*/api/projects', () => new HttpResponse(null, { status: 401 })))

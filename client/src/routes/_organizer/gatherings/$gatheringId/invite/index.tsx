@@ -2,9 +2,11 @@ import { useQueryClient } from '@tanstack/react-query'
 import { createFileRoute, redirect, useRouter, useRouterState } from '@tanstack/react-router'
 import { useEffect, useRef } from 'react'
 import {
+  getGetGatheringQueryKey,
   getGetGatheringQueryOptions,
   getListGatheringsQueryKey,
   getListInvitationsQueryKey,
+  getListProjectsQueryKey,
   getOverviewQueryKey,
   invite,
   useGetGathering,
@@ -119,6 +121,8 @@ function InvitePage() {
           queryClient.invalidateQueries({ queryKey, refetchType: 'all' }),
         ),
       )
+      await queryClient.invalidateQueries({ queryKey: getGetGatheringQueryKey(id) })
+      await queryClient.invalidateQueries({ predicate: ({ queryKey }) => String(queryKey[0]).startsWith(getListProjectsQueryKey()[0]) })
       return true
     })
   }

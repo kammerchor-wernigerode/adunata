@@ -3,7 +3,7 @@ import { useNavigate } from '@tanstack/react-router'
 import type { ReactElement } from 'react'
 import { useEffect, useId, useRef, useState } from 'react'
 import { useForm } from 'react-hook-form'
-import { changeProject, createProject, getGetProjectQueryKey, getListProjectsQueryKey } from '@/api/generated/api'
+import { changeProject, createProject, getGetProjectQueryKey, getListGatheringsQueryKey, getListProjectsQueryKey } from '@/api/generated/api'
 import type { Project, ProjectChange, FieldError as ServerFieldError } from '@/api/generated/model'
 import { Section } from '@/components/Section'
 import { Alert } from '@/components/ui/alert'
@@ -81,6 +81,7 @@ export function ProjectForm({ project }: { project?: Project }) {
         form.setError(field, { type: 'server', message: errorMessage(translate, error, values) })
         if (!focusAfterSave.current) focusAfterSave.current = field
       }
+      if (!focusAfterSave.current) setRefusal(translate('error-unexpected'))
       return
     }
     if (result.status === 401) return navigate({ to: '/sign-in' })
@@ -89,9 +90,15 @@ export function ProjectForm({ project }: { project?: Project }) {
   }
 
   function gone(deleted: Project) {
+    forget(deleted)
+    return navigate({ to: '/gatherings' })
+  }
+
+  /** Drops a deleted project and refetches the lists and gatherings that still name it. */
+  function forget(deleted: Project) {
     queryClient.removeQueries({ queryKey: getGetProjectQueryKey(deleted.id) })
     void queryClient.invalidateQueries({ queryKey: getListProjectsQueryKey() })
-    return navigate({ to: '/gatherings' })
+    void queryClient.invalidateQueries({ predicate: ({ queryKey }) => String(queryKey[0]).startsWith(getListGatheringsQueryKey()[0]) })
   }
 
   function cancel() {
@@ -150,8 +157,7 @@ export function ProjectForm({ project }: { project?: Project }) {
           locked={isSubmitting}
           onCountdown={setDeleting}
           onDeleted={() => {
-            queryClient.removeQueries({ queryKey: getGetProjectQueryKey(project.id) })
-            void queryClient.invalidateQueries({ queryKey: getListProjectsQueryKey() })
+            forget(project)
             return navigate({ to: '/gatherings', state: { deleted: project.name } })
           }}
         />
