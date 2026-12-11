@@ -226,7 +226,7 @@ describe('field of the projects', () => {
     await waitFor(() => expect(document.activeElement).toBe(text.closest('[data-slot="field-error"]')))
     expect(screen.getByLabelText<HTMLInputElement>('Title').value).toBe('Rehearsal weekend')
     await waitFor(() => expect(ticks()).toEqual(['[x] Weihnachtsoratorium']))
-    expect(within(field()).getByText('Only a gathering without invited members can join a project.')).toBeTruthy()
+    expect(within(field()).queryByText('Only a gathering without invited members can join a project.')).toBeNull()
     expect(deutsch('error-projects-invited')).toBe('Inzwischen sind Mitglieder zu diesem Treffen eingeladen. In ein Projekt kommt nur ein Treffen ohne Eingeladene.')
   })
 

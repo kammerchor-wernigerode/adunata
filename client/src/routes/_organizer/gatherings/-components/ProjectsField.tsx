@@ -64,7 +64,7 @@ export function ProjectsField({ id, projects, gathering, value, onChange, error 
           <CollapsibleContent>{more.map(checkbox)}</CollapsibleContent>
         </Collapsible>
       )}
-      {invitedOnly && <FieldDescription>{translate('projects-invited-only')}</FieldDescription>}
+      {invitedOnly && !error && <FieldDescription>{translate('projects-invited-only')}</FieldDescription>}
       <FieldError id={`${id}-error`} tabIndex={-1} errors={error ? [{ message: error }] : []} />
     </FieldSet>
   )
