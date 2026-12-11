@@ -1,7 +1,7 @@
 ## ADDED Requirements
 
 ### Requirement: Preheader of every mail
-The HTML part of every mail SHALL start `<body>` with a preheader, a text the mail client shows next to the subject in the inbox. The preheader SHALL be the first element in `<body>`, before the table `page`, and SHALL be hidden with `display:none` and `mso-hide:all`. It SHALL be in the language of the recipient and escaped like every other text of the HTML part. It SHALL never equal the subject of its mail. The plain text part SHALL NOT carry it.
+The HTML part of every mail SHALL start `<body>` with a preheader, a text the mail client shows next to the subject in the inbox. The preheader SHALL be the first element in `<body>`, before the table `page`, and SHALL be hidden with `display:none` and `mso-hide:all`. It SHALL be in the language of the recipient and escaped like every other text of the HTML part. It SHALL never equal the subject of its mail. The plain text part SHALL NOT carry it, so the preheader adds nothing to it. A sentence of the body MAY say the same words, as the reminder with a deadline does.
 
 #### Scenario: Invitation
 - **WHEN** Adunata sends an invitation, or resends one, for a gathering that has not begun and whose deadline has not passed, to a member whose language is English
@@ -37,7 +37,7 @@ The HTML part of every mail SHALL start `<body>` with a preheader, a text the ma
 
 #### Scenario: Plain text part
 - **WHEN** Adunata sends any mail
-- **THEN** its plain text part does not contain the preheader
+- **THEN** its plain text part holds the words of the preheader no more often than the visible content of its HTML part, compared without regard to case
 
 ## MODIFIED Requirements
 

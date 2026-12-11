@@ -40,7 +40,7 @@ The texts come from the issue as decided. The invitation picks its key in the or
 
 ### Plain text part unchanged
 
-The plain text part carries no preheader. "Plain text and HTML" in `mail-delivery` names the preheader as the one hidden part only the HTML part carries. Not significant, because the visible content of both parts stays the same.
+The plain text part carries no preheader. "Plain text and HTML" in `mail-delivery` names the preheader as the one hidden part only the HTML part carries. The texts of the issue may repeat a sentence of the visible body. The invitation asks "tell us whether and when you come.", and the reminder says "We have no answer from you yet." in both of its body texts. The issue decided these texts and rules out new body texts, so the plain text part may hold the words of the preheader as often as the visible HTML content does, and never more often. Not significant, because the visible content of both parts stays the same.
 
 ### "Name of the ensemble in mail" unchanged
 
@@ -48,7 +48,7 @@ The preheader is hidden and stands before the cell `gutter`, so the HTML part st
 
 ## arc42
 
-No section changes. `docs/arc42/` describes mail at the level of the outbox, the catalogs and the languages, and none of that changes. No decision record is drafted.
+The mail section of `docs/arc42/08-cross-cutting-concepts.md` says that both parts carry the same content. It names the hidden preheader as the one part only the HTML part carries. No decision record is drafted.
 
 ## Risks / Trade-offs
 
