@@ -29,7 +29,7 @@ APPROVE only if all of these hold:
 - Every review in the final round has an `## Evidence` that shows real work. A UX or UI review that did not start Adunata for a change that shows on a page is weaker evidence: check that part of the change yourself and say so in `decision.md`.
 - The final round's `checks.md` says `GATE: PASS`, every review in it is `VERDICT: PASS`, and no Note in them describes a real problem.
 - Every failed or cancelled check under Checks of the final `review-remote.md` has an explanation in `decision.md`, also one that Summary says is not counted. A person who opens the PR sees a red check, so say why it is harmless, for example a cancelled draft run on the same commit as a green ready run. A failed check that you cannot explain is no APPROVE.
-- The change stays inside intake's Scope.
+- The change stays inside the issue. Intake's Scope is the reading of its vague parts, not its limit.
 
 ESCALATE if any of them fails, or if the change:
 
