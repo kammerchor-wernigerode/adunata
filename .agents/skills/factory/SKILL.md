@@ -60,10 +60,10 @@ Read `job.json` with `cat` when you need a field. Read agents' files only by the
 
 ## Starting agents
 
-Each role is a file in `<repo>/.claude/agents/<role>.md`: frontmatter with `name`, `description`, `tools` and `model`, then the instructions. How you start one depends on the harness you run in:
+Each role is a file in `<repo>/.claude/agents/<role>.md`: frontmatter with `name`, `description`, `tools`, `model` and `effort`, then the instructions. The `effort` fits the role's task, so a job's quality never depends on the effort of your session. How you start one depends on the harness you run in:
 
-- **Claude Code**: use the Agent tool in the background with `subagent_type` set to the role. Pass `model` from `job.json` `agents` for the reviewers, and never for intake, spec-writer, builder or approver: their frontmatter sets it.
-- **Another harness with subagents**, such as Codex or Antigravity: start a subagent with your harness's own tool. Its prompt is `Read <repo>/.claude/agents/<role>.md and follow everything after its frontmatter as your instructions.` followed by the prompt below. Pick the model from the frontmatter or from `agents` if your harness offers a matching one, else use its default. The tool list binds only in Claude Code. The gate still decides.
+- **Claude Code**: use the Agent tool in the background with `subagent_type` set to the role. Pass `model` from `job.json` `agents` for the reviewers, and never for intake, spec-writer, builder or approver: their frontmatter sets it. Never pass `effort`: the frontmatter sets it for every role.
+- **Another harness with subagents**, such as Codex or Antigravity: start a subagent with your harness's own tool. Its prompt is `Read <repo>/.claude/agents/<role>.md and follow everything after its frontmatter as your instructions.` followed by the prompt below. Pick the model from the frontmatter or from `agents` if your harness offers a matching one, else use its default. Set the effort from the frontmatter if your harness lets you, else tell the user once that roles run at the default effort. The tool list binds only in Claude Code. The gate still decides.
 - **A frontend that can start an agent in an existing directory**, such as T3 Code with a thread bound to an existing worktree: start every role that works in the worktree there, at the job's `worktree` from `job.json`. The role's reply is its last line in that thread. The scripts still create and remove the worktree, so hooks such as git-worktree-init run as for any `git worktree add`.
 - **A harness without subagents**: act as each role yourself, one at a time, by reading its file and following it. Run one job at a time then, whatever `concurrency` says, and keep to the one file each role writes.
 
