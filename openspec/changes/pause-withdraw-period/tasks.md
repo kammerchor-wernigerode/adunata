@@ -1,6 +1,6 @@
 ## 1. Hook
 
-- [x] 1.1 Track the rest of the period in milliseconds with a `setTimeout` to the next whole second in `client/src/hooks/useWithdrawPeriod.ts`, keeping `left` as whole seconds rounded up. Each step takes its lateness, measured with `performance.now()` and capped below a second, off the next timeout
+- [x] 1.1 Track the rest of the period in milliseconds with a `setTimeout` to the next whole second in `client/src/hooks/useWithdrawPeriod.ts`, keeping `left` as whole seconds rounded up. Each step takes its lateness, measured with `performance.now()`, off the next timeout when it is less than half that step. A later step counts as a stall, and the next step runs in full
 - [x] 1.2 Add `paused` and `togglePause`. Pausing subtracts the part of the current second that passed, capped one millisecond below the step, and clears the timeout. Running on sets a timeout to the next whole second of the rest. Withdrawing, `stop` and unmounting clear the pause and send no deletion. Update the doc comment
 
 ## 2. Texts
@@ -19,3 +19,4 @@
 - [x] 4.2 Check that the four new keys exist in English and German, as the existing tests of the catalogs do
 - [x] 4.3 Keep the existing tests that advance by 9000 ms and 1000 ms unchanged and passing
 - [x] 4.4 Check the form at 320 px and at 390 px with text at 200 %: no label is cut and the page scrolls only vertically
+- [x] 4.5 In `client/src/hooks/useWithdrawPeriod.integration.test.tsx` cover with fake timers: a small lateness shortens the next step, a stalled step is followed by a full step, so the last second stays visible, and a pause after an overdue second keeps at least a millisecond of the rest
