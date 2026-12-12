@@ -73,7 +73,7 @@ The trigger SHALL be a button inside the `h3` of the group with `aria-expanded`.
 - **THEN** the trigger reports `aria-expanded` true, the 6 names of the group show and every other group stays folded
 
 ### Requirement: Remembered fold of a group
-The device SHALL remember the choice of each group by its section across projects, and only a press on a trigger SHALL store a choice. A remembered choice SHALL win over the rule of 24 members in a narrow container. A blocked or unreadable storage SHALL leave every group folded at first. A storage that refuses to store a choice SHALL leave the choice in force until the page reloads, also on the page of another project. A storage that can no longer be read after a choice was stored SHALL leave that choice in force until the page reloads.
+The device SHALL remember the choice of each group by its section across projects, and only a press on a trigger SHALL store a choice. A remembered choice SHALL win over the rule of 24 members in a narrow container. A blocked or unreadable storage SHALL leave every group folded at first. A storage that refuses to store a choice SHALL leave the choice in force until the page reloads, also on the page of another project. A storage that can no longer be read SHALL leave a choice stored since the page loaded in force until the page reloads.
 
 #### Scenario: Remembered choice after a reload
 - **WHEN** an organizer opens the group "Alto" in a narrow container and reloads the page
