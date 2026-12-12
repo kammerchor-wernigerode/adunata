@@ -302,25 +302,31 @@ async function showSectionsInOverview(page: Page, overview: string): Promise<voi
   }
 }
 
-/** Checks that a line shows its whole text and that the page scrolls only vertically, at 390 px with the text at 200 % and at 320 px. */
+/** Checks that a line shows its whole text inside the screen and that the page scrolls only vertically, at 390 px with the text at 200 % and at 320 px. Restores viewport and text size afterwards, also when a check fails. */
 async function expectWholeLineOnNarrowScreens(page: Page, line: Locator, label: string): Promise<void> {
-  for (const [width, fontSize] of [
-    [390, '200%'],
-    [320, ''],
-  ] as const) {
-    await page.setViewportSize({ width, height: 844 })
-    await page.evaluate((size) => {
-      document.documentElement.style.fontSize = size
-    }, fontSize)
-    await page.evaluate(() => document.fonts.ready)
-    await expect(line, `${label} at ${width} px`).toBeVisible()
-    expect(await line.evaluate((element) => element.scrollWidth <= element.clientWidth), `${label} in full at ${width} px`).toBe(true)
-    expect(await page.evaluate(() => document.documentElement.scrollWidth <= document.documentElement.clientWidth), `${label} without sideways scrolling at ${width} px`).toBe(true)
+  const viewport = page.viewportSize()
+  try {
+    for (const [width, fontSize] of [
+      [390, '200%'],
+      [320, ''],
+    ] as const) {
+      await page.setViewportSize({ width, height: 844 })
+      await page.evaluate((size) => {
+        document.documentElement.style.fontSize = size
+      }, fontSize)
+      await page.evaluate(() => document.fonts.ready)
+      await expect(line, `${label} at ${width} px`).toBeVisible()
+      expect(await line.evaluate((element) => element.scrollWidth <= element.clientWidth), `${label} in full at ${width} px`).toBe(true)
+      const box = await line.boundingBox()
+      expect(box!.x >= 0 && box!.x + box!.width <= width, `${label} inside the screen at ${width} px`).toBe(true)
+      expect(await page.evaluate(() => document.documentElement.scrollWidth <= document.documentElement.clientWidth), `${label} without sideways scrolling at ${width} px`).toBe(true)
+    }
+  } finally {
+    await page.evaluate(() => {
+      document.documentElement.style.fontSize = ''
+    })
+    if (viewport) await page.setViewportSize(viewport)
   }
-  await page.evaluate(() => {
-    document.documentElement.style.fontSize = ''
-  })
-  await page.setViewportSize({ width: 1280, height: 720 })
 }
 
 test('organizer invites and a member answers through the personal link',async ({ page, context }) => {
