@@ -3197,15 +3197,37 @@ mod integration {
                 .unwrap()
                 .unwrap();
         drop(connection);
-        sqlx::query(
-            "UPDATE invitations SET taken_out = NULL, notified = false, secret_hash = NULL",
-        )
-        .execute(&pool)
-        .await
-        .unwrap();
+        let (cookie, _) = organizer_and_gathering(&pool).await;
+        let (project, clara): (i64, i64) = sqlx::query_as("WITH project AS (INSERT INTO projects (name) VALUES ('Weihnachtsoratorium') RETURNING id) SELECT project.id, members.id FROM project, members WHERE members.first_name = 'Clara'")
+            .fetch_one(&pool)
+            .await
+            .unwrap();
+        sqlx::query("INSERT INTO gathering_projects (gathering_id, project_id) VALUES ($1, $2)")
+            .bind(gathering_id)
+            .bind(project)
+            .execute(&pool)
+            .await
+            .unwrap();
+        let state = api::testing::state(pool.clone());
+        for (path, body) in [
+            (
+                format!("/api/projects/{project}/line-up"),
+                json!({ "memberIds": [clara] }),
+            ),
+            (
+                format!("/api/gatherings/{gathering_id}/line-up"),
+                json!({ "takeOff": [invitation] }),
+            ),
+            (
+                format!("/api/gatherings/{gathering_id}/line-up"),
+                json!({ "takeBack": [invitation] }),
+            ),
+        ] {
+            let (status, answer) = send(state.clone(), &cookie, "POST", &path, &body).await;
+            assert!(status.is_success(), "{path} {answer}");
+        }
         let values: super::ResponseValues =
             serde_json::from_value(json!({ "status": "declined" })).unwrap();
-        let state = api::testing::state(pool.clone());
         let answer = super::save(
             &state,
             invitation,
