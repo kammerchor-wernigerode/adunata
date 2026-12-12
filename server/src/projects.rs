@@ -3,7 +3,7 @@ use axum::extract::{Path, State};
 use axum::http::StatusCode;
 use axum::response::{IntoResponse, Response};
 use serde::{Deserialize, Serialize};
-use sqlx::PgPool;
+use sqlx::{PgConnection, PgPool};
 use std::cmp::Ordering;
 use time::{Date, OffsetDateTime};
 use utoipa::ToSchema;
@@ -269,21 +269,27 @@ async fn add_members(
     )
 )]
 async fn list_projects(_: Organizer, State(state): State<AppState>) -> Response {
-    let today = state.time_zone.today();
-    let query = format!("{SUMMARY} GROUP BY projects.id");
-    let Ok(mut rows) = sqlx::query_as::<_, Row>(sqlx::AssertSqlSafe(query))
-        .bind(today)
-        .fetch_all(&state.pool)
-        .await
-    else {
+    let Ok(mut connection) = state.pool.acquire().await else {
         return StatusCode::INTERNAL_SERVER_ERROR.into_response();
     };
+    match list(&mut connection, state.time_zone.today()).await {
+        Ok(projects) => Json(projects).into_response(),
+        Err(_) => StatusCode::INTERNAL_SERVER_ERROR.into_response(),
+    }
+}
+
+/// Every project judged against the given date, current projects in their order, then past projects with the latest last day first.
+pub async fn list(connection: &mut PgConnection, today: Date) -> Result<Vec<Project>, sqlx::Error> {
+    let query = format!("{SUMMARY} GROUP BY projects.id");
+    let mut rows = sqlx::query_as::<_, Row>(sqlx::AssertSqlSafe(query))
+        .bind(today)
+        .fetch_all(connection)
+        .await?;
     rows.sort_by(|a, b| compare(a, b, today));
-    let projects: Vec<Project> = rows
+    Ok(rows
         .into_iter()
         .map(|row| Project::from_row(row, today))
-        .collect();
-    Json(projects).into_response()
+        .collect())
 }
 
 #[utoipa::path(

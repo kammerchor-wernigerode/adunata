@@ -82,7 +82,7 @@ function serve({ gatherings = 3 }: { gatherings?: number } = {}) {
     getGetGatheringMockHandler(weekend),
     getListInvitationsMockHandler([]),
     getListProjectsMockHandler([oratorio]),
-    getListGatheringsMockHandler({ upcoming: [], past: [] }),
+    getListGatheringsMockHandler({ upcoming: [], past: [], projects: [] }),
     getOverviewMockHandler({ rows: [], totals: { accepted: 0, tentative: 0, declined: 0, pending: 0, bedsNeeded: 0, bedsOffered: 0, cars: 0, freeSeats: 0, rides: 0 }, sections: [] }),
     http.post('*/api/projects/7/line-up', async ({ request }) => {
       saved.push(await request.json())
@@ -224,7 +224,7 @@ describe('page "Edit line-up"', () => {
     const answers: ((value: Response) => void)[] = []
     const { router, queryClient } = lineUpPage('/projects/7/line-up')
     server.use(http.post('*/api/projects/7/line-up', () => new Promise<Response>((resolve) => answers.push(resolve))))
-    queryClient.setQueryData(getListGatheringsQueryKey(), { status: 200, data: { upcoming: [], past: [] } })
+    queryClient.setQueryData(getListGatheringsQueryKey(), { status: 200, data: { upcoming: [], past: [], projects: [] } })
     await userEvent.click(await screen.findByRole('checkbox', { name: /Ben Grün/ }))
     await userEvent.click(screen.getByRole('button', { name: 'Save' }))
     await waitFor(() => expect(screen.getByRole('checkbox', { name: /Hannah/ }).hasAttribute('disabled')).toBe(true))

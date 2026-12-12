@@ -2,7 +2,7 @@
 
 ## Data model
 
-Each table has one module that writes it. Six modules also read tables of other modules in a join. `mail` reads `members`. `invitations` reads `members`, `responses`, `mail_outbox`, `gathering_projects` and `line_ups`. `responses` reads `gatherings`, `invitations` and `members`. `gatherings` reads `projects`, `invitations` and `responses`. `projects` reads `gatherings`, `gathering_projects` and `members`. `members` reads `line_ups`. No decision covers this yet, see [risks and technical debt](11-risks-and-technical-debt.md).
+Each table has one module that writes it. Five modules also read tables of other modules in a join. `mail` reads `members`. `invitations` reads `members`, `responses`, `mail_outbox`, `gathering_projects` and `line_ups`. `responses` reads `gatherings`, `invitations` and `members`. `gatherings` reads `projects`, `invitations` and `responses`. `projects` reads `gatherings`, `gathering_projects` and `members`. No decision covers this yet, see [risks and technical debt](11-risks-and-technical-debt.md).
 
 The diagram shows the tables and how their rows depend on each other.
 

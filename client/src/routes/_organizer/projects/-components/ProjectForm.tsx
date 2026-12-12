@@ -26,6 +26,11 @@ function trimmed(text: string) {
   return text.replace(/^\p{White_Space}+|\p{White_Space}+$/gu, '')
 }
 
+/** Whether a query lists projects or gatherings, which both name projects. */
+function namesProjects({ queryKey }: { queryKey: readonly unknown[] }) {
+  return [getListProjectsQueryKey()[0], getListGatheringsQueryKey()[0]].some((prefix) => String(queryKey[0]).startsWith(prefix))
+}
+
 function errorMessage(translate: Translate, error: ServerFieldError, values: Values): string {
   switch (error.code) {
     case 'required':
@@ -70,7 +75,7 @@ export function ProjectForm({ project }: { project?: Project }) {
     const change: ProjectChange = { name: values.name, description: values.description }
     const result = project ? await changeProject(project.id, change) : await createProject(change)
     if (result.status === 200 || result.status === 201) {
-      await queryClient.invalidateQueries({ predicate: ({ queryKey }) => String(queryKey[0]).startsWith(getListProjectsQueryKey()[0]) })
+      await queryClient.invalidateQueries({ predicate: namesProjects })
       return navigate({ to: '/projects/$projectId', params: { projectId: String(result.data.id) }, state: { saved: result.data.name } })
     }
     if (result.status === 422) {
@@ -96,7 +101,7 @@ export function ProjectForm({ project }: { project?: Project }) {
   /** Drops a deleted project and refetches the lists and gatherings that still name it. */
   function forget(deleted: Project) {
     queryClient.removeQueries({ queryKey: getGetProjectQueryKey(deleted.id) })
-    void queryClient.invalidateQueries({ predicate: ({ queryKey }) => [getListProjectsQueryKey()[0], getListGatheringsQueryKey()[0]].some((prefix) => String(queryKey[0]).startsWith(prefix)) })
+    void queryClient.invalidateQueries({ predicate: namesProjects })
   }
 
   function cancel() {

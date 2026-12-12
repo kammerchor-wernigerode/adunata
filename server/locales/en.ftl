@@ -125,6 +125,16 @@ gatherings-count = { $count ->
         [one] { $count } gathering
        *[other] { $count } gatherings
     }
+gatherings-order = Order
+gatherings-order-project = By project
+gatherings-order-date = By date
+gatherings-current-projects = Current projects
+gatherings-without-project = Without project
+gatherings-past-projects = Past projects
+gatherings-projects-count = { $count ->
+        [one] { $count } project
+       *[other] { $count } projects
+    }
 gathering-new-title = Create gathering
 gathering-edit-title = Edit { $title }
 gathering-edit = Edit gathering

@@ -178,7 +178,7 @@ describe('sign-in page', () => {
         signedIn = true
         return HttpResponse.json(ada, { status: 201 })
       }),
-      http.get('*/api/gatherings', () => HttpResponse.json({ upcoming: [], past: [] })),
+      http.get('*/api/gatherings', () => HttpResponse.json({ upcoming: [], past: [], projects: [] })),
     )
     window.location.hash = 'abc123'
     const { router } = renderApp('/sign-in')

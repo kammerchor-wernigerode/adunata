@@ -160,7 +160,10 @@ export function GatheringForm({ gathering, project }: { gathering?: Gathering; p
     })
     form.setError('projectIds', { type: joinRefused ? joinRefusal : 'server', message: texts.join(' ') })
     if (settledOrigin && origin !== undefined && deleted.includes(origin)) setSettledOrigin({ ...settledOrigin, project: undefined })
-    if (deleted.length > 0) void queryClient.invalidateQueries({ queryKey: getListProjectsQueryKey() })
+    if (deleted.length > 0) {
+      void queryClient.invalidateQueries({ queryKey: getListProjectsQueryKey() })
+      void queryClient.invalidateQueries({ queryKey: getListGatheringsQueryKey() })
+    }
     if (joinRefused && gathering) void queryClient.invalidateQueries({ queryKey: getGetGatheringQueryKey(gathering.id) })
   }
 
