@@ -65,7 +65,7 @@ export function ProjectLineUp({ projectId }: { projectId: number }) {
         <div className="grid grid-cols-[repeat(auto-fill,minmax(min(14rem,100%),1fr))] gap-x-6 gap-y-5">
           {groupBySection(members, sectionList).map((group) => (
             <div key={group.id ?? 'none'} className="min-w-0">
-              <h3 className="mb-1 font-sans font-semibold wrap-anywhere">
+              <h3 className="mb-1 wrap-anywhere">
                 {group.id === undefined
                   ? translate('line-up-no-section', { count: group.members.length })
                   : translate('line-up-group', { name: group.name, count: group.members.length })}

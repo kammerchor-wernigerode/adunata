@@ -231,6 +231,7 @@ describe('gathering in a project', () => {
     expect(await screen.findByText('Whoever is in the line-up of Passion and Weihnachtsoratorium stands here.')).toBeTruthy()
     expect(screen.getByRole('link', { name: 'Weihnachtsoratorium' }).getAttribute('href')).toBe('/projects/7')
     expect(screen.getByRole('link', { name: 'Passion' }).getAttribute('href')).toBe('/projects/8')
+    expect(screen.getAllByRole('link').filter((link) => link.getAttribute('data-variant') === 'default')).toEqual([])
     expect(screen.getByRole('link', { name: 'Add member to Weihnachtsoratorium' })).toBeTruthy()
     expect(screen.getByRole('link', { name: 'Add member to Passion' })).toBeTruthy()
     expect(screen.queryByRole('link', { name: 'To the project' })).toBeNull()

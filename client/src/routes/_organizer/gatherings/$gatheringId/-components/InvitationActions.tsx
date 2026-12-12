@@ -65,7 +65,7 @@ export function InvitationActions({ gathering }: { gathering: Gathering }) {
           <p className="mb-4 wrap-anywhere">{translate('line-up-nobody-text', { names: joinPlaces(projects.map((project) => project.name), locale) })}</p>
           <div className={linkRow}>
             {projects.map((project) => (
-              <Button key={project.id} asChild className="h-auto min-h-11 max-w-full py-2 whitespace-normal wrap-anywhere">
+              <Button key={project.id} asChild variant={projects.length === 1 ? 'default' : 'outline'} className="h-auto min-h-11 max-w-full py-2 whitespace-normal wrap-anywhere">
                 <Link to="/projects/$projectId" params={{ projectId: String(project.id) }}>
                   {projects.length === 1 ? translate('line-up-to-project') : project.name}
                 </Link>

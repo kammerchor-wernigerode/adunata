@@ -669,6 +669,7 @@ describe('line-up of a project', () => {
     const section = heading.closest('section')!
     expect(within(section).getByText('2 of them inactive')).toBeTruthy()
     expect(within(section).getAllByRole('heading', { level: 3 }).map((group) => group.textContent)).toEqual(['Soprano (17)', 'Alto (6)', 'No section (2)'])
+    expect(within(section).getByRole('heading', { level: 3, name: 'Soprano (17)' }).className).not.toContain('font-sans')
     const altos = within(section).getByRole('heading', { level: 3, name: 'Alto (6)' }).nextElementSibling as HTMLElement
     expect(altos.tagName).toBe('UL')
     expect(within(altos).getAllByRole('listitem')[1]!.textContent).toBe('First5 Last05 Inactive')
