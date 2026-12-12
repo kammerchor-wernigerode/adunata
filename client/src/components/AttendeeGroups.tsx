@@ -21,7 +21,7 @@ export function AttendeeGroups({ attendees }: { attendees: Attendees }) {
       <ul className="mt-1.5 flex flex-wrap gap-1.5">
         {shown.map((attendee) => (
           <li key={attendee.name} className="max-w-full">
-            <Badge variant="outline" className="h-auto max-w-full border-border px-2.5 text-sm font-normal whitespace-normal wrap-anywhere">
+            <Badge variant="outline" className="h-auto max-w-full border-border px-2.5 text-sm font-medium whitespace-normal wrap-anywhere">
               {attendee.name}
             </Badge>
           </li>
@@ -41,7 +41,7 @@ export function AttendeeGroups({ attendees }: { attendees: Attendees }) {
     <>
       {groups.map(({ status, names }) => (
         <div key={status} className="mt-3">
-          <h3 className="font-sans text-base font-semibold">{translate(`attendees-${status}`, { count: names.length })}</h3>
+          <h3 className="font-heading text-base font-[650]">{translate(`attendees-${status}`, { count: names.length })}</h3>
           {list(status, names)}
         </div>
       ))}
