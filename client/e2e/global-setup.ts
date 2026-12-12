@@ -129,6 +129,7 @@ export default async function globalSetup(): Promise<() => Promise<void>> {
     await untilAnswers(`http://127.0.0.1:${http}/api/health`, death(server))
     process.env.ADUNATA_E2E_URL = `http://localhost:${http}`
     process.env.ADUNATA_E2E_MAILPIT_URL = `http://127.0.0.1:${hostPort('mailpit', 8025)}`
+    process.env.ADUNATA_E2E_COMPOSE_PROJECT = project
     return teardown
   } catch (error) {
     await teardown().catch((cleanup: unknown) => console.error('could not remove the services:', cleanup))
