@@ -302,7 +302,7 @@ async function showSectionsInOverview(page: Page, overview: string): Promise<voi
   }
 }
 
-/** Checks that a line shows its whole text inside the screen and that the page scrolls only vertically, at 390 px with the text at 200 % and at 320 px. Restores viewport and text size afterwards, also when a check fails. */
+/** Checks that a line shows its whole text inside the screen and that the page scrolls only vertically, at 390 px with the text at 200 % and at 320 px. Restores viewport and text size afterwards, also when a check fails, unless the page has closed. */
 async function expectWholeLineOnNarrowScreens(page: Page, line: Locator, label: string): Promise<void> {
   const viewport = page.viewportSize()
   try {
@@ -322,10 +322,12 @@ async function expectWholeLineOnNarrowScreens(page: Page, line: Locator, label: 
       expect(await page.evaluate(() => document.documentElement.scrollWidth <= document.documentElement.clientWidth), `${label} without sideways scrolling at ${width} px`).toBe(true)
     }
   } finally {
-    await page.evaluate(() => {
-      document.documentElement.style.fontSize = ''
-    })
-    if (viewport) await page.setViewportSize(viewport)
+    if (!page.isClosed()) {
+      await page.evaluate(() => {
+        document.documentElement.style.fontSize = ''
+      })
+      if (viewport) await page.setViewportSize(viewport)
+    }
   }
 }
 
