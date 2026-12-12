@@ -28,8 +28,8 @@ export function ProjectsPreview({ ticked, projects, gathering, lastDay, today, a
 
   function joiningSentences(): string[] {
     const loaded = joining.map((project, index) => {
-      const answer = lineUps[index]?.data
-      return answer?.status === 200 ? { project, members: answer.data } : undefined
+      const query = lineUps[index]
+      return query?.isSuccess && query.data.status === 200 ? { project, members: query.data.data } : undefined
     })
     if (loaded.some((lineUp) => lineUp === undefined)) return []
     const lists = loaded.filter((lineUp) => lineUp !== undefined)

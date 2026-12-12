@@ -5,7 +5,7 @@ import { act, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { http, HttpResponse } from 'msw'
 import { describe, expect, it } from 'vitest'
-import { getListProjectsQueryKey } from '@/api/generated/api'
+import { getListLineUpQueryKey, getListProjectsQueryKey } from '@/api/generated/api'
 import { getCurrentSessionMockHandler, getGetGatheringMockHandler, getLegalLinksMockHandler, getListGatheringsMockHandler, getListInvitationsMockHandler, getListLineUpMockHandler, getListMembersMockHandler, getListProjectsMockHandler } from '@/api/generated/api.msw'
 import type { Gathering, GatheringInput, LineUpMember, Project } from '@/api/generated/model'
 import { createBundle, formatMessage } from '@/l10n/bundle'
@@ -539,6 +539,17 @@ describe('preview below the field of the projects', () => {
     await tick('Weihnachtsoratorium')
     await waitFor(() => expect(preview()).not.toBeNull())
     await tick('Passion')
+    await waitFor(() => expect(preview()).toBeNull())
+  })
+
+  it('leaves out the preview when a refetch of a line-up fails', async () => {
+    signedIn([oratorio])
+    withLineUps({ 1: members(100, 25) })
+    const { queryClient } = renderApp('/gatherings/new')
+    await tick('Weihnachtsoratorium')
+    await waitFor(() => expect(preview()).not.toBeNull())
+    server.use(http.get('*/api/projects/1/line-up', () => HttpResponse.error()))
+    await act(() => queryClient.refetchQueries({ queryKey: getListLineUpQueryKey(1) }))
     await waitFor(() => expect(preview()).toBeNull())
   })
 
