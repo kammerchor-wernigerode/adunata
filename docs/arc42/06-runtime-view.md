@@ -129,7 +129,7 @@ sequenceDiagram
   invitations->>mail: drops the waiting mail of the marked invitations
   projects->>projects: adds the active members to the line-up
   projects->>invitations: places the added members at the open gatherings among the locked ones
-  projects-->>Client: 201 with the number of members placed
+  projects-->>Client: 201 with the number of members placed and of members taken out
   Organizer->>Client: clears ticks on the page "Line-up at this gathering" and saves
   Client->>invitations: POST /api/gatherings/{id}/line-up with takeOff and takeBack
   invitations->>projects: locks the projects of the gathering for share
@@ -199,15 +199,15 @@ sequenceDiagram
   responses->>projects: locks the project
   responses->>project_links: reads the link again
   responses->>responses: checks gathering, state and values without a lock of a gathering
-  responses->>gatherings: locks the open gatherings of the project
+  responses->>gatherings: locks the gatherings of the project that have not ended
   responses->>responses: checks again under the lock
   responses->>project_links: stores the decline
   responses-->>Client: 200 with the stored values
   Member->>Client: answers Yes on another card
   Client->>responses: PUT /api/project/gatherings/{id}/response
-  responses->>projects: locks the project, checks, locks the open gatherings and checks again
+  responses->>projects: locks the project, checks, locks the gatherings that have not ended and checks again
   responses->>projects: joins the member to the line-up
-  projects->>gatherings: locks the open gatherings, which the transaction holds already
+  projects->>gatherings: locks the gatherings that have not ended, which the transaction holds already
   projects->>invitations: places the member at the locked gatherings
   projects->>project_links: ends the asked state and hands over the declines
   projects->>responses: stores each handed-over decline
@@ -219,7 +219,7 @@ sequenceDiagram
 |Step|Building block|What happens|
 |-|-|-|
 |Open|`responses`, `project_links`|The extractor resolves the link, and the page reads it again inside its read-only snapshot, so the state of the member and the gatherings agree. The capability `projects` states which links work and what each member sees.|
-|Lock|`responses`, `projects`, `gatherings`|Every answer locks the project first and reads the link again under that lock, so two cards that save at once never join the line-up twice. An answer that the checks refuse takes no further lock. Every other answer, a decline of an asked member included, then locks the open gatherings of the project in ascending order and checks again, so a cancellation or a placement at the same moment is either seen by the answer or waits for it. Joining the line-up takes the same locks, which the transaction already holds.|
+|Lock|`responses`, `projects`, `gatherings`|Every answer locks the project first and reads the link again under that lock, so two cards that save at once never join the line-up twice. An answer that the checks refuse takes no further lock. Every other answer, a decline of an asked member included, then locks the gatherings of the project that have not ended, cancelled ones included, in ascending order and checks again, so a cancellation or a placement at the same moment is either seen by the answer or waits for it. Joining the line-up takes the same locks, which the transaction already holds.|
 |Write|`project_links`, `projects`, `invitations`, `responses`|`project_links` stores a decline that has no invitation. `projects` joins the line-up and hands over the stored declines, `invitations` records the answer at the invitation, and `responses` stores it. The capability `projects` and the [invitations specification](../../openspec/specs/invitations/spec.md) state the rules.|
 
 ## Start-up
