@@ -163,6 +163,7 @@ gathering-save = Speichern
 gathering-save-next = Speichern & Weiter
 gathering-saved = { $title }, { $span } gespeichert.
 gathering-cancelled = Abgesagt
+gathering-part-of = Teil von { $names }
 error-last-day-before-first-day = Der letzte Tag kann nicht vor dem ersten liegen.
 error-last-day-invalid = Der letzte Tag kann nicht so weit in der Zukunft liegen.
 error-first-day-in-past = Der erste Tag kann nicht in der Vergangenheit liegen.
