@@ -256,6 +256,8 @@ invitation-closed-ended-title = Das Treffen ist vorbei
 invitation-closed-ended = Deine Antwort lässt sich nicht mehr ändern.
 invitation-closed-begun-title = Das Treffen hat begonnen
 invitation-closed-begun = Deine Antwort lässt sich hier nicht mehr ändern. Sprich mit den Leuten, die das Treffen planen.
+invitation-closed-taken-out-title = Für dieses Treffen ist nichts mehr zu tun
+invitation-closed-taken-out = Hast du Fragen, sprich mit den Leuten, die das Treffen planen.
 invitation-state-ended = Das Treffen ist vorbei.
 invitation-state-cancelled = Dieses Treffen ist abgesagt.
 
@@ -573,7 +575,7 @@ member-delete-pending = { $name } wird gleich gelöscht. Drücke den Knopf noch 
 member-delete-withdrawn = { $name } bleibt.
 withdraw-pause = Zeit anhalten
 withdraw-resume = Zeit weiterlaufen lassen
-withdraw-paused = Die Zeit steht. Nichts wird gelöscht, bis du sie weiterlaufen lässt.
+withdraw-paused = Die Zeit steht. Nichts geschieht, bis du sie weiterlaufen lässt.
 withdraw-resumed = Die Zeit läuft weiter.
 member-cancel = Abbrechen
 
@@ -664,6 +666,70 @@ line-up-nobody-title = Noch niemand an diesem Treffen
 line-up-nobody-text = Wer in { $names } mitwirkt, steht hier.
 line-up-to-project = Zum Projekt
 line-up-cancel-confirm = { $title } absagen und alle, die eine Mail dazu haben, per Mail informieren?
+line-up-member-title = { $name } in { $project }
+line-up-member-inactive = wirkt mit, inaktiv
+line-up-member-section = Mitwirkung
+line-up-member-consequence = { $name } steht danach an keinem kommenden Treffen des Projekts.
+line-up-member-lapse = { $count ->
+        [one] Eine Zusage verfällt.
+       *[other] { $count } Zusagen verfallen.
+    }
+line-up-member-stays = { $name } bleibt an { $title }, denn { $name } wirkt auch in { $others } mit.
+line-up-member-remove = Aus den Mitwirkenden nehmen
+line-up-member-remove-undo = Herausnehmen widerrufen
+line-up-member-remove-pending = { $name } wird gleich herausgenommen. Drücke den Knopf noch einmal, um das zu widerrufen. Danach geht es zur Seite des Projekts.
+line-up-member-remove-withdrawn = { $name } wirkt weiter mit.
+line-up-member-removed = { $name } ist aus den Mitwirkenden genommen.
+line-up-removed = wird herausgenommen
+line-up-removed-lapsing = { $count ->
+        [one] wird herausgenommen, eine Zusage verfällt
+       *[other] wird herausgenommen, { $count } Zusagen verfallen
+    }
+line-up-status-removing = { $count ->
+        [one] einer wird herausgenommen
+       *[other] { $count } werden herausgenommen
+    }
+line-up-status-lapsing = { $count ->
+        [one] eine Zusage verfällt
+       *[other] { $count } Zusagen verfallen
+    }
+line-up-saved-removed = { $count ->
+        [one] Einer ist herausgenommen.
+       *[other] { $count } sind herausgenommen.
+    }
+taken-out-section = Dieses Treffen
+taken-out-consequence = Die Antwort verfällt und der Link zu diesem Treffen gilt nicht mehr. { $name } wirkt weiter im Projekt mit.
+taken-out-take-off = Von diesem Treffen nehmen
+taken-out-take-off-name = Von diesem Treffen nehmen: { $name }
+taken-out-take-off-pending = { $name } wird gleich von diesem Treffen genommen. Drücke den Knopf noch einmal, um das zu widerrufen. Danach geht es zur Übersicht des Treffens.
+taken-out-take-off-withdrawn = { $name } steht weiter an { $title }.
+taken-out-taken-off = { $name } ist von diesem Treffen genommen.
+taken-out-edit = Mitwirkende an diesem Treffen bearbeiten
+taken-out-list = Herausgenommen ({ $count })
+taken-out-take-back = Wieder aufnehmen
+taken-out-take-back-name = Wieder aufnehmen: { $name }
+taken-out-taken-back = { $name } steht wieder an diesem Treffen, noch nicht benachrichtigt.
+taken-out-page-title = Mitwirkende an { $title }
+taken-out-legend = Mitwirkende an diesem Treffen
+taken-out-view = Herausgenommen
+taken-out-status = { $standing } von { $total } stehen an diesem Treffen
+taken-out-status-removing = { $count ->
+        [one] einer wird herausgenommen
+       *[other] { $count } werden herausgenommen
+    }
+taken-out-clear = Alle Häkchen entfernen
+taken-out-state = herausgenommen
+taken-out-removing = wird herausgenommen
+taken-out-removing-lapsing = wird herausgenommen, die Zusage verfällt
+taken-out-coming-back = kommt wieder dazu, noch nicht benachrichtigt
+taken-out-saved = { $count ->
+        [one] Ein Mitwirkender herausgenommen.
+       *[other] { $count } Mitwirkende herausgenommen.
+    }
+taken-out-saved-back = { $count ->
+        [one] Einer steht wieder an diesem Treffen, noch nicht benachrichtigt.
+       *[other] { $count } stehen wieder an diesem Treffen, noch nicht benachrichtigt.
+    }
 notify-members = { $count ->
         [one] Ein Mitglied benachrichtigen
        *[other] { $count } Mitglieder benachrichtigen

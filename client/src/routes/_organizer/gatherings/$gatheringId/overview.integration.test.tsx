@@ -12,7 +12,9 @@ import {
   getGetGatheringMockHandler,
   getLegalLinksMockHandler,
   getListInvitationsMockHandler,
+  getListLineUpAtMockHandler,
   getListMembersMockHandler,
+  getListSectionsMockHandler,
   getOverviewMockHandler,
 } from '@/api/generated/api.msw'
 import type { Gathering, Overview, OverviewRow, Totals } from '@/api/generated/model'
@@ -104,6 +106,8 @@ function organizerHandlers(gathering: Gathering = weekend, shown: Overview = ove
     getGetGatheringMockHandler(gathering),
     getListMembersMockHandler([]),
     getListInvitationsMockHandler([]),
+    getListLineUpAtMockHandler([]),
+    getListSectionsMockHandler([]),
     getOverviewMockHandler(shown),
   )
 }

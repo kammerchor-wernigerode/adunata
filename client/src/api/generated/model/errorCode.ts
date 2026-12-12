@@ -32,4 +32,5 @@ export const ErrorCode = {
   invited: 'invited',
   deleted: 'deleted',
   inProject: 'inProject',
+  takenOut: 'takenOut',
 } as const;

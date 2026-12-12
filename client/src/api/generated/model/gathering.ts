@@ -39,8 +39,8 @@ export interface Gathering {
   projectIds: number[];
   /** The projects the gathering lies in, by name ignoring case. */
   projects: GatheringProject[];
-  /** Whether any member is invited to the gathering. */
+  /** Whether any member stands at the gathering. A member taken out there does not. */
   invited: boolean;
-  /** The number of members invited to the gathering, through a line-up or not. */
+  /** The number of members who stand at the gathering, through a line-up or not. */
   invitationCount: number;
 }

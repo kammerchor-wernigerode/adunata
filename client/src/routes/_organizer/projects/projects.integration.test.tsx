@@ -9,8 +9,10 @@ import { http, HttpResponse } from 'msw'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import {
   getCurrentSessionMockHandler,
+  getGetLineUpEntryMockHandler,
   getLegalLinksMockHandler,
   getListInvitationsMockHandler,
+  getListLineUpAtMockHandler,
   getListLineUpMockHandler,
   getListMembersMockHandler,
   getListProjectGatheringsMockHandler,
@@ -134,6 +136,7 @@ function lineUp(count: number, sectionOf: (index: number) => number | null = () 
     lastName: `Last${String(index).padStart(2, '0')}`,
     sectionId: sectionOf(index),
     active: !inactive.includes(index),
+    lapsingAcceptances: 0,
   }))
 }
 
@@ -291,6 +294,7 @@ describe('form of a project', () => {
       http.get('*/api/gatherings/:id', () => HttpResponse.json({ ...rehearsal, projects: [{ id: 7, name: requests.includes('change') ? 'Passion 2029' : 'Weihnachtsoratorium' }] })),
       getListMembersMockHandler([]),
       getListInvitationsMockHandler([]),
+      getListLineUpAtMockHandler([]),
       getOverviewMockHandler({ rows: [], totals: { accepted: 0, tentative: 0, declined: 0, pending: 0, bedsNeeded: 0, bedsOffered: 0, cars: 0, freeSeats: 0, rides: 0 }, sections: [] }),
     )
     const { router } = renderApp('/gatherings/31')
@@ -753,6 +757,29 @@ describe('line-up of a project', () => {
     expect(screen.getByRole('heading', { level: 3, name: 'Soprano (30)' })).toBeTruthy()
   })
 
+  it('opens the page of a member from a name', async () => {
+    signedIn()
+    withLineUp([{ memberId: 2, firstName: 'Clara', lastName: 'Grün', sectionId: null, active: true, lapsingAcceptances: 0 }])
+    server.use(getGetLineUpEntryMockHandler({ memberId: 2, firstName: 'Clara', lastName: 'Grün', active: true, gatherings: [] }))
+    const { router } = renderApp('/projects/7')
+    const name = await screen.findByRole('link', { name: 'Clara Grün' })
+    expect(name.getAttribute('href')).toBe('/projects/7/members/2')
+    await userEvent.click(name)
+    expect(await screen.findByRole('heading', { level: 1, name: 'Clara Grün in Weihnachtsoratorium' })).toBeTruthy()
+    expect(router.state.location.pathname).toBe('/projects/7/members/2')
+  })
+
+  it('names a member taken out of the line-up on arrival', async () => {
+    signedIn()
+    const history = createMemoryHistory({ initialEntries: ['/gatherings'] })
+    history.push('/projects/7', { lineUpRemoved: 'Clara Grün' })
+    renderApp(history)
+    const alert = await screen.findByText('Clara Grün was removed from the line-up.')
+    expect(alert.closest('[data-slot="alert"]')!.getAttribute('data-variant')).toBe('success')
+    expect(alert.closest('[data-arrival-focus]')).toBeTruthy()
+    expect(deutsch('line-up-member-removed', { name: 'Clara Grün' })).toBe('Clara Grün ist aus den Mitwirkenden genommen.')
+  })
+
   it('shows no line about inactive members while everyone is active', async () => {
     signedIn()
     withLineUp(lineUp(3))
@@ -777,7 +804,7 @@ describe('line-up of a project', () => {
   it('names the saved line-up on arrival', async () => {
     signedIn()
     const history = createMemoryHistory({ initialEntries: ['/gatherings'] })
-    history.push('/projects/7', { lineUpSaved: 2 })
+    history.push('/projects/7', { lineUpSaved: { joined: 2, removed: 0 } })
     renderApp(history)
     const alert = await screen.findByText('Line-up saved. 2 joined and are not notified yet.')
     expect(alert.closest('[data-arrival-focus]')).toBeTruthy()

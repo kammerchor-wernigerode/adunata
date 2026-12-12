@@ -587,7 +587,7 @@ describe('member form', () => {
       await user.keyboard('{Enter}')
       const resume = screen.getByRole('button', { name: 'Let the time run' })
       expect(resume).toBe(document.activeElement)
-      expect(announcement.textContent).toBe('The time stands still. Nothing is deleted until you let it run.')
+      expect(announcement.textContent).toBe('The time stands still. Nothing happens until you let it run.')
       await act(() => vi.advanceTimersByTimeAsync(60000))
       expect(requests).toEqual([])
       const undo = screen.getByRole('button', { name: 'Withdraw deletion' })
@@ -606,7 +606,7 @@ describe('member form', () => {
       await waitFor(() => expect(requests).toEqual(['delete']))
       expect(deutsch('withdraw-pause')).toBe('Zeit anhalten')
       expect(deutsch('withdraw-resume')).toBe('Zeit weiterlaufen lassen')
-      expect(deutsch('withdraw-paused')).toBe('Die Zeit steht. Nichts wird gelöscht, bis du sie weiterlaufen lässt.')
+      expect(deutsch('withdraw-paused')).toBe('Die Zeit steht. Nichts geschieht, bis du sie weiterlaufen lässt.')
       expect(deutsch('withdraw-resumed')).toBe('Die Zeit läuft weiter.')
     })
 

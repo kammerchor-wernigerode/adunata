@@ -84,7 +84,7 @@ sequenceDiagram
   Organizer->>Client: ticks members on the page "Edit line-up" and saves
   Client->>projects: POST /api/projects/{id}/line-up with the memberIds
   projects->>projects: locks the project
-  projects->>gatherings: locks the gatherings of the project that are neither cancelled nor ended
+  projects->>gatherings: locks the gatherings of the project that have not ended
   projects->>projects: adds the active members to the line-up
   projects->>invitations: places the added members at the locked gatherings
   invitations->>invitations: stores each invitation as not notified, without a secret
@@ -102,8 +102,50 @@ sequenceDiagram
 |Step|Building block|What happens|
 |-|-|-|
 |Lock|`projects`, `gatherings`|Every writer locks the project before its gatherings and the gatherings before their invitations, so a gathering that joins the project at the same time waits and then draws the new members itself.|
-|Place|`invitations`|One function places line-ups for every caller: adding to a line-up, a gathering that joins a project and a member who turns active. It skips a gathering that is cancelled or ended and a member who has an invitation there already.|
+|Place|`invitations`|One function places line-ups for every caller: adding to a line-up, a gathering that joins a project and a member who turns active. It skips a gathering that is cancelled or ended and a member who has an invitation there already, unless the member was taken out there by leaving a line-up.|
 |Notify|`invitations`, `mail`|One transaction gives each invitation of an active member that is not notified yet a link and queues its mail, as the [invitations specification](../../openspec/specs/invitations/spec.md) describes.|
+
+## Taking members out
+
+An organizer takes members out of the line-up of a project with `POST /api/projects/{id}/line-up`, either by clearing ticks on the page "Edit line-up" or from the page of one member in the project. An organizer takes members off one gathering and back with `POST /api/gatherings/{id}/line-up`, from the page of one invitation, the list "Taken out" of the overview or the page "Line-up at this gathering". Neither sends a mail.
+
+```mermaid
+sequenceDiagram
+  actor Organizer
+  participant Client
+  participant projects
+  participant gatherings
+  participant invitations
+  participant responses
+  participant mail
+  Organizer->>Client: clears ticks on the page "Edit line-up" and saves
+  Client->>projects: POST /api/projects/{id}/line-up with memberIds and removedMemberIds
+  projects->>projects: locks the project
+  projects->>gatherings: locks the gatherings of the project that have not ended
+  projects->>projects: deletes the removed members from the line-up
+  projects->>invitations: takes the removed members out at the locked gatherings
+  invitations->>invitations: marks each invitation unless another line-up of the gathering holds the member
+  invitations->>responses: deletes the responses of the marked invitations
+  invitations->>mail: drops the waiting mail of the marked invitations
+  projects->>projects: adds the active members to the line-up
+  projects->>invitations: places the added members at the open gatherings among the locked ones
+  projects-->>Client: 201 with the number of members placed
+  Organizer->>Client: clears ticks on the page "Line-up at this gathering" and saves
+  Client->>invitations: POST /api/gatherings/{id}/line-up with takeOff and takeBack
+  invitations->>projects: locks the projects of the gathering for share
+  invitations->>gatherings: locks the gathering, refuses if cancelled or ended
+  invitations->>invitations: marks the invitations to take off and clears the mark of those to take back
+  invitations->>responses: deletes the responses of the invitations taken off
+  invitations->>mail: drops their waiting mail
+  invitations-->>Client: 200 with the numbers taken off and taken back
+```
+
+|Step|Building block|What happens|
+|-|-|-|
+|Lock|`projects`, `gatherings`, `invitations`|Both routes lock projects before gatherings and gatherings before invitations, in the order of every writer of a line-up. Saving a line-up deletes its rows before it takes members out, so the check for another line-up sees the line-ups as they end up. A change at one gathering waits for a change of one of its line-ups.|
+|Take out|`invitations`|One function takes the members who leave a line-up out at the gatherings that `projects` locked and leaves them where another line-up of the gathering holds them.|
+|Take off and back|`invitations`|Taking off marks the invitation as taken off by hand, a mark that placing never clears. Taking back clears the mark and the link.|
+|Lapse|`responses`, `mail`|The responses of the invitations taken out are deleted and the mail about them that waits in the outbox is dropped, as the [responses specification](../../openspec/specs/responses/spec.md) describes.|
 
 ## Answering through a personal link
 

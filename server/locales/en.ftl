@@ -259,6 +259,8 @@ invitation-closed-ended-title = The gathering is over
 invitation-closed-ended = Your response can no longer change.
 invitation-closed-begun-title = The gathering has begun
 invitation-closed-begun = Your response can no longer change here. Speak with the people who plan the gathering.
+invitation-closed-taken-out-title = Nothing more to do for this gathering
+invitation-closed-taken-out = If you have questions, speak with the people who plan the gathering.
 invitation-state-ended = The gathering is over.
 invitation-state-cancelled = This gathering is cancelled.
 
@@ -576,7 +578,7 @@ member-delete-pending = { $name } will be deleted shortly. Press the button agai
 member-delete-withdrawn = { $name } stays.
 withdraw-pause = Pause the time
 withdraw-resume = Let the time run
-withdraw-paused = The time stands still. Nothing is deleted until you let it run.
+withdraw-paused = The time stands still. Nothing happens until you let it run.
 withdraw-resumed = The time runs again.
 member-cancel = Cancel
 
@@ -667,6 +669,70 @@ line-up-nobody-title = Nobody at this gathering yet
 line-up-nobody-text = Whoever is in the line-up of { $names } stands here.
 line-up-to-project = To the project
 line-up-cancel-confirm = Cancel { $title } and inform everyone who has a mail about it by mail?
+line-up-member-title = { $name } in { $project }
+line-up-member-inactive = in the line-up, inactive
+line-up-member-section = Line-up
+line-up-member-consequence = { $name } then stands at no upcoming gathering of the project.
+line-up-member-lapse = { $count ->
+        [one] One acceptance lapses.
+       *[other] { $count } acceptances lapse.
+    }
+line-up-member-stays = { $name } stays at { $title }, because { $name } is also in the line-up of { $others }.
+line-up-member-remove = Remove from the line-up
+line-up-member-remove-undo = Withdraw removal
+line-up-member-remove-pending = { $name } will be removed shortly. Press the button again to withdraw it. The page of the project opens afterwards.
+line-up-member-remove-withdrawn = { $name } stays in the line-up.
+line-up-member-removed = { $name } was removed from the line-up.
+line-up-removed = is removed
+line-up-removed-lapsing = { $count ->
+        [one] is removed, one acceptance lapses
+       *[other] is removed, { $count } acceptances lapse
+    }
+line-up-status-removing = { $count ->
+        [one] one is removed
+       *[other] { $count } are removed
+    }
+line-up-status-lapsing = { $count ->
+        [one] one acceptance lapses
+       *[other] { $count } acceptances lapse
+    }
+line-up-saved-removed = { $count ->
+        [one] One was removed.
+       *[other] { $count } were removed.
+    }
+taken-out-section = This gathering
+taken-out-consequence = The response lapses and the link to this gathering stops working. { $name } stays in the line-up.
+taken-out-take-off = Take off this gathering
+taken-out-take-off-name = Take off this gathering: { $name }
+taken-out-take-off-pending = { $name } will be taken off this gathering shortly. Press the button again to withdraw it. The overview of the gathering opens afterwards.
+taken-out-take-off-withdrawn = { $name } stays at { $title }.
+taken-out-taken-off = { $name } was taken off this gathering.
+taken-out-edit = Edit the line-up at this gathering
+taken-out-list = Taken out ({ $count })
+taken-out-take-back = Take back
+taken-out-take-back-name = Take back { $name }
+taken-out-taken-back = { $name } stands at this gathering again, not notified yet.
+taken-out-page-title = Line-up at { $title }
+taken-out-legend = Line-up at this gathering
+taken-out-view = Taken out
+taken-out-status = { $standing } of { $total } stand at this gathering
+taken-out-status-removing = { $count ->
+        [one] one is taken out
+       *[other] { $count } are taken out
+    }
+taken-out-clear = Clear all ticks
+taken-out-state = taken out
+taken-out-removing = is taken out
+taken-out-removing-lapsing = is taken out and the acceptance lapses
+taken-out-coming-back = comes back, not notified yet
+taken-out-saved = { $count ->
+        [one] One member of the line-up taken out.
+       *[other] { $count } members of the line-up taken out.
+    }
+taken-out-saved-back = { $count ->
+        [one] One is back at this gathering, not notified yet.
+       *[other] { $count } are back at this gathering, not notified yet.
+    }
 notify-members = { $count ->
         [one] Notify one member
        *[other] Notify { $count } members

@@ -15,4 +15,6 @@ export interface LineUpMember {
   /** @nullable */
   sectionId?: number | null;
   active: boolean;
+  /** The accepted and tentative responses that taking the member out of the line-up would delete: those at gatherings of the project that have not ended and lie in no other project whose line-up holds the member. */
+  lapsingAcceptances: number;
 }

@@ -8,6 +8,7 @@ use axum::response::{IntoResponse, Response};
 use fluent_bundle::FluentArgs;
 use serde::{Deserialize, Serialize};
 use sqlx::PgConnection;
+use time::Date;
 use utoipa::ToSchema;
 use utoipa_axum::router::OpenApiRouter;
 use utoipa_axum::routes;
@@ -20,14 +21,22 @@ use crate::gatherings::{self, Gathering};
 use crate::localization;
 use crate::mail::{self, Mail};
 use crate::members::{self, Member};
+use crate::responses::{self, InvitationStatus};
 use crate::secret;
-use crate::validation::{ErrorCode, field_error, invalid};
+use crate::validation::{self, ErrorCode, field_error, invalid};
+
+time::serde::format_description!(iso_date, Date, "[year]-[month]-[day]");
+
+/// Whether a line-up of a project of the gathering of the invitation holds its member.
+const IN_LINE_UP: &str = "EXISTS (SELECT 1 FROM gathering_projects JOIN line_ups ON line_ups.project_id = gathering_projects.project_id WHERE gathering_projects.gathering_id = invitations.gathering_id AND line_ups.member_id = invitations.member_id)";
 
 /// An invitation opened through its personal link. The `responses` module takes it as an argument, so a request without a valid secret in `Authorization: Bearer` fails with status 404 before any handler runs. An unknown and a revoked secret fail alike and reveal no gathering or member.
 pub struct PersonalLink {
     pub invitation_id: i64,
     pub gathering: Gathering,
     pub member: Member,
+    /// Whether organizers took the member out at the gathering. The link still opens, but accepts no response.
+    pub taken_out: bool,
 }
 
 impl FromRequestParts<AppState> for PersonalLink {
@@ -55,13 +64,13 @@ async fn resolve(
     secret: &str,
     today: time::Date,
 ) -> Result<Option<PersonalLink>, sqlx::Error> {
-    let found: Option<(i64, i64, i64)> = sqlx::query_as(
-        "SELECT id, gathering_id, member_id FROM invitations WHERE secret_hash = $1",
+    let found: Option<(i64, i64, i64, bool)> = sqlx::query_as(
+        "SELECT id, gathering_id, member_id, taken_out IS NOT NULL FROM invitations WHERE secret_hash = $1",
     )
     .bind(secret::hash(secret))
     .fetch_optional(&mut *connection)
     .await?;
-    let Some((invitation_id, gathering_id, member_id)) = found else {
+    let Some((invitation_id, gathering_id, member_id, taken_out)) = found else {
         return Ok(None);
     };
     let gathering = gatherings::find(connection, gathering_id, today).await?;
@@ -72,6 +81,7 @@ async fn resolve(
             invitation_id,
             gathering,
             member,
+            taken_out,
         }))
 }
 
@@ -87,17 +97,18 @@ pub async fn delete_of_gatherings_ended_before(
         .map(|_| ())
 }
 
-/// The gathering of an invitation, judged against the given date.
+/// The gathering of an invitation whose member stands there, judged against the given date. `None` for an invitation whose member is taken out.
 pub async fn gathering_of(
     connection: &mut PgConnection,
     invitation_id: i64,
     today: time::Date,
 ) -> Result<Option<Gathering>, sqlx::Error> {
-    let gathering_id: Option<i64> =
-        sqlx::query_scalar("SELECT gathering_id FROM invitations WHERE id = $1")
-            .bind(invitation_id)
-            .fetch_optional(&mut *connection)
-            .await?;
+    let gathering_id: Option<i64> = sqlx::query_scalar(
+        "SELECT gathering_id FROM invitations WHERE id = $1 AND taken_out IS NULL",
+    )
+    .bind(invitation_id)
+    .fetch_optional(&mut *connection)
+    .await?;
     match gathering_id {
         Some(id) => gatherings::find(connection, id, today).await,
         None => Ok(None),
@@ -143,9 +154,73 @@ pub struct Invitation {
     pub mail: Option<MailState>,
 }
 
+/// A member whom a line-up of a project of the gathering holds, as the line-up at the gathering lists the member.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, ToSchema, sqlx::FromRow)]
+#[serde(rename_all = "camelCase")]
+pub struct GatheringLineUpMember {
+    pub invitation_id: i64,
+    pub member_id: i64,
+    pub first_name: String,
+    pub last_name: String,
+    pub section_id: Option<i64>,
+    pub active: bool,
+    /// The response at the gathering. A member taken out there has none.
+    pub status: InvitationStatus,
+    pub notified: bool,
+    /// Whether the member is taken out at the gathering and does not stand there.
+    pub taken_out: bool,
+}
+
+/// The invitations of a gathering whose members to take off it and to take back.
+#[derive(Clone, Debug, Default, Deserialize, ToSchema)]
+#[serde(rename_all = "camelCase")]
+pub struct GatheringLineUpChange {
+    #[serde(default)]
+    pub take_off: Vec<i64>,
+    #[serde(default)]
+    pub take_back: Vec<i64>,
+}
+
+/// How many members a change of the line-up at a gathering took off and took back.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, ToSchema)]
+#[serde(rename_all = "camelCase")]
+pub struct GatheringLineUpChanged {
+    pub taken_off: usize,
+    pub taken_back: usize,
+}
+
+/// A gathering of a project as one member of its line-up stands there or is taken out.
+#[expect(
+    clippy::struct_excessive_bools,
+    reason = "each flag is a separate field of the API contract"
+)]
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, ToSchema, sqlx::FromRow)]
+#[serde(rename_all = "camelCase")]
+pub struct MemberGathering {
+    pub id: i64,
+    pub title: String,
+    #[serde(with = "iso_date")]
+    #[schema(value_type = String, format = Date)]
+    pub first_day: Date,
+    #[serde(with = "iso_date")]
+    #[schema(value_type = String, format = Date)]
+    pub last_day: Date,
+    pub cancelled: bool,
+    /// Whether the last day has passed in the time zone of the instance.
+    pub ended: bool,
+    pub invitation_id: i64,
+    /// The response at the gathering. A member taken out there has none.
+    pub status: InvitationStatus,
+    pub notified: bool,
+    pub taken_out: bool,
+    /// The names of the other projects of the gathering whose line-up holds the member, by name.
+    pub kept_by: Vec<String>,
+}
+
 pub fn router() -> OpenApiRouter<AppState> {
     OpenApiRouter::new()
         .routes(routes!(list_invitations, invite))
+        .routes(routes!(list_line_up_at, change_line_up_at))
         .routes(routes!(resend))
         .routes(routes!(revoke))
         .routes(routes!(cancel))
@@ -153,7 +228,7 @@ pub fn router() -> OpenApiRouter<AppState> {
         .routes(routes!(notify))
 }
 
-/// Gives every active member of a line-up of a project of the given gatherings an invitation, not notified yet and without a link, at each of them that is neither cancelled nor ended on the given date. With member ids it places only those members. Skips a pair that has an invitation and returns the ids of the members it placed. The caller holds the locks of the gatherings.
+/// Gives every active member of a line-up of a project of the given gatherings an invitation, not notified yet and without a link, at each of them that is neither cancelled nor ended on the given date. With member ids it places only those members. A member taken out there by leaving a line-up stands there again, not notified yet and without a link. Skips every other pair that has an invitation, so a member taken off a gathering by hand stays taken out. Returns the ids of the members it placed. The caller holds the locks of the gatherings.
 pub async fn place_line_ups(
     connection: &mut PgConnection,
     gathering_ids: &[i64],
@@ -161,7 +236,7 @@ pub async fn place_line_ups(
     today: time::Date,
 ) -> Result<Vec<i64>, sqlx::Error> {
     let mut placed: Vec<i64> = sqlx::query_scalar(
-        "INSERT INTO invitations (gathering_id, member_id, notified) SELECT DISTINCT gathering_projects.gathering_id, line_ups.member_id, false FROM gathering_projects JOIN gatherings ON gatherings.id = gathering_projects.gathering_id JOIN line_ups ON line_ups.project_id = gathering_projects.project_id JOIN members ON members.id = line_ups.member_id WHERE gathering_projects.gathering_id = ANY($1) AND gatherings.cancelled_at IS NULL AND gatherings.last_day >= $2 AND members.active AND ($3::bigint[] IS NULL OR line_ups.member_id = ANY($3)) ORDER BY 1, 2 ON CONFLICT (gathering_id, member_id) DO NOTHING RETURNING member_id",
+        "INSERT INTO invitations (gathering_id, member_id, notified) SELECT DISTINCT gathering_projects.gathering_id, line_ups.member_id, false FROM gathering_projects JOIN gatherings ON gatherings.id = gathering_projects.gathering_id JOIN line_ups ON line_ups.project_id = gathering_projects.project_id JOIN members ON members.id = line_ups.member_id WHERE gathering_projects.gathering_id = ANY($1) AND gatherings.cancelled_at IS NULL AND gatherings.last_day >= $2 AND members.active AND ($3::bigint[] IS NULL OR line_ups.member_id = ANY($3)) ORDER BY 1, 2 ON CONFLICT (gathering_id, member_id) DO UPDATE SET taken_out = NULL, notified = false, secret_hash = NULL WHERE invitations.taken_out = 'line_up' RETURNING member_id",
     )
     .bind(gathering_ids)
     .bind(today)
@@ -171,6 +246,190 @@ pub async fn place_line_ups(
     placed.sort_unstable();
     placed.dedup();
     Ok(placed)
+}
+
+/// Takes the given members, who left the line-up of the project, out at every gathering of the project that has not ended, cancelled ones included, unless another line-up of a project of the gathering holds them. Deletes their responses there and drops the mail about these invitations that waits in the outbox. The caller has deleted the rows of the line-up and holds the locks of the gatherings.
+pub async fn take_out_of_line_up(
+    connection: &mut PgConnection,
+    project_id: i64,
+    member_ids: &[i64],
+    today: time::Date,
+) -> Result<(), sqlx::Error> {
+    let query = format!(
+        "UPDATE invitations SET taken_out = 'line_up' FROM gatherings WHERE gatherings.id = invitations.gathering_id AND gatherings.last_day >= $3 AND invitations.gathering_id IN (SELECT gathering_id FROM gathering_projects WHERE project_id = $1) AND invitations.member_id = ANY($2) AND invitations.taken_out IS NULL AND NOT {IN_LINE_UP} RETURNING invitations.id"
+    );
+    let taken_out: Vec<i64> = sqlx::query_scalar(sqlx::AssertSqlSafe(query))
+        .bind(project_id)
+        .bind(member_ids)
+        .bind(today)
+        .fetch_all(&mut *connection)
+        .await?;
+    lapse(connection, &taken_out).await
+}
+
+/// Takes the members of the given invitations off their gathering where a line-up of a project of the gathering holds them and they stand there. Deletes their responses and drops the mail about these invitations that waits in the outbox. Returns how many it took off. The caller holds the lock of the gathering.
+async fn take_off(
+    connection: &mut PgConnection,
+    gathering_id: i64,
+    invitation_ids: &[i64],
+) -> Result<usize, sqlx::Error> {
+    let query = format!(
+        "UPDATE invitations SET taken_out = 'gathering' WHERE gathering_id = $1 AND id = ANY($2) AND taken_out IS NULL AND {IN_LINE_UP} RETURNING id"
+    );
+    let taken_off: Vec<i64> = sqlx::query_scalar(sqlx::AssertSqlSafe(query))
+        .bind(gathering_id)
+        .bind(invitation_ids)
+        .fetch_all(&mut *connection)
+        .await?;
+    lapse(connection, &taken_off).await?;
+    Ok(taken_off.len())
+}
+
+/// Lets the members of the given invitations who are taken out at their gathering stand there again, not notified yet and without a link, where a line-up of a project of the gathering holds them. Returns how many it took back. The caller holds the lock of the gathering.
+async fn take_back(
+    connection: &mut PgConnection,
+    gathering_id: i64,
+    invitation_ids: &[i64],
+) -> Result<usize, sqlx::Error> {
+    let query = format!(
+        "UPDATE invitations SET taken_out = NULL, notified = false, secret_hash = NULL WHERE gathering_id = $1 AND id = ANY($2) AND taken_out IS NOT NULL AND {IN_LINE_UP}"
+    );
+    sqlx::query(sqlx::AssertSqlSafe(query))
+        .bind(gathering_id)
+        .bind(invitation_ids)
+        .execute(connection)
+        .await
+        .map(|result| usize::try_from(result.rows_affected()).unwrap_or(usize::MAX))
+}
+
+/// Deletes the responses of invitations whose members were just taken out and drops their waiting mail.
+async fn lapse(connection: &mut PgConnection, invitation_ids: &[i64]) -> Result<(), sqlx::Error> {
+    responses::delete_of(connection, invitation_ids).await?;
+    mail::drop_waiting(connection, invitation_ids).await
+}
+
+/// Per member, the accepted and tentative responses that taking the member out of the line-up of the project would delete: those at gatherings of the project that have not ended, where the member stands and no other line-up of a project of the gathering holds the member.
+pub async fn lapsing_acceptances(
+    connection: &mut PgConnection,
+    project_id: i64,
+    today: time::Date,
+) -> Result<Vec<(i64, i64)>, sqlx::Error> {
+    sqlx::query_as("SELECT invitations.member_id, count(*) FROM invitations JOIN gatherings ON gatherings.id = invitations.gathering_id JOIN responses ON responses.invitation_id = invitations.id WHERE gatherings.last_day >= $2 AND invitations.gathering_id IN (SELECT gathering_id FROM gathering_projects WHERE project_id = $1) AND invitations.taken_out IS NULL AND responses.status IN ('accepted', 'tentative') AND NOT EXISTS (SELECT 1 FROM gathering_projects JOIN line_ups ON line_ups.project_id = gathering_projects.project_id WHERE gathering_projects.gathering_id = invitations.gathering_id AND gathering_projects.project_id <> $1 AND line_ups.member_id = invitations.member_id) GROUP BY invitations.member_id")
+        .bind(project_id)
+        .bind(today)
+        .fetch_all(connection)
+        .await
+}
+
+/// The gatherings of the project at which the member stands or is taken out, by first day, judged against the given date.
+pub async fn gatherings_of_member(
+    connection: &mut PgConnection,
+    project_id: i64,
+    member_id: i64,
+    today: time::Date,
+) -> Result<Vec<MemberGathering>, sqlx::Error> {
+    sqlx::query_as("SELECT gatherings.id, gatherings.title, gatherings.first_day, gatherings.last_day, gatherings.cancelled_at IS NOT NULL AS cancelled, gatherings.last_day < $3 AS ended, invitations.id AS invitation_id, COALESCE(responses.status, 'pending') AS status, invitations.notified, invitations.taken_out IS NOT NULL AS taken_out, ARRAY(SELECT projects.name FROM gathering_projects JOIN projects ON projects.id = gathering_projects.project_id JOIN line_ups ON line_ups.project_id = projects.id WHERE gathering_projects.gathering_id = gatherings.id AND projects.id <> $1 AND line_ups.member_id = $2 ORDER BY lower(projects.name), projects.id) AS kept_by FROM invitations JOIN gatherings ON gatherings.id = invitations.gathering_id LEFT JOIN responses ON responses.invitation_id = invitations.id WHERE invitations.member_id = $2 AND invitations.gathering_id IN (SELECT gathering_id FROM gathering_projects WHERE project_id = $1) ORDER BY gatherings.first_day, gatherings.id")
+        .bind(project_id)
+        .bind(member_id)
+        .bind(today)
+        .fetch_all(connection)
+        .await
+}
+
+/// The members whom a line-up of a project of the gathering holds and who stand or are taken out there, sorted by last name.
+async fn line_up_at(
+    connection: &mut PgConnection,
+    gathering_id: i64,
+) -> Result<Vec<GatheringLineUpMember>, sqlx::Error> {
+    let query = format!(
+        "SELECT invitations.id AS invitation_id, members.id AS member_id, members.first_name, members.last_name, members.section_id, members.active, COALESCE(responses.status, 'pending') AS status, invitations.notified, invitations.taken_out IS NOT NULL AS taken_out FROM invitations JOIN members ON members.id = invitations.member_id LEFT JOIN responses ON responses.invitation_id = invitations.id WHERE invitations.gathering_id = $1 AND {IN_LINE_UP} ORDER BY lower(members.last_name), lower(members.first_name), invitations.id"
+    );
+    sqlx::query_as(sqlx::AssertSqlSafe(query))
+        .bind(gathering_id)
+        .fetch_all(connection)
+        .await
+}
+
+#[utoipa::path(
+    get,
+    path = "/api/gatherings/{id}/line-up",
+    params(("id" = i64, Path, description = "Id of the gathering")),
+    responses(
+        (status = 200, description = "The members whom a line-up of a project of the gathering holds and who stand or are taken out there, sorted by last name", body = Vec<GatheringLineUpMember>),
+        (status = 401, description = "No valid organizer session"),
+        (status = 404, description = "No such gathering"),
+    )
+)]
+async fn list_line_up_at(
+    _: Organizer,
+    State(state): State<AppState>,
+    Path(id): Path<i64>,
+) -> Response {
+    let Ok(mut connection) = state.pool.acquire().await else {
+        return StatusCode::INTERNAL_SERVER_ERROR.into_response();
+    };
+    match gatherings::find(&mut connection, id, state.time_zone.today()).await {
+        Ok(Some(_)) => {}
+        Ok(None) => return StatusCode::NOT_FOUND.into_response(),
+        Err(_) => return StatusCode::INTERNAL_SERVER_ERROR.into_response(),
+    }
+    match line_up_at(&mut connection, id).await {
+        Ok(members) => Json(members).into_response(),
+        Err(_) => StatusCode::INTERNAL_SERVER_ERROR.into_response(),
+    }
+}
+
+#[utoipa::path(
+    post,
+    path = "/api/gatherings/{id}/line-up",
+    params(("id" = i64, Path, description = "Id of the gathering")),
+    request_body = GatheringLineUpChange,
+    responses(
+        (status = 200, description = "Members taken off the gathering, their responses deleted, and members taken back, not notified yet, without any mail. Ids of invitations that do not fit and ids in both lists are ignored", body = GatheringLineUpChanged),
+        (status = 401, description = "No valid organizer session"),
+        (status = 404, description = "No such gathering"),
+        (status = 422, description = "The gathering is cancelled or has ended", body = crate::validation::ValidationErrors),
+    )
+)]
+async fn change_line_up_at(
+    _: Organizer,
+    State(state): State<AppState>,
+    Path(id): Path<i64>,
+    Json(change): Json<GatheringLineUpChange>,
+) -> Response {
+    match change_line_up(&state, id, &change).await {
+        Ok(Outcome::Done(changed)) => Json(changed).into_response(),
+        Ok(Outcome::NotFound) => StatusCode::NOT_FOUND.into_response(),
+        Ok(Outcome::Closed(code)) => invalid(vec![field_error("gathering", code)]),
+        Err(_) => StatusCode::INTERNAL_SERVER_ERROR.into_response(),
+    }
+}
+
+/// Takes members off a gathering and takes members back in one transaction. An id in both lists changes nothing. Locks the projects of the gathering for share before the gathering, so a change of one of their line-ups finishes first and a take off never acts on a membership that is being removed.
+async fn change_line_up(
+    state: &AppState,
+    gathering_id: i64,
+    change: &GatheringLineUpChange,
+) -> Result<Outcome<GatheringLineUpChanged>, sqlx::Error> {
+    let mut transaction = state.pool.begin().await?;
+    sqlx::query("SELECT id FROM projects WHERE id IN (SELECT project_id FROM gathering_projects WHERE gathering_id = $1) ORDER BY id FOR SHARE")
+        .bind(gathering_id)
+        .execute(&mut *transaction)
+        .await?;
+    match open_gathering(&mut transaction, gathering_id, state).await? {
+        Ok(_) => {}
+        Err(Outcome::Closed(code)) => return Ok(Outcome::Closed(code)),
+        Err(_) => return Ok(Outcome::NotFound),
+    }
+    let off = validation::only_in(&change.take_off, &change.take_back);
+    let back = validation::only_in(&change.take_back, &change.take_off);
+    let taken_off = take_off(&mut transaction, gathering_id, &off).await?;
+    let taken_back = take_back(&mut transaction, gathering_id, &back).await?;
+    transaction.commit().await?;
+    Ok(Outcome::Done(GatheringLineUpChanged {
+        taken_off,
+        taken_back,
+    }))
 }
 
 #[utoipa::path(
@@ -205,7 +464,7 @@ async fn notify_members(
     };
     let calendar = calendar_file(&mut transaction, gathering_id, state.time_zone.today()).await?;
     let waiting: Vec<(i64, i64)> = sqlx::query_as(
-        "SELECT invitations.id, invitations.member_id FROM invitations JOIN members ON members.id = invitations.member_id WHERE invitations.gathering_id = $1 AND NOT invitations.notified AND members.active ORDER BY invitations.id FOR UPDATE OF invitations",
+        "SELECT invitations.id, invitations.member_id FROM invitations JOIN members ON members.id = invitations.member_id WHERE invitations.gathering_id = $1 AND NOT invitations.notified AND invitations.taken_out IS NULL AND members.active ORDER BY invitations.id FOR UPDATE OF invitations",
     )
     .bind(gathering_id)
     .fetch_all(&mut *transaction)
@@ -262,7 +521,7 @@ async fn cancel_gathering(state: &AppState, id: i64) -> Result<Outcome<()>, sqlx
         });
     };
     let invited: Vec<(i64, i64)> = sqlx::query_as(
-        "SELECT id, member_id FROM invitations WHERE gathering_id = $1 AND notified ORDER BY id",
+        "SELECT id, member_id FROM invitations WHERE gathering_id = $1 AND notified AND taken_out IS NULL ORDER BY id",
     )
     .bind(id)
     .fetch_all(&mut *transaction)
@@ -495,13 +754,13 @@ async fn list_invitations(
     }
 }
 
-/// Every invitation of a gathering with its member and the state of its newest mail.
+/// Every invitation of a gathering whose member stands there, with its member and the state of its newest mail.
 pub async fn of_gathering(
     connection: &mut PgConnection,
     gathering_id: i64,
 ) -> Result<Vec<Invitation>, sqlx::Error> {
     sqlx::query_as(
-        "SELECT invitations.id, members.id AS member_id, members.first_name, members.last_name, invitations.secret_hash IS NOT NULL AS link_active, invitations.notified, (SELECT CASE WHEN sent_at IS NOT NULL THEN 'sent' WHEN failed_at IS NOT NULL THEN 'failed' ELSE 'waiting' END FROM mail_outbox WHERE invitation_id = invitations.id ORDER BY id DESC LIMIT 1) AS mail FROM invitations JOIN members ON members.id = invitations.member_id WHERE gathering_id = $1 ORDER BY lower(members.last_name), lower(members.first_name), invitations.id",
+        "SELECT invitations.id, members.id AS member_id, members.first_name, members.last_name, invitations.secret_hash IS NOT NULL AS link_active, invitations.notified, (SELECT CASE WHEN sent_at IS NOT NULL THEN 'sent' WHEN failed_at IS NOT NULL THEN 'failed' ELSE 'waiting' END FROM mail_outbox WHERE invitation_id = invitations.id ORDER BY id DESC LIMIT 1) AS mail FROM invitations JOIN members ON members.id = invitations.member_id WHERE gathering_id = $1 AND taken_out IS NULL ORDER BY lower(members.last_name), lower(members.first_name), invitations.id",
     )
     .bind(gathering_id)
     .fetch_all(connection)
@@ -515,7 +774,7 @@ pub async fn of_gathering(
     responses(
         (status = 204, description = "New link created, the old one revoked and the mail queued"),
         (status = 401, description = "No valid organizer session"),
-        (status = 404, description = "No such invitation"),
+        (status = 404, description = "No such invitation, or its member is taken out at the gathering"),
         (status = 422, description = "The gathering is cancelled or has ended", body = crate::validation::ValidationErrors),
     )
 )]
@@ -531,11 +790,12 @@ async fn resend(_: Organizer, State(state): State<AppState>, Path(id): Path<i64>
 /// Stores the hash of a new secret in place of the old one, so the old link stops working in the same transaction, and queues a mail with the new link. It locks the gathering before the invitation, in the order of a reminder, so the two never deadlock.
 async fn resend_invitation(state: &AppState, id: i64) -> Result<Outcome<()>, sqlx::Error> {
     let mut transaction = state.pool.begin().await?;
-    let gathering_id: Option<i64> =
-        sqlx::query_scalar("SELECT gathering_id FROM invitations WHERE id = $1")
-            .bind(id)
-            .fetch_optional(&mut *transaction)
-            .await?;
+    let gathering_id: Option<i64> = sqlx::query_scalar(
+        "SELECT gathering_id FROM invitations WHERE id = $1 AND taken_out IS NULL",
+    )
+    .bind(id)
+    .fetch_optional(&mut *transaction)
+    .await?;
     let Some(gathering_id) = gathering_id else {
         return Ok(Outcome::NotFound);
     };
@@ -545,11 +805,12 @@ async fn resend_invitation(state: &AppState, id: i64) -> Result<Outcome<()>, sql
         Err(_) => return Ok(Outcome::NotFound),
     };
     let calendar = calendar_file(&mut transaction, gathering_id, state.time_zone.today()).await?;
-    let member_id: Option<i64> =
-        sqlx::query_scalar("SELECT member_id FROM invitations WHERE id = $1 FOR UPDATE")
-            .bind(id)
-            .fetch_optional(&mut *transaction)
-            .await?;
+    let member_id: Option<i64> = sqlx::query_scalar(
+        "SELECT member_id FROM invitations WHERE id = $1 AND taken_out IS NULL FOR UPDATE",
+    )
+    .bind(id)
+    .fetch_optional(&mut *transaction)
+    .await?;
     let Some(member_id) = member_id else {
         return Ok(Outcome::NotFound);
     };
@@ -640,7 +901,7 @@ async fn remind_pending(
     }
     let calendar = calendar_file(&mut transaction, gathering_id, state.time_zone.today()).await?;
     let pending: Vec<(i64, i64)> = sqlx::query_as(
-        "SELECT invitations.id, invitations.member_id FROM invitations JOIN members ON members.id = invitations.member_id WHERE invitations.gathering_id = $1 AND invitations.notified AND invitations.secret_hash IS NOT NULL AND ($2 OR members.active) AND NOT EXISTS (SELECT 1 FROM responses WHERE responses.invitation_id = invitations.id) ORDER BY invitations.id FOR UPDATE OF invitations",
+        "SELECT invitations.id, invitations.member_id FROM invitations JOIN members ON members.id = invitations.member_id WHERE invitations.gathering_id = $1 AND invitations.notified AND invitations.secret_hash IS NOT NULL AND invitations.taken_out IS NULL AND ($2 OR members.active) AND NOT EXISTS (SELECT 1 FROM responses WHERE responses.invitation_id = invitations.id) ORDER BY invitations.id FOR UPDATE OF invitations",
     )
     .bind(gathering_id)
     .bind(gathering.project_ids.is_empty())
@@ -673,14 +934,16 @@ async fn remind_pending(
     responses(
         (status = 204, description = "The link no longer works, and no mail goes out"),
         (status = 401, description = "No valid organizer session"),
-        (status = 404, description = "No such invitation"),
+        (status = 404, description = "No such invitation, or its member is taken out at the gathering"),
     )
 )]
 async fn revoke(_: Organizer, State(state): State<AppState>, Path(id): Path<i64>) -> StatusCode {
-    match sqlx::query("UPDATE invitations SET secret_hash = NULL WHERE id = $1")
-        .bind(id)
-        .execute(&state.pool)
-        .await
+    match sqlx::query(
+        "UPDATE invitations SET secret_hash = NULL WHERE id = $1 AND taken_out IS NULL",
+    )
+    .bind(id)
+    .execute(&state.pool)
+    .await
     {
         Ok(result) if result.rows_affected() == 0 => StatusCode::NOT_FOUND,
         Ok(_) => StatusCode::NO_CONTENT,
@@ -740,6 +1003,7 @@ async fn open_gathering(
     Ok(Ok(gathering))
 }
 
+/// Invites the chosen active members who do not stand at the gathering yet, with a new link and the invitation mail. A member taken out there stands there again.
 async fn invite_members(
     state: &AppState,
     gathering_id: i64,
@@ -762,7 +1026,7 @@ async fn invite_members(
     for member in candidates {
         let secret = secret::generate();
         let invitation_id: Option<i64> = sqlx::query_scalar(
-            "INSERT INTO invitations (gathering_id, member_id, secret_hash, notified) VALUES ($1, $2, $3, true) ON CONFLICT (gathering_id, member_id) DO NOTHING RETURNING id",
+            "INSERT INTO invitations (gathering_id, member_id, secret_hash, notified) VALUES ($1, $2, $3, true) ON CONFLICT (gathering_id, member_id) DO UPDATE SET secret_hash = EXCLUDED.secret_hash, notified = true, taken_out = NULL WHERE invitations.taken_out IS NOT NULL RETURNING id",
         )
         .bind(gathering.id)
         .bind(member.id)
@@ -3494,6 +3758,529 @@ mod tests {
             assert!(notified(&pool, weekend, "Clara").await);
             assert_eq!(mails(&pool).await, 1);
             assert!(opens(&pool, &invitation_secret(&pool).await).await);
+        }
+
+        async fn change_at(
+            pool: &PgPool,
+            cookie: &str,
+            gathering_id: i64,
+            body: Value,
+        ) -> (StatusCode, Value) {
+            send(
+                api::testing::state(pool.clone()),
+                cookie,
+                "POST",
+                &format!("/api/gatherings/{gathering_id}/line-up"),
+                &body,
+            )
+            .await
+        }
+
+        async fn invitation_of(pool: &PgPool, gathering_id: i64, member_id: i64) -> i64 {
+            sqlx::query_scalar(
+                "SELECT id FROM invitations WHERE gathering_id = $1 AND member_id = $2",
+            )
+            .bind(gathering_id)
+            .bind(member_id)
+            .fetch_one(pool)
+            .await
+            .unwrap()
+        }
+
+        async fn taken_out(pool: &PgPool, gathering_id: i64, member_id: i64) -> Option<String> {
+            sqlx::query_scalar(
+                "SELECT taken_out FROM invitations WHERE gathering_id = $1 AND member_id = $2",
+            )
+            .bind(gathering_id)
+            .bind(member_id)
+            .fetch_one(pool)
+            .await
+            .unwrap()
+        }
+
+        async fn responses_of(pool: &PgPool, member_id: i64) -> Vec<i64> {
+            sqlx::query_scalar("SELECT invitations.gathering_id FROM responses JOIN invitations ON invitations.id = responses.invitation_id WHERE invitations.member_id = $1 ORDER BY 1")
+                .bind(member_id)
+                .fetch_all(pool)
+                .await
+                .unwrap()
+        }
+
+        async fn secret_of(pool: &PgPool, first_name: &str) -> String {
+            let text: String = sqlx::query_scalar("SELECT text_body FROM mail_outbox WHERE recipient = $1 || '@example.org' ORDER BY id DESC LIMIT 1")
+                .bind(first_name)
+                .fetch_one(pool)
+                .await
+                .unwrap();
+            let start = text.find("/invitation#").unwrap() + "/invitation#".len();
+            text[start..start + 64].to_owned()
+        }
+
+        async fn outbox(pool: &PgPool) -> Vec<String> {
+            sqlx::query_scalar("SELECT recipient FROM mail_outbox ORDER BY id")
+                .fetch_all(pool)
+                .await
+                .unwrap()
+        }
+
+        async fn put_gathering(pool: &PgPool, cookie: &str, gathering_id: i64, project: i64) {
+            let (status, body) = send(
+                api::testing::state(pool.clone()),
+                cookie,
+                "PUT",
+                &format!("/api/gatherings/{gathering_id}"),
+                &json!({ "title": "Stimmprobe", "places": ["Wernigerode"], "firstDay": api::testing::day(10).to_string(), "lastDay": api::testing::day(12).to_string(), "projectIds": [project] }),
+            )
+            .await;
+            assert_eq!(status, StatusCode::OK, "{body}");
+        }
+
+        #[tokio::test]
+        async fn take_off_one_gathering_and_back() {
+            let database = fresh_database().await;
+            let pool = database.pool();
+            let (_, cookie) = signed_in_organizer(&pool).await;
+            let clara = member(&pool, "Clara", "de").await;
+            let ben = member(&pool, "Ben", "de").await;
+            let voice_test = gathering(&pool, "Stimmprobe", 10, 12).await;
+            let project = project_of(&pool, voice_test).await;
+            let rehearsal = gathering(&pool, "Probe", 14, 15).await;
+            sqlx::query(
+                "INSERT INTO gathering_projects (gathering_id, project_id) VALUES ($1, $2)",
+            )
+            .bind(rehearsal)
+            .bind(project)
+            .execute(&pool)
+            .await
+            .unwrap();
+            line_up(&pool, &cookie, project, &[clara, ben]).await;
+            notify(&pool, &cookie, voice_test).await;
+            let old_secret = secret_of(&pool, "Clara").await;
+            answer(&pool, voice_test, "Clara", "accepted").await;
+            answer(&pool, rehearsal, "Clara", "accepted").await;
+            let off = invitation_of(&pool, voice_test, clara).await;
+            let (status, body) =
+                change_at(&pool, &cookie, voice_test, json!({ "takeOff": [off] })).await;
+            assert_eq!(status, StatusCode::OK);
+            assert_eq!(body, json!({ "takenOff": 1, "takenBack": 0 }));
+            assert_eq!(
+                taken_out(&pool, voice_test, clara).await.as_deref(),
+                Some("gathering")
+            );
+            assert_eq!(taken_out(&pool, rehearsal, clara).await, None);
+            assert_eq!(responses_of(&pool, clara).await, vec![rehearsal]);
+            assert_eq!(outbox(&pool).await, vec!["Ben@example.org"]);
+            assert!(opens(&pool, &old_secret).await);
+
+            let dora = member(&pool, "Dora", "de").await;
+            line_up(&pool, &cookie, project, &[dora]).await;
+            put_gathering(&pool, &cookie, voice_test, project).await;
+            set_active(&pool, clara, false).await;
+            let mut connection = pool.acquire().await.unwrap();
+            crate::members::grant_organizer(
+                &mut connection,
+                "Clara@example.org",
+                "Clara",
+                "Tester",
+                "de",
+                api::testing::day(0),
+            )
+            .await
+            .unwrap();
+            drop(connection);
+            assert_eq!(
+                taken_out(&pool, voice_test, clara).await.as_deref(),
+                Some("gathering")
+            );
+
+            let (_, body) =
+                change_at(&pool, &cookie, voice_test, json!({ "takeBack": [off] })).await;
+            assert_eq!(body, json!({ "takenOff": 0, "takenBack": 1 }));
+            assert_eq!(taken_out(&pool, voice_test, clara).await, None);
+            assert!(!notified(&pool, voice_test, "Clara").await);
+            assert_eq!(secret_hash(&pool, voice_test, "Clara").await, None);
+            assert!(!opens(&pool, &old_secret).await);
+            assert_eq!(outbox(&pool).await, vec!["Ben@example.org"]);
+            let (_, body) = notify(&pool, &cookie, voice_test).await;
+            assert_eq!(body, json!({ "count": 2 }));
+            assert!(opens(&pool, &secret_of(&pool, "Clara").await).await);
+        }
+
+        async fn csv_of(pool: &PgPool, cookie: &str, gathering_id: i64) -> String {
+            use axum::body::{Body, to_bytes};
+            use axum::http::{Request, header};
+            use tower::ServiceExt;
+            let request = Request::get(format!("/api/gatherings/{gathering_id}/overview.csv"))
+                .header(header::COOKIE, cookie)
+                .body(Body::empty())
+                .unwrap();
+            let response = api::router(api::testing::state(pool.clone()))
+                .oneshot(request)
+                .await
+                .unwrap();
+            let bytes = to_bytes(response.into_body(), usize::MAX).await.unwrap();
+            String::from_utf8(bytes.to_vec()).unwrap()
+        }
+
+        #[tokio::test]
+        async fn taken_out_member_counts_nowhere() {
+            let database = fresh_database().await;
+            let pool = database.pool();
+            let (_, cookie) = signed_in_organizer(&pool).await;
+            let clara = member(&pool, "Clara", "de").await;
+            let ben = member(&pool, "Ben", "de").await;
+            let dora = member(&pool, "Dora", "de").await;
+            let erik = member(&pool, "Erik", "de").await;
+            let weekend = gathering(&pool, "Rehearsal weekend", 10, 12).await;
+            let project = project_of(&pool, weekend).await;
+            line_up(&pool, &cookie, project, &[clara, ben, dora]).await;
+            notify(&pool, &cookie, weekend).await;
+            line_up(&pool, &cookie, project, &[erik]).await;
+            answer(&pool, weekend, "Clara", "accepted").await;
+            let mut off = Vec::new();
+            for member_id in [clara, ben, erik] {
+                off.push(invitation_of(&pool, weekend, member_id).await);
+            }
+            sqlx::query("DELETE FROM mail_outbox")
+                .execute(&pool)
+                .await
+                .unwrap();
+            let (_, body) = change_at(&pool, &cookie, weekend, json!({ "takeOff": off })).await;
+            assert_eq!(body, json!({ "takenOff": 3, "takenBack": 0 }));
+
+            let state = api::testing::state(pool.clone());
+            let (_, list) = send(
+                state.clone(),
+                &cookie,
+                "GET",
+                "/api/gatherings",
+                &Value::Null,
+            )
+            .await;
+            assert_eq!(
+                list["upcoming"][0]["counts"],
+                json!({ "accepted": 0, "tentative": 0, "declined": 0, "pending": 1, "notified": 1 })
+            );
+            assert_eq!(list["upcoming"][0]["gathering"]["invitationCount"], 1);
+            let (_, listed) = send(
+                state.clone(),
+                &cookie,
+                "GET",
+                &format!("/api/projects/{project}/gatherings"),
+                &Value::Null,
+            )
+            .await;
+            assert_eq!(listed["upcoming"][0]["counts"]["pending"], 1);
+            let (_, overview) = send(
+                state.clone(),
+                &cookie,
+                "GET",
+                &format!("/api/gatherings/{weekend}/overview"),
+                &Value::Null,
+            )
+            .await;
+            assert_eq!(overview["rows"].as_array().unwrap().len(), 1);
+            assert_eq!(overview["rows"][0]["firstName"], "Dora");
+            assert_eq!(overview["totals"]["accepted"], 0);
+            assert_eq!(overview["totals"]["pending"], 1);
+            let csv = csv_of(&pool, &cookie, weekend).await;
+            assert!(csv.contains("Dora"), "{csv}");
+            assert!(!csv.contains("Clara") && !csv.contains("Ben"), "{csv}");
+            let (_, invited) = send(
+                state.clone(),
+                &cookie,
+                "GET",
+                &format!("/api/gatherings/{weekend}/invitations"),
+                &Value::Null,
+            )
+            .await;
+            assert_eq!(invited.as_array().unwrap().len(), 1);
+
+            let (_, body) = notify(&pool, &cookie, weekend).await;
+            assert_eq!(body, json!({ "count": 0 }));
+            let (_, body) = remind(&pool, &cookie, weekend).await;
+            assert_eq!(body, json!({ "count": 1 }));
+            assert_eq!(reminded(&pool).await, vec!["Dora@example.org"]);
+            sqlx::query("DELETE FROM mail_outbox")
+                .execute(&pool)
+                .await
+                .unwrap();
+            let (status, _) = send(
+                state,
+                &cookie,
+                "POST",
+                &format!("/api/gatherings/{weekend}/cancellation"),
+                &Value::Null,
+            )
+            .await;
+            assert_eq!(status, StatusCode::NO_CONTENT);
+            assert_eq!(outbox(&pool).await, vec!["Dora@example.org"]);
+        }
+
+        #[tokio::test]
+        async fn organizer_routes_refuse_a_taken_out_invitation() {
+            let database = fresh_database().await;
+            let pool = database.pool();
+            let (_, cookie) = signed_in_organizer(&pool).await;
+            let clara = member(&pool, "Clara", "de").await;
+            let weekend = gathering(&pool, "Rehearsal weekend", 10, 12).await;
+            let project = project_of(&pool, weekend).await;
+            line_up(&pool, &cookie, project, &[clara]).await;
+            notify(&pool, &cookie, weekend).await;
+            let secret = secret_of(&pool, "Clara").await;
+            let id = invitation_of(&pool, weekend, clara).await;
+            change_at(&pool, &cookie, weekend, json!({ "takeOff": [id] })).await;
+            let state = api::testing::state(pool.clone());
+            for (method, path, body) in [
+                ("POST", format!("/api/invitations/{id}/resend"), Value::Null),
+                (
+                    "POST",
+                    format!("/api/invitations/{id}/revocation"),
+                    Value::Null,
+                ),
+                (
+                    "PUT",
+                    format!("/api/invitations/{id}/response"),
+                    json!({ "status": "declined" }),
+                ),
+            ] {
+                let (status, _) = send(state.clone(), &cookie, method, &path, &body).await;
+                assert_eq!(status, StatusCode::NOT_FOUND, "{method} {path}");
+            }
+            assert!(opens(&pool, &secret).await);
+            assert_eq!(responses_of(&pool, clara).await, Vec::<i64>::new());
+            assert_eq!(mails(&pool).await, 0);
+        }
+
+        #[tokio::test]
+        async fn taken_out_member_is_invited_once_the_project_is_gone() {
+            let database = fresh_database().await;
+            let pool = database.pool();
+            let (_, cookie) = signed_in_organizer(&pool).await;
+            let clara = member(&pool, "Clara", "de").await;
+            let weekend = gathering(&pool, "Stimmprobe", 10, 12).await;
+            let project = project_of(&pool, weekend).await;
+            line_up(&pool, &cookie, project, &[clara]).await;
+            let id = invitation_of(&pool, weekend, clara).await;
+            change_at(&pool, &cookie, weekend, json!({ "takeOff": [id] })).await;
+            sqlx::query("DELETE FROM projects")
+                .execute(&pool)
+                .await
+                .unwrap();
+            let (status, body) =
+                invite(&pool, &cookie, weekend, json!({ "memberIds": [clara] })).await;
+            assert_eq!(status, StatusCode::CREATED);
+            assert_eq!(body, json!({ "count": 1 }));
+            assert_eq!(taken_out(&pool, weekend, clara).await, None);
+            assert!(notified(&pool, weekend, "Clara").await);
+            assert_eq!(outbox(&pool).await, vec!["Clara@example.org"]);
+            assert!(opens(&pool, &secret_of(&pool, "Clara").await).await);
+            let (_, stored) = send(
+                api::testing::state(pool.clone()),
+                &cookie,
+                "GET",
+                &format!("/api/gatherings/{weekend}"),
+                &Value::Null,
+            )
+            .await;
+            assert_eq!(stored["invitationCount"], 1);
+        }
+
+        #[tokio::test]
+        async fn sectional_rehearsal_of_18_out_of_25() {
+            let database = fresh_database().await;
+            let pool = database.pool();
+            let (_, cookie) = signed_in_organizer(&pool).await;
+            let weekend = gathering(&pool, "Stimmprobe", 10, 12).await;
+            let project = project_of(&pool, weekend).await;
+            let mut members = Vec::new();
+            for index in 0..25 {
+                members.push(member(&pool, &format!("Member{index:02}"), "de").await);
+            }
+            line_up(&pool, &cookie, project, &members).await;
+            for index in 7..18 {
+                answer(&pool, weekend, &format!("Member{index:02}"), "accepted").await;
+            }
+            let (status, listed) = send(
+                api::testing::state(pool.clone()),
+                &cookie,
+                "GET",
+                &format!("/api/gatherings/{weekend}/line-up"),
+                &Value::Null,
+            )
+            .await;
+            assert_eq!(status, StatusCode::OK);
+            let listed = listed.as_array().unwrap();
+            assert_eq!(listed.len(), 25);
+            assert_eq!(listed[7]["status"], "accepted");
+            assert_eq!(listed[0]["status"], "pending");
+            assert_eq!(listed[0]["notified"], false);
+            assert_eq!(listed[0]["takenOut"], false);
+            let off: Vec<Value> = listed[7..]
+                .iter()
+                .map(|member| member["invitationId"].clone())
+                .collect();
+            let (status, body) =
+                change_at(&pool, &cookie, weekend, json!({ "takeOff": off })).await;
+            assert_eq!(status, StatusCode::OK);
+            assert_eq!(body, json!({ "takenOff": 18, "takenBack": 0 }));
+            let (_, overview) = send(
+                api::testing::state(pool.clone()),
+                &cookie,
+                "GET",
+                &format!("/api/gatherings/{weekend}/overview"),
+                &Value::Null,
+            )
+            .await;
+            assert_eq!(overview["rows"].as_array().unwrap().len(), 7);
+            let left: i64 = sqlx::query_scalar("SELECT count(*) FROM responses")
+                .fetch_one(&pool)
+                .await
+                .unwrap();
+            assert_eq!(left, 0);
+            assert_eq!(mails(&pool).await, 0);
+            let (_, listed) = send(
+                api::testing::state(pool.clone()),
+                &cookie,
+                "GET",
+                &format!("/api/gatherings/{weekend}/line-up"),
+                &Value::Null,
+            )
+            .await;
+            assert_eq!(listed[24]["takenOut"], true);
+            assert_eq!(listed[24]["status"], "pending");
+        }
+
+        #[tokio::test]
+        async fn line_up_at_a_gathering_ignores_what_does_not_fit() {
+            let database = fresh_database().await;
+            let pool = database.pool();
+            let (_, cookie) = signed_in_organizer(&pool).await;
+            let clara = member(&pool, "Clara", "de").await;
+            let dora = member(&pool, "Dora", "de").await;
+            let weekend = gathering(&pool, "Stimmprobe", 10, 12).await;
+            let elsewhere = gathering(&pool, "Probe", 10, 12).await;
+            let project = project_of(&pool, weekend).await;
+            line_up(&pool, &cookie, project, &[clara]).await;
+            insert_notified(&pool, weekend, dora).await;
+            insert_notified(&pool, elsewhere, clara).await;
+            let outside = invitation_of(&pool, weekend, dora).await;
+            let other = invitation_of(&pool, elsewhere, clara).await;
+            let (_, body) = change_at(
+                &pool,
+                &cookie,
+                weekend,
+                json!({ "takeOff": [outside, other, 999], "takeBack": [outside] }),
+            )
+            .await;
+            assert_eq!(body, json!({ "takenOff": 0, "takenBack": 0 }));
+            assert_eq!(taken_out(&pool, weekend, dora).await, None);
+            assert_eq!(taken_out(&pool, elsewhere, clara).await, None);
+            let (_, listed) = send(
+                api::testing::state(pool.clone()),
+                &cookie,
+                "GET",
+                &format!("/api/gatherings/{weekend}/line-up"),
+                &Value::Null,
+            )
+            .await;
+            assert_eq!(listed.as_array().unwrap().len(), 1);
+            assert_eq!(listed[0]["firstName"], "Clara");
+        }
+
+        #[tokio::test]
+        async fn invitation_in_both_lists_stays_as_is() {
+            let database = fresh_database().await;
+            let pool = database.pool();
+            let (_, cookie) = signed_in_organizer(&pool).await;
+            let clara = member(&pool, "Clara", "de").await;
+            let ben = member(&pool, "Ben", "de").await;
+            let weekend = gathering(&pool, "Stimmprobe", 10, 12).await;
+            let project = project_of(&pool, weekend).await;
+            line_up(&pool, &cookie, project, &[clara, ben]).await;
+            answer(&pool, weekend, "Ben", "accepted").await;
+            let off = invitation_of(&pool, weekend, clara).await;
+            let both = invitation_of(&pool, weekend, ben).await;
+            let (status, body) = change_at(
+                &pool,
+                &cookie,
+                weekend,
+                json!({ "takeOff": [off, both], "takeBack": [both] }),
+            )
+            .await;
+            assert_eq!(status, StatusCode::OK);
+            assert_eq!(body, json!({ "takenOff": 1, "takenBack": 0 }));
+            assert_eq!(
+                taken_out(&pool, weekend, clara).await.as_deref(),
+                Some("gathering")
+            );
+            assert_eq!(taken_out(&pool, weekend, ben).await, None);
+            assert_eq!(responses_of(&pool, ben).await, vec![weekend]);
+        }
+
+        #[tokio::test]
+        async fn line_up_at_a_closed_or_unknown_gathering() {
+            let database = fresh_database().await;
+            let pool = database.pool();
+            let (_, cookie) = signed_in_organizer(&pool).await;
+            let clara = member(&pool, "Clara", "de").await;
+            let cancelled = gathering(&pool, "Stimmprobe", 10, 12).await;
+            let ended = gathering(&pool, "Herbstcamp", 13, 14).await;
+            let project = project_of(&pool, cancelled).await;
+            sqlx::query(
+                "INSERT INTO gathering_projects (gathering_id, project_id) VALUES ($1, $2)",
+            )
+            .bind(ended)
+            .bind(project)
+            .execute(&pool)
+            .await
+            .unwrap();
+            line_up(&pool, &cookie, project, &[clara]).await;
+            sqlx::query("UPDATE gatherings SET cancelled_at = now() WHERE id = $1")
+                .bind(cancelled)
+                .execute(&pool)
+                .await
+                .unwrap();
+            sqlx::query("UPDATE gatherings SET first_day = $2, last_day = $2 WHERE id = $1")
+                .bind(ended)
+                .bind(api::testing::day(-3))
+                .execute(&pool)
+                .await
+                .unwrap();
+            for (id, code) in [(cancelled, "cancelled"), (ended, "ended")] {
+                let invitation = invitation_of(&pool, id, clara).await;
+                let (status, body) =
+                    change_at(&pool, &cookie, id, json!({ "takeOff": [invitation] })).await;
+                assert_eq!(status, StatusCode::UNPROCESSABLE_ENTITY);
+                assert_eq!(
+                    body,
+                    json!({ "errors": [{ "field": "gathering", "code": code }] })
+                );
+                assert_eq!(taken_out(&pool, id, clara).await, None);
+            }
+            let (status, _) = change_at(&pool, &cookie, 999, json!({ "takeOff": [] })).await;
+            assert_eq!(status, StatusCode::NOT_FOUND);
+            let (status, _) = send(
+                api::testing::state(pool.clone()),
+                &cookie,
+                "GET",
+                "/api/gatherings/999/line-up",
+                &Value::Null,
+            )
+            .await;
+            assert_eq!(status, StatusCode::NOT_FOUND);
+            let invitation = invitation_of(&pool, ended, clara).await;
+            for method in ["GET", "POST"] {
+                let (status, _) = send(
+                    api::testing::state(pool.clone()),
+                    "",
+                    method,
+                    &format!("/api/gatherings/{ended}/line-up"),
+                    &json!({ "takeOff": [invitation] }),
+                )
+                .await;
+                assert_eq!(status, StatusCode::UNAUTHORIZED, "{method}");
+            }
         }
     }
 }

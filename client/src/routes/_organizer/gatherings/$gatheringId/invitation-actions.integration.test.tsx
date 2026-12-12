@@ -12,10 +12,12 @@ import {
   getGetGatheringMockHandler,
   getLegalLinksMockHandler,
   getListInvitationsMockHandler,
+  getListLineUpAtMockHandler,
   getListMembersMockHandler,
+  getListSectionsMockHandler,
   getOverviewMockHandler,
 } from '@/api/generated/api.msw'
-import type { Gathering, Invitation, Member, OverviewRow } from '@/api/generated/model'
+import type { Gathering, GatheringLineUpMember, Invitation, Member, OverviewRow } from '@/api/generated/model'
 import { createBundle, formatMessage } from '@/l10n/bundle'
 import type { Translate } from '@/l10n/translate'
 import { renderApp, violations } from '@/testing/app'
@@ -53,6 +55,8 @@ function organizerPage(invitations: Invitation[] = [adaInvited], history?: Route
     getCurrentSessionMockHandler(ada),
     getGetGatheringMockHandler(gathering),
     getListMembersMockHandler([ada, clara, johannes]),
+    getListLineUpAtMockHandler([]),
+    getListSectionsMockHandler([]),
     getListInvitationsMockHandler(invitations),
     getOverviewMockHandler({ rows: [], totals: { accepted: 0, tentative: 0, declined: 0, pending: 0, bedsNeeded: 0, bedsOffered: 0, cars: 0, freeSeats: 0, rides: 0 }, sections: [] }),
   )
@@ -166,6 +170,27 @@ describe('invitation actions', () => {
   })
 })
 
+function takenOut(invitationId: number, firstName: string, lastName: string, sectionId: number | null = null): GatheringLineUpMember {
+  return { invitationId, memberId: invitationId, firstName, lastName, sectionId, active: true, status: 'pending', notified: false, takenOut: true }
+}
+
+/** Serves the line-up at the gathering with the given members taken out and takes them back one by one, as the server does. */
+function withTakenOut(members: GatheringLineUpMember[]) {
+  let left = members
+  const takenBack: unknown[] = []
+  server.use(
+    getListSectionsMockHandler([{ id: 1, name: 'Soprano' }]),
+    http.get('*/api/gatherings/5/line-up', () => HttpResponse.json(left)),
+    http.post('*/api/gatherings/5/line-up', async ({ request }) => {
+      const body = (await request.json()) as { takeBack: number[] }
+      takenBack.push(body)
+      left = left.filter((member) => !body.takeBack.includes(member.invitationId))
+      return HttpResponse.json({ takenOff: 0, takenBack: 1 })
+    }),
+  )
+  return takenBack
+}
+
 describe('gathering in a project', () => {
   const inProject: Gathering = { ...weekend, projectIds: [7], projects: [{ id: 7, name: 'Weihnachtsoratorium' }], invited: true, invitationCount: 1 }
   const inTwo: Partial<Gathering> = { projectIds: [7, 8], projects: [{ id: 8, name: 'Passion' }, { id: 7, name: 'Weihnachtsoratorium' }] }
@@ -273,12 +298,116 @@ describe('gathering in a project', () => {
 
   it('names the saved line-up on arrival from the page "Edit line-up"', async () => {
     const history = createMemoryHistory({ initialEntries: ['/gatherings'] })
-    history.push('/gatherings/5', { lineUpSaved: 2 })
+    history.push('/gatherings/5', { lineUpSaved: { joined: 2, removed: 0 } })
     projectPage(inProject, [claraRow], history)
     const alert = await screen.findByText('Line-up saved. 2 joined and are not notified yet.')
     expect(alert.closest('[data-slot="alert"]')!.getAttribute('data-variant')).toBe('success')
     expect(alert.closest('[data-arrival-focus]')).toBeTruthy()
     expect(within(await screen.findByRole('link', { name: 'Clara Schumann' }).then((link) => link.closest('li')!)).getByText('not notified yet')).toBeTruthy()
     expect(screen.getByRole('button', { name: 'Notify one member' })).toBeTruthy()
+  })
+
+  it('offers to edit the line-up at this gathering', async () => {
+    projectPage()
+    const edit = await screen.findByRole('link', { name: 'Edit the line-up at this gathering' })
+    expect(edit.getAttribute('href')).toBe('/gatherings/5/line-up')
+    expect(edit.getAttribute('data-variant')).toBe('outline')
+    expect(edit.compareDocumentPosition(screen.getByRole('link', { name: 'Add member' })) & Node.DOCUMENT_POSITION_PRECEDING).toBeTruthy()
+    expect(deutsch('taken-out-edit')).toBe('Mitwirkende an diesem Treffen bearbeiten')
+  })
+
+  it.each([
+    ['cancelled', { ...inProject, cancelled: true }],
+    ['ended', { ...inProject, begun: true, ended: true }],
+  ])('offers neither the line-up at a %s gathering nor the members taken out', async (_, gathering) => {
+    projectPage(gathering)
+    withTakenOut([takenOut(42, 'Ben', 'Adler')])
+    await screen.findByRole('link', { name: 'Clara Schumann' })
+    expect(screen.queryByRole('link', { name: 'Edit the line-up at this gathering' })).toBeNull()
+    expect(screen.queryByRole('heading', { name: /Taken out/ })).toBeNull()
+  })
+
+  it('lists the members taken out with their section and "Take back"', async () => {
+    const { container } = projectPage()
+    withTakenOut([takenOut(42, 'Ben', 'Adler'), takenOut(43, 'Clara', 'Grün', 1)])
+    const heading = await screen.findByRole('heading', { level: 3, name: 'Taken out (2)' })
+    const rows = within(heading.parentElement!).getAllByRole('listitem')
+    expect(rows.map((row) => row.textContent)).toEqual(['Ben AdlerTake back', 'Clara GrünSopranoTake back'])
+    const button = within(rows[1]!).getByRole('button', { name: 'Take back Clara Grün' })
+    expect(button.textContent).toBe('Take back')
+    expect(button.getAttribute('data-variant')).toBe('outline')
+    expect(within(rows[1]!).getByText('Soprano').className).toContain('text-muted-foreground')
+    expect(await violations(container)).toEqual([])
+    expect(deutsch('taken-out-list', { count: 2 })).toBe('Herausgenommen (2)')
+    expect(deutsch('taken-out-take-back')).toBe('Wieder aufnehmen')
+    expect(deutsch('taken-out-take-back-name', { name: 'Clara Grün' })).toBe('Wieder aufnehmen: Clara Grün')
+  })
+
+  it('shows no list while nobody is taken out', async () => {
+    projectPage()
+    await screen.findByRole('link', { name: 'Edit the line-up at this gathering' })
+    expect(screen.queryByRole('heading', { name: /Taken out/ })).toBeNull()
+  })
+
+  it('takes one of two back and moves the focus to the list', async () => {
+    projectPage()
+    const takenBack = withTakenOut([takenOut(42, 'Ben', 'Adler'), takenOut(43, 'Clara', 'Grün', 1)])
+    await userEvent.click(await screen.findByRole('button', { name: 'Take back Clara Grün' }))
+    const notice = await screen.findByText('Clara Grün stands at this gathering again, not notified yet.')
+    expect(notice.closest('[role="status"]')).toBeTruthy()
+    expect(takenBack).toEqual([{ takeBack: [43] }])
+    await waitFor(() => expect(screen.getByRole('heading', { level: 3, name: 'Taken out (1)' })).toBe(document.activeElement))
+    expect(screen.queryByRole('button', { name: 'Take back Clara Grün' })).toBeNull()
+    expect(deutsch('taken-out-taken-back', { name: 'Clara Grün' })).toBe('Clara Grün steht wieder an diesem Treffen, noch nicht benachrichtigt.')
+  })
+
+  it('moves the focus to the heading of the section after the last one', async () => {
+    projectPage()
+    withTakenOut([takenOut(42, 'Ben', 'Adler')])
+    await userEvent.click(await screen.findByRole('button', { name: 'Take back Ben Adler' }))
+    await waitFor(() => expect(screen.queryByRole('heading', { name: /Taken out/ })).toBeNull())
+    expect(screen.getByRole('heading', { level: 2, name: 'At this gathering' })).toBe(document.activeElement)
+  })
+
+  it('keeps the row and names a failed take back', async () => {
+    projectPage()
+    withTakenOut([takenOut(42, 'Ben', 'Adler')])
+    server.use(http.post('*/api/gatherings/5/line-up', () => new HttpResponse(null, { status: 500 })))
+    await userEvent.click(await screen.findByRole('button', { name: 'Take back Ben Adler' }))
+    const error = await screen.findByText('Something went wrong. Try again.')
+    expect(error.closest('[role="alert"]')).toBeTruthy()
+    expect(screen.getByRole('button', { name: 'Take back Ben Adler' })).toBeTruthy()
+  })
+
+  it('offers the line-up and the members taken out when everyone is taken out', async () => {
+    projectPage(inProject, [])
+    withTakenOut([takenOut(42, 'Ben', 'Adler')])
+    expect(await screen.findByRole('heading', { level: 2, name: 'Nobody at this gathering yet' })).toBeTruthy()
+    expect(screen.getByRole('link', { name: 'Edit the line-up at this gathering' })).toBeTruthy()
+    expect(await screen.findByRole('heading', { level: 3, name: 'Taken out (1)' })).toBeTruthy()
+    expect(screen.queryByRole('region', { name: 'Responses' })).toBeNull()
+  })
+
+  it('keeps the notice when the first member taken back ends "Nobody at this gathering yet"', async () => {
+    projectPage(inProject, [])
+    withTakenOut([takenOut(42, 'Ben', 'Adler'), takenOut(43, 'Clara', 'Grün', 1)])
+    server.use(
+      http.post('*/api/gatherings/5/line-up', () => {
+        server.use(getOverviewMockHandler({ rows: [claraRow], totals: { ...totals, pending: 1 }, sections: [] }), http.get('*/api/gatherings/5/line-up', () => HttpResponse.json([takenOut(42, 'Ben', 'Adler')])))
+        return HttpResponse.json({ takenOff: 0, takenBack: 1 })
+      }),
+    )
+    await userEvent.click(await screen.findByRole('button', { name: 'Take back Clara Grün' }))
+    expect(await screen.findByRole('heading', { level: 2, name: 'At this gathering' })).toBeTruthy()
+    expect(screen.getByText('Clara Grün stands at this gathering again, not notified yet.').closest('[role="status"]')).toBeTruthy()
+    await waitFor(() => expect(screen.getByRole('heading', { level: 3, name: 'Taken out (1)' })).toBe(document.activeElement))
+  })
+
+  it('names the saved line-up at this gathering on arrival', async () => {
+    const history = createMemoryHistory({ initialEntries: ['/gatherings'] })
+    history.push('/gatherings/5', { gatheringLineUpSaved: { takenOff: 2, takenBack: 2 } })
+    projectPage(inProject, [claraRow], history)
+    const alert = await screen.findByText('2 members of the line-up taken out. 2 are back at this gathering, not notified yet.')
+    expect(alert.closest('[data-arrival-focus]')).toBeTruthy()
   })
 })

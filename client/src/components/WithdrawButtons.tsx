@@ -6,11 +6,13 @@ import { useTranslate } from '@/l10n/translate'
 type Props = {
   period: ReturnType<typeof useWithdrawPeriod>
   label: string
+  undoLabel: string
+  accessibleLabel?: string
   disabled: boolean
 }
 
-/** The button that deletes or withdraws the deletion, the button that stops the time during the withdraw period and a hidden region that speaks each stop and run on. */
-export function WithdrawButtons({ period, label, disabled }: Props) {
+/** The button that deletes or removes and withdraws the action, the button that stops the time during the withdraw period and a hidden region that speaks each stop and run on. `undoLabel` names what the button withdraws. `accessibleLabel` names the action for a screen reader where `label` alone leaves out whom it concerns. It starts with `label` in the same case, so a voice user can say the visible label. */
+export function WithdrawButtons({ period, label, undoLabel, accessibleLabel, disabled }: Props) {
   const translate = useTranslate()
   const { left, counting, paused, toggle, togglePause } = period
   const [announcement, setAnnouncement] = useState('')
@@ -28,10 +30,17 @@ export function WithdrawButtons({ period, label, disabled }: Props) {
   return (
     <>
       <div className="mt-3 flex flex-wrap gap-2">
-        <Button type="button" variant="outline" disabled={disabled} onClick={toggle} className="relative h-auto min-h-11 max-w-full overflow-hidden py-2 whitespace-normal">
+        <Button
+          type="button"
+          variant="outline"
+          disabled={disabled}
+          onClick={toggle}
+          aria-label={counting ? undefined : accessibleLabel}
+          className="relative h-auto min-h-11 max-w-full overflow-hidden py-2 whitespace-normal"
+        >
           {counting ? (
             <>
-              {translate('member-delete-undo')} <span aria-hidden="true">({left})</span>
+              {undoLabel} <span aria-hidden="true">({left})</span>
               <span
                 aria-hidden="true"
                 style={{ animationPlayState: paused ? 'paused' : 'running' }}
