@@ -417,6 +417,21 @@ mod integration {
             secret
         }
 
+        /// Waits until at least the given number of connections to the database of the test wait for a lock.
+        async fn wait_for_lock_waits(&self, count: i64) {
+            for _ in 0..1000 {
+                let waiting: i64 = sqlx::query_scalar("SELECT count(*) FROM pg_stat_activity WHERE datname = current_database() AND wait_event_type = 'Lock'")
+                    .fetch_one(&self.pool)
+                    .await
+                    .unwrap();
+                if waiting >= count {
+                    return;
+                }
+                tokio::time::sleep(std::time::Duration::from_millis(10)).await;
+            }
+            panic!("fewer than {count} connections waited for a lock");
+        }
+
         async fn set_deadline(&self, gathering: i64, days: i32) {
             sqlx::query("UPDATE gatherings SET response_deadline_days = $2 WHERE id = $1")
                 .bind(gathering)
@@ -1221,7 +1236,7 @@ mod integration {
             .unwrap();
         let accepted = yes();
         let (answered, ()) = tokio::join!(instance.answer(&secret, probe, &accepted), async {
-            tokio::time::sleep(std::time::Duration::from_millis(200)).await;
+            instance.wait_for_lock_waits(1).await;
             cancelling.commit().await.unwrap();
         });
         assert_eq!(answered.status, StatusCode::UNPROCESSABLE_ENTITY);
@@ -1233,6 +1248,44 @@ mod integration {
             instance.standing(probe, ben).await,
             Some((false, false, None))
         );
+    }
+
+    #[tokio::test]
+    async fn cancellation_waits_for_an_answer_in_progress() {
+        let instance = instance().await;
+        let project = instance.project("Weihnachtsoratorium").await;
+        let probe = instance.gathering_in(project, 5, 6).await;
+        let ben = instance.member("Ben").await;
+        instance.add(project, &[ben]).await;
+        let secret = create(&instance.pool, project, ben).await;
+        let mut holding = instance.pool.begin().await.unwrap();
+        sqlx::query("SELECT 1 FROM invitations WHERE gathering_id = $1 FOR UPDATE")
+            .bind(probe)
+            .execute(&mut *holding)
+            .await
+            .unwrap();
+        let accepted = yes();
+        let cancellation = format!("/api/gatherings/{probe}/cancellation");
+        let (answered, cancelled, ()) = tokio::join!(
+            instance.answer(&secret, probe, &accepted),
+            async {
+                instance.wait_for_lock_waits(1).await;
+                instance
+                    .as_organizer("POST", &cancellation, &Value::Null)
+                    .await
+            },
+            async {
+                instance.wait_for_lock_waits(2).await;
+                holding.commit().await.unwrap();
+            }
+        );
+        assert_eq!(answered.status, StatusCode::OK, "{}", answered.text);
+        assert_eq!(cancelled.status, StatusCode::NO_CONTENT);
+        let recipients: Vec<String> = sqlx::query_scalar("SELECT recipient FROM mail_outbox")
+            .fetch_all(&instance.pool)
+            .await
+            .unwrap();
+        assert_eq!(recipients, vec!["Ben@example.org"]);
     }
 
     #[tokio::test]
