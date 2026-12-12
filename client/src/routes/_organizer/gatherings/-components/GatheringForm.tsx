@@ -124,9 +124,10 @@ export function GatheringForm({ gathering, project }: { gathering?: Gathering; p
       await queryClient.invalidateQueries({ queryKey: getGetGatheringQueryKey(result.data.id) })
       await queryClient.invalidateQueries({ queryKey: getListProjectsQueryKey() })
       await queryClient.invalidateQueries({ predicate: ({ queryKey }) => String(queryKey[0]).startsWith('/api/projects/') })
+      await queryClient.invalidateQueries({ predicate: ({ queryKey }) => String(queryKey[0]).startsWith(`/api/gatherings/${result.data.id}/`) })
       if (addAnother) return startNext(result.data)
-      const { title, firstDay, lastDay } = result.data
-      if (returnTo) return navigate({ to: '/projects/$projectId', params: { projectId: String(returnTo) }, state: { savedGathering: { title, firstDay, lastDay } } })
+      const { title, firstDay, lastDay, invitationCount } = result.data
+      if (returnTo) return navigate({ to: '/projects/$projectId', params: { projectId: String(returnTo) }, state: { savedGathering: { title, firstDay, lastDay, invitationCount } } })
       return navigate({ to: '/gatherings/$gatheringId', params: { gatheringId: String(result.data.id) } })
     }
     if (result.status === 401) return navigate({ to: '/sign-in' })

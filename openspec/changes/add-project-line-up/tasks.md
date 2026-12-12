@@ -25,8 +25,8 @@
 
 ## 4. Catalogs and shared parts of the client
 
-- [ ] 4.1 Add every text of the issue to `server/locales/en.ftl` and `server/locales/de.ftl` with the prefixes `line-up-` and `notify-`, English texts that the issue does not quote following the German ones; verify with the catalog tests of `server/src/localization.rs`
-- [ ] 4.2 Move `ActionBar.tsx` from `client/src/routes/_organizer/gatherings/$gatheringId/invite/-components/` to `client/src/components/` and `matchesName` to `client/src/lib/matchesName.ts`, and add `lineUpSaved` to `HistoryState` and `invitationCount` to `savedGathering` in `client/src/router.ts`; verify with `pnpm run test:integration` in `client/`, whose tests of the invite page stay green
+- [x] 4.1 Add every text of the issue to `server/locales/en.ftl` and `server/locales/de.ftl` with the prefixes `line-up-` and `notify-`, English texts that the issue does not quote following the German ones; verify with the catalog tests of `server/src/localization.rs`
+- [x] 4.2 Move `ActionBar.tsx` from `client/src/routes/_organizer/gatherings/$gatheringId/invite/-components/` to `client/src/components/` and `matchesName` to `client/src/lib/matchesName.ts`, and add `lineUpSaved` to `HistoryState` and `invitationCount` to `savedGathering` in `client/src/router.ts`; verify with `pnpm run test:integration` in `client/`, whose tests of the invite page stay green
 
 ## 5. Page of a project
 

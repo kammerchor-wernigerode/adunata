@@ -31,11 +31,6 @@ export function activeMembers(members: Member[]): Member[] {
     .toSorted((a, b) => a.lastName.localeCompare(b.lastName) || a.firstName.localeCompare(b.firstName))
 }
 
-/** Whether the full name of a member contains the search, ignoring case. */
-export function matchesName(member: Member, search: string): boolean {
-  return `${member.firstName} ${member.lastName}`.toLocaleLowerCase().includes(search.trim().toLocaleLowerCase())
-}
-
 export type Applied = { ticked: string[]; count: number; already: number }
 
 /** Adds the eligible members among `memberIds` to the ticks. It never removes a tick. */
