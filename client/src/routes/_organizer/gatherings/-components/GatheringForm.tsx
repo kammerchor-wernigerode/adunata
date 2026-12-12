@@ -28,6 +28,7 @@ import { dataOf, failedToLoad } from '@/lib/dataOf'
 import { finished } from '@/lib/succeeded'
 import { PlacesField, type PlacesFieldHandle } from './PlacesField'
 import { ProjectsField } from './ProjectsField'
+import { ProjectsPreview } from './ProjectsPreview'
 import { message } from './fieldMessage'
 import { deadlineDays, deadlineProblem, lastDayToAnswer, type DeadlineUnit } from './deadline'
 
@@ -68,6 +69,7 @@ export function GatheringForm({ gathering, project }: { gathering?: Gathering; p
   const { errors, isSubmitting } = form.formState
   const chosenFirstDay = useWatch({ control: form.control, name: 'firstDay' })
   const chosenLastDay = useWatch({ control: form.control, name: 'lastDay' })
+  const [tickChanged, setTickChanged] = useState(false)
   const [today] = useState(() => format(new Date(), 'yyyy-MM-dd'))
   const [deadlineAmount, setDeadlineAmount] = useState(gathering?.responseDeadlineDays ? String(gathering.responseDeadlineDays) : '')
   const [deadlineUnit, setDeadlineUnit] = useState<DeadlineUnit>('days')
@@ -332,7 +334,20 @@ export function GatheringForm({ gathering, project }: { gathering?: Gathering; p
                 control={form.control}
                 name="projectIds"
                 render={({ field: { value, onChange } }) => (
-                  <ProjectsField id={`${id}-projectIds`} projects={projects ?? []} gathering={gathering} origin={origin} value={value ?? []} onChange={onChange} error={errors.projectIds?.message} joinRefused={errors.projectIds?.type === joinRefusal} />
+                  <ProjectsField
+                    id={`${id}-projectIds`}
+                    projects={projects ?? []}
+                    gathering={gathering}
+                    origin={origin}
+                    value={value ?? []}
+                    onChange={(projectIds) => {
+                      setTickChanged(true)
+                      onChange(projectIds)
+                    }}
+                    error={errors.projectIds?.message}
+                    joinRefused={errors.projectIds?.type === joinRefusal}
+                    preview={<ProjectsPreview ticked={value ?? []} projects={projects ?? []} gathering={gathering} lastDay={chosenLastDay} today={today} announce={tickChanged} />}
+                  />
                 )}
               />
             )}

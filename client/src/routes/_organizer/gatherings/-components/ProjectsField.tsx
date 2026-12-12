@@ -1,5 +1,5 @@
 import { ChevronDownIcon } from 'lucide-react'
-import { useState } from 'react'
+import { type ReactNode, useState } from 'react'
 import type { Gathering, Project } from '@/api/generated/model'
 import { Button } from '@/components/ui/button'
 import { Checkbox } from '@/components/ui/checkbox'
@@ -21,10 +21,12 @@ type Props = {
   error?: string
   /** The error is a refused join, whose text already says why the gathering can only leave its projects. */
   joinRefused?: boolean
+  /** What saving does to the members of the gathering, below the check boxes. */
+  preview?: ReactNode
 }
 
 /** The projects a gathering lies in, as check boxes. A gathering with invited members or a cancelled one sees only the projects it lies in, because it can only leave them. */
-export function ProjectsField({ id, projects, gathering, origin, value, onChange, error, joinRefused }: Props) {
+export function ProjectsField({ id, projects, gathering, origin, value, onChange, error, joinRefused, preview }: Props) {
   const translate = useTranslate()
   const [firstTicks] = useState(value)
   const tickedAtStart = origin === undefined ? firstTicks : [...firstTicks, origin]
@@ -71,6 +73,7 @@ export function ProjectsField({ id, projects, gathering, origin, value, onChange
       )}
       {invitedOnly && !joinRefused && <FieldDescription>{translate('projects-invited-only')}</FieldDescription>}
       <FieldError id={`${id}-error`} tabIndex={-1} errors={error ? [{ message: error }] : []} />
+      {preview}
     </FieldSet>
   )
 }

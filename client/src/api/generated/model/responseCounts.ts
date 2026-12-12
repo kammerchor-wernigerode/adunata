@@ -6,7 +6,7 @@
  */
 
 /**
- * The invitations of a gathering per status. An invitation without a response is pending.
+ * Invitations per status, either of one gathering or of one member across the open gatherings of a project. An invitation without a response is pending.
  */
 export interface ResponseCounts {
   accepted: number;

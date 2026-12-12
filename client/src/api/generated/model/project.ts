@@ -26,4 +26,6 @@ export interface Project {
   gatheringCount: number;
   /** Whether the last day has passed in the time zone of the instance. A project without a gathering is never past. */
   past: boolean;
+  /** The number of active members in the line-up. */
+  activeLineUpCount: number;
 }

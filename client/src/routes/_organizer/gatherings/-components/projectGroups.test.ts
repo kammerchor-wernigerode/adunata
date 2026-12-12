@@ -25,7 +25,7 @@ function listed(id: number, firstDay: string, lastDay: string, projectIds: numbe
 }
 
 function project(id: number, name: string, past = false, lastDay: string | null = null): Project {
-  return { id, name, description: null, firstDay: lastDay, lastDay, gatheringCount: 0, past }
+  return { id, name, description: null, firstDay: lastDay, lastDay, gatheringCount: 0, past, activeLineUpCount: 0 }
 }
 
 const ids = (rows: ListedGathering[]) => rows.map((row) => row.gathering.id)
