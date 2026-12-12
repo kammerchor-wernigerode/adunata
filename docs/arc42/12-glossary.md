@@ -8,17 +8,19 @@
 |Organizer role|The right to use organizer functions. Organizers grant it to active members and revoke it. An instance always keeps at least one active organizer.|
 |Section|A voice or instrument group of an ensemble, such as alto or first violin. German calls it Register. Organizers keep the sections with unique names in an order they set.|
 |Gathering|A continuous span of one or more days on which an ensemble meets to rehearse or to give concerts, such as a rehearsal weekend, a rehearsal camp during the week or a concert.|
-|Invitation|The request to one member to attend one gathering. An invitation gets its own personal link with its first mail. Until then it is not notified yet.|
+|Invitation|The request to one member to attend one gathering. An invitation gets its own personal link with its first mail or with the first answer of its member through a link to a project. Until then it is not notified yet.|
 |Organizer session|The signed-in state of an organizer in one browser. It ends after 14 days, on sign-out or when the member loses the role or is deactivated.|
 |Sign-in link|The single-use link that Adunata mails to an organizer who wants to sign in. It works once within one hour and only after the organizer presses a button.|
 |Trusted proxy|A reverse proxy whose network the operator names in `ADNT_HTTP_TRUSTED_PROXIES`. Adunata takes the network address of a client from its `X-Forwarded-For` header.|
-|Personal link|The secret link in an invitation mail. It lets the invited member answer without an account.|
+|Personal link|A secret link that lets a member answer without an account. A link to a gathering opens one invitation, a link to a project opens the gatherings of a project.|
 |Period of presence|When a member who comes arrives and leaves, as wall-clock times of the instance in steps of 30 minutes within the days of a gathering. Without a stated period the member is present for the whole gathering.|
 |Tentative|The status of a member who will probably come but cannot promise it yet. Tentative attendees count separately from those who accepted.|
 |Retention period|The number of days after the last day of a gathering for which Adunata keeps comments or responses. Operators set each period or keep the data.|
 |Response|A member's answer to an invitation, with status, period of presence, beds, car and comment.|
 |Project|A collection of gatherings with a name and a description, such as the rehearsals and concerts of a Christmas oratorio. A gathering lies in no, one or several projects. A project spans from the first day of its first gathering to the last day of its last one. A project is never a gathering.|
 |Line-up|The members who take part in a project. A member of the line-up stands at every gathering of the project that is neither past nor cancelled, which means the member has an invitation there.|
+|Asked member|A member who was asked for a project and is not in its line-up. An asked member stands at no gathering of the project and can decline single gatherings. The first Yes or Maybe through the link to the project puts the member in the line-up. German calls it Angefragt.|
+|Link to a project|The personal link of one member to one project. It opens every gathering of the project for an asked member and the own gatherings for a member of the line-up, until the last day of the last gathering of the project has passed.|
 |Instance|One installation of Adunata, run by one ensemble.|
 |Operator|The person who installs, configures and updates an instance.|
 |Outbox|The table in which Adunata stores each mail before a background task sends it.|

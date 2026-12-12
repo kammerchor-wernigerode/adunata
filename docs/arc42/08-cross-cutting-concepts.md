@@ -2,7 +2,7 @@
 
 ## Data model
 
-Each table has one module that writes it. Five modules also read tables of other modules in a join. `mail` reads `members`. `invitations` reads `members`, `responses`, `mail_outbox`, `gathering_projects` and `line_ups`. `responses` reads `gatherings`, `invitations` and `members`. `gatherings` reads `projects`, `invitations` and `responses`. `projects` reads `gatherings`, `gathering_projects` and `members`. No decision covers this yet, see [risks and technical debt](11-risks-and-technical-debt.md).
+Each table has one module that writes it. Six modules also read tables of other modules in a join. `mail` reads `members`. `invitations` reads `members`, `responses`, `mail_outbox`, `gathering_projects` and `line_ups`. `responses` reads `gatherings`, `invitations` and `members`. `gatherings` reads `projects`, `invitations` and `responses`. `projects` reads `gatherings`, `gathering_projects` and `members`. `project_links` reads `line_ups`, `gathering_projects` and `gatherings`. No decision covers this yet, see [risks and technical debt](11-risks-and-technical-debt.md).
 
 The diagram shows the tables and how their rows depend on each other.
 
@@ -20,6 +20,10 @@ erDiagram
   projects ||--o{ gathering_projects : collects
   projects ||--o{ line_ups : takes_part_in
   members ||--o{ line_ups : takes_part
+  projects ||--o{ project_links : opened_by
+  members ||--o{ project_links : holds
+  project_links ||--o{ asked_declines : declines
+  gatherings ||--o{ asked_declines : declined_in
 ```
 
 |Table|Written by|Holds|
@@ -28,13 +32,15 @@ erDiagram
 |`sign_in_links`|`access`|The hash of each sign-in link with its expiry.|
 |`sessions`|`access`|The hash of each session secret with its expiry.|
 |`gatherings`|`gatherings`|The gatherings with their days and a counter of changes.|
-|`invitations`|`invitations`|One row per member and gathering with whether a mail about the gathering went out and the hash of the personal link.|
+|`invitations`|`invitations`|One row per member and gathering with whether the member was notified, by a mail about the gathering or by an answer through a link to a project, and the hash of the personal link.|
 |`responses`|`responses`|At most one response per invitation.|
 |`mail_outbox`|`mail`|Each mail until its delivery ends, then only the result.|
 |`sections`|`sections`|The sections of the ensemble with their names and positions.|
 |`projects`|`projects`|The projects of the ensemble with their names and descriptions.|
 |`gathering_projects`|`gatherings`|One row per gathering and project it lies in.|
 |`line_ups`|`projects`|One row per project and member of its line-up.|
+|`project_links`|`project_links`|One row per project and member with the hash of the link to the project and whether the member is asked.|
+|`asked_declines`|`project_links`|One row per decline of an asked member at a gathering of the project, with its comment.|
 
 Every relation in the diagram is a foreign key. All but the one from sections to members delete the dependent rows with their parent. A mail names a member and an invitation only when it has one, so a sign-in mail names no invitation. Deleting a member or a gathering removes everything that refers to it. Deleting a section is the one exception, because it leaves its members without a section instead of deleting them. No module has to know which other modules store data about it. The database also holds the rules that must never break, such as the allowed values of a status, as constraints.
 
@@ -62,27 +68,29 @@ Mail goes out in the language stored for the member who receives it. The default
 
 ## Authentication and authorization
 
-Members never sign in. They reach their invitation through a personal link. Organizers sign in with a single-use link by mail, see [ADR 0010](../decisions/0010-sign-in-by-mail-link.md) and the [runtime view](06-runtime-view.md#sign-in).
+Members never sign in. They reach their invitation or their project through a personal link. Organizers sign in with a single-use link by mail, see [ADR 0010](../decisions/0010-sign-in-by-mail-link.md) and the [runtime view](06-runtime-view.md#sign-in).
 
 The module `access` owns sign-in, sessions and the first organizer. Other modules protect a route by taking the extractor `Organizer` as an argument. It loads the session from the cookie with its member and answers with status 401 unless the member is active and holds the organizer role. Revoking the role or deactivating a member therefore ends every session at the next request. The client sends a visitor without a session to the sign-in page.
 
 Local mode for debug runs weakens these rules on `localhost` only, see [ADR 0023](../decisions/0023-local-mode-on-localhost.md) and the [local mode specification](../../openspec/specs/local-mode/spec.md).
 
-An integration test in [`server/src/api.rs`](../../server/src/api.rs) calls every operation of the OpenAPI document without a session and expects status 401. Only health, catalogs, the legal links, sign-in and sign-out and the routes behind an invitation link are exempt. A new route that forgets the extractor fails this test.
+An integration test in [`server/src/api.rs`](../../server/src/api.rs) calls every operation of the OpenAPI document without a session and expects status 401. Only health, catalogs, the legal links, sign-in and sign-out and the routes behind a link to a gathering or to a project are exempt. A new route that forgets the extractor fails this test.
 
 `access` limits sign-in requests per mail address and per network address. [ADR 0010](../decisions/0010-sign-in-by-mail-link.md) records both limits. Behind a trusted proxy the network address is the rightmost entry of `X-Forwarded-For` that is no trusted proxy.
 
 ## Personal links
 
-Invitation links and sign-in links follow one rule, see [ADR 0011](../decisions/0011-personal-links-in-the-url-fragment.md). Each carries a random secret of 256 bits in the fragment, such as `/invitation#3f9a…`. The module `secret` creates it and its SHA-256 hash. The rows of invitations, sign-in links and sessions store only the hash. The mail that carries a link holds the secret while it waits in the outbox, see [mail delivery](#mail-delivery). The client reads the fragment and sends the secret only in the header `Authorization: Bearer <secret>`.
+Invitation links, links to projects and sign-in links follow one rule, see [ADR 0011](../decisions/0011-personal-links-in-the-url-fragment.md). Each carries a random secret of 256 bits in the fragment, such as `/invitation#3f9a…`. The module `secret` creates it and its SHA-256 hash. The rows of invitations, links to projects, sign-in links and sessions store only the hash. The mail that carries a link holds the secret while it waits in the outbox, see [mail delivery](#mail-delivery). The client reads the fragment and sends the secret only in the header `Authorization: Bearer <secret>`.
 
-The module `invitations` resolves the secret of an invitation through the extractor `PersonalLink`, which the routes of `responses` take as an argument. An unknown or revoked secret fails with status 404 and reveals no gathering or member. Resending and reminding both store the hash of a new secret in place of the old one. An invitation that is not notified yet has no secret and no link. Its first mail, which notifying, resending or the action to invite sends, gives it one.
+The module `invitations` resolves the secret of an invitation through the extractor `PersonalLink`, which the routes of `responses` take as an argument. An unknown or revoked secret fails with status 404 and reveals no gathering or member. Resending and reminding both store the hash of a new secret in place of the old one. An invitation that is not notified yet has no secret and no link. Its first mail, which notifying, resending or the action to invite sends, gives it one. An answer through a link to a project also gives it one, the hash of a secret that no mail carries, so the invitation counts as notified with an active link until a resend replaces it. A notified invitation whose link an organizer revoked keeps it revoked.
+
+The module `project_links` resolves the secret of a link to a project through the extractor `ProjectLink`, which the routes of `responses` behind such a link take as an argument. A secret of one kind fails with status 404 on the routes of the other. The link fails alike once it is revoked or replaced, once its member is neither asked nor in the line-up and once the last day of the last gathering of the project has passed. Deleting the project deletes its links.
 
 ## Retention of personal data
 
-Personal data expires by default. Once per hour a task of the module `responses` applies two periods that count from the last day of a gathering. After the first period it clears the comments of the gathering's responses. After the second period it deletes the gathering's invitations, and their responses go along through the foreign key. The gathering itself stays, so organizers see a past gathering without invitations. The [configuration reference](../operating/configuration.md#settings) names both settings and their defaults. The same task deletes ended sessions and sign-in links that are used or expired.
+Personal data expires by default. Once per hour a task of the module `responses` applies two periods that count from the last day of a gathering. After the first period it clears the comments of the gathering's responses. After the second period it deletes the gathering's invitations, and their responses go along through the foreign key. The stored declines of asked members at the gathering follow the same two periods, and the asked members stay. The gathering itself stays, so organizers see a past gathering without invitations. The [configuration reference](../operating/configuration.md#settings) names both settings and their defaults. The same task deletes ended sessions and sign-in links that are used or expired.
 
-Each module deletes its own rows through a public function, so `responses` asks `invitations` and `access` to do so. Deleting a member deletes the member's invitations, responses, sessions, sign-in links and waiting mail through foreign keys. Mail loses its content once its delivery ends, see [mail delivery](#mail-delivery).
+Each module deletes its own rows through a public function, so `responses` asks `invitations`, `project_links` and `access` to do so. Deleting a member deletes the member's invitations, responses, links to projects, stored declines as an asked member, sessions, sign-in links and waiting mail through foreign keys. Mail loses its content once its delivery ends, see [mail delivery](#mail-delivery).
 
 A CSV file of the overview that an organizer downloads lies outside these periods, because Adunata cannot delete it. The overview says so next to the download link.
 

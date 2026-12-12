@@ -2,9 +2,11 @@ import { useQueryClient } from '@tanstack/react-query'
 import { format, parseISO, subDays } from 'date-fns'
 import { createFileRoute } from '@tanstack/react-router'
 import { useState } from 'react'
-import { answer, useLegalLinks } from '@/api/generated/api'
+import { answer, calendarFile } from '@/api/generated/api'
 import type { ResponseValues } from '@/api/generated/model'
+import { CalendarDownload } from '@/components/CalendarDownload'
 import { DayStrip } from '@/components/DayStrip'
+import { InvalidLink } from '@/components/InvalidLink'
 import { PageTitle } from '@/components/PageTitle'
 import { Section } from '@/components/Section'
 import { ResponseForm, type SaveResult } from '@/components/ResponseForm'
@@ -12,12 +14,12 @@ import { formatDay } from '@/l10n/dates'
 import { joinPlaces } from '@/l10n/places'
 import { useLocale, useTranslate } from '@/l10n/translate'
 import { dataOf } from '@/lib/dataOf'
+import { ownAnswer } from '@/lib/ownAnswer'
+import { authorization } from '@/lib/personalLink'
+import { sameResponse } from '@/lib/sameResponse'
 import { Attendees } from './-components/Attendees'
-import { CalendarDownload } from './-components/CalendarDownload'
-import { ownAnswer } from './-components/ownAnswer'
 import { ResponseSummary } from './-components/ResponseSummary'
-import { sameResponse } from './-components/sameResponse'
-import { authorization, invitationQueryKey, useInvitationPage, usePersonalLinkSecret } from './-personalLink'
+import { invitationQueryKey, useInvitationPage, usePersonalLinkSecret } from './-personalLink'
 
 export const Route = createFileRoute('/invitation/')({ staticData: { width: 'reading' }, component: ResponsePage })
 
@@ -34,29 +36,8 @@ function ResponsePage() {
   const [chosen, setChosen] = useState<{ secret: string; view: View } | null>(null)
   if (chosen !== null && chosen.secret !== secret) setChosen(null)
   const view = chosen?.secret === secret ? chosen.view : null
-  const contactMail = useLegalLinks().data?.data.contactMail
 
-  function contactSentence(address: string) {
-    const marker = '\u0000'
-    const [before, after] = translate('invitation-invalid-contact', { address: marker }).split(marker)
-    return (
-      <p className="mt-2">
-        {before}
-        <a href={`mailto:${address}`}>{address}</a>
-        {after}
-      </p>
-    )
-  }
-
-  if (secret === '' || page.data?.status === 404) {
-    return (
-      <Section>
-        <PageTitle title={translate('invitation-invalid-title')} />
-        <p className="mt-2">{translate('invitation-invalid')}</p>
-        {contactMail && contactSentence(contactMail)}
-      </Section>
-    )
-  }
+  if (secret === '' || page.data?.status === 404) return <InvalidLink text={translate('invitation-invalid')} />
   if (page.isError) throw page.error
   const data = dataOf(page.data)
   if (!data) return null
@@ -173,7 +154,11 @@ function ResponsePage() {
       {state === 'open' && open()}
       {state === 'deadlinePassed' && deadlinePassed()}
       {(state === 'cancelled' || state === 'begun' || state === 'ended') && closed(state)}
-      {calendar && <CalendarDownload secret={secret} />}
+      {calendar && (
+        <Section>
+          <CalendarDownload load={() => calendarFile(authorization(secret))} />
+        </Section>
+      )}
       {attendees && <Attendees attendees={attendees} />}
     </>
   )

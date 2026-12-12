@@ -14,6 +14,8 @@ use crate::access::Organizer;
 use crate::api::AppState;
 use crate::gatherings::{self, Gathering, ResponseCounts};
 use crate::invitations::{self, Invited};
+use crate::project_links;
+use crate::responses;
 use crate::validation::{ErrorCode, FieldError, field_error, invalid, is_unique_violation};
 
 time::serde::format_description!(iso_date, Date, "[year]-[month]-[day]");
@@ -232,7 +234,7 @@ async fn add_to_line_up(
     }
 }
 
-/// Adds the active members among the ids to the line-up and places them at the open gatherings of the project. Locks the project, then its open gatherings, then writes, so a gathering that joins the project meanwhile waits and draws the new members itself. Returns the number of added members who gained an invitation, or `None` without such a project.
+/// Adds the active members among the ids to the line-up and places them at the open gatherings of the project. Locks the project, then its open gatherings, then writes, so a gathering that joins the project meanwhile waits and draws the new members itself. An asked member who joins leaves the asked state, and the stored declines become the response No. Returns the number of added members who gained an invitation, or `None` without such a project.
 async fn add_members(
     state: &AppState,
     id: i64,
@@ -240,24 +242,65 @@ async fn add_members(
 ) -> Result<Option<usize>, sqlx::Error> {
     let today = state.time_zone.today();
     let mut transaction = state.pool.begin().await?;
-    let project: Option<i64> =
-        sqlx::query_scalar("SELECT id FROM projects WHERE id = $1 FOR UPDATE")
-            .bind(id)
-            .fetch_optional(&mut *transaction)
-            .await?;
-    if project.is_none() {
+    if !lock(&mut transaction, id).await? {
         return Ok(None);
     }
+    let active: Vec<i64> =
+        sqlx::query_scalar("SELECT id FROM members WHERE id = ANY($1) AND active ORDER BY id")
+            .bind(member_ids)
+            .fetch_all(&mut *transaction)
+            .await?;
     let gathering_ids = gatherings::lock_open_in_projects(&mut transaction, &[id], today).await?;
-    let added: Vec<i64> = sqlx::query_scalar("INSERT INTO line_ups (project_id, member_id) SELECT $1, id FROM members WHERE id = ANY($2) AND active ORDER BY id ON CONFLICT DO NOTHING RETURNING member_id")
-        .bind(id)
-        .bind(member_ids)
-        .fetch_all(&mut *transaction)
-        .await?;
-    let placed =
-        invitations::place_line_ups(&mut transaction, &gathering_ids, Some(&added), today).await?;
+    let placed = join_line_up(&mut transaction, id, &active, &gathering_ids, today).await?;
     transaction.commit().await?;
     Ok(Some(placed.len()))
+}
+
+/// Locks the project row until the transaction ends and tells whether the project exists.
+pub async fn lock(connection: &mut PgConnection, id: i64) -> Result<bool, sqlx::Error> {
+    sqlx::query_scalar::<_, i64>("SELECT id FROM projects WHERE id = $1 FOR UPDATE")
+        .bind(id)
+        .fetch_optional(connection)
+        .await
+        .map(|found| found.is_some())
+}
+
+/// Puts the given members in the line-up of a project and places them at its open gatherings, without a mail. Ends the asked state of each member who joins, and each stored decline at an open gathering of the project becomes the response No. The caller holds the lock of the project and then the locks of its open gatherings, whose ids it passes, in the order of every writer of a line-up. Returns the ids of the members who gained an invitation from the line-up.
+pub async fn join_line_up(
+    connection: &mut PgConnection,
+    id: i64,
+    member_ids: &[i64],
+    gathering_ids: &[i64],
+    today: Date,
+) -> Result<Vec<i64>, sqlx::Error> {
+    let added: Vec<i64> = sqlx::query_scalar("INSERT INTO line_ups (project_id, member_id) SELECT $1, member_id FROM unnest($2::bigint[]) AS member_id ORDER BY member_id ON CONFLICT DO NOTHING RETURNING member_id")
+        .bind(id)
+        .bind(member_ids)
+        .fetch_all(&mut *connection)
+        .await?;
+    let placed =
+        invitations::place_line_ups(connection, gathering_ids, Some(&added), today).await?;
+    for decline in project_links::leave_asked(connection, id, &added, today).await? {
+        let invitation_id = invitations::answered_through_project_link(
+            connection,
+            decline.gathering_id,
+            decline.member_id,
+        )
+        .await?;
+        responses::store_handed_over_decline(connection, invitation_id, &decline).await?;
+    }
+    Ok(placed)
+}
+
+/// The name and the description of the project with this id.
+pub async fn name_and_description(
+    connection: &mut PgConnection,
+    id: i64,
+) -> Result<Option<(String, Option<String>)>, sqlx::Error> {
+    sqlx::query_as("SELECT name, description FROM projects WHERE id = $1")
+        .bind(id)
+        .fetch_optional(connection)
+        .await
 }
 
 #[utoipa::path(

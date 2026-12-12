@@ -1,0 +1,60 @@
+import { createFileRoute } from '@tanstack/react-router'
+import { ContactSentence } from '@/components/ContactSentence'
+import { InvalidLink } from '@/components/InvalidLink'
+import { PageTitle } from '@/components/PageTitle'
+import { ProjectDescription } from '@/components/ProjectDescription'
+import { Section } from '@/components/Section'
+import { useFragmentSecret } from '@/hooks/useFragmentSecret'
+import { formatSpan } from '@/l10n/dates'
+import { useLocale, useTranslate } from '@/l10n/translate'
+import { dataOf } from '@/lib/dataOf'
+import { PastGatherings } from './-components/PastGatherings'
+import { ProjectCard } from './-components/ProjectCard'
+import { useProjectPage } from './-projectLink'
+
+export const Route = createFileRoute('/project/')({ staticData: { width: 'reading' }, component: ProjectLinkPage })
+
+/** The page a member reaches through the link to a project. Each gathering that has not ended is a card that saves on its own. Past gatherings sit folded below. */
+function ProjectLinkPage() {
+  const translate = useTranslate()
+  const { locale } = useLocale()
+  const [secret] = useFragmentSecret()
+  const page = useProjectPage(secret)
+
+  if (secret === '' || page.data?.status === 404) return <InvalidLink text={translate('project-link-invalid')} />
+  if (page.isError) throw page.error
+  const data = dataOf(page.data)
+  if (!data) return null
+  const { name, description, firstName, inLineUp, gatherings } = data
+  const current = gatherings.filter((gathering) => gathering.state !== 'ended')
+  const past = gatherings.filter((gathering) => gathering.state === 'ended')
+  const answerable = current.filter((gathering) => gathering.state !== 'cancelled')
+  const first = gatherings[0]
+  const last = gatherings.reduce((latest, gathering) => (gathering.lastDay > latest ? gathering.lastDay : latest), first?.lastDay ?? '')
+  const subtitle = first ? `${formatSpan(first.firstDay, last, locale)}, ${translate('gatherings-count', { count: gatherings.length })}` : undefined
+
+  return (
+    <>
+      <Section>
+        <PageTitle title={name} subtitle={subtitle} />
+        <div role="status" />
+        <p className="mt-3">{translate(inLineUp ? 'project-link-line-up' : 'project-link-asked', { firstName })}</p>
+        {inLineUp && <ContactSentence />}
+        {description && (
+          <div className="mt-4">
+            <ProjectDescription key={description} description={description} />
+          </div>
+        )}
+        {answerable.length > 1 && (
+          <p role="status" className="mt-4 text-muted-foreground">
+            {translate('project-link-answered', { answered: answerable.filter((gathering) => gathering.response).length, total: answerable.length })}
+          </p>
+        )}
+      </Section>
+      {current.map((gathering) => (
+        <ProjectCard key={`${secret}:${gathering.id}`} gathering={gathering} inLineUp={inLineUp} secret={secret} />
+      ))}
+      {past.length > 0 && <PastGatherings gatherings={past} />}
+    </>
+  )
+}

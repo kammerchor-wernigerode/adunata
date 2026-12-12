@@ -104,6 +104,33 @@ pub async fn gathering_of(
     }
 }
 
+/// The id of the invitation of a member at a gathering, if the member stands there.
+pub async fn id_of(
+    connection: &mut PgConnection,
+    gathering_id: i64,
+    member_id: i64,
+) -> Result<Option<i64>, sqlx::Error> {
+    sqlx::query_scalar("SELECT id FROM invitations WHERE gathering_id = $1 AND member_id = $2")
+        .bind(gathering_id)
+        .bind(member_id)
+        .fetch_optional(connection)
+        .await
+}
+
+/// Records that a member answered a gathering through a link to a project. Inserts the invitation when the member stands nowhere there yet and marks it notified, without a mail. An invitation that was not notified yet gets a personal link of its own when it has none. A notified invitation keeps its link as it is, so a link that an organizer revoked stays revoked. Returns its id.
+pub async fn answered_through_project_link(
+    connection: &mut PgConnection,
+    gathering_id: i64,
+    member_id: i64,
+) -> Result<i64, sqlx::Error> {
+    sqlx::query_scalar("INSERT INTO invitations (gathering_id, member_id, secret_hash, notified) VALUES ($1, $2, $3, true) ON CONFLICT (gathering_id, member_id) DO UPDATE SET notified = true, secret_hash = CASE WHEN invitations.notified THEN invitations.secret_hash ELSE COALESCE(invitations.secret_hash, EXCLUDED.secret_hash) END RETURNING id")
+        .bind(gathering_id)
+        .bind(member_id)
+        .bind(secret::hash(&secret::generate()))
+        .fetch_one(connection)
+        .await
+}
+
 /// Which members to invite. Without ids Adunata invites every active member who is not invited yet.
 #[derive(Clone, Debug, Default, Deserialize, ToSchema)]
 #[serde(rename_all = "camelCase")]
@@ -138,7 +165,7 @@ pub struct Invitation {
     pub last_name: String,
     /// Whether the personal link works. Revoking clears it until the next resend.
     pub link_active: bool,
-    /// Whether a mail about the gathering went out to the member. An invitation from a line-up has none and no link until the members are notified.
+    /// Whether the member was notified, by a mail about the gathering or by answering it through a link to a project. An invitation from a line-up has neither and no link until the members are notified.
     pub notified: bool,
     pub mail: Option<MailState>,
 }
