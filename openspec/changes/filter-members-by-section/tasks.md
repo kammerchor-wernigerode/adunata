@@ -13,4 +13,4 @@
 
 ## 3. Reflow
 
-- [ ] 3.1 Add an end-to-end test in `client/e2e/` that creates 13 sections with long names and assigns members, and opens the member list at 320 px and at 390 px with the text at 200 % with "More filters" open. Verify with the `scrollWidth` check of `gathering-list.e2e.ts` that the page scrolls only vertically and that each chip lies inside the page. In a wide window where the chips wrap, verify that the label "Sections" shares the top line with the first chip, as "Chips wrap" describes
+- [x] 3.1 Add an end-to-end test in `client/e2e/` that creates 13 sections with long names and assigns members, and opens the member list at 320 px and at 390 px with the text at 200 % with "More filters" open. Verify with the `scrollWidth` check of `gathering-list.e2e.ts` that the page scrolls only vertically and that each chip lies inside the page. In a wide window where the chips wrap, verify that the label "Sections" shares the top line with the first chip, as "Chips wrap" describes
