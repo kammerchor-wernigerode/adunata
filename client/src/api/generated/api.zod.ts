@@ -29,6 +29,10 @@ export const ListGatheringsResponse = zod.object({
   "begun": zod.boolean().describe('Whether the first day has begun in the time zone of the instance.'),
   "ended": zod.boolean().describe('Whether the last day has passed in the time zone of the instance.'),
   "projectIds": zod.array(zod.int()).describe('The ids of the projects the gathering lies in, in ascending order.'),
+  "projects": zod.array(zod.object({
+  "id": zod.int(),
+  "name": zod.string()
+}).describe('A project a gathering lies in, as the gathering names it.')).describe('The projects the gathering lies in, by name ignoring case.'),
   "invited": zod.boolean().describe('Whether any member is invited to the gathering.')
 }).describe('A span of days on which the ensemble meets, as organizers see it.'),
   "counts": zod.object({
@@ -53,6 +57,10 @@ export const ListGatheringsResponse = zod.object({
   "begun": zod.boolean().describe('Whether the first day has begun in the time zone of the instance.'),
   "ended": zod.boolean().describe('Whether the last day has passed in the time zone of the instance.'),
   "projectIds": zod.array(zod.int()).describe('The ids of the projects the gathering lies in, in ascending order.'),
+  "projects": zod.array(zod.object({
+  "id": zod.int(),
+  "name": zod.string()
+}).describe('A project a gathering lies in, as the gathering names it.')).describe('The projects the gathering lies in, by name ignoring case.'),
   "invited": zod.boolean().describe('Whether any member is invited to the gathering.')
 }).describe('A span of days on which the ensemble meets, as organizers see it.'),
   "counts": zod.object({
@@ -93,6 +101,10 @@ export const CreateGatheringResponse = zod.object({
   "begun": zod.boolean().describe('Whether the first day has begun in the time zone of the instance.'),
   "ended": zod.boolean().describe('Whether the last day has passed in the time zone of the instance.'),
   "projectIds": zod.array(zod.int()).describe('The ids of the projects the gathering lies in, in ascending order.'),
+  "projects": zod.array(zod.object({
+  "id": zod.int(),
+  "name": zod.string()
+}).describe('A project a gathering lies in, as the gathering names it.')).describe('The projects the gathering lies in, by name ignoring case.'),
   "invited": zod.boolean().describe('Whether any member is invited to the gathering.')
 }).describe('A span of days on which the ensemble meets, as organizers see it.')
 
@@ -115,6 +127,10 @@ export const GetGatheringResponse = zod.object({
   "begun": zod.boolean().describe('Whether the first day has begun in the time zone of the instance.'),
   "ended": zod.boolean().describe('Whether the last day has passed in the time zone of the instance.'),
   "projectIds": zod.array(zod.int()).describe('The ids of the projects the gathering lies in, in ascending order.'),
+  "projects": zod.array(zod.object({
+  "id": zod.int(),
+  "name": zod.string()
+}).describe('A project a gathering lies in, as the gathering names it.')).describe('The projects the gathering lies in, by name ignoring case.'),
   "invited": zod.boolean().describe('Whether any member is invited to the gathering.')
 }).describe('A span of days on which the ensemble meets, as organizers see it.')
 
@@ -151,6 +167,10 @@ export const ChangeGatheringResponse = zod.object({
   "begun": zod.boolean().describe('Whether the first day has begun in the time zone of the instance.'),
   "ended": zod.boolean().describe('Whether the last day has passed in the time zone of the instance.'),
   "projectIds": zod.array(zod.int()).describe('The ids of the projects the gathering lies in, in ascending order.'),
+  "projects": zod.array(zod.object({
+  "id": zod.int(),
+  "name": zod.string()
+}).describe('A project a gathering lies in, as the gathering names it.')).describe('The projects the gathering lies in, by name ignoring case.'),
   "invited": zod.boolean().describe('Whether any member is invited to the gathering.')
 }).describe('A span of days on which the ensemble meets, as organizers see it.')
 
@@ -287,7 +307,8 @@ export const InvitationPageResponse = zod.object({
   "description": zod.string().nullish(),
   "firstDay": zod.iso.date(),
   "lastDay": zod.iso.date(),
-  "lastDayToAnswer": zod.iso.date().nullish().describe('The last day on which the member can answer, or null without a deadline.')
+  "lastDayToAnswer": zod.iso.date().nullish().describe('The last day on which the member can answer, or null without a deadline.'),
+  "projectNames": zod.array(zod.string()).describe('The names of the projects the gathering lies in, by name ignoring case.')
 }).describe('What a member sees of the gathering on the response page.'),
   "state": zod.enum(['open', 'begun', 'deadlinePassed', 'ended', 'cancelled']).describe('Whether a member can still answer through the personal link.'),
   "response": zod.union([zod.object({
@@ -589,6 +610,10 @@ export const ListProjectGatheringsResponse = zod.object({
   "begun": zod.boolean().describe('Whether the first day has begun in the time zone of the instance.'),
   "ended": zod.boolean().describe('Whether the last day has passed in the time zone of the instance.'),
   "projectIds": zod.array(zod.int()).describe('The ids of the projects the gathering lies in, in ascending order.'),
+  "projects": zod.array(zod.object({
+  "id": zod.int(),
+  "name": zod.string()
+}).describe('A project a gathering lies in, as the gathering names it.')).describe('The projects the gathering lies in, by name ignoring case.'),
   "invited": zod.boolean().describe('Whether any member is invited to the gathering.')
 }).describe('A span of days on which the ensemble meets, as organizers see it.'),
   "counts": zod.object({
@@ -614,6 +639,10 @@ export const ListProjectGatheringsResponse = zod.object({
   "begun": zod.boolean().describe('Whether the first day has begun in the time zone of the instance.'),
   "ended": zod.boolean().describe('Whether the last day has passed in the time zone of the instance.'),
   "projectIds": zod.array(zod.int()).describe('The ids of the projects the gathering lies in, in ascending order.'),
+  "projects": zod.array(zod.object({
+  "id": zod.int(),
+  "name": zod.string()
+}).describe('A project a gathering lies in, as the gathering names it.')).describe('The projects the gathering lies in, by name ignoring case.'),
   "invited": zod.boolean().describe('Whether any member is invited to the gathering.')
 }).describe('A span of days on which the ensemble meets, as organizers see it.'),
   "counts": zod.object({

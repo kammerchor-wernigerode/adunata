@@ -826,6 +826,36 @@ mod integration {
     }
 
     #[tokio::test]
+    async fn gathering_names_its_projects_by_name() {
+        let instance = instance().await;
+        let oratorio = instance.create("Weihnachtsoratorium 2027").await;
+        let passion = instance.create("Passion 2028").await;
+        let (_, created) = instance
+            .send(
+                "POST",
+                "/api/gatherings",
+                &gathering_with(3, 4, &[oratorio, passion]),
+            )
+            .await;
+        let projects = json!([
+            { "id": passion, "name": "Passion 2028" },
+            { "id": oratorio, "name": "Weihnachtsoratorium 2027" },
+        ]);
+        assert_eq!(created["projects"], projects);
+        assert_eq!(created["projectIds"], json!([oratorio, passion]));
+        let (_, read) = instance
+            .send(
+                "GET",
+                &format!("/api/gatherings/{}", created["id"]),
+                &Value::Null,
+            )
+            .await;
+        assert_eq!(read["projects"], projects);
+        let (_, list) = instance.send("GET", "/api/gatherings", &Value::Null).await;
+        assert_eq!(list["upcoming"][0]["gathering"]["projects"], projects);
+    }
+
+    #[tokio::test]
     async fn join_refused_with_invitations() {
         let instance = instance().await;
         let project = instance.create("Weihnachtsoratorium").await;

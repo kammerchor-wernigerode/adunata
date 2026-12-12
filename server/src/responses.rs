@@ -301,6 +301,8 @@ pub struct InvitedGathering {
     #[serde(with = "iso_date::option")]
     #[schema(value_type = Option<String>, format = Date)]
     pub last_day_to_answer: Option<Date>,
+    /// The names of the projects the gathering lies in, by name ignoring case.
+    pub project_names: Vec<String>,
 }
 
 /// The response page of one invitation as its member sees it.
@@ -907,6 +909,11 @@ async fn invitation_page(State(state): State<AppState>, link: PersonalLink) -> R
             first_day: gathering.first_day,
             last_day: gathering.last_day,
             last_day_to_answer: gathering.last_day_to_answer,
+            project_names: gathering
+                .projects
+                .into_iter()
+                .map(|project| project.name)
+                .collect(),
         },
         calendar,
         response,
@@ -2572,6 +2579,46 @@ mod integration {
         let (status, page) = open(&pool, Some(&secret)).await;
         assert_eq!(status, StatusCode::OK);
         assert_eq!(page["state"], "cancelled");
+    }
+
+    #[tokio::test]
+    async fn personal_link_carries_only_the_names_of_projects() {
+        let database = fresh_database().await;
+        let pool = database.pool();
+        let secret = invited(&pool, 10, 12).await;
+        let (_, page) = open(&pool, Some(&secret)).await;
+        assert_eq!(page["gathering"]["projectNames"], json!([]));
+        let project: i64 = sqlx::query_scalar("INSERT INTO projects (name, description) VALUES ('Passion 2028', 'Bach, BWV 245') RETURNING id")
+            .fetch_one(&pool)
+            .await
+            .unwrap();
+        sqlx::query("INSERT INTO gathering_projects (gathering_id, project_id) SELECT id, $1 FROM gatherings")
+            .bind(project)
+            .execute(&pool)
+            .await
+            .unwrap();
+        let (_, page) = open(&pool, Some(&secret)).await;
+        let gathering = page["gathering"].as_object().unwrap();
+        assert_eq!(
+            gathering.keys().collect::<Vec<_>>(),
+            [
+                "description",
+                "firstDay",
+                "lastDay",
+                "lastDayToAnswer",
+                "places",
+                "projectNames",
+                "title"
+            ]
+        );
+        assert_eq!(gathering["projectNames"], json!(["Passion 2028"]));
+        assert!(!page.to_string().contains("BWV 245"), "{page}");
+        sqlx::query("UPDATE projects SET name = 'Passion 2029'")
+            .execute(&pool)
+            .await
+            .unwrap();
+        let (_, page) = open(&pool, Some(&secret)).await;
+        assert_eq!(page["gathering"]["projectNames"], json!(["Passion 2029"]));
     }
 
     #[tokio::test]

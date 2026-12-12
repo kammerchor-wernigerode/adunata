@@ -51,6 +51,7 @@ const march: Gathering = {
   begun: false,
   ended: false,
   projectIds: [],
+  projects: [],
   invited: false,
 }
 const april: Gathering = { ...march, id: 2, title: 'Concert in April', firstDay: '2027-04-30', lastDay: '2027-05-02' }

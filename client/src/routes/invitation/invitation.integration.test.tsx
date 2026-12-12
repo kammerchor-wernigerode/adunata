@@ -22,6 +22,7 @@ const page: InvitationPage = {
     description: 'We rehearse the April programme.',
     firstDay: '2027-03-12',
     lastDay: '2027-03-14',
+    projectNames: [],
   },
   state: 'open',
   response: null,

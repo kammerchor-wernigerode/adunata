@@ -22,6 +22,7 @@ const twoPlaces: Gathering = {
   begun: false,
   ended: false,
   projectIds: [],
+  projects: [],
   invited: false,
 }
 
