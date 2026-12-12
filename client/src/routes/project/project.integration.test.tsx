@@ -322,6 +322,23 @@ describe('card of a gathering', () => {
     expect(within(region).queryByRole('radio')).toBeNull()
   })
 
+  it('offers the calendar file in every state in which the server offers it', async () => {
+    openLink(() =>
+      HttpResponse.json(
+        lineUp([
+          gathering(1, { state: 'deadlinePassed', lastDayToAnswer: '2027-03-01', response: yes, calendar: true }),
+          gathering(2, { state: 'begun', response: yes, calendar: true }),
+          gathering(3, { state: 'cancelled', response: yes, calendar: true }),
+          gathering(4, { state: 'begun', response: no, calendar: false }),
+        ]),
+      ),
+    )
+    for (const title of ['Probe 1', 'Probe 2', 'Probe 3']) {
+      expect(within(await card(title)).getByRole('button', { name: 'Add to calendar' })).toBeTruthy()
+    }
+    expect(within(await card('Probe 4')).queryByRole('button', { name: 'Add to calendar' })).toBeNull()
+  })
+
   it('keeps a cancelled gathering in its place as a flat card without a choice', async () => {
     openLink(() => HttpResponse.json({ ...asked, gatherings: [gathering(1), gathering(2, { state: 'cancelled' }), gathering(3)] }))
     await card('Probe 3')

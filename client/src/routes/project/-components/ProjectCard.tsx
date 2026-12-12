@@ -64,6 +64,10 @@ export function ProjectCard({ gathering, inLineUp, secret }: { gathering: Projec
     )
   }
 
+  function calendarDownload() {
+    return <CalendarDownload load={() => projectCalendarFile(id, authorization(secret))} />
+  }
+
   function form() {
     return (
       <ResponseForm
@@ -98,11 +102,7 @@ export function ProjectCard({ gathering, inLineUp, secret }: { gathering: Projec
           <Button type="button" variant="outline" className="h-auto min-h-11 max-w-full py-2 whitespace-normal" onClick={() => setView('form')}>
             {translate('response-change')}
           </Button>
-          {gathering.calendar && (
-            <div className="min-w-0 flex-[1_1_14rem]">
-              <CalendarDownload load={() => projectCalendarFile(id, authorization(secret))} />
-            </div>
-          )}
+          {gathering.calendar && <div className="min-w-0 flex-[1_1_14rem]">{calendarDownload()}</div>}
         </div>
         {inLineUp && attendees && (
           <Collapsible className="mt-3">
@@ -185,6 +185,7 @@ export function ProjectCard({ gathering, inLineUp, secret }: { gathering: Projec
         {state === 'begun' && begun()}
         {state === 'cancelled' && <p>{translate('invitation-state-cancelled')}</p>}
       </div>
+      {state !== 'open' && gathering.calendar && <div className="mt-4">{calendarDownload()}</div>}
     </Section>
   )
 }
