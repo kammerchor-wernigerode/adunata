@@ -41,3 +41,51 @@ Only a gathering that is neither cancelled nor ended and to which no member is i
 #### Scenario: Project deleted meanwhile
 - **WHEN** an organizer saves a gathering with a ticked project that was deleted meanwhile
 - **THEN** Adunata refuses it with the code `deleted` at `projectIds` with the id of that project as `conflict` and stores nothing
+
+### Requirement: Rows of the gathering list
+Each row SHALL show a date block, the title as a link, the location and the state of the responses: for a gathering with invitations that is not cancelled, a tally bar and the counts accepted, tentative, declined and pending as text, and for an upcoming one the note about the deadline. A cancelled gathering SHALL show the label "Cancelled", in German "Abgesagt", and one sentence with the number of invited members who were notified and so received the cancellation, never a tally bar. A cancelled gathering with invitations but none notified SHALL read "Nobody was told of the cancellation.", in German "Niemand hat eine Absage bekommen." A row in the group of a project SHALL name the other projects of its gathering below the location, muted in small text, as "also in Passion", in German "auch in Passion", with several names by name ignoring case and joined as places are joined. A row of the list by date or of the section "Without project" SHALL name no project.
+
+#### Scenario: Cancelled gathering in a year
+- **WHEN** an open year holds a cancelled past gathering to which 3 notified members were invited
+- **THEN** its row shows the label "Cancelled", in German "Abgesagt", with a dashed edge, no tally bar and "3 invitees were told of the cancellation.", in German "3 Eingeladene haben eine Absage bekommen."
+
+#### Scenario: Row with responses
+- **WHEN** an upcoming gathering has 18 accepted, 3 tentative, 6 declined and 4 pending invitations and its last day to answer is 25 February 2027
+- **THEN** its row shows a date block, the title as a link, the location, a tally bar, "18 yes, 3 maybe, 6 no, 4 pending", in German "18 Ja, 3 vielleicht, 6 Nein, 4 offen", and "Answers until 02/25/2027", in German "Antworten bis 25.02.2027"
+
+#### Scenario: Deadline passed
+- **WHEN** the last day to answer of an upcoming gathering with invitations has passed
+- **THEN** its row reads "The deadline has passed.", in German "Die Frist ist abgelaufen.", below the counts
+
+#### Scenario: No deadline or past gathering
+- **WHEN** an upcoming gathering with invitations has no deadline, or a gathering with invitations is past
+- **THEN** its row shows the counts and no note about the deadline
+
+#### Scenario: No invitations
+- **WHEN** a gathering that is not cancelled has no invitations
+- **THEN** its row reads "Nobody invited yet.", in German "Noch niemand eingeladen.", and shows no tally bar
+
+#### Scenario: Cancelled with one or no invitee
+- **WHEN** a cancelled gathering had one notified invitation, or no invitation
+- **THEN** its row reads "One invited person was told of the cancellation." or "Nobody was invited.", in German "Eine eingeladene Person hat eine Absage bekommen." or "Niemand war eingeladen."
+
+#### Scenario: Cancelled with members who were not notified
+- **WHEN** a cancelled gathering in a project had 5 invitations, 2 of them notified
+- **THEN** its row reads "2 invitees were told of the cancellation."
+
+#### Scenario: Cancelled without a notified member
+- **WHEN** a cancelled gathering in a project had 5 invitations and none was notified
+- **THEN** its row reads "Nobody was told of the cancellation.", in German "Niemand hat eine Absage bekommen."
+
+#### Scenario: Also in another project
+- **WHEN** a gathering lies in the projects Weihnachtsoratorium and Passion and the organizer looks at its row in the group of Weihnachtsoratorium
+- **THEN** the row reads "also in Passion", in German "auch in Passion", below the location
+
+#### Scenario: Also in two other projects
+- **WHEN** a gathering lies in the projects Weihnachtsoratorium, passion and Johannes and the organizer looks at its row in the group of Weihnachtsoratorium in English
+- **THEN** the row reads "also in Johannes and passion"
+
+#### Scenario: No project named by date
+- **WHEN** an organizer opens the gathering list by date with a gathering in the project Passion
+- **THEN** the row of the gathering names no project
+

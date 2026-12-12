@@ -115,10 +115,14 @@ For an open gathering in two projects without any invitation `{name}` in the sen
 - **THEN** the page reads "Whoever is in the line-up of Weihnachtsoratorium and Passion stands here." and shows the links "Weihnachtsoratorium", "Passion", "Add member to Weihnachtsoratorium" and "Add member to Passion"
 
 ### Requirement: Cancelling a gathering in a project
-For a gathering in a project the question before a cancellation SHALL read "Cancel {title} and inform everyone who has a mail about it by mail?", in German "{title} absagen und alle, die eine Mail dazu haben, per Mail informieren?", in place of the question for a gathering without a project.
+For a gathering in a project, and for a gathering with an invitation that is not notified yet, the question before a cancellation SHALL read "Cancel {title} and inform everyone who has a mail about it by mail?", in German "{title} absagen und alle, die eine Mail dazu haben, per Mail informieren?", in place of the question for a gathering without a project.
 
 #### Scenario: Question in a project
 - **WHEN** an organizer chooses "Cancel gathering" on the overview of the gathering "Probe" in a project
+- **THEN** the section asks "Cancel Probe and inform everyone who has a mail about it by mail?"
+
+#### Scenario: Question after leaving the project
+- **WHEN** an organizer chooses "Cancel gathering" on the overview of the gathering "Probe", which left its project and keeps an invitation that is not notified
 - **THEN** the section asks "Cancel Probe and inform everyone who has a mail about it by mail?"
 
 ### Requirement: Page of an invitation that is not notified

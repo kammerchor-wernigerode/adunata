@@ -57,4 +57,4 @@
 
 ## Workflow follow-up
 
-- Archive `add-projects` and `choose-whom-to-invite` before this change, as design.md says.
+- Archive `add-projects`, `choose-whom-to-invite` and `order-gathering-list-by-project` before this change, as design.md says.
