@@ -553,7 +553,10 @@ def push_before_escalation(job):
         push_head(job, head)
     except Refused:
         return False
-    post_builder_replies(job)
+    try:
+        post_builder_replies(job)
+    except Refused:
+        pass
     try:
         wait_for_run(job, head)
     except Refused:
@@ -941,39 +944,28 @@ def check_replies(job):
 
 
 def post_builder_replies(job):
-    """Post the replies of the builder, once the push is done. Returns the thread ids whose reply is not posted."""
+    """Post the replies of the builder, once the push is done. A refused post raises, so that `job publish` can run again."""
     remote, replies = newest_remote(job), builder_replies(job)
     if not job["pr"] or not (remote and replies):
-        return set()
-    failed = set()
-    try:
-        threads = {t["id"]: t for t in fetch_threads(job)}
-    except Refused as e:
-        print(f"{job['id']}: the replies were not posted: {e}", file=sys.stderr)
-        return set(replies)
-    for thread_id, reply in pending_replies(replies, set(remote_items(remote)), threads).items():
-        try:
-            gh("api", "graphql", "-f", "query=mutation($id: ID!, $body: String!) { addPullRequestReviewThreadReply("
-               "input: {pullRequestReviewThreadId: $id, body: $body}) { comment { id } } }",
-               "-f", f"id={thread_id}", "-f", f"body={reply}")
-        except Refused as e:
-            print(f"{job['id']}: the reply on {thread_id} was not posted: {e}", file=sys.stderr)
-            failed.add(thread_id)
-    return failed
+        return
+    listed = set(remote_items(remote))
+    threads = {t["id"]: t for t in fetch_threads(job)}
+    missing = [i for i, r in replies.items() if r and i in listed and i not in threads]
+    require(not missing, f"the review threads of PR #{job['pr']} lack {', '.join(missing)}")
+    for thread_id, reply in pending_replies(replies, listed, threads).items():
+        gh("api", "graphql", "-f", "query=mutation($id: ID!, $body: String!) { addPullRequestReviewThreadReply("
+           "input: {pullRequestReviewThreadId: $id, body: $body}) { comment { id } } }",
+           "-f", f"id={thread_id}", "-f", f"body={reply}")
 
 
-def resolve_judged_threads(job, skip=()):
-    """Resolve the threads that reviewer-code judged FIXED or HOLDS, which the newest remote review lists.
-
-    A thread in `skip` stays open, because the reply of the builder on it is not posted.
-    """
+def resolve_judged_threads(job):
+    """Resolve the threads that reviewer-code judged FIXED or HOLDS, which the newest remote review lists."""
     remote, review = newest_remote(job), round_dir(job) / "review-code.md"
     if not remote or not review.exists():
         return
     verdicts, _ = parse_findings(review.read_text())
     for thread_id in remote_items(remote):
-        if (not thread_id.startswith("review ") and thread_id not in skip
-                and verdicts.get(thread_id) in {"FIXED", "HOLDS"}):
+        if not thread_id.startswith("review ") and verdicts.get(thread_id) in {"FIXED", "HOLDS"}:
             gh("api", "graphql", "-f", "query=mutation($id: ID!) { resolveReviewThread(input: {threadId: $id}) "
                "{ thread { isResolved } } }", "-f", f"id={thread_id}")
 
@@ -1078,7 +1070,8 @@ def publish_branch(job):
         wait_for_run(job, local_head(job))
         job = reload_unless_moved(job_id, "publish", rnd)
     ready_pr(job)
-    resolve_judged_threads(job, skip=post_builder_replies(job))
+    post_builder_replies(job)
+    resolve_judged_threads(job)
     save(advance(job, "remote"))
     return True
 
