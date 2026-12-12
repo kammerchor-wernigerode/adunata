@@ -12,10 +12,11 @@ import {
   getLegalLinksMockHandler,
   getListGatheringsMockHandler,
   getListMembersMockHandler,
+  getListProjectsMockHandler,
   getListSectionsMockHandler,
   getOverviewMockHandler,
 } from '@/api/generated/api.msw'
-import type { Gathering, GatheringList, Invitation, Member } from '@/api/generated/model'
+import type { Gathering, GatheringList, Invitation, LineUpMember, Member, Project } from '@/api/generated/model'
 import { renderApp, violations } from '@/testing/app'
 import { setupApiServer } from '@/testing/server'
 
@@ -63,9 +64,24 @@ function invitation(gatheringId: number, invitee: Member): Invitation {
   return { id: gatheringId * 100 + invitee.id, memberId: invitee.id, firstName: invitee.firstName, lastName: invitee.lastName, linkActive: true, notified: true, mail: 'sent' }
 }
 
-type Setup = { invited?: Member[]; list?: Member[]; gathering?: Gathering; summerInvitees?: Member[] }
+function project(id: number, name: string, activeLineUpCount: number, past = false): Project {
+  return { id, name, description: null, firstDay: null, lastDay: null, gatheringCount: 0, past, activeLineUpCount }
+}
 
-function handlers({ invited = [], list = members, gathering = weekend, summerInvitees = [hannah, ada] }: Setup) {
+function inLineUp(person: Member): LineUpMember {
+  return {
+    memberId: person.id,
+    firstName: person.firstName,
+    lastName: person.lastName,
+    sectionId: person.sectionId ?? null,
+    active: person.active,
+    counts: { accepted: 0, tentative: 0, declined: 0, pending: 0, notified: 0 },
+  }
+}
+
+type Setup = { invited?: Member[]; list?: Member[]; gathering?: Gathering; summerInvitees?: Member[]; projects?: Project[]; lineUp?: Member[] }
+
+function handlers({ invited = [], list = members, gathering = weekend, summerInvitees = [hannah, ada], projects = [], lineUp = [] }: Setup) {
   server.use(
     getLegalLinksMockHandler({}),
     getCurrentSessionMockHandler(miriam),
@@ -76,6 +92,8 @@ function handlers({ invited = [], list = members, gathering = weekend, summerInv
       { id: 1, name: 'Alto' },
     ]),
     getListGatheringsMockHandler(gatherings),
+    getListProjectsMockHandler(projects),
+    http.get('*/api/projects/:id/line-up', () => HttpResponse.json(lineUp.map(inLineUp))),
     getOverviewMockHandler({ rows: [], totals: { accepted: 0, tentative: 0, declined: 0, pending: 0, bedsNeeded: 0, bedsOffered: 0, cars: 0, freeSeats: 0, rides: 0 }, sections: [] }),
     http.get('*/api/gatherings/:id/invitations', ({ params }) =>
       HttpResponse.json(params.id === '6' ? summerInvitees.map((invitee) => invitation(6, invitee)) : invited.map((invitee) => invitation(5, invitee))),
@@ -152,7 +170,7 @@ describe('choice of members to invite', () => {
     ])
     expect(screen.getByRole('option', { name: 'All active members (3)' })).toBeTruthy()
     const search = screen.getByRole('combobox', { name: 'Search preselections' })
-    expect(search.getAttribute('placeholder')).toBe('Search gathering')
+    expect(search.getAttribute('placeholder')).toBe('Search project or gathering')
     expect(await violations(container)).toEqual([])
     await userEvent.type(search, 'summer')
     expect(screen.getAllByRole('option').map((option) => option.textContent)).toEqual(['Summer concert, July 3, 2027 (2)'])
@@ -200,6 +218,86 @@ describe('choice of members to invite', () => {
     expect(await screen.findByText('Something went wrong. Try again.')).toBeTruthy()
     expect(box(/Ada Lovelace/).getAttribute('aria-checked')).toBe('true')
     expect(box(/Hannah Grünewald/).getAttribute('aria-checked')).toBe('false')
+  })
+
+  it('offers the line-ups of projects with active members first and finds one by the search', async () => {
+    const projects = [project(1, 'Passion 2028', 31), project(2, 'Herbst', 0), project(3, 'Winter', 0), project(4, 'Sommer', 12, true)]
+    const { container } = openChoice({ projects })
+    await waitFor(() => expect(screen.getAllByRole('checkbox')).toHaveLength(3))
+    await userEvent.click(screen.getByRole('button', { name: /Apply a preselection/ }))
+    const lineUps = screen.getByRole('group', { name: 'Line-up of a project' })
+    expect(within(screen.getByRole('listbox')).getAllByRole('option')[0]!.closest('[role="group"]')).toBe(lineUps)
+    expect(lineUps.compareDocumentPosition(screen.getByRole('group', { name: 'Invitees of a gathering' })) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
+    expect(within(lineUps).getAllByRole('option').map((option) => option.textContent)).toEqual(['Passion 2028 (31)', 'Sommer (12)'])
+    expect(await violations(container)).toEqual([])
+    await userEvent.type(screen.getByRole('combobox', { name: 'Search preselections' }), 'Passion')
+    expect(screen.getAllByRole('option').map((option) => option.textContent)).toEqual(['Passion 2028 (31)'])
+  })
+
+  it('offers no line-up of a project while no project has an active member in it', async () => {
+    openChoice({ projects: [project(2, 'Herbst', 0)] })
+    await waitFor(() => expect(screen.getAllByRole('checkbox')).toHaveLength(3))
+    await userEvent.click(screen.getByRole('button', { name: /Apply a preselection/ }))
+    expect(screen.queryByRole('group', { name: 'Line-up of a project' })).toBeNull()
+    expect(screen.getByRole('group', { name: 'Invitees of a gathering' })).toBeTruthy()
+  })
+
+  it('adds the active members of a line-up to the ticks and never ticks an invited member', async () => {
+    openChoice({ invited: [ada], projects: [project(1, 'Passion 2028', 2)], lineUp: [hannah, ada, clara] })
+    await userEvent.click(await screen.findByRole('checkbox', { name: /Miriam Çelik/ }))
+    await applyPreselection(/Passion 2028/)
+    await waitFor(() => expect(box(/Hannah Grünewald/).getAttribute('aria-checked')).toBe('true'))
+    expect(box(/Miriam Çelik/).getAttribute('aria-checked')).toBe('true')
+    expect(screen.getAllByRole('checkbox')).toHaveLength(2)
+    expect(screen.queryByText(/Clara/)).toBeNull()
+    expect(statusLine().textContent).toBe('1 applied. 2 of 3 active members selected')
+  })
+
+  it('counts a member of the line-up who was ticked already', async () => {
+    openChoice({ projects: [project(1, 'Passion 2028', 2)], lineUp: [hannah, ada] })
+    await userEvent.click(await screen.findByRole('checkbox', { name: /Hannah Grünewald/ }))
+    await applyPreselection(/Passion 2028/)
+    await waitFor(() => expect(box(/Ada Lovelace/).getAttribute('aria-checked')).toBe('true'))
+    expect(box(/Hannah Grünewald/).getAttribute('aria-checked')).toBe('true')
+    expect(statusLine().textContent).toBe('2 applied, 1 of them were ticked already. 2 of 3 active members selected')
+  })
+
+  it('counts a tick set while the line-up of a project loads', async () => {
+    openChoice({ projects: [project(1, 'Passion 2028', 2)] })
+    const pending: (() => void)[] = []
+    server.use(
+      http.get('*/api/projects/1/line-up', async () => {
+        await new Promise<void>((resolve) => pending.push(resolve))
+        return HttpResponse.json([hannah, ada].map(inLineUp))
+      }),
+    )
+    await applyPreselection(/Passion 2028/)
+    await waitFor(() => expect(pending).toHaveLength(1))
+    await userEvent.click(box(/Hannah Grünewald/))
+    for (const answer of pending) answer()
+    await waitFor(() => expect(box(/Ada Lovelace/).getAttribute('aria-checked')).toBe('true'))
+    expect(statusLine().textContent).toBe('2 applied, 1 of them were ticked already. 2 of 3 active members selected')
+  })
+
+  it('keeps every tick and shows an error when the line-up of a project fails to load', async () => {
+    openChoice({ projects: [project(1, 'Passion 2028', 2)] })
+    server.use(http.get('*/api/projects/1/line-up', () => new HttpResponse(null, { status: 500 })))
+    await userEvent.click(await screen.findByRole('checkbox', { name: /Ada Lovelace/ }))
+    await applyPreselection(/Passion 2028/)
+    expect(await screen.findByText('Something went wrong. Try again.')).toBeTruthy()
+    expect(box(/Ada Lovelace/).getAttribute('aria-checked')).toBe('true')
+    expect(box(/Hannah Grünewald/).getAttribute('aria-checked')).toBe('false')
+  })
+
+  it('keeps the choice without the shortcut when the projects fail to load', async () => {
+    handlers({ projects: [project(1, 'Passion 2028', 2)] })
+    server.use(http.get('*/api/projects', () => new HttpResponse(null, { status: 500 })))
+    renderApp('/gatherings/5/invite')
+    await waitFor(() => expect(screen.getAllByRole('checkbox')).toHaveLength(3))
+    await userEvent.click(screen.getByRole('button', { name: /Apply a preselection/ }))
+    expect(screen.queryByRole('group', { name: 'Line-up of a project' })).toBeNull()
+    expect(screen.getByRole('group', { name: 'Invitees of a gathering' })).toBeTruthy()
+    expect(screen.queryByRole('button', { name: 'Try again' })).toBeNull()
   })
 
   it('names the search in the status line and resets it into the search field', async () => {
@@ -416,6 +514,12 @@ describe('choice of members to invite', () => {
   ])('opens the overview for a %s gathering', async (_, gathering) => {
     const { router } = openChoice({ gathering })
     await waitFor(() => expect(router.state.location.pathname).toBe('/gatherings/5'))
+  })
+
+  it.each(['/gatherings/5/invite', '/gatherings/5/invite?step=check'])('opens the overview from %s for a gathering in a project', async (path) => {
+    const { router } = openChoice({ gathering: { ...weekend, projectIds: [7], projects: [{ id: 7, name: 'Weihnachtsoratorium' }] } }, path)
+    await waitFor(() => expect(router.state.location.pathname).toBe('/gatherings/5'))
+    expect(router.state.location.search).toEqual({})
   })
 
   it('shows a failed list with a retry', async () => {

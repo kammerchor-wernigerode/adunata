@@ -1,13 +1,13 @@
 // @vitest-environment jsdom
 import { readFileSync } from 'node:fs'
 import path from 'node:path'
-import { screen, waitFor, within } from '@testing-library/react'
+import { act, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { http, HttpResponse } from 'msw'
 import { describe, expect, it } from 'vitest'
-import { getListProjectsQueryKey } from '@/api/generated/api'
-import { getCurrentSessionMockHandler, getGetGatheringMockHandler, getLegalLinksMockHandler, getListGatheringsMockHandler, getListInvitationsMockHandler, getListMembersMockHandler, getListProjectsMockHandler } from '@/api/generated/api.msw'
-import type { Gathering, GatheringInput, Project } from '@/api/generated/model'
+import { getListLineUpQueryKey, getListProjectsQueryKey } from '@/api/generated/api'
+import { getCurrentSessionMockHandler, getGetGatheringMockHandler, getLegalLinksMockHandler, getListGatheringsMockHandler, getListInvitationsMockHandler, getListLineUpMockHandler, getListMembersMockHandler, getListProjectsMockHandler } from '@/api/generated/api.msw'
+import type { Gathering, GatheringInput, LineUpMember, Project } from '@/api/generated/model'
 import { createBundle, formatMessage } from '@/l10n/bundle'
 import type { Translate } from '@/l10n/translate'
 import { renderApp, violations } from '@/testing/app'
@@ -36,7 +36,7 @@ const rehearsal: Gathering = {
 }
 
 function project(id: number, name: string, changes: Partial<Project> = {}): Project {
-  return { id, name, description: null, firstDay: null, lastDay: null, gatheringCount: 0, past: false, ...changes }
+  return { id, name, description: null, firstDay: null, lastDay: null, gatheringCount: 0, past: false, activeLineUpCount: 0, ...changes }
 }
 
 /** The current projects "Project 1" to "Project count", in this order. */
@@ -50,6 +50,7 @@ function signedIn(projects: Project[], gathering: Gathering = rehearsal) {
     getCurrentSessionMockHandler({ id: 9, firstName: 'Ada', lastName: 'Lovelace', mail: 'ada@example.org', language: 'en', active: true, organizer: true }),
     getListProjectsMockHandler(projects),
     getGetGatheringMockHandler(gathering),
+    getListLineUpMockHandler([]),
   )
 }
 
@@ -408,5 +409,241 @@ describe('field of the projects', () => {
     await userEvent.click(screen.getByRole('button', { name: 'Save' }))
     expect(await screen.findByText('Something went wrong. Try again.')).toBeTruthy()
     expect(sent.map((body) => body.projectIds)).toEqual([[1]])
+  })
+})
+
+/** Members with the ids from `first` on, the last `inactive` of them inactive. */
+function members(first: number, count: number, inactive = 0): LineUpMember[] {
+  return Array.from({ length: count }, (_, index) => ({
+    memberId: first + index,
+    firstName: `First${first + index}`,
+    lastName: `Last${first + index}`,
+    sectionId: null,
+    active: index < count - inactive,
+    counts: { accepted: 0, tentative: 0, declined: 0, pending: 0, notified: 0 },
+  }))
+}
+
+/** Serves the line-up of each project by its id, an empty one for every other project. */
+function withLineUps(lineUps: Partial<Record<number, LineUpMember[]>>) {
+  server.use(http.get('*/api/projects/:id/line-up', ({ params }) => HttpResponse.json(lineUps[Number(params.id)] ?? [])))
+}
+
+function preview() {
+  return document.querySelector<HTMLElement>('[data-slot="projects-preview"]')
+}
+
+/** The sentences of the preview joined by a space, or null without a preview. */
+function previewText() {
+  const shown = preview()
+  return shown && [...shown.querySelectorAll('p')].map((sentence) => sentence.textContent).join(' ')
+}
+
+function announced() {
+  return document.querySelector('[data-slot="projects-preview-status"]')!.textContent
+}
+
+const oratorio = project(1, 'Weihnachtsoratorium')
+const passion = project(2, 'Passion')
+const sommer = project(3, 'Sommer')
+
+/** Presses the check box of each project by name. */
+async function tick(...names: string[]) {
+  for (const name of names) await userEvent.click(await screen.findByRole('checkbox', { name }))
+}
+
+describe('preview below the field of the projects', () => {
+  it.each([
+    { name: 'one project', lineUps: { 1: members(100, 25) }, ticked: ['Weihnachtsoratorium'], text: '25 members of the line-up of Weihnachtsoratorium stand at this gathering after saving, not notified yet.' },
+    { name: 'one member', lineUps: { 1: members(100, 1) }, ticked: ['Weihnachtsoratorium'], text: 'One member of the line-up of Weihnachtsoratorium stands at this gathering after saving, not notified yet.' },
+    {
+      name: 'two projects with shared members',
+      lineUps: { 1: members(100, 25), 2: members(119, 31) },
+      ticked: ['Weihnachtsoratorium', 'Passion'],
+      text: '50 members of the line-up of Weihnachtsoratorium and Passion stand at this gathering after saving, 6 of them are in both.',
+    },
+    {
+      name: 'two projects with one shared member',
+      lineUps: { 1: members(100, 25), 2: members(124, 2) },
+      ticked: ['Weihnachtsoratorium', 'Passion'],
+      text: '26 members of the line-up of Weihnachtsoratorium and Passion stand at this gathering after saving, one of them is in both.',
+    },
+    {
+      name: 'one member in two line-ups',
+      lineUps: { 1: members(100, 1), 2: members(100, 1) },
+      ticked: ['Weihnachtsoratorium', 'Passion'],
+      text: 'One member of the line-up of Weihnachtsoratorium and Passion stands at this gathering after saving and is in both.',
+    },
+    {
+      name: 'two projects without a shared member',
+      lineUps: { 1: members(100, 25), 2: members(200, 15) },
+      ticked: ['Weihnachtsoratorium', 'Passion'],
+      text: '40 members of the line-up of Weihnachtsoratorium and Passion stand at this gathering after saving, not notified yet.',
+    },
+    {
+      name: 'three projects',
+      lineUps: { 1: members(100, 30), 2: members(126, 24), 3: members(146, 24) },
+      ticked: ['Weihnachtsoratorium', 'Passion', 'Sommer'],
+      text: '70 members of the line-up of Weihnachtsoratorium, Passion, and Sommer stand at this gathering after saving, 8 of them are in more than one.',
+    },
+    {
+      name: 'three projects with one shared member',
+      lineUps: { 1: members(100, 10), 2: members(109, 10), 3: members(119, 11) },
+      ticked: ['Weihnachtsoratorium', 'Passion', 'Sommer'],
+      text: '30 members of the line-up of Weihnachtsoratorium, Passion, and Sommer stand at this gathering after saving, one of them is in more than one.',
+    },
+    {
+      name: 'one member in three line-ups',
+      lineUps: { 1: members(100, 1), 2: members(100, 1), 3: members(100, 1) },
+      ticked: ['Weihnachtsoratorium', 'Passion', 'Sommer'],
+      text: 'One member of the line-up of Weihnachtsoratorium, Passion, and Sommer stands at this gathering after saving and is in more than one.',
+    },
+    {
+      name: 'one project with and one without a line-up',
+      lineUps: { 1: members(100, 25) },
+      ticked: ['Weihnachtsoratorium', 'Sommer'],
+      text: '25 members of the line-up of Weihnachtsoratorium stand at this gathering after saving, not notified yet.',
+    },
+    {
+      name: 'an inactive member',
+      lineUps: { 1: members(100, 26, 1) },
+      ticked: ['Weihnachtsoratorium'],
+      text: '25 members of the line-up of Weihnachtsoratorium stand at this gathering after saving, not notified yet. One inactive member does not join.',
+    },
+    {
+      name: 'two inactive members',
+      lineUps: { 1: members(100, 26, 1), 2: members(200, 16, 1) },
+      ticked: ['Weihnachtsoratorium', 'Passion'],
+      text: '40 members of the line-up of Weihnachtsoratorium and Passion stand at this gathering after saving, not notified yet. 2 inactive members do not join.',
+    },
+    {
+      name: 'an inactive member of a project without active ones',
+      lineUps: { 1: members(100, 25), 3: members(300, 1, 1) },
+      ticked: ['Weihnachtsoratorium', 'Sommer'],
+      text: '25 members of the line-up of Weihnachtsoratorium stand at this gathering after saving, not notified yet. One inactive member does not join.',
+    },
+  ])('counts the members who join with $name', async ({ lineUps, ticked, text }) => {
+    signedIn([oratorio, passion, sommer])
+    withLineUps(lineUps)
+    const { container } = renderApp('/gatherings/new')
+    await tick(...ticked)
+    await waitFor(() => expect(previewText()).toBe(text))
+    expect(field().contains(preview())).toBe(true)
+    expect(within(field()).getAllByRole('checkbox').at(-1)!.compareDocumentPosition(preview()!) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
+    expect(preview()!.className).toContain('border-foreground')
+    expect(await violations(container)).toEqual([])
+  })
+
+  it('says the texts of joining in German', () => {
+    expect(deutsch('projects-preview-join', { count: 25, names: 'Weihnachtsoratorium' })).toBe('25 Mitwirkende von Weihnachtsoratorium stehen nach dem Speichern an diesem Treffen, noch nicht benachrichtigt.')
+    expect(deutsch('projects-preview-join', { count: 1, names: 'Weihnachtsoratorium' })).toBe('Einer der Mitwirkenden von Weihnachtsoratorium steht nach dem Speichern an diesem Treffen, noch nicht benachrichtigt.')
+    expect(deutsch('projects-preview-join-both', { count: 50, names: 'Weihnachtsoratorium und Passion', shared: 6 })).toBe('50 Mitwirkende von Weihnachtsoratorium und Passion stehen nach dem Speichern an diesem Treffen, 6 davon wirken in beiden mit.')
+    expect(deutsch('projects-preview-join-several', { count: 70, names: 'Weihnachtsoratorium, Passion und Sommer', shared: 8 })).toBe('70 Mitwirkende von Weihnachtsoratorium, Passion und Sommer stehen nach dem Speichern an diesem Treffen, 8 davon wirken in mehreren mit.')
+    expect(deutsch('projects-preview-join-both', { count: 26, names: 'Weihnachtsoratorium und Passion', shared: 1 })).toBe('26 Mitwirkende von Weihnachtsoratorium und Passion stehen nach dem Speichern an diesem Treffen, einer davon wirkt in beiden mit.')
+    expect(deutsch('projects-preview-join-both', { count: 1, names: 'Weihnachtsoratorium und Passion', shared: 1 })).toBe('Einer der Mitwirkenden von Weihnachtsoratorium und Passion steht nach dem Speichern an diesem Treffen und wirkt in beiden mit.')
+    expect(deutsch('projects-preview-join-several', { count: 30, names: 'Weihnachtsoratorium, Passion und Sommer', shared: 1 })).toBe('30 Mitwirkende von Weihnachtsoratorium, Passion und Sommer stehen nach dem Speichern an diesem Treffen, einer davon wirkt in mehreren mit.')
+    expect(deutsch('projects-preview-join-several', { count: 1, names: 'Weihnachtsoratorium, Passion und Sommer', shared: 1 })).toBe('Einer der Mitwirkenden von Weihnachtsoratorium, Passion und Sommer steht nach dem Speichern an diesem Treffen und wirkt in mehreren mit.')
+    expect(deutsch('projects-preview-inactive', { count: 1 })).toBe('Ein inaktives Mitglied kommt nicht dazu.')
+    expect(deutsch('projects-preview-inactive', { count: 2 })).toBe('2 inaktive Mitglieder kommen nicht dazu.')
+    expect(deutsch('projects-preview-leave', { count: 25 })).toBe('Alle 25 bleiben an diesem Treffen.')
+    expect(deutsch('projects-preview-leave', { count: 1 })).toBe('Ein Mitglied bleibt an diesem Treffen.')
+  })
+
+  it('shows no preview for a project without an active member in its line-up', async () => {
+    signedIn([oratorio, sommer])
+    withLineUps({ 3: members(300, 2, 2) })
+    renderApp('/gatherings/new')
+    await tick('Sommer')
+    await act(() => new Promise((resolve) => setTimeout(resolve, 50)))
+    expect(preview()).toBeNull()
+    expect(announced()).toBe('')
+  })
+
+  it('shows no preview while a line-up fails to load', async () => {
+    signedIn([oratorio, passion])
+    withLineUps({ 1: members(100, 25) })
+    server.use(http.get('*/api/projects/2/line-up', () => new HttpResponse(null, { status: 500 })))
+    renderApp('/gatherings/new')
+    await tick('Weihnachtsoratorium')
+    await waitFor(() => expect(preview()).not.toBeNull())
+    await tick('Passion')
+    await waitFor(() => expect(preview()).toBeNull())
+  })
+
+  it('leaves out the preview when a refetch of a line-up fails', async () => {
+    signedIn([oratorio])
+    withLineUps({ 1: members(100, 25) })
+    const { queryClient } = renderApp('/gatherings/new')
+    await tick('Weihnachtsoratorium')
+    await waitFor(() => expect(preview()).not.toBeNull())
+    server.use(http.get('*/api/projects/1/line-up', () => HttpResponse.error()))
+    await act(() => queryClient.refetchQueries({ queryKey: getListLineUpQueryKey(1) }))
+    await waitFor(() => expect(preview()).toBeNull())
+  })
+
+  it('shows no preview of joining for a gathering whose last day has passed', async () => {
+    signedIn([oratorio], { ...rehearsal, firstDay: '2020-03-12', lastDay: '2020-03-14', ended: true })
+    withLineUps({ 1: members(100, 25) })
+    renderApp('/gatherings/1/edit')
+    await tick('Weihnachtsoratorium')
+    await act(() => new Promise((resolve) => setTimeout(resolve, 50)))
+    expect(preview()).toBeNull()
+  })
+
+  it.each([
+    { invitationCount: 25, text: 'All 25 stay at this gathering.' },
+    { invitationCount: 1, text: 'One member stays at this gathering.' },
+  ])('says that $invitationCount invited stay when the gathering leaves a project', async ({ invitationCount, text }) => {
+    signedIn([oratorio], { ...rehearsal, projectIds: [1], invited: true, invitationCount })
+    renderApp('/gatherings/1/edit')
+    expect(preview()).toBeNull()
+    await tick('Weihnachtsoratorium')
+    await waitFor(() => expect(previewText()).toBe(text))
+    expect(announced()).toBe(text)
+    await tick('Weihnachtsoratorium')
+    expect(preview()).toBeNull()
+    expect(announced()).toBe('')
+  })
+
+  it('counts the line-up of a project the gathering already lies in, as saving places it', async () => {
+    signedIn([oratorio, passion], { ...rehearsal, projectIds: [1] })
+    withLineUps({ 1: members(100, 3), 2: members(200, 2) })
+    renderApp('/gatherings/1/edit')
+    await waitFor(() => expect(previewText()).toBe('3 members of the line-up of Weihnachtsoratorium stand at this gathering after saving, not notified yet.'))
+    expect(announced()).toBe('')
+    await tick('Passion')
+    await waitFor(() => expect(previewText()).toBe('5 members of the line-up of Weihnachtsoratorium and Passion stand at this gathering after saving, not notified yet.'))
+  })
+
+  it('shows no preview when a gathering without invitations leaves a project', async () => {
+    signedIn([oratorio], { ...rehearsal, projectIds: [1] })
+    renderApp('/gatherings/1/edit')
+    await tick('Weihnachtsoratorium')
+    expect(screen.getByRole('checkbox', { name: 'Weihnachtsoratorium' }).getAttribute('aria-checked')).toBe('false')
+    expect(preview()).toBeNull()
+  })
+
+  it('speaks only the first sentence after a change of a tick and nothing once the preview vanishes', async () => {
+    signedIn([oratorio])
+    withLineUps({ 1: members(100, 26, 1) })
+    renderApp('/gatherings/new')
+    await tick('Weihnachtsoratorium')
+    await waitFor(() => expect(announced()).toBe('25 members of the line-up of Weihnachtsoratorium stand at this gathering after saving, not notified yet.'))
+    expect(previewText()).toContain('One inactive member does not join.')
+    for (const element of [preview()!, ...preview()!.querySelectorAll('*')]) {
+      expect(element.getAttribute('role')).toBeNull()
+      expect(element.getAttribute('aria-live')).toBeNull()
+    }
+    await tick('Weihnachtsoratorium')
+    expect(preview()).toBeNull()
+    expect(announced()).toBe('')
+  })
+
+  it('speaks nothing when the form opens with a ticked project', async () => {
+    signedIn([oratorio])
+    withLineUps({ 1: members(100, 25) })
+    renderApp('/gatherings/new?project=1')
+    await waitFor(() => expect(previewText()).toBe('25 members of the line-up of Weihnachtsoratorium stand at this gathering after saving, not notified yet.'))
+    expect(announced()).toBe('')
   })
 })

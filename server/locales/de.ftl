@@ -195,8 +195,10 @@ invite-gathering = zu { $title }, { $span }
 invite-preselection = Vorauswahl übernehmen
 invite-preselection-choose = Wähle eine Vorauswahl
 invite-preselection-search = Vorauswahl suchen
-invite-preselection-placeholder = Treffen suchen
+invite-preselection-placeholder = Projekt oder Treffen suchen
 invite-preselection-empty = Keine Vorauswahl passt auf „{ $term }“.
+invite-preselection-projects = Mitwirkende eines Projekts
+invite-preselection-project = { $name } ({ $count })
 invite-preselection-gatherings = Eingeladene eines Treffens
 invite-preselection-gathering = { $title }, { $span } ({ $count })
 invite-preselection-all = Alle aktiven Mitglieder ({ $count })
@@ -631,6 +633,12 @@ line-up-inactive = { $count ->
 line-up-edit = Mitwirkende bearbeiten
 line-up-group = { $name } ({ $count })
 line-up-no-section = Ohne Register ({ $count })
+line-up-group-trigger = { $name }, { $count } Mitwirkende
+line-up-no-section-trigger = Ohne Register, { $count } Mitwirkende
+line-up-count-accepted = { $count } Ja
+line-up-count-tentative = { $count } vielleicht
+line-up-count-declined = { $count } Nein
+line-up-count-pending = { $count } offen
 line-up-empty = Noch niemand wirkt mit.
 line-up-gathering-saved = { $count ->
         [one] Einer der Mitwirkenden steht daran, noch nicht benachrichtigt.
@@ -684,6 +692,32 @@ notify-cancelled-nobody = Niemand hat eine Absage bekommen.
 projects-field = Projekte
 projects-more = Weitere Projekte ({ $count })
 projects-invited-only = In ein Projekt kommt nur ein Treffen ohne Eingeladene.
+projects-preview-join = { $count ->
+        [one] Einer der Mitwirkenden von { $names } steht nach dem Speichern an diesem Treffen, noch nicht benachrichtigt.
+       *[other] { $count } Mitwirkende von { $names } stehen nach dem Speichern an diesem Treffen, noch nicht benachrichtigt.
+    }
+projects-preview-join-both = { $count ->
+        [one] Einer der Mitwirkenden von { $names } steht nach dem Speichern an diesem Treffen und wirkt in beiden mit.
+       *[other] { $shared ->
+            [one] { $count } Mitwirkende von { $names } stehen nach dem Speichern an diesem Treffen, einer davon wirkt in beiden mit.
+           *[other] { $count } Mitwirkende von { $names } stehen nach dem Speichern an diesem Treffen, { $shared } davon wirken in beiden mit.
+        }
+    }
+projects-preview-join-several = { $count ->
+        [one] Einer der Mitwirkenden von { $names } steht nach dem Speichern an diesem Treffen und wirkt in mehreren mit.
+       *[other] { $shared ->
+            [one] { $count } Mitwirkende von { $names } stehen nach dem Speichern an diesem Treffen, einer davon wirkt in mehreren mit.
+           *[other] { $count } Mitwirkende von { $names } stehen nach dem Speichern an diesem Treffen, { $shared } davon wirken in mehreren mit.
+        }
+    }
+projects-preview-inactive = { $count ->
+        [one] Ein inaktives Mitglied kommt nicht dazu.
+       *[other] { $count } inaktive Mitglieder kommen nicht dazu.
+    }
+projects-preview-leave = { $count ->
+        [one] Ein Mitglied bleibt an diesem Treffen.
+       *[other] Alle { $count } bleiben an diesem Treffen.
+    }
 error-projects-invited = Inzwischen sind Mitglieder zu diesem Treffen eingeladen. In ein Projekt kommt nur ein Treffen ohne Eingeladene.
 error-projects-cancelled = Dieses Treffen wurde inzwischen abgesagt. Ein abgesagtes Treffen kommt in kein Projekt.
 error-project-deleted = Das Projekt { $name } gibt es nicht mehr. Sein Häkchen ist entfernt. Speichere noch einmal.

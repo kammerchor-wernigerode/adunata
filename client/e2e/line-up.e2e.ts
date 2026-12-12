@@ -145,10 +145,15 @@ test('line-up of a project with sixty members, its page and the overview of a ga
   await page.evaluate(() => {
     document.documentElement.style.fontSize = '200%'
   })
-  expect(await wholeInside(page, longName), 'long name in the section at 390 px with text at 200 %').toBe(true)
+  await page.getByRole('button', { name: 'Soprano, 20 in the line-up' }).click()
+  expect(await wholeInside(page, longName), 'long name in the opened group at 390 px with text at 200 %').toBe(true)
   await page.evaluate(() => {
     document.documentElement.style.fontSize = ''
   })
+  await page.setViewportSize({ width: 320, height: 844 })
+  await expect(page.getByRole('listitem').filter({ hasText: longName })).toContainText('1 pending')
+  expect(await wholeInside(page, longName), 'long name and its counts in the opened group at 320 px').toBe(true)
+  expect(await page.evaluate(() => document.documentElement.scrollWidth <= document.documentElement.clientWidth), 'opened group at 320 px').toBe(true)
   await page.setViewportSize({ width: 1280, height: 800 })
   await checkPage(page, 'page of the project')
 
@@ -206,4 +211,32 @@ test('line-up of a project with sixty members, its page and the overview of a ga
     document.documentElement.style.fontSize = '200%'
   })
   expect(await wholeInside(page, `Add member to P${'a'.repeat(99)}`), 'long project name inside its link').toBe(true)
+
+  await page.setViewportSize({ width: 1280, height: 800 })
+  await page.goto(`/gatherings/new?project=${other.id}`)
+  const preview = page.locator('[data-slot="projects-preview"]')
+  await expect(preview).toHaveText(`One member of the line-up of P${'a'.repeat(99)} stands at this gathering after saving, not notified yet.`)
+  for (const [width, textSize] of [
+    [320, ''],
+    [390, '200%'],
+  ] as const) {
+    await page.setViewportSize({ width, height: 844 })
+    await page.evaluate((size) => {
+      document.documentElement.style.fontSize = size
+    }, textSize)
+    await page.evaluate(() => document.fonts.ready)
+    expect(
+      await preview.evaluate((element) => {
+        const bounds = element.getBoundingClientRect()
+        return bounds.left >= 0 && bounds.right <= document.documentElement.clientWidth && element.scrollWidth <= element.clientWidth + 1
+      }),
+      `long project name inside the preview at ${width} px`,
+    ).toBe(true)
+  }
+  await page.evaluate(() => {
+    document.documentElement.style.fontSize = ''
+  })
+  await page.setViewportSize({ width: 1280, height: 800 })
+  await checkPage(page, 'form of a gathering with the preview of the projects')
+  expect(await edgesInForcedColours(page, '[data-slot="projects-preview"]'), 'edge of the preview in forced colours').toBe(true)
 })

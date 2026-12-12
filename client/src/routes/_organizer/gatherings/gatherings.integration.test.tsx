@@ -863,7 +863,7 @@ describe('rows of the gathering list', () => {
   })
 })
 
-const unspanned = { description: null, firstDay: null, lastDay: null, gatheringCount: 0, past: false }
+const unspanned = { description: null, firstDay: null, lastDay: null, gatheringCount: 0, past: false, activeLineUpCount: 0 }
 
 function projectNamed(id: number, name: string, span: Partial<Project> = {}): Project {
   return { ...unspanned, id, name, ...span }

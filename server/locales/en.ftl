@@ -198,8 +198,10 @@ invite-gathering = to { $title }, { $span }
 invite-preselection = Apply a preselection
 invite-preselection-choose = Choose a preselection
 invite-preselection-search = Search preselections
-invite-preselection-placeholder = Search gathering
+invite-preselection-placeholder = Search project or gathering
 invite-preselection-empty = No preselection matches “{ $term }”.
+invite-preselection-projects = Line-up of a project
+invite-preselection-project = { $name } ({ $count })
 invite-preselection-gatherings = Invitees of a gathering
 invite-preselection-gathering = { $title }, { $span } ({ $count })
 invite-preselection-all = All active members ({ $count })
@@ -634,6 +636,12 @@ line-up-inactive = { $count ->
 line-up-edit = Edit line-up
 line-up-group = { $name } ({ $count })
 line-up-no-section = No section ({ $count })
+line-up-group-trigger = { $name }, { $count } in the line-up
+line-up-no-section-trigger = No section, { $count } in the line-up
+line-up-count-accepted = { $count } yes
+line-up-count-tentative = { $count } maybe
+line-up-count-declined = { $count } no
+line-up-count-pending = { $count } pending
 line-up-empty = Nobody is in the line-up yet.
 line-up-gathering-saved = { $count ->
         [one] One member of the line-up stands at it, not notified yet.
@@ -687,6 +695,32 @@ notify-cancelled-nobody = Nobody was told of the cancellation.
 projects-field = Projects
 projects-more = More projects ({ $count })
 projects-invited-only = Only a gathering without invited members can join a project.
+projects-preview-join = { $count ->
+        [one] One member of the line-up of { $names } stands at this gathering after saving, not notified yet.
+       *[other] { $count } members of the line-up of { $names } stand at this gathering after saving, not notified yet.
+    }
+projects-preview-join-both = { $count ->
+        [one] One member of the line-up of { $names } stands at this gathering after saving and is in both.
+       *[other] { $shared ->
+            [one] { $count } members of the line-up of { $names } stand at this gathering after saving, one of them is in both.
+           *[other] { $count } members of the line-up of { $names } stand at this gathering after saving, { $shared } of them are in both.
+        }
+    }
+projects-preview-join-several = { $count ->
+        [one] One member of the line-up of { $names } stands at this gathering after saving and is in more than one.
+       *[other] { $shared ->
+            [one] { $count } members of the line-up of { $names } stand at this gathering after saving, one of them is in more than one.
+           *[other] { $count } members of the line-up of { $names } stand at this gathering after saving, { $shared } of them are in more than one.
+        }
+    }
+projects-preview-inactive = { $count ->
+        [one] One inactive member does not join.
+       *[other] { $count } inactive members do not join.
+    }
+projects-preview-leave = { $count ->
+        [one] One member stays at this gathering.
+       *[other] All { $count } stay at this gathering.
+    }
 error-projects-invited = Members were invited to this gathering in the meantime. Only a gathering without invited members can join a project.
 error-projects-cancelled = This gathering was cancelled in the meantime. A cancelled gathering cannot join a project.
 error-project-deleted = The project { $name } no longer exists. Its tick is removed. Save again.

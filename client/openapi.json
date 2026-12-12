@@ -2028,7 +2028,8 @@
           "memberId",
           "firstName",
           "lastName",
-          "active"
+          "active",
+          "counts"
         ],
         "properties": {
           "memberId": {
@@ -2050,6 +2051,10 @@
           },
           "active": {
             "type": "boolean"
+          },
+          "counts": {
+            "$ref": "#/components/schemas/ResponseCounts",
+            "description": "The answers of the member at the gatherings of the project that are neither cancelled nor ended and where the member stands."
           }
         }
       },
@@ -2384,7 +2389,8 @@
           "id",
           "name",
           "gatheringCount",
-          "past"
+          "past",
+          "activeLineUpCount"
         ],
         "properties": {
           "id": {
@@ -2423,6 +2429,11 @@
           "past": {
             "type": "boolean",
             "description": "Whether the last day has passed in the time zone of the instance. A project without a gathering is never past."
+          },
+          "activeLineUpCount": {
+            "type": "integer",
+            "format": "int64",
+            "description": "The number of active members in the line-up."
           }
         }
       },

@@ -4,6 +4,7 @@
  * Adunata
  * OpenAPI spec version: 0.0.0
  */
+import type { ResponseCounts } from './responseCounts';
 
 /**
  * A member who takes part in a project.
@@ -15,4 +16,6 @@ export interface LineUpMember {
   /** @nullable */
   sectionId?: number | null;
   active: boolean;
+  /** The answers of the member at the gatherings of the project that are neither cancelled nor ended and where the member stands. */
+  counts: ResponseCounts;
 }
