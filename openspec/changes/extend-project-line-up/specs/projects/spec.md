@@ -73,7 +73,7 @@ The trigger SHALL be a button inside the `h3` of the group with `aria-expanded`.
 - **THEN** the trigger reports `aria-expanded` true, the 6 names of the group show and every other group stays folded
 
 ### Requirement: Remembered fold of a group
-The device SHALL remember the choice of each group by its section across projects, and only a press on a trigger SHALL store a choice. A remembered choice SHALL win over the rule of 24 members in a narrow container. A blocked or unreadable storage SHALL leave every group folded at first and SHALL keep a choice until the page reloads.
+The device SHALL remember the choice of each group by its section across projects, and only a press on a trigger SHALL store a choice. A remembered choice SHALL win over the rule of 24 members in a narrow container. A blocked or unreadable storage SHALL leave every group folded at first. A storage that refuses to store a choice SHALL leave the choice in force until the page reloads, also on the page of another project.
 
 #### Scenario: Remembered choice after a reload
 - **WHEN** an organizer opens the group "Alto" in a narrow container and reloads the page
@@ -90,6 +90,10 @@ The device SHALL remember the choice of each group by its section across project
 #### Scenario: Blocked storage
 - **WHEN** the browser blocks the storage of the device and an organizer opens a group in a narrow container
 - **THEN** the group opens and the page shows no error
+
+#### Scenario: Blocked storage on another project
+- **WHEN** the browser blocks the storage of the device, an organizer opens the group "Alto" in a narrow container and then opens the page of another project with 30 members in the line-up
+- **THEN** "Alto" stands open there
 
 ### Requirement: Preview of joining below the field "Projects"
 For a new gathering, and for a gathering without invited members that is not cancelled, a preview SHALL stand below the field "Projects" while at least one active member of a ticked line-up stands at the gathering after saving. It SHALL count each active member of the ticked line-ups once and SHALL be left out while the last day lies before today or a line-up loads or failed to load.
@@ -113,6 +117,14 @@ For a new gathering, and for a gathering without invited members that is not can
 #### Scenario: One member in two line-ups
 - **WHEN** an organizer ticks Weihnachtsoratorium and Passion, whose line-ups hold only the same active member
 - **THEN** the preview reads "One member of the line-up of Weihnachtsoratorium and Passion stands at this gathering after saving and is in both.", in German "Einer der Mitwirkenden von Weihnachtsoratorium und Passion steht nach dem Speichern an diesem Treffen und wirkt in beiden mit."
+
+#### Scenario: One member in more than one of three line-ups
+- **WHEN** an organizer ticks Weihnachtsoratorium, Passion and Sommer, whose line-ups hold 30 active members together, one of them in more than one
+- **THEN** the preview reads "30 members of the line-up of Weihnachtsoratorium, Passion, and Sommer stand at this gathering after saving, one of them is in more than one.", in German "30 Mitwirkende von Weihnachtsoratorium, Passion und Sommer stehen nach dem Speichern an diesem Treffen, einer davon wirkt in mehreren mit."
+
+#### Scenario: One member in three line-ups
+- **WHEN** an organizer ticks Weihnachtsoratorium, Passion and Sommer, whose line-ups hold only the same active member
+- **THEN** the preview reads "One member of the line-up of Weihnachtsoratorium, Passion, and Sommer stands at this gathering after saving and is in more than one.", in German "Einer der Mitwirkenden von Weihnachtsoratorium, Passion und Sommer steht nach dem Speichern an diesem Treffen und wirkt in mehreren mit."
 
 #### Scenario: Two ticked projects without a shared member
 - **WHEN** an organizer ticks two projects whose line-ups hold 40 active members and none in both
