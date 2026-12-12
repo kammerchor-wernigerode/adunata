@@ -10,11 +10,12 @@ export function PartOfProjects({ projects }: { projects: GatheringProject[] }) {
   const marker = '\u0000'
   const [before, after] = translate('gathering-part-of', { names: marker }).split(marker)
   const parts = new Intl.ListFormat(locale, { type: 'conjunction' }).formatToParts(projects.map((project) => project.name))
+  const linked = projects.values()
   return (
     <p className="text-sm wrap-anywhere text-muted-foreground">
       {before}
       {parts.map((part) => {
-        const project = part.type === 'element' && projects.find((candidate) => candidate.name === part.value)
+        const project = part.type === 'element' ? linked.next().value : undefined
         if (!project) return part.value
         return (
           <Link key={project.id} to="/projects/$projectId" params={{ projectId: String(project.id) }} className="font-medium">
