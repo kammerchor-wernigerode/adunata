@@ -11,7 +11,7 @@ Usage:
   job create <issue>             new job for an open `factory` issue; prints the job id
   job advance <job> <stage>      move a job to <stage>, or refuse
   job publish <job>              review (all PASS) → sync with the base branch, push once, open or ready
-                                 the PR, post the replies of the builder from replies.md, then wait for
+                                 the PR, post the replies of the builder from replies.json, then wait for
                                  CI and the reviews and write review-remote.md
   job merge <job>                APPROVE → merge the PR that publish verified, or needs-human on a conflict
   job feedback <job>             needs-human, publish, remote, approve or merging → build, with your
@@ -545,7 +545,7 @@ def post_replies_if_possible(job):
     """Post the replies of the builder on a job that goes to needs-human. A refusal is reported and ignored."""
     try:
         post_builder_replies(job)
-    except Refused as e:
+    except Exception as e:
         print(f"{job['id']}: the replies were not posted: {e}", file=sys.stderr)
 
 
@@ -727,11 +727,8 @@ def advance(job, stage, push_unpushed=True, why=None):
         body = f"### Factory: needs a human\n\n{(d / 'decision.md').read_text().split(chr(10), 1)[1].strip()}"
         where = f"the branch `{job['branch']}` in the worktree `{Path(job['worktree']).relative_to(REPO)}`"
         if job["pr"]:
-            published = head_is_published(job)
-            if not (published or (push_unpushed and push_before_escalation(job))):
+            if not (head_is_published(job) or (push_unpushed and push_before_escalation(job))):
                 body += f"\n\nThe newest commits are local only. They are on {where}."
-            elif published:
-                post_replies_if_possible(job)
             if gh_json("pr", "view", str(job["pr"]), "--json", "isDraft")["isDraft"]:
                 gh("pr", "ready", str(job["pr"]))
             comment("pr", job["pr"], body)
@@ -906,49 +903,31 @@ def write_remote_replies(job):
     (round_dir(job) / "remote-replies.md").write_text("\n".join(lines) + "\n")
 
 
-REPLY_HEADING = re.compile(r"^### Thread `?([^`\s]+)`?[ \t]*$")
-
-
-def scan_replies(text):
-    """Split a replies.md into the loose text before its first heading, its (thread id, reply) blocks and the
-    `### Thread` lines that read wrong. A heading inside a code fence is text of the reply. No I/O."""
-    loose, blocks, malformed, fenced = [], [], [], False
-    for line in text.splitlines():
-        fenced ^= line.lstrip().startswith("```")
-        heading = None if fenced else REPLY_HEADING.match(line)
-        if heading:
-            blocks.append((heading.group(1), []))
-        elif not fenced and line.startswith("### Thread"):
-            malformed.append(line)
-        else:
-            (blocks[-1][1] if blocks else loose).append(line)
-    return "\n".join(loose).strip(), [(i, "\n".join(lines).strip()) for i, lines in blocks], malformed
-
-
 def parse_replies(text):
-    """Thread id → reply, from the `### Thread <id>` headings of replies.md. No I/O."""
-    return dict(scan_replies(text)[1])
+    """Thread id → reply, from the JSON object of replies.json. Raises ValueError for any other shape. No I/O."""
+    replies = json.loads(text)
+    if not isinstance(replies, dict) or not all(isinstance(r, str) for r in replies.values()):
+        raise ValueError("it must be one object of thread ids and texts")
+    return {i: r.strip() for i, r in replies.items()}
 
 
 def reply_problems(text, listed):
-    """What is wrong with a replies.md, given the thread ids that the remote review lists. No I/O."""
-    loose, blocks, malformed = scan_replies(text)
-    ids = [i for i, _ in blocks]
-    problems = []
-    if loose or (text.strip() and not blocks):
-        problems.append("it has text before the first `### Thread <id>` heading, or no such heading")
-    if malformed:
-        problems.append("a `### Thread` line does not read `### Thread <id>`")
-    problems += [f"thread {i} appears twice" for i in dict.fromkeys(ids) if ids.count(i) > 1]
-    problems += [f"thread {i} is not listed in the remote review" for i in dict.fromkeys(ids) if i not in listed]
-    problems += [f"thread {i} has no text" for i, reply in blocks if not reply]
-    return problems
+    """What is wrong with a replies.json, given the thread ids that the remote review lists. No I/O."""
+    try:
+        replies = parse_replies(text)
+    except ValueError as e:
+        return [f"it is invalid: {e}"]
+    return ([f"thread {i} is not listed in the remote review" for i in replies if i not in listed]
+            + [f"thread {i} has no text" for i, reply in replies.items() if not reply])
 
 
 def builder_replies(job):
-    """Thread id → reply of the builder, from replies.md in the job folder."""
-    path = job_dir(job["id"]) / "replies.md"
-    return parse_replies(path.read_text()) if path.exists() else {}
+    """Thread id → reply of the builder, from replies.json in the job folder."""
+    path = job_dir(job["id"]) / "replies.json"
+    try:
+        return parse_replies(path.read_text()) if path.exists() else {}
+    except ValueError as e:
+        raise Refused(f"replies.json is invalid: {e}")
 
 
 def pending_replies(replies, listed, threads):
@@ -958,11 +937,11 @@ def pending_replies(replies, listed, threads):
 
 
 def check_replies(job):
-    """Refuse a replies.md that does not answer the threads of the newest remote review."""
-    remote, path = newest_remote(job), job_dir(job["id"]) / "replies.md"
+    """Refuse a replies.json that does not answer the threads of the newest remote review."""
+    remote, path = newest_remote(job), job_dir(job["id"]) / "replies.json"
     if remote and path.exists():
         problems = reply_problems(path.read_text(), set(remote_items(remote)))
-        require(not problems, "replies.md: " + ", ".join(problems))
+        require(not problems, "replies.json: " + ", ".join(problems))
 
 
 def post_builder_replies(job):
@@ -1445,18 +1424,15 @@ def self_check():
     assert after_remote("PASS", "feedback-2.md", False) == "build"
     assert after_remote("CHANGES", "feedback-2.md", True) == "build"
     check_feedback_during_remote()
-    replies = parse_replies("### Thread `PRRT_a`\nFixed.\n\n```sh\n## note\n```\n\n### Thread PRRT_b  \r\nHolds.\n### Thread `PRRT_c`\n")
-    assert replies == {"PRRT_a": "Fixed.\n\n```sh\n## note\n```", "PRRT_b": "Holds.", "PRRT_c": ""}
-    assert parse_replies("") == {}
-    assert parse_replies("### Thread `PRRT_a`\n```\n### Thread `PRRT_b`\n```\n") == {"PRRT_a": "```\n### Thread `PRRT_b`\n```"}
+    assert parse_replies('{"PRRT_a": " Fixed.\\n```\\n## note\\n```\\n", "PRRT_b": ""}') == {"PRRT_a": "Fixed.\n```\n## note\n```", "PRRT_b": ""}
     ids = {"PRRT_a", "PRRT_b"}
-    assert not reply_problems("", ids)
-    assert not reply_problems("### Thread `PRRT_a`\nFixed.\n", ids)
-    assert reply_problems("### Thread `PRRT_a`\nFixed.\n### Thread `PRRT_x`\nNo.\n", ids)
-    assert reply_problems("### Thread `PRRT_a`\n", ids)
-    assert reply_problems("Fixed.\n### Thread `PRRT_a`\nFixed.\n", ids)
-    assert reply_problems("### Thread PRRT_a: not an issue\n", ids)
-    assert reply_problems("### Thread `PRRT_a`\nOne.\n### Thread `PRRT_a`\nTwo.\n", ids)
+    assert not reply_problems("{}", ids)
+    assert not reply_problems('{"PRRT_a": "Fixed."}', ids)
+    assert reply_problems('{"PRRT_a": "Fixed.", "PRRT_x": "No."}', ids)
+    assert reply_problems('{"PRRT_a": " "}', ids)
+    assert reply_problems("### Thread `PRRT_a`\nFixed.\n", ids)
+    assert reply_problems('["PRRT_a"]', ids)
+    assert reply_problems('{"PRRT_a": 1}', ids)
     threads = {"PRRT_a": {"comments": {"nodes": [{"body": "Holds.\n"}]}}, "PRRT_b": {"comments": {"nodes": []}}}
     assert pending_replies({"PRRT_a": "Holds.", "PRRT_b": "Fixed.", "PRRT_c": "Gone.", "PRRT_d": ""}, ids | {"PRRT_c"}, threads) \
         == {"PRRT_b": "Fixed."}
