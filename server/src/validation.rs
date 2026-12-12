@@ -47,7 +47,7 @@ pub struct ValidationErrors {
     pub errors: Vec<FieldError>,
 }
 
-/// The ids that `other` does not name. A request that names an id in two lists that contradict each other leaves that id out of both.
+/// The ids that `other` does not name.
 pub fn only_in(ids: &[i64], other: &[i64]) -> Vec<i64> {
     let other: HashSet<i64> = other.iter().copied().collect();
     ids.iter()

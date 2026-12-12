@@ -804,7 +804,7 @@ fn count(totals: &mut Totals, row: &OverviewRow) {
     responses(
         (status = 200, description = "Response stored on the member's behalf", body = ResponseValues),
         (status = 401, description = "No valid organizer session"),
-        (status = 404, description = "No such invitation"),
+        (status = 404, description = "No such invitation, or its member is taken out at the gathering"),
         (status = 422, description = "Response invalid", body = crate::validation::ValidationErrors),
     )
 )]
@@ -3139,6 +3139,45 @@ mod integration {
             .unwrap();
         let (_, page) = open(&pool, Some(&secret)).await;
         assert_eq!(page["state"], "cancelled");
+    }
+
+    #[tokio::test]
+    async fn response_to_an_invitation_deleted_meanwhile() {
+        let database = fresh_database().await;
+        let pool = database.pool();
+        invited(&pool, 10, 12).await;
+        let (invitation, gathering_id): (i64, i64) =
+            sqlx::query_as("SELECT id, gathering_id FROM invitations")
+                .fetch_one(&pool)
+                .await
+                .unwrap();
+        let mut connection = pool.acquire().await.unwrap();
+        let gathering =
+            crate::gatherings::find(&mut connection, gathering_id, api::testing::day(0))
+                .await
+                .unwrap()
+                .unwrap();
+        drop(connection);
+        sqlx::query("DELETE FROM invitations")
+            .execute(&pool)
+            .await
+            .unwrap();
+        let values: super::ResponseValues =
+            serde_json::from_value(json!({ "status": "declined" })).unwrap();
+        let answer = super::save(
+            &api::testing::state(pool.clone()),
+            invitation,
+            &gathering,
+            &values,
+            super::ChangedBy::Member,
+        )
+        .await;
+        assert_eq!(answer.status(), StatusCode::NOT_FOUND);
+        let stored: i64 = sqlx::query_scalar("SELECT count(*) FROM responses")
+            .fetch_one(&pool)
+            .await
+            .unwrap();
+        assert_eq!(stored, 0);
     }
 
     #[tokio::test]

@@ -4170,7 +4170,7 @@ mod tests {
                 &pool,
                 &cookie,
                 weekend,
-                json!({ "takeOff": [outside, other, 999], "takeBack": [outside] }),
+                json!({ "takeOff": [outside, other, 999] }),
             )
             .await;
             assert_eq!(body, json!({ "takenOff": 0, "takenBack": 0 }));

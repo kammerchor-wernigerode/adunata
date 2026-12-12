@@ -761,7 +761,7 @@
             "description": "No valid organizer session"
           },
           "404": {
-            "description": "No such invitation"
+            "description": "No such invitation, or its member is taken out at the gathering"
           },
           "422": {
             "description": "Response invalid",
