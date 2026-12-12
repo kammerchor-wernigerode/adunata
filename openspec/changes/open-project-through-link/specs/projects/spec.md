@@ -145,7 +145,7 @@ A response through a link to a project SHALL be the same response as through the
 - **THEN** Adunata answers with status 422 and the code `deadlinePassed`
 
 ### Requirement: Answer through the link notifies
-An invitation that its member answers through a link to a project SHALL count as notified. The overview SHALL show its response without "not notified yet" and without "link revoked", and cancelling the gathering SHALL mail the member.
+An invitation that its member answers through a link to a project SHALL count as notified. The overview SHALL show its response without "not notified yet" and, unless an organizer revoked its link before, without "link revoked". Cancelling the gathering SHALL mail the member, also when the cancellation happens while the answer is saved.
 
 #### Scenario: Overview after the first Yes
 - **WHEN** an asked member answers Yes at a gathering through the link and an organizer opens the overview of that gathering

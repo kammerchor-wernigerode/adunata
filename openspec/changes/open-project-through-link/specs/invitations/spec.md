@@ -20,7 +20,7 @@ An invitation SHALL record whether its member was notified of its gathering, by 
 - **THEN** Adunata stores the response and the invitation stays not notified
 
 ### Requirement: Notified invitations
-An invitation that the action to invite or a resend creates SHALL be notified from the start. An invitation SHALL count as notified once its mail is queued, also when that mail fails later. A resend SHALL make an invitation that is not notified notified. An answer of its member through a link to a project SHALL make an invitation notified and SHALL give it a personal link of its own when it has none, without a mail. Every invitation that existed before the line-up came SHALL count as notified.
+An invitation that the action to invite or a resend creates SHALL be notified from the start. An invitation SHALL count as notified once its mail is queued, also when that mail fails later. A resend SHALL make an invitation that is not notified notified. An answer of its member through a link to a project SHALL make an invitation notified and, when it was not notified before, SHALL give it a personal link of its own when it has none, without a mail. A link that an organizer revoked SHALL stay revoked. Every invitation that existed before the line-up came SHALL count as notified.
 
 #### Scenario: Invitation through the action to invite
 - **WHEN** an organizer invites an active member to an open gathering in no project
@@ -37,6 +37,10 @@ An invitation that the action to invite or a resend creates SHALL be notified fr
 #### Scenario: Answer through a link to a project notifies
 - **WHEN** a member of the line-up whose invitation is not notified answers its gathering through the link to the project
 - **THEN** the invitation is notified, its personal link is active and no mail is queued
+
+#### Scenario: Answer through a link to a project after a revocation
+- **WHEN** an organizer revoked the link of a notified invitation and its member answers the gathering through the link to the project
+- **THEN** Adunata stores the answer and the invitation stays notified with its link revoked
 
 #### Scenario: Invitations before the update
 - **WHEN** an instance is updated to the version with line-ups with invitations of earlier versions
