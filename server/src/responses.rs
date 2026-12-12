@@ -895,12 +895,29 @@ async fn save(
     };
     match store(&mut connection, invitation_id, &values, changed_by).await {
         Ok(true) => Json(values).into_response(),
-        Ok(false) if changed_by == ChangedBy::Member => {
-            invalid(vec![field_error("gathering", ErrorCode::TakenOut)])
-        }
-        Ok(false) => StatusCode::NOT_FOUND.into_response(),
+        Ok(false) => refused(&mut connection, invitation_id, changed_by)
+            .await
+            .unwrap_or_else(|_| StatusCode::INTERNAL_SERVER_ERROR.into_response()),
         Err(_) => StatusCode::INTERNAL_SERVER_ERROR.into_response(),
     }
+}
+
+/// The answer to a response that `store` refused. A member taken out at the gathering learns that through the link, while an invitation that no longer exists is unknown like any other, and organizers find neither.
+async fn refused(
+    connection: &mut PgConnection,
+    invitation_id: i64,
+    changed_by: ChangedBy,
+) -> Result<Response, sqlx::Error> {
+    let exists: bool =
+        sqlx::query_scalar("SELECT EXISTS (SELECT 1 FROM invitations WHERE id = $1)")
+            .bind(invitation_id)
+            .fetch_one(connection)
+            .await?;
+    Ok(if exists && changed_by == ChangedBy::Member {
+        invalid(vec![field_error("gathering", ErrorCode::TakenOut)])
+    } else {
+        StatusCode::NOT_FOUND.into_response()
+    })
 }
 
 /// Expects the secret of the personal link as `Authorization: Bearer <secret>`.
@@ -3119,6 +3136,41 @@ mod integration {
             .unwrap();
         let (_, page) = open(&pool, Some(&secret)).await;
         assert_eq!(page["state"], "cancelled");
+    }
+
+    #[tokio::test]
+    async fn refused_response_tells_a_taken_out_link_from_a_gone_one() {
+        let database = fresh_database().await;
+        let pool = database.pool();
+        invited(&pool, 10, 12).await;
+        take_out(&pool, "gathering").await;
+        let invitation: i64 = sqlx::query_scalar("SELECT id FROM invitations")
+            .fetch_one(&pool)
+            .await
+            .unwrap();
+        let mut connection = pool.acquire().await.unwrap();
+        for (id, changed_by, expected) in [
+            (
+                invitation,
+                super::ChangedBy::Member,
+                StatusCode::UNPROCESSABLE_ENTITY,
+            ),
+            (
+                invitation,
+                super::ChangedBy::Organizer,
+                StatusCode::NOT_FOUND,
+            ),
+            (
+                invitation + 1,
+                super::ChangedBy::Member,
+                StatusCode::NOT_FOUND,
+            ),
+        ] {
+            let answer = super::refused(&mut connection, id, changed_by)
+                .await
+                .unwrap();
+            assert_eq!(answer.status(), expected, "{id} {changed_by:?}");
+        }
     }
 
     #[tokio::test]

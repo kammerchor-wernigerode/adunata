@@ -405,7 +405,15 @@ async fn change_line_up_at(
     }
 }
 
-/// Takes members off a gathering and takes members back in one transaction. Locks the projects of the gathering for share before the gathering, so a change of one of their line-ups finishes first and a take off never acts on a membership that is being removed.
+/// The ids that `other` does not name.
+fn only_in(ids: &[i64], other: &[i64]) -> Vec<i64> {
+    ids.iter()
+        .copied()
+        .filter(|id| !other.contains(id))
+        .collect()
+}
+
+/// Takes members off a gathering and takes members back in one transaction. An id in both lists changes nothing. Locks the projects of the gathering for share before the gathering, so a change of one of their line-ups finishes first and a take off never acts on a membership that is being removed.
 async fn change_line_up(
     state: &AppState,
     gathering_id: i64,
@@ -421,8 +429,10 @@ async fn change_line_up(
         Err(Outcome::Closed(code)) => return Ok(Outcome::Closed(code)),
         Err(_) => return Ok(Outcome::NotFound),
     }
-    let taken_off = take_off(&mut transaction, gathering_id, &change.take_off).await?;
-    let taken_back = take_back(&mut transaction, gathering_id, &change.take_back).await?;
+    let off = only_in(&change.take_off, &change.take_back);
+    let back = only_in(&change.take_back, &change.take_off);
+    let taken_off = take_off(&mut transaction, gathering_id, &off).await?;
+    let taken_back = take_back(&mut transaction, gathering_id, &back).await?;
     transaction.commit().await?;
     Ok(Outcome::Done(GatheringLineUpChanged {
         taken_off,
@@ -4184,6 +4194,30 @@ mod tests {
             .await;
             assert_eq!(listed.as_array().unwrap().len(), 1);
             assert_eq!(listed[0]["firstName"], "Clara");
+        }
+
+        #[tokio::test]
+        async fn invitation_in_both_lists_stays_as_is() {
+            let database = fresh_database().await;
+            let pool = database.pool();
+            let (_, cookie) = signed_in_organizer(&pool).await;
+            let clara = member(&pool, "Clara", "de").await;
+            let weekend = gathering(&pool, "Stimmprobe", 10, 12).await;
+            let project = project_of(&pool, weekend).await;
+            line_up(&pool, &cookie, project, &[clara]).await;
+            answer(&pool, weekend, "Clara", "accepted").await;
+            let id = invitation_of(&pool, weekend, clara).await;
+            let (status, body) = change_at(
+                &pool,
+                &cookie,
+                weekend,
+                json!({ "takeOff": [id], "takeBack": [id] }),
+            )
+            .await;
+            assert_eq!(status, StatusCode::OK);
+            assert_eq!(body, json!({ "takenOff": 0, "takenBack": 0 }));
+            assert_eq!(taken_out(&pool, weekend, clara).await, None);
+            assert_eq!(responses_of(&pool, clara).await, vec![weekend]);
         }
 
         #[tokio::test]

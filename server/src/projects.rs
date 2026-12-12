@@ -324,7 +324,15 @@ async fn change_line_up(
     }
 }
 
-/// Takes the removed members out of the line-up and out at the gatherings of the project that have not ended, then adds the active members among the ids and places them at the open gatherings of the project. Locks the project, then its gatherings that have not ended, then writes, so a gathering that joins the project meanwhile waits and draws the new members itself. Deletes the rows of the line-up before taking members out, so the check for another line-up sees the line-ups as they end up. Returns the number of added members who gained an invitation, or `None` without such a project.
+/// The ids that `other` does not name.
+fn only_in(ids: &[i64], other: &[i64]) -> Vec<i64> {
+    ids.iter()
+        .copied()
+        .filter(|id| !other.contains(id))
+        .collect()
+}
+
+/// Takes the removed members out of the line-up and out at the gatherings of the project that have not ended, then adds the active members among the ids and places them at the open gatherings of the project. Locks the project, then its gatherings that have not ended, then writes, so a gathering that joins the project meanwhile waits and draws the new members itself. Deletes the rows of the line-up before taking members out, so the check for another line-up sees the line-ups as they end up. An id in both lists changes nothing. Returns the number of added members who gained an invitation, or `None` without such a project.
 async fn save_line_up(
     state: &AppState,
     id: i64,
@@ -346,13 +354,13 @@ async fn save_line_up(
         "DELETE FROM line_ups WHERE project_id = $1 AND member_id = ANY($2) RETURNING member_id",
     )
     .bind(id)
-    .bind(&change.removed_member_ids)
+    .bind(only_in(&change.removed_member_ids, &change.member_ids))
     .fetch_all(&mut *transaction)
     .await?;
     invitations::take_out_of_line_up(&mut transaction, id, &removed, today).await?;
     let added: Vec<i64> = sqlx::query_scalar("INSERT INTO line_ups (project_id, member_id) SELECT $1, id FROM members WHERE id = ANY($2) AND active ORDER BY id ON CONFLICT DO NOTHING RETURNING member_id")
         .bind(id)
-        .bind(&change.member_ids)
+        .bind(only_in(&change.member_ids, &change.removed_member_ids))
         .fetch_all(&mut *transaction)
         .await?;
     let placed =
@@ -1965,6 +1973,30 @@ mod integration {
             .await;
         assert_eq!(status, StatusCode::NOT_FOUND);
         assert_eq!(instance.line_up(project).await, vec!["Ben"]);
+    }
+
+    #[tokio::test]
+    async fn member_in_both_lists_stays_as_is() {
+        let instance = instance().await;
+        let project = instance.create("Weihnachtsoratorium").await;
+        let gathering = instance.gathering_in(project, 5, 6).await;
+        let clara = instance.member("Clara").await;
+        instance.add(project, &[clara]).await;
+        instance.respond(gathering, clara, "accepted").await;
+        let (status, body) = instance
+            .send(
+                "POST",
+                &format!("/api/projects/{project}/line-up"),
+                &json!({ "memberIds": [clara], "removedMemberIds": [clara] }),
+            )
+            .await;
+        assert_eq!(status, StatusCode::CREATED);
+        assert_eq!(body, json!({ "count": 0 }));
+        assert_eq!(instance.line_up(project).await, vec!["Clara"]);
+        assert_eq!(
+            instance.marks(gathering).await,
+            vec![mark("Clara", None, Some("accepted"))]
+        );
     }
 
     #[tokio::test]
