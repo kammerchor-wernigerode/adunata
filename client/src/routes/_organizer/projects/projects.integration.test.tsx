@@ -22,7 +22,7 @@ import type { Gathering, LineUpMember, Member, Project, ProjectGathering, Projec
 import { createBundle, formatMessage } from '@/l10n/bundle'
 import type { Translate } from '@/l10n/translate'
 import { renderApp, violations } from '@/testing/app'
-import { forgetUnsavedLineUpOpen } from './-components/lineUpStorage'
+import { forgetLineUpOpenInMemory } from './-components/lineUpStorage'
 import { setupApiServer } from '@/testing/server'
 
 const server = setupApiServer()
@@ -752,7 +752,7 @@ describe('gatherings of a project', () => {
 describe('line-up of a project', () => {
   beforeEach(() => {
     localStorage.clear()
-    forgetUnsavedLineUpOpen()
+    forgetLineUpOpenInMemory()
   })
   afterEach(() => {
     vi.useRealTimers()
@@ -928,6 +928,19 @@ describe('line-up of a project', () => {
     renderApp('/projects/8')
     const other = (await screen.findByRole('heading', { level: 2, name: 'Line-up (24)' })).closest('section')!
     await waitFor(() => expect(groupTriggers(other)).toEqual(['Soprano, 18 in the line-up false', 'Alto, 6 in the line-up true']))
+  })
+
+  it('keeps a stored choice open on another project when the storage can no longer be read', async () => {
+    signedIn([oratorio, { ...oratorio, id: 8, name: 'Passion' }])
+    containersOf(390)
+    withLineUp(lineUp(30, (index) => (index < 24 ? 1 : 2)), [soprano, alto])
+    renderApp('/projects/7')
+    await userEvent.click(await screen.findByRole('button', { name: 'Alto, 6 in the line-up' }))
+    cleanup()
+    vi.stubGlobal('localStorage', blockedStorage)
+    renderApp('/projects/8')
+    const other = (await screen.findByRole('heading', { level: 1, name: 'Passion' })).closest('main')!
+    await waitFor(() => expect(groupTriggers(other)).toEqual(['Soprano, 24 in the line-up false', 'Alto, 6 in the line-up true']))
   })
 
   it('opens a group while the storage of the device is blocked and keeps it open on another project', async () => {

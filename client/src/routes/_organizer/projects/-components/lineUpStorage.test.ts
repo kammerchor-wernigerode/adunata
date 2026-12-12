@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { forgetUnsavedLineUpOpen, parseLineUpOpen, readLineUpOpen, storeLineUpOpen } from './lineUpStorage'
+import { forgetLineUpOpenInMemory, parseLineUpOpen, readLineUpOpen, storeLineUpOpen } from './lineUpStorage'
 
 /** A storage of the device that keeps its values in memory. */
 function memoryStorage() {
@@ -28,7 +28,7 @@ describe('parseLineUpOpen', () => {
 })
 
 describe('stored choices', () => {
-  beforeEach(() => forgetUnsavedLineUpOpen())
+  beforeEach(() => forgetLineUpOpenInMemory())
   afterEach(() => vi.unstubAllGlobals())
 
   it('reads what it stored under its key', () => {
@@ -44,6 +44,15 @@ describe('stored choices', () => {
     expect(readLineUpOpen()).toEqual({})
     expect(() => storeLineUpOpen({ 3: false })).not.toThrow()
     expect(readLineUpOpen()).toEqual({ 3: false })
+  })
+
+  it('keeps its memory apart from the objects of its callers', () => {
+    vi.stubGlobal('localStorage', blockedStorage)
+    const choices = { 2: true }
+    storeLineUpOpen(choices)
+    choices[2] = false
+    readLineUpOpen()[3] = true
+    expect(readLineUpOpen()).toEqual({ 2: true })
   })
 
   it('falls back to the choices stored last when the storage can no longer be read', () => {
