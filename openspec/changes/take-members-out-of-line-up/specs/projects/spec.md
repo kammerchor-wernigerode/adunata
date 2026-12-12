@@ -1,7 +1,7 @@
 ## ADDED Requirements
 
 ### Requirement: Taking a member out of the line-up
-When an organizer takes a member out of the line-up of a project, the member SHALL leave the line-up and SHALL be taken out at every gathering of the project that has not ended, cancelled ones included, and the responses there SHALL be deleted. A gathering that has ended SHALL keep the member and the response. Taking out SHALL send no mail and SHALL drop every mail about these invitations that waits in the outbox, except at a cancelled gathering, whose waiting mail tells of the cancellation.
+When an organizer takes a member out of the line-up of a project, the member SHALL leave the line-up and SHALL be taken out at every gathering of the project that has not ended, cancelled ones included, and the responses there SHALL be deleted, except at a cancelled gathering. A gathering that has ended SHALL keep the member and the response. Taking out SHALL send no mail and SHALL drop every mail about these invitations that waits in the outbox, except at a cancelled gathering, which keeps the response and the waiting mail that tells of the cancellation.
 
 #### Scenario: Gatherings that have not ended
 - **WHEN** Clara accepted an upcoming gathering and a running gathering of the project Weihnachtsoratorium and an organizer takes her out of its line-up
@@ -15,9 +15,9 @@ When an organizer takes a member out of the line-up of a project, the member SHA
 - **WHEN** an organizer notified Clara a minute ago, her invitation mail still waits in the outbox, and the organizer takes her out of the line-up
 - **THEN** the outbox no longer holds that mail and no mail goes out to Clara
 
-#### Scenario: Waiting cancellation mail stays
-- **WHEN** an organizer cancels "Stimmprobe", the cancellation mail to Clara still waits in the outbox, and the organizer takes her out of the line-up
-- **THEN** the outbox still holds the cancellation mail to Clara
+#### Scenario: Cancelled gathering keeps response and mail
+- **WHEN** Clara accepted "Stimmprobe", an organizer cancels it, the cancellation mail to Clara still waits in the outbox, and the organizer takes her out of the line-up
+- **THEN** Clara is taken out at "Stimmprobe", and her acceptance and the cancellation mail to her stay
 
 #### Scenario: Member outside the line-up
 - **WHEN** an organizer asks to take out a member who is not in the line-up of the project
@@ -284,11 +284,11 @@ The row of a member in the line-up SHALL show, to the right and muted, "in the l
 - **THEN** his row has a ticked checkbox and shows "in the line-up" and "Inactive"
 
 #### Scenario: Cleared tick with acceptances
-- **WHEN** Clara accepted three gatherings of the project that have not ended and an organizer clears her tick
+- **WHEN** Clara accepted three gatherings of the project that are neither cancelled nor ended and an organizer clears her tick
 - **THEN** her row shows "is removed, 3 acceptances lapse"
 
 #### Scenario: Cleared tick without acceptances
-- **WHEN** an organizer clears the tick of Erik, who has no accepted or tentative response at a gathering of the project that has not ended
+- **WHEN** an organizer clears the tick of Erik, who has no accepted or tentative response at a gathering of the project that is neither cancelled nor ended
 - **THEN** his row shows "is removed"
 
 #### Scenario: View "Line-up"
@@ -311,7 +311,7 @@ The status line SHALL name the members in the line-up, the members listed, the m
 - **THEN** the status line reads "25 of 58 in the line-up, 2 join, one is removed"
 
 #### Scenario: Removals with acceptances
-- **WHEN** an organizer clears the ticks of three members of the line-up who hold 4 acceptances at gatherings of the project that have not ended
+- **WHEN** an organizer clears the ticks of three members of the line-up who hold 4 acceptances at gatherings of the project that are neither cancelled nor ended
 - **THEN** the status line reads "25 of 58 in the line-up, 3 are removed, 4 acceptances lapse"
 
 #### Scenario: Delayed announcement
