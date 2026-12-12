@@ -4176,6 +4176,25 @@ mod tests {
             assert_eq!(body, json!({ "takenOff": 0, "takenBack": 0 }));
             assert_eq!(taken_out(&pool, weekend, dora).await, None);
             assert_eq!(taken_out(&pool, elsewhere, clara).await, None);
+            sqlx::query("UPDATE invitations SET taken_out = 'gathering' WHERE id = $1")
+                .bind(other)
+                .execute(&pool)
+                .await
+                .unwrap();
+            let standing = invitation_of(&pool, weekend, clara).await;
+            let (_, body) = change_at(
+                &pool,
+                &cookie,
+                weekend,
+                json!({ "takeBack": [other, standing, 999] }),
+            )
+            .await;
+            assert_eq!(body, json!({ "takenOff": 0, "takenBack": 0 }));
+            assert_eq!(
+                taken_out(&pool, elsewhere, clara).await.as_deref(),
+                Some("gathering")
+            );
+            assert_eq!(taken_out(&pool, weekend, clara).await, None);
             let (_, listed) = send(
                 api::testing::state(pool.clone()),
                 &cookie,
