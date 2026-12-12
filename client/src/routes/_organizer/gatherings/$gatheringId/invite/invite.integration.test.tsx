@@ -262,6 +262,23 @@ describe('choice of members to invite', () => {
     expect(statusLine().textContent).toBe('2 applied, 1 of them were ticked already. 2 of 3 active members selected')
   })
 
+  it('counts a tick set while the line-up of a project loads', async () => {
+    openChoice({ projects: [project(1, 'Passion 2028', 2)] })
+    const pending: (() => void)[] = []
+    server.use(
+      http.get('*/api/projects/1/line-up', async () => {
+        await new Promise<void>((resolve) => pending.push(resolve))
+        return HttpResponse.json([hannah, ada].map(inLineUp))
+      }),
+    )
+    await applyPreselection(/Passion 2028/)
+    await waitFor(() => expect(pending).toHaveLength(1))
+    await userEvent.click(box(/Hannah Grünewald/))
+    for (const answer of pending) answer()
+    await waitFor(() => expect(box(/Ada Lovelace/).getAttribute('aria-checked')).toBe('true'))
+    expect(statusLine().textContent).toBe('2 applied, 1 of them were ticked already. 2 of 3 active members selected')
+  })
+
   it('keeps every tick and shows an error when the line-up of a project fails to load', async () => {
     openChoice({ projects: [project(1, 'Passion 2028', 2)] })
     server.use(http.get('*/api/projects/1/line-up', () => new HttpResponse(null, { status: 500 })))

@@ -43,6 +43,7 @@ export function ChoiceStep({ gathering, active, invited, sectionNames, projects,
   const status = useRef<HTMLParagraphElement>(null)
   const members = useRef<HTMLFieldSetElement>(null)
   const mounted = useRef(true)
+  const latestTicks = useRef(choice.ticked)
   const eligible = new Set(active.filter((member) => !invited.has(String(member.id))).map((member) => String(member.id)))
   const ticked = choice.ticked.filter((id) => eligible.has(id))
   const term = choice.search.trim()
@@ -53,6 +54,10 @@ export function ChoiceStep({ gathering, active, invited, sectionNames, projects,
     : translate('invite-status', { selected: ticked.length, total: active.length })
   const line = applied ? `${applied} ${selection}` : selection
   const announced = usePausedValue(line, announcePause)
+
+  useEffect(() => {
+    latestTicks.current = choice.ticked
+  })
 
   useEffect(() => {
     mounted.current = true
@@ -78,7 +83,7 @@ export function ChoiceStep({ gathering, active, invited, sectionNames, projects,
   }
 
   function apply(memberIds: number[]) {
-    const result = applyPreselection(choice.ticked, memberIds, eligible)
+    const result = applyPreselection(latestTicks.current, memberIds, eligible)
     onChange((current) => ({ ...current, ticked: applyPreselection(current.ticked, memberIds, eligible).ticked }))
     setShownSelected((shown) => [...shown, ...result.ticked])
     setPreselectionFailed(false)
