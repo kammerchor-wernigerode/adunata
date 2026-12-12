@@ -1,11 +1,22 @@
 import { Link } from '@tanstack/react-router'
+import { ChevronDownIcon } from 'lucide-react'
+import { useState } from 'react'
 import { useListLineUp, useListSections } from '@/api/generated/api'
 import type { LineUpMember, Section } from '@/api/generated/model'
 import { LoadFailed } from '@/components/LoadFailed'
 import { Button } from '@/components/ui/button'
+import { Collapsible, CollapsibleContent, CollapsibleTrigger } from '@/components/ui/collapsible'
+import { useWidthInRem } from '@/hooks/useWidthInRem'
 import { useTranslate } from '@/l10n/translate'
 import { dataOf, failedToLoad } from '@/lib/dataOf'
 import { LineUpNames } from './LineUpNames'
+import { readLineUpOpen, storeLineUpOpen } from './lineUpStorage'
+
+/** The width in rem from which two groups of 14 rem with their gap stand side by side. Below it the groups stand below each other. */
+const wide = 29.5
+
+/** The number of members of the line-up from which the groups fold in a narrow container. */
+const foldFrom = 24
 
 type Group = { id: number | undefined; name: string; members: LineUpMember[] }
 
@@ -18,15 +29,53 @@ function groupBySection(members: LineUpMember[], sections: Section[]): Group[] {
   ].filter((group) => group.members.length > 0)
 }
 
-/** The section "Line-up" of the page of a project: the count with the inactive members among it, the way to edit the line-up and the members in groups by section. */
+/** The section "Line-up" of the page of a project: the count with the inactive members among it, the way to edit the line-up and the members in groups by section. In a narrow container a large line-up folds each group and remembers the choice on the device. */
 export function ProjectLineUp({ projectId }: { projectId: number }) {
   const translate = useTranslate()
   const lineUp = useListLineUp(projectId)
   const sections = useListSections()
+  const [measure, width] = useWidthInRem()
+  const [choices, setChoices] = useState(readLineUpOpen)
   const failed = failedToLoad(lineUp) || failedToLoad(sections)
   const members = failed ? undefined : dataOf(lineUp.data)
   const sectionList = failed ? undefined : dataOf(sections.data)
   const inactive = members?.filter((member) => !member.active).length ?? 0
+  const folds = width < wide && (members?.length ?? 0) >= foldFrom
+
+  function choose(key: string, open: boolean) {
+    const next = { ...choices, [key]: open }
+    setChoices(next)
+    storeLineUpOpen(next)
+  }
+
+  function group({ id, name, members: groupMembers }: Group) {
+    const key = id === undefined ? 'none' : String(id)
+    if (!folds) {
+      return (
+        <div key={key} className="min-w-0">
+          <h3 className="mb-1 wrap-anywhere">
+            {id === undefined ? translate('line-up-no-section', { count: groupMembers.length }) : translate('line-up-group', { name, count: groupMembers.length })}
+          </h3>
+          <LineUpNames members={groupMembers} />
+        </div>
+      )
+    }
+    return (
+      <Collapsible key={key} open={choices[key] ?? false} onOpenChange={(open) => choose(key, open)} className="min-w-0">
+        <h3>
+          <CollapsibleTrigger asChild>
+            <Button variant="ghost" className="group h-auto min-h-11 w-full justify-start px-0 py-2 text-left font-heading font-[650] whitespace-normal wrap-anywhere aria-expanded:bg-transparent">
+              {id === undefined ? translate('line-up-no-section-trigger', { count: groupMembers.length }) : translate('line-up-group-trigger', { name, count: groupMembers.length })}
+              <ChevronDownIcon aria-hidden className="transition-transform group-data-[state=open]:rotate-180" />
+            </Button>
+          </CollapsibleTrigger>
+        </h3>
+        <CollapsibleContent>
+          <LineUpNames members={groupMembers} />
+        </CollapsibleContent>
+      </Collapsible>
+    )
+  }
 
   return (
     <section aria-labelledby="line-up-heading" className="flex flex-col gap-4">
@@ -49,17 +98,8 @@ export function ProjectLineUp({ projectId }: { projectId: number }) {
       {members && members.length === 0 && <p className="text-muted-foreground">{translate('line-up-empty')}</p>}
       {members && members.length > 0 && sectionList?.length === 0 && <LineUpNames members={members} className="columns-[9rem_2] gap-x-6 @columns/page:columns-[14rem]" />}
       {members && members.length > 0 && sectionList && sectionList.length > 0 && (
-        <div className="grid grid-cols-[repeat(auto-fill,minmax(min(14rem,100%),1fr))] gap-x-6 gap-y-5">
-          {groupBySection(members, sectionList).map((group) => (
-            <div key={group.id ?? 'none'} className="min-w-0">
-              <h3 className="mb-1 wrap-anywhere">
-                {group.id === undefined
-                  ? translate('line-up-no-section', { count: group.members.length })
-                  : translate('line-up-group', { name: group.name, count: group.members.length })}
-              </h3>
-              <LineUpNames members={group.members} />
-            </div>
-          ))}
+        <div ref={measure} className="grid grid-cols-[repeat(auto-fill,minmax(min(14rem,100%),1fr))] gap-x-6 gap-y-5">
+          {groupBySection(members, sectionList).map(group)}
         </div>
       )}
     </section>

@@ -3,10 +3,10 @@ import { readFileSync } from 'node:fs'
 import path from 'node:path'
 import { createMemoryHistory } from '@tanstack/react-router'
 import { getListLineUpQueryKey } from '@/api/generated/api'
-import { act, screen, waitFor, within } from '@testing-library/react'
+import { act, cleanup, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { http, HttpResponse } from 'msw'
-import { afterEach, describe, expect, it, vi } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import {
   getCurrentSessionMockHandler,
   getLegalLinksMockHandler,
@@ -146,6 +146,57 @@ function standing(accepted: number, tentative: number, declined: number, pending
 /** Serves the line-up and the sections of the ensemble. */
 function withLineUp(members: LineUpMember[], sections: Section[] = []) {
   server.use(getListLineUpMockHandler(members), getListSectionsMockHandler(sections))
+}
+
+/** Makes every measured container the given width in px at a root font size of 16 px. Returns a function that resizes them. */
+function containersOf(width: number) {
+  document.documentElement.style.fontSize = '16px'
+  let current = width
+  const observed = new Set<{ callback: ResizeObserverCallback; target: Element; observer: ResizeObserver }>()
+  vi.stubGlobal(
+    'ResizeObserver',
+    class {
+      private readonly callback: ResizeObserverCallback
+      constructor(callback: ResizeObserverCallback) {
+        this.callback = callback
+      }
+      observe(target: Element) {
+        target.getBoundingClientRect = () => ({ width: current }) as DOMRect
+        observed.add({ callback: this.callback, target, observer: this })
+        this.callback([{ target } as ResizeObserverEntry], this)
+      }
+      unobserve() {}
+      disconnect() {
+        for (const observation of observed) if (observation.observer === this) observed.delete(observation)
+      }
+    },
+  )
+  return (next: number) => {
+    current = next
+    act(() => {
+      for (const { callback, target, observer } of observed) callback([{ target } as ResizeObserverEntry], observer)
+    })
+  }
+}
+
+/** A storage of the device that the browser blocks. */
+const blockedStorage = {
+  getItem: () => {
+    throw new Error('blocked')
+  },
+  setItem: () => {
+    throw new Error('blocked')
+  },
+  clear: () => {
+    throw new Error('blocked')
+  },
+}
+
+/** The triggers of the folded groups of the section "Line-up" with their state. */
+function groupTriggers(section: HTMLElement) {
+  return within(section)
+    .queryAllByRole('button')
+    .map((button) => `${button.textContent} ${button.getAttribute('aria-expanded')}`)
 }
 
 /** Presses the button of the deletion with fake timers that the test advances. */
@@ -698,8 +749,11 @@ describe('gatherings of a project', () => {
 })
 
 describe('line-up of a project', () => {
+  beforeEach(() => localStorage.clear())
   afterEach(() => {
     vi.useRealTimers()
+    vi.unstubAllGlobals()
+    document.documentElement.style.fontSize = ''
   })
 
   it('shows an empty line-up with the way to edit it', async () => {
@@ -734,6 +788,7 @@ describe('line-up of a project', () => {
 
   it('groups 25 members by section with those without a section last', async () => {
     signedIn()
+    containersOf(1280)
     withLineUp(
       lineUp(25, (index) => (index < 4 ? 1 : index < 10 ? 2 : index < 12 ? null : 1), [1, 5]),
       [soprano, alto],
@@ -784,11 +839,103 @@ describe('line-up of a project', () => {
 
   it('counts sixty members and names the inactive ones', async () => {
     signedIn()
+    containersOf(1280)
     withLineUp(lineUp(60, (index) => (index % 2 === 0 ? 1 : 2), [3, 4, 5]), [soprano, alto])
     renderApp('/projects/7')
     expect(await screen.findByRole('heading', { level: 2, name: 'Line-up (60)' })).toBeTruthy()
     expect(screen.getByText('3 of them inactive')).toBeTruthy()
     expect(screen.getByRole('heading', { level: 3, name: 'Soprano (30)' })).toBeTruthy()
+  })
+
+  it('folds every group behind its trigger in a narrow container from 24 members on', async () => {
+    signedIn()
+    containersOf(390)
+    withLineUp(lineUp(24, (index) => (index < 18 ? 1 : 2)), [soprano, alto])
+    const { container } = renderApp('/projects/7')
+    const section = (await screen.findByRole('heading', { level: 2, name: 'Line-up (24)' })).closest('section')!
+    await waitFor(() => expect(groupTriggers(section)).toEqual(['Soprano, 18 in the line-up false', 'Alto, 6 in the line-up false']))
+    for (const button of within(section).getAllByRole('button')) expect(button.parentElement!.tagName).toBe('H3')
+    expect(within(section).getAllByRole('heading', { level: 3 }).map((heading) => heading.textContent)).toEqual(['Soprano, 18 in the line-up', 'Alto, 6 in the line-up'])
+    expect(within(section).queryAllByRole('listitem')).toEqual([])
+    expect(await violations(container)).toEqual([])
+    expect(deutsch('line-up-group-trigger', { name: 'Alt', count: 6 })).toBe('Alt, 6 Mitwirkende')
+    expect(deutsch('line-up-no-section-trigger', { count: 2 })).toBe('Ohne Register, 2 Mitwirkende')
+  })
+
+  it('shows every group open without a trigger below 24 members in a narrow container', async () => {
+    signedIn()
+    containersOf(390)
+    withLineUp(lineUp(23, (index) => (index < 17 ? 1 : 2)), [soprano, alto])
+    renderApp('/projects/7')
+    const section = (await screen.findByRole('heading', { level: 2, name: 'Line-up (23)' })).closest('section')!
+    expect(within(section).getAllByRole('heading', { level: 3 }).map((heading) => heading.textContent)).toEqual(['Soprano (17)', 'Alto (6)'])
+    expect(within(section).getAllByRole('listitem')).toHaveLength(23)
+    expect(groupTriggers(section)).toEqual([])
+  })
+
+  it('shows every group open in a wide container and folds them when the container narrows', async () => {
+    signedIn()
+    const resize = containersOf(1280)
+    withLineUp(lineUp(60, (index) => (index % 3) + 1), [soprano, alto, { id: 3, name: 'Tenor' }])
+    renderApp('/projects/7')
+    const section = (await screen.findByRole('heading', { level: 2, name: 'Line-up (60)' })).closest('section')!
+    expect(within(section).getAllByRole('listitem')).toHaveLength(60)
+    expect(groupTriggers(section)).toEqual([])
+    resize(390)
+    expect(groupTriggers(section)).toEqual(['Soprano, 20 in the line-up false', 'Alto, 20 in the line-up false', 'Tenor, 20 in the line-up false'])
+    await userEvent.click(within(section).getByRole('button', { name: 'Alto, 20 in the line-up' }))
+    await userEvent.click(within(section).getByRole('button', { name: 'Alto, 20 in the line-up' }))
+    resize(1280)
+    expect(groupTriggers(section)).toEqual([])
+    expect(within(section).getAllByRole('listitem')).toHaveLength(60)
+  })
+
+  it('folds the group without a section like the others', async () => {
+    signedIn()
+    containersOf(390)
+    withLineUp(lineUp(30, (index) => (index < 2 ? null : index < 20 ? 1 : 2)), [soprano, alto])
+    renderApp('/projects/7')
+    const section = (await screen.findByRole('heading', { level: 2, name: 'Line-up (30)' })).closest('section')!
+    await waitFor(() => expect(groupTriggers(section)).toEqual(['Soprano, 18 in the line-up false', 'Alto, 10 in the line-up false', 'No section, 2 in the line-up false']))
+  })
+
+  it('never folds the list of an ensemble without sections', async () => {
+    signedIn()
+    containersOf(390)
+    withLineUp(lineUp(60))
+    renderApp('/projects/7')
+    const section = (await screen.findByRole('heading', { level: 2, name: 'Line-up (60)' })).closest('section')!
+    expect(within(section).getAllByRole('listitem')).toHaveLength(60)
+    expect(groupTriggers(section)).toEqual([])
+  })
+
+  it('opens one group on a press and remembers it across projects', async () => {
+    signedIn([oratorio, { ...oratorio, id: 8, name: 'Passion' }])
+    containersOf(390)
+    withLineUp(lineUp(24, (index) => (index < 18 ? 1 : 2)), [soprano, alto])
+    renderApp('/projects/7')
+    const section = (await screen.findByRole('heading', { level: 2, name: 'Line-up (24)' })).closest('section')!
+    const trigger = await within(section).findByRole('button', { name: 'Alto, 6 in the line-up' })
+    await userEvent.click(trigger)
+    expect(trigger.getAttribute('aria-expanded')).toBe('true')
+    expect(within(section).getAllByRole('listitem').map((item) => item.textContent)).toEqual(['First18 Last18', 'First19 Last19', 'First20 Last20', 'First21 Last21', 'First22 Last22', 'First23 Last23'])
+    expect(within(section).getByRole('button', { name: 'Soprano, 18 in the line-up' }).getAttribute('aria-expanded')).toBe('false')
+    cleanup()
+    renderApp('/projects/8')
+    const other = (await screen.findByRole('heading', { level: 2, name: 'Line-up (24)' })).closest('section')!
+    await waitFor(() => expect(groupTriggers(other)).toEqual(['Soprano, 18 in the line-up false', 'Alto, 6 in the line-up true']))
+  })
+
+  it('opens a group while the storage of the device is blocked', async () => {
+    signedIn()
+    containersOf(390)
+    vi.stubGlobal('localStorage', blockedStorage)
+    withLineUp(lineUp(24, (index) => (index < 18 ? 1 : 2)), [soprano, alto])
+    renderApp('/projects/7')
+    const trigger = await screen.findByRole('button', { name: 'Alto, 6 in the line-up' })
+    await userEvent.click(trigger)
+    expect(trigger.getAttribute('aria-expanded')).toBe('true')
+    expect(screen.queryByText('Something went wrong. Try again.')).toBeNull()
   })
 
   it('shows no line about inactive members while everyone is active', async () => {
