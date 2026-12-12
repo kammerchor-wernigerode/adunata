@@ -651,6 +651,54 @@ mod integration {
     }
 
     #[tokio::test]
+    async fn asked_member_who_left_the_line_up_joins_again() {
+        let instance = instance().await;
+        let project = instance.project("Weihnachtsoratorium").await;
+        let voice_test = instance.gathering_in(project, 5, 6).await;
+        let rehearsal = instance.gathering_in(project, 7, 8).await;
+        let clara = instance.member("Clara").await;
+        instance.add(project, &[clara]).await;
+        let invitation: i64 = sqlx::query_scalar(
+            "SELECT id FROM invitations WHERE gathering_id = $1 AND member_id = $2",
+        )
+        .bind(voice_test)
+        .bind(clara)
+        .fetch_one(&instance.pool)
+        .await
+        .unwrap();
+        for (path, body) in [
+            (
+                format!("/api/gatherings/{voice_test}/line-up"),
+                json!({ "takeOff": [invitation] }),
+            ),
+            (
+                format!("/api/projects/{project}/line-up"),
+                json!({ "removedMemberIds": [clara] }),
+            ),
+        ] {
+            let answer = instance.as_organizer("POST", &path, &body).await;
+            assert!(answer.status.is_success(), "{path}");
+        }
+        let secret = create(&instance.pool, project, clara).await;
+        assert!(instance.asked(project, clara).await);
+        let answered = instance.answer(&secret, rehearsal, &yes()).await;
+        assert_eq!(answered.status, StatusCode::OK);
+        assert_eq!(instance.line_up(project).await, vec![clara]);
+        let marks: Vec<(i64, Option<String>)> = sqlx::query_as("SELECT gathering_id, taken_out FROM invitations WHERE member_id = $1 ORDER BY gathering_id")
+            .bind(clara)
+            .fetch_all(&instance.pool)
+            .await
+            .unwrap();
+        assert_eq!(
+            marks,
+            vec![
+                (voice_test, Some("gathering".to_owned())),
+                (rehearsal, None)
+            ]
+        );
+    }
+
+    #[tokio::test]
     async fn secrets_of_one_kind_fail_on_the_routes_of_the_other() {
         let instance = instance().await;
         let project = instance.project("Weihnachtsoratorium").await;
