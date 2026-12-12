@@ -212,6 +212,7 @@ describe('field of the projects', () => {
 
   it('treats a project missing from the first list as unknown when a later list holds it', async () => {
     signedIn([project(1, 'Passion')])
+    server.use(getListInvitationsMockHandler([]), getListMembersMockHandler([]))
     const sent = answering((body) => HttpResponse.json({ ...rehearsal, title: body.title, projectIds: body.projectIds ?? [], id: 20 }, { status: 201 }))
     const { queryClient, router } = renderApp('/gatherings/new?project=7')
     await screen.findByRole('checkbox', { name: 'Passion' })
@@ -245,7 +246,10 @@ describe('field of the projects', () => {
   it('drops the group of a project deleted meanwhile from the gathering list', async () => {
     let projects = [project(1, 'Passion'), project(7, 'Sommer')]
     signedIn(projects)
-    server.use(http.get('*/api/gatherings', () => HttpResponse.json({ upcoming: [], past: [], projects })))
+    server.use(
+      http.get('*/api/projects', () => HttpResponse.json(projects)),
+      http.get('*/api/gatherings', () => HttpResponse.json({ upcoming: [], past: [], projects })),
+    )
     answering(() => HttpResponse.json({ errors: [{ field: 'projectIds', code: 'deleted', conflict: '7' }] }, { status: 422 }))
     renderApp('/gatherings')
     const current = (await screen.findByRole('heading', { level: 2, name: 'Current projects' })).closest('section')!
@@ -256,6 +260,7 @@ describe('field of the projects', () => {
     projects = [project(1, 'Passion')]
     await userEvent.click(screen.getByRole('button', { name: 'Save' }))
     await screen.findByText('The project Sommer no longer exists. Its tick is removed. Save again.')
+    await waitFor(() => expect(within(field()).queryByRole('checkbox', { name: 'Sommer' })).toBeNull())
     await userEvent.click(screen.getByRole('button', { name: 'Cancel' }))
     const after = (await screen.findByRole('heading', { level: 2, name: 'Current projects' })).closest('section')!
     await waitFor(() => expect(within(after).queryByRole('link', { name: 'Sommer' })).toBeNull())
