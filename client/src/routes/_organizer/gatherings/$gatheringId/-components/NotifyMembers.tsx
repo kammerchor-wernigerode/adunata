@@ -60,7 +60,9 @@ export function NotifyMembers({
       }}
     >
       <DialogTrigger asChild>
-        <Button className="h-auto min-h-11 py-2 whitespace-normal">{translate('notify-members', { count: rows.length })}</Button>
+        <Button disabled={pending} className="h-auto min-h-11 py-2 whitespace-normal">
+          {translate('notify-members', { count: rows.length })}
+        </Button>
       </DialogTrigger>
       <DialogContent
         showCloseButton={false}

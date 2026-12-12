@@ -1203,6 +1203,25 @@ describe('notify members', () => {
     expect(deutsch('notify-sent', { count: 1 })).toBe('Ein Mitglied benachrichtigt.')
   })
 
+  it('locks its button until the overview has reloaded', async () => {
+    const calls = notifyCalls()
+    const reloads: ((response: Response) => void)[] = []
+    projectPage()
+    server.use(
+      http.get('*/api/gatherings/5/overview', () =>
+        calls.length > 0 ? new Promise<Response>((resolve) => reloads.push(resolve)) : HttpResponse.json(overviewOf(notifyRows(4))),
+      ),
+    )
+    const trigger = await screen.findByRole('button', { name: 'Notify 4 members' })
+    await userEvent.click(trigger)
+    await userEvent.click(within(await screen.findByRole('dialog')).getByRole('button', { name: 'Notify' }))
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull())
+    await waitFor(() => expect(reloads).toHaveLength(1))
+    expect(screen.getByRole('button', { name: 'Notify 4 members' }).hasAttribute('disabled')).toBe(true)
+    reloads[0]!(HttpResponse.json(overviewOf(afterNotifying())))
+    expect(await within(summary()).findByText('4 members notified.')).toBeTruthy()
+  })
+
   it.each([422, 500])('keeps the dialog open with an error when the server answers %i', async (status) => {
     notifyCalls(status)
     projectPage()
