@@ -340,7 +340,7 @@ describe('gathering in a project', () => {
     expect(await violations(container)).toEqual([])
     expect(deutsch('taken-out-list', { count: 2 })).toBe('Herausgenommen (2)')
     expect(deutsch('taken-out-take-back')).toBe('Wieder aufnehmen')
-    expect(deutsch('taken-out-take-back-name', { name: 'Clara Grün' })).toBe('Clara Grün wieder aufnehmen')
+    expect(deutsch('taken-out-take-back-name', { name: 'Clara Grün' })).toBe('Wieder aufnehmen: Clara Grün')
   })
 
   it('shows no list while nobody is taken out', async () => {

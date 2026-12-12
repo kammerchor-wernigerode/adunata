@@ -11,7 +11,7 @@ type Props = {
   disabled: boolean
 }
 
-/** The button that deletes or removes and withdraws the action, the button that stops the time during the withdraw period and a hidden region that speaks each stop and run on. `undoLabel` names what the button withdraws. `accessibleLabel` names the action for a screen reader where `label` alone leaves out whom it concerns. It starts with `label`, so a voice user can say the visible label. */
+/** The button that deletes or removes and withdraws the action, the button that stops the time during the withdraw period and a hidden region that speaks each stop and run on. `undoLabel` names what the button withdraws. `accessibleLabel` names the action for a screen reader where `label` alone leaves out whom it concerns. It starts with `label` in the same case, so a voice user can say the visible label. */
 export function WithdrawButtons({ period, label, undoLabel, accessibleLabel, disabled }: Props) {
   const translate = useTranslate()
   const { left, counting, paused, toggle, togglePause } = period
