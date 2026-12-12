@@ -1,0 +1,43 @@
+## MODIFIED Requirements
+
+### Requirement: Not notified invitations
+An invitation SHALL record whether its member was notified of its gathering, by a mail about it or by an answer through a link to a project. An invitation that the line-up creates SHALL be "not notified yet", in German "noch nicht benachrichtigt", without a mail and without a personal link. It SHALL be pending and SHALL not count as revoked.
+
+#### Scenario: Line-up creates an invitation without a link
+- **WHEN** a member joins the line-up of a project with an upcoming gathering
+- **THEN** the invitation of the member at that gathering is pending and not notified, has no personal link and no mail is queued for it
+
+#### Scenario: No secret opens a not notified invitation
+- **WHEN** someone opens a personal link with any secret while the only invitation of a gathering is not notified
+- **THEN** Adunata shows the page of an invalid link and reveals no gathering or member
+
+#### Scenario: Revoking leaves it not notified
+- **WHEN** an organizer sends a revocation for an invitation that is not notified
+- **THEN** the invitation stays not notified and no mail is queued
+
+#### Scenario: Response by an organizer
+- **WHEN** an organizer saves a response for a member whose invitation is not notified
+- **THEN** Adunata stores the response and the invitation stays not notified
+
+### Requirement: Notified invitations
+An invitation that the action to invite or a resend creates SHALL be notified from the start. An invitation SHALL count as notified once its mail is queued, also when that mail fails later. A resend SHALL make an invitation that is not notified notified. An answer of its member through a link to a project SHALL make an invitation notified and SHALL give it a personal link of its own when it has none, without a mail. Every invitation that existed before the line-up came SHALL count as notified.
+
+#### Scenario: Invitation through the action to invite
+- **WHEN** an organizer invites an active member to an open gathering in no project
+- **THEN** the invitation is notified
+
+#### Scenario: Failed mail stays notified
+- **WHEN** the invitation mail of a notified invitation fails for good
+- **THEN** the invitation stays notified and its row reads "mail failed", not "not notified yet"
+
+#### Scenario: Resend notifies
+- **WHEN** an organizer resends an invitation that is not notified
+- **THEN** Adunata queues the invitation mail with a new personal link and the invitation is notified
+
+#### Scenario: Answer through a link to a project notifies
+- **WHEN** a member of the line-up whose invitation is not notified answers its gathering through the link to the project
+- **THEN** the invitation is notified, its personal link is active and no mail is queued
+
+#### Scenario: Invitations before the update
+- **WHEN** an instance is updated to the version with line-ups with invitations of earlier versions
+- **THEN** every one of them is notified
