@@ -20,8 +20,8 @@ time::serde::format_description!(iso_date, Date, "[year]-[month]-[day]");
 
 const MAX_NAME_LENGTH: usize = 100;
 const MAX_DESCRIPTION_LENGTH: usize = 2000;
-/// Each project with its span, the number of its gatherings and the first day of its next gathering. `$1` is today.
-const SUMMARY: &str = "SELECT projects.id, projects.name, projects.description, projects.created_at, min(gatherings.first_day) AS first_day, max(gatherings.last_day) AS last_day, count(gatherings.id) AS gathering_count, min(gatherings.first_day) FILTER (WHERE gatherings.cancelled_at IS NULL AND gatherings.last_day >= $1) AS next_day FROM projects LEFT JOIN gathering_projects ON gathering_projects.project_id = projects.id LEFT JOIN gatherings ON gatherings.id = gathering_projects.gathering_id";
+/// Each project with its span, the number of its gatherings, the first day of its next gathering and the number of active members in its line-up. `$1` is today.
+const SUMMARY: &str = "SELECT projects.id, projects.name, projects.description, projects.created_at, min(gatherings.first_day) AS first_day, max(gatherings.last_day) AS last_day, count(gatherings.id) AS gathering_count, min(gatherings.first_day) FILTER (WHERE gatherings.cancelled_at IS NULL AND gatherings.last_day >= $1) AS next_day, (SELECT count(*) FROM line_ups JOIN members ON members.id = line_ups.member_id WHERE line_ups.project_id = projects.id AND members.active) AS active_line_up_count FROM projects LEFT JOIN gathering_projects ON gathering_projects.project_id = projects.id LEFT JOIN gatherings ON gatherings.id = gathering_projects.gathering_id";
 /// How often a write runs again when the name it collided with is gone by the time the conflict is looked up.
 const ATTEMPTS: usize = 3;
 
@@ -35,6 +35,7 @@ struct Row {
     last_day: Option<Date>,
     gathering_count: i64,
     next_day: Option<Date>,
+    active_line_up_count: i64,
 }
 
 /// A collection of gatherings with a name and a description. It spans from the first day of its first gathering to the last day of its last one, counting cancelled gatherings.
@@ -55,6 +56,8 @@ pub struct Project {
     pub gathering_count: i64,
     /// Whether the last day has passed in the time zone of the instance. A project without a gathering is never past.
     pub past: bool,
+    /// The number of active members in the line-up.
+    pub active_line_up_count: i64,
 }
 
 impl Project {
@@ -67,6 +70,7 @@ impl Project {
             last_day: row.last_day,
             gathering_count: row.gathering_count,
             past: row.last_day.is_some_and(|day| day < today),
+            active_line_up_count: row.active_line_up_count,
         }
     }
 }
@@ -142,6 +146,9 @@ pub struct LineUpMember {
     pub last_name: String,
     pub section_id: Option<i64>,
     pub active: bool,
+    /// The answers of the member at the gatherings of the project that are neither cancelled nor ended and where the member stands.
+    #[sqlx(flatten)]
+    pub counts: ResponseCounts,
 }
 
 /// The members to add to the line-up of a project.
@@ -174,7 +181,7 @@ async fn list_line_up(
     State(state): State<AppState>,
     Path(id): Path<i64>,
 ) -> Response {
-    match line_up(&state.pool, id).await {
+    match line_up(&state.pool, id, state.time_zone.today()).await {
         Ok(Some(members)) => Json(members).into_response(),
         Ok(None) => StatusCode::NOT_FOUND.into_response(),
         Err(_) => StatusCode::INTERNAL_SERVER_ERROR.into_response(),
@@ -192,8 +199,12 @@ pub async fn lock_of_line_up_member(
         .await
 }
 
-/// The members of the line-up of the project with this id, or `None` when no project has it.
-async fn line_up(pool: &PgPool, id: i64) -> Result<Option<Vec<LineUpMember>>, sqlx::Error> {
+/// The members of the line-up of the project with this id with their answers judged against the given date, or `None` when no project has it.
+async fn line_up(
+    pool: &PgPool,
+    id: i64,
+    today: Date,
+) -> Result<Option<Vec<LineUpMember>>, sqlx::Error> {
     let exists: bool = sqlx::query_scalar("SELECT EXISTS (SELECT 1 FROM projects WHERE id = $1)")
         .bind(id)
         .fetch_one(pool)
@@ -201,8 +212,9 @@ async fn line_up(pool: &PgPool, id: i64) -> Result<Option<Vec<LineUpMember>>, sq
     if !exists {
         return Ok(None);
     }
-    sqlx::query_as("SELECT members.id AS member_id, members.first_name, members.last_name, members.section_id, members.active FROM line_ups JOIN members ON members.id = line_ups.member_id WHERE line_ups.project_id = $1 ORDER BY lower(members.last_name), lower(members.first_name), members.id")
+    sqlx::query_as("SELECT members.id AS member_id, members.first_name, members.last_name, members.section_id, members.active, counts.* FROM line_ups JOIN members ON members.id = line_ups.member_id LEFT JOIN LATERAL (SELECT count(*) FILTER (WHERE responses.status = 'accepted') AS accepted, count(*) FILTER (WHERE responses.status = 'tentative') AS tentative, count(*) FILTER (WHERE responses.status = 'declined') AS declined, count(*) FILTER (WHERE responses.invitation_id IS NULL) AS pending, count(*) FILTER (WHERE invitations.notified) AS notified FROM invitations JOIN gathering_projects ON gathering_projects.gathering_id = invitations.gathering_id JOIN gatherings ON gatherings.id = invitations.gathering_id LEFT JOIN responses ON responses.invitation_id = invitations.id WHERE invitations.member_id = members.id AND gathering_projects.project_id = $1 AND gatherings.cancelled_at IS NULL AND gatherings.last_day >= $2) counts ON true WHERE line_ups.project_id = $1 ORDER BY lower(members.last_name), lower(members.first_name), members.id")
         .bind(id)
+        .bind(today)
         .fetch_all(pool)
         .await
         .map(Some)
@@ -589,6 +601,7 @@ mod tests {
                 .filter(|&&(_, last, cancelled)| !cancelled && last >= 0)
                 .map(|&(first, _, _)| day(first))
                 .min(),
+            active_line_up_count: 0,
         }
     }
 
@@ -774,7 +787,7 @@ mod integration {
         let id = created["id"].as_i64().unwrap();
         assert_eq!(
             created,
-            json!({ "id": id, "name": "Weihnachtsoratorium", "description": "Bach, BWV 248", "firstDay": null, "lastDay": null, "gatheringCount": 0, "past": false })
+            json!({ "id": id, "name": "Weihnachtsoratorium", "description": "Bach, BWV 248", "firstDay": null, "lastDay": null, "gatheringCount": 0, "past": false, "activeLineUpCount": 0 })
         );
         let (status, changed) = instance
             .send(
@@ -786,7 +799,7 @@ mod integration {
         assert_eq!(status, StatusCode::OK);
         assert_eq!(
             changed,
-            json!({ "id": id, "name": "Passion", "description": null, "firstDay": null, "lastDay": null, "gatheringCount": 0, "past": false })
+            json!({ "id": id, "name": "Passion", "description": null, "firstDay": null, "lastDay": null, "gatheringCount": 0, "past": false, "activeLineUpCount": 0 })
         );
         let (status, read) = instance
             .send("GET", &format!("/api/projects/{id}"), &Value::Null)
@@ -1362,6 +1375,122 @@ mod integration {
         }
     }
 
+    impl Instance {
+        /// Places the member at the gathering, not notified, and stores the answer when one is given.
+        async fn answer(&self, gathering: i64, member: i64, status: Option<&str>) {
+            let invitation: i64 = sqlx::query_scalar(
+                "INSERT INTO invitations (gathering_id, member_id, notified) VALUES ($1, $2, false) RETURNING id",
+            )
+            .bind(gathering)
+            .bind(member)
+            .fetch_one(&self.pool)
+            .await
+            .unwrap();
+            if let Some(status) = status {
+                sqlx::query("INSERT INTO responses (invitation_id, status, changed_by) VALUES ($1, $2, 'member')")
+                    .bind(invitation)
+                    .bind(status)
+                    .execute(&self.pool)
+                    .await
+                    .unwrap();
+            }
+        }
+
+        /// The counts of each member of the line-up by first name.
+        async fn counts(&self, project: i64) -> Vec<(String, Value)> {
+            let (status, body) = self
+                .send(
+                    "GET",
+                    &format!("/api/projects/{project}/line-up"),
+                    &Value::Null,
+                )
+                .await;
+            assert_eq!(status, StatusCode::OK);
+            body.as_array()
+                .unwrap()
+                .iter()
+                .map(|member| {
+                    (
+                        member["firstName"].as_str().unwrap().to_owned(),
+                        member["counts"].clone(),
+                    )
+                })
+                .collect()
+        }
+    }
+
+    fn counts(accepted: i64, tentative: i64, declined: i64, pending: i64) -> Value {
+        json!({ "accepted": accepted, "tentative": tentative, "declined": declined, "pending": pending, "notified": 0 })
+    }
+
+    #[tokio::test]
+    async fn line_up_counts_answers_at_open_gatherings_of_the_project() {
+        let instance = instance().await;
+        let oratorio = instance.create("Weihnachtsoratorium").await;
+        let passion = instance.create("Passion").await;
+        let ben = instance.member("Ben").await;
+        let clara = instance.member("Clara").await;
+        let dora = instance.member("Dora").await;
+        instance.add(oratorio, &[ben, clara, dora]).await;
+        let upcoming = instance.gathering_in(oratorio, 5, 6).await;
+        let running = instance.gathering_in(oratorio, -1, 1).await;
+        let past = instance.gathering_in(oratorio, -5, -3).await;
+        let cancelled = instance.gathering_in(oratorio, 8, 9).await;
+        sqlx::query("UPDATE gatherings SET cancelled_at = now() WHERE id = $1")
+            .bind(cancelled)
+            .execute(&instance.pool)
+            .await
+            .unwrap();
+        let elsewhere = instance.gathering_in(passion, 3, 4).await;
+        instance.answer(upcoming, clara, Some("accepted")).await;
+        instance.answer(running, clara, Some("declined")).await;
+        instance.answer(past, clara, Some("accepted")).await;
+        instance.answer(cancelled, clara, Some("accepted")).await;
+        instance.answer(elsewhere, clara, Some("declined")).await;
+        instance.answer(upcoming, ben, None).await;
+        instance.answer(running, ben, None).await;
+        instance.answer(elsewhere, dora, Some("declined")).await;
+        assert_eq!(
+            instance.counts(oratorio).await,
+            vec![
+                ("Ben".to_owned(), counts(0, 0, 0, 2)),
+                ("Clara".to_owned(), counts(1, 0, 1, 0)),
+                ("Dora".to_owned(), counts(0, 0, 0, 0)),
+            ]
+        );
+    }
+
+    #[tokio::test]
+    async fn project_counts_active_members_of_its_line_up() {
+        let instance = instance().await;
+        let oratorio = instance.create("Weihnachtsoratorium").await;
+        let passion = instance.create("Passion").await;
+        let ben = instance.member("Ben").await;
+        let clara = instance.member("Clara").await;
+        let dora = instance.member("Dora").await;
+        instance.add(oratorio, &[ben, clara, dora]).await;
+        instance.set_active(dora, false).await;
+        instance.gathering_in(oratorio, 5, 6).await;
+        instance.gathering_in(oratorio, 7, 8).await;
+        let (status, projects) = instance.send("GET", "/api/projects", &Value::Null).await;
+        assert_eq!(status, StatusCode::OK);
+        let count_of = |id: i64| {
+            projects
+                .as_array()
+                .unwrap()
+                .iter()
+                .find(|project| project["id"] == id)
+                .map(|project| {
+                    (
+                        project["activeLineUpCount"].clone(),
+                        project["gatheringCount"].clone(),
+                    )
+                })
+        };
+        assert_eq!(count_of(oratorio), Some((json!(2), json!(2))));
+        assert_eq!(count_of(passion), Some((json!(0), json!(0))));
+    }
+
     fn not_notified(names: &[&str]) -> Vec<(String, bool)> {
         names
             .iter()
@@ -1387,7 +1516,7 @@ mod integration {
             .await;
         assert_eq!(
             members[0],
-            json!({ "memberId": ben, "firstName": "Ben", "lastName": "Tester", "sectionId": null, "active": true })
+            json!({ "memberId": ben, "firstName": "Ben", "lastName": "Tester", "sectionId": null, "active": true, "counts": { "accepted": 0, "tentative": 0, "declined": 0, "pending": 0, "notified": 0 } })
         );
         assert_eq!(instance.mails().await, 0);
     }

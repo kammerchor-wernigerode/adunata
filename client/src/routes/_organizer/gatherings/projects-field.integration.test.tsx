@@ -36,7 +36,7 @@ const rehearsal: Gathering = {
 }
 
 function project(id: number, name: string, changes: Partial<Project> = {}): Project {
-  return { id, name, description: null, firstDay: null, lastDay: null, gatheringCount: 0, past: false, ...changes }
+  return { id, name, description: null, firstDay: null, lastDay: null, gatheringCount: 0, past: false, activeLineUpCount: 0, ...changes }
 }
 
 /** The current projects "Project 1" to "Project count", in this order. */

@@ -32,7 +32,7 @@ const deutsch: Translate = (id, args) => formatMessage([german], id, args)
 const ada: Member = { id: 1, firstName: 'Ada', lastName: 'Lovelace', mail: 'ada@example.org', language: 'en', active: true, organizer: true }
 
 /** What a project without a gathering carries besides id, name and description. */
-const unspanned = { firstDay: null, lastDay: null, gatheringCount: 0, past: false }
+const unspanned = { firstDay: null, lastDay: null, gatheringCount: 0, past: false, activeLineUpCount: 0 }
 
 const oratorio: Project = { id: 7, name: 'Weihnachtsoratorium', description: null, ...unspanned }
 
@@ -134,6 +134,7 @@ function lineUp(count: number, sectionOf: (index: number) => number | null = () 
     lastName: `Last${String(index).padStart(2, '0')}`,
     sectionId: sectionOf(index),
     active: !inactive.includes(index),
+    counts: { accepted: 0, tentative: 0, declined: 0, pending: 0, notified: 0 },
   }))
 }
 
