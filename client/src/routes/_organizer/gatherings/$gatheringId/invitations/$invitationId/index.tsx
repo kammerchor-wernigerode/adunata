@@ -64,7 +64,7 @@ function InvitationPage() {
       <PageTitle title={translate('invitation-page-title', { name })} />
       <div className="-mt-3">
         <p className="mb-2">
-          <Link to="/gatherings/$gatheringId" params={{ gatheringId }}>
+          <Link to="/gatherings/$gatheringId" params={{ gatheringId }} className="wrap-anywhere">
             {gatheringData.title}
           </Link>
         </p>

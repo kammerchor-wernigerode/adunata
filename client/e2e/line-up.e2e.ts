@@ -102,7 +102,7 @@ async function created<T>(response: Promise<{ ok: () => boolean; json: () => Pro
 
 const longName = 'L'.repeat(100)
 
-test('line-up of a project with sixty members, its page and the overview of a gathering in it', async ({ page }) => {
+async function signIn(page: Page): Promise<void> {
   await page.goto('/sign-in')
   await page.getByLabel('Mail address').fill('organizer@example.org')
   await page.getByRole('button', { name: 'Send sign-in link' }).click()
@@ -110,6 +110,19 @@ test('line-up of a project with sixty members, its page and the overview of a ga
   await page.goto(await newestSignInLink())
   await page.getByRole('button', { name: 'Sign in' }).click()
   await expect(page.getByRole('heading', { level: 1, name: 'Gatherings' })).toBeVisible()
+}
+
+/** Sets the width of the viewport and the size of the text. */
+async function view(page: Page, width: number, textSize: string): Promise<void> {
+  await page.setViewportSize({ width, height: 844 })
+  await page.evaluate((size) => {
+    document.documentElement.style.fontSize = size
+  }, textSize)
+  await page.evaluate(() => document.fonts.ready)
+}
+
+test('line-up of a project with sixty members, its page and the overview of a gathering in it', async ({ page }) => {
+  await signIn(page)
 
   const sections = [
     await created<{ id: number }>(page.request.post('/api/sections', { data: { name: 'Soprano' } })),
@@ -206,4 +219,79 @@ test('line-up of a project with sixty members, its page and the overview of a ga
     document.documentElement.style.fontSize = '200%'
   })
   expect(await wholeInside(page, `Add member to P${'a'.repeat(99)}`), 'long project name inside its link').toBe(true)
+  await view(page, 1280, '')
+
+  const bass = await created<{ id: number }>(page.request.post('/api/sections', { data: { name: 'Bass' } }))
+  const takenIds: number[] = []
+  for (let index = 0; index < 3; index++) {
+    const member = await created<{ id: number }>(
+      page.request.post('/api/members', {
+        data: { firstName: `Taken${index}`, lastName: index === 0 ? longName : `Out${index}`, mail: `taken-out-${index}@example.org`, language: 'en', sectionId: bass.id },
+      }),
+    )
+    takenIds.push(member.id)
+  }
+  const passion = await created<{ id: number }>(page.request.post('/api/projects', { data: { name: 'Passion' } }))
+  const voiceTest = await created<{ id: number }>(
+    page.request.post('/api/gatherings', { data: { title: `S${'t'.repeat(99)}`, places: ['Wernigerode'], firstDay: isoDay(10), lastDay: isoDay(12), projectIds: [passion.id] } }),
+  )
+  await created(page.request.post(`/api/projects/${passion.id}/line-up`, { data: { memberIds: takenIds } }))
+  const lineUp = await created<{ invitationId: number; memberId: number }[]>(page.request.get(`/api/gatherings/${voiceTest.id}/line-up`))
+  const invitationOf = (memberId: number) => lineUp.find((member) => member.memberId === memberId)!.invitationId
+
+  await page.goto(`/projects/${passion.id}/members/${takenIds[0]}`)
+  await expect(page.getByRole('heading', { level: 1, name: `Taken0 ${longName} in Passion` })).toBeVisible()
+  await page.getByRole('button', { name: 'Remove from the line-up' }).click()
+  await page.getByRole('button', { name: 'Pause the time' }).click()
+  await checkPage(page, 'page of one member in a project during the withdraw period')
+  await view(page, 390, '200%')
+  expect(await wholeInside(page, `Taken0 ${longName} in Passion`), 'long name in the heading at 390 px with text at 200 %').toBe(true)
+  const buttonTops = await page
+    .getByRole('button', { name: /Withdraw removal|Let the time run/ })
+    .evaluateAll((buttons) => buttons.map((button) => button.getBoundingClientRect().top))
+  expect(new Set(buttonTops).size, 'buttons below each other at 390 px with text at 200 %').toBe(2)
+  await view(page, 1280, '')
+  await page.emulateMedia({ forcedColors: 'active' })
+  expect(await page.locator('.animate-drain').evaluate((drain) => getComputedStyle(drain).display), 'bar hidden in forced colours').toBe('none')
+  await page.emulateMedia({ forcedColors: 'none' })
+  await page.getByRole('button', { name: 'Withdraw removal' }).click()
+  await expect(page.getByText(`Taken0 ${longName} stays in the line-up.`)).toBeVisible()
+
+  await page.goto(`/gatherings/${voiceTest.id}/invitations/${invitationOf(takenIds[0]!)}`)
+  await expect(page.getByRole('heading', { level: 2, name: 'This gathering' })).toBeVisible()
+  await checkPage(page, 'section "This gathering"')
+  await view(page, 390, '200%')
+  expect(await wholeInside(page, `link to this gathering stops working. Taken0 ${longName}`), 'long name in the section at 390 px with text at 200 %').toBe(true)
+  await view(page, 1280, '')
+  expect(await edgesInForcedColours(page, 'section button[data-variant="outline"]'), 'buttons of the section in forced colours').toBe(true)
+
+  await created(page.request.post(`/api/gatherings/${voiceTest.id}/line-up`, { data: { takeOff: [invitationOf(takenIds[0]!), invitationOf(takenIds[1]!)] } }))
+  await page.goto(`/gatherings/${voiceTest.id}`)
+  await expect(page.getByRole('heading', { level: 3, name: 'Taken out (2)' })).toBeVisible()
+  await checkPage(page, 'overview with the list "Taken out"')
+  await view(page, 320, '')
+  expect(await wholeInside(page, `Taken0 ${longName}`), 'long name in the list "Taken out" at 320 px').toBe(true)
+  expect(
+    await page.getByRole('button', { name: `Take Taken0 ${longName} back` }).evaluate((button) => {
+      const bounds = button.getBoundingClientRect()
+      const card = button.closest('section')!.getBoundingClientRect()
+      return bounds.left >= card.left && bounds.right <= card.right
+    }),
+    '"Take back" inside the section at 320 px',
+  ).toBe(true)
+  await view(page, 1280, '')
+  expect(await edgesInForcedColours(page, 'li button[data-variant="outline"]'), '"Take back" in forced colours').toBe(true)
+
+  await page.goto(`/gatherings/${voiceTest.id}/line-up`)
+  await expect(page.getByRole('heading', { level: 1, name: `Line-up at S${'t'.repeat(99)}` })).toBeVisible()
+  await checkPage(page, 'page "Line-up at this gathering"')
+  expect(await edgesInForcedColours(page, '[data-slot="checkbox"]'), 'check boxes in forced colours').toBe(true)
+  await view(page, 390, '200%')
+  expect(await wholeInside(page, `Taken0 ${longName}`), 'long name in its row at 390 px with text at 200 %').toBe(true)
+  expect(await wholeInside(page, 'Clear all ticks'), '"Clear all ticks" inside the page at 390 px with text at 200 %').toBe(true)
+  expect(await page.evaluate(() => document.documentElement.scrollWidth <= document.documentElement.clientWidth), 'no horizontal scrolling').toBe(true)
+  await page.getByRole('checkbox').last().focus()
+  const lineUpBar = await page.getByRole('button', { name: 'Save' }).evaluate((button) => button.parentElement!.parentElement!.getBoundingClientRect().top)
+  const lineUpBox = await page.getByRole('checkbox').last().boundingBox()
+  expect(lineUpBox!.y + lineUpBox!.height, 'focused check box above the bar').toBeLessThanOrEqual(lineUpBar)
 })

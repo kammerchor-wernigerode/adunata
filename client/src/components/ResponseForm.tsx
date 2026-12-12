@@ -357,9 +357,9 @@ export function ResponseForm({
     <form noValidate onSubmit={submit} aria-label={question}>
       <fieldset disabled={busy} className="m-0 min-w-0 border-0 p-0">
       <FieldGroup>
-        <FieldSet>
-          <FieldLegend id={`${id}-status-legend`} className="mb-0">
-            <h2 id={`${id}-question`} tabIndex={-1}>
+        <FieldSet className="min-w-0">
+          <FieldLegend id={`${id}-status-legend`} className="mb-0 max-w-full">
+            <h2 id={`${id}-question`} tabIndex={-1} className="wrap-anywhere">
               {question}
             </h2>
           </FieldLegend>
