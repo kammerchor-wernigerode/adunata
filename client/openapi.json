@@ -2727,7 +2727,7 @@
       },
       "ResponseCounts": {
         "type": "object",
-        "description": "The invitations of a gathering per status. An invitation without a response is pending.",
+        "description": "Invitations per status, either of one gathering or of one member across the open gatherings of a project. An invitation without a response is pending.",
         "required": [
           "accepted",
           "tentative",

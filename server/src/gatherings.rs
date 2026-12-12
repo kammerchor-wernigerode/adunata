@@ -168,7 +168,7 @@ pub struct GatheringInput {
     pub project_ids: Vec<i64>,
 }
 
-/// The invitations of a gathering per status. An invitation without a response is pending.
+/// Invitations per status, either of one gathering or of one member across the open gatherings of a project. An invitation without a response is pending.
 #[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize, ToSchema, FromRow)]
 pub struct ResponseCounts {
     pub accepted: i64,
