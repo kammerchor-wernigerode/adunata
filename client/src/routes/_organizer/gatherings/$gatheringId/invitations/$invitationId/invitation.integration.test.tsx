@@ -344,5 +344,7 @@ describe('section "This gathering"', () => {
     const error = await screen.findByText('Something went wrong. Try again.')
     expect(error.closest('[role="alert"]')).toBeTruthy()
     expect(router.state.location.pathname).toBe('/gatherings/5/invitations/41')
+    await userEvent.click(screen.getByRole('button', { name: 'Take off this gathering: Clara Grün' }))
+    expect(screen.queryByText('Something went wrong. Try again.')).toBeNull()
   })
 })
