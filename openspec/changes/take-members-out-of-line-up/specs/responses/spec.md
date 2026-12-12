@@ -45,7 +45,11 @@ A gathering that no longer lies in a project SHALL offer a member taken out ther
 - **THEN** Clara stands at "Stimmprobe", notified with a new link, the invitation mail to her is queued and the count of invited members includes her
 
 ### Requirement: Routes of the line-up at a gathering
-Every route that reads the line-up at a gathering, takes members off it or takes them back SHALL need an organizer session and SHALL answer with status 401 without one. For an unknown gathering it SHALL answer with status 404. Taking off or back at a cancelled or ended gathering SHALL answer with status 422 and the code `cancelled` or `ended` at the field `gathering` and change nothing.
+Every route that reads the line-up at a gathering, takes members off it or takes them back SHALL need an organizer session and SHALL answer with status 401 without one. For an unknown gathering it SHALL answer with status 404. Taking off or back at a cancelled or ended gathering SHALL answer with status 422 and the code `cancelled` or `ended` at the field `gathering` and change nothing. An invitation named both to take off and to take back SHALL stay as it is, while the other invitations of the request change.
+
+#### Scenario: Invitation in both lists
+- **WHEN** an organizer takes off Clara and Ben and takes back Ben in one request
+- **THEN** Clara is taken out, Ben stays as he was and his response stays
 
 #### Scenario: No organizer session
 - **WHEN** a request to read, take off or take back at a gathering comes without a valid organizer session
@@ -98,7 +102,11 @@ For an invitation that is taken out, the routes that save a response on the memb
 - **THEN** the overview of the gathering opens
 
 ### Requirement: Link of a taken out member
-The old personal link of a member taken out at a gathering, whether taken off it or out of the line-up, SHALL still open its page in the state `takenOut`. It SHALL refuse a response with status 422 and the code `takenOut` at the field `gathering` and store nothing, and it SHALL refuse the calendar file with status 404. A link that never existed SHALL stay the page of an invalid link.
+The old personal link of a member taken out at a gathering, whether taken off it or out of the line-up, SHALL still open its page in the state `takenOut`. It SHALL refuse a response with status 422 and the code `takenOut` at the field `gathering` and store nothing, and it SHALL refuse the calendar file with status 404. A link that never existed SHALL stay the page of an invalid link. A response through a link whose invitation is deleted while the response is on its way SHALL be answered with status 404.
+
+#### Scenario: Invitation deleted meanwhile
+- **WHEN** Clara sends a response through her link while her invitation is deleted
+- **THEN** Adunata answers with status 404 and stores nothing
 
 #### Scenario: Response refused
 - **WHEN** Clara was taken off a gathering and sends a response through her old link
@@ -147,11 +155,11 @@ For a member whom a line-up of a project of the gathering holds, at a gathering 
 - **THEN** the page shows no section "This gathering"
 
 ### Requirement: Button "Take off this gathering"
-The section "This gathering" SHALL hold the button "Take off this gathering", in German "Von diesem Treffen nehmen", with the variant `outline` and the accessible name "Take off this gathering: {name}", in German "{name} von diesem Treffen nehmen". Each accessible name SHALL contain the visible label.
+The section "This gathering" SHALL hold the button "Take off this gathering", in German "Von diesem Treffen nehmen", with the variant `outline` and the accessible name "Take off this gathering: {name}", in German "Von diesem Treffen nehmen: {name}". Each accessible name SHALL start with the visible label in the same case.
 
 #### Scenario: Accessible name
 - **WHEN** an organizer opens the section "This gathering" for Clara Grün
-- **THEN** it holds the button "Take off this gathering" with the variant `outline` and the accessible name "Take off this gathering: Clara Grün", in German "Clara Grün von diesem Treffen nehmen"
+- **THEN** it holds the button "Take off this gathering" with the variant `outline` and the accessible name "Take off this gathering: Clara Grün", in German "Von diesem Treffen nehmen: Clara Grün"
 
 ### Requirement: Withdraw period of taking off a gathering
 "Take off this gathering" SHALL never ask. It SHALL turn into "Withdraw removal", in German "Herausnehmen widerrufen", with the seconds left for ten seconds, as "Withdraw instead of confirm" of `user-interface` describes. While the period runs a region with `role="status"` SHALL say that the member is taken off shortly, that the button withdraws it and that the overview of the gathering opens afterwards.
@@ -191,7 +199,7 @@ While a gathering in a project is neither cancelled nor ended and a member whom 
 
 #### Scenario: Two members taken out
 - **WHEN** an organizer opens the overview of a gathering at which Clara Grün of "Soprano" and Ben Adler are taken out
-- **THEN** the section shows "Taken out (2)" as `h3` with the rows of Ben and Clara, Clara's row shows "Soprano" muted and each row offers "Take back" with an accessible name such as "Take back Clara Grün", in German "Clara Grün wieder aufnehmen"
+- **THEN** the section shows "Taken out (2)" as `h3` with the rows of Ben and Clara, Clara's row shows "Soprano" muted and each row offers "Take back" with an accessible name such as "Take back Clara Grün", in German "Wieder aufnehmen: Clara Grün"
 
 #### Scenario: Nobody taken out
 - **WHEN** nobody is taken out at the gathering

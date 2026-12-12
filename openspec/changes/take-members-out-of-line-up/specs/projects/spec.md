@@ -27,7 +27,11 @@ A member taken out of the line-up of one project SHALL keep standing at a gather
 - **THEN** Clara stands at that gathering with her acceptance and is still in the line-up of Passion
 
 ### Requirement: Routes of taking out of the line-up
-Taking out of the line-up SHALL need an organizer session. Without one Adunata SHALL answer with status 401 and change nothing. For a project id that no project has it SHALL answer with status 404 and change nothing.
+Taking out of the line-up SHALL need an organizer session. Without one Adunata SHALL answer with status 401 and change nothing. For a project id that no project has it SHALL answer with status 404 and change nothing. A member named both to join and to leave the line-up SHALL be neither added nor taken out, while the other members of the request change.
+
+#### Scenario: Member in both lists
+- **WHEN** an organizer adds Ben and takes out Ben and Clara in one request, while Clara and Ben are in the line-up and Ben accepted a gathering of the project
+- **THEN** Clara is out of the line-up, Ben stays in it with his acceptance
 
 #### Scenario: No organizer session
 - **WHEN** a request to take a member out of the line-up comes without a valid organizer session
