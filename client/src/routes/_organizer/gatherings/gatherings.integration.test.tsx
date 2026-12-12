@@ -14,8 +14,10 @@ import {
   getListProjectsMockHandler,
   getListGatheringsMockHandler,
   getListInvitationsMockHandler,
+  getListLineUpMockHandler,
   getListMembersMockHandler,
   getListProjectGatheringsMockHandler,
+  getListSectionsMockHandler,
   getOverviewMockHandler,
 } from '@/api/generated/api.msw'
 import type { Gathering, ListedGathering, Project, ResponseCounts } from '@/api/generated/model'
@@ -921,7 +923,12 @@ describe('gathering list by project', () => {
 
   it('opens by date again on the way back from a project through the header', async () => {
     byProject([march], [], [oratorio])
-    server.use(getGetProjectMockHandler(oratorio), getListProjectGatheringsMockHandler({ upcoming: [], pastAndCancelled: [] }))
+    server.use(
+      getGetProjectMockHandler(oratorio),
+      getListProjectGatheringsMockHandler({ upcoming: [], pastAndCancelled: [] }),
+      getListLineUpMockHandler([]),
+      getListSectionsMockHandler([]),
+    )
     const { router } = renderApp('/gatherings')
     await userEvent.click(await screen.findByRole('radio', { name: 'By date' }))
     await act(() => router.navigate({ to: '/projects/$projectId', params: { projectId: '7' } }))
