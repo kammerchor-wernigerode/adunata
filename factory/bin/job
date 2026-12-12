@@ -541,6 +541,14 @@ def wait_until_quiet(job):
         time.sleep(ci["poll_seconds"])
 
 
+def post_replies_if_possible(job):
+    """Post the replies of the builder on a job that goes to needs-human. A refusal is reported and ignored."""
+    try:
+        post_builder_replies(job)
+    except Refused as e:
+        print(f"{job['id']}: the replies were not posted: {e}", file=sys.stderr)
+
+
 def push_before_escalation(job):
     """Push the branch once no check is pending. False when the commits stay local."""
     outcome = wait_until_quiet(job)
@@ -553,10 +561,7 @@ def push_before_escalation(job):
         push_head(job, head)
     except Refused:
         return False
-    try:
-        post_builder_replies(job)
-    except Refused:
-        pass
+    post_replies_if_possible(job)
     try:
         wait_for_run(job, head)
     except Refused:
@@ -722,8 +727,11 @@ def advance(job, stage, push_unpushed=True, why=None):
         body = f"### Factory: needs a human\n\n{(d / 'decision.md').read_text().split(chr(10), 1)[1].strip()}"
         where = f"the branch `{job['branch']}` in the worktree `{Path(job['worktree']).relative_to(REPO)}`"
         if job["pr"]:
-            if not (head_is_published(job) or (push_unpushed and push_before_escalation(job))):
+            published = head_is_published(job)
+            if not (published or (push_unpushed and push_before_escalation(job))):
                 body += f"\n\nThe newest commits are local only. They are on {where}."
+            elif published:
+                post_replies_if_possible(job)
             if gh_json("pr", "view", str(job["pr"]), "--json", "isDraft")["isDraft"]:
                 gh("pr", "ready", str(job["pr"]))
             comment("pr", job["pr"], body)
@@ -898,28 +906,42 @@ def write_remote_replies(job):
     (round_dir(job) / "remote-replies.md").write_text("\n".join(lines) + "\n")
 
 
-REPLY_HEADING = re.compile(r"^### Thread `?([^`\s]+)`?[ \t]*\r?$", re.M)
+REPLY_HEADING = re.compile(r"^### Thread `?([^`\s]+)`?[ \t]*$")
+
+
+def scan_replies(text):
+    """Split a replies.md into the loose text before its first heading, its (thread id, reply) blocks and the
+    `### Thread` lines that read wrong. A heading inside a code fence is text of the reply. No I/O."""
+    loose, blocks, malformed, fenced = [], [], [], False
+    for line in text.splitlines():
+        fenced ^= line.lstrip().startswith("```")
+        heading = None if fenced else REPLY_HEADING.match(line)
+        if heading:
+            blocks.append((heading.group(1), []))
+        elif not fenced and line.startswith("### Thread"):
+            malformed.append(line)
+        else:
+            (blocks[-1][1] if blocks else loose).append(line)
+    return "\n".join(loose).strip(), [(i, "\n".join(lines).strip()) for i, lines in blocks], malformed
 
 
 def parse_replies(text):
     """Thread id → reply, from the `### Thread <id>` headings of replies.md. No I/O."""
-    parts = re.split(REPLY_HEADING.pattern + r"\n?", text, flags=re.M)
-    return {parts[i]: parts[i + 1].strip() for i in range(1, len(parts), 2)}
+    return dict(scan_replies(text)[1])
 
 
 def reply_problems(text, listed):
     """What is wrong with a replies.md, given the thread ids that the remote review lists. No I/O."""
-    headings = REPLY_HEADING.findall(text)
-    first = REPLY_HEADING.search(text)
+    loose, blocks, malformed = scan_replies(text)
+    ids = [i for i, _ in blocks]
     problems = []
-    if text.strip() and (not first or text[:first.start()].strip()):
+    if loose or (text.strip() and not blocks):
         problems.append("it has text before the first `### Thread <id>` heading, or no such heading")
-    if len(re.findall(r"^### Thread", text, re.M)) != len(headings):
+    if malformed:
         problems.append("a `### Thread` line does not read `### Thread <id>`")
-    problems += [f"thread {i} appears twice" for i in dict.fromkeys(headings) if headings.count(i) > 1]
-    replies = parse_replies(text)
-    problems += [f"thread {i} is not listed in the remote review" for i in replies if i not in listed]
-    problems += [f"thread {i} has no text" for i, reply in replies.items() if not reply]
+    problems += [f"thread {i} appears twice" for i in dict.fromkeys(ids) if ids.count(i) > 1]
+    problems += [f"thread {i} is not listed in the remote review" for i in dict.fromkeys(ids) if i not in listed]
+    problems += [f"thread {i} has no text" for i, reply in blocks if not reply]
     return problems
 
 
@@ -1426,6 +1448,7 @@ def self_check():
     replies = parse_replies("### Thread `PRRT_a`\nFixed.\n\n```sh\n## note\n```\n\n### Thread PRRT_b  \r\nHolds.\n### Thread `PRRT_c`\n")
     assert replies == {"PRRT_a": "Fixed.\n\n```sh\n## note\n```", "PRRT_b": "Holds.", "PRRT_c": ""}
     assert parse_replies("") == {}
+    assert parse_replies("### Thread `PRRT_a`\n```\n### Thread `PRRT_b`\n```\n") == {"PRRT_a": "```\n### Thread `PRRT_b`\n```"}
     ids = {"PRRT_a", "PRRT_b"}
     assert not reply_problems("", ids)
     assert not reply_problems("### Thread `PRRT_a`\nFixed.\n", ids)
