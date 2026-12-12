@@ -28,7 +28,7 @@ erDiagram
 |`sign_in_links`|`access`|The hash of each sign-in link with its expiry.|
 |`sessions`|`access`|The hash of each session secret with its expiry.|
 |`gatherings`|`gatherings`|The gatherings with their days and a counter of changes.|
-|`invitations`|`invitations`|One row per member and gathering with whether a mail about the gathering went out, the hash of the personal link and whether the member is taken out there, by hand or by leaving a line-up. A member taken out keeps the row but does not stand at the gathering and counts nowhere.|
+|`invitations`|`invitations`|One row per member and gathering with whether a mail about the gathering went out, the hash of the personal link and whether the member is taken out there, by hand or by leaving a line-up. A member taken out keeps the row but does not stand at the gathering.|
 |`responses`|`responses`|At most one response per invitation.|
 |`mail_outbox`|`mail`|Each mail until its delivery ends, then only the result.|
 |`sections`|`sections`|The sections of the ensemble with their names and positions.|
