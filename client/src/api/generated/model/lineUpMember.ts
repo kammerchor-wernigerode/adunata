@@ -18,6 +18,6 @@ export interface LineUpMember {
   active: boolean;
   /** The answers of the member at the gatherings of the project that are neither cancelled nor ended and where the member stands. */
   counts: ResponseCounts;
-  /** The accepted and tentative responses that taking the member out of the line-up would delete: those at gatherings of the project that have not ended and lie in no other project whose line-up holds the member. */
+  /** The accepted and tentative responses that taking the member out of the line-up would delete: those at gatherings of the project that are neither cancelled nor ended and lie in no other project whose line-up holds the member. */
   lapsingAcceptances: number;
 }

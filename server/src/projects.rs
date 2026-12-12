@@ -151,7 +151,7 @@ pub struct LineUpMember {
     /// The answers of the member at the gatherings of the project that are neither cancelled nor ended and where the member stands.
     #[sqlx(flatten)]
     pub counts: ResponseCounts,
-    /// The accepted and tentative responses that taking the member out of the line-up would delete: those at gatherings of the project that have not ended and lie in no other project whose line-up holds the member.
+    /// The accepted and tentative responses that taking the member out of the line-up would delete: those at gatherings of the project that are neither cancelled nor ended and lie in no other project whose line-up holds the member.
     #[sqlx(default)]
     pub lapsing_acceptances: i64,
 }
@@ -329,7 +329,7 @@ async fn line_up_entry(
     params(("id" = i64, Path, description = "Id of the project")),
     request_body = LineUpChange,
     responses(
-        (status = 201, description = "Active members added to the line-up and placed at every gathering of the project that is neither cancelled nor ended, not notified yet. Removed members taken out of the line-up and taken out at every gathering of the project that has not ended, unless another line-up of a project of the gathering holds them, with their responses there deleted. A member in both lists is neither added nor taken out. No mail goes out. The answer counts the added members who gained an invitation and the members taken out of the line-up", body = LineUpSaved),
+        (status = 201, description = "Active members added to the line-up and placed at every gathering of the project that is neither cancelled nor ended, not notified yet. Removed members taken out of the line-up and taken out at every gathering of the project that has not ended, unless another line-up of a project of the gathering holds them, with their responses there deleted except at a cancelled gathering. A member in both lists is neither added nor taken out. No mail goes out. The answer counts the added members who gained an invitation and the members taken out of the line-up", body = LineUpSaved),
         (status = 401, description = "No valid organizer session"),
         (status = 404, description = "No such project"),
     )
@@ -2059,7 +2059,7 @@ mod integration {
         let removed = instance.remove(project, &[clara]).await;
         assert_eq!(removed, json!({ "count": 0, "removed": 1 }));
         assert_eq!(instance.line_up(project).await, vec!["Ben"]);
-        for gathering in [upcoming, running, cancelled] {
+        for gathering in [upcoming, running] {
             assert_eq!(
                 instance.marks(gathering).await,
                 vec![
@@ -2068,6 +2068,13 @@ mod integration {
                 ]
             );
         }
+        assert_eq!(
+            instance.marks(cancelled).await,
+            vec![
+                mark("Ben", None, None),
+                mark("Clara", Some("line_up"), Some("accepted"))
+            ]
+        );
         assert_eq!(
             instance.marks(ended).await,
             vec![
@@ -2083,12 +2090,13 @@ mod integration {
     }
 
     #[tokio::test]
-    async fn removal_keeps_the_waiting_cancellation_mail() {
+    async fn removal_keeps_the_response_and_cancellation_mail() {
         let instance = instance().await;
         let project = instance.create("Weihnachtsoratorium").await;
         let gathering = instance.gathering_in(project, 5, 6).await;
         let clara = instance.member("Clara").await;
         instance.add(project, &[clara]).await;
+        instance.respond(gathering, clara, "accepted").await;
         for path in [
             format!("/api/gatherings/{gathering}/notifications"),
             format!("/api/gatherings/{gathering}/cancellation"),
@@ -2106,7 +2114,7 @@ mod integration {
         assert_eq!(waiting().await.unwrap(), before);
         assert_eq!(
             instance.marks(gathering).await,
-            vec![mark("Clara", Some("line_up"), None)]
+            vec![mark("Clara", Some("line_up"), Some("accepted"))]
         );
     }
 

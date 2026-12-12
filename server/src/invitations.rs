@@ -290,7 +290,7 @@ pub async fn place_line_ups(
     Ok(placed)
 }
 
-/// Takes the given members, who left the line-up of the project, out at every gathering of the project that has not ended, cancelled ones included, unless another line-up of a project of the gathering holds them. Deletes their responses there and drops the mail about these invitations that waits in the outbox, except at a cancelled gathering, whose waiting mail tells of the cancellation. The caller has deleted the rows of the line-up and holds the locks of the gatherings.
+/// Takes the given members, who left the line-up of the project, out at every gathering of the project that has not ended, cancelled ones included, unless another line-up of a project of the gathering holds them. Deletes their responses there and drops the mail about these invitations that waits in the outbox, except at a cancelled gathering, which keeps the response and the waiting mail that tells of the cancellation. The caller has deleted the rows of the line-up and holds the locks of the gatherings.
 pub async fn take_out_of_line_up(
     connection: &mut PgConnection,
     project_id: i64,
@@ -306,14 +306,12 @@ pub async fn take_out_of_line_up(
         .bind(today)
         .fetch_all(&mut *connection)
         .await?;
-    let all: Vec<i64> = taken_out.iter().map(|(id, _)| *id).collect();
     let open: Vec<i64> = taken_out
         .iter()
         .filter(|(_, cancelled)| !cancelled)
         .map(|(id, _)| *id)
         .collect();
-    responses::delete_of(connection, &all).await?;
-    mail::drop_waiting(connection, &open).await
+    lapse(connection, &open).await
 }
 
 /// Takes the members of the given invitations off their gathering where a line-up of a project of the gathering holds them and they stand there. Deletes their responses and drops the mail about these invitations that waits in the outbox. Returns how many it took off. The caller holds the lock of the gathering.
@@ -357,7 +355,7 @@ async fn lapse(connection: &mut PgConnection, invitation_ids: &[i64]) -> Result<
     mail::drop_waiting(connection, invitation_ids).await
 }
 
-/// Per member, the accepted and tentative responses that taking the member out of the line-up of the project would delete at gatherings that still take place: those at gatherings of the project that are neither cancelled nor ended, where the member stands and no other line-up of a project of the gathering holds the member.
+/// Per member, the accepted and tentative responses that taking the member out of the line-up of the project would delete: those at gatherings of the project that are neither cancelled nor ended, where the member stands and no other line-up of a project of the gathering holds the member.
 pub async fn lapsing_acceptances(
     connection: &mut PgConnection,
     project_id: i64,

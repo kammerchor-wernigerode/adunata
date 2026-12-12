@@ -461,7 +461,7 @@ async fn change(
     Ok(Json(gathering).into_response())
 }
 
-/// Locks the gatherings of the given projects that have not ended on the given date, cancelled ones included, in the order of their ids, and returns their ids. Every writer of a line-up locks this set, so taking a member out and placing the member at a gathering in two projects never interleave.
+/// Locks the gatherings of the given projects that have not ended on the given date, cancelled ones included, in the order of their ids, and returns their ids. Saving a line-up, joining it through a link to a project and an activation lock this set, so that two of them that share a cancelled gathering see the rows of the line-up the other left when one checks whether another line-up holds the member.
 pub async fn lock_unended_in_projects(
     connection: &mut PgConnection,
     project_ids: &[i64],
