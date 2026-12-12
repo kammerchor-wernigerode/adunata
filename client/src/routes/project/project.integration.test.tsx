@@ -377,6 +377,47 @@ describe('card of a gathering', () => {
     expect(screen.getByText(/^Hello Clara, if you answer Yes or Maybe/)).toBeTruthy()
   })
 
+  it('offers who comes to a member of the line-up in every state that has it and the calendar while changing', async () => {
+    openLink(() =>
+      HttpResponse.json(
+        lineUp([
+          gathering(1, { response: yes, calendar: true, attendees }),
+          gathering(2, { state: 'deadlinePassed', lastDayToAnswer: '2027-03-01', attendees }),
+          gathering(3, { state: 'begun', attendees }),
+          gathering(4, { attendees: { coming: [{ name: 'Anna Becker', status: 'accepted' }, { name: 'Anna Becker', status: 'accepted' }], declined: 0, pending: 0 } }),
+        ]),
+      ),
+    )
+    for (const title of ['Probe 1', 'Probe 2', 'Probe 3', 'Probe 4']) {
+      expect(within(await card(title)).getByRole('button', { name: 'Who is coming' })).toBeTruthy()
+    }
+    const fourth = await card('Probe 4')
+    await userEvent.click(within(fourth).getByRole('button', { name: 'Who is coming' }))
+    expect(within(fourth).getAllByText('Anna Becker')).toHaveLength(2)
+    const first = await card('Probe 1')
+    await userEvent.click(within(first).getByRole('button', { name: 'Change response' }))
+    expect(within(first).getByRole('radiogroup', { name: 'Are you coming to Probe 1?' })).toBeTruthy()
+    expect(within(first).getByRole('button', { name: 'Add to calendar' })).toBeTruthy()
+  })
+
+  it('keeps the cards and their drafts when the page fails to reload after a save', async () => {
+    let loads = 0
+    openLink(() => {
+      loads += 1
+      return loads === 1 ? HttpResponse.json(asked) : new HttpResponse(null, { status: 500 })
+    })
+    server.use(http.put('*/api/project/gatherings/:id/response', async ({ request }) => HttpResponse.json(await request.json())))
+    const first = await card('Probe 1')
+    const second = await card('Probe 2')
+    await userEvent.click(within(first).getByRole('radio', { name: 'No' }))
+    await userEvent.type(within(first).getByLabelText('Comment (optional)'), 'Bin im Urlaub')
+    await userEvent.click(within(second).getByRole('radio', { name: 'No' }))
+    await userEvent.click(within(second).getByRole('button', { name: 'Save response' }))
+    expect(await screen.findByText('Something went wrong. Try again.')).toBeTruthy()
+    expect(within(first).getByLabelText<HTMLTextAreaElement>('Comment (optional)').value).toBe('Bin im Urlaub')
+    expect(screen.getByRole('heading', { level: 1, name: 'Weihnachtsoratorium' })).toBeTruthy()
+  })
+
   it('saves the calendar file of one gathering through the link to the project', async () => {
     const downloads: Request[] = []
     server.use(

@@ -34,6 +34,7 @@ export function ProjectCard({ gathering, inLineUp, secret }: { gathering: Projec
   const { id, title, places, firstDay, lastDay, state, response, attendees } = gathering
   const editing = view === 'form' || view === 'answering'
   const receipt = typeof view === 'object' && view !== null && response && sameResponse(view.saved, response) ? view : null
+  const summaryShown = state === 'open' && Boolean(response) && !editing
   const lastDayToAnswer = gathering.lastDayToAnswer ? formatDay(gathering.lastDayToAnswer, locale) : undefined
 
   useEffect(() => {
@@ -104,20 +105,23 @@ export function ProjectCard({ gathering, inLineUp, secret }: { gathering: Projec
           </Button>
           {gathering.calendar && <div className="min-w-0 flex-[1_1_14rem]">{calendarDownload()}</div>}
         </div>
-        {inLineUp && attendees && (
-          <Collapsible className="mt-3">
-            <CollapsibleTrigger asChild>
-              <Button variant="ghost" className="group h-auto min-h-11 px-0 py-2 text-left whitespace-normal hover:bg-transparent aria-expanded:bg-transparent">
-                {translate('attendees-heading')}
-                <ChevronDownIcon aria-hidden className="transition-transform group-data-[state=open]:rotate-180" />
-              </Button>
-            </CollapsibleTrigger>
-            <CollapsibleContent>
-              <AttendeeGroups attendees={attendees} />
-            </CollapsibleContent>
-          </Collapsible>
-        )}
       </>
+    )
+  }
+
+  function whoComes(shown: NonNullable<typeof attendees>) {
+    return (
+      <Collapsible className="mt-3">
+        <CollapsibleTrigger asChild>
+          <Button variant="ghost" className="group h-auto min-h-11 px-0 py-2 text-left whitespace-normal hover:bg-transparent aria-expanded:bg-transparent">
+            {translate('attendees-heading')}
+            <ChevronDownIcon aria-hidden className="transition-transform group-data-[state=open]:rotate-180" />
+          </Button>
+        </CollapsibleTrigger>
+        <CollapsibleContent>
+          <AttendeeGroups attendees={shown} />
+        </CollapsibleContent>
+      </Collapsible>
     )
   }
 
@@ -185,7 +189,8 @@ export function ProjectCard({ gathering, inLineUp, secret }: { gathering: Projec
         {state === 'begun' && begun()}
         {state === 'cancelled' && <p>{translate('invitation-state-cancelled')}</p>}
       </div>
-      {state !== 'open' && gathering.calendar && <div className="mt-4">{calendarDownload()}</div>}
+      {gathering.calendar && !summaryShown && <div className="mt-4">{calendarDownload()}</div>}
+      {inLineUp && attendees && whoComes(attendees)}
     </Section>
   )
 }

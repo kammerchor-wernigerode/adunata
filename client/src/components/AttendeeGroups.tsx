@@ -6,6 +6,16 @@ import { useTranslate } from '@/l10n/translate'
 
 const shownAtFirst = 12
 
+/** Each attendee with a key from the name, numbered from the second member of the same name on, because names need not be unique. */
+function keyedByName(attendees: Attendee[]): [string, Attendee][] {
+  const seen = new Map<string, number>()
+  return attendees.map((attendee) => {
+    const count = seen.get(attendee.name) ?? 0
+    seen.set(attendee.name, count + 1)
+    return [count === 0 ? attendee.name : `${attendee.name}#${count}`, attendee]
+  })
+}
+
 /** Everyone who comes, under "Coming" and "Maybe" with a list each, and only counts for those who declined or have not answered. A heading without names is left out. A long list shows its first names and a button for the rest. The caller gives the groups their heading. */
 export function AttendeeGroups({ attendees }: { attendees: Attendees }) {
   const translate = useTranslate()
@@ -19,8 +29,8 @@ export function AttendeeGroups({ attendees }: { attendees: Attendees }) {
     const shown = all ? names : names.slice(0, shownAtFirst - 1)
     return (
       <ul className="mt-1.5 flex flex-wrap gap-1.5">
-        {shown.map((attendee) => (
-          <li key={attendee.name} className="max-w-full">
+        {keyedByName(shown).map(([key, attendee]) => (
+          <li key={key} className="max-w-full">
             <Badge variant="outline" className="h-auto max-w-full border-border px-2.5 text-sm font-medium whitespace-normal wrap-anywhere">
               {attendee.name}
             </Badge>
