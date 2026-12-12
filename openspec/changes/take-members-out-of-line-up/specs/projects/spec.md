@@ -144,10 +144,17 @@ A name or a title of 100 characters on the page of one member SHALL break and ne
 - **WHEN** the page shows a member with a last name of 100 characters without spaces at 390 px with text at 200 % during the withdraw period
 - **THEN** the whole name is visible in the heading and the sentences, the buttons stand below each other and the page has no horizontal scrollbar
 
+### Requirement: Taken out member and the link to a project
+A gathering where a member of the line-up is taken out SHALL be closed to the member's link to the project: the page behind the link SHALL not list it, and an answer to it and its calendar file SHALL answer with status 404 and store nothing. The other gatherings of the project SHALL stay open to the link as before.
+
+#### Scenario: Taken off one gathering
+- **WHEN** Clara of the line-up of Weihnachtsoratorium was taken off "Stimmprobe" and opens her link to the project
+- **THEN** the page lists "Probe" and not "Stimmprobe", and an answer to "Stimmprobe" or a request for its calendar file through the link answers with status 404
+
 ## MODIFIED Requirements
 
 ### Requirement: Line-up of a project
-A project SHALL have a line-up of members, "Line-up", in German "Mitwirkende". A member of the line-up takes part in the project. A project without gatherings MAY have a line-up. Only an organizer SHALL add a member to the line-up, and only an active member. Only an organizer SHALL take a member out of the line-up, and a member's own response SHALL never change the line-up. Adding and taking out members SHALL send no mail. The line-up SHALL hold each member at most once. Deleting a member SHALL remove the member from every line-up.
+A project SHALL have a line-up of members, "Line-up", in German "Mitwirkende". A member of the line-up takes part in the project. A project without gatherings MAY have a line-up. An organizer SHALL add only active members to the line-up, and an asked member SHALL join it through the first Yes or Maybe through the link to the project. Only an organizer SHALL take a member out of the line-up, and no response of a member of the line-up SHALL take the member out. Adding, joining and taking out SHALL send no mail. The line-up SHALL hold each member at most once. Deleting a member SHALL remove the member from every line-up.
 
 #### Scenario: Line-up without gatherings
 - **WHEN** an organizer adds two active members to the line-up of a project without gatherings
@@ -160,6 +167,14 @@ A project SHALL have a line-up of members, "Line-up", in German "Mitwirkende". A
 #### Scenario: Member already in the line-up
 - **WHEN** an organizer adds a member who is in the line-up already
 - **THEN** the line-up holds the member once
+
+#### Scenario: Asked member joins by answering
+- **WHEN** an asked member answers Maybe at a gathering of the project through the link to it
+- **THEN** the line-up of the project holds the member and the outbox of mails holds no new mail
+
+#### Scenario: Asked member who left the line-up joins again
+- **WHEN** Clara was taken out of the line-up of Weihnachtsoratorium, is asked for it and answers Yes through the link to the project
+- **THEN** Clara stands again, not notified yet, at every upcoming gathering of the project where she was taken out by leaving the line-up, and stays taken out where an organizer took her off by hand
 
 #### Scenario: Decline keeps the line-up
 - **WHEN** a member of the line-up declines a gathering of the project through the personal link

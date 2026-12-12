@@ -16,7 +16,7 @@ See proposal.md for the motivation. The change builds on the unarchived changes 
 - The pages, sections, texts, focus and sizes of issue #214 as the specs state them.
 
 **Non-Goals:**
-- Everything the issue lists as out of scope: the link to a project and its actions (#218, #219), "Resend" for one member of the line-up and fixed places below a section.
+- Everything the issue lists as out of scope: the section "Link to the project" on the page of one member with its actions (#218, #219), "Resend" for one member of the line-up and fixed places below a section. What the link to a project, which `open-project-through-link` brought, shows of a gathering where the member is taken out is in scope, see "Taken out member and the link to a project".
 - New work on the pause of the withdraw period beyond the wording of its announcement.
 
 ## Decisions
@@ -104,8 +104,11 @@ The issue quotes the main forms. These forms follow its German texts and are wor
 ### Catalog keys
 New keys of the page of one member start with `line-up-member-`, those of taking off a gathering, taking back and the new page with `taken-out-`, and the closed state uses `invitation-closed-taken-out-title` and `invitation-closed-taken-out`. The pages reuse `line-up-in`, `member-inactive`, `notify-not-notified`, `project-no-gatherings`, `line-up-empty-search`, `invite-search`, `invite-reset-search`, `members-filter`, `members-filter-all`, `member-save`, `member-cancel` and `error-unexpected`.
 
+### Taken out member and the link to a project
+The link to a project of `open-project-through-link` reads the invitation of its member through `invitations::id_of`, which returns only an invitation where the member stands. A gathering where the member is taken out is therefore closed to the link: the page leaves it out, and its answer and calendar file answer 404. An asked member who joins by answering goes through `join_line_up` and `place_line_ups`, so the member stands again where the member was taken out by leaving the line-up and stays taken out where taken off by hand, as for an organizer who adds the member.
+
 ### Order of archiving
-The delta of `projects` modifies requirements of `add-projects` and `add-project-line-up`. "Withdraw instead of confirm" in `user-interface` modifies the text of `pause-withdraw-period`. `add-projects`, `choose-whom-to-invite`, `order-gathering-list-by-project`, `add-project-line-up` and `pause-withdraw-period` therefore archive before this change.
+The delta of `projects` modifies requirements of `add-projects` and `add-project-line-up`. "Withdraw instead of confirm" in `user-interface` modifies the text of `pause-withdraw-period`. The delta of `projects` also modifies "Line-up of a project", which `open-project-through-link` modifies too, and its text builds on that change. `add-projects`, `choose-whom-to-invite`, `order-gathering-list-by-project`, `add-project-line-up`, `pause-withdraw-period` and `open-project-through-link` therefore archive before this change.
 
 ### Significance
 - The column `invitations.taken_out` and its migration: not significant, because they extend the data model as `notified` did, and an operator notices no new behaviour of the instance.
