@@ -1,21 +1,24 @@
 // @vitest-environment jsdom
 import { readFileSync } from 'node:fs'
 import path from 'node:path'
-import { screen, waitFor, within } from '@testing-library/react'
+import { act, screen, waitFor, within } from '@testing-library/react'
+import { createMemoryHistory } from '@tanstack/react-router'
 import userEvent from '@testing-library/user-event'
 import { http, HttpResponse } from 'msw'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import {
   getCurrentSessionMockHandler,
   getGetGatheringMockHandler,
+  getGetProjectMockHandler,
   getLegalLinksMockHandler,
   getListProjectsMockHandler,
   getListGatheringsMockHandler,
   getListInvitationsMockHandler,
   getListMembersMockHandler,
+  getListProjectGatheringsMockHandler,
   getOverviewMockHandler,
 } from '@/api/generated/api.msw'
-import type { Gathering, ListedGathering, ResponseCounts } from '@/api/generated/model'
+import type { Gathering, ListedGathering, Project, ResponseCounts } from '@/api/generated/model'
 import { createBundle, formatMessage } from '@/l10n/bundle'
 import type { Translate } from '@/l10n/translate'
 import { renderApp, silenceProvokedErrors, violations } from '@/testing/app'
@@ -839,6 +842,337 @@ describe('rows of the gathering list', () => {
     expect(await screen.findByText('Something went wrong. Try again.')).toBeTruthy()
     expect(screen.getByText('Something went wrong. Try again.').closest('[data-slot="alert"]')?.getAttribute('data-variant')).toBe('error')
     expect(screen.queryByRole('heading', { level: 2, name: 'Upcoming' })).toBeNull()
+    expect(screen.queryByRole('radiogroup')).toBeNull()
     expect(screen.getByRole('heading', { level: 1, name: 'Gatherings' })).toBeTruthy()
+  })
+})
+
+const unspanned = { description: null, firstDay: null, lastDay: null, gatheringCount: 0, past: false }
+
+function projectNamed(id: number, name: string, span: Partial<Project> = {}): Project {
+  return { ...unspanned, id, name, ...span }
+}
+
+function changed(gathering: Gathering, changes: Partial<Gathering>): Gathering {
+  return { ...gathering, ...changes }
+}
+
+function failingStorage(): never {
+  throw new Error('storage unavailable')
+}
+
+function pastProject(id: number, name: string, firstDay: string, lastDay: string): Project {
+  return projectNamed(id, name, { firstDay, lastDay, gatheringCount: 1, past: true })
+}
+
+/** Serves the given gatherings and projects as the gathering list. */
+function byProject(upcoming: Gathering[], past: Gathering[], projects: Project[]) {
+  signedIn()
+  server.use(getListGatheringsMockHandler({ upcoming: upcoming.map((gathering) => listed(gathering)), past: past.map((gathering) => listed(gathering)), projects }))
+}
+
+function sectionOf(name: string) {
+  return screen.getByRole('heading', { level: 2, name }).closest('section')!
+}
+
+function chip(name: string) {
+  return screen.getByRole('radio', { name })
+}
+
+/** The names of the heads of the groups of a section at a level. */
+function groupHeads(section: HTMLElement, level: 3 | 4) {
+  return within(section)
+    .queryAllByRole('heading', { level })
+    .map((heading) => within(heading).queryByRole('link')?.textContent)
+    .filter((name) => name !== undefined)
+}
+
+const oratorio = projectNamed(7, 'Weihnachtsoratorium', { firstDay: '2027-03-12', lastDay: '2027-05-02', gatheringCount: 2 })
+const passion = projectNamed(8, 'Passion', { firstDay: '2027-03-12', lastDay: '2027-03-14', gatheringCount: 1 })
+const inBoth: Gathering = { ...march, projectIds: [7, 8] }
+const inOratorio: Gathering = { ...april, projectIds: [7] }
+
+describe('gathering list by project', () => {
+  it('stands by project without a remembered order', async () => {
+    byProject([inBoth, inOratorio], [autumn], [oratorio, passion])
+    const { container } = renderApp('/gatherings')
+    const order = await screen.findByRole('radiogroup', { name: 'Order' })
+    expect(within(order).getAllByRole('radio').map((radio) => [radio.textContent, radio.getAttribute('aria-checked')])).toEqual([
+      ['By project', 'true'],
+      ['By date', 'false'],
+    ])
+    expect(screen.getAllByRole('heading', { level: 2 }).map((heading) => heading.textContent)).toEqual(['Current projects', 'Without project', 'Past projects'])
+    expect(await violations(container)).toEqual([])
+  })
+
+  it('opens in the remembered order after a reload', async () => {
+    byProject([march], [], [oratorio])
+    const first = renderApp('/gatherings')
+    await userEvent.click(await screen.findByRole('radio', { name: 'By date' }))
+    expect(screen.getByRole('heading', { level: 2, name: 'Upcoming' })).toBeTruthy()
+    first.unmount()
+    renderApp('/gatherings')
+    await screen.findByRole('radiogroup', { name: 'Order' })
+    expect(chip('By date').getAttribute('aria-checked')).toBe('true')
+    expect(screen.getAllByRole('heading', { level: 2 }).map((heading) => heading.textContent)).toEqual(['Upcoming', 'Past'])
+    expect(localStorage.getItem('adunata.gathering-order')).toBe('date')
+  })
+
+  it('opens by date again on the way back from a project through the header', async () => {
+    byProject([march], [], [oratorio])
+    server.use(getGetProjectMockHandler(oratorio), getListProjectGatheringsMockHandler({ upcoming: [], pastAndCancelled: [] }))
+    const { router } = renderApp('/gatherings')
+    await userEvent.click(await screen.findByRole('radio', { name: 'By date' }))
+    await act(() => router.navigate({ to: '/projects/$projectId', params: { projectId: '7' } }))
+    await screen.findByRole('heading', { level: 1, name: 'Weihnachtsoratorium' })
+    await userEvent.click(within(screen.getByRole('navigation', { name: 'Main navigation' })).getByRole('link', { name: 'Gatherings' }))
+    expect(await screen.findByRole('heading', { level: 2, name: 'Upcoming' })).toBeTruthy()
+    expect(chip('By date').getAttribute('aria-checked')).toBe('true')
+  })
+
+  it.each(['project', 'date'])('shows no choice and the list by date without a project, also when the device remembers %s', async (remembered) => {
+    localStorage.setItem('adunata.gathering-order', remembered)
+    byProject([march], [], [])
+    renderApp('/gatherings')
+    expect(await screen.findByRole('heading', { level: 2, name: 'Upcoming' })).toBeTruthy()
+    expect(screen.queryByRole('radiogroup')).toBeNull()
+    expect(localStorage.getItem('adunata.gathering-order')).toBe(remembered)
+  })
+
+  it('shows a project without a gathering as a group with its link and leaves every gathering without a project', async () => {
+    byProject([march], [autumn], [projectNamed(7, 'Weihnachtsoratorium')])
+    renderApp('/gatherings')
+    const current = (await screen.findByRole('heading', { level: 2, name: 'Current projects' })).closest('section')!
+    const head = within(current).getByRole('heading', { level: 3 })
+    expect(head.textContent).toBe('WeihnachtsoratoriumNo gatherings yet')
+    expect(within(head).getByRole('link').getAttribute('href')).toBe('/projects/7')
+    expect(within(current).queryAllByRole('listitem')).toEqual([])
+    expect(shownTitles(sectionOf('Without project'))).toEqual(['Rehearsal weekend in March', 'Autumn camp'])
+    expect(within(sectionOf('Past projects')).getByText('None yet.')).toBeTruthy()
+    expect(deutsch('project-no-gatherings')).toBe('Noch keine Treffen')
+  })
+
+  it('keeps the order of the current projects and shows every row of eight groups', async () => {
+    const names = ['B', 'A', 'D', 'C', 'E', 'F', 'G', 'H']
+    const projects = names.map((name, index) => projectNamed(index + 1, name, { firstDay: '2027-03-12', lastDay: '2027-06-30', gatheringCount: 3 }))
+    const gatherings = projects.flatMap(({ id }) =>
+      [1, 2, 3].map((number) => changed(march, { id: id * 10 + number, title: `Gathering ${id}.${number}`, projectIds: [id] })),
+    )
+    byProject(gatherings, [], projects)
+    renderApp('/gatherings')
+    const current = (await screen.findByRole('heading', { level: 2, name: 'Current projects' })).closest('section')!
+    expect(groupHeads(current, 3)).toEqual(names)
+    expect(within(current).getAllByRole('listitem')).toHaveLength(24)
+  })
+
+  it('shows the gatherings of a group by first day, past, cancelled and upcoming together', async () => {
+    const ended: Gathering = { ...autumn, id: 21, title: 'Ended', firstDay: '2027-03-01', lastDay: '2027-03-02', projectIds: [7] }
+    const cancelled: Gathering = { ...march, id: 22, title: 'Cancelled one', firstDay: '2027-03-20', lastDay: '2027-03-20', cancelled: true, projectIds: [7] }
+    const later: Gathering = { ...march, id: 23, title: 'Later', firstDay: '2027-04-10', lastDay: '2027-04-10', projectIds: [7] }
+    byProject([later, cancelled], [ended], [oratorio])
+    renderApp('/gatherings')
+    const current = (await screen.findByRole('heading', { level: 2, name: 'Current projects' })).closest('section')!
+    expect(within(current).getAllByRole('listitem').map((row) => within(row).getAllByRole('link')[0]!.textContent)).toEqual(['Ended', 'Cancelled one', 'Later'])
+  })
+
+  it('puts a gathering in two projects under both and names the other project', async () => {
+    byProject([inBoth, inOratorio], [], [oratorio, passion])
+    renderApp('/gatherings')
+    const current = (await screen.findByRole('heading', { level: 2, name: 'Current projects' })).closest('section')!
+    const rows = within(current).getAllByRole('link', { name: march.title }).map((link) => link.closest('li')!)
+    const alsoIn = rows.map((row) => within(row).getByText(/^also in/))
+    expect(alsoIn.map((line) => line.textContent)).toEqual(['also in Passion', 'also in Weihnachtsoratorium'])
+    expect(alsoIn[0]!.className).toContain('text-sm')
+    expect(within(sectionOf('Without project')).getByText('None yet.')).toBeTruthy()
+    expect(deutsch('project-also-in', { names: 'Passion' })).toBe('auch in Passion')
+  })
+
+  it('names two other projects by name ignoring case and no project by date', async () => {
+    byProject([{ ...march, projectIds: [7, 8, 9] }], [], [oratorio, projectNamed(8, 'passion'), projectNamed(9, 'Johannes')])
+    renderApp('/gatherings')
+    const current = (await screen.findByRole('heading', { level: 2, name: 'Current projects' })).closest('section')!
+    expect(within(current).getAllByRole('listitem')[0]!.textContent).toContain('also in Johannes and passion')
+    await userEvent.click(chip('By date'))
+    const row = within(sectionOf('Upcoming')).getByRole('link', { name: march.title }).closest('li')!
+    expect(row.textContent).not.toMatch(/also in|Weihnachtsoratorium/)
+  })
+
+  it('shows the span next to the name in the head of a group', async () => {
+    byProject([{ ...march, firstDay: '2026-12-04', lastDay: '2026-12-20', projectIds: [7] }], [], [{ ...oratorio, firstDay: '2026-12-04', lastDay: '2026-12-20' }])
+    renderApp('/gatherings')
+    const current = (await screen.findByRole('heading', { level: 2, name: 'Current projects' })).closest('section')!
+    const head = within(current).getByRole('heading', { level: 3 })
+    expect(within(head).getAllByRole('link').map((link) => link.getAttribute('href'))).toEqual(['/projects/7'])
+    const span = within(head).getByText('Fri, December 4 – Sun, December 20, 2026')
+    expect(span.className).toContain('text-muted-foreground')
+    expect(head.className).toMatch(/flex-wrap/)
+    expect(head.className).toMatch(/font-\[650\]/)
+    expect(within(head).getByRole('link').className).toMatch(/wrap-anywhere/)
+  })
+
+  it('shows "Without project" with upcoming rows, then "Past" in years with buttons inside an h4', async () => {
+    byProject([march], [autumn, summer2025], [oratorio])
+    renderApp('/gatherings')
+    await screen.findByRole('heading', { level: 2, name: 'Without project' })
+    const section = sectionOf('Without project')
+    const past = within(section).getByRole('heading', { level: 3, name: 'Past' })
+    expect(past.className).toMatch(/font-sans/)
+    expect(past.className).toMatch(/font-semibold/)
+    expect(within(section).getAllByRole('heading', { level: 4 }).map((heading) => heading.textContent)).toEqual(['2026 1 gathering', '2025 1 gathering'])
+    expect(within(section).getAllByRole('heading', { level: 4 })[0]!.querySelector('button[aria-expanded="true"]')).toBeTruthy()
+    expect(shownTitles(section)).toEqual(['Rehearsal weekend in March', 'Autumn camp'])
+  })
+
+  it('reads "None yet." above "Past" when every gathering without a project has ended', async () => {
+    byProject([], [autumn], [oratorio])
+    renderApp('/gatherings')
+    await screen.findByRole('heading', { level: 2, name: 'Without project' })
+    const section = sectionOf('Without project')
+    const none = within(section).getByText('None yet.')
+    const past = within(section).getByRole('heading', { level: 3, name: 'Past' })
+    expect(none.compareDocumentPosition(past) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
+  })
+
+  it('leaves out "Past" without a past gathering without a project', async () => {
+    byProject([march], [], [oratorio])
+    renderApp('/gatherings')
+    await screen.findByRole('heading', { level: 2, name: 'Without project' })
+    expect(within(sectionOf('Without project')).queryByRole('heading', { level: 3 })).toBeNull()
+  })
+
+  it('gives every past project an h4 with its link and counts the projects of a year', async () => {
+    byProject([], [], [oratorio, pastProject(1, 'Sommer', '2026-07-01', '2026-07-02'), pastProject(2, 'Ostern', '2026-04-01', '2026-04-02'), pastProject(3, 'Herbst', '2025-10-01', '2025-10-02')])
+    const { container } = renderApp('/gatherings')
+    await screen.findByRole('heading', { level: 2, name: 'Past projects' })
+    const section = sectionOf('Past projects')
+    expect(within(section).getAllByRole('heading', { level: 3 }).map((heading) => heading.textContent)).toEqual(['2026 2 projects', '2025 1 project'])
+    await userEvent.click(yearTrigger(section, '2025'))
+    const heads = within(section).getAllByRole('heading', { level: 4 })
+    expect(heads.map((head) => within(head).getByRole('link').getAttribute('href'))).toEqual(['/projects/1', '/projects/2', '/projects/3'])
+    expect(heads.every((head) => within(head).queryByRole('button') === null)).toBe(true)
+    expect(heads[0]!.className).toMatch(/font-\[650\]/)
+    expect(await violations(container)).toEqual([])
+    expect(deutsch('gatherings-projects-count', { count: 1 })).toBe('1 Projekt')
+    expect(deutsch('gatherings-projects-count', { count: 2 })).toBe('2 Projekte')
+  })
+
+  it('files a past project over New Year in the year of its last day', async () => {
+    const retreat: Gathering = { ...newYear, id: 40, projectIds: [5] }
+    byProject([], [retreat, newYear], [oratorio, pastProject(5, 'Neujahr', '2025-12-30', '2026-01-02')])
+    renderApp('/gatherings')
+    await screen.findByRole('heading', { level: 2, name: 'Past projects' })
+    expect(within(sectionOf('Past projects')).getAllByRole('heading', { level: 3 }).map((heading) => heading.textContent)).toEqual(['2026 1 project'])
+    expect(within(sectionOf('Without project')).getAllByRole('heading', { level: 4 }).map((heading) => heading.textContent)).toEqual(['2025 1 gathering'])
+  })
+
+  it('shows eight years of 22 past projects with only the latest open', async () => {
+    const projects = Array.from({ length: 22 }, (_, index) => {
+      const year = 2026 - (index % 8)
+      return pastProject(index + 1, `Project ${index + 1}`, `${year}-06-01`, `${year}-06-02`)
+    }).toSorted((a, b) => b.lastDay!.localeCompare(a.lastDay!))
+    const loose = [2026, 2025, 2024, 2023, 2022, 2021, 2020, 2019].map((year) => changed(autumn, { id: year, title: `Loose ${year}`, firstDay: `${year}-03-01`, lastDay: `${year}-03-01` }))
+    byProject([], loose, projects)
+    renderApp('/gatherings')
+    await screen.findByRole('heading', { level: 2, name: 'Past projects' })
+    const section = sectionOf('Past projects')
+    expect(within(section).getAllByRole('heading', { level: 3 }).map((heading) => heading.textContent.slice(0, 4))).toEqual(['2026', '2025', '2024', '2023', '2022', '2021', '2020', '2019'])
+    expect(openYears(section)).toEqual(['2026'])
+  })
+
+  it('keeps the open years of each section apart', async () => {
+    const pastIn2025 = pastProject(1, 'Sommer', '2025-07-01', '2025-07-02')
+    const pastIn2024 = pastProject(2, 'Herbst', '2024-10-01', '2024-10-02')
+    byProject([], [summer2025, autumn2024], [oratorio, pastIn2025, pastIn2024])
+    const first = renderApp('/gatherings')
+    await screen.findByRole('heading', { level: 2, name: 'Past projects' })
+    await userEvent.click(yearTrigger(sectionOf('Past projects'), '2025'))
+    first.unmount()
+    renderApp('/gatherings')
+    await screen.findByRole('heading', { level: 2, name: 'Past projects' })
+    expect(openYears(sectionOf('Past projects'))).toEqual([])
+    expect(openYears(sectionOf('Without project'))).toEqual(['2025'])
+    await userEvent.click(chip('By date'))
+    expect(openYears(sectionOf('Past'))).toEqual(['2025'])
+    expect(localStorage.getItem('adunata.past-project-years')).toBe('{"2025":false}')
+    expect(localStorage.getItem('adunata.past-years-without-project')).toBeNull()
+    expect(localStorage.getItem('adunata.past-years')).toBeNull()
+  })
+
+  it('moves the order with the arrow keys and leaves the choice with one Tab', async () => {
+    byProject([march], [], [oratorio])
+    renderApp('/gatherings')
+    await screen.findByRole('radiogroup', { name: 'Order' })
+    act(() => chip('By project').focus())
+    await userEvent.keyboard('{ArrowRight>}')
+    await waitFor(() => expect(chip('By date').getAttribute('aria-checked')).toBe('true'))
+    await userEvent.keyboard('{/ArrowRight}')
+    expect(document.activeElement).toBe(chip('By date'))
+    expect(screen.getByRole('heading', { level: 2, name: 'Upcoming' })).toBeTruthy()
+    await userEvent.tab()
+    expect(document.activeElement).toBe(within(sectionOf('Upcoming')).getByRole('link', { name: march.title }))
+  })
+
+  it('keeps the focus on the choice after a click', async () => {
+    localStorage.setItem('adunata.gathering-order', 'date')
+    byProject([march], [], [oratorio])
+    renderApp('/gatherings')
+    await screen.findByRole('radiogroup', { name: 'Order' })
+    await userEvent.click(chip('By project'))
+    expect(await screen.findByRole('heading', { level: 2, name: 'Current projects' })).toBeTruthy()
+    expect(document.activeElement).toBe(chip('By project'))
+  })
+
+  it('puts the notice of a deletion above the choice in either order', async () => {
+    byProject([march], [], [passion])
+    const history = createMemoryHistory({ initialEntries: ['/gatherings/new'] })
+    history.push('/gatherings', { deleted: 'Weihnachtsoratorium' })
+    renderApp(history)
+    const notice = await screen.findByText('Weihnachtsoratorium was deleted.')
+    for (const order of ['By date', 'By project']) {
+      await userEvent.click(chip(order))
+      expect(notice.compareDocumentPosition(screen.getByRole('radiogroup', { name: 'Order' })) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
+    }
+  })
+
+  it('stands by project with only the latest years open when the storage fails', async () => {
+    const read = vi.spyOn(Storage.prototype, 'getItem').mockImplementation(failingStorage)
+    const write = vi.spyOn(Storage.prototype, 'setItem').mockImplementation(failingStorage)
+    try {
+      byProject([], [summer2025, autumn2024], [oratorio, pastProject(1, 'Sommer', '2025-07-01', '2025-07-02'), pastProject(2, 'Herbst', '2024-10-01', '2024-10-02')])
+      renderApp('/gatherings')
+      await screen.findByRole('radiogroup', { name: 'Order' })
+      expect(chip('By project').getAttribute('aria-checked')).toBe('true')
+      expect(openYears(sectionOf('Past projects'))).toEqual(['2025'])
+      expect(openYears(sectionOf('Without project'))).toEqual(['2025'])
+      await userEvent.click(chip('By date'))
+      expect(openYears(sectionOf('Past'))).toEqual(['2025'])
+    } finally {
+      read.mockRestore()
+      write.mockRestore()
+    }
+  })
+
+  it('offers to create a project and a gathering in both orders', async () => {
+    byProject([march], [], [oratorio])
+    renderApp('/gatherings')
+    await screen.findByRole('radiogroup', { name: 'Order' })
+    for (const order of ['By project', 'By date']) {
+      await userEvent.click(chip(order))
+      expect(screen.getByRole('link', { name: 'Create project' })).toBeTruthy()
+      expect(screen.getByRole('link', { name: 'Create gathering' })).toBeTruthy()
+    }
+    expect(deutsch('gatherings-create')).toBe('Treffen anlegen')
+  })
+
+  it('has German texts for the choice and the sections', () => {
+    expect(['gatherings-order', 'gatherings-order-project', 'gatherings-order-date', 'gatherings-current-projects', 'gatherings-without-project', 'gatherings-past-projects', 'gatherings-past'].map((id) => deutsch(id))).toEqual([
+      'Ordnen',
+      'Nach Projekt',
+      'Nach Datum',
+      'Aktuelle Projekte',
+      'Ohne Projekt',
+      'Vergangene Projekte',
+      'Vergangene',
+    ])
   })
 })

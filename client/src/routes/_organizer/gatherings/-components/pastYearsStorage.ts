@@ -1,7 +1,18 @@
+import { useState } from 'react'
+
 /** Whether the organizer left each year open (`true`) or closed (`false`), by year. */
 export type YearChoices = Record<string, boolean>
 
-const storageKey = 'adunata.past-years'
+/** The order of the gathering list. */
+export type GatheringOrder = 'project' | 'date'
+
+/** The key of the open years of the list by date. */
+export const pastYearsKey = 'adunata.past-years'
+/** The key of the open years of the section "Without project". */
+export const withoutProjectYearsKey = 'adunata.past-years-without-project'
+/** The key of the open years of the section "Past projects". */
+export const pastProjectYearsKey = 'adunata.past-project-years'
+const orderKey = 'adunata.gathering-order'
 
 function isYearChoices(value: unknown): value is YearChoices {
   return (
@@ -12,19 +23,49 @@ function isYearChoices(value: unknown): value is YearChoices {
   )
 }
 
-export function readYearChoices(): YearChoices {
+function readYearChoices(key: string): YearChoices {
   try {
-    const stored: unknown = JSON.parse(localStorage.getItem(storageKey) ?? '{}')
+    const stored: unknown = JSON.parse(localStorage.getItem(key) ?? '{}')
     return isYearChoices(stored) ? stored : {}
   } catch {
     return {}
   }
 }
 
-export function storeYearChoices(choices: YearChoices): void {
+function storeYearChoices(key: string, choices: YearChoices): void {
   try {
-    localStorage.setItem(storageKey, JSON.stringify(choices))
+    localStorage.setItem(key, JSON.stringify(choices))
   } catch {
     // The choices then last only until the page reloads.
+  }
+}
+
+/** The open years under a key of the device. A year without a remembered choice is open only if it comes first. */
+export function useYearChoices(key: string) {
+  const [choices, setChoices] = useState(() => readYearChoices(key))
+
+  function choose(year: string, open: boolean) {
+    const next = { ...choices, [year]: open }
+    setChoices(next)
+    storeYearChoices(key, next)
+  }
+
+  return { isOpen: (year: string, index: number) => choices[year] ?? index === 0, choose }
+}
+
+/** The remembered order, "By project" unless the device remembers "By date". */
+export function readOrder(): GatheringOrder {
+  try {
+    return localStorage.getItem(orderKey) === 'date' ? 'date' : 'project'
+  } catch {
+    return 'project'
+  }
+}
+
+export function storeOrder(order: GatheringOrder): void {
+  try {
+    localStorage.setItem(orderKey, order)
+  } catch {
+    // The order then lasts only until the page reloads.
   }
 }

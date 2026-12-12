@@ -1,0 +1,97 @@
+import { describe, expect, it } from 'vitest'
+import type { Gathering, ListedGathering, Project } from '@/api/generated/model'
+import { projectSections } from './projectGroups'
+
+const counts = { accepted: 0, tentative: 0, declined: 0, pending: 0 }
+const base: Gathering = {
+  id: 0,
+  title: '',
+  places: ['Wernigerode'],
+  description: null,
+  firstDay: '2027-03-12',
+  lastDay: '2027-03-12',
+  cancelled: false,
+  deadlinePassed: false,
+  begun: false,
+  ended: false,
+  projectIds: [],
+  invited: false,
+}
+
+function listed(id: number, firstDay: string, lastDay: string, projectIds: number[], ended = false): ListedGathering {
+  return { gathering: { ...base, id, title: `Gathering ${id}`, firstDay, lastDay, projectIds, ended }, counts }
+}
+
+function project(id: number, name: string, past = false, lastDay: string | null = null): Project {
+  return { id, name, description: null, firstDay: lastDay, lastDay, gatheringCount: 0, past }
+}
+
+const titles = (rows: ListedGathering[]) => rows.map((row) => row.gathering.id)
+
+describe('sections of the gathering list by project', () => {
+  it('lists every gathering of a current project by first day, past and upcoming together', () => {
+    const sections = projectSections({
+      upcoming: [listed(2, '2027-03-20', '2027-03-20', [1]), listed(3, '2027-04-10', '2027-04-10', [1])],
+      past: [listed(1, '2027-03-01', '2027-03-02', [1], true)],
+      projects: [project(1, 'Weihnachtsoratorium')],
+    })
+    expect(sections.current.map((group) => titles(group.gatherings))).toEqual([[1, 2, 3]])
+  })
+
+  it('puts a gathering in two projects under both and names the other one', () => {
+    const sections = projectSections({
+      upcoming: [listed(1, '2027-03-20', '2027-03-20', [1, 2])],
+      past: [],
+      projects: [project(1, 'Weihnachtsoratorium'), project(2, 'Passion')],
+    })
+    expect(sections.current.map((group) => group.gatherings.map((row) => row.otherProjects))).toEqual([[['Passion']], [['Weihnachtsoratorium']]])
+  })
+
+  it('puts a gathering in a current and a past project under both', () => {
+    const sections = projectSections({
+      upcoming: [],
+      past: [listed(1, '2026-03-01', '2026-03-01', [1, 2], true)],
+      projects: [project(1, 'Current'), project(2, 'Past', true, '2026-03-01')],
+    })
+    expect(titles(sections.current[0]!.gatherings)).toEqual([1])
+    expect(titles(sections.pastProjects[0]!.groups[0]!.gatherings)).toEqual([1])
+    expect(sections.pastWithoutProject).toEqual([])
+  })
+
+  it('names the other projects by name ignoring case', () => {
+    const sections = projectSections({
+      upcoming: [listed(1, '2027-03-20', '2027-03-20', [1, 2, 3])],
+      past: [],
+      projects: [project(1, 'Weihnachtsoratorium'), project(2, 'passion'), project(3, 'Johannes')],
+    })
+    expect(sections.current[0]!.gatherings[0]!.otherProjects).toEqual(['Johannes', 'passion'])
+  })
+
+  it('keeps the gatherings without a project apart, upcoming and past', () => {
+    const sections = projectSections({
+      upcoming: [listed(1, '2027-03-20', '2027-03-20', []), listed(2, '2027-03-21', '2027-03-21', [1])],
+      past: [listed(3, '2025-06-01', '2025-06-01', [], true)],
+      projects: [project(1, 'Weihnachtsoratorium')],
+    })
+    expect(titles(sections.upcomingWithoutProject)).toEqual([1])
+    expect(titles(sections.pastWithoutProject)).toEqual([3])
+  })
+
+  it('files a past project in the year of its last day and keeps the order of the response', () => {
+    const sections = projectSections({
+      upcoming: [],
+      past: [listed(1, '2025-12-30', '2026-01-02', [1], true), listed(2, '2025-12-30', '2026-01-02', [], true)],
+      projects: [project(3, 'Sommer', true, '2026-07-01'), project(1, 'Neujahr', true, '2026-01-02'), project(2, 'Herbst', true, '2025-10-01')],
+    })
+    expect(sections.pastProjects.map(({ year, groups }) => [year, groups.map((group) => group.project.name)])).toEqual([
+      ['2026', ['Sommer', 'Neujahr']],
+      ['2025', ['Herbst']],
+    ])
+    expect(sections.current).toEqual([])
+  })
+
+  it('shows a project without a gathering as a group without rows', () => {
+    const sections = projectSections({ upcoming: [], past: [], projects: [project(1, 'Neu')] })
+    expect(sections.current).toEqual([{ project: project(1, 'Neu'), gatherings: [] }])
+  })
+})

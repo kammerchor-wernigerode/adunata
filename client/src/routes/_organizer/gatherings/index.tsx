@@ -1,16 +1,17 @@
 import { createFileRoute, Link } from '@tanstack/react-router'
+import { useState } from 'react'
 import { getListGatheringsQueryOptions, useListGatherings } from '@/api/generated/api'
 import { LoadFailed } from '@/components/LoadFailed'
 import { PageTitle } from '@/components/PageTitle'
-import { Section } from '@/components/Section'
 import { Alert } from '@/components/ui/alert'
 import { Button } from '@/components/ui/button'
 import { useArrivalNotice } from '@/hooks/useArrivalNotice'
 import { useTranslate } from '@/l10n/translate'
 import { dataOf, failedToLoad } from '@/lib/dataOf'
-import { GatheringList } from '@/components/GatheringList'
-import { GatheringSection } from './-components/GatheringSection'
-import { PastYears } from './-components/PastYears'
+import { ByDate } from './-components/ByDate'
+import { ByProject } from './-components/ByProject'
+import { GatheringOrder } from './-components/GatheringOrder'
+import { readOrder, storeOrder, type GatheringOrder as Order } from './-components/pastYearsStorage'
 
 export const Route = createFileRoute('/_organizer/gatherings/')({
   loader: ({ context: { queryClient } }) => queryClient.prefetchQuery(getListGatheringsQueryOptions()),
@@ -23,6 +24,13 @@ function GatheringListPage() {
   const gatherings = useListGatherings()
   const failed = failedToLoad(gatherings)
   const list = failed ? undefined : dataOf(gatherings.data)
+  const [order, setOrder] = useState(readOrder)
+  const ordered = list !== undefined && list.projects.length > 0
+
+  function choose(chosen: Order) {
+    setOrder(chosen)
+    storeOrder(chosen)
+  }
 
   return (
     <>
@@ -45,18 +53,8 @@ function GatheringListPage() {
         </Alert>
       )}
       {failed && <LoadFailed retry={gatherings.refetch} />}
-      {list && (
-        <>
-          <GatheringSection title={translate('gatherings-upcoming')} gatherings={list.upcoming}>
-            <Section padded={false} className="overflow-hidden">
-              <GatheringList gatherings={list.upcoming} />
-            </Section>
-          </GatheringSection>
-          <GatheringSection title={translate('gatherings-past')} gatherings={list.past}>
-            <PastYears gatherings={list.past} />
-          </GatheringSection>
-        </>
-      )}
+      {ordered && <GatheringOrder order={order} onChange={choose} />}
+      {list && (ordered && order === 'project' ? <ByProject list={list} /> : <ByDate list={list} />)}
     </>
   )
 }
