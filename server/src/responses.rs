@@ -18,6 +18,8 @@ use crate::gatherings;
 use crate::gatherings::Gathering;
 use crate::invitations::{self, MailState, PersonalLink};
 use crate::localization;
+use crate::project_links::{self, Decline, ProjectLink};
+use crate::projects;
 use crate::sections::{self, Section};
 use crate::validation::{ErrorCode, FieldError, field_error, invalid};
 
@@ -220,9 +222,11 @@ async fn expire(pool: &sqlx::PgPool, retention: Retention, today: Date) -> Resul
         .bind(since)
         .execute(&mut *transaction)
         .await?;
+        project_links::clear_comments_ended_before(&mut transaction, since).await?;
     }
     if let Some(since) = kept_since(retention.responses, today) {
         invitations::delete_of_gatherings_ended_before(&mut transaction, since).await?;
+        project_links::delete_declines_ended_before(&mut transaction, since).await?;
     }
     access::delete_expired(&mut transaction).await?;
     transaction.commit().await
@@ -252,6 +256,21 @@ async fn store(
     .execute(connection)
     .await
     .map(|_| ())
+}
+
+/// Stores a decline that a member made while asked for a project as the response of the invitation, unless the invitation holds a response already.
+pub async fn store_handed_over_decline(
+    connection: &mut PgConnection,
+    invitation_id: i64,
+    decline: &Decline,
+) -> Result<(), sqlx::Error> {
+    sqlx::query("INSERT INTO responses (invitation_id, status, comment, changed_by, changed_at) VALUES ($1, 'declined', $2, 'member', $3) ON CONFLICT (invitation_id) DO NOTHING")
+        .bind(invitation_id)
+        .bind(&decline.comment)
+        .bind(decline.changed_at)
+        .execute(connection)
+        .await
+        .map(|_| ())
 }
 
 /// The stored response of an invitation, if any.
@@ -366,6 +385,9 @@ pub fn router() -> OpenApiRouter<AppState> {
         .routes(routes!(calendar_file))
         .routes(routes!(answer))
         .routes(routes!(answer_for_member))
+        .routes(routes!(project_page))
+        .routes(routes!(answer_in_project))
+        .routes(routes!(project_calendar_file))
         .routes(routes!(overview))
         .routes(routes!(overview_csv))
 }
@@ -823,6 +845,18 @@ fn link_state(gathering: &Gathering) -> LinkState {
     }
 }
 
+/// Why a member cannot answer through a personal link in this state, or `None` when the answer passes. After the deadline only a decline passes, and only when `late_decline` allows it.
+fn refusal(state: LinkState, status: ResponseStatus, late_decline: bool) -> Option<ErrorCode> {
+    match state {
+        LinkState::Open => None,
+        LinkState::DeadlinePassed if late_decline && status == ResponseStatus::Declined => None,
+        LinkState::DeadlinePassed => Some(ErrorCode::DeadlinePassed),
+        LinkState::Begun => Some(ErrorCode::Begun),
+        LinkState::Ended => Some(ErrorCode::Ended),
+        LinkState::Cancelled => Some(ErrorCode::Cancelled),
+    }
+}
+
 /// Expects the secret of the personal link as `Authorization: Bearer <secret>`.
 #[utoipa::path(
     put,
@@ -839,15 +873,7 @@ async fn answer(
     link: PersonalLink,
     Json(values): Json<ResponseValues>,
 ) -> Response {
-    let code = match link_state(&link.gathering) {
-        LinkState::Open => None,
-        LinkState::DeadlinePassed if values.status == ResponseStatus::Declined => None,
-        LinkState::DeadlinePassed => Some(ErrorCode::DeadlinePassed),
-        LinkState::Begun => Some(ErrorCode::Begun),
-        LinkState::Ended => Some(ErrorCode::Ended),
-        LinkState::Cancelled => Some(ErrorCode::Cancelled),
-    };
-    if let Some(code) = code {
+    if let Some(code) = refusal(link_state(&link.gathering), values.status, true) {
         return invalid(vec![field_error("gathering", code)]);
     }
     save(
@@ -970,6 +996,10 @@ async fn calendar_file(State(state): State<AppState>, link: PersonalLink) -> Res
     if !offers_calendar(&gathering, response.as_ref()) {
         return StatusCode::NOT_FOUND.into_response();
     }
+    calendar_response(&gathering, &revision)
+}
+
+fn calendar_response(gathering: &Gathering, revision: &gatherings::Revision) -> Response {
     (
         [
             (header::CONTENT_TYPE, "text/calendar; charset=utf-8"),
@@ -978,9 +1008,285 @@ async fn calendar_file(State(state): State<AppState>, link: PersonalLink) -> Res
                 "attachment; filename=\"gathering.ics\"",
             ),
         ],
-        calendar::file(&gathering, &revision),
+        calendar::file(gathering, revision),
     )
         .into_response()
+}
+
+/// A gathering on the page behind a link to a project, as its member sees it.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, ToSchema)]
+#[serde(rename_all = "camelCase")]
+pub struct ProjectPageGathering {
+    pub id: i64,
+    pub title: String,
+    /// The places in the order the organizer entered them.
+    pub places: Vec<String>,
+    #[serde(with = "iso_date")]
+    #[schema(value_type = String, format = Date)]
+    pub first_day: Date,
+    #[serde(with = "iso_date")]
+    #[schema(value_type = String, format = Date)]
+    pub last_day: Date,
+    /// The last day on which the member can answer, or null without a deadline.
+    #[serde(with = "iso_date::option")]
+    #[schema(value_type = Option<String>, format = Date)]
+    pub last_day_to_answer: Option<Date>,
+    pub state: LinkState,
+    /// The names of the other projects the gathering lies in, by name ignoring case.
+    pub other_projects: Vec<String>,
+    /// The member's own answer: the response at the gathering or, for an asked member, the stored decline.
+    pub response: Option<ResponseValues>,
+    /// Who comes. Only a member of the line-up sees it, and not once the gathering has ended or when it is cancelled.
+    pub attendees: Option<Attendees>,
+    /// Whether the page offers the calendar file of the gathering.
+    pub calendar: bool,
+}
+
+/// The page of a project as the member of a link to it sees it.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, ToSchema)]
+#[serde(rename_all = "camelCase")]
+pub struct ProjectPage {
+    pub name: String,
+    pub description: Option<String>,
+    pub first_name: String,
+    /// Whether the member is in the line-up. Otherwise the member is asked and sees every gathering of the project.
+    pub in_line_up: bool,
+    /// The gatherings the link opens, by first day.
+    pub gatherings: Vec<ProjectPageGathering>,
+}
+
+/// Expects the secret of the link to a project as `Authorization: Bearer <secret>`.
+#[utoipa::path(
+    get,
+    path = "/api/project",
+    responses(
+        (status = 200, description = "The project and the gatherings the link opens", body = ProjectPage),
+        (status = 404, description = "The link is unknown, revoked, replaced or expired, or its member is neither asked nor in the line-up"),
+    )
+)]
+async fn project_page(State(state): State<AppState>, link: ProjectLink) -> Response {
+    match snapshot_project_page(&state, &link).await {
+        Ok(Some(page)) => Json(page).into_response(),
+        Ok(None) => StatusCode::NOT_FOUND.into_response(),
+        Err(_) => StatusCode::INTERNAL_SERVER_ERROR.into_response(),
+    }
+}
+
+/// Builds the page of a project from one snapshot, so the gatherings and the answers agree.
+async fn snapshot_project_page(
+    state: &AppState,
+    link: &ProjectLink,
+) -> Result<Option<ProjectPage>, sqlx::Error> {
+    let mut transaction = state.pool.begin().await?;
+    sqlx::query("SET TRANSACTION ISOLATION LEVEL REPEATABLE READ, READ ONLY")
+        .execute(&mut *transaction)
+        .await?;
+    let page = build_project_page(&mut transaction, link, state.time_zone.today()).await?;
+    transaction.commit().await?;
+    Ok(page)
+}
+
+async fn build_project_page(
+    connection: &mut PgConnection,
+    link: &ProjectLink,
+    today: Date,
+) -> Result<Option<ProjectPage>, sqlx::Error> {
+    let Some((name, description)) =
+        projects::name_and_description(connection, link.project_id).await?
+    else {
+        return Ok(None);
+    };
+    let declines = if link.in_line_up {
+        Vec::new()
+    } else {
+        project_links::declines(connection, link.project_id, link.member.id).await?
+    };
+    let mut shown = Vec::new();
+    for listed in gatherings::list_in_project(connection, link.project_id, today).await? {
+        let gathering = listed.gathering;
+        let response = match invitations::id_of(connection, gathering.id, link.member.id).await? {
+            Some(invitation_id) => stored(connection, invitation_id).await?,
+            None if link.in_line_up => continue,
+            None => declines
+                .iter()
+                .find(|decline| decline.gathering_id == gathering.id)
+                .map(declined),
+        };
+        let state = link_state(&gathering);
+        let attendees = if link.in_line_up
+            && matches!(
+                state,
+                LinkState::Open | LinkState::DeadlinePassed | LinkState::Begun
+            ) {
+            Some(attendees(connection, gathering.id).await?)
+        } else {
+            None
+        };
+        shown.push(ProjectPageGathering {
+            calendar: offers_calendar(&gathering, response.as_ref()),
+            id: gathering.id,
+            other_projects: gathering
+                .projects
+                .into_iter()
+                .filter(|project| project.id != link.project_id)
+                .map(|project| project.name)
+                .collect(),
+            title: gathering.title,
+            places: gathering.places,
+            first_day: gathering.first_day,
+            last_day: gathering.last_day,
+            last_day_to_answer: gathering.last_day_to_answer,
+            state,
+            response,
+            attendees,
+        });
+    }
+    Ok(Some(ProjectPage {
+        name,
+        description,
+        first_name: link.member.first_name.clone(),
+        in_line_up: link.in_line_up,
+        gatherings: shown,
+    }))
+}
+
+/// A stored decline of an asked member as the response the page shows.
+fn declined(decline: &Decline) -> ResponseValues {
+    ResponseValues {
+        status: ResponseStatus::Declined,
+        arrival: None,
+        departure: None,
+        beds: None,
+        bed_count: None,
+        car: None,
+        free_seats: None,
+        comment: decline.comment.clone(),
+    }
+}
+
+/// Expects the secret of the link to a project as `Authorization: Bearer <secret>`. The first Yes or Maybe of an asked member puts the member in the line-up. A decline of an asked member stays stored without an invitation.
+#[utoipa::path(
+    put,
+    path = "/api/project/gatherings/{id}/response",
+    params(("id" = i64, Path, description = "Id of the gathering")),
+    request_body = ResponseValues,
+    responses(
+        (status = 200, description = "Response stored, as the page shows it now", body = ResponseValues),
+        (status = 404, description = "The link is unknown, revoked, replaced or expired, or it does not open the gathering"),
+        (status = 422, description = "Response invalid, or the gathering has begun, ended or was cancelled, or its deadline has passed and the member is asked or the status is not declined", body = crate::validation::ValidationErrors),
+    )
+)]
+async fn answer_in_project(
+    State(state): State<AppState>,
+    link: ProjectLink,
+    Path(id): Path<i64>,
+    Json(values): Json<ResponseValues>,
+) -> Response {
+    save_in_project(&state, &link, id, &values)
+        .await
+        .unwrap_or_else(|_| StatusCode::INTERNAL_SERVER_ERROR.into_response())
+}
+
+/// Stores an answer through a link to a project in one transaction under the lock of the project, so that two answers of the same member never join the line-up twice or store a decline beside a join.
+async fn save_in_project(
+    state: &AppState,
+    link: &ProjectLink,
+    gathering_id: i64,
+    values: &ResponseValues,
+) -> Result<Response, sqlx::Error> {
+    let today = state.time_zone.today();
+    let mut transaction = state.pool.begin().await?;
+    if !projects::lock(&mut transaction, link.project_id).await? {
+        return Ok(StatusCode::NOT_FOUND.into_response());
+    }
+    let Some(link) = link.current(&mut transaction, today).await? else {
+        return Ok(StatusCode::NOT_FOUND.into_response());
+    };
+    let Some(gathering) = gatherings::find(&mut transaction, gathering_id, today)
+        .await?
+        .filter(|gathering| gathering.project_ids.contains(&link.project_id))
+    else {
+        return Ok(StatusCode::NOT_FOUND.into_response());
+    };
+    let invitation = invitations::id_of(&mut transaction, gathering_id, link.member.id).await?;
+    if link.in_line_up && invitation.is_none() {
+        return Ok(StatusCode::NOT_FOUND.into_response());
+    }
+    if let Some(code) = refusal(link_state(&gathering), values.status, link.in_line_up) {
+        return Ok(invalid(vec![field_error("gathering", code)]));
+    }
+    let values = values.normalized();
+    let errors = values.validate(&gathering);
+    if !errors.is_empty() {
+        return Ok(invalid(errors));
+    }
+    let declines = values.status == ResponseStatus::Declined;
+    if !link.in_line_up && declines && invitation.is_none() {
+        project_links::store_decline(
+            &mut transaction,
+            link.project_id,
+            link.member.id,
+            gathering_id,
+            values.comment.as_deref(),
+        )
+        .await?;
+    } else {
+        if !link.in_line_up && !declines {
+            projects::join_line_up(&mut transaction, link.project_id, &[link.member.id], today)
+                .await?;
+        }
+        let invitation_id = invitations::answered_through_project_link(
+            &mut transaction,
+            gathering_id,
+            link.member.id,
+        )
+        .await?;
+        store(&mut transaction, invitation_id, &values, ChangedBy::Member).await?;
+    }
+    transaction.commit().await?;
+    Ok(Json(values).into_response())
+}
+
+/// Expects the secret of the link to a project as `Authorization: Bearer <secret>`.
+#[utoipa::path(
+    get,
+    path = "/api/project/gatherings/{id}/calendar",
+    params(("id" = i64, Path, description = "Id of the gathering")),
+    responses(
+        (status = 200, description = "The calendar file of the gathering", body = String, content_type = "text/calendar"),
+        (status = 404, description = "The link is unknown, revoked, replaced or expired, it does not open the gathering, or the page offers no calendar file for it"),
+    )
+)]
+async fn project_calendar_file(
+    State(state): State<AppState>,
+    link: ProjectLink,
+    Path(id): Path<i64>,
+) -> Response {
+    let Ok(mut connection) = state.pool.acquire().await else {
+        return StatusCode::INTERNAL_SERVER_ERROR.into_response();
+    };
+    let Ok(found) =
+        gatherings::find_with_revision(&mut connection, id, state.time_zone.today()).await
+    else {
+        return StatusCode::INTERNAL_SERVER_ERROR.into_response();
+    };
+    let Some((gathering, revision)) =
+        found.filter(|(gathering, _)| gathering.project_ids.contains(&link.project_id))
+    else {
+        return StatusCode::NOT_FOUND.into_response();
+    };
+    let response = match invitations::id_of(&mut connection, id, link.member.id).await {
+        Ok(Some(invitation_id)) => stored(&mut connection, invitation_id).await,
+        Ok(None) => Ok(None),
+        Err(error) => Err(error),
+    };
+    let Ok(response) = response else {
+        return StatusCode::INTERNAL_SERVER_ERROR.into_response();
+    };
+    if !offers_calendar(&gathering, response.as_ref()) {
+        return StatusCode::NOT_FOUND.into_response();
+    }
+    calendar_response(&gathering, &revision)
 }
 
 #[cfg(test)]
@@ -2451,6 +2757,46 @@ mod integration {
         .await
         .unwrap();
         assert_eq!(left(&pool).await, (1, 1, 1, 0));
+    }
+
+    #[tokio::test]
+    async fn stored_declines_of_asked_members_expire() {
+        let database = fresh_database().await;
+        let pool = database.pool();
+        let project: i64 =
+            sqlx::query_scalar("INSERT INTO projects (name) VALUES ('Passion') RETURNING id")
+                .fetch_one(&pool)
+                .await
+                .unwrap();
+        let clara = member(&pool, "Clara", "de").await;
+        crate::project_links::testing::create(&pool, project, clara).await;
+        for (title, days_ago) in [("Herbstcamp", 31), ("Sommercamp", 366)] {
+            let ended = gathering(&pool, title, -days_ago - 2, -days_ago).await;
+            sqlx::query("INSERT INTO asked_declines (project_id, member_id, gathering_id, comment) VALUES ($1, $2, $3, 'Urlaub')")
+                .bind(project)
+                .bind(clara)
+                .bind(ended)
+                .execute(&pool)
+                .await
+                .unwrap();
+        }
+        expire(
+            &pool,
+            retention(RetentionPeriod::Days(30), RetentionPeriod::Days(365)),
+            today(),
+        )
+        .await
+        .unwrap();
+        let left: Vec<(String, Option<String>)> = sqlx::query_as("SELECT gatherings.title, asked_declines.comment FROM asked_declines JOIN gatherings ON gatherings.id = asked_declines.gathering_id")
+            .fetch_all(&pool)
+            .await
+            .unwrap();
+        assert_eq!(left, vec![("Herbstcamp".to_owned(), None)]);
+        let asked: bool = sqlx::query_scalar("SELECT asked FROM project_links")
+            .fetch_one(&pool)
+            .await
+            .unwrap();
+        assert!(asked);
     }
 
     #[tokio::test]

@@ -44,6 +44,7 @@ import type {
   Project,
   ProjectChange,
   ProjectGatherings,
+  ProjectPage,
   ResponseValues,
   Section,
   SectionChange,
@@ -2782,6 +2783,364 @@ const {mutation: mutationOptions, fetch: fetchOptions} = options ?
         TContext
       > => {
       return useMutation(getDeleteMemberMutationOptions(options), queryClient);
+    }
+
+export type projectPageResponse200 = {
+  data: ProjectPage
+  status: 200
+}
+
+export type projectPageResponse404 = {
+  data: void
+  status: 404
+}
+
+export type projectPageResponseSuccess = (projectPageResponse200) & {
+  headers: Headers;
+};
+export type projectPageResponseError = (projectPageResponse404) & {
+  headers: Headers;
+};
+
+export type projectPageResponse = (projectPageResponseSuccess | projectPageResponseError)
+
+export const getProjectPageUrl = () => {
+
+
+
+
+  return `/api/project`
+}
+
+/**
+ * @summary Expects the secret of the link to a project as `Authorization: Bearer <secret>`.
+ */
+export const projectPage = async ( options?: RequestInit): Promise<projectPageResponse> => {
+
+  const res = await fetch(getProjectPageUrl(),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+)
+
+
+  const body = [204, 205, 304].includes(res.status) ? null : await res.text();
+
+  const data: projectPageResponse['data'] = body ? JSON.parse(body) : {}
+  return { data, status: res.status, headers: res.headers } as projectPageResponse
+}
+
+
+
+
+
+export const getProjectPageQueryKey = () => {
+    return [
+    `/api/project`
+    ] as const;
+    }
+
+
+export const getProjectPageQueryOptions = <TData = Awaited<ReturnType<typeof projectPage>>, TError = void>( options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof projectPage>>, TError, TData>>, fetch?: RequestInit}
+) => {
+
+const {query: queryOptions, fetch: fetchOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getProjectPageQueryKey();
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof projectPage>>> = ({ signal }) => projectPage({ signal, ...fetchOptions });
+
+
+
+
+
+   return  { queryKey, queryFn, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof projectPage>>, TError, TData> & { queryKey: DataTag<QueryKey, TData, TError> }
+}
+
+export type ProjectPageQueryResult = NonNullable<Awaited<ReturnType<typeof projectPage>>>
+export type ProjectPageQueryError = void
+
+
+/** @summary Expects the secret of the link to a project as `Authorization: Bearer <secret>`. */
+export function useProjectPage<TData = Awaited<ReturnType<typeof projectPage>>, TError = void>(
+  options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof projectPage>>, TError, TData>> & Pick<
+        DefinedInitialDataOptions<
+          Awaited<ReturnType<typeof projectPage>>,
+          TError,
+          Awaited<ReturnType<typeof projectPage>>
+        > , 'initialData'
+      >, fetch?: RequestInit}
+ , queryClient?: QueryClient
+  ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/** @summary Expects the secret of the link to a project as `Authorization: Bearer <secret>`. */
+export function useProjectPage<TData = Awaited<ReturnType<typeof projectPage>>, TError = void>(
+  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof projectPage>>, TError, TData>> & Pick<
+        UndefinedInitialDataOptions<
+          Awaited<ReturnType<typeof projectPage>>,
+          TError,
+          Awaited<ReturnType<typeof projectPage>>
+        > , 'initialData'
+      >, fetch?: RequestInit}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/** @summary Expects the secret of the link to a project as `Authorization: Bearer <secret>`. */
+export function useProjectPage<TData = Awaited<ReturnType<typeof projectPage>>, TError = void>(
+  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof projectPage>>, TError, TData>>, fetch?: RequestInit}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/** @summary Expects the secret of the link to a project as `Authorization: Bearer <secret>`. */
+export function useProjectPage<TData = Awaited<ReturnType<typeof projectPage>>, TError = void>(
+  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof projectPage>>, TError, TData>>, fetch?: RequestInit}
+ , queryClient?: QueryClient
+ ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
+
+  const queryOptions = getProjectPageQueryOptions(options)
+
+  const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+
+
+
+
+
+
+export type projectCalendarFileResponse200 = {
+  data: string
+  status: 200
+}
+
+export type projectCalendarFileResponse404 = {
+  data: void
+  status: 404
+}
+
+export type projectCalendarFileResponseSuccess = (projectCalendarFileResponse200) & {
+  headers: Headers;
+};
+export type projectCalendarFileResponseError = (projectCalendarFileResponse404) & {
+  headers: Headers;
+};
+
+export type projectCalendarFileResponse = (projectCalendarFileResponseSuccess | projectCalendarFileResponseError)
+
+export const getProjectCalendarFileUrl = (id: number,) => {
+
+
+
+
+  return `/api/project/gatherings/${id}/calendar`
+}
+
+/**
+ * @summary Expects the secret of the link to a project as `Authorization: Bearer <secret>`.
+ */
+export const projectCalendarFile = async (id: number, options?: RequestInit): Promise<projectCalendarFileResponse> => {
+
+  const res = await fetch(getProjectCalendarFileUrl(id),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+)
+
+  const contentType = (res.headers.get('content-type') ?? '').toLowerCase();
+  const body = [204, 205, 304].includes(res.status) ? null : await res.text();
+
+  const data: projectCalendarFileResponse['data'] = body ? (contentType.includes('json') ? JSON.parse(body) : body) : body !== null && contentType && !contentType.includes('json') ? body : {}
+  return { data, status: res.status, headers: res.headers } as projectCalendarFileResponse
+}
+
+
+
+
+
+export const getProjectCalendarFileQueryKey = (id: number,) => {
+    return [
+    `/api/project/gatherings/${id}/calendar`
+    ] as const;
+    }
+
+
+export const getProjectCalendarFileQueryOptions = <TData = Awaited<ReturnType<typeof projectCalendarFile>>, TError = void>(id: number, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof projectCalendarFile>>, TError, TData>>, fetch?: RequestInit}
+) => {
+
+const {query: queryOptions, fetch: fetchOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getProjectCalendarFileQueryKey(id);
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof projectCalendarFile>>> = ({ signal }) => projectCalendarFile(id, { signal, ...fetchOptions });
+
+
+
+
+
+   return  { queryKey, queryFn, enabled: id !== null && id !== undefined, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof projectCalendarFile>>, TError, TData> & { queryKey: DataTag<QueryKey, TData, TError> }
+}
+
+export type ProjectCalendarFileQueryResult = NonNullable<Awaited<ReturnType<typeof projectCalendarFile>>>
+export type ProjectCalendarFileQueryError = void
+
+
+/** @summary Expects the secret of the link to a project as `Authorization: Bearer <secret>`. */
+export function useProjectCalendarFile<TData = Awaited<ReturnType<typeof projectCalendarFile>>, TError = void>(
+ id: number, options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof projectCalendarFile>>, TError, TData>> & Pick<
+        DefinedInitialDataOptions<
+          Awaited<ReturnType<typeof projectCalendarFile>>,
+          TError,
+          Awaited<ReturnType<typeof projectCalendarFile>>
+        > , 'initialData'
+      >, fetch?: RequestInit}
+ , queryClient?: QueryClient
+  ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/** @summary Expects the secret of the link to a project as `Authorization: Bearer <secret>`. */
+export function useProjectCalendarFile<TData = Awaited<ReturnType<typeof projectCalendarFile>>, TError = void>(
+ id: number, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof projectCalendarFile>>, TError, TData>> & Pick<
+        UndefinedInitialDataOptions<
+          Awaited<ReturnType<typeof projectCalendarFile>>,
+          TError,
+          Awaited<ReturnType<typeof projectCalendarFile>>
+        > , 'initialData'
+      >, fetch?: RequestInit}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/** @summary Expects the secret of the link to a project as `Authorization: Bearer <secret>`. */
+export function useProjectCalendarFile<TData = Awaited<ReturnType<typeof projectCalendarFile>>, TError = void>(
+ id: number, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof projectCalendarFile>>, TError, TData>>, fetch?: RequestInit}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/** @summary Expects the secret of the link to a project as `Authorization: Bearer <secret>`. */
+export function useProjectCalendarFile<TData = Awaited<ReturnType<typeof projectCalendarFile>>, TError = void>(
+ id: number, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof projectCalendarFile>>, TError, TData>>, fetch?: RequestInit}
+ , queryClient?: QueryClient
+ ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
+
+  const queryOptions = getProjectCalendarFileQueryOptions(id,options)
+
+  const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+
+
+
+
+
+
+export type answerInProjectResponse200 = {
+  data: ResponseValues
+  status: 200
+}
+
+export type answerInProjectResponse404 = {
+  data: void
+  status: 404
+}
+
+export type answerInProjectResponse422 = {
+  data: ValidationErrors
+  status: 422
+}
+
+export type answerInProjectResponseSuccess = (answerInProjectResponse200) & {
+  headers: Headers;
+};
+export type answerInProjectResponseError = (answerInProjectResponse404 | answerInProjectResponse422) & {
+  headers: Headers;
+};
+
+export type answerInProjectResponse = (answerInProjectResponseSuccess | answerInProjectResponseError)
+
+export const getAnswerInProjectUrl = (id: number,) => {
+
+
+
+
+  return `/api/project/gatherings/${id}/response`
+}
+
+/**
+ * @summary Expects the secret of the link to a project as `Authorization: Bearer <secret>`. The first Yes or Maybe of an asked member puts the member in the line-up. A decline of an asked member stays stored without an invitation.
+ */
+export const answerInProject = async (id: number,
+    responseValues: ResponseValues, options?: RequestInit): Promise<answerInProjectResponse> => {
+
+  const res = await fetch(getAnswerInProjectUrl(id),
+  {
+    ...options,
+    method: 'PUT',
+    headers: getHeaders({ 'Content-Type': 'application/json' }, options?.headers),
+    body: JSON.stringify(responseValues)
+  }
+)
+
+
+  const body = [204, 205, 304].includes(res.status) ? null : await res.text();
+
+  const data: answerInProjectResponse['data'] = body ? JSON.parse(body) : {}
+  return { data, status: res.status, headers: res.headers } as answerInProjectResponse
+}
+
+
+
+
+
+export const getAnswerInProjectMutationKey = () => ['answerInProject'] as const;
+
+export const getAnswerInProjectMutationOptions = <TError = void | ValidationErrors,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof answerInProject>>, TError,AnswerInProjectMutationVariables, TContext>, fetch?: RequestInit}
+): UseMutationOptions<Awaited<ReturnType<typeof answerInProject>>, TError,AnswerInProjectMutationVariables, TContext> => {
+
+const mutationKey = getAnswerInProjectMutationKey();
+const {mutation: mutationOptions, fetch: fetchOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, fetch: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof answerInProject>>, AnswerInProjectMutationVariables> = (props) => {
+          const {id,data} = props ?? {};
+
+          return  answerInProject(id,data,fetchOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type AnswerInProjectMutationResult = NonNullable<Awaited<ReturnType<typeof answerInProject>>>
+    export type AnswerInProjectMutationBody = ResponseValues
+    export type AnswerInProjectMutationError = void | ValidationErrors
+    export type AnswerInProjectMutationVariables = {id: number;data: ResponseValues}
+
+    /** @summary Expects the secret of the link to a project as `Authorization: Bearer <secret>`. The first Yes or Maybe of an asked member puts the member in the line-up. A decline of an asked member stays stored without an invitation. */
+export const useAnswerInProject = <TError = void | ValidationErrors,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof answerInProject>>, TError,AnswerInProjectMutationVariables, TContext>, fetch?: RequestInit}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof answerInProject>>,
+        TError,
+        AnswerInProjectMutationVariables,
+        TContext
+      > => {
+      return useMutation(getAnswerInProjectMutationOptions(options), queryClient);
     }
 
 export type listProjectsResponse200 = {

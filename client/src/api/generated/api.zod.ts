@@ -552,6 +552,116 @@ export const DeleteMemberParams = zod.object({
 export const DeleteMemberResponse = zod.void()
 
 
+/**
+ * @summary Expects the secret of the link to a project as `Authorization: Bearer <secret>`.
+ */
+export const projectPageResponseGatheringsItemResponseOneBedCountMin = 1;
+export const projectPageResponseGatheringsItemResponseOneBedCountMax = 20;
+
+export const projectPageResponseGatheringsItemResponseOneFreeSeatsMin = 0;
+export const projectPageResponseGatheringsItemResponseOneFreeSeatsMax = 8;
+
+export const projectPageResponseGatheringsItemResponseOneCommentMax = 2000;
+
+
+
+export const ProjectPageResponse = zod.object({
+  "name": zod.string(),
+  "description": zod.string().nullish(),
+  "firstName": zod.string(),
+  "inLineUp": zod.boolean().describe('Whether the member is in the line-up. Otherwise the member is asked and sees every gathering of the project.'),
+  "gatherings": zod.array(zod.object({
+  "id": zod.int(),
+  "title": zod.string(),
+  "places": zod.array(zod.string()).describe('The places in the order the organizer entered them.'),
+  "firstDay": zod.iso.date(),
+  "lastDay": zod.iso.date(),
+  "lastDayToAnswer": zod.iso.date().nullish().describe('The last day on which the member can answer, or null without a deadline.'),
+  "state": zod.enum(['open', 'begun', 'deadlinePassed', 'ended', 'cancelled']).describe('Whether a member can still answer through the personal link.'),
+  "otherProjects": zod.array(zod.string()).describe('The names of the other projects the gathering lies in, by name ignoring case.'),
+  "response": zod.union([zod.object({
+  "status": zod.enum(['accepted', 'tentative', 'declined']).describe('Whether a member comes. An invitation without a response is pending.'),
+  "arrival": zod.string().nullish(),
+  "departure": zod.string().nullish(),
+  "beds": zod.union([zod.enum(['need', 'offer', 'none']).describe('Whether a member who comes needs beds, offers beds or needs none.'),zod.null()]).optional(),
+  "bedCount": zod.int().min(projectPageResponseGatheringsItemResponseOneBedCountMin).max(projectPageResponseGatheringsItemResponseOneBedCountMax).nullish(),
+  "car": zod.union([zod.enum(['drive', 'none', 'ride']).describe('Whether the member comes by car, without one or looks for a ride. Null when the response holds no statement.'),zod.null()]).optional(),
+  "freeSeats": zod.int().min(projectPageResponseGatheringsItemResponseOneFreeSeatsMin).max(projectPageResponseGatheringsItemResponseOneFreeSeatsMax).nullish().describe('Free seats in the car, not counting the driver.'),
+  "comment": zod.string().max(projectPageResponseGatheringsItemResponseOneCommentMax).nullish()
+}).describe('The member\'s own answer: the response at the gathering or, for an asked member, the stored decline.'),zod.null()]).optional(),
+  "attendees": zod.union([zod.object({
+  "coming": zod.array(zod.object({
+  "name": zod.string(),
+  "status": zod.enum(['accepted', 'tentative', 'declined']).describe('Whether a member comes. An invitation without a response is pending.')
+}).describe('A member who accepted or accepted tentatively, as other invited members see them.')),
+  "declined": zod.int(),
+  "pending": zod.int()
+}).describe('Who comes. Only a member of the line-up sees it, and not once the gathering has ended or when it is cancelled.'),zod.null()]).optional(),
+  "calendar": zod.boolean().describe('Whether the page offers the calendar file of the gathering.')
+}).describe('A gathering on the page behind a link to a project, as its member sees it.')).describe('The gatherings the link opens, by first day.')
+}).describe('The page of a project as the member of a link to it sees it.')
+
+
+/**
+ * @summary Expects the secret of the link to a project as `Authorization: Bearer <secret>`.
+ */
+export const ProjectCalendarFileParams = zod.object({
+  "id": zod.int().describe('Id of the gathering')
+})
+
+export const ProjectCalendarFileResponse = zod.unknown()
+
+
+/**
+ * @summary Expects the secret of the link to a project as `Authorization: Bearer <secret>`. The first Yes or Maybe of an asked member puts the member in the line-up. A decline of an asked member stays stored without an invitation.
+ */
+export const AnswerInProjectParams = zod.object({
+  "id": zod.int().describe('Id of the gathering')
+})
+
+export const answerInProjectBodyBedCountMin = 1;
+export const answerInProjectBodyBedCountMax = 20;
+
+export const answerInProjectBodyFreeSeatsMin = 0;
+export const answerInProjectBodyFreeSeatsMax = 8;
+
+export const answerInProjectBodyCommentMax = 2000;
+
+
+
+export const AnswerInProjectBody = zod.object({
+  "status": zod.enum(['accepted', 'tentative', 'declined']).describe('Whether a member comes. An invitation without a response is pending.'),
+  "arrival": zod.string().nullish(),
+  "departure": zod.string().nullish(),
+  "beds": zod.union([zod.enum(['need', 'offer', 'none']).describe('Whether a member who comes needs beds, offers beds or needs none.'),zod.null()]).optional(),
+  "bedCount": zod.int().min(answerInProjectBodyBedCountMin).max(answerInProjectBodyBedCountMax).nullish(),
+  "car": zod.union([zod.enum(['drive', 'none', 'ride']).describe('Whether the member comes by car, without one or looks for a ride. Null when the response holds no statement.'),zod.null()]).optional(),
+  "freeSeats": zod.int().min(answerInProjectBodyFreeSeatsMin).max(answerInProjectBodyFreeSeatsMax).nullish().describe('Free seats in the car, not counting the driver.'),
+  "comment": zod.string().max(answerInProjectBodyCommentMax).nullish()
+}).describe('The answer to an invitation. Times are wall-clock times of the instance without an offset, such as 2027-03-14T18:00.')
+
+export const answerInProjectResponseBedCountMin = 1;
+export const answerInProjectResponseBedCountMax = 20;
+
+export const answerInProjectResponseFreeSeatsMin = 0;
+export const answerInProjectResponseFreeSeatsMax = 8;
+
+export const answerInProjectResponseCommentMax = 2000;
+
+
+
+export const AnswerInProjectResponse = zod.object({
+  "status": zod.enum(['accepted', 'tentative', 'declined']).describe('Whether a member comes. An invitation without a response is pending.'),
+  "arrival": zod.string().nullish(),
+  "departure": zod.string().nullish(),
+  "beds": zod.union([zod.enum(['need', 'offer', 'none']).describe('Whether a member who comes needs beds, offers beds or needs none.'),zod.null()]).optional(),
+  "bedCount": zod.int().min(answerInProjectResponseBedCountMin).max(answerInProjectResponseBedCountMax).nullish(),
+  "car": zod.union([zod.enum(['drive', 'none', 'ride']).describe('Whether the member comes by car, without one or looks for a ride. Null when the response holds no statement.'),zod.null()]).optional(),
+  "freeSeats": zod.int().min(answerInProjectResponseFreeSeatsMin).max(answerInProjectResponseFreeSeatsMax).nullish().describe('Free seats in the car, not counting the driver.'),
+  "comment": zod.string().max(answerInProjectResponseCommentMax).nullish()
+}).describe('The answer to an invitation. Times are wall-clock times of the instance without an offset, such as 2027-03-14T18:00.')
+
+
 export const ListProjectsResponseItem = zod.object({
   "id": zod.int(),
   "name": zod.string(),

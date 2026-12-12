@@ -104,6 +104,33 @@ pub async fn gathering_of(
     }
 }
 
+/// The id of the invitation of a member at a gathering, if the member stands there.
+pub async fn id_of(
+    connection: &mut PgConnection,
+    gathering_id: i64,
+    member_id: i64,
+) -> Result<Option<i64>, sqlx::Error> {
+    sqlx::query_scalar("SELECT id FROM invitations WHERE gathering_id = $1 AND member_id = $2")
+        .bind(gathering_id)
+        .bind(member_id)
+        .fetch_optional(connection)
+        .await
+}
+
+/// Records that a member answered a gathering through a link to a project. Inserts the invitation when the member stands nowhere there yet, marks it notified and gives it a personal link of its own when it has none, without a mail. Returns its id.
+pub async fn answered_through_project_link(
+    connection: &mut PgConnection,
+    gathering_id: i64,
+    member_id: i64,
+) -> Result<i64, sqlx::Error> {
+    sqlx::query_scalar("INSERT INTO invitations (gathering_id, member_id, secret_hash, notified) VALUES ($1, $2, $3, true) ON CONFLICT (gathering_id, member_id) DO UPDATE SET notified = true, secret_hash = COALESCE(invitations.secret_hash, EXCLUDED.secret_hash) RETURNING id")
+        .bind(gathering_id)
+        .bind(member_id)
+        .bind(secret::hash(&secret::generate()))
+        .fetch_one(connection)
+        .await
+}
+
 /// Which members to invite. Without ids Adunata invites every active member who is not invited yet.
 #[derive(Clone, Debug, Default, Deserialize, ToSchema)]
 #[serde(rename_all = "camelCase")]

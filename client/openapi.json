@@ -882,6 +882,113 @@
         }
       }
     },
+    "/api/project": {
+      "get": {
+        "summary": "Expects the secret of the link to a project as `Authorization: Bearer <secret>`.",
+        "operationId": "project_page",
+        "responses": {
+          "200": {
+            "description": "The project and the gatherings the link opens",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProjectPage"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "The link is unknown, revoked, replaced or expired, or its member is neither asked nor in the line-up"
+          }
+        }
+      }
+    },
+    "/api/project/gatherings/{id}/calendar": {
+      "get": {
+        "summary": "Expects the secret of the link to a project as `Authorization: Bearer <secret>`.",
+        "operationId": "project_calendar_file",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "description": "Id of the gathering",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int64"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The calendar file of the gathering",
+            "content": {
+              "text/calendar": {
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "The link is unknown, revoked, replaced or expired, it does not open the gathering, or the page offers no calendar file for it"
+          }
+        }
+      }
+    },
+    "/api/project/gatherings/{id}/response": {
+      "put": {
+        "summary": "Expects the secret of the link to a project as `Authorization: Bearer <secret>`. The first Yes or Maybe of an asked member puts the member in the line-up. A decline of an asked member stays stored without an invitation.",
+        "operationId": "answer_in_project",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "description": "Id of the gathering",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int64"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ResponseValues"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Response stored, as the page shows it now",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ResponseValues"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "The link is unknown, revoked, replaced or expired, or it does not open the gathering"
+          },
+          "422": {
+            "description": "Response invalid, or the gathering has begun, ended or was cancelled, or its deadline has passed and the member is asked or the status is not declined",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ValidationErrors"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/projects": {
       "get": {
         "operationId": "list_projects",
@@ -2487,6 +2594,123 @@
             "items": {
               "$ref": "#/components/schemas/ProjectGathering"
             }
+          }
+        }
+      },
+      "ProjectPage": {
+        "type": "object",
+        "description": "The page of a project as the member of a link to it sees it.",
+        "required": [
+          "name",
+          "firstName",
+          "inLineUp",
+          "gatherings"
+        ],
+        "properties": {
+          "name": {
+            "type": "string"
+          },
+          "description": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "firstName": {
+            "type": "string"
+          },
+          "inLineUp": {
+            "type": "boolean",
+            "description": "Whether the member is in the line-up. Otherwise the member is asked and sees every gathering of the project."
+          },
+          "gatherings": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ProjectPageGathering"
+            },
+            "description": "The gatherings the link opens, by first day."
+          }
+        }
+      },
+      "ProjectPageGathering": {
+        "type": "object",
+        "description": "A gathering on the page behind a link to a project, as its member sees it.",
+        "required": [
+          "id",
+          "title",
+          "places",
+          "firstDay",
+          "lastDay",
+          "state",
+          "otherProjects",
+          "calendar"
+        ],
+        "properties": {
+          "id": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "title": {
+            "type": "string"
+          },
+          "places": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "The places in the order the organizer entered them."
+          },
+          "firstDay": {
+            "type": "string",
+            "format": "date"
+          },
+          "lastDay": {
+            "type": "string",
+            "format": "date"
+          },
+          "lastDayToAnswer": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "date",
+            "description": "The last day on which the member can answer, or null without a deadline."
+          },
+          "state": {
+            "$ref": "#/components/schemas/LinkState"
+          },
+          "otherProjects": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "The names of the other projects the gathering lies in, by name ignoring case."
+          },
+          "response": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/ResponseValues",
+                "description": "The member's own answer: the response at the gathering or, for an asked member, the stored decline."
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "attendees": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/Attendees",
+                "description": "Who comes. Only a member of the line-up sees it, and not once the gathering has ended or when it is cancelled."
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "calendar": {
+            "type": "boolean",
+            "description": "Whether the page offers the calendar file of the gathering."
           }
         }
       },
