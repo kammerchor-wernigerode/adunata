@@ -93,7 +93,7 @@ The routes of a link to a project SHALL answer without an organizer session. The
 - **THEN** Adunata answers with status 200
 
 ### Requirement: Declines of an asked member
-An asked member SHALL be able to decline single gatherings through the link, with a comment, and SHALL stay asked. Adunata SHALL store the decline and SHALL show it again on the page. The member SHALL still stand at no gathering. At a gathering where the member already stands through another project, the answer SHALL be the response of that invitation.
+An asked member SHALL be able to decline single gatherings through the link, with a comment, and SHALL stay asked. Adunata SHALL store the decline and SHALL show it again on the page. A decline SHALL create no invitation, so the member still stands at no gathering of the project except through another project. At a gathering where the member already stands through another project, the answer SHALL be the response of that invitation.
 
 #### Scenario: Decline keeps the member asked
 - **WHEN** an asked member answers No with the comment "Bin im Urlaub" at one gathering
