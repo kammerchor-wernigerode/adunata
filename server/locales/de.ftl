@@ -122,6 +122,16 @@ gatherings-cancelled-invitees = { $count ->
     }
 date-block-to = bis
 gatherings-count = { $count } Treffen
+gatherings-order = Ordnen
+gatherings-order-project = Nach Projekt
+gatherings-order-date = Nach Datum
+gatherings-current-projects = Aktuelle Projekte
+gatherings-without-project = Ohne Projekt
+gatherings-past-projects = Vergangene Projekte
+gatherings-projects-count = { $count ->
+        [one] { $count } Projekt
+       *[other] { $count } Projekte
+    }
 gathering-new-title = Treffen anlegen
 gathering-edit-title = { $title } bearbeiten
 gathering-edit = Treffen bearbeiten

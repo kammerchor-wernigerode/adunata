@@ -387,6 +387,7 @@ test('organizer invites and a member answers through the personal link',async ({
   await inviteEveryone(page)
   const rehearsalOverview = page.url()
   await page.goto('/gatherings')
+  await page.getByRole('radio', { name: 'By date' }).click()
   const listLine = page.locator('main li', { hasText: 'Rehearsal weekend' }).locator('p', { hasText: /^Part of / })
   await expect(listLine).toHaveText(partOf)
   await expectWholeLineOnNarrowScreens(page, listLine, 'projects in the gathering list')

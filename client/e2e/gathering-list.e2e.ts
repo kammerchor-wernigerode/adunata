@@ -1,0 +1,73 @@
+/// <reference lib="dom" />
+import { expect, test, type Page } from '@playwright/test'
+
+test.use({ locale: 'en-US' })
+
+const longName = 'Weihnachtsoratorium'.repeat(6).slice(0, 100)
+const counts = { accepted: 0, tentative: 0, declined: 0, pending: 0 }
+const gathering = {
+  title: 'Rehearsal weekend',
+  places: ['Drübeck Abbey'],
+  description: null,
+  cancelled: false,
+  deadlinePassed: false,
+  invited: false,
+}
+const list = {
+  upcoming: [{ gathering: { ...gathering, id: 1, firstDay: '2099-12-04', lastDay: '2099-12-06', begun: false, ended: false, projectIds: [1], projects: [{ id: 1, name: longName }] }, counts }],
+  past: [{ gathering: { ...gathering, id: 2, title: 'Autumn camp', firstDay: '2025-10-01', lastDay: '2025-10-04', begun: true, ended: true, projectIds: [], projects: [] }, counts }],
+  projects: [{ id: 1, name: longName, description: null, firstDay: '2099-12-04', lastDay: '2099-12-06', gatheringCount: 1, past: false }],
+}
+
+/** Serves an organizer's session and the gathering list, so the page needs neither a sign-in link nor stored data. */
+async function openGatheringList(page: Page): Promise<void> {
+  await page.route('**/api/session', (route) =>
+    route.fulfill({ json: { id: 1, firstName: 'Ada', lastName: 'Lovelace', mail: 'organizer@example.org', language: 'en', active: true, organizer: true } }),
+  )
+  await page.route('**/api/gatherings', (route) => route.fulfill({ json: list }))
+  await page.goto('/gatherings')
+  await expect(page.getByRole('heading', { level: 2, name: 'Current projects' })).toBeVisible()
+}
+
+/** How the page and the head of the group lay out at a width of the viewport and a size of the text, measured once the fonts of the client have loaded. */
+async function layoutAt(page: Page, width: number, fontSize: string) {
+  await page.setViewportSize({ width, height: 844 })
+  await page.evaluate((size) => {
+    document.documentElement.style.fontSize = size
+  }, fontSize)
+  await page.evaluate(() => document.fonts.ready)
+  return page.getByRole('heading', { level: 3 }).filter({ has: page.getByRole('link') }).evaluate((head) => {
+    const [name, span] = [head.querySelector('a')!, head.querySelector('span')!].map((element) => element.getBoundingClientRect())
+    const viewport = document.documentElement.clientWidth
+    return {
+      fits: document.documentElement.scrollWidth <= viewport,
+      nameInside: name!.left >= 0 && name!.right <= viewport,
+      nameWhole: head.querySelector('a')!.textContent,
+      spanBelow: span!.top >= name!.bottom - 1,
+    }
+  })
+}
+
+test('gathering list by project reflows a long name of a project', async ({ page }) => {
+  await openGatheringList(page)
+  for (const [width, fontSize] of [
+    [320, '100%'],
+    [390, '200%'],
+  ] as const) {
+    expect(await layoutAt(page, width, fontSize), `${width} px with text at ${fontSize}`).toEqual({ fits: true, nameInside: true, nameWhole: longName, spanBelow: true })
+  }
+})
+
+test('sub-heading "Past" under "Without project" takes the sans serif at 600', async ({ page }) => {
+  await openGatheringList(page)
+  const style = (element: Element) => ({ family: getComputedStyle(element).fontFamily, weight: getComputedStyle(element).fontWeight })
+  const section = page.locator('section').filter({ has: page.getByRole('heading', { level: 2, name: 'Without project' }) })
+  const past = await section.getByRole('heading', { level: 3, name: 'Past' }).evaluate(style)
+  const heading = await page.getByRole('heading', { level: 2, name: 'Without project' }).evaluate(style)
+  const groupHead = await page.getByRole('heading', { level: 3 }).filter({ has: page.getByRole('link') }).evaluate(style)
+  const body = await page.locator('body').evaluate(style)
+  expect(past).toEqual({ family: body.family, weight: '600' })
+  expect(heading.weight).toBe('650')
+  expect(groupHead).toEqual({ family: heading.family, weight: '650' })
+  expect(heading.family).not.toBe(body.family)
+})

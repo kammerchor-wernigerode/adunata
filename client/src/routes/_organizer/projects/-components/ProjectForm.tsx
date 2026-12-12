@@ -26,8 +26,8 @@ function trimmed(text: string) {
   return text.replace(/^\p{White_Space}+|\p{White_Space}+$/gu, '')
 }
 
-/** Whether a query reads projects or gatherings, which name the projects they lie in. */
-function namesProjects({ queryKey }: { queryKey: readonly unknown[] }): boolean {
+/** Whether a query lists projects or gatherings, which both name projects. */
+function namesProjects({ queryKey }: { queryKey: readonly unknown[] }) {
   return [getListProjectsQueryKey()[0], getListGatheringsQueryKey()[0]].some((prefix) => String(queryKey[0]).startsWith(prefix))
 }
 
