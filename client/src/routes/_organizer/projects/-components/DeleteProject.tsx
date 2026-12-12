@@ -7,7 +7,6 @@ import { Button } from '@/components/ui/button'
 import { useSubmission } from '@/hooks/useSubmission'
 import { useWithdrawPeriod } from '@/hooks/useWithdrawPeriod'
 import { useTranslate } from '@/l10n/translate'
-import { dataOf } from '@/lib/dataOf'
 
 /** Deletes a project after a period in which the same button withdraws the deletion. Leaving the page within the period withdraws it too. */
 export function DeleteProject({
@@ -27,7 +26,7 @@ export function DeleteProject({
   const { left, counting, withdrawn, toggle, stop } = useWithdrawPeriod(remove, onCountdown)
   const lineUp = useListLineUp(project.id)
   const consequence = [
-    (dataOf(lineUp.data)?.length ?? 0) > 0 ? translate('line-up-delete-consequence') : '',
+    lineUp.data?.status === 200 && lineUp.data.data.length > 0 ? translate('line-up-delete-consequence') : '',
     project.gatheringCount > 0 ? translate('project-delete-consequence', { count: project.gatheringCount }) : '',
   ]
     .filter(Boolean)

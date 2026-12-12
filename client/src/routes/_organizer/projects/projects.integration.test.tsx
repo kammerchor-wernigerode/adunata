@@ -717,6 +717,29 @@ describe('line-up of a project', () => {
     expect(deutsch('line-up-saved')).toBe('Mitwirkende gespeichert.')
   })
 
+  it('keeps the form of a project when its line-up does not load', async () => {
+    signedIn([spanned(4)])
+    server.use(http.get('*/api/projects/7/line-up', () => new HttpResponse(null, { status: 500 })))
+    renderApp('/projects/7/edit')
+    expect(await screen.findByText('The 4 gatherings stay with everyone who stands at them.')).toBeTruthy()
+    expect(screen.getByRole('button', { name: 'Delete project' })).toBeTruthy()
+    expect(screen.queryByText('This also removes the line-up.', { exact: false })).toBeNull()
+  })
+
+  it('goes straight to the gathering list when the line-up of the deleted project is gone', async () => {
+    signedIn()
+    withLineUp(lineUp(2))
+    const { router } = renderApp('/projects/7/edit')
+    await screen.findByText('This also removes the line-up.')
+    server.use(http.get('*/api/projects/7/line-up', () => new HttpResponse(null, { status: 404 })))
+    await pressDelete()
+    await act(() => vi.advanceTimersByTimeAsync(10000))
+    await waitFor(() => expect(router.state.location.pathname).toBe('/gatherings'))
+    expect(await screen.findByText('Weihnachtsoratorium was deleted.')).toBeTruthy()
+    expect(screen.queryByText('The page is not loading right now')).toBeNull()
+    vi.useRealTimers()
+  })
+
   it('says that deleting removes the line-up', async () => {
     signedIn([spanned(4), { ...oratorio, id: 8, name: 'Passion' }])
     withLineUp(lineUp(2))
