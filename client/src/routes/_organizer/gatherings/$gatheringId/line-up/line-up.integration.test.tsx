@@ -138,7 +138,7 @@ describe('page "Line-up at this gathering"', () => {
   it('counts a sectional rehearsal of 18 out of 25 and announces the line after a pause', async () => {
     lineUpPage(rehearsal())
     const clear = await screen.findByRole('button', { name: 'Clear all ticks' })
-    expect(clear.getAttribute('data-variant')).toBe('ghost')
+    expect(clear.getAttribute('data-variant')).toBe('outline')
     expect(statusLine().textContent).toBe('25 of 25 stand at this gathering')
     await userEvent.click(clear)
     expect(statusLine()).toBe(document.activeElement)

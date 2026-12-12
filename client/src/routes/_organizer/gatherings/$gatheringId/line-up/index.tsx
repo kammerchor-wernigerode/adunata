@@ -39,7 +39,6 @@ function withChoice(choices: Record<number, boolean>, id: number, on: boolean, s
 }
 
 export const Route = createFileRoute('/_organizer/gatherings/$gatheringId/line-up/')({
-  staticData: { width: 'reading' },
   remountDeps: ({ params }) => params.gatheringId,
   loader: async ({ context: { queryClient }, params: { gatheringId } }) => {
     const id = Number(gatheringId)
@@ -149,7 +148,7 @@ function GatheringLineUpPage() {
               {statusLine}
             </p>
             {ticked.length > 0 && (
-              <Button variant="ghost" disabled={pending} className="h-auto min-h-11 max-w-full py-2 whitespace-normal" onClick={clearAll}>
+              <Button variant="outline" disabled={pending} className="h-auto min-h-11 max-w-full py-2 whitespace-normal" onClick={clearAll}>
                 {translate('taken-out-clear')}
               </Button>
             )}
