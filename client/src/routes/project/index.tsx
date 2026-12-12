@@ -39,7 +39,8 @@ function ProjectLinkPage() {
     <>
       <Section>
         <PageTitle title={name} subtitle={subtitle} />
-        <div role="status" className="mt-3 empty:mt-0">
+        <div role="status" />
+        <div role="alert" className="mt-3 empty:mt-0">
           {refetchFailed && <Alert variant="error">{translate('error-unexpected')}</Alert>}
         </div>
         <p className="mt-3">{translate(inLineUp ? 'project-link-line-up' : 'project-link-asked', { firstName })}</p>
