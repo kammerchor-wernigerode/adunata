@@ -128,6 +128,7 @@ mod tests {
             begun: false,
             ended: false,
             project_ids: vec![],
+            projects: vec![],
             invited: false,
         }
     }

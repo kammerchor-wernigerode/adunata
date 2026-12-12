@@ -176,6 +176,7 @@ gathering-save = Save
 gathering-save-next = Save & add another
 gathering-saved = { $title }, { $span } saved.
 gathering-cancelled = Cancelled
+gathering-part-of = Part of { $names }
 error-last-day-before-first-day = The last day cannot lie before the first day.
 error-last-day-invalid = The last day cannot lie this far in the future.
 error-first-day-in-past = The first day cannot lie in the past.

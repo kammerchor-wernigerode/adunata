@@ -4,6 +4,7 @@
  * Adunata
  * OpenAPI spec version: 0.0.0
  */
+import type { GatheringProject } from './gatheringProject';
 
 /**
  * A span of days on which the ensemble meets, as organizers see it.
@@ -36,6 +37,8 @@ export interface Gathering {
   ended: boolean;
   /** The ids of the projects the gathering lies in, in ascending order. */
   projectIds: number[];
+  /** The projects the gathering lies in, by name ignoring case. */
+  projects: GatheringProject[];
   /** Whether any member is invited to the gathering. */
   invited: boolean;
 }

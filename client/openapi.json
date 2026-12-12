@@ -1451,6 +1451,7 @@
           "begun",
           "ended",
           "projectIds",
+          "projects",
           "invited"
         ],
         "properties": {
@@ -1520,6 +1521,13 @@
               "format": "int64"
             },
             "description": "The ids of the projects the gathering lies in, in ascending order."
+          },
+          "projects": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/GatheringProject"
+            },
+            "description": "The projects the gathering lies in, by name ignoring case."
           },
           "invited": {
             "type": "boolean",
@@ -1606,6 +1614,23 @@
             "items": {
               "$ref": "#/components/schemas/Project"
             }
+          }
+        }
+      },
+      "GatheringProject": {
+        "type": "object",
+        "description": "A project a gathering lies in, as the gathering names it.",
+        "required": [
+          "id",
+          "name"
+        ],
+        "properties": {
+          "id": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "name": {
+            "type": "string"
           }
         }
       },
@@ -1765,7 +1790,8 @@
           "title",
           "places",
           "firstDay",
-          "lastDay"
+          "lastDay",
+          "projectNames"
         ],
         "properties": {
           "title": {
@@ -1799,6 +1825,13 @@
             ],
             "format": "date",
             "description": "The last day on which the member can answer, or null without a deadline."
+          },
+          "projectNames": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "The names of the projects the gathering lies in, by name ignoring case."
           }
         }
       },

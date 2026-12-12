@@ -54,6 +54,7 @@ const march: Gathering = {
   begun: false,
   ended: false,
   projectIds: [],
+  projects: [],
   invited: false,
 }
 const april: Gathering = { ...march, id: 2, title: 'Concert in April', firstDay: '2027-04-30', lastDay: '2027-05-02' }
@@ -246,7 +247,7 @@ function storing() {
   server.use(
     http.post('*/api/gatherings', async ({ request }) => {
       const input = (await request.json()) as Omit<Gathering, 'id' | 'cancelled' | 'ended'>
-      const gathering = { ...input, id: 20 + stored.length, cancelled: false, ended: false, invited: false }
+      const gathering = { ...input, id: 20 + stored.length, cancelled: false, ended: false, projects: [], invited: false }
       stored.push(gathering)
       return HttpResponse.json(gathering, { status: 201 })
     }),
@@ -853,6 +854,11 @@ function projectNamed(id: number, name: string, span: Partial<Project> = {}): Pr
   return { ...unspanned, id, name, ...span }
 }
 
+/** The project as a gathering names it. */
+function named({ id, name }: Project) {
+  return { id, name }
+}
+
 function changed(gathering: Gathering, changes: Partial<Gathering>): Gathering {
   return { ...gathering, ...changes }
 }
@@ -987,14 +993,44 @@ describe('gathering list by project', () => {
     expect(deutsch('project-also-in', { names: 'Passion' })).toBe('auch in Passion')
   })
 
-  it('names two other projects by name ignoring case and no project by date', async () => {
-    byProject([{ ...march, projectIds: [7, 8, 9] }], [], [oratorio, projectNamed(8, 'passion'), projectNamed(9, 'Johannes')])
+  it('names two other projects by name ignoring case, and all three by date', async () => {
+    const passionLower = projectNamed(8, 'passion')
+    const johannes = projectNamed(9, 'Johannes')
+    byProject([{ ...march, projectIds: [7, 8, 9], projects: [named(johannes), named(passionLower), named(oratorio)] }], [], [oratorio, passionLower, johannes])
     renderApp('/gatherings')
     const current = (await screen.findByRole('heading', { level: 2, name: 'Current projects' })).closest('section')!
     expect(within(current).getAllByRole('listitem')[0]!.textContent).toContain('also in Johannes and passion')
     await userEvent.click(chip('By date'))
     const row = within(sectionOf('Upcoming')).getByRole('link', { name: march.title }).closest('li')!
-    expect(row.textContent).not.toMatch(/also in|Weihnachtsoratorium/)
+    expect(within(row).getByText('Part of Johannes, passion, and Weihnachtsoratorium')).toBeTruthy()
+    expect(row.textContent).not.toMatch(/also in/)
+  })
+
+  it('names the projects of a row by date below its places, without a link, and never in a group', async () => {
+    const passion2028 = projectNamed(8, 'Passion 2028')
+    const oratorio2027 = projectNamed(7, 'Weihnachtsoratorium 2027')
+    byProject(
+      [{ ...march, projectIds: [7, 8], projects: [named(passion2028), named(oratorio2027)] }, april],
+      [{ ...autumn, projectIds: [8], projects: [named(passion2028)] }],
+      [oratorio2027, passion2028],
+    )
+    const { container } = renderApp('/gatherings')
+    const current = (await screen.findByRole('heading', { level: 2, name: 'Current projects' })).closest('section')!
+    expect(current.textContent).not.toMatch(/Part of/)
+    await userEvent.click(chip('By date'))
+    const upcoming = within(sectionOf('Upcoming')).getByRole('link', { name: march.title }).closest('li')!
+    const line = within(upcoming).getByText('Part of Passion 2028 and Weihnachtsoratorium 2027')
+    expect(line.className).toContain('text-sm')
+    expect(line.className).toContain('text-muted-foreground')
+    expect(within(upcoming).getByText('Drübeck Abbey').compareDocumentPosition(line) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
+    expect(within(line).queryByRole('link')).toBeNull()
+    expect(upcoming.textContent).not.toMatch(/also in/)
+    const past = screen.getByRole('link', { name: autumn.title }).closest('li')!
+    expect(within(past).getByText('Part of Passion 2028')).toBeTruthy()
+    const without = screen.getByRole('link', { name: april.title }).closest('li')!
+    expect(without.textContent).not.toMatch(/Part of/)
+    expect(deutsch('gathering-part-of', { names: 'Passion 2028 und Weihnachtsoratorium 2027' })).toBe('Teil von Passion 2028 und Weihnachtsoratorium 2027')
+    expect(await violations(container)).toEqual([])
   })
 
   it('shows the span next to the name in the head of a group', async () => {

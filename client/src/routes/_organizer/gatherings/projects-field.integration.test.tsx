@@ -30,6 +30,7 @@ const rehearsal: Gathering = {
   begun: false,
   ended: false,
   projectIds: [],
+  projects: [],
   invited: false,
 }
 

@@ -39,6 +39,7 @@ const weekend: Gathering = {
   begun: false,
   ended: false,
   projectIds: [],
+  projects: [],
   invited: false,
 }
 const counts = (pending: number) => ({ accepted: 0, tentative: 0, declined: 0, pending })

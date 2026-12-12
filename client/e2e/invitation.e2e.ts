@@ -1,6 +1,6 @@
 /// <reference lib="dom" />
 import { AxeBuilder } from '@axe-core/playwright'
-import { expect, test, type Page } from '@playwright/test'
+import { expect, test, type Locator, type Page } from '@playwright/test'
 
 test.use({ locale: 'en-US' })
 
@@ -302,6 +302,35 @@ async function showSectionsInOverview(page: Page, overview: string): Promise<voi
   }
 }
 
+/** Checks that a line shows its whole text inside the screen and that the page scrolls only vertically, at 390 px with the text at 200 % and at 320 px. Restores viewport and text size afterwards, also when a check fails, unless the page has closed. */
+async function expectWholeLineOnNarrowScreens(page: Page, line: Locator, label: string): Promise<void> {
+  const viewport = page.viewportSize()
+  try {
+    for (const [width, fontSize] of [
+      [390, '200%'],
+      [320, ''],
+    ] as const) {
+      await page.setViewportSize({ width, height: 844 })
+      await page.evaluate((size) => {
+        document.documentElement.style.fontSize = size
+      }, fontSize)
+      await page.evaluate(() => document.fonts.ready)
+      await expect(line, `${label} at ${width} px`).toBeVisible()
+      expect(await line.evaluate((element) => element.scrollWidth <= element.clientWidth), `${label} in full at ${width} px`).toBe(true)
+      const box = await line.boundingBox()
+      expect(box!.x >= 0 && box!.x + box!.width <= width, `${label} inside the screen at ${width} px`).toBe(true)
+      expect(await page.evaluate(() => document.documentElement.scrollWidth <= document.documentElement.clientWidth), `${label} without sideways scrolling at ${width} px`).toBe(true)
+    }
+  } finally {
+    if (!page.isClosed()) {
+      await page.evaluate(() => {
+        document.documentElement.style.fontSize = ''
+      })
+      if (viewport) await page.setViewportSize(viewport)
+    }
+  }
+}
+
 test('organizer invites and a member answers through the personal link',async ({ page, context }) => {
   const policyViolations: string[] = []
   page.on('console', (message) => {
@@ -339,18 +368,37 @@ test('organizer invites and a member answers through the personal link',async ({
   expect(await alertColourLeaks(page), 'alert colours on the form with errors').toEqual([])
   await page.goto('/gatherings')
 
+  const projects = ['Weihnachtsoratorium'.padEnd(100, 'x'), 'Passion'.padEnd(100, 'y')]
+  for (const name of projects) {
+    expect((await page.request.post('/api/projects', { data: { name } })).status(), `create ${name}`).toBe(201)
+  }
+  const partOf = `Part of ${projects[1]} and ${projects[0]}`
   await page.getByRole('link', { name: 'Create gathering' }).click()
   await page.getByLabel('Title').fill('Rehearsal weekend')
   await page.getByRole('textbox', { name: 'Places' }).fill('Drübeck Abbey')
   await pickDay(page, 'First day', isoDay(30))
   await pickDay(page, 'Last day', isoDay(32))
+  for (const name of projects) await page.getByRole('checkbox', { name }).check()
   await page.getByRole('button', { name: 'Save', exact: true }).click()
   await expect(page.getByRole('heading', { level: 1, name: 'Rehearsal weekend' })).toBeVisible()
+  const overviewLine = page.locator('main p', { hasText: /^Part of / })
+  await expect(overviewLine).toHaveText(partOf)
+  await expectWholeLineOnNarrowScreens(page, overviewLine, 'projects on the overview')
   await inviteEveryone(page)
+  const rehearsalOverview = page.url()
+  await page.goto('/gatherings')
+  await page.getByRole('radio', { name: 'By date' }).click()
+  const listLine = page.locator('main li', { hasText: 'Rehearsal weekend' }).locator('p', { hasText: /^Part of / })
+  await expect(listLine).toHaveText(partOf)
+  await expectWholeLineOnNarrowScreens(page, listLine, 'projects in the gathering list')
+  await page.goto(rehearsalOverview)
 
   const member = await context.newPage()
   await member.goto(await newestLink('invitation'))
   await expect(member.getByRole('heading', { level: 1, name: 'Rehearsal weekend' })).toBeVisible()
+  const responseLine = member.locator('main p', { hasText: /^Part of / })
+  await expect(responseLine).toHaveText(partOf)
+  await expectWholeLineOnNarrowScreens(member, responseLine, 'projects on the response page')
   const place = await member.getByText('Drübeck Abbey').evaluate((element) => {
     const style = getComputedStyle(element)
     return { style: style.fontStyle, family: style.fontFamily }

@@ -165,6 +165,9 @@ function ResponsePage() {
         <div className="mt-3">
           <DayStrip firstDay={firstDay} lastDay={lastDay} cancelled={state === 'cancelled'} />
         </div>
+        {gathering.projectNames.length > 0 && (
+          <p className="mt-2 text-sm wrap-anywhere text-muted-foreground">{translate('gathering-part-of', { names: joinPlaces(gathering.projectNames, locale) })}</p>
+        )}
         {gathering.description && <p className="mt-4 whitespace-pre-line">{gathering.description}</p>}
       </Section>
       {state === 'open' && open()}
