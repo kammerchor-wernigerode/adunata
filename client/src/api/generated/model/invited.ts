@@ -6,7 +6,7 @@
  */
 
 /**
- * How many members Adunata invited.
+ * How many members the action reached. Each route that answers with it says which members it counts, such as the members invited, notified or placed from a line-up.
  */
 export interface Invited {
   /** @minimum 0 */

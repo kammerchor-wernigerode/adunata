@@ -112,7 +112,7 @@ pub struct InvitationRequest {
     pub member_ids: Option<Vec<i64>>,
 }
 
-/// How many members Adunata invited.
+/// How many members the action reached. Each route that answers with it says which members it counts, such as the members invited, notified or placed from a line-up.
 #[derive(Clone, Debug, Serialize, Deserialize, ToSchema)]
 pub struct Invited {
     pub count: usize,

@@ -228,7 +228,7 @@ export const inviteResponseCountMin = 0;
 
 export const InviteResponse = zod.object({
   "count": zod.int().min(inviteResponseCountMin)
-}).describe('How many members Adunata invited.')
+}).describe('How many members the action reached. Each route that answers with it says which members it counts, such as the members invited, notified or placed from a line-up.')
 
 
 export const NotifyParams = zod.object({
@@ -241,7 +241,7 @@ export const notifyResponseCountMin = 0;
 
 export const NotifyResponse = zod.object({
   "count": zod.int().min(notifyResponseCountMin)
-}).describe('How many members Adunata invited.')
+}).describe('How many members the action reached. Each route that answers with it says which members it counts, such as the members invited, notified or placed from a line-up.')
 
 
 export const OverviewParams = zod.object({
@@ -309,7 +309,7 @@ export const remindResponseCountMin = 0;
 
 export const RemindResponse = zod.object({
   "count": zod.int().min(remindResponseCountMin)
-}).describe('How many members Adunata invited.')
+}).describe('How many members the action reached. Each route that answers with it says which members it counts, such as the members invited, notified or placed from a line-up.')
 
 
 export const HealthResponse = zod.object({
@@ -720,7 +720,7 @@ export const addToLineUpResponseCountMin = 0;
 
 export const AddToLineUpResponse = zod.object({
   "count": zod.int().min(addToLineUpResponseCountMin)
-}).describe('How many members Adunata invited.')
+}).describe('How many members the action reached. Each route that answers with it says which members it counts, such as the members invited, notified or placed from a line-up.')
 
 
 export const ListSectionsResponseItem = zod.object({
