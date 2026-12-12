@@ -23,7 +23,7 @@ The HTML part of the mail SHALL show the head of a mail about a gathering with t
 - **THEN** neither part of the mail holds "Part of", in German "Teil von", and the plain text part follows the full date with an empty line and the greeting
 
 ### Requirement: Rows of the gathering list
-Each row SHALL show a date block, the title as a link, the location and the state of the responses: for a gathering with invitations that is not cancelled, a tally bar and the counts accepted, tentative, declined and pending as text, and for an upcoming one the note about the deadline. A cancelled gathering SHALL show the label "Cancelled", in German "Abgesagt", and one sentence with the number of members invited, never a tally bar. In the list ordered by date, upcoming and past, a row of a gathering in one or more projects SHALL show "Part of {names}", in German "Teil von {names}", below the location, muted in small text and without a link, as "Page about one gathering" of `user-interface` describes the line. A row that stands under a project, such as on the page of a project, SHALL never show "Part of" and SHALL name the other projects as "also in" instead.
+Each row SHALL show a date block, the title as a link, the location and the state of the responses: for a gathering with invitations that is not cancelled, a tally bar and the counts accepted, tentative, declined and pending as text, and for an upcoming one the note about the deadline. A cancelled gathering SHALL show the label "Cancelled", in German "Abgesagt", and one sentence with the number of members invited, never a tally bar. A row in the group of a project SHALL name the other projects of its gathering below the location, muted in small text, as "also in Passion", in German "auch in Passion", with several names by name ignoring case and joined as places are joined. In the list by date, upcoming and past, a row of a gathering in one or more projects SHALL show "Part of {names}", in German "Teil von {names}", below the location, muted in small text and without a link, as "Page about one gathering" of `user-interface` describes the line. A row that stands under a project, in the group of a project or on the page of a project, SHALL never show "Part of". A row of the section "Without project" SHALL name no project.
 
 #### Scenario: Cancelled gathering in a year
 - **WHEN** an open year holds a cancelled past gathering to which 3 members were invited
@@ -49,8 +49,16 @@ Each row SHALL show a date block, the title as a link, the location and the stat
 - **WHEN** a cancelled gathering had one invitation, or none
 - **THEN** its row reads "One invited person was told of the cancellation." or "Nobody was invited.", in German "Eine eingeladene Person hat eine Absage bekommen." or "Niemand war eingeladen."
 
+#### Scenario: Also in another project
+- **WHEN** a gathering lies in the projects Weihnachtsoratorium and Passion and the organizer looks at its row in the group of Weihnachtsoratorium
+- **THEN** the row reads "also in Passion", in German "auch in Passion", below the location, and shows no "Part of", in German "Teil von"
+
+#### Scenario: Also in two other projects
+- **WHEN** a gathering lies in the projects Weihnachtsoratorium, passion and Johannes and the organizer looks at its row in the group of Weihnachtsoratorium in English
+- **THEN** the row reads "also in Johannes and passion"
+
 #### Scenario: Row of a gathering in projects
-- **WHEN** an organizer opens the gathering list with an upcoming gathering in the projects "Weihnachtsoratorium 2027" and "Passion 2028" and an open past year with a gathering in the project "Passion 2028"
+- **WHEN** an organizer opens the gathering list by date with an upcoming gathering in the projects "Weihnachtsoratorium 2027" and "Passion 2028" and an open past year with a gathering in the project "Passion 2028"
 - **THEN** the upcoming row shows "Part of Passion 2028 and Weihnachtsoratorium 2027", in German "Teil von Passion 2028 und Weihnachtsoratorium 2027", below the location, muted in small text and without a link
 - **AND** the past row shows "Part of Passion 2028", in German "Teil von Passion 2028", below the location
 
