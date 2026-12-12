@@ -9,7 +9,7 @@ export function LineUpNames({ projectId, members, className }: { projectId: numb
     <ul className={className}>
       {members.map((member) => (
         <li key={member.memberId} className="min-w-0 break-inside-avoid wrap-anywhere">
-          <Link to="/projects/$projectId/members/$memberId" params={{ projectId: String(projectId), memberId: String(member.memberId) }}>
+          <Link to="/projects/$projectId/members/$memberId" params={{ projectId: String(projectId), memberId: String(member.memberId) }} className="font-medium">
             {member.firstName} {member.lastName}
           </Link>
           {!member.active && <span className="text-muted-foreground"> {translate('member-inactive')}</span>}

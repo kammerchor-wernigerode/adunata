@@ -51,7 +51,7 @@ export function TakenOutList({ gatheringId }: { gatheringId: number }) {
               return (
                 <li key={member.invitationId} className="flex flex-wrap items-center justify-between gap-x-3 gap-y-2 py-2">
                   <span className="flex min-w-0 flex-wrap items-baseline gap-x-2">
-                    <span className="min-w-0 wrap-anywhere">{name}</span>
+                    <span className="min-w-0 font-medium wrap-anywhere">{name}</span>
                     {section && <span className="min-w-0 text-sm wrap-anywhere text-muted-foreground">{section}</span>}
                   </span>
                   <Button
