@@ -2,7 +2,7 @@
 
 ## Data model
 
-Each table has one module that writes it. Five modules also read tables of other modules in a join. `mail` reads `members`. `invitations` reads `members`, `responses`, `mail_outbox`, `gathering_projects` and `line_ups`. `responses` reads `gatherings`, `invitations` and `members`. `gatherings` reads `projects`, `invitations` and `responses`. `projects` reads `gatherings`, `gathering_projects` and `members`. No decision covers this yet, see [risks and technical debt](11-risks-and-technical-debt.md).
+Each table has one module that writes it. Five modules also read tables of other modules in a join. `mail` reads `members`. `invitations` reads `members`, `responses`, `mail_outbox`, `gathering_projects`, `line_ups` and `projects`. `responses` reads `gatherings`, `invitations` and `members`. `gatherings` reads `projects`, `invitations` and `responses`. `projects` reads `gatherings`, `gathering_projects` and `members`. No decision covers this yet, see [risks and technical debt](11-risks-and-technical-debt.md).
 
 The diagram shows the tables and how their rows depend on each other.
 
@@ -28,7 +28,7 @@ erDiagram
 |`sign_in_links`|`access`|The hash of each sign-in link with its expiry.|
 |`sessions`|`access`|The hash of each session secret with its expiry.|
 |`gatherings`|`gatherings`|The gatherings with their days and a counter of changes.|
-|`invitations`|`invitations`|One row per member and gathering with whether a mail about the gathering went out and the hash of the personal link.|
+|`invitations`|`invitations`|One row per member and gathering with whether a mail about the gathering went out, the hash of the personal link and whether the member is taken out there, by hand or by leaving a line-up. A member taken out keeps the row but does not stand at the gathering and counts nowhere.|
 |`responses`|`responses`|At most one response per invitation.|
 |`mail_outbox`|`mail`|Each mail until its delivery ends, then only the result.|
 |`sections`|`sections`|The sections of the ensemble with their names and positions.|
@@ -76,7 +76,7 @@ An integration test in [`server/src/api.rs`](../../server/src/api.rs) calls ever
 
 Invitation links and sign-in links follow one rule, see [ADR 0011](../decisions/0011-personal-links-in-the-url-fragment.md). Each carries a random secret of 256 bits in the fragment, such as `/invitation#3f9a…`. The module `secret` creates it and its SHA-256 hash. The rows of invitations, sign-in links and sessions store only the hash. The mail that carries a link holds the secret while it waits in the outbox, see [mail delivery](#mail-delivery). The client reads the fragment and sends the secret only in the header `Authorization: Bearer <secret>`.
 
-The module `invitations` resolves the secret of an invitation through the extractor `PersonalLink`, which the routes of `responses` take as an argument. An unknown or revoked secret fails with status 404 and reveals no gathering or member. Resending and reminding both store the hash of a new secret in place of the old one. An invitation that is not notified yet has no secret and no link. Its first mail, which notifying, resending or the action to invite sends, gives it one.
+The module `invitations` resolves the secret of an invitation through the extractor `PersonalLink`, which the routes of `responses` take as an argument. An unknown or revoked secret fails with status 404 and reveals no gathering or member. Resending and reminding both store the hash of a new secret in place of the old one. An invitation that is not notified yet has no secret and no link. Its first mail, which notifying, resending or the action to invite sends, gives it one. The link of a member taken out at a gathering still resolves, so its page says that nothing more is to do there, without a form. Taking the member back clears the hash, so the old link then fails like a replaced one.
 
 ## Retention of personal data
 

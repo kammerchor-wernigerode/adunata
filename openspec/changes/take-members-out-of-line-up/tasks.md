@@ -7,7 +7,7 @@
 - [x] 1.5 Filter `taken_out IS NULL` in `COLUMNS` and `LISTED` of `server/src/gatherings.rs`, in `of_gathering`, `notify_members`, `cancel_gathering` and `remind_pending` of `server/src/invitations.rs` and in `attendees` and `build_overview` of `server/src/responses.rs`, and verify with tests that a taken out member is missing from the gathering list, the page of a project, the overview, the CSV file, the attendees and counts of another member's response page, "Notify members", the reminder and the cancellation mail.
 - [x] 1.6 Let `resend`, `revoke` and `answer_for_member` answer 404 for a taken out invitation, and verify with a test for each that nothing changes and no mail is queued.
 - [x] 1.7 Let `invite_members` turn a taken out pair back into a standing one with a new link, and verify with a test that a member taken off a gathering whose project was deleted afterwards is invited, counted and mailed.
-- [ ] 1.8 Update `docs/arc42/05-building-block-view.md`, `docs/arc42/08-cross-cutting-concepts.md` and `docs/arc42/12-glossary.md` as design.md describes, following the skill `arc42`, and verify that every relative link resolves.
+- [x] 1.8 Update `docs/arc42/05-building-block-view.md`, `docs/arc42/08-cross-cutting-concepts.md` and `docs/arc42/12-glossary.md` as design.md describes, following the skill `arc42`, and verify that every relative link resolves.
 
 ## 2. Routes on the server
 
@@ -16,7 +16,7 @@
 - [x] 2.3 Add `GET` and `POST /api/gatherings/{id}/line-up` under the locks of design.md, and verify with tests for a sectional rehearsal of 18 out of 25, for taking back, for ignored ids, for 404, for 422 with `cancelled` and `ended` and for 401.
 - [x] 2.4 Add `takenOut` to `LinkState` after `Cancelled` and to `ErrorCode`, carry the mark in `PersonalLink`, and verify with tests that the old link of a member taken off a gathering and of one taken out of the line-up returns the state `takenOut` without response and attendees, refuses a response with 422 and `takenOut`, refuses the calendar file with 404, and that a cancelled gathering keeps the state cancelled.
 - [x] 2.5 Regenerate `client/openapi.json` and the client in `client/src/api/generated` as `CONTRIBUTING.md` describes, and verify that `cargo test --bins -- api::integration::the_client_holds_the_current_document` and `pnpm run check:generated` pass.
-- [ ] 2.6 Add the section "Taking members out" to `docs/arc42/06-runtime-view.md` as design.md describes, and verify that it names the routes of 2.1 and 2.3 as they are built.
+- [x] 2.6 Add the section "Taking members out" to `docs/arc42/06-runtime-view.md` as design.md describes, and verify that it names the routes of 2.1 and 2.3 as they are built.
 
 ## 3. Catalogs and the withdraw period
 
