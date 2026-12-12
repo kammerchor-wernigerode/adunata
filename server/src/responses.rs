@@ -1072,7 +1072,7 @@ async fn project_page(State(state): State<AppState>, link: ProjectLink) -> Respo
     }
 }
 
-/// Builds the page of a project from one snapshot, so the gatherings and the answers agree.
+/// Builds the page of a project from one snapshot, which also reads the link again, so the state of the member, the gatherings and the answers agree.
 async fn snapshot_project_page(
     state: &AppState,
     link: &ProjectLink,
@@ -1081,7 +1081,11 @@ async fn snapshot_project_page(
     sqlx::query("SET TRANSACTION ISOLATION LEVEL REPEATABLE READ, READ ONLY")
         .execute(&mut *transaction)
         .await?;
-    let page = build_project_page(&mut transaction, link, state.time_zone.today()).await?;
+    let today = state.time_zone.today();
+    let page = match link.current(&mut transaction, today).await? {
+        Some(link) => build_project_page(&mut transaction, &link, today).await?,
+        None => None,
+    };
     transaction.commit().await?;
     Ok(page)
 }
@@ -1107,11 +1111,14 @@ async fn build_project_page(
         let response = match invitations::id_of(connection, gathering.id, link.member.id).await? {
             Some(invitation_id) => stored(connection, invitation_id).await?,
             None if link.in_line_up => continue,
-            None => declines
+            None => None,
+        }
+        .or_else(|| {
+            declines
                 .iter()
                 .find(|decline| decline.gathering_id == gathering.id)
-                .map(declined),
-        };
+                .map(declined)
+        });
         let state = link_state(&gathering);
         let attendees = if link.in_line_up
             && matches!(
@@ -1187,7 +1194,7 @@ async fn answer_in_project(
         .unwrap_or_else(|_| StatusCode::INTERNAL_SERVER_ERROR.into_response())
 }
 
-/// Stores an answer through a link to a project in one transaction under the lock of the project, so that two answers of the same member never join the line-up twice or store a decline beside a join. An answer that writes an invitation then locks the open gatherings of the project and checks the answered one again, so a cancellation at the same moment either comes first and refuses the answer or waits and then mails the member. A refused answer and the decline of an asked member take no lock of a gathering.
+/// Stores an answer through a link to a project in one transaction under the lock of the project, so that two answers of the same member never join the line-up twice or store a decline beside a join. An answer that passes the checks then locks the open gatherings of the project and checks again under that lock, so a cancellation or a placement at the same moment either comes first and the answer sees it, or waits and then sees the answer. A refused answer takes no lock of a gathering.
 async fn save_in_project(
     state: &AppState,
     link: &ProjectLink,
@@ -1202,20 +1209,21 @@ async fn save_in_project(
     let Some(link) = link.current(&mut transaction, today).await? else {
         return Ok(StatusCode::NOT_FOUND.into_response());
     };
-    let Some(gathering) =
-        gathering_in_project(&mut transaction, gathering_id, &link, today).await?
-    else {
-        return Ok(StatusCode::NOT_FOUND.into_response());
-    };
-    let invitation = invitations::id_of(&mut transaction, gathering_id, link.member.id).await?;
-    if link.in_line_up && invitation.is_none() {
-        return Ok(StatusCode::NOT_FOUND.into_response());
-    }
     let values = values.normalized();
-    if let Some(refused) = refused_in_project(&gathering, &values, link.in_line_up) {
+    if let Some(refused) =
+        refused_in_project(&mut transaction, gathering_id, &link, &values, today).await?
+    {
         return Ok(refused);
     }
-    if !link.in_line_up && values.status == ResponseStatus::Declined && invitation.is_none() {
+    gatherings::lock_open_in_projects(&mut transaction, &[link.project_id], today).await?;
+    if let Some(refused) =
+        refused_in_project(&mut transaction, gathering_id, &link, &values, today).await?
+    {
+        return Ok(refused);
+    }
+    let invitation = invitations::id_of(&mut transaction, gathering_id, link.member.id).await?;
+    let declines = values.status == ResponseStatus::Declined;
+    if !link.in_line_up && declines && invitation.is_none() {
         project_links::store_decline(
             &mut transaction,
             link.project_id,
@@ -1225,25 +1233,9 @@ async fn save_in_project(
         )
         .await?;
     } else {
-        let locked =
-            gatherings::lock_open_in_projects(&mut transaction, &[link.project_id], today).await?;
-        let Some(gathering) =
-            gathering_in_project(&mut transaction, gathering_id, &link, today).await?
-        else {
-            return Ok(StatusCode::NOT_FOUND.into_response());
-        };
-        if let Some(refused) = refused_in_project(&gathering, &values, link.in_line_up) {
-            return Ok(refused);
-        }
-        if !link.in_line_up && values.status != ResponseStatus::Declined {
-            projects::join_line_up(
-                &mut transaction,
-                link.project_id,
-                &[link.member.id],
-                &locked,
-                today,
-            )
-            .await?;
+        if !link.in_line_up && !declines {
+            projects::join_line_up(&mut transaction, link.project_id, &[link.member.id], today)
+                .await?;
         }
         let invitation_id = invitations::answered_through_project_link(
             &mut transaction,
@@ -1257,29 +1249,32 @@ async fn save_in_project(
     Ok(Json(values).into_response())
 }
 
-/// The gathering with this id if it lies in the project of the link.
-async fn gathering_in_project(
+/// Why an answer through a link to a project cannot be stored, or `None` when it can: a gathering the link does not open answers 404, a closed gathering or invalid values 422. An asked member cannot decline after the deadline.
+async fn refused_in_project(
     connection: &mut PgConnection,
     gathering_id: i64,
     link: &ProjectLink,
-    today: Date,
-) -> Result<Option<Gathering>, sqlx::Error> {
-    Ok(gatherings::find(connection, gathering_id, today)
-        .await?
-        .filter(|gathering| gathering.project_ids.contains(&link.project_id)))
-}
-
-/// The refusal of an answer through a link to a project: the state of the gathering, or invalid values. An asked member cannot decline after the deadline.
-fn refused_in_project(
-    gathering: &Gathering,
     values: &ResponseValues,
-    in_line_up: bool,
-) -> Option<Response> {
-    if let Some(code) = refusal(link_state(gathering), values.status, in_line_up) {
-        return Some(invalid(vec![field_error("gathering", code)]));
+    today: Date,
+) -> Result<Option<Response>, sqlx::Error> {
+    let Some(gathering) = gatherings::find(connection, gathering_id, today)
+        .await?
+        .filter(|gathering| gathering.project_ids.contains(&link.project_id))
+    else {
+        return Ok(Some(StatusCode::NOT_FOUND.into_response()));
+    };
+    if link.in_line_up
+        && invitations::id_of(connection, gathering_id, link.member.id)
+            .await?
+            .is_none()
+    {
+        return Ok(Some(StatusCode::NOT_FOUND.into_response()));
     }
-    let errors = values.validate(gathering);
-    (!errors.is_empty()).then(|| invalid(errors))
+    if let Some(code) = refusal(link_state(&gathering), values.status, link.in_line_up) {
+        return Ok(Some(invalid(vec![field_error("gathering", code)])));
+    }
+    let errors = values.validate(&gathering);
+    Ok((!errors.is_empty()).then(|| invalid(errors)))
 }
 
 /// Expects the secret of the link to a project as `Authorization: Bearer <secret>`.

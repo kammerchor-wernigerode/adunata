@@ -1251,6 +1251,54 @@ mod integration {
     }
 
     #[tokio::test]
+    async fn decline_of_an_asked_member_waits_for_a_cancellation_in_progress() {
+        let instance = instance().await;
+        let project = instance.project("Weihnachtsoratorium").await;
+        let probe = instance.gathering_in(project, 5, 6).await;
+        let clara = instance.member("Clara").await;
+        let secret = create(&instance.pool, project, clara).await;
+        let mut cancelling = instance.pool.begin().await.unwrap();
+        crate::gatherings::cancel(&mut cancelling, probe, api::testing::day(0))
+            .await
+            .unwrap()
+            .unwrap();
+        let declined = no("");
+        let (answered, ()) = tokio::join!(instance.answer(&secret, probe, &declined), async {
+            instance.wait_for_lock_waits(1).await;
+            cancelling.commit().await.unwrap();
+        });
+        assert_eq!(
+            answered.json,
+            json!({ "errors": [{ "field": "gathering", "code": "cancelled" }] })
+        );
+        assert_eq!(instance.declines().await, 0);
+    }
+
+    #[tokio::test]
+    async fn decline_stays_visible_when_another_project_places_the_member() {
+        let instance = instance().await;
+        let oratorio = instance.project("Weihnachtsoratorium").await;
+        let passion = instance.project("Passion").await;
+        let shared = instance.gathering_in(oratorio, 5, 6).await;
+        instance.join(shared, passion).await;
+        let clara = instance.member("Clara").await;
+        let secret = create(&instance.pool, oratorio, clara).await;
+        assert_eq!(
+            instance.answer(&secret, shared, &no("Urlaub")).await.status,
+            StatusCode::OK
+        );
+        instance.add(passion, &[clara]).await;
+        assert_eq!(
+            instance.standing(shared, clara).await,
+            Some((false, false, None))
+        );
+        let page = instance.page(&secret).await;
+        assert_eq!(page.json["inLineUp"], false);
+        assert_eq!(page.json["gatherings"][0]["response"]["status"], "declined");
+        assert_eq!(page.json["gatherings"][0]["response"]["comment"], "Urlaub");
+    }
+
+    #[tokio::test]
     async fn cancellation_waits_for_an_answer_in_progress() {
         let instance = instance().await;
         let project = instance.project("Weihnachtsoratorium").await;
