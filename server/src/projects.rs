@@ -13,6 +13,7 @@ use utoipa_axum::routes;
 use crate::access::Organizer;
 use crate::api::AppState;
 use crate::gatherings::{self, Gathering, ResponseCounts};
+use crate::invitations::{self, Invited};
 use crate::validation::{ErrorCode, FieldError, field_error, invalid, is_unique_violation};
 
 time::serde::format_description!(iso_date, Date, "[year]-[month]-[day]");
@@ -132,11 +133,120 @@ pub struct ProjectChange {
     pub description: Option<String>,
 }
 
+/// A member who takes part in a project.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, ToSchema, sqlx::FromRow)]
+#[serde(rename_all = "camelCase")]
+pub struct LineUpMember {
+    pub member_id: i64,
+    pub first_name: String,
+    pub last_name: String,
+    pub section_id: Option<i64>,
+    pub active: bool,
+}
+
+/// The members to add to the line-up of a project.
+#[derive(Clone, Debug, Deserialize, ToSchema)]
+#[serde(rename_all = "camelCase")]
+pub struct LineUpAddition {
+    pub member_ids: Vec<i64>,
+}
+
 pub fn router() -> OpenApiRouter<AppState> {
     OpenApiRouter::new()
         .routes(routes!(list_projects, create_project))
         .routes(routes!(get_project, change_project, delete_project))
         .routes(routes!(list_project_gatherings))
+        .routes(routes!(list_line_up, add_to_line_up))
+}
+
+#[utoipa::path(
+    get,
+    path = "/api/projects/{id}/line-up",
+    params(("id" = i64, Path, description = "Id of the project")),
+    responses(
+        (status = 200, description = "The line-up of the project, sorted by last name", body = Vec<LineUpMember>),
+        (status = 401, description = "No valid organizer session"),
+        (status = 404, description = "No such project"),
+    )
+)]
+async fn list_line_up(
+    _: Organizer,
+    State(state): State<AppState>,
+    Path(id): Path<i64>,
+) -> Response {
+    match line_up(&state.pool, id).await {
+        Ok(Some(members)) => Json(members).into_response(),
+        Ok(None) => StatusCode::NOT_FOUND.into_response(),
+        Err(_) => StatusCode::INTERNAL_SERVER_ERROR.into_response(),
+    }
+}
+
+/// The members of the line-up of the project with this id, or `None` when no project has it.
+async fn line_up(pool: &PgPool, id: i64) -> Result<Option<Vec<LineUpMember>>, sqlx::Error> {
+    let exists: bool = sqlx::query_scalar("SELECT EXISTS (SELECT 1 FROM projects WHERE id = $1)")
+        .bind(id)
+        .fetch_one(pool)
+        .await?;
+    if !exists {
+        return Ok(None);
+    }
+    sqlx::query_as("SELECT members.id AS member_id, members.first_name, members.last_name, members.section_id, members.active FROM line_ups JOIN members ON members.id = line_ups.member_id WHERE line_ups.project_id = $1 ORDER BY lower(members.last_name), lower(members.first_name), members.id")
+        .bind(id)
+        .fetch_all(pool)
+        .await
+        .map(Some)
+}
+
+#[utoipa::path(
+    post,
+    path = "/api/projects/{id}/line-up",
+    params(("id" = i64, Path, description = "Id of the project")),
+    request_body = LineUpAddition,
+    responses(
+        (status = 201, description = "Active members added to the line-up and placed at every gathering of the project that is neither cancelled nor ended, not notified yet. The count names the added members who gained an invitation", body = Invited),
+        (status = 401, description = "No valid organizer session"),
+        (status = 404, description = "No such project"),
+    )
+)]
+async fn add_to_line_up(
+    _: Organizer,
+    State(state): State<AppState>,
+    Path(id): Path<i64>,
+    Json(addition): Json<LineUpAddition>,
+) -> Response {
+    match add_members(&state, id, &addition.member_ids).await {
+        Ok(Some(count)) => (StatusCode::CREATED, Json(Invited { count })).into_response(),
+        Ok(None) => StatusCode::NOT_FOUND.into_response(),
+        Err(_) => StatusCode::INTERNAL_SERVER_ERROR.into_response(),
+    }
+}
+
+/// Adds the active members among the ids to the line-up and places them at the open gatherings of the project. Locks the project, then its open gatherings, then writes, so a gathering that joins the project meanwhile waits and draws the new members itself. Returns the number of added members who gained an invitation, or `None` without such a project.
+async fn add_members(
+    state: &AppState,
+    id: i64,
+    member_ids: &[i64],
+) -> Result<Option<usize>, sqlx::Error> {
+    let today = state.time_zone.today();
+    let mut transaction = state.pool.begin().await?;
+    let project: Option<i64> =
+        sqlx::query_scalar("SELECT id FROM projects WHERE id = $1 FOR UPDATE")
+            .bind(id)
+            .fetch_optional(&mut *transaction)
+            .await?;
+    if project.is_none() {
+        return Ok(None);
+    }
+    let gathering_ids = gatherings::lock_open_in_projects(&mut transaction, &[id], today).await?;
+    let added: Vec<i64> = sqlx::query_scalar("INSERT INTO line_ups (project_id, member_id) SELECT $1, id FROM members WHERE id = ANY($2) AND active ORDER BY id ON CONFLICT DO NOTHING RETURNING member_id")
+        .bind(id)
+        .bind(member_ids)
+        .fetch_all(&mut *transaction)
+        .await?;
+    let placed =
+        invitations::place_line_ups(&mut transaction, &gathering_ids, Some(&added), today).await?;
+    transaction.commit().await?;
+    Ok(Some(placed.len()))
 }
 
 #[utoipa::path(
@@ -600,6 +710,8 @@ mod integration {
             ("GET", "/api/projects".to_owned()),
             ("GET", format!("/api/projects/{id}")),
             ("GET", format!("/api/projects/{id}/gatherings")),
+            ("GET", format!("/api/projects/{id}/line-up")),
+            ("POST", format!("/api/projects/{id}/line-up")),
             ("POST", "/api/projects".to_owned()),
             ("PUT", format!("/api/projects/{id}")),
             ("DELETE", format!("/api/projects/{id}")),
@@ -690,6 +802,18 @@ mod integration {
             .send("GET", "/api/projects/999/gatherings", &Value::Null)
             .await;
         assert_eq!(status, StatusCode::NOT_FOUND);
+        let (status, _) = instance
+            .send("GET", "/api/projects/999/line-up", &Value::Null)
+            .await;
+        assert_eq!(status, StatusCode::NOT_FOUND);
+        let (status, _) = instance
+            .send(
+                "POST",
+                "/api/projects/999/line-up",
+                &json!({ "memberIds": [] }),
+            )
+            .await;
+        assert_eq!(status, StatusCode::NOT_FOUND);
     }
 
     #[tokio::test]
@@ -778,7 +902,7 @@ mod integration {
     async fn invite_and_accept(pool: &PgPool, gathering: i64) {
         let member = crate::invitations::testing::member(pool, "Clara", "de").await;
         let invitation: i64 = sqlx::query_scalar(
-            "INSERT INTO invitations (gathering_id, member_id) VALUES ($1, $2) RETURNING id",
+            "INSERT INTO invitations (gathering_id, member_id, notified) VALUES ($1, $2, true) RETURNING id",
         )
         .bind(gathering)
         .bind(member)
@@ -854,12 +978,14 @@ mod integration {
             .execute(&mut *inviting)
             .await
             .unwrap();
-        sqlx::query("INSERT INTO invitations (gathering_id, member_id) VALUES ($1, $2)")
-            .bind(gathering)
-            .bind(member)
-            .execute(&mut *inviting)
-            .await
-            .unwrap();
+        sqlx::query(
+            "INSERT INTO invitations (gathering_id, member_id, notified) VALUES ($1, $2, true)",
+        )
+        .bind(gathering)
+        .bind(member)
+        .execute(&mut *inviting)
+        .await
+        .unwrap();
         let joining = tokio::spawn({
             let pool = instance.pool.clone();
             let cookie = instance.cookie.clone();
@@ -1054,5 +1180,340 @@ mod integration {
             .send("GET", "/api/projects/999/gatherings", &Value::Null)
             .await;
         assert_eq!(status, StatusCode::NOT_FOUND);
+    }
+
+    impl Instance {
+        async fn add(&self, project: i64, members: &[i64]) -> Value {
+            let (status, body) = self
+                .send(
+                    "POST",
+                    &format!("/api/projects/{project}/line-up"),
+                    &json!({ "memberIds": members }),
+                )
+                .await;
+            assert_eq!(status, StatusCode::CREATED, "{body}");
+            body
+        }
+
+        async fn line_up(&self, project: i64) -> Vec<String> {
+            let (status, body) = self
+                .send(
+                    "GET",
+                    &format!("/api/projects/{project}/line-up"),
+                    &Value::Null,
+                )
+                .await;
+            assert_eq!(status, StatusCode::OK);
+            body.as_array()
+                .unwrap()
+                .iter()
+                .map(|member| member["firstName"].as_str().unwrap().to_owned())
+                .collect()
+        }
+
+        /// The invited members of a gathering by first name, each with whether they are notified.
+        async fn standing(&self, gathering: i64) -> Vec<(String, bool)> {
+            sqlx::query_as("SELECT members.first_name, invitations.notified FROM invitations JOIN members ON members.id = invitations.member_id WHERE gathering_id = $1 ORDER BY members.first_name")
+                .bind(gathering)
+                .fetch_all(&self.pool)
+                .await
+                .unwrap()
+        }
+
+        async fn member(&self, first_name: &str) -> i64 {
+            crate::invitations::testing::member(&self.pool, first_name, "de").await
+        }
+
+        async fn inactive(&self, first_name: &str) -> i64 {
+            let id = self.member(first_name).await;
+            self.set_active(id, false).await;
+            id
+        }
+
+        async fn set_active(&self, member: i64, active: bool) {
+            sqlx::query("UPDATE members SET active = $2 WHERE id = $1")
+                .bind(member)
+                .bind(active)
+                .execute(&self.pool)
+                .await
+                .unwrap();
+        }
+
+        async fn gathering_in(&self, project: i64, first: i32, last: i32) -> i64 {
+            let gathering =
+                crate::invitations::testing::gathering(&self.pool, "Probe", first, last).await;
+            join(&self.pool, gathering, project).await;
+            gathering
+        }
+    }
+
+    fn not_notified(names: &[&str]) -> Vec<(String, bool)> {
+        names
+            .iter()
+            .map(|name| ((*name).to_owned(), false))
+            .collect()
+    }
+
+    #[tokio::test]
+    async fn line_up_without_gatherings() {
+        let instance = instance().await;
+        let project = instance.create("Weihnachtsoratorium").await;
+        let clara = instance.member("Clara").await;
+        let ben = instance.member("Ben").await;
+        let added = instance.add(project, &[clara, ben]).await;
+        assert_eq!(added, json!({ "count": 0 }));
+        assert_eq!(instance.line_up(project).await, vec!["Ben", "Clara"]);
+        let (_, members) = instance
+            .send(
+                "GET",
+                &format!("/api/projects/{project}/line-up"),
+                &Value::Null,
+            )
+            .await;
+        assert_eq!(
+            members[0],
+            json!({ "memberId": ben, "firstName": "Ben", "lastName": "Tester", "sectionId": null, "active": true })
+        );
+        assert_eq!(instance.mails().await, 0);
+    }
+
+    #[tokio::test]
+    async fn inactive_unknown_and_present_members_are_skipped() {
+        let instance = instance().await;
+        let project = instance.create("Weihnachtsoratorium").await;
+        instance.gathering_in(project, 5, 6).await;
+        let clara = instance.member("Clara").await;
+        let dora = instance.inactive("Dora").await;
+        let added = instance.add(project, &[clara, dora, 999, clara]).await;
+        assert_eq!(added, json!({ "count": 1 }));
+        let again = instance.add(project, &[clara]).await;
+        assert_eq!(again, json!({ "count": 0 }));
+        assert_eq!(instance.line_up(project).await, vec!["Clara"]);
+    }
+
+    #[tokio::test]
+    async fn adding_creates_invitations_at_open_gatherings_only() {
+        let instance = instance().await;
+        let project = instance.create("Weihnachtsoratorium").await;
+        let upcoming = instance.gathering_in(project, 5, 6).await;
+        let running = instance.gathering_in(project, -1, 1).await;
+        let past = instance.gathering_in(project, -5, -3).await;
+        let cancelled = instance.gathering_in(project, 8, 9).await;
+        sqlx::query("UPDATE gatherings SET cancelled_at = now() WHERE id = $1")
+            .bind(cancelled)
+            .execute(&instance.pool)
+            .await
+            .unwrap();
+        let clara = instance.member("Clara").await;
+        let ben = instance.member("Ben").await;
+        let added = instance.add(project, &[clara, ben]).await;
+        assert_eq!(added, json!({ "count": 2 }));
+        assert_eq!(
+            instance.standing(upcoming).await,
+            not_notified(&["Ben", "Clara"])
+        );
+        assert_eq!(
+            instance.standing(running).await,
+            not_notified(&["Ben", "Clara"])
+        );
+        assert_eq!(instance.standing(past).await, vec![]);
+        assert_eq!(instance.standing(cancelled).await, vec![]);
+        assert_eq!(instance.mails().await, 0);
+        let (_, overview) = instance
+            .send(
+                "GET",
+                &format!("/api/gatherings/{upcoming}/overview"),
+                &Value::Null,
+            )
+            .await;
+        assert_eq!(overview["rows"][0]["notified"], false);
+        assert_eq!(overview["rows"][0]["active"], true);
+        assert_eq!(overview["rows"][0]["status"], "pending");
+        assert_eq!(overview["rows"][0]["linkActive"], false);
+    }
+
+    #[tokio::test]
+    async fn member_in_two_line_ups_keeps_one_invitation_and_its_response() {
+        let instance = instance().await;
+        let oratorio = instance.create("Weihnachtsoratorium").await;
+        let passion = instance.create("Passion").await;
+        let gathering = instance.gathering_in(passion, 5, 6).await;
+        join(&instance.pool, gathering, oratorio).await;
+        let clara = instance.member("Clara").await;
+        let invitation: i64 = sqlx::query_scalar(
+            "INSERT INTO invitations (gathering_id, member_id, notified) VALUES ($1, $2, true) RETURNING id",
+        )
+        .bind(gathering)
+        .bind(clara)
+        .fetch_one(&instance.pool)
+        .await
+        .unwrap();
+        sqlx::query("INSERT INTO responses (invitation_id, status, changed_by) VALUES ($1, 'accepted', 'member')")
+            .bind(invitation)
+            .execute(&instance.pool)
+            .await
+            .unwrap();
+        instance.add(passion, &[clara]).await;
+        let added = instance.add(oratorio, &[clara]).await;
+        assert_eq!(added, json!({ "count": 0 }));
+        assert_eq!(
+            instance.standing(gathering).await,
+            vec![("Clara".to_owned(), true)]
+        );
+        let status: String = sqlx::query_scalar("SELECT status FROM responses")
+            .fetch_one(&instance.pool)
+            .await
+            .unwrap();
+        assert_eq!(status, "accepted");
+    }
+
+    #[tokio::test]
+    async fn new_gathering_draws_from_the_line_up() {
+        let instance = instance().await;
+        let oratorio = instance.create("Weihnachtsoratorium").await;
+        let passion = instance.create("Passion").await;
+        let clara = instance.member("Clara").await;
+        let ben = instance.member("Ben").await;
+        let erik = instance.member("Erik").await;
+        instance.add(oratorio, &[clara, ben, erik]).await;
+        instance.add(passion, &[clara]).await;
+        instance.set_active(erik, false).await;
+        let (status, created) = instance
+            .send(
+                "POST",
+                "/api/gatherings",
+                &gathering_with(3, 4, &[oratorio]),
+            )
+            .await;
+        assert_eq!(status, StatusCode::CREATED, "{created}");
+        assert_eq!(created["invitationCount"], 2);
+        let id = created["id"].as_i64().unwrap();
+        assert_eq!(instance.standing(id).await, not_notified(&["Ben", "Clara"]));
+        let (_, both) = instance
+            .send(
+                "POST",
+                "/api/gatherings",
+                &gathering_with(5, 6, &[oratorio, passion]),
+            )
+            .await;
+        assert_eq!(both["invitationCount"], 2);
+        let both = both["id"].as_i64().unwrap();
+        assert_eq!(
+            instance.standing(both).await,
+            not_notified(&["Ben", "Clara"])
+        );
+        assert_eq!(instance.mails().await, 0);
+    }
+
+    #[tokio::test]
+    async fn existing_gathering_joins_a_project() {
+        let instance = instance().await;
+        let project = instance.create("Weihnachtsoratorium").await;
+        let clara = instance.member("Clara").await;
+        instance.add(project, &[clara]).await;
+        let gathering = crate::invitations::testing::gathering(&instance.pool, "Probe", 3, 4).await;
+        let (status, joined) = instance
+            .send(
+                "PUT",
+                &format!("/api/gatherings/{gathering}"),
+                &gathering_with(3, 4, &[project]),
+            )
+            .await;
+        assert_eq!(status, StatusCode::OK, "{joined}");
+        assert_eq!(joined["invitationCount"], 1);
+        assert_eq!(joined["invited"], true);
+        assert_eq!(instance.standing(gathering).await, not_notified(&["Clara"]));
+        assert_eq!(instance.mails().await, 0);
+    }
+
+    #[tokio::test]
+    async fn activated_member_stands_at_the_gatherings_missed() {
+        let instance = instance().await;
+        let project = instance.create("Weihnachtsoratorium").await;
+        let first = instance.gathering_in(project, 3, 4).await;
+        let clara = instance.member("Clara").await;
+        instance.add(project, &[clara]).await;
+        let (_, mut stored) = instance.send("GET", "/api/members", &Value::Null).await;
+        let mut change = stored
+            .as_array_mut()
+            .unwrap()
+            .iter()
+            .find(|member| member["id"] == clara)
+            .unwrap()
+            .clone();
+        change["active"] = json!(false);
+        let path = format!("/api/members/{clara}");
+        let (status, _) = instance.send("PUT", &path, &change).await;
+        assert_eq!(status, StatusCode::OK);
+        assert_eq!(instance.line_up(project).await, vec!["Clara"]);
+        assert_eq!(instance.standing(first).await, not_notified(&["Clara"]));
+        let (_, created) = instance
+            .send("POST", "/api/gatherings", &gathering_with(5, 6, &[project]))
+            .await;
+        let second = created["id"].as_i64().unwrap();
+        assert_eq!(instance.standing(second).await, vec![]);
+        change["active"] = json!(true);
+        let (status, _) = instance.send("PUT", &path, &change).await;
+        assert_eq!(status, StatusCode::OK);
+        assert_eq!(instance.standing(second).await, not_notified(&["Clara"]));
+        let third = instance.gathering_in(project, 7, 8).await;
+        instance.set_active(clara, false).await;
+        let mut connection = instance.pool.acquire().await.unwrap();
+        crate::members::grant_organizer(
+            &mut connection,
+            "clara@example.org",
+            "Clara",
+            "Tester",
+            "de",
+            api::testing::day(0),
+        )
+        .await
+        .unwrap();
+        drop(connection);
+        assert_eq!(instance.standing(third).await, not_notified(&["Clara"]));
+        assert_eq!(instance.mails().await, 0);
+    }
+
+    #[tokio::test]
+    async fn deleting_removes_the_line_up_and_keeps_the_invitations() {
+        let instance = instance().await;
+        let project = instance.create("Weihnachtsoratorium").await;
+        let gathering = instance.gathering_in(project, 3, 4).await;
+        let clara = instance.member("Clara").await;
+        instance.add(project, &[clara]).await;
+        let (status, _) = instance
+            .send("DELETE", &format!("/api/projects/{project}"), &Value::Null)
+            .await;
+        assert_eq!(status, StatusCode::NO_CONTENT);
+        let line_ups: i64 = sqlx::query_scalar("SELECT count(*) FROM line_ups")
+            .fetch_one(&instance.pool)
+            .await
+            .unwrap();
+        assert_eq!(line_ups, 0);
+        assert_eq!(instance.standing(gathering).await, not_notified(&["Clara"]));
+        assert_eq!(instance.mails().await, 0);
+    }
+
+    #[tokio::test]
+    async fn organizer_answers_for_a_member_not_notified_yet() {
+        let instance = instance().await;
+        let project = instance.create("Weihnachtsoratorium").await;
+        let gathering = instance.gathering_in(project, 3, 4).await;
+        let clara = instance.member("Clara").await;
+        instance.add(project, &[clara]).await;
+        let invitation: i64 = sqlx::query_scalar("SELECT id FROM invitations")
+            .fetch_one(&instance.pool)
+            .await
+            .unwrap();
+        let (status, body) = instance
+            .send(
+                "PUT",
+                &format!("/api/invitations/{invitation}/response"),
+                &json!({ "status": "declined" }),
+            )
+            .await;
+        assert_eq!(status, StatusCode::OK, "{body}");
+        assert_eq!(instance.standing(gathering).await, not_notified(&["Clara"]));
+        assert_eq!(instance.mails().await, 0);
     }
 }

@@ -29,7 +29,8 @@ export const ListGatheringsResponse = zod.object({
   "begun": zod.boolean().describe('Whether the first day has begun in the time zone of the instance.'),
   "ended": zod.boolean().describe('Whether the last day has passed in the time zone of the instance.'),
   "projectIds": zod.array(zod.int()).describe('The ids of the projects the gathering lies in, in ascending order.'),
-  "invited": zod.boolean().describe('Whether any member is invited to the gathering.')
+  "invited": zod.boolean().describe('Whether any member is invited to the gathering.'),
+  "invitationCount": zod.int().describe('The number of members invited to the gathering, through a line-up or not.')
 }).describe('A span of days on which the ensemble meets, as organizers see it.'),
   "counts": zod.object({
   "accepted": zod.int(),
@@ -53,7 +54,8 @@ export const ListGatheringsResponse = zod.object({
   "begun": zod.boolean().describe('Whether the first day has begun in the time zone of the instance.'),
   "ended": zod.boolean().describe('Whether the last day has passed in the time zone of the instance.'),
   "projectIds": zod.array(zod.int()).describe('The ids of the projects the gathering lies in, in ascending order.'),
-  "invited": zod.boolean().describe('Whether any member is invited to the gathering.')
+  "invited": zod.boolean().describe('Whether any member is invited to the gathering.'),
+  "invitationCount": zod.int().describe('The number of members invited to the gathering, through a line-up or not.')
 }).describe('A span of days on which the ensemble meets, as organizers see it.'),
   "counts": zod.object({
   "accepted": zod.int(),
@@ -93,7 +95,8 @@ export const CreateGatheringResponse = zod.object({
   "begun": zod.boolean().describe('Whether the first day has begun in the time zone of the instance.'),
   "ended": zod.boolean().describe('Whether the last day has passed in the time zone of the instance.'),
   "projectIds": zod.array(zod.int()).describe('The ids of the projects the gathering lies in, in ascending order.'),
-  "invited": zod.boolean().describe('Whether any member is invited to the gathering.')
+  "invited": zod.boolean().describe('Whether any member is invited to the gathering.'),
+  "invitationCount": zod.int().describe('The number of members invited to the gathering, through a line-up or not.')
 }).describe('A span of days on which the ensemble meets, as organizers see it.')
 
 
@@ -115,7 +118,8 @@ export const GetGatheringResponse = zod.object({
   "begun": zod.boolean().describe('Whether the first day has begun in the time zone of the instance.'),
   "ended": zod.boolean().describe('Whether the last day has passed in the time zone of the instance.'),
   "projectIds": zod.array(zod.int()).describe('The ids of the projects the gathering lies in, in ascending order.'),
-  "invited": zod.boolean().describe('Whether any member is invited to the gathering.')
+  "invited": zod.boolean().describe('Whether any member is invited to the gathering.'),
+  "invitationCount": zod.int().describe('The number of members invited to the gathering, through a line-up or not.')
 }).describe('A span of days on which the ensemble meets, as organizers see it.')
 
 
@@ -151,7 +155,8 @@ export const ChangeGatheringResponse = zod.object({
   "begun": zod.boolean().describe('Whether the first day has begun in the time zone of the instance.'),
   "ended": zod.boolean().describe('Whether the last day has passed in the time zone of the instance.'),
   "projectIds": zod.array(zod.int()).describe('The ids of the projects the gathering lies in, in ascending order.'),
-  "invited": zod.boolean().describe('Whether any member is invited to the gathering.')
+  "invited": zod.boolean().describe('Whether any member is invited to the gathering.'),
+  "invitationCount": zod.int().describe('The number of members invited to the gathering, through a line-up or not.')
 }).describe('A span of days on which the ensemble meets, as organizers see it.')
 
 
@@ -172,6 +177,7 @@ export const ListInvitationsResponseItem = zod.object({
   "firstName": zod.string(),
   "lastName": zod.string(),
   "linkActive": zod.boolean().describe('Whether the personal link works. Revoking clears it until the next resend.'),
+  "notified": zod.boolean().describe('Whether a mail about the gathering went out to the member. An invitation from a line-up has none and no link until the members are notified.'),
   "mail": zod.union([zod.enum(['waiting', 'sent', 'failed']).describe('Where the newest mail of an invitation stands.'),zod.null()]).optional()
 }).describe('One invitation as organizers manage it.')
 export const ListInvitationsResponse = zod.array(ListInvitationsResponseItem)
@@ -191,6 +197,19 @@ export const inviteResponseCountMin = 0;
 
 export const InviteResponse = zod.object({
   "count": zod.int().min(inviteResponseCountMin)
+}).describe('How many members Adunata invited.')
+
+
+export const NotifyParams = zod.object({
+  "id": zod.int().describe('Id of the gathering')
+})
+
+export const notifyResponseCountMin = 0;
+
+
+
+export const NotifyResponse = zod.object({
+  "count": zod.int().min(notifyResponseCountMin)
 }).describe('How many members Adunata invited.')
 
 
@@ -216,6 +235,8 @@ export const OverviewResponse = zod.object({
   "changedAt": zod.string().nullish().describe('When the response changed last, as wall-clock time of the instance.'),
   "outsideSpan": zod.boolean().describe('Whether the stated period lies partly or wholly outside the days of the gathering, after organizers changed them.'),
   "linkActive": zod.boolean(),
+  "notified": zod.boolean().describe('Whether a mail about the gathering went out to the member.'),
+  "active": zod.boolean().describe('Whether the member is active.'),
   "mail": zod.union([zod.enum(['waiting', 'sent', 'failed']).describe('Where the newest mail of an invitation stands.'),zod.null()]).optional()
 }).describe('One invitation in the overview with its response.')),
   "totals": zod.object({
@@ -589,7 +610,8 @@ export const ListProjectGatheringsResponse = zod.object({
   "begun": zod.boolean().describe('Whether the first day has begun in the time zone of the instance.'),
   "ended": zod.boolean().describe('Whether the last day has passed in the time zone of the instance.'),
   "projectIds": zod.array(zod.int()).describe('The ids of the projects the gathering lies in, in ascending order.'),
-  "invited": zod.boolean().describe('Whether any member is invited to the gathering.')
+  "invited": zod.boolean().describe('Whether any member is invited to the gathering.'),
+  "invitationCount": zod.int().describe('The number of members invited to the gathering, through a line-up or not.')
 }).describe('A span of days on which the ensemble meets, as organizers see it.'),
   "counts": zod.object({
   "accepted": zod.int(),
@@ -614,7 +636,8 @@ export const ListProjectGatheringsResponse = zod.object({
   "begun": zod.boolean().describe('Whether the first day has begun in the time zone of the instance.'),
   "ended": zod.boolean().describe('Whether the last day has passed in the time zone of the instance.'),
   "projectIds": zod.array(zod.int()).describe('The ids of the projects the gathering lies in, in ascending order.'),
-  "invited": zod.boolean().describe('Whether any member is invited to the gathering.')
+  "invited": zod.boolean().describe('Whether any member is invited to the gathering.'),
+  "invitationCount": zod.int().describe('The number of members invited to the gathering, through a line-up or not.')
 }).describe('A span of days on which the ensemble meets, as organizers see it.'),
   "counts": zod.object({
   "accepted": zod.int(),
@@ -625,6 +648,37 @@ export const ListProjectGatheringsResponse = zod.object({
   "otherProjects": zod.array(zod.string()).describe('The names of the other projects of the gathering, by name.')
 }).describe('A gathering on the page of a project, with the names of the other projects it lies in.'))
 }).describe('The gatherings of a project. Upcoming ones are neither cancelled nor ended and come by first day. The others follow with the latest first day first.')
+
+
+export const ListLineUpParams = zod.object({
+  "id": zod.int().describe('Id of the project')
+})
+
+export const ListLineUpResponseItem = zod.object({
+  "memberId": zod.int(),
+  "firstName": zod.string(),
+  "lastName": zod.string(),
+  "sectionId": zod.int().nullish(),
+  "active": zod.boolean()
+}).describe('A member who takes part in a project.')
+export const ListLineUpResponse = zod.array(ListLineUpResponseItem)
+
+
+export const AddToLineUpParams = zod.object({
+  "id": zod.int().describe('Id of the project')
+})
+
+export const AddToLineUpBody = zod.object({
+  "memberIds": zod.array(zod.int())
+}).describe('The members to add to the line-up of a project.')
+
+export const addToLineUpResponseCountMin = 0;
+
+
+
+export const AddToLineUpResponse = zod.object({
+  "count": zod.int().min(addToLineUpResponseCountMin)
+}).describe('How many members Adunata invited.')
 
 
 export const ListSectionsResponseItem = zod.object({

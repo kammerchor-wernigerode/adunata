@@ -40,6 +40,7 @@ const weekend: Gathering = {
   ended: false,
   projectIds: [],
   invited: false,
+  invitationCount: 0,
 }
 const counts = (pending: number) => ({ accepted: 0, tentative: 0, declined: 0, pending })
 const monthsAgo = (months: number) => format(subMonths(new Date(), months), 'yyyy-MM-dd')
@@ -57,7 +58,7 @@ const gatherings: GatheringList = {
 }
 
 function invitation(gatheringId: number, invitee: Member): Invitation {
-  return { id: gatheringId * 100 + invitee.id, memberId: invitee.id, firstName: invitee.firstName, lastName: invitee.lastName, linkActive: true, mail: 'sent' }
+  return { id: gatheringId * 100 + invitee.id, memberId: invitee.id, firstName: invitee.firstName, lastName: invitee.lastName, linkActive: true, notified: true, mail: 'sent' }
 }
 
 type Setup = { invited?: Member[]; list?: Member[]; gathering?: Gathering; summerInvitees?: Member[] }

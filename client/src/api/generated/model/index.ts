@@ -25,6 +25,8 @@ export * from './invitationStatus';
 export * from './invited';
 export * from './invitedGathering';
 export * from './legalLinks';
+export * from './lineUpAddition';
+export * from './lineUpMember';
 export * from './linkState';
 export * from './listedGathering';
 export * from './mailState';

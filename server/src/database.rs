@@ -386,7 +386,7 @@ pub mod testing {
 
 #[cfg(test)]
 mod integration {
-    use super::testing::{empty_database, fresh_database};
+    use super::testing::{TestDatabase, empty_database, fresh_database};
     use super::*;
 
     async fn table_exists(pool: &PgPool, name: &str) -> bool {
@@ -480,6 +480,117 @@ mod integration {
             [
                 vec!["Köln / Düsseldorf"],
                 vec!["Music academy, Springfield"]
+            ]
+        );
+    }
+
+    /// Migrates a new database to the version before the line-ups, runs the statements of the given seed and connects, which applies every later migration.
+    async fn migrated_from_version_12(seed: &str) -> (TestDatabase, PgPool) {
+        let database = empty_database().await;
+        let options = database.options();
+        let older = PgPoolOptions::new()
+            .connect_with(options.clone())
+            .await
+            .unwrap();
+        MIGRATOR.run_to(12, &older).await.unwrap();
+        sqlx::raw_sql(sqlx::AssertSqlSafe(seed.to_owned()))
+            .execute(&older)
+            .await
+            .unwrap();
+        older.close().await;
+        let pool = connect(options).await.unwrap();
+        (database, pool)
+    }
+
+    /// Each invitation as gathering title, first name of the member and whether the member is notified.
+    async fn invitations(pool: &PgPool) -> Vec<(String, String, bool)> {
+        sqlx::query_as("SELECT gatherings.title, members.first_name, invitations.notified FROM invitations JOIN gatherings ON gatherings.id = invitations.gathering_id JOIN members ON members.id = invitations.member_id ORDER BY gatherings.title, members.first_name")
+            .fetch_all(pool)
+            .await
+            .unwrap()
+    }
+
+    async fn line_ups(pool: &PgPool) -> Vec<(String, String)> {
+        sqlx::query_as("SELECT projects.name, members.first_name FROM line_ups JOIN projects ON projects.id = line_ups.project_id JOIN members ON members.id = line_ups.member_id ORDER BY projects.name, members.first_name")
+            .fetch_all(pool)
+            .await
+            .unwrap()
+    }
+
+    fn entry(title: &str, name: &str, notified: bool) -> (String, String, bool) {
+        (title.to_owned(), name.to_owned(), notified)
+    }
+
+    fn member_of(project: &str, name: &str) -> (String, String) {
+        (project.to_owned(), name.to_owned())
+    }
+
+    const MEMBERS: &str = "INSERT INTO members (first_name, last_name, mail, language, active) VALUES ('Clara', 'Schumann', 'clara@example.org', 'de', true), ('Ben', 'Adler', 'ben@example.org', 'de', true), ('Erik', 'Berg', 'erik@example.org', 'de', false), ('Dora', 'Ohne', 'dora@example.org', 'de', true);";
+
+    #[tokio::test]
+    async fn existing_invitations_fill_the_line_ups() {
+        let (_database, pool) = migrated_from_version_12(&format!("{MEMBERS}
+            INSERT INTO projects (name) VALUES ('Weihnachtsoratorium');
+            INSERT INTO gatherings (title, places, first_day, last_day, cancelled_at) VALUES
+                ('Past', ARRAY['Wernigerode'], CURRENT_DATE - 10, CURRENT_DATE - 8, NULL),
+                ('Upcoming', ARRAY['Wernigerode'], CURRENT_DATE + 5, CURRENT_DATE + 6, NULL),
+                ('Cancelled', ARRAY['Wernigerode'], CURRENT_DATE + 7, CURRENT_DATE + 8, now()),
+                ('Running', ARRAY['Wernigerode'], CURRENT_DATE - 1, CURRENT_DATE, NULL),
+                ('Elsewhere', ARRAY['Wernigerode'], CURRENT_DATE + 5, CURRENT_DATE + 6, NULL);
+            INSERT INTO gathering_projects (gathering_id, project_id) SELECT gatherings.id, projects.id FROM gatherings, projects WHERE gatherings.title <> 'Elsewhere';
+            INSERT INTO invitations (gathering_id, member_id, secret_hash) SELECT gatherings.id, members.id, members.mail::bytea FROM gatherings, members WHERE gatherings.title = 'Past' AND members.first_name IN ('Clara', 'Ben', 'Erik');
+            INSERT INTO invitations (gathering_id, member_id) SELECT gatherings.id, members.id FROM gatherings, members WHERE gatherings.title = 'Elsewhere' AND members.first_name = 'Dora';
+            INSERT INTO responses (invitation_id, status, changed_by) SELECT invitations.id, 'accepted', 'member' FROM invitations JOIN members ON members.id = invitations.member_id WHERE members.first_name = 'Clara';
+        ")).await;
+        assert_eq!(
+            line_ups(&pool).await,
+            vec![
+                member_of("Weihnachtsoratorium", "Ben"),
+                member_of("Weihnachtsoratorium", "Clara"),
+                member_of("Weihnachtsoratorium", "Erik"),
+            ]
+        );
+        assert_eq!(
+            invitations(&pool).await,
+            vec![
+                entry("Elsewhere", "Dora", true),
+                entry("Past", "Ben", true),
+                entry("Past", "Clara", true),
+                entry("Past", "Erik", true),
+                entry("Running", "Ben", false),
+                entry("Running", "Clara", false),
+                entry("Upcoming", "Ben", false),
+                entry("Upcoming", "Clara", false),
+            ]
+        );
+        let accepted: i64 =
+            sqlx::query_scalar("SELECT count(*) FROM responses WHERE status = 'accepted'")
+                .fetch_one(&pool)
+                .await
+                .unwrap();
+        assert_eq!(accepted, 1);
+    }
+
+    #[tokio::test]
+    async fn gathering_in_two_projects_fills_both_line_ups() {
+        let (_database, pool) = migrated_from_version_12(&format!("{MEMBERS}
+            INSERT INTO projects (name) VALUES ('Weihnachtsoratorium'), ('Passion');
+            INSERT INTO gatherings (title, places, first_day, last_day) VALUES ('Shared', ARRAY['Wernigerode'], CURRENT_DATE + 5, CURRENT_DATE + 6), ('Passion only', ARRAY['Wernigerode'], CURRENT_DATE + 9, CURRENT_DATE + 9);
+            INSERT INTO gathering_projects (gathering_id, project_id) SELECT gatherings.id, projects.id FROM gatherings, projects WHERE gatherings.title = 'Shared' OR projects.name = 'Passion';
+            INSERT INTO invitations (gathering_id, member_id) SELECT gatherings.id, members.id FROM gatherings, members WHERE gatherings.title = 'Shared' AND members.first_name = 'Clara';
+        ")).await;
+        assert_eq!(
+            line_ups(&pool).await,
+            vec![
+                member_of("Passion", "Clara"),
+                member_of("Weihnachtsoratorium", "Clara"),
+            ]
+        );
+        assert_eq!(
+            invitations(&pool).await,
+            vec![
+                entry("Passion only", "Clara", false),
+                entry("Shared", "Clara", true),
             ]
         );
     }

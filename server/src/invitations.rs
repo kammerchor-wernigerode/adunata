@@ -138,6 +138,8 @@ pub struct Invitation {
     pub last_name: String,
     /// Whether the personal link works. Revoking clears it until the next resend.
     pub link_active: bool,
+    /// Whether a mail about the gathering went out to the member. An invitation from a line-up has none and no link until the members are notified.
+    pub notified: bool,
     pub mail: Option<MailState>,
 }
 
@@ -148,6 +150,84 @@ pub fn router() -> OpenApiRouter<AppState> {
         .routes(routes!(revoke))
         .routes(routes!(cancel))
         .routes(routes!(remind))
+        .routes(routes!(notify))
+}
+
+/// Gives every active member of a line-up of a project of the given gatherings an invitation, not notified yet and without a link, at each of them that is neither cancelled nor ended on the given date. With member ids it places only those members. Skips a pair that has an invitation and returns the ids of the members it placed. The caller holds the locks of the gatherings.
+pub async fn place_line_ups(
+    connection: &mut PgConnection,
+    gathering_ids: &[i64],
+    member_ids: Option<&[i64]>,
+    today: time::Date,
+) -> Result<Vec<i64>, sqlx::Error> {
+    let mut placed: Vec<i64> = sqlx::query_scalar(
+        "INSERT INTO invitations (gathering_id, member_id, notified) SELECT DISTINCT gathering_projects.gathering_id, line_ups.member_id, false FROM gathering_projects JOIN gatherings ON gatherings.id = gathering_projects.gathering_id JOIN line_ups ON line_ups.project_id = gathering_projects.project_id JOIN members ON members.id = line_ups.member_id WHERE gathering_projects.gathering_id = ANY($1) AND gatherings.cancelled_at IS NULL AND gatherings.last_day >= $2 AND members.active AND ($3::bigint[] IS NULL OR line_ups.member_id = ANY($3)) ORDER BY 1, 2 ON CONFLICT (gathering_id, member_id) DO NOTHING RETURNING member_id",
+    )
+    .bind(gathering_ids)
+    .bind(today)
+    .bind(member_ids)
+    .fetch_all(connection)
+    .await?;
+    placed.sort_unstable();
+    placed.dedup();
+    Ok(placed)
+}
+
+#[utoipa::path(
+    post,
+    path = "/api/gatherings/{id}/notifications",
+    params(("id" = i64, Path, description = "Id of the gathering")),
+    responses(
+        (status = 201, description = "A link created and the invitation mail queued for every active member who was not notified yet", body = Invited),
+        (status = 401, description = "No valid organizer session"),
+        (status = 404, description = "No such gathering"),
+        (status = 422, description = "The gathering is cancelled or has ended", body = crate::validation::ValidationErrors),
+    )
+)]
+async fn notify(_: Organizer, State(state): State<AppState>, Path(id): Path<i64>) -> Response {
+    match notify_members(&state, id).await {
+        Ok(Outcome::Done(count)) => (StatusCode::CREATED, Json(Invited { count })).into_response(),
+        Ok(Outcome::NotFound) => StatusCode::NOT_FOUND.into_response(),
+        Ok(Outcome::Closed(code)) => invalid(vec![field_error("gathering", code)]),
+        Err(_) => StatusCode::INTERNAL_SERVER_ERROR.into_response(),
+    }
+}
+
+/// Sends the invitation mail with a new link to every active member at the gathering who is not notified yet, in one transaction.
+async fn notify_members(
+    state: &AppState,
+    gathering_id: i64,
+) -> Result<Outcome<usize>, sqlx::Error> {
+    let mut transaction = state.pool.begin().await?;
+    let gathering = match open_gathering(&mut transaction, gathering_id, state).await? {
+        Ok(gathering) => gathering,
+        Err(outcome) => return Ok(outcome),
+    };
+    let calendar = calendar_file(&mut transaction, gathering_id, state.time_zone.today()).await?;
+    let waiting: Vec<(i64, i64)> = sqlx::query_as(
+        "SELECT invitations.id, invitations.member_id FROM invitations JOIN members ON members.id = invitations.member_id WHERE invitations.gathering_id = $1 AND NOT invitations.notified AND members.active ORDER BY invitations.id FOR UPDATE OF invitations",
+    )
+    .bind(gathering_id)
+    .fetch_all(&mut *transaction)
+    .await?;
+    let mut count = 0;
+    for (invitation_id, member_id) in waiting {
+        if let Some(member) = members::find(&mut transaction, member_id).await? {
+            rotate_and_enqueue(
+                &mut transaction,
+                state,
+                invitation_id,
+                &member,
+                &gathering,
+                &calendar,
+                MailKind::Invitation,
+            )
+            .await?;
+            count += 1;
+        }
+    }
+    transaction.commit().await?;
+    Ok(Outcome::Done(count))
 }
 
 #[utoipa::path(
@@ -155,7 +235,7 @@ pub fn router() -> OpenApiRouter<AppState> {
     path = "/api/gatherings/{id}/cancellation",
     params(("id" = i64, Path, description = "Id of the gathering")),
     responses(
-        (status = 204, description = "Gathering cancelled and a mail queued for every invited member"),
+        (status = 204, description = "Gathering cancelled and a mail queued for every notified member"),
         (status = 401, description = "No valid organizer session"),
         (status = 404, description = "No such gathering"),
         (status = 422, description = "The gathering is cancelled already or has ended", body = crate::validation::ValidationErrors),
@@ -170,7 +250,7 @@ async fn cancel(_: Organizer, State(state): State<AppState>, Path(id): Path<i64>
     }
 }
 
-/// Cancels a gathering and queues a mail to every invited member in one transaction. This module owns the action, because it knows the recipients.
+/// Cancels a gathering and queues a mail to every notified member in one transaction. This module owns the action, because it knows the recipients.
 async fn cancel_gathering(state: &AppState, id: i64) -> Result<Outcome<()>, sqlx::Error> {
     let today = state.time_zone.today();
     let mut transaction = state.pool.begin().await?;
@@ -181,11 +261,12 @@ async fn cancel_gathering(state: &AppState, id: i64) -> Result<Outcome<()>, sqlx
             Some(_) => Outcome::Closed(ErrorCode::Ended),
         });
     };
-    let invited: Vec<(i64, i64)> =
-        sqlx::query_as("SELECT id, member_id FROM invitations WHERE gathering_id = $1 ORDER BY id")
-            .bind(id)
-            .fetch_all(&mut *transaction)
-            .await?;
+    let invited: Vec<(i64, i64)> = sqlx::query_as(
+        "SELECT id, member_id FROM invitations WHERE gathering_id = $1 AND notified ORDER BY id",
+    )
+    .bind(id)
+    .fetch_all(&mut *transaction)
+    .await?;
     let calendar = calendar_file(&mut transaction, id, today).await?;
     for (invitation_id, member_id) in invited {
         if let Some(member) = members::find(&mut transaction, member_id).await? {
@@ -399,7 +480,7 @@ pub async fn of_gathering(
     gathering_id: i64,
 ) -> Result<Vec<Invitation>, sqlx::Error> {
     sqlx::query_as(
-        "SELECT invitations.id, members.id AS member_id, members.first_name, members.last_name, invitations.secret_hash IS NOT NULL AS link_active, (SELECT CASE WHEN sent_at IS NOT NULL THEN 'sent' WHEN failed_at IS NOT NULL THEN 'failed' ELSE 'waiting' END FROM mail_outbox WHERE invitation_id = invitations.id ORDER BY id DESC LIMIT 1) AS mail FROM invitations JOIN members ON members.id = invitations.member_id WHERE gathering_id = $1 ORDER BY lower(members.last_name), lower(members.first_name), invitations.id",
+        "SELECT invitations.id, members.id AS member_id, members.first_name, members.last_name, invitations.secret_hash IS NOT NULL AS link_active, invitations.notified, (SELECT CASE WHEN sent_at IS NOT NULL THEN 'sent' WHEN failed_at IS NOT NULL THEN 'failed' ELSE 'waiting' END FROM mail_outbox WHERE invitation_id = invitations.id ORDER BY id DESC LIMIT 1) AS mail FROM invitations JOIN members ON members.id = invitations.member_id WHERE gathering_id = $1 ORDER BY lower(members.last_name), lower(members.first_name), invitations.id",
     )
     .bind(gathering_id)
     .fetch_all(connection)
@@ -468,7 +549,7 @@ async fn resend_invitation(state: &AppState, id: i64) -> Result<Outcome<()>, sql
     Ok(Outcome::Done(()))
 }
 
-/// Stores the hash of a new secret in place of the old one and queues a mail with the new link.
+/// Stores the hash of a new secret in place of the old one and queues a mail with the new link, which makes the invitation notified.
 async fn rotate_and_enqueue(
     connection: &mut PgConnection,
     state: &AppState,
@@ -479,7 +560,7 @@ async fn rotate_and_enqueue(
     kind: MailKind,
 ) -> Result<(), sqlx::Error> {
     let secret = secret::generate();
-    sqlx::query("UPDATE invitations SET secret_hash = $2 WHERE id = $1")
+    sqlx::query("UPDATE invitations SET secret_hash = $2, notified = true WHERE id = $1")
         .bind(invitation_id)
         .bind(secret::hash(&secret))
         .execute(&mut *connection)
@@ -520,7 +601,7 @@ async fn remind(_: Organizer, State(state): State<AppState>, Path(id): Path<i64>
     }
 }
 
-/// Gives every pending invitation with an active link a new secret and queues a reminder, in one transaction.
+/// Gives every pending notified invitation with an active link a new secret and queues a reminder, in one transaction. In a gathering of a project it skips inactive members.
 async fn remind_pending(
     state: &AppState,
     gathering_id: i64,
@@ -538,9 +619,10 @@ async fn remind_pending(
     }
     let calendar = calendar_file(&mut transaction, gathering_id, state.time_zone.today()).await?;
     let pending: Vec<(i64, i64)> = sqlx::query_as(
-        "SELECT id, member_id FROM invitations WHERE gathering_id = $1 AND secret_hash IS NOT NULL AND NOT EXISTS (SELECT 1 FROM responses WHERE responses.invitation_id = invitations.id) ORDER BY id FOR UPDATE",
+        "SELECT invitations.id, invitations.member_id FROM invitations JOIN members ON members.id = invitations.member_id WHERE invitations.gathering_id = $1 AND invitations.notified AND invitations.secret_hash IS NOT NULL AND ($2 OR members.active) AND NOT EXISTS (SELECT 1 FROM responses WHERE responses.invitation_id = invitations.id) ORDER BY invitations.id FOR UPDATE OF invitations",
     )
     .bind(gathering_id)
+    .bind(gathering.project_ids.is_empty())
     .fetch_all(&mut *transaction)
     .await?;
     let mut count = 0;
@@ -594,7 +676,7 @@ async fn revoke(_: Organizer, State(state): State<AppState>, Path(id): Path<i64>
         (status = 201, description = "Members invited and their mail queued", body = Invited),
         (status = 401, description = "No valid organizer session"),
         (status = 404, description = "No such gathering"),
-        (status = 422, description = "The gathering is cancelled or has ended", body = crate::validation::ValidationErrors),
+        (status = 422, description = "The gathering is cancelled, has ended or lies in a project", body = crate::validation::ValidationErrors),
     )
 )]
 async fn invite(
@@ -647,6 +729,9 @@ async fn invite_members(
         Ok(gathering) => gathering,
         Err(outcome) => return Ok(outcome),
     };
+    if !gathering.project_ids.is_empty() {
+        return Ok(Outcome::Closed(ErrorCode::InProject));
+    }
     let calendar = calendar_file(&mut transaction, gathering_id, state.time_zone.today()).await?;
     let candidates = members::active_members(&mut transaction)
         .await?
@@ -656,7 +741,7 @@ async fn invite_members(
     for member in candidates {
         let secret = secret::generate();
         let invitation_id: Option<i64> = sqlx::query_scalar(
-            "INSERT INTO invitations (gathering_id, member_id, secret_hash) VALUES ($1, $2, $3) ON CONFLICT (gathering_id, member_id) DO NOTHING RETURNING id",
+            "INSERT INTO invitations (gathering_id, member_id, secret_hash, notified) VALUES ($1, $2, $3, true) ON CONFLICT (gathering_id, member_id) DO NOTHING RETURNING id",
         )
         .bind(gathering.id)
         .bind(member.id)
@@ -1400,6 +1485,7 @@ mod tests {
             ended: false,
             project_ids: vec![],
             invited: false,
+            invitation_count: 0,
         };
         (member, gathering)
     }
@@ -2381,12 +2467,14 @@ mod tests {
                 async move { cancel_gathering(&state, weekend).await }
             });
             tokio::time::sleep(std::time::Duration::from_millis(200)).await;
-            sqlx::query("INSERT INTO invitations (gathering_id, member_id) VALUES ($1, $2)")
-                .bind(weekend)
-                .bind(clara)
-                .execute(&mut *transaction)
-                .await
-                .unwrap();
+            sqlx::query(
+                "INSERT INTO invitations (gathering_id, member_id, notified) VALUES ($1, $2, true)",
+            )
+            .bind(weekend)
+            .bind(clara)
+            .execute(&mut *transaction)
+            .await
+            .unwrap();
             transaction.commit().await.unwrap();
             assert!(matches!(
                 cancellation.await.unwrap().unwrap(),
@@ -2788,6 +2876,342 @@ mod tests {
             .await;
             assert_eq!(status, StatusCode::NO_CONTENT);
             assert_eq!(mails(&pool).await, 2);
+        }
+
+        async fn project_of(pool: &PgPool, gathering_id: i64) -> i64 {
+            let project: i64 = sqlx::query_scalar(
+                "INSERT INTO projects (name) VALUES ('Weihnachtsoratorium') RETURNING id",
+            )
+            .fetch_one(pool)
+            .await
+            .unwrap();
+            sqlx::query(
+                "INSERT INTO gathering_projects (gathering_id, project_id) VALUES ($1, $2)",
+            )
+            .bind(gathering_id)
+            .bind(project)
+            .execute(pool)
+            .await
+            .unwrap();
+            project
+        }
+
+        /// Puts the members into the line-up of the project through its route and returns the count it reports.
+        async fn line_up(pool: &PgPool, cookie: &str, project: i64, members: &[i64]) -> Value {
+            let (status, body) = send(
+                api::testing::state(pool.clone()),
+                cookie,
+                "POST",
+                &format!("/api/projects/{project}/line-up"),
+                &json!({ "memberIds": members }),
+            )
+            .await;
+            assert_eq!(status, StatusCode::CREATED, "{body}");
+            body
+        }
+
+        async fn set_active(pool: &PgPool, member_id: i64, active: bool) {
+            sqlx::query("UPDATE members SET active = $2 WHERE id = $1")
+                .bind(member_id)
+                .bind(active)
+                .execute(pool)
+                .await
+                .unwrap();
+        }
+
+        async fn notified(pool: &PgPool, gathering_id: i64, first_name: &str) -> bool {
+            sqlx::query_scalar("SELECT invitations.notified FROM invitations JOIN members ON members.id = invitations.member_id WHERE gathering_id = $1 AND members.first_name = $2")
+                .bind(gathering_id)
+                .bind(first_name)
+                .fetch_one(pool)
+                .await
+                .unwrap()
+        }
+
+        async fn notify(pool: &PgPool, cookie: &str, gathering_id: i64) -> (StatusCode, Value) {
+            send(
+                api::testing::state(pool.clone()),
+                cookie,
+                "POST",
+                &format!("/api/gatherings/{gathering_id}/notifications"),
+                &Value::Null,
+            )
+            .await
+        }
+
+        async fn insert_notified(pool: &PgPool, gathering_id: i64, member_id: i64) {
+            sqlx::query("INSERT INTO invitations (gathering_id, member_id, secret_hash, notified) VALUES ($1, $2, gen_random_uuid()::text::bytea, true)")
+                .bind(gathering_id)
+                .bind(member_id)
+                .execute(pool)
+                .await
+                .unwrap();
+        }
+
+        #[tokio::test]
+        async fn no_plain_invitation_in_a_project() {
+            let database = fresh_database().await;
+            let pool = database.pool();
+            let (_, cookie) = signed_in_organizer(&pool).await;
+            let clara = member(&pool, "Clara", "de").await;
+            let weekend = gathering(&pool, "Rehearsal weekend", 10, 12).await;
+            project_of(&pool, weekend).await;
+            let (status, body) =
+                invite(&pool, &cookie, weekend, json!({ "memberIds": [clara] })).await;
+            assert_eq!(status, StatusCode::UNPROCESSABLE_ENTITY);
+            assert_eq!(
+                body,
+                json!({ "errors": [{ "field": "gathering", "code": "inProject" }] })
+            );
+            assert_eq!(invitations(&pool, weekend).await, Vec::<String>::new());
+            assert_eq!(mails(&pool).await, 0);
+        }
+
+        #[tokio::test]
+        async fn line_up_creates_invitations_without_a_link() {
+            let database = fresh_database().await;
+            let pool = database.pool();
+            let (_, cookie) = signed_in_organizer(&pool).await;
+            let clara = member(&pool, "Clara", "de").await;
+            let weekend = gathering(&pool, "Rehearsal weekend", 10, 12).await;
+            let project = project_of(&pool, weekend).await;
+            line_up(&pool, &cookie, project, &[clara]).await;
+            assert!(!notified(&pool, weekend, "Clara").await);
+            assert_eq!(secret_hash(&pool, weekend, "Clara").await, None);
+            assert_eq!(mails(&pool).await, 0);
+            let (_, list) = send(
+                api::testing::state(pool.clone()),
+                &cookie,
+                "GET",
+                &format!("/api/gatherings/{weekend}/invitations"),
+                &Value::Null,
+            )
+            .await;
+            assert_eq!(list[0]["notified"], false);
+            assert_eq!(list[0]["linkActive"], false);
+            assert!(!opens(&pool, &"0".repeat(64)).await);
+            assert!(!opens(&pool, "").await);
+        }
+
+        #[tokio::test]
+        async fn invitation_through_the_action_to_invite_is_notified() {
+            let database = fresh_database().await;
+            let pool = database.pool();
+            let (_, cookie) = signed_in_organizer(&pool).await;
+            let (weekend, _) = one_invitation(&pool, &cookie).await;
+            assert!(notified(&pool, weekend, "Clara").await);
+            sqlx::query("UPDATE mail_outbox SET failed_at = now(), recipient = NULL, subject = NULL, text_body = NULL, html_body = NULL, calendar = NULL")
+                .execute(&pool)
+                .await
+                .unwrap();
+            assert!(notified(&pool, weekend, "Clara").await);
+        }
+
+        #[tokio::test]
+        async fn notify_the_line_up() {
+            let database = fresh_database().await;
+            let pool = database.pool();
+            let (_, cookie) = signed_in_organizer(&pool).await;
+            let clara = member(&pool, "Clara", "de").await;
+            let johannes = member(&pool, "Johannes", "en").await;
+            let robert = member(&pool, "Robert", "de").await;
+            let dora = member(&pool, "Dora", "de").await;
+            let weekend = gathering(&pool, "Rehearsal weekend", 10, 12).await;
+            let project = project_of(&pool, weekend).await;
+            insert_notified(&pool, weekend, dora).await;
+            line_up(&pool, &cookie, project, &[clara, johannes, robert]).await;
+            set_active(&pool, robert, false).await;
+            let (status, body) = notify(&pool, &cookie, weekend).await;
+            assert_eq!(status, StatusCode::CREATED);
+            assert_eq!(body, json!({ "count": 2 }));
+            let notices: Vec<(String, bool)> = sqlx::query_as(
+                "SELECT recipient, calendar IS NOT NULL FROM mail_outbox ORDER BY recipient",
+            )
+            .fetch_all(&pool)
+            .await
+            .unwrap();
+            assert_eq!(
+                notices,
+                vec![
+                    ("Clara@example.org".to_owned(), true),
+                    ("Johannes@example.org".to_owned(), true)
+                ]
+            );
+            assert!(notified(&pool, weekend, "Clara").await);
+            assert!(notified(&pool, weekend, "Johannes").await);
+            assert!(!notified(&pool, weekend, "Robert").await);
+            assert!(opens(&pool, &invitation_secret(&pool).await).await);
+            let (status, body) = notify(&pool, &cookie, weekend).await;
+            assert_eq!(status, StatusCode::CREATED);
+            assert_eq!(body, json!({ "count": 0 }));
+            assert_eq!(mails(&pool).await, 2);
+        }
+
+        #[tokio::test]
+        async fn notify_refuses_a_closed_gathering() {
+            let database = fresh_database().await;
+            let pool = database.pool();
+            let (_, cookie) = signed_in_organizer(&pool).await;
+            let clara = member(&pool, "Clara", "de").await;
+            let cancelled = gathering(&pool, "Rehearsal weekend", 10, 12).await;
+            let ended = gathering(&pool, "Herbstcamp", -10, -8).await;
+            let running = gathering(&pool, "Chorfahrt", -1, 1).await;
+            for id in [cancelled, ended, running] {
+                let project = project_of(&pool, id).await;
+                sqlx::query("UPDATE projects SET name = $2 WHERE id = $1")
+                    .bind(project)
+                    .bind(format!("Project {id}"))
+                    .execute(&pool)
+                    .await
+                    .unwrap();
+                sqlx::query("INSERT INTO invitations (gathering_id, member_id, notified) VALUES ($1, $2, false)")
+                    .bind(id)
+                    .bind(clara)
+                    .execute(&pool)
+                    .await
+                    .unwrap();
+            }
+            send(
+                api::testing::state(pool.clone()),
+                &cookie,
+                "POST",
+                &format!("/api/gatherings/{cancelled}/cancellation"),
+                &Value::Null,
+            )
+            .await;
+            for (id, code) in [(cancelled, "cancelled"), (ended, "ended")] {
+                let (status, body) = notify(&pool, &cookie, id).await;
+                assert_eq!(status, StatusCode::UNPROCESSABLE_ENTITY);
+                assert_eq!(
+                    body,
+                    json!({ "errors": [{ "field": "gathering", "code": code }] })
+                );
+            }
+            assert_eq!(mails(&pool).await, 0);
+            let (status, body) = notify(&pool, &cookie, running).await;
+            assert_eq!(status, StatusCode::CREATED);
+            assert_eq!(body, json!({ "count": 1 }));
+            let (status, _) = notify(&pool, &cookie, 999).await;
+            assert_eq!(status, StatusCode::NOT_FOUND);
+        }
+
+        #[tokio::test]
+        async fn notify_without_a_session() {
+            let database = fresh_database().await;
+            let pool = database.pool();
+            let clara = member(&pool, "Clara", "de").await;
+            let weekend = gathering(&pool, "Rehearsal weekend", 10, 12).await;
+            sqlx::query("INSERT INTO invitations (gathering_id, member_id, notified) VALUES ($1, $2, false)")
+                .bind(weekend)
+                .bind(clara)
+                .execute(&pool)
+                .await
+                .unwrap();
+            let (status, _) = notify(&pool, "", weekend).await;
+            assert_eq!(status, StatusCode::UNAUTHORIZED);
+            assert_eq!(mails(&pool).await, 0);
+        }
+
+        #[tokio::test]
+        async fn reminder_skips_not_notified_and_inactive_members_in_a_project() {
+            let database = fresh_database().await;
+            let pool = database.pool();
+            let (_, cookie) = signed_in_organizer(&pool).await;
+            let clara = member(&pool, "Clara", "de").await;
+            let johannes = member(&pool, "Johannes", "en").await;
+            let robert = member(&pool, "Robert", "de").await;
+            let weekend = gathering(&pool, "Rehearsal weekend", 10, 12).await;
+            let project = project_of(&pool, weekend).await;
+            insert_notified(&pool, weekend, clara).await;
+            insert_notified(&pool, weekend, robert).await;
+            line_up(&pool, &cookie, project, &[johannes]).await;
+            set_active(&pool, robert, false).await;
+            let (status, body) = remind(&pool, &cookie, weekend).await;
+            assert_eq!(status, StatusCode::CREATED);
+            assert_eq!(body, json!({ "count": 1 }));
+            assert_eq!(reminded(&pool).await, vec!["Clara@example.org"]);
+            assert!(!notified(&pool, weekend, "Johannes").await);
+        }
+
+        #[tokio::test]
+        async fn reminder_reaches_inactive_members_without_a_project() {
+            let database = fresh_database().await;
+            let pool = database.pool();
+            let (_, cookie) = signed_in_organizer(&pool).await;
+            let robert = member(&pool, "Robert", "de").await;
+            let weekend = gathering(&pool, "Rehearsal weekend", 10, 12).await;
+            insert_notified(&pool, weekend, robert).await;
+            set_active(&pool, robert, false).await;
+            let (_, body) = remind(&pool, &cookie, weekend).await;
+            assert_eq!(body, json!({ "count": 1 }));
+            assert_eq!(reminded(&pool).await, vec!["Robert@example.org"]);
+        }
+
+        #[tokio::test]
+        async fn cancellation_reaches_only_notified_members() {
+            let database = fresh_database().await;
+            let pool = database.pool();
+            let (_, cookie) = signed_in_organizer(&pool).await;
+            let clara = member(&pool, "Clara", "de").await;
+            let johannes = member(&pool, "Johannes", "en").await;
+            let weekend = gathering(&pool, "Rehearsal weekend", 10, 12).await;
+            let project = project_of(&pool, weekend).await;
+            insert_notified(&pool, weekend, clara).await;
+            line_up(&pool, &cookie, project, &[johannes]).await;
+            set_active(&pool, clara, false).await;
+            let (status, _) = send(
+                api::testing::state(pool.clone()),
+                &cookie,
+                "POST",
+                &format!("/api/gatherings/{weekend}/cancellation"),
+                &Value::Null,
+            )
+            .await;
+            assert_eq!(status, StatusCode::NO_CONTENT);
+            let recipients: Vec<String> =
+                sqlx::query_scalar("SELECT recipient FROM mail_outbox ORDER BY recipient")
+                    .fetch_all(&pool)
+                    .await
+                    .unwrap();
+            assert_eq!(recipients, vec!["Clara@example.org"]);
+        }
+
+        #[tokio::test]
+        async fn resend_and_revocation_of_a_not_notified_invitation() {
+            let database = fresh_database().await;
+            let pool = database.pool();
+            let (_, cookie) = signed_in_organizer(&pool).await;
+            let clara = member(&pool, "Clara", "de").await;
+            let weekend = gathering(&pool, "Rehearsal weekend", 10, 12).await;
+            let project = project_of(&pool, weekend).await;
+            line_up(&pool, &cookie, project, &[clara]).await;
+            let id: i64 = sqlx::query_scalar("SELECT id FROM invitations")
+                .fetch_one(&pool)
+                .await
+                .unwrap();
+            let (status, _) = send(
+                api::testing::state(pool.clone()),
+                &cookie,
+                "POST",
+                &format!("/api/invitations/{id}/revocation"),
+                &Value::Null,
+            )
+            .await;
+            assert_eq!(status, StatusCode::NO_CONTENT);
+            assert!(!notified(&pool, weekend, "Clara").await);
+            assert_eq!(mails(&pool).await, 0);
+            let (status, _) = send(
+                api::testing::state(pool.clone()),
+                &cookie,
+                "POST",
+                &format!("/api/invitations/{id}/resend"),
+                &Value::Null,
+            )
+            .await;
+            assert_eq!(status, StatusCode::NO_CONTENT);
+            assert!(notified(&pool, weekend, "Clara").await);
+            assert_eq!(mails(&pool).await, 1);
+            assert!(opens(&pool, &invitation_secret(&pool).await).await);
         }
     }
 }

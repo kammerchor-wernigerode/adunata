@@ -29,6 +29,8 @@ const sophie: OverviewRow = {
   changedAt: null,
   outsideSpan: false,
   linkActive: true,
+  notified: true,
+  active: true,
   mail: 'failed',
 }
 
@@ -49,6 +51,7 @@ function invitationPage() {
       ended: false,
       projectIds: [],
       invited: false,
+      invitationCount: 0,
     }),
     getOverviewMockHandler({
       rows: [sophie],

@@ -87,6 +87,7 @@ const rehearsal: Gathering = {
   ended: false,
   projectIds: [7],
   invited: false,
+  invitationCount: 0,
 }
 
 /** A gathering of the project on the given day of December 2026, with the names of its other projects. */

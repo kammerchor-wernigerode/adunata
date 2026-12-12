@@ -27,6 +27,7 @@ pub enum ErrorCode {
     TooMany,
     Invited,
     Deleted,
+    InProject,
 }
 
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, ToSchema)]

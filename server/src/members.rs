@@ -3,13 +3,15 @@ use axum::extract::{Path, State};
 use axum::http::StatusCode;
 use axum::response::{IntoResponse, Response};
 use serde::{Deserialize, Serialize};
-use sqlx::PgConnection;
+use sqlx::{Connection, PgConnection};
 use utoipa::ToSchema;
 use utoipa_axum::router::OpenApiRouter;
 use utoipa_axum::routes;
 
 use crate::access::Organizer;
 use crate::api::AppState;
+use crate::gatherings;
+use crate::invitations;
 use crate::localization;
 use crate::validation::{
     ErrorCode, FieldError, field_error, invalid, is_foreign_key_violation, is_unique_violation,
@@ -144,7 +146,7 @@ async fn change_member(
     if !errors.is_empty() {
         return invalid(errors);
     }
-    match change_guarded(&state.pool, id, &change).await {
+    match change_guarded(&state.pool, id, &change, state.time_zone.today()).await {
         Ok(Outcome::Done(stored)) => Json(stored).into_response(),
         Ok(Outcome::NotFound) => StatusCode::NOT_FOUND.into_response(),
         Ok(Outcome::LastOrganizer) => {
@@ -212,18 +214,27 @@ enum Outcome<T> {
     LastOrganizer,
 }
 
+/// Changes a member. A member who turns active is placed at the open gatherings of the member's line-ups.
 async fn change_guarded(
     pool: &sqlx::PgPool,
     id: i64,
     change: &MemberChange,
+    today: time::Date,
 ) -> Result<Outcome<Member>, sqlx::Error> {
     let mut transaction = pool.begin().await?;
     if !(change.active && change.organizer) && is_last_organizer(&mut transaction, id).await? {
         return Ok(Outcome::LastOrganizer);
     }
+    let was_active: Option<bool> = sqlx::query_scalar("SELECT active FROM members WHERE id = $1")
+        .bind(id)
+        .fetch_optional(&mut *transaction)
+        .await?;
     let Some(stored) = update(&mut transaction, id, change).await? else {
         return Ok(Outcome::NotFound);
     };
+    if stored.active && was_active == Some(false) {
+        place_in_line_ups(&mut transaction, id, today).await?;
+    }
     transaction.commit().await?;
     Ok(Outcome::Done(stored))
 }
@@ -291,24 +302,45 @@ pub async fn has_active_organizer(connection: &mut PgConnection) -> Result<bool,
         .await
 }
 
-/// Makes the member with this mail address an active organizer. Creates the member with the given names and language if no member has the address in any case.
+/// Makes the member with this mail address an active organizer and places the member at the open gatherings of the member's line-ups, judged against the given date. Creates the member with the given names and language if no member has the address in any case.
 pub async fn grant_organizer(
     connection: &mut PgConnection,
     mail: &str,
     first_name: &str,
     last_name: &str,
     language: &str,
+    today: time::Date,
 ) -> Result<Member, sqlx::Error> {
+    let mut transaction = connection.begin().await?;
     let query = format!(
         "INSERT INTO members (first_name, last_name, mail, language, active, organizer) VALUES ($1, $2, $3, $4, true, true) ON CONFLICT ((lower(mail))) DO UPDATE SET active = true, organizer = true RETURNING {COLUMNS}"
     );
-    sqlx::query_as(sqlx::AssertSqlSafe(query))
+    let member: Member = sqlx::query_as(sqlx::AssertSqlSafe(query))
         .bind(first_name.trim())
         .bind(last_name.trim())
         .bind(mail.trim())
         .bind(language)
-        .fetch_one(connection)
-        .await
+        .fetch_one(&mut *transaction)
+        .await?;
+    place_in_line_ups(&mut transaction, member.id, today).await?;
+    transaction.commit().await?;
+    Ok(member)
+}
+
+/// Places an active member at every gathering of the member's line-ups that is neither cancelled nor ended and where the member has no invitation, not notified yet.
+async fn place_in_line_ups(
+    connection: &mut PgConnection,
+    member_id: i64,
+    today: time::Date,
+) -> Result<(), sqlx::Error> {
+    let project_ids: Vec<i64> =
+        sqlx::query_scalar("SELECT project_id FROM line_ups WHERE member_id = $1")
+            .bind(member_id)
+            .fetch_all(&mut *connection)
+            .await?;
+    let gathering_ids = gatherings::lock_open_in_projects(connection, &project_ids, today).await?;
+    invitations::place_line_ups(connection, &gathering_ids, Some(&[member_id]), today).await?;
+    Ok(())
 }
 
 /// The active members, the only ones that new invitations reach.
@@ -695,7 +727,7 @@ mod integration {
         let other = tokio::spawn({
             let pool = pool.clone();
             let change = revoked(&second);
-            async move { change_guarded(&pool, second_id, &change).await }
+            async move { change_guarded(&pool, second_id, &change, api::testing::day(0)).await }
         });
         tokio::time::sleep(std::time::Duration::from_millis(200)).await;
         update(&mut transaction, instance.root, &revoked(&first))
@@ -771,7 +803,7 @@ mod integration {
 
         let gathering =
             crate::invitations::testing::gathering(pool, "Rehearsal weekend", 10, 12).await;
-        sqlx::query("INSERT INTO invitations (gathering_id, member_id, secret_hash) VALUES ($1, $2, '\\x02')")
+        sqlx::query("INSERT INTO invitations (gathering_id, member_id, secret_hash, notified) VALUES ($1, $2, '\\x02', true)")
             .bind(gathering)
             .bind(id)
             .execute(pool)

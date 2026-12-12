@@ -379,6 +379,10 @@ pub enum InvitationStatus {
 }
 
 /// One invitation in the overview with its response.
+#[expect(
+    clippy::struct_excessive_bools,
+    reason = "each flag is a separate field of the API contract"
+)]
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, ToSchema)]
 #[serde(rename_all = "camelCase")]
 pub struct OverviewRow {
@@ -407,6 +411,10 @@ pub struct OverviewRow {
     /// Whether the stated period lies partly or wholly outside the days of the gathering, after organizers changed them.
     pub outside_span: bool,
     pub link_active: bool,
+    /// Whether a mail about the gathering went out to the member.
+    pub notified: bool,
+    /// Whether the member is active.
+    pub active: bool,
     pub mail: Option<MailState>,
 }
 
@@ -501,13 +509,14 @@ async fn build_overview(
     .into_iter()
     .map(|response| (response.invitation_id, response))
     .collect();
-    let section_ids: std::collections::HashMap<i64, Option<i64>> = sqlx::query_as(
-        "SELECT invitations.id, members.section_id FROM invitations JOIN members ON members.id = invitations.member_id WHERE invitations.gathering_id = $1",
+    let members: std::collections::HashMap<i64, (Option<i64>, bool)> = sqlx::query_as(
+        "SELECT invitations.id, members.section_id, members.active FROM invitations JOIN members ON members.id = invitations.member_id WHERE invitations.gathering_id = $1",
     )
     .bind(gathering_id)
     .fetch_all(&mut *connection)
     .await?
     .into_iter()
+    .map(|(id, section_id, active)| (id, (section_id, active)))
     .collect();
     let sections = sections::ordered(connection).await?;
     let mut totals = Totals::default();
@@ -515,11 +524,12 @@ async fn build_overview(
         .into_iter()
         .map(|invitation| {
             let response = responses.get(&invitation.id);
+            let (section_id, active) = members.get(&invitation.id).copied().unwrap_or_default();
             let row = OverviewRow {
                 invitation_id: invitation.id,
                 first_name: invitation.first_name,
                 last_name: invitation.last_name,
-                section_id: section_ids.get(&invitation.id).copied().flatten(),
+                section_id,
                 status: response.map_or(InvitationStatus::Pending, |response| {
                     match response.status {
                         ResponseStatus::Accepted => InvitationStatus::Accepted,
@@ -544,6 +554,8 @@ async fn build_overview(
                         .any(|time| !within(time, &gathering))
                 }),
                 link_active: invitation.link_active,
+                notified: invitation.notified,
+                active,
                 mail: invitation.mail,
             };
             count(&mut totals, &row);
@@ -990,6 +1002,8 @@ mod tests {
             changed_at: None,
             outside_span: false,
             link_active: true,
+            notified: true,
+            active: true,
             mail: None,
         }
     }
@@ -1650,7 +1664,7 @@ mod integration {
         for (name, status, comment) in responses {
             let member_id = member(pool, name, "de").await;
             let invitation_id: i64 = sqlx::query_scalar(
-                "INSERT INTO invitations (gathering_id, member_id) VALUES ($1, $2) RETURNING id",
+                "INSERT INTO invitations (gathering_id, member_id, notified) VALUES ($1, $2, true) RETURNING id",
             )
             .bind(gathering_id)
             .bind(member_id)
@@ -2385,7 +2399,7 @@ mod integration {
         let gathering = gathering(pool, "Herbstcamp", -days_ago - 2, -days_ago).await;
         let anna = member(pool, "Anna", "de").await;
         let invitation: i64 = sqlx::query_scalar(
-            "INSERT INTO invitations (gathering_id, member_id) VALUES ($1, $2) RETURNING id",
+            "INSERT INTO invitations (gathering_id, member_id, notified) VALUES ($1, $2, true) RETURNING id",
         )
         .bind(gathering)
         .bind(anna)

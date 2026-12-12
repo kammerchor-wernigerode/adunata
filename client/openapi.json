@@ -204,7 +204,7 @@
         ],
         "responses": {
           "204": {
-            "description": "Gathering cancelled and a mail queued for every invited member"
+            "description": "Gathering cancelled and a mail queued for every notified member"
           },
           "401": {
             "description": "No valid organizer session"
@@ -286,6 +286,51 @@
         "responses": {
           "201": {
             "description": "Members invited and their mail queued",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Invited"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "No valid organizer session"
+          },
+          "404": {
+            "description": "No such gathering"
+          },
+          "422": {
+            "description": "The gathering is cancelled, has ended or lies in a project",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ValidationErrors"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/gatherings/{id}/notifications": {
+      "post": {
+        "operationId": "notify",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "description": "Id of the gathering",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int64"
+            }
+          }
+        ],
+        "responses": {
+          "201": {
+            "description": "A link created and the invitation mail queued for every active member who was not notified yet",
             "content": {
               "application/json": {
                 "schema": {
@@ -1047,6 +1092,87 @@
         }
       }
     },
+    "/api/projects/{id}/line-up": {
+      "get": {
+        "operationId": "list_line_up",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "description": "Id of the project",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int64"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The line-up of the project, sorted by last name",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/LineUpMember"
+                  }
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "No valid organizer session"
+          },
+          "404": {
+            "description": "No such project"
+          }
+        }
+      },
+      "post": {
+        "operationId": "add_to_line_up",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "description": "Id of the project",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int64"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/LineUpAddition"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "description": "Active members added to the line-up and placed at every gathering of the project that is neither cancelled nor ended, not notified yet. The count names the added members who gained an invitation",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Invited"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "No valid organizer session"
+          },
+          "404": {
+            "description": "No such project"
+          }
+        }
+      }
+    },
     "/api/sections": {
       "get": {
         "operationId": "list_sections",
@@ -1412,7 +1538,8 @@
           "duplicate",
           "tooMany",
           "invited",
-          "deleted"
+          "deleted",
+          "inProject"
         ]
       },
       "FieldError": {
@@ -1451,7 +1578,8 @@
           "begun",
           "ended",
           "projectIds",
-          "invited"
+          "invited",
+          "invitationCount"
         ],
         "properties": {
           "id": {
@@ -1524,6 +1652,11 @@
           "invited": {
             "type": "boolean",
             "description": "Whether any member is invited to the gathering."
+          },
+          "invitationCount": {
+            "type": "integer",
+            "format": "int64",
+            "description": "The number of members invited to the gathering, through a line-up or not."
           }
         }
       },
@@ -1632,7 +1765,8 @@
           "memberId",
           "firstName",
           "lastName",
-          "linkActive"
+          "linkActive",
+          "notified"
         ],
         "properties": {
           "id": {
@@ -1652,6 +1786,10 @@
           "linkActive": {
             "type": "boolean",
             "description": "Whether the personal link works. Revoking clears it until the next resend."
+          },
+          "notified": {
+            "type": "boolean",
+            "description": "Whether a mail about the gathering went out to the member. An invitation from a line-up has none and no link until the members are notified."
           },
           "mail": {
             "oneOf": [
@@ -1824,6 +1962,54 @@
               "null"
             ],
             "description": "Name of the ensemble that header, browser tab and mails show in place of the product name."
+          }
+        }
+      },
+      "LineUpAddition": {
+        "type": "object",
+        "description": "The members to add to the line-up of a project.",
+        "required": [
+          "memberIds"
+        ],
+        "properties": {
+          "memberIds": {
+            "type": "array",
+            "items": {
+              "type": "integer",
+              "format": "int64"
+            }
+          }
+        }
+      },
+      "LineUpMember": {
+        "type": "object",
+        "description": "A member who takes part in a project.",
+        "required": [
+          "memberId",
+          "firstName",
+          "lastName",
+          "active"
+        ],
+        "properties": {
+          "memberId": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "firstName": {
+            "type": "string"
+          },
+          "lastName": {
+            "type": "string"
+          },
+          "sectionId": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "format": "int64"
+          },
+          "active": {
+            "type": "boolean"
           }
         }
       },
@@ -2026,7 +2212,9 @@
           "lastName",
           "status",
           "outsideSpan",
-          "linkActive"
+          "linkActive",
+          "notified",
+          "active"
         ],
         "properties": {
           "invitationId": {
@@ -2128,6 +2316,14 @@
           },
           "linkActive": {
             "type": "boolean"
+          },
+          "notified": {
+            "type": "boolean",
+            "description": "Whether a mail about the gathering went out to the member."
+          },
+          "active": {
+            "type": "boolean",
+            "description": "Whether the member is active."
           },
           "mail": {
             "oneOf": [

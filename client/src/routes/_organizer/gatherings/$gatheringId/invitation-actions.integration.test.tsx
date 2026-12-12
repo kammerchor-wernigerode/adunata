@@ -35,8 +35,9 @@ const weekend: Gathering = {
   ended: false,
   projectIds: [],
   invited: false,
+  invitationCount: 0,
 }
-const adaInvited: Invitation = { id: 40, memberId: 1, firstName: 'Ada', lastName: 'Lovelace', linkActive: true, mail: 'failed' }
+const adaInvited: Invitation = { id: 40, memberId: 1, firstName: 'Ada', lastName: 'Lovelace', linkActive: true, notified: true, mail: 'failed' }
 
 function organizerPage(invitations: Invitation[] = [adaInvited], history?: RouterHistory, gathering = weekend) {
   server.use(

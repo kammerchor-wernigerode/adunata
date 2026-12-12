@@ -39,6 +39,7 @@ const weekend: Gathering = {
   ended: false,
   projectIds: [],
   invited: false,
+  invitationCount: 0,
 }
 const base: OverviewRow = {
   invitationId: 1,
@@ -56,6 +57,8 @@ const base: OverviewRow = {
   changedAt: '2027-02-20T09:30',
   outsideSpan: false,
   linkActive: true,
+  notified: true,
+  active: true,
   mail: 'sent',
 }
 const silent = { beds: null, bedCount: null, car: null, freeSeats: null }
