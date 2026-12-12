@@ -181,6 +181,17 @@ async fn list_line_up(
     }
 }
 
+/// Locks the projects whose line-up holds the member, in the order of their ids, and returns their ids.
+pub async fn lock_of_line_up_member(
+    connection: &mut sqlx::PgConnection,
+    member_id: i64,
+) -> Result<Vec<i64>, sqlx::Error> {
+    sqlx::query_scalar("SELECT id FROM projects WHERE id IN (SELECT project_id FROM line_ups WHERE member_id = $1) ORDER BY id FOR UPDATE")
+        .bind(member_id)
+        .fetch_all(connection)
+        .await
+}
+
 /// The members of the line-up of the project with this id, or `None` when no project has it.
 async fn line_up(pool: &PgPool, id: i64) -> Result<Option<Vec<LineUpMember>>, sqlx::Error> {
     let exists: bool = sqlx::query_scalar("SELECT EXISTS (SELECT 1 FROM projects WHERE id = $1)")

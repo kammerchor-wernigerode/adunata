@@ -13,6 +13,7 @@ use crate::api::AppState;
 use crate::gatherings;
 use crate::invitations;
 use crate::localization;
+use crate::projects;
 use crate::validation::{
     ErrorCode, FieldError, field_error, invalid, is_foreign_key_violation, is_unique_violation,
 };
@@ -323,7 +324,7 @@ pub async fn has_active_organizer(connection: &mut PgConnection) -> Result<bool,
         .await
 }
 
-/// Makes the member with this mail address an active organizer and places the member at the open gatherings of the member's line-ups, judged against the given date. Creates the member with the given names and language if no member has the address in any case.
+/// Makes the member with this mail address an active organizer, judged against the given date. Creates the member with the given names and language if no member has the address in any case. A member who was inactive is placed at the open gatherings of the member's line-ups. A member who was active already locks no gathering, so the command never waits for one while it holds the row of an organizer.
 pub async fn grant_organizer(
     connection: &mut PgConnection,
     mail: &str,
@@ -333,6 +334,12 @@ pub async fn grant_organizer(
     today: time::Date,
 ) -> Result<Member, sqlx::Error> {
     let mut transaction = connection.begin().await?;
+    let was_active: Option<bool> = sqlx::query_scalar(
+        "SELECT active FROM members WHERE lower(mail) = lower($1) FOR NO KEY UPDATE",
+    )
+    .bind(mail.trim())
+    .fetch_optional(&mut *transaction)
+    .await?;
     let query = format!(
         "INSERT INTO members (first_name, last_name, mail, language, active, organizer) VALUES ($1, $2, $3, $4, true, true) ON CONFLICT ((lower(mail))) DO UPDATE SET active = true, organizer = true RETURNING {COLUMNS}"
     );
@@ -343,22 +350,20 @@ pub async fn grant_organizer(
         .bind(language)
         .fetch_one(&mut *transaction)
         .await?;
-    place_in_line_ups(&mut transaction, member.id, today).await?;
+    if was_active == Some(false) {
+        place_in_line_ups(&mut transaction, member.id, today).await?;
+    }
     transaction.commit().await?;
     Ok(member)
 }
 
-/// Places an active member at every gathering of the member's line-ups that is neither cancelled nor ended and where the member has no invitation, not notified yet.
+/// Places an active member at every gathering of the member's line-ups that is neither cancelled nor ended and where the member has no invitation, not notified yet. Locks the projects of the line-ups before their gatherings, so a gathering that joins one of them at the same time either waits and then draws the member, or commits first and is found here.
 async fn place_in_line_ups(
     connection: &mut PgConnection,
     member_id: i64,
     today: time::Date,
 ) -> Result<(), sqlx::Error> {
-    let project_ids: Vec<i64> =
-        sqlx::query_scalar("SELECT project_id FROM line_ups WHERE member_id = $1")
-            .bind(member_id)
-            .fetch_all(&mut *connection)
-            .await?;
+    let project_ids = projects::lock_of_line_up_member(connection, member_id).await?;
     let gathering_ids = gatherings::lock_open_in_projects(connection, &project_ids, today).await?;
     invitations::place_line_ups(connection, &gathering_ids, Some(&[member_id]), today).await?;
     Ok(())
@@ -923,6 +928,48 @@ mod integration {
             Outcome::LastOrganizer
         ));
         assert_eq!(instance.active_organizers().await, 1);
+    }
+
+    #[tokio::test]
+    async fn activation_waits_for_a_gathering_that_joins_the_project() {
+        let instance = instance().await;
+        let (mut member, _) = member_missing_from_a_gathering(&instance).await;
+        let id = member["id"].as_i64().unwrap();
+        sqlx::query("UPDATE members SET active = false WHERE id = $1")
+            .bind(id)
+            .execute(&instance.pool)
+            .await
+            .unwrap();
+        let mut joining = instance.pool.begin().await.unwrap();
+        sqlx::query("SELECT 1 FROM projects FOR SHARE")
+            .execute(&mut *joining)
+            .await
+            .unwrap();
+        let joined: i64 = sqlx::query_scalar("INSERT INTO gatherings (title, places, first_day, last_day) VALUES ('Konzert', ARRAY['Wernigerode'], $1, $1) RETURNING id")
+            .bind(api::testing::day(6))
+            .fetch_one(&mut *joining)
+            .await
+            .unwrap();
+        sqlx::query(
+            "INSERT INTO gathering_projects (gathering_id, project_id) SELECT $1, id FROM projects",
+        )
+        .bind(joined)
+        .execute(&mut *joining)
+        .await
+        .unwrap();
+        member["active"] = json!(true);
+        let change: MemberChange = serde_json::from_value(member).unwrap();
+        let activating = tokio::spawn({
+            let pool = instance.pool.clone();
+            async move { change_guarded(&pool, id, &change, api::testing::day(0)).await }
+        });
+        until_a_request_waits(&instance.pool).await;
+        joining.commit().await.unwrap();
+        assert!(matches!(
+            activating.await.unwrap().unwrap(),
+            Outcome::Done(_)
+        ));
+        assert_eq!(invited(&instance, joined).await, 1);
     }
 
     #[tokio::test]
