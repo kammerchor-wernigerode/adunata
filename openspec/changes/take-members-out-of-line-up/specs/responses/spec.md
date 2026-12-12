@@ -228,7 +228,7 @@ When every member at an open gathering in a project is taken out, the overview S
 - **THEN** the overview shows "Nobody at this gathering yet" without a summary, with "Edit the line-up at this gathering" and "Taken out" listing every member
 
 ### Requirement: Page "Line-up at this gathering"
-The page SHALL live at `/gatherings/<id>/line-up` in reading width. Its heading `h1` and its browser tab SHALL read "Line-up at {title}", in German "Mitwirkende an {title}", with the days of the gathering muted below. A gathering in no project, a cancelled one and an ended one SHALL redirect to its overview. A failed load SHALL show the error of the route.
+The page SHALL live at `/gatherings/<id>/line-up` in listing width. Its heading `h1` and its browser tab SHALL read "Line-up at {title}", in German "Mitwirkende an {title}", with the days of the gathering muted below. A gathering in no project, a cancelled one and an ended one SHALL redirect to its overview. A failed load SHALL show the error of the route.
 
 #### Scenario: Open the page
 - **WHEN** an organizer chooses "Edit the line-up at this gathering" on the overview of "Stimmprobe"
@@ -291,7 +291,7 @@ The status line SHALL read such as "7 of 25 stand at this gathering, 18 are take
 - **THEN** the status line reads "25 of 25 stand at this gathering"
 
 ### Requirement: "Clear all ticks"
-While a tick is set, the status line SHALL be followed by "Clear all ticks", in German "Alle Häkchen entfernen", as a button without an edge. It SHALL clear every tick and move the focus to the status line, which takes the focus by script only.
+While a tick is set, the status line SHALL be followed by "Clear all ticks", in German "Alle Häkchen entfernen", as a button with the variant `outline`. It SHALL clear every tick and move the focus to the status line, which takes the focus by script only.
 
 #### Scenario: Clear all ticks
 - **WHEN** an organizer chooses "Clear all ticks"
