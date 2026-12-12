@@ -150,30 +150,35 @@ sequenceDiagram
   Member->>Client: opens /project#secret
   Client->>responses: GET /api/project with Authorization Bearer secret
   responses->>project_links: extractor ProjectLink resolves the hash of the secret
-  responses-->>Client: project, gatherings and own answers, without other members
+  responses->>project_links: reads the link again in the snapshot of the page
+  responses-->>Client: project, gatherings and own answers
   Member->>Client: answers No on one card
   Client->>responses: PUT /api/project/gatherings/{id}/response
   responses->>projects: locks the project
-  responses->>project_links: reads the link again and stores the decline
+  responses->>project_links: reads the link again
+  responses->>responses: checks gathering, state and values without a lock of a gathering
+  responses->>gatherings: locks the open gatherings of the project
+  responses->>responses: checks again under the lock
+  responses->>project_links: stores the decline
   responses-->>Client: 200 with the stored values
   Member->>Client: answers Yes on another card
   Client->>responses: PUT /api/project/gatherings/{id}/response
-  responses->>projects: locks the project and joins the member to the line-up
-  projects->>gatherings: locks the open gatherings of the project
+  responses->>projects: locks the project, checks, locks the open gatherings and checks again
+  responses->>projects: joins the member to the line-up
+  projects->>gatherings: locks the open gatherings, which the transaction holds already
   projects->>invitations: places the member at the locked gatherings
   projects->>project_links: ends the asked state and hands over the declines
-  projects->>responses: stores each handed-over decline as No
-  responses->>invitations: marks the answered invitation notified with a link of its own
+  projects->>responses: stores each handed-over decline
+  responses->>invitations: records the answer at the invitation
   responses->>responses: stores the Yes
   responses-->>Client: 200 with the stored values
 ```
 
 |Step|Building block|What happens|
 |-|-|-|
-|Open|`responses`, `project_links`|An unknown, revoked, replaced or expired secret and a member who is neither asked nor in the line-up end in status 404 that names nothing. An asked member sees every gathering of the project and no other member, a member of the line-up sees the own gatherings and who comes.|
-|Lock|`projects`|Every answer locks the project first and reads the link again under the lock, so two cards that save at once never join the line-up twice. Joining then locks the gatherings before their invitations, in the order of every writer of a line-up.|
-|Decline|`project_links`|A decline of an asked member stays stored apart without an invitation, unless the member stands at the gathering through another project.|
-|Join|`projects`, `project_links`, `invitations`, `responses`|The first Yes or Maybe puts the member in the line-up. Each stored decline at an open gathering becomes No. Every answered invitation counts as notified and gets a link of its own that no mail carries, so a cancellation reaches the member.|
+|Open|`responses`, `project_links`|The extractor resolves the link, and the page reads it again inside its read-only snapshot, so the state of the member and the gatherings agree. The capability `projects` states which links work and what each member sees.|
+|Lock|`responses`, `projects`, `gatherings`|Every answer locks the project first and reads the link again under that lock, so two cards that save at once never join the line-up twice. An answer that the checks refuse takes no further lock. Every other answer, a decline of an asked member included, then locks the open gatherings of the project in ascending order and checks again, so a cancellation or a placement at the same moment is either seen by the answer or waits for it. Joining the line-up takes the same locks, which the transaction already holds.|
+|Write|`project_links`, `projects`, `invitations`, `responses`|`project_links` stores a decline that has no invitation. `projects` joins the line-up and hands over the stored declines, `invitations` records the answer at the invitation, and `responses` stores it. The capability `projects` and the [invitations specification](../../openspec/specs/invitations/spec.md) state the rules.|
 
 ## Start-up
 

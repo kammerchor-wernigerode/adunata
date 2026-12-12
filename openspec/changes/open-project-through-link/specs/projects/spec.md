@@ -1,10 +1,10 @@
 ## ADDED Requirements
 
 ### Requirement: Asked members of a project
-An asked member SHALL be a member who was asked for a project and is not in its line-up. Adunata SHALL store an asked member per project together with the link of the member to that project. An asked member SHALL stand at no gathering of the project. Asking a member SHALL send no mail. A member in the line-up of a project SHALL never be asked for it. No page of organizers SHALL create or list asked members yet.
+An asked member SHALL be a member who was asked for a project and is not in its line-up. Adunata SHALL store an asked member per project together with the link of the member to that project. Asking a member SHALL create no invitation and send no mail, so an asked member stands at a gathering of the project only through another project. A member in the line-up of a project SHALL never be asked for it. No page of organizers SHALL create or list asked members yet.
 
 #### Scenario: Asked member stands nowhere
-- **WHEN** a member is asked for a project with two upcoming gatherings
+- **WHEN** a member who stands at no gathering is asked for a project with two upcoming gatherings
 - **THEN** the member has no invitation at either gathering, is not in the line-up of the project and the outbox of mails holds no new mail
 
 #### Scenario: Member of the line-up is not asked
@@ -156,7 +156,7 @@ An invitation that its member answers through a link to a project SHALL count as
 - **THEN** the outbox of mails holds a cancellation for that member
 
 ### Requirement: What a member sees of others through the link
-An asked member SHALL never see the names of other members, how many answered, how many come or who is in the line-up, and the data the server sends for the link SHALL hold none of these. A member of the line-up SHALL see per gathering who comes as the response page shows it and never another member's period, beds, car, ride or comment.
+An asked member SHALL never see the names of other members, how many answered, how many come or who is in the line-up, and the data the server sends for the link SHALL hold none of these. A member of the line-up SHALL see per gathering who comes as the response page shows it and never another member's period, beds, car, ride or comment. A card SHALL show it as the folded "Who is coming" in every state in which the response page shows who comes, also while the member answers.
 
 #### Scenario: Data for an asked member
 - **WHEN** an asked member opens the link to a project whose gatherings have accepted members
@@ -288,8 +288,12 @@ Each card SHALL save on its own with its own "Save response". Several cards SHAL
 - **WHEN** a member chooses Yes and enters a comment on the first card and then saves No on the second
 - **THEN** the first card still shows Yes and the comment and nothing of it is saved
 
+#### Scenario: Reload fails after a save
+- **WHEN** a member enters a comment on the first card, saves the second and the page then fails to load again
+- **THEN** every card stays with the comment on the first card and the live region shows "Something went wrong. Try again."
+
 ### Requirement: Calendar file of a card
-"Add to calendar" on a card SHALL offer the calendar file of that one gathering through the secret of the link to the project, as the response page offers it. A card SHALL offer it whenever the server offers the file, also after the deadline, once the gathering has begun and when it is cancelled.
+"Add to calendar" on a card SHALL offer the calendar file of that one gathering through the secret of the link to the project, as the response page offers it. A card SHALL offer it whenever the server offers the file, also while the member changes the response, after the deadline, once the gathering has begun and when it is cancelled.
 
 #### Scenario: Download
 - **WHEN** a member who accepted a gathering presses "Add to calendar" on its card
