@@ -242,6 +242,19 @@ describe('field of the projects', () => {
     expect(sent.map(({ projectIds }) => projectIds)).toEqual([[7], []])
   })
 
+  it('names the project it was opened from when a later list no longer holds it', async () => {
+    signedIn([project(1, 'Passion'), project(7, 'Sommer')])
+    answering(() => HttpResponse.json({ errors: [{ field: 'projectIds', code: 'deleted', conflict: '7' }] }, { status: 422 }))
+    const { queryClient } = renderApp('/gatherings/new?project=7')
+    await screen.findByRole('checkbox', { name: 'Sommer', checked: true })
+    server.use(getListProjectsMockHandler([project(1, 'Passion')]))
+    await queryClient.invalidateQueries({ queryKey: getListProjectsQueryKey() })
+    expect(queryClient.getQueryData<{ data: Project[] }>(getListProjectsQueryKey())?.data.map(({ name }) => name)).toEqual(['Passion'])
+    await userEvent.type(screen.getByLabelText('Title'), 'Probe')
+    await userEvent.click(screen.getByRole('button', { name: 'Save' }))
+    expect(await screen.findByText('The project Sommer no longer exists. Its tick is removed. Save again.')).toBeTruthy()
+  })
+
   it('returns to the project it was opened from when the list fails', async () => {
     signedIn([])
     server.use(

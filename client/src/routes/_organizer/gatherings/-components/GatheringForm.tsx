@@ -154,11 +154,11 @@ export function GatheringForm({ gathering, project }: { gathering?: Gathering; p
     const texts = refused.map((error) => {
       if (error.code === 'invited') return translate('error-projects-invited')
       if (error.code === 'cancelled') return translate('error-projects-cancelled')
-      if (error.code === 'deleted') return translate('error-project-deleted', { name: projects?.find((candidate) => String(candidate.id) === error.conflict)?.name ?? '' })
+      if (error.code === 'deleted') return translate('error-project-deleted', { name: [...(projects ?? []), ...(settledOrigin?.firstList ?? [])].find((candidate) => String(candidate.id) === error.conflict)?.name ?? '' })
       return message(translate, error)
     })
     form.setError('projectIds', { type: joinRefused ? joinRefusal : 'server', message: texts.join(' ') })
-    if (origin !== undefined && deleted.includes(origin)) setSettledOrigin({ project: undefined })
+    if (settledOrigin && origin !== undefined && deleted.includes(origin)) setSettledOrigin({ ...settledOrigin, project: undefined })
     if (deleted.length > 0) void queryClient.invalidateQueries({ queryKey: getListProjectsQueryKey() })
     if (joinRefused && gathering) void queryClient.invalidateQueries({ queryKey: getGetGatheringQueryKey(gathering.id) })
   }
@@ -376,7 +376,7 @@ export function GatheringForm({ gathering, project }: { gathering?: Gathering; p
   )
 }
 
-/** The project of origin as the first usable list settles it once: kept when the list holds it, dropped when not. Undefined while no list has loaded. */
+/** The project of origin as the first usable list settles it once: kept when the list holds it, dropped when not. Keeps that list, so a project a later list drops still has its name. Undefined while no list has loaded. */
 function originIn(projects: Project[] | undefined, project: number | undefined) {
-  return projects && { project: projects.some((candidate) => candidate.id === project) ? project : undefined }
+  return projects && { project: projects.some((candidate) => candidate.id === project) ? project : undefined, firstList: projects }
 }
