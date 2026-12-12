@@ -31,6 +31,9 @@ import { ProjectsField } from './ProjectsField'
 import { message } from './fieldMessage'
 import { deadlineDays, deadlineProblem, lastDayToAnswer, type DeadlineUnit } from './deadline'
 
+/** The error type of `projectIds` when the server refuses a join, whose text already says why the gathering can only leave its projects. */
+const joinRefusal = 'join'
+
 const fields = ['projectIds', 'title', 'places', 'description', 'firstDay', 'lastDay', 'responseDeadlineDays'] as const
 
 /** The form that creates a gathering or, given one, changes it. Opened from the page of a project, it starts with that project ticked and returns there. */
@@ -49,7 +52,7 @@ export function GatheringForm({ gathering, project }: { gathering?: Gathering; p
   const [settledOrigin, setSettledOrigin] = useState(() => originIn(projects, project))
   if (settledOrigin === undefined && projects !== undefined) setSettledOrigin(originIn(projects, project))
   const origin = settledOrigin?.project
-  const returnTo = settledOrigin && !origin ? undefined : project
+  const returnTo = settledOrigin ? origin : project
   const form = useForm<GatheringInput>({
     defaultValues: gathering
       ? {
@@ -154,7 +157,8 @@ export function GatheringForm({ gathering, project }: { gathering?: Gathering; p
       if (error.code === 'deleted') return translate('error-project-deleted', { name: projects?.find((candidate) => String(candidate.id) === error.conflict)?.name ?? '' })
       return message(translate, error)
     })
-    form.setError('projectIds', { type: refused.some((error) => error.code === 'invited') ? 'invited' : 'server', message: texts.join(' ') })
+    form.setError('projectIds', { type: joinRefused ? joinRefusal : 'server', message: texts.join(' ') })
+    if (origin !== undefined && deleted.includes(origin)) setSettledOrigin({ project: undefined })
     if (deleted.length > 0) void queryClient.invalidateQueries({ queryKey: getListProjectsQueryKey() })
     if (joinRefused && gathering) void queryClient.invalidateQueries({ queryKey: getGetGatheringQueryKey(gathering.id) })
   }
@@ -324,7 +328,7 @@ export function GatheringForm({ gathering, project }: { gathering?: Gathering; p
                 control={form.control}
                 name="projectIds"
                 render={({ field: { value, onChange } }) => (
-                  <ProjectsField id={`${id}-projectIds`} projects={projects ?? []} gathering={gathering} origin={origin} value={value ?? []} onChange={onChange} error={errors.projectIds?.message} invitedRefused={errors.projectIds?.type === 'invited'} />
+                  <ProjectsField id={`${id}-projectIds`} projects={projects ?? []} gathering={gathering} origin={origin} value={value ?? []} onChange={onChange} error={errors.projectIds?.message} joinRefused={errors.projectIds?.type === joinRefusal} />
                 )}
               />
             )}

@@ -6,7 +6,7 @@ import userEvent from '@testing-library/user-event'
 import { http, HttpResponse } from 'msw'
 import { describe, expect, it } from 'vitest'
 import { getListProjectsQueryKey } from '@/api/generated/api'
-import { getCurrentSessionMockHandler, getGetGatheringMockHandler, getLegalLinksMockHandler, getListGatheringsMockHandler, getListProjectsMockHandler } from '@/api/generated/api.msw'
+import { getCurrentSessionMockHandler, getGetGatheringMockHandler, getLegalLinksMockHandler, getListGatheringsMockHandler, getListInvitationsMockHandler, getListMembersMockHandler, getListProjectsMockHandler } from '@/api/generated/api.msw'
 import type { Gathering, GatheringInput, Project } from '@/api/generated/model'
 import { createBundle, formatMessage } from '@/l10n/bundle'
 import type { Translate } from '@/l10n/translate'
@@ -217,11 +217,29 @@ describe('field of the projects', () => {
     await screen.findByRole('checkbox', { name: 'Passion' })
     server.use(getListProjectsMockHandler([project(1, 'Passion'), project(7, 'Sommer', { past: true })]))
     await queryClient.invalidateQueries({ queryKey: getListProjectsQueryKey() })
+    expect(queryClient.getQueryData<{ data: Project[] }>(getListProjectsQueryKey())?.data.map(({ name }) => name)).toEqual(['Passion', 'Sommer'])
     expect(ticks()).toEqual(['[ ] Passion'])
     await userEvent.type(screen.getByLabelText('Title'), 'Probe')
     await userEvent.click(screen.getByRole('button', { name: 'Save' }))
     await waitFor(() => expect(router.state.location.pathname).toBe('/gatherings/20'))
     expect(sent[0]!.projectIds).toEqual([])
+  })
+
+  it('opens the gathering after the project it was opened from was deleted meanwhile', async () => {
+    signedIn([project(1, 'Passion'), project(7, 'Sommer')])
+    server.use(getListInvitationsMockHandler([]), getListMembersMockHandler([]))
+    const sent = answering((body) => {
+      if (body.projectIds?.includes(7)) return HttpResponse.json({ errors: [{ field: 'projectIds', code: 'deleted', conflict: '7' }] }, { status: 422 })
+      return HttpResponse.json({ ...rehearsal, title: body.title, projectIds: body.projectIds ?? [], id: 20 }, { status: 201 })
+    })
+    const { router } = renderApp('/gatherings/new?project=7')
+    await userEvent.type(await screen.findByLabelText('Title'), 'Probe')
+    await screen.findByRole('checkbox', { name: 'Sommer', checked: true })
+    await userEvent.click(screen.getByRole('button', { name: 'Save' }))
+    await screen.findByText('The project Sommer no longer exists. Its tick is removed. Save again.')
+    await userEvent.click(screen.getByRole('button', { name: 'Save' }))
+    await waitFor(() => expect(router.state.location.pathname).toBe('/gatherings/20'))
+    expect(sent.map(({ projectIds }) => projectIds)).toEqual([[7], []])
   })
 
   it('returns to the project it was opened from when the list fails', async () => {
@@ -289,6 +307,16 @@ describe('field of the projects', () => {
     await userEvent.click(screen.getByRole('button', { name: 'Save' }))
     expect(await screen.findByText('The project Weihnachtsoratorium no longer exists. Its tick is removed. Save again.')).toBeTruthy()
     expect(within(field()).getByText('Only a gathering without invited members can join a project.')).toBeTruthy()
+  })
+
+  it('hides the sentence for invited members when the gathering was cancelled meanwhile', async () => {
+    signedIn([project(1, 'Weihnachtsoratorium')], { ...rehearsal, projectIds: [1], invited: true })
+    answering(() => HttpResponse.json({ errors: [{ field: 'projectIds', code: 'cancelled' }] }, { status: 422 }))
+    renderApp('/gatherings/1/edit')
+    await screen.findByRole('checkbox', { name: 'Weihnachtsoratorium' })
+    await userEvent.click(screen.getByRole('button', { name: 'Save' }))
+    expect(await screen.findByText('This gathering was cancelled in the meantime. A cancelled gathering cannot join a project.')).toBeTruthy()
+    expect(within(field()).queryByText('Only a gathering without invited members can join a project.')).toBeNull()
   })
 
   it('removes the tick of the only project, deleted meanwhile', async () => {
