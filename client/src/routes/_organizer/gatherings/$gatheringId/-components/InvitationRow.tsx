@@ -1,6 +1,7 @@
 import { Link } from '@tanstack/react-router'
 import type { Gathering, OverviewRow } from '@/api/generated/model'
 import { StatusBadge } from '@/components/StatusBadge'
+import { Badge } from '@/components/ui/badge'
 import { dayCount, formatPeriod } from '@/l10n/dates'
 import { useLocale, useTranslate, type Translate } from '@/l10n/translate'
 import { carSummary } from '@/lib/car'
@@ -27,7 +28,7 @@ type InvitationRowProps = {
   section: string | undefined
 }
 
-/** One invitation of the overview: name and status on the first line of a stacked row, the section on a line of its own or in a column between name and status, the presence bar of a member who comes, the details and comment, and the notice about a failed mail or a revoked link. */
+/** One invitation of the overview: name and status on the first line of a stacked row, the section on a line of its own or in a column between name and status, the presence bar of a member who comes, the details and comment, and the notice about a failed mail or a revoked link. A member who is not notified yet carries that below the status, and an inactive member of a gathering in a project carries "Inactive". */
 export function InvitationRow({ gathering, row, section }: InvitationRowProps) {
   const translate = useTranslate()
   const { locale } = useLocale()
@@ -38,15 +39,23 @@ export function InvitationRow({ gathering, row, section }: InvitationRowProps) {
     : ''
   return (
     <li className={`flex flex-wrap items-start justify-between gap-x-3 gap-y-1 px-4 py-2.5 ${section === undefined ? rowColumns : sectionedRowColumns} @columns/list:items-center`}>
-      <Link
-        to="/gatherings/$gatheringId/invitations/$invitationId"
-        params={{ gatheringId: String(gathering.id), invitationId: String(row.invitationId) }}
-        className="min-w-0 font-medium break-words @columns/list:-order-2"
-      >
-        {row.firstName} {row.lastName}
-      </Link>
-      <span className="min-w-0">
+      <span className="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1 @columns/list:-order-2">
+        <Link
+          to="/gatherings/$gatheringId/invitations/$invitationId"
+          params={{ gatheringId: String(gathering.id), invitationId: String(row.invitationId) }}
+          className="min-w-0 font-medium break-words"
+        >
+          {row.firstName} {row.lastName}
+        </Link>
+        {!row.active && gathering.projectIds.length > 0 && (
+          <Badge variant="outline" className="border-dashed text-muted-foreground">
+            {translate('member-inactive')}
+          </Badge>
+        )}
+      </span>
+      <span className="flex min-w-0 flex-col items-start gap-0.5">
         <StatusBadge status={row.status} />
+        {!row.notified && <span className="text-sm text-muted-foreground">{translate('notify-not-notified')}</span>}
       </span>
       {section !== undefined && (
         <span className="min-w-0 basis-full text-sm break-words @columns/list:-order-1 @max-columns/list:empty:hidden">{section}</span>

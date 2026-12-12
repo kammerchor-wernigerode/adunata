@@ -8,13 +8,13 @@ import { Button } from '@/components/ui/button'
 import { useSubmission } from '@/hooks/useSubmission'
 import { useTranslate } from '@/l10n/translate'
 
-/** The notice with the sign of a warning about a failed mail or a revoked link in a row of the overview, with the action to resend while the gathering is open. The action moves below the warning when the row lacks the space. Renders nothing for a row without a notice. */
+/** The notice with the sign of a warning about a failed mail or a revoked link in a row of the overview, with the action to resend while the gathering is open. The action moves below the warning when the row lacks the space. Renders nothing for a row without a notice and for a row that is not notified yet. */
 export function MailNotice({ row, gathering }: { row: OverviewRow; gathering: Gathering }) {
   const translate = useTranslate()
   const queryClient = useQueryClient()
   const [sent, setSent] = useState(false)
   const { pending, failed, submit } = useSubmission()
-  if (row.mail !== 'failed' && row.linkActive) return null
+  if (!row.notified || (row.mail !== 'failed' && row.linkActive)) return null
   const open = !gathering.cancelled && !gathering.ended
   return (
     <div className="flex flex-col gap-2">

@@ -50,6 +50,7 @@ export function Overview({ gathering }: { gathering: Gathering }) {
   const [sort, setSort] = useState<Sort>('name')
   const [chosenGrouping, setGrouping] = useState<Grouping>('status')
   const [notice, setNotice] = useState('')
+  const [focusNotice, setFocusNotice] = useState(false)
   const needChip = useRef<HTMLButtonElement>(null)
   const countLine = useRef<HTMLParagraphElement>(null)
   const data = dataOf(overview.data)
@@ -69,7 +70,13 @@ export function Overview({ gathering }: { gathering: Gathering }) {
   async function reminded(message: string) {
     await queryClient.invalidateQueries({ queryKey: getOverviewQueryKey(gathering.id) })
     await queryClient.invalidateQueries({ queryKey: getListInvitationsQueryKey(gathering.id) })
+    setFocusNotice(false)
     setNotice(message)
+  }
+
+  async function notified(message: string) {
+    await reminded(message)
+    setFocusNotice(true)
   }
 
   function showMissingBeds() {
@@ -88,7 +95,15 @@ export function Overview({ gathering }: { gathering: Gathering }) {
 
   return (
     <div className="flex flex-col gap-4">
-      <OverviewSummary gathering={gathering} overview={data} notice={notice} onReminded={reminded} onMissingBeds={showMissingBeds} />
+      <OverviewSummary
+        gathering={gathering}
+        overview={data}
+        notice={notice}
+        focusNotice={focusNotice}
+        onReminded={reminded}
+        onNotified={notified}
+        onMissingBeds={showMissingBeds}
+      />
       {sections.length > 0 && <Staffing rows={rows} sections={sections} criteria={criteria} onFilter={filterFromStaffing} />}
       <SearchField label={translate('overview-search')} value={criteria.term} onChange={(term) => setCriteria({ ...criteria, term })} />
       <OverviewFilters

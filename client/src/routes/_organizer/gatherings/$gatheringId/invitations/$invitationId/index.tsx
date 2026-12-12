@@ -100,7 +100,7 @@ function InvitationPage() {
             {translate('invitation-link-title')}
           </h2>
           <p className="mb-3 text-sm text-muted-foreground">
-            {translate(row.linkActive ? 'invitation-link-active' : 'invitation-link-revoked')}
+            {row.notified ? translate(row.linkActive ? 'invitation-link-active' : 'invitation-link-revoked') : translate('notify-not-notified')}
             {row.mail ? `, ${translate(`invitation-mail-${row.mail}`)}` : ''}
           </p>
           <div className="flex flex-wrap gap-3">
@@ -113,7 +113,7 @@ function InvitationPage() {
             >
               {translate('invitation-resend')}
             </Button>
-            {row.linkActive && (
+            {row.notified && row.linkActive && (
               <Button
                 variant="outline"
                 disabled={pending}

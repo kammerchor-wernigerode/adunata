@@ -251,6 +251,8 @@ describe('page "Edit line-up"', () => {
     await userEvent.click(screen.getByRole('button', { name: 'Save' }))
     await waitFor(() => expect(router.state.location.pathname).toBe('/gatherings/5'))
     expect(saved).toEqual([{ memberIds: [3] }])
+    const alert = await screen.findByText('Line-up saved. 2 joined and are not notified yet.')
+    await waitFor(() => expect(alert.closest('[data-slot="alert"]')).toBe(document.activeElement))
   })
 
   it('sends an unknown project to the gathering list', async () => {

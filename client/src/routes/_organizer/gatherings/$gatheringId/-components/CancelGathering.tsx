@@ -14,7 +14,7 @@ export function CancelGathering({ gathering, onCancelled }: { gathering: Gatheri
     <div className="mt-4 border-t border-border pt-4">
       {asking ? (
         <div className="flex flex-col items-start gap-3">
-          <p>{translate('gathering-cancel-confirm', { title: gathering.title })}</p>
+          <p>{translate(gathering.projectIds.length > 0 ? 'line-up-cancel-confirm' : 'gathering-cancel-confirm', { title: gathering.title })}</p>
           <div className="flex flex-wrap gap-3">
             <Button
               variant="outline"

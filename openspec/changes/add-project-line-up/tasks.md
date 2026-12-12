@@ -43,11 +43,11 @@
 
 ## 7. Overview and page of one invitation
 
-- [ ] 7.1 Add `NotifyMembers.tsx` with button, dialog, names, "Show names", focus on "Back", the notice with focus and the error inside the dialog, and count the remind button as design.md describes in `OverviewSummary.tsx`; verify with the tests of 7.5
-- [ ] 7.2 Show "not notified yet" below "Pending" and "Inactive" in a project in `InvitationRow.tsx`, and render no notice in `MailNotice.tsx` for a row that is not notified; verify with the tests of 7.5
-- [ ] 7.3 Name the section "At this gathering" in a project, drop the link to invite there, add `AddMember.tsx` for one and two projects, show the notice of `lineUpSaved`, show "Nobody at this gathering yet" for one and two projects in `InvitationActions.tsx`, and ask the question of a project in `CancelGathering.tsx`; verify with the tests of 7.5
-- [ ] 7.4 Show "not notified yet" and hide "Revoke link" for a row that is not notified on the page of one invitation; verify with the tests of 7.5
-- [ ] 7.5 Extend `overview.integration.test.tsx`, `invitation-actions.integration.test.tsx` and `invitation.integration.test.tsx` for each scenario of the delta of `responses`: the button, dialog and notice of "Notify members" with a failure, a not notified row, an inactive row, the section "At this gathering", "Add member" in one and in two projects and its absence for a cancelled or ended gathering, the gathering without members in one and in two projects, the question before a cancellation, the remind count and the page of a not notified invitation; verify with `pnpm run test:integration` in `client/`
+- [x] 7.1 Add `NotifyMembers.tsx` with button, dialog, names, "Show names", focus on "Back", the notice with focus and the error inside the dialog, and count the remind button as design.md describes in `OverviewSummary.tsx`; verify with the tests of 7.5
+- [x] 7.2 Show "not notified yet" below "Pending" and "Inactive" in a project in `InvitationRow.tsx`, and render no notice in `MailNotice.tsx` for a row that is not notified; verify with the tests of 7.5
+- [x] 7.3 Name the section "At this gathering" in a project, drop the link to invite there, add `AddMember.tsx` for one and two projects, show the notice of `lineUpSaved`, show "Nobody at this gathering yet" for one and two projects in `InvitationActions.tsx`, and ask the question of a project in `CancelGathering.tsx`; verify with the tests of 7.5
+- [x] 7.4 Show "not notified yet" and hide "Revoke link" for a row that is not notified on the page of one invitation; verify with the tests of 7.5
+- [x] 7.5 Extend `overview.integration.test.tsx`, `invitation-actions.integration.test.tsx` and `invitation.integration.test.tsx` for each scenario of the delta of `responses`: the button, dialog and notice of "Notify members" with a failure, a not notified row, an inactive row, the section "At this gathering", "Add member" in one and in two projects and its absence for a cancelled or ended gathering, the gathering without members in one and in two projects, the question before a cancellation, the remind count and the page of a not notified invitation; verify with `pnpm run test:integration` in `client/`
 
 ## 8. Layout and glossary
 
