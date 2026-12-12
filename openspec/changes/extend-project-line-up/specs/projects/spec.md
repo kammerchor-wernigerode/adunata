@@ -73,7 +73,7 @@ The trigger SHALL be a button inside the `h3` of the group with `aria-expanded`.
 - **THEN** the trigger reports `aria-expanded` true, the 6 names of the group show and every other group stays folded
 
 ### Requirement: Remembered fold of a group
-The device SHALL remember the choice of each group by its section across projects, and only a press on a trigger SHALL store a choice. A remembered choice SHALL win over the rule of 24 members in a narrow container. A blocked or unreadable storage SHALL leave every group folded at first. A storage that refuses to store a choice SHALL leave the choice in force until the page reloads, also on the page of another project.
+The device SHALL remember the choice of each group by its section across projects, and only a press on a trigger SHALL store a choice. A remembered choice SHALL win over the rule of 24 members in a narrow container. A blocked or unreadable storage SHALL leave every group folded at first. A storage that refuses to store a choice SHALL leave the choice in force until the page reloads, also on the page of another project. A storage that can no longer be read after a choice was stored SHALL leave that choice in force until the page reloads.
 
 #### Scenario: Remembered choice after a reload
 - **WHEN** an organizer opens the group "Alto" in a narrow container and reloads the page
@@ -90,6 +90,10 @@ The device SHALL remember the choice of each group by its section across project
 #### Scenario: Blocked storage
 - **WHEN** the browser blocks the storage of the device and an organizer opens a group in a narrow container
 - **THEN** the group opens and the page shows no error
+
+#### Scenario: Storage that can no longer be read
+- **WHEN** an organizer opens the group "Alto" in a narrow container, the browser then refuses to read the storage of the device and the organizer opens the page of another project with 30 members in the line-up
+- **THEN** "Alto" stands open there
 
 #### Scenario: Blocked storage on another project
 - **WHEN** the browser blocks the storage of the device, an organizer opens the group "Alto" in a narrow container and then opens the page of another project with 30 members in the line-up
