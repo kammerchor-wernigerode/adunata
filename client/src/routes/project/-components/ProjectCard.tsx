@@ -68,7 +68,7 @@ export function ProjectCard({ gathering, inLineUp, secret }: { gathering: Projec
     return (
       <ResponseForm
         question={translate('project-link-question', { title })}
-        questionHidden
+        inCard
         visibility={translate('response-visibility')}
         firstDay={firstDay}
         lastDay={lastDay}
@@ -131,7 +131,7 @@ export function ProjectCard({ gathering, inLineUp, secret }: { gathering: Projec
     return (
       <ResponseForm
         question={translate('response-deadline-passed-title')}
-        questionHidden
+        inCard
         intro={
           <>
             <p>

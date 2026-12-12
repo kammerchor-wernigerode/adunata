@@ -16,6 +16,7 @@ import { Textarea } from '@/components/ui/textarea'
 import { dayCount, formatDay, formatPeriod, wallClock } from '@/l10n/dates'
 import { useLocale, useTranslate, type Translate } from '@/l10n/translate'
 import { orFallback } from '@/lib/succeeded'
+import { cn } from '@/lib/utils'
 
 const formFields = ['status', 'arrival', 'departure', 'order', 'beds', 'bedCount', 'car', 'freeSeats', 'comment']
 const focusTarget: Record<string, string> = { order: 'departure-time' }
@@ -113,7 +114,7 @@ function wholeSpan(firstDay: string, lastDay: string, days: number, locale: stri
   })
 }
 
-/** The questions of a response in their order: status, then for those who come the period, beds with their count and car with its free seats, and the comment. Without a stored status nothing is chosen and only the first question shows. With `declineOnly` a single button "I decline" replaces the status and reveals the comment. With `questionHidden` the question names the status choice without a visible heading, for a caller that shows its own. `focusChosen` puts the focus on the stored status when the form opens. With `onSaved` the caller shows the saved response, otherwise the form states it below the save button. `onAnswer` tells the caller that the person has started to answer. */
+/** The questions of a response in their order: status, then for those who come the period, beds with their count and car with its free seats, and the comment. Without a stored status nothing is chosen and only the first question shows. With `declineOnly` a single button "I decline" replaces the status and reveals the comment. With `inCard` the form sits in a card that shows its own heading: the question names the status choice without a visible heading, and the options of the status stand one below the other below about 19rem. `focusChosen` puts the focus on the stored status when the form opens. With `onSaved` the caller shows the saved response, otherwise the form states it below the save button. `onAnswer` tells the caller that the person has started to answer. */
 export function ResponseForm({
   question,
   intro,
@@ -125,7 +126,7 @@ export function ResponseForm({
   saveNotice,
   declineOnly = false,
   focusQuestion = false,
-  questionHidden = false,
+  inCard = false,
   focusChosen = false,
   onSave,
   onSaved,
@@ -141,7 +142,7 @@ export function ResponseForm({
   saveNotice?: string
   declineOnly?: boolean
   focusQuestion?: boolean
-  questionHidden?: boolean
+  inCard?: boolean
   focusChosen?: boolean
   onSave: (values: ResponseValues) => Promise<SaveResult>
   onSaved?: (values: ResponseValues) => void
@@ -365,7 +366,7 @@ export function ResponseForm({
       <fieldset disabled={busy} className="m-0 min-w-0 border-0 p-0">
       <FieldGroup>
         <FieldSet>
-          {questionHidden ? (
+          {inCard ? (
             <FieldLegend id={`${id}-question`} className="sr-only">
               {question}
             </FieldLegend>
@@ -396,6 +397,7 @@ export function ResponseForm({
               aria-labelledby={`${id}-question`}
               value={status}
               onValueChange={(value) => answer(value as Status)}
+              className={cn(inCard && '@max-[19rem]/field-group:grid-cols-1')}
             >
               {statuses.map((option) => (
                 <RadioGroupChoice key={option} id={`${id}-status-${option}`} value={option} sign={<StatusSign status={option} className="size-6" />}>
