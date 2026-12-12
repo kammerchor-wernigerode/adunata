@@ -134,6 +134,47 @@ sequenceDiagram
 |State|`responses`, `gatherings`|`responses` derives the state of the page from the gathering and the date of the instance. The state decides whether the page offers a form. The [responses specification](../../openspec/specs/responses/spec.md) defines the states.|
 |Store|`responses`|Validates the answer against the days of the gathering and stores it with a note that the member changed it last.|
 
+## Answering through a link to a project
+
+A member asked for a project opens the link to the project, declines one gathering and then answers Yes to another, which puts the member in the line-up. The secret stays in the fragment as for a link to a gathering.
+
+```mermaid
+sequenceDiagram
+  actor Member
+  participant Client
+  participant responses
+  participant project_links
+  participant projects
+  participant gatherings
+  participant invitations
+  Member->>Client: opens /project#secret
+  Client->>responses: GET /api/project with Authorization Bearer secret
+  responses->>project_links: extractor ProjectLink resolves the hash of the secret
+  responses-->>Client: project, gatherings and own answers, without other members
+  Member->>Client: answers No on one card
+  Client->>responses: PUT /api/project/gatherings/{id}/response
+  responses->>projects: locks the project
+  responses->>project_links: reads the link again and stores the decline
+  responses-->>Client: 200 with the stored values
+  Member->>Client: answers Yes on another card
+  Client->>responses: PUT /api/project/gatherings/{id}/response
+  responses->>projects: locks the project and joins the member to the line-up
+  projects->>gatherings: locks the open gatherings of the project
+  projects->>invitations: places the member at the locked gatherings
+  projects->>project_links: ends the asked state and hands over the declines
+  projects->>responses: stores each handed-over decline as No
+  responses->>invitations: marks the answered invitation notified with a link of its own
+  responses->>responses: stores the Yes
+  responses-->>Client: 200 with the stored values
+```
+
+|Step|Building block|What happens|
+|-|-|-|
+|Open|`responses`, `project_links`|An unknown, revoked, replaced or expired secret and a member who is neither asked nor in the line-up end in status 404 that names nothing. An asked member sees every gathering of the project and no other member, a member of the line-up sees the own gatherings and who comes.|
+|Lock|`projects`|Every answer locks the project first and reads the link again under the lock, so two cards that save at once never join the line-up twice. Joining then locks the gatherings before their invitations, in the order of every writer of a line-up.|
+|Decline|`project_links`|A decline of an asked member stays stored apart without an invitation, unless the member stands at the gathering through another project.|
+|Join|`projects`, `project_links`, `invitations`, `responses`|The first Yes or Maybe puts the member in the line-up. Each stored decline at an open gathering becomes No. Every answered invitation counts as notified and gets a link of its own that no mail carries, so a cancellation reaches the member.|
+
 ## Start-up
 
 The operator or the service manager runs `adunata serve`. The order matters, because each step fails before the next one causes an effect. The [installation guide](../operating/installation.md#commands) lists the exit statuses, see [ADR 0019](../decisions/0019-exit-statuses-from-sysexits-for-a-failed-start.md).
