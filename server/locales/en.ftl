@@ -699,8 +699,20 @@ projects-preview-join = { $count ->
         [one] One member of the line-up of { $names } stands at this gathering after saving, not notified yet.
        *[other] { $count } members of the line-up of { $names } stand at this gathering after saving, not notified yet.
     }
-projects-preview-join-both = { $count } members of the line-up of { $names } stand at this gathering after saving, { $shared } of them are in both.
-projects-preview-join-several = { $count } members of the line-up of { $names } stand at this gathering after saving, { $shared } of them are in more than one.
+projects-preview-join-both = { $count ->
+        [one] One member of the line-up of { $names } stands at this gathering after saving and is in both.
+       *[other] { $shared ->
+            [one] { $count } members of the line-up of { $names } stand at this gathering after saving, one of them is in both.
+           *[other] { $count } members of the line-up of { $names } stand at this gathering after saving, { $shared } of them are in both.
+        }
+    }
+projects-preview-join-several = { $count ->
+        [one] One member of the line-up of { $names } stands at this gathering after saving and is in more than one.
+       *[other] { $shared ->
+            [one] { $count } members of the line-up of { $names } stand at this gathering after saving, one of them is in more than one.
+           *[other] { $count } members of the line-up of { $names } stand at this gathering after saving, { $shared } of them are in more than one.
+        }
+    }
 projects-preview-inactive = { $count ->
         [one] One inactive member does not join.
        *[other] { $count } inactive members do not join.

@@ -696,8 +696,20 @@ projects-preview-join = { $count ->
         [one] Einer der Mitwirkenden von { $names } steht nach dem Speichern an diesem Treffen, noch nicht benachrichtigt.
        *[other] { $count } Mitwirkende von { $names } stehen nach dem Speichern an diesem Treffen, noch nicht benachrichtigt.
     }
-projects-preview-join-both = { $count } Mitwirkende von { $names } stehen nach dem Speichern an diesem Treffen, { $shared } davon wirken in beiden mit.
-projects-preview-join-several = { $count } Mitwirkende von { $names } stehen nach dem Speichern an diesem Treffen, { $shared } davon wirken in mehreren mit.
+projects-preview-join-both = { $count ->
+        [one] Einer der Mitwirkenden von { $names } steht nach dem Speichern an diesem Treffen und wirkt in beiden mit.
+       *[other] { $shared ->
+            [one] { $count } Mitwirkende von { $names } stehen nach dem Speichern an diesem Treffen, einer davon wirkt in beiden mit.
+           *[other] { $count } Mitwirkende von { $names } stehen nach dem Speichern an diesem Treffen, { $shared } davon wirken in beiden mit.
+        }
+    }
+projects-preview-join-several = { $count ->
+        [one] Einer der Mitwirkenden von { $names } steht nach dem Speichern an diesem Treffen und wirkt in mehreren mit.
+       *[other] { $shared ->
+            [one] { $count } Mitwirkende von { $names } stehen nach dem Speichern an diesem Treffen, einer davon wirkt in mehreren mit.
+           *[other] { $count } Mitwirkende von { $names } stehen nach dem Speichern an diesem Treffen, { $shared } davon wirken in mehreren mit.
+        }
+    }
 projects-preview-inactive = { $count ->
         [one] Ein inaktives Mitglied kommt nicht dazu.
        *[other] { $count } inaktive Mitglieder kommen nicht dazu.
