@@ -12,6 +12,7 @@ import {
   getGetLineUpEntryMockHandler,
   getLegalLinksMockHandler,
   getListInvitationsMockHandler,
+  getListLineUpAtMockHandler,
   getListLineUpMockHandler,
   getListMembersMockHandler,
   getListProjectGatheringsMockHandler,
@@ -293,6 +294,7 @@ describe('form of a project', () => {
       http.get('*/api/gatherings/:id', () => HttpResponse.json({ ...rehearsal, projects: [{ id: 7, name: requests.includes('change') ? 'Passion 2029' : 'Weihnachtsoratorium' }] })),
       getListMembersMockHandler([]),
       getListInvitationsMockHandler([]),
+      getListLineUpAtMockHandler([]),
       getOverviewMockHandler({ rows: [], totals: { accepted: 0, tentative: 0, declined: 0, pending: 0, bedsNeeded: 0, bedsOffered: 0, cars: 0, freeSeats: 0, rides: 0 }, sections: [] }),
     )
     const { router } = renderApp('/gatherings/31')

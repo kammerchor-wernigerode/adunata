@@ -19,6 +19,7 @@ import { Button } from '@/components/ui/button'
 import { useTranslate } from '@/l10n/translate'
 import { useSubmission } from '@/hooks/useSubmission'
 import { dataOf } from '@/lib/dataOf'
+import { TakeOffGathering } from './-components/TakeOffGathering'
 
 export const Route = createFileRoute('/_organizer/gatherings/$gatheringId/invitations/$invitationId/')({
   loader: async ({ context: { queryClient }, params: { gatheringId, invitationId } }) => {
@@ -30,7 +31,7 @@ export const Route = createFileRoute('/_organizer/gatherings/$gatheringId/invita
   component: InvitationPage,
 })
 
-/** One invitation as organizers manage it: the response on the member's behalf and the personal link. */
+/** One invitation as organizers manage it: the response on the member's behalf, the personal link and, for a member of a line-up, taking the member off this gathering. */
 function InvitationPage() {
   const translate = useTranslate()
   const queryClient = useQueryClient()
@@ -101,7 +102,7 @@ function InvitationPage() {
           </h2>
           <p className="mb-3 text-sm text-muted-foreground">
             {row.notified ? translate(row.linkActive ? 'invitation-link-active' : 'invitation-link-revoked') : translate('notify-not-notified')}
-            {row.mail ? `, ${translate(`invitation-mail-${row.mail}`)}` : ''}
+            {row.notified && row.mail ? `, ${translate(`invitation-mail-${row.mail}`)}` : ''}
           </p>
           <div className="flex flex-wrap gap-3">
             <Button
@@ -133,6 +134,7 @@ function InvitationPage() {
           </div>
         </Section>
       )}
+      <TakeOffGathering gathering={gatheringData} invitationId={row.invitationId} name={name} />
     </>
   )
 }

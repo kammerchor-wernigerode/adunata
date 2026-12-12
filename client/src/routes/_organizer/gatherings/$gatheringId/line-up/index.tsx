@@ -1,0 +1,189 @@
+import { useQueryClient } from '@tanstack/react-query'
+import { createFileRoute, Link, redirect } from '@tanstack/react-router'
+import { useRef, useState } from 'react'
+import {
+  changeLineUpAt,
+  getGetGatheringQueryOptions,
+  getListLineUpAtQueryOptions,
+  getListSectionsQueryOptions,
+  useGetGathering,
+  useListLineUpAt,
+  useListSections,
+} from '@/api/generated/api'
+import { ActionBar } from '@/components/ActionBar'
+import { PageTitle } from '@/components/PageTitle'
+import { SearchField } from '@/components/SearchField'
+import { Section } from '@/components/Section'
+import { Alert } from '@/components/ui/alert'
+import { Button } from '@/components/ui/button'
+import { FieldLegend, FieldSet } from '@/components/ui/field'
+import { RadioGroup } from '@/components/ui/radio-group'
+import { RadioGroupChip } from '@/components/ui/radio-group-chip'
+import { usePausedValue } from '@/hooks/usePausedValue'
+import { useSubmission } from '@/hooks/useSubmission'
+import { formatSpan } from '@/l10n/dates'
+import { useLocale, useTranslate } from '@/l10n/translate'
+import { dataOf } from '@/lib/dataOf'
+import { matchesName } from '@/lib/matchesName'
+import { GatheringLineUpRow } from './-components/GatheringLineUpRow'
+
+type View = 'all' | 'standing' | 'takenOut'
+
+const announcePause = 500
+
+export const Route = createFileRoute('/_organizer/gatherings/$gatheringId/line-up/')({
+  staticData: { width: 'reading' },
+  loader: async ({ context: { queryClient }, params: { gatheringId } }) => {
+    const id = Number(gatheringId)
+    const answer = await queryClient.fetchQuery(getGetGatheringQueryOptions(id))
+    const gathering = dataOf(answer)
+    if (gathering && (gathering.projectIds.length === 0 || gathering.cancelled || gathering.ended)) throw redirect({ to: '/gatherings/$gatheringId', params: { gatheringId } })
+    await Promise.all([queryClient.fetchQuery(getListLineUpAtQueryOptions(id)), queryClient.fetchQuery(getListSectionsQueryOptions())])
+  },
+  component: GatheringLineUpPage,
+})
+
+/** The page "Line-up at this gathering", which takes members of the line-up off one gathering and takes members back in one step, and returns to the overview. */
+function GatheringLineUpPage() {
+  const translate = useTranslate()
+  const { locale } = useLocale()
+  const queryClient = useQueryClient()
+  const navigate = Route.useNavigate()
+  const { gatheringId } = Route.useParams()
+  const id = Number(gatheringId)
+  const gathering = dataOf(useGetGathering(id).data)
+  const lineUp = dataOf(useListLineUpAt(id).data)
+  const sections = dataOf(useListSections().data)
+  const [ticked, setTicked] = useState<number[]>(() => lineUp?.filter((member) => !member.takenOut).map((member) => member.invitationId) ?? [])
+  const [search, setSearch] = useState('')
+  const [view, setView] = useState<View>('all')
+  const [shownTicked, setShownTicked] = useState<number[]>(ticked)
+  const fields = useRef<HTMLFieldSetElement>(null)
+  const status = useRef<HTMLParagraphElement>(null)
+  const { pending, failed, submit, reset } = useSubmission()
+  const members = lineUp ?? []
+  const takingOff = members.filter((member) => !member.takenOut && !ticked.includes(member.invitationId))
+  const takingBack = members.filter((member) => member.takenOut && ticked.includes(member.invitationId))
+  const lapsing = takingOff.filter((member) => member.status === 'accepted' || member.status === 'tentative').length
+  const statusLine = [
+    translate('taken-out-status', { standing: ticked.length, total: members.length }),
+    ...(takingOff.length > 0 ? [translate('taken-out-status-removing', { count: takingOff.length })] : []),
+    ...(lapsing > 0 ? [translate('line-up-status-lapsing', { count: lapsing })] : []),
+  ].join(', ')
+  const announced = usePausedValue(statusLine, announcePause)
+  if (!gathering || !lineUp || !sections) return null
+
+  const sectionNames = new Map(sections.map((section) => [section.id, section.name]))
+  const inView =
+    view === 'all' ? members : members.filter((member) => shownTicked.includes(member.invitationId) === (view === 'standing'))
+  const rows = inView.filter((member) => matchesName(member, search))
+  const overview = { to: '/gatherings/$gatheringId', params: { gatheringId } } as const
+
+  function tick(invitationId: number, on: boolean) {
+    reset()
+    setTicked((current) => (on ? [...current, invitationId] : current.filter((other) => other !== invitationId)))
+  }
+
+  function choose(next: View) {
+    setShownTicked(ticked)
+    setView(next)
+  }
+
+  function clearAll() {
+    reset()
+    setTicked([])
+    status.current?.focus()
+  }
+
+  function resetSearch() {
+    setSearch('')
+    fields.current?.querySelector<HTMLInputElement>('input[type="search"]')?.focus()
+  }
+
+  function save() {
+    if (takingOff.length === 0 && takingBack.length === 0) return navigate(overview)
+    return submit(async () => {
+      const result = await changeLineUpAt(id, { takeOff: takingOff.map((member) => member.invitationId), takeBack: takingBack.map((member) => member.invitationId) })
+      if (result.status === 404) {
+        await navigate({ to: '/gatherings' })
+        return true
+      }
+      if (result.status !== 200) return false
+      await queryClient.invalidateQueries({ predicate: ({ queryKey }) => /^\/api\/(projects|gatherings)(\/|$)/.test(String(queryKey[0])) })
+      const { takenOff, takenBack } = result.data
+      await navigate({ ...overview, state: takenOff + takenBack > 0 ? { gatheringLineUpSaved: { takenOff, takenBack } } : {} })
+      return true
+    })
+  }
+
+  return (
+    <>
+      <PageTitle title={translate('taken-out-page-title', { title: gathering.title })} subtitle={formatSpan(gathering.firstDay, gathering.lastDay, locale)} />
+      <Section className="flex flex-col gap-5">
+        <FieldSet ref={fields} className="min-w-0 gap-3">
+          <FieldLegend className="wrap-anywhere">{translate('taken-out-legend')}</FieldLegend>
+          <SearchField label={translate('invite-search')} placeholder={translate('overview-search')} value={search} onChange={setSearch} />
+          <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
+            <span id="gathering-line-up-view-label" className="text-sm text-muted-foreground">
+              {translate('members-filter')}
+            </span>
+            <RadioGroup variant="chip" className="w-auto" value={view} onValueChange={(value) => choose(value as View)} aria-labelledby="gathering-line-up-view-label">
+              <RadioGroupChip value="all">{translate('members-filter-all')}</RadioGroupChip>
+              <RadioGroupChip value="standing">{translate('line-up-at-gathering')}</RadioGroupChip>
+              <RadioGroupChip value="takenOut">{translate('taken-out-view')}</RadioGroupChip>
+            </RadioGroup>
+          </div>
+          <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
+            <p ref={status} tabIndex={-1} className="text-sm text-muted-foreground">
+              {statusLine}
+            </p>
+            {ticked.length > 0 && (
+              <Button variant="ghost" disabled={pending} className="h-auto min-h-11 max-w-full py-2 whitespace-normal" onClick={clearAll}>
+                {translate('taken-out-clear')}
+              </Button>
+            )}
+          </div>
+          <p role="status" className="sr-only">
+            {announced}
+          </p>
+        </FieldSet>
+        {rows.length === 0 && search.trim() && (
+          <div className="flex flex-col items-start gap-3">
+            <p>{translate('line-up-empty-search')}</p>
+            <Button variant="outline" className="h-auto min-h-11 py-2 whitespace-normal" onClick={resetSearch}>
+              {translate('invite-reset-search')}
+            </Button>
+          </div>
+        )}
+        {rows.length > 0 && (
+          <ul className="-mt-2 divide-y divide-border border-t border-border">
+            {rows.map((member) => (
+              <GatheringLineUpRow
+                key={member.invitationId}
+                member={member}
+                section={sectionNames.get(member.sectionId ?? 0)}
+                ticked={ticked.includes(member.invitationId)}
+                disabled={pending}
+                onTick={(on) => tick(member.invitationId, on)}
+              />
+            ))}
+          </ul>
+        )}
+        <ActionBar alert={failed && <Alert variant="error">{translate('error-unexpected')}</Alert>}>
+          <Button className="h-auto min-h-11 py-2 whitespace-normal" disabled={pending} onClick={() => void save()}>
+            {translate('member-save')}
+          </Button>
+          {pending ? (
+            <Button variant="outline" disabled className="h-auto min-h-11 py-2 whitespace-normal">
+              {translate('member-cancel')}
+            </Button>
+          ) : (
+            <Button asChild variant="outline" className="h-auto min-h-11 py-2 whitespace-normal">
+              <Link {...overview}>{translate('member-cancel')}</Link>
+            </Button>
+          )}
+        </ActionBar>
+      </Section>
+    </>
+  )
+}
