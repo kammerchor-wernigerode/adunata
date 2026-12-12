@@ -42,6 +42,7 @@ export function MemberForm({ member }: { member?: Member }) {
 
   async function done(state?: { deleted: string }) {
     await queryClient.invalidateQueries({ queryKey: getListMembersQueryKey() })
+    await queryClient.invalidateQueries({ predicate: ({ queryKey }) => /^\/api\/(projects|gatherings)(\/|$)/.test(String(queryKey[0])) })
     await navigate({ to: '/members', state })
   }
 

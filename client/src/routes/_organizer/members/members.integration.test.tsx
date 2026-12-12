@@ -383,6 +383,19 @@ describe('member form', () => {
     expect(deutsch('error-mail-invalid')).toBe('Diese Mailadresse ist unvollständig. Gib eine Adresse wie name@example.org ein.')
   })
 
+  it('refreshes projects and gatherings after a save, because activating a member places the member at gatherings', async () => {
+    signedIn()
+    const body = saved()
+    const { router, queryClient } = renderApp('/members/2')
+    queryClient.setQueryData(['/api/gatherings/5/overview'], { status: 200, data: { rows: [] } })
+    queryClient.setQueryData(['/api/projects/7/line-up'], { status: 200, data: [] })
+    await userEvent.click(await screen.findByRole('button', { name: 'Save' }))
+    await body
+    await waitFor(() => expect(router.state.location.pathname).toBe('/members'))
+    expect(queryClient.getQueryState(['/api/gatherings/5/overview'])?.isInvalidated).toBe(true)
+    expect(queryClient.getQueryState(['/api/projects/7/line-up'])?.isInvalidated).toBe(true)
+  })
+
   describe('section', () => {
     it('offers the sections in their order after the language', async () => {
       signedIn(undefined, voices)
