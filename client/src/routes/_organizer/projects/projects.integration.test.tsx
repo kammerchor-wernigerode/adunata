@@ -138,6 +138,11 @@ function lineUp(count: number, sectionOf: (index: number) => number | null = () 
   }))
 }
 
+/** The answers of a member of the line-up across the open gatherings of the project. */
+function standing(accepted: number, tentative: number, declined: number, pending: number) {
+  return { accepted, tentative, declined, pending, notified: 0 }
+}
+
 /** Serves the line-up and the sections of the ensemble. */
 function withLineUp(members: LineUpMember[], sections: Section[] = []) {
   server.use(getListLineUpMockHandler(members), getListSectionsMockHandler(sections))
@@ -743,6 +748,38 @@ describe('line-up of a project', () => {
     expect(altos.tagName).toBe('UL')
     expect(within(altos).getAllByRole('listitem')[1]!.textContent).toBe('First5 Last05 Inactive')
     expect(deutsch('line-up-no-section', { count: 2 })).toBe('Ohne Register (2)')
+  })
+
+  it('shows how each member stands behind the name in a group, leaving out parts with 0', async () => {
+    signedIn()
+    const [first, second, third] = lineUp(3, () => 2, [1])
+    withLineUp(
+      [
+        { ...first!, counts: standing(3, 0, 1, 0) },
+        { ...second!, counts: standing(1, 0, 0, 2) },
+        third!,
+      ],
+      [soprano, alto],
+    )
+    renderApp('/projects/7')
+    const altos = (await screen.findByRole('heading', { level: 3, name: 'Alto (3)' })).nextElementSibling as HTMLElement
+    const items = within(altos).getAllByRole('listitem')
+    expect(items.map((item) => item.textContent)).toEqual(['First0 Last00 3 yes, 1 no', 'First1 Last01 1 yes, 2 pending Inactive', 'First2 Last02'])
+    expect(within(items[0]!).getByText('3 yes, 1 no').className).toContain('text-muted-foreground')
+    expect(items[2]!.children).toHaveLength(0)
+    expect(['accepted', 'tentative', 'declined', 'pending'].map((status) => deutsch(`line-up-count-${status}`, { count: 1 }))).toEqual(['1 Ja', '1 vielleicht', '1 Nein', '1 offen'])
+  })
+
+  it('shows every part of the counts in the list without groups', async () => {
+    signedIn()
+    const [first, second] = lineUp(2)
+    withLineUp([
+      { ...first!, counts: standing(1, 2, 1, 4) },
+      { ...second!, counts: standing(2, 0, 0, 0) },
+    ])
+    renderApp('/projects/7')
+    const section = (await screen.findByRole('heading', { level: 2, name: 'Line-up (2)' })).closest('section')!
+    expect(within(section).getAllByRole('listitem').map((item) => item.textContent)).toEqual(['First0 Last00 1 yes, 2 maybe, 1 no, 4 pending', 'First1 Last01 2 yes'])
   })
 
   it('counts sixty members and names the inactive ones', async () => {

@@ -631,6 +631,10 @@ line-up-inactive = { $count ->
 line-up-edit = Mitwirkende bearbeiten
 line-up-group = { $name } ({ $count })
 line-up-no-section = Ohne Register ({ $count })
+line-up-count-accepted = { $count } Ja
+line-up-count-tentative = { $count } vielleicht
+line-up-count-declined = { $count } Nein
+line-up-count-pending = { $count } offen
 line-up-empty = Noch niemand wirkt mit.
 line-up-gathering-saved = { $count ->
         [one] Einer der Mitwirkenden steht daran, noch nicht benachrichtigt.
