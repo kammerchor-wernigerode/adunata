@@ -64,7 +64,7 @@ export function ProjectLineUp({ projectId }: { projectId: number }) {
       <Collapsible key={key} open={choices[key] ?? false} onOpenChange={(open) => choose(key, open)} className="min-w-0">
         <h3>
           <CollapsibleTrigger asChild>
-            <Button variant="ghost" className="group h-auto min-h-11 w-full justify-start px-0 py-2 text-left font-heading font-[650] whitespace-normal wrap-anywhere aria-expanded:bg-transparent">
+            <Button variant="outline" className="group h-auto min-h-11 w-full justify-start px-3 py-2 text-left font-heading font-[650] whitespace-normal wrap-anywhere aria-expanded:bg-card">
               {id === undefined ? translate('line-up-no-section-trigger', { count: groupMembers.length }) : translate('line-up-group-trigger', { name, count: groupMembers.length })}
               <ChevronDownIcon aria-hidden className="transition-transform group-data-[state=open]:rotate-180" />
             </Button>
