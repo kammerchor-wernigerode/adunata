@@ -31,4 +31,5 @@ export const ErrorCode = {
   tooMany: 'tooMany',
   invited: 'invited',
   deleted: 'deleted',
+  inProject: 'inProject',
 } as const;

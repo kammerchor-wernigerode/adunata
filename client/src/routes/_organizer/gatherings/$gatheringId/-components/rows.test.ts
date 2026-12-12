@@ -9,6 +9,8 @@ const row: OverviewRow = {
   sectionId: 7,
   status: 'pending',
   linkActive: true,
+  notified: true,
+  active: true,
   outsideSpan: false,
 }
 const noFilter: Criteria = { term: '', status: 'all', beds: [], cars: [], sections: [] }

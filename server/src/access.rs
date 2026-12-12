@@ -64,6 +64,7 @@ pub async fn ensure_first_organizer(
     pool: &sqlx::PgPool,
     first: Option<&FirstOrganizer>,
     language: &str,
+    today: time::Date,
 ) -> Result<FirstOrganizerOutcome, sqlx::Error> {
     let mut connection = pool.acquire().await?;
     if members::has_active_organizer(&mut connection).await? {
@@ -78,6 +79,7 @@ pub async fn ensure_first_organizer(
         &first.first_name,
         &first.last_name,
         language,
+        today,
     )
     .await?;
     Ok(FirstOrganizerOutcome::Created)
@@ -1232,9 +1234,10 @@ mod tests {
             async fn set_up_a_new_instance() {
                 let database = fresh_database().await;
                 let pool = database.pool();
-                let outcome = ensure_first_organizer(&pool, Some(&ada()), "de")
-                    .await
-                    .unwrap();
+                let outcome =
+                    ensure_first_organizer(&pool, Some(&ada()), "de", api::testing::day(0))
+                        .await
+                        .unwrap();
                 assert_eq!(outcome, FirstOrganizerOutcome::Created);
                 assert_eq!(
                     organizers(&pool).await,
@@ -1246,7 +1249,9 @@ mod tests {
             async fn instance_without_any_organizer() {
                 let database = fresh_database().await;
                 let pool = database.pool();
-                let outcome = ensure_first_organizer(&pool, None, "de").await.unwrap();
+                let outcome = ensure_first_organizer(&pool, None, "de", api::testing::day(0))
+                    .await
+                    .unwrap();
                 assert_eq!(outcome, FirstOrganizerOutcome::NobodyCanSignIn);
                 assert_eq!(organizers(&pool).await, Vec::new());
             }
@@ -1259,9 +1264,10 @@ mod tests {
                             .execute(&pool)
                             .await
                             .unwrap();
-                let outcome = ensure_first_organizer(&pool, Some(&ada()), "de")
-                    .await
-                    .unwrap();
+                let outcome =
+                    ensure_first_organizer(&pool, Some(&ada()), "de", api::testing::day(0))
+                        .await
+                        .unwrap();
                 assert_eq!(outcome, FirstOrganizerOutcome::AlreadyPresent);
                 assert_eq!(
                     organizers(&pool).await,
@@ -1326,15 +1332,23 @@ mod tests {
                             .await
                             .unwrap();
                 let mut connection = pool.acquire().await.unwrap();
-                members::grant_organizer(&mut connection, "CLARA@example.org", "C", "S", "de")
-                    .await
-                    .unwrap();
+                members::grant_organizer(
+                    &mut connection,
+                    "CLARA@example.org",
+                    "C",
+                    "S",
+                    "de",
+                    api::testing::day(0),
+                )
+                .await
+                .unwrap();
                 members::grant_organizer(
                     &mut connection,
                     "new@example.org",
                     "New",
                     "Organizer",
                     "de",
+                    api::testing::day(0),
                 )
                 .await
                 .unwrap();

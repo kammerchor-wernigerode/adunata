@@ -6,15 +6,16 @@ import { Button } from '@/components/ui/button'
 import { useSubmission } from '@/hooks/useSubmission'
 import { useTranslate } from '@/l10n/translate'
 
-export function CancelGathering({ gathering, onCancelled }: { gathering: Gathering; onCancelled: () => Promise<void> }) {
+/** Asks before it cancels a gathering. The question says that only members with a mail about the gathering hear of it when the gathering lies in a project or `mailNotCertain` holds, which means that an invitation is not notified yet or that the invitations are not known yet. The question keeps the wording it opened with, so the organizer confirms what they read. */
+export function CancelGathering({ gathering, mailNotCertain, onCancelled }: { gathering: Gathering; mailNotCertain: boolean; onCancelled: () => Promise<void> }) {
   const translate = useTranslate()
-  const [asking, setAsking] = useState(false)
+  const [question, setQuestion] = useState<'line-up-cancel-confirm' | 'gathering-cancel-confirm' | undefined>(undefined)
   const { pending, failed, submit } = useSubmission()
   return (
     <div className="mt-4 border-t border-border pt-4">
-      {asking ? (
+      {question ? (
         <div className="flex flex-col items-start gap-3">
-          <p>{translate('gathering-cancel-confirm', { title: gathering.title })}</p>
+          <p>{translate(question, { title: gathering.title })}</p>
           <div className="flex flex-wrap gap-3">
             <Button
               variant="outline"
@@ -29,7 +30,7 @@ export function CancelGathering({ gathering, onCancelled }: { gathering: Gatheri
             >
               {translate('gathering-cancel-yes')}
             </Button>
-            <Button variant="outline" onClick={() => setAsking(false)}>
+            <Button variant="outline" onClick={() => setQuestion(undefined)}>
               {translate('member-cancel')}
             </Button>
           </div>
@@ -38,7 +39,7 @@ export function CancelGathering({ gathering, onCancelled }: { gathering: Gatheri
           </div>
         </div>
       ) : (
-        <Button variant="outline" onClick={() => setAsking(true)}>
+        <Button variant="outline" onClick={() => setQuestion(gathering.projectIds.length > 0 || mailNotCertain ? 'line-up-cancel-confirm' : 'gathering-cancel-confirm')}>
           {translate('gathering-cancel')}
         </Button>
       )}

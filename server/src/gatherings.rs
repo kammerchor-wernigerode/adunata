@@ -11,6 +11,7 @@ use utoipa_axum::routes;
 
 use crate::access::Organizer;
 use crate::api::AppState;
+use crate::invitations;
 use crate::projects::{self, Project};
 use crate::validation::{ErrorCode, FieldError, field_error, invalid};
 
@@ -20,8 +21,8 @@ const MAX_TITLE_LENGTH: usize = 200;
 const MAX_PLACE_LENGTH: usize = 200;
 const MAX_PLACES: usize = 20;
 const MAX_DESCRIPTION_LENGTH: usize = 5000;
-const COLUMNS: &str = "id, title, places, description, first_day, last_day, response_deadline_days, cancelled_at IS NOT NULL AS cancelled, ARRAY(SELECT project_id FROM gathering_projects WHERE gathering_id = gatherings.id ORDER BY project_id) AS project_ids, ARRAY(SELECT projects.id FROM gathering_projects JOIN projects ON projects.id = gathering_projects.project_id WHERE gathering_projects.gathering_id = gatherings.id ORDER BY lower(projects.name), projects.id) AS project_link_ids, ARRAY(SELECT projects.name FROM gathering_projects JOIN projects ON projects.id = gathering_projects.project_id WHERE gathering_projects.gathering_id = gatherings.id ORDER BY lower(projects.name), projects.id) AS project_names, EXISTS (SELECT 1 FROM invitations WHERE gathering_id = gatherings.id) AS invited";
-const LISTED: &str = "LEFT JOIN LATERAL (SELECT count(*) FILTER (WHERE responses.status = 'accepted') AS accepted, count(*) FILTER (WHERE responses.status = 'tentative') AS tentative, count(*) FILTER (WHERE responses.status = 'declined') AS declined, count(*) FILTER (WHERE responses.invitation_id IS NULL) AS pending FROM invitations LEFT JOIN responses ON responses.invitation_id = invitations.id WHERE invitations.gathering_id = gatherings.id) counts ON true";
+const COLUMNS: &str = "id, title, places, description, first_day, last_day, response_deadline_days, cancelled_at IS NOT NULL AS cancelled, ARRAY(SELECT project_id FROM gathering_projects WHERE gathering_id = gatherings.id ORDER BY project_id) AS project_ids, ARRAY(SELECT projects.id FROM gathering_projects JOIN projects ON projects.id = gathering_projects.project_id WHERE gathering_projects.gathering_id = gatherings.id ORDER BY lower(projects.name), projects.id) AS project_link_ids, ARRAY(SELECT projects.name FROM gathering_projects JOIN projects ON projects.id = gathering_projects.project_id WHERE gathering_projects.gathering_id = gatherings.id ORDER BY lower(projects.name), projects.id) AS project_names, EXISTS (SELECT 1 FROM invitations WHERE gathering_id = gatherings.id) AS invited, (SELECT count(*) FROM invitations WHERE gathering_id = gatherings.id) AS invitation_count";
+const LISTED: &str = "LEFT JOIN LATERAL (SELECT count(*) FILTER (WHERE responses.status = 'accepted') AS accepted, count(*) FILTER (WHERE responses.status = 'tentative') AS tentative, count(*) FILTER (WHERE responses.status = 'declined') AS declined, count(*) FILTER (WHERE responses.invitation_id IS NULL) AS pending, count(*) FILTER (WHERE invitations.notified) AS notified FROM invitations LEFT JOIN responses ON responses.invitation_id = invitations.id WHERE invitations.gathering_id = gatherings.id) counts ON true";
 
 #[derive(sqlx::FromRow)]
 struct Row {
@@ -37,6 +38,7 @@ struct Row {
     project_link_ids: Vec<i64>,
     project_names: Vec<String>,
     invited: bool,
+    invitation_count: i64,
 }
 
 /// A project a gathering lies in, as the gathering names it.
@@ -84,6 +86,8 @@ pub struct Gathering {
     pub projects: Vec<GatheringProject>,
     /// Whether any member is invited to the gathering.
     pub invited: bool,
+    /// The number of members invited to the gathering, through a line-up or not.
+    pub invitation_count: i64,
 }
 
 impl Gathering {
@@ -113,6 +117,7 @@ impl Gathering {
                 .map(|(id, name)| GatheringProject { id, name })
                 .collect(),
             invited: row.invited,
+            invitation_count: row.invitation_count,
         }
     }
 }
@@ -162,6 +167,8 @@ pub struct ResponseCounts {
     pub tentative: i64,
     pub declined: i64,
     pub pending: i64,
+    /// The invitations whose member received a mail about the gathering, the ones a cancellation reaches.
+    pub notified: i64,
 }
 
 /// A gathering in the list, with the counts of its responses.
@@ -278,7 +285,7 @@ async fn create_gathering(
         .unwrap_or_else(|_| StatusCode::INTERNAL_SERVER_ERROR.into_response())
 }
 
-/// Creates a gathering in the projects it names, which stay locked until the memberships are written.
+/// Creates a gathering in the projects it names, which stay locked until the memberships are written and the line-ups stand at it.
 async fn create(state: &AppState, input: &GatheringInput) -> Result<Response, sqlx::Error> {
     let today = state.time_zone.today();
     let mut transaction = state.pool.begin().await?;
@@ -292,6 +299,7 @@ async fn create(state: &AppState, input: &GatheringInput) -> Result<Response, sq
         .fetch_one(&mut *transaction)
         .await?;
     write_projects(&mut transaction, id, &input.project_ids).await?;
+    invitations::place_line_ups(&mut transaction, &[id], None, today).await?;
     let gathering = find(&mut transaction, id, today)
         .await?
         .ok_or(sqlx::Error::RowNotFound)?;
@@ -305,7 +313,7 @@ async fn deleted_projects(
     project_ids: &[i64],
 ) -> Result<Vec<FieldError>, sqlx::Error> {
     let existing: Vec<i64> =
-        sqlx::query_scalar("SELECT id FROM projects WHERE id = ANY($1) FOR SHARE")
+        sqlx::query_scalar("SELECT id FROM projects WHERE id = ANY($1) ORDER BY id FOR SHARE")
             .bind(project_ids)
             .fetch_all(connection)
             .await?;
@@ -408,7 +416,7 @@ async fn change_gathering(
         .unwrap_or_else(|_| StatusCode::INTERNAL_SERVER_ERROR.into_response())
 }
 
-/// Changes a gathering under the lock of its row, so neither the stored first day nor its invitations can change between validation and update.
+/// Changes a gathering under the lock of its row, so neither the stored first day nor its invitations can change between validation and update. It locks the named projects before the gathering, in the order of every writer of a line-up.
 async fn change(
     state: &AppState,
     id: i64,
@@ -416,6 +424,7 @@ async fn change(
 ) -> Result<Response, sqlx::Error> {
     let today = state.time_zone.today();
     let mut transaction = state.pool.begin().await?;
+    let deleted = deleted_projects(&mut transaction, &input.project_ids).await?;
     let Some(stored) = find_for_update(&mut transaction, id, today).await? else {
         return Ok(StatusCode::NOT_FOUND.into_response());
     };
@@ -424,20 +433,35 @@ async fn change(
     }
     let mut errors = validate(input, today, Some(&stored));
     errors.extend(join_error(input, &stored));
-    errors.extend(deleted_projects(&mut transaction, &input.project_ids).await?);
+    errors.extend(deleted);
     if !errors.is_empty() {
         return Ok(invalid(errors));
     }
     write_projects(&mut transaction, id, &input.project_ids).await?;
-    let query = format!(
-        "UPDATE gatherings SET title = $1, places = $2, description = $3, first_day = $4, last_day = $5, response_deadline_days = $6, version = version + 1, changed_at = statement_timestamp() WHERE id = $7 RETURNING {COLUMNS}"
-    );
-    let row = bind(sqlx::query_as::<_, Row>(sqlx::AssertSqlSafe(query)), input)
+    let query = "UPDATE gatherings SET title = $1, places = $2, description = $3, first_day = $4, last_day = $5, response_deadline_days = $6, version = version + 1, changed_at = statement_timestamp() WHERE id = $7 RETURNING id";
+    bind(sqlx::query_as::<_, (i64,)>(query), input)
         .bind(id)
         .fetch_one(&mut *transaction)
         .await?;
+    invitations::place_line_ups(&mut transaction, &[id], None, today).await?;
+    let gathering = find(&mut transaction, id, today)
+        .await?
+        .ok_or(sqlx::Error::RowNotFound)?;
     transaction.commit().await?;
-    Ok(Json(Gathering::from_row(row, today)).into_response())
+    Ok(Json(gathering).into_response())
+}
+
+/// Locks the gatherings of the given projects that are neither cancelled nor ended on the given date, in the order of their ids, and returns their ids.
+pub async fn lock_open_in_projects(
+    connection: &mut PgConnection,
+    project_ids: &[i64],
+    today: Date,
+) -> Result<Vec<i64>, sqlx::Error> {
+    sqlx::query_scalar("SELECT id FROM gatherings WHERE id IN (SELECT gathering_id FROM gathering_projects WHERE project_id = ANY($1)) AND cancelled_at IS NULL AND last_day >= $2 ORDER BY id FOR UPDATE")
+        .bind(project_ids)
+        .bind(today)
+        .fetch_all(connection)
+        .await
 }
 
 /// Marks a gathering as cancelled unless it is cancelled already or has ended. Locks the row first, so the time of the change follows any edit that held the lock. Returns the gathering as it was cancelled, or `None` when nothing changed.
@@ -637,6 +661,7 @@ mod tests {
             project_link_ids: vec![],
             project_names: vec![],
             invited: false,
+            invitation_count: 0,
         }
     }
 
@@ -1123,7 +1148,7 @@ mod tests {
                     crate::invitations::testing::member(pool, &format!("Member{index}"), "de")
                         .await;
                 let invitation_id: i64 = sqlx::query_scalar(
-                    "INSERT INTO invitations (gathering_id, member_id) VALUES ($1, $2) RETURNING id",
+                    "INSERT INTO invitations (gathering_id, member_id, notified) VALUES ($1, $2, true) RETURNING id",
                 )
                 .bind(gathering_id)
                 .bind(member_id)
@@ -1161,12 +1186,12 @@ mod tests {
             assert_eq!(list["upcoming"][0]["gathering"]["id"], counted);
             assert_eq!(
                 list["upcoming"][0]["counts"],
-                json!({ "accepted": 5, "tentative": 2, "declined": 2, "pending": 5 })
+                json!({ "accepted": 5, "tentative": 2, "declined": 2, "pending": 5, "notified": 14 })
             );
             assert_eq!(list["upcoming"][1]["gathering"]["id"], empty);
             assert_eq!(
                 list["upcoming"][1]["counts"],
-                json!({ "accepted": 0, "tentative": 0, "declined": 0, "pending": 0 })
+                json!({ "accepted": 0, "tentative": 0, "declined": 0, "pending": 0, "notified": 0 })
             );
             let (_, overview) = send(
                 &pool,

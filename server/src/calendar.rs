@@ -130,6 +130,7 @@ mod tests {
             project_ids: vec![],
             projects: vec![],
             invited: false,
+            invitation_count: 0,
         }
     }
 

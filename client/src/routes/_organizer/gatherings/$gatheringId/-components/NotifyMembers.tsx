@@ -1,0 +1,115 @@
+import { useRef, useState } from 'react'
+import { notify } from '@/api/generated/api'
+import type { Gathering, OverviewRow } from '@/api/generated/model'
+import { Alert } from '@/components/ui/alert'
+import { Button } from '@/components/ui/button'
+import { Collapsible, CollapsibleContent, CollapsibleTrigger } from '@/components/ui/collapsible'
+import {
+  Dialog,
+  DialogClose,
+  DialogContent,
+  DialogDescription,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+  DialogTrigger,
+} from '@/components/ui/dialog'
+import { useSubmission } from '@/hooks/useSubmission'
+import { joinPlaces } from '@/l10n/places'
+import { useLocale, useTranslate } from '@/l10n/translate'
+
+/** Names up to this number stand in the dialog as text. More stand behind "Show names". */
+const shownNames = 12
+
+/** Asks for confirmation and then sends the invitation mail to every active member at the gathering who is not notified yet. The focus starts on "Back", so that Enter sends nothing. While the send and the reload of the overview run, the button opens nothing but stays focusable, so the dialog can return the focus to it. */
+export function NotifyMembers({
+  gathering,
+  rows,
+  onNotified,
+}: {
+  gathering: Gathering
+  rows: OverviewRow[]
+  onNotified: (message: string) => Promise<void>
+}) {
+  const translate = useTranslate()
+  const { locale } = useLocale()
+  const [open, setOpen] = useState(false)
+  const back = useRef<HTMLButtonElement>(null)
+  const { pending, failed, submit, reset } = useSubmission()
+  const names = joinPlaces(
+    rows.map((row) => `${row.firstName} ${row.lastName}`),
+    locale,
+  )
+
+  function send() {
+    return submit(async () => {
+      const result = await notify(gathering.id)
+      if (result.status !== 201) return false
+      setOpen(false)
+      await onNotified(translate('notify-sent', { count: result.data.count }))
+      return true
+    })
+  }
+
+  return (
+    <Dialog
+      open={open}
+      onOpenChange={(next) => {
+        setOpen(next)
+        reset()
+      }}
+    >
+      <DialogTrigger asChild>
+        <Button
+          aria-disabled={pending}
+          onClick={(event) => {
+            if (pending) event.preventDefault()
+          }}
+          className="h-auto min-h-11 py-2 whitespace-normal aria-disabled:border-input aria-disabled:bg-card aria-disabled:text-muted-foreground forced-colors:aria-disabled:border-[GrayText] forced-colors:aria-disabled:text-[GrayText]"
+        >
+          {translate('notify-members', { count: rows.length })}
+        </Button>
+      </DialogTrigger>
+      <DialogContent
+        showCloseButton={false}
+        className="max-h-[calc(100dvh-2rem)] overflow-y-auto"
+        onOpenAutoFocus={(event) => {
+          event.preventDefault()
+          back.current?.focus()
+        }}
+      >
+        <DialogHeader>
+          <DialogTitle>{translate('notify-title')}</DialogTitle>
+          <DialogDescription>{translate('notify-text', { count: rows.length, title: gathering.title })}</DialogDescription>
+        </DialogHeader>
+        {rows.length > shownNames ? (
+          <Collapsible>
+            <CollapsibleTrigger asChild>
+              <Button variant="link" className="h-auto min-h-11 p-0 whitespace-normal">
+                {translate('notify-show-names')}
+              </Button>
+            </CollapsibleTrigger>
+            <CollapsibleContent>
+              <p className="wrap-anywhere">{names}</p>
+            </CollapsibleContent>
+          </Collapsible>
+        ) : (
+          <p className="wrap-anywhere">{names}</p>
+        )}
+        <div role="alert" className="empty:hidden">
+          {failed && <Alert variant="error">{translate('error-unexpected')}</Alert>}
+        </div>
+        <DialogFooter>
+          <DialogClose asChild>
+            <Button ref={back} variant="outline">
+              {translate('overview-remind-back')}
+            </Button>
+          </DialogClose>
+          <Button disabled={pending} onClick={() => void send()}>
+            {translate('notify-send')}
+          </Button>
+        </DialogFooter>
+      </DialogContent>
+    </Dialog>
+  )
+}

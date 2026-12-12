@@ -180,6 +180,7 @@ async fn grant_organizer(
         first_name,
         last_name,
         &configuration.default_language,
+        configuration.time_zone.today(),
     )
     .await
     {
@@ -240,6 +241,7 @@ async fn serve(configuration: Configuration, local_mode: bool, dev: bool) {
         &configuration.default_language,
         &configuration.public_url,
         local_mode,
+        configuration.time_zone.today(),
     )
     .await
     .unwrap_or_else(|error| {
@@ -281,8 +283,9 @@ async fn create_first_organizer(
     pool: &sqlx::PgPool,
     first_organizer: Option<&FirstOrganizer>,
     language: &str,
+    today: time::Date,
 ) -> Result<(), sqlx::Error> {
-    match access::ensure_first_organizer(pool, first_organizer, language).await? {
+    match access::ensure_first_organizer(pool, first_organizer, language, today).await? {
         access::FirstOrganizerOutcome::Created => tracing::info!("first organizer created"),
         access::FirstOrganizerOutcome::AlreadyPresent => {}
         access::FirstOrganizerOutcome::NobodyCanSignIn => tracing::warn!(
@@ -299,14 +302,15 @@ async fn prepare_organizers(
     language: &str,
     public_url: &PublicUrl,
     local_mode: bool,
+    today: time::Date,
 ) -> Result<Option<String>, sqlx::Error> {
     if !local_mode {
-        create_first_organizer(pool, first_organizer.as_ref(), language).await?;
+        create_first_organizer(pool, first_organizer.as_ref(), language, today).await?;
         return Ok(None);
     }
     tracing::warn!("local mode is on, so the log contains sign-in links");
     let first_organizer = first_organizer.unwrap_or_else(access::local_organizer);
-    create_first_organizer(pool, Some(&first_organizer), language).await?;
+    create_first_organizer(pool, Some(&first_organizer), language, today).await?;
     let link = access::local_sign_in_link(pool, public_url).await?;
     tracing::info!(link, "sign-in link for local mode");
     Ok(Some(link))
@@ -384,10 +388,11 @@ mod integration {
             let database = fresh_database().await;
             let pool = database.pool();
 
-            let link = prepare_organizers(&pool, None, "en", &localhost(), true)
-                .await
-                .unwrap()
-                .expect("local mode must create a link");
+            let link =
+                prepare_organizers(&pool, None, "en", &localhost(), true, api::testing::day(0))
+                    .await
+                    .unwrap()
+                    .expect("local mode must create a link");
             assert_eq!(organizers(&pool).await, ["organizer@example.org"]);
             let secret = link.split_once("/sign-in#").unwrap().1;
             assert!(logs.text().contains(secret), "{}", logs.text());
@@ -414,9 +419,16 @@ mod integration {
                 first_name: "Grace".to_owned(),
                 last_name: "Hopper".to_owned(),
             };
-            prepare_organizers(&pool, Some(grace), "en", &localhost(), true)
-                .await
-                .unwrap();
+            prepare_organizers(
+                &pool,
+                Some(grace),
+                "en",
+                &localhost(),
+                true,
+                api::testing::day(0),
+            )
+            .await
+            .unwrap();
             assert_eq!(organizers(&pool).await, ["grace@example.org"]);
         }
 
@@ -428,7 +440,7 @@ mod integration {
                 .execute(&pool)
                 .await
                 .unwrap();
-            prepare_organizers(&pool, None, "en", &localhost(), true)
+            prepare_organizers(&pool, None, "en", &localhost(), true, api::testing::day(0))
                 .await
                 .unwrap();
             assert_eq!(organizers(&pool).await, ["clara@example.org"]);
@@ -439,9 +451,10 @@ mod integration {
         async fn start_without_local_mode_creates_no_link() {
             let database = fresh_database().await;
             let pool = database.pool();
-            let link = prepare_organizers(&pool, None, "en", &localhost(), false)
-                .await
-                .unwrap();
+            let link =
+                prepare_organizers(&pool, None, "en", &localhost(), false, api::testing::day(0))
+                    .await
+                    .unwrap();
             assert_eq!(link, None);
             assert_eq!(organizers(&pool).await, Vec::<String>::new());
             assert_eq!(count(&pool, "sign_in_links").await, 0);

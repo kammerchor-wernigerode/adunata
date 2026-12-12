@@ -13,4 +13,6 @@ export interface ResponseCounts {
   tentative: number;
   declined: number;
   pending: number;
+  /** The invitations whose member received a mail about the gathering, the ones a cancellation reaches. */
+  notified: number;
 }

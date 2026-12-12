@@ -41,4 +41,6 @@ export interface Gathering {
   projects: GatheringProject[];
   /** Whether any member is invited to the gathering. */
   invited: boolean;
+  /** The number of members invited to the gathering, through a line-up or not. */
+  invitationCount: number;
 }

@@ -33,6 +33,8 @@ import type {
   InvitationRequest,
   Invited,
   LegalLinks,
+  LineUpAddition,
+  LineUpMember,
   Member,
   MemberChange,
   Move,
@@ -981,6 +983,110 @@ const {mutation: mutationOptions, fetch: fetchOptions} = options ?
         TContext
       > => {
       return useMutation(getInviteMutationOptions(options), queryClient);
+    }
+
+export type notifyResponse201 = {
+  data: Invited
+  status: 201
+}
+
+export type notifyResponse401 = {
+  data: void
+  status: 401
+}
+
+export type notifyResponse404 = {
+  data: void
+  status: 404
+}
+
+export type notifyResponse422 = {
+  data: ValidationErrors
+  status: 422
+}
+
+export type notifyResponseSuccess = (notifyResponse201) & {
+  headers: Headers;
+};
+export type notifyResponseError = (notifyResponse401 | notifyResponse404 | notifyResponse422) & {
+  headers: Headers;
+};
+
+export type notifyResponse = (notifyResponseSuccess | notifyResponseError)
+
+export const getNotifyUrl = (id: number,) => {
+
+
+
+
+  return `/api/gatherings/${id}/notifications`
+}
+
+export const notify = async (id: number, options?: RequestInit): Promise<notifyResponse> => {
+
+  const res = await fetch(getNotifyUrl(id),
+  {
+    ...options,
+    method: 'POST'
+
+
+  }
+)
+
+
+  const body = [204, 205, 304].includes(res.status) ? null : await res.text();
+
+  const data: notifyResponse['data'] = body ? JSON.parse(body) : {}
+  return { data, status: res.status, headers: res.headers } as notifyResponse
+}
+
+
+
+
+
+export const getNotifyMutationKey = () => ['notify'] as const;
+
+export const getNotifyMutationOptions = <TError = void | ValidationErrors,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof notify>>, TError,NotifyMutationVariables, TContext>, fetch?: RequestInit}
+): UseMutationOptions<Awaited<ReturnType<typeof notify>>, TError,NotifyMutationVariables, TContext> => {
+
+const mutationKey = getNotifyMutationKey();
+const {mutation: mutationOptions, fetch: fetchOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, fetch: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof notify>>, NotifyMutationVariables> = (props) => {
+          const {id} = props ?? {};
+
+          return  notify(id,fetchOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type NotifyMutationResult = NonNullable<Awaited<ReturnType<typeof notify>>>
+
+    export type NotifyMutationError = void | ValidationErrors
+    export type NotifyMutationVariables = {id: number}
+
+    export const useNotify = <TError = void | ValidationErrors,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof notify>>, TError,NotifyMutationVariables, TContext>, fetch?: RequestInit}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof notify>>,
+        TError,
+        NotifyMutationVariables,
+        TContext
+      > => {
+      return useMutation(getNotifyMutationOptions(options), queryClient);
     }
 
 export type overviewResponse200 = {
@@ -3350,6 +3456,231 @@ export function useListProjectGatherings<TData = Awaited<ReturnType<typeof listP
 
 
 
+
+export type listLineUpResponse200 = {
+  data: LineUpMember[]
+  status: 200
+}
+
+export type listLineUpResponse401 = {
+  data: void
+  status: 401
+}
+
+export type listLineUpResponse404 = {
+  data: void
+  status: 404
+}
+
+export type listLineUpResponseSuccess = (listLineUpResponse200) & {
+  headers: Headers;
+};
+export type listLineUpResponseError = (listLineUpResponse401 | listLineUpResponse404) & {
+  headers: Headers;
+};
+
+export type listLineUpResponse = (listLineUpResponseSuccess | listLineUpResponseError)
+
+export const getListLineUpUrl = (id: number,) => {
+
+
+
+
+  return `/api/projects/${id}/line-up`
+}
+
+export const listLineUp = async (id: number, options?: RequestInit): Promise<listLineUpResponse> => {
+
+  const res = await fetch(getListLineUpUrl(id),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+)
+
+
+  const body = [204, 205, 304].includes(res.status) ? null : await res.text();
+
+  const data: listLineUpResponse['data'] = body ? JSON.parse(body) : {}
+  return { data, status: res.status, headers: res.headers } as listLineUpResponse
+}
+
+
+
+
+
+export const getListLineUpQueryKey = (id: number,) => {
+    return [
+    `/api/projects/${id}/line-up`
+    ] as const;
+    }
+
+
+export const getListLineUpQueryOptions = <TData = Awaited<ReturnType<typeof listLineUp>>, TError = void>(id: number, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listLineUp>>, TError, TData>>, fetch?: RequestInit}
+) => {
+
+const {query: queryOptions, fetch: fetchOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getListLineUpQueryKey(id);
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof listLineUp>>> = ({ signal }) => listLineUp(id, { signal, ...fetchOptions });
+
+
+
+
+
+   return  { queryKey, queryFn, enabled: id !== null && id !== undefined, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof listLineUp>>, TError, TData> & { queryKey: DataTag<QueryKey, TData, TError> }
+}
+
+export type ListLineUpQueryResult = NonNullable<Awaited<ReturnType<typeof listLineUp>>>
+export type ListLineUpQueryError = void
+
+
+export function useListLineUp<TData = Awaited<ReturnType<typeof listLineUp>>, TError = void>(
+ id: number, options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof listLineUp>>, TError, TData>> & Pick<
+        DefinedInitialDataOptions<
+          Awaited<ReturnType<typeof listLineUp>>,
+          TError,
+          Awaited<ReturnType<typeof listLineUp>>
+        > , 'initialData'
+      >, fetch?: RequestInit}
+ , queryClient?: QueryClient
+  ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+export function useListLineUp<TData = Awaited<ReturnType<typeof listLineUp>>, TError = void>(
+ id: number, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listLineUp>>, TError, TData>> & Pick<
+        UndefinedInitialDataOptions<
+          Awaited<ReturnType<typeof listLineUp>>,
+          TError,
+          Awaited<ReturnType<typeof listLineUp>>
+        > , 'initialData'
+      >, fetch?: RequestInit}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+export function useListLineUp<TData = Awaited<ReturnType<typeof listLineUp>>, TError = void>(
+ id: number, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listLineUp>>, TError, TData>>, fetch?: RequestInit}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+export function useListLineUp<TData = Awaited<ReturnType<typeof listLineUp>>, TError = void>(
+ id: number, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listLineUp>>, TError, TData>>, fetch?: RequestInit}
+ , queryClient?: QueryClient
+ ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
+
+  const queryOptions = getListLineUpQueryOptions(id,options)
+
+  const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+
+
+
+
+
+
+export type addToLineUpResponse201 = {
+  data: Invited
+  status: 201
+}
+
+export type addToLineUpResponse401 = {
+  data: void
+  status: 401
+}
+
+export type addToLineUpResponse404 = {
+  data: void
+  status: 404
+}
+
+export type addToLineUpResponseSuccess = (addToLineUpResponse201) & {
+  headers: Headers;
+};
+export type addToLineUpResponseError = (addToLineUpResponse401 | addToLineUpResponse404) & {
+  headers: Headers;
+};
+
+export type addToLineUpResponse = (addToLineUpResponseSuccess | addToLineUpResponseError)
+
+export const getAddToLineUpUrl = (id: number,) => {
+
+
+
+
+  return `/api/projects/${id}/line-up`
+}
+
+export const addToLineUp = async (id: number,
+    lineUpAddition: LineUpAddition, options?: RequestInit): Promise<addToLineUpResponse> => {
+
+  const res = await fetch(getAddToLineUpUrl(id),
+  {
+    ...options,
+    method: 'POST',
+    headers: getHeaders({ 'Content-Type': 'application/json' }, options?.headers),
+    body: JSON.stringify(lineUpAddition)
+  }
+)
+
+
+  const body = [204, 205, 304].includes(res.status) ? null : await res.text();
+
+  const data: addToLineUpResponse['data'] = body ? JSON.parse(body) : {}
+  return { data, status: res.status, headers: res.headers } as addToLineUpResponse
+}
+
+
+
+
+
+export const getAddToLineUpMutationKey = () => ['addToLineUp'] as const;
+
+export const getAddToLineUpMutationOptions = <TError = void,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof addToLineUp>>, TError,AddToLineUpMutationVariables, TContext>, fetch?: RequestInit}
+): UseMutationOptions<Awaited<ReturnType<typeof addToLineUp>>, TError,AddToLineUpMutationVariables, TContext> => {
+
+const mutationKey = getAddToLineUpMutationKey();
+const {mutation: mutationOptions, fetch: fetchOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, fetch: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof addToLineUp>>, AddToLineUpMutationVariables> = (props) => {
+          const {id,data} = props ?? {};
+
+          return  addToLineUp(id,data,fetchOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type AddToLineUpMutationResult = NonNullable<Awaited<ReturnType<typeof addToLineUp>>>
+    export type AddToLineUpMutationBody = LineUpAddition
+    export type AddToLineUpMutationError = void
+    export type AddToLineUpMutationVariables = {id: number;data: LineUpAddition}
+
+    export const useAddToLineUp = <TError = void,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof addToLineUp>>, TError,AddToLineUpMutationVariables, TContext>, fetch?: RequestInit}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof addToLineUp>>,
+        TError,
+        AddToLineUpMutationVariables,
+        TContext
+      > => {
+      return useMutation(getAddToLineUpMutationOptions(options), queryClient);
+    }
 
 export type listSectionsResponse200 = {
   data: Section[]

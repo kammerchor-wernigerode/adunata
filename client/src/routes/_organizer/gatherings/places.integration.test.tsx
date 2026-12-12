@@ -24,6 +24,7 @@ const twoPlaces: Gathering = {
   projectIds: [],
   projects: [],
   invited: false,
+  invitationCount: 0,
 }
 
 function signedIn() {

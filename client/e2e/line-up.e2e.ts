@@ -1,0 +1,209 @@
+/// <reference lib="dom" />
+import { AxeBuilder } from '@axe-core/playwright'
+import { expect, test, type Page } from '@playwright/test'
+
+test.use({ locale: 'en-US' })
+
+function mailpit(): string {
+  const url = process.env.ADUNATA_E2E_MAILPIT_URL
+  if (!url) throw new Error('ADUNATA_E2E_MAILPIT_URL is missing, run the tests with pnpm run e2e')
+  return url
+}
+
+/** The path of the newest sign-in link in Mailpit, waiting until its mail arrives. */
+async function newestSignInLink(): Promise<string> {
+  for (let attempt = 0; attempt < 100; attempt++) {
+    const list = (await (await fetch(`${mailpit()}/api/v1/messages?limit=1`)).json()) as { messages: { ID: string }[] }
+    if (list.messages.length > 0) {
+      const message = (await (await fetch(`${mailpit()}/api/v1/message/${list.messages[0]!.ID}`)).json()) as { Text: string }
+      const found = message.Text.match(/\/sign-in#[0-9a-f]{64}/)
+      if (found) return found[0]
+    }
+    await new Promise((resolve) => setTimeout(resolve, 200))
+  }
+  throw new Error('no sign-in link arrived')
+}
+
+function isoDay(offset: number): string {
+  const day = new Date()
+  day.setDate(day.getDate() + offset)
+  return `${day.getFullYear()}-${String(day.getMonth() + 1).padStart(2, '0')}-${String(day.getDate()).padStart(2, '0')}`
+}
+
+/** Waits until no finite CSS transition or animation runs any more, so that axe sees the final colors. */
+async function settle(page: Page): Promise<void> {
+  await page.evaluate(async () => {
+    const running = () =>
+      document.getAnimations().filter((animation) => animation.playState === 'running' && animation.effect?.getComputedTiming().endTime !== Infinity)
+    while (running().length > 0) {
+      await Promise.allSettled(running().map((animation) => animation.finished))
+    }
+  })
+}
+
+async function violations(page: Page): Promise<string[]> {
+  await settle(page)
+  const results = await new AxeBuilder({ page }).analyze()
+  return results.violations.map((violation) => `${violation.id}: ${violation.help}`)
+}
+
+/** Whether the page scrolls only vertically at a width of the viewport with the text at a size, once the fonts of the client have loaded. */
+async function fits(page: Page, width: number, textSize: string): Promise<boolean> {
+  await page.setViewportSize({ width, height: 844 })
+  await page.evaluate((size) => {
+    document.documentElement.style.fontSize = size
+  }, textSize)
+  await page.evaluate(() => document.fonts.ready)
+  const fitting = await page.evaluate(() => document.documentElement.scrollWidth <= document.documentElement.clientWidth)
+  await page.evaluate(() => {
+    document.documentElement.style.fontSize = ''
+  })
+  await page.setViewportSize({ width: 1280, height: 800 })
+  return fitting
+}
+
+/** Checks a page at 320 px, at 390 px with the text at 200 % and in light and dark. */
+async function checkPage(page: Page, name: string): Promise<void> {
+  expect(await fits(page, 320, ''), `${name} at 320 px`).toBe(true)
+  expect(await fits(page, 390, '200%'), `${name} at 390 px with text at 200 %`).toBe(true)
+  for (const colorScheme of ['light', 'dark'] as const) {
+    await page.emulateMedia({ colorScheme })
+    expect(await violations(page), `${name} in ${colorScheme} mode`).toEqual([])
+  }
+  await page.emulateMedia({ colorScheme: 'light' })
+}
+
+/** Whether every control of a kind keeps a visible edge in forced colours. */
+async function edgesInForcedColours(page: Page, selector: string): Promise<boolean> {
+  await page.emulateMedia({ forcedColors: 'active' })
+  const edges = await page.locator(selector).evaluateAll((elements) =>
+    elements.filter((element) => element.getBoundingClientRect().width > 0).map((element) => getComputedStyle(element).borderTopWidth),
+  )
+  await page.emulateMedia({ forcedColors: 'none' })
+  return edges.length > 0 && edges.every((edge) => edge !== '0px')
+}
+
+/** Whether the whole text of an element stands inside the viewport. */
+async function wholeInside(page: Page, text: string): Promise<boolean> {
+  return page
+    .getByText(text, { exact: false })
+    .first()
+    .evaluate((element) => {
+      const box = element.getBoundingClientRect()
+      return box.left >= 0 && box.right <= document.documentElement.clientWidth && element.scrollWidth <= element.clientWidth + 1
+    })
+}
+
+async function created<T>(response: Promise<{ ok: () => boolean; json: () => Promise<unknown> }>): Promise<T> {
+  const answer = await response
+  expect(answer.ok()).toBe(true)
+  return (await answer.json()) as T
+}
+
+const longName = 'L'.repeat(100)
+
+test('line-up of a project with sixty members, its page and the overview of a gathering in it', async ({ page }) => {
+  await page.goto('/sign-in')
+  await page.getByLabel('Mail address').fill('organizer@example.org')
+  await page.getByRole('button', { name: 'Send sign-in link' }).click()
+  await expect(page.getByRole('heading', { level: 1, name: 'Check your inbox' })).toBeFocused()
+  await page.goto(await newestSignInLink())
+  await page.getByRole('button', { name: 'Sign in' }).click()
+  await expect(page.getByRole('heading', { level: 1, name: 'Gatherings' })).toBeVisible()
+
+  const sections = [
+    await created<{ id: number }>(page.request.post('/api/sections', { data: { name: 'Soprano' } })),
+    await created<{ id: number }>(page.request.post('/api/sections', { data: { name: 'Alto' } })),
+    await created<{ id: number }>(page.request.post('/api/sections', { data: { name: 'Tenor' } })),
+  ]
+  const memberIds: number[] = []
+  for (let index = 0; index < 60; index++) {
+    const member = await created<{ id: number }>(
+      page.request.post('/api/members', {
+        data: { firstName: `Singer${index}`, lastName: index === 0 ? longName : `Member${index}`, mail: `line-up-${index}@example.org`, language: 'en', sectionId: sections[index % 3]!.id },
+      }),
+    )
+    memberIds.push(member.id)
+  }
+  const project = await created<{ id: number }>(page.request.post('/api/projects', { data: { name: 'Weihnachtsoratorium' } }))
+  const other = await created<{ id: number }>(page.request.post('/api/projects', { data: { name: `P${'a'.repeat(99)}` } }))
+  const gathering = await created<{ id: number }>(
+    page.request.post('/api/gatherings', { data: { title: 'Probe', places: ['Wernigerode'], firstDay: isoDay(10), lastDay: isoDay(12), projectIds: [project.id] } }),
+  )
+  await created(page.request.post(`/api/projects/${project.id}/line-up`, { data: { memberIds: memberIds.slice(0, 59) } }))
+  const nobody = await created<{ id: number }>(
+    page.request.post('/api/gatherings', { data: { title: 'Niemand', places: ['Wernigerode'], firstDay: isoDay(30), lastDay: isoDay(30), projectIds: [other.id] } }),
+  )
+
+  await page.goto(`/projects/${project.id}`)
+  await expect(page.getByRole('heading', { level: 2, name: 'Line-up (59)' })).toBeVisible()
+  const groups = page.getByRole('region', { name: 'Line-up (59)' }).getByRole('heading', { level: 3 })
+  await expect(groups).toHaveCount(3)
+  const tops = await groups.evaluateAll((headings) => headings.map((heading) => heading.getBoundingClientRect().top))
+  expect(new Set(tops).size, 'groups side by side at 1280 px').toBe(1)
+  await page.setViewportSize({ width: 390, height: 844 })
+  await page.evaluate(() => {
+    document.documentElement.style.fontSize = '200%'
+  })
+  expect(await wholeInside(page, longName), 'long name in the section at 390 px with text at 200 %').toBe(true)
+  await page.evaluate(() => {
+    document.documentElement.style.fontSize = ''
+  })
+  await page.setViewportSize({ width: 1280, height: 800 })
+  await checkPage(page, 'page of the project')
+
+  await page.goto(`/projects/${project.id}/line-up?gathering=${gathering.id}`)
+  await expect(page.getByRole('heading', { level: 1, name: 'Line-up of Weihnachtsoratorium' })).toBeVisible()
+  await page.getByRole('checkbox').first().check()
+  await checkPage(page, 'page "Edit line-up"')
+  expect(await edgesInForcedColours(page, '[data-slot="checkbox"]'), 'check boxes in forced colours').toBe(true)
+  await page.setViewportSize({ width: 390, height: 844 })
+  await page.evaluate(() => {
+    document.documentElement.style.fontSize = '200%'
+  })
+  await page.route('**/api/projects/*/line-up', (route) => (route.request().method() === 'POST' ? route.fulfill({ status: 500 }) : route.fallback()))
+  await page.getByRole('button', { name: 'Save' }).click()
+  await expect(page.getByRole('alert').filter({ hasText: 'Something went wrong. Try again.' }).first()).toBeVisible()
+  await page.unroute('**/api/projects/*/line-up')
+  await page.getByRole('checkbox').last().focus()
+  const bar = await page.getByRole('button', { name: 'Save' }).evaluate((button) => button.parentElement!.parentElement!.getBoundingClientRect().top)
+  const box = await page.getByRole('checkbox').last().boundingBox()
+  expect(box!.y + box!.height, 'focused check box above the bar').toBeLessThanOrEqual(bar)
+  await page.evaluate(() => {
+    document.documentElement.style.fontSize = ''
+  })
+  await page.setViewportSize({ width: 1280, height: 800 })
+  await page.getByRole('button', { name: 'Save' }).click()
+  await expect(page.locator('[data-slot="alert"]', { hasText: 'Line-up saved. One joined and is not notified yet.' })).toBeFocused()
+
+  await expect(page.getByRole('button', { name: 'Notify 60 members' })).toBeVisible()
+  await checkPage(page, 'overview of a gathering in a project')
+  await page.getByRole('button', { name: 'Notify 60 members' }).click()
+  await expect(page.getByRole('button', { name: 'Back' })).toBeFocused()
+  await page.getByRole('button', { name: 'Show names' }).click()
+  expect(
+    await page.getByRole('dialog').evaluate((dialog) => dialog.getBoundingClientRect().top >= 0 && dialog.getBoundingClientRect().bottom <= window.innerHeight),
+    'dialog with every name inside the window',
+  ).toBe(true)
+  await checkPage(page, 'dialog "Notify members"')
+  expect(await edgesInForcedColours(page, '[role="dialog"] button[data-variant="outline"]'), 'buttons of the dialog in forced colours').toBe(true)
+  await page.keyboard.press('Escape')
+
+  await page.goto(`/gatherings/${nobody.id}`)
+  await expect(page.getByRole('heading', { level: 2, name: 'Nobody at this gathering yet' })).toBeVisible()
+  await checkPage(page, 'gathering in a project without members')
+  expect(await edgesInForcedColours(page, 'a[data-variant="outline"]'), 'links of "Add member" in forced colours').toBe(true)
+
+  await page.request.post(`/api/projects/${other.id}/line-up`, { data: { memberIds: [memberIds[1]] } })
+  const shared = await created<{ id: number }>(
+    page.request.post('/api/gatherings', { data: { title: 'Beide', places: ['Wernigerode'], firstDay: isoDay(40), lastDay: isoDay(40), projectIds: [project.id, other.id] } }),
+  )
+  await page.goto(`/gatherings/${shared.id}`)
+  await expect(page.getByRole('link', { name: `Add member to P${'a'.repeat(99)}` })).toBeVisible()
+  await checkPage(page, 'gathering in two projects')
+  await page.setViewportSize({ width: 390, height: 844 })
+  await page.evaluate(() => {
+    document.documentElement.style.fontSize = '200%'
+  })
+  expect(await wholeInside(page, `Add member to P${'a'.repeat(99)}`), 'long project name inside its link').toBe(true)
+})

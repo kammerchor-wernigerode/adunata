@@ -554,7 +554,7 @@ mod integration {
         let gathering =
             crate::invitations::testing::gathering(&instance.pool, "Rehearsal weekend", 10, 12)
                 .await;
-        sqlx::query("INSERT INTO invitations (gathering_id, member_id, secret_hash) VALUES ($1, $2, '\\x02')")
+        sqlx::query("INSERT INTO invitations (gathering_id, member_id, secret_hash, notified) VALUES ($1, $2, '\\x02', true)")
             .bind(gathering)
             .bind(anna["id"].as_i64().unwrap())
             .execute(&instance.pool)

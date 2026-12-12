@@ -8,7 +8,7 @@
 |Organizer role|The right to use organizer functions. Organizers grant it to active members and revoke it. An instance always keeps at least one active organizer.|
 |Section|A voice or instrument group of an ensemble, such as alto or first violin. German calls it Register. Organizers keep the sections with unique names in an order they set.|
 |Gathering|A continuous span of one or more days on which an ensemble meets to rehearse or to give concerts, such as a rehearsal weekend, a rehearsal camp during the week or a concert.|
-|Invitation|The request to one member to attend one gathering. Each invitation has its own personal link.|
+|Invitation|The request to one member to attend one gathering. An invitation gets its own personal link with its first mail. Until then it is not notified yet.|
 |Organizer session|The signed-in state of an organizer in one browser. It ends after 14 days, on sign-out or when the member loses the role or is deactivated.|
 |Sign-in link|The single-use link that Adunata mails to an organizer who wants to sign in. It works once within one hour and only after the organizer presses a button.|
 |Trusted proxy|A reverse proxy whose network the operator names in `ADNT_HTTP_TRUSTED_PROXIES`. Adunata takes the network address of a client from its `X-Forwarded-For` header.|
@@ -18,6 +18,7 @@
 |Retention period|The number of days after the last day of a gathering for which Adunata keeps comments or responses. Operators set each period or keep the data.|
 |Response|A member's answer to an invitation, with status, period of presence, beds, car and comment.|
 |Project|A collection of gatherings with a name and a description, such as the rehearsals and concerts of a Christmas oratorio. A gathering lies in no, one or several projects. A project spans from the first day of its first gathering to the last day of its last one. A project is never a gathering.|
+|Line-up|The members who take part in a project. A member of the line-up stands at every gathering of the project that is neither past nor cancelled, which means the member has an invitation there.|
 |Instance|One installation of Adunata, run by one ensemble.|
 |Operator|The person who installs, configures and updates an instance.|
 |Outbox|The table in which Adunata stores each mail before a background task sends it.|

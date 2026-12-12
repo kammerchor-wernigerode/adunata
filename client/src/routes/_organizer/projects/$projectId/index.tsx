@@ -11,19 +11,21 @@ import { dataOf, statusOf } from '@/lib/dataOf'
 import { loadProject } from '../-components/loadProject'
 import { ProjectDescription } from '../-components/ProjectDescription'
 import { ProjectGatherings } from '../-components/ProjectGatherings'
+import { ProjectLineUp } from '../-components/ProjectLineUp'
 
 export const Route = createFileRoute('/_organizer/projects/$projectId/')({
   loader: ({ context: { queryClient }, params: { projectId } }) => loadProject(queryClient, projectId),
   component: ProjectPage,
 })
 
-/** The organizer's view of one project: its name, span, description and gatherings. */
+/** The organizer's view of one project: its name, span, description, gatherings and line-up. */
 function ProjectPage() {
   const translate = useTranslate()
   const { locale } = useLocale()
   const { projectId } = Route.useParams()
   const saved = useArrivalNotice('saved')
   const savedGathering = useArrivalNotice('savedGathering')
+  const lineUpSaved = useArrivalNotice('lineUpSaved')
   const query = useGetProject(Number(projectId))
   if (statusOf(query.data) === 404) return <Navigate to="/gatherings" />
   const project = dataOf(query.data)
@@ -34,9 +36,20 @@ function ProjectPage() {
     return `${formatSpan(firstDay, lastDay, locale)}, ${translate('gatherings-count', { count: gatheringCount })}`
   }
 
+  function gatheringNotice({ title, firstDay, lastDay, invitationCount }: NonNullable<typeof savedGathering>) {
+    const first = translate('gathering-saved', { title, span: formatSpan(firstDay, lastDay, locale) })
+    return invitationCount > 0 ? `${first} ${translate('line-up-gathering-saved', { count: invitationCount })}` : first
+  }
+
+  function lineUpNotice(count: number) {
+    return count > 0 ? translate('line-up-saved-joined', { count }) : translate('line-up-saved')
+  }
+
   const notice = saved
     ? translate('project-saved', { name: saved })
-    : savedGathering && translate('gathering-saved', { title: savedGathering.title, span: formatSpan(savedGathering.firstDay, savedGathering.lastDay, locale) })
+    : savedGathering
+      ? gatheringNotice(savedGathering)
+      : lineUpSaved !== undefined && lineUpNotice(lineUpSaved)
 
   return (
     <>
@@ -58,6 +71,7 @@ function ProjectPage() {
       )}
       {project.description && <ProjectDescription key={project.description} description={project.description} />}
       <ProjectGatherings projectId={project.id} />
+      <ProjectLineUp projectId={project.id} />
     </>
   )
 }
