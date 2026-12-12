@@ -65,4 +65,4 @@ The form of a gathering SHALL show the field "Projects", in German "Projekte", a
 
 #### Scenario: Preview below the field
 - **WHEN** an organizer removes the tick of Weihnachtsoratorium in the form of a gathering with 25 invitations
-- **THEN** the field is followed by the preview "All 25 stay at this gathering."
+- **THEN** the field shows the preview "All 25 stay at this gathering." below its check boxes
