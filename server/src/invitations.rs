@@ -357,13 +357,13 @@ async fn lapse(connection: &mut PgConnection, invitation_ids: &[i64]) -> Result<
     mail::drop_waiting(connection, invitation_ids).await
 }
 
-/// Per member, the accepted and tentative responses that taking the member out of the line-up of the project would delete: those at gatherings of the project that have not ended, where the member stands and no other line-up of a project of the gathering holds the member.
+/// Per member, the accepted and tentative responses that taking the member out of the line-up of the project would delete at gatherings that still take place: those at gatherings of the project that are neither cancelled nor ended, where the member stands and no other line-up of a project of the gathering holds the member.
 pub async fn lapsing_acceptances(
     connection: &mut PgConnection,
     project_id: i64,
     today: time::Date,
 ) -> Result<Vec<(i64, i64)>, sqlx::Error> {
-    sqlx::query_as("SELECT invitations.member_id, count(*) FROM invitations JOIN gatherings ON gatherings.id = invitations.gathering_id JOIN responses ON responses.invitation_id = invitations.id WHERE gatherings.last_day >= $2 AND invitations.gathering_id IN (SELECT gathering_id FROM gathering_projects WHERE project_id = $1) AND invitations.taken_out IS NULL AND responses.status IN ('accepted', 'tentative') AND NOT EXISTS (SELECT 1 FROM gathering_projects JOIN line_ups ON line_ups.project_id = gathering_projects.project_id WHERE gathering_projects.gathering_id = invitations.gathering_id AND gathering_projects.project_id <> $1 AND line_ups.member_id = invitations.member_id) GROUP BY invitations.member_id")
+    sqlx::query_as("SELECT invitations.member_id, count(*) FROM invitations JOIN gatherings ON gatherings.id = invitations.gathering_id JOIN responses ON responses.invitation_id = invitations.id WHERE gatherings.last_day >= $2 AND gatherings.cancelled_at IS NULL AND invitations.gathering_id IN (SELECT gathering_id FROM gathering_projects WHERE project_id = $1) AND invitations.taken_out IS NULL AND responses.status IN ('accepted', 'tentative') AND NOT EXISTS (SELECT 1 FROM gathering_projects JOIN line_ups ON line_ups.project_id = gathering_projects.project_id WHERE gathering_projects.gathering_id = invitations.gathering_id AND gathering_projects.project_id <> $1 AND line_ups.member_id = invitations.member_id) GROUP BY invitations.member_id")
         .bind(project_id)
         .bind(today)
         .fetch_all(connection)

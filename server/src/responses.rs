@@ -1249,7 +1249,7 @@ async fn answer_in_project(
         .unwrap_or_else(|_| StatusCode::INTERNAL_SERVER_ERROR.into_response())
 }
 
-/// Stores an answer through a link to a project in one transaction under the lock of the project, so that two answers of the same member never join the line-up twice or store a decline beside a join. An answer that passes the checks then locks the open gatherings of the project and checks again under that lock, so a cancellation or a placement at the same moment either comes first and the answer sees it, or waits and then sees the answer. A refused answer takes no lock of a gathering.
+/// Stores an answer through a link to a project in one transaction under the lock of the project, so that two answers of the same member never join the line-up twice or store a decline beside a join. An answer that passes the checks then locks the gatherings of the project that have not ended and checks again under that lock, so a cancellation or a placement at the same moment either comes first and the answer sees it, or waits and then sees the answer. A refused answer takes no lock of a gathering.
 async fn save_in_project(
     state: &AppState,
     link: &ProjectLink,
@@ -1270,7 +1270,7 @@ async fn save_in_project(
     {
         return Ok(refused);
     }
-    gatherings::lock_open_in_projects(&mut transaction, &[link.project_id], today).await?;
+    gatherings::lock_unended_in_projects(&mut transaction, &[link.project_id], today).await?;
     if let Some(refused) =
         refused_in_project(&mut transaction, gathering_id, &link, &values, today).await?
     {

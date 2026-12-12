@@ -336,6 +336,16 @@ describe('section "This gathering"', () => {
     expect(deutsch('taken-out-taken-off', { name: 'Clara Grün' })).toBe('Clara Grün ist von diesem Treffen genommen.')
   })
 
+  it('names nobody taken off when the server took nobody off', async () => {
+    const { router } = serve()
+    server.use(http.post('*/api/gatherings/5/line-up', () => HttpResponse.json({ takenOff: 0, takenBack: 0 })))
+    await pressTakeOff()
+    await act(() => vi.advanceTimersByTimeAsync(10000))
+    await waitFor(() => expect(router.state.location.pathname).toBe('/gatherings/5'))
+    await screen.findByRole('heading', { level: 2, name: 'At this gathering' })
+    expect(screen.queryByText(/was taken off this gathering/)).toBeNull()
+  })
+
   it('names a failed take off and keeps the member', async () => {
     const { router } = serve()
     server.use(http.post('*/api/gatherings/5/line-up', () => new HttpResponse(null, { status: 500 })))

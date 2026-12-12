@@ -461,20 +461,7 @@ async fn change(
     Ok(Json(gathering).into_response())
 }
 
-/// Locks the gatherings of the given projects that are neither cancelled nor ended on the given date, in the order of their ids, and returns their ids.
-pub async fn lock_open_in_projects(
-    connection: &mut PgConnection,
-    project_ids: &[i64],
-    today: Date,
-) -> Result<Vec<i64>, sqlx::Error> {
-    sqlx::query_scalar("SELECT id FROM gatherings WHERE id IN (SELECT gathering_id FROM gathering_projects WHERE project_id = ANY($1)) AND cancelled_at IS NULL AND last_day >= $2 ORDER BY id FOR UPDATE")
-        .bind(project_ids)
-        .bind(today)
-        .fetch_all(connection)
-        .await
-}
-
-/// Locks the gatherings of the given projects that have not ended on the given date, cancelled ones included, in the order of their ids, and returns their ids.
+/// Locks the gatherings of the given projects that have not ended on the given date, cancelled ones included, in the order of their ids, and returns their ids. Every writer of a line-up locks this set, so taking a member out and placing the member at a gathering in two projects never interleave.
 pub async fn lock_unended_in_projects(
     connection: &mut PgConnection,
     project_ids: &[i64],

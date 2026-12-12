@@ -395,14 +395,14 @@ pub async fn lock(connection: &mut PgConnection, id: i64) -> Result<bool, sqlx::
         .map(|found| found.is_some())
 }
 
-/// Puts the given members in the line-up of a project and places them at its open gatherings, without a mail. Ends the asked state of each member who joins, and each stored decline at an open gathering of the project becomes the response No. The caller holds the lock of the project. Locks its open gatherings, then writes, in the order of every writer of a line-up. A caller that locked them already loses no time, because the transaction holds those locks. Returns the ids of the members who gained an invitation from the line-up.
+/// Puts the given members in the line-up of a project and places them at its open gatherings, without a mail. Ends the asked state of each member who joins, and each stored decline at an open gathering of the project becomes the response No. The caller holds the lock of the project. Locks its gatherings that have not ended, cancelled ones included, then writes, in the order of every writer of a line-up. A caller that locked them already loses no time, because the transaction holds those locks. Returns the ids of the members who gained an invitation from the line-up.
 pub async fn join_line_up(
     connection: &mut PgConnection,
     id: i64,
     member_ids: &[i64],
     today: Date,
 ) -> Result<Vec<i64>, sqlx::Error> {
-    let gathering_ids = gatherings::lock_open_in_projects(connection, &[id], today).await?;
+    let gathering_ids = gatherings::lock_unended_in_projects(connection, &[id], today).await?;
     let added: Vec<i64> = sqlx::query_scalar("INSERT INTO line_ups (project_id, member_id) SELECT $1, member_id FROM unnest($2::bigint[]) AS member_id ORDER BY member_id ON CONFLICT DO NOTHING RETURNING member_id")
         .bind(id)
         .bind(member_ids)
@@ -2054,7 +2054,7 @@ mod integration {
         assert_eq!(status, StatusCode::CREATED);
         assert_eq!(
             instance.lapsing(project).await,
-            vec![("Ben".to_owned(), 0), ("Clara".to_owned(), 3)]
+            vec![("Ben".to_owned(), 0), ("Clara".to_owned(), 2)]
         );
         let removed = instance.remove(project, &[clara]).await;
         assert_eq!(removed, json!({ "count": 0, "removed": 1 }));

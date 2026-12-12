@@ -30,7 +30,7 @@ export function TakeOffGathering({ gathering, invitationId, name }: { gathering:
       const result = await changeLineUpAt(gathering.id, { takeOff: [invitationId] })
       if (result.status !== 200) return false
       await queryClient.invalidateQueries({ predicate: ({ queryKey }) => /^\/api\/(projects|gatherings)(\/|$)/.test(String(queryKey[0])), refetchType: 'none' })
-      await navigate({ to: '/gatherings/$gatheringId', params: { gatheringId: String(gathering.id) }, state: { takenOff: name } })
+      await navigate({ to: '/gatherings/$gatheringId', params: { gatheringId: String(gathering.id) }, state: result.data.takenOff > 0 ? { takenOff: name } : {} })
       return true
     }).finally(stop)
   }

@@ -22,7 +22,7 @@ export function RemoveFromLineUp({ projectId, entry }: { projectId: number; entr
     if (running) reset()
   })
   const { counting, withdrawn, stop } = period
-  const standing = entry.gatherings.filter((gathering) => !gathering.ended && !gathering.takenOut)
+  const standing = entry.gatherings.filter((gathering) => !gathering.ended && !gathering.cancelled && !gathering.takenOut)
   const lapsing = standing.filter((gathering) => gathering.keptBy.length === 0 && (gathering.status === 'accepted' || gathering.status === 'tentative')).length
   const kept = standing.filter((gathering) => gathering.keptBy.length > 0)
   const consequence = [

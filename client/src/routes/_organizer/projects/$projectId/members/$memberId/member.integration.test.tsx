@@ -157,6 +157,7 @@ describe('page of one member in a project', () => {
         gathering(8, 'Konzert', { status: 'accepted' }),
         gathering(9, 'Herbstcamp', { status: 'accepted', ended: true }),
         gathering(10, 'Abgesagt', { status: 'declined' }),
+        gathering(11, 'Ausgefallen', { status: 'accepted', cancelled: true }),
       ],
     })
     renderApp('/projects/7/members/2')
