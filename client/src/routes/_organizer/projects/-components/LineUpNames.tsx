@@ -22,7 +22,7 @@ export function LineUpNames({ members, className }: { members: LineUpMember[]; c
           <li key={member.memberId} className="min-w-0 break-inside-avoid wrap-anywhere">
             {member.firstName} {member.lastName}
             {counts && <span className="text-sm text-muted-foreground"> {counts}</span>}
-            {!member.active && <span className="text-sm text-muted-foreground"> {translate('member-inactive')}</span>}
+            {!member.active && <span className="text-muted-foreground"> {translate('member-inactive')}</span>}
           </li>
         )
       })}
