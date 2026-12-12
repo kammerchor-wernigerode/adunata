@@ -212,4 +212,31 @@ test('line-up of a project with sixty members, its page and the overview of a ga
   })
   expect(await wholeInside(page, `Add member to P${'a'.repeat(99)}`), 'long project name inside its link').toBe(true)
 
+  await page.setViewportSize({ width: 1280, height: 800 })
+  await page.goto(`/gatherings/new?project=${other.id}`)
+  const preview = page.locator('[data-slot="projects-preview"]')
+  await expect(preview).toHaveText(`One member of the line-up of P${'a'.repeat(99)} stands at this gathering after saving, not notified yet.`)
+  for (const [width, textSize] of [
+    [320, ''],
+    [390, '200%'],
+  ] as const) {
+    await page.setViewportSize({ width, height: 844 })
+    await page.evaluate((size) => {
+      document.documentElement.style.fontSize = size
+    }, textSize)
+    await page.evaluate(() => document.fonts.ready)
+    expect(
+      await preview.evaluate((element) => {
+        const bounds = element.getBoundingClientRect()
+        return bounds.left >= 0 && bounds.right <= document.documentElement.clientWidth && element.scrollWidth <= element.clientWidth + 1
+      }),
+      `long project name inside the preview at ${width} px`,
+    ).toBe(true)
+  }
+  await page.evaluate(() => {
+    document.documentElement.style.fontSize = ''
+  })
+  await page.setViewportSize({ width: 1280, height: 800 })
+  await checkPage(page, 'form of a gathering with the preview of the projects')
+  expect(await edgesInForcedColours(page, '[data-slot="projects-preview"]'), 'edge of the preview in forced colours').toBe(true)
 })

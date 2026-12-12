@@ -695,6 +695,20 @@ notify-cancelled-nobody = Nobody was told of the cancellation.
 projects-field = Projects
 projects-more = More projects ({ $count })
 projects-invited-only = Only a gathering without invited members can join a project.
+projects-preview-join = { $count ->
+        [one] One member of the line-up of { $names } stands at this gathering after saving, not notified yet.
+       *[other] { $count } members of the line-up of { $names } stand at this gathering after saving, not notified yet.
+    }
+projects-preview-join-both = { $count } members of the line-up of { $names } stand at this gathering after saving, { $shared } of them are in both.
+projects-preview-join-several = { $count } members of the line-up of { $names } stand at this gathering after saving, { $shared } of them are in more than one.
+projects-preview-inactive = { $count ->
+        [one] One inactive member does not join.
+       *[other] { $count } inactive members do not join.
+    }
+projects-preview-leave = { $count ->
+        [one] One member stays at this gathering.
+       *[other] All { $count } stay at this gathering.
+    }
 error-projects-invited = Members were invited to this gathering in the meantime. Only a gathering without invited members can join a project.
 error-projects-cancelled = This gathering was cancelled in the meantime. A cancelled gathering cannot join a project.
 error-project-deleted = The project { $name } no longer exists. Its tick is removed. Save again.

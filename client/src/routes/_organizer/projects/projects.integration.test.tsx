@@ -949,8 +949,10 @@ describe('line-up of a project', () => {
   it('names the members of the line-up at a gathering created from the project', async () => {
     signedIn()
     server.use(getListProjectsMockHandler([oratorio]))
+    withLineUp(lineUp(3))
     server.use(http.post('*/api/gatherings', () => HttpResponse.json({ ...rehearsal, invited: true, invitationCount: 3 }, { status: 201 })))
     const { router } = renderApp('/gatherings/new?project=7')
+    expect(await screen.findByText('3 members of the line-up of Weihnachtsoratorium stand at this gathering after saving, not notified yet.')).toBeTruthy()
     await userEvent.type(await screen.findByLabelText('Title'), 'Probe')
     await userEvent.click(screen.getByRole('button', { name: 'Save' }))
     await waitFor(() => expect(router.state.location.pathname).toBe('/projects/7'))
