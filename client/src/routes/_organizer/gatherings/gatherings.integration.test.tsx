@@ -1077,6 +1077,7 @@ describe('gathering list by project', () => {
     const section = sectionOf('Past projects')
     expect(within(section).getAllByRole('heading', { level: 3 }).map((heading) => heading.textContent.slice(0, 4))).toEqual(['2026', '2025', '2024', '2023', '2022', '2021', '2020', '2019'])
     expect(openYears(section)).toEqual(['2026'])
+    expect(within(sectionOf('Current projects')).getByText('None yet.')).toBeTruthy()
   })
 
   it('keeps the open years of each section apart', async () => {
