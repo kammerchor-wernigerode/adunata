@@ -1,0 +1,174 @@
+/// <reference lib="dom" />
+import { execFileSync } from 'node:child_process'
+import { randomBytes } from 'node:crypto'
+import path from 'node:path'
+import { AxeBuilder } from '@axe-core/playwright'
+import { expect, test, type Page } from '@playwright/test'
+
+test.use({ locale: 'en-US' })
+
+const root = path.resolve(import.meta.dirname, '../..')
+
+/** Runs SQL in the database of the test stack. No route creates a link to a project yet, so the tests write it themselves. */
+function sql(statement: string): void {
+  const composeProject = process.env.ADUNATA_E2E_COMPOSE_PROJECT
+  if (!composeProject) throw new Error('ADUNATA_E2E_COMPOSE_PROJECT is missing, run the tests with pnpm run e2e')
+  execFileSync('docker', ['compose', '-p', composeProject, 'exec', '-T', 'postgres', 'psql', '-U', 'adunata', '-d', 'adunata', '-v', 'ON_ERROR_STOP=1', '-q', '-c', statement], {
+    cwd: root,
+    stdio: ['ignore', 'ignore', 'inherit'],
+  })
+}
+
+const lengths = [1, 3, 7, 14]
+/** Stores a project with gatherings of 1, 3, 7 and 14 days in turn, a member with a link to it and, for a member of the line-up, an accepted member of 100 characters at the first gathering. Returns the secret of the link. The members are inactive, because other tests that run at the same time invite every active member. A link keeps working for an inactive member. */
+function project({ name, gatherings, inLineUp = false }: { name: string; gatherings: number; inLineUp?: boolean }): string {
+  const secret = randomBytes(32).toString('hex')
+  const rows = Array.from({ length: gatherings }, (_, index) => {
+    const first = 10 + index * 20
+    const title = index === 0 ? `Probenwochenende ${'mit Kantaten und Motetten '.repeat(5)}` : `Probe ${index + 1}`
+    return `('${title}', ARRAY['Kloster Drübeck'], CURRENT_DATE + ${first}, CURRENT_DATE + ${first + lengths[index % 4]! - 1})`
+  })
+  const lineUp = inLineUp
+    ? `, line_up AS (INSERT INTO line_ups (project_id, member_id) SELECT project.id, member.id FROM project, member UNION ALL SELECT project.id, other.id FROM project, other),
+      placed AS (INSERT INTO invitations (gathering_id, member_id, notified) SELECT gathering.id, member.id, false FROM gathering, member RETURNING id),
+      first_gathering AS (SELECT id FROM gathering ORDER BY id LIMIT 1),
+      other_invitation AS (INSERT INTO invitations (gathering_id, member_id, notified) SELECT first_gathering.id, other.id, true FROM first_gathering, other RETURNING id),
+      other_response AS (INSERT INTO responses (invitation_id, status, beds, car, needs_ride, changed_by) SELECT id, 'accepted', 'none', false, false, 'member' FROM other_invitation)`
+    : ''
+  sql(`WITH project AS (INSERT INTO projects (name, description) VALUES ('${name}', 'Wir proben Bach, BWV 248.') RETURNING id),
+    member AS (INSERT INTO members (first_name, last_name, mail, language, active) VALUES ('Clara', 'Schulz', 'clara-${secret.slice(0, 12)}@example.org', 'en', false) RETURNING id),
+    other AS (INSERT INTO members (first_name, last_name, mail, language, active) VALUES ('${'A'.repeat(100)}', 'Becker', 'anna-${secret.slice(0, 12)}@example.org', 'en', false) RETURNING id),
+    gathering AS (INSERT INTO gatherings (title, places, first_day, last_day) VALUES ${rows.join(', ')} RETURNING id),
+    joined AS (INSERT INTO gathering_projects (gathering_id, project_id) SELECT gathering.id, project.id FROM gathering, project),
+    link AS (INSERT INTO project_links (project_id, member_id, secret_hash, asked) SELECT project.id, member.id, sha256('${secret}'::bytea), ${!inLineUp} FROM project, member)
+    ${lineUp}
+    SELECT 1`)
+  return secret
+}
+
+/** Waits until no finite CSS transition or animation runs any more, so that axe sees the final colors. */
+async function settle(page: Page): Promise<void> {
+  await page.evaluate(async () => {
+    const running = () =>
+      document.getAnimations().filter((animation) => animation.playState === 'running' && animation.effect?.getComputedTiming().endTime !== Infinity)
+    while (running().length > 0) {
+      await Promise.allSettled(running().map((animation) => animation.finished))
+    }
+  })
+}
+
+async function violations(page: Page): Promise<string[]> {
+  await settle(page)
+  const results = await new AxeBuilder({ page }).analyze()
+  return results.violations.map((violation) => `${violation.id}: ${violation.help}`)
+}
+
+/** Whether the page scrolls only vertically at a width of the viewport with the text at a size, once the fonts of the client have loaded. */
+async function fits(page: Page, width: number, textSize: string): Promise<boolean> {
+  await page.setViewportSize({ width, height: 844 })
+  await page.evaluate((size) => {
+    document.documentElement.style.fontSize = size
+  }, textSize)
+  await page.evaluate(() => document.fonts.ready)
+  const fitting = await page.evaluate(() => document.documentElement.scrollWidth <= document.documentElement.clientWidth)
+  await page.evaluate(() => {
+    document.documentElement.style.fontSize = ''
+  })
+  await page.setViewportSize({ width: 1280, height: 800 })
+  return fitting
+}
+
+/** Checks a page at 320 px, at 390 px with the text at 200 %, at 1280 px and in light and dark. */
+async function checkPage(page: Page, name: string): Promise<void> {
+  expect(await fits(page, 320, ''), `${name} at 320 px`).toBe(true)
+  expect(await fits(page, 390, '200%'), `${name} at 390 px with text at 200 %`).toBe(true)
+  expect(await fits(page, 1280, ''), `${name} at 1280 px`).toBe(true)
+  for (const colorScheme of ['light', 'dark'] as const) {
+    await page.emulateMedia({ colorScheme })
+    expect(await violations(page), `${name} in ${colorScheme} mode`).toEqual([])
+  }
+  await page.emulateMedia({ colorScheme: 'light' })
+}
+
+/** Whether every card keeps a visible edge in forced colours. */
+async function cardEdgesInForcedColours(page: Page): Promise<boolean> {
+  await page.emulateMedia({ forcedColors: 'active' })
+  const edges = await page.locator('section[aria-labelledby]').evaluateAll((elements) => elements.map((element) => getComputedStyle(element).borderTopWidth))
+  await page.emulateMedia({ forcedColors: 'none' })
+  return edges.length > 0 && edges.every((edge) => edge !== '0px')
+}
+
+/** Whether the whole text of an element stands inside the viewport. */
+async function wholeInside(page: Page, text: string): Promise<boolean> {
+  return page
+    .getByText(text, { exact: false })
+    .first()
+    .evaluate((element) => {
+      const box = element.getBoundingClientRect()
+      return box.left >= 0 && box.right <= document.documentElement.clientWidth && element.scrollWidth <= element.clientWidth + 1
+    })
+}
+
+const longName = `Barockes Weihnachtsprojekt mit Kantaten, Motetten und Gästen aus dem Partnerensemble der Elbaue ${'x'.repeat(4)}`
+
+test('page of a project for an asked member with 1, 4 and 12 gatherings', async ({ page }) => {
+  expect(longName).toHaveLength(100)
+  for (const [count, name] of [
+    [1, 'Schöpfung'],
+    [4, 'Messias'],
+    [12, longName],
+  ] as const) {
+    await page.goto(`/project#${project({ name, gatherings: count })}`)
+    await expect(page.getByRole('heading', { level: 1, name })).toBeVisible()
+    await expect(page.getByRole('radiogroup')).toHaveCount(count)
+    await checkPage(page, `page with ${count} gatherings`)
+    expect(await cardEdgesInForcedColours(page), `cards of ${count} gatherings in forced colours`).toBe(true)
+  }
+  await page.setViewportSize({ width: 390, height: 844 })
+  await page.evaluate(() => {
+    document.documentElement.style.fontSize = '200%'
+  })
+  expect(await wholeInside(page, longName), 'name of 100 characters at 390 px with text at 200 %').toBe(true)
+  await page.evaluate(() => {
+    document.documentElement.style.fontSize = ''
+  })
+
+  await page.setViewportSize({ width: 320, height: 844 })
+  const choice = page.getByRole('radiogroup').first()
+  const tops = await choice.getByRole('radio').evaluateAll((radios) => radios.map((radio) => radio.getBoundingClientRect().top))
+  expect(new Set(tops).size, 'Yes, Maybe and No one below the other in a narrow card').toBe(3)
+  await page.setViewportSize({ width: 1280, height: 800 })
+  const wide = await choice.getByRole('radio').evaluateAll((radios) => radios.map((radio) => radio.getBoundingClientRect().top))
+  expect(new Set(wide).size, 'Yes, Maybe and No side by side in a wide card').toBe(1)
+})
+
+test('first Yes of an asked member joins the line-up', async ({ page }) => {
+  await page.goto(`/project#${project({ name: 'Johannespassion', gatherings: 4 })}`)
+  const card = page.getByRole('region', { name: 'Probe 3' })
+  await card.getByRole('radio', { name: 'Yes' }).click()
+  await card.getByRole('radio', { name: 'Neither' }).click()
+  await card.getByRole('radio', { name: 'No car' }).click()
+  await checkPage(page, 'card with an open form')
+  await card.getByRole('button', { name: 'Save response' }).click()
+  await expect(card.getByText('Your response: Yes, without a car. With it you are now in the line-up.')).toBeFocused()
+  await expect(page.getByText(/^Hello Clara, you are in the line-up of this project\./)).toBeVisible()
+  await checkPage(page, 'page after the first Yes')
+})
+
+test('page of a project for a member of the line-up and of an invalid link', async ({ page }) => {
+  await page.goto(`/project#${project({ name: 'Matthäuspassion', gatherings: 4, inLineUp: true })}`)
+  const first = page.getByRole('region', { name: /^Probenwochenende/ })
+  await first.getByRole('radio', { name: 'Maybe' }).click()
+  await first.getByRole('radio', { name: 'Neither' }).click()
+  await first.getByRole('radio', { name: 'No car' }).click()
+  await first.getByRole('button', { name: 'Save response' }).click()
+  await expect(first.getByText('Your response: Maybe, without a car')).toBeFocused()
+  await first.getByRole('button', { name: 'Who is coming' }).click()
+  await expect(first.getByText('A'.repeat(100), { exact: false })).toBeVisible()
+  await checkPage(page, 'page of a member of the line-up')
+  expect(await cardEdgesInForcedColours(page), 'cards in forced colours').toBe(true)
+
+  await page.goto(`/project#${'0'.repeat(64)}`)
+  await expect(page.getByRole('heading', { level: 1, name: 'This link is not valid' })).toBeVisible()
+  await checkPage(page, 'page of an invalid link to a project')
+})

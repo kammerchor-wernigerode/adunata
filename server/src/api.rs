@@ -107,8 +107,8 @@ mod integration {
 
     use super::*;
 
-    /// Operations that answer without an organizer session: health, catalogs, the links every page shows, sign-in and sign-out and the routes behind an invitation link.
-    const PUBLIC: [&str; 9] = [
+    /// Operations that answer without an organizer session: health, catalogs, the links every page shows, sign-in and sign-out and the routes behind an invitation link and a link to a project.
+    const PUBLIC: [&str; 12] = [
         "GET /api/health",
         "GET /api/catalogs/{locale}",
         "GET /api/legal-links",
@@ -118,6 +118,9 @@ mod integration {
         "GET /api/invitation",
         "GET /api/invitation/calendar",
         "PUT /api/invitation/response",
+        "GET /api/project",
+        "GET /api/project/gatherings/{id}/calendar",
+        "PUT /api/project/gatherings/{id}/response",
     ];
 
     /// Replaces each path parameter such as `{id}` with `1`.
