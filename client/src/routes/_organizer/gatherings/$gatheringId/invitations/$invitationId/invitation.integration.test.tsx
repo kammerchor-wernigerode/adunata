@@ -269,7 +269,7 @@ describe('section "This gathering"', () => {
     expect(deutsch('taken-out-section')).toBe('Dieses Treffen')
     expect(deutsch('taken-out-consequence', { name: 'Clara Grün' })).toBe('Die Antwort verfällt und der Link zu diesem Treffen gilt nicht mehr. Clara Grün wirkt weiter im Projekt mit.')
     expect(deutsch('taken-out-take-off')).toBe('Von diesem Treffen nehmen')
-    expect(deutsch('taken-out-take-off-name', { name: 'Clara Grün' })).toBe('Von diesem Treffen nehmen: Clara Grün')
+    expect(deutsch('taken-out-take-off-name', { name: 'Clara Grün' })).toBe('Clara Grün von diesem Treffen nehmen')
   })
 
   it.each([
