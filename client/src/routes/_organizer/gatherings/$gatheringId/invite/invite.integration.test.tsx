@@ -289,6 +289,17 @@ describe('choice of members to invite', () => {
     expect(box(/Hannah Grünewald/).getAttribute('aria-checked')).toBe('false')
   })
 
+  it('keeps the choice without the shortcut when the projects fail to load', async () => {
+    handlers({ projects: [project(1, 'Passion 2028', 2)] })
+    server.use(http.get('*/api/projects', () => new HttpResponse(null, { status: 500 })))
+    renderApp('/gatherings/5/invite')
+    await waitFor(() => expect(screen.getAllByRole('checkbox')).toHaveLength(3))
+    await userEvent.click(screen.getByRole('button', { name: /Apply a preselection/ }))
+    expect(screen.queryByRole('group', { name: 'Line-up of a project' })).toBeNull()
+    expect(screen.getByRole('group', { name: 'Invitees of a gathering' })).toBeTruthy()
+    expect(screen.queryByRole('button', { name: 'Try again' })).toBeNull()
+  })
+
   it('names the search in the status line and resets it into the search field', async () => {
     openChoice()
     const search = await screen.findByRole('searchbox', { name: 'Search members by name' })

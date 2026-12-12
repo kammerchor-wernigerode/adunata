@@ -63,15 +63,15 @@ function InvitePage() {
   const focusContinue = useRef(false)
   const shownStep = useRef<string | undefined>(undefined)
 
-  const lists = [members, sections, invitations, gatherings, projects]
+  const lists = [members, sections, invitations, gatherings]
   const loadFailed = lists.some(failedToLoad)
   const data = dataOf(gathering.data)
   const memberList = loadFailed ? undefined : dataOf(members.data)
   const sectionList = loadFailed ? undefined : dataOf(sections.data)
   const invitationList = loadFailed ? undefined : dataOf(invitations.data)
   const gatheringList = loadFailed ? undefined : dataOf(gatherings.data)
-  const projectList = loadFailed ? undefined : dataOf(projects.data)
-  const ready = memberList && sectionList && invitationList && gatheringList && projectList
+  const projectList = failedToLoad(projects) ? [] : (dataOf(projects.data) ?? [])
+  const ready = memberList && sectionList && invitationList && gatheringList
 
   const invited = new Set(invitationList?.map((invitation) => String(invitation.memberId)))
   const active = activeMembers(memberList ?? [])
