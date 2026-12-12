@@ -369,9 +369,14 @@ test('organizer invites and a member answers through the personal link',async ({
   await page.goto('/gatherings')
 
   const projects = ['Weihnachtsoratorium'.padEnd(100, 'x'), 'Passion'.padEnd(100, 'y')]
+  const projectIds: number[] = []
   for (const name of projects) {
-    expect((await page.request.post('/api/projects', { data: { name } })).status(), `create ${name}`).toBe(201)
+    const created = await page.request.post('/api/projects', { data: { name } })
+    expect(created.status(), `create ${name}`).toBe(201)
+    projectIds.push(((await created.json()) as { id: number }).id)
   }
+  const everyone = ((await (await page.request.get('/api/members')).json()) as Member[]).filter((one) => one.active).map((one) => one.id)
+  expect((await page.request.post(`/api/projects/${projectIds[0]}/line-up`, { data: { memberIds: everyone } })).status(), 'line-up').toBe(201)
   const partOf = `Part of ${projects[1]} and ${projects[0]}`
   await page.getByRole('link', { name: 'Create gathering' }).click()
   await page.getByLabel('Title').fill('Rehearsal weekend')
@@ -384,7 +389,10 @@ test('organizer invites and a member answers through the personal link',async ({
   const overviewLine = page.locator('main p', { hasText: /^Part of / })
   await expect(overviewLine).toHaveText(partOf)
   await expectWholeLineOnNarrowScreens(page, overviewLine, 'projects on the overview')
-  await inviteEveryone(page)
+  await fetch(`${mailpit()}/api/v1/messages`, { method: 'DELETE' })
+  await expect(page.getByRole('button', { name: /^Notify (one member|\d+ members)$/ })).toBeVisible()
+  const gatheringId = new URL(page.url()).pathname.split('/').pop()
+  expect((await page.request.post(`/api/gatherings/${gatheringId}/notifications`)).status(), 'notify the line-up').toBe(201)
   const rehearsalOverview = page.url()
   await page.goto('/gatherings')
   await page.getByRole('radio', { name: 'By date' }).click()
