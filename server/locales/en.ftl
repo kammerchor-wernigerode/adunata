@@ -615,6 +615,63 @@ project-gatherings-none = No gatherings yet. Create one or tick this project in 
 project-more-upcoming = More upcoming gatherings ({ $count })
 project-past-and-cancelled = Past and cancelled ({ $count })
 project-also-in = also in { $names }
+line-up-title = Line-up ({ $count })
+line-up-inactive = { $count ->
+        [one] one of them inactive
+       *[other] { $count } of them inactive
+    }
+line-up-edit = Edit line-up
+line-up-group = { $name } ({ $count })
+line-up-no-section = No section ({ $count })
+line-up-empty = Nobody is in the line-up yet.
+line-up-gathering-saved = { $count ->
+        [one] One member of the line-up stands at it, not notified yet.
+       *[other] { $count } members of the line-up stand at it, not notified yet.
+    }
+line-up-delete-consequence = This also removes the line-up.
+line-up-page-title = Line-up of { $name }
+line-up-legend = Line-up
+line-up-view = Line-up
+line-up-status = { $members } of { $total } in the line-up
+line-up-status-joining = { $count ->
+        [one] one joins
+       *[other] { $count } join
+    }
+line-up-joins = joins
+line-up-in = in the line-up
+line-up-empty-search = No member matches the search.
+line-up-whole-project = { $count ->
+        [one] Whoever you add takes part in the whole project and stands at its one gathering.
+       *[other] Whoever you add takes part in the whole project and stands at its { $count } gatherings.
+    }
+line-up-saved = Line-up saved.
+line-up-saved-joined = { $count ->
+        [one] Line-up saved. One joined and is not notified yet.
+       *[other] Line-up saved. { $count } joined and are not notified yet.
+    }
+line-up-at-gathering = At this gathering
+line-up-add-member = Add member
+line-up-add-member-to = Add member to { $name }
+line-up-nobody-title = Nobody at this gathering yet
+line-up-nobody-text = Whoever is in the line-up of { $names } stands here.
+line-up-to-project = To the project
+line-up-cancel-confirm = Cancel { $title } and inform everyone who has a mail about it by mail?
+notify-members = { $count ->
+        [one] Notify one member
+       *[other] Notify { $count } members
+    }
+notify-title = Notify members?
+notify-text = { $count ->
+        [one] One member of the line-up receives the invitation to { $title }.
+       *[other] { $count } members of the line-up receive the invitation to { $title }.
+    }
+notify-show-names = Show names
+notify-send = Notify
+notify-sent = { $count ->
+        [one] One member notified.
+       *[other] { $count } members notified.
+    }
+notify-not-notified = not notified yet
 projects-field = Projects
 projects-more = More projects ({ $count })
 projects-invited-only = Only a gathering without invited members can join a project.

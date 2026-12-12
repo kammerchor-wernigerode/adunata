@@ -612,6 +612,63 @@ project-gatherings-none = Noch keine Treffen. Lege eines an oder hake dieses Pro
 project-more-upcoming = Weitere kommende Treffen ({ $count })
 project-past-and-cancelled = Vergangen und abgesagt ({ $count })
 project-also-in = auch in { $names }
+line-up-title = Mitwirkende ({ $count })
+line-up-inactive = { $count ->
+        [one] davon eines inaktiv
+       *[other] davon { $count } inaktiv
+    }
+line-up-edit = Mitwirkende bearbeiten
+line-up-group = { $name } ({ $count })
+line-up-no-section = Ohne Register ({ $count })
+line-up-empty = Noch niemand wirkt mit.
+line-up-gathering-saved = { $count ->
+        [one] Einer der Mitwirkenden steht daran, noch nicht benachrichtigt.
+       *[other] { $count } Mitwirkende stehen daran, noch nicht benachrichtigt.
+    }
+line-up-delete-consequence = Das entfernt auch die Mitwirkenden.
+line-up-page-title = Mitwirkende von { $name }
+line-up-legend = Mitwirkende
+line-up-view = Mitwirkende
+line-up-status = { $members } von { $total } wirken mit
+line-up-status-joining = { $count ->
+        [one] einer kommt dazu
+       *[other] { $count } kommen dazu
+    }
+line-up-joins = kommt dazu
+line-up-in = wirkt mit
+line-up-empty-search = Kein Mitglied passt auf die Suche.
+line-up-whole-project = { $count ->
+        [one] Wer dazukommt, wirkt im ganzen Projekt mit und steht an seinem einen Treffen.
+       *[other] Wer dazukommt, wirkt im ganzen Projekt mit und steht an seinen { $count } Treffen.
+    }
+line-up-saved = Mitwirkende gespeichert.
+line-up-saved-joined = { $count ->
+        [one] Mitwirkende gespeichert. Einer kommt dazu und ist noch nicht benachrichtigt.
+       *[other] Mitwirkende gespeichert. { $count } kommen dazu und sind noch nicht benachrichtigt.
+    }
+line-up-at-gathering = An diesem Treffen
+line-up-add-member = Mitglied hinzufügen
+line-up-add-member-to = Mitglied zu { $name } hinzufügen
+line-up-nobody-title = Noch niemand an diesem Treffen
+line-up-nobody-text = Wer in { $names } mitwirkt, steht hier.
+line-up-to-project = Zum Projekt
+line-up-cancel-confirm = { $title } absagen und alle, die eine Mail dazu haben, per Mail informieren?
+notify-members = { $count ->
+        [one] Ein Mitglied benachrichtigen
+       *[other] { $count } Mitglieder benachrichtigen
+    }
+notify-title = Mitglieder benachrichtigen?
+notify-text = { $count ->
+        [one] Einer der Mitwirkenden bekommt die Einladung zu { $title }.
+       *[other] { $count } Mitwirkende bekommen die Einladung zu { $title }.
+    }
+notify-show-names = Namen zeigen
+notify-send = Benachrichtigen
+notify-sent = { $count ->
+        [one] Ein Mitglied benachrichtigt.
+       *[other] { $count } Mitglieder benachrichtigt.
+    }
+notify-not-notified = noch nicht benachrichtigt
 projects-field = Projekte
 projects-more = Weitere Projekte ({ $count })
 projects-invited-only = In ein Projekt kommt nur ein Treffen ohne Eingeladene.
