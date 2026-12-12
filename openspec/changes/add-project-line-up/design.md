@@ -1,6 +1,6 @@
 ## Context
 
-See proposal.md for the motivation. The change builds on the unarchived changes `add-projects` and `choose-whom-to-invite`, whose code is merged.
+See proposal.md for the motivation. The change builds on the unarchived changes `add-projects`, `choose-whom-to-invite` and `order-gathering-list-by-project`, whose code is merged.
 
 - `invite_members` in `server/src/invitations.rs` stores an invitation with the hash of a new secret and queues its mail in one transaction, under the lock of the gathering row that `gatherings::find_for_update` takes. `rotate_and_enqueue` serves resend and reminder. `remind_pending` reminds every invitation without a response whose `secret_hash` is set. `cancel_gathering` mails every invitation of the gathering. `revoke` sets `secret_hash` to `NULL`, which `Invitation.link_active` and `OverviewRow.link_active` report.
 - `server/src/gatherings.rs` writes `gathering_projects` in `create` and `change`. `create` locks the named projects with `FOR SHARE` before it inserts. `change` locks the gathering row first and the named projects afterwards. `join_error` refuses a join of a cancelled gathering and of one with an invited member.
@@ -60,7 +60,7 @@ The share lock of a joining gathering and the update lock of a line-up change on
 ### Who gets which mail
 - `rotate_and_enqueue` sets `notified = true` with the new secret, so resend and "Notify members" notify, and an invitation counts as notified once its mail is queued.
 - `remind_pending` selects only notified invitations and, for a gathering with projects, only those of active members. A notified invitation of an inactive member without a project keeps its reminder.
-- `cancel_gathering` mails only notified invitations, also of inactive members. `ResponseCounts` gains `notified`, so the row of a cancelled gathering counts the members who received the cancellation. The question before a cancellation names only members with a mail for a gathering in a project and for one that keeps an invitation that is not notified.
+- `cancel_gathering` mails only notified invitations, also of inactive members. `ResponseCounts` gains `notified`, so the row of a cancelled gathering counts the members who received the cancellation. The question before a cancellation names only members with a mail for a gathering in a project, for one that keeps an invitation that is not notified and while the overview has not loaded, so it never promises a mail that goes nowhere.
 - `invite_members` stores `notified = true`.
 - Resend stays possible for every invitation on the overview and on the page of one invitation, also for an inactive member who is not notified, because it is a deliberate act of an organizer on one member. The rule that an inactive member gets no notification applies to the line-up, "Notify members" and the reminder, which reach many members at once.
 - A revocation of an invitation that is not notified finds no secret and changes nothing.
