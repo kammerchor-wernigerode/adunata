@@ -284,6 +284,11 @@ describe('section "This gathering"', () => {
     expect(screen.queryByRole('heading', { level: 2, name: 'This gathering' })).toBeNull()
   })
 
+  it('sends the page of a taken out invitation to the overview', async () => {
+    const { router } = serve({ row: { ...clara, invitationId: 99 } })
+    await waitFor(() => expect(router.state.location.pathname).toBe('/gatherings/5'))
+  })
+
   it('names a member taken back as not notified without the state of an earlier mail', async () => {
     serve({ row: { ...clara, status: 'pending', notified: false, linkActive: false, mail: 'sent' } })
     const section = (await screen.findByRole('heading', { level: 2, name: 'Personal link' })).closest('section')!

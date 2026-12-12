@@ -5,7 +5,7 @@ import { act, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { http, HttpResponse } from 'msw'
 import { describe, expect, it } from 'vitest'
-import { getListGatheringsQueryKey } from '@/api/generated/api'
+import { getListGatheringsQueryKey, getListLineUpQueryKey } from '@/api/generated/api'
 import {
   getCurrentSessionMockHandler,
   getGetGatheringMockHandler,
@@ -185,6 +185,15 @@ describe('page "Edit line-up"', () => {
     expect(saved).toEqual([{ memberIds: [], removedMemberIds: [2] }])
     expect(await screen.findByText('Line-up saved. One was removed.')).toBeTruthy()
     expect(deutsch('line-up-saved-removed', { count: 1 })).toBe('Einer ist herausgenommen.')
+  })
+
+  it('keeps a member who joins meanwhile ticked after the line-up reloads', async () => {
+    const { queryClient } = lineUpPage('/projects/7/line-up')
+    await userEvent.click(await screen.findByRole('checkbox', { name: /Hannah/ }))
+    server.use(getListLineUpMockHandler([inLineUp(erik), inLineUp(ben), inLineUp(clara)]))
+    await act(() => queryClient.invalidateQueries({ queryKey: getListLineUpQueryKey(7) }))
+    await waitFor(() => expect(screen.getByRole('checkbox', { name: /Ben Grün/ }).getAttribute('aria-checked')).toBe('true'))
+    expect(statusLine().textContent).toBe('3 of 5 in the line-up, one joins')
   })
 
   it('names the names at the weight 400', async () => {

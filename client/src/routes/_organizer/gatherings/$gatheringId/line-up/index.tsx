@@ -10,6 +10,7 @@ import {
   useListLineUpAt,
   useListSections,
 } from '@/api/generated/api'
+import type { GatheringLineUpMember } from '@/api/generated/model'
 import { ActionBar } from '@/components/ActionBar'
 import { PageTitle } from '@/components/PageTitle'
 import { SearchField } from '@/components/SearchField'
@@ -54,16 +55,18 @@ function GatheringLineUpPage() {
   const gathering = dataOf(useGetGathering(id).data)
   const lineUp = dataOf(useListLineUpAt(id).data)
   const sections = dataOf(useListSections().data)
-  const [ticked, setTicked] = useState<number[]>(() => lineUp?.filter((member) => !member.takenOut).map((member) => member.invitationId) ?? [])
+  const [chosen, setChosen] = useState<Record<number, boolean>>({})
   const [search, setSearch] = useState('')
   const [view, setView] = useState<View>('all')
-  const [shownTicked, setShownTicked] = useState<number[]>(ticked)
+  const [shownTicked, setShownTicked] = useState<number[]>([])
   const fields = useRef<HTMLFieldSetElement>(null)
   const status = useRef<HTMLParagraphElement>(null)
   const { pending, failed, submit, reset } = useSubmission()
   const members = lineUp ?? []
-  const takingOff = members.filter((member) => !member.takenOut && !ticked.includes(member.invitationId))
-  const takingBack = members.filter((member) => member.takenOut && ticked.includes(member.invitationId))
+  const isTicked = (member: GatheringLineUpMember) => chosen[member.invitationId] ?? !member.takenOut
+  const ticked = members.filter(isTicked).map((member) => member.invitationId)
+  const takingOff = members.filter((member) => !member.takenOut && chosen[member.invitationId] === false)
+  const takingBack = members.filter((member) => member.takenOut && chosen[member.invitationId] === true)
   const lapsing = takingOff.filter((member) => member.status === 'accepted' || member.status === 'tentative').length
   const statusLine = [
     translate('taken-out-status', { standing: ticked.length, total: members.length }),
@@ -81,7 +84,7 @@ function GatheringLineUpPage() {
 
   function tick(invitationId: number, on: boolean) {
     reset()
-    setTicked((current) => (on ? [...current, invitationId] : current.filter((other) => other !== invitationId)))
+    setChosen((current) => ({ ...current, [invitationId]: on }))
   }
 
   function choose(next: View) {
@@ -91,7 +94,7 @@ function GatheringLineUpPage() {
 
   function clearAll() {
     reset()
-    setTicked([])
+    setChosen(Object.fromEntries(members.map((member) => [member.invitationId, false])))
     status.current?.focus()
   }
 
@@ -162,7 +165,7 @@ function GatheringLineUpPage() {
                 key={member.invitationId}
                 member={member}
                 section={sectionNames.get(member.sectionId ?? 0)}
-                ticked={ticked.includes(member.invitationId)}
+                ticked={isTicked(member)}
                 disabled={pending}
                 onTick={(on) => tick(member.invitationId, on)}
               />

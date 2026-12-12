@@ -72,7 +72,7 @@ function LineUpPage() {
   const sections = dataOf(useListSections().data)
   const lineUp = gone ? undefined : dataOf(lineUpQuery.data)
   const gatherings = gone ? undefined : dataOf(gatheringsQuery.data)
-  const [ticked, setTicked] = useState<number[]>(() => lineUp?.map((member) => member.memberId) ?? [])
+  const [chosen, setChosen] = useState<Record<number, boolean>>({})
   const [search, setSearch] = useState('')
   const [view, setView] = useState<View>('all')
   const [shownTicked, setShownTicked] = useState<number[]>([])
@@ -82,8 +82,9 @@ function LineUpPage() {
   const listed = (members ?? [])
     .filter((member) => member.active || inLineUp.has(member.id))
     .toSorted((a, b) => a.lastName.localeCompare(b.lastName) || a.firstName.localeCompare(b.firstName))
-  const joining = ticked.filter((memberId) => !inLineUp.has(memberId))
-  const removing = [...inLineUp.values()].filter((member) => !ticked.includes(member.memberId))
+  const isTicked = (memberId: number) => chosen[memberId] ?? inLineUp.has(memberId)
+  const joining = listed.filter((member) => !inLineUp.has(member.id) && chosen[member.id] === true).map((member) => member.id)
+  const removing = [...inLineUp.values()].filter((member) => chosen[member.memberId] === false)
   const lapsing = removing.reduce((sum, member) => sum + member.lapsingAcceptances, 0)
   const statusLine = [
     translate('line-up-status', { members: inLineUp.size, total: listed.length }),
@@ -102,11 +103,11 @@ function LineUpPage() {
 
   function tick(memberId: number, on: boolean) {
     reset()
-    setTicked((current) => (on ? [...current, memberId] : current.filter((other) => other !== memberId)))
+    setChosen((current) => ({ ...current, [memberId]: on }))
   }
 
   function choose(next: View) {
-    setShownTicked(ticked)
+    setShownTicked(listed.filter((member) => isTicked(member.id)).map((member) => member.id))
     setView(next)
   }
 
@@ -170,7 +171,7 @@ function LineUpPage() {
                 member={member}
                 section={sectionNames.get(member.sectionId ?? 0)}
                 inLineUp={inLineUp.get(member.id)}
-                ticked={ticked.includes(member.id)}
+                ticked={isTicked(member.id)}
                 disabled={pending}
                 onTick={(on) => tick(member.id, on)}
               />

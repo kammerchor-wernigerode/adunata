@@ -1,10 +1,11 @@
 // @vitest-environment jsdom
 import { readFileSync } from 'node:fs'
 import path from 'node:path'
-import { screen, waitFor, within } from '@testing-library/react'
+import { act, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { http, HttpResponse } from 'msw'
 import { describe, expect, it } from 'vitest'
+import { getListLineUpAtQueryKey } from '@/api/generated/api'
 import {
   getCurrentSessionMockHandler,
   getGetGatheringMockHandler,
@@ -196,6 +197,15 @@ describe('page "Line-up at this gathering"', () => {
     await userEvent.click(screen.getByRole('button', { name: 'Save' }))
     await waitFor(() => expect(router.state.location.pathname).toBe('/gatherings/5'))
     expect(await screen.findByText('One member of the line-up taken out.')).toBeTruthy()
+  })
+
+  it('keeps a member placed meanwhile ticked after the line-up reloads', async () => {
+    const { queryClient } = lineUpPage()
+    await userEvent.click(await screen.findByRole('checkbox', { name: /Dora/ }))
+    server.use(http.get('*/api/gatherings/5/line-up', () => HttpResponse.json([ben, clara, dora, member(44, 'Erik', 'Berg')])))
+    await act(() => queryClient.invalidateQueries({ queryKey: getListLineUpAtQueryKey(5) }))
+    await waitFor(() => expect(screen.getByRole('checkbox', { name: /Erik/ }).getAttribute('aria-checked')).toBe('true'))
+    expect(statusLine().textContent).toBe('4 of 4 stand at this gathering')
   })
 
   it('keeps a row in place in its view until the view changes', async () => {
