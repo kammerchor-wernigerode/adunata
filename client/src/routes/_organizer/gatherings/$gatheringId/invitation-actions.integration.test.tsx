@@ -4,7 +4,7 @@ import { readFileSync } from 'node:fs'
 import path from 'node:path'
 import { screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
-import { delay, http, HttpResponse } from 'msw'
+import { http, HttpResponse } from 'msw'
 import { describe, expect, it } from 'vitest'
 import { getListProjectGatheringsQueryKey } from '@/api/generated/api'
 import {
@@ -135,9 +135,21 @@ describe('invitation actions', () => {
     expect(await violations(container)).toEqual([])
   })
 
-  it('names only members with a mail while the overview has not loaded', async () => {
+  it('names only members with a mail while the overview has not loaded and keeps that question', async () => {
+    const answers: ((response: Response) => void)[] = []
     organizerPage()
-    server.use(http.get('*/api/gatherings/5/overview', () => delay('infinite')))
+    server.use(http.get('*/api/gatherings/5/overview', () => new Promise<Response>((resolve) => answers.push(resolve))))
+    await userEvent.click(await screen.findByRole('button', { name: 'Cancel gathering' }))
+    const soft = 'Cancel Rehearsal weekend and inform everyone who has a mail about it by mail?'
+    expect(screen.getByText(soft)).toBeTruthy()
+    answers[0]!(HttpResponse.json({ rows: [], totals: { accepted: 0, tentative: 0, declined: 0, pending: 0, bedsNeeded: 0, bedsOffered: 0, cars: 0, freeSeats: 0, rides: 0 }, sections: [] }))
+    await screen.findByRole('heading', { level: 2, name: 'Nobody invited yet' })
+    expect(screen.getByText(soft)).toBeTruthy()
+  })
+
+  it('names only members with a mail when the overview fails to load', async () => {
+    organizerPage()
+    server.use(http.get('*/api/gatherings/5/overview', () => HttpResponse.error()))
     await userEvent.click(await screen.findByRole('button', { name: 'Cancel gathering' }))
     expect(screen.getByText('Cancel Rehearsal weekend and inform everyone who has a mail about it by mail?')).toBeTruthy()
   })
