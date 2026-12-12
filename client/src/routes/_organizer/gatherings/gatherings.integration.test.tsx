@@ -993,14 +993,13 @@ describe('gathering list by project', () => {
     expect(deutsch('project-also-in', { names: 'Passion' })).toBe('auch in Passion')
   })
 
-  it('names two other projects by name ignoring case and no project by date', async () => {
-    byProject([{ ...march, projectIds: [7, 8, 9] }], [], [oratorio, projectNamed(8, 'passion'), projectNamed(9, 'Johannes')])
+  it('names two other projects by name ignoring case', async () => {
+    const passionLower = projectNamed(8, 'passion')
+    const johannes = projectNamed(9, 'Johannes')
+    byProject([{ ...march, projectIds: [7, 8, 9], projects: [named(johannes), named(passionLower), named(oratorio)] }], [], [oratorio, passionLower, johannes])
     renderApp('/gatherings')
     const current = (await screen.findByRole('heading', { level: 2, name: 'Current projects' })).closest('section')!
     expect(within(current).getAllByRole('listitem')[0]!.textContent).toContain('also in Johannes and passion')
-    await userEvent.click(chip('By date'))
-    const row = within(sectionOf('Upcoming')).getByRole('link', { name: march.title }).closest('li')!
-    expect(row.textContent).not.toMatch(/also in|Weihnachtsoratorium/)
   })
 
   it('names the projects of a row by date below its places, without a link, and never in a group', async () => {
