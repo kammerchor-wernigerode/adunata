@@ -140,6 +140,23 @@ describe('response page', () => {
     await waitFor(() => expect(document.title).toBe('Cancelled: Rehearsal weekend · Adunata'))
   })
 
+  it('shows a member taken out with nothing more to do', async () => {
+    const { container } = openLink(() => HttpResponse.json({ ...page, state: 'takenOut', attendees: null, response: null, calendar: false }))
+    const heading = await screen.findByRole('heading', { level: 2, name: 'Nothing more to do for this gathering' })
+    const section = heading.closest('section')!
+    expect([...section.querySelectorAll('p')].map((paragraph) => paragraph.textContent)).toEqual(['If you have questions, speak with the people who plan the gathering.'])
+    expect(screen.getByRole('heading', { level: 1, name: 'Rehearsal weekend' }).closest('section')!.textContent).toMatch(/^Drübeck Abbey, March 2027Rehearsal weekend/)
+    expect(screen.queryByRole('form')).toBeNull()
+    expect(screen.queryByRole('radio')).toBeNull()
+    expect(screen.queryByText(/Your response/)).toBeNull()
+    expect(screen.queryByText('Anna Becker')).toBeNull()
+    expect(screen.queryByRole('button', { name: 'Add to calendar' })).toBeNull()
+    await waitFor(() => expect(document.title).toBe('Rehearsal weekend · Adunata'))
+    expect(await violations(container)).toEqual([])
+    expect(deutsch('invitation-closed-taken-out-title')).toBe('Für dieses Treffen ist nichts mehr zu tun')
+    expect(deutsch('invitation-closed-taken-out')).toBe('Hast du Fragen, sprich mit den Leuten, die das Treffen planen.')
+  })
+
   it('offers no calendar file when the page says so', async () => {
     openLink(() => HttpResponse.json(page))
     expect(await screen.findByRole('heading', { level: 1, name: 'Rehearsal weekend' })).toBeTruthy()

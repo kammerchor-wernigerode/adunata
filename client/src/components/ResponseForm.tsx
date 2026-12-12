@@ -96,6 +96,8 @@ function message(translate: Translate, error: ServerFieldError, oneDay: boolean)
       return translate('invitation-state-ended')
     case 'cancelled':
       return translate('invitation-state-cancelled')
+    case 'takenOut':
+      return translate('invitation-closed-taken-out-title')
     default:
       return translate('error-unexpected')
   }
