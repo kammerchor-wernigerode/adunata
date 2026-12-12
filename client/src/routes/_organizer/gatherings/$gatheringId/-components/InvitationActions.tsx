@@ -101,7 +101,7 @@ export function InvitationActions({ gathering }: { gathering: Gathering }) {
       {open && (
         <CancelGathering
           gathering={gathering}
-          someNotNotified={rows?.some((row) => !row.notified) ?? false}
+          someNotNotified={rows === undefined || rows.some((row) => !row.notified)}
           onCancelled={async () => {
             await queryClient.invalidateQueries({ queryKey: getGetGatheringQueryKey(gathering.id) })
             await queryClient.invalidateQueries({ queryKey: getListGatheringsQueryKey() })

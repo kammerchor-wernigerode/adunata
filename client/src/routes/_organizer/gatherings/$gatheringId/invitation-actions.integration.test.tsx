@@ -4,7 +4,7 @@ import { readFileSync } from 'node:fs'
 import path from 'node:path'
 import { screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
-import { http, HttpResponse } from 'msw'
+import { delay, http, HttpResponse } from 'msw'
 import { describe, expect, it } from 'vitest'
 import { getListProjectGatheringsQueryKey } from '@/api/generated/api'
 import {
@@ -114,7 +114,8 @@ describe('invitation actions', () => {
     )
     const { queryClient } = organizerPage()
     queryClient.setQueryData(getListProjectGatheringsQueryKey(7), { status: 200, data: { upcoming: [], pastAndCancelled: [] } })
-    await userEvent.click(await screen.findByRole('button', { name: 'Cancel gathering' }))
+    await screen.findByRole('heading', { level: 2, name: 'Nobody invited yet' })
+    await userEvent.click(screen.getByRole('button', { name: 'Cancel gathering' }))
     expect(screen.getByText('Cancel Rehearsal weekend and inform every invited member by mail?')).toBeTruthy()
     expect(cancelled).toBe(false)
     await userEvent.click(screen.getAllByRole('button', { name: 'Cancel gathering' })[0]!)
@@ -134,10 +135,18 @@ describe('invitation actions', () => {
     expect(await violations(container)).toEqual([])
   })
 
+  it('names only members with a mail while the overview has not loaded', async () => {
+    organizerPage()
+    server.use(http.get('*/api/gatherings/5/overview', () => delay('infinite')))
+    await userEvent.click(await screen.findByRole('button', { name: 'Cancel gathering' }))
+    expect(screen.getByText('Cancel Rehearsal weekend and inform everyone who has a mail about it by mail?')).toBeTruthy()
+  })
+
   it('keeps the confirmation and shows an error alert when cancelling fails', async () => {
     server.use(http.post('*/api/gatherings/5/cancellation', () => new HttpResponse(null, { status: 500 })))
     organizerPage()
-    await userEvent.click(await screen.findByRole('button', { name: 'Cancel gathering' }))
+    await screen.findByRole('heading', { level: 2, name: 'Nobody invited yet' })
+    await userEvent.click(screen.getByRole('button', { name: 'Cancel gathering' }))
     await userEvent.click(screen.getAllByRole('button', { name: 'Cancel gathering' })[0]!)
     await waitFor(() => expect(screen.getByText('Something went wrong. Try again.')).toBeTruthy())
     expect(screen.getByText('Something went wrong. Try again.').closest('[data-slot="alert"]')!.getAttribute('data-variant')).toBe('error')
@@ -246,7 +255,8 @@ describe('gathering in a project', () => {
 
   it('asks for everyone who has a mail when a gathering that left its project keeps a member not notified', async () => {
     projectPage({ ...inProject, projectIds: [] })
-    await userEvent.click(await screen.findByRole('button', { name: 'Cancel gathering' }))
+    await screen.findByRole('link', { name: 'Clara Schumann' })
+    await userEvent.click(screen.getByRole('button', { name: 'Cancel gathering' }))
     expect(screen.getByText('Cancel Rehearsal weekend and inform everyone who has a mail about it by mail?')).toBeTruthy()
   })
 
