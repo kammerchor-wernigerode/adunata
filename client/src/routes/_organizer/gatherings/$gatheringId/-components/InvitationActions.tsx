@@ -62,7 +62,7 @@ export function InvitationActions({ gathering }: { gathering: Gathering }) {
       {nobody && !inProject && <p className="mb-4">{translate('overview-nobody-text')}</p>}
       {nobody && projects && (
         <>
-          <p className="mb-4">{translate('line-up-nobody-text', { names: joinPlaces(projects.map((project) => project.name), locale) })}</p>
+          <p className="mb-4 wrap-anywhere">{translate('line-up-nobody-text', { names: joinPlaces(projects.map((project) => project.name), locale) })}</p>
           <div className={linkRow}>
             {projects.map((project) => (
               <Button key={project.id} asChild className="h-auto min-h-11 max-w-full py-2 whitespace-normal wrap-anywhere">
