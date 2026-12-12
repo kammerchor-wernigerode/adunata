@@ -236,7 +236,7 @@ async fn store(
     changed_by: ChangedBy,
 ) -> Result<bool, sqlx::Error> {
     sqlx::query(
-        "INSERT INTO responses (invitation_id, status, arrival, departure, beds, bed_count, car, needs_ride, free_seats, comment, changed_by, changed_at) SELECT id, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, now() FROM invitations WHERE id = $1 AND taken_out IS NULL FOR SHARE ON CONFLICT (invitation_id) DO UPDATE SET status = $2, arrival = $3, departure = $4, beds = $5, bed_count = $6, car = $7, needs_ride = $8, free_seats = $9, comment = $10, changed_by = $11, changed_at = now()",
+        "INSERT INTO responses (invitation_id, status, arrival, departure, beds, bed_count, car, needs_ride, free_seats, comment, changed_by, changed_at) SELECT id, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, now() FROM invitations WHERE id = $1 AND taken_out IS NULL AND ($11 = 'organizer' OR notified) FOR SHARE ON CONFLICT (invitation_id) DO UPDATE SET status = $2, arrival = $3, departure = $4, beds = $5, bed_count = $6, car = $7, needs_ride = $8, free_seats = $9, comment = $10, changed_by = $11, changed_at = now()",
     )
     .bind(invitation_id)
     .bind(values.status)
@@ -911,12 +911,12 @@ async fn refused(
     if changed_by == ChangedBy::Organizer {
         return Ok(StatusCode::NOT_FOUND.into_response());
     }
-    let exists: bool =
-        sqlx::query_scalar("SELECT EXISTS (SELECT 1 FROM invitations WHERE id = $1)")
+    let taken_out: Option<bool> =
+        sqlx::query_scalar("SELECT taken_out IS NOT NULL FROM invitations WHERE id = $1")
             .bind(invitation_id)
-            .fetch_one(connection)
+            .fetch_optional(connection)
             .await?;
-    Ok(if exists {
+    Ok(if taken_out == Some(true) {
         invalid(vec![field_error("gathering", ErrorCode::TakenOut)])
     } else {
         StatusCode::NOT_FOUND.into_response()
@@ -3178,6 +3178,57 @@ mod integration {
             .await
             .unwrap();
         assert_eq!(stored, 0);
+    }
+
+    #[tokio::test]
+    async fn member_response_after_taking_off_and_back_is_refused() {
+        let database = fresh_database().await;
+        let pool = database.pool();
+        invited(&pool, 10, 12).await;
+        let (invitation, gathering_id): (i64, i64) =
+            sqlx::query_as("SELECT id, gathering_id FROM invitations")
+                .fetch_one(&pool)
+                .await
+                .unwrap();
+        let mut connection = pool.acquire().await.unwrap();
+        let gathering =
+            crate::gatherings::find(&mut connection, gathering_id, api::testing::day(0))
+                .await
+                .unwrap()
+                .unwrap();
+        drop(connection);
+        sqlx::query(
+            "UPDATE invitations SET taken_out = NULL, notified = false, secret_hash = NULL",
+        )
+        .execute(&pool)
+        .await
+        .unwrap();
+        let values: super::ResponseValues =
+            serde_json::from_value(json!({ "status": "declined" })).unwrap();
+        let state = api::testing::state(pool.clone());
+        let answer = super::save(
+            &state,
+            invitation,
+            &gathering,
+            &values,
+            super::ChangedBy::Member,
+        )
+        .await;
+        assert_eq!(answer.status(), StatusCode::NOT_FOUND);
+        let stored: i64 = sqlx::query_scalar("SELECT count(*) FROM responses")
+            .fetch_one(&pool)
+            .await
+            .unwrap();
+        assert_eq!(stored, 0);
+        let answer = super::save(
+            &state,
+            invitation,
+            &gathering,
+            &values,
+            super::ChangedBy::Organizer,
+        )
+        .await;
+        assert_eq!(answer.status(), StatusCode::OK);
     }
 
     #[tokio::test]

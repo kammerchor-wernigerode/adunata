@@ -4164,6 +4164,14 @@ mod tests {
             line_up(&pool, &cookie, project, &[clara]).await;
             insert_notified(&pool, weekend, dora).await;
             insert_notified(&pool, elsewhere, clara).await;
+            sqlx::query(
+                "INSERT INTO gathering_projects (gathering_id, project_id) VALUES ($1, $2)",
+            )
+            .bind(elsewhere)
+            .bind(project)
+            .execute(&pool)
+            .await
+            .unwrap();
             let outside = invitation_of(&pool, weekend, dora).await;
             let other = invitation_of(&pool, elsewhere, clara).await;
             let (_, body) = change_at(
@@ -4176,8 +4184,8 @@ mod tests {
             assert_eq!(body, json!({ "takenOff": 0, "takenBack": 0 }));
             assert_eq!(taken_out(&pool, weekend, dora).await, None);
             assert_eq!(taken_out(&pool, elsewhere, clara).await, None);
-            sqlx::query("UPDATE invitations SET taken_out = 'gathering' WHERE id = $1")
-                .bind(other)
+            sqlx::query("UPDATE invitations SET taken_out = 'gathering' WHERE id = ANY($1)")
+                .bind([other, outside])
                 .execute(&pool)
                 .await
                 .unwrap();
@@ -4186,12 +4194,16 @@ mod tests {
                 &pool,
                 &cookie,
                 weekend,
-                json!({ "takeBack": [other, standing, 999] }),
+                json!({ "takeBack": [other, outside, standing, 999] }),
             )
             .await;
             assert_eq!(body, json!({ "takenOff": 0, "takenBack": 0 }));
             assert_eq!(
                 taken_out(&pool, elsewhere, clara).await.as_deref(),
+                Some("gathering")
+            );
+            assert_eq!(
+                taken_out(&pool, weekend, dora).await.as_deref(),
                 Some("gathering")
             );
             assert_eq!(taken_out(&pool, weekend, clara).await, None);
