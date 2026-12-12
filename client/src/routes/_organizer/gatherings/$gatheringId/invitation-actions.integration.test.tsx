@@ -244,6 +244,18 @@ describe('gathering in a project', () => {
     expect(deutsch('line-up-cancel-confirm', { title: 'Probe' })).toBe('Probe absagen und alle, die eine Mail dazu haben, per Mail informieren?')
   })
 
+  it('names a failed load of the projects and loads them again', async () => {
+    let fails = true
+    projectPage()
+    server.use(http.get('*/api/projects', () => (fails ? new HttpResponse(null, { status: 500 }) : HttpResponse.json([oratorio]))))
+    const section = (await screen.findByRole('heading', { level: 2, name: 'At this gathering' })).closest('section')!
+    expect(await within(section).findByText('Something went wrong. Try again.')).toBeTruthy()
+    expect(within(section).queryByRole('link', { name: /Add member/ })).toBeNull()
+    fails = false
+    await userEvent.click(within(section).getByRole('button', { name: 'Try again' }))
+    expect(await within(section).findByRole('link', { name: 'Add member' })).toBeTruthy()
+  })
+
   it('names the saved line-up on arrival from the page "Edit line-up"', async () => {
     const history = createMemoryHistory({ initialEntries: ['/gatherings'] })
     history.push('/gatherings/5', { lineUpSaved: 2 })

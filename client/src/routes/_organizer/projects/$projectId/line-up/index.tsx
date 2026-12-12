@@ -109,8 +109,12 @@ function LineUpPage() {
     if (ticked.length === 0) return navigate(origin)
     return submit(async () => {
       const result = await addToLineUp(id, { memberIds: ticked })
+      if (result.status === 404) {
+        await navigate({ to: '/gatherings' })
+        return true
+      }
       if (result.status !== 201) return false
-      await queryClient.invalidateQueries({ predicate: ({ queryKey }) => /^\/api\/(projects|gatherings)\//.test(String(queryKey[0])) })
+      await queryClient.invalidateQueries({ predicate: ({ queryKey }) => /^\/api\/(projects|gatherings)(\/|$)/.test(String(queryKey[0])) })
       await navigate({ ...origin, state: { lineUpSaved: result.data.count } })
       return true
     })
@@ -157,6 +161,7 @@ function LineUpPage() {
                 section={sectionNames.get(member.sectionId ?? 0)}
                 inLineUp={inLineUp.has(member.id)}
                 ticked={ticked.includes(member.id)}
+                disabled={pending}
                 onTick={(on) => tick(member.id, on)}
               />
             ))}
@@ -166,9 +171,15 @@ function LineUpPage() {
           <Button className="h-auto min-h-11 py-2 whitespace-normal" disabled={pending} onClick={() => void save()}>
             {translate('member-save')}
           </Button>
-          <Button asChild variant="outline" className="h-auto min-h-11 py-2 whitespace-normal">
-            <Link {...origin}>{translate('member-cancel')}</Link>
-          </Button>
+          {pending ? (
+            <Button variant="outline" disabled className="h-auto min-h-11 py-2 whitespace-normal">
+              {translate('member-cancel')}
+            </Button>
+          ) : (
+            <Button asChild variant="outline" className="h-auto min-h-11 py-2 whitespace-normal">
+              <Link {...origin}>{translate('member-cancel')}</Link>
+            </Button>
+          )}
         </ActionBar>
       </Section>
     </>

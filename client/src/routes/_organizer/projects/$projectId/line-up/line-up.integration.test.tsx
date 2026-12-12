@@ -5,6 +5,7 @@ import { screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { http, HttpResponse } from 'msw'
 import { describe, expect, it } from 'vitest'
+import { getListGatheringsQueryKey } from '@/api/generated/api'
 import {
   getCurrentSessionMockHandler,
   getGetGatheringMockHandler,
@@ -217,6 +218,29 @@ describe('page "Edit line-up"', () => {
     expect(screen.getByRole('heading', { level: 1, name: 'Line-up of Weihnachtsoratorium' })).toBeTruthy()
     await userEvent.click(screen.getByRole('checkbox', { name: /Hannah/ }))
     expect(screen.queryByText('Something went wrong. Try again.')).toBeNull()
+  })
+
+  it('locks the ticks and "Cancel" while it saves and reloads the gathering list', async () => {
+    const answers: ((value: Response) => void)[] = []
+    const { router, queryClient } = lineUpPage('/projects/7/line-up')
+    server.use(http.post('*/api/projects/7/line-up', () => new Promise<Response>((resolve) => answers.push(resolve))))
+    queryClient.setQueryData(getListGatheringsQueryKey(), { status: 200, data: { upcoming: [], past: [] } })
+    await userEvent.click(await screen.findByRole('checkbox', { name: /Ben Grün/ }))
+    await userEvent.click(screen.getByRole('button', { name: 'Save' }))
+    await waitFor(() => expect(screen.getByRole('checkbox', { name: /Hannah/ }).hasAttribute('disabled')).toBe(true))
+    expect(screen.queryByRole('link', { name: 'Cancel' })).toBeNull()
+    expect(screen.getByRole('button', { name: 'Cancel' }).hasAttribute('disabled')).toBe(true)
+    answers[0]!(HttpResponse.json({ count: 1 }, { status: 201 }))
+    await waitFor(() => expect(router.state.location.pathname).toBe('/projects/7'))
+    expect(queryClient.getQueryState(getListGatheringsQueryKey())?.isInvalidated).toBe(true)
+  })
+
+  it('sends a save to a project deleted meanwhile to the gathering list', async () => {
+    const { router } = lineUpPage('/projects/7/line-up')
+    server.use(http.post('*/api/projects/7/line-up', () => new HttpResponse(null, { status: 404 })))
+    await userEvent.click(await screen.findByRole('checkbox', { name: /Ben Grün/ }))
+    await userEvent.click(screen.getByRole('button', { name: 'Save' }))
+    await waitFor(() => expect(router.state.location.pathname).toBe('/gatherings'))
   })
 
   it('cancels to the page of the project without a change', async () => {
