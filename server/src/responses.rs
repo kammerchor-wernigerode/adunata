@@ -3122,6 +3122,38 @@ mod integration {
     }
 
     #[tokio::test]
+    async fn delete_of_keeps_the_responses_of_other_invitations() {
+        let database = fresh_database().await;
+        let pool = database.pool();
+        let weekend = gathering(&pool, "Rehearsal weekend", 10, 12).await;
+        let mut invitations = Vec::new();
+        for first_name in ["Clara", "Ben"] {
+            let member = member(&pool, first_name, "de").await;
+            let invitation: i64 = sqlx::query_scalar("INSERT INTO invitations (gathering_id, member_id, notified) VALUES ($1, $2, true) RETURNING id")
+                .bind(weekend)
+                .bind(member)
+                .fetch_one(&pool)
+                .await
+                .unwrap();
+            sqlx::query("INSERT INTO responses (invitation_id, status, changed_by) VALUES ($1, 'declined', 'member')")
+                .bind(invitation)
+                .execute(&pool)
+                .await
+                .unwrap();
+            invitations.push(invitation);
+        }
+        let mut connection = pool.acquire().await.unwrap();
+        super::delete_of(&mut connection, &invitations[..1])
+            .await
+            .unwrap();
+        let left: Vec<i64> = sqlx::query_scalar("SELECT invitation_id FROM responses")
+            .fetch_all(&pool)
+            .await
+            .unwrap();
+        assert_eq!(left, vec![invitations[1]]);
+    }
+
+    #[tokio::test]
     async fn taken_out_member_is_missing_from_the_attendees() {
         let database = fresh_database().await;
         let pool = database.pool();
