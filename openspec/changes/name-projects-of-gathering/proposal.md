@@ -4,7 +4,7 @@ A gathering that lies in a project does not say so anywhere. An organizer on the
 
 ## What Changes
 
-- A gathering in one or more projects shows the line "Part of {names}", in German "Teil von {names}", with the names of its projects in alphabetical order, joined as places are joined. A gathering without a project shows no line.
+- A gathering in one or more projects shows the line "Part of {names}", in German "Teil von {names}", with the names of its projects by name ignoring case, joined as places are joined. A gathering without a project shows no line.
 - The overview of a gathering shows the line directly below the day strip, with each name as a link to the page of its project. It also shows it on a cancelled and on an ended gathering.
 - A row of the gathering list by date shows the line below the places, without a link. A row under a project, such as on the page of a project, keeps "also in" and never shows "Part of".
 - The response page shows the line below the day strip, without a link, in every state that shows the day strip. It shows no description of a project and no way to a project.

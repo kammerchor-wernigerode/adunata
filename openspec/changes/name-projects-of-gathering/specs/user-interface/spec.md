@@ -3,7 +3,7 @@
 ### Requirement: Page about one gathering
 A page or a mail about one gathering SHALL show, in this order, the place of the gathering in italics, its title and its day strip. The response page, the overview of a gathering and the mails about a gathering are such pages. The form of a gathering SHALL instead show title and places as fields and the day strip of the chosen days below the fields of the first and the last day.
 
-A gathering that lies in one or more projects SHALL show on such a page, directly below the day strip and muted in small text, the line "Part of {names}", in German "Teil von {names}". `{names}` SHALL be the current names of its projects in alphabetical order, joined in the language of the reader as "Joined places" of `gatherings` joins places. A mail SHALL show the line below the full date of its head, with the names as they were when Adunata stored the mail. A gathering without a project SHALL show no line. A name SHALL wrap and never be cut. The overview SHALL show each name as a link to the page of its project. The response page and the mails SHALL show the line without a link and SHALL show nothing else about a project.
+A gathering that lies in one or more projects SHALL show on such a page, directly below the day strip and muted in small text, the line "Part of {names}", in German "Teil von {names}". `{names}` SHALL be the current names of its projects by name ignoring case, joined in the language of the reader as "Joined places" of `gatherings` joins places. A mail SHALL show the line below the full date of its head, with the names as they were when Adunata stored the mail. A gathering without a project SHALL show no line. A name SHALL wrap and never be cut. The overview SHALL show each name as a link to the page of its project. The response page and the mails SHALL show the line without a link and SHALL show nothing else about a project.
 
 #### Scenario: Response page
 - **WHEN** a member opens the personal link of a gathering at Kloster Drübeck in March 2027
@@ -20,11 +20,15 @@ A gathering that lies in one or more projects SHALL show on such a page, directl
 #### Scenario: Response page of a gathering in a project
 - **WHEN** a member whose language is English opens the personal link of an open gathering with a description that lies in the project "Weihnachtsoratorium 2027"
 - **THEN** directly below the day strip and before the description the page shows "Part of Weihnachtsoratorium 2027" muted in small text, and the line holds no link
-- **AND** for a member whose language is German the line reads "Part of Weihnachtsoratorium 2027", in German "Teil von Weihnachtsoratorium 2027"
+- **AND** a member whose language is German gets the German text instead: "Part of Weihnachtsoratorium 2027", in German "Teil von Weihnachtsoratorium 2027"
 
 #### Scenario: Two projects in alphabetical order
 - **WHEN** a gathering lies in the projects "Weihnachtsoratorium 2027" and "Passion 2028" and a member whose language is English opens its personal link
 - **THEN** the line reads "Part of Passion 2028 and Weihnachtsoratorium 2027", in German "Teil von Passion 2028 und Weihnachtsoratorium 2027"
+
+#### Scenario: Names of mixed case
+- **WHEN** a gathering lies in the projects "Weihnachtsoratorium", "passion" and "Johannes" and a member whose language is English opens its personal link or reads its invitation
+- **THEN** the line reads "Part of Johannes, passion, and Weihnachtsoratorium", in German "Teil von Johannes, passion und Weihnachtsoratorium", on the response page, on the overview, in the list by date and in the mail
 
 #### Scenario: Three projects
 - **WHEN** a gathering lies in the projects "C", "A" and "B" and an organizer opens its overview
