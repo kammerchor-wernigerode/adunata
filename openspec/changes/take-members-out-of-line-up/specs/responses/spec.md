@@ -206,7 +206,7 @@ While a gathering in a project is neither cancelled nor ended and a member whom 
 - **THEN** the section shows no list "Taken out"
 
 ### Requirement: Taking back on the overview
-After "Take back" the row SHALL disappear and "{name} stands at this gathering again, not notified yet.", in German "{name} steht wieder an diesem Treffen, noch nicht benachrichtigt.", SHALL stand in a region with `role="status"`. The focus SHALL move to the heading "Taken out" or, once the list is empty, to the heading of the section. A failed "Take back" SHALL keep the row and show the text of `error-unexpected` in a region with `role="alert"`.
+After "Take back" the row SHALL disappear and, when the server took the member back, "{name} stands at this gathering again, not notified yet.", in German "{name} steht wieder an diesem Treffen, noch nicht benachrichtigt.", SHALL stand in a region with `role="status"`. When the server took nobody back, because no line-up of the gathering holds the member any more, the list SHALL reload without that notice. The focus SHALL move to the heading "Taken out" or, once the list is empty, to the heading of the section. A failed "Take back" SHALL keep the row and show the text of `error-unexpected` in a region with `role="alert"`.
 
 #### Scenario: Take back one of two
 - **WHEN** an organizer chooses "Take back" for Clara Grün while Ben is taken out too
@@ -215,6 +215,10 @@ After "Take back" the row SHALL disappear and "{name} stands at this gathering a
 #### Scenario: Take back the last one
 - **WHEN** an organizer chooses "Take back" in the last row of the list
 - **THEN** the list is gone and the focus is on the heading "At this gathering"
+
+#### Scenario: Member left the line-up meanwhile
+- **WHEN** an organizer chooses "Take back" for Ben, whom another organizer has taken out of the line-up meanwhile
+- **THEN** the list reloads without Ben and no notice says that Ben stands at this gathering again
 
 #### Scenario: Take back fails
 - **WHEN** the server answers "Take back" with status 500
