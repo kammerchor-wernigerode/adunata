@@ -617,6 +617,7 @@ project-edit = Edit project
 project-full-description = Full description
 error-project-taken = A project named { $conflict } already exists. Choose another name.
 error-project-description-too-long = The description has { $count } characters. At most 2,000 are allowed.
+project-delete-removes = This also removes the line-up, the asked members and the links to the project.
 project-delete-consequence = { $count ->
         [one] The gathering stays with everyone who stands at it.
        *[other] The { $count } gatherings stay with everyone who stands at them.
@@ -626,6 +627,14 @@ project-gatherings-none = No gatherings yet. Create one or tick this project in 
 project-more-upcoming = More upcoming gatherings ({ $count })
 project-past-and-cancelled = Past and cancelled ({ $count })
 project-also-in = also in { $names }
+project-link-asked = Hello { $firstName }, if you answer Yes or Maybe for a gathering, you join the line-up of the project. If you do not take part, there is nothing to do.
+project-link-line-up = Hello { $firstName }, you are in the line-up of this project. If you cannot take part after all, decline the gatherings and speak with the people who plan the project.
+project-link-answered = { $answered } of { $total } gatherings answered
+project-link-question = Are you coming to { $title }?
+project-link-joined = Your response: { $answer }. With it you are now in the line-up.
+project-link-past = Past ({ $count })
+project-link-no-response = No response
+project-link-invalid = You did nothing wrong. The link may have been replaced by a newer one. Look for the newest mail about this project. If you find none, ask the people who plan the project for a new link.
 line-up-title = Line-up ({ $count })
 line-up-inactive = { $count ->
         [one] one of them inactive
@@ -639,7 +648,6 @@ line-up-gathering-saved = { $count ->
         [one] One member of the line-up stands at it, not notified yet.
        *[other] { $count } members of the line-up stand at it, not notified yet.
     }
-line-up-delete-consequence = This also removes the line-up.
 line-up-page-title = Line-up of { $name }
 line-up-legend = Line-up
 line-up-view = Line-up

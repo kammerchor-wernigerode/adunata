@@ -11,6 +11,7 @@ mod legal;
 mod localization;
 mod mail;
 mod members;
+mod project_links;
 mod projects;
 mod responses;
 mod secret;

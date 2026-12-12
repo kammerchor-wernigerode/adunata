@@ -614,6 +614,7 @@ project-edit = Projekt bearbeiten
 project-full-description = Ganze Beschreibung
 error-project-taken = Ein Projekt mit dem Namen { $conflict } gibt es schon. Wähle einen anderen Namen.
 error-project-description-too-long = Die Beschreibung hat { $count } Zeichen. Erlaubt sind höchstens 2000.
+project-delete-removes = Das entfernt auch Mitwirkende, Angefragte und die Links zum Projekt.
 project-delete-consequence = { $count ->
         [one] Das Treffen bleibt mit allen, die daran stehen.
        *[other] Die { $count } Treffen bleiben mit allen, die daran stehen.
@@ -623,6 +624,14 @@ project-gatherings-none = Noch keine Treffen. Lege eines an oder hake dieses Pro
 project-more-upcoming = Weitere kommende Treffen ({ $count })
 project-past-and-cancelled = Vergangen und abgesagt ({ $count })
 project-also-in = auch in { $names }
+project-link-asked = Hallo { $firstName }, sagst du ein Treffen mit Ja oder Vielleicht zu, wirkst du im Projekt mit. Wirkst du nicht mit, musst du nichts tun.
+project-link-line-up = Hallo { $firstName }, du wirkst im Projekt mit. Kannst du doch nicht, sag die Treffen ab und sprich mit den Leuten, die das Projekt planen.
+project-link-answered = { $answered } von { $total } Treffen beantwortet
+project-link-question = Kommst du zu { $title }?
+project-link-joined = Deine Antwort: { $answer }. Damit wirkst du jetzt mit.
+project-link-past = Vorbei ({ $count })
+project-link-no-response = Keine Antwort
+project-link-invalid = Du hast nichts falsch gemacht. Vielleicht wurde der Link durch einen neueren ersetzt. Sieh nach der neuesten Mail zu diesem Projekt. Findest du keine, bitte die Leute, die das Projekt planen, um einen neuen Link.
 line-up-title = Mitwirkende ({ $count })
 line-up-inactive = { $count ->
         [one] davon eines inaktiv
@@ -636,7 +645,6 @@ line-up-gathering-saved = { $count ->
         [one] Einer der Mitwirkenden steht daran, noch nicht benachrichtigt.
        *[other] { $count } Mitwirkende stehen daran, noch nicht benachrichtigt.
     }
-line-up-delete-consequence = Das entfernt auch die Mitwirkenden.
 line-up-page-title = Mitwirkende von { $name }
 line-up-legend = Mitwirkende
 line-up-view = Mitwirkende

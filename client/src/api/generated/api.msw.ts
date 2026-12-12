@@ -50,6 +50,7 @@ import type {
   Project,
   ProjectChange,
   ProjectGatherings,
+  ProjectPage,
   ResponseValues,
   Section,
   SectionChange,
@@ -100,6 +101,16 @@ export const getListMembersResponseMock = (overrideResponse?: Member[]): Member[
 export const getAddMemberResponseMock = (overrideResponse: Partial<Extract<Member, object>> = {}): Member => ({id: faker.number.int(), firstName: faker.string.alpha({length: {min: 10, max: 20}}), lastName: faker.string.alpha({length: {min: 10, max: 20}}), mail: faker.string.alpha({length: {min: 10, max: 20}}), language: faker.string.alpha({length: {min: 10, max: 20}}), active: faker.datatype.boolean(), organizer: faker.datatype.boolean(), sectionId: faker.helpers.arrayElement([faker.number.int(), null]), ...overrideResponse})
 
 export const getChangeMemberResponseMock = (overrideResponse: Partial<Extract<Member, object>> = {}): Member => ({id: faker.number.int(), firstName: faker.string.alpha({length: {min: 10, max: 20}}), lastName: faker.string.alpha({length: {min: 10, max: 20}}), mail: faker.string.alpha({length: {min: 10, max: 20}}), language: faker.string.alpha({length: {min: 10, max: 20}}), active: faker.datatype.boolean(), organizer: faker.datatype.boolean(), sectionId: faker.helpers.arrayElement([faker.number.int(), null]), ...overrideResponse})
+
+export const getProjectPageResponseResponseValuesMock = (overrideResponse: Partial<ResponseValues> = {}): ResponseValues => ({...{status: faker.helpers.arrayElement(Object.values(ResponseStatus)), arrival: faker.helpers.arrayElement([faker.string.alpha({length: {min: 10, max: 20}}), null]), departure: faker.helpers.arrayElement([faker.string.alpha({length: {min: 10, max: 20}}), null]), beds: faker.helpers.arrayElement([faker.helpers.arrayElement(Object.values(Beds)),null,]), bedCount: faker.helpers.arrayElement([faker.number.int({min: 1, max: 20}), null]), car: faker.helpers.arrayElement([faker.helpers.arrayElement(Object.values(Car)),null,]), freeSeats: faker.helpers.arrayElement([faker.number.int({min: 0, max: 8}), null]), comment: faker.helpers.arrayElement([faker.string.alpha({length: {min: 10, max: 2000}}), null])}, ...overrideResponse});
+
+export const getProjectPageResponseAttendeesMock = (overrideResponse: Partial<Attendees> = {}): Attendees => ({...{coming: Array.from({ length: faker.number.int({min: 1, max: 10}) }, (_, i) => i + 1).map(() => ({name: faker.string.alpha({length: {min: 10, max: 20}}), status: faker.helpers.arrayElement(Object.values(ResponseStatus))})), declined: faker.number.int(), pending: faker.number.int()}, ...overrideResponse});
+
+export const getProjectPageResponseMock = (overrideResponse: Partial<Extract<ProjectPage, object>> = {}): ProjectPage => ({name: faker.string.alpha({length: {min: 10, max: 20}}), description: faker.helpers.arrayElement([faker.string.alpha({length: {min: 10, max: 20}}), null]), firstName: faker.string.alpha({length: {min: 10, max: 20}}), inLineUp: faker.datatype.boolean(), gatherings: Array.from({ length: faker.number.int({min: 1, max: 10}) }, (_, i) => i + 1).map(() => ({id: faker.number.int(), title: faker.string.alpha({length: {min: 10, max: 20}}), places: Array.from({ length: faker.number.int({min: 1, max: 10}) }, (_, i) => i + 1).map(() => (faker.string.alpha({length: {min: 10, max: 20}}))), firstDay: faker.date.past().toISOString().slice(0, 10), lastDay: faker.date.past().toISOString().slice(0, 10), lastDayToAnswer: faker.helpers.arrayElement([faker.date.past().toISOString().slice(0, 10), null]), state: faker.helpers.arrayElement(Object.values(LinkState)), otherProjects: Array.from({ length: faker.number.int({min: 1, max: 10}) }, (_, i) => i + 1).map(() => (faker.string.alpha({length: {min: 10, max: 20}}))), response: faker.helpers.arrayElement([{...getProjectPageResponseResponseValuesMock()},null,]), attendees: faker.helpers.arrayElement([{...getProjectPageResponseAttendeesMock()},null,]), calendar: faker.datatype.boolean()})), ...overrideResponse})
+
+export const getProjectCalendarFileResponseMock = (): string => (faker.word.sample())
+
+export const getAnswerInProjectResponseMock = (overrideResponse: Partial<Extract<ResponseValues, object>> = {}): ResponseValues => ({status: faker.helpers.arrayElement(Object.values(ResponseStatus)), arrival: faker.helpers.arrayElement([faker.string.alpha({length: {min: 10, max: 20}}), null]), departure: faker.helpers.arrayElement([faker.string.alpha({length: {min: 10, max: 20}}), null]), beds: faker.helpers.arrayElement([faker.helpers.arrayElement(Object.values(Beds)),null,]), bedCount: faker.helpers.arrayElement([faker.number.int({min: 1, max: 20}), null]), car: faker.helpers.arrayElement([faker.helpers.arrayElement(Object.values(Car)),null,]), freeSeats: faker.helpers.arrayElement([faker.number.int({min: 0, max: 8}), null]), comment: faker.helpers.arrayElement([faker.string.alpha({length: {min: 10, max: 2000}}), null]), ...overrideResponse})
 
 export const getListProjectsResponseMock = (overrideResponse?: Project[]): Project[] => (overrideResponse ?? Array.from({ length: faker.number.int({min: 1, max: 10}) }, (_, i) => i + 1).map(() => ({id: faker.number.int(), name: faker.string.alpha({length: {min: 10, max: 20}}), description: faker.helpers.arrayElement([faker.string.alpha({length: {min: 10, max: 20}}), null]), firstDay: faker.helpers.arrayElement([faker.date.past().toISOString().slice(0, 10), null]), lastDay: faker.helpers.arrayElement([faker.date.past().toISOString().slice(0, 10), null]), gatheringCount: faker.number.int(), past: faker.datatype.boolean()})))
 
@@ -411,6 +422,43 @@ export const getDeleteMemberMockHandler = (overrideResponse?: void | ((info: Par
   }, options)
 }
 
+export const getProjectPageMockHandler = (overrideResponse?: ProjectPage | ((info: Parameters<HttpResponseResolver>[0]) => Promise<ProjectPage> | ProjectPage), options?: RequestHandlerOptions) => {
+  return http.get('*/api/project', async (info: Parameters<HttpResponseResolver>[0]) => {
+
+
+    return HttpResponse.json(overrideResponse !== undefined
+    ? (typeof overrideResponse === "function" ? await overrideResponse(info) : overrideResponse)
+    : getProjectPageResponseMock(),
+      { status: 200
+      })
+  }, options)
+}
+
+export const getProjectCalendarFileMockHandler = (overrideResponse?: string | ((info: Parameters<HttpResponseResolver<{ id: string }>>[0]) => Promise<string> | string), options?: RequestHandlerOptions) => {
+  return http.get<{ id: string }>('*/api/project/gatherings/:id/calendar', async (info: Parameters<HttpResponseResolver<{ id: string }>>[0]) => {
+
+  const resolvedBody = overrideResponse !== undefined
+    ? (typeof overrideResponse === "function" ? await overrideResponse(info) : overrideResponse)
+    : getProjectCalendarFileResponseMock();
+    const textBody = typeof resolvedBody === 'string' ? resolvedBody : JSON.stringify(resolvedBody ?? null);
+    return HttpResponse.text(textBody,
+      { status: 200, headers: { 'Content-Type': 'text/calendar' }
+      })
+  }, options)
+}
+
+export const getAnswerInProjectMockHandler = (overrideResponse?: ResponseValues | ((info: Parameters<HttpResponseResolver<{ id: string }, ResponseValues>>[0]) => Promise<ResponseValues> | ResponseValues), options?: RequestHandlerOptions) => {
+  return http.put<{ id: string }, ResponseValues>('*/api/project/gatherings/:id/response', async (info: Parameters<HttpResponseResolver<{ id: string }, ResponseValues>>[0]) => {
+
+
+    return HttpResponse.json(overrideResponse !== undefined
+    ? (typeof overrideResponse === "function" ? await overrideResponse(info) : overrideResponse)
+    : getAnswerInProjectResponseMock(),
+      { status: 200
+      })
+  }, options)
+}
+
 export const getListProjectsMockHandler = (overrideResponse?: Project[] | ((info: Parameters<HttpResponseResolver>[0]) => Promise<Project[]> | Project[]), options?: RequestHandlerOptions) => {
   return http.get('*/api/projects', async (info: Parameters<HttpResponseResolver>[0]) => {
 
@@ -631,6 +679,9 @@ export const getAdunataMock = () => [
   getAddMemberMockHandler(),
   getChangeMemberMockHandler(),
   getDeleteMemberMockHandler(),
+  getProjectPageMockHandler(),
+  getProjectCalendarFileMockHandler(),
+  getAnswerInProjectMockHandler(),
   getListProjectsMockHandler(),
   getCreateProjectMockHandler(),
   getGetProjectMockHandler(),

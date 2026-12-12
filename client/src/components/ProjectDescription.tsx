@@ -6,7 +6,7 @@ import { cn } from '@/lib/utils'
 /** Characters above which a description first shows eight lines and a button for the rest. */
 const shortLength = 600
 
-/** The description of a project with its line breaks, cut to eight lines when it is long until the organizer asks for all of it. */
+/** The description of a project with its line breaks, cut to eight lines when it is long until the reader asks for all of it. */
 export function ProjectDescription({ description }: { description: string }) {
   const translate = useTranslate()
   const [whole, setWhole] = useState(Array.from(description).length <= shortLength)

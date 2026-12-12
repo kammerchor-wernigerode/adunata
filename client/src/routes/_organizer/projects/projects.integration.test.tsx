@@ -2,7 +2,6 @@
 import { readFileSync } from 'node:fs'
 import path from 'node:path'
 import { createMemoryHistory } from '@tanstack/react-router'
-import { getListLineUpQueryKey } from '@/api/generated/api'
 import { act, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { http, HttpResponse } from 'msw'
@@ -424,17 +423,21 @@ describe('deletion of a project', () => {
     vi.useRealTimers()
   })
 
-  it('names how many gatherings stay', async () => {
-    signedIn([spanned(4), { ...spanned(1), id: 8, name: 'Passion' }])
+  it('names what goes with the project and how many gatherings stay', async () => {
+    signedIn([spanned(4), { ...spanned(1), id: 8, name: 'Passion' }, { ...oratorio, id: 9, name: 'Johannespassion' }])
     const { router } = renderApp('/projects/7/edit')
-    expect(await screen.findByText('The 4 gatherings stay with everyone who stands at them.')).toBeTruthy()
+    const removes = 'This also removes the line-up, the asked members and the links to the project.'
+    expect(await screen.findByText(`${removes} The 4 gatherings stay with everyone who stands at them.`)).toBeTruthy()
     await act(() => router.navigate({ to: '/projects/$projectId/edit', params: { projectId: '8' } }))
-    expect(await screen.findByText('The gathering stays with everyone who stands at it.')).toBeTruthy()
+    expect(await screen.findByText(`${removes} The gathering stays with everyone who stands at it.`)).toBeTruthy()
+    await act(() => router.navigate({ to: '/projects/$projectId/edit', params: { projectId: '9' } }))
+    expect(await screen.findByText(removes)).toBeTruthy()
+    expect(deutsch('project-delete-removes')).toBe('Das entfernt auch Mitwirkende, Angefragte und die Links zum Projekt.')
     expect(deutsch('project-delete-consequence', { count: 4 })).toBe('Die 4 Treffen bleiben mit allen, die daran stehen.')
     expect(deutsch('project-delete-consequence', { count: 1 })).toBe('Das Treffen bleibt mit allen, die daran stehen.')
   })
 
-  it('warns without a sentence of consequence and withdraws', async () => {
+  it('warns and withdraws', async () => {
     const requests = signedIn()
     renderApp('/projects/7/edit')
     const user = await pressDelete()
@@ -783,48 +786,5 @@ describe('line-up of a project', () => {
     expect(alert.closest('[data-arrival-focus]')).toBeTruthy()
     expect(deutsch('line-up-saved-joined', { count: 2 })).toBe('Mitwirkende gespeichert. 2 kommen dazu und sind noch nicht benachrichtigt.')
     expect(deutsch('line-up-saved')).toBe('Mitwirkende gespeichert.')
-  })
-
-  it('keeps the form of a project and names the failure when its line-up does not load', async () => {
-    signedIn([spanned(4)])
-    let failures = 0
-    server.use(
-      http.get('*/api/projects/7/line-up', () => {
-        failures += 1
-        return new HttpResponse(null, { status: 500 })
-      }),
-    )
-    const { queryClient } = renderApp('/projects/7/edit')
-    await waitFor(() => expect(failures).toBeGreaterThan(0))
-    await waitFor(() => expect(queryClient.getQueryState(getListLineUpQueryKey(7))?.status).toBe('success'))
-    const section = (await screen.findByRole('heading', { level: 2, name: 'Delete project' })).closest('section')!
-    expect(await within(section).findByText('Something went wrong. Try again.')).toBeTruthy()
-    expect(within(section).getByRole('button', { name: 'Try again' })).toBeTruthy()
-    expect(within(section).getByText('The 4 gatherings stay with everyone who stands at them.')).toBeTruthy()
-    expect(within(section).getByRole('button', { name: 'Delete project' })).toBeTruthy()
-    expect(screen.getByRole('heading', { level: 1 })).toBeTruthy()
-  })
-
-  it('goes straight to the gathering list when the line-up of the deleted project is gone', async () => {
-    signedIn()
-    withLineUp(lineUp(2))
-    const { router } = renderApp('/projects/7/edit')
-    await screen.findByText('This also removes the line-up.')
-    server.use(http.get('*/api/projects/7/line-up', () => new HttpResponse(null, { status: 404 })))
-    await pressDelete()
-    await act(() => vi.advanceTimersByTimeAsync(10000))
-    await waitFor(() => expect(router.state.location.pathname).toBe('/gatherings'))
-    expect(await screen.findByText('Weihnachtsoratorium was deleted.')).toBeTruthy()
-    expect(screen.queryByText('The page is not loading right now')).toBeNull()
-  })
-
-  it('says that deleting removes the line-up', async () => {
-    signedIn([spanned(4), { ...oratorio, id: 8, name: 'Passion' }])
-    withLineUp(lineUp(2))
-    const { router } = renderApp('/projects/7/edit')
-    expect(await screen.findByText('This also removes the line-up. The 4 gatherings stay with everyone who stands at them.')).toBeTruthy()
-    await act(() => router.navigate({ to: '/projects/$projectId/edit', params: { projectId: '8' } }))
-    expect(await screen.findByText('This also removes the line-up.')).toBeTruthy()
-    expect(deutsch('line-up-delete-consequence')).toBe('Das entfernt auch die Mitwirkenden.')
   })
 })

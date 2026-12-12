@@ -51,6 +51,7 @@ flowchart TB
       responses[responses]
       sections[sections]
       projects[projects]
+      projectLinks[project_links]
     end
     subgraph technical[Technical modules]
       configuration[configuration]
@@ -85,12 +86,17 @@ flowchart TB
   members --> gatherings
   members --> projects
   members --> invitations
+  projects --> projectLinks
+  projects --> responses
+  responses --> projects
+  responses --> projectLinks
+  projectLinks --> members
   features --> technical
 ```
 
 The server has three kinds of modules. A feature module owns one part of the domain with its routes, its rules and its tables. A technical module solves one problem for several other modules, such as mail or localization. An assembly module puts the others together into one router and one process.
 
-The feature modules follow the things that the domain names, which are members, sections, gatherings, projects, invitations and responses. The module `access` holds sign-in. `responses` depends on `invitations` and `sections`. `invitations` depends on `gatherings` and `members`. `projects` depends on `gatherings`, because the page of a project lists its gatherings, and `gatherings` depends on `projects`, because the gathering list names every project in its order. `gatherings`, `projects` and `members` depend on `invitations`, because a gathering that joins a project, a member who joins a line-up and a member who turns active all gain invitations through one function of `invitations`. `members` also depends on `projects` and `gatherings`, which lock the line-ups of a member who turns active. The [runtime view](06-runtime-view.md#placing-a-line-up-and-notifying-it) shows the order of these steps. The modules `access` and `members` depend on each other, because a session belongs to a member and the member routes need a session. [ADR 0007](../decisions/0007-modular-monolith.md) restricts no direction.
+The feature modules follow the things that the domain names, which are members, sections, gatherings, projects, invitations and responses. The module `access` holds sign-in. `responses` depends on `invitations` and `sections`. `invitations` depends on `gatherings` and `members`. `projects` depends on `gatherings`, because the page of a project lists its gatherings, and `gatherings` depends on `projects`, because the gathering list names every project in its order. `gatherings`, `projects` and `members` depend on `invitations`, because a gathering that joins a project, a member who joins a line-up and a member who turns active all gain invitations through one function of `invitations`. `members` also depends on `projects` and `gatherings`, which lock the line-ups of a member who turns active. The [runtime view](06-runtime-view.md#placing-a-line-up-and-notifying-it) shows the order of these steps. `project_links` keeps the links to projects and the asked members and depends on `members`. `responses` depends on `project_links` and `projects`, because it serves the routes behind a link to a project and a first Yes or Maybe through such a link joins the line-up. `projects` depends on `project_links` and `responses`, because a member who joins a line-up leaves the asked state and the stored declines become responses. The [runtime view](06-runtime-view.md#answering-through-a-link-to-a-project) shows these steps. The modules `access` and `members` depend on each other, because a session belongs to a member and the member routes need a session. [ADR 0007](../decisions/0007-modular-monolith.md) restricts no direction.
 
 Every module with routes takes the shared state of the server, such as the connection pool and the public URL, from `api`. The table does not repeat this dependency.
 
@@ -103,10 +109,11 @@ Every module with routes takes the shared state of the server, such as the conne
 |`access`|Feature|Signs organizers in, keeps their sessions and decides whether a request may change data.|The sign-in and session routes, the extractor `Organizer` and the layer for the `Origin` check.|`members`, `mail`, `localization`, `secret`, `configuration`|
 |`members`|Feature|Keeps the member list with the organizer role.|The member routes and functions that read members.|`access`, `gatherings`, `projects`, `invitations`, `localization`, `validation`|
 |`sections`|Feature|Keeps the sections of the ensemble with their names and their order, which stays strict when several organizers change it at once.|The section routes.|`access`, `validation`|
-|`projects`|Feature|Keeps the projects of the ensemble with their names, descriptions and line-ups, derives their span from their gatherings and orders them.|The project and line-up routes, a function that lists the projects in their order and one that locks the projects of a member's line-ups.|`gatherings`, `invitations`, `access`, `validation`|
+|`projects`|Feature|Keeps the projects of the ensemble with their names, descriptions and line-ups, derives their span from their gatherings and orders them.|The project and line-up routes, a function that lists the projects in their order, one that locks the projects of a member's line-ups and one that puts members in a line-up.|`gatherings`, `invitations`, `project_links`, `responses`, `access`, `validation`|
+|`project_links`|Feature|Keeps the links of members to projects and whether a member is asked, with the declines of asked members.|The extractor `ProjectLink` and functions that read, store, hand over and expire declines.|`members`, `secret`|
 |`gatherings`|Feature|Keeps gatherings with their days and the projects they lie in and serves the gathering list with the counts of responses of each gathering and every project.|The gathering routes and functions that find, lock and list gatherings.|`projects`, `invitations`, `access`, `validation`|
 |`invitations`|Feature|Keeps the invitations of members to gatherings with their personal links, places the line-ups at the gatherings of their projects and queues the mail about a gathering.|The invitation routes, the extractor `PersonalLink` and the function that places line-ups.|`gatherings`, `members`, `access`, `mail`, `calendar`, `localization`, `secret`, `validation`, `configuration`|
-|`responses`|Feature|Stores the response to each invitation, serves the overview of a gathering and applies the retention periods.|The routes behind a personal link, the response and overview routes for organizers and the retention task.|`invitations`, `gatherings`, `sections`, `access`, `calendar`, `localization`, `validation`, `configuration`|
+|`responses`|Feature|Stores the response to each invitation, serves the overview of a gathering and applies the retention periods.|The routes behind a link to a gathering and behind a link to a project, the response and overview routes for organizers and the retention task.|`invitations`, `gatherings`, `sections`, `projects`, `project_links`, `access`, `calendar`, `localization`, `validation`, `configuration`|
 |`configuration`|Technical|Reads and checks the settings of the instance.|The settings as one typed value.|`localization`|
 |`database`|Technical|Opens the connection pool and applies pending migrations.|A connected pool and the exit status of a failed start.|none|
 |`mail`|Technical|Stores mail in the outbox and delivers it in the background.|A function that adds a mail within a transaction, the footer that links the privacy notice and the imprint and the delivery task.|`configuration`, `localization`|
