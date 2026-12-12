@@ -30,16 +30,16 @@
 
 ## 5. Page of a project
 
-- [ ] 5.1 Add `ProjectLineUp.tsx` below `ProjectGatherings` with heading, count, the line about inactive members, "Edit line-up", the groups by section, the single list and the empty state; verify with the tests of 5.4
-- [ ] 5.2 Show `lineUpSaved` and the second sentence of `savedGathering` as the notice of the page of a project, and pass `invitationCount` from `GatheringForm.tsx`; verify with the tests of 5.4
-- [ ] 5.3 Start the sentence of `DeleteProject.tsx` with "This also removes the line-up." while the line-up has a member; verify with the tests of 5.4
-- [ ] 5.4 Extend `client/src/routes/_organizer/projects/projects.integration.test.tsx` for the section "Line-up" with 0, 5, 25 and 60 members, without sections and with an inactive member, the notice after saving a gathering with and without members of the line-up and the sentence of the deletion with and without gatherings and line-up; verify with `pnpm run test:integration` in `client/`
+- [x] 5.1 Add `ProjectLineUp.tsx` below `ProjectGatherings` with heading, count, the line about inactive members, "Edit line-up", the groups by section, the single list and the empty state; verify with the tests of 5.4
+- [x] 5.2 Show `lineUpSaved` and the second sentence of `savedGathering` as the notice of the page of a project, and pass `invitationCount` from `GatheringForm.tsx`; verify with the tests of 5.4
+- [x] 5.3 Start the sentence of `DeleteProject.tsx` with "This also removes the line-up." while the line-up has a member; verify with the tests of 5.4
+- [x] 5.4 Extend `client/src/routes/_organizer/projects/projects.integration.test.tsx` for the section "Line-up" with 0, 5, 25 and 60 members, without sections and with an inactive member, the notice after saving a gathering with and without members of the line-up and the sentence of the deletion with and without gatherings and line-up; verify with `pnpm run test:integration` in `client/`
 
 ## 6. Page "Edit line-up"
 
-- [ ] 6.1 Add the route `client/src/routes/_organizer/projects/$projectId/line-up/index.tsx` with the search parameter `gathering`, `loadProject`, the tab title, the `h1`, the sentence about the whole project, the fieldset with search, "Show", status line and rows, and `ActionBar` with "Save", "Cancel" and the alert region; verify with the tests of 6.3
-- [ ] 6.2 Save with `POST /api/projects/{id}/line-up`, return to the origin with `lineUpSaved`, keep every tick with `error-unexpected` on failure and return without a notice when nothing is ticked; verify with the tests of 6.3
-- [ ] 6.3 Add `client/src/routes/_organizer/projects/$projectId/line-up/line-up.integration.test.tsx` for each scenario of the page in the delta of `projects`: a search with and without a match and the focus after "Reset search", the view "Line-up", the status line for one and two ticks, a save and a failed save, the opening from the page of the project and from the overview with the sentence for one and for several gatherings, the return with notice and focus and "Cancel" to each origin, and an unknown project; verify with `pnpm run test:integration` in `client/`
+- [x] 6.1 Add the route `client/src/routes/_organizer/projects/$projectId/line-up/index.tsx` with the search parameter `gathering`, `loadProject`, the tab title, the `h1`, the sentence about the whole project, the fieldset with search, "Show", status line and rows, and `ActionBar` with "Save", "Cancel" and the alert region; verify with the tests of 6.3
+- [x] 6.2 Save with `POST /api/projects/{id}/line-up`, return to the origin with `lineUpSaved`, keep every tick with `error-unexpected` on failure and return without a notice when nothing is ticked; verify with the tests of 6.3
+- [x] 6.3 Add `client/src/routes/_organizer/projects/$projectId/line-up/line-up.integration.test.tsx` for each scenario of the page in the delta of `projects`: a search with and without a match and the focus after "Reset search", the view "Line-up", the status line for one and two ticks, a save and a failed save, the opening from the page of the project and from the overview with the sentence for one and for several gatherings, the return with notice and focus and "Cancel" to each origin, and an unknown project; verify with `pnpm run test:integration` in `client/`
 
 ## 7. Overview and page of one invitation
 

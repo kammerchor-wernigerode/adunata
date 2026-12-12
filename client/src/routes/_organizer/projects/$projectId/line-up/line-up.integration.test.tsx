@@ -1,0 +1,270 @@
+// @vitest-environment jsdom
+import { readFileSync } from 'node:fs'
+import path from 'node:path'
+import { screen, waitFor, within } from '@testing-library/react'
+import userEvent from '@testing-library/user-event'
+import { http, HttpResponse } from 'msw'
+import { describe, expect, it } from 'vitest'
+import {
+  getCurrentSessionMockHandler,
+  getGetGatheringMockHandler,
+  getGetProjectMockHandler,
+  getLegalLinksMockHandler,
+  getListGatheringsMockHandler,
+  getListInvitationsMockHandler,
+  getListLineUpMockHandler,
+  getListMembersMockHandler,
+  getListProjectGatheringsMockHandler,
+  getListProjectsMockHandler,
+  getListSectionsMockHandler,
+  getOverviewMockHandler,
+} from '@/api/generated/api.msw'
+import type { Gathering, LineUpMember, Member, Project, ProjectGathering } from '@/api/generated/model'
+import { createBundle, formatMessage } from '@/l10n/bundle'
+import type { Translate } from '@/l10n/translate'
+import { renderApp, silenceProvokedErrors, violations } from '@/testing/app'
+import { setupApiServer } from '@/testing/server'
+
+const server = setupApiServer()
+
+const german = createBundle('de', readFileSync(path.join(import.meta.dirname, '../../../../../../../server/locales/de.ftl'), 'utf8'))
+const deutsch: Translate = (id, args) => formatMessage([german], id, args)
+
+const ada: Member = { id: 1, firstName: 'Ada', lastName: 'Lovelace', mail: 'ada@example.org', language: 'en', active: true, organizer: true, sectionId: null }
+const clara: Member = { ...ada, id: 2, firstName: 'Clara', lastName: 'Schumann', organizer: false, sectionId: 1 }
+const ben: Member = { ...ada, id: 3, firstName: 'Ben', lastName: 'Grün', organizer: false }
+const dora: Member = { ...ada, id: 4, firstName: 'Dora', lastName: 'Weiss', organizer: false, active: false }
+const erik: Member = { ...ada, id: 5, firstName: 'Erik', lastName: 'Berg', organizer: false, active: false }
+const hannah: Member = { ...ada, id: 6, firstName: 'Hannah', lastName: 'Grünewald', organizer: false, sectionId: 1 }
+
+function inLineUp(member: Member): LineUpMember {
+  return { memberId: member.id, firstName: member.firstName, lastName: member.lastName, sectionId: member.sectionId ?? null, active: member.active }
+}
+
+const oratorio: Project = { id: 7, name: 'Weihnachtsoratorium', description: null, firstDay: '2027-03-12', lastDay: '2027-04-02', gatheringCount: 4, past: false }
+
+const weekend: Gathering = {
+  id: 5,
+  title: 'Rehearsal weekend',
+  places: ['Drübeck Abbey'],
+  description: null,
+  firstDay: '2027-03-12',
+  lastDay: '2027-03-14',
+  cancelled: false,
+  deadlinePassed: false,
+  begun: false,
+  ended: false,
+  projectIds: [7],
+  invited: true,
+  invitationCount: 2,
+}
+
+function upcoming(count: number): ProjectGathering[] {
+  return Array.from({ length: count }, (_, index) => ({
+    gathering: { ...weekend, id: 5 + index },
+    counts: { accepted: 0, tentative: 0, declined: 0, pending: 2 },
+    otherProjects: [],
+  }))
+}
+
+/** Serves the page "Edit line-up" of Weihnachtsoratorium, the page of the project and the overview of the gathering it may return to, and records each saved line-up. */
+function serve({ gatherings = 3 }: { gatherings?: number } = {}) {
+  const saved: unknown[] = []
+  server.use(
+    getLegalLinksMockHandler({}),
+    getCurrentSessionMockHandler(ada),
+    getGetProjectMockHandler(oratorio),
+    getListMembersMockHandler([ada, clara, ben, dora, erik, hannah]),
+    getListSectionsMockHandler([{ id: 1, name: 'Alto' }]),
+    getListLineUpMockHandler([inLineUp(erik), inLineUp(clara)]),
+    getListProjectGatheringsMockHandler({ upcoming: upcoming(gatherings), pastAndCancelled: [{ ...upcoming(1)[0]!, gathering: { ...weekend, id: 9, ended: true } }] }),
+    getGetGatheringMockHandler(weekend),
+    getListInvitationsMockHandler([]),
+    getListProjectsMockHandler([oratorio]),
+    getListGatheringsMockHandler({ upcoming: [], past: [] }),
+    getOverviewMockHandler({ rows: [], totals: { accepted: 0, tentative: 0, declined: 0, pending: 0, bedsNeeded: 0, bedsOffered: 0, cars: 0, freeSeats: 0, rides: 0 }, sections: [] }),
+    http.post('*/api/projects/7/line-up', async ({ request }) => {
+      saved.push(await request.json())
+      return HttpResponse.json({ count: 2 }, { status: 201 })
+    }),
+  )
+  return saved
+}
+
+function lineUpPage(at: string, options: { gatherings?: number } = {}) {
+  const saved = serve(options)
+  return { saved, ...renderApp(at) }
+}
+
+function rowTexts(): string[] {
+  return screen
+    .getAllByRole('listitem')
+    .filter((item) => item.closest('main'))
+    .map((item) => item.textContent)
+}
+
+function statusLine() {
+  return screen.getByText(/in the line-up(,|$)/, { selector: 'p:not([role])' })
+}
+
+describe('page "Edit line-up"', () => {
+  it('opens with heading, tab, fieldset and no ticked row', async () => {
+    const { container } = lineUpPage('/projects/7/line-up')
+    const heading = await screen.findByRole('heading', { level: 1, name: 'Line-up of Weihnachtsoratorium' })
+    await waitFor(() => expect(document.title.startsWith('Line-up of Weihnachtsoratorium')).toBe(true))
+    expect(heading.parentElement!.querySelector('p')).toBeNull()
+    const fieldset = screen.getByRole('group', { name: 'Line-up' })
+    const search = within(fieldset).getByRole('searchbox', { name: 'Search members by name' })
+    expect(search.getAttribute('placeholder')).toBe('Search name')
+    const show = within(fieldset).getByRole('radiogroup', { name: 'Show' })
+    expect(within(show).getByRole('radio', { name: 'All' }).getAttribute('aria-checked')).toBe('true')
+    expect(within(show).getByRole('radio', { name: 'Line-up' })).toBeTruthy()
+    expect(statusLine().textContent).toBe('2 of 5 in the line-up')
+    expect(screen.getAllByRole('checkbox').every((box) => box.getAttribute('aria-checked') === 'false')).toBe(true)
+    expect(rowTexts()).toEqual(['Erik Bergin the line-up, Inactive', 'Ben Grün', 'Hannah GrünewaldAlto', 'Ada Lovelace', 'Clara SchumannAltoin the line-up'])
+    expect(screen.queryByRole('checkbox', { name: /Clara/ })).toBeNull()
+    expect(screen.queryByText(/Dora/)).toBeNull()
+    expect(screen.getByRole('button', { name: 'Save' }).getAttribute('data-variant')).toBe('default')
+    expect(screen.getByRole('link', { name: 'Cancel' }).getAttribute('href')).toBe('/projects/7')
+    expect(await violations(container)).toEqual([])
+    expect(deutsch('line-up-page-title', { name: 'Weihnachtsoratorium' })).toBe('Mitwirkende von Weihnachtsoratorium')
+    expect(deutsch('line-up-legend')).toBe('Mitwirkende')
+    expect(deutsch('line-up-in')).toBe('wirkt mit')
+  })
+
+  it('names the names at the weight 400', async () => {
+    lineUpPage('/projects/7/line-up')
+    const label = (await screen.findByRole('checkbox', { name: /Ben Grün/ })).closest('li')!.querySelector('label')!
+    expect(label.className).toContain('font-normal')
+    expect(screen.getByText('Ben Grün').className).toContain('font-normal')
+  })
+
+  it('counts the ticks in the status line and marks a ticked row', async () => {
+    lineUpPage('/projects/7/line-up')
+    await userEvent.click(await screen.findByRole('checkbox', { name: /Ben Grün/ }))
+    expect(statusLine().textContent).toBe('2 of 5 in the line-up, one joins')
+    expect(screen.getByRole('checkbox', { name: /Ben Grün/ }).closest('li')!.textContent).toContain('joins')
+    await userEvent.click(screen.getByRole('checkbox', { name: /Hannah/ }))
+    expect(statusLine().textContent).toBe('2 of 5 in the line-up, 2 join')
+    const region = screen.getAllByRole('status').find((element) => element.textContent.includes('in the line-up'))!
+    await waitFor(() => expect(region.textContent).toBe('2 of 5 in the line-up, 2 join'))
+    expect(deutsch('line-up-status', { members: 25, total: 58 })).toBe('25 von 58 wirken mit')
+    expect(deutsch('line-up-status-joining', { count: 2 })).toBe('2 kommen dazu')
+    expect(deutsch('line-up-status-joining', { count: 1 })).toBe('einer kommt dazu')
+    expect(deutsch('line-up-joins')).toBe('kommt dazu')
+  })
+
+  it('filters by name and resets a search without a match', async () => {
+    lineUpPage('/projects/7/line-up')
+    const search = await screen.findByRole('searchbox', { name: 'Search members by name' })
+    await userEvent.type(search, 'Grün')
+    expect(rowTexts()).toEqual(['Ben Grün', 'Hannah GrünewaldAlto'])
+    await userEvent.clear(search)
+    await userEvent.type(search, 'Zelter')
+    expect(screen.getByText('No member matches the search.')).toBeTruthy()
+    await userEvent.click(screen.getByRole('button', { name: 'Reset search' }))
+    expect(rowTexts()).toHaveLength(5)
+    expect(document.activeElement).toBe(search)
+    expect(deutsch('line-up-empty-search')).toBe('Kein Mitglied passt auf die Suche.')
+  })
+
+  it('shows the line-up and the ticks of the moment in the view "Line-up"', async () => {
+    lineUpPage('/projects/7/line-up')
+    await userEvent.click(await screen.findByRole('checkbox', { name: /Ben Grün/ }))
+    await userEvent.click(screen.getByRole('radio', { name: 'Line-up' }))
+    expect(rowTexts()).toEqual(['Erik Bergin the line-up, Inactive', 'Ben Grünjoins', 'Clara SchumannAltoin the line-up'])
+  })
+
+  it('saves from the page of the project and returns there with the notice in focus', async () => {
+    const { saved, router } = lineUpPage('/projects/7/line-up')
+    await userEvent.click(await screen.findByRole('checkbox', { name: /Ben Grün/ }))
+    await userEvent.click(screen.getByRole('checkbox', { name: /Hannah/ }))
+    await userEvent.click(screen.getByRole('button', { name: 'Save' }))
+    await waitFor(() => expect(router.state.location.pathname).toBe('/projects/7'))
+    expect(saved).toEqual([{ memberIds: [3, 6] }])
+    const alert = await screen.findByText('Line-up saved. 2 joined and are not notified yet.')
+    expect(alert.closest('[data-slot="alert"]')!.getAttribute('data-variant')).toBe('success')
+    await waitFor(() => expect(alert.closest('[data-slot="alert"]')).toBe(document.activeElement))
+  })
+
+  it('says only that the line-up is saved when no gathering gains a member', async () => {
+    const { router } = lineUpPage('/projects/7/line-up')
+    server.use(http.post('*/api/projects/7/line-up', () => HttpResponse.json({ count: 0 }, { status: 201 })))
+    await userEvent.click(await screen.findByRole('checkbox', { name: /Ben Grün/ }))
+    await userEvent.click(screen.getByRole('button', { name: 'Save' }))
+    await waitFor(() => expect(router.state.location.pathname).toBe('/projects/7'))
+    expect(await screen.findByText('Line-up saved.')).toBeTruthy()
+  })
+
+  it('returns without a notice and without a request when nothing is ticked', async () => {
+    const { saved, router } = lineUpPage('/projects/7/line-up')
+    await userEvent.click(await screen.findByRole('button', { name: 'Save' }))
+    await waitFor(() => expect(router.state.location.pathname).toBe('/projects/7'))
+    await screen.findByRole('heading', { level: 2, name: 'Line-up (2)' })
+    expect(saved).toEqual([])
+    expect(screen.queryByText(/Line-up saved/)).toBeNull()
+  })
+
+  it('keeps every tick after a failed save and hides the error at the next tick', async () => {
+    lineUpPage('/projects/7/line-up')
+    server.use(http.post('*/api/projects/7/line-up', () => new HttpResponse(null, { status: 500 })))
+    await userEvent.click(await screen.findByRole('checkbox', { name: /Ben Grün/ }))
+    await userEvent.click(screen.getByRole('button', { name: 'Save' }))
+    const error = await screen.findByText('Something went wrong. Try again.')
+    expect(error.closest('[role="alert"]')).toBeTruthy()
+    expect(error.closest('[data-slot="alert"]')!.getAttribute('data-variant')).toBe('error')
+    expect(screen.getByRole('checkbox', { name: /Ben Grün/ }).getAttribute('aria-checked')).toBe('true')
+    expect(screen.getByRole('heading', { level: 1, name: 'Line-up of Weihnachtsoratorium' })).toBeTruthy()
+    await userEvent.click(screen.getByRole('checkbox', { name: /Hannah/ }))
+    expect(screen.queryByText('Something went wrong. Try again.')).toBeNull()
+  })
+
+  it('cancels to the page of the project without a change', async () => {
+    const { saved, router } = lineUpPage('/projects/7/line-up')
+    await userEvent.click(await screen.findByRole('checkbox', { name: /Ben Grün/ }))
+    await userEvent.click(screen.getByRole('link', { name: 'Cancel' }))
+    await waitFor(() => expect(router.state.location.pathname).toBe('/projects/7'))
+    expect(saved).toEqual([])
+  })
+
+  it('names the open gatherings of the project when opened from the overview of a gathering', async () => {
+    lineUpPage('/projects/7/line-up?gathering=5')
+    expect(await screen.findByText('Whoever you add takes part in the whole project and stands at its 3 gatherings.')).toBeTruthy()
+    expect(deutsch('line-up-whole-project', { count: 3 })).toBe('Wer dazukommt, wirkt im ganzen Projekt mit und steht an seinen 3 Treffen.')
+  })
+
+  it('names the one open gathering of the project', async () => {
+    lineUpPage('/projects/7/line-up?gathering=5', { gatherings: 1 })
+    expect(await screen.findByText('Whoever you add takes part in the whole project and stands at its one gathering.')).toBeTruthy()
+    expect(deutsch('line-up-whole-project', { count: 1 })).toBe('Wer dazukommt, wirkt im ganzen Projekt mit und steht an seinem einen Treffen.')
+  })
+
+  it('cancels and saves back to the overview it was opened from', async () => {
+    const { saved, router } = lineUpPage('/projects/7/line-up?gathering=5')
+    const cancel = await screen.findByRole('link', { name: 'Cancel' })
+    expect(cancel.getAttribute('href')).toBe('/gatherings/5')
+    await userEvent.click(cancel)
+    await waitFor(() => expect(router.state.location.pathname).toBe('/gatherings/5'))
+    expect(saved).toEqual([])
+    await router.navigate({ to: '/projects/$projectId/line-up', params: { projectId: '7' }, search: { gathering: 5 } })
+    await userEvent.click(await screen.findByRole('checkbox', { name: /Ben Grün/ }))
+    await userEvent.click(screen.getByRole('button', { name: 'Save' }))
+    await waitFor(() => expect(router.state.location.pathname).toBe('/gatherings/5'))
+    expect(saved).toEqual([{ memberIds: [3] }])
+  })
+
+  it('sends an unknown project to the gathering list', async () => {
+    serve()
+    server.use(http.get('*/api/projects/:id', () => new HttpResponse(null, { status: 404 })))
+    const { router } = renderApp('/projects/8/line-up')
+    await waitFor(() => expect(router.state.location.pathname).toBe('/gatherings'))
+  })
+
+  it('shows the error of the route when the line-up fails to load', async () => {
+    silenceProvokedErrors('The API answered with status 500')
+    serve()
+    server.use(http.get('*/api/projects/7/line-up', () => new HttpResponse(null, { status: 500 })))
+    renderApp('/projects/7/line-up')
+    expect(await screen.findByText('The page is not loading right now')).toBeTruthy()
+  })
+})

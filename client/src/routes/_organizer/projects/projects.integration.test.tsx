@@ -1,6 +1,7 @@
 // @vitest-environment jsdom
 import { readFileSync } from 'node:fs'
 import path from 'node:path'
+import { createMemoryHistory } from '@tanstack/react-router'
 import { act, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { http, HttpResponse } from 'msw'
@@ -9,10 +10,12 @@ import {
   getCurrentSessionMockHandler,
   getLegalLinksMockHandler,
   getListGatheringsMockHandler,
+  getListLineUpMockHandler,
   getListProjectGatheringsMockHandler,
   getListProjectsMockHandler,
+  getListSectionsMockHandler,
 } from '@/api/generated/api.msw'
-import type { Gathering, Member, Project, ProjectGathering, ProjectGatherings } from '@/api/generated/model'
+import type { Gathering, LineUpMember, Member, Project, ProjectGathering, ProjectGatherings, Section } from '@/api/generated/model'
 import { createBundle, formatMessage } from '@/l10n/bundle'
 import type { Translate } from '@/l10n/translate'
 import { renderApp, violations } from '@/testing/app'
@@ -43,6 +46,8 @@ function signedIn(initial: Project[] = [oratorio]) {
     getCurrentSessionMockHandler(ada),
     getListGatheringsMockHandler({ upcoming: [], past: [] }),
     getListProjectGatheringsMockHandler({ upcoming: [], pastAndCancelled: [] }),
+    getListLineUpMockHandler([]),
+    getListSectionsMockHandler([]),
     http.get('*/api/projects/:id', ({ params }) => {
       const project = projects.find((candidate) => String(candidate.id) === params.id)
       return project ? HttpResponse.json(project) : new HttpResponse(null, { status: 404 })
@@ -112,6 +117,25 @@ function spanned(count: number): Project {
 
 async function save() {
   await userEvent.click(screen.getByRole('button', { name: 'Save' }))
+}
+
+const soprano: Section = { id: 1, name: 'Soprano' }
+const alto: Section = { id: 2, name: 'Alto' }
+
+/** A line-up of `count` members, numbered by last name, in the sections the function gives for each number. */
+function lineUp(count: number, sectionOf: (index: number) => number | null = () => null, inactive: number[] = []): LineUpMember[] {
+  return Array.from({ length: count }, (_, index) => ({
+    memberId: 200 + index,
+    firstName: `First${index}`,
+    lastName: `Last${String(index).padStart(2, '0')}`,
+    sectionId: sectionOf(index),
+    active: !inactive.includes(index),
+  }))
+}
+
+/** Serves the line-up and the sections of the ensemble. */
+function withLineUp(members: LineUpMember[], sections: Section[] = []) {
+  server.use(getListLineUpMockHandler(members), getListSectionsMockHandler(sections))
 }
 
 /** Presses the button of the deletion with fake timers that the test advances. */
@@ -600,5 +624,105 @@ describe('gatherings of a project', () => {
     const { router } = renderApp('/gatherings/new?project=7')
     await userEvent.click(await screen.findByRole('button', { name: 'Cancel' }))
     await waitFor(() => expect(router.state.location.pathname).toBe('/projects/7'))
+  })
+})
+
+describe('line-up of a project', () => {
+  it('shows an empty line-up with the way to edit it', async () => {
+    signedIn()
+    const { container } = renderApp('/projects/7')
+    const heading = await screen.findByRole('heading', { level: 2, name: 'Line-up (0)' })
+    const section = heading.closest('section')!
+    expect(within(section).getByText('Nobody is in the line-up yet.')).toBeTruthy()
+    const edit = within(section).getByRole('link', { name: 'Edit line-up' })
+    expect(edit.getAttribute('data-variant')).toBe('outline')
+    expect(heading.compareDocumentPosition(screen.getByRole('heading', { level: 2, name: 'Gatherings' })) & Node.DOCUMENT_POSITION_PRECEDING).toBeTruthy()
+    expect(await violations(container)).toEqual([])
+    expect(edit.getAttribute('href')).toBe('/projects/7/line-up')
+    expect(deutsch('line-up-title', { count: 25 })).toBe('Mitwirkende (25)')
+    expect(deutsch('line-up-edit')).toBe('Mitwirkende bearbeiten')
+    expect(deutsch('line-up-empty')).toBe('Noch niemand wirkt mit.')
+  })
+
+  it('lists five members as one list without sections, an inactive one marked', async () => {
+    signedIn()
+    withLineUp(lineUp(5, () => null, [0]))
+    renderApp('/projects/7')
+    const heading = await screen.findByRole('heading', { level: 2, name: 'Line-up (5)' })
+    const section = heading.closest('section')!
+    expect(within(section).getByText('one of them inactive')).toBeTruthy()
+    expect(within(section).queryAllByRole('heading', { level: 3 })).toEqual([])
+    const items = within(section).getAllByRole('listitem').map((item) => item.textContent)
+    expect(items).toEqual(['First0 Last00 Inactive', 'First1 Last01', 'First2 Last02', 'First3 Last03', 'First4 Last04'])
+    expect(deutsch('line-up-inactive', { count: 1 })).toBe('davon eines inaktiv')
+    expect(deutsch('line-up-inactive', { count: 2 })).toBe('davon 2 inaktiv')
+  })
+
+  it('groups 25 members by section with those without a section last', async () => {
+    signedIn()
+    withLineUp(
+      lineUp(25, (index) => (index < 4 ? 1 : index < 10 ? 2 : index < 12 ? null : 1), [1, 5]),
+      [soprano, alto],
+    )
+    renderApp('/projects/7')
+    const heading = await screen.findByRole('heading', { level: 2, name: 'Line-up (25)' })
+    const section = heading.closest('section')!
+    expect(within(section).getByText('2 of them inactive')).toBeTruthy()
+    expect(within(section).getAllByRole('heading', { level: 3 }).map((group) => group.textContent)).toEqual(['Soprano (17)', 'Alto (6)', 'No section (2)'])
+    const altos = within(section).getByRole('heading', { level: 3, name: 'Alto (6)' }).nextElementSibling as HTMLElement
+    expect(altos.tagName).toBe('UL')
+    expect(within(altos).getAllByRole('listitem')[1]!.textContent).toBe('First5 Last05 Inactive')
+    expect(deutsch('line-up-no-section', { count: 2 })).toBe('Ohne Register (2)')
+  })
+
+  it('counts sixty members and names the inactive ones', async () => {
+    signedIn()
+    withLineUp(lineUp(60, (index) => (index % 2 === 0 ? 1 : 2), [3, 4, 5]), [soprano, alto])
+    renderApp('/projects/7')
+    expect(await screen.findByRole('heading', { level: 2, name: 'Line-up (60)' })).toBeTruthy()
+    expect(screen.getByText('3 of them inactive')).toBeTruthy()
+    expect(screen.getByRole('heading', { level: 3, name: 'Soprano (30)' })).toBeTruthy()
+  })
+
+  it('shows no line about inactive members while everyone is active', async () => {
+    signedIn()
+    withLineUp(lineUp(3))
+    renderApp('/projects/7')
+    await screen.findByRole('heading', { level: 2, name: 'Line-up (3)' })
+    expect(screen.queryByText(/of them inactive/)).toBeNull()
+  })
+
+  it('names the members of the line-up at a gathering created from the project', async () => {
+    signedIn()
+    server.use(getListProjectsMockHandler([oratorio]))
+    server.use(http.post('*/api/gatherings', () => HttpResponse.json({ ...rehearsal, invited: true, invitationCount: 3 }, { status: 201 })))
+    const { router } = renderApp('/gatherings/new?project=7')
+    await userEvent.type(await screen.findByLabelText('Title'), 'Probe')
+    await userEvent.click(screen.getByRole('button', { name: 'Save' }))
+    await waitFor(() => expect(router.state.location.pathname).toBe('/projects/7'))
+    const alert = await screen.findByText('Probe, Sat, December 5, 2026 saved. 3 members of the line-up stand at it, not notified yet.')
+    await waitFor(() => expect(alert.closest('[data-slot="alert"]')).toBe(document.activeElement))
+    expect(deutsch('line-up-gathering-saved', { count: 3 })).toBe('3 Mitwirkende stehen daran, noch nicht benachrichtigt.')
+  })
+
+  it('names the saved line-up on arrival', async () => {
+    signedIn()
+    const history = createMemoryHistory({ initialEntries: ['/gatherings'] })
+    history.push('/projects/7', { lineUpSaved: 2 })
+    renderApp(history)
+    const alert = await screen.findByText('Line-up saved. 2 joined and are not notified yet.')
+    expect(alert.closest('[data-arrival-focus]')).toBeTruthy()
+    expect(deutsch('line-up-saved-joined', { count: 2 })).toBe('Mitwirkende gespeichert. 2 kommen dazu und sind noch nicht benachrichtigt.')
+    expect(deutsch('line-up-saved')).toBe('Mitwirkende gespeichert.')
+  })
+
+  it('says that deleting removes the line-up', async () => {
+    signedIn([spanned(4), { ...oratorio, id: 8, name: 'Passion' }])
+    withLineUp(lineUp(2))
+    const { router } = renderApp('/projects/7/edit')
+    expect(await screen.findByText('This also removes the line-up. The 4 gatherings stay with everyone who stands at them.')).toBeTruthy()
+    await act(() => router.navigate({ to: '/projects/$projectId/edit', params: { projectId: '8' } }))
+    expect(await screen.findByText('This also removes the line-up.')).toBeTruthy()
+    expect(deutsch('line-up-delete-consequence')).toBe('Das entfernt auch die Mitwirkenden.')
   })
 })

@@ -1,5 +1,5 @@
 import { useId } from 'react'
-import { deleteProject } from '@/api/generated/api'
+import { deleteProject, useListLineUp } from '@/api/generated/api'
 import type { Project } from '@/api/generated/model'
 import { Section } from '@/components/Section'
 import { Alert } from '@/components/ui/alert'
@@ -7,6 +7,7 @@ import { Button } from '@/components/ui/button'
 import { useSubmission } from '@/hooks/useSubmission'
 import { useWithdrawPeriod } from '@/hooks/useWithdrawPeriod'
 import { useTranslate } from '@/l10n/translate'
+import { dataOf } from '@/lib/dataOf'
 
 /** Deletes a project after a period in which the same button withdraws the deletion. Leaving the page within the period withdraws it too. */
 export function DeleteProject({
@@ -24,6 +25,13 @@ export function DeleteProject({
   const translate = useTranslate()
   const { pending, failed, submit } = useSubmission()
   const { left, counting, withdrawn, toggle, stop } = useWithdrawPeriod(remove, onCountdown)
+  const lineUp = useListLineUp(project.id)
+  const consequence = [
+    (dataOf(lineUp.data)?.length ?? 0) > 0 ? translate('line-up-delete-consequence') : '',
+    project.gatheringCount > 0 ? translate('project-delete-consequence', { count: project.gatheringCount }) : '',
+  ]
+    .filter(Boolean)
+    .join(' ')
 
   function remove() {
     return submit(async () => {
@@ -39,7 +47,7 @@ export function DeleteProject({
       <h2 id={`${id}-heading`} className="font-heading text-lg">
         {translate('project-delete')}
       </h2>
-      {project.gatheringCount > 0 && <p className="mt-1">{translate('project-delete-consequence', { count: project.gatheringCount })}</p>}
+      {consequence && <p className="mt-1">{consequence}</p>}
       <Button type="button" variant="outline" disabled={pending || (locked && !counting)} onClick={toggle} className="relative mt-3 h-auto min-h-11 max-w-full overflow-hidden py-2 whitespace-normal">
         {counting ? (
           <>
