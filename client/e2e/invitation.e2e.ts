@@ -152,8 +152,9 @@ async function createAndInvite(page: Page, title: string, firstDay: number, last
   await inviteEveryone(page)
 }
 
-/** The boxes of the labels of the days that show, left to right, each with the next label in the same row. */
+/** The gaps between the labels of the days that show, left to right, each with the next label in the same row. Waits two frames first, so the labels follow the width of the last resize. */
 async function labelGaps(page: Page): Promise<number[]> {
+  await page.evaluate(() => new Promise((settled) => requestAnimationFrame(() => requestAnimationFrame(settled))))
   return page.evaluate(() =>
     Array.from(document.querySelectorAll('[data-slot="day-labels"]'))
       .filter((labels) => labels.getBoundingClientRect().width > 0)
