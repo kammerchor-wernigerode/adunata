@@ -14,8 +14,8 @@ const gathering = {
   invited: false,
 }
 const list = {
-  upcoming: [{ gathering: { ...gathering, id: 1, firstDay: '2099-12-04', lastDay: '2099-12-06', begun: false, ended: false, projectIds: [1] }, counts }],
-  past: [{ gathering: { ...gathering, id: 2, title: 'Autumn camp', firstDay: '2025-10-01', lastDay: '2025-10-04', begun: true, ended: true, projectIds: [] }, counts }],
+  upcoming: [{ gathering: { ...gathering, id: 1, firstDay: '2099-12-04', lastDay: '2099-12-06', begun: false, ended: false, projectIds: [1], projects: [{ id: 1, name: longName }] }, counts }],
+  past: [{ gathering: { ...gathering, id: 2, title: 'Autumn camp', firstDay: '2025-10-01', lastDay: '2025-10-04', begun: true, ended: true, projectIds: [], projects: [] }, counts }],
   projects: [{ id: 1, name: longName, description: null, firstDay: '2099-12-04', lastDay: '2099-12-06', gatheringCount: 1, past: false }],
 }
 

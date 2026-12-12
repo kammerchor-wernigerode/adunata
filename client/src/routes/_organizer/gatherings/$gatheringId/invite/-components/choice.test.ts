@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest'
 import type { Gathering, Member } from '@/api/generated/model'
 import { applyPreselection, gatheringOptions, namesPerSection } from './choice'
 
-const gathering: Gathering = { id: 1, title: 'A', places: [], description: null, firstDay: '2027-03-01', lastDay: '2027-03-01', cancelled: false, deadlinePassed: false, begun: false, ended: false, projectIds: [], invited: false, invitationCount: 0 }
+const gathering: Gathering = { id: 1, title: 'A', places: [], description: null, firstDay: '2027-03-01', lastDay: '2027-03-01', cancelled: false, deadlinePassed: false, begun: false, ended: false, projectIds: [], projects: [], invited: false, invitationCount: 0 }
 const counts = { accepted: 0, tentative: 0, declined: 0, pending: 2, notified: 2 }
 const none = { accepted: 0, tentative: 0, declined: 0, pending: 0, notified: 0 }
 const member: Member = { id: 1, firstName: 'Ada', lastName: 'Lovelace', mail: 'a@example.org', language: 'en', active: true, organizer: false }

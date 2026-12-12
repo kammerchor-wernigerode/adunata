@@ -56,6 +56,7 @@ const weekend: Gathering = {
   begun: false,
   ended: false,
   projectIds: [7],
+  projects: [{ id: 7, name: 'Weihnachtsoratorium' }],
   invited: true,
   invitationCount: 2,
 }

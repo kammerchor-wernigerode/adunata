@@ -13,10 +13,9 @@ import {
   getLegalLinksMockHandler,
   getListInvitationsMockHandler,
   getListMembersMockHandler,
-  getListProjectsMockHandler,
   getOverviewMockHandler,
 } from '@/api/generated/api.msw'
-import type { Gathering, Invitation, Member, OverviewRow, Project } from '@/api/generated/model'
+import type { Gathering, Invitation, Member, OverviewRow } from '@/api/generated/model'
 import { createBundle, formatMessage } from '@/l10n/bundle'
 import type { Translate } from '@/l10n/translate'
 import { renderApp, violations } from '@/testing/app'
@@ -42,6 +41,7 @@ const weekend: Gathering = {
   begun: false,
   ended: false,
   projectIds: [],
+  projects: [],
   invited: false,
   invitationCount: 0,
 }
@@ -167,9 +167,8 @@ describe('invitation actions', () => {
 })
 
 describe('gathering in a project', () => {
-  const oratorio: Project = { id: 7, name: 'Weihnachtsoratorium', description: null, firstDay: '2027-03-12', lastDay: '2027-03-14', gatheringCount: 1, past: false }
-  const passion: Project = { ...oratorio, id: 8, name: 'Passion' }
-  const inProject: Gathering = { ...weekend, projectIds: [7], invited: true, invitationCount: 1 }
+  const inProject: Gathering = { ...weekend, projectIds: [7], projects: [{ id: 7, name: 'Weihnachtsoratorium' }], invited: true, invitationCount: 1 }
+  const inTwo: Partial<Gathering> = { projectIds: [7, 8], projects: [{ id: 8, name: 'Passion' }, { id: 7, name: 'Weihnachtsoratorium' }] }
   const claraRow: OverviewRow = {
     invitationId: 41,
     firstName: 'Clara',
@@ -191,7 +190,6 @@ describe('gathering in a project', () => {
   const totals = { accepted: 0, tentative: 0, declined: 0, pending: 1, bedsNeeded: 0, bedsOffered: 0, cars: 0, freeSeats: 0, rides: 0 }
 
   function projectPage(gathering: Gathering = inProject, rows: OverviewRow[] = [claraRow], history?: RouterHistory) {
-    server.use(getListProjectsMockHandler([passion, oratorio]))
     const rendered = organizerPage([], history, gathering)
     server.use(getOverviewMockHandler({ rows, totals: { ...totals, pending: rows.length }, sections: [] }))
     return rendered
@@ -222,7 +220,7 @@ describe('gathering in a project', () => {
   })
 
   it('offers one link per project for a gathering in two projects', async () => {
-    projectPage({ ...inProject, projectIds: [7, 8] })
+    projectPage({ ...inProject, ...inTwo })
     const first = await screen.findByRole('link', { name: 'Add member to Weihnachtsoratorium' })
     const second = screen.getByRole('link', { name: 'Add member to Passion' })
     expect(first.getAttribute('href')).toBe('/projects/7/line-up?gathering=5')
@@ -248,14 +246,15 @@ describe('gathering in a project', () => {
   })
 
   it('names both projects of a gathering without members', async () => {
-    projectPage({ ...inProject, projectIds: [7, 8] }, [])
-    expect(await screen.findByText('Whoever is in the line-up of Passion and Weihnachtsoratorium stands here.')).toBeTruthy()
-    expect(screen.getByRole('link', { name: 'Weihnachtsoratorium' }).getAttribute('href')).toBe('/projects/7')
-    expect(screen.getByRole('link', { name: 'Passion' }).getAttribute('href')).toBe('/projects/8')
+    projectPage({ ...inProject, ...inTwo }, [])
+    const sentence = await screen.findByText('Whoever is in the line-up of Passion and Weihnachtsoratorium stands here.')
+    const section = within(sentence.closest('section')!)
+    expect(section.getByRole('link', { name: 'Weihnachtsoratorium' }).getAttribute('href')).toBe('/projects/7')
+    expect(section.getByRole('link', { name: 'Passion' }).getAttribute('href')).toBe('/projects/8')
     expect(screen.getAllByRole('link').filter((link) => link.getAttribute('data-variant') === 'default')).toEqual([])
-    expect(screen.getByRole('link', { name: 'Add member to Weihnachtsoratorium' })).toBeTruthy()
-    expect(screen.getByRole('link', { name: 'Add member to Passion' })).toBeTruthy()
-    expect(screen.queryByRole('link', { name: 'To the project' })).toBeNull()
+    expect(section.getByRole('link', { name: 'Add member to Weihnachtsoratorium' })).toBeTruthy()
+    expect(section.getByRole('link', { name: 'Add member to Passion' })).toBeTruthy()
+    expect(section.queryByRole('link', { name: 'To the project' })).toBeNull()
   })
 
   it('asks before it informs everyone who has a mail', async () => {
@@ -266,22 +265,10 @@ describe('gathering in a project', () => {
   })
 
   it('asks for everyone who has a mail when a gathering that left its project keeps a member not notified', async () => {
-    projectPage({ ...inProject, projectIds: [] })
+    projectPage({ ...inProject, projectIds: [], projects: [] })
     await screen.findByRole('link', { name: 'Clara Schumann' })
     await userEvent.click(screen.getByRole('button', { name: 'Cancel gathering' }))
     expect(screen.getByText('Cancel Rehearsal weekend and inform everyone who has a mail about it by mail?')).toBeTruthy()
-  })
-
-  it('names a failed load of the projects and loads them again', async () => {
-    let fails = true
-    projectPage()
-    server.use(http.get('*/api/projects', () => (fails ? new HttpResponse(null, { status: 500 }) : HttpResponse.json([oratorio]))))
-    const section = (await screen.findByRole('heading', { level: 2, name: 'At this gathering' })).closest('section')!
-    expect(await within(section).findByText('Something went wrong. Try again.')).toBeTruthy()
-    expect(within(section).queryByRole('link', { name: /Add member/ })).toBeNull()
-    fails = false
-    await userEvent.click(within(section).getByRole('button', { name: 'Try again' }))
-    expect(await within(section).findByRole('link', { name: 'Add member' })).toBeTruthy()
   })
 
   it('names the saved line-up on arrival from the page "Edit line-up"', async () => {

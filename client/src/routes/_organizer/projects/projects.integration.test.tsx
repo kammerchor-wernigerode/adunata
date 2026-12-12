@@ -10,10 +10,13 @@ import { afterEach, describe, expect, it, vi } from 'vitest'
 import {
   getCurrentSessionMockHandler,
   getLegalLinksMockHandler,
+  getListInvitationsMockHandler,
   getListLineUpMockHandler,
+  getListMembersMockHandler,
   getListProjectGatheringsMockHandler,
   getListProjectsMockHandler,
   getListSectionsMockHandler,
+  getOverviewMockHandler,
 } from '@/api/generated/api.msw'
 import type { Gathering, LineUpMember, Member, Project, ProjectGathering, ProjectGatherings, Section } from '@/api/generated/model'
 import { createBundle, formatMessage } from '@/l10n/bundle'
@@ -91,6 +94,7 @@ const rehearsal: Gathering = {
   begun: false,
   ended: false,
   projectIds: [7],
+  projects: [{ id: 7, name: 'Weihnachtsoratorium' }],
   invited: false,
   invitationCount: 0,
 }
@@ -279,6 +283,26 @@ describe('form of a project', () => {
     expect(description.getAttribute('aria-invalid')).toBe('true')
     expect(screen.getByText('The description has 2010 characters. At most 2,000 are allowed.')).toBeTruthy()
     expect(deutsch('error-project-description-too-long', { count: '2010' })).toBe('Die Beschreibung hat 2010 Zeichen. Erlaubt sind höchstens 2000.')
+  })
+
+  it('shows the new name on the overview of a gathering right after a rename', async () => {
+    const requests = signedIn()
+    server.use(
+      http.get('*/api/gatherings/:id', () => HttpResponse.json({ ...rehearsal, projects: [{ id: 7, name: requests.includes('change') ? 'Passion 2029' : 'Weihnachtsoratorium' }] })),
+      getListMembersMockHandler([]),
+      getListInvitationsMockHandler([]),
+      getOverviewMockHandler({ rows: [], totals: { accepted: 0, tentative: 0, declined: 0, pending: 0, bedsNeeded: 0, bedsOffered: 0, cars: 0, freeSeats: 0, rides: 0 }, sections: [] }),
+    )
+    const { router } = renderApp('/gatherings/31')
+    expect(await screen.findByText((_, element) => element?.tagName === 'P' && element.textContent === 'Part of Weihnachtsoratorium')).toBeTruthy()
+    await act(() => router.navigate({ to: '/projects/$projectId/edit', params: { projectId: '7' } }))
+    const name = await screen.findByLabelText('Name')
+    await userEvent.clear(name)
+    await userEvent.type(name, 'Passion 2029')
+    await save()
+    await screen.findByText('Passion 2029 was saved.')
+    await act(() => router.navigate({ to: '/gatherings/$gatheringId', params: { gatheringId: '31' } }))
+    expect(await screen.findByText((_, element) => element?.tagName === 'P' && element.textContent === 'Part of Passion 2029')).toBeTruthy()
   })
 
   it('keeps the values and names an unexpected failure', async () => {
@@ -613,11 +637,18 @@ describe('gatherings of a project', () => {
     expect(deutsch('project-more-upcoming', { count: 2 })).toBe('Weitere kommende Treffen (2)')
   })
 
-  it('names the other projects of a gathering', async () => {
-    signedIn([spanned(1)])
-    withGatherings({ upcoming: [entry(5, {}, ['Passion', 'Requiem'])], pastAndCancelled: [] })
+  it('names the other projects of a gathering and never "Part of"', async () => {
+    signedIn([spanned(2)])
+    const projects = [
+      { id: 8, name: 'Passion' },
+      { id: 9, name: 'Requiem' },
+      { id: 7, name: 'Weihnachtsoratorium' },
+    ]
+    withGatherings({ upcoming: [entry(5, { projects }, ['Passion', 'Requiem']), entry(6)], pastAndCancelled: [] })
     renderApp('/projects/7')
     expect(await screen.findByText('also in Passion and Requiem')).toBeTruthy()
+    expect(screen.getByRole('link', { name: 'Probe 6' })).toBeTruthy()
+    expect(screen.getByRole('main').textContent).not.toMatch(/Part of/)
     expect(deutsch('project-also-in', { names: 'Passion' })).toBe('auch in Passion')
   })
 

@@ -50,6 +50,7 @@ function invitationPage() {
       begun: false,
       ended: false,
       projectIds: [],
+      projects: [],
       invited: false,
       invitationCount: 0,
     }),

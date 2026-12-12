@@ -39,6 +39,7 @@ const weekend: Gathering = {
   begun: false,
   ended: false,
   projectIds: [],
+  projects: [],
   invited: false,
   invitationCount: 0,
 }

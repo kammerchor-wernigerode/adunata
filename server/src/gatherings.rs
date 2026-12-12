@@ -21,7 +21,7 @@ const MAX_TITLE_LENGTH: usize = 200;
 const MAX_PLACE_LENGTH: usize = 200;
 const MAX_PLACES: usize = 20;
 const MAX_DESCRIPTION_LENGTH: usize = 5000;
-const COLUMNS: &str = "id, title, places, description, first_day, last_day, response_deadline_days, cancelled_at IS NOT NULL AS cancelled, ARRAY(SELECT project_id FROM gathering_projects WHERE gathering_id = gatherings.id ORDER BY project_id) AS project_ids, EXISTS (SELECT 1 FROM invitations WHERE gathering_id = gatherings.id) AS invited, (SELECT count(*) FROM invitations WHERE gathering_id = gatherings.id) AS invitation_count";
+const COLUMNS: &str = "id, title, places, description, first_day, last_day, response_deadline_days, cancelled_at IS NOT NULL AS cancelled, ARRAY(SELECT project_id FROM gathering_projects WHERE gathering_id = gatherings.id ORDER BY project_id) AS project_ids, ARRAY(SELECT projects.id FROM gathering_projects JOIN projects ON projects.id = gathering_projects.project_id WHERE gathering_projects.gathering_id = gatherings.id ORDER BY lower(projects.name), projects.id) AS project_link_ids, ARRAY(SELECT projects.name FROM gathering_projects JOIN projects ON projects.id = gathering_projects.project_id WHERE gathering_projects.gathering_id = gatherings.id ORDER BY lower(projects.name), projects.id) AS project_names, EXISTS (SELECT 1 FROM invitations WHERE gathering_id = gatherings.id) AS invited, (SELECT count(*) FROM invitations WHERE gathering_id = gatherings.id) AS invitation_count";
 const LISTED: &str = "LEFT JOIN LATERAL (SELECT count(*) FILTER (WHERE responses.status = 'accepted') AS accepted, count(*) FILTER (WHERE responses.status = 'tentative') AS tentative, count(*) FILTER (WHERE responses.status = 'declined') AS declined, count(*) FILTER (WHERE responses.invitation_id IS NULL) AS pending, count(*) FILTER (WHERE invitations.notified) AS notified FROM invitations LEFT JOIN responses ON responses.invitation_id = invitations.id WHERE invitations.gathering_id = gatherings.id) counts ON true";
 
 #[derive(sqlx::FromRow)]
@@ -35,8 +35,17 @@ struct Row {
     response_deadline_days: Option<i32>,
     cancelled: bool,
     project_ids: Vec<i64>,
+    project_link_ids: Vec<i64>,
+    project_names: Vec<String>,
     invited: bool,
     invitation_count: i64,
+}
+
+/// A project a gathering lies in, as the gathering names it.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, ToSchema)]
+pub struct GatheringProject {
+    pub id: i64,
+    pub name: String,
 }
 
 /// A span of days on which the ensemble meets, as organizers see it.
@@ -73,6 +82,8 @@ pub struct Gathering {
     pub ended: bool,
     /// The ids of the projects the gathering lies in, in ascending order.
     pub project_ids: Vec<i64>,
+    /// The projects the gathering lies in, by name ignoring case.
+    pub projects: Vec<GatheringProject>,
     /// Whether any member is invited to the gathering.
     pub invited: bool,
     /// The number of members invited to the gathering, through a line-up or not.
@@ -99,6 +110,12 @@ impl Gathering {
             begun: row.first_day <= today,
             ended: row.last_day < today,
             project_ids: row.project_ids,
+            projects: row
+                .project_link_ids
+                .into_iter()
+                .zip(row.project_names)
+                .map(|(id, name)| GatheringProject { id, name })
+                .collect(),
             invited: row.invited,
             invitation_count: row.invitation_count,
         }
@@ -641,6 +658,8 @@ mod tests {
             response_deadline_days: days,
             cancelled: false,
             project_ids: vec![],
+            project_link_ids: vec![],
+            project_names: vec![],
             invited: false,
             invitation_count: 0,
         }

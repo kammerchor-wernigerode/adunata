@@ -17,6 +17,7 @@ export * from './fieldError';
 export * from './gathering';
 export * from './gatheringInput';
 export * from './gatheringList';
+export * from './gatheringProject';
 export * from './health';
 export * from './invitation';
 export * from './invitationPage';

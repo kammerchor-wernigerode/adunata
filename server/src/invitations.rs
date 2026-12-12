@@ -354,29 +354,50 @@ enum Strip {
     Cancelled,
 }
 
-/// The head of the plain text part of a mail about a gathering: place, heading and full date, one per line.
+/// The head of the plain text part of a mail about a gathering: place, heading, full date and the projects of the gathering if any, one per line.
 fn text_head(gathering: &Gathering, heading: &str, language: &str) -> String {
     let localizer = localization::localizer();
+    let projects = part_of(gathering, language)
+        .map(|line| format!("{line}\n"))
+        .unwrap_or_default();
     format!(
-        "{}\n{heading}\n{}\n\n",
+        "{}\n{heading}\n{}\n{projects}\n",
         localizer.place(language, &gathering.places, gathering.first_day),
         localizer.full_date(language, gathering.first_day, gathering.last_day)
     )
 }
 
-/// The head of the HTML part of a mail about a gathering: place in italics, heading, day strip and full date.
+/// The head of the HTML part of a mail about a gathering: place in italics, heading, day strip, full date and the projects of the gathering if any.
 fn html_head(gathering: &Gathering, heading: &str, language: &str, strip: Strip) -> String {
     let localizer = localization::localizer();
     let place = localizer.place(language, &gathering.places, gathering.first_day);
     let full_date = localizer.full_date(language, gathering.first_day, gathering.last_day);
+    let projects = part_of(gathering, language)
+        .map(|line| mail::muted(&line, "4px 0 0"))
+        .unwrap_or_default();
     format!(
-        "<p class=\"muted\" style=\"margin: 0 0 4px; color: {}; font-family: Georgia, serif; font-style: italic;\">{}</p>{}{}{}",
+        "<p class=\"muted\" style=\"margin: 0 0 4px; color: {}; font-family: Georgia, serif; font-style: italic;\">{}</p>{}{}{}{projects}",
         mail::MUTED.0,
         mail::escape_html(&place),
         mail::heading(heading),
         day_strip(gathering, language, strip),
         mail::muted(&full_date, "6px 0 0")
     )
+}
+
+/// "Part of" with the names of the projects of the gathering, or `None` when it lies in no project.
+fn part_of(gathering: &Gathering, language: &str) -> Option<String> {
+    if gathering.projects.is_empty() {
+        return None;
+    }
+    let names: Vec<String> = gathering
+        .projects
+        .iter()
+        .map(|project| project.name.clone())
+        .collect();
+    let mut args = FluentArgs::new();
+    args.set("names", localization::joined_places(language, &names));
+    Some(localization::localizer().message(language, "gathering-part-of", &args))
 }
 
 /// The days of a gathering as a table of cells of equal width: one per day up to 7 days, else first day, number of days and last day. Screen readers skip it, because the full date follows as text.
@@ -1484,6 +1505,7 @@ mod tests {
             begun: false,
             ended: false,
             project_ids: vec![],
+            projects: vec![],
             invited: false,
             invitation_count: 0,
         };
@@ -1560,6 +1582,186 @@ mod tests {
                 "{strip}"
             );
         }
+    }
+
+    /// The gathering of the scenarios about projects, lying in the given projects in that order, and the member Mehmet in the given language.
+    fn in_projects(names: &[&str], language: &str) -> (Member, Gathering) {
+        let (mut member, mut gathering) = sample();
+        member.first_name = "Mehmet".to_owned();
+        member.language = language.to_owned();
+        gathering.title = "Probenwochenende Frühjahr".to_owned();
+        gathering.places = vec!["Kloster Drübeck".to_owned()];
+        gathering.projects = (1..)
+            .zip(names)
+            .map(|(id, name)| gatherings::GatheringProject {
+                id,
+                name: (*name).to_owned(),
+            })
+            .collect();
+        (member, gathering)
+    }
+
+    /// The invitation, the reminder and the cancellation of a gathering, each with its heading.
+    fn mails_about(member: &Member, gathering: &Gathering) -> [(Mail, String); 3] {
+        let cancelled = if member.language == "de" {
+            "Abgesagt"
+        } else {
+            "Cancelled"
+        };
+        [
+            (
+                invitation(member, gathering, MailKind::Invitation),
+                gathering.title.clone(),
+            ),
+            (
+                invitation(member, gathering, MailKind::Reminder),
+                gathering.title.clone(),
+            ),
+            (
+                cancellation_mail(member, gathering, 11, CALENDAR, &mail::Instance::default()),
+                format!("{cancelled}: {}", gathering.title),
+            ),
+        ]
+    }
+
+    #[test]
+    fn head_of_each_mail_about_a_gathering_in_a_project() {
+        for (language, place, date, line, greeting) in [
+            (
+                "en",
+                "Kloster Drübeck, March 2027",
+                "Friday, March 12 to Sunday, March 14, 2027",
+                "Part of Weihnachtsoratorium 2027",
+                "Hello Mehmet,",
+            ),
+            (
+                "de",
+                "Kloster Drübeck, März 2027",
+                "Freitag, 12. bis Sonntag, 14. März 2027",
+                "Teil von Weihnachtsoratorium 2027",
+                "Hallo Mehmet,",
+            ),
+        ] {
+            let (member, gathering) = in_projects(&["Weihnachtsoratorium 2027"], language);
+            for (mail, heading) in mails_about(&member, &gathering) {
+                assert!(
+                    mail.text.starts_with(&format!(
+                        "{place}\n{heading}\n{date}\n{line}\n\n{greeting}\n"
+                    )),
+                    "{}",
+                    mail.text
+                );
+                assert!(
+                    mail.html.contains(&format!(
+                        ">{date}</p><p class=\"muted\" style=\"margin: 4px 0 0; color: #55646d; font-size: 14px; line-height: 20px;\">{line}</p><p style=\"margin: 20px 0 12px;\">{greeting}</p>"
+                    )),
+                    "{}",
+                    mail.html
+                );
+                assert!(!mail.html.contains("/projects"), "{}", mail.html);
+                assert!(!mail.text.contains("/projects"), "{}", mail.text);
+            }
+        }
+    }
+
+    #[test]
+    fn head_of_a_gathering_in_two_projects() {
+        let long = ["A".repeat(100), "B".repeat(100)];
+        for (language, and, part_of) in [("en", "and", "Part of"), ("de", "und", "Teil von")] {
+            let (member, gathering) = in_projects(&[&long[0], &long[1]], language);
+            let line = format!("{part_of} {} {and} {}", long[0], long[1]);
+            for (mail, _) in mails_about(&member, &gathering) {
+                assert_eq!(
+                    mail.text.lines().nth(3),
+                    Some(line.as_str()),
+                    "{}",
+                    mail.text
+                );
+                assert!(mail.html.contains(&format!(">{line}</p>")), "{}", mail.html);
+            }
+            let (member, gathering) =
+                in_projects(&["Passion 2028", "Weihnachtsoratorium 2027"], language);
+            let mail = invitation(&member, &gathering, MailKind::Invitation);
+            assert_eq!(
+                mail.text.lines().nth(3),
+                Some(format!("{part_of} Passion 2028 {and} Weihnachtsoratorium 2027").as_str())
+            );
+        }
+    }
+
+    #[test]
+    fn project_name_with_markup_in_the_head() {
+        let (member, gathering) = in_projects(&["<b>Passion</b>"], "en");
+        for (mail, _) in mails_about(&member, &gathering) {
+            assert!(
+                mail.html
+                    .contains(">Part of &lt;b&gt;Passion&lt;/b&gt;</p>"),
+                "{}",
+                mail.html
+            );
+            assert!(!mail.html.contains("<b>"), "{}", mail.html);
+            assert_eq!(mail.text.lines().nth(3), Some("Part of <b>Passion</b>"));
+        }
+    }
+
+    #[test]
+    fn head_of_a_gathering_without_a_project() {
+        for (language, date, greeting) in [
+            (
+                "en",
+                "Friday, March 12 to Sunday, March 14, 2027",
+                "Hello Mehmet,",
+            ),
+            (
+                "de",
+                "Freitag, 12. bis Sonntag, 14. März 2027",
+                "Hallo Mehmet,",
+            ),
+        ] {
+            let (member, gathering) = in_projects(&[], language);
+            for (mail, _) in mails_about(&member, &gathering) {
+                for part in [&mail.text, &mail.html] {
+                    assert!(
+                        !part.contains("Part of") && !part.contains("Teil von"),
+                        "{part}"
+                    );
+                }
+                assert!(
+                    mail.text.contains(&format!("\n{date}\n\n{greeting}\n")),
+                    "{}",
+                    mail.text
+                );
+                assert!(
+                    mail.html.contains(&format!(
+                        ">{date}</p><p style=\"margin: 20px 0 12px;\">{greeting}</p>"
+                    )),
+                    "{}",
+                    mail.html
+                );
+            }
+        }
+    }
+
+    #[test]
+    fn projects_change_neither_subject_nor_preheader_nor_calendar_file() {
+        let (member, without) = in_projects(&[], "en");
+        let (_, with) = in_projects(&["Weihnachtsoratorium 2027"], "en");
+        for ((mail, _), (plain, _)) in mails_about(&member, &with)
+            .into_iter()
+            .zip(mails_about(&member, &without))
+        {
+            assert_eq!(mail.subject, plain.subject);
+            assert_eq!(mail.preheader, plain.preheader);
+        }
+        let revision = gatherings::Revision {
+            created_at: time::macros::datetime!(2027-01-04 10:00 UTC),
+            changed_at: time::macros::datetime!(2027-01-04 10:00 UTC),
+            version: 0,
+        };
+        assert_eq!(
+            calendar::file(&with, &revision),
+            calendar::file(&without, &revision)
+        );
     }
 
     #[test]
@@ -2211,6 +2413,86 @@ mod tests {
             assert_ne!(old, new);
             assert_eq!(mails(&pool).await, 2);
             assert!(opens(&pool, &new).await);
+        }
+
+        async fn texts_in_outbox(pool: &PgPool) -> Vec<String> {
+            sqlx::query_scalar("SELECT text_body FROM mail_outbox ORDER BY id")
+                .fetch_all(pool)
+                .await
+                .unwrap()
+        }
+
+        #[tokio::test]
+        async fn mail_keeps_the_names_it_was_stored_with() {
+            for (method, body, resent) in [
+                (
+                    "PUT",
+                    json!({ "name": "Passion 2029" }),
+                    Some("Teil von Passion 2029"),
+                ),
+                ("DELETE", Value::Null, None),
+            ] {
+                let database = fresh_database().await;
+                let pool = database.pool();
+                let (_, cookie) = signed_in_organizer(&pool).await;
+                let state = || api::testing::state(pool.clone());
+                let (_, project) = send(
+                    state(),
+                    &cookie,
+                    "POST",
+                    "/api/projects",
+                    &json!({ "name": "Passion 2028" }),
+                )
+                .await;
+                let clara = member(&pool, "Clara", "de").await;
+                let weekend = gathering(&pool, "Rehearsal weekend", 10, 12).await;
+                sqlx::query(
+                    "INSERT INTO gathering_projects (gathering_id, project_id) VALUES ($1, $2)",
+                )
+                .bind(weekend)
+                .bind(project["id"].as_i64().unwrap())
+                .execute(&pool)
+                .await
+                .unwrap();
+                line_up(&pool, &cookie, project["id"].as_i64().unwrap(), &[clara]).await;
+                notify(&pool, &cookie, weekend).await;
+                let stored = texts_in_outbox(&pool).await;
+                assert_eq!(stored.len(), 1);
+                assert_eq!(stored[0].lines().nth(3), Some("Teil von Passion 2028"));
+                let (status, _) = send(
+                    state(),
+                    &cookie,
+                    method,
+                    &format!("/api/projects/{}", project["id"]),
+                    &body,
+                )
+                .await;
+                assert!(status.is_success(), "{method}");
+                assert_eq!(texts_in_outbox(&pool).await, stored, "{method}");
+                let (_, list) = send(
+                    state(),
+                    &cookie,
+                    "GET",
+                    &format!("/api/gatherings/{weekend}/invitations"),
+                    &Value::Null,
+                )
+                .await;
+                send(
+                    state(),
+                    &cookie,
+                    "POST",
+                    &format!("/api/invitations/{}/resend", list[0]["id"]),
+                    &Value::Null,
+                )
+                .await;
+                let texts = texts_in_outbox(&pool).await;
+                assert_eq!(texts.len(), 2, "{method}");
+                assert_eq!(texts[0], stored[0], "{method}");
+                match resent {
+                    Some(line) => assert_eq!(texts[1].lines().nth(3), Some(line)),
+                    None => assert!(!texts[1].contains("Teil von"), "{}", texts[1]),
+                }
+            }
         }
 
         #[tokio::test]

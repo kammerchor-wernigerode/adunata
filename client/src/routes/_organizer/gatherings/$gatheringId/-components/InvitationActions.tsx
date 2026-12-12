@@ -6,18 +6,16 @@ import {
   getListProjectsQueryKey,
   useListInvitations,
   useListMembers,
-  useListProjects,
   useOverview,
 } from '@/api/generated/api'
 import type { Gathering } from '@/api/generated/model'
-import { LoadFailed } from '@/components/LoadFailed'
 import { Section } from '@/components/Section'
 import { Alert } from '@/components/ui/alert'
 import { Button } from '@/components/ui/button'
 import { useArrivalNotice } from '@/hooks/useArrivalNotice'
 import { joinPlaces } from '@/l10n/places'
 import { useLocale, useTranslate } from '@/l10n/translate'
-import { dataOf, failedToLoad } from '@/lib/dataOf'
+import { dataOf } from '@/lib/dataOf'
 import { AddMember } from './AddMember'
 import { CancelGathering } from './CancelGathering'
 
@@ -33,13 +31,11 @@ export function InvitationActions({ gathering }: { gathering: Gathering }) {
   const invitations = useListInvitations(gathering.id)
   const open = !gathering.cancelled && !gathering.ended
   const members = useListMembers({ query: { enabled: open && !inProject } })
-  const allProjects = useListProjects({ query: { enabled: inProject } })
   const invitedCount = useRouterState({ select: (state) => state.location.state.invited })
   const lineUpSaved = useArrivalNotice('lineUpSaved')
   const list = dataOf(invitations.data)
   const memberList = dataOf(members.data)
-  const projectsFailed = inProject && failedToLoad(allProjects)
-  const projects = inProject && !projectsFailed ? dataOf(allProjects.data)?.filter((project) => gathering.projectIds.includes(project.id)) : undefined
+  const projects = inProject ? gathering.projects : undefined
   const overview = useOverview(gathering.id)
   const rows = dataOf(overview.data)?.rows
   const nobody = open && rows?.length === 0
@@ -63,11 +59,6 @@ export function InvitationActions({ gathering }: { gathering: Gathering }) {
         </Alert>
       )}
       {nobody && !inProject && <p className="mb-4">{translate('overview-nobody-text')}</p>}
-      {projectsFailed && open && (
-        <div className="mb-4">
-          <LoadFailed retry={allProjects.refetch} />
-        </div>
-      )}
       {nobody && projects && (
         <>
           <p className="mb-4 wrap-anywhere">{translate('line-up-nobody-text', { names: joinPlaces(projects.map((project) => project.name), locale) })}</p>

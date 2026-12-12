@@ -967,6 +967,104 @@ mod integration {
     }
 
     #[tokio::test]
+    async fn gathering_names_its_projects_by_name() {
+        let instance = instance().await;
+        let oratorio = instance.create("Weihnachtsoratorium 2027").await;
+        let passion = instance.create("Passion 2028").await;
+        let (_, created) = instance
+            .send(
+                "POST",
+                "/api/gatherings",
+                &gathering_with(3, 4, &[oratorio, passion]),
+            )
+            .await;
+        let projects = json!([
+            { "id": passion, "name": "Passion 2028" },
+            { "id": oratorio, "name": "Weihnachtsoratorium 2027" },
+        ]);
+        assert_eq!(created["projects"], projects);
+        assert_eq!(created["projectIds"], json!([oratorio, passion]));
+        let (_, read) = instance
+            .send(
+                "GET",
+                &format!("/api/gatherings/{}", created["id"]),
+                &Value::Null,
+            )
+            .await;
+        assert_eq!(read["projects"], projects);
+        let (_, list) = instance.send("GET", "/api/gatherings", &Value::Null).await;
+        assert_eq!(list["upcoming"][0]["gathering"]["projects"], projects);
+    }
+
+    /// The names of the projects a gathering or an invitation page names, in its order.
+    fn names(projects: &Value) -> Vec<&str> {
+        projects
+            .as_array()
+            .unwrap()
+            .iter()
+            .map(|project| project["name"].as_str().or(project.as_str()).unwrap())
+            .collect()
+    }
+
+    #[tokio::test]
+    async fn projects_of_a_gathering_stand_by_name_ignoring_case() {
+        let instance = instance().await;
+        let ids = [
+            instance.create("Weihnachtsoratorium").await,
+            instance.create("passion").await,
+            instance.create("Johannes").await,
+        ];
+        let order = ["Johannes", "passion", "Weihnachtsoratorium"];
+        let (_, created) = instance
+            .send("POST", "/api/gatherings", &gathering_with(3, 4, &ids))
+            .await;
+        assert_eq!(names(&created["projects"]), order);
+        let (_, read) = instance
+            .send(
+                "GET",
+                &format!("/api/gatherings/{}", created["id"]),
+                &Value::Null,
+            )
+            .await;
+        assert_eq!(names(&read["projects"]), order);
+        let (_, list) = instance.send("GET", "/api/gatherings", &Value::Null).await;
+        assert_eq!(names(&list["upcoming"][0]["gathering"]["projects"]), order);
+        let member = crate::invitations::testing::member(&instance.pool, "Clara", "en").await;
+        instance.add(ids[0], &[member]).await;
+        let (status, _) = instance
+            .send(
+                "POST",
+                &format!("/api/gatherings/{}/notifications", created["id"]),
+                &Value::Null,
+            )
+            .await;
+        assert_eq!(status, StatusCode::CREATED);
+        let text: String = sqlx::query_scalar("SELECT text_body FROM mail_outbox")
+            .fetch_one(&instance.pool)
+            .await
+            .unwrap();
+        assert_eq!(
+            text.lines().nth(3),
+            Some("Part of Johannes, passion, and Weihnachtsoratorium")
+        );
+        let start = text.find("/invitation#").unwrap() + "/invitation#".len();
+        let request = Request::get("/api/invitation")
+            .header(
+                header::AUTHORIZATION,
+                format!("Bearer {}", &text[start..start + 64]),
+            )
+            .body(Body::empty())
+            .unwrap();
+        let response = api::router(api::testing::state(instance.pool.clone()))
+            .oneshot(request)
+            .await
+            .unwrap();
+        let bytes = to_bytes(response.into_body(), usize::MAX).await.unwrap();
+        let page: Value = serde_json::from_slice(&bytes).unwrap();
+        assert_eq!(names(&page["gathering"]["projectNames"]), order);
+    }
+
+    #[tokio::test]
     async fn join_refused_with_invitations() {
         let instance = instance().await;
         let project = instance.create("Weihnachtsoratorium").await;

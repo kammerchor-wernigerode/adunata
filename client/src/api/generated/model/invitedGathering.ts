@@ -21,4 +21,6 @@ export interface InvitedGathering {
      * @nullable
      */
   lastDayToAnswer?: string | null;
+  /** The names of the projects the gathering lies in, by name ignoring case. */
+  projectNames: string[];
 }
