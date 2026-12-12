@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import { readFileSync } from 'node:fs'
 import path from 'node:path'
-import { screen, waitFor, within } from '@testing-library/react'
+import { act, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { http, HttpResponse } from 'msw'
 import { describe, expect, it } from 'vitest'
@@ -63,7 +63,7 @@ const weekend: Gathering = {
 function upcoming(count: number): ProjectGathering[] {
   return Array.from({ length: count }, (_, index) => ({
     gathering: { ...weekend, id: 5 + index },
-    counts: { accepted: 0, tentative: 0, declined: 0, pending: 2 },
+    counts: { accepted: 0, tentative: 0, declined: 0, pending: 2, notified: 0 },
     otherProjects: [],
   }))
 }
@@ -284,6 +284,18 @@ describe('page "Edit line-up"', () => {
     server.use(http.get('*/api/projects/:id', () => new HttpResponse(null, { status: 404 })))
     const { router } = renderApp('/projects/8/line-up')
     await waitFor(() => expect(router.state.location.pathname).toBe('/gatherings'))
+  })
+
+  it('goes to the gathering list when the project is deleted while the page is open', async () => {
+    const { router, queryClient } = lineUpPage('/projects/7/line-up')
+    await screen.findByRole('heading', { level: 1, name: 'Line-up of Weihnachtsoratorium' })
+    server.use(
+      http.get('*/api/projects/7', () => new HttpResponse(null, { status: 404 })),
+      http.get('*/api/projects/7/line-up', () => new HttpResponse(null, { status: 404 })),
+    )
+    await act(() => queryClient.invalidateQueries({ predicate: ({ queryKey }) => String(queryKey[0]).startsWith('/api/projects/7') }))
+    await waitFor(() => expect(router.state.location.pathname).toBe('/gatherings'))
+    expect(screen.queryByText('The page is not loading right now')).toBeNull()
   })
 
   it('shows the error of the route when the line-up fails to load', async () => {

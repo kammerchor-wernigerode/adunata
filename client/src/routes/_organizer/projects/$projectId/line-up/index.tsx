@@ -1,5 +1,5 @@
 import { useQueryClient } from '@tanstack/react-query'
-import { createFileRoute, Link } from '@tanstack/react-router'
+import { createFileRoute, Link, Navigate } from '@tanstack/react-router'
 import { useRef, useState } from 'react'
 import {
   addToLineUp,
@@ -25,7 +25,7 @@ import { RadioGroupChip } from '@/components/ui/radio-group-chip'
 import { usePausedValue } from '@/hooks/usePausedValue'
 import { useSubmission } from '@/hooks/useSubmission'
 import { useTranslate } from '@/l10n/translate'
-import { dataOf } from '@/lib/dataOf'
+import { dataOf, statusOf } from '@/lib/dataOf'
 import { matchesName } from '@/lib/matchesName'
 import { loadProject } from '../../-components/loadProject'
 import { LineUpRow } from './-components/LineUpRow'
@@ -63,11 +63,15 @@ function LineUpPage() {
   const { projectId } = Route.useParams()
   const { gathering } = Route.useSearch()
   const id = Number(projectId)
-  const project = dataOf(useGetProject(id).data)
+  const projectQuery = useGetProject(id)
+  const lineUpQuery = useListLineUp(id)
+  const gatheringsQuery = useListProjectGatherings(id)
+  const gone = [projectQuery, lineUpQuery, gatheringsQuery].some((query) => statusOf(query.data) === 404)
+  const project = gone ? undefined : dataOf(projectQuery.data)
   const members = dataOf(useListMembers().data)
   const sections = dataOf(useListSections().data)
-  const lineUp = dataOf(useListLineUp(id).data)
-  const gatherings = dataOf(useListProjectGatherings(id).data)
+  const lineUp = gone ? undefined : dataOf(lineUpQuery.data)
+  const gatherings = gone ? undefined : dataOf(gatheringsQuery.data)
   const [ticked, setTicked] = useState<number[]>([])
   const [search, setSearch] = useState('')
   const [view, setView] = useState<View>('all')
@@ -83,6 +87,7 @@ function LineUpPage() {
       ? `${translate('line-up-status', { members: inLineUp.size, total: listed.length })}, ${translate('line-up-status-joining', { count: ticked.length })}`
       : translate('line-up-status', { members: inLineUp.size, total: listed.length })
   const announced = usePausedValue(statusLine, announcePause)
+  if (gone) return <Navigate to="/gatherings" />
   if (!project || !members || !sections || !lineUp || !gatherings) return null
 
   const sectionNames = new Map(sections.map((section) => [section.id, section.name]))
