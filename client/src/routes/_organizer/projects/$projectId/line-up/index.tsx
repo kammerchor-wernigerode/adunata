@@ -55,7 +55,7 @@ export const Route = createFileRoute('/_organizer/projects/$projectId/line-up/')
   component: LineUpPage,
 })
 
-/** The page "Edit line-up", which adds active members to the line-up of a project and returns to the page it was opened from. */
+/** The page "Edit line-up", which adds active members to the line-up of a project, takes members out of it and returns to the page it was opened from. */
 function LineUpPage() {
   const translate = useTranslate()
   const queryClient = useQueryClient()
@@ -72,20 +72,25 @@ function LineUpPage() {
   const sections = dataOf(useListSections().data)
   const lineUp = gone ? undefined : dataOf(lineUpQuery.data)
   const gatherings = gone ? undefined : dataOf(gatheringsQuery.data)
-  const [ticked, setTicked] = useState<number[]>([])
+  const [ticked, setTicked] = useState<number[]>(() => lineUp?.map((member) => member.memberId) ?? [])
   const [search, setSearch] = useState('')
   const [view, setView] = useState<View>('all')
   const [shownTicked, setShownTicked] = useState<number[]>([])
   const fields = useRef<HTMLFieldSetElement>(null)
   const { pending, failed, submit, reset } = useSubmission()
-  const inLineUp = new Set(lineUp?.map((member) => member.memberId))
+  const inLineUp = new Map(lineUp?.map((member) => [member.memberId, member]))
   const listed = (members ?? [])
     .filter((member) => member.active || inLineUp.has(member.id))
     .toSorted((a, b) => a.lastName.localeCompare(b.lastName) || a.firstName.localeCompare(b.firstName))
-  const statusLine =
-    ticked.length > 0
-      ? `${translate('line-up-status', { members: inLineUp.size, total: listed.length })}, ${translate('line-up-status-joining', { count: ticked.length })}`
-      : translate('line-up-status', { members: inLineUp.size, total: listed.length })
+  const joining = ticked.filter((memberId) => !inLineUp.has(memberId))
+  const removing = [...inLineUp.values()].filter((member) => !ticked.includes(member.memberId))
+  const lapsing = removing.reduce((sum, member) => sum + member.lapsingAcceptances, 0)
+  const statusLine = [
+    translate('line-up-status', { members: inLineUp.size, total: listed.length }),
+    ...(joining.length > 0 ? [translate('line-up-status-joining', { count: joining.length })] : []),
+    ...(removing.length > 0 ? [translate('line-up-status-removing', { count: removing.length })] : []),
+    ...(lapsing > 0 ? [translate('line-up-status-lapsing', { count: lapsing })] : []),
+  ].join(', ')
   const announced = usePausedValue(statusLine, announcePause)
   if (gone) return <Navigate to="/gatherings" />
   if (!project || !members || !sections || !lineUp || !gatherings) return null
@@ -111,16 +116,16 @@ function LineUpPage() {
   }
 
   function save() {
-    if (ticked.length === 0) return navigate(origin)
+    if (joining.length === 0 && removing.length === 0) return navigate(origin)
     return submit(async () => {
-      const result = await changeLineUp(id, { memberIds: ticked })
+      const result = await changeLineUp(id, { memberIds: joining, removedMemberIds: removing.map((member) => member.memberId) })
       if (result.status === 404) {
         await navigate({ to: '/gatherings' })
         return true
       }
       if (result.status !== 201) return false
       await queryClient.invalidateQueries({ predicate: ({ queryKey }) => /^\/api\/(projects|gatherings)(\/|$)/.test(String(queryKey[0])) })
-      await navigate({ ...origin, state: { lineUpSaved: result.data.count } })
+      await navigate({ ...origin, state: { lineUpSaved: { joined: result.data.count, removed: removing.length } } })
       return true
     })
   }
@@ -164,7 +169,7 @@ function LineUpPage() {
                 key={member.id}
                 member={member}
                 section={sectionNames.get(member.sectionId ?? 0)}
-                inLineUp={inLineUp.has(member.id)}
+                inLineUp={inLineUp.get(member.id)}
                 ticked={ticked.includes(member.id)}
                 disabled={pending}
                 onTick={(on) => tick(member.id, on)}

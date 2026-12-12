@@ -16,6 +16,7 @@ import { useArrivalNotice } from '@/hooks/useArrivalNotice'
 import { joinPlaces } from '@/l10n/places'
 import { useLocale, useTranslate } from '@/l10n/translate'
 import { dataOf } from '@/lib/dataOf'
+import { lineUpNotice } from '@/lib/lineUpNotice'
 import { AddMember } from './AddMember'
 import { CancelGathering } from './CancelGathering'
 
@@ -53,9 +54,9 @@ export function InvitationActions({ gathering }: { gathering: Gathering }) {
           {translate('invitations-sent', { count: invitedCount })}
         </Alert>
       )}
-      {lineUpSaved !== undefined && (
+      {lineUpSaved && (
         <Alert variant="success" tabIndex={-1} data-arrival-focus className="mb-4">
-          {lineUpSaved > 0 ? translate('line-up-saved-joined', { count: lineUpSaved }) : translate('line-up-saved')}
+          {lineUpNotice(translate, lineUpSaved)}
         </Alert>
       )}
       {nobody && !inProject && <p className="mb-4">{translate('overview-nobody-text')}</p>}

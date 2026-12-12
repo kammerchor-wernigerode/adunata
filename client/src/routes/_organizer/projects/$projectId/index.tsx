@@ -8,6 +8,7 @@ import { useArrivalNotice } from '@/hooks/useArrivalNotice'
 import { formatSpan } from '@/l10n/dates'
 import { useLocale, useTranslate } from '@/l10n/translate'
 import { dataOf, statusOf } from '@/lib/dataOf'
+import { lineUpNotice } from '@/lib/lineUpNotice'
 import { loadProject } from '../-components/loadProject'
 import { ProjectDescription } from '../-components/ProjectDescription'
 import { ProjectGatherings } from '../-components/ProjectGatherings'
@@ -26,6 +27,7 @@ function ProjectPage() {
   const saved = useArrivalNotice('saved')
   const savedGathering = useArrivalNotice('savedGathering')
   const lineUpSaved = useArrivalNotice('lineUpSaved')
+  const lineUpRemoved = useArrivalNotice('lineUpRemoved')
   const query = useGetProject(Number(projectId))
   if (statusOf(query.data) === 404) return <Navigate to="/gatherings" />
   const project = dataOf(query.data)
@@ -41,15 +43,13 @@ function ProjectPage() {
     return invitationCount > 0 ? `${first} ${translate('line-up-gathering-saved', { count: invitationCount })}` : first
   }
 
-  function lineUpNotice(count: number) {
-    return count > 0 ? translate('line-up-saved-joined', { count }) : translate('line-up-saved')
-  }
-
   const notice = saved
     ? translate('project-saved', { name: saved })
     : savedGathering
       ? gatheringNotice(savedGathering)
-      : lineUpSaved !== undefined && lineUpNotice(lineUpSaved)
+      : lineUpSaved
+        ? lineUpNotice(translate, lineUpSaved)
+        : lineUpRemoved && translate('line-up-member-removed', { name: lineUpRemoved })
 
   return (
     <>

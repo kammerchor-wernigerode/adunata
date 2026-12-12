@@ -70,7 +70,7 @@ function upcoming(count: number): ProjectGathering[] {
 }
 
 /** Serves the page "Edit line-up" of Weihnachtsoratorium, the page of the project and the overview of the gathering it may return to, and records each saved line-up. */
-function serve({ gatherings = 3 }: { gatherings?: number } = {}) {
+function serve({ gatherings = 3, claraLapsing = 0 }: { gatherings?: number; claraLapsing?: number } = {}) {
   const saved: unknown[] = []
   server.use(
     getLegalLinksMockHandler({}),
@@ -78,7 +78,7 @@ function serve({ gatherings = 3 }: { gatherings?: number } = {}) {
     getGetProjectMockHandler(oratorio),
     getListMembersMockHandler([ada, clara, ben, dora, erik, hannah]),
     getListSectionsMockHandler([{ id: 1, name: 'Alto' }]),
-    getListLineUpMockHandler([inLineUp(erik), inLineUp(clara)]),
+    getListLineUpMockHandler([inLineUp(erik), { ...inLineUp(clara), lapsingAcceptances: claraLapsing }]),
     getListProjectGatheringsMockHandler({ upcoming: upcoming(gatherings), pastAndCancelled: [{ ...upcoming(1)[0]!, gathering: { ...weekend, id: 9, ended: true } }] }),
     getGetGatheringMockHandler(weekend),
     getListInvitationsMockHandler([]),
@@ -93,7 +93,7 @@ function serve({ gatherings = 3 }: { gatherings?: number } = {}) {
   return saved
 }
 
-function lineUpPage(at: string, options: { gatherings?: number } = {}) {
+function lineUpPage(at: string, options: { gatherings?: number; claraLapsing?: number } = {}) {
   const saved = serve(options)
   return { saved, ...renderApp(at) }
 }
@@ -110,7 +110,7 @@ function statusLine() {
 }
 
 describe('page "Edit line-up"', () => {
-  it('opens with heading, tab, fieldset and no ticked row', async () => {
+  it('opens with heading, tab, fieldset and the line-up ticked', async () => {
     const { container } = lineUpPage('/projects/7/line-up')
     const heading = await screen.findByRole('heading', { level: 1, name: 'Line-up of Weihnachtsoratorium' })
     await waitFor(() => expect(document.title.startsWith('Line-up of Weihnachtsoratorium')).toBe(true))
@@ -122,9 +122,9 @@ describe('page "Edit line-up"', () => {
     expect(within(show).getByRole('radio', { name: 'All' }).getAttribute('aria-checked')).toBe('true')
     expect(within(show).getByRole('radio', { name: 'Line-up' })).toBeTruthy()
     expect(statusLine().textContent).toBe('2 of 5 in the line-up')
-    expect(screen.getAllByRole('checkbox').every((box) => box.getAttribute('aria-checked') === 'false')).toBe(true)
+    const ticked = screen.getAllByRole('checkbox').filter((box) => box.getAttribute('aria-checked') === 'true')
+    expect(ticked.map((box) => box.closest('li')!.textContent)).toEqual(['Erik Bergin the line-up, Inactive', 'Clara SchumannAltoin the line-up'])
     expect(rowTexts()).toEqual(['Erik Bergin the line-up, Inactive', 'Ben Grün', 'Hannah GrünewaldAlto', 'Ada Lovelace', 'Clara SchumannAltoin the line-up'])
-    expect(screen.queryByRole('checkbox', { name: /Clara/ })).toBeNull()
     expect(screen.queryByText(/Dora/)).toBeNull()
     expect(screen.getByRole('button', { name: 'Save' }).getAttribute('data-variant')).toBe('default')
     expect(screen.getByRole('link', { name: 'Cancel' }).getAttribute('href')).toBe('/projects/7')
@@ -132,6 +132,57 @@ describe('page "Edit line-up"', () => {
     expect(deutsch('line-up-page-title', { name: 'Weihnachtsoratorium' })).toBe('Mitwirkende von Weihnachtsoratorium')
     expect(deutsch('line-up-legend')).toBe('Mitwirkende')
     expect(deutsch('line-up-in')).toBe('wirkt mit')
+  })
+
+  it('names a removal with the acceptances that lapse in the row and the status line', async () => {
+    lineUpPage('/projects/7/line-up', { claraLapsing: 3 })
+    await userEvent.click(await screen.findByRole('checkbox', { name: /Clara/ }))
+    expect(screen.getByRole('checkbox', { name: /Clara/ }).closest('li')!.textContent).toBe('Clara SchumannAltois removed, 3 acceptances lapse')
+    expect(statusLine().textContent).toBe('2 of 5 in the line-up, one is removed, 3 acceptances lapse')
+    await userEvent.click(screen.getByRole('checkbox', { name: /Erik/ }))
+    expect(screen.getByRole('checkbox', { name: /Erik/ }).closest('li')!.textContent).toBe('Erik Bergis removed')
+    await userEvent.click(screen.getByRole('checkbox', { name: /Ben Grün/ }))
+    expect(statusLine().textContent).toBe('2 of 5 in the line-up, one joins, 2 are removed, 3 acceptances lapse')
+    expect(deutsch('line-up-removed')).toBe('wird herausgenommen')
+    expect(deutsch('line-up-removed-lapsing', { count: 3 })).toBe('wird herausgenommen, 3 Zusagen verfallen')
+    expect(deutsch('line-up-removed-lapsing', { count: 1 })).toBe('wird herausgenommen, eine Zusage verfällt')
+    expect(deutsch('line-up-status-removing', { count: 1 })).toBe('einer wird herausgenommen')
+    expect(deutsch('line-up-status-lapsing', { count: 3 })).toBe('3 Zusagen verfallen')
+  })
+
+  it('names one acceptance that lapses', async () => {
+    lineUpPage('/projects/7/line-up', { claraLapsing: 1 })
+    await userEvent.click(await screen.findByRole('checkbox', { name: /Clara/ }))
+    expect(screen.getByRole('checkbox', { name: /Clara/ }).closest('li')!.textContent).toBe('Clara SchumannAltois removed, one acceptance lapses')
+    expect(statusLine().textContent).toBe('2 of 5 in the line-up, one is removed, one acceptance lapses')
+  })
+
+  it('saves joins and removals in one step and names both in the notice', async () => {
+    const { saved, router } = lineUpPage('/projects/7/line-up')
+    await userEvent.click(await screen.findByRole('checkbox', { name: /Ben Grün/ }))
+    await userEvent.click(screen.getByRole('checkbox', { name: /Hannah/ }))
+    await userEvent.click(screen.getByRole('checkbox', { name: /Clara/ }))
+    await userEvent.click(screen.getByRole('checkbox', { name: /Erik/ }))
+    await userEvent.click(screen.getByRole('button', { name: 'Save' }))
+    await waitFor(() => expect(router.state.location.pathname).toBe('/projects/7'))
+    expect(saved).toEqual([{ memberIds: [3, 6], removedMemberIds: [5, 2] }])
+    const alert = await screen.findByText('Line-up saved. 2 joined and are not notified yet. 2 were removed.')
+    await waitFor(() => expect(alert.closest('[data-slot="alert"]')).toBe(document.activeElement))
+    expect(deutsch('line-up-saved-removed', { count: 3 })).toBe('3 sind herausgenommen.')
+  })
+
+  it('names a single removal after saving', async () => {
+    const { saved, router } = lineUpPage('/projects/7/line-up')
+    server.use(http.post('*/api/projects/7/line-up', async ({ request }) => {
+      saved.push(await request.json())
+      return HttpResponse.json({ count: 0 }, { status: 201 })
+    }))
+    await userEvent.click(await screen.findByRole('checkbox', { name: /Clara/ }))
+    await userEvent.click(screen.getByRole('button', { name: 'Save' }))
+    await waitFor(() => expect(router.state.location.pathname).toBe('/projects/7'))
+    expect(saved).toEqual([{ memberIds: [], removedMemberIds: [2] }])
+    expect(await screen.findByText('Line-up saved. One was removed.')).toBeTruthy()
+    expect(deutsch('line-up-saved-removed', { count: 1 })).toBe('Einer ist herausgenommen.')
   })
 
   it('names the names at the weight 400', async () => {
@@ -183,7 +234,7 @@ describe('page "Edit line-up"', () => {
     await userEvent.click(screen.getByRole('checkbox', { name: /Hannah/ }))
     await userEvent.click(screen.getByRole('button', { name: 'Save' }))
     await waitFor(() => expect(router.state.location.pathname).toBe('/projects/7'))
-    expect(saved).toEqual([{ memberIds: [3, 6] }])
+    expect(saved).toEqual([{ memberIds: [3, 6], removedMemberIds: [] }])
     const alert = await screen.findByText('Line-up saved. 2 joined and are not notified yet.')
     expect(alert.closest('[data-slot="alert"]')!.getAttribute('data-variant')).toBe('success')
     await waitFor(() => expect(alert.closest('[data-slot="alert"]')).toBe(document.activeElement))
@@ -198,9 +249,13 @@ describe('page "Edit line-up"', () => {
     expect(await screen.findByText('Line-up saved.')).toBeTruthy()
   })
 
-  it('returns without a notice and without a request when nothing is ticked', async () => {
+  it('returns without a notice and without a request without a change', async () => {
     const { saved, router } = lineUpPage('/projects/7/line-up')
-    await userEvent.click(await screen.findByRole('button', { name: 'Save' }))
+    await userEvent.click(await screen.findByRole('checkbox', { name: /Ben Grün/ }))
+    await userEvent.click(screen.getByRole('checkbox', { name: /Ben Grün/ }))
+    await userEvent.click(screen.getByRole('checkbox', { name: /Clara/ }))
+    await userEvent.click(screen.getByRole('checkbox', { name: /Clara/ }))
+    await userEvent.click(screen.getByRole('button', { name: 'Save' }))
     await waitFor(() => expect(router.state.location.pathname).toBe('/projects/7'))
     await screen.findByRole('heading', { level: 2, name: 'Line-up (2)' })
     expect(saved).toEqual([])
@@ -275,7 +330,7 @@ describe('page "Edit line-up"', () => {
     await userEvent.click(await screen.findByRole('checkbox', { name: /Ben Grün/ }))
     await userEvent.click(screen.getByRole('button', { name: 'Save' }))
     await waitFor(() => expect(router.state.location.pathname).toBe('/gatherings/5'))
-    expect(saved).toEqual([{ memberIds: [3] }])
+    expect(saved).toEqual([{ memberIds: [3], removedMemberIds: [] }])
     const alert = await screen.findByText('Line-up saved. 2 joined and are not notified yet.')
     await waitFor(() => expect(alert.closest('[data-slot="alert"]')).toBe(document.activeElement))
   })

@@ -25,9 +25,9 @@
 
 ## 4. Line-up of a project on the client
 
-- [ ] 4.1 Render the names of `LineUpNames` as links to the page of the member, and verify in `projects.integration.test.tsx` that a name opens "Clara Grün in Weihnachtsoratorium".
-- [ ] 4.2 Build the page of one member in a project at `client/src/routes/_organizer/projects/$projectId/members/$memberId/`, and verify in an integration test next to it the heading, the muted state with an inactive member, the section "Gatherings" with a taken out row, the sentences of consequence with one, three and no acceptance and with a gathering in a second project, the redirects, the failed load, the withdraw period running, withdrawn, ended with the notice on the page of the project and failed.
-- [ ] 4.3 Let "Edit line-up" tick the line-up and remove cleared members on "Save", and verify in `line-up.integration.test.tsx` the rows "is removed" with and without acceptances, the status line with joins, removals and acceptances, the save with removals and its notice, the save without a change and the failed save.
+- [x] 4.1 Render the names of `LineUpNames` as links to the page of the member, and verify in `projects.integration.test.tsx` that a name opens "Clara Grün in Weihnachtsoratorium".
+- [x] 4.2 Build the page of one member in a project at `client/src/routes/_organizer/projects/$projectId/members/$memberId/`, and verify in an integration test next to it the heading, the muted state with an inactive member, the section "Gatherings" with a taken out row, the sentences of consequence with one, three and no acceptance and with a gathering in a second project, the redirects, the failed load, the withdraw period running, withdrawn, ended with the notice on the page of the project and failed.
+- [x] 4.3 Let "Edit line-up" tick the line-up and remove cleared members on "Save", and verify in `line-up.integration.test.tsx` the rows "is removed" with and without acceptances, the status line with joins, removals and acceptances, the save with removals and its notice, the save without a change and the failed save.
 - [ ] 4.4 Check the page of one member at 320 px, at 390 px with text at 200 % and in a wide container, in light and dark and with forced colours, with a name of 100 characters, and verify that nothing is cut and the page scrolls only vertically.
 
 ## 5. One gathering on the client

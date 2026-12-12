@@ -273,7 +273,7 @@ describe('gathering in a project', () => {
 
   it('names the saved line-up on arrival from the page "Edit line-up"', async () => {
     const history = createMemoryHistory({ initialEntries: ['/gatherings'] })
-    history.push('/gatherings/5', { lineUpSaved: 2 })
+    history.push('/gatherings/5', { lineUpSaved: { joined: 2, removed: 0 } })
     projectPage(inProject, [claraRow], history)
     const alert = await screen.findByText('Line-up saved. 2 joined and are not notified yet.')
     expect(alert.closest('[data-slot="alert"]')!.getAttribute('data-variant')).toBe('success')
