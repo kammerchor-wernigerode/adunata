@@ -289,11 +289,15 @@ Each card SHALL save on its own with its own "Save response". Several cards SHAL
 - **THEN** the first card still shows Yes and the comment and nothing of it is saved
 
 ### Requirement: Calendar file of a card
-"Add to calendar" on a card SHALL offer the calendar file of that one gathering through the secret of the link to the project, as the response page offers it.
+"Add to calendar" on a card SHALL offer the calendar file of that one gathering through the secret of the link to the project, as the response page offers it. A card SHALL offer it whenever the server offers the file, also after the deadline, once the gathering has begun and when it is cancelled.
 
 #### Scenario: Download
 - **WHEN** a member who accepted a gathering presses "Add to calendar" on its card
 - **THEN** the browser saves the calendar file of that gathering
+
+#### Scenario: Closed cards
+- **WHEN** a member accepted three gatherings through the link and the first is past its deadline, the second has begun and the third is cancelled
+- **THEN** each of the three cards offers "Add to calendar" besides its closed state
 
 ### Requirement: Focus on the page of a project
 After saving, the focus SHALL move to the summary of the card, which has `tabIndex={-1}`. "Change response" SHALL put the focus on the chosen option. Opening a choice SHALL not move the focus.

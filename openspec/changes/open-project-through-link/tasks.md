@@ -46,6 +46,7 @@
 - [x] 7.2 Add `ProjectCard` in `client/src/routes/project/-components/` with every state of design.md and the specs; verify with client integration tests for an open card with Yes and with No, a saved card of an asked member and of a member of the line-up with "Who is coming", the first Yes with "With it you are now in the line-up." and the paragraph that switches, deadline passed for both kinds of members, begun, cancelled, "also in", a failed save that keeps the values and two open cards where one saves
 - [x] 7.3 Move the focus to the summary after a save and to the chosen option after "Change response"; verify with client integration tests that the first Yes leaves the focus on the summary with "With it you are now in the line-up." and that "Change response" leaves it on the chosen option
 - [x] 7.4 Expose the Compose project from `client/e2e/global-setup.ts` and add `client/e2e/project.e2e.ts`, which writes asked members, a line-up and links by SQL as design.md describes; verify with `pnpm run e2e` in `client/` that the page with 1, 4 and 12 gatherings of 1, 3, 7 and 14 days and a name of 100 characters scrolls only vertically at 320 px, at 390 px with text at 200 % and at 1280 px, passes axe in light and dark, stacks "Yes", "Maybe" and "No" in a narrow card and keeps the borders of the cards in forced colours
+- [x] 7.5 Offer "Add to calendar" on every card for which the server sends `calendar`, also after the deadline, once begun and when cancelled; verify with a client integration test of the three closed states
 
 ## 8. Integration
 
