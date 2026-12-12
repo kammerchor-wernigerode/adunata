@@ -101,7 +101,7 @@ The row of a gathering where the member is taken out SHALL show "taken out", in 
 The section "Line-up", in German "Mitwirkung", SHALL hold a sentence of consequence and the button "Remove from the line-up", in German "Aus den Mitwirkenden nehmen", with the variant `outline`. The sentence SHALL read "{name} then stands at no upcoming gathering of the project. 3 acceptances lapse.", in German "{name} steht danach an keinem kommenden Treffen des Projekts. 3 Zusagen verfallen.", and SHALL leave out the second sentence without an acceptance that lapses.
 
 #### Scenario: Three acceptances lapse
-- **WHEN** Clara accepted two gatherings and tentatively accepted one gathering of the project that have not ended and lie in no other project of her line-up
+- **WHEN** Clara accepted two gatherings and tentatively accepted one gathering of the project that are neither cancelled nor ended and lie in no other project of her line-up
 - **THEN** the section reads "Clara Grün then stands at no upcoming gathering of the project. 3 acceptances lapse." and offers "Remove from the line-up"
 
 #### Scenario: One acceptance lapses
@@ -109,11 +109,11 @@ The section "Line-up", in German "Mitwirkung", SHALL hold a sentence of conseque
 - **THEN** the second sentence reads "One acceptance lapses.", in German "Eine Zusage verfällt."
 
 #### Scenario: Nothing lapses
-- **WHEN** Clara has no accepted or tentative response at a gathering of the project that has not ended, or only at an ended one
+- **WHEN** Clara has no accepted or tentative response at a gathering of the project that is neither cancelled nor ended, or only at an ended or a cancelled one
 - **THEN** the section reads only "Clara Grün then stands at no upcoming gathering of the project."
 
 ### Requirement: Gathering in a second project on the page of one member
-For each gathering of the project that has not ended and also lies in another project whose line-up holds the member, the sentence of consequence SHALL go on with "{name} stays at {title}, because {name} is also in the line-up of {other}.", in German "{name} bleibt an {title}, denn {name} wirkt auch in {other} mit.", with several projects joined as places are joined. The acceptance there SHALL not count as lapsing.
+For each gathering of the project that is neither cancelled nor ended and also lies in another project whose line-up holds the member, the sentence of consequence SHALL go on with "{name} stays at {title}, because {name} is also in the line-up of {other}.", in German "{name} bleibt an {title}, denn {name} wirkt auch in {other} mit.", with several projects joined as places are joined. The acceptance there SHALL not count as lapsing.
 
 #### Scenario: Gathering in two projects
 - **WHEN** the gathering "Generalprobe" of Weihnachtsoratorium also lies in Passion, whose line-up holds Clara, and Clara accepted it
