@@ -53,7 +53,7 @@
 
 - [x] 8.1 Add an end-to-end test `client/e2e/line-up.e2e.ts` that checks the section "Line-up", the page "Edit line-up", the overview of a gathering in a project with the dialog of "Notify members" and "Nobody at this gathering yet" for scrolling only vertically at 320 px and at 390 px with text at 200 %, the groups side by side in a wide container, a name of 100 characters, contrast in light and dark and the controls in forced colours, after the pattern of `client/e2e/invitation.e2e.ts` and `client/e2e/contrast.e2e.ts`; verify with `pnpm run e2e` in `client/`
 - [x] 8.2 Add the entry "Line-up" to `docs/arc42/12-glossary.md` and change the entry "Invitation" as design.md says; verify that the file holds both entries
-- [ ] 8.3 Run `factory/checks.sh` in the root of the checkout; verify that it passes
+- [x] 8.3 Run `factory/checks.sh` in the root of the checkout; verify that it passes
 
 ## Workflow follow-up
 
