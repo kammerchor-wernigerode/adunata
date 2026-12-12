@@ -20,7 +20,7 @@ A gathering that lies in one or more projects SHALL show on such a page, directl
 #### Scenario: Response page of a gathering in a project
 - **WHEN** a member whose language is English opens the personal link of an open gathering with a description that lies in the project "Weihnachtsoratorium 2027"
 - **THEN** directly below the day strip and before the description the page shows "Part of Weihnachtsoratorium 2027" muted in small text, and the line holds no link
-- **AND** for a member whose language is German the line reads "Teil von Weihnachtsoratorium 2027"
+- **AND** for a member whose language is German the line reads "Part of Weihnachtsoratorium 2027", in German "Teil von Weihnachtsoratorium 2027"
 
 #### Scenario: Two projects in alphabetical order
 - **WHEN** a gathering lies in the projects "Weihnachtsoratorium 2027" and "Passion 2028" and a member whose language is English opens its personal link

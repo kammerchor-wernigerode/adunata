@@ -31,7 +31,7 @@ The HTML part of the invitation mail SHALL show, in this order, the head, the gr
 #### Scenario: Head of a gathering in a project
 - **WHEN** an organizer invites a member whose language is English to the gathering of the scenario "Head and button of the HTML part", which lies in the project "Weihnachtsoratorium 2027", or resends the invitation
 - **THEN** the HTML part shows "Part of Weihnachtsoratorium 2027" directly after the full date and before the greeting, as a paragraph with `class="muted"` in 14 px that sets no font family of its own
-- **AND** for a member whose language is German it reads "Teil von Weihnachtsoratorium 2027"
+- **AND** for a member whose language is German it reads "Part of Weihnachtsoratorium 2027", in German "Teil von Weihnachtsoratorium 2027"
 - **AND** the mail holds no link to a page under `/projects`, its subject and preheader equal those of the same gathering without a project, and its calendar file names no project
 
 #### Scenario: Two projects with long names in the head
@@ -56,7 +56,7 @@ The plain text part of the invitation mail SHALL carry the same content in the s
 #### Scenario: Plain text part of a gathering in a project
 - **WHEN** Adunata invites the member Mehmet whose language is English to the gathering "Probenwochenende Frühjahr" at Kloster Drübeck from 12 to 14 March 2027, which lies in the project "Weihnachtsoratorium 2027"
 - **THEN** the plain text part starts with the lines "Kloster Drübeck, March 2027", "Probenwochenende Frühjahr", "Friday, March 12 to Sunday, March 14, 2027" and "Part of Weihnachtsoratorium 2027", followed by an empty line and "Hello Mehmet,"
-- **AND** for a member whose language is German the lines read "Kloster Drübeck, März 2027", "Probenwochenende Frühjahr", "Freitag, 12. bis Sonntag, 14. März 2027" and "Teil von Weihnachtsoratorium 2027", followed by an empty line and "Hallo Mehmet,"
+- **AND** for a member whose language is German the place line reads "Kloster Drübeck, March 2027", in German "Kloster Drübeck, März 2027", the full date "Friday, March 12 to Sunday, March 14, 2027", in German "Freitag, 12. bis Sonntag, 14. März 2027", the fourth line "Part of Weihnachtsoratorium 2027", in German "Teil von Weihnachtsoratorium 2027", and the greeting after the empty line "Hello Mehmet,", in German "Hallo Mehmet,"
 
 #### Scenario: Plain text part of a gathering in two projects
 - **WHEN** Adunata invites a member to a gathering in the projects "Weihnachtsoratorium 2027" and "Passion 2028"
@@ -85,4 +85,4 @@ The body of the reminder mail SHALL follow the invitation mail, with the head of
 - **WHEN** Adunata reminds the member Mehmet whose language is English of the gathering "Probenwochenende Frühjahr" at Kloster Drübeck from 12 to 14 March 2027, which lies in the project "Weihnachtsoratorium 2027"
 - **THEN** the plain text part starts with the lines "Kloster Drübeck, March 2027", "Probenwochenende Frühjahr", "Friday, March 12 to Sunday, March 14, 2027" and "Part of Weihnachtsoratorium 2027", followed by an empty line and "Hello Mehmet,"
 - **AND** the HTML part shows "Part of Weihnachtsoratorium 2027" after the full date and before the greeting as a paragraph with `class="muted"` in 14 px
-- **AND** for a member whose language is German the lines read "Kloster Drübeck, März 2027", "Probenwochenende Frühjahr", "Freitag, 12. bis Sonntag, 14. März 2027" and "Teil von Weihnachtsoratorium 2027", followed by an empty line and "Hallo Mehmet,", and the HTML part shows "Teil von Weihnachtsoratorium 2027"
+- **AND** for a member whose language is German the place line reads "Kloster Drübeck, March 2027", in German "Kloster Drübeck, März 2027", the full date "Friday, March 12 to Sunday, March 14, 2027", in German "Freitag, 12. bis Sonntag, 14. März 2027", the fourth line "Part of Weihnachtsoratorium 2027", in German "Teil von Weihnachtsoratorium 2027", and the greeting after the empty line "Hello Mehmet,", in German "Hallo Mehmet,", and the HTML part shows "Part of Weihnachtsoratorium 2027", in German "Teil von Weihnachtsoratorium 2027"
