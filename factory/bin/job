@@ -946,8 +946,9 @@ def check_replies(job):
 
 def post_builder_replies(job):
     """Post the replies of the builder, once the push is done. A refused post raises, so that `job publish` can run again."""
-    remote, replies = newest_remote(job), builder_replies(job)
-    if not job["pr"] or not (remote and replies):
+    remote = newest_remote(job)
+    replies = builder_replies(job) if job["pr"] and remote else {}
+    if not replies:
         return
     listed = set(remote_items(remote))
     threads = {t["id"]: t for t in fetch_threads(job)}

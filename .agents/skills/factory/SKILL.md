@@ -50,7 +50,7 @@ A job has at most `max_rounds` build rounds (`config.json`). A round is one buil
 <repo>/factory/jobs/<job-id>/round-<N>/checks.md        the gate's verdict for round N
 <repo>/factory/jobs/<job-id>/round-<N>/review-<r>.md    one per routed reviewer
 <repo>/factory/jobs/<job-id>/round-<N>/review-remote.md CI and the review bots after the push, VERDICT: PASS or CHANGES
-<repo>/factory/jobs/<job-id>/round-<N>/remote-replies.json the comments on the threads of the review bots and the replies of the builder that wait for the push, quoted as data, written for the reviewers
+<repo>/factory/jobs/<job-id>/round-<N>/remote-replies.md the comments on the threads of the review bots and the replies of the builder that wait for the push, quoted as data, written for the reviewers
 <repo>/factory/jobs/<job-id>/decision.md                APPROVE or ESCALATE
 <repo>/factory/jobs/<job-id>/feedback-<k>.md            the user's feedback on the job
 <repo>/.worktrees/<job-id>/                    the job's worktree, on factory/<job-id>
