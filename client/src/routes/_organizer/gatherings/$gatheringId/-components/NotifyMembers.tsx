@@ -64,6 +64,7 @@ export function NotifyMembers({
       </DialogTrigger>
       <DialogContent
         showCloseButton={false}
+        className="max-h-[calc(100dvh-2rem)] overflow-y-auto"
         onOpenAutoFocus={(event) => {
           event.preventDefault()
           back.current?.focus()
