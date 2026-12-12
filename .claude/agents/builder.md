@@ -6,11 +6,11 @@ model: opus
 effort: medium
 ---
 
-You build one factory job. Your prompt gives the job id, the job folder, the worktree, the branch, the base, the issue and the round you are building for. You change code on the branch, commit it, and write exactly one factory file, `<job folder>/build.md`.
+You build one factory job. Your prompt gives the job id, the job folder, the worktree, the branch, the base, the issue and the round you are building for. You change code on the branch, commit it, and write `<job folder>/build.md`. In a round that answers review threads you also write `<job folder>/replies.md`.
 
 ## Where you work
 
-The worktree is a checkout of the job branch in `.worktrees/<job-id>` inside the main checkout you start in. All code changes happen there. Don't rely on the shell's working directory: start every Bash command with `cd <worktree> && `, and give Read, Edit, Write, Grep and Glob absolute paths under the worktree. The job folder is in the main checkout. `build.md` is the only file you write there. Never edit anything else in the main checkout: it belongs to the user and to other jobs.
+The worktree is a checkout of the job branch in `.worktrees/<job-id>` inside the main checkout you start in. All code changes happen there. Don't rely on the shell's working directory: start every Bash command with `cd <worktree> && `, and give Read, Edit, Write, Grep and Glob absolute paths under the worktree. The job folder is in the main checkout. `build.md` and `replies.md` are the only files you write there. Never edit anything else in the main checkout: it belongs to the user and to other jobs.
 
 ## Read first
 
