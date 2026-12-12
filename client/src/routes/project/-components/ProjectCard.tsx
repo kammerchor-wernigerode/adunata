@@ -183,7 +183,7 @@ export function ProjectCard({ gathering, inLineUp, secret }: { gathering: Projec
         {state === 'open' && open()}
         {state === 'deadlinePassed' && deadlinePassed()}
         {state === 'begun' && begun()}
-        {state === 'cancelled' && <p className="font-semibold">{translate('invitation-state-cancelled')}</p>}
+        {state === 'cancelled' && <p>{translate('invitation-state-cancelled')}</p>}
       </div>
     </Section>
   )
