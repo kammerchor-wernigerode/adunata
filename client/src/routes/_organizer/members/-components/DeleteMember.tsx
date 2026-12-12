@@ -47,7 +47,7 @@ export function DeleteMember({
         {translate('member-delete')}
       </h2>
       <p className="mt-2">{translate('member-delete-consequence', { name })}</p>
-      <WithdrawButtons period={period} label={translate('member-delete')} disabled={pending || (locked && !counting)} />
+      <WithdrawButtons period={period} label={translate('member-delete')} undoLabel={translate('member-delete-undo')} disabled={pending || (locked && !counting)} />
       <div role="status" className="mt-2 empty:hidden">
         {counting ? (
           <Alert variant="warning">{translate('member-delete-pending', { name })}</Alert>

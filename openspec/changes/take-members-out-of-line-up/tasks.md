@@ -20,8 +20,8 @@
 
 ## 3. Catalogs and the withdraw period
 
-- [ ] 3.1 Add every text of the specs and of "Texts the issue does not quote" in design.md to `server/locales/en.ftl` and `server/locales/de.ftl` under the keys of design.md and change `withdraw-paused` in both, and verify with cases in `client/src/l10n/bundle.integration.test.ts` that the counted texts render their singular and plural forms in both languages.
-- [ ] 3.2 Let `WithdrawButtons` take the label of its withdraw button, pass `member-delete-undo` from `DeleteMember` and `DeleteSection`, and verify that the existing tests of both and of `useWithdrawPeriod` pass with the new announcement.
+- [x] 3.1 Add every text of the specs and of "Texts the issue does not quote" in design.md to `server/locales/en.ftl` and `server/locales/de.ftl` under the keys of design.md and change `withdraw-paused` in both, and verify with cases in `client/src/l10n/bundle.integration.test.ts` that the counted texts render their singular and plural forms in both languages.
+- [x] 3.2 Let `WithdrawButtons` take the label of its withdraw button, pass `member-delete-undo` from `DeleteMember` and `DeleteSection`, and verify that the existing tests of both and of `useWithdrawPeriod` pass with the new announcement.
 
 ## 4. Line-up of a project on the client
 
