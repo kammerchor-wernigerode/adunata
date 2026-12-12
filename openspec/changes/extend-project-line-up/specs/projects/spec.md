@@ -112,7 +112,7 @@ For a new gathering, and for a gathering without invited members that is not can
 
 #### Scenario: Three ticked projects
 - **WHEN** an organizer ticks three projects whose line-ups hold 70 active members, 8 of them in more than one
-- **THEN** the preview reads "70 members of the line-up of Weihnachtsoratorium, Passion and Sommer stand at this gathering after saving, 8 of them are in more than one.", in German "70 Mitwirkende von Weihnachtsoratorium, Passion und Sommer stehen nach dem Speichern an diesem Treffen, 8 davon wirken in mehreren mit."
+- **THEN** the preview reads "70 members of the line-up of Weihnachtsoratorium, Passion, and Sommer stand at this gathering after saving, 8 of them are in more than one.", in German "70 Mitwirkende von Weihnachtsoratorium, Passion und Sommer stehen nach dem Speichern an diesem Treffen, 8 davon wirken in mehreren mit."
 
 #### Scenario: Ticked project without a line-up
 - **WHEN** an organizer ticks only a project whose line-up holds no active member
