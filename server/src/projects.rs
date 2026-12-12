@@ -14,7 +14,7 @@ use crate::access::Organizer;
 use crate::api::AppState;
 use crate::gatherings::{self, Gathering, ResponseCounts};
 use crate::invitations::{self, Invited, MemberGathering};
-use crate::validation::{ErrorCode, FieldError, field_error, invalid, is_unique_violation};
+use crate::validation::{self, ErrorCode, FieldError, field_error, invalid, is_unique_violation};
 
 time::serde::format_description!(iso_date, Date, "[year]-[month]-[day]");
 
@@ -306,7 +306,7 @@ async fn line_up_entry(
     params(("id" = i64, Path, description = "Id of the project")),
     request_body = LineUpChange,
     responses(
-        (status = 201, description = "Active members added to the line-up and placed at every gathering of the project that is neither cancelled nor ended, not notified yet. Removed members taken out of the line-up and taken out at every gathering of the project that has not ended, unless another line-up of a project of the gathering holds them, with their responses there deleted. No mail goes out. The count names the added members who gained an invitation", body = Invited),
+        (status = 201, description = "Active members added to the line-up and placed at every gathering of the project that is neither cancelled nor ended, not notified yet. Removed members taken out of the line-up and taken out at every gathering of the project that has not ended, unless another line-up of a project of the gathering holds them, with their responses there deleted. A member in both lists is neither added nor taken out. No mail goes out. The count names the added members who gained an invitation", body = Invited),
         (status = 401, description = "No valid organizer session"),
         (status = 404, description = "No such project"),
     )
@@ -322,14 +322,6 @@ async fn change_line_up(
         Ok(None) => StatusCode::NOT_FOUND.into_response(),
         Err(_) => StatusCode::INTERNAL_SERVER_ERROR.into_response(),
     }
-}
-
-/// The ids that `other` does not name.
-fn only_in(ids: &[i64], other: &[i64]) -> Vec<i64> {
-    ids.iter()
-        .copied()
-        .filter(|id| !other.contains(id))
-        .collect()
 }
 
 /// Takes the removed members out of the line-up and out at the gatherings of the project that have not ended, then adds the active members among the ids and places them at the open gatherings of the project. Locks the project, then its gatherings that have not ended, then writes, so a gathering that joins the project meanwhile waits and draws the new members itself. Deletes the rows of the line-up before taking members out, so the check for another line-up sees the line-ups as they end up. An id in both lists changes nothing. Returns the number of added members who gained an invitation, or `None` without such a project.
@@ -354,13 +346,16 @@ async fn save_line_up(
         "DELETE FROM line_ups WHERE project_id = $1 AND member_id = ANY($2) RETURNING member_id",
     )
     .bind(id)
-    .bind(only_in(&change.removed_member_ids, &change.member_ids))
+    .bind(validation::only_in(
+        &change.removed_member_ids,
+        &change.member_ids,
+    ))
     .fetch_all(&mut *transaction)
     .await?;
     invitations::take_out_of_line_up(&mut transaction, id, &removed, today).await?;
     let added: Vec<i64> = sqlx::query_scalar("INSERT INTO line_ups (project_id, member_id) SELECT $1, id FROM members WHERE id = ANY($2) AND active ORDER BY id ON CONFLICT DO NOTHING RETURNING member_id")
         .bind(id)
-        .bind(only_in(&change.member_ids, &change.removed_member_ids))
+        .bind(validation::only_in(&change.member_ids, &change.removed_member_ids))
         .fetch_all(&mut *transaction)
         .await?;
     let placed =
@@ -1981,21 +1976,25 @@ mod integration {
         let project = instance.create("Weihnachtsoratorium").await;
         let gathering = instance.gathering_in(project, 5, 6).await;
         let clara = instance.member("Clara").await;
-        instance.add(project, &[clara]).await;
-        instance.respond(gathering, clara, "accepted").await;
+        let ben = instance.member("Ben").await;
+        instance.add(project, &[clara, ben]).await;
+        instance.respond(gathering, ben, "accepted").await;
         let (status, body) = instance
             .send(
                 "POST",
                 &format!("/api/projects/{project}/line-up"),
-                &json!({ "memberIds": [clara], "removedMemberIds": [clara] }),
+                &json!({ "memberIds": [ben], "removedMemberIds": [ben, clara] }),
             )
             .await;
         assert_eq!(status, StatusCode::CREATED);
         assert_eq!(body, json!({ "count": 0 }));
-        assert_eq!(instance.line_up(project).await, vec!["Clara"]);
+        assert_eq!(instance.line_up(project).await, vec!["Ben"]);
         assert_eq!(
             instance.marks(gathering).await,
-            vec![mark("Clara", None, Some("accepted"))]
+            vec![
+                mark("Ben", None, Some("accepted")),
+                mark("Clara", Some("line_up"), None)
+            ]
         );
     }
 

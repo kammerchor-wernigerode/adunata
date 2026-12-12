@@ -23,7 +23,7 @@ use crate::mail::{self, Mail};
 use crate::members::{self, Member};
 use crate::responses::{self, InvitationStatus};
 use crate::secret;
-use crate::validation::{ErrorCode, field_error, invalid};
+use crate::validation::{self, ErrorCode, field_error, invalid};
 
 time::serde::format_description!(iso_date, Date, "[year]-[month]-[day]");
 
@@ -385,7 +385,7 @@ async fn list_line_up_at(
     params(("id" = i64, Path, description = "Id of the gathering")),
     request_body = GatheringLineUpChange,
     responses(
-        (status = 200, description = "Members taken off the gathering, their responses deleted, and members taken back, not notified yet, without any mail. Ids of invitations that do not fit are ignored", body = GatheringLineUpChanged),
+        (status = 200, description = "Members taken off the gathering, their responses deleted, and members taken back, not notified yet, without any mail. Ids of invitations that do not fit and ids in both lists are ignored", body = GatheringLineUpChanged),
         (status = 401, description = "No valid organizer session"),
         (status = 404, description = "No such gathering"),
         (status = 422, description = "The gathering is cancelled or has ended", body = crate::validation::ValidationErrors),
@@ -405,14 +405,6 @@ async fn change_line_up_at(
     }
 }
 
-/// The ids that `other` does not name.
-fn only_in(ids: &[i64], other: &[i64]) -> Vec<i64> {
-    ids.iter()
-        .copied()
-        .filter(|id| !other.contains(id))
-        .collect()
-}
-
 /// Takes members off a gathering and takes members back in one transaction. An id in both lists changes nothing. Locks the projects of the gathering for share before the gathering, so a change of one of their line-ups finishes first and a take off never acts on a membership that is being removed.
 async fn change_line_up(
     state: &AppState,
@@ -429,8 +421,8 @@ async fn change_line_up(
         Err(Outcome::Closed(code)) => return Ok(Outcome::Closed(code)),
         Err(_) => return Ok(Outcome::NotFound),
     }
-    let off = only_in(&change.take_off, &change.take_back);
-    let back = only_in(&change.take_back, &change.take_off);
+    let off = validation::only_in(&change.take_off, &change.take_back);
+    let back = validation::only_in(&change.take_back, &change.take_off);
     let taken_off = take_off(&mut transaction, gathering_id, &off).await?;
     let taken_back = take_back(&mut transaction, gathering_id, &back).await?;
     transaction.commit().await?;
@@ -4202,22 +4194,28 @@ mod tests {
             let pool = database.pool();
             let (_, cookie) = signed_in_organizer(&pool).await;
             let clara = member(&pool, "Clara", "de").await;
+            let ben = member(&pool, "Ben", "de").await;
             let weekend = gathering(&pool, "Stimmprobe", 10, 12).await;
             let project = project_of(&pool, weekend).await;
-            line_up(&pool, &cookie, project, &[clara]).await;
-            answer(&pool, weekend, "Clara", "accepted").await;
-            let id = invitation_of(&pool, weekend, clara).await;
+            line_up(&pool, &cookie, project, &[clara, ben]).await;
+            answer(&pool, weekend, "Ben", "accepted").await;
+            let off = invitation_of(&pool, weekend, clara).await;
+            let both = invitation_of(&pool, weekend, ben).await;
             let (status, body) = change_at(
                 &pool,
                 &cookie,
                 weekend,
-                json!({ "takeOff": [id], "takeBack": [id] }),
+                json!({ "takeOff": [off, both], "takeBack": [both] }),
             )
             .await;
             assert_eq!(status, StatusCode::OK);
-            assert_eq!(body, json!({ "takenOff": 0, "takenBack": 0 }));
-            assert_eq!(taken_out(&pool, weekend, clara).await, None);
-            assert_eq!(responses_of(&pool, clara).await, vec![weekend]);
+            assert_eq!(body, json!({ "takenOff": 1, "takenBack": 0 }));
+            assert_eq!(
+                taken_out(&pool, weekend, clara).await.as_deref(),
+                Some("gathering")
+            );
+            assert_eq!(taken_out(&pool, weekend, ben).await, None);
+            assert_eq!(responses_of(&pool, ben).await, vec![weekend]);
         }
 
         #[tokio::test]

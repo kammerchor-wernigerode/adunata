@@ -847,7 +847,7 @@ fn link_state(gathering: &Gathering, taken_out: bool) -> LinkState {
     request_body = ResponseValues,
     responses(
         (status = 200, description = "Response stored, as the page shows it now", body = ResponseValues),
-        (status = 404, description = "The link is unknown or revoked"),
+        (status = 404, description = "The link is unknown or revoked, or its invitation was deleted meanwhile"),
         (status = 422, description = "Response invalid, or the gathering has begun, ended or was cancelled, or the member is taken out there, or its deadline has passed and the status is not declined", body = crate::validation::ValidationErrors),
     )
 )]
@@ -908,12 +908,15 @@ async fn refused(
     invitation_id: i64,
     changed_by: ChangedBy,
 ) -> Result<Response, sqlx::Error> {
+    if changed_by == ChangedBy::Organizer {
+        return Ok(StatusCode::NOT_FOUND.into_response());
+    }
     let exists: bool =
         sqlx::query_scalar("SELECT EXISTS (SELECT 1 FROM invitations WHERE id = $1)")
             .bind(invitation_id)
             .fetch_one(connection)
             .await?;
-    Ok(if exists && changed_by == ChangedBy::Member {
+    Ok(if exists {
         invalid(vec![field_error("gathering", ErrorCode::TakenOut)])
     } else {
         StatusCode::NOT_FOUND.into_response()

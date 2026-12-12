@@ -376,7 +376,7 @@
         },
         "responses": {
           "200": {
-            "description": "Members taken off the gathering, their responses deleted, and members taken back, not notified yet, without any mail. Ids of invitations that do not fit are ignored",
+            "description": "Members taken off the gathering, their responses deleted, and members taken back, not notified yet, without any mail. Ids of invitations that do not fit and ids in both lists are ignored",
             "content": {
               "application/json": {
                 "schema": {
@@ -668,7 +668,7 @@
             }
           },
           "404": {
-            "description": "The link is unknown or revoked"
+            "description": "The link is unknown or revoked, or its invitation was deleted meanwhile"
           },
           "422": {
             "description": "Response invalid, or the gathering has begun, ended or was cancelled, or the member is taken out there, or its deadline has passed and the status is not declined",
@@ -1246,7 +1246,7 @@
         },
         "responses": {
           "201": {
-            "description": "Active members added to the line-up and placed at every gathering of the project that is neither cancelled nor ended, not notified yet. Removed members taken out of the line-up and taken out at every gathering of the project that has not ended, unless another line-up of a project of the gathering holds them, with their responses there deleted. No mail goes out. The count names the added members who gained an invitation",
+            "description": "Active members added to the line-up and placed at every gathering of the project that is neither cancelled nor ended, not notified yet. Removed members taken out of the line-up and taken out at every gathering of the project that has not ended, unless another line-up of a project of the gathering holds them, with their responses there deleted. A member in both lists is neither added nor taken out. No mail goes out. The count names the added members who gained an invitation",
             "content": {
               "application/json": {
                 "schema": {
