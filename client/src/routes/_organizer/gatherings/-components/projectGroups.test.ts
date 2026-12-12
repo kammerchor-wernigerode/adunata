@@ -77,6 +77,18 @@ describe('sections of the gathering list by project', () => {
     expect(projectSections(list, 'sv').current[0]!.gatherings[0]!.otherProjects).toEqual(['Passion', 'Zebra', 'Österreich'])
   })
 
+  it('tells names apart that differ only by an accent', () => {
+    const sections = projectSections(
+      {
+        upcoming: [listed(1, '2027-03-20', '2027-03-20', [1, 2, 3])],
+        past: [],
+        projects: [project(1, 'Weihnachtsoratorium'), project(2, 'Müller'), project(3, 'muller')],
+      },
+      'de',
+    )
+    expect(sections.current[0]!.gatherings[0]!.otherProjects).toEqual(['muller', 'Müller'])
+  })
+
   it('keeps the gatherings without a project apart, upcoming and past', () => {
     const sections = projectSections({
       upcoming: [listed(1, '2027-03-20', '2027-03-20', []), listed(2, '2027-03-21', '2027-03-21', [1])],

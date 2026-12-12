@@ -36,7 +36,7 @@ function withoutProject(listed: ListedGathering) {
 
 /** Splits the gathering list into the sections by project, keeping the order of the projects of the response. Names the other projects of a row by name in the language of the reader, ignoring case. */
 export function projectSections({ upcoming, past, projects }: GatheringList, locale: string): ProjectSections {
-  const byName = new Intl.Collator(locale, { sensitivity: 'base' }).compare
+  const byName = new Intl.Collator(locale, { sensitivity: 'accent' }).compare
   const names = new Map(projects.map((project) => [project.id, project.name]))
   const all = [...upcoming, ...past]
 
