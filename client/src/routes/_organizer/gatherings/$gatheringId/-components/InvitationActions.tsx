@@ -91,18 +91,15 @@ export function InvitationActions({ gathering }: { gathering: Gathering }) {
             <AddMember gatheringId={gathering.id} projects={projects} />
             <EditLineUpAt gatheringId={gathering.id} />
           </div>
-          <TakenOutList gatheringId={gathering.id} />
         </>
       )}
       {open && !nobody && projects && (
-        <>
-          <div className={linkRow}>
-            <AddMember gatheringId={gathering.id} projects={projects} />
-            <EditLineUpAt gatheringId={gathering.id} />
-          </div>
-          <TakenOutList gatheringId={gathering.id} />
-        </>
+        <div className={linkRow}>
+          <AddMember gatheringId={gathering.id} projects={projects} />
+          <EditLineUpAt gatheringId={gathering.id} />
+        </div>
       )}
+      {open && projects && <TakenOutList gatheringId={gathering.id} />}
       {open && !inProject && list && candidates && candidates.length === 0 && (
         <p className="mb-4 text-muted-foreground">{translate('invitations-everyone-invited')}</p>
       )}

@@ -261,7 +261,7 @@ describe('section "This gathering"', () => {
     const section = heading.closest('section')!
     expect(within(section).getByText('The response lapses and the link to this gathering stops working. Clara Grün stays in the line-up.')).toBeTruthy()
     const button = within(section).getByRole('button', { name: 'Take Clara Grün off this gathering' })
-    expect(button.textContent).toBe('Take off this gathering')
+    expect(button.querySelector('[aria-hidden="true"]')!.textContent).toBe('Take off this gathering')
     expect(button.getAttribute('data-variant')).toBe('outline')
     const link = screen.getByRole('heading', { level: 2, name: 'Personal link' })
     expect(link.compareDocumentPosition(heading) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()

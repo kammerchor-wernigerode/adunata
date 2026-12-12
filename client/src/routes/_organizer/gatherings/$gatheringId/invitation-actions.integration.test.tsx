@@ -332,9 +332,9 @@ describe('gathering in a project', () => {
     withTakenOut([takenOut(42, 'Ben', 'Adler'), takenOut(43, 'Clara', 'Grün', 1)])
     const heading = await screen.findByRole('heading', { level: 3, name: 'Taken out (2)' })
     const rows = within(heading.parentElement!).getAllByRole('listitem')
-    expect(rows.map((row) => row.textContent)).toEqual(['Ben AdlerTake back', 'Clara GrünSopranoTake back'])
+    expect(rows.map((row) => row.textContent)).toEqual(['Ben AdlerTake backTake Ben Adler back', 'Clara GrünSopranoTake backTake Clara Grün back'])
     const button = within(rows[1]!).getByRole('button', { name: 'Take Clara Grün back' })
-    expect(button.textContent).toBe('Take back')
+    expect(button.querySelector('[aria-hidden="true"]')!.textContent).toBe('Take back')
     expect(button.getAttribute('data-variant')).toBe('outline')
     expect(within(rows[1]!).getByText('Soprano').className).toContain('text-muted-foreground')
     expect(await violations(container)).toEqual([])
@@ -386,6 +386,21 @@ describe('gathering in a project', () => {
     expect(screen.getByRole('link', { name: 'Edit the line-up at this gathering' })).toBeTruthy()
     expect(await screen.findByRole('heading', { level: 3, name: 'Taken out (1)' })).toBeTruthy()
     expect(screen.queryByRole('region', { name: 'Responses' })).toBeNull()
+  })
+
+  it('keeps the notice when the first member taken back ends "Nobody at this gathering yet"', async () => {
+    projectPage(inProject, [])
+    withTakenOut([takenOut(42, 'Ben', 'Adler'), takenOut(43, 'Clara', 'Grün', 1)])
+    server.use(
+      http.post('*/api/gatherings/5/line-up', () => {
+        server.use(getOverviewMockHandler({ rows: [claraRow], totals: { ...totals, pending: 1 }, sections: [] }), http.get('*/api/gatherings/5/line-up', () => HttpResponse.json([takenOut(42, 'Ben', 'Adler')])))
+        return HttpResponse.json({ takenOff: 0, takenBack: 1 })
+      }),
+    )
+    await userEvent.click(await screen.findByRole('button', { name: 'Take Clara Grün back' }))
+    expect(await screen.findByRole('heading', { level: 2, name: 'At this gathering' })).toBeTruthy()
+    expect(screen.getByText('Clara Grün stands at this gathering again, not notified yet.').closest('[role="status"]')).toBeTruthy()
+    await waitFor(() => expect(screen.getByRole('heading', { level: 3, name: 'Taken out (1)' })).toBe(document.activeElement))
   })
 
   it('names the saved line-up at this gathering on arrival', async () => {
