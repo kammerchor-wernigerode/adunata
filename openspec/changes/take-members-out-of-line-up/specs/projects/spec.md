@@ -1,7 +1,7 @@
 ## ADDED Requirements
 
 ### Requirement: Taking a member out of the line-up
-When an organizer takes a member out of the line-up of a project, the member SHALL leave the line-up and SHALL be taken out at every gathering of the project that has not ended, cancelled ones included, and the responses there SHALL be deleted. A gathering that has ended SHALL keep the member and the response. Taking out SHALL send no mail and SHALL drop every mail about these invitations that waits in the outbox.
+When an organizer takes a member out of the line-up of a project, the member SHALL leave the line-up and SHALL be taken out at every gathering of the project that has not ended, cancelled ones included, and the responses there SHALL be deleted. A gathering that has ended SHALL keep the member and the response. Taking out SHALL send no mail and SHALL drop every mail about these invitations that waits in the outbox, except at a cancelled gathering, whose waiting mail tells of the cancellation.
 
 #### Scenario: Gatherings that have not ended
 - **WHEN** Clara accepted an upcoming gathering and a running gathering of the project Weihnachtsoratorium and an organizer takes her out of its line-up
@@ -14,6 +14,10 @@ When an organizer takes a member out of the line-up of a project, the member SHA
 #### Scenario: Waiting mail is dropped
 - **WHEN** an organizer notified Clara a minute ago, her invitation mail still waits in the outbox, and the organizer takes her out of the line-up
 - **THEN** the outbox no longer holds that mail and no mail goes out to Clara
+
+#### Scenario: Waiting cancellation mail stays
+- **WHEN** an organizer cancels "Stimmprobe", the cancellation mail to Clara still waits in the outbox, and the organizer takes her out of the line-up
+- **THEN** the outbox still holds the cancellation mail to Clara
 
 #### Scenario: Member outside the line-up
 - **WHEN** an organizer asks to take out a member who is not in the line-up of the project
@@ -72,11 +76,15 @@ A member who is not in the line-up of the project SHALL redirect to the page of 
 - **THEN** Adunata answers with status 401
 
 ### Requirement: Section "Gatherings" of the page of one member
-The section "Gatherings", in German "Treffen", SHALL list one row per gathering of the project at which the member stands or is taken out, by first day. A row SHALL show the title as a link to the page of the member's invitation at that gathering, the days and the response in the words of the rows of the overview, with "not notified yet", in German "noch nicht benachrichtigt", for an invitation that is not notified.
+The section "Gatherings", in German "Treffen", SHALL list one row per gathering of the project at which the member stands or is taken out, by first day. A row SHALL show the title as a link to the page of the member's invitation at that gathering, the days and the response in the words of the rows of the overview, with "not notified yet", in German "noch nicht benachrichtigt", for an invitation that is not notified at a gathering that has not ended. A cancelled gathering SHALL show "Cancelled", in German "Abgesagt", in place of the response.
 
 #### Scenario: Rows of the gatherings
 - **WHEN** Clara accepted the gathering "Probe" and is pending and not notified at "Konzert"
 - **THEN** the section lists both gatherings by first day with their days, "Probe" links to Clara's invitation and shows "Accepted", and "Konzert" shows "Pending" and "not notified yet"
+
+#### Scenario: Cancelled and ended gatherings
+- **WHEN** Clara is not notified at the cancelled gathering "Abgesagt" and accepted the ended gathering "Herbstcamp" without being notified
+- **THEN** the row of "Abgesagt" shows "Cancelled" and the row of "Herbstcamp" shows "Accepted", and neither shows "not notified yet"
 
 #### Scenario: Project without gatherings
 - **WHEN** the project of the page has no gathering
@@ -145,7 +153,11 @@ A name or a title of 100 characters on the page of one member SHALL break and ne
 - **THEN** the whole name is visible in the heading and the sentences, the buttons stand below each other and the page has no horizontal scrollbar
 
 ### Requirement: Taken out member and the link to a project
-A gathering where a member of the line-up is taken out SHALL be closed to the member's link to the project: the page behind the link SHALL not list it, and an answer to it and its calendar file SHALL answer with status 404 and store nothing. The other gatherings of the project SHALL stay open to the link as before.
+A gathering where a member of the line-up is taken out SHALL be closed to the member's link to the project: the page behind the link SHALL not list it, and an answer to it and its calendar file SHALL answer with status 404 and store nothing. The other gatherings of the project SHALL stay open to the link as before. A gathering where an organizer took the member off by hand SHALL be closed alike to the link of an asked member, and a decline the asked member stored for it SHALL not be handed over when the member joins the line-up.
+
+#### Scenario: Asked member taken off by hand
+- **WHEN** Clara was taken off "Stimmprobe" by hand, then taken out of the line-up, and opens her link to the project as an asked member
+- **THEN** the page lists "Probe" and not "Stimmprobe", an answer to "Stimmprobe" answers with status 404, and her Yes at "Probe" leaves her taken out at "Stimmprobe" without a response
 
 #### Scenario: Taken off one gathering
 - **WHEN** Clara of the line-up of Weihnachtsoratorium was taken off "Stimmprobe" and opens her link to the project
