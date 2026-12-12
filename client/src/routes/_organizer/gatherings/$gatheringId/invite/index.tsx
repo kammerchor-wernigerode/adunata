@@ -13,6 +13,7 @@ import {
   useListGatherings,
   useListInvitations,
   useListMembers,
+  useListProjects,
   useListSections,
 } from '@/api/generated/api'
 import { LoadFailed } from '@/components/LoadFailed'
@@ -31,7 +32,7 @@ export const Route = createFileRoute('/_organizer/gatherings/$gatheringId/invite
   validateSearch: (search: Record<string, unknown>): InviteSearch => (search.step === 'check' ? { step: 'check' } : {}),
   loader: async ({ context: { queryClient }, params: { gatheringId } }) => {
     const gathering = await queryClient.query(getGetGatheringQueryOptions(Number(gatheringId)))
-    if (gathering.status === 200 && (gathering.data.cancelled || gathering.data.ended)) {
+    if (gathering.status === 200 && (gathering.data.cancelled || gathering.data.ended || gathering.data.projectIds.length > 0)) {
       throw redirect({ to: '/gatherings/$gatheringId', params: { gatheringId } })
     }
   },
@@ -57,6 +58,7 @@ function InvitePage() {
   const sections = useListSections()
   const invitations = useListInvitations(id)
   const gatherings = useListGatherings()
+  const projects = useListProjects()
   const { pending, failed, submit } = useSubmission()
   const focusContinue = useRef(false)
   const shownStep = useRef<string | undefined>(undefined)
@@ -68,6 +70,7 @@ function InvitePage() {
   const sectionList = loadFailed ? undefined : dataOf(sections.data)
   const invitationList = loadFailed ? undefined : dataOf(invitations.data)
   const gatheringList = loadFailed ? undefined : dataOf(gatherings.data)
+  const projectList = failedToLoad(projects) ? [] : (dataOf(projects.data) ?? [])
   const ready = memberList && sectionList && invitationList && gatheringList
 
   const invited = new Set(invitationList?.map((invitation) => String(invitation.memberId)))
@@ -147,6 +150,7 @@ function InvitePage() {
           active={active}
           invited={invited}
           sectionNames={new Map(sectionList.map((section) => [section.id, section.name]))}
+          projects={projectList.filter((project) => project.activeLineUpCount > 0)}
           options={gatheringOptions(gatheringList, id)}
           choice={choice}
           onChange={change}

@@ -2398,6 +2398,7 @@
           "firstName",
           "lastName",
           "active",
+          "counts",
           "lapsingAcceptances"
         ],
         "properties": {
@@ -2420,6 +2421,10 @@
           },
           "active": {
             "type": "boolean"
+          },
+          "counts": {
+            "$ref": "#/components/schemas/ResponseCounts",
+            "description": "The answers of the member at the gatherings of the project that are neither cancelled nor ended and where the member stands."
           },
           "lapsingAcceptances": {
             "type": "integer",
@@ -2822,7 +2827,8 @@
           "id",
           "name",
           "gatheringCount",
-          "past"
+          "past",
+          "activeLineUpCount"
         ],
         "properties": {
           "id": {
@@ -2861,6 +2867,11 @@
           "past": {
             "type": "boolean",
             "description": "Whether the last day has passed in the time zone of the instance. A project without a gathering is never past."
+          },
+          "activeLineUpCount": {
+            "type": "integer",
+            "format": "int64",
+            "description": "The number of active members in the line-up."
           }
         }
       },
@@ -3047,7 +3058,7 @@
       },
       "ResponseCounts": {
         "type": "object",
-        "description": "The invitations of a gathering per status. An invitation without a response is pending.",
+        "description": "Invitations per status, either of one gathering or of one member across the open gatherings of a project. An invitation without a response is pending.",
         "required": [
           "accepted",
           "tentative",
