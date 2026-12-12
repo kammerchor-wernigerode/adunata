@@ -1,10 +1,12 @@
 // @vitest-environment jsdom
 import { readFileSync } from 'node:fs'
 import path from 'node:path'
-import { render, screen, waitFor, within } from '@testing-library/react'
+import { QueryClientProvider } from '@tanstack/react-query'
+import { createMemoryHistory, RouterProvider } from '@tanstack/react-router'
+import { cleanup, render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { http, HttpResponse } from 'msw'
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, onTestFinished, vi } from 'vitest'
 import {
   getCurrentSessionMockHandler,
   getGetGatheringMockHandler,
@@ -17,6 +19,8 @@ import type { Gathering, Overview, OverviewRow, Totals } from '@/api/generated/m
 import { createBundle, formatMessage } from '@/l10n/bundle'
 import { LocalizationContext, type Translate } from '@/l10n/translate'
 import { carSummary } from '@/lib/car'
+import { createQueryClient } from '@/lib/queryClient'
+import { createAppRouter } from '@/router'
 import { renderApp, silenceProvokedErrors, violations } from '@/testing/app'
 import { setupApiServer } from '@/testing/server'
 import { DownloadOverview } from './-components/DownloadOverview'
@@ -90,7 +94,7 @@ function overviewOf(shown: OverviewRow[]): Overview {
 
 const overview = overviewOf(rows)
 
-function organizerPage(gathering: Gathering = weekend, shown: Overview = overview) {
+function organizerHandlers(gathering: Gathering = weekend, shown: Overview = overview) {
   server.use(
     getLegalLinksMockHandler({}),
     getCurrentSessionMockHandler({ id: 9, firstName: 'Ada', lastName: 'Lovelace', mail: 'ada@example.org', language: 'en', active: true, organizer: true }),
@@ -99,6 +103,10 @@ function organizerPage(gathering: Gathering = weekend, shown: Overview = overvie
     getListInvitationsMockHandler([]),
     getOverviewMockHandler(shown),
   )
+}
+
+function organizerPage(gathering: Gathering = weekend, shown: Overview = overview) {
+  organizerHandlers(gathering, shown)
   return renderApp('/gatherings/5')
 }
 
@@ -151,6 +159,92 @@ describe('head of the overview', () => {
     expect(screen.queryByRole('link', { name: 'Edit gathering' })).toBeNull()
     expect(await violations(container)).toEqual([])
     expect(deutsch('gathering-ended')).toBe('Das Treffen ist vorbei.')
+  })
+})
+
+function partOf(): HTMLElement {
+  return screen.getByText((_, element) => element?.tagName === 'P' && element.textContent.startsWith('Part of '))
+}
+
+function germanPage(gathering: Gathering) {
+  organizerHandlers(gathering)
+  const queryClient = createQueryClient({ retry: false })
+  onTestFinished(async () => {
+    await queryClient.cancelQueries()
+    queryClient.clear()
+  })
+  const router = createAppRouter(queryClient, createMemoryHistory({ initialEntries: ['/gatherings/5'] }))
+  return render(
+    <QueryClientProvider client={queryClient}>
+      <LocalizationContext.Provider value={{ locale: 'de', translate: deutsch, setLocale: () => {} }}>
+        <RouterProvider router={router} />
+      </LocalizationContext.Provider>
+    </QueryClientProvider>,
+  )
+}
+
+describe('projects in the head of the overview', () => {
+  const passion = { id: 8, name: 'Passion 2028' }
+  const oratorio = { id: 7, name: 'Weihnachtsoratorium 2027' }
+
+  it('links each project below the day strip, with "Part of" and the words between the names as text', async () => {
+    const { container } = organizerPage({ ...weekend, projects: [passion, oratorio], lastDayToAnswer: '2027-03-01', description: 'We rehearse.' })
+    const strip = await screen.findByRole('img', { name: /March 12/ })
+    const line = partOf()
+    expect(line.textContent).toBe('Part of Passion 2028 and Weihnachtsoratorium 2027')
+    expect(line.className).toContain('text-sm')
+    expect(line.className).toContain('text-muted-foreground')
+    expect(line.className).toContain('wrap-anywhere')
+    expect(strip.nextElementSibling).toBe(line)
+    expect(line.compareDocumentPosition(screen.getByText(/Last day to answer/)) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
+    expect(line.compareDocumentPosition(screen.getByText('We rehearse.')) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
+    const links = within(line).getAllByRole('link')
+    expect(links.map((link) => [link.textContent, link.getAttribute('href')])).toEqual([
+      ['Passion 2028', '/projects/8'],
+      ['Weihnachtsoratorium 2027', '/projects/7'],
+    ])
+    expect(links.every((link) => link.className.includes('font-medium'))).toBe(true)
+    expect([...line.childNodes].filter((node) => node.nodeType === Node.TEXT_NODE).map((node) => node.textContent)).toEqual(['Part of ', ' and '])
+    expect(await violations(container)).toEqual([])
+  })
+
+  it('names one project and three projects joined as places are joined', async () => {
+    organizerPage({ ...weekend, projects: [oratorio] })
+    await screen.findByRole('img', { name: /March 12/ })
+    expect(partOf().textContent).toBe('Part of Weihnachtsoratorium 2027')
+    cleanup()
+    organizerPage({ ...weekend, projects: ['A', 'B', 'C'].map((name, index) => ({ id: index + 1, name })) })
+    await screen.findByRole('img', { name: /March 12/ })
+    expect(partOf().textContent).toBe('Part of A, B, and C')
+    expect(within(partOf()).getAllByRole('link').map((link) => link.textContent)).toEqual(['A', 'B', 'C'])
+  })
+
+  it.each([
+    [[oratorio], 'Teil von Weihnachtsoratorium 2027'],
+    [[passion, oratorio], 'Teil von Passion 2028 und Weihnachtsoratorium 2027'],
+    [['A', 'B', 'C'].map((name, index) => ({ id: index + 1, name })), 'Teil von A, B und C'],
+  ])('reads in German %#', async (projects, text) => {
+    germanPage({ ...weekend, projects })
+    const line = await screen.findByText((_, element) => element?.tagName === 'P' && element.textContent.startsWith('Teil von '))
+    expect(line.textContent).toBe(text)
+    expect(within(line).getAllByRole('link')).toHaveLength(projects.length)
+  })
+
+  it.each([
+    ['cancelled', { ...weekend, cancelled: true }],
+    ['ended', { ...weekend, begun: true, ended: true }],
+  ])('shows the line on a %s gathering', async (_, gathering) => {
+    organizerPage({ ...gathering, projects: [passion] })
+    await screen.findByRole('img', { name: /March 12/ })
+    expect(partOf().textContent).toBe('Part of Passion 2028')
+    expect(within(partOf()).getByRole('link', { name: 'Passion 2028' }).getAttribute('href')).toBe('/projects/8')
+  })
+
+  it('shows no line without a project', async () => {
+    organizerPage({ ...weekend, cancelled: true })
+    const strip = await screen.findByRole('img', { name: /March 12/ })
+    expect(screen.queryByText(/Part of/)).toBeNull()
+    expect(strip.nextElementSibling?.textContent).toBe('Cancelled')
   })
 })
 

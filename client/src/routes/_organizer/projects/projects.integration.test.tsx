@@ -556,11 +556,18 @@ describe('gatherings of a project', () => {
     expect(deutsch('project-more-upcoming', { count: 2 })).toBe('Weitere kommende Treffen (2)')
   })
 
-  it('names the other projects of a gathering', async () => {
-    signedIn([spanned(1)])
-    withGatherings({ upcoming: [entry(5, {}, ['Passion', 'Requiem'])], pastAndCancelled: [] })
+  it('names the other projects of a gathering and never "Part of"', async () => {
+    signedIn([spanned(2)])
+    const projects = [
+      { id: 8, name: 'Passion' },
+      { id: 9, name: 'Requiem' },
+      { id: 7, name: 'Weihnachtsoratorium' },
+    ]
+    withGatherings({ upcoming: [entry(5, { projects }, ['Passion', 'Requiem']), entry(6)], pastAndCancelled: [] })
     renderApp('/projects/7')
     expect(await screen.findByText('also in Passion and Requiem')).toBeTruthy()
+    expect(screen.getByRole('link', { name: 'Probe 6' })).toBeTruthy()
+    expect(screen.getByRole('main').textContent).not.toMatch(/Part of/)
     expect(deutsch('project-also-in', { names: 'Passion' })).toBe('auch in Passion')
   })
 

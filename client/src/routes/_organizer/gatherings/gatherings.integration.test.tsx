@@ -244,7 +244,7 @@ function storing() {
   server.use(
     http.post('*/api/gatherings', async ({ request }) => {
       const input = (await request.json()) as Omit<Gathering, 'id' | 'cancelled' | 'ended'>
-      const gathering = { ...input, id: 20 + stored.length, cancelled: false, ended: false, invited: false }
+      const gathering = { ...input, id: 20 + stored.length, cancelled: false, ended: false, projects: [], invited: false }
       stored.push(gathering)
       return HttpResponse.json(gathering, { status: 201 })
     }),
@@ -817,6 +817,27 @@ describe('rows of the gathering list', () => {
     expect(within(none).getByText('Nobody was invited.')).toBeTruthy()
     expect(deutsch('gatherings-cancelled-invitees', { count: 1 })).toBe('Eine eingeladene Person hat eine Absage bekommen.')
     expect(deutsch('gatherings-cancelled-invitees', { count: 0 })).toBe('Niemand war eingeladen.')
+  })
+
+  it('names the projects of a row below its places, without a link', async () => {
+    const passion = { id: 8, name: 'Passion 2028' }
+    const oratorio = { id: 7, name: 'Weihnachtsoratorium 2027' }
+    const { row: upcoming, container } = await rowOf(
+      [listed({ ...march, projects: [passion, oratorio] }), listed(april)],
+      [listed({ ...autumn, projects: [passion] })],
+      march.title,
+    )
+    const line = within(upcoming).getByText('Part of Passion 2028 and Weihnachtsoratorium 2027')
+    expect(line.className).toContain('text-sm')
+    expect(line.className).toContain('text-muted-foreground')
+    expect(within(upcoming).getByText('Drübeck Abbey').compareDocumentPosition(line) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
+    expect(within(line).queryByRole('link')).toBeNull()
+    const past = screen.getByRole('link', { name: autumn.title }).closest('li')!
+    expect(within(past).getByText('Part of Passion 2028')).toBeTruthy()
+    const without = screen.getByRole('link', { name: april.title }).closest('li')!
+    expect(without.textContent).not.toMatch(/Part of/)
+    expect(deutsch('gathering-part-of', { names: 'Passion 2028 und Weihnachtsoratorium 2027' })).toBe('Teil von Passion 2028 und Weihnachtsoratorium 2027')
+    expect(await violations(container)).toEqual([])
   })
 
   it('names a span in words and shows one day as it reads', async () => {

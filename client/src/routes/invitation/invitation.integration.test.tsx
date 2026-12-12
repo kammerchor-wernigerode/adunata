@@ -1,4 +1,6 @@
 // @vitest-environment jsdom
+import { readFileSync } from 'node:fs'
+import path from 'node:path'
 import { act, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import type { QueryClient } from '@tanstack/react-query'
@@ -6,11 +8,16 @@ import { http, HttpResponse } from 'msw'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { getLegalLinksMockHandler } from '@/api/generated/api.msw'
 import type { InvitationPage, ResponseValues } from '@/api/generated/model'
+import { createBundle, formatMessage } from '@/l10n/bundle'
+import { joinPlaces } from '@/l10n/places'
+import type { Translate } from '@/l10n/translate'
 import { renderApp, violations } from '@/testing/app'
 import { setupApiServer } from '@/testing/server'
 
 const server = setupApiServer()
 const secret = 'f'.repeat(64)
+const german = createBundle('de', readFileSync(path.join(import.meta.dirname, '../../../../server/locales/de.ftl'), 'utf8'))
+const deutsch: Translate = (id, args) => formatMessage([german], id, args)
 
 afterEach(() => window.history.replaceState(null, '', '/'))
 
@@ -496,6 +503,58 @@ describe('response page', () => {
     )
     expect(await screen.findByRole('heading', { level: 2, name: 'The gathering is over' })).toBeTruthy()
     expect(screen.getByText('Your response: Yes, looking for a ride')).toBeTruthy()
+  })
+})
+
+function inProjects(projectNames: string[], changes: Partial<InvitationPage> = {}): InvitationPage {
+  return { ...page, ...changes, gathering: { ...page.gathering, projectNames } }
+}
+
+function partOf(): Promise<HTMLElement> {
+  return screen.findByText(/^Part of /)
+}
+
+describe('projects on the response page', () => {
+  const longNames = ['A'.repeat(100), 'B'.repeat(100)]
+
+  it('names the project below the day strip and before the description, without a link', async () => {
+    const { container } = openLink(() => HttpResponse.json(inProjects(['Weihnachtsoratorium 2027'])))
+    const line = await partOf()
+    expect(line.textContent).toBe('Part of Weihnachtsoratorium 2027')
+    expect(line.className).toContain('text-sm')
+    expect(line.className).toContain('text-muted-foreground')
+    expect(line.className).toContain('wrap-anywhere')
+    const strip = screen.getByRole('img', { name: /March 12/ })
+    expect(strip.parentElement!.nextElementSibling).toBe(line)
+    expect(line.nextElementSibling?.textContent).toBe('We rehearse the April programme.')
+    expect(within(line).queryByRole('link')).toBeNull()
+    expect(container.querySelector('a[href^="/projects"]')).toBeNull()
+    expect(await violations(container)).toEqual([])
+    expect(deutsch('gathering-part-of', { names: joinPlaces(['Weihnachtsoratorium 2027'], 'de') })).toBe('Teil von Weihnachtsoratorium 2027')
+  })
+
+  it('names two projects with long names in full', async () => {
+    openLink(() => HttpResponse.json(inProjects(longNames)))
+    expect((await partOf()).textContent).toBe(`Part of ${longNames[0]} and ${longNames[1]}`)
+    expect(deutsch('gathering-part-of', { names: joinPlaces(longNames, 'de') })).toBe(`Teil von ${longNames[0]} und ${longNames[1]}`)
+    expect(deutsch('gathering-part-of', { names: joinPlaces(['Passion 2028', 'Weihnachtsoratorium 2027'], 'de') })).toBe('Teil von Passion 2028 und Weihnachtsoratorium 2027')
+  })
+
+  it.each([
+    ['cancelled', { state: 'cancelled' as const, attendees: null }],
+    ['begun', { state: 'begun' as const }],
+    ['ended', { state: 'ended' as const, attendees: null }],
+  ])('keeps the line on a %s gathering', async (_, changes) => {
+    const { container } = openLink(() => HttpResponse.json(inProjects(['Passion 2028'], changes)))
+    expect((await partOf()).textContent).toBe('Part of Passion 2028')
+    expect(container.querySelector('a[href^="/projects"]')).toBeNull()
+  })
+
+  it('shows no line without a project', async () => {
+    openLink(() => HttpResponse.json(page))
+    const strip = await screen.findByRole('img', { name: /March 12/ })
+    expect(strip.parentElement!.nextElementSibling?.textContent).toBe('We rehearse the April programme.')
+    expect(screen.queryByText(/Part of/)).toBeNull()
   })
 })
 

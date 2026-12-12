@@ -9,10 +9,11 @@ import { useLocale, useTranslate } from '@/l10n/translate'
 import { dataOf } from '@/lib/dataOf'
 import { InvitationActions } from './-components/InvitationActions'
 import { Overview } from './-components/Overview'
+import { PartOfProjects } from './-components/PartOfProjects'
 
 export const Route = createFileRoute('/_organizer/gatherings/$gatheringId/')({ component: GatheringPage })
 
-/** The organizer's view of one gathering. It opens on the page colour with the place, the title with the action to edit it, the day strip, the deadline and the description. */
+/** The organizer's view of one gathering. It opens on the page colour with the place, the title with the action to edit it, the day strip, the projects of the gathering, the deadline and the description. */
 function GatheringPage() {
   const translate = useTranslate()
   const { locale } = useLocale()
@@ -42,6 +43,7 @@ function GatheringPage() {
           }
         />
         <DayStrip firstDay={firstDay} lastDay={lastDay} cancelled={cancelled} />
+        <PartOfProjects projects={data.projects} />
         {cancelled && <p className="font-semibold">{translate('gathering-cancelled')}</p>}
         {ended && <p className="font-semibold">{translate('gathering-ended')}</p>}
         {lastDayToAnswer && (
