@@ -617,6 +617,7 @@ project-edit = Edit project
 project-full-description = Full description
 error-project-taken = A project named { $conflict } already exists. Choose another name.
 error-project-description-too-long = The description has { $count } characters. At most 2,000 are allowed.
+project-delete-removes = This also removes the line-up, the asked members and the links to the project.
 project-delete-consequence = { $count ->
         [one] The gathering stays with everyone who stands at it.
        *[other] The { $count } gatherings stay with everyone who stands at them.
@@ -639,7 +640,6 @@ line-up-gathering-saved = { $count ->
         [one] One member of the line-up stands at it, not notified yet.
        *[other] { $count } members of the line-up stand at it, not notified yet.
     }
-line-up-delete-consequence = This also removes the line-up.
 line-up-page-title = Line-up of { $name }
 line-up-legend = Line-up
 line-up-view = Line-up

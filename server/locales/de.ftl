@@ -614,6 +614,7 @@ project-edit = Projekt bearbeiten
 project-full-description = Ganze Beschreibung
 error-project-taken = Ein Projekt mit dem Namen { $conflict } gibt es schon. Wähle einen anderen Namen.
 error-project-description-too-long = Die Beschreibung hat { $count } Zeichen. Erlaubt sind höchstens 2000.
+project-delete-removes = Das entfernt auch Mitwirkende, Angefragte und die Links zum Projekt.
 project-delete-consequence = { $count ->
         [one] Das Treffen bleibt mit allen, die daran stehen.
        *[other] Die { $count } Treffen bleiben mit allen, die daran stehen.
@@ -636,7 +637,6 @@ line-up-gathering-saved = { $count ->
         [one] Einer der Mitwirkenden steht daran, noch nicht benachrichtigt.
        *[other] { $count } Mitwirkende stehen daran, noch nicht benachrichtigt.
     }
-line-up-delete-consequence = Das entfernt auch die Mitwirkenden.
 line-up-page-title = Mitwirkende von { $name }
 line-up-legend = Mitwirkende
 line-up-view = Mitwirkende
