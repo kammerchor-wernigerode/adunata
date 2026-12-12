@@ -28,7 +28,7 @@ None.
 ## Impact
 
 - Server: `server/src/gatherings.rs` adds `projects` to `GatheringList` and reads it with the gatherings in one read-only transaction. `server/src/projects.rs` offers the ordered list of projects as a function both routes use. `client/openapi.json` and `client/src/api/generated/` are regenerated.
-- Client: `client/src/routes/_organizer/gatherings/index.tsx` and its `-components/` gain the choice, the order by project and the storage of the device. `client/src/routes/_organizer/projects/-components/ProjectForm.tsx` refreshes the gathering list after a save. The mocks of `GET /api/gatherings` in the integration tests gain `projects`.
+- Client: `client/src/routes/_organizer/gatherings/index.tsx` and its `-components/` gain the choice, the order by project and the storage of the device. `client/src/routes/_organizer/projects/-components/ProjectForm.tsx` refreshes the gathering list after a save, and `client/src/routes/_organizer/gatherings/-components/GatheringForm.tsx` refreshes it after a save refused for a deleted project. The mocks of `GET /api/gatherings` in the integration tests gain `projects`.
 - Catalogs: `server/locales/en.ftl` and `server/locales/de.ftl` gain the texts of the choice, the sections and the number of projects.
 - Documentation: `docs/arc42/05-building-block-view.md` gains the dependency of `gatherings` on `projects`.
 - No migration, no mail and no change to sign-in.

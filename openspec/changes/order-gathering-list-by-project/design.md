@@ -76,7 +76,7 @@ A pure module next to the route, `-components/projectGroups.ts`, turns a `Gather
 - current projects in the order of the response, each with all its gatherings of `upcoming` and `past` sorted by first day and id
 - the upcoming and the past gatherings without a project, in the order of the response
 - the past projects grouped by the year of their last day, in the order of the response, which already puts the latest last day first
-- for each row in a group the names of the other projects of its gathering, sorted by name ignoring case with a collator for the language of the page, so the order does not depend on the locale of the browser
+- for each row in a group the names of the other projects of its gathering, sorted by name ignoring case but not accents with a collator for the language of the page, so the order does not depend on the locale of the browser
 
 A unit test without I/O covers it.
 
