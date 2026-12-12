@@ -111,6 +111,7 @@ No decision is significant, so the change drafts no record.
 - [Resend reaches an inactive member who is not notified] → It needs a deliberate act on that one member, and the bulk actions skip inactive members.
 - [A line-up member added while a gathering is deleted] → A deleted gathering takes its invitations with it through the foreign key, so nothing stays behind.
 - [Lock waits between a line-up change and a gathering of the same project] → Both are short transactions of organizers, and the order of locks prevents a deadlock.
+- [A member turns active in the member form while the same gathering is notified or gains line-up members] → The form locks the rows of the active organizers through the guard of the last organizer before it locks the gatherings of the member's line-ups, while a writer that holds such a gathering may need a key-share lock on an organizer row. PostgreSQL then aborts one of the two requests, which the organizer repeats. It needs an organizer of the line-up who is reactivated at that moment.
 - [A member turns active while a gathering joins one of the member's projects] → The activation locks only gatherings that lie in the project already, and the join reads the member as inactive until the activation commits, so both may miss each other and the member lacks that one gathering. It needs two organizers acting on the same member and project within the same moment. Deactivating and activating the member again places the member.
 
 ## Migration Plan
