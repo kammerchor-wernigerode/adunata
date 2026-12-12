@@ -8,7 +8,6 @@ import { afterEach, describe, expect, it, vi } from 'vitest'
 import {
   getCurrentSessionMockHandler,
   getLegalLinksMockHandler,
-  getListGatheringsMockHandler,
   getListProjectGatheringsMockHandler,
   getListProjectsMockHandler,
 } from '@/api/generated/api.msw'
@@ -41,7 +40,7 @@ function signedIn(initial: Project[] = [oratorio]) {
   server.use(
     getLegalLinksMockHandler({}),
     getCurrentSessionMockHandler(ada),
-    getListGatheringsMockHandler({ upcoming: [], past: [] }),
+    http.get('*/api/gatherings', () => HttpResponse.json({ upcoming: [], past: [], projects })),
     getListProjectGatheringsMockHandler({ upcoming: [], pastAndCancelled: [] }),
     http.get('*/api/projects/:id', ({ params }) => {
       const project = projects.find((candidate) => String(candidate.id) === params.id)
@@ -147,6 +146,39 @@ describe('gathering list', () => {
         .filter((link) => link.getAttribute('aria-current') === 'page')
       expect(current).toHaveLength(1)
     }
+  })
+})
+
+/** Opens the gathering list through the entry "Gatherings" of the header and returns the section "Current projects". */
+async function backToGatheringList() {
+  await userEvent.click(within(screen.getByRole('navigation', { name: 'Main navigation' })).getByRole('link', { name: 'Gatherings' }))
+  return (await screen.findByRole('heading', { level: 2, name: 'Current projects' })).closest('section')!
+}
+
+describe('projects on the gathering list', () => {
+  it('shows a saved new project without reloading', async () => {
+    signedIn([])
+    renderApp('/gatherings')
+    await userEvent.click(await screen.findByRole('link', { name: 'Create project' }))
+    await userEvent.type(await screen.findByLabelText('Name'), 'Weihnachtsoratorium')
+    await save()
+    await screen.findByText('Weihnachtsoratorium was saved.')
+    const current = await backToGatheringList()
+    expect(within(current).getByRole('heading', { level: 3 }).textContent).toBe('WeihnachtsoratoriumNo gatherings yet')
+  })
+
+  it('shows a renamed project without reloading', async () => {
+    signedIn()
+    const { router } = renderApp('/gatherings')
+    await screen.findByRole('heading', { level: 2, name: 'Current projects' })
+    await act(() => router.navigate({ to: '/projects/$projectId/edit', params: { projectId: '7' } }))
+    const name = await screen.findByLabelText('Name')
+    await userEvent.clear(name)
+    await userEvent.type(name, 'Weihnachtsoratorium 2027')
+    await save()
+    await screen.findByText('Weihnachtsoratorium 2027 was saved.')
+    const current = await backToGatheringList()
+    expect(within(within(current).getByRole('heading', { level: 3 })).getByRole('link').textContent).toBe('Weihnachtsoratorium 2027')
   })
 })
 

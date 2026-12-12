@@ -61,8 +61,17 @@ export const ListGatheringsResponse = zod.object({
   "declined": zod.int(),
   "pending": zod.int()
 }).describe('The invitations of a gathering per status. An invitation without a response is pending.')
-}).describe('A gathering in the list, with the counts of its responses.'))
-}).describe('Gatherings split at the present. Upcoming ones come first, ordered by first day. Past ones follow with the latest first.')
+}).describe('A gathering in the list, with the counts of its responses.')),
+  "projects": zod.array(zod.object({
+  "id": zod.int(),
+  "name": zod.string(),
+  "description": zod.string().nullish(),
+  "firstDay": zod.iso.date().nullish().describe('The first day of the first gathering, or null without a gathering.'),
+  "lastDay": zod.iso.date().nullish().describe('The last day of the last gathering, or null without a gathering.'),
+  "gatheringCount": zod.int(),
+  "past": zod.boolean().describe('Whether the last day has passed in the time zone of the instance. A project without a gathering is never past.')
+}).describe('A collection of gatherings with a name and a description. It spans from the first day of its first gathering to the last day of its last one, counting cancelled gatherings.'))
+}).describe('Gatherings split at the present. Upcoming ones come first, ordered by first day. Past ones follow with the latest first. Every project follows in the order of the projects, so each id a gathering names stands among them.')
 
 
 export const createGatheringBodyResponseDeadlineDaysMin = 1;

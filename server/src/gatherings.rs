@@ -11,6 +11,7 @@ use utoipa_axum::routes;
 
 use crate::access::Organizer;
 use crate::api::AppState;
+use crate::projects::{self, Project};
 use crate::validation::{ErrorCode, FieldError, field_error, invalid};
 
 time::serde::format_description!(iso_date, Date, "[year]-[month]-[day]");
@@ -161,11 +162,12 @@ struct ListedRow {
     counts: ResponseCounts,
 }
 
-/// Gatherings split at the present. Upcoming ones come first, ordered by first day. Past ones follow with the latest first.
+/// Gatherings split at the present. Upcoming ones come first, ordered by first day. Past ones follow with the latest first. Every project follows in the order of the projects, so each id a gathering names stands among them.
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, ToSchema)]
 pub struct GatheringList {
     pub upcoming: Vec<ListedGathering>,
     pub past: Vec<ListedGathering>,
+    pub projects: Vec<Project>,
 }
 
 pub fn router() -> OpenApiRouter<AppState> {
@@ -178,29 +180,40 @@ pub fn router() -> OpenApiRouter<AppState> {
     get,
     path = "/api/gatherings",
     responses(
-        (status = 200, description = "Upcoming and past gatherings", body = GatheringList),
+        (status = 200, description = "Upcoming and past gatherings with every project", body = GatheringList),
         (status = 401, description = "No valid organizer session"),
     )
 )]
 async fn list_gatherings(_: Organizer, State(state): State<AppState>) -> Response {
+    match gathering_list(&state).await {
+        Ok(list) => Json(list).into_response(),
+        Err(_) => StatusCode::INTERNAL_SERVER_ERROR.into_response(),
+    }
+}
+
+/// Every gathering and every project, read from one snapshot so the projects name each id the gatherings name.
+async fn gathering_list(state: &AppState) -> Result<GatheringList, sqlx::Error> {
+    let today = state.time_zone.today();
+    let mut transaction = state.pool.begin().await?;
+    sqlx::query("SET TRANSACTION ISOLATION LEVEL REPEATABLE READ, READ ONLY")
+        .execute(&mut *transaction)
+        .await?;
     let query =
         format!("SELECT {COLUMNS}, counts.* FROM gatherings {LISTED} ORDER BY first_day, id");
-    let Ok(rows) = sqlx::query_as::<_, ListedRow>(sqlx::AssertSqlSafe(query))
-        .fetch_all(&state.pool)
-        .await
-    else {
-        return StatusCode::INTERNAL_SERVER_ERROR.into_response();
-    };
-    let today = state.time_zone.today();
+    let rows = sqlx::query_as::<_, ListedRow>(sqlx::AssertSqlSafe(query))
+        .fetch_all(&mut *transaction)
+        .await?;
+    let projects = projects::list(&mut transaction, today).await?;
+    transaction.commit().await?;
     let (past, upcoming): (Vec<ListedGathering>, Vec<ListedGathering>) = rows
         .into_iter()
         .map(|listed| listed_gathering(listed, today))
         .partition(|listed| listed.gathering.ended);
-    Json(GatheringList {
+    Ok(GatheringList {
         upcoming,
         past: past.into_iter().rev().collect(),
+        projects,
     })
-    .into_response()
 }
 
 fn listed_gathering(listed: ListedRow, today: Date) -> ListedGathering {
@@ -1277,6 +1290,56 @@ mod tests {
             let (status, _) = send(&pool, &cookie, "POST", &path, &Value::Null).await;
             assert_eq!(status, StatusCode::NO_CONTENT);
             assert_eq!(version(&pool).await, (1, true));
+        }
+
+        #[tokio::test]
+        async fn list_names_every_project_in_its_order() {
+            let database = fresh_database().await;
+            let pool = database.pool();
+            let (_, cookie) = signed_in_organizer(&pool).await;
+            let (_, with_gathering) = send(
+                &pool,
+                &cookie,
+                "POST",
+                "/api/projects",
+                &json!({ "name": "Passion" }),
+            )
+            .await;
+            let (_, without_gathering) = send(
+                &pool,
+                &cookie,
+                "POST",
+                "/api/projects",
+                &json!({ "name": "Weihnachtsoratorium" }),
+            )
+            .await;
+            let mut body = weekend(10, 12);
+            body["projectIds"] = json!([with_gathering["id"]]);
+            let (status, _) = send(&pool, &cookie, "POST", "/api/gatherings", &body).await;
+            assert_eq!(status, StatusCode::CREATED);
+            let (status, list) = send(&pool, &cookie, "GET", "/api/gatherings", &Value::Null).await;
+            assert_eq!(status, StatusCode::OK);
+            let (_, projects) = send(&pool, &cookie, "GET", "/api/projects", &Value::Null).await;
+            assert_eq!(list["projects"], projects);
+            let ids: Vec<&Value> = projects
+                .as_array()
+                .unwrap()
+                .iter()
+                .map(|project| &project["id"])
+                .collect();
+            assert_eq!(ids, vec![&without_gathering["id"], &with_gathering["id"]]);
+            assert_eq!(
+                list["upcoming"][0]["gathering"]["projectIds"],
+                json!([with_gathering["id"]])
+            );
+        }
+
+        #[tokio::test]
+        async fn list_without_a_session() {
+            let database = fresh_database().await;
+            let pool = database.pool();
+            let (status, _) = send(&pool, "", "GET", "/api/gatherings", &Value::Null).await;
+            assert_eq!(status, StatusCode::UNAUTHORIZED);
         }
     }
 }

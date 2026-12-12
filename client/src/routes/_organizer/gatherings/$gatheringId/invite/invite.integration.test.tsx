@@ -54,6 +54,7 @@ const gatherings: GatheringList = {
     { gathering: { ...weekend, id: 8, title: 'Spring concert', firstDay: monthsAgo(2), lastDay: monthsAgo(2), ended: true }, counts: counts(3) },
     { gathering: { ...weekend, id: 9, title: 'Old concert', firstDay: monthsAgo(14), lastDay: monthsAgo(14), ended: true }, counts: counts(3) },
   ],
+  projects: [],
 }
 
 function invitation(gatheringId: number, invitee: Member): Invitation {

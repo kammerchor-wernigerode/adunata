@@ -5,11 +5,13 @@
  * OpenAPI spec version: 0.0.0
  */
 import type { ListedGathering } from './listedGathering';
+import type { Project } from './project';
 
 /**
- * Gatherings split at the present. Upcoming ones come first, ordered by first day. Past ones follow with the latest first.
+ * Gatherings split at the present. Upcoming ones come first, ordered by first day. Past ones follow with the latest first. Every project follows in the order of the projects, so each id a gathering names stands among them.
  */
 export interface GatheringList {
   upcoming: ListedGathering[];
   past: ListedGathering[];
+  projects: Project[];
 }
