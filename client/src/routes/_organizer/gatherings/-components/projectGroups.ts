@@ -26,10 +26,6 @@ export function groupByYear<T>(items: T[], yearOf: (item: T) => string): { year:
   return years
 }
 
-function byName(a: string, b: string) {
-  return a.toLocaleLowerCase().localeCompare(b.toLocaleLowerCase())
-}
-
 function byFirstDay(a: ListedGathering, b: ListedGathering) {
   return a.gathering.firstDay.localeCompare(b.gathering.firstDay) || a.gathering.id - b.gathering.id
 }
@@ -38,8 +34,9 @@ function withoutProject(listed: ListedGathering) {
   return listed.gathering.projectIds.length === 0
 }
 
-/** Splits the gathering list into the sections by project, keeping the order of the projects of the response. */
-export function projectSections({ upcoming, past, projects }: GatheringList): ProjectSections {
+/** Splits the gathering list into the sections by project, keeping the order of the projects of the response. Names the other projects of a row by name in the language of the reader, ignoring case. */
+export function projectSections({ upcoming, past, projects }: GatheringList, locale: string): ProjectSections {
+  const byName = new Intl.Collator(locale, { sensitivity: 'base' }).compare
   const names = new Map(projects.map((project) => [project.id, project.name]))
   const all = [...upcoming, ...past]
 

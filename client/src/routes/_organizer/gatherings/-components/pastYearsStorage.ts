@@ -3,16 +3,12 @@ import { useState } from 'react'
 /** Whether the organizer left each year open (`true`) or closed (`false`), by year. */
 export type YearChoices = Record<string, boolean>
 
-/** The order of the gathering list. */
-export type GatheringOrder = 'project' | 'date'
-
 /** The key of the open years of the list by date. */
 export const pastYearsKey = 'adunata.past-years'
 /** The key of the open years of the section "Without project". */
 export const withoutProjectYearsKey = 'adunata.past-years-without-project'
 /** The key of the open years of the section "Past projects". */
 export const pastProjectYearsKey = 'adunata.past-project-years'
-const orderKey = 'adunata.gathering-order'
 
 function isYearChoices(value: unknown): value is YearChoices {
   return (
@@ -51,21 +47,4 @@ export function useYearChoices(key: string) {
   }
 
   return { isOpen: (year: string, index: number) => choices[year] ?? index === 0, choose }
-}
-
-/** The remembered order, "By project" unless the device remembers "By date". */
-export function readOrder(): GatheringOrder {
-  try {
-    return localStorage.getItem(orderKey) === 'date' ? 'date' : 'project'
-  } catch {
-    return 'project'
-  }
-}
-
-export function storeOrder(order: GatheringOrder): void {
-  try {
-    localStorage.setItem(orderKey, order)
-  } catch {
-    // The order then lasts only until the page reloads.
-  }
 }

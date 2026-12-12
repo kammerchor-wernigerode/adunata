@@ -11,7 +11,7 @@ import { dataOf, failedToLoad } from '@/lib/dataOf'
 import { ByDate } from './-components/ByDate'
 import { ByProject } from './-components/ByProject'
 import { GatheringOrder } from './-components/GatheringOrder'
-import { readOrder, storeOrder, type GatheringOrder as Order } from './-components/pastYearsStorage'
+import { readOrder, storeOrder, type Order } from './-components/orderStorage'
 
 export const Route = createFileRoute('/_organizer/gatherings/')({
   loader: ({ context: { queryClient } }) => queryClient.prefetchQuery(getListGatheringsQueryOptions()),

@@ -6,11 +6,11 @@ import { useLocale, useTranslate } from '@/l10n/translate'
 import { cn } from '@/lib/utils'
 import type { ProjectGroup as Group } from './projectGroups'
 
-/** A project with its name as a link and its span in the head and its gatherings below. An `h4` group stands inside the box of a year, so its rows join the box instead of forming a card of their own. */
-export function ProjectGroup({ group: { project, gatherings }, heading: Heading }: { group: Group; heading: 'h3' | 'h4' }) {
+/** A project with its name as a link and its span in the head and its gatherings below. Inside the box of a year its head is an `h4` and its rows join the box instead of forming a card of their own. */
+export function ProjectGroup({ group: { project, gatherings }, inYear }: { group: Group; inYear: boolean }) {
   const translate = useTranslate()
   const { locale } = useLocale()
-  const inYear = Heading === 'h4'
+  const Heading = inYear ? 'h4' : 'h3'
   const span = project.firstDay && project.lastDay ? formatSpan(project.firstDay, project.lastDay, locale) : translate('project-no-gatherings')
   const list = <GatheringList gatherings={gatherings} />
 

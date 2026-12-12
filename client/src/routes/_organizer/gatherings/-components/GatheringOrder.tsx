@@ -1,7 +1,7 @@
 import { RadioGroup } from '@/components/ui/radio-group'
 import { RadioGroupChip } from '@/components/ui/radio-group-chip'
 import { useTranslate } from '@/l10n/translate'
-import type { GatheringOrder as Order } from './pastYearsStorage'
+import type { Order } from './orderStorage'
 
 /** The choice "Order" of the gathering list as chips. */
 export function GatheringOrder({ order, onChange }: { order: Order; onChange: (order: Order) => void }) {

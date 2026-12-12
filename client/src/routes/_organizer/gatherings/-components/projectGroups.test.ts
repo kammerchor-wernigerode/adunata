@@ -26,7 +26,7 @@ function project(id: number, name: string, past = false, lastDay: string | null 
   return { id, name, description: null, firstDay: lastDay, lastDay, gatheringCount: 0, past }
 }
 
-const titles = (rows: ListedGathering[]) => rows.map((row) => row.gathering.id)
+const ids = (rows: ListedGathering[]) => rows.map((row) => row.gathering.id)
 
 describe('sections of the gathering list by project', () => {
   it('lists every gathering of a current project by first day, past and upcoming together', () => {
@@ -34,8 +34,8 @@ describe('sections of the gathering list by project', () => {
       upcoming: [listed(2, '2027-03-20', '2027-03-20', [1]), listed(3, '2027-04-10', '2027-04-10', [1])],
       past: [listed(1, '2027-03-01', '2027-03-02', [1], true)],
       projects: [project(1, 'Weihnachtsoratorium')],
-    })
-    expect(sections.current.map((group) => titles(group.gatherings))).toEqual([[1, 2, 3]])
+    }, 'en')
+    expect(sections.current.map((group) => ids(group.gatherings))).toEqual([[1, 2, 3]])
   })
 
   it('puts a gathering in two projects under both and names the other one', () => {
@@ -43,7 +43,7 @@ describe('sections of the gathering list by project', () => {
       upcoming: [listed(1, '2027-03-20', '2027-03-20', [1, 2])],
       past: [],
       projects: [project(1, 'Weihnachtsoratorium'), project(2, 'Passion')],
-    })
+    }, 'en')
     expect(sections.current.map((group) => group.gatherings.map((row) => row.otherProjects))).toEqual([[['Passion']], [['Weihnachtsoratorium']]])
   })
 
@@ -52,9 +52,9 @@ describe('sections of the gathering list by project', () => {
       upcoming: [],
       past: [listed(1, '2026-03-01', '2026-03-01', [1, 2], true)],
       projects: [project(1, 'Current'), project(2, 'Past', true, '2026-03-01')],
-    })
-    expect(titles(sections.current[0]!.gatherings)).toEqual([1])
-    expect(titles(sections.pastProjects[0]!.groups[0]!.gatherings)).toEqual([1])
+    }, 'en')
+    expect(ids(sections.current[0]!.gatherings)).toEqual([1])
+    expect(ids(sections.pastProjects[0]!.groups[0]!.gatherings)).toEqual([1])
     expect(sections.pastWithoutProject).toEqual([])
   })
 
@@ -63,8 +63,18 @@ describe('sections of the gathering list by project', () => {
       upcoming: [listed(1, '2027-03-20', '2027-03-20', [1, 2, 3])],
       past: [],
       projects: [project(1, 'Weihnachtsoratorium'), project(2, 'passion'), project(3, 'Johannes')],
-    })
+    }, 'en')
     expect(sections.current[0]!.gatherings[0]!.otherProjects).toEqual(['Johannes', 'passion'])
+  })
+
+  it('names the other projects in the order of the language of the reader', () => {
+    const list = {
+      upcoming: [listed(1, '2027-03-20', '2027-03-20', [1, 2, 3, 4])],
+      past: [],
+      projects: [project(1, 'Weihnachtsoratorium'), project(2, 'Zebra'), project(3, 'Österreich'), project(4, 'Passion')],
+    }
+    expect(projectSections(list, 'de').current[0]!.gatherings[0]!.otherProjects).toEqual(['Österreich', 'Passion', 'Zebra'])
+    expect(projectSections(list, 'sv').current[0]!.gatherings[0]!.otherProjects).toEqual(['Passion', 'Zebra', 'Österreich'])
   })
 
   it('keeps the gatherings without a project apart, upcoming and past', () => {
@@ -72,9 +82,9 @@ describe('sections of the gathering list by project', () => {
       upcoming: [listed(1, '2027-03-20', '2027-03-20', []), listed(2, '2027-03-21', '2027-03-21', [1])],
       past: [listed(3, '2025-06-01', '2025-06-01', [], true)],
       projects: [project(1, 'Weihnachtsoratorium')],
-    })
-    expect(titles(sections.upcomingWithoutProject)).toEqual([1])
-    expect(titles(sections.pastWithoutProject)).toEqual([3])
+    }, 'en')
+    expect(ids(sections.upcomingWithoutProject)).toEqual([1])
+    expect(ids(sections.pastWithoutProject)).toEqual([3])
   })
 
   it('files a past project in the year of its last day and keeps the order of the response', () => {
@@ -82,7 +92,7 @@ describe('sections of the gathering list by project', () => {
       upcoming: [],
       past: [listed(1, '2025-12-30', '2026-01-02', [1], true), listed(2, '2025-12-30', '2026-01-02', [], true)],
       projects: [project(3, 'Sommer', true, '2026-07-01'), project(1, 'Neujahr', true, '2026-01-02'), project(2, 'Herbst', true, '2025-10-01')],
-    })
+    }, 'en')
     expect(sections.pastProjects.map(({ year, groups }) => [year, groups.map((group) => group.project.name)])).toEqual([
       ['2026', ['Sommer', 'Neujahr']],
       ['2025', ['Herbst']],
@@ -91,7 +101,7 @@ describe('sections of the gathering list by project', () => {
   })
 
   it('shows a project without a gathering as a group without rows', () => {
-    const sections = projectSections({ upcoming: [], past: [], projects: [project(1, 'Neu')] })
+    const sections = projectSections({ upcoming: [], past: [], projects: [project(1, 'Neu')] }, 'en')
     expect(sections.current).toEqual([{ project: project(1, 'Neu'), gatherings: [] }])
   })
 })
