@@ -2,6 +2,7 @@
 import { readFileSync } from 'node:fs'
 import path from 'node:path'
 import { createMemoryHistory } from '@tanstack/react-router'
+import { getListLineUpQueryKey } from '@/api/generated/api'
 import { act, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { http, HttpResponse } from 'msw'
@@ -628,6 +629,10 @@ describe('gatherings of a project', () => {
 })
 
 describe('line-up of a project', () => {
+  afterEach(() => {
+    vi.useRealTimers()
+  })
+
   it('shows an empty line-up with the way to edit it', async () => {
     signedIn()
     const { container } = renderApp('/projects/7')
@@ -717,13 +722,24 @@ describe('line-up of a project', () => {
     expect(deutsch('line-up-saved')).toBe('Mitwirkende gespeichert.')
   })
 
-  it('keeps the form of a project when its line-up does not load', async () => {
+  it('keeps the form of a project and names the failure when its line-up does not load', async () => {
     signedIn([spanned(4)])
-    server.use(http.get('*/api/projects/7/line-up', () => new HttpResponse(null, { status: 500 })))
-    renderApp('/projects/7/edit')
-    expect(await screen.findByText('The 4 gatherings stay with everyone who stands at them.')).toBeTruthy()
-    expect(screen.getByRole('button', { name: 'Delete project' })).toBeTruthy()
-    expect(screen.queryByText('This also removes the line-up.', { exact: false })).toBeNull()
+    let failures = 0
+    server.use(
+      http.get('*/api/projects/7/line-up', () => {
+        failures += 1
+        return new HttpResponse(null, { status: 500 })
+      }),
+    )
+    const { queryClient } = renderApp('/projects/7/edit')
+    await waitFor(() => expect(failures).toBeGreaterThan(0))
+    await waitFor(() => expect(queryClient.getQueryState(getListLineUpQueryKey(7))?.status).toBe('success'))
+    const section = (await screen.findByRole('heading', { level: 2, name: 'Delete project' })).closest('section')!
+    expect(await within(section).findByText('Something went wrong. Try again.')).toBeTruthy()
+    expect(within(section).getByRole('button', { name: 'Try again' })).toBeTruthy()
+    expect(within(section).getByText('The 4 gatherings stay with everyone who stands at them.')).toBeTruthy()
+    expect(within(section).getByRole('button', { name: 'Delete project' })).toBeTruthy()
+    expect(screen.getByRole('heading', { level: 1 })).toBeTruthy()
   })
 
   it('goes straight to the gathering list when the line-up of the deleted project is gone', async () => {
@@ -737,7 +753,6 @@ describe('line-up of a project', () => {
     await waitFor(() => expect(router.state.location.pathname).toBe('/gatherings'))
     expect(await screen.findByText('Weihnachtsoratorium was deleted.')).toBeTruthy()
     expect(screen.queryByText('The page is not loading right now')).toBeNull()
-    vi.useRealTimers()
   })
 
   it('says that deleting removes the line-up', async () => {
