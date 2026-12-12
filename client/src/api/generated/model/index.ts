@@ -42,6 +42,8 @@ export * from './project';
 export * from './projectChange';
 export * from './projectGathering';
 export * from './projectGatherings';
+export * from './projectPage';
+export * from './projectPageGathering';
 export * from './responseCounts';
 export * from './responseStatus';
 export * from './responseValues';

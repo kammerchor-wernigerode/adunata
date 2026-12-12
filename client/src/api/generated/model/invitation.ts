@@ -16,7 +16,7 @@ export interface Invitation {
   lastName: string;
   /** Whether the personal link works. Revoking clears it until the next resend. */
   linkActive: boolean;
-  /** Whether a mail about the gathering went out to the member. An invitation from a line-up has none and no link until the members are notified. */
+  /** Whether the member was notified, by a mail about the gathering or by answering it through a link to a project. An invitation from a line-up has neither and no link until the members are notified. */
   notified: boolean;
   mail?: MailState | null;
 }
