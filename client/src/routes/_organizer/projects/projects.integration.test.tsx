@@ -22,6 +22,7 @@ import type { Gathering, LineUpMember, Member, Project, ProjectGathering, Projec
 import { createBundle, formatMessage } from '@/l10n/bundle'
 import type { Translate } from '@/l10n/translate'
 import { renderApp, violations } from '@/testing/app'
+import { forgetUnsavedLineUpOpen } from './-components/lineUpStorage'
 import { setupApiServer } from '@/testing/server'
 
 const server = setupApiServer()
@@ -749,7 +750,10 @@ describe('gatherings of a project', () => {
 })
 
 describe('line-up of a project', () => {
-  beforeEach(() => localStorage.clear())
+  beforeEach(() => {
+    localStorage.clear()
+    forgetUnsavedLineUpOpen()
+  })
   afterEach(() => {
     vi.useRealTimers()
     vi.unstubAllGlobals()
@@ -933,13 +937,13 @@ describe('line-up of a project', () => {
     withLineUp(lineUp(24, (index) => (index < 18 ? 1 : 2)), [soprano, alto])
     const { router } = renderApp('/projects/7')
     const trigger = await screen.findByRole('button', { name: 'Alto, 6 in the line-up' })
-    const toggled = trigger.getAttribute('aria-expanded') === 'true' ? 'false' : 'true'
+    expect(trigger.getAttribute('aria-expanded')).toBe('false')
     await userEvent.click(trigger)
-    expect(trigger.getAttribute('aria-expanded')).toBe(toggled)
+    expect(trigger.getAttribute('aria-expanded')).toBe('true')
     expect(screen.queryByText('Something went wrong. Try again.')).toBeNull()
     await act(() => router.navigate({ to: '/projects/$projectId', params: { projectId: '8' } }))
     const other = (await screen.findByRole('heading', { level: 1, name: 'Passion' })).closest('main')!
-    await waitFor(() => expect(groupTriggers(other)).toContain(`Alto, 6 in the line-up ${toggled}`))
+    await waitFor(() => expect(groupTriggers(other)).toEqual(['Soprano, 18 in the line-up false', 'Alto, 6 in the line-up true']))
   })
 
   it('shows no line about inactive members while everyone is active', async () => {

@@ -1,5 +1,5 @@
-import { afterEach, describe, expect, it, vi } from 'vitest'
-import { parseLineUpOpen, readLineUpOpen, storeLineUpOpen } from './lineUpStorage'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { forgetUnsavedLineUpOpen, parseLineUpOpen, readLineUpOpen, storeLineUpOpen } from './lineUpStorage'
 
 /** A storage of the device that keeps its values in memory. */
 function memoryStorage() {
@@ -28,6 +28,7 @@ describe('parseLineUpOpen', () => {
 })
 
 describe('stored choices', () => {
+  beforeEach(() => forgetUnsavedLineUpOpen())
   afterEach(() => vi.unstubAllGlobals())
 
   it('reads what it stored under its key', () => {
@@ -40,7 +41,26 @@ describe('stored choices', () => {
 
   it('keeps the choices in memory while the storage is blocked', () => {
     vi.stubGlobal('localStorage', blockedStorage)
-    expect(() => storeLineUpOpen({ 2: true })).not.toThrow()
-    expect(readLineUpOpen()).toEqual({ 2: true })
+    expect(readLineUpOpen()).toEqual({})
+    expect(() => storeLineUpOpen({ 3: false })).not.toThrow()
+    expect(readLineUpOpen()).toEqual({ 3: false })
+  })
+
+  it('keeps a refused choice over the stored one until a write succeeds', () => {
+    const storage = memoryStorage()
+    storage.setItem('adunata.line-up-open', '{"2":true}')
+    vi.stubGlobal('localStorage', {
+      getItem: storage.getItem,
+      setItem: () => {
+        throw new Error('full')
+      },
+    })
+    storeLineUpOpen({ 2: false })
+    expect(readLineUpOpen()).toEqual({ 2: false })
+    vi.stubGlobal('localStorage', storage)
+    storeLineUpOpen({ 4: true })
+    expect(readLineUpOpen()).toEqual({ 4: true })
+    storage.setItem('adunata.line-up-open', '{"5":true}')
+    expect(readLineUpOpen()).toEqual({ 5: true })
   })
 })

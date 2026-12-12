@@ -3,8 +3,8 @@ const storageKey = 'adunata.line-up-open'
 /** Whether the organizer left each group of the section "Line-up" open (`true`) or folded (`false`), by the id of its section or `none`. */
 export type GroupChoices = Record<string, boolean>
 
-/** The choices stored last, which stand in for a storage that the browser blocks until the page reloads. */
-let lastStored: GroupChoices = {}
+/** The choices whose last write the storage refused. They stand in for the storage until the page reloads. */
+let unsaved: GroupChoices | undefined
 
 function isGroupChoices(value: unknown): value is GroupChoices {
   return (
@@ -26,18 +26,24 @@ export function parseLineUpOpen(stored: string | null): GroupChoices {
 }
 
 export function readLineUpOpen(): GroupChoices {
+  if (unsaved) return unsaved
   try {
     return parseLineUpOpen(localStorage.getItem(storageKey))
   } catch {
-    return lastStored
+    return {}
   }
 }
 
 export function storeLineUpOpen(choices: GroupChoices): void {
-  lastStored = choices
   try {
     localStorage.setItem(storageKey, JSON.stringify(choices))
+    unsaved = undefined
   } catch {
-    // The choices then last only until the page reloads.
+    unsaved = choices
   }
+}
+
+/** Forgets the choices the storage refused, as a reload of the page does. */
+export function forgetUnsavedLineUpOpen(): void {
+  unsaved = undefined
 }
