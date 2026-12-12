@@ -52,7 +52,7 @@ sequenceDiagram
   participant Mailserver as Mail server
   Organizer->>Client: ticks members, applies preselections, checks the choice and sends
   Client->>invitations: POST /api/gatherings/{id}/invitations with the chosen memberIds
-  invitations->>gatherings: finds the gathering, refuses if cancelled or ended
+  invitations->>gatherings: finds the gathering, refuses if cancelled, ended or in a project
   invitations->>members: lists the chosen active members
   loop each chosen member not invited yet
     invitations->>invitations: stores the invitation with the hash of a new secret
@@ -65,9 +65,45 @@ sequenceDiagram
 |Step|Building block|What happens|
 |-|-|-|
 |Choose|Client|The organizer chooses the members on a page of the client, as the [invitations specification](../../openspec/specs/invitations/spec.md) describes. This step is no check of the server.|
-|Check|`invitations`, `gatherings`|A cancelled or ended gathering takes no invitations.|
+|Check|`invitations`, `gatherings`|A cancelled or ended gathering takes no invitations. A gathering in a project takes none either, because its members come from the line-up.|
 |Invite|`invitations`|One transaction stores every new invitation and its mail, so a failure leaves neither behind. A unique key per gathering and member skips members who are invited already.|
 |Deliver|`mail`|Each mail goes out with the member's name and loses recipient, subject and bodies once the mail server accepts it or it fails for good. The list of invitations shows where the newest mail of each stands.|
+
+## Placing a line-up and notifying it
+
+An organizer adds members to the line-up of a project and later sends them the invitation mail from the overview of a gathering. Placing stores invitations without a mail and without a personal link. Notifying gives each a link and queues its mail through the outbox.
+
+```mermaid
+sequenceDiagram
+  actor Organizer
+  participant Client
+  participant projects
+  participant gatherings
+  participant invitations
+  participant mail
+  Organizer->>Client: ticks members on the page "Edit line-up" and saves
+  Client->>projects: POST /api/projects/{id}/line-up with the memberIds
+  projects->>projects: locks the project
+  projects->>gatherings: locks the gatherings of the project that are neither cancelled nor ended
+  projects->>projects: adds the active members to the line-up
+  projects->>invitations: places the added members at the locked gatherings
+  invitations->>invitations: stores each invitation as not notified, without a secret
+  projects-->>Client: 201 with the number of members placed
+  Organizer->>Client: chooses "Notify members" on the overview and confirms
+  Client->>invitations: POST /api/gatherings/{id}/notifications
+  invitations->>gatherings: locks the gathering, refuses if cancelled or ended
+  loop each active member not notified yet
+    invitations->>invitations: stores the hash of a new secret and marks the invitation notified
+    invitations->>mail: adds the invitation mail with the personal link
+  end
+  invitations-->>Client: 201 with the number of members notified
+```
+
+|Step|Building block|What happens|
+|-|-|-|
+|Lock|`projects`, `gatherings`|Every writer locks the project before its gatherings and the gatherings before their invitations, so a gathering that joins the project at the same time waits and then draws the new members itself.|
+|Place|`invitations`|One function places line-ups for every caller: adding to a line-up, a gathering that joins a project and a member who turns active. It skips a gathering that is cancelled or ended and a member who has an invitation there already.|
+|Notify|`invitations`, `mail`|One transaction gives each invitation of an active member that is not notified yet a link and queues its mail, as the [invitations specification](../../openspec/specs/invitations/spec.md) describes.|
 
 ## Answering through a personal link
 

@@ -2,7 +2,7 @@
 
 - [x] 1.1 Add `server/migrations/0013_give_projects_a_line_up.sql` with `invitations.notified`, the table `line_ups` and the filling of line-ups and invitations as design.md describes; verify with `cargo test` in `server/`
 - [x] 1.2 Add tests to `server/src/database.rs` after the pattern of `stored_locations_become_one_place_each`, migrating to version 12, seeding and then connecting: every existing invitation is notified, the invited members of a gathering in a project enter the line-up of each of its projects with their responses, active ones stand at the other open gatherings of those projects not notified, none at a past or cancelled one, an inactive member enters the line-up without a new invitation, and a gathering in two projects keeps one invitation per member; verify with `cargo test database`
-- [ ] 1.3 Update the data model in `docs/arc42/08-cross-cutting-concepts.md` with `line_ups`, `notified`, the reads across modules and the sentence in "Personal links", and drop the stale number of modules from the risk in `docs/arc42/11-risks-and-technical-debt.md`; verify that every link of both files resolves
+- [x] 1.3 Update the data model in `docs/arc42/08-cross-cutting-concepts.md` with `line_ups`, `notified`, the reads across modules and the sentence in "Personal links", and drop the stale number of modules from the risk in `docs/arc42/11-risks-and-technical-debt.md`; verify that every link of both files resolves
 
 ## 2. Invitations on the server
 
@@ -21,7 +21,7 @@
 - [x] 3.4 Add integration tests for each scenario of the delta of `projects` that the server decides and of "Joining and leaving projects": adding creates not notified invitations at every open gathering and none at a past or cancelled one and queues no mail, inactive, unknown and present ids are skipped, a new gathering gets an invitation per active member of the line-up and none for an inactive one, a gathering in two projects gets one invitation per member of both line-ups, adding from the overview of a gathering places the member at every open gathering of the project, an activated member is placed, deleting a project deletes its line-up and keeps every invitation, an organizer answers for a not notified member who stays not notified, 401 without a session and 404 for an unknown project; verify with `cargo test`
 - [x] 3.5 Add `notified` and `active` to `OverviewRow` in `server/src/responses.rs`; verify with a test of the overview in `server/src/responses.rs`
 - [x] 3.6 Regenerate `client/openapi.json` and the client API; verify with `pnpm run check:generated` in `client/` and the test `the_client_holds_the_current_document`
-- [ ] 3.7 Update `docs/arc42/05-building-block-view.md` with the new dependencies on `invitations` and the line-up, and `docs/arc42/06-runtime-view.md` with the refusal and the sequence of placing and notifying; verify that every link of both files resolves
+- [x] 3.7 Update `docs/arc42/05-building-block-view.md` with the new dependencies on `invitations` and the line-up, and `docs/arc42/06-runtime-view.md` with the refusal and the sequence of placing and notifying; verify that every link of both files resolves
 
 ## 4. Catalogs and shared parts of the client
 
@@ -52,7 +52,7 @@
 ## 8. Layout and glossary
 
 - [ ] 8.1 Add an end-to-end test `client/e2e/line-up.e2e.ts` that checks the section "Line-up", the page "Edit line-up", the overview of a gathering in a project with the dialog of "Notify members" and "Nobody at this gathering yet" for scrolling only vertically at 320 px and at 390 px with text at 200 %, the groups side by side in a wide container, a name of 100 characters, contrast in light and dark and the controls in forced colours, after the pattern of `client/e2e/invitation.e2e.ts` and `client/e2e/contrast.e2e.ts`; verify with `pnpm run e2e` in `client/`
-- [ ] 8.2 Add the entry "Line-up" to `docs/arc42/12-glossary.md` and change the entry "Invitation" as design.md says; verify that the file holds both entries
+- [x] 8.2 Add the entry "Line-up" to `docs/arc42/12-glossary.md` and change the entry "Invitation" as design.md says; verify that the file holds both entries
 - [ ] 8.3 Run `factory/checks.sh` in the root of the checkout; verify that it passes
 
 ## Workflow follow-up

@@ -2,7 +2,7 @@
 
 ## Data model
 
-Each table has one module that writes it. Five modules also read tables of other modules in a join. `mail` reads `members`. `invitations` reads `members`, `responses` and `mail_outbox`. `responses` reads `gatherings`, `invitations` and `members`. `gatherings` reads `projects`, `invitations` and `responses`. `projects` reads `gatherings` and `gathering_projects`. No decision covers this yet, see [risks and technical debt](11-risks-and-technical-debt.md).
+Each table has one module that writes it. Six modules also read tables of other modules in a join. `mail` reads `members`. `invitations` reads `members`, `responses`, `mail_outbox`, `gathering_projects` and `line_ups`. `responses` reads `gatherings`, `invitations` and `members`. `gatherings` reads `projects`, `invitations` and `responses`. `projects` reads `gatherings`, `gathering_projects` and `members`. `members` reads `line_ups`. No decision covers this yet, see [risks and technical debt](11-risks-and-technical-debt.md).
 
 The diagram shows the tables and how their rows depend on each other.
 
@@ -18,6 +18,8 @@ erDiagram
   sections |o--o{ members : groups
   gatherings ||--o{ gathering_projects : lies_in
   projects ||--o{ gathering_projects : collects
+  projects ||--o{ line_ups : takes_part_in
+  members ||--o{ line_ups : takes_part
 ```
 
 |Table|Written by|Holds|
@@ -26,12 +28,13 @@ erDiagram
 |`sign_in_links`|`access`|The hash of each sign-in link with its expiry.|
 |`sessions`|`access`|The hash of each session secret with its expiry.|
 |`gatherings`|`gatherings`|The gatherings with their days and a counter of changes.|
-|`invitations`|`invitations`|One row per member and gathering with the hash of the personal link.|
+|`invitations`|`invitations`|One row per member and gathering with whether a mail about the gathering went out and the hash of the personal link.|
 |`responses`|`responses`|At most one response per invitation.|
 |`mail_outbox`|`mail`|Each mail until its delivery ends, then only the result.|
 |`sections`|`sections`|The sections of the ensemble with their names and positions.|
 |`projects`|`projects`|The projects of the ensemble with their names and descriptions.|
 |`gathering_projects`|`gatherings`|One row per gathering and project it lies in.|
+|`line_ups`|`projects`|One row per project and member of its line-up.|
 
 Every relation in the diagram is a foreign key. All but the one from sections to members delete the dependent rows with their parent. A mail names a member and an invitation only when it has one, so a sign-in mail names no invitation. Deleting a member or a gathering removes everything that refers to it. Deleting a section is the one exception, because it leaves its members without a section instead of deleting them. No module has to know which other modules store data about it. The database also holds the rules that must never break, such as the allowed values of a status, as constraints.
 
@@ -73,7 +76,7 @@ An integration test in [`server/src/api.rs`](../../server/src/api.rs) calls ever
 
 Invitation links and sign-in links follow one rule, see [ADR 0011](../decisions/0011-personal-links-in-the-url-fragment.md). Each carries a random secret of 256 bits in the fragment, such as `/invitation#3f9a…`. The module `secret` creates it and its SHA-256 hash. The rows of invitations, sign-in links and sessions store only the hash. The mail that carries a link holds the secret while it waits in the outbox, see [mail delivery](#mail-delivery). The client reads the fragment and sends the secret only in the header `Authorization: Bearer <secret>`.
 
-The module `invitations` resolves the secret of an invitation through the extractor `PersonalLink`, which the routes of `responses` take as an argument. An unknown or revoked secret fails with status 404 and reveals no gathering or member. Resending and reminding both store the hash of a new secret in place of the old one.
+The module `invitations` resolves the secret of an invitation through the extractor `PersonalLink`, which the routes of `responses` take as an argument. An unknown or revoked secret fails with status 404 and reveals no gathering or member. Resending and reminding both store the hash of a new secret in place of the old one. An invitation that is not notified yet has no secret and no link. Its first mail, which notifying, resending or the action to invite sends, gives it one.
 
 ## Retention of personal data
 
