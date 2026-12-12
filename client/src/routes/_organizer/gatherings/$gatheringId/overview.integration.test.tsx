@@ -1203,7 +1203,7 @@ describe('notify members', () => {
     expect(deutsch('notify-sent', { count: 1 })).toBe('Ein Mitglied benachrichtigt.')
   })
 
-  it('locks its button until the overview has reloaded', async () => {
+  it('locks its button until the overview has reloaded and keeps it focusable', async () => {
     const calls = notifyCalls()
     const reloads: ((response: Response) => void)[] = []
     projectPage()
@@ -1217,9 +1217,12 @@ describe('notify members', () => {
     await userEvent.click(within(await screen.findByRole('dialog')).getByRole('button', { name: 'Notify' }))
     await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull())
     await waitFor(() => expect(reloads).toHaveLength(1))
-    expect(screen.getByRole('button', { name: 'Notify 4 members' }).hasAttribute('disabled')).toBe(true)
-    reloads[0]!(HttpResponse.json(overviewOf(afterNotifying())))
-    expect(await within(summary()).findByText('4 members notified.')).toBeTruthy()
+    expect(trigger.getAttribute('aria-disabled')).toBe('true')
+    await waitFor(() => expect(document.activeElement).toBe(trigger))
+    await userEvent.click(trigger)
+    expect(screen.queryByRole('dialog')).toBeNull()
+    reloads[0]!(HttpResponse.json(overviewOf(notifyRows(1))))
+    await waitFor(() => expect(screen.getByRole('button', { name: 'Notify one member' }).getAttribute('aria-disabled')).toBe('false'))
   })
 
   it.each([422, 500])('keeps the dialog open with an error when the server answers %i', async (status) => {
@@ -1231,6 +1234,10 @@ describe('notify members', () => {
     const alert = await within(dialog).findByRole('alert')
     await waitFor(() => expect(alert.textContent).toBe('Something went wrong. Try again.'))
     expect(screen.getByRole('dialog')).toBeTruthy()
+    await userEvent.click(within(dialog).getByRole('button', { name: 'Back' }))
+    const trigger = screen.getByRole('button', { name: 'Notify 4 members' })
+    await waitFor(() => expect(document.activeElement).toBe(trigger))
+    expect(trigger.getAttribute('aria-disabled')).toBe('false')
   })
 
   it('marks a row that is not notified without a warning or a way to resend', async () => {

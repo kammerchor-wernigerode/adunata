@@ -21,7 +21,7 @@ import { useLocale, useTranslate } from '@/l10n/translate'
 /** Names up to this number stand in the dialog as text. More stand behind "Show names". */
 const shownNames = 12
 
-/** Asks for confirmation and then sends the invitation mail to every active member at the gathering who is not notified yet. The focus starts on "Back", so that Enter sends nothing. */
+/** Asks for confirmation and then sends the invitation mail to every active member at the gathering who is not notified yet. The focus starts on "Back", so that Enter sends nothing. While the send and the reload of the overview run, the button opens nothing but stays focusable, so the dialog can return the focus to it. */
 export function NotifyMembers({
   gathering,
   rows,
@@ -60,7 +60,13 @@ export function NotifyMembers({
       }}
     >
       <DialogTrigger asChild>
-        <Button disabled={pending} className="h-auto min-h-11 py-2 whitespace-normal">
+        <Button
+          aria-disabled={pending}
+          onClick={(event) => {
+            if (pending) event.preventDefault()
+          }}
+          className="h-auto min-h-11 py-2 whitespace-normal aria-disabled:border-input aria-disabled:bg-card aria-disabled:text-muted-foreground"
+        >
           {translate('notify-members', { count: rows.length })}
         </Button>
       </DialogTrigger>
