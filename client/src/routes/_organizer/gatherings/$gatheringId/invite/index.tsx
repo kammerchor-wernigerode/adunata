@@ -13,6 +13,7 @@ import {
   useListGatherings,
   useListInvitations,
   useListMembers,
+  useListProjects,
   useListSections,
 } from '@/api/generated/api'
 import { LoadFailed } from '@/components/LoadFailed'
@@ -31,7 +32,7 @@ export const Route = createFileRoute('/_organizer/gatherings/$gatheringId/invite
   validateSearch: (search: Record<string, unknown>): InviteSearch => (search.step === 'check' ? { step: 'check' } : {}),
   loader: async ({ context: { queryClient }, params: { gatheringId } }) => {
     const gathering = await queryClient.query(getGetGatheringQueryOptions(Number(gatheringId)))
-    if (gathering.status === 200 && (gathering.data.cancelled || gathering.data.ended)) {
+    if (gathering.status === 200 && (gathering.data.cancelled || gathering.data.ended || gathering.data.projectIds.length > 0)) {
       throw redirect({ to: '/gatherings/$gatheringId', params: { gatheringId } })
     }
   },
@@ -57,18 +58,20 @@ function InvitePage() {
   const sections = useListSections()
   const invitations = useListInvitations(id)
   const gatherings = useListGatherings()
+  const projects = useListProjects()
   const { pending, failed, submit } = useSubmission()
   const focusContinue = useRef(false)
   const shownStep = useRef<string | undefined>(undefined)
 
-  const lists = [members, sections, invitations, gatherings]
+  const lists = [members, sections, invitations, gatherings, projects]
   const loadFailed = lists.some(failedToLoad)
   const data = dataOf(gathering.data)
   const memberList = loadFailed ? undefined : dataOf(members.data)
   const sectionList = loadFailed ? undefined : dataOf(sections.data)
   const invitationList = loadFailed ? undefined : dataOf(invitations.data)
   const gatheringList = loadFailed ? undefined : dataOf(gatherings.data)
-  const ready = memberList && sectionList && invitationList && gatheringList
+  const projectList = loadFailed ? undefined : dataOf(projects.data)
+  const ready = memberList && sectionList && invitationList && gatheringList && projectList
 
   const invited = new Set(invitationList?.map((invitation) => String(invitation.memberId)))
   const active = activeMembers(memberList ?? [])
@@ -147,6 +150,7 @@ function InvitePage() {
           active={active}
           invited={invited}
           sectionNames={new Map(sectionList.map((section) => [section.id, section.name]))}
+          projects={projectList.filter((project) => project.activeLineUpCount > 0)}
           options={gatheringOptions(gatheringList, id)}
           choice={choice}
           onChange={change}

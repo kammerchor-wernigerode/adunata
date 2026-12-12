@@ -1,7 +1,7 @@
 import { type HistoryState, Link } from '@tanstack/react-router'
 import { useEffect, useRef, useState } from 'react'
-import { listInvitations } from '@/api/generated/api'
-import type { Gathering, Member } from '@/api/generated/model'
+import { listInvitations, listLineUp } from '@/api/generated/api'
+import type { Gathering, Member, Project } from '@/api/generated/model'
 import { ActionBar } from '@/components/ActionBar'
 import { SearchField } from '@/components/SearchField'
 import { Section } from '@/components/Section'
@@ -24,6 +24,7 @@ type ChoiceStepProps = {
   active: Member[]
   invited: Set<string>
   sectionNames: Map<number, string>
+  projects: Project[]
   options: GatheringOption[]
   choice: Choice
   onChange: (update: (current: Choice) => Choice) => void
@@ -33,7 +34,7 @@ type ChoiceStepProps = {
 const announcePause = 500
 
 /** The step "Choice": a preselection, the search and the view of the members, the status line and the rows to tick. */
-export function ChoiceStep({ gathering, active, invited, sectionNames, options, choice, onChange, onContinue }: ChoiceStepProps) {
+export function ChoiceStep({ gathering, active, invited, sectionNames, projects, options, choice, onChange, onContinue }: ChoiceStepProps) {
   const translate = useTranslate()
   const [applied, setApplied] = useState('')
   const [noneChosen, setNoneChosen] = useState(false)
@@ -84,15 +85,24 @@ export function ChoiceStep({ gathering, active, invited, sectionNames, options, 
     setApplied(translate('invite-applied', { count: result.count, already: result.already }))
   }
 
-  async function applyGathering(id: number) {
-    const answer = await listInvitations(id).catch(() => undefined)
+  /** Applies the members a request names, or names the failure and keeps every tick when it fails. */
+  async function applyLoaded(memberIds: Promise<number[] | undefined>) {
+    const loaded = await memberIds.catch(() => undefined)
     if (!mounted.current) return
-    if (answer?.status !== 200) {
+    if (!loaded) {
       setApplied('')
       setPreselectionFailed(true)
       return
     }
-    apply(answer.data.map((invitation) => invitation.memberId))
+    apply(loaded)
+  }
+
+  function applyGathering(id: number) {
+    return applyLoaded(listInvitations(id).then((answer) => (answer.status === 200 ? answer.data.map((invitation) => invitation.memberId) : undefined)))
+  }
+
+  function applyProject(id: number) {
+    return applyLoaded(listLineUp(id).then((answer) => (answer.status === 200 ? answer.data.filter((member) => member.active).map((member) => member.memberId) : undefined)))
   }
 
   function clear() {
@@ -116,8 +126,10 @@ export function ChoiceStep({ gathering, active, invited, sectionNames, options, 
   return (
     <Section className="flex flex-col gap-5">
       <Preselection
+        projects={projects}
         options={options}
         activeCount={active.length}
+        onProject={(id) => void applyProject(id)}
         onGathering={(id) => void applyGathering(id)}
         onAll={() => apply(active.map((member) => member.id))}
       />

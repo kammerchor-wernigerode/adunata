@@ -531,6 +531,28 @@ test('organizer invites and a member answers through the personal link',async ({
   await expect(page.getByRole('option', { name: /^Alle aktiven Mitglieder/ })).toBeVisible()
   expect(await pageFits(), 'choice of members in German at 390 px with 200 %').toBe(true)
   await page.keyboard.press('Escape')
+  for (const [width, textSize] of [
+    [390, '200%'],
+    [320, ''],
+  ] as const) {
+    await page.setViewportSize({ width, height: 844 })
+    await page.evaluate((size) => {
+      document.documentElement.style.fontSize = size
+    }, textSize)
+    await page.evaluate(() => document.fonts.ready)
+    await page.getByRole('button', { name: /Vorauswahl übernehmen/ }).click()
+    const option = page.getByRole('group', { name: 'Mitwirkende eines Projekts' }).getByRole('option', { name: new RegExp(`^${projects[0]} \\(\\d+\\)$`) })
+    await expect(option, `long project name in the preselection at ${width} px`).toBeVisible()
+    expect(
+      await option.evaluate((element) => {
+        const box = element.getBoundingClientRect()
+        return box.left >= 0 && box.right <= document.documentElement.clientWidth && element.scrollWidth <= element.clientWidth
+      }),
+      `long project name in full inside the screen at ${width} px`,
+    ).toBe(true)
+    expect(await pageFits(), `open preselection with a long project name at ${width} px`).toBe(true)
+    await page.keyboard.press('Escape')
+  }
 
   await page.evaluate(() => {
     localStorage.setItem('adunata.locale', 'en')

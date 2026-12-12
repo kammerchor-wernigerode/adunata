@@ -4,10 +4,18 @@ import { Button } from '@/components/ui/button'
 import { defaultFilter } from 'cmdk'
 import { Command, CommandEmpty, CommandGroup, CommandInput, CommandItem, CommandList, CommandSeparator } from '@/components/ui/command'
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover'
+import type { Project } from '@/api/generated/model'
 import { useLocale, useTranslate } from '@/l10n/translate'
 import { type GatheringOption, shortSpan } from './choice'
 
-type PreselectionProps = { options: GatheringOption[]; activeCount: number; onGathering: (id: number) => void; onAll: () => void }
+type PreselectionProps = {
+  projects: Project[]
+  options: GatheringOption[]
+  activeCount: number
+  onProject: (id: number) => void
+  onGathering: (id: number) => void
+  onAll: () => void
+}
 
 const optionClassName =
   'min-h-11 whitespace-normal wrap-anywhere forced-colors:outline-none forced-colors:data-[selected=true]:outline-2 forced-colors:data-[selected=true]:outline-solid forced-colors:data-[selected=true]:outline-[Highlight]'
@@ -16,8 +24,8 @@ function filterByText(value: string, search: string, keywords?: string[]) {
   return keywords?.length ? defaultFilter(keywords.join(' '), search) : defaultFilter(value, search)
 }
 
-/** The combobox "Apply a preselection", which applies the invitees of a gathering or all active members at once and closes. */
-export function Preselection({ options, activeCount, onGathering, onAll }: PreselectionProps) {
+/** The combobox "Apply a preselection", which applies the line-up of a project, the invitees of a gathering or all active members at once and closes. */
+export function Preselection({ projects, options, activeCount, onProject, onGathering, onAll }: PreselectionProps) {
   const translate = useTranslate()
   const { locale } = useLocale()
   const [open, setOpen] = useState(false)
@@ -54,6 +62,19 @@ export function Preselection({ options, activeCount, onGathering, onAll }: Prese
             />
             <CommandList label={translate('invite-preselection')}>
               <CommandEmpty>{translate('invite-preselection-empty', { term })}</CommandEmpty>
+              {projects.length > 0 && (
+                <CommandGroup heading={translate('invite-preselection-projects')}>
+                  {projects.map((project) => {
+                    const label = translate('invite-preselection-project', { name: project.name, count: project.activeLineUpCount })
+                    return (
+                      <CommandItem key={project.id} value={`project-${project.id}`} keywords={[label]} className={optionClassName} onSelect={() => choose(() => onProject(project.id))}>
+                        {label}
+                      </CommandItem>
+                    )
+                  })}
+                </CommandGroup>
+              )}
+              {projects.length > 0 && <CommandSeparator />}
               {options.length > 0 && (
                 <CommandGroup heading={translate('invite-preselection-gatherings')}>
                   {options.map(({ gathering, count }) => {
