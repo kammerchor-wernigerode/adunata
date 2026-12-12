@@ -435,7 +435,7 @@ pub struct OverviewRow {
     /// Whether the stated period lies partly or wholly outside the days of the gathering, after organizers changed them.
     pub outside_span: bool,
     pub link_active: bool,
-    /// Whether a mail about the gathering went out to the member.
+    /// Whether the member was notified, by a mail about the gathering or by answering it through a link to a project.
     pub notified: bool,
     /// Whether the member is active.
     pub active: bool,
@@ -1187,7 +1187,7 @@ async fn answer_in_project(
         .unwrap_or_else(|_| StatusCode::INTERNAL_SERVER_ERROR.into_response())
 }
 
-/// Stores an answer through a link to a project in one transaction under the lock of the project, so that two answers of the same member never join the line-up twice or store a decline beside a join.
+/// Stores an answer through a link to a project in one transaction under the lock of the project, so that two answers of the same member never join the line-up twice or store a decline beside a join. It also locks the open gatherings of the project before it reads the answered one, so a cancellation at the same moment either comes first and refuses the answer or waits and then mails the member.
 async fn save_in_project(
     state: &AppState,
     link: &ProjectLink,
@@ -1202,6 +1202,7 @@ async fn save_in_project(
     let Some(link) = link.current(&mut transaction, today).await? else {
         return Ok(StatusCode::NOT_FOUND.into_response());
     };
+    gatherings::lock_open_in_projects(&mut transaction, &[link.project_id], today).await?;
     let Some(gathering) = gatherings::find(&mut transaction, gathering_id, today)
         .await?
         .filter(|gathering| gathering.project_ids.contains(&link.project_id))

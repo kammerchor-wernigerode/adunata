@@ -1207,6 +1207,60 @@ mod integration {
     }
 
     #[tokio::test]
+    async fn answer_waits_for_a_cancellation_in_progress() {
+        let instance = instance().await;
+        let project = instance.project("Weihnachtsoratorium").await;
+        let probe = instance.gathering_in(project, 5, 6).await;
+        let ben = instance.member("Ben").await;
+        instance.add(project, &[ben]).await;
+        let secret = create(&instance.pool, project, ben).await;
+        let mut cancelling = instance.pool.begin().await.unwrap();
+        crate::gatherings::cancel(&mut cancelling, probe, api::testing::day(0))
+            .await
+            .unwrap()
+            .unwrap();
+        let accepted = yes();
+        let (answered, ()) = tokio::join!(instance.answer(&secret, probe, &accepted), async {
+            tokio::time::sleep(std::time::Duration::from_millis(200)).await;
+            cancelling.commit().await.unwrap();
+        });
+        assert_eq!(answered.status, StatusCode::UNPROCESSABLE_ENTITY);
+        assert_eq!(
+            answered.json,
+            json!({ "errors": [{ "field": "gathering", "code": "cancelled" }] })
+        );
+        assert_eq!(
+            instance.standing(probe, ben).await,
+            Some((false, false, None))
+        );
+    }
+
+    #[tokio::test]
+    async fn answer_keeps_a_revoked_link_revoked() {
+        let instance = instance().await;
+        let project = instance.project("Weihnachtsoratorium").await;
+        let probe = instance.gathering_in(project, 5, 6).await;
+        let ben = instance.member("Ben").await;
+        instance.add(project, &[ben]).await;
+        instance.invitation_link(probe, ben).await;
+        instance
+            .execute(
+                "UPDATE invitations SET secret_hash = NULL, notified = true WHERE gathering_id = $1",
+                probe,
+            )
+            .await;
+        let secret = create(&instance.pool, project, ben).await;
+        assert_eq!(
+            instance.answer(&secret, probe, &yes()).await.status,
+            StatusCode::OK
+        );
+        assert_eq!(
+            instance.standing(probe, ben).await,
+            Some((true, false, Some("accepted".to_owned())))
+        );
+    }
+
+    #[tokio::test]
     async fn deleting_the_project_removes_asked_members_declines_and_links() {
         let instance = instance().await;
         let project = instance.project("Weihnachtsoratorium").await;

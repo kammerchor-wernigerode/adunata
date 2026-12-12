@@ -44,7 +44,7 @@ export interface OverviewRow {
   /** Whether the stated period lies partly or wholly outside the days of the gathering, after organizers changed them. */
   outsideSpan: boolean;
   linkActive: boolean;
-  /** Whether a mail about the gathering went out to the member. */
+  /** Whether the member was notified, by a mail about the gathering or by answering it through a link to a project. */
   notified: boolean;
   /** Whether the member is active. */
   active: boolean;

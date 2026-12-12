@@ -208,7 +208,7 @@ export const ListInvitationsResponseItem = zod.object({
   "firstName": zod.string(),
   "lastName": zod.string(),
   "linkActive": zod.boolean().describe('Whether the personal link works. Revoking clears it until the next resend.'),
-  "notified": zod.boolean().describe('Whether a mail about the gathering went out to the member. An invitation from a line-up has none and no link until the members are notified.'),
+  "notified": zod.boolean().describe('Whether the member was notified, by a mail about the gathering or by answering it through a link to a project. An invitation from a line-up has neither and no link until the members are notified.'),
   "mail": zod.union([zod.enum(['waiting', 'sent', 'failed']).describe('Where the newest mail of an invitation stands.'),zod.null()]).optional()
 }).describe('One invitation as organizers manage it.')
 export const ListInvitationsResponse = zod.array(ListInvitationsResponseItem)
@@ -266,7 +266,7 @@ export const OverviewResponse = zod.object({
   "changedAt": zod.string().nullish().describe('When the response changed last, as wall-clock time of the instance.'),
   "outsideSpan": zod.boolean().describe('Whether the stated period lies partly or wholly outside the days of the gathering, after organizers changed them.'),
   "linkActive": zod.boolean(),
-  "notified": zod.boolean().describe('Whether a mail about the gathering went out to the member.'),
+  "notified": zod.boolean().describe('Whether the member was notified, by a mail about the gathering or by answering it through a link to a project.'),
   "active": zod.boolean().describe('Whether the member is active.'),
   "mail": zod.union([zod.enum(['waiting', 'sent', 'failed']).describe('Where the newest mail of an invitation stands.'),zod.null()]).optional()
 }).describe('One invitation in the overview with its response.')),
