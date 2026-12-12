@@ -16,9 +16,9 @@ import { useLocale, useTranslate } from '@/l10n/translate'
 import { dataOf } from '@/lib/dataOf'
 import { ownAnswer } from '@/lib/ownAnswer'
 import { authorization } from '@/lib/personalLink'
+import { sameResponse } from '@/lib/sameResponse'
 import { Attendees } from './-components/Attendees'
 import { ResponseSummary } from './-components/ResponseSummary'
-import { sameResponse } from './-components/sameResponse'
 import { invitationQueryKey, useInvitationPage, usePersonalLinkSecret } from './-personalLink'
 
 export const Route = createFileRoute('/invitation/')({ staticData: { width: 'reading' }, component: ResponsePage })

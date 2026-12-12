@@ -113,7 +113,7 @@ function wholeSpan(firstDay: string, lastDay: string, days: number, locale: stri
   })
 }
 
-/** The questions of a response in their order: status, then for those who come the period, beds with their count and car with its free seats, and the comment. Without a stored status nothing is chosen and only the first question shows. With `declineOnly` a single button "I decline" replaces the status and reveals the comment. With `onSaved` the caller shows the saved response, otherwise the form states it below the save button. `onAnswer` tells the caller that the person has started to answer. */
+/** The questions of a response in their order: status, then for those who come the period, beds with their count and car with its free seats, and the comment. Without a stored status nothing is chosen and only the first question shows. With `declineOnly` a single button "I decline" replaces the status and reveals the comment. With `questionHidden` the question names the status choice without a visible heading, for a caller that shows its own. `focusChosen` puts the focus on the stored status when the form opens. With `onSaved` the caller shows the saved response, otherwise the form states it below the save button. `onAnswer` tells the caller that the person has started to answer. */
 export function ResponseForm({
   question,
   intro,
@@ -125,6 +125,8 @@ export function ResponseForm({
   saveNotice,
   declineOnly = false,
   focusQuestion = false,
+  questionHidden = false,
+  focusChosen = false,
   onSave,
   onSaved,
   onAnswer,
@@ -139,6 +141,8 @@ export function ResponseForm({
   saveNotice?: string
   declineOnly?: boolean
   focusQuestion?: boolean
+  questionHidden?: boolean
+  focusChosen?: boolean
   onSave: (values: ResponseValues) => Promise<SaveResult>
   onSaved?: (values: ResponseValues) => void
   onAnswer?: () => void
@@ -178,6 +182,11 @@ export function ResponseForm({
   useEffect(() => {
     if (focusQuestion) document.getElementById(`${id}-question`)?.focus()
   }, [focusQuestion, id])
+
+  const chosenAtOpening = focusChosen && !declineOnly && initial ? `${id}-status-${initial.status}` : null
+  useEffect(() => {
+    if (chosenAtOpening) document.getElementById(chosenAtOpening)?.focus()
+  }, [chosenAtOpening])
 
   function answer(next: Status | '') {
     setStatus(next)
@@ -356,11 +365,17 @@ export function ResponseForm({
       <fieldset disabled={busy} className="m-0 min-w-0 border-0 p-0">
       <FieldGroup>
         <FieldSet>
-          <FieldLegend id={`${id}-status-legend`} className="mb-0">
-            <h2 id={`${id}-question`} tabIndex={-1}>
+          {questionHidden ? (
+            <FieldLegend id={`${id}-question`} className="sr-only">
               {question}
-            </h2>
-          </FieldLegend>
+            </FieldLegend>
+          ) : (
+            <FieldLegend id={`${id}-status-legend`} className="mb-0">
+              <h2 id={`${id}-question`} tabIndex={-1}>
+                {question}
+              </h2>
+            </FieldLegend>
+          )}
           {intro}
           {declineOnly ? (
             <Button

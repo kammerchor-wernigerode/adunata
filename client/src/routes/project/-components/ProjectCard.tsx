@@ -1,0 +1,186 @@
+import { useQueryClient } from '@tanstack/react-query'
+import { ChevronDownIcon } from 'lucide-react'
+import { useEffect, useId, useRef, useState } from 'react'
+import { answerInProject, projectCalendarFile } from '@/api/generated/api'
+import type { ProjectPageGathering, ResponseValues } from '@/api/generated/model'
+import { AttendeeGroups } from '@/components/AttendeeGroups'
+import { CalendarDownload } from '@/components/CalendarDownload'
+import { DayStrip } from '@/components/DayStrip'
+import { ResponseForm, type SaveResult } from '@/components/ResponseForm'
+import { Section } from '@/components/Section'
+import { Button } from '@/components/ui/button'
+import { Collapsible, CollapsibleContent, CollapsibleTrigger } from '@/components/ui/collapsible'
+import { formatDay } from '@/l10n/dates'
+import { joinPlaces } from '@/l10n/places'
+import { useLocale, useTranslate } from '@/l10n/translate'
+import { ownAnswer } from '@/lib/ownAnswer'
+import { authorization } from '@/lib/personalLink'
+import { sameResponse } from '@/lib/sameResponse'
+import { cn } from '@/lib/utils'
+import { projectQueryKey } from '../-projectLink'
+
+/** What the card shows: the form, or the response saved through it, which notes whether that save joined the line-up. `form` comes from changing a stored response and moves the focus to the chosen option, `answering` keeps the form while the member answers, so a refetch never replaces a draft. Without a choice the card shows the stored response or, without one, the form. */
+type View = 'form' | 'answering' | { saved: ResponseValues; joined: boolean }
+
+/** One gathering on the page of a project with its own form, its own save and its own state. */
+export function ProjectCard({ gathering, inLineUp, secret }: { gathering: ProjectPageGathering; inLineUp: boolean; secret: string }) {
+  const translate = useTranslate()
+  const { locale } = useLocale()
+  const queryClient = useQueryClient()
+  const titleId = useId()
+  const summary = useRef<HTMLParagraphElement>(null)
+  const joining = useRef(false)
+  const [view, setView] = useState<View | null>(null)
+  const { id, title, places, firstDay, lastDay, state, response, attendees } = gathering
+  const editing = view === 'form' || view === 'answering'
+  const receipt = typeof view === 'object' && view !== null && response && sameResponse(view.saved, response) ? view : null
+  const lastDayToAnswer = gathering.lastDayToAnswer ? formatDay(gathering.lastDayToAnswer, locale) : undefined
+
+  useEffect(() => {
+    if (receipt) summary.current?.focus()
+  }, [receipt])
+
+  async function save(values: ResponseValues): Promise<SaveResult> {
+    const joins = !inLineUp && values.status !== 'declined'
+    const result = await answerInProject(id, values, authorization(secret))
+    if (result.status === 200) {
+      joining.current = joins
+      await queryClient.invalidateQueries({ queryKey: projectQueryKey(secret) })
+      return { status: 'saved', values: result.data }
+    }
+    if (result.status === 422) return { status: 'invalid', errors: result.data.errors }
+    return { status: 'failed' }
+  }
+
+  const saved = (values: ResponseValues) => setView({ saved: values, joined: joining.current })
+  const answering = editing ? undefined : () => setView('answering')
+
+  function yours(stored: ResponseValues) {
+    const answer = ownAnswer(translate, stored)
+    return (
+      <p ref={summary} tabIndex={-1} className="outline-none">
+        {translate(receipt?.joined ? 'project-link-joined' : 'response-yours', { answer })}
+      </p>
+    )
+  }
+
+  function form() {
+    return (
+      <ResponseForm
+        question={translate('project-link-question', { title })}
+        questionHidden
+        visibility={translate('response-visibility')}
+        firstDay={firstDay}
+        lastDay={lastDay}
+        initial={response}
+        focusChosen={view === 'form'}
+        onSave={save}
+        onSaved={saved}
+        onAnswer={answering}
+      />
+    )
+  }
+
+  function open() {
+    if (!response || editing) {
+      return (
+        <>
+          {lastDayToAnswer && <p className="mb-4">{translate('response-last-day', { day: lastDayToAnswer })}</p>}
+          {form()}
+        </>
+      )
+    }
+    return (
+      <>
+        {lastDayToAnswer && <p className="mb-3">{translate('response-last-day', { day: lastDayToAnswer })}</p>}
+        {yours(response)}
+        <div className="mt-3 flex flex-col items-start gap-3">
+          <Button type="button" variant="outline" className="h-auto min-h-11 max-w-full py-2 whitespace-normal" onClick={() => setView('form')}>
+            {translate('response-change')}
+          </Button>
+          {gathering.calendar && <CalendarDownload load={() => projectCalendarFile(id, authorization(secret))} />}
+        </div>
+        {inLineUp && attendees && (
+          <Collapsible className="mt-3">
+            <CollapsibleTrigger asChild>
+              <Button variant="ghost" className="group h-auto min-h-11 px-0 py-2 text-left whitespace-normal hover:bg-transparent aria-expanded:bg-transparent">
+                {translate('attendees-heading')}
+                <ChevronDownIcon aria-hidden className="transition-transform group-data-[state=open]:rotate-180" />
+              </Button>
+            </CollapsibleTrigger>
+            <CollapsibleContent>
+              <AttendeeGroups attendees={attendees} />
+            </CollapsibleContent>
+          </Collapsible>
+        )}
+      </>
+    )
+  }
+
+  function deadlinePassed() {
+    const closedDay = translate('response-deadline-passed', { day: lastDayToAnswer ?? '' })
+    if (!inLineUp || (response?.status === 'declined' && !editing)) {
+      return (
+        <>
+          <h3 className="font-sans text-base font-semibold">{translate('response-deadline-passed-title')}</h3>
+          <p className="mt-1">{closedDay}</p>
+          {response && <div className="mt-2">{yours(response)}</div>}
+        </>
+      )
+    }
+    return (
+      <ResponseForm
+        question={translate('response-deadline-passed-title')}
+        questionHidden
+        intro={
+          <>
+            <p>
+              {closedDay} {translate('response-decline-only')}
+            </p>
+            {response && <p>{translate('response-yours-remains', { answer: ownAnswer(translate, response) })}</p>}
+          </>
+        }
+        firstDay={firstDay}
+        lastDay={lastDay}
+        initial={response}
+        declineOnly
+        onSave={save}
+        onSaved={saved}
+        onAnswer={answering}
+      />
+    )
+  }
+
+  function begun() {
+    return (
+      <>
+        <h3 className="font-sans text-base font-semibold">{translate('invitation-closed-begun-title')}</h3>
+        <p className="mt-1">{translate('invitation-closed-begun')}</p>
+        {response && <p className="mt-2">{translate('response-yours', { answer: ownAnswer(translate, response) })}</p>}
+      </>
+    )
+  }
+
+  return (
+    <Section aria-labelledby={titleId} className={cn(state === 'cancelled' && 'bg-transparent')}>
+      <p className="font-heading font-medium wrap-anywhere text-muted-foreground italic">
+        {joinPlaces(places, locale)}, {formatDay(firstDay, locale, { month: 'long', year: 'numeric' })}
+      </p>
+      <h2 id={titleId} className="wrap-anywhere">
+        {title}
+      </h2>
+      <div className="mt-3">
+        <DayStrip firstDay={firstDay} lastDay={lastDay} cancelled={state === 'cancelled'} />
+      </div>
+      {gathering.otherProjects.length > 0 && (
+        <p className="mt-2 text-sm wrap-anywhere text-muted-foreground">{translate('project-also-in', { names: joinPlaces(gathering.otherProjects, locale) })}</p>
+      )}
+      <div className="mt-4">
+        {state === 'open' && open()}
+        {state === 'deadlinePassed' && deadlinePassed()}
+        {state === 'begun' && begun()}
+        {state === 'cancelled' && <p className="font-semibold">{translate('invitation-state-cancelled')}</p>}
+      </div>
+    </Section>
+  )
+}

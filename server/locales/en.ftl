@@ -627,6 +627,14 @@ project-gatherings-none = No gatherings yet. Create one or tick this project in 
 project-more-upcoming = More upcoming gatherings ({ $count })
 project-past-and-cancelled = Past and cancelled ({ $count })
 project-also-in = also in { $names }
+project-link-asked = Hello { $firstName }, if you answer Yes or Maybe for a gathering, you join the line-up of the project. If you do not take part, there is nothing to do.
+project-link-line-up = Hello { $firstName }, you are in the line-up of this project. If you cannot take part after all, decline the gatherings and speak with the people who plan the project.
+project-link-answered = { $answered } of { $total } gatherings answered
+project-link-question = Are you coming to { $title }?
+project-link-joined = Your response: { $answer }. With it you are now in the line-up.
+project-link-past = Past ({ $count })
+project-link-no-response = No response
+project-link-invalid = You did nothing wrong. The link may have been replaced by a newer one. Look for the newest mail about this project. If you find none, ask the people who plan the project for a new link.
 line-up-title = Line-up ({ $count })
 line-up-inactive = { $count ->
         [one] one of them inactive
