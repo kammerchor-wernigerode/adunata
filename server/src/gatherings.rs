@@ -22,7 +22,15 @@ const MAX_PLACE_LENGTH: usize = 200;
 const MAX_PLACES: usize = 20;
 const MAX_DESCRIPTION_LENGTH: usize = 5000;
 const COLUMNS: &str = "id, title, places, description, first_day, last_day, response_deadline_days, cancelled_at IS NOT NULL AS cancelled, ARRAY(SELECT project_id FROM gathering_projects WHERE gathering_id = gatherings.id ORDER BY project_id) AS project_ids, ARRAY(SELECT projects.id FROM gathering_projects JOIN projects ON projects.id = gathering_projects.project_id WHERE gathering_projects.gathering_id = gatherings.id ORDER BY lower(projects.name), projects.id) AS project_link_ids, ARRAY(SELECT projects.name FROM gathering_projects JOIN projects ON projects.id = gathering_projects.project_id WHERE gathering_projects.gathering_id = gatherings.id ORDER BY lower(projects.name), projects.id) AS project_names, EXISTS (SELECT 1 FROM invitations WHERE gathering_id = gatherings.id) AS invited, (SELECT count(*) FROM invitations WHERE gathering_id = gatherings.id) AS invitation_count";
-const LISTED: &str = "LEFT JOIN LATERAL (SELECT count(*) FILTER (WHERE responses.status = 'accepted') AS accepted, count(*) FILTER (WHERE responses.status = 'tentative') AS tentative, count(*) FILTER (WHERE responses.status = 'declined') AS declined, count(*) FILTER (WHERE responses.invitation_id IS NULL) AS pending, count(*) FILTER (WHERE invitations.notified) AS notified FROM invitations LEFT JOIN responses ON responses.invitation_id = invitations.id WHERE invitations.gathering_id = gatherings.id) counts ON true";
+/// The counts of the responses per status as columns, for a query over `invitations` joined with `responses`. An invitation without a response is pending.
+pub const RESPONSE_COUNTS: &str = "count(*) FILTER (WHERE responses.status = 'accepted') AS accepted, count(*) FILTER (WHERE responses.status = 'tentative') AS tentative, count(*) FILTER (WHERE responses.status = 'declined') AS declined, count(*) FILTER (WHERE responses.invitation_id IS NULL) AS pending, count(*) FILTER (WHERE invitations.notified) AS notified";
+
+/// Joins the counts of the responses of each gathering as `counts`.
+fn listed() -> String {
+    format!(
+        "LEFT JOIN LATERAL (SELECT {RESPONSE_COUNTS} FROM invitations LEFT JOIN responses ON responses.invitation_id = invitations.id WHERE invitations.gathering_id = gatherings.id) counts ON true"
+    )
+}
 
 #[derive(sqlx::FromRow)]
 struct Row {
@@ -222,8 +230,9 @@ async fn gathering_list(state: &AppState) -> Result<GatheringList, sqlx::Error> 
     sqlx::query("SET TRANSACTION ISOLATION LEVEL REPEATABLE READ, READ ONLY")
         .execute(&mut *transaction)
         .await?;
+    let listed = listed();
     let query =
-        format!("SELECT {COLUMNS}, counts.* FROM gatherings {LISTED} ORDER BY first_day, id");
+        format!("SELECT {COLUMNS}, counts.* FROM gatherings {listed} ORDER BY first_day, id");
     let rows = sqlx::query_as::<_, ListedRow>(sqlx::AssertSqlSafe(query))
         .fetch_all(&mut *transaction)
         .await?;
@@ -253,8 +262,9 @@ pub async fn list_in_project(
     project_id: i64,
     today: Date,
 ) -> Result<Vec<ListedGathering>, sqlx::Error> {
+    let listed = listed();
     let query = format!(
-        "SELECT {COLUMNS}, counts.* FROM gatherings {LISTED} WHERE gatherings.id IN (SELECT gathering_id FROM gathering_projects WHERE project_id = $1) ORDER BY first_day, id"
+        "SELECT {COLUMNS}, counts.* FROM gatherings {listed} WHERE gatherings.id IN (SELECT gathering_id FROM gathering_projects WHERE project_id = $1) ORDER BY first_day, id"
     );
     Ok(sqlx::query_as::<_, ListedRow>(sqlx::AssertSqlSafe(query))
         .bind(project_id)

@@ -12,7 +12,7 @@ use utoipa_axum::routes;
 
 use crate::access::Organizer;
 use crate::api::AppState;
-use crate::gatherings::{self, Gathering, ResponseCounts};
+use crate::gatherings::{self, Gathering, RESPONSE_COUNTS, ResponseCounts};
 use crate::invitations::{self, Invited};
 use crate::validation::{ErrorCode, FieldError, field_error, invalid, is_unique_violation};
 
@@ -212,7 +212,10 @@ async fn line_up(
     if !exists {
         return Ok(None);
     }
-    sqlx::query_as("SELECT members.id AS member_id, members.first_name, members.last_name, members.section_id, members.active, counts.* FROM line_ups JOIN members ON members.id = line_ups.member_id LEFT JOIN LATERAL (SELECT count(*) FILTER (WHERE responses.status = 'accepted') AS accepted, count(*) FILTER (WHERE responses.status = 'tentative') AS tentative, count(*) FILTER (WHERE responses.status = 'declined') AS declined, count(*) FILTER (WHERE responses.invitation_id IS NULL) AS pending, count(*) FILTER (WHERE invitations.notified) AS notified FROM invitations JOIN gathering_projects ON gathering_projects.gathering_id = invitations.gathering_id JOIN gatherings ON gatherings.id = invitations.gathering_id LEFT JOIN responses ON responses.invitation_id = invitations.id WHERE invitations.member_id = members.id AND gathering_projects.project_id = $1 AND gatherings.cancelled_at IS NULL AND gatherings.last_day >= $2) counts ON true WHERE line_ups.project_id = $1 ORDER BY lower(members.last_name), lower(members.first_name), members.id")
+    let query = format!(
+        "SELECT members.id AS member_id, members.first_name, members.last_name, members.section_id, members.active, counts.* FROM line_ups JOIN members ON members.id = line_ups.member_id LEFT JOIN LATERAL (SELECT {RESPONSE_COUNTS} FROM invitations JOIN gathering_projects ON gathering_projects.gathering_id = invitations.gathering_id JOIN gatherings ON gatherings.id = invitations.gathering_id LEFT JOIN responses ON responses.invitation_id = invitations.id WHERE invitations.member_id = members.id AND gathering_projects.project_id = $1 AND gatherings.cancelled_at IS NULL AND gatherings.last_day >= $2) counts ON true WHERE line_ups.project_id = $1 ORDER BY lower(members.last_name), lower(members.first_name), members.id"
+    );
+    sqlx::query_as(sqlx::AssertSqlSafe(query))
         .bind(id)
         .bind(today)
         .fetch_all(pool)
