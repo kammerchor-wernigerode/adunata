@@ -862,6 +862,43 @@ mod integration {
     }
 
     #[tokio::test]
+    async fn pages_and_mails_order_projects_ignoring_case() {
+        let instance = instance().await;
+        let ids = [
+            instance.create("Weihnachtsoratorium").await,
+            instance.create("passion").await,
+            instance.create("Johannes").await,
+        ];
+        let (_, created) = instance
+            .send("POST", "/api/gatherings", &gathering_with(3, 4, &ids))
+            .await;
+        let names: Vec<&str> = created["projects"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .map(|project| project["name"].as_str().unwrap())
+            .collect();
+        assert_eq!(names, ["Johannes", "passion", "Weihnachtsoratorium"]);
+        let member = crate::invitations::testing::member(&instance.pool, "Clara", "en").await;
+        let (status, _) = instance
+            .send(
+                "POST",
+                &format!("/api/gatherings/{}/invitations", created["id"]),
+                &json!({ "memberIds": [member] }),
+            )
+            .await;
+        assert_eq!(status, StatusCode::CREATED);
+        let text: String = sqlx::query_scalar("SELECT text_body FROM mail_outbox")
+            .fetch_one(&instance.pool)
+            .await
+            .unwrap();
+        assert_eq!(
+            text.lines().nth(3),
+            Some("Part of Johannes, passion, and Weihnachtsoratorium")
+        );
+    }
+
+    #[tokio::test]
     async fn join_refused_with_invitations() {
         let instance = instance().await;
         let project = instance.create("Weihnachtsoratorium").await;
