@@ -46,7 +46,7 @@
         "operationId": "list_gatherings",
         "responses": {
           "200": {
-            "description": "Upcoming and past gatherings",
+            "description": "Upcoming and past gatherings with every project",
             "content": {
               "application/json": {
                 "schema": {
@@ -1582,10 +1582,11 @@
       },
       "GatheringList": {
         "type": "object",
-        "description": "Gatherings split at the present. Upcoming ones come first, ordered by first day. Past ones follow with the latest first.",
+        "description": "Gatherings split at the present. Upcoming ones come first, ordered by first day. Past ones follow with the latest first. Every project follows in the order of the projects, so each id a gathering names stands among them.",
         "required": [
           "upcoming",
-          "past"
+          "past",
+          "projects"
         ],
         "properties": {
           "upcoming": {
@@ -1598,6 +1599,12 @@
             "type": "array",
             "items": {
               "$ref": "#/components/schemas/ListedGathering"
+            }
+          },
+          "projects": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/Project"
             }
           }
         }

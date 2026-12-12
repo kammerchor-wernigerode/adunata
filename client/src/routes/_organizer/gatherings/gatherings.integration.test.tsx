@@ -32,7 +32,7 @@ function listed(gathering: Gathering, counts: ResponseCounts = noCounts): Listed
 }
 
 function listing(upcoming: Gathering[], past: Gathering[]) {
-  return getListGatheringsMockHandler({ upcoming: upcoming.map((gathering) => listed(gathering)), past: past.map((gathering) => listed(gathering)) })
+  return getListGatheringsMockHandler({ upcoming: upcoming.map((gathering) => listed(gathering)), past: past.map((gathering) => listed(gathering)), projects: [] })
 }
 
 beforeEach(() => {
@@ -205,7 +205,7 @@ describe('past gatherings by year', () => {
 
   it('shows the label and the members told of a cancelled gathering in a year', async () => {
     signedIn()
-    server.use(getListGatheringsMockHandler({ upcoming: [], past: [listed(newYear), listed(summer2025, { ...noCounts, accepted: 2, pending: 1 })] }))
+    server.use(getListGatheringsMockHandler({ upcoming: [], past: [listed(newYear), listed(summer2025, { ...noCounts, accepted: 2, pending: 1 })], projects: [] }))
     renderApp('/gatherings')
     const row = (await screen.findByRole('link', { name: 'Summer tour' })).closest('li')!
     expect(within(row).getByText('Cancelled').className).toContain('border-dashed')
@@ -247,7 +247,7 @@ function storing() {
       stored.push(gathering)
       return HttpResponse.json(gathering, { status: 201 })
     }),
-    http.get('*/api/gatherings', () => HttpResponse.json({ upcoming: stored.map((gathering) => listed(gathering)), past: [] })),
+    http.get('*/api/gatherings', () => HttpResponse.json({ upcoming: stored.map((gathering) => listed(gathering)), past: [], projects: [] })),
   )
   return stored
 }
@@ -762,7 +762,7 @@ describe('gathering form', () => {
 /** Renders the given gatherings and returns the row of the given title. */
 async function rowOf(upcoming: ListedGathering[], past: ListedGathering[], title: string) {
   signedIn()
-  server.use(getListGatheringsMockHandler({ upcoming, past }))
+  server.use(getListGatheringsMockHandler({ upcoming, past, projects: [] }))
   const rendered = renderApp('/gatherings')
   return { ...rendered, row: (await screen.findByRole('link', { name: title })).closest('li')! }
 }

@@ -145,7 +145,7 @@ describe('field of the projects', () => {
     await userEvent.click(screen.getByRole('button', { name: 'Save' }))
     await waitFor(() => expect(sent).toHaveLength(1))
     expect(sent[0]!.projectIds).toEqual([])
-    server.use(getListGatheringsMockHandler({ upcoming: [], past: [] }))
+    server.use(getListGatheringsMockHandler({ upcoming: [], past: [], projects: [] }))
     await userEvent.click(screen.getByRole('button', { name: 'Cancel' }))
     await waitFor(() => expect(router.state.location.pathname).toBe('/gatherings'))
   })

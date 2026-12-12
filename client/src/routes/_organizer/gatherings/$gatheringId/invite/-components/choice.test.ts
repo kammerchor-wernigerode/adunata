@@ -20,6 +20,7 @@ describe('choice of members', () => {
           { gathering: { ...gathering, id: 4, lastDay: '2026-10-01', ended: true, cancelled: true }, counts },
           { gathering: { ...gathering, id: 5, lastDay: '2025-10-01', ended: true }, counts },
         ],
+        projects: [],
       },
       9,
       new Date('2026-12-10T00:00'),

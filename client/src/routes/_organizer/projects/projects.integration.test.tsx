@@ -41,7 +41,7 @@ function signedIn(initial: Project[] = [oratorio]) {
   server.use(
     getLegalLinksMockHandler({}),
     getCurrentSessionMockHandler(ada),
-    getListGatheringsMockHandler({ upcoming: [], past: [] }),
+    getListGatheringsMockHandler({ upcoming: [], past: [], projects: [] }),
     getListProjectGatheringsMockHandler({ upcoming: [], pastAndCancelled: [] }),
     http.get('*/api/projects/:id', ({ params }) => {
       const project = projects.find((candidate) => String(candidate.id) === params.id)
