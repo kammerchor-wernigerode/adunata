@@ -15,8 +15,8 @@
 
 ## 3. Client
 
-- [x] 3.1 Add `-components/projectGroups.ts` next to the gathering list as design.md decision 3 describes, with a unit test `projectGroups.test.ts` for the order of gatherings in a group, a gathering in two projects, a gathering in a current and a past project, "also in" sorted by name ignoring case, gatherings without a project and a past project over New Year in the year of its last day; verify with `pnpm run test` in `client/`
-- [x] 3.2 Let `pastYearsStorage.ts` take the storage key and add the read and write of the order with the keys of design.md decision 5, both ignoring a failing storage; verify with 3.7
+- [x] 3.1 Add `-components/projectGroups.ts` next to the gathering list as design.md decision 3 describes, with a unit test `projectGroups.test.ts` for the order of gatherings in a group, a gathering in two projects, a gathering in a current and a past project, "also in" sorted by name ignoring case in the language of the page, gatherings without a project and a past project over New Year in the year of its last day; verify with `pnpm run test` in `client/`
+- [x] 3.2 Let `pastYearsStorage.ts` take the storage key and add the read and write of the order in `orderStorage.ts` with the keys of design.md decision 5, both ignoring a failing storage; verify with 3.7
 - [x] 3.3 Move the box of one year out of `PastYears.tsx` into `YearBox.tsx` and let `PastYears.tsx` take the heading level and the storage key; verify that the tests of the list by date in `gatherings.integration.test.tsx` still pass
 - [x] 3.4 Add `GatheringOrder.tsx`, `ByDate.tsx`, `ByProject.tsx` and `ProjectGroup.tsx` as design.md decision 4 describes, change `GatheringSection.tsx` to take whether it is empty, and put the choice in `client/src/routes/_organizer/gatherings/index.tsx` below the notice after a deletion, shown only when the response holds a project; verify with 3.7
 - [x] 3.5 Set the `h3` "Past" under "Without project" in the sans serif at the weight 600 like "Upcoming" on the page of a project, and the head of a group with `min-w-0`, `wrap-anywhere` and a wrapping line for the span; verify with 3.7 and 3.8

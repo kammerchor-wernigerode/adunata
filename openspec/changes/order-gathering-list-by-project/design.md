@@ -49,7 +49,7 @@ The issue settles these points, and the change keeps each as it stands. None of 
 - The choice is named by `aria-label` only, as the choice "Show" on the list of members is, and has no visible label. Not significant, because it is a detail of one page.
 - The `h3` "Past" under "Without project" uses the sans serif at the weight 600, like the sub-heading "Upcoming" on the page of a project, because it is a sub-heading inside a section and not the head of a group. The `user-interface` delta names it in "Typefaces" and "Type". Not significant, because it is a detail of one page.
 - The address of the page holds no order. Only the device remembers it, because the issue asks for no address and a link with an order has no use yet. Not significant, because it is a detail of one page.
-- Several names in "also in" stand by name ignoring case, as on the page of a project. Not significant, because it is a detail of one page.
+- Several names in "also in" stand by name ignoring case, in the order of the language the organizer reads. The page of a project takes the order of the database, which matches it for names without accents. Not significant, because it is a detail of one page.
 
 ### Decision 1: `GET /api/gatherings` carries every project
 
@@ -76,7 +76,7 @@ A pure module next to the route, `-components/projectGroups.ts`, turns a `Gather
 - current projects in the order of the response, each with all its gatherings of `upcoming` and `past` sorted by first day and id
 - the upcoming and the past gatherings without a project, in the order of the response
 - the past projects grouped by the year of their last day, in the order of the response, which already puts the latest last day first
-- for each row in a group the names of the other projects of its gathering, sorted by name ignoring case, as `server/src/projects.rs` sorts them for the page of a project
+- for each row in a group the names of the other projects of its gathering, sorted by name ignoring case with a collator for the language of the page, so the order does not depend on the locale of the browser
 
 A unit test without I/O covers it.
 
@@ -102,13 +102,13 @@ Significance: not significant. It is code structure of the client.
 |`adunata.past-years-without-project`|open years of "Without project"|
 |`adunata.past-project-years`|open years of "Past projects"|
 
-`pastYearsStorage.ts` takes the key as a parameter. The order is read and written in the same way, inside `try`, so a failing storage leaves "By project" and the latest years open. Any value other than `"date"` reads as "By project". Without a project the page ignores the stored order and stands by date, but keeps the stored value.
+`pastYearsStorage.ts` takes the key as a parameter. `orderStorage.ts` reads and writes the order in the same way, inside `try`, so a failing storage leaves "By project" and the latest years open. Any value other than `"date"` reads as "By project". Without a project the page ignores the stored order and stands by date, but keeps the stored value.
 
 Significance: not significant. The storage lives in the browser of an organizer, and no operator or running instance notices it.
 
 ### Decision 6: the gathering list refreshes after a project is saved
 
-`ProjectForm.tsx` refreshes `/api/gatherings` next to `/api/projects` after a save, as it already does after a deletion. Otherwise a new or renamed project shows only after the cache expires.
+`ProjectForm.tsx` refreshes `/api/gatherings` next to `/api/projects` after a save, as it already does after a deletion. `GatheringForm.tsx` does the same when a save is refused because a project was deleted meanwhile. Otherwise a new, renamed or deleted project shows as it was until the cache expires.
 
 Significance: not significant. It is behaviour inside the client.
 
@@ -127,7 +127,7 @@ No decision is architecturally significant, so the change drafts no record in `d
 
 ## Risks / Trade-offs
 
-- [The response grows by every project, also past ones] → A project is a short row. Ensembles have tens of projects over the years, not thousands, and the list already returns every past gathering.
+- [The response grows by every project, also past ones, with descriptions that no group reads] → A project is a short row and a description at most 2,000 characters. Ensembles have tens of projects over the years, not thousands, and the list already returns every past gathering with its description. One type `Project` keeps the order and the span in one place, so a summary type of its own is not worth it.
 - [Groups repeat a gathering in two projects, so the page grows] → The issue wants it, and "also in" tells the reader why the row stands twice.
 - [Narrow layout cannot be tested in jsdom] → An end-to-end test measures the reflow of the list by project at 320 px and at 390 px with text at 200 %, as `client/e2e/invitation.e2e.ts` measures other pages. Where Docker is missing, the builder judges the classes `min-w-0`, `wrap-anywhere` and `flex-wrap` from the code and the CI job `e2e` runs the test.
 - [The `user-interface` delta copies "Typefaces" and "Type" from the unarchived change `add-projects`] → Archive `add-projects` before this change or in the same pull request, since this delta builds on its text of both requirements.
