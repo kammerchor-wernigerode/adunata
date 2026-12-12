@@ -55,6 +55,14 @@ describe('stored choices', () => {
     expect(readLineUpOpen()).toEqual({ 2: true })
   })
 
+  it('returns a copy of its memory when the storage can no longer be read', () => {
+    vi.stubGlobal('localStorage', memoryStorage())
+    storeLineUpOpen({ 2: true })
+    vi.stubGlobal('localStorage', blockedStorage)
+    readLineUpOpen()[3] = true
+    expect(readLineUpOpen()).toEqual({ 2: true })
+  })
+
   it('falls back to the choices stored last when the storage can no longer be read', () => {
     const storage = memoryStorage()
     vi.stubGlobal('localStorage', storage)
