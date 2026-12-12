@@ -485,7 +485,7 @@ mod integration {
     }
 
     /// Migrates a new database to the version before the line-ups, runs the statements of the given seed and connects, which applies every later migration.
-    async fn migrated_from_version_12(seed: &str) -> (TestDatabase, PgPool) {
+    async fn migrated_from_version_12(seed: &[&str]) -> (TestDatabase, PgPool) {
         let database = empty_database().await;
         let options = database.options();
         let older = PgPoolOptions::new()
@@ -493,7 +493,7 @@ mod integration {
             .await
             .unwrap();
         MIGRATOR.run_to(12, &older).await.unwrap();
-        sqlx::raw_sql(sqlx::AssertSqlSafe(seed.to_owned()))
+        sqlx::raw_sql(sqlx::AssertSqlSafe(seed.join("\n")))
             .execute(&older)
             .await
             .unwrap();
@@ -529,19 +529,16 @@ mod integration {
 
     #[tokio::test]
     async fn existing_invitations_fill_the_line_ups() {
-        let (_database, pool) = migrated_from_version_12(&format!("{MEMBERS}
-            INSERT INTO projects (name) VALUES ('Weihnachtsoratorium');
-            INSERT INTO gatherings (title, places, first_day, last_day, cancelled_at) VALUES
-                ('Past', ARRAY['Wernigerode'], CURRENT_DATE - 10, CURRENT_DATE - 8, NULL),
-                ('Upcoming', ARRAY['Wernigerode'], CURRENT_DATE + 5, CURRENT_DATE + 6, NULL),
-                ('Cancelled', ARRAY['Wernigerode'], CURRENT_DATE + 7, CURRENT_DATE + 8, now()),
-                ('Running', ARRAY['Wernigerode'], CURRENT_DATE - 1, CURRENT_DATE, NULL),
-                ('Elsewhere', ARRAY['Wernigerode'], CURRENT_DATE + 5, CURRENT_DATE + 6, NULL);
-            INSERT INTO gathering_projects (gathering_id, project_id) SELECT gatherings.id, projects.id FROM gatherings, projects WHERE gatherings.title <> 'Elsewhere';
-            INSERT INTO invitations (gathering_id, member_id, secret_hash) SELECT gatherings.id, members.id, members.mail::bytea FROM gatherings, members WHERE gatherings.title = 'Past' AND members.first_name IN ('Clara', 'Ben', 'Erik');
-            INSERT INTO invitations (gathering_id, member_id) SELECT gatherings.id, members.id FROM gatherings, members WHERE gatherings.title = 'Elsewhere' AND members.first_name = 'Dora';
-            INSERT INTO responses (invitation_id, status, changed_by) SELECT invitations.id, 'accepted', 'member' FROM invitations JOIN members ON members.id = invitations.member_id WHERE members.first_name = 'Clara';
-        ")).await;
+        let (_database, pool) = migrated_from_version_12(&[
+            MEMBERS,
+            "INSERT INTO projects (name) VALUES ('Weihnachtsoratorium');",
+            "INSERT INTO gatherings (title, places, first_day, last_day, cancelled_at) VALUES ('Past', ARRAY['Wernigerode'], CURRENT_DATE - 10, CURRENT_DATE - 8, NULL), ('Upcoming', ARRAY['Wernigerode'], CURRENT_DATE + 5, CURRENT_DATE + 6, NULL), ('Cancelled', ARRAY['Wernigerode'], CURRENT_DATE + 7, CURRENT_DATE + 8, now()), ('Running', ARRAY['Wernigerode'], CURRENT_DATE - 1, CURRENT_DATE, NULL), ('Yesterday', ARRAY['Wernigerode'], CURRENT_DATE - 2, CURRENT_DATE - 1, NULL), ('Elsewhere', ARRAY['Wernigerode'], CURRENT_DATE + 5, CURRENT_DATE + 6, NULL);",
+            "INSERT INTO gathering_projects (gathering_id, project_id) SELECT gatherings.id, projects.id FROM gatherings, projects WHERE gatherings.title <> 'Elsewhere';",
+            "INSERT INTO invitations (gathering_id, member_id, secret_hash) SELECT gatherings.id, members.id, members.mail::bytea FROM gatherings, members WHERE gatherings.title = 'Past' AND members.first_name IN ('Clara', 'Ben', 'Erik');",
+            "INSERT INTO invitations (gathering_id, member_id) SELECT gatherings.id, members.id FROM gatherings, members WHERE gatherings.title = 'Elsewhere' AND members.first_name = 'Dora';",
+            "INSERT INTO responses (invitation_id, status, changed_by) SELECT invitations.id, 'accepted', 'member' FROM invitations JOIN members ON members.id = invitations.member_id WHERE members.first_name = 'Clara';",
+        ])
+        .await;
         assert_eq!(
             line_ups(&pool).await,
             vec![
@@ -561,6 +558,8 @@ mod integration {
                 entry("Running", "Clara", false),
                 entry("Upcoming", "Ben", false),
                 entry("Upcoming", "Clara", false),
+                entry("Yesterday", "Ben", false),
+                entry("Yesterday", "Clara", false),
             ]
         );
         let accepted: i64 =
@@ -573,12 +572,14 @@ mod integration {
 
     #[tokio::test]
     async fn gathering_in_two_projects_fills_both_line_ups() {
-        let (_database, pool) = migrated_from_version_12(&format!("{MEMBERS}
-            INSERT INTO projects (name) VALUES ('Weihnachtsoratorium'), ('Passion');
-            INSERT INTO gatherings (title, places, first_day, last_day) VALUES ('Shared', ARRAY['Wernigerode'], CURRENT_DATE + 5, CURRENT_DATE + 6), ('Passion only', ARRAY['Wernigerode'], CURRENT_DATE + 9, CURRENT_DATE + 9);
-            INSERT INTO gathering_projects (gathering_id, project_id) SELECT gatherings.id, projects.id FROM gatherings, projects WHERE gatherings.title = 'Shared' OR projects.name = 'Passion';
-            INSERT INTO invitations (gathering_id, member_id) SELECT gatherings.id, members.id FROM gatherings, members WHERE gatherings.title = 'Shared' AND members.first_name = 'Clara';
-        ")).await;
+        let (_database, pool) = migrated_from_version_12(&[
+            MEMBERS,
+            "INSERT INTO projects (name) VALUES ('Weihnachtsoratorium'), ('Passion');",
+            "INSERT INTO gatherings (title, places, first_day, last_day) VALUES ('Shared', ARRAY['Wernigerode'], CURRENT_DATE + 5, CURRENT_DATE + 6), ('Passion only', ARRAY['Wernigerode'], CURRENT_DATE + 9, CURRENT_DATE + 9);",
+            "INSERT INTO gathering_projects (gathering_id, project_id) SELECT gatherings.id, projects.id FROM gatherings, projects WHERE gatherings.title = 'Shared' OR projects.name = 'Passion';",
+            "INSERT INTO invitations (gathering_id, member_id) SELECT gatherings.id, members.id FROM gatherings, members WHERE gatherings.title = 'Shared' AND members.first_name = 'Clara';",
+        ])
+        .await;
         assert_eq!(
             line_ups(&pool).await,
             vec![

@@ -20,5 +20,5 @@ FROM line_ups
 JOIN gathering_projects ON gathering_projects.project_id = line_ups.project_id
 JOIN gatherings ON gatherings.id = gathering_projects.gathering_id
 JOIN members ON members.id = line_ups.member_id
-WHERE members.active AND gatherings.cancelled_at IS NULL AND gatherings.last_day >= CURRENT_DATE
+WHERE members.active AND gatherings.cancelled_at IS NULL AND gatherings.last_day >= CURRENT_DATE - 1
 ON CONFLICT (gathering_id, member_id) DO NOTHING;
