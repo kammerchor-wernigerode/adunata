@@ -23,4 +23,4 @@
 
 ## 5. Narrow screens
 
-- [ ] 5.1 In `client/e2e/invitation.e2e.ts`, create a project with a name of 100 characters without spaces and a second one, put the gathering of the flow into both before anyone is invited, and assert that the gathering list, the overview and the response page each show both names in full and scroll only vertically at 390 px with text at 200 % and at 320 px. Verify with `pnpm run e2e` in `client/`
+- [x] 5.1 In `client/e2e/invitation.e2e.ts`, create a project with a name of 100 characters without spaces and a second one, put the gathering of the flow into both before anyone is invited, and assert that the gathering list, the overview and the response page each show both names in full and scroll only vertically at 390 px with text at 200 % and at 320 px. Verify with `pnpm run e2e` in `client/`
