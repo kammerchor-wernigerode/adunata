@@ -934,17 +934,19 @@ describe('line-up of a project', () => {
     signedIn([oratorio, { ...oratorio, id: 8, name: 'Passion' }])
     containersOf(390)
     vi.stubGlobal('localStorage', blockedStorage)
-    withLineUp(lineUp(24, (index) => (index < 18 ? 1 : 2)), [soprano, alto])
-    const { router } = renderApp('/projects/7')
+    withLineUp(lineUp(30, (index) => (index < 24 ? 1 : 2)), [soprano, alto])
+    renderApp('/projects/7')
     const trigger = await screen.findByRole('button', { name: 'Alto, 6 in the line-up' })
     expect(trigger.getAttribute('aria-expanded')).toBe('false')
     await userEvent.click(trigger)
     expect(trigger.getAttribute('aria-expanded')).toBe('true')
     expect(screen.queryByText('Something went wrong. Try again.')).toBeNull()
-    await act(() => router.navigate({ to: '/projects/$projectId', params: { projectId: '8' } }))
+    cleanup()
+    renderApp('/projects/8')
     const other = (await screen.findByRole('heading', { level: 1, name: 'Passion' })).closest('main')!
-    await waitFor(() => expect(groupTriggers(other)).toEqual(['Soprano, 18 in the line-up false', 'Alto, 6 in the line-up true']))
+    await waitFor(() => expect(groupTriggers(other)).toEqual(['Soprano, 24 in the line-up false', 'Alto, 6 in the line-up true']))
   })
+
 
   it('shows no line about inactive members while everyone is active', async () => {
     signedIn()

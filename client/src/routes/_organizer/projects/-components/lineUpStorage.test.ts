@@ -46,6 +46,14 @@ describe('stored choices', () => {
     expect(readLineUpOpen()).toEqual({ 3: false })
   })
 
+  it('falls back to the choices stored last when the storage can no longer be read', () => {
+    const storage = memoryStorage()
+    vi.stubGlobal('localStorage', storage)
+    storeLineUpOpen({ 2: true })
+    vi.stubGlobal('localStorage', blockedStorage)
+    expect(readLineUpOpen()).toEqual({ 2: true })
+  })
+
   it('keeps a refused choice over the stored one until a write succeeds', () => {
     const storage = memoryStorage()
     storage.setItem('adunata.line-up-open', '{"2":true}')
