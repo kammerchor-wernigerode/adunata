@@ -24,7 +24,7 @@ export function ProjectsPreview({ ticked, projects, gathering, lastDay, today, a
   const joining = canJoin ? projects.filter((project) => ticked.includes(project.id)) : []
   const lineUps = useQueries({ queries: joining.map((project) => getListLineUpQueryOptions(project.id)) })
   const invitations = gathering?.invitationCount ?? 0
-  const leaving = invitations > 0 && stored.some((projectId) => !ticked.includes(projectId))
+  const leaving = !gathering?.ended && invitations > 0 && stored.some((projectId) => !ticked.includes(projectId))
 
   function joiningSentences(): string[] {
     const loaded = joining.map((project, index) => {

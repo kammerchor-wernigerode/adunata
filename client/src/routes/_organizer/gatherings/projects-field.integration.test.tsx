@@ -615,6 +615,14 @@ describe('preview below the field of the projects', () => {
     await waitFor(() => expect(previewText()).toBe('5 members of the line-up of Weihnachtsoratorium and Passion stand at this gathering after saving, not notified yet.'))
   })
 
+  it('shows no preview when an ended gathering leaves a project', async () => {
+    signedIn([oratorio], { ...rehearsal, projectIds: [1], invited: true, invitationCount: 25, ended: true })
+    renderApp('/gatherings/1/edit')
+    await tick('Weihnachtsoratorium')
+    expect(screen.getByRole('checkbox', { name: 'Weihnachtsoratorium' }).getAttribute('aria-checked')).toBe('false')
+    expect(preview()).toBeNull()
+  })
+
   it('shows no preview when a gathering without invitations leaves a project', async () => {
     signedIn([oratorio], { ...rehearsal, projectIds: [1] })
     renderApp('/gatherings/1/edit')
