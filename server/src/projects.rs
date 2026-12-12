@@ -861,24 +861,39 @@ mod integration {
         assert_eq!(list["upcoming"][0]["gathering"]["projects"], projects);
     }
 
+    /// The names of the projects a gathering or an invitation page names, in its order.
+    fn names(projects: &Value) -> Vec<&str> {
+        projects
+            .as_array()
+            .unwrap()
+            .iter()
+            .map(|project| project["name"].as_str().or(project.as_str()).unwrap())
+            .collect()
+    }
+
     #[tokio::test]
-    async fn pages_and_mails_order_projects_ignoring_case() {
+    async fn projects_of_a_gathering_stand_by_name_ignoring_case() {
         let instance = instance().await;
         let ids = [
             instance.create("Weihnachtsoratorium").await,
             instance.create("passion").await,
             instance.create("Johannes").await,
         ];
+        let order = ["Johannes", "passion", "Weihnachtsoratorium"];
         let (_, created) = instance
             .send("POST", "/api/gatherings", &gathering_with(3, 4, &ids))
             .await;
-        let names: Vec<&str> = created["projects"]
-            .as_array()
-            .unwrap()
-            .iter()
-            .map(|project| project["name"].as_str().unwrap())
-            .collect();
-        assert_eq!(names, ["Johannes", "passion", "Weihnachtsoratorium"]);
+        assert_eq!(names(&created["projects"]), order);
+        let (_, read) = instance
+            .send(
+                "GET",
+                &format!("/api/gatherings/{}", created["id"]),
+                &Value::Null,
+            )
+            .await;
+        assert_eq!(names(&read["projects"]), order);
+        let (_, list) = instance.send("GET", "/api/gatherings", &Value::Null).await;
+        assert_eq!(names(&list["upcoming"][0]["gathering"]["projects"]), order);
         let member = crate::invitations::testing::member(&instance.pool, "Clara", "en").await;
         let (status, _) = instance
             .send(
@@ -896,6 +911,21 @@ mod integration {
             text.lines().nth(3),
             Some("Part of Johannes, passion, and Weihnachtsoratorium")
         );
+        let start = text.find("/invitation#").unwrap() + "/invitation#".len();
+        let request = Request::get("/api/invitation")
+            .header(
+                header::AUTHORIZATION,
+                format!("Bearer {}", &text[start..start + 64]),
+            )
+            .body(Body::empty())
+            .unwrap();
+        let response = api::router(api::testing::state(instance.pool.clone()))
+            .oneshot(request)
+            .await
+            .unwrap();
+        let bytes = to_bytes(response.into_body(), usize::MAX).await.unwrap();
+        let page: Value = serde_json::from_slice(&bytes).unwrap();
+        assert_eq!(names(&page["gathering"]["projectNames"]), order);
     }
 
     #[tokio::test]
