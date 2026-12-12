@@ -36,7 +36,7 @@ The HTML part of the invitation mail SHALL show, in this order, the head, the gr
 
 #### Scenario: Two projects with long names in the head
 - **WHEN** Adunata invites a member whose language is English to a gathering in two projects whose names have 100 characters each
-- **THEN** the HTML part shows both full names in alphabetical order joined by " and ", in German " und ", after "Part of", in German "Teil von"
+- **THEN** the HTML part shows both full names by name ignoring case joined by " and ", in German " und ", after "Part of", in German "Teil von"
 
 #### Scenario: Project name with markup
 - **WHEN** a gathering lies in the project `<b>Passion</b>` and Adunata sends the invitation to a member whose language is English
