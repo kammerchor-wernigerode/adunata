@@ -17,8 +17,10 @@ export function RemoveFromLineUp({ projectId, entry }: { projectId: number; entr
   const queryClient = useQueryClient()
   const navigate = useNavigate()
   const name = `${entry.firstName} ${entry.lastName}`
-  const { pending, failed, submit } = useSubmission()
-  const period = useWithdrawPeriod(remove, () => undefined)
+  const { pending, failed, submit, reset } = useSubmission()
+  const period = useWithdrawPeriod(remove, (running) => {
+    if (running) reset()
+  })
   const { counting, withdrawn, stop } = period
   const standing = entry.gatherings.filter((gathering) => !gathering.ended && !gathering.takenOut)
   const lapsing = standing.filter((gathering) => gathering.keptBy.length === 0 && (gathering.status === 'accepted' || gathering.status === 'tentative')).length

@@ -32,8 +32,15 @@ type View = 'all' | 'standing' | 'takenOut'
 
 const announcePause = 500
 
+/** The choices with the tick of one row, kept only while it differs from what the server stores, so a reload never turns an undone tick into a change. */
+function withChoice(choices: Record<number, boolean>, id: number, on: boolean, stored: boolean): Record<number, boolean> {
+  const { [id]: _, ...rest } = choices
+  return on === stored ? rest : { ...rest, [id]: on }
+}
+
 export const Route = createFileRoute('/_organizer/gatherings/$gatheringId/line-up/')({
   staticData: { width: 'reading' },
+  remountDeps: ({ params }) => params.gatheringId,
   loader: async ({ context: { queryClient }, params: { gatheringId } }) => {
     const id = Number(gatheringId)
     const answer = await queryClient.fetchQuery(getGetGatheringQueryOptions(id))
@@ -84,7 +91,8 @@ function GatheringLineUpPage() {
 
   function tick(invitationId: number, on: boolean) {
     reset()
-    setChosen((current) => ({ ...current, [invitationId]: on }))
+    const stored = members.find((member) => member.invitationId === invitationId)?.takenOut === false
+    setChosen((current) => withChoice(current, invitationId, on, stored))
   }
 
   function choose(next: View) {
@@ -94,7 +102,7 @@ function GatheringLineUpPage() {
 
   function clearAll() {
     reset()
-    setChosen(Object.fromEntries(members.map((member) => [member.invitationId, false])))
+    setChosen((current) => members.reduce((choices, member) => withChoice(choices, member.invitationId, false, !member.takenOut), current))
     status.current?.focus()
   }
 

@@ -208,6 +208,19 @@ describe('page "Line-up at this gathering"', () => {
     expect(statusLine().textContent).toBe('4 of 4 stand at this gathering')
   })
 
+  it('keeps an undone tick out of a save after a reload', async () => {
+    const { changes, queryClient, router } = lineUpPage()
+    await userEvent.click(await screen.findByRole('checkbox', { name: /Dora/ }))
+    await userEvent.click(screen.getByRole('checkbox', { name: /Dora/ }))
+    server.use(http.get('*/api/gatherings/5/line-up', () => HttpResponse.json([ben, clara, { ...dora, takenOut: false }])))
+    await act(() => queryClient.invalidateQueries({ queryKey: getListLineUpAtQueryKey(5) }))
+    await waitFor(() => expect(screen.getByRole('checkbox', { name: /Dora/ }).getAttribute('aria-checked')).toBe('true'))
+    expect(statusLine().textContent).toBe('3 of 3 stand at this gathering')
+    await userEvent.click(screen.getByRole('button', { name: 'Save' }))
+    await waitFor(() => expect(router.state.location.pathname).toBe('/gatherings/5'))
+    expect(changes).toEqual([])
+  })
+
   it('keeps a row in place in its view until the view changes', async () => {
     lineUpPage()
     await userEvent.click(await screen.findByRole('radio', { name: 'At this gathering' }))

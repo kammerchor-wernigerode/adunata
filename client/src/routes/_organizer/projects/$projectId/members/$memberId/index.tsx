@@ -37,7 +37,7 @@ function MemberInProjectPage() {
         subtitle={translate(entry.active ? 'line-up-in' : 'line-up-member-inactive')}
       />
       <MemberGatherings gatherings={entry.gatherings} />
-      <RemoveFromLineUp projectId={project.id} entry={entry} />
+      <RemoveFromLineUp key={`${project.id}-${entry.memberId}`} projectId={project.id} entry={entry} />
     </>
   )
 }

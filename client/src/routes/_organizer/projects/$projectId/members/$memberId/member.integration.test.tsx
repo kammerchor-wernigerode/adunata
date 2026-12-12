@@ -260,5 +260,7 @@ describe('page of one member in a project', () => {
     expect(error.closest('[data-slot="alert"]')!.getAttribute('data-variant')).toBe('error')
     expect(router.state.location.pathname).toBe('/projects/7/members/2')
     expect(screen.getByRole('button', { name: 'Remove from the line-up' })).toBeTruthy()
+    await userEvent.click(screen.getByRole('button', { name: 'Remove from the line-up' }))
+    expect(screen.queryByText('Something went wrong. Try again.')).toBeNull()
   })
 })

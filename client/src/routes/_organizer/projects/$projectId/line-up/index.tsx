@@ -38,6 +38,7 @@ const announcePause = 500
 
 export const Route = createFileRoute('/_organizer/projects/$projectId/line-up/')({
   staticData: { width: 'reading' },
+  remountDeps: ({ params }) => params.projectId,
   validateSearch: (search: Record<string, unknown>): LineUpSearch => {
     const gathering = Number(search.gathering)
     return Number.isSafeInteger(gathering) && gathering > 0 ? { gathering } : {}
@@ -103,7 +104,10 @@ function LineUpPage() {
 
   function tick(memberId: number, on: boolean) {
     reset()
-    setChosen((current) => ({ ...current, [memberId]: on }))
+    setChosen((current) => {
+      const { [memberId]: _, ...rest } = current
+      return on === inLineUp.has(memberId) ? rest : { ...rest, [memberId]: on }
+    })
   }
 
   function choose(next: View) {

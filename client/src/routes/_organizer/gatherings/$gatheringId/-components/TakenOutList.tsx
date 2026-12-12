@@ -1,5 +1,5 @@
 import { useQueryClient } from '@tanstack/react-query'
-import { useRef, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { changeLineUpAt, useListLineUpAt, useListSections } from '@/api/generated/api'
 import { Alert } from '@/components/ui/alert'
 import { Button } from '@/components/ui/button'
@@ -7,7 +7,7 @@ import { useSubmission } from '@/hooks/useSubmission'
 import { useTranslate } from '@/l10n/translate'
 import { dataOf } from '@/lib/dataOf'
 
-/** The list "Taken out" of the section "At this gathering": every member of a line-up of the gathering who is taken out there, each with "Take back". After taking back the focus moves to the heading of the list, or to the heading of the section once the list is empty. */
+/** The list "Taken out" of the section "At this gathering": every member of a line-up of the gathering who is taken out there, each with "Take back". After taking back, once the reloaded list shows, the focus moves to the heading of the list, or to the heading of the section once the list is empty. The notice names the member only when the server took the member back. */
 export function TakenOutList({ gatheringId }: { gatheringId: number }) {
   const translate = useTranslate()
   const queryClient = useQueryClient()
@@ -15,9 +15,15 @@ export function TakenOutList({ gatheringId }: { gatheringId: number }) {
   const sections = dataOf(useListSections().data)
   const heading = useRef<HTMLHeadingElement>(null)
   const [notice, setNotice] = useState('')
+  const [refocus, setRefocus] = useState(0)
   const { pending, failed, submit } = useSubmission()
   const takenOut = lineUp?.filter((member) => member.takenOut) ?? []
   const sectionNames = new Map(sections?.map((section) => [section.id, section.name]))
+
+  useEffect(() => {
+    if (refocus === 0) return
+    ;(heading.current ?? document.getElementById('invitations-heading'))?.focus()
+  }, [refocus])
 
   function takeBack(invitationId: number, name: string) {
     setNotice('')
@@ -25,9 +31,8 @@ export function TakenOutList({ gatheringId }: { gatheringId: number }) {
       const result = await changeLineUpAt(gatheringId, { takeBack: [invitationId] })
       if (result.status !== 200) return false
       await queryClient.invalidateQueries({ predicate: ({ queryKey }) => /^\/api\/(projects|gatherings)(\/|$)/.test(String(queryKey[0])) })
-      setNotice(translate('taken-out-taken-back', { name }))
-      const target = takenOut.length > 1 ? heading.current : document.getElementById('invitations-heading')
-      target?.focus()
+      if (result.data.takenBack > 0) setNotice(translate('taken-out-taken-back', { name }))
+      setRefocus((count) => count + 1)
       return true
     })
   }
@@ -47,7 +52,7 @@ export function TakenOutList({ gatheringId }: { gatheringId: number }) {
                 <li key={member.invitationId} className="flex flex-wrap items-center justify-between gap-x-3 gap-y-2 py-2">
                   <span className="flex min-w-0 flex-wrap items-baseline gap-x-2">
                     <span className="min-w-0 wrap-anywhere">{name}</span>
-                    {section && <span className="text-sm text-muted-foreground">{section}</span>}
+                    {section && <span className="min-w-0 text-sm wrap-anywhere text-muted-foreground">{section}</span>}
                   </span>
                   <Button
                     variant="outline"

@@ -17,8 +17,10 @@ export function TakeOffGathering({ gathering, invitationId, name }: { gathering:
   const navigate = useNavigate()
   const open = gathering.projectIds.length > 0 && !gathering.cancelled && !gathering.ended
   const lineUp = dataOf(useListLineUpAt(gathering.id, { query: { enabled: open } }).data)
-  const { pending, failed, submit } = useSubmission()
-  const period = useWithdrawPeriod(takeOff, () => undefined)
+  const { pending, failed, submit, reset } = useSubmission()
+  const period = useWithdrawPeriod(takeOff, (running) => {
+    if (running) reset()
+  })
   const { counting, withdrawn, stop } = period
   const inLineUp = lineUp?.some((member) => member.invitationId === invitationId && !member.takenOut)
   if (!open || !inLineUp) return null

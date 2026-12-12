@@ -196,6 +196,16 @@ describe('page "Edit line-up"', () => {
     expect(statusLine().textContent).toBe('3 of 5 in the line-up, one joins')
   })
 
+  it('keeps an undone tick out of a save after a reload', async () => {
+    const { queryClient } = lineUpPage('/projects/7/line-up')
+    await userEvent.click(await screen.findByRole('checkbox', { name: /Ben Grün/ }))
+    await userEvent.click(screen.getByRole('checkbox', { name: /Ben Grün/ }))
+    server.use(getListLineUpMockHandler([inLineUp(erik), inLineUp(ben), inLineUp(clara)]))
+    await act(() => queryClient.invalidateQueries({ queryKey: getListLineUpQueryKey(7) }))
+    await waitFor(() => expect(screen.getByRole('checkbox', { name: /Ben Grün/ }).getAttribute('aria-checked')).toBe('true'))
+    expect(statusLine().textContent).toBe('3 of 5 in the line-up')
+  })
+
   it('names the names at the weight 400', async () => {
     lineUpPage('/projects/7/line-up')
     const label = (await screen.findByRole('checkbox', { name: /Ben Grün/ })).closest('li')!.querySelector('label')!

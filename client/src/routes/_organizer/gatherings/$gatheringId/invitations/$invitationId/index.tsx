@@ -134,7 +134,7 @@ function InvitationPage() {
           </div>
         </Section>
       )}
-      <TakeOffGathering gathering={gatheringData} invitationId={row.invitationId} name={name} />
+      <TakeOffGathering key={row.invitationId} gathering={gatheringData} invitationId={row.invitationId} name={name} />
     </>
   )
 }

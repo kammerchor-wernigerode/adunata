@@ -369,6 +369,15 @@ describe('gathering in a project', () => {
     expect(screen.getByRole('heading', { level: 2, name: 'At this gathering' })).toBe(document.activeElement)
   })
 
+  it('names nobody back when the server took nobody back', async () => {
+    projectPage()
+    withTakenOut([takenOut(42, 'Ben', 'Adler')])
+    server.use(http.post('*/api/gatherings/5/line-up', () => HttpResponse.json({ takenOff: 0, takenBack: 0 })))
+    await userEvent.click(await screen.findByRole('button', { name: 'Take back Ben Adler' }))
+    await waitFor(() => expect(screen.getByRole('heading', { level: 3, name: 'Taken out (1)' })).toBe(document.activeElement))
+    expect(screen.queryByText(/stands at this gathering again/)).toBeNull()
+  })
+
   it('keeps the row and names a failed take back', async () => {
     projectPage()
     withTakenOut([takenOut(42, 'Ben', 'Adler')])
