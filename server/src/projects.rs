@@ -13,7 +13,7 @@ use utoipa_axum::routes;
 use crate::access::Organizer;
 use crate::api::AppState;
 use crate::gatherings::{self, Gathering, ResponseCounts};
-use crate::invitations::{self, Invited};
+use crate::invitations::{self, Invited, MemberGathering};
 use crate::validation::{ErrorCode, FieldError, field_error, invalid, is_unique_violation};
 
 time::serde::format_description!(iso_date, Date, "[year]-[month]-[day]");
@@ -142,13 +142,30 @@ pub struct LineUpMember {
     pub last_name: String,
     pub section_id: Option<i64>,
     pub active: bool,
+    /// The accepted and tentative responses that taking the member out of the line-up would delete: those at gatherings of the project that have not ended and lie in no other project whose line-up holds the member.
+    #[sqlx(default)]
+    pub lapsing_acceptances: i64,
 }
 
-/// The members to add to the line-up of a project.
+/// The members to add to the line-up of a project and those to take out of it.
 #[derive(Clone, Debug, Deserialize, ToSchema)]
 #[serde(rename_all = "camelCase")]
-pub struct LineUpAddition {
+pub struct LineUpChange {
+    #[serde(default)]
     pub member_ids: Vec<i64>,
+    #[serde(default)]
+    pub removed_member_ids: Vec<i64>,
+}
+
+/// One member of the line-up of a project with the gatherings of the project at which the member stands or is taken out.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, ToSchema)]
+#[serde(rename_all = "camelCase")]
+pub struct LineUpEntry {
+    pub member_id: i64,
+    pub first_name: String,
+    pub last_name: String,
+    pub active: bool,
+    pub gatherings: Vec<MemberGathering>,
 }
 
 pub fn router() -> OpenApiRouter<AppState> {
@@ -156,7 +173,8 @@ pub fn router() -> OpenApiRouter<AppState> {
         .routes(routes!(list_projects, create_project))
         .routes(routes!(get_project, change_project, delete_project))
         .routes(routes!(list_project_gatherings))
-        .routes(routes!(list_line_up, add_to_line_up))
+        .routes(routes!(list_line_up, change_line_up))
+        .routes(routes!(get_line_up_entry))
 }
 
 #[utoipa::path(
@@ -174,7 +192,7 @@ async fn list_line_up(
     State(state): State<AppState>,
     Path(id): Path<i64>,
 ) -> Response {
-    match line_up(&state.pool, id).await {
+    match line_up(&state.pool, id, state.time_zone.today()).await {
         Ok(Some(members)) => Json(members).into_response(),
         Ok(None) => StatusCode::NOT_FOUND.into_response(),
         Err(_) => StatusCode::INTERNAL_SERVER_ERROR.into_response(),
@@ -192,51 +210,125 @@ pub async fn lock_of_line_up_member(
         .await
 }
 
-/// The members of the line-up of the project with this id, or `None` when no project has it.
-async fn line_up(pool: &PgPool, id: i64) -> Result<Option<Vec<LineUpMember>>, sqlx::Error> {
+/// The members of the line-up of the project with this id with the acceptances that would lapse, read from one snapshot, or `None` when no project has it.
+async fn line_up(
+    pool: &PgPool,
+    id: i64,
+    today: Date,
+) -> Result<Option<Vec<LineUpMember>>, sqlx::Error> {
+    let mut transaction = pool.begin().await?;
+    sqlx::query("SET TRANSACTION ISOLATION LEVEL REPEATABLE READ, READ ONLY")
+        .execute(&mut *transaction)
+        .await?;
     let exists: bool = sqlx::query_scalar("SELECT EXISTS (SELECT 1 FROM projects WHERE id = $1)")
         .bind(id)
-        .fetch_one(pool)
+        .fetch_one(&mut *transaction)
         .await?;
     if !exists {
+        transaction.rollback().await?;
         return Ok(None);
     }
-    sqlx::query_as("SELECT members.id AS member_id, members.first_name, members.last_name, members.section_id, members.active FROM line_ups JOIN members ON members.id = line_ups.member_id WHERE line_ups.project_id = $1 ORDER BY lower(members.last_name), lower(members.first_name), members.id")
+    let mut members: Vec<LineUpMember> = sqlx::query_as("SELECT members.id AS member_id, members.first_name, members.last_name, members.section_id, members.active FROM line_ups JOIN members ON members.id = line_ups.member_id WHERE line_ups.project_id = $1 ORDER BY lower(members.last_name), lower(members.first_name), members.id")
         .bind(id)
-        .fetch_all(pool)
-        .await
-        .map(Some)
+        .fetch_all(&mut *transaction)
+        .await?;
+    let lapsing = invitations::lapsing_acceptances(&mut transaction, id, today).await?;
+    transaction.commit().await?;
+    for member in &mut members {
+        member.lapsing_acceptances = lapsing
+            .iter()
+            .find(|(member_id, _)| *member_id == member.member_id)
+            .map_or(0, |(_, count)| *count);
+    }
+    Ok(Some(members))
+}
+
+#[utoipa::path(
+    get,
+    path = "/api/projects/{id}/line-up/{memberId}",
+    params(
+        ("id" = i64, Path, description = "Id of the project"),
+        ("memberId" = i64, Path, description = "Id of the member"),
+    ),
+    responses(
+        (status = 200, description = "The member of the line-up with the gatherings of the project at which the member stands or is taken out, by first day", body = LineUpEntry),
+        (status = 401, description = "No valid organizer session"),
+        (status = 404, description = "No such project, or its line-up does not hold the member"),
+    )
+)]
+async fn get_line_up_entry(
+    _: Organizer,
+    State(state): State<AppState>,
+    Path((id, member_id)): Path<(i64, i64)>,
+) -> Response {
+    match line_up_entry(&state, id, member_id).await {
+        Ok(Some(entry)) => Json(entry).into_response(),
+        Ok(None) => StatusCode::NOT_FOUND.into_response(),
+        Err(_) => StatusCode::INTERNAL_SERVER_ERROR.into_response(),
+    }
+}
+
+/// The member of the line-up of the project with the gatherings, read from one snapshot, or `None` when the line-up of no such project holds the member.
+async fn line_up_entry(
+    state: &AppState,
+    id: i64,
+    member_id: i64,
+) -> Result<Option<LineUpEntry>, sqlx::Error> {
+    let mut transaction = state.pool.begin().await?;
+    sqlx::query("SET TRANSACTION ISOLATION LEVEL REPEATABLE READ, READ ONLY")
+        .execute(&mut *transaction)
+        .await?;
+    let member: Option<(String, String, bool)> = sqlx::query_as("SELECT members.first_name, members.last_name, members.active FROM line_ups JOIN members ON members.id = line_ups.member_id WHERE line_ups.project_id = $1 AND line_ups.member_id = $2")
+        .bind(id)
+        .bind(member_id)
+        .fetch_optional(&mut *transaction)
+        .await?;
+    let Some((first_name, last_name, active)) = member else {
+        transaction.rollback().await?;
+        return Ok(None);
+    };
+    let gatherings =
+        invitations::gatherings_of_member(&mut transaction, id, member_id, state.time_zone.today())
+            .await?;
+    transaction.commit().await?;
+    Ok(Some(LineUpEntry {
+        member_id,
+        first_name,
+        last_name,
+        active,
+        gatherings,
+    }))
 }
 
 #[utoipa::path(
     post,
     path = "/api/projects/{id}/line-up",
     params(("id" = i64, Path, description = "Id of the project")),
-    request_body = LineUpAddition,
+    request_body = LineUpChange,
     responses(
-        (status = 201, description = "Active members added to the line-up and placed at every gathering of the project that is neither cancelled nor ended, not notified yet. The count names the added members who gained an invitation", body = Invited),
+        (status = 201, description = "Active members added to the line-up and placed at every gathering of the project that is neither cancelled nor ended, not notified yet. Removed members taken out of the line-up and taken out at every gathering of the project that has not ended, unless another line-up of a project of the gathering holds them, with their responses there deleted. No mail goes out. The count names the added members who gained an invitation", body = Invited),
         (status = 401, description = "No valid organizer session"),
         (status = 404, description = "No such project"),
     )
 )]
-async fn add_to_line_up(
+async fn change_line_up(
     _: Organizer,
     State(state): State<AppState>,
     Path(id): Path<i64>,
-    Json(addition): Json<LineUpAddition>,
+    Json(change): Json<LineUpChange>,
 ) -> Response {
-    match add_members(&state, id, &addition.member_ids).await {
+    match save_line_up(&state, id, &change).await {
         Ok(Some(count)) => (StatusCode::CREATED, Json(Invited { count })).into_response(),
         Ok(None) => StatusCode::NOT_FOUND.into_response(),
         Err(_) => StatusCode::INTERNAL_SERVER_ERROR.into_response(),
     }
 }
 
-/// Adds the active members among the ids to the line-up and places them at the open gatherings of the project. Locks the project, then its open gatherings, then writes, so a gathering that joins the project meanwhile waits and draws the new members itself. Returns the number of added members who gained an invitation, or `None` without such a project.
-async fn add_members(
+/// Takes the removed members out of the line-up and out at the gatherings of the project that have not ended, then adds the active members among the ids and places them at the open gatherings of the project. Locks the project, then its gatherings that have not ended, then writes, so a gathering that joins the project meanwhile waits and draws the new members itself. Deletes the rows of the line-up before taking members out, so the check for another line-up sees the line-ups as they end up. Returns the number of added members who gained an invitation, or `None` without such a project.
+async fn save_line_up(
     state: &AppState,
     id: i64,
-    member_ids: &[i64],
+    change: &LineUpChange,
 ) -> Result<Option<usize>, sqlx::Error> {
     let today = state.time_zone.today();
     let mut transaction = state.pool.begin().await?;
@@ -248,10 +340,19 @@ async fn add_members(
     if project.is_none() {
         return Ok(None);
     }
-    let gathering_ids = gatherings::lock_open_in_projects(&mut transaction, &[id], today).await?;
+    let gathering_ids =
+        gatherings::lock_unended_in_projects(&mut transaction, &[id], today).await?;
+    let removed: Vec<i64> = sqlx::query_scalar(
+        "DELETE FROM line_ups WHERE project_id = $1 AND member_id = ANY($2) RETURNING member_id",
+    )
+    .bind(id)
+    .bind(&change.removed_member_ids)
+    .fetch_all(&mut *transaction)
+    .await?;
+    invitations::take_out_of_line_up(&mut transaction, id, &removed, today).await?;
     let added: Vec<i64> = sqlx::query_scalar("INSERT INTO line_ups (project_id, member_id) SELECT $1, id FROM members WHERE id = ANY($2) AND active ORDER BY id ON CONFLICT DO NOTHING RETURNING member_id")
         .bind(id)
-        .bind(member_ids)
+        .bind(&change.member_ids)
         .fetch_all(&mut *transaction)
         .await?;
     let placed =
@@ -729,6 +830,7 @@ mod integration {
             ("GET", format!("/api/projects/{id}/gatherings")),
             ("GET", format!("/api/projects/{id}/line-up")),
             ("POST", format!("/api/projects/{id}/line-up")),
+            ("GET", format!("/api/projects/{id}/line-up/1")),
             ("POST", "/api/projects".to_owned()),
             ("PUT", format!("/api/projects/{id}")),
             ("DELETE", format!("/api/projects/{id}")),
@@ -1387,7 +1489,7 @@ mod integration {
             .await;
         assert_eq!(
             members[0],
-            json!({ "memberId": ben, "firstName": "Ben", "lastName": "Tester", "sectionId": null, "active": true })
+            json!({ "memberId": ben, "firstName": "Ben", "lastName": "Tester", "sectionId": null, "active": true, "lapsingAcceptances": 0 })
         );
         assert_eq!(instance.mails().await, 0);
     }
@@ -1641,5 +1743,332 @@ mod integration {
         assert_eq!(status, StatusCode::OK, "{body}");
         assert_eq!(instance.standing(gathering).await, not_notified(&["Clara"]));
         assert_eq!(instance.mails().await, 0);
+    }
+
+    impl Instance {
+        async fn remove(&self, project: i64, members: &[i64]) -> Value {
+            let (status, body) = self
+                .send(
+                    "POST",
+                    &format!("/api/projects/{project}/line-up"),
+                    &json!({ "removedMemberIds": members }),
+                )
+                .await;
+            assert_eq!(status, StatusCode::CREATED, "{body}");
+            body
+        }
+
+        async fn respond(&self, gathering: i64, member: i64, status: &str) {
+            sqlx::query("INSERT INTO responses (invitation_id, status, changed_by) SELECT id, $3, 'member' FROM invitations WHERE gathering_id = $1 AND member_id = $2")
+                .bind(gathering)
+                .bind(member)
+                .bind(status)
+                .execute(&self.pool)
+                .await
+                .unwrap();
+        }
+
+        /// The invitations of a gathering by first name, each with its mark of taking out and its response.
+        async fn marks(&self, gathering: i64) -> Vec<(String, Option<String>, Option<String>)> {
+            sqlx::query_as("SELECT members.first_name, invitations.taken_out, responses.status FROM invitations JOIN members ON members.id = invitations.member_id LEFT JOIN responses ON responses.invitation_id = invitations.id WHERE gathering_id = $1 ORDER BY members.first_name")
+                .bind(gathering)
+                .fetch_all(&self.pool)
+                .await
+                .unwrap()
+        }
+
+        async fn lapsing(&self, project: i64) -> Vec<(String, i64)> {
+            let (_, members) = self
+                .send(
+                    "GET",
+                    &format!("/api/projects/{project}/line-up"),
+                    &Value::Null,
+                )
+                .await;
+            members
+                .as_array()
+                .unwrap()
+                .iter()
+                .map(|member| {
+                    (
+                        member["firstName"].as_str().unwrap().to_owned(),
+                        member["lapsingAcceptances"].as_i64().unwrap(),
+                    )
+                })
+                .collect()
+        }
+
+        async fn invitation_of(&self, gathering: i64, member: i64) -> i64 {
+            sqlx::query_scalar(
+                "SELECT id FROM invitations WHERE gathering_id = $1 AND member_id = $2",
+            )
+            .bind(gathering)
+            .bind(member)
+            .fetch_one(&self.pool)
+            .await
+            .unwrap()
+        }
+    }
+
+    fn mark(
+        name: &str,
+        taken_out: Option<&str>,
+        status: Option<&str>,
+    ) -> (String, Option<String>, Option<String>) {
+        (
+            name.to_owned(),
+            taken_out.map(str::to_owned),
+            status.map(str::to_owned),
+        )
+    }
+
+    async fn shift(pool: &PgPool, gathering: i64, first: i32, last: i32) {
+        sqlx::query("UPDATE gatherings SET first_day = $2, last_day = $3 WHERE id = $1")
+            .bind(gathering)
+            .bind(api::testing::day(first))
+            .bind(api::testing::day(last))
+            .execute(pool)
+            .await
+            .unwrap();
+    }
+
+    #[tokio::test]
+    async fn removal_takes_out_at_every_gathering_that_has_not_ended() {
+        let instance = instance().await;
+        let project = instance.create("Weihnachtsoratorium").await;
+        let upcoming = instance.gathering_in(project, 5, 6).await;
+        let running = instance.gathering_in(project, 7, 8).await;
+        let ended = instance.gathering_in(project, 9, 10).await;
+        let cancelled = instance.gathering_in(project, 11, 12).await;
+        let clara = instance.member("Clara").await;
+        let ben = instance.member("Ben").await;
+        instance.add(project, &[clara, ben]).await;
+        for gathering in [upcoming, running, ended, cancelled] {
+            instance.respond(gathering, clara, "accepted").await;
+        }
+        shift(&instance.pool, running, -1, 1).await;
+        shift(&instance.pool, ended, -5, -3).await;
+        sqlx::query("UPDATE gatherings SET cancelled_at = now() WHERE id = $1")
+            .bind(cancelled)
+            .execute(&instance.pool)
+            .await
+            .unwrap();
+        let (status, _) = instance
+            .send(
+                "POST",
+                &format!("/api/gatherings/{upcoming}/notifications"),
+                &Value::Null,
+            )
+            .await;
+        assert_eq!(status, StatusCode::CREATED);
+        assert_eq!(
+            instance.lapsing(project).await,
+            vec![("Ben".to_owned(), 0), ("Clara".to_owned(), 3)]
+        );
+        let removed = instance.remove(project, &[clara]).await;
+        assert_eq!(removed, json!({ "count": 0 }));
+        assert_eq!(instance.line_up(project).await, vec!["Ben"]);
+        for gathering in [upcoming, running, cancelled] {
+            assert_eq!(
+                instance.marks(gathering).await,
+                vec![
+                    mark("Ben", None, None),
+                    mark("Clara", Some("line_up"), None)
+                ]
+            );
+        }
+        assert_eq!(
+            instance.marks(ended).await,
+            vec![
+                mark("Ben", None, None),
+                mark("Clara", None, Some("accepted"))
+            ]
+        );
+        let recipients: Vec<String> = sqlx::query_scalar("SELECT recipient FROM mail_outbox")
+            .fetch_all(&instance.pool)
+            .await
+            .unwrap();
+        assert_eq!(recipients, vec!["Ben@example.org"]);
+    }
+
+    #[tokio::test]
+    async fn removal_keeps_a_gathering_of_a_second_line_up() {
+        let instance = instance().await;
+        let oratorio = instance.create("Weihnachtsoratorium").await;
+        let passion = instance.create("Passion").await;
+        let own = instance.gathering_in(oratorio, 5, 6).await;
+        let shared = instance.gathering_in(oratorio, 7, 8).await;
+        join(&instance.pool, shared, passion).await;
+        let clara = instance.member("Clara").await;
+        instance.add(oratorio, &[clara]).await;
+        instance.add(passion, &[clara]).await;
+        instance.respond(own, clara, "tentative").await;
+        instance.respond(shared, clara, "accepted").await;
+        assert_eq!(
+            instance.lapsing(oratorio).await,
+            vec![("Clara".to_owned(), 1)]
+        );
+        instance.remove(oratorio, &[clara]).await;
+        assert_eq!(
+            instance.marks(own).await,
+            vec![mark("Clara", Some("line_up"), None)]
+        );
+        assert_eq!(
+            instance.marks(shared).await,
+            vec![mark("Clara", None, Some("accepted"))]
+        );
+        assert_eq!(instance.line_up(passion).await, vec!["Clara"]);
+        assert_eq!(instance.mails().await, 0);
+    }
+
+    #[tokio::test]
+    async fn joins_and_removals_in_one_save() {
+        let instance = instance().await;
+        let project = instance.create("Weihnachtsoratorium").await;
+        let gathering = instance.gathering_in(project, 5, 6).await;
+        let clara = instance.member("Clara").await;
+        let ben = instance.member("Ben").await;
+        let dora = instance.member("Dora").await;
+        instance.add(project, &[clara]).await;
+        sqlx::query(
+            "INSERT INTO invitations (gathering_id, member_id, notified) VALUES ($1, $2, true)",
+        )
+        .bind(gathering)
+        .bind(dora)
+        .execute(&instance.pool)
+        .await
+        .unwrap();
+        let (status, body) = instance
+            .send(
+                "POST",
+                &format!("/api/projects/{project}/line-up"),
+                &json!({ "memberIds": [ben], "removedMemberIds": [clara, dora, 999] }),
+            )
+            .await;
+        assert_eq!(status, StatusCode::CREATED);
+        assert_eq!(body, json!({ "count": 1 }));
+        assert_eq!(instance.line_up(project).await, vec!["Ben"]);
+        assert_eq!(
+            instance.marks(gathering).await,
+            vec![
+                mark("Ben", None, None),
+                mark("Clara", Some("line_up"), None),
+                mark("Dora", None, None)
+            ]
+        );
+        let (status, _) = instance
+            .send(
+                "POST",
+                "/api/projects/999/line-up",
+                &json!({ "removedMemberIds": [ben] }),
+            )
+            .await;
+        assert_eq!(status, StatusCode::NOT_FOUND);
+        assert_eq!(instance.line_up(project).await, vec!["Ben"]);
+    }
+
+    #[tokio::test]
+    async fn joining_again_brings_back_all_but_gatherings_taken_off_by_hand() {
+        let instance = instance().await;
+        let project = instance.create("Weihnachtsoratorium").await;
+        let voice_test = instance.gathering_in(project, 5, 6).await;
+        let rehearsal = instance.gathering_in(project, 7, 8).await;
+        let clara = instance.member("Clara").await;
+        instance.add(project, &[clara]).await;
+        instance
+            .send(
+                "POST",
+                &format!("/api/gatherings/{rehearsal}/notifications"),
+                &Value::Null,
+            )
+            .await;
+        let off = instance.invitation_of(voice_test, clara).await;
+        let (status, _) = instance
+            .send(
+                "POST",
+                &format!("/api/gatherings/{voice_test}/line-up"),
+                &json!({ "takeOff": [off] }),
+            )
+            .await;
+        assert_eq!(status, StatusCode::OK);
+        instance.remove(project, &[clara]).await;
+        assert_eq!(
+            instance.marks(voice_test).await,
+            vec![mark("Clara", Some("gathering"), None)]
+        );
+        let added = instance.add(project, &[clara]).await;
+        assert_eq!(added, json!({ "count": 1 }));
+        assert_eq!(
+            instance.marks(voice_test).await,
+            vec![mark("Clara", Some("gathering"), None)]
+        );
+        assert_eq!(
+            instance.marks(rehearsal).await,
+            vec![mark("Clara", None, None)]
+        );
+        let (notified, linked): (bool, bool) = sqlx::query_as(
+            "SELECT notified, secret_hash IS NOT NULL FROM invitations WHERE gathering_id = $1",
+        )
+        .bind(rehearsal)
+        .fetch_one(&instance.pool)
+        .await
+        .unwrap();
+        assert_eq!((notified, linked), (false, false));
+    }
+
+    #[tokio::test]
+    async fn entry_of_a_member_in_the_line_up() {
+        let instance = instance().await;
+        let oratorio = instance.create("Weihnachtsoratorium").await;
+        let passion = instance.create("Passion").await;
+        let voice_test = instance.gathering_in(oratorio, 3, 4).await;
+        let rehearsal = instance.gathering_in(oratorio, 5, 6).await;
+        let concert = instance.gathering_in(oratorio, 7, 8).await;
+        join(&instance.pool, concert, passion).await;
+        instance.gathering_in(passion, 9, 9).await;
+        let clara = instance.member("Clara").await;
+        let ben = instance.member("Ben").await;
+        instance.add(oratorio, &[clara]).await;
+        instance.add(passion, &[clara]).await;
+        instance.respond(rehearsal, clara, "accepted").await;
+        sqlx::query("UPDATE invitations SET taken_out = 'gathering' WHERE gathering_id = $1")
+            .bind(voice_test)
+            .execute(&instance.pool)
+            .await
+            .unwrap();
+        let (status, entry) = instance
+            .send(
+                "GET",
+                &format!("/api/projects/{oratorio}/line-up/{clara}"),
+                &Value::Null,
+            )
+            .await;
+        assert_eq!(status, StatusCode::OK, "{entry}");
+        assert_eq!(entry["firstName"], "Clara");
+        assert_eq!(entry["active"], true);
+        let gatherings = entry["gatherings"].as_array().unwrap();
+        assert_eq!(gatherings.len(), 3);
+        assert_eq!(gatherings[0]["id"], voice_test);
+        assert_eq!(gatherings[0]["takenOut"], true);
+        assert_eq!(gatherings[1]["id"], rehearsal);
+        assert_eq!(gatherings[1]["status"], "accepted");
+        assert_eq!(gatherings[1]["takenOut"], false);
+        assert_eq!(gatherings[1]["keptBy"], json!([]));
+        assert_eq!(
+            gatherings[1]["invitationId"],
+            instance.invitation_of(rehearsal, clara).await
+        );
+        assert_eq!(gatherings[2]["status"], "pending");
+        assert_eq!(gatherings[2]["notified"], false);
+        assert_eq!(gatherings[2]["keptBy"], json!(["Passion"]));
+        assert_eq!(gatherings[2]["firstDay"], day(7));
+        assert_eq!(gatherings[2]["ended"], false);
+        for path in [
+            format!("/api/projects/{oratorio}/line-up/{ben}"),
+            format!("/api/projects/999/line-up/{clara}"),
+        ] {
+            let (status, _) = instance.send("GET", &path, &Value::Null).await;
+            assert_eq!(status, StatusCode::NOT_FOUND, "{path}");
+        }
     }
 }

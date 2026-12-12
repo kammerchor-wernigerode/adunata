@@ -33,8 +33,8 @@ export const ListGatheringsResponse = zod.object({
   "id": zod.int(),
   "name": zod.string()
 }).describe('A project a gathering lies in, as the gathering names it.')).describe('The projects the gathering lies in, by name ignoring case.'),
-  "invited": zod.boolean().describe('Whether any member is invited to the gathering.'),
-  "invitationCount": zod.int().describe('The number of members invited to the gathering, through a line-up or not.')
+  "invited": zod.boolean().describe('Whether any member stands at the gathering. A member taken out there does not.'),
+  "invitationCount": zod.int().describe('The number of members who stand at the gathering, through a line-up or not.')
 }).describe('A span of days on which the ensemble meets, as organizers see it.'),
   "counts": zod.object({
   "accepted": zod.int(),
@@ -63,8 +63,8 @@ export const ListGatheringsResponse = zod.object({
   "id": zod.int(),
   "name": zod.string()
 }).describe('A project a gathering lies in, as the gathering names it.')).describe('The projects the gathering lies in, by name ignoring case.'),
-  "invited": zod.boolean().describe('Whether any member is invited to the gathering.'),
-  "invitationCount": zod.int().describe('The number of members invited to the gathering, through a line-up or not.')
+  "invited": zod.boolean().describe('Whether any member stands at the gathering. A member taken out there does not.'),
+  "invitationCount": zod.int().describe('The number of members who stand at the gathering, through a line-up or not.')
 }).describe('A span of days on which the ensemble meets, as organizers see it.'),
   "counts": zod.object({
   "accepted": zod.int(),
@@ -118,8 +118,8 @@ export const CreateGatheringResponse = zod.object({
   "id": zod.int(),
   "name": zod.string()
 }).describe('A project a gathering lies in, as the gathering names it.')).describe('The projects the gathering lies in, by name ignoring case.'),
-  "invited": zod.boolean().describe('Whether any member is invited to the gathering.'),
-  "invitationCount": zod.int().describe('The number of members invited to the gathering, through a line-up or not.')
+  "invited": zod.boolean().describe('Whether any member stands at the gathering. A member taken out there does not.'),
+  "invitationCount": zod.int().describe('The number of members who stand at the gathering, through a line-up or not.')
 }).describe('A span of days on which the ensemble meets, as organizers see it.')
 
 
@@ -145,8 +145,8 @@ export const GetGatheringResponse = zod.object({
   "id": zod.int(),
   "name": zod.string()
 }).describe('A project a gathering lies in, as the gathering names it.')).describe('The projects the gathering lies in, by name ignoring case.'),
-  "invited": zod.boolean().describe('Whether any member is invited to the gathering.'),
-  "invitationCount": zod.int().describe('The number of members invited to the gathering, through a line-up or not.')
+  "invited": zod.boolean().describe('Whether any member stands at the gathering. A member taken out there does not.'),
+  "invitationCount": zod.int().describe('The number of members who stand at the gathering, through a line-up or not.')
 }).describe('A span of days on which the ensemble meets, as organizers see it.')
 
 
@@ -186,8 +186,8 @@ export const ChangeGatheringResponse = zod.object({
   "id": zod.int(),
   "name": zod.string()
 }).describe('A project a gathering lies in, as the gathering names it.')).describe('The projects the gathering lies in, by name ignoring case.'),
-  "invited": zod.boolean().describe('Whether any member is invited to the gathering.'),
-  "invitationCount": zod.int().describe('The number of members invited to the gathering, through a line-up or not.')
+  "invited": zod.boolean().describe('Whether any member stands at the gathering. A member taken out there does not.'),
+  "invitationCount": zod.int().describe('The number of members who stand at the gathering, through a line-up or not.')
 }).describe('A span of days on which the ensemble meets, as organizers see it.')
 
 
@@ -229,6 +229,45 @@ export const inviteResponseCountMin = 0;
 export const InviteResponse = zod.object({
   "count": zod.int().min(inviteResponseCountMin)
 }).describe('How many members the action reached. Each route that answers with it says which members it counts, such as the members invited, notified or placed from a line-up.')
+
+
+export const ListLineUpAtParams = zod.object({
+  "id": zod.int().describe('Id of the gathering')
+})
+
+export const ListLineUpAtResponseItem = zod.object({
+  "invitationId": zod.int(),
+  "memberId": zod.int(),
+  "firstName": zod.string(),
+  "lastName": zod.string(),
+  "sectionId": zod.int().nullish(),
+  "active": zod.boolean(),
+  "status": zod.enum(['pending', 'accepted', 'tentative', 'declined']).describe('The response at the gathering. A member taken out there has none.'),
+  "notified": zod.boolean(),
+  "takenOut": zod.boolean().describe('Whether the member is taken out at the gathering and does not stand there.')
+}).describe('A member whom a line-up of a project of the gathering holds, as the line-up at the gathering lists the member.')
+export const ListLineUpAtResponse = zod.array(ListLineUpAtResponseItem)
+
+
+export const ChangeLineUpAtParams = zod.object({
+  "id": zod.int().describe('Id of the gathering')
+})
+
+export const ChangeLineUpAtBody = zod.object({
+  "takeOff": zod.array(zod.int()).optional(),
+  "takeBack": zod.array(zod.int()).optional()
+}).describe('The invitations of a gathering whose members to take off it and to take back.')
+
+export const changeLineUpAtResponseTakenOffMin = 0;
+
+export const changeLineUpAtResponseTakenBackMin = 0;
+
+
+
+export const ChangeLineUpAtResponse = zod.object({
+  "takenOff": zod.int().min(changeLineUpAtResponseTakenOffMin),
+  "takenBack": zod.int().min(changeLineUpAtResponseTakenBackMin)
+}).describe('How many members a change of the line-up at a gathering took off and took back.')
 
 
 export const NotifyParams = zod.object({
@@ -342,7 +381,7 @@ export const InvitationPageResponse = zod.object({
   "lastDayToAnswer": zod.iso.date().nullish().describe('The last day on which the member can answer, or null without a deadline.'),
   "projectNames": zod.array(zod.string()).describe('The names of the projects the gathering lies in, by name ignoring case.')
 }).describe('What a member sees of the gathering on the response page.'),
-  "state": zod.enum(['open', 'begun', 'deadlinePassed', 'ended', 'cancelled']).describe('Whether a member can still answer through the personal link.'),
+  "state": zod.enum(['open', 'begun', 'deadlinePassed', 'ended', 'cancelled', 'takenOut']).describe('Whether a member can still answer through the personal link.'),
   "response": zod.union([zod.object({
   "status": zod.enum(['accepted', 'tentative', 'declined']).describe('Whether a member comes. An invitation without a response is pending.'),
   "arrival": zod.string().nullish(),
@@ -646,8 +685,8 @@ export const ListProjectGatheringsResponse = zod.object({
   "id": zod.int(),
   "name": zod.string()
 }).describe('A project a gathering lies in, as the gathering names it.')).describe('The projects the gathering lies in, by name ignoring case.'),
-  "invited": zod.boolean().describe('Whether any member is invited to the gathering.'),
-  "invitationCount": zod.int().describe('The number of members invited to the gathering, through a line-up or not.')
+  "invited": zod.boolean().describe('Whether any member stands at the gathering. A member taken out there does not.'),
+  "invitationCount": zod.int().describe('The number of members who stand at the gathering, through a line-up or not.')
 }).describe('A span of days on which the ensemble meets, as organizers see it.'),
   "counts": zod.object({
   "accepted": zod.int(),
@@ -677,8 +716,8 @@ export const ListProjectGatheringsResponse = zod.object({
   "id": zod.int(),
   "name": zod.string()
 }).describe('A project a gathering lies in, as the gathering names it.')).describe('The projects the gathering lies in, by name ignoring case.'),
-  "invited": zod.boolean().describe('Whether any member is invited to the gathering.'),
-  "invitationCount": zod.int().describe('The number of members invited to the gathering, through a line-up or not.')
+  "invited": zod.boolean().describe('Whether any member stands at the gathering. A member taken out there does not.'),
+  "invitationCount": zod.int().describe('The number of members who stand at the gathering, through a line-up or not.')
 }).describe('A span of days on which the ensemble meets, as organizers see it.'),
   "counts": zod.object({
   "accepted": zod.int(),
@@ -701,26 +740,54 @@ export const ListLineUpResponseItem = zod.object({
   "firstName": zod.string(),
   "lastName": zod.string(),
   "sectionId": zod.int().nullish(),
-  "active": zod.boolean()
+  "active": zod.boolean(),
+  "lapsingAcceptances": zod.int().describe('The accepted and tentative responses that taking the member out of the line-up would delete: those at gatherings of the project that have not ended and lie in no other project whose line-up holds the member.')
 }).describe('A member who takes part in a project.')
 export const ListLineUpResponse = zod.array(ListLineUpResponseItem)
 
 
-export const AddToLineUpParams = zod.object({
+export const ChangeLineUpParams = zod.object({
   "id": zod.int().describe('Id of the project')
 })
 
-export const AddToLineUpBody = zod.object({
-  "memberIds": zod.array(zod.int())
-}).describe('The members to add to the line-up of a project.')
+export const ChangeLineUpBody = zod.object({
+  "memberIds": zod.array(zod.int()).optional(),
+  "removedMemberIds": zod.array(zod.int()).optional()
+}).describe('The members to add to the line-up of a project and those to take out of it.')
 
-export const addToLineUpResponseCountMin = 0;
+export const changeLineUpResponseCountMin = 0;
 
 
 
-export const AddToLineUpResponse = zod.object({
-  "count": zod.int().min(addToLineUpResponseCountMin)
+export const ChangeLineUpResponse = zod.object({
+  "count": zod.int().min(changeLineUpResponseCountMin)
 }).describe('How many members the action reached. Each route that answers with it says which members it counts, such as the members invited, notified or placed from a line-up.')
+
+
+export const GetLineUpEntryParams = zod.object({
+  "id": zod.int().describe('Id of the project'),
+  "memberId": zod.int().describe('Id of the member')
+})
+
+export const GetLineUpEntryResponse = zod.object({
+  "memberId": zod.int(),
+  "firstName": zod.string(),
+  "lastName": zod.string(),
+  "active": zod.boolean(),
+  "gatherings": zod.array(zod.object({
+  "id": zod.int(),
+  "title": zod.string(),
+  "firstDay": zod.iso.date(),
+  "lastDay": zod.iso.date(),
+  "cancelled": zod.boolean(),
+  "ended": zod.boolean().describe('Whether the last day has passed in the time zone of the instance.'),
+  "invitationId": zod.int(),
+  "status": zod.enum(['pending', 'accepted', 'tentative', 'declined']).describe('The response at the gathering. A member taken out there has none.'),
+  "notified": zod.boolean(),
+  "takenOut": zod.boolean(),
+  "keptBy": zod.array(zod.string()).describe('The names of the other projects of the gathering whose line-up holds the member, by name.')
+}).describe('A gathering of a project as one member of its line-up stands there or is taken out.'))
+}).describe('One member of the line-up of a project with the gatherings of the project at which the member stands or is taken out.')
 
 
 export const ListSectionsResponseItem = zod.object({

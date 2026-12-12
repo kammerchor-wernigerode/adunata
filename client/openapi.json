@@ -313,6 +313,97 @@
         }
       }
     },
+    "/api/gatherings/{id}/line-up": {
+      "get": {
+        "operationId": "list_line_up_at",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "description": "Id of the gathering",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int64"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The members whom a line-up of a project of the gathering holds and who stand or are taken out there, sorted by last name",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/GatheringLineUpMember"
+                  }
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "No valid organizer session"
+          },
+          "404": {
+            "description": "No such gathering"
+          }
+        }
+      },
+      "post": {
+        "operationId": "change_line_up_at",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "description": "Id of the gathering",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int64"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/GatheringLineUpChange"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Members taken off the gathering, their responses deleted, and members taken back, not notified yet, without any mail. Ids of invitations that do not fit are ignored",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/GatheringLineUpChanged"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "No valid organizer session"
+          },
+          "404": {
+            "description": "No such gathering"
+          },
+          "422": {
+            "description": "The gathering is cancelled or has ended",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ValidationErrors"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/gatherings/{id}/notifications": {
       "post": {
         "operationId": "notify",
@@ -580,7 +671,7 @@
             "description": "The link is unknown or revoked"
           },
           "422": {
-            "description": "Response invalid, or the gathering has begun, ended or was cancelled, or its deadline has passed and the status is not declined",
+            "description": "Response invalid, or the gathering has begun, ended or was cancelled, or the member is taken out there, or its deadline has passed and the status is not declined",
             "content": {
               "application/json": {
                 "schema": {
@@ -615,7 +706,7 @@
             "description": "No valid organizer session"
           },
           "404": {
-            "description": "No such invitation"
+            "description": "No such invitation, or its member is taken out at the gathering"
           },
           "422": {
             "description": "The gathering is cancelled or has ended",
@@ -708,7 +799,7 @@
             "description": "No valid organizer session"
           },
           "404": {
-            "description": "No such invitation"
+            "description": "No such invitation, or its member is taken out at the gathering"
           }
         }
       }
@@ -1130,7 +1221,7 @@
         }
       },
       "post": {
-        "operationId": "add_to_line_up",
+        "operationId": "change_line_up",
         "parameters": [
           {
             "name": "id",
@@ -1147,7 +1238,7 @@
           "content": {
             "application/json": {
               "schema": {
-                "$ref": "#/components/schemas/LineUpAddition"
+                "$ref": "#/components/schemas/LineUpChange"
               }
             }
           },
@@ -1155,7 +1246,7 @@
         },
         "responses": {
           "201": {
-            "description": "Active members added to the line-up and placed at every gathering of the project that is neither cancelled nor ended, not notified yet. The count names the added members who gained an invitation",
+            "description": "Active members added to the line-up and placed at every gathering of the project that is neither cancelled nor ended, not notified yet. Removed members taken out of the line-up and taken out at every gathering of the project that has not ended, unless another line-up of a project of the gathering holds them, with their responses there deleted. No mail goes out. The count names the added members who gained an invitation",
             "content": {
               "application/json": {
                 "schema": {
@@ -1169,6 +1260,51 @@
           },
           "404": {
             "description": "No such project"
+          }
+        }
+      }
+    },
+    "/api/projects/{id}/line-up/{memberId}": {
+      "get": {
+        "operationId": "get_line_up_entry",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "description": "Id of the project",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int64"
+            }
+          },
+          {
+            "name": "memberId",
+            "in": "path",
+            "description": "Id of the member",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int64"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The member of the line-up with the gatherings of the project at which the member stands or is taken out, by first day",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/LineUpEntry"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "No valid organizer session"
+          },
+          "404": {
+            "description": "No such project, or its line-up does not hold the member"
           }
         }
       }
@@ -1539,7 +1675,8 @@
           "tooMany",
           "invited",
           "deleted",
-          "inProject"
+          "inProject",
+          "takenOut"
         ]
       },
       "FieldError": {
@@ -1659,12 +1796,12 @@
           },
           "invited": {
             "type": "boolean",
-            "description": "Whether any member is invited to the gathering."
+            "description": "Whether any member stands at the gathering. A member taken out there does not."
           },
           "invitationCount": {
             "type": "integer",
             "format": "int64",
-            "description": "The number of members invited to the gathering, through a line-up or not."
+            "description": "The number of members who stand at the gathering, through a line-up or not."
           }
         }
       },
@@ -1718,6 +1855,95 @@
               "format": "int64"
             },
             "description": "The projects the gathering lies in. Absent means none."
+          }
+        }
+      },
+      "GatheringLineUpChange": {
+        "type": "object",
+        "description": "The invitations of a gathering whose members to take off it and to take back.",
+        "properties": {
+          "takeOff": {
+            "type": "array",
+            "items": {
+              "type": "integer",
+              "format": "int64"
+            }
+          },
+          "takeBack": {
+            "type": "array",
+            "items": {
+              "type": "integer",
+              "format": "int64"
+            }
+          }
+        }
+      },
+      "GatheringLineUpChanged": {
+        "type": "object",
+        "description": "How many members a change of the line-up at a gathering took off and took back.",
+        "required": [
+          "takenOff",
+          "takenBack"
+        ],
+        "properties": {
+          "takenOff": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "takenBack": {
+            "type": "integer",
+            "minimum": 0
+          }
+        }
+      },
+      "GatheringLineUpMember": {
+        "type": "object",
+        "description": "A member whom a line-up of a project of the gathering holds, as the line-up at the gathering lists the member.",
+        "required": [
+          "invitationId",
+          "memberId",
+          "firstName",
+          "lastName",
+          "active",
+          "status",
+          "notified",
+          "takenOut"
+        ],
+        "properties": {
+          "invitationId": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "memberId": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "firstName": {
+            "type": "string"
+          },
+          "lastName": {
+            "type": "string"
+          },
+          "sectionId": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "format": "int64"
+          },
+          "active": {
+            "type": "boolean"
+          },
+          "status": {
+            "$ref": "#/components/schemas/InvitationStatus",
+            "description": "The response at the gathering. A member taken out there has none."
+          },
+          "notified": {
+            "type": "boolean"
+          },
+          "takenOut": {
+            "type": "boolean",
+            "description": "Whether the member is taken out at the gathering and does not stand there."
           }
         }
       },
@@ -2005,18 +2231,54 @@
           }
         }
       },
-      "LineUpAddition": {
+      "LineUpChange": {
         "type": "object",
-        "description": "The members to add to the line-up of a project.",
-        "required": [
-          "memberIds"
-        ],
+        "description": "The members to add to the line-up of a project and those to take out of it.",
         "properties": {
           "memberIds": {
             "type": "array",
             "items": {
               "type": "integer",
               "format": "int64"
+            }
+          },
+          "removedMemberIds": {
+            "type": "array",
+            "items": {
+              "type": "integer",
+              "format": "int64"
+            }
+          }
+        }
+      },
+      "LineUpEntry": {
+        "type": "object",
+        "description": "One member of the line-up of a project with the gatherings of the project at which the member stands or is taken out.",
+        "required": [
+          "memberId",
+          "firstName",
+          "lastName",
+          "active",
+          "gatherings"
+        ],
+        "properties": {
+          "memberId": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "firstName": {
+            "type": "string"
+          },
+          "lastName": {
+            "type": "string"
+          },
+          "active": {
+            "type": "boolean"
+          },
+          "gatherings": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/MemberGathering"
             }
           }
         }
@@ -2028,7 +2290,8 @@
           "memberId",
           "firstName",
           "lastName",
-          "active"
+          "active",
+          "lapsingAcceptances"
         ],
         "properties": {
           "memberId": {
@@ -2050,6 +2313,11 @@
           },
           "active": {
             "type": "boolean"
+          },
+          "lapsingAcceptances": {
+            "type": "integer",
+            "format": "int64",
+            "description": "The accepted and tentative responses that taking the member out of the line-up would delete: those at gatherings of the project that have not ended and lie in no other project whose line-up holds the member."
           }
         }
       },
@@ -2061,7 +2329,8 @@
           "begun",
           "deadlinePassed",
           "ended",
-          "cancelled"
+          "cancelled",
+          "takenOut"
         ]
       },
       "ListedGathering": {
@@ -2171,6 +2440,68 @@
               "null"
             ],
             "format": "int64"
+          }
+        }
+      },
+      "MemberGathering": {
+        "type": "object",
+        "description": "A gathering of a project as one member of its line-up stands there or is taken out.",
+        "required": [
+          "id",
+          "title",
+          "firstDay",
+          "lastDay",
+          "cancelled",
+          "ended",
+          "invitationId",
+          "status",
+          "notified",
+          "takenOut",
+          "keptBy"
+        ],
+        "properties": {
+          "id": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "title": {
+            "type": "string"
+          },
+          "firstDay": {
+            "type": "string",
+            "format": "date"
+          },
+          "lastDay": {
+            "type": "string",
+            "format": "date"
+          },
+          "cancelled": {
+            "type": "boolean"
+          },
+          "ended": {
+            "type": "boolean",
+            "description": "Whether the last day has passed in the time zone of the instance."
+          },
+          "invitationId": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "status": {
+            "$ref": "#/components/schemas/InvitationStatus",
+            "description": "The response at the gathering. A member taken out there has none."
+          },
+          "notified": {
+            "type": "boolean"
+          },
+          "takenOut": {
+            "type": "boolean"
+          },
+          "keptBy": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "The names of the other projects of the gathering whose line-up holds the member, by name."
           }
         }
       },

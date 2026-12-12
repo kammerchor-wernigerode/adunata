@@ -17,4 +17,5 @@ export const LinkState = {
   deadlinePassed: 'deadlinePassed',
   ended: 'ended',
   cancelled: 'cancelled',
+  takenOut: 'takenOut',
 } as const;

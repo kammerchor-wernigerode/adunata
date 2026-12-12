@@ -2,7 +2,7 @@ import { useQueryClient } from '@tanstack/react-query'
 import { createFileRoute, Link, Navigate } from '@tanstack/react-router'
 import { useRef, useState } from 'react'
 import {
-  addToLineUp,
+  changeLineUp,
   getListLineUpQueryOptions,
   getListMembersQueryOptions,
   getListProjectGatheringsQueryOptions,
@@ -113,7 +113,7 @@ function LineUpPage() {
   function save() {
     if (ticked.length === 0) return navigate(origin)
     return submit(async () => {
-      const result = await addToLineUp(id, { memberIds: ticked })
+      const result = await changeLineUp(id, { memberIds: ticked })
       if (result.status === 404) {
         await navigate({ to: '/gatherings' })
         return true

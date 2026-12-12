@@ -39,7 +39,7 @@ const erik: Member = { ...ada, id: 5, firstName: 'Erik', lastName: 'Berg', organ
 const hannah: Member = { ...ada, id: 6, firstName: 'Hannah', lastName: 'Grünewald', organizer: false, sectionId: 1 }
 
 function inLineUp(member: Member): LineUpMember {
-  return { memberId: member.id, firstName: member.firstName, lastName: member.lastName, sectionId: member.sectionId ?? null, active: member.active }
+  return { memberId: member.id, firstName: member.firstName, lastName: member.lastName, sectionId: member.sectionId ?? null, active: member.active, lapsingAcceptances: 0 }
 }
 
 const oratorio: Project = { id: 7, name: 'Weihnachtsoratorium', description: null, firstDay: '2027-03-12', lastDay: '2027-04-02', gatheringCount: 4, past: false }

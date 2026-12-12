@@ -134,6 +134,7 @@ function lineUp(count: number, sectionOf: (index: number) => number | null = () 
     lastName: `Last${String(index).padStart(2, '0')}`,
     sectionId: sectionOf(index),
     active: !inactive.includes(index),
+    lapsingAcceptances: 0,
   }))
 }
 
