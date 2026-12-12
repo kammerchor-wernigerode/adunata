@@ -11,7 +11,7 @@ type Props = {
   disabled: boolean
 }
 
-/** The button that deletes or removes and withdraws the action, the button that stops the time during the withdraw period and a hidden region that speaks each stop and run on. `undoLabel` names what the button withdraws. `accessibleLabel` replaces `label` for a screen reader where `label` alone leaves out whom it concerns, as hidden text, so the visible label still stands in the content of the button. */
+/** The button that deletes or removes and withdraws the action, the button that stops the time during the withdraw period and a hidden region that speaks each stop and run on. `undoLabel` names what the button withdraws. `accessibleLabel` names the action for a screen reader where `label` alone leaves out whom it concerns. It starts with `label`, so a voice user can say the visible label. */
 export function WithdrawButtons({ period, label, undoLabel, accessibleLabel, disabled }: Props) {
   const translate = useTranslate()
   const { left, counting, paused, toggle, togglePause } = period
@@ -35,6 +35,7 @@ export function WithdrawButtons({ period, label, undoLabel, accessibleLabel, dis
           variant="outline"
           disabled={disabled}
           onClick={toggle}
+          aria-label={counting ? undefined : accessibleLabel}
           className="relative h-auto min-h-11 max-w-full overflow-hidden py-2 whitespace-normal"
         >
           {counting ? (
@@ -45,11 +46,6 @@ export function WithdrawButtons({ period, label, undoLabel, accessibleLabel, dis
                 style={{ animationPlayState: paused ? 'paused' : 'running' }}
                 className="absolute bottom-0 left-0 h-0.75 w-full origin-left animate-drain bg-primary motion-reduce:animate-none forced-colors:hidden"
               />
-            </>
-          ) : accessibleLabel ? (
-            <>
-              <span aria-hidden="true">{label}</span>
-              <span className="sr-only">{accessibleLabel}</span>
             </>
           ) : (
             label

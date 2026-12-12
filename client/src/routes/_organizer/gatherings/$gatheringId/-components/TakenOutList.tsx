@@ -52,11 +52,11 @@ export function TakenOutList({ gatheringId }: { gatheringId: number }) {
                   <Button
                     variant="outline"
                     disabled={pending}
+                    aria-label={translate('taken-out-take-back-name', { name })}
                     className="h-auto min-h-11 max-w-full py-2 whitespace-normal"
                     onClick={() => void takeBack(member.invitationId, name)}
                   >
-                    <span aria-hidden="true">{translate('taken-out-take-back')}</span>
-                    <span className="sr-only">{translate('taken-out-take-back-name', { name })}</span>
+                    {translate('taken-out-take-back')}
                   </Button>
                 </li>
               )

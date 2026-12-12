@@ -205,7 +205,7 @@ describe('invitation that is not notified', () => {
 async function pressTakeOff() {
   vi.useFakeTimers({ shouldAdvanceTime: true })
   const user = userEvent.setup({ advanceTimers: vi.advanceTimersByTime })
-  await user.click(await screen.findByRole('button', { name: 'Take Clara Grün off this gathering' }))
+  await user.click(await screen.findByRole('button', { name: 'Take off this gathering: Clara Grün' }))
   return user
 }
 
@@ -260,8 +260,8 @@ describe('section "This gathering"', () => {
     const heading = await screen.findByRole('heading', { level: 2, name: 'This gathering' })
     const section = heading.closest('section')!
     expect(within(section).getByText('The response lapses and the link to this gathering stops working. Clara Grün stays in the line-up.')).toBeTruthy()
-    const button = within(section).getByRole('button', { name: 'Take Clara Grün off this gathering' })
-    expect(button.querySelector('[aria-hidden="true"]')!.textContent).toBe('Take off this gathering')
+    const button = within(section).getByRole('button', { name: 'Take off this gathering: Clara Grün' })
+    expect(button.textContent).toBe('Take off this gathering')
     expect(button.getAttribute('data-variant')).toBe('outline')
     const link = screen.getByRole('heading', { level: 2, name: 'Personal link' })
     expect(link.compareDocumentPosition(heading) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()

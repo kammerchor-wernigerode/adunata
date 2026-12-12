@@ -272,7 +272,7 @@ test('line-up of a project with sixty members, its page and the overview of a ga
   await view(page, 320, '')
   expect(await wholeInside(page, `Taken0 ${longName}`), 'long name in the list "Taken out" at 320 px').toBe(true)
   expect(
-    await page.getByRole('button', { name: `Take Taken0 ${longName} back` }).evaluate((button) => {
+    await page.getByRole('button', { name: `Take back Taken0 ${longName}` }).evaluate((button) => {
       const bounds = button.getBoundingClientRect()
       const card = button.closest('section')!.getBoundingClientRect()
       return bounds.left >= card.left && bounds.right <= card.right
