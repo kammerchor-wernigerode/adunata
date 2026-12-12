@@ -118,8 +118,8 @@ For a new gathering, and for a gathering without invited members that is not can
 - **WHEN** an organizer ticks Weihnachtsoratorium and Passion, whose line-ups hold only the same active member
 - **THEN** the preview reads "One member of the line-up of Weihnachtsoratorium and Passion stands at this gathering after saving and is in both.", in German "Einer der Mitwirkenden von Weihnachtsoratorium und Passion steht nach dem Speichern an diesem Treffen und wirkt in beiden mit."
 
-#### Scenario: One member in more than one of three line-ups
-- **WHEN** an organizer ticks Weihnachtsoratorium, Passion and Sommer, whose line-ups hold 30 active members together, one of them in more than one
+#### Scenario: One shared member of three projects
+- **WHEN** 30 active members stand in the line-ups of Weihnachtsoratorium, Passion and Sommer together, one of them in more than one, and an organizer ticks the three projects
 - **THEN** the preview reads "30 members of the line-up of Weihnachtsoratorium, Passion, and Sommer stand at this gathering after saving, one of them is in more than one.", in German "30 Mitwirkende von Weihnachtsoratorium, Passion und Sommer stehen nach dem Speichern an diesem Treffen, einer davon wirkt in mehreren mit."
 
 #### Scenario: One member in three line-ups
