@@ -135,7 +135,7 @@
   a {
     @apply font-medium text-foreground underline underline-offset-4;
   }
-  button:not(:disabled), [role="button"]:not([aria-disabled="true"]), select:not(:disabled), summary, label:has(> [role="radio"]) {
+  button:not(:disabled):not([aria-disabled="true"]), [role="button"]:not([aria-disabled="true"]), select:not(:disabled), summary, label:has(> [role="radio"]) {
     cursor: pointer;
   }
   :focus-visible {

@@ -65,7 +65,7 @@ export function NotifyMembers({
           onClick={(event) => {
             if (pending) event.preventDefault()
           }}
-          className="h-auto min-h-11 py-2 whitespace-normal aria-disabled:border-input aria-disabled:bg-card aria-disabled:text-muted-foreground"
+          className="h-auto min-h-11 py-2 whitespace-normal aria-disabled:border-input aria-disabled:bg-card aria-disabled:text-muted-foreground forced-colors:aria-disabled:border-[GrayText] forced-colors:aria-disabled:text-[GrayText]"
         >
           {translate('notify-members', { count: rows.length })}
         </Button>
