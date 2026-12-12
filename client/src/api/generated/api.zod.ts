@@ -36,7 +36,8 @@ export const ListGatheringsResponse = zod.object({
   "accepted": zod.int(),
   "tentative": zod.int(),
   "declined": zod.int(),
-  "pending": zod.int()
+  "pending": zod.int(),
+  "notified": zod.int().describe('The invitations whose member received a mail about the gathering, the ones a cancellation reaches.')
 }).describe('The invitations of a gathering per status. An invitation without a response is pending.')
 }).describe('A gathering in the list, with the counts of its responses.')),
   "past": zod.array(zod.object({
@@ -61,7 +62,8 @@ export const ListGatheringsResponse = zod.object({
   "accepted": zod.int(),
   "tentative": zod.int(),
   "declined": zod.int(),
-  "pending": zod.int()
+  "pending": zod.int(),
+  "notified": zod.int().describe('The invitations whose member received a mail about the gathering, the ones a cancellation reaches.')
 }).describe('The invitations of a gathering per status. An invitation without a response is pending.')
 }).describe('A gathering in the list, with the counts of its responses.')),
   "projects": zod.array(zod.object({
@@ -626,7 +628,8 @@ export const ListProjectGatheringsResponse = zod.object({
   "accepted": zod.int(),
   "tentative": zod.int(),
   "declined": zod.int(),
-  "pending": zod.int()
+  "pending": zod.int(),
+  "notified": zod.int().describe('The invitations whose member received a mail about the gathering, the ones a cancellation reaches.')
 }).describe('The invitations of a gathering per status. An invitation without a response is pending.'),
   "otherProjects": zod.array(zod.string()).describe('The names of the other projects of the gathering, by name.')
 }).describe('A gathering on the page of a project, with the names of the other projects it lies in.')),
@@ -652,7 +655,8 @@ export const ListProjectGatheringsResponse = zod.object({
   "accepted": zod.int(),
   "tentative": zod.int(),
   "declined": zod.int(),
-  "pending": zod.int()
+  "pending": zod.int(),
+  "notified": zod.int().describe('The invitations whose member received a mail about the gathering, the ones a cancellation reaches.')
 }).describe('The invitations of a gathering per status. An invitation without a response is pending.'),
   "otherProjects": zod.array(zod.string()).describe('The names of the other projects of the gathering, by name.')
 }).describe('A gathering on the page of a project, with the names of the other projects it lies in.'))

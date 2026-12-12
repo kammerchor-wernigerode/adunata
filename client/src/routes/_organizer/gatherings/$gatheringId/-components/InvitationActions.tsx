@@ -41,7 +41,8 @@ export function InvitationActions({ gathering }: { gathering: Gathering }) {
   const projectsFailed = inProject && failedToLoad(allProjects)
   const projects = inProject && !projectsFailed ? dataOf(allProjects.data)?.filter((project) => gathering.projectIds.includes(project.id)) : undefined
   const overview = useOverview(gathering.id)
-  const nobody = open && dataOf(overview.data)?.rows.length === 0
+  const rows = dataOf(overview.data)?.rows
+  const nobody = open && rows?.length === 0
   const invitedIds = new Set(list?.map((invitation) => invitation.memberId))
   const candidates = memberList?.filter((member) => member.active && !invitedIds.has(member.id))
   const heading = inProject ? (nobody ? 'line-up-nobody-title' : 'line-up-at-gathering') : nobody ? 'overview-nobody-title' : 'invitations-title'
@@ -100,6 +101,7 @@ export function InvitationActions({ gathering }: { gathering: Gathering }) {
       {open && (
         <CancelGathering
           gathering={gathering}
+          someNotNotified={rows?.some((row) => !row.notified) ?? false}
           onCancelled={async () => {
             await queryClient.invalidateQueries({ queryKey: getGetGatheringQueryKey(gathering.id) })
             await queryClient.invalidateQueries({ queryKey: getListGatheringsQueryKey() })

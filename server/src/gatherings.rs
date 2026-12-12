@@ -22,7 +22,7 @@ const MAX_PLACE_LENGTH: usize = 200;
 const MAX_PLACES: usize = 20;
 const MAX_DESCRIPTION_LENGTH: usize = 5000;
 const COLUMNS: &str = "id, title, places, description, first_day, last_day, response_deadline_days, cancelled_at IS NOT NULL AS cancelled, ARRAY(SELECT project_id FROM gathering_projects WHERE gathering_id = gatherings.id ORDER BY project_id) AS project_ids, EXISTS (SELECT 1 FROM invitations WHERE gathering_id = gatherings.id) AS invited, (SELECT count(*) FROM invitations WHERE gathering_id = gatherings.id) AS invitation_count";
-const LISTED: &str = "LEFT JOIN LATERAL (SELECT count(*) FILTER (WHERE responses.status = 'accepted') AS accepted, count(*) FILTER (WHERE responses.status = 'tentative') AS tentative, count(*) FILTER (WHERE responses.status = 'declined') AS declined, count(*) FILTER (WHERE responses.invitation_id IS NULL) AS pending FROM invitations LEFT JOIN responses ON responses.invitation_id = invitations.id WHERE invitations.gathering_id = gatherings.id) counts ON true";
+const LISTED: &str = "LEFT JOIN LATERAL (SELECT count(*) FILTER (WHERE responses.status = 'accepted') AS accepted, count(*) FILTER (WHERE responses.status = 'tentative') AS tentative, count(*) FILTER (WHERE responses.status = 'declined') AS declined, count(*) FILTER (WHERE responses.invitation_id IS NULL) AS pending, count(*) FILTER (WHERE invitations.notified) AS notified FROM invitations LEFT JOIN responses ON responses.invitation_id = invitations.id WHERE invitations.gathering_id = gatherings.id) counts ON true";
 
 #[derive(sqlx::FromRow)]
 struct Row {
@@ -150,6 +150,8 @@ pub struct ResponseCounts {
     pub tentative: i64,
     pub declined: i64,
     pub pending: i64,
+    /// The invitations whose member received a mail about the gathering, the ones a cancellation reaches.
+    pub notified: i64,
 }
 
 /// A gathering in the list, with the counts of its responses.
@@ -294,7 +296,7 @@ async fn deleted_projects(
     project_ids: &[i64],
 ) -> Result<Vec<FieldError>, sqlx::Error> {
     let existing: Vec<i64> =
-        sqlx::query_scalar("SELECT id FROM projects WHERE id = ANY($1) FOR SHARE")
+        sqlx::query_scalar("SELECT id FROM projects WHERE id = ANY($1) ORDER BY id FOR SHARE")
             .bind(project_ids)
             .fetch_all(connection)
             .await?;
@@ -1165,12 +1167,12 @@ mod tests {
             assert_eq!(list["upcoming"][0]["gathering"]["id"], counted);
             assert_eq!(
                 list["upcoming"][0]["counts"],
-                json!({ "accepted": 5, "tentative": 2, "declined": 2, "pending": 5 })
+                json!({ "accepted": 5, "tentative": 2, "declined": 2, "pending": 5, "notified": 14 })
             );
             assert_eq!(list["upcoming"][1]["gathering"]["id"], empty);
             assert_eq!(
                 list["upcoming"][1]["counts"],
-                json!({ "accepted": 0, "tentative": 0, "declined": 0, "pending": 0 })
+                json!({ "accepted": 0, "tentative": 0, "declined": 0, "pending": 0, "notified": 0 })
             );
             let (_, overview) = send(
                 &pool,

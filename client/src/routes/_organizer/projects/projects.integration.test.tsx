@@ -100,7 +100,7 @@ function entry(day: number, changes: Partial<Gathering> = {}, otherProjects: str
   const date = `2026-12-${String(day).padStart(2, '0')}`
   return {
     gathering: { ...rehearsal, id: 100 + day, title: `Probe ${day}`, firstDay: date, lastDay: date, ...changes },
-    counts: { accepted: 0, tentative: 0, declined: 0, pending: 0 },
+    counts: { accepted: 0, tentative: 0, declined: 0, pending: 0, notified: 0 },
     otherProjects,
   }
 }

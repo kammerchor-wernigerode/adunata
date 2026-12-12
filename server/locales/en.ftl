@@ -682,6 +682,7 @@ notify-sent = { $count ->
        *[other] { $count } members notified.
     }
 notify-not-notified = not notified yet
+notify-cancelled-nobody = Nobody was told of the cancellation.
 projects-field = Projects
 projects-more = More projects ({ $count })
 projects-invited-only = Only a gathering without invited members can join a project.

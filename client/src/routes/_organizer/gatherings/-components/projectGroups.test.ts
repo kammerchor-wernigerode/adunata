@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest'
 import type { Gathering, ListedGathering, Project } from '@/api/generated/model'
 import { projectSections } from './projectGroups'
 
-const counts = { accepted: 0, tentative: 0, declined: 0, pending: 0 }
+const counts = { accepted: 0, tentative: 0, declined: 0, pending: 0, notified: 0 }
 const base: Gathering = {
   id: 0,
   title: '',

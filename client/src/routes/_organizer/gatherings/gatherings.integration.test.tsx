@@ -30,7 +30,7 @@ const server = setupApiServer()
 
 const german = createBundle('de', readFileSync(path.join(import.meta.dirname, '../../../../../server/locales/de.ftl'), 'utf8'))
 const deutsch: Translate = (id, args) => formatMessage([german], id, args)
-const noCounts: ResponseCounts = { accepted: 0, tentative: 0, declined: 0, pending: 0 }
+const noCounts: ResponseCounts = { accepted: 0, tentative: 0, declined: 0, pending: 0, notified: 0 }
 
 function listed(gathering: Gathering, counts: ResponseCounts = noCounts): ListedGathering {
   return { gathering, counts }
@@ -211,7 +211,7 @@ describe('past gatherings by year', () => {
 
   it('shows the label and the members told of a cancelled gathering in a year', async () => {
     signedIn()
-    server.use(getListGatheringsMockHandler({ upcoming: [], past: [listed(newYear), listed(summer2025, { ...noCounts, accepted: 2, pending: 1 })], projects: [] }))
+    server.use(getListGatheringsMockHandler({ upcoming: [], past: [listed(newYear), listed(summer2025, { ...noCounts, accepted: 2, pending: 1, notified: 3 })], projects: [] }))
     renderApp('/gatherings')
     const row = (await screen.findByRole('link', { name: 'Summer tour' })).closest('li')!
     expect(within(row).getByText('Cancelled').className).toContain('border-dashed')
@@ -774,7 +774,7 @@ async function rowOf(upcoming: ListedGathering[], past: ListedGathering[], title
 }
 
 describe('rows of the gathering list', () => {
-  const counted: ResponseCounts = { accepted: 18, tentative: 3, declined: 6, pending: 4 }
+  const counted: ResponseCounts = { accepted: 18, tentative: 3, declined: 6, pending: 4, notified: 31 }
 
   it('shows the tally bar, the counts and the last day to answer', async () => {
     const { row: found, container } = await rowOf([listed({ ...march, lastDayToAnswer: '2027-02-25' }, counted)], [], march.title)
@@ -813,7 +813,7 @@ describe('rows of the gathering list', () => {
 
   it('names one or no invitee of a cancelled gathering', async () => {
     const { row: one } = await rowOf(
-      [listed({ ...march, cancelled: true }, { ...noCounts, declined: 1 }), listed({ ...april, cancelled: true })],
+      [listed({ ...march, cancelled: true }, { ...noCounts, declined: 1, notified: 1 }), listed({ ...april, cancelled: true })],
       [],
       march.title,
     )
@@ -822,6 +822,18 @@ describe('rows of the gathering list', () => {
     expect(within(none).getByText('Nobody was invited.')).toBeTruthy()
     expect(deutsch('gatherings-cancelled-invitees', { count: 1 })).toBe('Eine eingeladene Person hat eine Absage bekommen.')
     expect(deutsch('gatherings-cancelled-invitees', { count: 0 })).toBe('Niemand war eingeladen.')
+  })
+
+  it('counts only the notified invitees of a cancelled gathering', async () => {
+    const { row: some } = await rowOf(
+      [listed({ ...march, cancelled: true }, { ...noCounts, pending: 5, notified: 2 }), listed({ ...april, cancelled: true }, { ...noCounts, pending: 5 })],
+      [],
+      march.title,
+    )
+    expect(within(some).getByText('2 invitees were told of the cancellation.')).toBeTruthy()
+    const none = screen.getByRole('link', { name: april.title }).closest('li')!
+    expect(within(none).getByText('Nobody was told of the cancellation.')).toBeTruthy()
+    expect(deutsch('notify-cancelled-nobody')).toBe('Niemand hat eine Absage bekommen.')
   })
 
   it('names a span in words and shows one day as it reads', async () => {

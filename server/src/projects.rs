@@ -1347,6 +1347,17 @@ mod integration {
         assert_eq!(overview["rows"][0]["active"], true);
         assert_eq!(overview["rows"][0]["status"], "pending");
         assert_eq!(overview["rows"][0]["linkActive"], false);
+        let (_, listed) = instance
+            .send(
+                "GET",
+                &format!("/api/projects/{project}/gatherings"),
+                &Value::Null,
+            )
+            .await;
+        assert_eq!(
+            listed["upcoming"][0]["counts"],
+            json!({ "accepted": 0, "tentative": 0, "declined": 0, "pending": 2, "notified": 0 })
+        );
     }
 
     #[tokio::test]

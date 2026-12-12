@@ -244,6 +244,12 @@ describe('gathering in a project', () => {
     expect(deutsch('line-up-cancel-confirm', { title: 'Probe' })).toBe('Probe absagen und alle, die eine Mail dazu haben, per Mail informieren?')
   })
 
+  it('asks for everyone who has a mail when a gathering that left its project keeps a member not notified', async () => {
+    projectPage({ ...inProject, projectIds: [] })
+    await userEvent.click(await screen.findByRole('button', { name: 'Cancel gathering' }))
+    expect(screen.getByText('Cancel Rehearsal weekend and inform everyone who has a mail about it by mail?')).toBeTruthy()
+  })
+
   it('names a failed load of the projects and loads them again', async () => {
     let fails = true
     projectPage()

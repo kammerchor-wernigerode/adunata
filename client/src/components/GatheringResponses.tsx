@@ -3,12 +3,13 @@ import { TallyBar } from '@/components/TallyBar'
 import { formatDay } from '@/l10n/dates'
 import { useLocale, useTranslate } from '@/l10n/translate'
 
-/** Where the responses of a gathering stand: tally bar and counts with the deadline, no invitations yet, or how many invitees heard of its cancellation. */
+/** Where the responses of a gathering stand: tally bar and counts with the deadline, no invitations yet, or how many invitees heard of its cancellation, which only notified invitees did. */
 export function GatheringResponses({ listed: { gathering, counts } }: { listed: ListedGathering }) {
   const translate = useTranslate()
   const { locale } = useLocale()
   const invited = counts.accepted + counts.tentative + counts.declined + counts.pending
-  if (gathering.cancelled) return <p>{translate('gatherings-cancelled-invitees', { count: invited })}</p>
+  if (gathering.cancelled && invited > 0 && counts.notified === 0) return <p>{translate('notify-cancelled-nobody')}</p>
+  if (gathering.cancelled) return <p>{translate('gatherings-cancelled-invitees', { count: counts.notified })}</p>
   if (invited === 0) return <p>{translate('gatherings-no-invitations')}</p>
   const deadline = !gathering.ended && gathering.lastDayToAnswer
   return (

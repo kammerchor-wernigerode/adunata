@@ -6,7 +6,8 @@ import { Button } from '@/components/ui/button'
 import { useSubmission } from '@/hooks/useSubmission'
 import { useTranslate } from '@/l10n/translate'
 
-export function CancelGathering({ gathering, onCancelled }: { gathering: Gathering; onCancelled: () => Promise<void> }) {
+/** Asks before it cancels a gathering. In a project, or while an invitation is not notified yet, the question says that only members with a mail about the gathering hear of it. */
+export function CancelGathering({ gathering, someNotNotified, onCancelled }: { gathering: Gathering; someNotNotified: boolean; onCancelled: () => Promise<void> }) {
   const translate = useTranslate()
   const [asking, setAsking] = useState(false)
   const { pending, failed, submit } = useSubmission()
@@ -14,7 +15,7 @@ export function CancelGathering({ gathering, onCancelled }: { gathering: Gatheri
     <div className="mt-4 border-t border-border pt-4">
       {asking ? (
         <div className="flex flex-col items-start gap-3">
-          <p>{translate(gathering.projectIds.length > 0 ? 'line-up-cancel-confirm' : 'gathering-cancel-confirm', { title: gathering.title })}</p>
+          <p>{translate(gathering.projectIds.length > 0 || someNotNotified ? 'line-up-cancel-confirm' : 'gathering-cancel-confirm', { title: gathering.title })}</p>
           <div className="flex flex-wrap gap-3">
             <Button
               variant="outline"

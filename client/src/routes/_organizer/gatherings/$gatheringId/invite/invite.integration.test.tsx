@@ -42,7 +42,7 @@ const weekend: Gathering = {
   invited: false,
   invitationCount: 0,
 }
-const counts = (pending: number) => ({ accepted: 0, tentative: 0, declined: 0, pending })
+const counts = (pending: number) => ({ accepted: 0, tentative: 0, declined: 0, pending, notified: pending })
 const monthsAgo = (months: number) => format(subMonths(new Date(), months), 'yyyy-MM-dd')
 const summer: Gathering = { ...weekend, id: 6, title: 'Summer concert', firstDay: '2027-07-03', lastDay: '2027-07-03' }
 const gatherings: GatheringList = {

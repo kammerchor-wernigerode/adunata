@@ -679,6 +679,7 @@ notify-sent = { $count ->
        *[other] { $count } Mitglieder benachrichtigt.
     }
 notify-not-notified = noch nicht benachrichtigt
+notify-cancelled-nobody = Niemand hat eine Absage bekommen.
 projects-field = Projekte
 projects-more = Weitere Projekte ({ $count })
 projects-invited-only = In ein Projekt kommt nur ein Treffen ohne Eingeladene.
