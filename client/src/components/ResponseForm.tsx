@@ -114,7 +114,7 @@ function wholeSpan(firstDay: string, lastDay: string, days: number, locale: stri
   })
 }
 
-/** The questions of a response in their order: status, then for those who come the period, beds with their count and car with its free seats, and the comment. Without a stored status nothing is chosen and only the first question shows. With `declineOnly` a single button "I decline" replaces the status and reveals the comment. With `inCard` the form sits in a card that shows its own heading: the question names the status choice without a visible heading, and the options of the status stand one below the other below about 19rem. `focusChosen` puts the focus on the stored status when the form opens. With `onSaved` the caller shows the saved response, otherwise the form states it below the save button. `onAnswer` tells the caller that the person has started to answer. */
+/** The questions of a response in their order: status, then for those who come the period, beds with their count and car with its free seats, and the comment. Without a stored status nothing is chosen and only the first question shows. With `declineOnly` a single button "I decline" replaces the status and reveals the comment. With `inCard` the form sits in a card that shows its own heading: the question names the status choice without a visible heading, the options of the status stand one below the other below about 19rem, and the sentence on visibility stands above the save button once a status is chosen. `focusChosen` puts the focus on the stored status when the form opens. With `onSaved` the caller shows the saved response, otherwise the form states it below the save button. `onAnswer` tells the caller that the person has started to answer. */
 export function ResponseForm({
   question,
   intro,
@@ -406,7 +406,7 @@ export function ResponseForm({
               ))}
             </RadioGroup>
           )}
-          {visibility && <FieldDescription>{visibility}</FieldDescription>}
+          {visibility && !inCard && <FieldDescription>{visibility}</FieldDescription>}
         </FieldSet>
 
         {coming && (
@@ -536,6 +536,7 @@ export function ResponseForm({
 
             <div className="flex flex-col gap-2">
               <div role="status">{saved && saveNotice && <Alert variant="success">{saveNotice}</Alert>}</div>
+              {visibility && inCard && <p className="text-sm text-muted-foreground">{visibility}</p>}
               {changeable && <p className="text-sm text-muted-foreground">{changeable}</p>}
               <Button type="submit" size="lg" className="w-full" disabled={busy}>
                 {translate(declineOnly ? 'response-save-decline' : 'response-save')}

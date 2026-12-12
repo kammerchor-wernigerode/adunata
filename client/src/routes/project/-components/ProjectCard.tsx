@@ -94,11 +94,15 @@ export function ProjectCard({ gathering, inLineUp, secret }: { gathering: Projec
       <>
         {lastDayToAnswer && <p className="mb-3">{translate('response-last-day', { day: lastDayToAnswer })}</p>}
         {yours(response)}
-        <div className="mt-3 flex flex-col items-start gap-3">
+        <div className="mt-3 flex flex-wrap items-start gap-3">
           <Button type="button" variant="outline" className="h-auto min-h-11 max-w-full py-2 whitespace-normal" onClick={() => setView('form')}>
             {translate('response-change')}
           </Button>
-          {gathering.calendar && <CalendarDownload load={() => projectCalendarFile(id, authorization(secret))} />}
+          {gathering.calendar && (
+            <div className="min-w-0 flex-[1_1_14rem]">
+              <CalendarDownload load={() => projectCalendarFile(id, authorization(secret))} />
+            </div>
+          )}
         </div>
         {inLineUp && attendees && (
           <Collapsible className="mt-3">
