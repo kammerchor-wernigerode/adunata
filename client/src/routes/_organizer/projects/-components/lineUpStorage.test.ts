@@ -38,9 +38,9 @@ describe('stored choices', () => {
     expect(readLineUpOpen()).toEqual({ 2: true })
   })
 
-  it('survives a blocked storage', () => {
+  it('keeps the choices in memory while the storage is blocked', () => {
     vi.stubGlobal('localStorage', blockedStorage)
     expect(() => storeLineUpOpen({ 2: true })).not.toThrow()
-    expect(readLineUpOpen()).toEqual({})
+    expect(readLineUpOpen()).toEqual({ 2: true })
   })
 })

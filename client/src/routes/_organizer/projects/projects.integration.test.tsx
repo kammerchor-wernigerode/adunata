@@ -926,16 +926,20 @@ describe('line-up of a project', () => {
     await waitFor(() => expect(groupTriggers(other)).toEqual(['Soprano, 18 in the line-up false', 'Alto, 6 in the line-up true']))
   })
 
-  it('opens a group while the storage of the device is blocked', async () => {
-    signedIn()
+  it('opens a group while the storage of the device is blocked and keeps it open on another project', async () => {
+    signedIn([oratorio, { ...oratorio, id: 8, name: 'Passion' }])
     containersOf(390)
     vi.stubGlobal('localStorage', blockedStorage)
     withLineUp(lineUp(24, (index) => (index < 18 ? 1 : 2)), [soprano, alto])
-    renderApp('/projects/7')
+    const { router } = renderApp('/projects/7')
     const trigger = await screen.findByRole('button', { name: 'Alto, 6 in the line-up' })
+    const toggled = trigger.getAttribute('aria-expanded') === 'true' ? 'false' : 'true'
     await userEvent.click(trigger)
-    expect(trigger.getAttribute('aria-expanded')).toBe('true')
+    expect(trigger.getAttribute('aria-expanded')).toBe(toggled)
     expect(screen.queryByText('Something went wrong. Try again.')).toBeNull()
+    await act(() => router.navigate({ to: '/projects/$projectId', params: { projectId: '8' } }))
+    const other = (await screen.findByRole('heading', { level: 1, name: 'Passion' })).closest('main')!
+    await waitFor(() => expect(groupTriggers(other)).toContain(`Alto, 6 in the line-up ${toggled}`))
   })
 
   it('shows no line about inactive members while everyone is active', async () => {
