@@ -120,7 +120,7 @@ test('line-up of a project with sixty members, its page and the overview of a ga
   for (let index = 0; index < 60; index++) {
     const member = await created<{ id: number }>(
       page.request.post('/api/members', {
-        data: { firstName: `Singer${index}`, lastName: index === 0 ? longName : `Member${index}`, mail: `singer${index}@example.org`, language: 'en', sectionId: sections[index % 3]!.id },
+        data: { firstName: `Singer${index}`, lastName: index === 0 ? longName : `Member${index}`, mail: `line-up-${index}@example.org`, language: 'en', sectionId: sections[index % 3]!.id },
       }),
     )
     memberIds.push(member.id)
@@ -137,7 +137,7 @@ test('line-up of a project with sixty members, its page and the overview of a ga
 
   await page.goto(`/projects/${project.id}`)
   await expect(page.getByRole('heading', { level: 2, name: 'Line-up (59)' })).toBeVisible()
-  const groups = page.getByRole('heading', { level: 3 })
+  const groups = page.getByRole('region', { name: 'Line-up (59)' }).getByRole('heading', { level: 3 })
   await expect(groups).toHaveCount(3)
   const tops = await groups.evaluateAll((headings) => headings.map((heading) => heading.getBoundingClientRect().top))
   expect(new Set(tops).size, 'groups side by side at 1280 px').toBe(1)

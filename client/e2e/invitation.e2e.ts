@@ -271,7 +271,7 @@ async function showSectionsInOverview(page: Page, overview: string): Promise<voi
     const [name, section, status] = await Promise.all([
       first.getByRole('link').first().boundingBox(),
       first.getByText(/^Section number/).boundingBox(),
-      first.locator(':scope > span').first().boundingBox(),
+      first.locator(':scope > span').nth(1).boundingBox(),
     ])
     expect(name!.x < section!.x && section!.x < status!.x, `name, section and status side by side with ${count} sections`).toBe(true)
     await page.evaluate(() => {

@@ -8,5 +8,8 @@ export default defineConfig({
   use: {
     baseURL: process.env.ADUNATA_E2E_URL,
   },
-  projects: [{ name: 'chromium', use: { ...devices['Desktop Chrome'] } }],
+  projects: [
+    { name: 'chromium', use: { ...devices['Desktop Chrome'] }, testIgnore: '**/line-up.e2e.ts' },
+    { name: 'line-up', use: { ...devices['Desktop Chrome'] }, testMatch: '**/line-up.e2e.ts', dependencies: ['chromium'] },
+  ],
 })
