@@ -1160,6 +1160,9 @@ async fn build_project_page(
     let mut shown = Vec::new();
     for listed in gatherings::list_in_project(connection, link.project_id, today).await? {
         let gathering = listed.gathering;
+        if invitations::taken_off_at(connection, gathering.id, link.member.id).await? {
+            continue;
+        }
         let response = match invitations::id_of(connection, gathering.id, link.member.id).await? {
             Some(invitation_id) => stored(connection, invitation_id).await?,
             None if link.in_line_up => continue,
@@ -1289,12 +1292,15 @@ async fn save_in_project(
             projects::join_line_up(&mut transaction, link.project_id, &[link.member.id], today)
                 .await?;
         }
-        let invitation_id = invitations::answered_through_project_link(
+        let Some(invitation_id) = invitations::answered_through_project_link(
             &mut transaction,
             gathering_id,
             link.member.id,
         )
-        .await?;
+        .await?
+        else {
+            return Ok(StatusCode::NOT_FOUND.into_response());
+        };
         if !store(&mut transaction, invitation_id, &values, ChangedBy::Member).await? {
             return Ok(StatusCode::NOT_FOUND.into_response());
         }
@@ -1317,10 +1323,11 @@ async fn refused_in_project(
     else {
         return Ok(Some(StatusCode::NOT_FOUND.into_response()));
     };
-    if link.in_line_up
-        && invitations::id_of(connection, gathering_id, link.member.id)
-            .await?
-            .is_none()
+    if invitations::taken_off_at(connection, gathering_id, link.member.id).await?
+        || link.in_line_up
+            && invitations::id_of(connection, gathering_id, link.member.id)
+                .await?
+                .is_none()
     {
         return Ok(Some(StatusCode::NOT_FOUND.into_response()));
     }

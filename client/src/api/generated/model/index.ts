@@ -32,6 +32,7 @@ export * from './legalLinks';
 export * from './lineUpChange';
 export * from './lineUpEntry';
 export * from './lineUpMember';
+export * from './lineUpSaved';
 export * from './linkState';
 export * from './listedGathering';
 export * from './mailState';

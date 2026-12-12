@@ -39,6 +39,7 @@ import type {
   LineUpChange,
   LineUpEntry,
   LineUpMember,
+  LineUpSaved,
   Member,
   MemberChange,
   Move,
@@ -4176,7 +4177,7 @@ export function useListLineUp<TData = Awaited<ReturnType<typeof listLineUp>>, TE
 
 
 export type changeLineUpResponse201 = {
-  data: Invited
+  data: LineUpSaved
   status: 201
 }
 

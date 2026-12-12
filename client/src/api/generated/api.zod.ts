@@ -879,11 +879,14 @@ export const ChangeLineUpBody = zod.object({
 
 export const changeLineUpResponseCountMin = 0;
 
+export const changeLineUpResponseRemovedMin = 0;
+
 
 
 export const ChangeLineUpResponse = zod.object({
-  "count": zod.int().min(changeLineUpResponseCountMin)
-}).describe('How many members the action reached. Each route that answers with it says which members it counts, such as the members invited, notified or placed from a line-up.')
+  "count": zod.int().min(changeLineUpResponseCountMin).describe('The added members who gained an invitation.'),
+  "removed": zod.int().min(changeLineUpResponseRemovedMin).describe('The members taken out of the line-up.')
+}).describe('How many members saving the line-up of a project placed and took out.')
 
 
 export const GetLineUpEntryParams = zod.object({

@@ -1353,11 +1353,11 @@
         },
         "responses": {
           "201": {
-            "description": "Active members added to the line-up and placed at every gathering of the project that is neither cancelled nor ended, not notified yet. Removed members taken out of the line-up and taken out at every gathering of the project that has not ended, unless another line-up of a project of the gathering holds them, with their responses there deleted. A member in both lists is neither added nor taken out. No mail goes out. The count names the added members who gained an invitation",
+            "description": "Active members added to the line-up and placed at every gathering of the project that is neither cancelled nor ended, not notified yet. Removed members taken out of the line-up and taken out at every gathering of the project that has not ended, unless another line-up of a project of the gathering holds them, with their responses there deleted. A member in both lists is neither added nor taken out. No mail goes out. The answer counts the added members who gained an invitation and the members taken out of the line-up",
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/Invited"
+                  "$ref": "#/components/schemas/LineUpSaved"
                 }
               }
             }
@@ -2430,6 +2430,26 @@
             "type": "integer",
             "format": "int64",
             "description": "The accepted and tentative responses that taking the member out of the line-up would delete: those at gatherings of the project that have not ended and lie in no other project whose line-up holds the member."
+          }
+        }
+      },
+      "LineUpSaved": {
+        "type": "object",
+        "description": "How many members saving the line-up of a project placed and took out.",
+        "required": [
+          "count",
+          "removed"
+        ],
+        "properties": {
+          "count": {
+            "type": "integer",
+            "description": "The added members who gained an invitation.",
+            "minimum": 0
+          },
+          "removed": {
+            "type": "integer",
+            "description": "The members taken out of the line-up.",
+            "minimum": 0
           }
         }
       },

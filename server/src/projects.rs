@@ -13,7 +13,7 @@ use utoipa_axum::routes;
 use crate::access::Organizer;
 use crate::api::AppState;
 use crate::gatherings::{self, Gathering, RESPONSE_COUNTS, ResponseCounts};
-use crate::invitations::{self, Invited, MemberGathering};
+use crate::invitations::{self, MemberGathering};
 use crate::project_links;
 use crate::responses;
 use crate::validation::{self, ErrorCode, FieldError, field_error, invalid, is_unique_violation};
@@ -154,6 +154,16 @@ pub struct LineUpMember {
     /// The accepted and tentative responses that taking the member out of the line-up would delete: those at gatherings of the project that have not ended and lie in no other project whose line-up holds the member.
     #[sqlx(default)]
     pub lapsing_acceptances: i64,
+}
+
+/// How many members saving the line-up of a project placed and took out.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, ToSchema)]
+#[serde(rename_all = "camelCase")]
+pub struct LineUpSaved {
+    /// The added members who gained an invitation.
+    pub count: usize,
+    /// The members taken out of the line-up.
+    pub removed: usize,
 }
 
 /// The members to add to the line-up of a project and those to take out of it.
@@ -319,7 +329,7 @@ async fn line_up_entry(
     params(("id" = i64, Path, description = "Id of the project")),
     request_body = LineUpChange,
     responses(
-        (status = 201, description = "Active members added to the line-up and placed at every gathering of the project that is neither cancelled nor ended, not notified yet. Removed members taken out of the line-up and taken out at every gathering of the project that has not ended, unless another line-up of a project of the gathering holds them, with their responses there deleted. A member in both lists is neither added nor taken out. No mail goes out. The count names the added members who gained an invitation", body = Invited),
+        (status = 201, description = "Active members added to the line-up and placed at every gathering of the project that is neither cancelled nor ended, not notified yet. Removed members taken out of the line-up and taken out at every gathering of the project that has not ended, unless another line-up of a project of the gathering holds them, with their responses there deleted. A member in both lists is neither added nor taken out. No mail goes out. The answer counts the added members who gained an invitation and the members taken out of the line-up", body = LineUpSaved),
         (status = 401, description = "No valid organizer session"),
         (status = 404, description = "No such project"),
     )
@@ -331,18 +341,18 @@ async fn change_line_up(
     Json(change): Json<LineUpChange>,
 ) -> Response {
     match save_line_up(&state, id, &change).await {
-        Ok(Some(count)) => (StatusCode::CREATED, Json(Invited { count })).into_response(),
+        Ok(Some(saved)) => (StatusCode::CREATED, Json(saved)).into_response(),
         Ok(None) => StatusCode::NOT_FOUND.into_response(),
         Err(_) => StatusCode::INTERNAL_SERVER_ERROR.into_response(),
     }
 }
 
-/// Takes the removed members out of the line-up and out at the gatherings of the project that have not ended, then adds the active members among the ids and places them at the open gatherings of the project. Locks the project, then its gatherings that have not ended, then writes, so a gathering that joins the project meanwhile waits and draws the new members itself. Deletes the rows of the line-up before taking members out, so the check for another line-up sees the line-ups as they end up. It reads which members are active only under these locks. An asked member who joins leaves the asked state, and the stored declines become the response No. An id in both lists changes nothing. Returns the number of added members who gained an invitation, or `None` without such a project.
+/// Takes the removed members out of the line-up and out at the gatherings of the project that have not ended, then adds the active members among the ids and places them at the open gatherings of the project. Locks the project, then its gatherings that have not ended, then writes, so a gathering that joins the project meanwhile waits and draws the new members itself. Deletes the rows of the line-up before taking members out, so the check for another line-up sees the line-ups as they end up. It reads which members are active only under these locks. An asked member who joins leaves the asked state, and the stored declines become the response No. An id in both lists changes nothing. Returns the number of added members who gained an invitation and of members taken out, or `None` without such a project.
 async fn save_line_up(
     state: &AppState,
     id: i64,
     change: &LineUpChange,
-) -> Result<Option<usize>, sqlx::Error> {
+) -> Result<Option<LineUpSaved>, sqlx::Error> {
     let today = state.time_zone.today();
     let mut transaction = state.pool.begin().await?;
     if !lock(&mut transaction, id).await? {
@@ -370,7 +380,10 @@ async fn save_line_up(
             .await?;
     let placed = join_line_up(&mut transaction, id, &active, today).await?;
     transaction.commit().await?;
-    Ok(Some(placed.len()))
+    Ok(Some(LineUpSaved {
+        count: placed.len(),
+        removed: removed.len(),
+    }))
 }
 
 /// Locks the project row until the transaction ends and tells whether the project exists.
@@ -398,13 +411,15 @@ pub async fn join_line_up(
     let placed =
         invitations::place_line_ups(connection, &gathering_ids, Some(&added), today).await?;
     for decline in project_links::leave_asked(connection, id, &added, today).await? {
-        let invitation_id = invitations::answered_through_project_link(
+        if let Some(invitation_id) = invitations::answered_through_project_link(
             connection,
             decline.gathering_id,
             decline.member_id,
         )
-        .await?;
-        responses::store_handed_over_decline(connection, invitation_id, &decline).await?;
+        .await?
+        {
+            responses::store_handed_over_decline(connection, invitation_id, &decline).await?;
+        }
     }
     Ok(placed)
 }
@@ -1654,7 +1669,7 @@ mod integration {
         let clara = instance.member("Clara").await;
         let ben = instance.member("Ben").await;
         let added = instance.add(project, &[clara, ben]).await;
-        assert_eq!(added, json!({ "count": 0 }));
+        assert_eq!(added, json!({ "count": 0, "removed": 0 }));
         assert_eq!(instance.line_up(project).await, vec!["Ben", "Clara"]);
         let (_, members) = instance
             .send(
@@ -1678,9 +1693,9 @@ mod integration {
         let clara = instance.member("Clara").await;
         let dora = instance.inactive("Dora").await;
         let added = instance.add(project, &[clara, dora, 999, clara]).await;
-        assert_eq!(added, json!({ "count": 1 }));
+        assert_eq!(added, json!({ "count": 1, "removed": 0 }));
         let again = instance.add(project, &[clara]).await;
-        assert_eq!(again, json!({ "count": 0 }));
+        assert_eq!(again, json!({ "count": 0, "removed": 0 }));
         assert_eq!(instance.line_up(project).await, vec!["Clara"]);
     }
 
@@ -1700,7 +1715,7 @@ mod integration {
         let clara = instance.member("Clara").await;
         let ben = instance.member("Ben").await;
         let added = instance.add(project, &[clara, ben]).await;
-        assert_eq!(added, json!({ "count": 2 }));
+        assert_eq!(added, json!({ "count": 2, "removed": 0 }));
         assert_eq!(
             instance.standing(upcoming).await,
             not_notified(&["Ben", "Clara"])
@@ -1759,7 +1774,7 @@ mod integration {
             .unwrap();
         instance.add(passion, &[clara]).await;
         let added = instance.add(oratorio, &[clara]).await;
-        assert_eq!(added, json!({ "count": 0 }));
+        assert_eq!(added, json!({ "count": 0, "removed": 0 }));
         assert_eq!(
             instance.standing(gathering).await,
             vec![("Clara".to_owned(), true)]
@@ -2042,7 +2057,7 @@ mod integration {
             vec![("Ben".to_owned(), 0), ("Clara".to_owned(), 3)]
         );
         let removed = instance.remove(project, &[clara]).await;
-        assert_eq!(removed, json!({ "count": 0 }));
+        assert_eq!(removed, json!({ "count": 0, "removed": 1 }));
         assert_eq!(instance.line_up(project).await, vec!["Ben"]);
         for gathering in [upcoming, running, cancelled] {
             assert_eq!(
@@ -2065,6 +2080,34 @@ mod integration {
             .await
             .unwrap();
         assert_eq!(recipients, vec!["Ben@example.org"]);
+    }
+
+    #[tokio::test]
+    async fn removal_keeps_the_waiting_cancellation_mail() {
+        let instance = instance().await;
+        let project = instance.create("Weihnachtsoratorium").await;
+        let gathering = instance.gathering_in(project, 5, 6).await;
+        let clara = instance.member("Clara").await;
+        instance.add(project, &[clara]).await;
+        for path in [
+            format!("/api/gatherings/{gathering}/notifications"),
+            format!("/api/gatherings/{gathering}/cancellation"),
+        ] {
+            let (status, _) = instance.send("POST", &path, &Value::Null).await;
+            assert!(status.is_success(), "{path}");
+        }
+        let waiting = || {
+            sqlx::query_scalar::<_, String>("SELECT subject FROM mail_outbox WHERE sent_at IS NULL AND failed_at IS NULL ORDER BY id")
+                .fetch_all(&instance.pool)
+        };
+        let before = waiting().await.unwrap();
+        assert_eq!(before.len(), 2);
+        instance.remove(project, &[clara]).await;
+        assert_eq!(waiting().await.unwrap(), before);
+        assert_eq!(
+            instance.marks(gathering).await,
+            vec![mark("Clara", Some("line_up"), None)]
+        );
     }
 
     #[tokio::test]
@@ -2122,7 +2165,7 @@ mod integration {
             )
             .await;
         assert_eq!(status, StatusCode::CREATED);
-        assert_eq!(body, json!({ "count": 1 }));
+        assert_eq!(body, json!({ "count": 1, "removed": 1 }));
         assert_eq!(instance.line_up(project).await, vec!["Ben"]);
         assert_eq!(
             instance.marks(gathering).await,
@@ -2160,7 +2203,7 @@ mod integration {
             )
             .await;
         assert_eq!(status, StatusCode::CREATED);
-        assert_eq!(body, json!({ "count": 0 }));
+        assert_eq!(body, json!({ "count": 0, "removed": 1 }));
         assert_eq!(instance.line_up(project).await, vec!["Ben"]);
         assert_eq!(
             instance.marks(gathering).await,
@@ -2201,7 +2244,7 @@ mod integration {
             vec![mark("Clara", Some("gathering"), None)]
         );
         let added = instance.add(project, &[clara]).await;
-        assert_eq!(added, json!({ "count": 1 }));
+        assert_eq!(added, json!({ "count": 1, "removed": 0 }));
         assert_eq!(
             instance.marks(voice_test).await,
             vec![mark("Clara", Some("gathering"), None)]

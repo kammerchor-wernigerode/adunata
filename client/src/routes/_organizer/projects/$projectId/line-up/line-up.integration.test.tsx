@@ -88,8 +88,9 @@ function serve({ gatherings = 3, claraLapsing = 0 }: { gatherings?: number; clar
     getListGatheringsMockHandler({ upcoming: [], past: [], projects: [] }),
     getOverviewMockHandler({ rows: [], totals: { accepted: 0, tentative: 0, declined: 0, pending: 0, bedsNeeded: 0, bedsOffered: 0, cars: 0, freeSeats: 0, rides: 0 }, sections: [] }),
     http.post('*/api/projects/7/line-up', async ({ request }) => {
-      saved.push(await request.json())
-      return HttpResponse.json({ count: 2 }, { status: 201 })
+      const body = (await request.json()) as { removedMemberIds?: number[] }
+      saved.push(body)
+      return HttpResponse.json({ count: 2, removed: body.removedMemberIds?.length ?? 0 }, { status: 201 })
     }),
   )
   return saved
@@ -177,7 +178,7 @@ describe('page "Edit line-up"', () => {
     const { saved, router } = lineUpPage('/projects/7/line-up')
     server.use(http.post('*/api/projects/7/line-up', async ({ request }) => {
       saved.push(await request.json())
-      return HttpResponse.json({ count: 0 }, { status: 201 })
+      return HttpResponse.json({ count: 0, removed: 1 }, { status: 201 })
     }))
     await userEvent.click(await screen.findByRole('checkbox', { name: /Clara/ }))
     await userEvent.click(screen.getByRole('button', { name: 'Save' }))
@@ -185,6 +186,16 @@ describe('page "Edit line-up"', () => {
     expect(saved).toEqual([{ memberIds: [], removedMemberIds: [2] }])
     expect(await screen.findByText('Line-up saved. One was removed.')).toBeTruthy()
     expect(deutsch('line-up-saved-removed', { count: 1 })).toBe('Einer ist herausgenommen.')
+  })
+
+  it('names no removal that the server did not make', async () => {
+    const { router } = lineUpPage('/projects/7/line-up')
+    server.use(http.post('*/api/projects/7/line-up', () => HttpResponse.json({ count: 0, removed: 0 }, { status: 201 })))
+    await userEvent.click(await screen.findByRole('checkbox', { name: /Clara/ }))
+    await userEvent.click(screen.getByRole('button', { name: 'Save' }))
+    await waitFor(() => expect(router.state.location.pathname).toBe('/projects/7'))
+    expect(await screen.findByText('Line-up saved.')).toBeTruthy()
+    expect(screen.queryByText(/was removed/)).toBeNull()
   })
 
   it('keeps a member who joins meanwhile ticked after the line-up reloads', async () => {
@@ -263,7 +274,7 @@ describe('page "Edit line-up"', () => {
 
   it('says only that the line-up is saved when no gathering gains a member', async () => {
     const { router } = lineUpPage('/projects/7/line-up')
-    server.use(http.post('*/api/projects/7/line-up', () => HttpResponse.json({ count: 0 }, { status: 201 })))
+    server.use(http.post('*/api/projects/7/line-up', () => HttpResponse.json({ count: 0, removed: 0 }, { status: 201 })))
     await userEvent.click(await screen.findByRole('checkbox', { name: /Ben Grün/ }))
     await userEvent.click(screen.getByRole('button', { name: 'Save' }))
     await waitFor(() => expect(router.state.location.pathname).toBe('/projects/7'))
@@ -307,7 +318,7 @@ describe('page "Edit line-up"', () => {
     await waitFor(() => expect(screen.getByRole('checkbox', { name: /Hannah/ }).hasAttribute('disabled')).toBe(true))
     expect(screen.queryByRole('link', { name: 'Cancel' })).toBeNull()
     expect(screen.getByRole('button', { name: 'Cancel' }).hasAttribute('disabled')).toBe(true)
-    answers[0]!(HttpResponse.json({ count: 1 }, { status: 201 }))
+    answers[0]!(HttpResponse.json({ count: 1, removed: 0 }, { status: 201 }))
     await waitFor(() => expect(router.state.location.pathname).toBe('/projects/7'))
     expect(queryClient.getQueryState(getListGatheringsQueryKey())?.isInvalidated).toBe(true)
   })

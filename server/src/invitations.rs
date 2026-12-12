@@ -130,16 +130,29 @@ pub async fn id_of(
         .await
 }
 
-/// Records that a member answered a gathering through a link to a project. Inserts the invitation when the member stands nowhere there yet and marks it notified, without a mail. An invitation that was not notified yet gets a personal link of its own when it has none. A notified invitation keeps its link as it is, so a link that an organizer revoked stays revoked. Returns its id.
+/// Records that a member answered a gathering through a link to a project. Inserts the invitation when the member stands nowhere there yet and marks it notified, without a mail. An invitation that was not notified yet gets a personal link of its own when it has none. A notified invitation keeps its link as it is, so a link that an organizer revoked stays revoked. Returns its id, or `None` and changes nothing when the member is taken out there.
 pub async fn answered_through_project_link(
     connection: &mut PgConnection,
     gathering_id: i64,
     member_id: i64,
-) -> Result<i64, sqlx::Error> {
-    sqlx::query_scalar("INSERT INTO invitations (gathering_id, member_id, secret_hash, notified) VALUES ($1, $2, $3, true) ON CONFLICT (gathering_id, member_id) DO UPDATE SET notified = true, secret_hash = CASE WHEN invitations.notified THEN invitations.secret_hash ELSE COALESCE(invitations.secret_hash, EXCLUDED.secret_hash) END RETURNING id")
+) -> Result<Option<i64>, sqlx::Error> {
+    sqlx::query_scalar("INSERT INTO invitations (gathering_id, member_id, secret_hash, notified) VALUES ($1, $2, $3, true) ON CONFLICT (gathering_id, member_id) DO UPDATE SET notified = true, secret_hash = CASE WHEN invitations.notified THEN invitations.secret_hash ELSE COALESCE(invitations.secret_hash, EXCLUDED.secret_hash) END WHERE invitations.taken_out IS NULL RETURNING id")
         .bind(gathering_id)
         .bind(member_id)
         .bind(secret::hash(&secret::generate()))
+        .fetch_optional(connection)
+        .await
+}
+
+/// Whether an organizer took the member off the gathering by hand. Leaving a line-up does not count, because joining a line-up again brings the member back there.
+pub async fn taken_off_at(
+    connection: &mut PgConnection,
+    gathering_id: i64,
+    member_id: i64,
+) -> Result<bool, sqlx::Error> {
+    sqlx::query_scalar("SELECT EXISTS (SELECT 1 FROM invitations WHERE gathering_id = $1 AND member_id = $2 AND taken_out = 'gathering')")
+        .bind(gathering_id)
+        .bind(member_id)
         .fetch_one(connection)
         .await
 }
@@ -277,7 +290,7 @@ pub async fn place_line_ups(
     Ok(placed)
 }
 
-/// Takes the given members, who left the line-up of the project, out at every gathering of the project that has not ended, cancelled ones included, unless another line-up of a project of the gathering holds them. Deletes their responses there and drops the mail about these invitations that waits in the outbox. The caller has deleted the rows of the line-up and holds the locks of the gatherings.
+/// Takes the given members, who left the line-up of the project, out at every gathering of the project that has not ended, cancelled ones included, unless another line-up of a project of the gathering holds them. Deletes their responses there and drops the mail about these invitations that waits in the outbox, except at a cancelled gathering, whose waiting mail tells of the cancellation. The caller has deleted the rows of the line-up and holds the locks of the gatherings.
 pub async fn take_out_of_line_up(
     connection: &mut PgConnection,
     project_id: i64,
@@ -285,15 +298,22 @@ pub async fn take_out_of_line_up(
     today: time::Date,
 ) -> Result<(), sqlx::Error> {
     let query = format!(
-        "UPDATE invitations SET taken_out = 'line_up' FROM gatherings WHERE gatherings.id = invitations.gathering_id AND gatherings.last_day >= $3 AND invitations.gathering_id IN (SELECT gathering_id FROM gathering_projects WHERE project_id = $1) AND invitations.member_id = ANY($2) AND invitations.taken_out IS NULL AND NOT {IN_LINE_UP} RETURNING invitations.id"
+        "UPDATE invitations SET taken_out = 'line_up' FROM gatherings WHERE gatherings.id = invitations.gathering_id AND gatherings.last_day >= $3 AND invitations.gathering_id IN (SELECT gathering_id FROM gathering_projects WHERE project_id = $1) AND invitations.member_id = ANY($2) AND invitations.taken_out IS NULL AND NOT {IN_LINE_UP} RETURNING invitations.id, gatherings.cancelled_at IS NOT NULL"
     );
-    let taken_out: Vec<i64> = sqlx::query_scalar(sqlx::AssertSqlSafe(query))
+    let taken_out: Vec<(i64, bool)> = sqlx::query_as(sqlx::AssertSqlSafe(query))
         .bind(project_id)
         .bind(member_ids)
         .bind(today)
         .fetch_all(&mut *connection)
         .await?;
-    lapse(connection, &taken_out).await
+    let all: Vec<i64> = taken_out.iter().map(|(id, _)| *id).collect();
+    let open: Vec<i64> = taken_out
+        .iter()
+        .filter(|(_, cancelled)| !cancelled)
+        .map(|(id, _)| *id)
+        .collect();
+    responses::delete_of(connection, &all).await?;
+    mail::drop_waiting(connection, &open).await
 }
 
 /// Takes the members of the given invitations off their gathering where a line-up of a project of the gathering holds them and they stand there. Deletes their responses and drops the mail about these invitations that waits in the outbox. Returns how many it took off. The caller holds the lock of the gathering.

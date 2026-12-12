@@ -128,6 +128,19 @@ describe('page of one member in a project', () => {
     expect(deutsch('taken-out-state')).toBe('herausgenommen')
   })
 
+  it('names a cancelled gathering and no missing notice at an ended one', async () => {
+    serve({
+      ...clara,
+      gatherings: [gathering(5, 'Abgesagt', { cancelled: true, notified: false }), gathering(6, 'Herbstcamp', { ended: true, notified: false, status: 'accepted' })],
+    })
+    renderApp('/projects/7/members/2')
+    const section = (await screen.findByRole('heading', { level: 2, name: 'Gatherings' })).closest('section')!
+    const rows = within(section).getAllByRole('listitem')
+    expect(rows[0]!.textContent).toMatch(/Cancelled$/)
+    expect(rows[1]!.textContent).toMatch(/Accepted$/)
+    expect(section.textContent).not.toContain('not notified yet')
+  })
+
   it('says that a project without gatherings has none', async () => {
     serve({ ...clara, gatherings: [] })
     renderApp('/projects/7/members/2')

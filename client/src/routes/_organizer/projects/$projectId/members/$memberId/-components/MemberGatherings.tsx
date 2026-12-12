@@ -5,7 +5,7 @@ import { StatusBadge } from '@/components/StatusBadge'
 import { formatSpan } from '@/l10n/dates'
 import { useLocale, useTranslate } from '@/l10n/translate'
 
-/** The section "Gatherings" of the page of one member in a project: per gathering its title as a link to the member's invitation there, its days and the response, or "taken out" without a link. */
+/** The section "Gatherings" of the page of one member in a project: per gathering its title as a link to the member's invitation there, its days and the response, or "taken out" without a link. A cancelled gathering shows "Cancelled" in place of the response, and only a gathering that has not ended names a member not notified yet. */
 export function MemberGatherings({ gatherings }: { gatherings: MemberGathering[] }) {
   const translate = useTranslate()
   const { locale } = useLocale()
@@ -34,12 +34,12 @@ export function MemberGatherings({ gatherings }: { gatherings: MemberGathering[]
                 )}
                 <span className="text-sm text-muted-foreground">{formatSpan(gathering.firstDay, gathering.lastDay, locale)}</span>
               </span>
-              {gathering.takenOut ? (
-                <span className="text-sm text-muted-foreground">{translate('taken-out-state')}</span>
+              {gathering.takenOut || gathering.cancelled ? (
+                <span className="text-sm text-muted-foreground">{translate(gathering.takenOut ? 'taken-out-state' : 'gathering-cancelled')}</span>
               ) : (
                 <span className="flex min-w-0 flex-col items-start gap-0.5">
                   <StatusBadge status={gathering.status} />
-                  {!gathering.notified && <span className="text-sm text-muted-foreground">{translate('notify-not-notified')}</span>}
+                  {!gathering.notified && !gathering.ended && <span className="text-sm text-muted-foreground">{translate('notify-not-notified')}</span>}
                 </span>
               )}
             </li>

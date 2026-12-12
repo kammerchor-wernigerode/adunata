@@ -681,9 +681,25 @@ mod integration {
         }
         let secret = create(&instance.pool, project, clara).await;
         assert!(instance.asked(project, clara).await);
+        assert_eq!(ids(&instance.page(&secret).await.json), vec![rehearsal]);
+        let refused = instance.answer(&secret, voice_test, &no("")).await;
+        assert_eq!(refused.status, StatusCode::NOT_FOUND);
+        sqlx::query(
+            "INSERT INTO asked_declines (project_id, member_id, gathering_id) VALUES ($1, $2, $3)",
+        )
+        .bind(project)
+        .bind(clara)
+        .bind(voice_test)
+        .execute(&instance.pool)
+        .await
+        .unwrap();
         let answered = instance.answer(&secret, rehearsal, &yes()).await;
         assert_eq!(answered.status, StatusCode::OK);
         assert_eq!(instance.line_up(project).await, vec![clara]);
+        assert_eq!(
+            instance.standing(voice_test, clara).await,
+            Some((false, false, None))
+        );
         let marks: Vec<(i64, Option<String>)> = sqlx::query_as("SELECT gathering_id, taken_out FROM invitations WHERE member_id = $1 ORDER BY gathering_id")
             .bind(clara)
             .fetch_all(&instance.pool)

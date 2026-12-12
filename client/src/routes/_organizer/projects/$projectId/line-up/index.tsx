@@ -130,7 +130,7 @@ function LineUpPage() {
       }
       if (result.status !== 201) return false
       await queryClient.invalidateQueries({ predicate: ({ queryKey }) => /^\/api\/(projects|gatherings)(\/|$)/.test(String(queryKey[0])) })
-      await navigate({ ...origin, state: { lineUpSaved: { joined: result.data.count, removed: removing.length } } })
+      await navigate({ ...origin, state: { lineUpSaved: { joined: result.data.count, removed: result.data.removed } } })
       return true
     })
   }
