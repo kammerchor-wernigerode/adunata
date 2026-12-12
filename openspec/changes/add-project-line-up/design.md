@@ -45,7 +45,7 @@ Every writer locks project rows before gathering rows before invitation rows, so
 - Adding to the line-up locks the project row `FOR UPDATE`, then the open gatherings of the project `FOR UPDATE` in the order of their ids, then inserts into `line_ups` and places the added members.
 - `change` in `gatherings.rs` calls `deleted_projects`, which locks the named projects `FOR SHARE`, before `find_for_update`, in the order `create` already has.
 - Deleting a project locks its row through the `DELETE`.
-- A member who turns active locks the open gatherings of the member's projects `FOR UPDATE` after the update of the member row.
+- A member who turns active locks the open gatherings of the member's projects `FOR UPDATE` after the update of the member row. The form locks the rows of the active organizers only for a change that removes an active organizer, so an activation never holds them while it waits for a gathering.
 
 The share lock of a joining gathering and the update lock of a line-up change on the same project row make them wait for each other, so a member added while a gathering joins is placed at it either way. Risks names the one race the order leaves open. The gathering lock keeps a cancellation from passing between the check of the gathering and the insert.
 
@@ -111,7 +111,6 @@ No decision is significant, so the change drafts no record.
 - [Resend reaches an inactive member who is not notified] → It needs a deliberate act on that one member, and the bulk actions skip inactive members.
 - [A line-up member added while a gathering is deleted] → A deleted gathering takes its invitations with it through the foreign key, so nothing stays behind.
 - [Lock waits between a line-up change and a gathering of the same project] → Both are short transactions of organizers, and the order of locks prevents a deadlock.
-- [A member turns active in the member form while the same gathering is notified or gains line-up members] → The form locks the rows of the active organizers through the guard of the last organizer before it locks the gatherings of the member's line-ups, while a writer that holds such a gathering may need a key-share lock on an organizer row. PostgreSQL then aborts one of the two requests, which the organizer repeats. It needs an organizer of the line-up who is reactivated at that moment.
 - [A member turns active while a gathering joins one of the member's projects] → The activation locks only gatherings that lie in the project already, and the join reads the member as inactive until the activation commits, so both may miss each other and the member lacks that one gathering. It needs two organizers acting on the same member and project within the same moment. Deactivating and activating the member again places the member.
 
 ## Migration Plan
