@@ -214,7 +214,7 @@ enum Outcome<T> {
     LastOrganizer,
 }
 
-/// Changes a member. Only a change that takes the role or the activity from an active organizer locks the organizers, so that saving any other member never holds their rows while it waits for gatherings. An active organizer is guarded before the own row is locked, in the order of every other guard. A member who turns active is placed at the open gatherings of the member's line-ups.
+/// Changes a member. Only a change that takes the role or the activity from an active organizer takes the guard of the last organizer, which locks the organizers before the own row, in the order of every other guard. Any other change locks only the own row, `FOR NO KEY UPDATE`, so that a writer that holds a gathering and inserts a row that references the member never waits for it. When the locked row shows that the unlocked read chose the wrong path, because a concurrent change of the member committed in between, the change starts again. So a guarded change never places a member and an unguarded one never locks the organizers. A member who turns active is placed at the open gatherings of the member's line-ups.
 async fn change_guarded(
     pool: &sqlx::PgPool,
     id: i64,
@@ -222,35 +222,32 @@ async fn change_guarded(
     today: time::Date,
 ) -> Result<Outcome<Member>, sqlx::Error> {
     let removes_organizer = !(change.active && change.organizer);
-    let mut transaction = pool.begin().await?;
-    let guarded = removes_organizer && is_active_organizer(&mut transaction, id).await?;
-    if guarded && is_last_organizer(&mut transaction, id).await? {
-        return Ok(Outcome::LastOrganizer);
+    loop {
+        let mut transaction = pool.begin().await?;
+        let guarded = removes_organizer && is_active_organizer(&mut transaction, id).await?;
+        if guarded && is_last_organizer(&mut transaction, id).await? {
+            return Ok(Outcome::LastOrganizer);
+        }
+        let locked: Option<(bool, bool)> =
+            sqlx::query_as("SELECT active, organizer FROM members WHERE id = $1 FOR NO KEY UPDATE")
+                .bind(id)
+                .fetch_optional(&mut *transaction)
+                .await?;
+        let Some((was_active, was_organizer)) = locked else {
+            return Ok(Outcome::NotFound);
+        };
+        if guarded != (removes_organizer && was_active && was_organizer) {
+            continue;
+        }
+        let Some(stored) = update(&mut transaction, id, change).await? else {
+            return Ok(Outcome::NotFound);
+        };
+        if stored.active && !was_active {
+            place_in_line_ups(&mut transaction, id, today).await?;
+        }
+        transaction.commit().await?;
+        return Ok(Outcome::Done(stored));
     }
-    let locked: Option<(bool, bool)> =
-        sqlx::query_as("SELECT active, organizer FROM members WHERE id = $1 FOR UPDATE")
-            .bind(id)
-            .fetch_optional(&mut *transaction)
-            .await?;
-    let Some((was_active, was_organizer)) = locked else {
-        return Ok(Outcome::NotFound);
-    };
-    if !guarded
-        && removes_organizer
-        && was_active
-        && was_organizer
-        && is_last_organizer(&mut transaction, id).await?
-    {
-        return Ok(Outcome::LastOrganizer);
-    }
-    let Some(stored) = update(&mut transaction, id, change).await? else {
-        return Ok(Outcome::NotFound);
-    };
-    if stored.active && !was_active {
-        place_in_line_ups(&mut transaction, id, today).await?;
-    }
-    transaction.commit().await?;
-    Ok(Outcome::Done(stored))
 }
 
 /// Whether the member is an active organizer, read without a lock to decide whether a change needs the guard of the last organizer.
@@ -734,6 +731,21 @@ mod integration {
         }
     }
 
+    /// Returns once a request of the test database waits for a lock, so that a test commits only after a concurrent change is blocked.
+    async fn until_a_request_waits(pool: &PgPool) {
+        for _ in 0..500 {
+            let waiting: i64 = sqlx::query_scalar("SELECT count(*) FROM pg_stat_activity WHERE datname = current_database() AND wait_event_type = 'Lock'")
+                .fetch_one(pool)
+                .await
+                .unwrap();
+            if waiting > 0 {
+                return;
+            }
+            tokio::time::sleep(std::time::Duration::from_millis(10)).await;
+        }
+        panic!("no request waits for a lock");
+    }
+
     #[tokio::test]
     async fn two_concurrent_revocations_leave_one_organizer() {
         let instance = instance().await;
@@ -753,7 +765,7 @@ mod integration {
             let change = revoked(&second);
             async move { change_guarded(&pool, second_id, &change, api::testing::day(0)).await }
         });
-        tokio::time::sleep(std::time::Duration::from_millis(200)).await;
+        until_a_request_waits(&instance.pool).await;
         update(&mut transaction, instance.root, &revoked(&first))
             .await
             .unwrap();
@@ -813,7 +825,7 @@ mod integration {
             let change: MemberChange = serde_json::from_value(member.clone()).unwrap();
             async move { change_guarded(&pool, id, &change, api::testing::day(0)).await }
         });
-        tokio::time::sleep(std::time::Duration::from_millis(200)).await;
+        until_a_request_waits(&instance.pool).await;
         deactivating.commit().await.unwrap();
         assert!(matches!(
             activating.await.unwrap().unwrap(),
@@ -849,6 +861,68 @@ mod integration {
         assert!(matches!(outcome, Outcome::Done(_)));
         holding.rollback().await.unwrap();
         assert_eq!(invited(&instance, gathering).await, 1);
+    }
+
+    #[tokio::test]
+    async fn activation_lets_a_writer_of_the_gathering_reference_the_member() {
+        let instance = instance().await;
+        let (mut member, gathering) = member_missing_from_a_gathering(&instance).await;
+        let id = member["id"].as_i64().unwrap();
+        sqlx::query("UPDATE members SET active = false WHERE id = $1")
+            .bind(id)
+            .execute(&instance.pool)
+            .await
+            .unwrap();
+        let mut writer = instance.pool.begin().await.unwrap();
+        sqlx::query("SELECT 1 FROM gatherings WHERE id = $1 FOR UPDATE")
+            .bind(gathering)
+            .execute(&mut *writer)
+            .await
+            .unwrap();
+        member["active"] = json!(true);
+        let change: MemberChange = serde_json::from_value(member).unwrap();
+        let activating = tokio::spawn({
+            let pool = instance.pool.clone();
+            async move { change_guarded(&pool, id, &change, api::testing::day(0)).await }
+        });
+        until_a_request_waits(&instance.pool).await;
+        sqlx::query("INSERT INTO sign_in_links (member_id, secret_hash, expires_at) VALUES ($1, '\\x03', now())")
+            .bind(id)
+            .execute(&mut *writer)
+            .await
+            .expect("the writer must reference the member while the activation waits");
+        writer.commit().await.unwrap();
+        assert!(matches!(
+            activating.await.unwrap().unwrap(),
+            Outcome::Done(_)
+        ));
+        assert_eq!(invited(&instance, gathering).await, 1);
+    }
+
+    #[tokio::test]
+    async fn revocation_after_a_concurrent_promotion_keeps_the_last_organizer() {
+        let instance = instance().await;
+        let member = instance.add(&ada()).await;
+        let id = member["id"].as_i64().unwrap();
+        let mut promoting = instance.pool.begin().await.unwrap();
+        sqlx::query("UPDATE members SET organizer = (id = $1) WHERE id IN ($1, $2)")
+            .bind(id)
+            .bind(instance.root)
+            .execute(&mut *promoting)
+            .await
+            .unwrap();
+        let revoking = tokio::spawn({
+            let pool = instance.pool.clone();
+            let change = revoked(&member);
+            async move { change_guarded(&pool, id, &change, api::testing::day(0)).await }
+        });
+        until_a_request_waits(&instance.pool).await;
+        promoting.commit().await.unwrap();
+        assert!(matches!(
+            revoking.await.unwrap().unwrap(),
+            Outcome::LastOrganizer
+        ));
+        assert_eq!(instance.active_organizers().await, 1);
     }
 
     #[tokio::test]
