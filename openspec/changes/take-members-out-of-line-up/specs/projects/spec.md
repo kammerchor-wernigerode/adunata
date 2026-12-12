@@ -224,7 +224,7 @@ A member of the line-up SHALL stand at every gathering of the project that is ne
 - **THEN** Clara stands at the other upcoming gatherings of the project and stays taken out at "Stimmprobe"
 
 ### Requirement: Members in the section "Line-up"
-The section SHALL list the members in groups by section, in the order of the sections, with "No section ({count})", in German "Ohne Register ({count})", last. Each group SHALL have an `h3` with name and count, such as "Alto (6)", in German "Alt (6)", followed by the names as a `ul`, alphabetical by last name. Each name SHALL be a link to the page of that member in the project. An inactive member SHALL show "Inactive", in German "Inaktiv", behind the name as text. Without any section in the ensemble the names SHALL stand as one list without groups.
+The section SHALL list the members in groups by section, in the order of the sections, with "No section ({count})", in German "Ohne Register ({count})", last. Each group SHALL have an `h3` with name and count, such as "Alto (6)", in German "Alt (6)", followed by the names as a `ul`, alphabetical by last name. Each name SHALL be a link to the page of that member in the project. Each name SHALL be followed by its counts as "Counts behind each name" describes. An inactive member SHALL show "Inactive", in German "Inaktiv", after the name and its counts as text. Without any section in the ensemble the names SHALL stand as one list without groups. In a narrow container the groups SHALL fold as "Folded groups of the section "Line-up"" describes.
 
 #### Scenario: Groups by section
 - **WHEN** the line-up holds 4 members of the section "Soprano", 6 of the section "Alto" and 2 without a section, and "Soprano" comes before "Alto" in the order of the sections
@@ -235,8 +235,12 @@ The section SHALL list the members in groups by section, in the order of the sec
 - **THEN** the page "Clara Grün in Weihnachtsoratorium" opens
 
 #### Scenario: Inactive member in a group
-- **WHEN** the inactive member Ben Adler is in the line-up
+- **WHEN** the inactive member Ben Adler is in the line-up and stands at no gathering that is neither cancelled nor ended
 - **THEN** his entry reads "Ben Adler" as a link followed by "Inactive" as text
+
+#### Scenario: Inactive member with counts
+- **WHEN** the inactive member Ben Adler is in the line-up and counts 1 yes and 2 pending
+- **THEN** his entry reads "Ben Adler" as a link, then "1 yes, 2 pending" and then "Inactive"
 
 #### Scenario: Ensemble without sections
 - **WHEN** the ensemble has no section and the line-up holds 5 members

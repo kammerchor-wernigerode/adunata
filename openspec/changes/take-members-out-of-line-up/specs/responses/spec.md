@@ -64,7 +64,7 @@ Every route that reads the line-up at a gathering, takes members off it or takes
 - **THEN** Adunata answers with status 422 and the code `ended` at the field `gathering`, and the member and the response stay
 
 ### Requirement: Taken out member counts nowhere
-A member taken out at a gathering SHALL not stand there. Wherever a requirement speaks of the invitations of a gathering, its invited members or the members at it, the taken out member SHALL be left out. That covers the counts of the gathering list and of the page of a project, the rows, totals, filters, count and staffing block of the overview, the CSV file, the attendees and counts of the response page, "Notify members", the reminder and the mail and question of a cancellation.
+A member taken out at a gathering SHALL not stand there. Wherever a requirement speaks of the invitations of a gathering, its invited members or the members at it, the taken out member SHALL be left out. That covers the counts of the gathering list and of the page of a project, the counts behind each name in the section "Line-up" of a project, the rows, totals, filters, count and staffing block of the overview, the CSV file, the attendees and counts of the response page, "Notify members", the reminder and the mail and question of a cancellation.
 
 #### Scenario: Counts of the gathering list
 - **WHEN** a gathering has three accepted members and an organizer takes one of them off it
