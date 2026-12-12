@@ -1,6 +1,6 @@
 import { useQueryClient } from '@tanstack/react-query'
 import { Link, useRouterState } from '@tanstack/react-router'
-import { getGetGatheringQueryKey, getListGatheringsQueryKey, useListInvitations, useListMembers, useOverview } from '@/api/generated/api'
+import { getGetGatheringQueryKey, getListGatheringsQueryKey, getListProjectsQueryKey, useListInvitations, useListMembers, useOverview } from '@/api/generated/api'
 import type { Gathering } from '@/api/generated/model'
 import { Section } from '@/components/Section'
 import { Alert } from '@/components/ui/alert'
@@ -51,6 +51,7 @@ export function InvitationActions({ gathering }: { gathering: Gathering }) {
           onCancelled={async () => {
             await queryClient.invalidateQueries({ queryKey: getGetGatheringQueryKey(gathering.id) })
             await queryClient.invalidateQueries({ queryKey: getListGatheringsQueryKey() })
+            await queryClient.invalidateQueries({ predicate: ({ queryKey }) => String(queryKey[0]).startsWith(getListProjectsQueryKey()[0]) })
           }}
         />
       )}

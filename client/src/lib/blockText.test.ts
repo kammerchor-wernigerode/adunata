@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { blockDays, blockMonths, blockSpan } from './blockText'
+import { blockDays, blockMonths, blockSpan } from '@/lib/blockText'
 
 function block(firstDay: string, lastDay: string, locale: string, joint: string) {
   return { months: blockMonths(firstDay, lastDay, locale), days: blockDays(firstDay, lastDay, locale), span: blockSpan(firstDay, lastDay, locale, joint) }

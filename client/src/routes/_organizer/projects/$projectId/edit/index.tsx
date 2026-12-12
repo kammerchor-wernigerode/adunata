@@ -1,0 +1,28 @@
+import { createFileRoute, Navigate } from '@tanstack/react-router'
+import { useGetProject } from '@/api/generated/api'
+import { PageTitle } from '@/components/PageTitle'
+import { useTranslate } from '@/l10n/translate'
+import { dataOf, statusOf } from '@/lib/dataOf'
+import { loadProject } from '../../-components/loadProject'
+import { ProjectForm } from '../../-components/ProjectForm'
+
+export const Route = createFileRoute('/_organizer/projects/$projectId/edit/')({
+  loader: ({ context: { queryClient }, params: { projectId } }) => loadProject(queryClient, projectId),
+  staticData: { width: 'reading' },
+  component: EditProjectPage,
+})
+
+function EditProjectPage() {
+  const translate = useTranslate()
+  const { projectId } = Route.useParams()
+  const query = useGetProject(Number(projectId))
+  if (statusOf(query.data) === 404) return <Navigate to="/gatherings" />
+  const project = dataOf(query.data)
+  if (!project) return null
+  return (
+    <>
+      <PageTitle title={translate('project-edit-title', { name: project.name })} />
+      <ProjectForm key={project.id} project={project} />
+    </>
+  )
+}

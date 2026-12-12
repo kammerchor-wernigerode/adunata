@@ -1,4 +1,4 @@
-import { Link } from '@tanstack/react-router'
+import { Link, useRouterState } from '@tanstack/react-router'
 import { useTranslate } from '@/l10n/translate'
 
 const item =
@@ -6,11 +6,12 @@ const item =
 
 export function OrganizerNavigation() {
   const translate = useTranslate()
+  const onProject = useRouterState({ select: (state) => state.location.pathname.startsWith('/projects') })
   return (
     <nav aria-label={translate('nav-label')}>
       <ul className="flex flex-wrap gap-x-5 gap-y-2">
         <li>
-          <Link to="/gatherings" className={item}>
+          <Link to="/gatherings" className={item} aria-current={onProject ? 'page' : undefined}>
             {translate('nav-gatherings')}
           </Link>
         </li>

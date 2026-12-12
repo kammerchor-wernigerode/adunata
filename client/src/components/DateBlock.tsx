@@ -1,6 +1,6 @@
 import { useLocale, useTranslate } from '@/l10n/translate'
 import { cn } from '@/lib/utils'
-import { blockDays, blockMonths, blockSpan } from './blockText'
+import { blockDays, blockMonths, blockSpan } from '@/lib/blockText'
 
 /** The start of a gathering's row: the abbreviated month above the day or days. A span is named in words for screen readers. */
 export function DateBlock({ firstDay, lastDay, cancelled }: { firstDay: string; lastDay: string; cancelled: boolean }) {

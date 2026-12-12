@@ -1398,6 +1398,8 @@ mod tests {
             cancelled: false,
             begun: false,
             ended: false,
+            project_ids: vec![],
+            invited: false,
         };
         (member, gathering)
     }

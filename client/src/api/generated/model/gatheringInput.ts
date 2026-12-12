@@ -22,4 +22,6 @@ export interface GatheringInput {
      * @nullable
      */
   responseDeadlineDays?: number | null;
+  /** The projects the gathering lies in. Absent means none. */
+  projectIds?: number[];
 }

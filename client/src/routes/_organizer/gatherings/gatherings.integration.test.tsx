@@ -9,6 +9,7 @@ import {
   getCurrentSessionMockHandler,
   getGetGatheringMockHandler,
   getLegalLinksMockHandler,
+  getListProjectsMockHandler,
   getListGatheringsMockHandler,
   getListInvitationsMockHandler,
   getListMembersMockHandler,
@@ -49,6 +50,8 @@ const march: Gathering = {
   deadlinePassed: false,
   begun: false,
   ended: false,
+  projectIds: [],
+  invited: false,
 }
 const april: Gathering = { ...march, id: 2, title: 'Concert in April', firstDay: '2027-04-30', lastDay: '2027-05-02' }
 const autumn: Gathering = { ...march, id: 3, title: 'Autumn camp', firstDay: '2026-10-01', lastDay: '2026-10-04', begun: true, ended: true }
@@ -70,6 +73,7 @@ function expectPageAction(heading: HTMLElement, action: HTMLElement) {
 function signedIn() {
   server.use(
     getLegalLinksMockHandler({}),
+    getListProjectsMockHandler([]),
     getCurrentSessionMockHandler({
       id: 9,
       firstName: 'Ada',
@@ -100,13 +104,15 @@ describe('gathering list', () => {
     expect(await violations(container)).toEqual([])
   })
 
-  it('offers to create a gathering in the page header', async () => {
+  it('offers to create a project and then a gathering in the page header', async () => {
     signedIn()
     server.use(listing([march], []))
     renderApp('/gatherings')
     const heading = await screen.findByRole('heading', { level: 1, name: 'Gatherings' })
+    const project = screen.getByRole('link', { name: 'Create project' })
     const create = screen.getByRole('link', { name: 'Create gathering' })
-    expectPageAction(heading, create)
+    expectPageAction(heading, project)
+    expect(project.compareDocumentPosition(create) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
     expect(create.getAttribute('href')).toBe('/gatherings/new')
     await waitFor(() => expect(document.title).toMatch(/^Gatherings · /))
   })
@@ -237,7 +243,7 @@ function storing() {
   server.use(
     http.post('*/api/gatherings', async ({ request }) => {
       const input = (await request.json()) as Omit<Gathering, 'id' | 'cancelled' | 'ended'>
-      const gathering = { ...input, id: 20 + stored.length, cancelled: false, ended: false }
+      const gathering = { ...input, id: 20 + stored.length, cancelled: false, ended: false, invited: false }
       stored.push(gathering)
       return HttpResponse.json(gathering, { status: 201 })
     }),

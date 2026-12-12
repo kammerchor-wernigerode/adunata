@@ -47,6 +47,8 @@ function invitationPage() {
       deadlinePassed: false,
       begun: false,
       ended: false,
+      projectIds: [],
+      invited: false,
     }),
     getOverviewMockHandler({
       rows: [sophie],

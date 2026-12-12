@@ -29,4 +29,6 @@ export const ErrorCode = {
   comma: 'comma',
   duplicate: 'duplicate',
   tooMany: 'tooMany',
+  invited: 'invited',
+  deleted: 'deleted',
 } as const;

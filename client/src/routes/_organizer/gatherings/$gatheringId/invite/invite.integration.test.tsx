@@ -5,6 +5,7 @@ import userEvent from '@testing-library/user-event'
 import { format, subMonths } from 'date-fns'
 import { http, HttpResponse } from 'msw'
 import { describe, expect, it } from 'vitest'
+import { getGetGatheringQueryKey, getListProjectGatheringsQueryOptions } from '@/api/generated/api'
 import {
   getCurrentSessionMockHandler,
   getGetGatheringMockHandler,
@@ -37,6 +38,8 @@ const weekend: Gathering = {
   deadlinePassed: false,
   begun: false,
   ended: false,
+  projectIds: [],
+  invited: false,
 }
 const counts = (pending: number) => ({ accepted: 0, tentative: 0, declined: 0, pending })
 const monthsAgo = (months: number) => format(subMonths(new Date(), months), 'yyyy-MM-dd')
@@ -310,6 +313,26 @@ describe('choice of members to invite', () => {
     expect(sent).toEqual([{ memberIds: [1, 3] }])
     expect(router.state.location.pathname).toBe('/gatherings/5')
     await waitFor(() => expect(document.activeElement).toBe(alert.closest('[data-slot="alert"]')))
+  })
+
+  it('refetches the gathering and the gatherings of its projects after sending', async () => {
+    recordInvite()
+    const fetched: string[] = []
+    server.use(
+      http.get('*/api/projects/7/gatherings', () => {
+        fetched.push('project')
+        return HttpResponse.json({ upcoming: [], pastAndCancelled: [] })
+      }),
+    )
+    const { queryClient } = openChoice()
+    await queryClient.prefetchQuery(getListProjectGatheringsQueryOptions(7))
+    await userEvent.click(await screen.findByRole('checkbox', { name: /Ada Lovelace/ }))
+    await continueToCheck()
+    server.use(getGetGatheringMockHandler({ ...weekend, invited: true }))
+    await userEvent.click(screen.getByRole('button', { name: 'Send invitation' }))
+    await screen.findByText('One member invited.')
+    await waitFor(() => expect(fetched).toEqual(['project', 'project']))
+    await waitFor(() => expect(queryClient.getQueryData<{ data: Gathering }>(getGetGatheringQueryKey(5))?.data.invited).toBe(true))
   })
 
   it.each([500, 422])('keeps the check with every tick when sending answers %i', async (status) => {

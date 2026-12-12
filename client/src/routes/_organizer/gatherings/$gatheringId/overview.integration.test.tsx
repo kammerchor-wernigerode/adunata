@@ -37,6 +37,8 @@ const weekend: Gathering = {
   deadlinePassed: false,
   begun: false,
   ended: false,
+  projectIds: [],
+  invited: false,
 }
 const base: OverviewRow = {
   invitationId: 1,

@@ -34,4 +34,8 @@ export interface Gathering {
   begun: boolean;
   /** Whether the last day has passed in the time zone of the instance. */
   ended: boolean;
+  /** The ids of the projects the gathering lies in, in ascending order. */
+  projectIds: number[];
+  /** Whether any member is invited to the gathering. */
+  invited: boolean;
 }

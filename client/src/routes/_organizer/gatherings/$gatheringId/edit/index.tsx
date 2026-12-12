@@ -1,11 +1,15 @@
 import { createFileRoute } from '@tanstack/react-router'
-import { useGetGathering } from '@/api/generated/api'
+import { getListProjectsQueryOptions, useGetGathering } from '@/api/generated/api'
 import { PageTitle } from '@/components/PageTitle'
 import { useTranslate } from '@/l10n/translate'
 import { dataOf } from '@/lib/dataOf'
 import { GatheringForm } from '../../-components/GatheringForm'
 
-export const Route = createFileRoute('/_organizer/gatherings/$gatheringId/edit/')({ staticData: { width: 'reading' }, component: EditGatheringPage })
+export const Route = createFileRoute('/_organizer/gatherings/$gatheringId/edit/')({
+  loader: ({ context: { queryClient } }) => queryClient.prefetchQuery(getListProjectsQueryOptions()),
+  staticData: { width: 'reading' },
+  component: EditGatheringPage,
+})
 
 function EditGatheringPage() {
   const translate = useTranslate()

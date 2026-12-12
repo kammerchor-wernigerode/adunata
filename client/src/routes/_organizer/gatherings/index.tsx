@@ -3,10 +3,12 @@ import { getListGatheringsQueryOptions, useListGatherings } from '@/api/generate
 import { LoadFailed } from '@/components/LoadFailed'
 import { PageTitle } from '@/components/PageTitle'
 import { Section } from '@/components/Section'
+import { Alert } from '@/components/ui/alert'
 import { Button } from '@/components/ui/button'
+import { useArrivalNotice } from '@/hooks/useArrivalNotice'
 import { useTranslate } from '@/l10n/translate'
 import { dataOf, failedToLoad } from '@/lib/dataOf'
-import { GatheringList } from './-components/GatheringList'
+import { GatheringList } from '@/components/GatheringList'
 import { GatheringSection } from './-components/GatheringSection'
 import { PastYears } from './-components/PastYears'
 
@@ -17,6 +19,7 @@ export const Route = createFileRoute('/_organizer/gatherings/')({
 
 function GatheringListPage() {
   const translate = useTranslate()
+  const deleted = useArrivalNotice('deleted')
   const gatherings = useListGatherings()
   const failed = failedToLoad(gatherings)
   const list = failed ? undefined : dataOf(gatherings.data)
@@ -26,11 +29,21 @@ function GatheringListPage() {
       <PageTitle
         title={translate('gatherings-title')}
         action={
-          <Button asChild>
-            <Link to="/gatherings/new">{translate('gatherings-create')}</Link>
-          </Button>
+          <div className="flex flex-wrap gap-3">
+            <Button asChild variant="outline">
+              <Link to="/projects/new">{translate('projects-create')}</Link>
+            </Button>
+            <Button asChild>
+              <Link to="/gatherings/new">{translate('gatherings-create')}</Link>
+            </Button>
+          </div>
         }
       />
+      {deleted && (
+        <Alert variant="success" tabIndex={-1} data-arrival-focus>
+          {translate('project-deleted', { name: deleted })}
+        </Alert>
+      )}
       {failed && <LoadFailed retry={gatherings.refetch} />}
       {list && (
         <>

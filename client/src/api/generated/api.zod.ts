@@ -27,7 +27,9 @@ export const ListGatheringsResponse = zod.object({
   "deadlinePassed": zod.boolean().describe('Whether the last day to answer has passed in the time zone of the instance.'),
   "cancelled": zod.boolean(),
   "begun": zod.boolean().describe('Whether the first day has begun in the time zone of the instance.'),
-  "ended": zod.boolean().describe('Whether the last day has passed in the time zone of the instance.')
+  "ended": zod.boolean().describe('Whether the last day has passed in the time zone of the instance.'),
+  "projectIds": zod.array(zod.int()).describe('The ids of the projects the gathering lies in, in ascending order.'),
+  "invited": zod.boolean().describe('Whether any member is invited to the gathering.')
 }).describe('A span of days on which the ensemble meets, as organizers see it.'),
   "counts": zod.object({
   "accepted": zod.int(),
@@ -49,7 +51,9 @@ export const ListGatheringsResponse = zod.object({
   "deadlinePassed": zod.boolean().describe('Whether the last day to answer has passed in the time zone of the instance.'),
   "cancelled": zod.boolean(),
   "begun": zod.boolean().describe('Whether the first day has begun in the time zone of the instance.'),
-  "ended": zod.boolean().describe('Whether the last day has passed in the time zone of the instance.')
+  "ended": zod.boolean().describe('Whether the last day has passed in the time zone of the instance.'),
+  "projectIds": zod.array(zod.int()).describe('The ids of the projects the gathering lies in, in ascending order.'),
+  "invited": zod.boolean().describe('Whether any member is invited to the gathering.')
 }).describe('A span of days on which the ensemble meets, as organizers see it.'),
   "counts": zod.object({
   "accepted": zod.int(),
@@ -71,7 +75,8 @@ export const CreateGatheringBody = zod.object({
   "description": zod.string().nullish(),
   "firstDay": zod.iso.date(),
   "lastDay": zod.iso.date(),
-  "responseDeadlineDays": zod.int().min(createGatheringBodyResponseDeadlineDaysMin).nullish().describe('Days before the first day at which responses close. Null or absent means no deadline.')
+  "responseDeadlineDays": zod.int().min(createGatheringBodyResponseDeadlineDaysMin).nullish().describe('Days before the first day at which responses close. Null or absent means no deadline.'),
+  "projectIds": zod.array(zod.int()).optional().describe('The projects the gathering lies in. Absent means none.')
 }).describe('What an organizer enters for a gathering.')
 
 export const CreateGatheringResponse = zod.object({
@@ -86,7 +91,9 @@ export const CreateGatheringResponse = zod.object({
   "deadlinePassed": zod.boolean().describe('Whether the last day to answer has passed in the time zone of the instance.'),
   "cancelled": zod.boolean(),
   "begun": zod.boolean().describe('Whether the first day has begun in the time zone of the instance.'),
-  "ended": zod.boolean().describe('Whether the last day has passed in the time zone of the instance.')
+  "ended": zod.boolean().describe('Whether the last day has passed in the time zone of the instance.'),
+  "projectIds": zod.array(zod.int()).describe('The ids of the projects the gathering lies in, in ascending order.'),
+  "invited": zod.boolean().describe('Whether any member is invited to the gathering.')
 }).describe('A span of days on which the ensemble meets, as organizers see it.')
 
 
@@ -106,7 +113,9 @@ export const GetGatheringResponse = zod.object({
   "deadlinePassed": zod.boolean().describe('Whether the last day to answer has passed in the time zone of the instance.'),
   "cancelled": zod.boolean(),
   "begun": zod.boolean().describe('Whether the first day has begun in the time zone of the instance.'),
-  "ended": zod.boolean().describe('Whether the last day has passed in the time zone of the instance.')
+  "ended": zod.boolean().describe('Whether the last day has passed in the time zone of the instance.'),
+  "projectIds": zod.array(zod.int()).describe('The ids of the projects the gathering lies in, in ascending order.'),
+  "invited": zod.boolean().describe('Whether any member is invited to the gathering.')
 }).describe('A span of days on which the ensemble meets, as organizers see it.')
 
 
@@ -124,7 +133,8 @@ export const ChangeGatheringBody = zod.object({
   "description": zod.string().nullish(),
   "firstDay": zod.iso.date(),
   "lastDay": zod.iso.date(),
-  "responseDeadlineDays": zod.int().min(changeGatheringBodyResponseDeadlineDaysMin).nullish().describe('Days before the first day at which responses close. Null or absent means no deadline.')
+  "responseDeadlineDays": zod.int().min(changeGatheringBodyResponseDeadlineDaysMin).nullish().describe('Days before the first day at which responses close. Null or absent means no deadline.'),
+  "projectIds": zod.array(zod.int()).optional().describe('The projects the gathering lies in. Absent means none.')
 }).describe('What an organizer enters for a gathering.')
 
 export const ChangeGatheringResponse = zod.object({
@@ -139,7 +149,9 @@ export const ChangeGatheringResponse = zod.object({
   "deadlinePassed": zod.boolean().describe('Whether the last day to answer has passed in the time zone of the instance.'),
   "cancelled": zod.boolean(),
   "begun": zod.boolean().describe('Whether the first day has begun in the time zone of the instance.'),
-  "ended": zod.boolean().describe('Whether the last day has passed in the time zone of the instance.')
+  "ended": zod.boolean().describe('Whether the last day has passed in the time zone of the instance.'),
+  "projectIds": zod.array(zod.int()).describe('The ids of the projects the gathering lies in, in ascending order.'),
+  "invited": zod.boolean().describe('Whether any member is invited to the gathering.')
 }).describe('A span of days on which the ensemble meets, as organizers see it.')
 
 
@@ -485,6 +497,134 @@ export const DeleteMemberParams = zod.object({
 })
 
 export const DeleteMemberResponse = zod.void()
+
+
+export const ListProjectsResponseItem = zod.object({
+  "id": zod.int(),
+  "name": zod.string(),
+  "description": zod.string().nullish(),
+  "firstDay": zod.iso.date().nullish().describe('The first day of the first gathering, or null without a gathering.'),
+  "lastDay": zod.iso.date().nullish().describe('The last day of the last gathering, or null without a gathering.'),
+  "gatheringCount": zod.int(),
+  "past": zod.boolean().describe('Whether the last day has passed in the time zone of the instance. A project without a gathering is never past.')
+}).describe('A collection of gatherings with a name and a description. It spans from the first day of its first gathering to the last day of its last one, counting cancelled gatherings.')
+export const ListProjectsResponse = zod.array(ListProjectsResponseItem)
+
+
+export const CreateProjectBody = zod.object({
+  "name": zod.string(),
+  "description": zod.string().nullish()
+}).describe('What an organizer enters for a project.')
+
+export const CreateProjectResponse = zod.object({
+  "id": zod.int(),
+  "name": zod.string(),
+  "description": zod.string().nullish(),
+  "firstDay": zod.iso.date().nullish().describe('The first day of the first gathering, or null without a gathering.'),
+  "lastDay": zod.iso.date().nullish().describe('The last day of the last gathering, or null without a gathering.'),
+  "gatheringCount": zod.int(),
+  "past": zod.boolean().describe('Whether the last day has passed in the time zone of the instance. A project without a gathering is never past.')
+}).describe('A collection of gatherings with a name and a description. It spans from the first day of its first gathering to the last day of its last one, counting cancelled gatherings.')
+
+
+export const GetProjectParams = zod.object({
+  "id": zod.int().describe('Id of the project')
+})
+
+export const GetProjectResponse = zod.object({
+  "id": zod.int(),
+  "name": zod.string(),
+  "description": zod.string().nullish(),
+  "firstDay": zod.iso.date().nullish().describe('The first day of the first gathering, or null without a gathering.'),
+  "lastDay": zod.iso.date().nullish().describe('The last day of the last gathering, or null without a gathering.'),
+  "gatheringCount": zod.int(),
+  "past": zod.boolean().describe('Whether the last day has passed in the time zone of the instance. A project without a gathering is never past.')
+}).describe('A collection of gatherings with a name and a description. It spans from the first day of its first gathering to the last day of its last one, counting cancelled gatherings.')
+
+
+export const ChangeProjectParams = zod.object({
+  "id": zod.int().describe('Id of the project')
+})
+
+export const ChangeProjectBody = zod.object({
+  "name": zod.string(),
+  "description": zod.string().nullish()
+}).describe('What an organizer enters for a project.')
+
+export const ChangeProjectResponse = zod.object({
+  "id": zod.int(),
+  "name": zod.string(),
+  "description": zod.string().nullish(),
+  "firstDay": zod.iso.date().nullish().describe('The first day of the first gathering, or null without a gathering.'),
+  "lastDay": zod.iso.date().nullish().describe('The last day of the last gathering, or null without a gathering.'),
+  "gatheringCount": zod.int(),
+  "past": zod.boolean().describe('Whether the last day has passed in the time zone of the instance. A project without a gathering is never past.')
+}).describe('A collection of gatherings with a name and a description. It spans from the first day of its first gathering to the last day of its last one, counting cancelled gatherings.')
+
+
+export const DeleteProjectParams = zod.object({
+  "id": zod.int().describe('Id of the project')
+})
+
+export const DeleteProjectResponse = zod.void()
+
+
+export const ListProjectGatheringsParams = zod.object({
+  "id": zod.int().describe('Id of the project')
+})
+
+export const ListProjectGatheringsResponse = zod.object({
+  "upcoming": zod.array(zod.object({
+  "gathering": zod.object({
+  "id": zod.int(),
+  "title": zod.string(),
+  "places": zod.array(zod.string()).describe('The places in the order the organizer entered them.'),
+  "description": zod.string().nullish(),
+  "firstDay": zod.iso.date(),
+  "lastDay": zod.iso.date(),
+  "responseDeadlineDays": zod.int().nullish().describe('Days before the first day at which responses close, or null without a deadline.'),
+  "lastDayToAnswer": zod.iso.date().nullish().describe('The first day minus the deadline minus one day, or null without a deadline.'),
+  "deadlinePassed": zod.boolean().describe('Whether the last day to answer has passed in the time zone of the instance.'),
+  "cancelled": zod.boolean(),
+  "begun": zod.boolean().describe('Whether the first day has begun in the time zone of the instance.'),
+  "ended": zod.boolean().describe('Whether the last day has passed in the time zone of the instance.'),
+  "projectIds": zod.array(zod.int()).describe('The ids of the projects the gathering lies in, in ascending order.'),
+  "invited": zod.boolean().describe('Whether any member is invited to the gathering.')
+}).describe('A span of days on which the ensemble meets, as organizers see it.'),
+  "counts": zod.object({
+  "accepted": zod.int(),
+  "tentative": zod.int(),
+  "declined": zod.int(),
+  "pending": zod.int()
+}).describe('The invitations of a gathering per status. An invitation without a response is pending.'),
+  "otherProjects": zod.array(zod.string()).describe('The names of the other projects of the gathering, by name.')
+}).describe('A gathering on the page of a project, with the names of the other projects it lies in.')),
+  "pastAndCancelled": zod.array(zod.object({
+  "gathering": zod.object({
+  "id": zod.int(),
+  "title": zod.string(),
+  "places": zod.array(zod.string()).describe('The places in the order the organizer entered them.'),
+  "description": zod.string().nullish(),
+  "firstDay": zod.iso.date(),
+  "lastDay": zod.iso.date(),
+  "responseDeadlineDays": zod.int().nullish().describe('Days before the first day at which responses close, or null without a deadline.'),
+  "lastDayToAnswer": zod.iso.date().nullish().describe('The first day minus the deadline minus one day, or null without a deadline.'),
+  "deadlinePassed": zod.boolean().describe('Whether the last day to answer has passed in the time zone of the instance.'),
+  "cancelled": zod.boolean(),
+  "begun": zod.boolean().describe('Whether the first day has begun in the time zone of the instance.'),
+  "ended": zod.boolean().describe('Whether the last day has passed in the time zone of the instance.'),
+  "projectIds": zod.array(zod.int()).describe('The ids of the projects the gathering lies in, in ascending order.'),
+  "invited": zod.boolean().describe('Whether any member is invited to the gathering.')
+}).describe('A span of days on which the ensemble meets, as organizers see it.'),
+  "counts": zod.object({
+  "accepted": zod.int(),
+  "tentative": zod.int(),
+  "declined": zod.int(),
+  "pending": zod.int()
+}).describe('The invitations of a gathering per status. An invitation without a response is pending.'),
+  "otherProjects": zod.array(zod.string()).describe('The names of the other projects of the gathering, by name.')
+}).describe('A gathering on the page of a project, with the names of the other projects it lies in.'))
+}).describe('The gatherings of a project. Upcoming ones are neither cancelled nor ended and come by first day. The others follow with the latest first day first.')
 
 
 export const ListSectionsResponseItem = zod.object({

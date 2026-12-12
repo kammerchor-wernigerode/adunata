@@ -19,7 +19,8 @@ const MAX_TITLE_LENGTH: usize = 200;
 const MAX_PLACE_LENGTH: usize = 200;
 const MAX_PLACES: usize = 20;
 const MAX_DESCRIPTION_LENGTH: usize = 5000;
-const COLUMNS: &str = "id, title, places, description, first_day, last_day, response_deadline_days, cancelled_at IS NOT NULL AS cancelled";
+const COLUMNS: &str = "id, title, places, description, first_day, last_day, response_deadline_days, cancelled_at IS NOT NULL AS cancelled, ARRAY(SELECT project_id FROM gathering_projects WHERE gathering_id = gatherings.id ORDER BY project_id) AS project_ids, EXISTS (SELECT 1 FROM invitations WHERE gathering_id = gatherings.id) AS invited";
+const LISTED: &str = "LEFT JOIN LATERAL (SELECT count(*) FILTER (WHERE responses.status = 'accepted') AS accepted, count(*) FILTER (WHERE responses.status = 'tentative') AS tentative, count(*) FILTER (WHERE responses.status = 'declined') AS declined, count(*) FILTER (WHERE responses.invitation_id IS NULL) AS pending FROM invitations LEFT JOIN responses ON responses.invitation_id = invitations.id WHERE invitations.gathering_id = gatherings.id) counts ON true";
 
 #[derive(sqlx::FromRow)]
 struct Row {
@@ -31,6 +32,8 @@ struct Row {
     last_day: Date,
     response_deadline_days: Option<i32>,
     cancelled: bool,
+    project_ids: Vec<i64>,
+    invited: bool,
 }
 
 /// A span of days on which the ensemble meets, as organizers see it.
@@ -65,6 +68,10 @@ pub struct Gathering {
     pub begun: bool,
     /// Whether the last day has passed in the time zone of the instance.
     pub ended: bool,
+    /// The ids of the projects the gathering lies in, in ascending order.
+    pub project_ids: Vec<i64>,
+    /// Whether any member is invited to the gathering.
+    pub invited: bool,
 }
 
 impl Gathering {
@@ -86,6 +93,8 @@ impl Gathering {
             cancelled: row.cancelled,
             begun: row.first_day <= today,
             ended: row.last_day < today,
+            project_ids: row.project_ids,
+            invited: row.invited,
         }
     }
 }
@@ -123,6 +132,9 @@ pub struct GatheringInput {
     #[serde(default)]
     #[schema(minimum = 1)]
     pub response_deadline_days: Option<i32>,
+    /// The projects the gathering lies in. Absent means none.
+    #[serde(default)]
+    pub project_ids: Vec<i64>,
 }
 
 /// The invitations of a gathering per status. An invitation without a response is pending.
@@ -171,9 +183,8 @@ pub fn router() -> OpenApiRouter<AppState> {
     )
 )]
 async fn list_gatherings(_: Organizer, State(state): State<AppState>) -> Response {
-    let query = format!(
-        "SELECT {COLUMNS}, counts.* FROM gatherings LEFT JOIN LATERAL (SELECT count(*) FILTER (WHERE responses.status = 'accepted') AS accepted, count(*) FILTER (WHERE responses.status = 'tentative') AS tentative, count(*) FILTER (WHERE responses.status = 'declined') AS declined, count(*) FILTER (WHERE responses.invitation_id IS NULL) AS pending FROM invitations LEFT JOIN responses ON responses.invitation_id = invitations.id WHERE invitations.gathering_id = gatherings.id) counts ON true ORDER BY first_day, id"
-    );
+    let query =
+        format!("SELECT {COLUMNS}, counts.* FROM gatherings {LISTED} ORDER BY first_day, id");
     let Ok(rows) = sqlx::query_as::<_, ListedRow>(sqlx::AssertSqlSafe(query))
         .fetch_all(&state.pool)
         .await
@@ -183,16 +194,38 @@ async fn list_gatherings(_: Organizer, State(state): State<AppState>) -> Respons
     let today = state.time_zone.today();
     let (past, upcoming): (Vec<ListedGathering>, Vec<ListedGathering>) = rows
         .into_iter()
-        .map(|listed| ListedGathering {
-            gathering: Gathering::from_row(listed.row, today),
-            counts: listed.counts,
-        })
+        .map(|listed| listed_gathering(listed, today))
         .partition(|listed| listed.gathering.ended);
     Json(GatheringList {
         upcoming,
         past: past.into_iter().rev().collect(),
     })
     .into_response()
+}
+
+fn listed_gathering(listed: ListedRow, today: Date) -> ListedGathering {
+    ListedGathering {
+        gathering: Gathering::from_row(listed.row, today),
+        counts: listed.counts,
+    }
+}
+
+/// The gatherings of a project with the counts of their responses, ordered by first day.
+pub async fn list_in_project(
+    connection: &mut PgConnection,
+    project_id: i64,
+    today: Date,
+) -> Result<Vec<ListedGathering>, sqlx::Error> {
+    let query = format!(
+        "SELECT {COLUMNS}, counts.* FROM gatherings {LISTED} WHERE gatherings.id IN (SELECT gathering_id FROM gathering_projects WHERE project_id = $1) ORDER BY first_day, id"
+    );
+    Ok(sqlx::query_as::<_, ListedRow>(sqlx::AssertSqlSafe(query))
+        .bind(project_id)
+        .fetch_all(connection)
+        .await?
+        .into_iter()
+        .map(|listed| listed_gathering(listed, today))
+        .collect())
 }
 
 #[utoipa::path(
@@ -202,7 +235,7 @@ async fn list_gatherings(_: Organizer, State(state): State<AppState>) -> Respons
     responses(
         (status = 201, description = "Gathering created", body = Gathering),
         (status = 401, description = "No valid organizer session"),
-        (status = 422, description = "Gathering invalid", body = crate::validation::ValidationErrors),
+        (status = 422, description = "Gathering invalid or a project gone", body = crate::validation::ValidationErrors),
     )
 )]
 async fn create_gathering(
@@ -210,24 +243,91 @@ async fn create_gathering(
     State(state): State<AppState>,
     Json(input): Json<GatheringInput>,
 ) -> Response {
-    let errors = validate(&input, state.time_zone.today(), None);
-    if !errors.is_empty() {
-        return invalid(errors);
-    }
-    let query = format!(
-        "INSERT INTO gatherings (title, places, description, first_day, last_day, response_deadline_days) VALUES ($1, $2, $3, $4, $5, $6) RETURNING {COLUMNS}"
-    );
-    match bind(sqlx::query_as::<_, Row>(sqlx::AssertSqlSafe(query)), &input)
-        .fetch_one(&state.pool)
+    create(&state, &input)
         .await
-    {
-        Ok(row) => (
-            StatusCode::CREATED,
-            Json(Gathering::from_row(row, state.time_zone.today())),
-        )
-            .into_response(),
-        Err(_) => StatusCode::INTERNAL_SERVER_ERROR.into_response(),
+        .unwrap_or_else(|_| StatusCode::INTERNAL_SERVER_ERROR.into_response())
+}
+
+/// Creates a gathering in the projects it names, which stay locked until the memberships are written.
+async fn create(state: &AppState, input: &GatheringInput) -> Result<Response, sqlx::Error> {
+    let today = state.time_zone.today();
+    let mut transaction = state.pool.begin().await?;
+    let mut errors = validate(input, today, None);
+    errors.extend(deleted_projects(&mut transaction, &input.project_ids).await?);
+    if !errors.is_empty() {
+        return Ok(invalid(errors));
     }
+    let query = "INSERT INTO gatherings (title, places, description, first_day, last_day, response_deadline_days) VALUES ($1, $2, $3, $4, $5, $6) RETURNING id";
+    let (id,): (i64,) = bind(sqlx::query_as(query), input)
+        .fetch_one(&mut *transaction)
+        .await?;
+    write_projects(&mut transaction, id, &input.project_ids).await?;
+    let gathering = find(&mut transaction, id, today)
+        .await?
+        .ok_or(sqlx::Error::RowNotFound)?;
+    transaction.commit().await?;
+    Ok((StatusCode::CREATED, Json(gathering)).into_response())
+}
+
+/// One error at `projectIds` for each distinct named project that no longer exists, naming its id as `conflict`. Locks the rows of the others until the transaction ends, so none of them disappears before the memberships are written.
+async fn deleted_projects(
+    connection: &mut PgConnection,
+    project_ids: &[i64],
+) -> Result<Vec<FieldError>, sqlx::Error> {
+    let existing: Vec<i64> =
+        sqlx::query_scalar("SELECT id FROM projects WHERE id = ANY($1) FOR SHARE")
+            .bind(project_ids)
+            .fetch_all(connection)
+            .await?;
+    let mut named = project_ids.to_vec();
+    named.sort_unstable();
+    named.dedup();
+    Ok(named
+        .iter()
+        .filter(|id| !existing.contains(id))
+        .map(|id| FieldError {
+            conflict: Some(id.to_string()),
+            ..field_error("projectIds", ErrorCode::Deleted)
+        })
+        .collect())
+}
+
+/// Lets the gathering lie in exactly the given projects.
+async fn write_projects(
+    connection: &mut PgConnection,
+    id: i64,
+    project_ids: &[i64],
+) -> Result<(), sqlx::Error> {
+    sqlx::query(
+        "DELETE FROM gathering_projects WHERE gathering_id = $1 AND NOT (project_id = ANY($2))",
+    )
+    .bind(id)
+    .bind(project_ids)
+    .execute(&mut *connection)
+    .await?;
+    sqlx::query("INSERT INTO gathering_projects (gathering_id, project_id) SELECT $1, unnest($2::bigint[]) ON CONFLICT DO NOTHING")
+        .bind(id)
+        .bind(project_ids)
+        .execute(connection)
+        .await?;
+    Ok(())
+}
+
+/// Refuses a join of a cancelled gathering or of one with an invited member. Leaving a project is always allowed.
+fn join_error(input: &GatheringInput, stored: &Gathering) -> Option<FieldError> {
+    let joins = input
+        .project_ids
+        .iter()
+        .any(|id| !stored.project_ids.contains(id));
+    if !joins {
+        return None;
+    }
+    if stored.cancelled {
+        return Some(field_error("projectIds", ErrorCode::Cancelled));
+    }
+    stored
+        .invited
+        .then(|| field_error("projectIds", ErrorCode::Invited))
 }
 
 #[utoipa::path(
@@ -264,7 +364,7 @@ async fn get_gathering(
         (status = 200, description = "Gathering changed", body = Gathering),
         (status = 401, description = "No valid organizer session"),
         (status = 404, description = "No such gathering"),
-        (status = 422, description = "Change invalid or the gathering has ended", body = crate::validation::ValidationErrors),
+        (status = 422, description = "Change invalid, a join refused, a project gone or the gathering has ended", body = crate::validation::ValidationErrors),
     )
 )]
 async fn change_gathering(
@@ -278,7 +378,7 @@ async fn change_gathering(
         .unwrap_or_else(|_| StatusCode::INTERNAL_SERVER_ERROR.into_response())
 }
 
-/// Changes a gathering under the lock of its row, so the stored first day cannot change between validation and update.
+/// Changes a gathering under the lock of its row, so neither the stored first day nor its invitations can change between validation and update.
 async fn change(
     state: &AppState,
     id: i64,
@@ -292,10 +392,13 @@ async fn change(
     if stored.ended {
         return Ok(invalid(vec![field_error("gathering", ErrorCode::Ended)]));
     }
-    let errors = validate(input, today, Some(&stored));
+    let mut errors = validate(input, today, Some(&stored));
+    errors.extend(join_error(input, &stored));
+    errors.extend(deleted_projects(&mut transaction, &input.project_ids).await?);
     if !errors.is_empty() {
         return Ok(invalid(errors));
     }
+    write_projects(&mut transaction, id, &input.project_ids).await?;
     let query = format!(
         "UPDATE gatherings SET title = $1, places = $2, description = $3, first_day = $4, last_day = $5, response_deadline_days = $6, version = version + 1, changed_at = statement_timestamp() WHERE id = $7 RETURNING {COLUMNS}"
     );
@@ -328,18 +431,17 @@ pub async fn cancel(
         .map(|row| Gathering::from_row(row, today)))
 }
 
-/// The gathering with this id, judged against the given date. Locks its row until the transaction ends, so a cancellation and an invitation of the same gathering cannot interleave.
+/// The gathering with this id, judged against the given date. Locks its row until the transaction ends, so a cancellation, an invitation and a change of the same gathering cannot interleave. Reads the gathering only after the lock is held, so its invitations and projects include what the previous holder of the lock committed.
 pub async fn find_for_update(
     connection: &mut PgConnection,
     id: i64,
     today: Date,
 ) -> Result<Option<Gathering>, sqlx::Error> {
-    let query = format!("SELECT {COLUMNS} FROM gatherings WHERE id = $1 FOR UPDATE");
-    Ok(sqlx::query_as::<_, Row>(sqlx::AssertSqlSafe(query))
+    sqlx::query("SELECT 1 FROM gatherings WHERE id = $1 FOR UPDATE")
         .bind(id)
-        .fetch_optional(connection)
-        .await?
-        .map(|row| Gathering::from_row(row, today)))
+        .execute(&mut *connection)
+        .await?;
+    find(connection, id, today).await
 }
 
 /// The gathering with this id, judged against the given date.
@@ -377,10 +479,10 @@ pub async fn find_with_revision(
     )))
 }
 
-fn bind<'q>(
-    query: sqlx::query::QueryAs<'q, sqlx::Postgres, Row, sqlx::postgres::PgArguments>,
+fn bind<'q, O>(
+    query: sqlx::query::QueryAs<'q, sqlx::Postgres, O, sqlx::postgres::PgArguments>,
     input: &'q GatheringInput,
-) -> sqlx::query::QueryAs<'q, sqlx::Postgres, Row, sqlx::postgres::PgArguments> {
+) -> sqlx::query::QueryAs<'q, sqlx::Postgres, O, sqlx::postgres::PgArguments> {
     query
         .bind(input.title.trim())
         .bind(
@@ -501,6 +603,8 @@ mod tests {
             last_day: first_day,
             response_deadline_days: days,
             cancelled: false,
+            project_ids: vec![],
+            invited: false,
         }
     }
 
@@ -521,6 +625,7 @@ mod tests {
             first_day,
             last_day,
             response_deadline_days: None,
+            project_ids: vec![],
         }
     }
 
