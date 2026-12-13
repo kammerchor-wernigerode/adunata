@@ -106,12 +106,12 @@ A calendar keeps the entry of a gathering across downloads, so the file must nam
 
 ## Security headers
 
-One layer around the whole router sets these headers on every response, whether it comes from the API or serves the client. It keeps a `Content-Security-Policy` that the response that serves the client sets itself:
+One layer around the whole router sets these headers on every response, whether it comes from the API or serves the client. It keeps a `Content-Security-Policy` that the entry page `index.html`, which `/` and every client route serve, sets itself:
 
 |Header|Value|Effect|
 |-|-|-|
 |`Referrer-Policy`|`no-referrer`|Sites that a page links to never learn its address.|
-|`Content-Security-Policy`|`default-src 'self'; frame-ancestors 'none'`, on the response that serves the client `default-src 'self'; style-src 'self' 'nonce-<nonce>'; frame-ancestors 'none'`|Pages load scripts, styles, fonts and data from Adunata only and no other site can frame them. The nonce is new for each response, as [ADR 0027](../decisions/0027-nonce-for-style-elements-of-the-client.md) describes.|
+|`Content-Security-Policy`|`default-src 'self'; frame-ancestors 'none'`, on the entry page `default-src 'self'; style-src 'self' 'nonce-<nonce>'; frame-ancestors 'none'`|Pages load scripts, styles, fonts and data from Adunata only and no other site can frame them. The nonce is new for each response, as [ADR 0027](../decisions/0027-nonce-for-style-elements-of-the-client.md) describes.|
 |`X-Content-Type-Options`|`nosniff`|Browsers trust the declared content type.|
 
 Every API response also carries `Cache-Control: no-store`, so no cache keeps personal data. The client must therefore ship every script and style as a file and set styles only through the DOM, never as an inline element. The one exception is a style element that carries the nonce of the response, which the client hands to the libraries of its overlays.

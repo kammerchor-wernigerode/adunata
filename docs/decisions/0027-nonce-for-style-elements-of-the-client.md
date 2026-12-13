@@ -6,7 +6,7 @@ The `Content-Security-Policy` of [ADR 0011](0011-personal-links-in-the-url-fragm
 
 ## Decision
 
-We will send a fresh nonce in the policy of every response that serves the client and in the HTML of that response. The nonce is 256 random bits from the generator of the operating system, written as 64 hexadecimal characters. The policy of that response is `default-src 'self'; style-src 'self' 'nonce-<nonce>'; frame-ancestors 'none'`. Every other response keeps `default-src 'self'; frame-ancestors 'none'`. The client reads the nonce from the HTML and hands it to the libraries that add style elements.
+We will send a fresh nonce in the policy of every entry page `index.html`, which `/` and every client route serve, and in the HTML of that response. The nonce is 256 random bits from the generator of the operating system, written as 64 hexadecimal characters. The policy of that response is `default-src 'self'; style-src 'self' 'nonce-<nonce>'; frame-ancestors 'none'`. Every other response, also a script, style or font of the client, keeps `default-src 'self'; frame-ancestors 'none'`. The client reads the nonce from the HTML and hands it to the libraries that add style elements.
 
 We considered a hash of the style, which cannot match because the text of the style changes with the width of the scroll bar. We considered a rule in the style sheet in place of the added style, but the library still appends its element. We considered an own overlay without the scroll lock of the library, which would lose the compensation for the scroll bar and the blocking of wheel and touch. We considered a patch of the library, which breaks with each update. `'unsafe-inline'` would admit every inline style.
 
