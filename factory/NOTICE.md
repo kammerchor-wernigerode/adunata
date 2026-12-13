@@ -7,7 +7,7 @@ These files come from it, and each one was changed for Adunata from 2026-11-21 o
 - `factory/config.json`, `factory/checks.sh`, `factory/dashboard.html`
 - `factory/bin/job`, `factory/bin/gate`, `factory/bin/route`
 - `.agents/skills/factory/SKILL.md`
-- `.claude/agents/intake.md`, `spec-writer.md`, `builder.md`, `reviewer-code.md`, `reviewer-security.md`, `reviewer-ux.md`, `reviewer-ui.md`, `approver.md`
+- `.claude/agents/intake.md`, `spec-writer.md`, `builder.md`, `reviewer-ui.md`, `approver.md`
 
 The main changes:
 
@@ -17,7 +17,9 @@ The main changes:
 - The factory runs in coding agents other than Claude Code too.
 - `factory/bin/job` keeps the job state out of Git through `info/exclude`, holds no lock while it waits for CI and prices long prompts of Haiku 5.5 at their own rate.
 - `factory/bin/job` opens a new pull request ready, so no draft run exists. It marks an existing draft ready only after CI has started a run for the pushed commit. It also starts a missing ready run of CI, so the wait does not hang on a check that never comes.
-- A pull request stays ready once it is open. A round right after a remote CHANGES runs only `reviewer-code`, which judges the remarks of the review bots, unless it answers feedback. Then every routed reviewer runs.
+- A pull request stays ready once it is open.
+- `factory/bin/job review` reviews the branch before the push with the skill `code-review` of Claude Code. A later round reviews only what changed since the last reviewed commit. `reviewer-ui` runs while a round changes the client, and `reviewer-openspec` runs unless the round follows a remote CHANGES without feedback.
+- Reviewers write Conventional Comments as JSON, and `factory/bin/job` renders each review from them. A comment with the decoration `blocking`, or with the label `todo`, `chore` or `typo`, sends the job back to the builder. The builder decides about every other comment.
 - `factory/bin/job feedback` also sends an approved job back to the builder, with the person's feedback in place of the approver's decision. A job in remote stays there until `job publish` has written `review-remote.md`, then goes to the builder.
 - The dashboard is fixed for keyboard use and for answers that arrive out of order.
 - The dashboard fits small screens. Its board scrolls sideways. A round that does not fit shows its passed checks as a count. The Done column folds every earlier day. It fetches only the files of a round that exist.
@@ -25,5 +27,5 @@ The main changes:
 - The builder has no Stop hook. It runs single checks while it works and `factory/checks.sh` as its last step. The gate confirms that run.
 - Two steps follow the reviews. `factory/bin/job publish` waits for pending checks, syncs the base branch, pushes once per round, opens the pull request ready and writes `round-N/review-remote.md` from CI and the review bots. `factory/bin/job merge` then only merges the verified head.
 - The builder commits and never pushes. Only the scripts push.
-- `reviewer-code` judges every reply of the builder on a thread of a review bot as `FIXED`, `HOLDS` or `OPEN` with a reason. `factory/bin/job` fetches the replies as quoted data from the review bots and the operator. The builder writes its replies into replies.json, and the script posts them after the push and then resolves the thread when the reply holds or the code fixes the remark.
-- `.claude/agents/reviewer-openspec.md` is written for Adunata on the pattern of the other review lenses. This reviewer verifies the OpenSpec change with the workflow `verify`, and it replaces the check in `reviewer-code`. Routing therefore runs a second time after the spec step, because `spec.md` names the change.
+- The builder starts fresh in every round. It writes its replies to comments and threads into replies.json. The next review reads them with the threads of the last remote review and raises again what stays open. A blocking comment that raises an answered comment again sends the job to a human. After the push the script posts the replies on the threads and resolves every thread of the last remote review.
+- `.claude/agents/reviewer-openspec.md` is written for Adunata on the pattern of the other review lenses. This reviewer verifies the OpenSpec change with the workflow `verify`, and it replaces the check of the code reviewer in the original. Routing therefore runs a second time after the spec step, because `spec.md` names the change.

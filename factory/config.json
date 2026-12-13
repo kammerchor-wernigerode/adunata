@@ -9,7 +9,7 @@
     "needs_human": "factory:needs-human"
   },
   "routing": {
-    "low":    { "code": "haiku" },
+    "low":    { "code": "sonnet" },
     "medium": { "code": "sonnet" },
     "high":   { "code": "sonnet" }
   },
@@ -19,9 +19,10 @@
     "high":   { "openspec": "sonnet" }
   },
   "surface_reviewers": {
-    "ui": { "ux": "sonnet", "ui": "haiku" },
-    "security": { "security": "opus" }
+    "ui": { "ui": "haiku" },
+    "security": {}
   },
+  "review": { "level": "xhigh", "max_turns": 100, "timeout_minutes": 30 },
   "protected_paths": [
     "factory/*",
     ".claude/agents/*",

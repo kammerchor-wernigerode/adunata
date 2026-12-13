@@ -319,7 +319,7 @@ const COLUMNS = [
   { label: 'Intake', who: 'intake · fable', stages: ['intake', 'needs-info'] },
   { label: 'Spec', who: 'spec-writer · opus', stages: ['spec'] },
   { label: 'Build', who: 'builder · gate', stages: ['build', 'gate'] },
-  { label: 'Review', who: 'routed reviewers', stages: ['review'] },
+  { label: 'Review', who: 'code review · routed reviewers', stages: ['review'] },
   { label: 'Remote', who: 'publish · CI · review', stages: ['publish', 'remote'] },
   { label: 'Approve', who: 'approver · merge', stages: ['approve', 'merging'] },
   { label: 'Needs human', who: 'you', stages: ['needs-human'], cls: 'human' },
@@ -363,7 +363,7 @@ function verdictOf(line, kind) {
   return m ? m[1] : 'invalid'
 }
 
-// A round's verdicts come from its files: the gate first, then each routed reviewer,
+// A round's verdicts come from its files: the gate first, then each reviewer of the round,
 // then the remote review once every reviewer passed. Only listed files are fetched,
 // so a pending verdict costs no failed request.
 async function roundVerdicts(job, n, jobNames) {
@@ -380,10 +380,7 @@ async function roundVerdicts(job, n, jobNames) {
     : null
   const v = { gate: verdictOf(await first('checks.md'), 'gate'), reviews: {} }
   if (v.gate === 'PASS') {
-    const all = Object.keys(job.agents?.reviewers || {})
-    const answersFeedback = (n === job.round && job.feedback) || all.some((r) => r !== 'code' && names.has(`review-${r}.md`))
-    const routed = !answersFeedback && await followsRemoteChanges(job, n, tolerate) ? ['code'] : all
-    await Promise.all(routed.map(async (r) => {
+    await Promise.all(roundReviewers(job, n, names).map(async (r) => {
       v.reviews[r] = verdictOf(await first(`review-${r}.md`), 'review')
     }))
   }
@@ -412,13 +409,10 @@ function tally(cells) {
   return `<span class="chip tally ${done ? 'PASS done' : ''} ${waiting ? 'wait' : ''}" role="img" title="${text}" aria-label="${text}">${passed}/${cells.length}</span>`
 }
 
-// The round right after a remote CHANGES runs only the code reviewer, which judges the threads, unless it answers feedback.
-async function followsRemoteChanges(job, n, tolerate) {
-  if (n < 2) return false
-  const dir = `jobs/${job.id}/round-${n - 1}/`
-  if (!(await tolerate(listNames(dir), [])).includes('review-remote.md')) return false
-  const line = await tolerate(fetchText(dir + 'review-remote.md').then((text) => text.split('\n')[0].trim()), null)
-  return verdictOf(line, 'review') === 'CHANGES'
+// job.json names the reviewers of the current round. An earlier round has a review file for each of its reviewers.
+function roundReviewers(job, n, names) {
+  if (n === job.round) return Object.keys(job.reviews || {})
+  return [...names].map((name) => name.match(/^review-(.+)\.md$/)?.[1]).filter((r) => r && r !== 'remote')
 }
 
 function roundRow(job, n, v) {
