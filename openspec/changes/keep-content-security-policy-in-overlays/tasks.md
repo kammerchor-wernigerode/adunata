@@ -21,4 +21,4 @@
 
 - [x] 4.1 Write `docs/decisions/0027-nonce-for-style-elements-of-the-client.md` from the draft in design.md and the template, and list it in `docs/arc42/09-architecture-decisions.md`. Verify that every link resolves.
 - [x] 4.2 Update the section Security headers of `docs/arc42/08-cross-cutting-concepts.md` as design.md describes. Verify that it names both values of the policy and links ADR 0027.
-- [x] 4.3 Update the rows of `client`, `serving` and `secret` in `docs/arc42/05-building-block-view.md` and tell operators in `docs/operating/installation.md` that the proxy must not set or add a `Content-Security-Policy` for the entry page.
+- [x] 4.3 Update the rows of `client` and `serving` in `docs/arc42/05-building-block-view.md` and tell operators in `docs/operating/installation.md` which paths serve the entry page and that the proxy must neither replace its `Content-Security-Policy` nor add one that restricts `style-src` or `default-src`.

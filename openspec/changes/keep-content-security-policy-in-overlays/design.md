@@ -73,13 +73,13 @@ Significant: no, because it concerns only the tests.
 
 ## Migration Plan
 
-No migration. The proxy of an operator must not set or add a `Content-Security-Policy` for the entry page. The browser enforces every policy it receives, and the proxy cannot know the nonce of a response, so the dialogs would lose their scroll lock as before. `docs/operating/installation.md` tells operators so.
+No migration. The proxy of an operator must not replace the `Content-Security-Policy` of the entry page and must not add one there that restricts `style-src` or `default-src`. The proxy cannot know the nonce of a response. A policy it sets replaces the one of Adunata and lacks the nonce. A policy it adds applies next to the one of Adunata, and the browser obeys both. Either way the browser blocks the style element and the dialogs lose their scroll lock as before. `docs/operating/installation.md` tells operators so.
 
 ## Architecture documentation
 
 - `docs/arc42/08-cross-cutting-concepts.md`, section Security headers: the row of `Content-Security-Policy` names both values, and the sentence that the client never sets a style as an inline element states the exception of style elements that carry the nonce of the response. The row End to end of the section Testing adds that every test fails on a violation of the policy.
 - `docs/arc42/09-architecture-decisions.md`: the table lists ADR 0027.
-- `docs/arc42/05-building-block-view.md`: `client` depends on `secret` and `serving`, `serving` builds the policy of the entry page and `secret` creates its nonce.
+- `docs/arc42/05-building-block-view.md`: `client` depends on `secret` and `serving`, takes the nonce of the entry page from `secret` and has `serving` build its policy.
 
 ## Decision record draft
 
@@ -87,4 +87,4 @@ ADR 0027: Nonce for style elements of the client. It supersedes no record, and A
 
 - Context: The policy of ADR 0011 forbids inline styles. Radix locks the page behind a dialog with a style element whose text depends on the width of the scroll bar. The browser drops it and logs a violation.
 - Decision: We will send a fresh nonce from the generator of the operating system in the policy of every entry page and in its HTML. The client hands it to the libraries that add style elements. Every other response, also a script, style or font of the client, keeps the policy without a nonce. We considered a hash, a rule in the style sheet, an own overlay, a patch of the library and `'unsafe-inline'`.
-- Consequences: The entry page is rendered for each response. A style element without the nonce stays blocked. A proxy must not set or add a policy for the entry page. The client gains the dependency `get-nonce`.
+- Consequences: The entry page is rendered for each response. A style element without the nonce stays blocked. A proxy must neither replace the policy of the entry page nor add one that restricts styles. The client gains the dependency `get-nonce`.
