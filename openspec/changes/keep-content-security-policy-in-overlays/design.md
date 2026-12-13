@@ -25,7 +25,7 @@ The browser tests in `client/e2e/` import `test` from `@playwright/test`. `invit
 
 ### D1 A nonce for each entry page
 
-The response with `index.html` gets the policy `default-src 'self'; style-src 'self' 'nonce-<nonce>'; frame-ancestors 'none'`. Every other response keeps `default-src 'self'; frame-ancestors 'none'`, because only a document applies styles. Scripts stay limited to files of Adunata through `default-src`.
+The response with the entry page, which Adunata serves at `/`, at `/index.html` and at every other path whose last segment has no dot and that no file or API route answers, gets the policy `default-src 'self'; style-src 'self' 'nonce-<nonce>'; frame-ancestors 'none'`. Every other response keeps `default-src 'self'; frame-ancestors 'none'`, because only a document applies styles. Scripts stay limited to files of Adunata through `default-src`.
 
 Alternatives considered:
 

@@ -4,7 +4,7 @@ Every dialog of Adunata breaks its Content Security Policy in production. The br
 
 ## What Changes
 
-- The entry page, which `/` and every client route serve, admits style elements that carry a nonce, which is fresh for each response. Every other response keeps today's policy. The policy still admits no other inline style and never `'unsafe-inline'`.
+- The entry page, which Adunata serves at `/`, at `/index.html` and at every other path whose last segment has no dot and that no file or API route answers, admits style elements that carry a nonce, which is fresh for each response. Every other response keeps today's policy. The policy still admits no other inline style and never `'unsafe-inline'`.
 - The client hands that nonce to the libraries of its overlays, so the style that locks the page behind a dialog reaches the page again.
 - Opening and closing a dialog, popover or menu logs no violation, and the page behind an open dialog does not scroll.
 - The browser tests share one listener for violations of the policy, and every browser test fails on one, including `client/e2e/line-up.e2e.ts`.
