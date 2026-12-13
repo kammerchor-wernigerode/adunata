@@ -66,8 +66,12 @@ The member list SHALL show 25 members per page of the filtered and sorted member
 - **THEN** the list shows members 1 to 25 of that section
 
 #### Scenario: Address change returns to page 1
-- **WHEN** an organizer on page 2 of a section opens the member list with other chips or none in the address, as by a link or by Back to an earlier entry of the member list
+- **WHEN** an organizer on page 2 of a section opens the member list with an address that chooses other chips or none, as by a link or by Back to an earlier entry of the member list
 - **THEN** the list shows its first page
+
+#### Scenario: Address with the same chips keeps the page
+- **WHEN** an organizer on page 2 of "Alto" and "Bass" opens the member list with an address that chooses the same chips in another order or adds a value that names no chip
+- **THEN** the list stays on page 2
 
 #### Scenario: One page
 - **WHEN** the filtered list holds 25 members or fewer
