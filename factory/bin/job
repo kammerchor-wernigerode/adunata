@@ -213,6 +213,122 @@ def has_evidence(review_text):
     return body not in {None, "", "None."} and "<file read or command run>" not in body
 
 
+COMMENT_LABELS = {"praise", "nitpick", "suggestion", "issue", "todo", "question", "thought", "chore", "note",
+                  "typo", "polish", "quibble"}
+NEVER_BLOCKING = {"praise", "nitpick", "thought", "note", "quibble"}
+BLOCKING_LABELS = {"todo", "chore", "typo"}
+COMMENT_LINE = re.compile(r"([\w-]+)(?:\s*\(([^)]*)\))?:\s*(\S.*)")
+
+
+def comment_problems(c):
+    """What makes a Conventional Comment invalid. No I/O."""
+    if not isinstance(c, dict):
+        return ["a comment must be an object"]
+    decorations, subject, discussion = c.get("decorations") or [], c.get("subject"), c.get("discussion")
+    if not isinstance(decorations, list) or not all(isinstance(d, str) for d in decorations):
+        return ["decorations must be a list of texts"]
+    if discussion is not None and not isinstance(discussion, str):
+        return ["the discussion must be a text"]
+    problems = []
+    if c.get("label") not in COMMENT_LABELS:
+        problems.append(f"unknown label {c.get('label')!r}")
+    if not isinstance(subject, str) or not subject.strip():
+        problems.append("empty subject")
+    if {"blocking", "non-blocking"} <= set(decorations):
+        problems.append("both blocking and non-blocking")
+    if "blocking" in decorations and c.get("label") in NEVER_BLOCKING:
+        problems.append(f"{c.get('label')} never blocks")
+    if "blocking" in decorations and not (discussion or "").strip():
+        problems.append("blocking without a discussion")
+    return problems
+
+
+def blocks(c):
+    """True when a valid comment holds up the job. No I/O."""
+    decorations = c.get("decorations") or []
+    return "blocking" in decorations or (c["label"] in BLOCKING_LABELS and "non-blocking" not in decorations)
+
+
+def comments_problems(comments):
+    """What makes a list of review comments invalid, each problem with the position of its comment. No I/O."""
+    if not isinstance(comments, list):
+        return ["the comments must be a list"]
+    problems = []
+    for i, c in enumerate(comments, 1):
+        problems += [f"comment {i}: {p}" for p in comment_problems(c)]
+        if isinstance(c, dict) and not isinstance(c.get("path"), str):
+            problems.append(f"comment {i}: no path")
+        if isinstance(c, dict) and c.get("line") is not None and not isinstance(c.get("line"), int):
+            problems.append(f"comment {i}: the line must be a number")
+        if isinstance(c, dict) and c.get("reraises") is not None and not isinstance(c.get("reraises"), str):
+            problems.append(f"comment {i}: reraises must be an id")
+    return problems
+
+
+def comment_text(c):
+    """A comment as Conventional Comments writes it: `<label> (<decorations>): <subject>`, then the discussion. No I/O."""
+    decorations = f" ({', '.join(c['decorations'])})" if c.get("decorations") else ""
+    discussion = (c.get("discussion") or "").strip()
+    return f"{c['label']}{decorations}: {c['subject'].strip()}" + (f"\n\n{discussion}" if discussion else "")
+
+
+def parse_comment(text):
+    """The Conventional Comment in a text, or None when its first line has no label. No I/O."""
+    first, _, rest = text.strip().partition("\n")
+    m = COMMENT_LINE.fullmatch(first.strip())
+    if not m:
+        return None
+    decorations = [d.strip() for d in (m.group(2) or "").split(",") if d.strip()]
+    return {"label": m.group(1), "decorations": decorations, "subject": m.group(3).strip(),
+            "discussion": rest.strip() or None}
+
+
+def comment_id(rnd, reviewer, position):
+    return f"r{rnd}-{reviewer}-{position}"
+
+
+def render_review(data, rnd, reviewer):
+    """The text of review-<r>.md for the content of a valid comments-<r>.json. No I/O."""
+    comments = data["comments"]
+    blocking = sum(1 for c in comments if blocks(c))
+    lines = [f"VERDICT: {'CHANGES' if blocking else 'PASS'}", f"COMMIT: {data['commit']}", "",
+             "## Summary", f"- {len(comments)} comments, {blocking} of them blocking", "", "## Comments"]
+    for i, c in enumerate(comments, 1):
+        where = f"{c['path']}:{c['line']}" if c.get("line") else c["path"]
+        lines += ["", f"### {comment_id(rnd, reviewer, i)}, `{where}`", ""]
+        if c.get("reraises"):
+            lines += [f"Raises `{c['reraises']}` again.", ""]
+        lines.append(comment_text(c))
+    if not comments:
+        lines.append("None.")
+    return "\n".join(lines) + "\n"
+
+
+def review_verdict(rd, reviewer, check_evidence):
+    """PASS, CHANGES, pending or invalid for one reviewer of a round, rendering review-<r>.md from comments-<r>.json.
+
+    A round without comments-<r>.json keeps the verdict of its review-<r>.md, as `openspec` writes it and
+    every reviewer did before the comments existed.
+    """
+    comments, review = rd / f"comments-{reviewer}.json", rd / f"review-{reviewer}.md"
+    if comments.exists():
+        try:
+            data = json.loads(comments.read_text())
+        except json.JSONDecodeError:
+            return "invalid"
+        if not isinstance(data, dict) or not isinstance(data.get("commit"), str) or comments_problems(data.get("comments")):
+            return "invalid"
+        review.write_text(render_review(data, int(rd.name.split("-")[1]), reviewer))
+        return "CHANGES" if any(blocks(c) for c in data["comments"]) else "PASS"
+    line = first_line(review)
+    m = re.fullmatch(r"VERDICT:\s*(PASS|CHANGES)", line or "")
+    if not m:
+        return "pending" if line is None else "invalid"
+    if check_evidence and not has_evidence(review.read_text()):
+        return "invalid"
+    return m.group(1)
+
+
 def round_dir(job, n=None):
     return job_dir(job["id"]) / f"round-{n or job['round']}"
 
@@ -387,17 +503,8 @@ def sync(job):
         m = re.fullmatch(r"VERDICT:\s*(PASS|CHANGES)", remote or "")
         job["remote"] = m.group(1) if m else (None if remote is None else "invalid")
         if job["agents"] and job["stage"] in {"review", "publish", "remote", "approve", "merging", "merged", "needs-human"}:
-            job["reviews"] = {}
-            for r in reviewers(job):
-                line = first_line(rd / f"review-{r}.md")
-                m = re.fullmatch(r"VERDICT:\s*(PASS|CHANGES)", line or "")
-                job["reviews"][r] = m.group(1) if m else ("pending" if line is None else "invalid")
-                if m and job["stage"] in {"review", "publish"} and not has_evidence((rd / f"review-{r}.md").read_text()):
-                    job["reviews"][r] = "invalid"
-                earlier_remote = newest_remote(job)
-                if m and r == "code" and earlier_remote and findings_problems(
-                        (rd / "review-code.md").read_text(), remote_items(earlier_remote)):
-                    job["reviews"][r] = "invalid"
+            fresh = job["stage"] in {"review", "publish"}
+            job["reviews"] = {r: review_verdict(rd, r, fresh and r == "openspec") for r in job["reviews"]}
     job["cost_usd"] = cost_usd(job)
     return job
 
@@ -474,10 +581,11 @@ def newest_remote(job):
 
 def check_reviews_done(job):
     rd = round_dir(job)
-    missing = [r for r in reviewers(job) if not (rd / f"review-{r}.md").exists()]
+    missing = [r for r, v in job["reviews"].items() if v == "pending"]
     require(not missing, f"round {job['round']} is missing reviews from: {', '.join(missing)}")
     bad = [r for r, v in job["reviews"].items() if v not in {"PASS", "CHANGES"}]
-    require(not bad, f"review-{bad[0]}.md is invalid: no verdict on its first line, incomplete remote findings or no Evidence" if bad else "")
+    require(not bad, f"the review {bad[0]} is invalid: comments-{bad[0]}.json breaks the rules of a comment, "
+                     f"or review-{bad[0]}.md has no verdict on its first line or no Evidence" if bad else "")
 
 
 def next_round(job, feedback=None):
@@ -1409,6 +1517,8 @@ def self_check():
     assert findings_problems("VERDICT: PASS\n\n## Remote findings\n- PRRT_a1: OPEN the null case is real\n", ["PRRT_a1"])
     assert findings_problems(review + "- PRRT_a1: OPEN the null case is real\n- PRRT_a1: FIXED it is not\n", ["PRRT_a1"])
     assert not findings_problems("VERDICT: PASS\n\n## Findings\nNone.\n", [])
+    check_comments()
+    check_sync_of_comments()
     assert spec_hash(Path("/nonexistent/spec.md")) is None
     assert has_evidence("VERDICT: PASS\n\n## Evidence\n- git diff: 3 files\n\n## Notes\nNone.\n")
     assert not has_evidence("VERDICT: PASS\n\n## Findings\nNone.\n")
@@ -1438,6 +1548,78 @@ def self_check():
     assert pending_replies({"PRRT_a": "Holds.", "PRRT_b": "Fixed.", "PRRT_c": "Gone.", "PRRT_d": ""}, ids | {"PRRT_c"}, threads) \
         == {"PRRT_b": "Fixed."}
     print("self-check passed")
+
+
+def check_comments():
+    """Assert the rules, the rendering and the parser of Conventional Comments."""
+    def comment(label, *decorations, discussion="It breaks the scenario.", subject="The loop skips an empty list."):
+        return {"path": "a.rs", "line": 3, "label": label, "decorations": list(decorations), "subject": subject,
+                "discussion": discussion, "reraises": None}
+
+    for label in COMMENT_LABELS:
+        assert not comment_problems(comment(label)), label
+    assert comment_problems(comment("issue", subject=" "))
+    assert comment_problems(comment("issue", "blocking", "non-blocking"))
+    assert comment_problems(comment("nitpick", "blocking"))
+    assert comment_problems(comment("issue", "blocking", discussion=None))
+    assert comment_problems(comment("remark"))
+    assert not comment_problems(comment("issue", "blocking", "security"))
+    assert blocks(comment("issue", "blocking"))
+    assert blocks(comment("todo"))
+    assert not blocks(comment("todo", "non-blocking"))
+    assert not blocks(comment("issue"))
+    assert not blocks(comment("suggestion", "if-minor"))
+    assert comments_problems([comment("issue", "blocking", discussion="")]) == ["comment 1: blocking without a discussion"]
+    assert comments_problems({"comments": []}) and comments_problems([{**comment("issue"), "line": "3"}])
+
+    first = render_review({"commit": "abc", "comments": [comment("suggestion"), comment("issue", "blocking")]}, 2, "code")
+    assert first.split("\n")[:2] == ["VERDICT: CHANGES", "COMMIT: abc"]
+    assert "### r2-code-1, `a.rs:3`" in first and "### r2-code-2, `a.rs:3`" in first and "r2-code-3" not in first
+    assert "issue (blocking): The loop skips an empty list.\n\nIt breaks the scenario." in first
+    assert render_review({"commit": "abc", "comments": [comment("todo", "non-blocking")]}, 1, "ui").startswith("VERDICT: PASS\n")
+    assert render_review({"commit": "abc", "comments": []}, 1, "code").startswith("VERDICT: PASS\nCOMMIT: abc\n")
+
+    assert parse_comment("issue (blocking, security): The token leaks.\n\nIt lands in the log.") == {
+        "label": "issue", "decorations": ["blocking", "security"], "subject": "The token leaks.",
+        "discussion": "It lands in the log."}
+    assert parse_comment("suggestion: Rename it.\n\nThe name hides the unit.")["decorations"] == []
+    assert parse_comment("question (ui): Is the gap intended?")["discussion"] is None
+    assert parse_comment("_⚠️ Potential issue_ | _🟠 Major_\n\n**The token leaks.**") is None
+
+
+def check_sync_of_comments():
+    """Assert how `sync` turns comments-<r>.json into reviews. Every job lives in a folder under /tmp."""
+    global JOBS
+    previous_jobs, previous_cost = JOBS, cost_usd
+    valid = {"path": "a.rs", "line": 3, "label": "issue", "decorations": ["blocking"], "subject": "It leaks.",
+             "discussion": "The scenario promises a refusal.", "reraises": None}
+    try:
+        with tempfile.TemporaryDirectory(dir="/tmp") as tmp:
+            JOBS = Path(tmp)
+            globals().update(cost_usd=lambda job: 0.0)
+            job = {"id": "001-demo", "stage": "review", "round": 1, "agents": {"reviewers": {"code": "sonnet"}},
+                   "reviews": {"code": "pending", "ui": "pending", "openspec": "pending"}}
+            rd = round_dir(job)
+            rd.mkdir(parents=True)
+            (rd / "comments-code.json").write_text(json.dumps({"commit": "abc", "comments": [valid]}))
+            (rd / "comments-ui.json").write_text(json.dumps({"commit": "abc", "comments": [{**valid, "label": "remark"}]}))
+            assert sync(job)["reviews"] == {"code": "CHANGES", "ui": "invalid", "openspec": "pending"}
+            assert first_line(rd / "review-code.md") == "VERDICT: CHANGES" and not (rd / "review-ui.md").exists()
+            (rd / "comments-ui.json").write_text(json.dumps({"commit": "abc", "comments": []}))
+            (rd / "review-openspec.md").write_text("VERDICT: PASS\n\n## Findings\nNone.\n")
+            assert sync(job)["reviews"] == {"code": "CHANGES", "ui": "PASS", "openspec": "invalid"}
+            (rd / "review-openspec.md").write_text("VERDICT: PASS\n\n## Evidence\n- git diff: 3 files\n")
+            assert sync(job)["reviews"]["openspec"] == "PASS"
+            (rd / "comments-code.json").write_text("[]")
+            assert sync(job)["reviews"]["code"] == "invalid"
+            merged = {**job, "stage": "merged", "reviews": {"code": "PASS", "ux": "PASS"}}
+            (rd / "comments-code.json").unlink()
+            (rd / "review-code.md").write_text("VERDICT: PASS\n\n## Remote findings\nNone.\n")
+            (rd / "review-ux.md").write_text("VERDICT: PASS\n")
+            assert sync(merged)["reviews"] == {"code": "PASS", "ux": "PASS"}
+    finally:
+        JOBS = previous_jobs
+        globals().update(cost_usd=previous_cost)
 
 
 def check_feedback_during_remote():
