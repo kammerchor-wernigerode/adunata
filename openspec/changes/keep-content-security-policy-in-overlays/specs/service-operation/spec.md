@@ -4,7 +4,7 @@
 Every response of Adunata SHALL carry a `Content-Security-Policy` that admits scripts, styles, fonts and data only from Adunata and forbids framing by any site. The entry page, which `/` and every client route serve, SHALL also admit style elements carrying a nonce, which SHALL be new for each response and SHALL come from the random generator of the operating system. The policy SHALL admit no other inline style.
 
 #### Scenario: API response
-- **WHEN** a client requests `/api/health`
+- **WHEN** a client requests `/api/catalogs/de`
 - **THEN** the response carries `Content-Security-Policy: default-src 'self'; frame-ancestors 'none'`
 
 #### Scenario: Asset of the client
@@ -16,6 +16,7 @@ Every response of Adunata SHALL carry a `Content-Security-Policy` that admits sc
 - **THEN** the response carries `Content-Security-Policy: default-src 'self'; style-src 'self' 'nonce-<nonce>'; frame-ancestors 'none'`
 - **AND** the HTML of the response carries the same `<nonce>` and no placeholder for it
 - **AND** the policy contains neither `'unsafe-inline'` nor a hash
+- **AND** the response carries `Cache-Control: no-cache`, so that no cache hands one nonce to several visitors
 
 #### Scenario: Fresh nonce for each response
 - **WHEN** a browser requests `/` twice

@@ -9,7 +9,7 @@
 
 - [x] 2.1 Let `server/src/serving.rs` offer the policy for a nonce and insert the default policy only where a response has none, as design D2 describes. Verify with a test in `serving.rs` that a response without the header gets `default-src 'self'; frame-ancestors 'none'` and one with it keeps its own.
 - [x] 2.2 Serve `index.html` from `server/src/client.rs` with a nonce from `secret::generate()` in its HTML and its policy. Verify with tests in `client.rs` that `/` and `/gatherings/42` carry the same nonce in header and body, no `ADUNATA_CSP_NONCE`, and that two requests differ.
-- [x] 2.3 Restate the assertion of `entry_page_carries_security_headers` in `server/src/main.rs` for the policy with a nonce and add one for `/api/health` with the policy without it. Verify with `cargo test` in `server/`.
+- [x] 2.3 Restate the assertion of `entry_page_carries_security_headers` in `server/src/main.rs` for the policy with a nonce and assert the policy without it in `api_response_is_never_cached`, which requests `/api/catalogs/de`. Assert `Cache-Control: no-cache` on the entry page. Verify with `cargo test` in `server/`.
 
 ## 3. Nonce in the client
 
@@ -20,5 +20,5 @@
 ## 4. Documentation
 
 - [x] 4.1 Write `docs/decisions/0027-nonce-for-style-elements-of-the-client.md` from the draft in design.md and the template, and list it in `docs/arc42/09-architecture-decisions.md`. Verify that every link resolves.
-- [x] 4.2 Update the section Security headers of `docs/arc42/08-cross-cutting-concepts.md` as design.md describes. Verify that it names both values of the policy and links ADR 0027.
+- [x] 4.2 Update the section Security headers of `docs/arc42/08-cross-cutting-concepts.md` as design.md describes. Verify that it names the policy of every other response and links ADR 0027 for the policy of the entry page.
 - [x] 4.3 Update the rows of `client` and `serving` in `docs/arc42/05-building-block-view.md` and tell operators in `docs/operating/installation.md` which paths serve the entry page and that the proxy must neither replace its `Content-Security-Policy` nor add one that restricts `style-src` or `default-src`.

@@ -39,7 +39,7 @@ Significant: yes, because every running instance sends a different policy on its
 
 ### D2 The module `client` makes the nonce, the module `serving` owns the policy
 
-`client.rs` serves `index.html` through one function that takes a nonce from `secret::generate()`, which yields 256 random bits from the operating system as 64 hexadecimal characters, a valid value for a nonce. It replaces the placeholder in the embedded HTML with it and sets the policy on its response. `serving.rs` offers one `pub` function that returns the policy for a given nonce, and its layer inserts the default policy only when a response carries none. No visibility widens beyond `pub`, and the text of the policy lives in one module.
+`client.rs` serves `index.html` through one function that takes a nonce from `secret::generate()`, which yields 256 random bits from the operating system as 64 hexadecimal characters, a valid value for a nonce. It replaces the placeholder in the embedded HTML with it and sets the policy on its response. `serving.rs` offers one `pub` function that returns the policy with or without a nonce, from which both policies come, and its layer inserts the default policy only when a response carries none. No visibility widens beyond `pub`, and the text of the policy lives in one module.
 
 Alternative considered: a middleware that rewrites the body of every HTML response. It would read and copy every response body to find the HTML ones.
 
@@ -67,7 +67,7 @@ Significant: no, because it concerns only the tests.
 
 ## Risks / Trade-offs
 
-- [A cache keeps `index.html`] → Header and body stay together in a cache, so the stored nonce still matches its policy. The entry page sends no `Cache-Control` today and keeps it so.
+- [A shared cache keeps `index.html`] → Every visitor would get the same nonce, and an injected style element could reuse it. The entry page therefore sends `Cache-Control: no-cache`, so every cache asks Adunata again and gets a fresh nonce.
 - [A dependency update brings a second copy of `get-nonce`] → The library then sees no nonce and the overlay test fails on the violation.
 - [A later library adds a style element without taking a nonce] → The shared fixture fails every test that opens it.
 
@@ -77,7 +77,7 @@ No migration. The proxy of an operator must not replace the `Content-Security-Po
 
 ## Architecture documentation
 
-- `docs/arc42/08-cross-cutting-concepts.md`, section Security headers: the row of `Content-Security-Policy` names both values, and the sentence that the client never sets a style as an inline element states the exception of style elements that carry the nonce of the response. The row End to end of the section Testing adds that every test fails on a violation of the policy.
+- `docs/arc42/08-cross-cutting-concepts.md`, section Security headers: the row of `Content-Security-Policy` names the default value and links ADR 0027 for the value of the entry page, a sentence names `Cache-Control: no-cache` on the entry page, and the sentence that the client never sets a style as an inline element states the exception of style elements that carry the nonce of the response. The row End to end of the section Testing adds that every test fails on a violation of the policy.
 - `docs/arc42/09-architecture-decisions.md`: the table lists ADR 0027.
 - `docs/arc42/05-building-block-view.md`: `client` depends on `secret` and `serving`, takes the nonce of the entry page from `secret` and has `serving` build its policy.
 
