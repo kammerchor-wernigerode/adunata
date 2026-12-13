@@ -365,27 +365,43 @@ mod integration {
         assert_eq!(headers[header::CACHE_CONTROL], "no-cache");
     }
 
-    async fn assets_of_entry_page() -> Vec<String> {
-        let body = axum::body::to_bytes(response("/").await.into_body(), usize::MAX)
+    fn has_extension(path: &str, extension: &str) -> bool {
+        std::path::Path::new(path).extension() == Some(extension.as_ref())
+    }
+
+    async fn assets_linked_from(path: &str, open: &str, close: char) -> Vec<String> {
+        let response = response(path).await;
+        assert_eq!(response.status(), axum::http::StatusCode::OK, "{path}");
+        let body = axum::body::to_bytes(response.into_body(), usize::MAX)
             .await
             .unwrap();
         String::from_utf8_lossy(&body)
-            .split("\"/assets/")
+            .split(&format!("{open}/assets/"))
             .skip(1)
-            .map(|rest| format!("/assets/{}", rest.split('"').next().unwrap()))
+            .map(|rest| format!("/assets/{}", rest.split(close).next().unwrap()))
             .collect()
+    }
+
+    async fn assets_of_client() -> Vec<String> {
+        let mut assets = assets_linked_from("/", "\"", '"').await;
+        let styles: Vec<String> = assets
+            .iter()
+            .filter(|path| has_extension(path, "css"))
+            .cloned()
+            .collect();
+        for style in styles {
+            assets.extend(assets_linked_from(&style, "url(", ')').await);
+        }
+        assets
     }
 
     #[tokio::test]
     async fn asset_carries_policy_without_nonce() {
-        let assets = assets_of_entry_page().await;
-        let links = |extension: &str| {
-            assets
-                .iter()
-                .any(|path| std::path::Path::new(path).extension() == Some(extension.as_ref()))
-        };
-        assert!(links("js") && links("css"), "{assets:?}");
-        for path in assets.iter().map(String::as_str).chain(["/licenses.txt"]) {
+        let assets = assets_of_client().await;
+        let links = |extension: &str| assets.iter().any(|path| has_extension(path, extension));
+        assert!(links("js") && links("css") && links("woff2"), "{assets:?}");
+        let notices = ["/licenses.txt", "/assets/LICENSE-literata.txt"];
+        for path in assets.iter().map(String::as_str).chain(notices) {
             let response = response(path).await;
             assert_eq!(response.status(), axum::http::StatusCode::OK, "{path}");
             let headers = response.headers();
@@ -400,8 +416,10 @@ mod integration {
 
     #[tokio::test]
     async fn missing_asset_carries_policy_without_nonce() {
-        let headers = headers("/assets/missing.js").await;
-        assert_security_headers(&headers);
+        let response = response("/assets/missing.js").await;
+        assert_eq!(response.status(), axum::http::StatusCode::NOT_FOUND);
+        let headers = response.headers();
+        assert_security_headers(headers);
         assert_eq!(
             headers[header::CONTENT_SECURITY_POLICY],
             POLICY_WITHOUT_NONCE
