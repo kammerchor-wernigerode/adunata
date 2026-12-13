@@ -1,7 +1,7 @@
 ## ADDED Requirements
 
 ### Requirement: Taking a member out of the line-up
-When an organizer takes a member out of the line-up of a project, the member SHALL leave the line-up and SHALL be taken out at every gathering of the project that has not ended, cancelled ones included, and the responses there SHALL be deleted, except at a cancelled gathering. A gathering that has ended SHALL keep the member and the response. Taking out SHALL send no mail and SHALL drop every mail about these invitations that waits in the outbox, except at a cancelled gathering, which keeps the response and the waiting mail that tells of the cancellation.
+When an organizer takes a member out of the line-up of a project, the member SHALL leave the line-up and SHALL be taken out at every gathering of the project that has not ended, cancelled ones included, and the responses there SHALL be deleted. A gathering that has ended SHALL keep the member and the response. Taking out SHALL send no mail and SHALL drop every mail about these invitations that waits in the outbox, except at a cancelled gathering, whose waiting mail tells of the cancellation.
 
 #### Scenario: Gatherings that have not ended
 - **WHEN** Clara accepted an upcoming gathering and a running gathering of the project Weihnachtsoratorium and an organizer takes her out of its line-up
@@ -15,9 +15,9 @@ When an organizer takes a member out of the line-up of a project, the member SHA
 - **WHEN** an organizer notified Clara a minute ago, her invitation mail still waits in the outbox, and the organizer takes her out of the line-up
 - **THEN** the outbox no longer holds that mail and no mail goes out to Clara
 
-#### Scenario: Cancelled gathering keeps response and mail
+#### Scenario: Waiting cancellation mail stays
 - **WHEN** Clara accepted "Stimmprobe", an organizer cancels it, the cancellation mail to Clara still waits in the outbox, and the organizer takes her out of the line-up
-- **THEN** Clara is taken out at "Stimmprobe", and her acceptance and the cancellation mail to her stay
+- **THEN** Clara is taken out at "Stimmprobe" without a response, and the cancellation mail to her stays
 
 #### Scenario: Member outside the line-up
 - **WHEN** an organizer asks to take out a member who is not in the line-up of the project

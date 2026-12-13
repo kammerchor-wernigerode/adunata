@@ -4,7 +4,7 @@ A member who signs up for a project and then cannot take part stays in its line-
 
 ## What Changes
 
-- An organizer takes a member out of the line-up of a project. The member no longer stands at any gathering of the project that has not ended, and the responses there lapse, except at a cancelled gathering. A gathering that has ended keeps the member and the response. A gathering that also lies in another project whose line-up holds the member keeps them too. Nobody receives a mail.
+- An organizer takes a member out of the line-up of a project. The member no longer stands at any gathering of the project that has not ended, and the responses there lapse. A gathering that has ended keeps the member and the response. A gathering that also lies in another project whose line-up holds the member keeps them too. Nobody receives a mail.
 - An organizer takes a member of the line-up off one gathering. The member stays in the line-up and at every other gathering. The member is "taken out" there, and no later change of the line-up, save of the gathering or activation places the member there again. "Take back" places the member again, not notified yet.
 - A taken out member counts nowhere, neither in the gathering list, the overview, the CSV file and the response page of others nor in "Notify members", the reminder and the cancellation.
 - A gathering that left its project offers a taken out member to its plain invitation again.
