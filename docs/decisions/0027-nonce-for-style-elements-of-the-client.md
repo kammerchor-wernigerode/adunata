@@ -22,6 +22,6 @@ The server renders the entry page for each response in place of serving the embe
 
 A style element without the nonce stays blocked. A library that adds one without taking the nonce breaks the policy again.
 
-A proxy must not set or add a `Content-Security-Policy` for the entry page. The browser enforces every policy it receives, and the proxy cannot know the nonce of a response, so the dialogs would lose their scroll lock.
+A proxy must not replace the `Content-Security-Policy` of the entry page and must not add one there that restricts `style-src` or `default-src`. The proxy cannot know the nonce of a response. A policy it sets replaces the one of Adunata and lacks the nonce. A policy it adds applies next to the one of Adunata, and the browser obeys both. Either way the dialogs lose their scroll lock.
 
 The client depends on `get-nonce` (MIT) directly, which the lock file held already.
