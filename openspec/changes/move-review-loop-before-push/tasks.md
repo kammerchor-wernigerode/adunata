@@ -49,7 +49,7 @@
 
 ## 8. Integration
 
-- [ ] 8.1 Run `factory/checks.sh` in the root of the checkout and verify that it exits with 0.
+- [x] 8.1 Run `factory/checks.sh` in the root of the checkout and verify that it exits with 0.
 - [x] 8.2 Run `job review` once for real, with `FACTORY_JOBS` under `/tmp`, on a job folder whose worktree is a checkout of commit `e0669c9d1ee167f26fd2129364ad6a1f124ceae0`, the first pushed commit of job 055. The run costs about 2.50 USD of usage, so ask the maintainer before it starts. Verify that `comments-code.json` is valid, that `job sync` writes `review-code.md` and that at least one comment names a scenario, earlier behaviour or a rule in its discussion.
 
 ## Workflow follow-up
