@@ -231,6 +231,8 @@ def comment_problems(c):
         return ["decorations must be a list of texts"]
     if discussion is not None and not isinstance(discussion, str):
         return ["the discussion must be a text"]
+    if not isinstance(c.get("label"), str):
+        return ["the label must be a text"]
     problems = []
     if c.get("label") not in COMMENT_LABELS:
         problems.append(f"unknown label {c.get('label')!r}")
@@ -1704,6 +1706,7 @@ def check_comments():
     assert comment_problems(comment("nitpick", "blocking"))
     assert comment_problems(comment("issue", "blocking", discussion=None))
     assert comment_problems(comment("remark"))
+    assert comment_problems({**comment("issue"), "label": []}) == ["the label must be a text"]
     assert not comment_problems(comment("issue", "blocking", "security"))
     assert blocks(comment("issue", "blocking"))
     assert blocks(comment("todo"))
