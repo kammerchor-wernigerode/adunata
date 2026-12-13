@@ -1081,4 +1081,18 @@ describe('section filter of the member list', () => {
     expect(names()[0]).toBe('Member M001')
     expect(countStatus().textContent).toBe('1 to 25 of 33 members')
   })
+
+  it('returns to page 1 when the address drops the chips', async () => {
+    signedIn(
+      many().map((member, index) => Object.assign(member, { sectionId: index % 3 === 0 ? 3 : 5 })),
+      sectionList,
+    )
+    vi.spyOn(window, 'scrollTo').mockImplementation(() => {})
+    const { router } = renderApp('/members?sections=5')
+    await screen.findByRole('link', { name: 'Member M002' })
+    await userEvent.click(screen.getByRole('button', { name: 'Next' }))
+    await act(() => router.navigate({ to: '/members' }))
+    await waitFor(() => expect(names()[0]).toBe('Member M001'))
+    expect(countStatus().textContent).toBe('1 to 25 of 97 members')
+  })
 })
