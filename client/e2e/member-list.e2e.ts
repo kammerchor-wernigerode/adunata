@@ -8,6 +8,7 @@ const sections = Array.from({ length: 13 }, (_, index) => ({
   name: `${index + 1} ${'Weihnachtsoratorium'.repeat(6)}`.slice(0, 100),
 }))
 const organizer = { id: 1, firstName: 'Ada', lastName: 'Lovelace', mail: 'organizer@example.org', language: 'en', active: true, organizer: true }
+const labels = [...sections.map((section) => `${section.name} 1`), 'No section 1']
 const members = [organizer, ...sections.map((section) => ({ ...organizer, id: 100 + section.id, lastName: `Member ${section.id}`, mail: `m${section.id}@example.org`, organizer: false, sectionId: section.id }))]
 
 /** Serves an organizer's session, the members and 13 sections with long names, so the page needs neither a sign-in link nor stored data. */
@@ -19,7 +20,7 @@ async function openMemberList(page: Page): Promise<void> {
   await expect(page.getByRole('link', { name: 'Ada Lovelace' })).toBeVisible()
 }
 
-/** How the page and the chips of the group "Sections" lay out at a narrow width of the viewport and a size of the text, measured with "More filters" open once the fonts of the client have loaded. */
+/** How the page and the chips of the group "Sections" lay out, and the text of each chip, at a narrow width of the viewport and a size of the text, measured with "More filters" open once the fonts of the client have loaded. */
 async function layoutAt(page: Page, width: number, fontSize: string) {
   await page.setViewportSize({ width, height: 844 })
   await page.evaluate((size) => {
@@ -33,10 +34,12 @@ async function layoutAt(page: Page, width: number, fontSize: string) {
   await page.evaluate(() => document.fonts.ready)
   return toolbar.evaluate((group) => {
     const viewport = document.documentElement.clientWidth
-    const chips = [...group.querySelectorAll('button')].map((chip) => chip.getBoundingClientRect())
+    const chips = [...group.querySelectorAll('button')]
     return {
       fits: document.documentElement.scrollWidth <= viewport,
-      chipsInside: chips.every((chip) => chip.left >= 0 && chip.right <= viewport),
+      chipsInside: chips.every((chip) => chip.getBoundingClientRect().left >= 0 && chip.getBoundingClientRect().right <= viewport),
+      chipsWhole: chips.every((chip) => chip.scrollWidth <= chip.clientWidth),
+      labels: chips.map((chip) => chip.textContent),
     }
   })
 }
@@ -47,7 +50,7 @@ test('member list with long names of sections scrolls only vertically', async ({
     [320, '100%'],
     [390, '200%'],
   ] as const) {
-    expect(await layoutAt(page, width, fontSize), `${width} px with text at ${fontSize}`).toEqual({ fits: true, chipsInside: true })
+    expect(await layoutAt(page, width, fontSize), `${width} px with text at ${fontSize}`).toEqual({ fits: true, chipsInside: true, chipsWhole: true, labels })
   }
 })
 
