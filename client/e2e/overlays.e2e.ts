@@ -35,7 +35,7 @@ async function created<T>(response: Promise<{ ok: () => boolean; json: () => Pro
   return (await answer.json()) as T
 }
 
-/** Signs the organizer in. Empties Mailpit first, so that the newest link is the new one and no link of an earlier test. */
+/** Signs the organizer in. Empties Mailpit first, so that the newest link is the new one and no link of an earlier test. The server sends 3 links to one address in an hour, and invitation.e2e.ts, line-up.e2e.ts and this test take all of them, so a further sign-in times out waiting for its mail. */
 async function signIn(page: Page): Promise<void> {
   await fetch(`${mailpit()}/api/v1/messages`, { method: 'DELETE' })
   await page.goto('/sign-in')
