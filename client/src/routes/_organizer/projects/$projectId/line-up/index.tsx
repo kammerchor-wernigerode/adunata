@@ -105,7 +105,8 @@ function LineUpPage() {
   function tick(memberId: number, on: boolean) {
     reset()
     setChosen((current) => {
-      const { [memberId]: _, ...rest } = current
+      const rest = { ...current }
+      delete rest[memberId]
       return on === inLineUp.has(memberId) ? rest : { ...rest, [memberId]: on }
     })
   }
