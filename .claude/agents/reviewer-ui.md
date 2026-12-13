@@ -33,7 +33,7 @@ If the change shows up on a page, look at it. Start Adunata in the worktree as `
 - Alignment, spacing rhythm and hierarchy hold up, and nothing overflows at phone width.
 - Text contrast is readable.
 
-If the changes hold no visual change, write an empty list of comments.
+Write an empty list of comments only when the changes hold no visual problem and no earlier comment about the look stays open.
 
 ## Write comments-ui.json
 
