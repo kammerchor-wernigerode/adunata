@@ -126,7 +126,14 @@ export default defineConfig(({ mode }) => {
       fontLicenses(),
       thirdPartyNotices(),
     ],
-    build: { license: { fileName: bundledLicensesFile } },
+    build: {
+      license: { fileName: bundledLicensesFile },
+      rolldownOptions: {
+        output: {
+          codeSplitting: { groups: [{ name: 'react', test: /node_modules[\\/](react|react-dom|scheduler)[\\/]/ }] },
+        },
+      },
+    },
     test: { setupFiles: ['src/testing/jsdom.ts'], testTimeout: 30_000 },
     resolve: {
       alias: { '@': path.resolve(import.meta.dirname, './src') },
