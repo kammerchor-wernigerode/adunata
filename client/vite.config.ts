@@ -118,7 +118,7 @@ function failingOnWarnings(): Plugin {
     configResolved({ logger }) {
       process.on('exit', (code) => {
         if (!logger.hasWarned || code) return
-        logger.error('The build logged a warning, so it fails.')
+        logger.error('The build logged a warning or an error, so it fails.')
         process.exitCode = 1
       })
     },
