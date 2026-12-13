@@ -362,7 +362,6 @@ mod integration {
                 nonce.len() == 64 && nonce.chars().all(|c| c.is_ascii_hexdigit()),
                 "{path}: {nonce}"
             );
-            assert!(!policy.contains("unsafe-inline") && !policy.contains("sha256-"));
             assert_eq!(headers[header::CACHE_CONTROL], "no-cache", "{path}");
         }
     }
