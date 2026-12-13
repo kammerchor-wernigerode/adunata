@@ -8,7 +8,7 @@
 ## 2. Nonce on the server
 
 - [x] 2.1 Let `server/src/serving.rs` offer the policy for a nonce and insert the default policy only where a response has none, as design D2 describes. Verify with a test in `serving.rs` that a response without the header gets `default-src 'self'; frame-ancestors 'none'` and one with it keeps its own.
-- [x] 2.2 Serve `index.html` from `server/src/client.rs` with a nonce from `secret::generate()` in its HTML and its policy. Send it with `Cache-Control: no-cache`. Verify with tests in `client.rs` that `/` and `/gatherings/42` carry the same nonce in header and body, no `ADUNATA_CSP_NONCE`, and that two requests differ.
+- [x] 2.2 Serve `index.html` from `server/src/client.rs` with a nonce from `secret::generate()` in its HTML and its policy. Send it with `Cache-Control: no-cache`. Verify with tests in `client.rs` that `/`, `/index.html` and `/gatherings/42` carry the same nonce in header and body, no `ADUNATA_CSP_NONCE`, and that two requests differ.
 - [x] 2.3 Restate the assertion of `entry_page_carries_security_headers` in `server/src/main.rs` for the policy with a nonce and assert the policy without it in `api_response_is_never_cached`, which requests `/api/catalogs/de`. Assert the policy with a nonce and `Cache-Control: no-cache` for `/`, `/index.html` and `/gatherings/42`. Verify with `cargo test` in `server/`.
 
 ## 3. Nonce in the client
