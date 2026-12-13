@@ -70,6 +70,7 @@ Rust code stays plain, so that it is easy to read and to change.
 
 ### TypeScript and React
 
+- The capability `user-interface` in [`openspec/specs/user-interface/spec.md`](openspec/specs/user-interface/spec.md) holds the rules for colour, type, edges, widths and spacing of every page.
 - Each route has its own folder under `client/src/routes/`. Code that only one route uses sits next to it in a folder or file with the prefix `-`. Shared components, hooks and helpers live in `client/src/components/`, `client/src/hooks/`, `client/src/lib/` or a module of their own such as `client/src/l10n/`, never in the root of `client/src/routes/`.
 - Use what TanStack Router offers before writing a component for it. Layout routes wrap pages, `beforeLoad` guards them and loaders redirect with `redirect`.
 - Build every control from a shadcn component. If one is missing, add it with the command line tool of shadcn instead of styling a native element.
