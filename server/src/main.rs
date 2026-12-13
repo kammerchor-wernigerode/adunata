@@ -375,12 +375,15 @@ mod integration {
 
     #[tokio::test]
     async fn asset_carries_policy_without_nonce() {
-        let headers = headers("/licenses.txt").await;
-        assert_security_headers(&headers);
-        assert_eq!(
-            headers[header::CONTENT_SECURITY_POLICY],
-            POLICY_WITHOUT_NONCE
-        );
+        for path in ["/licenses.txt", "/assets/missing.js"] {
+            let headers = headers(path).await;
+            assert_security_headers(&headers);
+            assert_eq!(
+                headers[header::CONTENT_SECURITY_POLICY],
+                POLICY_WITHOUT_NONCE,
+                "{path}"
+            );
+        }
     }
 
     mod local {
