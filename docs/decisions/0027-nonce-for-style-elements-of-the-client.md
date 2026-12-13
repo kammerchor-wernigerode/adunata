@@ -18,7 +18,7 @@ Accepted
 
 Dialogs lock the page behind them under the policy, and the browser logs no violation. Scripts still come only from Adunata, so ADR 0011 keeps holding.
 
-The server renders the entry page for each response in place of serving the embedded file as it is.
+The server renders the entry page for each response in place of serving the embedded file as it is. It sends the page with `Cache-Control: no-cache`, so that no shared cache hands one nonce to several visitors.
 
 A style element without the nonce stays blocked. A library that adds one without taking the nonce breaks the policy again.
 
