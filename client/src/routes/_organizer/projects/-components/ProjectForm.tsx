@@ -66,8 +66,15 @@ export function ProjectForm({ project }: { project?: Project }) {
     focusAfterSave.current = undefined
   }, [isSubmitting, form])
 
-  async function saveOrRefuse(values: Values) {
-    if (!(await finished(() => save(values)))) setRefusal(translate('error-unexpected'))
+  /** Drops a deleted project and refetches the lists and gatherings that still name it. */
+  function forget(deleted: Project) {
+    queryClient.removeQueries({ queryKey: getGetProjectQueryKey(deleted.id) })
+    void queryClient.invalidateQueries({ predicate: namesProjects })
+  }
+
+  function gone(deleted: Project) {
+    forget(deleted)
+    return navigate({ to: '/gatherings' })
   }
 
   async function save(values: Values) {
@@ -93,15 +100,8 @@ export function ProjectForm({ project }: { project?: Project }) {
     setRefusal(translate('error-unexpected'))
   }
 
-  /** Drops a deleted project and refetches the lists and gatherings that still name it. */
-  function forget(deleted: Project) {
-    queryClient.removeQueries({ queryKey: getGetProjectQueryKey(deleted.id) })
-    void queryClient.invalidateQueries({ predicate: namesProjects })
-  }
-
-  function gone(deleted: Project) {
-    forget(deleted)
-    return navigate({ to: '/gatherings' })
+  async function saveOrRefuse(values: Values) {
+    if (!(await finished(() => save(values)))) setRefusal(translate('error-unexpected'))
   }
 
   function cancel() {
