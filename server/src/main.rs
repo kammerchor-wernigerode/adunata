@@ -341,18 +341,36 @@ mod integration {
 
     fn assert_security_headers(headers: &HeaderMap) {
         assert_eq!(headers[header::REFERRER_POLICY], "no-referrer");
-        assert_eq!(
-            headers[header::CONTENT_SECURITY_POLICY],
-            "default-src 'self'; frame-ancestors 'none'"
-        );
         assert_eq!(headers[header::X_CONTENT_TYPE_OPTIONS], "nosniff");
     }
+
+    const POLICY_WITHOUT_NONCE: &str = "default-src 'self'; frame-ancestors 'none'";
 
     #[tokio::test]
     async fn entry_page_carries_security_headers() {
         let headers = headers("/").await;
         assert_security_headers(&headers);
+        let policy = headers[header::CONTENT_SECURITY_POLICY].to_str().unwrap();
+        let nonce = policy
+            .strip_prefix("default-src 'self'; style-src 'self' 'nonce-")
+            .and_then(|rest| rest.strip_suffix("'; frame-ancestors 'none'"))
+            .unwrap_or_else(|| panic!("policy with a nonce: {policy}"));
+        assert!(
+            nonce.len() == 64 && nonce.chars().all(|c| c.is_ascii_hexdigit()),
+            "{nonce}"
+        );
+        assert!(!policy.contains("unsafe-inline") && !policy.contains("sha256-"));
         assert!(!headers.contains_key(header::CACHE_CONTROL));
+    }
+
+    #[tokio::test]
+    async fn api_response_carries_policy_without_nonce() {
+        let headers = headers("/api/health").await;
+        assert_security_headers(&headers);
+        assert_eq!(
+            headers[header::CONTENT_SECURITY_POLICY],
+            POLICY_WITHOUT_NONCE
+        );
     }
 
     mod local {
@@ -476,6 +494,10 @@ mod integration {
     async fn api_response_is_never_cached() {
         let headers = headers("/api/catalogs/de").await;
         assert_security_headers(&headers);
+        assert_eq!(
+            headers[header::CONTENT_SECURITY_POLICY],
+            POLICY_WITHOUT_NONCE
+        );
         assert_eq!(headers[header::CACHE_CONTROL], "no-store");
     }
 }

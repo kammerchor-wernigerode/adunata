@@ -31,16 +31,22 @@ pub fn without_caching(app: Router) -> Router {
     app.layer(map_response(no_store))
 }
 
+/// The Content Security Policy of a document that admits the style elements carrying the nonce.
+pub fn content_security_policy_with_nonce(nonce: &str) -> String {
+    format!("default-src 'self'; style-src 'self' 'nonce-{nonce}'; frame-ancestors 'none'")
+}
+
 async fn security_headers(mut response: Response) -> Response {
     let headers = response.headers_mut();
     headers.insert(
         header::REFERRER_POLICY,
         HeaderValue::from_static("no-referrer"),
     );
-    headers.insert(
-        header::CONTENT_SECURITY_POLICY,
-        HeaderValue::from_static("default-src 'self'; frame-ancestors 'none'"),
-    );
+    headers
+        .entry(header::CONTENT_SECURITY_POLICY)
+        .or_insert(HeaderValue::from_static(
+            "default-src 'self'; frame-ancestors 'none'",
+        ));
     headers.insert(
         header::X_CONTENT_TYPE_OPTIONS,
         HeaderValue::from_static("nosniff"),
@@ -78,10 +84,42 @@ async fn wait_for_termination() {
 mod integration {
     use std::time::Duration;
 
+    use axum::body::Body;
+    use axum::http::Request;
     use axum::routing::get;
     use tokio::io::{AsyncReadExt, AsyncWriteExt};
+    use tower::ServiceExt;
 
     use super::*;
+
+    async fn policy(app: Router) -> HeaderValue {
+        with_security_headers(app)
+            .oneshot(Request::get("/").body(Body::empty()).unwrap())
+            .await
+            .unwrap()
+            .headers()[header::CONTENT_SECURITY_POLICY]
+            .clone()
+    }
+
+    #[tokio::test]
+    async fn response_without_policy_gets_the_default() {
+        let app = Router::new().route("/", get(|| async { "plain" }));
+        assert_eq!(
+            policy(app).await,
+            "default-src 'self'; frame-ancestors 'none'"
+        );
+    }
+
+    #[tokio::test]
+    async fn response_with_policy_keeps_it() {
+        let own = content_security_policy_with_nonce("abc");
+        let header_value = own.clone();
+        let app = Router::new().route(
+            "/",
+            get(|| async move { ([(header::CONTENT_SECURITY_POLICY, header_value)], "page") }),
+        );
+        assert_eq!(policy(app).await, own.as_str());
+    }
 
     #[tokio::test]
     async fn stop_during_a_request() {
