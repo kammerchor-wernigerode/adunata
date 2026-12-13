@@ -51,7 +51,7 @@ The member count SHALL announce the result of a search in a status region only o
 - **THEN** the status region of the member count reads "1 to 3 of 3 members", in German "1 bis 3 von 3 Mitgliedern", without waiting for a pause
 
 ### Requirement: Paging of the member list
-The member list SHALL show 25 members per page of the filtered and sorted members, as "Paging of a list" and "Focus after a turn of the page" describe. Search, filter and the chips of the group "Sections", in German "Register", SHALL return to the first page.
+The member list SHALL show 25 members per page of the filtered and sorted members, as "Paging of a list" and "Focus after a turn of the page" describe. Search, filter and the chips of the group "Sections", in German "Register", SHALL return to the first page, also when the chips change in the address.
 
 #### Scenario: Next page
 - **WHEN** an organizer on page 1 of 97 members scrolled down chooses "Next", in German "Weiter"
@@ -64,6 +64,10 @@ The member list SHALL show 25 members per page of the filtered and sorted member
 #### Scenario: Section chip returns to page 1
 - **WHEN** an organizer on page 2 of 97 members turns on the chip of a section with 30 members
 - **THEN** the list shows members 1 to 25 of that section
+
+#### Scenario: Address change returns to page 1
+- **WHEN** an organizer on page 2 of a section opens the member list with other chips or none in the address, as by Back or a link
+- **THEN** the list shows its first page
 
 #### Scenario: One page
 - **WHEN** the filtered list holds 25 members or fewer
