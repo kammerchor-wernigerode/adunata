@@ -145,7 +145,8 @@ export default defineConfig(({ mode }) => {
     build: {
       license: { fileName: bundledLicensesFile },
       rolldownOptions: {
-        checks: { bundlerTimings: false },
+        /** Prints rolldown's note about slow plugins as info, because it depends on the load of the machine and not on the code. */
+        onLog: (level, log, handler) => handler(log.code === 'PLUGIN_TIMINGS' ? 'info' : level, log),
         output: {
           codeSplitting: { groups: [{ name: 'react', test: /node_modules[\\/](react|react-dom|scheduler)[\\/]/ }] },
         },
