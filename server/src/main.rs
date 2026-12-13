@@ -329,14 +329,16 @@ mod integration {
 
     use super::*;
 
-    async fn headers(path: &str) -> HeaderMap {
+    async fn response(path: &str) -> axum::response::Response {
         let pool = sqlx::PgPool::connect_lazy("postgres://localhost").unwrap();
         app(api::testing::state(pool))
             .oneshot(Request::get(path).body(Body::empty()).unwrap())
             .await
             .unwrap()
-            .headers()
-            .clone()
+    }
+
+    async fn headers(path: &str) -> HeaderMap {
+        response(path).await.headers().clone()
     }
 
     fn assert_security_headers(headers: &HeaderMap) {
@@ -373,17 +375,47 @@ mod integration {
         );
     }
 
+    async fn assets_of_entry_page() -> Vec<String> {
+        let body = axum::body::to_bytes(response("/").await.into_body(), usize::MAX)
+            .await
+            .unwrap();
+        String::from_utf8_lossy(&body)
+            .split("\"/assets/")
+            .skip(1)
+            .map(|rest| format!("/assets/{}", rest.split('"').next().unwrap()))
+            .collect()
+    }
+
     #[tokio::test]
     async fn asset_carries_policy_without_nonce() {
-        for path in ["/licenses.txt", "/assets/missing.js"] {
-            let headers = headers(path).await;
-            assert_security_headers(&headers);
+        let assets = assets_of_entry_page().await;
+        let links = |extension: &str| {
+            assets
+                .iter()
+                .any(|path| std::path::Path::new(path).extension() == Some(extension.as_ref()))
+        };
+        assert!(links("js") && links("css"), "{assets:?}");
+        for path in assets.iter().map(String::as_str).chain(["/licenses.txt"]) {
+            let response = response(path).await;
+            assert_eq!(response.status(), axum::http::StatusCode::OK, "{path}");
+            let headers = response.headers();
+            assert_security_headers(headers);
             assert_eq!(
                 headers[header::CONTENT_SECURITY_POLICY],
                 POLICY_WITHOUT_NONCE,
                 "{path}"
             );
         }
+    }
+
+    #[tokio::test]
+    async fn missing_asset_carries_policy_without_nonce() {
+        let headers = headers("/assets/missing.js").await;
+        assert_security_headers(&headers);
+        assert_eq!(
+            headers[header::CONTENT_SECURITY_POLICY],
+            POLICY_WITHOUT_NONCE
+        );
     }
 
     mod local {
