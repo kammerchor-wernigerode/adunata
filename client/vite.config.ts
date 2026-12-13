@@ -4,7 +4,7 @@ import path from 'node:path'
 import tailwindcss from '@tailwindcss/vite'
 import { tanstackRouter } from '@tanstack/router-plugin/vite'
 import react from '@vitejs/plugin-react'
-import { createLogger, defineConfig, loadEnv, type Logger, type Plugin } from 'vite'
+import { defineConfig, loadEnv, type Plugin } from 'vite'
 import notices from './notices.json' with { type: 'json' }
 
 const fonts = ['literata', 'source-sans-3']
@@ -110,29 +110,22 @@ function fontLicenses(): Plugin {
   }
 }
 
-/** Prints every warning as usual and lets the process fail once one was printed. */
-function failingOnWarnings(): Logger {
-  const logger = createLogger()
-  let warned = false
-  process.on('exit', () => {
-    if (!warned) return
-    logger.error('The build printed a warning, so it fails.')
-    process.exitCode = 1
-  })
+/** Lets the build fail once Vite logged a warning or an error, after the warning has printed as usual. */
+function failingOnWarnings(): Plugin {
   return {
-    ...logger,
-    warn(message, options) {
-      warned = true
-      logger.warn(message, options)
-    },
-    warnOnce(message, options) {
-      warned = true
-      logger.warnOnce(message, options)
+    name: 'failing-on-warnings',
+    apply: 'build',
+    configResolved({ logger }) {
+      process.on('exit', (code) => {
+        if (!logger.hasWarned || code) return
+        logger.error('The build logged a warning, so it fails.')
+        process.exitCode = 1
+      })
     },
   }
 }
 
-export default defineConfig(({ command, mode }) => {
+export default defineConfig(({ mode }) => {
   const env = loadEnv(mode, import.meta.dirname, '')
   return {
     plugins: [
@@ -147,8 +140,8 @@ export default defineConfig(({ command, mode }) => {
       tailwindcss(),
       fontLicenses(),
       thirdPartyNotices(),
+      failingOnWarnings(),
     ],
-    customLogger: command === 'build' ? failingOnWarnings() : undefined,
     build: {
       license: { fileName: bundledLicensesFile },
       rolldownOptions: {
