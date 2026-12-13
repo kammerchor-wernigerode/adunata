@@ -49,7 +49,7 @@ Alternative considered: a middleware that rewrites the body of every HTML respon
 
 ### D4 The client hands the nonce to the library with `setNonce`
 
-`client/src/main.tsx` reads the property `nonce` of that meta element before it renders and passes it to `setNonce` of `get-nonce`. It reads the property and not the attribute, because browsers hide the attribute of a nonce. `get-nonce` 1.0.1 (MIT) becomes a direct dependency in the version that `react-style-singleton` resolves, so the bundle holds one copy and both see the same value. `client/pnpm-deps.hash` changes with the lock file.
+`client/src/main.tsx` reads the property `nonce` of that meta element before it renders and passes it to `setNonce` of `get-nonce`. It reads the property and not the attribute, because browsers hide the attribute of a nonce. `get-nonce` 1.0.1 (MIT) becomes a direct dependency in the version that `react-style-singleton` resolves, so the bundle holds one copy and both see the same value. `client/pnpm-deps.hash` stays, because the fetched packages stay the same.
 
 Alternative considered: setting the global `__webpack_nonce__`, which `getNonce()` also reads. It names another bundler and is no documented way of the library.
 

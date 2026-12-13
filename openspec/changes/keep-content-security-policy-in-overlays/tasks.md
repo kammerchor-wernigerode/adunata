@@ -14,7 +14,7 @@
 ## 3. Nonce in the client
 
 - [x] 3.1 Set `html.cspNonce` to `ADUNATA_CSP_NONCE` in `client/vite.config.ts`. Verify that `client/dist/index.html` after `pnpm run build` holds `<meta property="csp-nonce" nonce="ADUNATA_CSP_NONCE">`.
-- [x] 3.2 Add `get-nonce` 1.0.1 (MIT) as a direct dependency, update `client/pnpm-deps.hash` and name the license in the commit. Verify that `pnpm why get-nonce` in `client/` shows one version.
+- [x] 3.2 Add `get-nonce` 1.0.1 (MIT) as a direct dependency, check that `client/pnpm-deps.hash` still matches and name the license in the commit. Verify that `pnpm why get-nonce` in `client/` shows one version.
 - [x] 3.3 Pass the nonce of the meta element to `setNonce` in `client/src/main.tsx` before rendering, as design D4 describes. Verify that `pnpm run e2e` in `client/` passes, including `overlays.e2e.ts` and `line-up.e2e.ts`.
 
 ## 4. Documentation
