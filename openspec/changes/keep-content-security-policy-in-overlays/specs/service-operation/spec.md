@@ -1,7 +1,7 @@
 ## ADDED Requirements
 
 ### Requirement: Content Security Policy
-Every response of Adunata SHALL carry a `Content-Security-Policy` that admits scripts, styles, fonts and data only from Adunata and forbids framing by any site. The response that serves the browser client SHALL also admit style elements carrying a nonce, which SHALL be new for each response and SHALL come from the random generator of the operating system. The policy SHALL admit no other inline style.
+Every response of Adunata SHALL carry a `Content-Security-Policy` that admits scripts, styles, fonts and data only from Adunata and forbids framing by any site. The entry page, which `/` and every client route serve, SHALL also admit style elements carrying a nonce, which SHALL be new for each response and SHALL come from the random generator of the operating system. The policy SHALL admit no other inline style.
 
 #### Scenario: API response
 - **WHEN** a client requests `/api/health`

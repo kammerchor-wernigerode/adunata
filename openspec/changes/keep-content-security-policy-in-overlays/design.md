@@ -23,7 +23,7 @@ The browser tests in `client/e2e/` import `test` from `@playwright/test`. `invit
 
 ## Decisions
 
-### D1 A nonce for each response that serves the client
+### D1 A nonce for each entry page
 
 The response with `index.html` gets the policy `default-src 'self'; style-src 'self' 'nonce-<nonce>'; frame-ancestors 'none'`. Every other response keeps `default-src 'self'; frame-ancestors 'none'`, because only a document applies styles. Scripts stay limited to files of Adunata through `default-src`.
 
@@ -73,17 +73,18 @@ Significant: no, because it concerns only the tests.
 
 ## Migration Plan
 
-No migration. An operator who sets an own `Content-Security-Policy` at the proxy must let the one of Adunata through, or the dialogs lose their scroll lock as before.
+No migration. An operator who sets an own `Content-Security-Policy` at the proxy must let the one of Adunata through, or the dialogs lose their scroll lock as before. `docs/operating/installation.md` tells operators so.
 
 ## Architecture documentation
 
 - `docs/arc42/08-cross-cutting-concepts.md`, section Security headers: the row of `Content-Security-Policy` names both values, and the sentence that the client never sets a style as an inline element states the exception of style elements that carry the nonce of the response. The row End to end of the section Testing adds that every test fails on a violation of the policy.
 - `docs/arc42/09-architecture-decisions.md`: the table lists ADR 0027.
+- `docs/arc42/05-building-block-view.md`: `client` depends on `secret` and `serving`, `serving` builds the policy of the entry page and `secret` creates its nonce.
 
 ## Decision record draft
 
 ADR 0027: Nonce for style elements of the client. It supersedes no record, and ADR 0011 keeps holding, because scripts still come only from Adunata.
 
 - Context: The policy of ADR 0011 forbids inline styles. Radix locks the page behind a dialog with a style element whose text depends on the width of the scroll bar. The browser drops it and logs a violation.
-- Decision: We will send a fresh nonce from the generator of the operating system in the policy of every response that serves the client and in its HTML. The client hands it to the libraries that add style elements. Other responses keep the policy without a nonce. We considered a hash, a rule in the style sheet, an own overlay, a patch of the library and `'unsafe-inline'`.
+- Decision: We will send a fresh nonce from the generator of the operating system in the policy of every entry page and in its HTML. The client hands it to the libraries that add style elements. Every other response, also a script, style or font of the client, keeps the policy without a nonce. We considered a hash, a rule in the style sheet, an own overlay, a patch of the library and `'unsafe-inline'`.
 - Consequences: The entry page is rendered for each response. A style element without the nonce stays blocked. An operator's own policy at the proxy must not replace the one of Adunata. The client gains the dependency `get-nonce`.
