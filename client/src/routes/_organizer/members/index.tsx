@@ -56,8 +56,12 @@ function MemberListPage() {
   const deleted = useRouterState({ select: (state) => state.location.state.deleted })
   const navigate = Route.useNavigate()
   const { sections: sectionsInAddress } = Route.useSearch()
-  const [paging, setPaging] = useState({ page: 1, sections: sectionsInAddress })
-  const page = paging.sections === sectionsInAddress ? paging.page : 1
+  const [page, setPage] = useState(1)
+  const [pagedSections, setPagedSections] = useState(sectionsInAddress)
+  if (pagedSections !== sectionsInAddress) {
+    setPagedSections(sectionsInAddress)
+    setPage(1)
+  }
   const members = useListMembers()
   const sections = useListSections()
   const { copiedKey, failed: copyFailed, copy } = useCopyToClipboard()
@@ -89,10 +93,6 @@ function MemberListPage() {
     const timer = setTimeout(() => setAnnounced(range), searchPause)
     return () => clearTimeout(timer)
   }, [range, search])
-
-  function setPage(next: number) {
-    setPaging({ page: next, sections: sectionsInAddress })
-  }
 
   function changeSearch(value: string) {
     setSearch(value)

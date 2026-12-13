@@ -895,6 +895,7 @@ describe('section filter of the member list', () => {
   })
 
   it('shows neither group nor disclosure without sections', async () => {
+    wideContainers()
     signedIn(sectioned, [])
     renderApp('/members')
     await screen.findByRole('link', { name: 'Anna Alt' })
@@ -1094,5 +1095,8 @@ describe('section filter of the member list', () => {
     await act(() => router.navigate({ to: '/members' }))
     await waitFor(() => expect(names()[0]).toBe('Member M001'))
     expect(countStatus().textContent).toBe('1 to 25 of 97 members')
+    await act(() => router.navigate({ to: '/members', search: { sections: '5' } }))
+    await waitFor(() => expect(names()[0]).toBe('Member M002'))
+    expect(countStatus().textContent).toBe('1 to 25 of 64 members')
   })
 })
