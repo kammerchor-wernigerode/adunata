@@ -350,19 +350,21 @@ mod integration {
 
     #[tokio::test]
     async fn entry_page_carries_security_headers() {
-        let headers = headers("/").await;
-        assert_security_headers(&headers);
-        let policy = headers[header::CONTENT_SECURITY_POLICY].to_str().unwrap();
-        let nonce = policy
-            .strip_prefix("default-src 'self'; style-src 'self' 'nonce-")
-            .and_then(|rest| rest.strip_suffix("'; frame-ancestors 'none'"))
-            .unwrap_or_else(|| panic!("policy with a nonce: {policy}"));
-        assert!(
-            nonce.len() == 64 && nonce.chars().all(|c| c.is_ascii_hexdigit()),
-            "{nonce}"
-        );
-        assert!(!policy.contains("unsafe-inline") && !policy.contains("sha256-"));
-        assert_eq!(headers[header::CACHE_CONTROL], "no-cache");
+        for path in ["/", "/index.html", "/gatherings/42"] {
+            let headers = headers(path).await;
+            assert_security_headers(&headers);
+            let policy = headers[header::CONTENT_SECURITY_POLICY].to_str().unwrap();
+            let nonce = policy
+                .strip_prefix("default-src 'self'; style-src 'self' 'nonce-")
+                .and_then(|rest| rest.strip_suffix("'; frame-ancestors 'none'"))
+                .unwrap_or_else(|| panic!("policy with a nonce on {path}: {policy}"));
+            assert!(
+                nonce.len() == 64 && nonce.chars().all(|c| c.is_ascii_hexdigit()),
+                "{path}: {nonce}"
+            );
+            assert!(!policy.contains("unsafe-inline") && !policy.contains("sha256-"));
+            assert_eq!(headers[header::CACHE_CONTROL], "no-cache", "{path}");
+        }
     }
 
     fn has_extension(path: &str, extension: &str) -> bool {
