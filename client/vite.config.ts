@@ -4,7 +4,7 @@ import path from 'node:path'
 import tailwindcss from '@tailwindcss/vite'
 import { tanstackRouter } from '@tanstack/router-plugin/vite'
 import react from '@vitejs/plugin-react'
-import { defineConfig, loadEnv, type Plugin } from 'vite'
+import { defineConfig, loadEnv, type Logger, type Plugin } from 'vite'
 import notices from './notices.json' with { type: 'json' }
 
 const fonts = ['literata', 'source-sans-3']
@@ -112,15 +112,22 @@ function fontLicenses(): Plugin {
 
 /** Lets the build fail once Vite logged a warning or an error, after the warning has printed as usual. */
 function failingOnWarnings(): Plugin {
+  let logger: Logger
+  let failedAlready = false
   return {
     name: 'failing-on-warnings',
     apply: 'build',
-    configResolved({ logger }) {
-      process.on('exit', (code) => {
-        if (!logger.hasWarned || code) return
-        logger.error('The build logged a warning or an error, so it fails.')
-        process.exitCode = 1
-      })
+    configResolved(config) {
+      logger = config.logger
+    },
+    closeBundle: {
+      order: 'post',
+      handler(error) {
+        failedAlready ||= error !== undefined
+        if (logger.hasWarned && !failedAlready && !this.meta.watchMode) {
+          this.error('The build logged a warning or an error, so it fails.')
+        }
+      },
     },
   }
 }
