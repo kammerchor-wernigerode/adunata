@@ -126,7 +126,7 @@ sequenceDiagram
   projects->>invitations: takes the removed members out at the locked gatherings
   invitations->>invitations: marks each invitation unless another line-up of the gathering holds the member
   invitations->>responses: deletes the responses of the marked invitations
-  invitations->>mail: drops the waiting mail of the marked invitations
+  invitations->>mail: drops the waiting mail of the marked invitations at gatherings that are not cancelled
   projects->>projects: adds the active members to the line-up
   projects->>invitations: places the added members at the open gatherings among the locked ones
   projects-->>Client: 201 with the number of members placed and of members taken out
@@ -145,7 +145,7 @@ sequenceDiagram
 |Lock|`projects`, `gatherings`, `invitations`|Both routes lock projects before gatherings and gatherings before invitations, in the order of every writer of a line-up. Saving a line-up deletes its rows before it takes members out, so the check for another line-up sees the line-ups as they end up. A change at one gathering waits for a change of one of its line-ups.|
 |Take out|`invitations`|One function takes the members who leave a line-up out at the gatherings that `projects` locked and leaves them where another line-up of the gathering holds them.|
 |Take off and back|`invitations`|Taking off marks the invitation as taken off by hand, a mark that placing never clears. Taking back clears the mark and the link.|
-|Lapse|`responses`, `mail`|The responses of the invitations taken out are deleted and the mail about them that waits in the outbox is dropped, except at a cancelled gathering, as the [responses specification](../../openspec/specs/responses/spec.md) describes.|
+|Lapse|`responses`, `mail`|The responses of the invitations taken out are deleted, so a taken out invitation never holds one. The mail about them that waits in the outbox is dropped, except at a cancelled gathering, whose waiting mail tells of the cancellation.|
 
 ## Answering through a personal link
 
