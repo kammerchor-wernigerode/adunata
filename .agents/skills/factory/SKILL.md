@@ -50,6 +50,7 @@ A job has at most `max_rounds` build rounds (`config.json`). A round is one buil
 <repo>/factory/jobs/<job-id>/round-<N>/checks.md        the gate's verdict for round N
 <repo>/factory/jobs/<job-id>/round-<N>/earlier-comments.json the comments of the last review and the threads of the last remote review, with the replies of the builder, for the reviewers
 <repo>/factory/jobs/<job-id>/round-<N>/comments-<r>.json the Conventional Comments of the reviewer code or ui
+<repo>/factory/jobs/<job-id>/round-<N>/review-costs.json the cost of each run of the code review
 <repo>/factory/jobs/<job-id>/round-<N>/review-<r>.md    one per reviewer of the round; `job sync` renders it from comments-<r>.json, reviewer-openspec writes its own
 <repo>/factory/jobs/<job-id>/round-<N>/review-remote.md CI and the review bots after the push, VERDICT: PASS or CHANGES
 <repo>/factory/jobs/<job-id>/replies.json               the replies of the builder to comments and threads

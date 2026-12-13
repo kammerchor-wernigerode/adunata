@@ -189,7 +189,7 @@ A comment of CodeRabbit has no label. The builder decides about it as the author
 
 `factory/config.json` gets `"review": { "level": "xhigh", "max_turns": 100, "timeout_minutes": 30 }`. `routing` gives `code` the model `sonnet` for every risk. `job review` passes it as `--model`. `surface_reviewers` keeps `ui` for the surface `ui` and maps `security` to no reviewer.
 
-`cost_usd` of a job adds the `cost_usd` of every `comments-code.json` to the cost of its agents. Claude Code prices that figure itself, so it does not use `prices_usd_per_mtok`.
+`job review` adds the `total_cost_usd` of each run of Claude to `round-<N>/review-costs.json`, also for a run whose answer is invalid and for a rerun of the round. `cost_usd` of a job adds every `review-costs.json` to the cost of its agents. Claude Code prices that figure itself, so it does not use `prices_usd_per_mtok`.
 
 ### Dashboard
 

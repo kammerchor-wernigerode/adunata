@@ -493,10 +493,10 @@ def cost_usd(job):
                       + write_5m * p["cache_write_5m"]
                       + write_1h * p["cache_write_1h"]
                       + u.get("cache_read_input_tokens", 0) * p["cache_read"]) / 1e6
-    for path in job_dir(job["id"]).glob("round-*/comments-code.json"):
+    for path in job_dir(job["id"]).glob("round-*/review-costs.json"):
         try:
-            total += json.loads(path.read_text()).get("cost_usd") or 0.0
-        except (json.JSONDecodeError, AttributeError):
+            total += sum(json.loads(path.read_text()))
+        except (json.JSONDecodeError, TypeError):
             continue
     return round(total, 2)
 
@@ -1379,6 +1379,12 @@ def ask_claude(job, prompt):
     return comments, cost
 
 
+def record_review_cost(job, cost):
+    """Add the cost of one run of Claude to round-N/review-costs.json, which keeps it across failed runs and reruns."""
+    path = round_dir(job) / "review-costs.json"
+    path.write_text(json.dumps((json.loads(path.read_text()) if path.exists() else []) + [cost]) + "\n")
+
+
 def cmd_review(job):
     """Review the changes since `review_since` with the skill code-review and write round-N/comments-code.json.
 
@@ -1404,6 +1410,7 @@ def cmd_review(job):
     total = 0.0
     for _ in range(2):
         comments, cost = ask_claude(job, prompt)
+        record_review_cost(job, cost)
         total += cost
         if comments is not None:
             break
@@ -1800,12 +1807,14 @@ def check_earlier_comments():
                 {"id": "PRRT_a", "path": "a.rs", "line": 7, "text": "suggestion: Rename it.\n\nThe name hides the unit.",
                  "blocking": False, "reply": "The unit is in the type."},
                 {"id": "PRRT_b", "path": "b.rs", "line": None, "text": "_⚠️ Potential issue_", "blocking": True, "reply": None}]
-            (round_dir(job, 1) / "comments-code.json").write_text(json.dumps({"commit": "a", "cost_usd": 2.49, "comments": []}))
-            (round_dir(job, 2) / "comments-code.json").write_text(json.dumps({"commit": "b", "cost_usd": 1.01, "comments": []}))
+            record_review_cost(job, 2.49)
+            (round_dir(job, 1) / "review-costs.json").write_text("[2.4, 0.09]")
+            record_review_cost(job, 1.01)
             previous_transcripts = transcripts_dir
             globals().update(transcripts_dir=lambda: Path(tmp) / "no-transcripts")
             try:
-                assert cost_usd(job) == 3.5
+                assert json.loads((round_dir(job) / "review-costs.json").read_text()) == [2.49, 1.01]
+                assert cost_usd(job) == 5.99
             finally:
                 globals().update(transcripts_dir=previous_transcripts)
     finally:
