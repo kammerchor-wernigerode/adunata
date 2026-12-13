@@ -25,11 +25,13 @@ async function layoutAt(page: Page, width: number, fontSize: string) {
   await page.evaluate((size) => {
     document.documentElement.style.fontSize = size
   }, fontSize)
-  await page.evaluate(() => document.fonts.ready)
   const moreFilters = page.getByRole('button', { name: /^More filters/ })
   await expect(moreFilters).toBeVisible()
   if ((await moreFilters.getAttribute('aria-expanded')) !== 'true') await moreFilters.click()
-  return page.getByRole('toolbar', { name: 'Sections' }).evaluate((group) => {
+  const toolbar = page.getByRole('toolbar', { name: 'Sections' })
+  await expect(toolbar).toBeVisible()
+  await page.evaluate(() => document.fonts.ready)
+  return toolbar.evaluate((group) => {
     const viewport = document.documentElement.clientWidth
     const chips = [...group.querySelectorAll('button')].map((chip) => chip.getBoundingClientRect())
     return {
@@ -52,8 +54,10 @@ test('member list with long names of sections scrolls only vertically', async ({
 test('label of the group "Sections" stays beside the first line of wrapped chips', async ({ page }) => {
   await page.setViewportSize({ width: 1280, height: 844 })
   await openMemberList(page)
+  const toolbar = page.getByRole('toolbar', { name: 'Sections' })
+  await expect(toolbar).toBeVisible()
   await page.evaluate(() => document.fonts.ready)
-  const { first, last, box } = await page.getByRole('toolbar', { name: 'Sections' }).evaluate((group) => {
+  const { first, last, box } = await toolbar.evaluate((group) => {
     const chips = group.querySelectorAll('button')
     return {
       first: chips[0]!.getBoundingClientRect().toJSON() as DOMRect,
