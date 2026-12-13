@@ -1328,7 +1328,7 @@ REVIEW_PROMPT = """Review the changes of this branch. `git diff {since} HEAD` ho
 
 1. Invoke the Skill tool with skill `code-review` and args `{level} {since}..HEAD`. Wait for the JSON list of findings it returns.
 2. Drop each finding that has the severity `pre_existing` or concerns formatting or style that a linter or formatter of the repository checks.
-3. `{round_folder}/earlier-comments.json` holds the comments of earlier reviews, with the replies of the builder. Drop a finding that an earlier comment raises when the changes fix it or the reply answers it. Keep it when the changes leave it open and put the id of the earlier comment into `reraises` as one string, and use null when the comment raises none, never a list. For each earlier comment that blocks, check that the changes fix it. Raise it again when they do not.
+3. `{round_folder}/earlier-comments.json` holds the comments of earlier reviews, with the replies of the builder. Drop a finding that an earlier comment raises when the changes fix it or the reply answers it. Keep it when the changes leave it open and set `reraises` to the id of the one earlier comment that the finding raises again, or to null when it raises none. Never use a list. Give each earlier comment its own finding. For each earlier comment that blocks, check that the changes fix it. Raise it again when they do not.
 4. Print the remaining findings as one JSON array and nothing else. Each element has `path`, `line`, `label`, `decorations`, `subject`, `discussion` and `reraises`. They form a Conventional Comment: the label says what kind of comment it is, the subject is its main message in one sentence and the discussion gives the reason and the next step.
    - Use `issue` for a problem, with the fix you propose in the discussion. Use `question` when you are not sure that a problem exists. Use `suggestion` for an improvement. Use `todo` for a small change that is necessary and needs no thought, such as a comment or a document that the changes leave out of date.
    - Add the decoration `blocking` only when the changes break a promise. Name that promise in the discussion: a scenario of the OpenSpec change under `openspec/changes/`, behaviour that worked before this branch or a rule of `AGENTS.md`. The size of a problem never decides it.
@@ -1379,7 +1379,8 @@ def ask_claude(job, prompt):
     comments, cost, problems = parse_review_answer(res.stdout)
     if comments is None:
         print(f"job: claude exited with {res.returncode} and gave no valid list of comments: "
-              f"{'; '.join(problems)}", file=sys.stderr)
+              f"{'; '.join(problems)[:500]}\nstdout: {res.stdout.strip()[-500:]}\nstderr: {res.stderr.strip()[-500:]}",
+              file=sys.stderr)
     return comments, cost
 
 
