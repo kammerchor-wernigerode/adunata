@@ -863,7 +863,7 @@ export const ListLineUpResponseItem = zod.object({
   "pending": zod.int(),
   "notified": zod.int().describe('The invitations whose member received a mail about the gathering, the ones a cancellation reaches.')
 }).describe('The answers of the member at the gatherings of the project that are neither cancelled nor ended and where the member stands.'),
-  "lapsingAcceptances": zod.int().describe('The accepted and tentative responses that taking the member out of the line-up would delete: those at gatherings of the project that are neither cancelled nor ended and lie in no other project whose line-up holds the member.')
+  "lapsingAcceptances": zod.int().describe('The accepted and tentative responses that lapse when the member leaves the line-up: those at gatherings of the project that are neither cancelled nor ended and lie in no other project whose line-up holds the member. Leaving also deletes the responses at a cancelled gathering, which lapsed with the cancellation already.')
 }).describe('A member who takes part in a project.')
 export const ListLineUpResponse = zod.array(ListLineUpResponseItem)
 

@@ -151,7 +151,7 @@ pub struct LineUpMember {
     /// The answers of the member at the gatherings of the project that are neither cancelled nor ended and where the member stands.
     #[sqlx(flatten)]
     pub counts: ResponseCounts,
-    /// The accepted and tentative responses that taking the member out of the line-up would delete: those at gatherings of the project that are neither cancelled nor ended and lie in no other project whose line-up holds the member.
+    /// The accepted and tentative responses that lapse when the member leaves the line-up: those at gatherings of the project that are neither cancelled nor ended and lie in no other project whose line-up holds the member. Leaving also deletes the responses at a cancelled gathering, which lapsed with the cancellation already.
     #[sqlx(default)]
     pub lapsing_acceptances: i64,
 }
@@ -329,7 +329,7 @@ async fn line_up_entry(
     params(("id" = i64, Path, description = "Id of the project")),
     request_body = LineUpChange,
     responses(
-        (status = 201, description = "Active members added to the line-up and placed at every gathering of the project that is neither cancelled nor ended, not notified yet. Removed members taken out of the line-up and taken out at every gathering of the project that has not ended, unless another line-up of a project of the gathering holds them, with their responses there deleted except at a cancelled gathering. A member in both lists is neither added nor taken out. No mail goes out. The answer counts the added members who gained an invitation and the members taken out of the line-up", body = LineUpSaved),
+        (status = 201, description = "Active members added to the line-up and placed at every gathering of the project that is neither cancelled nor ended, not notified yet. Removed members taken out of the line-up and taken out at every gathering of the project that has not ended, unless another line-up of a project of the gathering holds them, with their responses there deleted. A member in both lists is neither added nor taken out. No mail goes out. The answer counts the added members who gained an invitation and the members taken out of the line-up", body = LineUpSaved),
         (status = 401, description = "No valid organizer session"),
         (status = 404, description = "No such project"),
     )
@@ -2072,7 +2072,7 @@ mod integration {
             instance.marks(cancelled).await,
             vec![
                 mark("Ben", None, None),
-                mark("Clara", Some("line_up"), Some("accepted"))
+                mark("Clara", Some("line_up"), None)
             ]
         );
         assert_eq!(
@@ -2090,7 +2090,7 @@ mod integration {
     }
 
     #[tokio::test]
-    async fn removal_keeps_the_response_and_cancellation_mail() {
+    async fn removal_keeps_the_waiting_cancellation_mail() {
         let instance = instance().await;
         let project = instance.create("Weihnachtsoratorium").await;
         let gathering = instance.gathering_in(project, 5, 6).await;
@@ -2114,7 +2114,7 @@ mod integration {
         assert_eq!(waiting().await.unwrap(), before);
         assert_eq!(
             instance.marks(gathering).await,
-            vec![mark("Clara", Some("line_up"), Some("accepted"))]
+            vec![mark("Clara", Some("line_up"), None)]
         );
     }
 
