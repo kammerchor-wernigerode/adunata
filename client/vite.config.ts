@@ -4,7 +4,7 @@ import path from 'node:path'
 import tailwindcss from '@tailwindcss/vite'
 import { tanstackRouter } from '@tanstack/router-plugin/vite'
 import react from '@vitejs/plugin-react'
-import { defineConfig, loadEnv, type Plugin } from 'vite'
+import { createLogger, defineConfig, loadEnv, type Logger, type Plugin } from 'vite'
 import notices from './notices.json' with { type: 'json' }
 
 const fonts = ['literata', 'source-sans-3']
@@ -110,7 +110,29 @@ function fontLicenses(): Plugin {
   }
 }
 
-export default defineConfig(({ mode }) => {
+/** Prints every warning as usual and lets the process fail once one was printed. */
+function failingOnWarnings(): Logger {
+  const logger = createLogger()
+  let warned = false
+  process.on('exit', () => {
+    if (!warned) return
+    logger.error('The build printed a warning, so it fails.')
+    process.exitCode = 1
+  })
+  return {
+    ...logger,
+    warn(message, options) {
+      warned = true
+      logger.warn(message, options)
+    },
+    warnOnce(message, options) {
+      warned = true
+      logger.warnOnce(message, options)
+    },
+  }
+}
+
+export default defineConfig(({ command, mode }) => {
   const env = loadEnv(mode, import.meta.dirname, '')
   return {
     plugins: [
@@ -126,6 +148,7 @@ export default defineConfig(({ mode }) => {
       fontLicenses(),
       thirdPartyNotices(),
     ],
+    customLogger: command === 'build' ? failingOnWarnings() : undefined,
     build: {
       license: { fileName: bundledLicensesFile },
       rolldownOptions: {

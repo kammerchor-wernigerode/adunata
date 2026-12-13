@@ -45,6 +45,7 @@ curl -s -b "$jar" "${link%%/sign-in#*}/api/session"
 |`client/`|`pnpm test`|Unit tests|
 |`client/`|`pnpm run test:integration`|Integration tests|
 |`client/`|`pnpm run lint`|Lints, failing on warnings|
+|`client/`|`pnpm run build`|Builds the client into `client/dist`, failing on warnings|
 |`client/`|`pnpm run lint:editorconfig`|Rules of `.editorconfig` in the whole repository. Downloads `editorconfig-checker` on its first run|
 |`client/`|`pnpm run lint:licenses`|Licenses of the installed packages against the list in `server/deny.toml` and the exceptions in `client/license-exceptions.json`|
 
