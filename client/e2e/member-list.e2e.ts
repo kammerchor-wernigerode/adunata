@@ -19,18 +19,16 @@ async function openMemberList(page: Page): Promise<void> {
   await expect(page.getByRole('link', { name: 'Ada Lovelace' })).toBeVisible()
 }
 
-/** How the page and the chips of the group "Sections" lay out at a width of the viewport and a size of the text, measured once the fonts of the client have loaded. */
+/** How the page and the chips of the group "Sections" lay out at a narrow width of the viewport and a size of the text, measured with "More filters" open once the fonts of the client have loaded. */
 async function layoutAt(page: Page, width: number, fontSize: string) {
   await page.setViewportSize({ width, height: 844 })
   await page.evaluate((size) => {
     document.documentElement.style.fontSize = size
   }, fontSize)
   await page.evaluate(() => document.fonts.ready)
-  const summary = page.locator('summary', { hasText: 'More filters' })
-  if (await summary.isVisible()) {
-    const details = page.locator('details', { has: summary })
-    if (!(await details.evaluate((element: HTMLDetailsElement) => element.open))) await summary.click()
-  }
+  const moreFilters = page.getByRole('button', { name: /^More filters/ })
+  await expect(moreFilters).toBeVisible()
+  if ((await moreFilters.getAttribute('aria-expanded')) !== 'true') await moreFilters.click()
   return page.getByRole('toolbar', { name: 'Sections' }).evaluate((group) => {
     const viewport = document.documentElement.clientWidth
     const chips = [...group.querySelectorAll('button')].map((chip) => chip.getBoundingClientRect())
@@ -54,11 +52,15 @@ test('member list with long names of sections scrolls only vertically', async ({
 test('label of the group "Sections" stays beside the first line of wrapped chips', async ({ page }) => {
   await page.setViewportSize({ width: 1280, height: 844 })
   await openMemberList(page)
-  const group = page.getByRole('toolbar', { name: 'Sections' })
-  const label = page.getByText('Sections', { exact: true })
-  const first = (await group.getByRole('button').first().boundingBox())!
-  const last = (await group.getByRole('button').last().boundingBox())!
-  const box = (await label.boundingBox())!
+  await page.evaluate(() => document.fonts.ready)
+  const { first, last, box } = await page.getByRole('toolbar', { name: 'Sections' }).evaluate((group) => {
+    const chips = group.querySelectorAll('button')
+    return {
+      first: chips[0]!.getBoundingClientRect().toJSON() as DOMRect,
+      last: chips[chips.length - 1]!.getBoundingClientRect().toJSON() as DOMRect,
+      box: document.getElementById(group.getAttribute('aria-labelledby')!)!.getBoundingClientRect().toJSON() as DOMRect,
+    }
+  })
   expect(last.y, 'chips wrap').toBeGreaterThan(first.y + first.height)
   expect(box.x + box.width, 'label left of the chips').toBeLessThanOrEqual(first.x)
   expect(box.y, 'label on the first line').toBeGreaterThanOrEqual(first.y)
