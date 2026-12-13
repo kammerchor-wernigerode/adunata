@@ -7,7 +7,7 @@ These files come from it, and each one was changed for Adunata from 2026-11-21 o
 - `factory/config.json`, `factory/checks.sh`, `factory/dashboard.html`
 - `factory/bin/job`, `factory/bin/gate`, `factory/bin/route`
 - `.agents/skills/factory/SKILL.md`
-- `.claude/agents/intake.md`, `spec-writer.md`, `builder.md`, `reviewer-code.md`, `reviewer-security.md`, `reviewer-ux.md`, `reviewer-ui.md`, `approver.md`
+- `.claude/agents/intake.md`, `spec-writer.md`, `builder.md`, `reviewer-ui.md`, `approver.md`
 
 The main changes:
 
@@ -27,5 +27,5 @@ The main changes:
 - The builder has no Stop hook. It runs single checks while it works and `factory/checks.sh` as its last step. The gate confirms that run.
 - Two steps follow the reviews. `factory/bin/job publish` waits for pending checks, syncs the base branch, pushes once per round, opens the pull request ready and writes `round-N/review-remote.md` from CI and the review bots. `factory/bin/job merge` then only merges the verified head.
 - The builder commits and never pushes. Only the scripts push.
-- The builder writes its replies to comments and threads into replies.json. The next review reads them with the threads of the last remote review and raises again what stays open. A blocking comment that raises an answered comment again sends the job to a human. After the push the script posts the replies on the threads and resolves every thread of the last remote review.
+- The builder starts fresh in every round. It writes its replies to comments and threads into replies.json. The next review reads them with the threads of the last remote review and raises again what stays open. A blocking comment that raises an answered comment again sends the job to a human. After the push the script posts the replies on the threads and resolves every thread of the last remote review.
 - `.claude/agents/reviewer-openspec.md` is written for Adunata on the pattern of the other review lenses. This reviewer verifies the OpenSpec change with the workflow `verify`, and it replaces the check of the code reviewer in the original. Routing therefore runs a second time after the spec step, because `spec.md` names the change.
