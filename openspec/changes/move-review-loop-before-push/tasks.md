@@ -45,7 +45,7 @@
 
 ## 7. Dashboard
 
-- [ ] 7.1 In `factory/dashboard.html`, take the reviewers of the current round from the keys of `reviews` in `job.json` and those of an earlier round from the files `review-<r>.md` of its folder without `review-remote.md`. Remove `followsRemoteChanges`. Change the label of the column Review to name the code review. Verify with `python3 -m http.server --bind 127.0.0.1` in `factory/` that a merged job with rounds of five reviewers and a job folder under `factory/jobs/` copied from a `self_check` case with `code` and `ui` both show the right chips.
+- [x] 7.1 In `factory/dashboard.html`, take the reviewers of the current round from the keys of `reviews` in `job.json` and those of an earlier round from the files `review-<r>.md` of its folder without `review-remote.md`. Remove `followsRemoteChanges`. Change the label of the column Review to name the code review. Verify with `python3 -m http.server --bind 127.0.0.1` in `factory/` that a merged job with rounds of five reviewers and a job folder under `factory/jobs/` copied from a `self_check` case with `code` and `ui` both show the right chips.
 
 ## 8. Integration
 
