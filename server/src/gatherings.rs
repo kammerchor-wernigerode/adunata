@@ -21,14 +21,14 @@ const MAX_TITLE_LENGTH: usize = 200;
 const MAX_PLACE_LENGTH: usize = 200;
 const MAX_PLACES: usize = 20;
 const MAX_DESCRIPTION_LENGTH: usize = 5000;
-const COLUMNS: &str = "id, title, places, description, first_day, last_day, response_deadline_days, cancelled_at IS NOT NULL AS cancelled, ARRAY(SELECT project_id FROM gathering_projects WHERE gathering_id = gatherings.id ORDER BY project_id) AS project_ids, ARRAY(SELECT projects.id FROM gathering_projects JOIN projects ON projects.id = gathering_projects.project_id WHERE gathering_projects.gathering_id = gatherings.id ORDER BY lower(projects.name), projects.id) AS project_link_ids, ARRAY(SELECT projects.name FROM gathering_projects JOIN projects ON projects.id = gathering_projects.project_id WHERE gathering_projects.gathering_id = gatherings.id ORDER BY lower(projects.name), projects.id) AS project_names, EXISTS (SELECT 1 FROM invitations WHERE gathering_id = gatherings.id) AS invited, (SELECT count(*) FROM invitations WHERE gathering_id = gatherings.id) AS invitation_count";
-/// The counts of the responses per status as columns, for a query over `invitations` joined with `responses`. An invitation without a response is pending.
+const COLUMNS: &str = "id, title, places, description, first_day, last_day, response_deadline_days, cancelled_at IS NOT NULL AS cancelled, ARRAY(SELECT project_id FROM gathering_projects WHERE gathering_id = gatherings.id ORDER BY project_id) AS project_ids, ARRAY(SELECT projects.id FROM gathering_projects JOIN projects ON projects.id = gathering_projects.project_id WHERE gathering_projects.gathering_id = gatherings.id ORDER BY lower(projects.name), projects.id) AS project_link_ids, ARRAY(SELECT projects.name FROM gathering_projects JOIN projects ON projects.id = gathering_projects.project_id WHERE gathering_projects.gathering_id = gatherings.id ORDER BY lower(projects.name), projects.id) AS project_names, EXISTS (SELECT 1 FROM invitations WHERE gathering_id = gatherings.id AND taken_out IS NULL) AS invited, (SELECT count(*) FROM invitations WHERE gathering_id = gatherings.id AND taken_out IS NULL) AS invitation_count";
+/// The counts of the responses per status as columns, for a query over `invitations` joined with `responses`. An invitation without a response is pending. The query leaves out taken out invitations itself.
 pub const RESPONSE_COUNTS: &str = "count(*) FILTER (WHERE responses.status = 'accepted') AS accepted, count(*) FILTER (WHERE responses.status = 'tentative') AS tentative, count(*) FILTER (WHERE responses.status = 'declined') AS declined, count(*) FILTER (WHERE responses.invitation_id IS NULL) AS pending, count(*) FILTER (WHERE invitations.notified) AS notified";
 
 /// Joins the counts of the responses of each gathering as `counts`.
 fn listed() -> String {
     format!(
-        "LEFT JOIN LATERAL (SELECT {RESPONSE_COUNTS} FROM invitations LEFT JOIN responses ON responses.invitation_id = invitations.id WHERE invitations.gathering_id = gatherings.id) counts ON true"
+        "LEFT JOIN LATERAL (SELECT {RESPONSE_COUNTS} FROM invitations LEFT JOIN responses ON responses.invitation_id = invitations.id WHERE invitations.gathering_id = gatherings.id AND invitations.taken_out IS NULL) counts ON true"
     )
 }
 
@@ -92,9 +92,9 @@ pub struct Gathering {
     pub project_ids: Vec<i64>,
     /// The projects the gathering lies in, by name ignoring case.
     pub projects: Vec<GatheringProject>,
-    /// Whether any member is invited to the gathering.
+    /// Whether any member stands at the gathering. A member taken out there does not.
     pub invited: bool,
-    /// The number of members invited to the gathering, through a line-up or not.
+    /// The number of members who stand at the gathering, through a line-up or not.
     pub invitation_count: i64,
 }
 
@@ -461,13 +461,13 @@ async fn change(
     Ok(Json(gathering).into_response())
 }
 
-/// Locks the gatherings of the given projects that are neither cancelled nor ended on the given date, in the order of their ids, and returns their ids.
-pub async fn lock_open_in_projects(
+/// Locks the gatherings of the given projects that have not ended on the given date, cancelled ones included, in the order of their ids, and returns their ids. Saving a line-up, joining it through a link to a project and an activation lock this set, so that two of them that share a cancelled gathering see the rows of the line-up the other left when one checks whether another line-up holds the member.
+pub async fn lock_unended_in_projects(
     connection: &mut PgConnection,
     project_ids: &[i64],
     today: Date,
 ) -> Result<Vec<i64>, sqlx::Error> {
-    sqlx::query_scalar("SELECT id FROM gatherings WHERE id IN (SELECT gathering_id FROM gathering_projects WHERE project_id = ANY($1)) AND cancelled_at IS NULL AND last_day >= $2 ORDER BY id FOR UPDATE")
+    sqlx::query_scalar("SELECT id FROM gatherings WHERE id IN (SELECT gathering_id FROM gathering_projects WHERE project_id = ANY($1)) AND last_day >= $2 ORDER BY id FOR UPDATE")
         .bind(project_ids)
         .bind(today)
         .fetch_all(connection)

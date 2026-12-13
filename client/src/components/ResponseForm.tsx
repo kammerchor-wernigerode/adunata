@@ -97,6 +97,8 @@ function message(translate: Translate, error: ServerFieldError, oneDay: boolean)
       return translate('invitation-state-ended')
     case 'cancelled':
       return translate('invitation-state-cancelled')
+    case 'takenOut':
+      return translate('invitation-closed-taken-out-title')
     default:
       return translate('error-unexpected')
   }
@@ -365,14 +367,14 @@ export function ResponseForm({
     <form noValidate onSubmit={submit} aria-label={question}>
       <fieldset disabled={busy} className="m-0 min-w-0 border-0 p-0">
       <FieldGroup>
-        <FieldSet>
+        <FieldSet className="min-w-0">
           {inCard ? (
             <FieldLegend id={`${id}-question`} className="sr-only">
               {question}
             </FieldLegend>
           ) : (
-            <FieldLegend id={`${id}-status-legend`} className="mb-0">
-              <h2 id={`${id}-question`} tabIndex={-1}>
+            <FieldLegend id={`${id}-status-legend`} className="mb-0 max-w-full">
+              <h2 id={`${id}-question`} tabIndex={-1} className="wrap-anywhere">
                 {question}
               </h2>
             </FieldLegend>

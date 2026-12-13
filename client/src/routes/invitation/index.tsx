@@ -123,12 +123,12 @@ function ResponsePage() {
     )
   }
 
-  function closed(kind: 'cancelled' | 'begun' | 'ended') {
+  function closed(kind: 'cancelled' | 'taken-out' | 'begun' | 'ended') {
     return (
       <Section>
         <h2>{translate(`invitation-closed-${kind}-title`)}</h2>
         <p className="mt-2">{translate(`invitation-closed-${kind}`)}</p>
-        {response && kind !== 'cancelled' && <p className="mt-2">{translate('response-yours', { answer: ownAnswer(translate, response) })}</p>}
+        {response && (kind === 'begun' || kind === 'ended') && <p className="mt-2">{translate('response-yours', { answer: ownAnswer(translate, response) })}</p>}
       </Section>
     )
   }
@@ -154,6 +154,7 @@ function ResponsePage() {
       {state === 'open' && open()}
       {state === 'deadlinePassed' && deadlinePassed()}
       {(state === 'cancelled' || state === 'begun' || state === 'ended') && closed(state)}
+      {state === 'takenOut' && closed('taken-out')}
       {calendar && (
         <Section>
           <CalendarDownload load={() => calendarFile(authorization(secret))} />

@@ -364,7 +364,8 @@ async fn place_in_line_ups(
     today: time::Date,
 ) -> Result<(), sqlx::Error> {
     let project_ids = projects::lock_of_line_up_member(connection, member_id).await?;
-    let gathering_ids = gatherings::lock_open_in_projects(connection, &project_ids, today).await?;
+    let gathering_ids =
+        gatherings::lock_unended_in_projects(connection, &project_ids, today).await?;
     invitations::place_line_ups(connection, &gathering_ids, Some(&[member_id]), today).await?;
     Ok(())
 }

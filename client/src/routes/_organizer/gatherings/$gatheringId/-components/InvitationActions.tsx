@@ -16,13 +16,16 @@ import { useArrivalNotice } from '@/hooks/useArrivalNotice'
 import { joinPlaces } from '@/l10n/places'
 import { useLocale, useTranslate } from '@/l10n/translate'
 import { dataOf } from '@/lib/dataOf'
+import { lineUpNotice } from '@/lib/lineUpNotice'
 import { AddMember } from './AddMember'
 import { CancelGathering } from './CancelGathering'
+import { EditLineUpAt } from './EditLineUpAt'
+import { TakenOutList } from './TakenOutList'
 
 /** Row of links that stand side by side in a wide container and below each other in a narrow one. */
 const linkRow = 'mb-4 flex flex-col items-start gap-3 @columns/page:flex-row @columns/page:flex-wrap'
 
-/** Leads to the choice of members to invite and cancels a gathering. In a project it is named "At this gathering" and leads to the line-ups of its projects instead. An open gathering without invitations shows only this section, which then explains how members come to it. */
+/** Leads to the choice of members to invite and cancels a gathering. In a project it is named "At this gathering" and leads to the line-ups of its projects and to the line-up at this gathering instead, and lists the members taken out there. An open gathering without invitations shows only this section, which then explains how members come to it. */
 export function InvitationActions({ gathering }: { gathering: Gathering }) {
   const translate = useTranslate()
   const { locale } = useLocale()
@@ -33,6 +36,8 @@ export function InvitationActions({ gathering }: { gathering: Gathering }) {
   const members = useListMembers({ query: { enabled: open && !inProject } })
   const invitedCount = useRouterState({ select: (state) => state.location.state.invited })
   const lineUpSaved = useArrivalNotice('lineUpSaved')
+  const takenOff = useArrivalNotice('takenOff')
+  const gatheringLineUpSaved = useArrivalNotice('gatheringLineUpSaved')
   const list = dataOf(invitations.data)
   const memberList = dataOf(members.data)
   const projects = inProject ? gathering.projects : undefined
@@ -45,7 +50,7 @@ export function InvitationActions({ gathering }: { gathering: Gathering }) {
 
   return (
     <Section aria-labelledby="invitations-heading">
-      <h2 id="invitations-heading" className="mb-3">
+      <h2 id="invitations-heading" tabIndex={-1} className="mb-3">
         {translate(heading)}
       </h2>
       {invitedCount !== undefined && (
@@ -53,9 +58,22 @@ export function InvitationActions({ gathering }: { gathering: Gathering }) {
           {translate('invitations-sent', { count: invitedCount })}
         </Alert>
       )}
-      {lineUpSaved !== undefined && (
+      {lineUpSaved && (
         <Alert variant="success" tabIndex={-1} data-arrival-focus className="mb-4">
-          {lineUpSaved > 0 ? translate('line-up-saved-joined', { count: lineUpSaved }) : translate('line-up-saved')}
+          {lineUpNotice(translate, lineUpSaved)}
+        </Alert>
+      )}
+      {takenOff && (
+        <Alert variant="success" tabIndex={-1} data-arrival-focus className="mb-4">
+          {translate('taken-out-taken-off', { name: takenOff })}
+        </Alert>
+      )}
+      {gatheringLineUpSaved && (
+        <Alert variant="success" tabIndex={-1} data-arrival-focus className="mb-4">
+          {[
+            ...(gatheringLineUpSaved.takenOff > 0 ? [translate('taken-out-saved', { count: gatheringLineUpSaved.takenOff })] : []),
+            ...(gatheringLineUpSaved.takenBack > 0 ? [translate('taken-out-saved-back', { count: gatheringLineUpSaved.takenBack })] : []),
+          ].join(' ')}
         </Alert>
       )}
       {nobody && !inProject && <p className="mb-4">{translate('overview-nobody-text')}</p>}
@@ -71,14 +89,17 @@ export function InvitationActions({ gathering }: { gathering: Gathering }) {
               </Button>
             ))}
             <AddMember gatheringId={gathering.id} projects={projects} />
+            <EditLineUpAt gatheringId={gathering.id} />
           </div>
         </>
       )}
       {open && !nobody && projects && (
         <div className={linkRow}>
           <AddMember gatheringId={gathering.id} projects={projects} />
+          <EditLineUpAt gatheringId={gathering.id} />
         </div>
       )}
+      {open && projects && <TakenOutList gatheringId={gathering.id} />}
       {open && !inProject && list && candidates && candidates.length === 0 && (
         <p className="mb-4 text-muted-foreground">{translate('invitations-everyone-invited')}</p>
       )}

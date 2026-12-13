@@ -597,6 +597,30 @@ mod integration {
     }
 
     #[tokio::test]
+    async fn taken_out_names_how_the_member_left() {
+        let database = fresh_database().await;
+        let pool = database.pool();
+        sqlx::raw_sql(sqlx::AssertSqlSafe(MEMBERS))
+            .execute(&pool)
+            .await
+            .unwrap();
+        sqlx::query("INSERT INTO gatherings (title, places, first_day, last_day) VALUES ('Probe', ARRAY['Wernigerode'], CURRENT_DATE + 5, CURRENT_DATE + 6)")
+            .execute(&pool)
+            .await
+            .unwrap();
+        let mark = |first_name: &'static str, taken_out: Option<&'static str>| {
+            sqlx::query("INSERT INTO invitations (gathering_id, member_id, notified, taken_out) SELECT gatherings.id, members.id, false, $2 FROM gatherings, members WHERE members.first_name = $1")
+                .bind(first_name)
+                .bind(taken_out)
+                .execute(&pool)
+        };
+        mark("Clara", Some("gathering")).await.unwrap();
+        mark("Ben", Some("line_up")).await.unwrap();
+        mark("Erik", None).await.unwrap();
+        assert!(mark("Dora", Some("project")).await.is_err());
+    }
+
+    #[tokio::test]
     async fn start_after_a_downgrade() {
         let database = fresh_database().await;
         let pool = database.pool();

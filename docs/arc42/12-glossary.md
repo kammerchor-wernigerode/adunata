@@ -18,7 +18,8 @@
 |Retention period|The number of days after the last day of a gathering for which Adunata keeps comments or responses. Operators set each period or keep the data.|
 |Response|A member's answer to an invitation, with status, period of presence, beds, car and comment.|
 |Project|A collection of gatherings with a name and a description, such as the rehearsals and concerts of a Christmas oratorio. A gathering lies in no, one or several projects. A project spans from the first day of its first gathering to the last day of its last one. A project is never a gathering.|
-|Line-up|The members who take part in a project. A member of the line-up stands at every gathering of the project that is neither past nor cancelled, which means the member has an invitation there.|
+|Line-up|The members who take part in a project. A member of the line-up stands at every gathering of the project that is neither past nor cancelled, unless taken out there, which means the member has an invitation there.|
+|Taken out|A member who keeps the invitation at a gathering but does not stand there, because an organizer took the member off that gathering or out of the line-up of its project. German calls it herausgenommen. A member taken out counts nowhere and receives no mail about the gathering.|
 |Asked member|A member who was asked for a project and is not in its line-up. An asked member stands at no gathering of the project except through another project and can decline single gatherings. The first Yes or Maybe through the link to the project puts the member in the line-up. German calls it Angefragt.|
 |Link to a project|The personal link of one member to one project. It opens every gathering of the project for an asked member and the own gatherings for a member of the line-up, until the last day of the last gathering of the project has passed.|
 |Instance|One installation of Adunata, run by one ensemble.|

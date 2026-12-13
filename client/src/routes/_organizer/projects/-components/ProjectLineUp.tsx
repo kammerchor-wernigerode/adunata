@@ -56,7 +56,7 @@ export function ProjectLineUp({ projectId }: { projectId: number }) {
           <h3 className="mb-1 wrap-anywhere">
             {id === undefined ? translate('line-up-no-section', { count: groupMembers.length }) : translate('line-up-group', { name, count: groupMembers.length })}
           </h3>
-          <LineUpNames members={groupMembers} />
+          <LineUpNames projectId={projectId} members={groupMembers} />
         </div>
       )
     }
@@ -71,7 +71,7 @@ export function ProjectLineUp({ projectId }: { projectId: number }) {
           </CollapsibleTrigger>
         </h3>
         <CollapsibleContent>
-          <LineUpNames members={groupMembers} />
+          <LineUpNames projectId={projectId} members={groupMembers} />
         </CollapsibleContent>
       </Collapsible>
     )
@@ -96,7 +96,7 @@ export function ProjectLineUp({ projectId }: { projectId: number }) {
         />
       )}
       {members && members.length === 0 && <p className="text-muted-foreground">{translate('line-up-empty')}</p>}
-      {members && members.length > 0 && sectionList?.length === 0 && <LineUpNames members={members} className="columns-[9rem_2] gap-x-6 @columns/page:columns-[14rem]" />}
+      {members && members.length > 0 && sectionList?.length === 0 && <LineUpNames projectId={projectId} members={members} className="columns-[9rem_2] gap-x-6 @columns/page:columns-[14rem]" />}
       {members && members.length > 0 && sectionList && sectionList.length > 0 && (
         <div ref={measure} className="grid grid-cols-[repeat(auto-fill,minmax(min(14rem,100%),1fr))] gap-x-6 gap-y-5">
           {groupBySection(members, sectionList).map(group)}

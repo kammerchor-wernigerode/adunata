@@ -283,7 +283,7 @@ describe('deletion of a section', () => {
     pause.focus()
     await user.keyboard('{Enter}')
     expect(screen.getByRole('button', { name: 'Let the time run' })).toBe(document.activeElement)
-    expect(announcement.textContent).toBe('The time stands still. Nothing is deleted until you let it run.')
+    expect(announcement.textContent).toBe('The time stands still. Nothing happens until you let it run.')
     await act(() => vi.advanceTimersByTimeAsync(60000))
     expect(requests).toEqual([])
     const undo = screen.getByRole('button', { name: 'Withdraw deletion' })

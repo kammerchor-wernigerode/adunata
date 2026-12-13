@@ -230,6 +230,18 @@ pub async fn enqueue(connection: &mut PgConnection, mail: &Mail) -> Result<(), s
         .map(|_| ())
 }
 
+/// Deletes every mail about the given invitations that still waits in the outbox. Sent and failed mail stays as the record of the newest mail. A mail that is being delivered is waited for and stays once it is sent.
+pub async fn drop_waiting(
+    connection: &mut PgConnection,
+    invitation_ids: &[i64],
+) -> Result<(), sqlx::Error> {
+    sqlx::query("DELETE FROM mail_outbox WHERE invitation_id = ANY($1) AND sent_at IS NULL AND failed_at IS NULL")
+        .bind(invitation_ids)
+        .execute(connection)
+        .await
+        .map(|_| ())
+}
+
 fn plain_text(text: &str, ensemble_name: Option<&str>) -> String {
     ensemble_name.map_or_else(|| text.to_owned(), |name| format!("{name}\n\n{text}"))
 }
@@ -733,6 +745,64 @@ mod tests {
                 ensemble_name: None,
             };
             enqueue(&mut connection, &mail).await.unwrap();
+        }
+
+        #[tokio::test]
+        async fn drop_waiting_keeps_sent_mail_and_other_invitations() {
+            let database = fresh_database().await;
+            let pool = database.pool();
+            let gathering = crate::invitations::testing::gathering(&pool, "Probe", 3, 4).await;
+            let mut invitation_ids = Vec::new();
+            for first_name in ["Clara", "Ben"] {
+                let member = crate::invitations::testing::member(&pool, first_name, "de").await;
+                let id: i64 = sqlx::query_scalar("INSERT INTO invitations (gathering_id, member_id, notified) VALUES ($1, $2, true) RETURNING id")
+                    .bind(gathering)
+                    .bind(member)
+                    .fetch_one(&pool)
+                    .await
+                    .unwrap();
+                invitation_ids.push(id);
+            }
+            let mut connection = pool.acquire().await.unwrap();
+            for (invitation_id, subject) in [
+                (invitation_ids[0], "sent"),
+                (invitation_ids[0], "waiting"),
+                (invitation_ids[1], "other"),
+            ] {
+                let mail = Mail {
+                    recipient: "clara@example.org".to_owned(),
+                    member_id: None,
+                    invitation_id: Some(invitation_id),
+                    preheader: String::new(),
+                    subject: subject.to_owned(),
+                    text: String::new(),
+                    html: String::new(),
+                    language: "de".to_owned(),
+                    calendar: None,
+                    ensemble_name: None,
+                };
+                enqueue(&mut connection, &mail).await.unwrap();
+            }
+            let sent: i64 = sqlx::query_scalar("SELECT id FROM mail_outbox WHERE subject = 'sent'")
+                .fetch_one(&pool)
+                .await
+                .unwrap();
+            mark_sent(&mut connection, sent).await.unwrap();
+            drop_waiting(&mut connection, &invitation_ids[..1])
+                .await
+                .unwrap();
+            let left: Vec<(i64, Option<String>)> =
+                sqlx::query_as("SELECT invitation_id, subject FROM mail_outbox ORDER BY id")
+                    .fetch_all(&pool)
+                    .await
+                    .unwrap();
+            assert_eq!(
+                left,
+                vec![
+                    (invitation_ids[0], None),
+                    (invitation_ids[1], Some("other".to_owned()))
+                ]
+            );
         }
 
         #[tokio::test]

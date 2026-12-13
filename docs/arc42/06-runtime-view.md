@@ -84,7 +84,7 @@ sequenceDiagram
   Organizer->>Client: ticks members on the page "Edit line-up" and saves
   Client->>projects: POST /api/projects/{id}/line-up with the memberIds
   projects->>projects: locks the project
-  projects->>gatherings: locks the gatherings of the project that are neither cancelled nor ended
+  projects->>gatherings: locks the gatherings of the project that have not ended
   projects->>projects: adds the active members to the line-up
   projects->>invitations: places the added members at the locked gatherings
   invitations->>invitations: stores each invitation as not notified, without a secret
@@ -102,8 +102,50 @@ sequenceDiagram
 |Step|Building block|What happens|
 |-|-|-|
 |Lock|`projects`, `gatherings`|Every writer locks the project before its gatherings and the gatherings before their invitations, so a gathering that joins the project at the same time waits and then draws the new members itself.|
-|Place|`invitations`|One function places line-ups for every caller: adding to a line-up, a gathering that joins a project and a member who turns active. It skips a gathering that is cancelled or ended and a member who has an invitation there already.|
+|Place|`invitations`|One function places line-ups for every caller: adding to a line-up, a gathering that joins a project and a member who turns active. It skips a gathering that is cancelled or ended and a member who has an invitation there already, unless the member was taken out there by leaving a line-up.|
 |Notify|`invitations`, `mail`|One transaction gives each invitation of an active member that is not notified yet a link and queues its mail, as the [invitations specification](../../openspec/specs/invitations/spec.md) describes.|
+
+## Taking members out
+
+An organizer takes members out of the line-up of a project with `POST /api/projects/{id}/line-up`, either by clearing ticks on the page "Edit line-up" or from the page of one member in the project. An organizer takes members off one gathering and back with `POST /api/gatherings/{id}/line-up`, from the page of one invitation, the list "Taken out" of the overview or the page "Line-up at this gathering". Neither sends a mail.
+
+```mermaid
+sequenceDiagram
+  actor Organizer
+  participant Client
+  participant projects
+  participant gatherings
+  participant invitations
+  participant responses
+  participant mail
+  Organizer->>Client: clears ticks on the page "Edit line-up" and saves
+  Client->>projects: POST /api/projects/{id}/line-up with memberIds and removedMemberIds
+  projects->>projects: locks the project
+  projects->>gatherings: locks the gatherings of the project that have not ended
+  projects->>projects: deletes the removed members from the line-up
+  projects->>invitations: takes the removed members out at the locked gatherings
+  invitations->>invitations: marks each invitation unless another line-up of the gathering holds the member
+  invitations->>responses: deletes the responses of the marked invitations
+  invitations->>mail: drops the waiting mail of the marked invitations at gatherings that are not cancelled
+  projects->>projects: adds the active members to the line-up
+  projects->>invitations: places the added members at the open gatherings among the locked ones
+  projects-->>Client: 201 with the number of members placed and of members taken out
+  Organizer->>Client: clears ticks on the page "Line-up at this gathering" and saves
+  Client->>invitations: POST /api/gatherings/{id}/line-up with takeOff and takeBack
+  invitations->>projects: locks the projects of the gathering for share
+  invitations->>gatherings: locks the gathering, refuses if cancelled or ended
+  invitations->>invitations: marks the invitations to take off and clears the mark of those to take back
+  invitations->>responses: deletes the responses of the invitations taken off
+  invitations->>mail: drops their waiting mail
+  invitations-->>Client: 200 with the numbers taken off and taken back
+```
+
+|Step|Building block|What happens|
+|-|-|-|
+|Lock|`projects`, `gatherings`, `invitations`|Both routes lock projects before gatherings and gatherings before invitations, in the order of every writer of a line-up. Saving a line-up deletes its rows before it takes members out, so the check for another line-up sees the line-ups as they end up. A change at one gathering waits for a change of one of its line-ups.|
+|Take out|`invitations`|One function takes the members who leave a line-up out at the gatherings that `projects` locked and leaves them where another line-up of the gathering holds them.|
+|Take off and back|`invitations`|Taking off marks the invitation as taken off by hand, a mark that placing never clears. Taking back clears the mark and the link.|
+|Lapse|`responses`, `mail`|The responses of the invitations taken out are deleted, so a taken out invitation never holds one. The mail about them that waits in the outbox is dropped, except at a cancelled gathering, whose waiting mail tells of the cancellation.|
 
 ## Answering through a personal link
 
@@ -157,15 +199,15 @@ sequenceDiagram
   responses->>projects: locks the project
   responses->>project_links: reads the link again
   responses->>responses: checks gathering, state and values without a lock of a gathering
-  responses->>gatherings: locks the open gatherings of the project
+  responses->>gatherings: locks the gatherings of the project that have not ended
   responses->>responses: checks again under the lock
   responses->>project_links: stores the decline
   responses-->>Client: 200 with the stored values
   Member->>Client: answers Yes on another card
   Client->>responses: PUT /api/project/gatherings/{id}/response
-  responses->>projects: locks the project, checks, locks the open gatherings and checks again
+  responses->>projects: locks the project, checks, locks the gatherings that have not ended and checks again
   responses->>projects: joins the member to the line-up
-  projects->>gatherings: locks the open gatherings, which the transaction holds already
+  projects->>gatherings: locks the gatherings that have not ended, which the transaction holds already
   projects->>invitations: places the member at the locked gatherings
   projects->>project_links: ends the asked state and hands over the declines
   projects->>responses: stores each handed-over decline
@@ -177,7 +219,7 @@ sequenceDiagram
 |Step|Building block|What happens|
 |-|-|-|
 |Open|`responses`, `project_links`|The extractor resolves the link, and the page reads it again inside its read-only snapshot, so the state of the member and the gatherings agree. The capability `projects` states which links work and what each member sees.|
-|Lock|`responses`, `projects`, `gatherings`|Every answer locks the project first and reads the link again under that lock, so two cards that save at once never join the line-up twice. An answer that the checks refuse takes no further lock. Every other answer, a decline of an asked member included, then locks the open gatherings of the project in ascending order and checks again, so a cancellation or a placement at the same moment is either seen by the answer or waits for it. Joining the line-up takes the same locks, which the transaction already holds.|
+|Lock|`responses`, `projects`, `gatherings`|Every answer locks the project first and reads the link again under that lock, so two cards that save at once never join the line-up twice. An answer that the checks refuse takes no further lock. Every other answer, a decline of an asked member included, then locks the gatherings of the project that have not ended, cancelled ones included, in ascending order and checks again, so a cancellation or a placement at the same moment is either seen by the answer or waits for it. Joining the line-up takes the same locks, which the transaction already holds.|
 |Write|`project_links`, `projects`, `invitations`, `responses`|`project_links` stores a decline that has no invitation. `projects` joins the line-up and hands over the stored declines, `invitations` records the answer at the invitation, and `responses` stores it. The capability `projects` and the [invitations specification](../../openspec/specs/invitations/spec.md) state the rules.|
 
 ## Start-up

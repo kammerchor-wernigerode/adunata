@@ -407,7 +407,7 @@ mod integration {
         /// Gives the invitation of a member at a gathering a link with a known secret and returns it.
         async fn invitation_link(&self, gathering: i64, member: i64) -> String {
             let secret = secret::generate();
-            sqlx::query("INSERT INTO invitations (gathering_id, member_id, secret_hash, notified) VALUES ($1, $2, $3, true) ON CONFLICT (gathering_id, member_id) DO UPDATE SET secret_hash = $3")
+            sqlx::query("INSERT INTO invitations (gathering_id, member_id, secret_hash, notified) VALUES ($1, $2, $3, true) ON CONFLICT (gathering_id, member_id) DO UPDATE SET secret_hash = $3, notified = true")
                 .bind(gathering)
                 .bind(member)
                 .bind(secret::hash(&secret))
@@ -616,6 +616,105 @@ mod integration {
     }
 
     #[tokio::test]
+    async fn gathering_taken_out_is_closed_to_the_link_of_the_project() {
+        let instance = instance().await;
+        let project = instance.project("Weihnachtsoratorium").await;
+        let voice_test = instance.gathering_in(project, 5, 6).await;
+        let rehearsal = instance.gathering_in(project, 7, 8).await;
+        let clara = instance.member("Clara").await;
+        instance.add(project, &[clara]).await;
+        sqlx::query("UPDATE invitations SET taken_out = 'gathering' WHERE gathering_id = $1")
+            .bind(voice_test)
+            .execute(&instance.pool)
+            .await
+            .unwrap();
+        let secret = create(&instance.pool, project, clara).await;
+        let page = instance.page(&secret).await;
+        assert_eq!(ids(&page.json), vec![rehearsal]);
+        for path in [
+            format!("/api/project/gatherings/{voice_test}/response"),
+            format!("/api/project/gatherings/{voice_test}/calendar"),
+        ] {
+            let method = if path.ends_with("response") {
+                "PUT"
+            } else {
+                "GET"
+            };
+            let answer = instance.with_secret(method, &path, &secret, &yes()).await;
+            assert_eq!(answer.status, StatusCode::NOT_FOUND, "{path}");
+        }
+        let stored: i64 = sqlx::query_scalar("SELECT count(*) FROM responses")
+            .fetch_one(&instance.pool)
+            .await
+            .unwrap();
+        assert_eq!(stored, 0);
+    }
+
+    #[tokio::test]
+    async fn asked_member_who_left_the_line_up_joins_again() {
+        let instance = instance().await;
+        let project = instance.project("Weihnachtsoratorium").await;
+        let voice_test = instance.gathering_in(project, 5, 6).await;
+        let rehearsal = instance.gathering_in(project, 7, 8).await;
+        let clara = instance.member("Clara").await;
+        instance.add(project, &[clara]).await;
+        let invitation: i64 = sqlx::query_scalar(
+            "SELECT id FROM invitations WHERE gathering_id = $1 AND member_id = $2",
+        )
+        .bind(voice_test)
+        .bind(clara)
+        .fetch_one(&instance.pool)
+        .await
+        .unwrap();
+        for (path, body) in [
+            (
+                format!("/api/gatherings/{voice_test}/line-up"),
+                json!({ "takeOff": [invitation] }),
+            ),
+            (
+                format!("/api/projects/{project}/line-up"),
+                json!({ "removedMemberIds": [clara] }),
+            ),
+        ] {
+            let answer = instance.as_organizer("POST", &path, &body).await;
+            assert!(answer.status.is_success(), "{path}");
+        }
+        let secret = create(&instance.pool, project, clara).await;
+        assert!(instance.asked(project, clara).await);
+        assert_eq!(ids(&instance.page(&secret).await.json), vec![rehearsal]);
+        let refused = instance.answer(&secret, voice_test, &no("")).await;
+        assert_eq!(refused.status, StatusCode::NOT_FOUND);
+        sqlx::query(
+            "INSERT INTO asked_declines (project_id, member_id, gathering_id) VALUES ($1, $2, $3)",
+        )
+        .bind(project)
+        .bind(clara)
+        .bind(voice_test)
+        .execute(&instance.pool)
+        .await
+        .unwrap();
+        let answered = instance.answer(&secret, rehearsal, &yes()).await;
+        assert_eq!(answered.status, StatusCode::OK);
+        assert_eq!(instance.line_up(project).await, vec![clara]);
+        assert_eq!(
+            instance.standing(voice_test, clara).await,
+            Some((false, false, None))
+        );
+        let marks: Vec<(i64, Option<String>)> = sqlx::query_as("SELECT gathering_id, taken_out FROM invitations WHERE member_id = $1 ORDER BY gathering_id")
+            .bind(clara)
+            .fetch_all(&instance.pool)
+            .await
+            .unwrap();
+        assert_eq!(
+            marks,
+            vec![
+                (voice_test, Some("gathering".to_owned())),
+                (rehearsal, None)
+            ]
+        );
+    }
+
+    #[tokio::test]
     async fn secrets_of_one_kind_fail_on_the_routes_of_the_other() {
         let instance = instance().await;
         let project = instance.project("Weihnachtsoratorium").await;
@@ -646,7 +745,7 @@ mod integration {
         }
         assert_eq!(
             instance.standing(probe, clara).await,
-            Some((false, true, None))
+            Some((true, true, None))
         );
     }
 

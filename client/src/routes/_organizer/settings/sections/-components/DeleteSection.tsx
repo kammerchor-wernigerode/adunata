@@ -40,7 +40,7 @@ export function DeleteSection({
       <h2 id={`${id}-heading`} className="font-heading text-lg">
         {translate('section-delete')}
       </h2>
-      <WithdrawButtons period={period} label={translate('section-delete')} disabled={pending || (locked && !counting)} />
+      <WithdrawButtons period={period} label={translate('section-delete')} undoLabel={translate('member-delete-undo')} disabled={pending || (locked && !counting)} />
       <div role="status" className="mt-2 empty:hidden">
         {counting ? (
           <Alert variant="warning">{translate('section-delete-pending', { name: section.name })}</Alert>

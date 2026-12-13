@@ -11,6 +11,7 @@ import {
   getGetGatheringMockHandler,
   getLegalLinksMockHandler,
   getListGatheringsMockHandler,
+  getListLineUpAtMockHandler,
   getListMembersMockHandler,
   getListProjectsMockHandler,
   getListSectionsMockHandler,
@@ -76,6 +77,7 @@ function inLineUp(person: Member): LineUpMember {
     sectionId: person.sectionId ?? null,
     active: person.active,
     counts: { accepted: 0, tentative: 0, declined: 0, pending: 0, notified: 0 },
+    lapsingAcceptances: 0,
   }
 }
 
@@ -93,6 +95,7 @@ function handlers({ invited = [], list = members, gathering = weekend, summerInv
     ]),
     getListGatheringsMockHandler(gatherings),
     getListProjectsMockHandler(projects),
+    getListLineUpAtMockHandler([]),
     http.get('*/api/projects/:id/line-up', () => HttpResponse.json(lineUp.map(inLineUp))),
     getOverviewMockHandler({ rows: [], totals: { accepted: 0, tentative: 0, declined: 0, pending: 0, bedsNeeded: 0, bedsOffered: 0, cars: 0, freeSeats: 0, rides: 0 }, sections: [] }),
     http.get('*/api/gatherings/:id/invitations', ({ params }) =>
