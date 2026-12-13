@@ -4,7 +4,7 @@ import path from 'node:path'
 import tailwindcss from '@tailwindcss/vite'
 import { tanstackRouter } from '@tanstack/router-plugin/vite'
 import react from '@vitejs/plugin-react'
-import { defineConfig, loadEnv, type Plugin } from 'vite'
+import { defineConfig, loadEnv, type Logger, type Plugin } from 'vite'
 import notices from './notices.json' with { type: 'json' }
 
 const fonts = ['literata', 'source-sans-3']
@@ -110,6 +110,28 @@ function fontLicenses(): Plugin {
   }
 }
 
+/** Lets the build fail once Vite logged a warning or an error, after the warning has printed as usual. */
+function failingOnWarnings(): Plugin {
+  let logger: Logger
+  let failedAlready = false
+  return {
+    name: 'failing-on-warnings',
+    apply: 'build',
+    configResolved(config) {
+      logger = config.logger
+    },
+    closeBundle: {
+      order: 'post',
+      handler(error) {
+        failedAlready ||= error !== undefined
+        if (logger.hasWarned && !failedAlready && !this.meta.watchMode) {
+          this.error('The build logged a warning or an error, so it fails.')
+        }
+      },
+    },
+  }
+}
+
 export default defineConfig(({ mode }) => {
   const env = loadEnv(mode, import.meta.dirname, '')
   return {
@@ -125,8 +147,18 @@ export default defineConfig(({ mode }) => {
       tailwindcss(),
       fontLicenses(),
       thirdPartyNotices(),
+      failingOnWarnings(),
     ],
-    build: { license: { fileName: bundledLicensesFile } },
+    build: {
+      license: { fileName: bundledLicensesFile },
+      rolldownOptions: {
+        /** Prints rolldown's note about slow plugins as info, because it depends on the load of the machine and not on the code. */
+        onLog: (level, log, handler) => handler(log.code === 'PLUGIN_TIMINGS' ? 'info' : level, log),
+        output: {
+          codeSplitting: { groups: [{ name: 'react', test: /node_modules[\\/](react|react-dom|scheduler)[\\/]/ }] },
+        },
+      },
+    },
     test: { setupFiles: ['src/testing/jsdom.ts'], testTimeout: 30_000 },
     resolve: {
       alias: { '@': path.resolve(import.meta.dirname, './src') },
