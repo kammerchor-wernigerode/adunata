@@ -39,9 +39,9 @@
 
 ## 6. Review workflow
 
-- [ ] 6.1 In the step `Pull request context` of `.github/workflows/review.yaml`, skip the step `Claude` when a reviewed commit was found and the head branch starts with `factory/`, with a notice that says so. Verify that the flake check `workflows` passes with `nix build --no-link .#checks.<system>.workflows`.
-- [ ] 6.2 Change item 4 of the prompt in `review.yaml`, so that each comment is a Conventional Comment with the label, decoration and discussion rules of the prompt in design.md. The first line of a comment is `<label> (<decorations>): <subject>`, then an empty line, then the discussion with the failure scenario. Verify that the check `workflows` still passes.
-- [ ] 6.3 Update the section "Workflow `review`" of `docs/maintenance/ci.md`: the form of the comments, the one review of a pull request of the factory and the last sentence, which then says that a blocking comment of Claude and a comment without a label go back to the builder. Verify that it describes both changes in the present tense.
+- [x] 6.1 In the step `Pull request context` of `.github/workflows/review.yaml`, skip the step `Claude` when a reviewed commit was found and the head branch starts with `factory/`, with a notice that says so. Verify that the flake check `workflows` passes with `nix build --no-link .#checks.<system>.workflows`.
+- [x] 6.2 Change item 4 of the prompt in `review.yaml`, so that each comment is a Conventional Comment with the label, decoration and discussion rules of the prompt in design.md. The first line of a comment is `<label> (<decorations>): <subject>`, then an empty line, then the discussion with the failure scenario. Verify that the check `workflows` still passes.
+- [x] 6.3 Update the section "Workflow `review`" of `docs/maintenance/ci.md`: the form of the comments, the one review of a pull request of the factory and the last sentence, which then says that a blocking comment of Claude and a comment without a label go back to the builder. Verify that it describes both changes in the present tense.
 
 ## 7. Dashboard
 
