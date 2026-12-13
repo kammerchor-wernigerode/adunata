@@ -19,15 +19,15 @@ pub fn router() -> Router {
 
 async fn serve(uri: Uri) -> Response {
     let path = uri.path().trim_start_matches('/');
-    let response = if path == INDEX || is_client_route(path) {
+    let response = if path == INDEX {
         entry_page()
     } else {
-        asset(path)
+        asset(path).or_else(|| is_client_route(path).then(entry_page).flatten())
     };
     response.unwrap_or_else(|| StatusCode::NOT_FOUND.into_response())
 }
 
-/// Serves `index.html` with a fresh nonce in its HTML and in its Content Security Policy.
+/// Serves `index.html` with a fresh nonce in its HTML and in its Content Security Policy. No cache may hand that nonce to another visitor.
 fn entry_page() -> Option<Response> {
     let file = Assets::get(INDEX)?;
     let nonce = secret::generate();
@@ -36,8 +36,9 @@ fn entry_page() -> Option<Response> {
         (header::CONTENT_TYPE, "text/html".to_owned()),
         (
             header::CONTENT_SECURITY_POLICY,
-            serving::content_security_policy_with_nonce(&nonce),
+            serving::content_security_policy(Some(&nonce)),
         ),
+        (header::CACHE_CONTROL, "no-cache".to_owned()),
     ];
     Some((headers, html).into_response())
 }

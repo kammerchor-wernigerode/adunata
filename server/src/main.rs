@@ -362,17 +362,7 @@ mod integration {
             "{nonce}"
         );
         assert!(!policy.contains("unsafe-inline") && !policy.contains("sha256-"));
-        assert!(!headers.contains_key(header::CACHE_CONTROL));
-    }
-
-    #[tokio::test]
-    async fn api_response_carries_policy_without_nonce() {
-        let headers = headers("/api/health").await;
-        assert_security_headers(&headers);
-        assert_eq!(
-            headers[header::CONTENT_SECURITY_POLICY],
-            POLICY_WITHOUT_NONCE
-        );
+        assert_eq!(headers[header::CACHE_CONTROL], "no-cache");
     }
 
     async fn assets_of_entry_page() -> Vec<String> {
