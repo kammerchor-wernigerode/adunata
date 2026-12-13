@@ -581,6 +581,16 @@ def remote_threads(text):
     return threads
 
 
+REMOTE_REMARK = re.compile(r"^### Review (\d+), .*\n\n((?:^>.*(?:\n|\Z))+)", re.M)
+
+
+def remote_remarks(text):
+    """The reviews with remarks outside a thread that the text of a review-remote.md lists, unquoted. No I/O."""
+    return [{"id": f"review {review_id}", "path": None, "line": None,
+             "text": "\n".join(re.sub(r"^> ?", "", line) for line in quoted.rstrip("\n").split("\n"))}
+            for review_id, quoted in REMOTE_REMARK.findall(text)]
+
+
 def thread_blocks(text):
     """True when the first comment of a thread blocks or has no valid label, as CodeRabbit writes it. No I/O."""
     parsed = parse_comment(text)
@@ -596,8 +606,8 @@ def newest_comment_round(job):
 
 
 def earlier_comments(job, replies=None):
-    """The comments of the newest earlier review and the threads of the newest remote CHANGES, with the replies
-    of replies.json, or of `replies` when given."""
+    """The comments of the newest earlier review and the threads and remarks of the newest remote CHANGES, with
+    the replies of replies.json, or of `replies` when given."""
     replies, items = builder_replies(job) if replies is None else replies, []
     n = newest_comment_round(job)
     for path in sorted(round_dir(job, n).glob("comments-*.json")) if n else []:
@@ -609,6 +619,8 @@ def earlier_comments(job, replies=None):
     remote = newest_remote(job)
     for t in remote_threads(remote.read_text()) if remote else []:
         items.append({**t, "blocking": thread_blocks(t["text"]), "reply": replies.get(t["id"])})
+    for r in remote_remarks(remote.read_text()) if remote else []:
+        items.append({**r, "blocking": True, "reply": replies.get(r["id"])})
     return items
 
 
@@ -1765,8 +1777,12 @@ def check_earlier_comments():
             (round_dir(job, 2) / "review-remote.md").write_text(
                 "VERDICT: CHANGES\nCOMMIT: b\n\n## Review threads\n\n### a.rs:7\n\n"
                 "Thread `PRRT_a`, comment `1`, https://x\n\n> suggestion: Rename it.\n> \n> The name hides the unit.\n\n"
-                "### b.rs:None\n\nThread `PRRT_b`, comment `2`, https://y\n\n> _⚠️ Potential issue_\n\n## Review remarks\nNone.\n")
+                "### b.rs:None\n\nThread `PRRT_b`, comment `2`, https://y\n\n> _⚠️ Potential issue_\n\n## Review remarks\n\n"
+                "### Review 42, 2026-12-13T10:00:00Z\n\n> **Nitpick comments (1)**\n> a.rs: rename it.\n")
             (job_dir("001-demo") / "replies.json").write_text('{"PRRT_a": "The unit is in the type."}')
+            remarks = [i for i in earlier_comments(job) if i["id"].startswith("review ")]
+            assert remarks == [{"id": "review 42", "path": None, "line": None, "blocking": True, "reply": None,
+                                "text": "**Nitpick comments (1)**\na.rs: rename it."}]
             threads = [i for i in earlier_comments(job) if i["id"].startswith("PRRT_")]
             assert threads == [
                 {"id": "PRRT_a", "path": "a.rs", "line": 7, "text": "suggestion: Rename it.\n\nThe name hides the unit.",
