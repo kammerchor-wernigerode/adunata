@@ -28,3 +28,4 @@
 |0024|[Mail confinement behind serve --dev](../decisions/0024-mail-confinement-behind-serve-dev.md)|Accepted|
 |0025|[Stable calendar UIDs for gatherings](../decisions/0025-stable-calendar-uids-for-gatherings.md)|Accepted|
 |0026|[Calendar file attached to mails about a gathering](../decisions/0026-calendar-file-attached-to-mails-about-a-gathering.md)|Accepted|
+|0027|[Nonce for style elements of the client](../decisions/0027-nonce-for-style-elements-of-the-client.md)|Accepted|
