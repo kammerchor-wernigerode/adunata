@@ -7,6 +7,10 @@ Every response of Adunata SHALL carry a `Content-Security-Policy` that admits sc
 - **WHEN** a client requests `/api/health`
 - **THEN** the response carries `Content-Security-Policy: default-src 'self'; frame-ancestors 'none'`
 
+#### Scenario: Asset of the client
+- **WHEN** a browser requests `/licenses.txt` or a script, style or font of the client
+- **THEN** the response carries `Content-Security-Policy: default-src 'self'; frame-ancestors 'none'`
+
 #### Scenario: Entry page
 - **WHEN** a browser requests `/` or a client route such as `/gatherings/42`
 - **THEN** the response carries `Content-Security-Policy: default-src 'self'; style-src 'self' 'nonce-<nonce>'; frame-ancestors 'none'`

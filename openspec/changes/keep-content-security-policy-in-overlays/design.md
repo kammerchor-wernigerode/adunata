@@ -73,7 +73,7 @@ Significant: no, because it concerns only the tests.
 
 ## Migration Plan
 
-No migration. An operator who sets an own `Content-Security-Policy` at the proxy must let the one of Adunata through, or the dialogs lose their scroll lock as before. `docs/operating/installation.md` tells operators so.
+No migration. The proxy of an operator must not set or add a `Content-Security-Policy` for the entry page. The browser enforces every policy it receives, and the proxy cannot know the nonce of a response, so the dialogs would lose their scroll lock as before. `docs/operating/installation.md` tells operators so.
 
 ## Architecture documentation
 
@@ -87,4 +87,4 @@ ADR 0027: Nonce for style elements of the client. It supersedes no record, and A
 
 - Context: The policy of ADR 0011 forbids inline styles. Radix locks the page behind a dialog with a style element whose text depends on the width of the scroll bar. The browser drops it and logs a violation.
 - Decision: We will send a fresh nonce from the generator of the operating system in the policy of every entry page and in its HTML. The client hands it to the libraries that add style elements. Every other response, also a script, style or font of the client, keeps the policy without a nonce. We considered a hash, a rule in the style sheet, an own overlay, a patch of the library and `'unsafe-inline'`.
-- Consequences: The entry page is rendered for each response. A style element without the nonce stays blocked. An operator's own policy at the proxy must not replace the one of Adunata. The client gains the dependency `get-nonce`.
+- Consequences: The entry page is rendered for each response. A style element without the nonce stays blocked. A proxy must not set or add a policy for the entry page. The client gains the dependency `get-nonce`.
