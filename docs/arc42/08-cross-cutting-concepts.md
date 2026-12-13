@@ -106,7 +106,7 @@ A calendar keeps the entry of a gathering across downloads, so the file must nam
 
 ## Security headers
 
-One layer around the whole router sets these headers on every response, whether it comes from the API or serves the client. It keeps a `Content-Security-Policy` that the entry page `index.html`, which `/` and every client route serve, sets itself:
+One layer around the whole router sets these headers on every response, whether it comes from the API or serves the client. It keeps a `Content-Security-Policy` that the entry page `index.html` sets itself:
 
 |Header|Value|Effect|
 |-|-|-|
