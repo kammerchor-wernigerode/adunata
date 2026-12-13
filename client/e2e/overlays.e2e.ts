@@ -64,10 +64,6 @@ async function gatheringWithBothDialogs(page: Page): Promise<number> {
   return gathering.id
 }
 
-async function bodyOverflow(page: Page): Promise<string> {
-  return page.evaluate(() => getComputedStyle(document.body).overflow)
-}
-
 async function nextFrames(page: Page): Promise<void> {
   await page.evaluate(() => new Promise((settled) => requestAnimationFrame(() => requestAnimationFrame(settled))))
 }
@@ -80,11 +76,11 @@ test('dialogs, popovers and the account menu keep the Content Security Policy an
   await page.goto(`/gatherings/${gatheringId}`)
   await expect(page.getByRole('heading', { level: 1, name: 'Overlays' })).toBeVisible()
   expect(await page.evaluate(() => document.documentElement.scrollHeight > window.innerHeight), 'page taller than the window').toBe(true)
-  const overflowBefore = await bodyOverflow(page)
+  const overflowBefore = await page.evaluate(() => getComputedStyle(document.body).overflow)
 
   await page.getByRole('button', { name: 'Notify one member' }).click()
   await expect(page.getByRole('dialog', { name: 'Notify members?' })).toBeVisible()
-  expect(await bodyOverflow(page), 'overflow of the page behind the open dialog').toBe('hidden')
+  await expect(page.locator('body'), 'overflow of the page behind the open dialog').toHaveCSS('overflow', 'hidden')
   const scrolledBefore = await page.evaluate(() => window.scrollY)
   await page.mouse.move(5, 5)
   await page.mouse.wheel(0, scrolledBefore > 0 ? -400 : 400)
@@ -92,14 +88,14 @@ test('dialogs, popovers and the account menu keep the Content Security Policy an
   expect(await page.evaluate(() => window.scrollY), 'scroll position behind the open dialog').toBe(scrolledBefore)
   await page.keyboard.press('Escape')
   await expect(page.getByRole('dialog')).toBeHidden()
-  expect(await bodyOverflow(page), 'overflow of the page after the dialog closed').toBe(overflowBefore)
+  await expect(page.locator('body'), 'overflow of the page after the dialog closed').toHaveCSS('overflow', overflowBefore)
 
   await page.getByRole('button', { name: 'Remind one member' }).click()
   await expect(page.getByRole('dialog', { name: 'Remind members?' })).toBeVisible()
-  expect(await bodyOverflow(page), 'overflow of the page behind the open dialog').toBe('hidden')
+  await expect(page.locator('body'), 'overflow of the page behind the open dialog').toHaveCSS('overflow', 'hidden')
   await page.getByRole('dialog').getByRole('button', { name: 'Back' }).click()
   await expect(page.getByRole('dialog')).toBeHidden()
-  expect(await bodyOverflow(page), 'overflow of the page after the dialog closed').toBe(overflowBefore)
+  await expect(page.locator('body'), 'overflow of the page after the dialog closed').toHaveCSS('overflow', overflowBefore)
 
   await page.setViewportSize({ width: 1280, height: 800 })
   await page.goto('/gatherings/new')
