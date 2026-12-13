@@ -25,8 +25,8 @@ None.
 
 ## Impact
 
-- Server: `server/src/client.rs` serves `index.html` with a fresh nonce, and `server/src/serving.rs` builds the policy. The test of the headers in `server/src/main.rs` changes.
+- Server: `server/src/client.rs` serves `index.html` with a fresh nonce and `Cache-Control: no-cache`, and `server/src/serving.rs` builds the policy. The test of the headers in `server/src/main.rs` changes.
 - Client: `client/vite.config.ts` writes a placeholder for the nonce into `index.html`, and `client/src/main.tsx` hands the nonce to the libraries. The client gains the direct dependency `get-nonce` (MIT), which `react-style-singleton` already pulls in.
-- Browser tests in `client/e2e/`: a shared fixture, a new test of the overlays, and changes to `invitation.e2e.ts`, `language.e2e.ts` and `line-up.e2e.ts`. `client/playwright.config.ts` runs the new test after the others.
+- Browser tests in `client/e2e/`: a shared fixture, a new test of the overlays, and changes to `invitation.e2e.ts`, `language.e2e.ts` and `line-up.e2e.ts`. `client/playwright.config.ts` runs the new test after the others, and `client/.oxlintrc.json` forbids importing `@playwright/test` outside the fixture.
 - Documentation: a new record in `docs/decisions/`, `docs/arc42/05-building-block-view.md`, `docs/arc42/08-cross-cutting-concepts.md`, `docs/arc42/09-architecture-decisions.md`, `docs/operating/installation.md` and `CONTRIBUTING.md`.
-- Operators whose proxy sets its own `Content-Security-Policy` or adds one that restricts styles must stop doing so for the entry page, because the dialogs otherwise lose their scroll lock.
+- Operators whose proxy sets its own `Content-Security-Policy` or adds one that restricts style elements must stop doing so for the entry page, because the dialogs otherwise lose their scroll lock.

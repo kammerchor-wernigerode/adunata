@@ -55,7 +55,7 @@ Alternative considered: setting the global `__webpack_nonce__`, which `getNonce(
 
 ### D5 One fixture for the browser tests
 
-`client/e2e/fixtures.ts` exports `test` and `expect`. Its `test` extends the one of Playwright with an automatic fixture that listens to the console of every page of the browser context, collects each message that contains "Content Security Policy" and fails the test after it when it collected one. The listener sits on the context, because `invitation.e2e.ts` opens further pages with `context.newPage()`. Every file `*.e2e.ts` imports `test` from it and none from `@playwright/test`. `invitation.e2e.ts` and `language.e2e.ts` drop their own listeners.
+`client/e2e/fixtures.ts` exports `test` and `expect`. Its `test` extends the one of Playwright with an automatic fixture that listens to the console of every page of the browser context, collects each message that contains "Content Security Policy" and fails the test after it when it collected one. The listener sits on the context, because `invitation.e2e.ts` opens further pages with `context.newPage()`. Every file `*.e2e.ts` imports `test` from it and none from `@playwright/test`, which a rule `no-restricted-imports` in `client/.oxlintrc.json` enforces for `e2e/**` except `e2e/fixtures.ts`. `invitation.e2e.ts` and `language.e2e.ts` drop their own listeners.
 
 Significant: no, because it concerns only the tests.
 
@@ -73,7 +73,7 @@ Significant: no, because it concerns only the tests.
 
 ## Migration Plan
 
-No migration. The proxy of an operator must not replace the `Content-Security-Policy` of the entry page and must not add one there that restricts `style-src` or `default-src`. The proxy cannot know the nonce of a response. A policy it sets replaces the one of Adunata and lacks the nonce. A policy it adds applies next to the one of Adunata, and the browser obeys both. Either way the browser blocks the style element and the dialogs lose their scroll lock as before. `docs/operating/installation.md` tells operators so.
+No migration. The proxy of an operator must not replace the `Content-Security-Policy` of the entry page and must not add one there that restricts `style-src-elem`, `style-src` or `default-src`. The proxy cannot know the nonce of a response. A policy it sets replaces the one of Adunata and lacks the nonce. A policy it adds applies next to the one of Adunata, and the browser obeys both. Either way the browser blocks the style element and the dialogs lose their scroll lock as before. `docs/operating/installation.md` tells operators so.
 
 ## Architecture documentation
 
@@ -87,4 +87,4 @@ ADR 0027: Nonce for style elements of the client. It supersedes no record, and A
 
 - Context: The policy of ADR 0011 forbids inline styles. Radix locks the page behind a dialog with a style element whose text depends on the width of the scroll bar. The browser drops it and logs a violation.
 - Decision: We will send a fresh nonce from the generator of the operating system in the policy of every entry page and in its HTML. The client hands it to the libraries that add style elements. Every other response, also a script, style or font of the client, keeps the policy without a nonce. We considered a hash, a rule in the style sheet, an own overlay, a patch of the library and `'unsafe-inline'`.
-- Consequences: The entry page is rendered for each response. A style element without the nonce stays blocked. A proxy must neither replace the policy of the entry page nor add one that restricts styles. The client gains the dependency `get-nonce`.
+- Consequences: The entry page is rendered for each response and sent with `Cache-Control: no-cache`. A style element without the nonce stays blocked. A proxy must neither replace the policy of the entry page nor add one that restricts styles. The client gains the dependency `get-nonce`.
