@@ -6,9 +6,10 @@ import { Collapsible, CollapsibleContent, CollapsibleTrigger } from '@/component
 import { ToggleGroup, ToggleGroupItem } from '@/components/ui/toggle-group'
 import { useWidthInRem } from '@/hooks/useWidthInRem'
 import { useTranslate } from '@/l10n/translate'
+import { cn } from '@/lib/utils'
 import { inSection, type SectionFilter } from './sectionFilter'
 
-/** The width in rem from which the group of sections stands open. */
+/** The width in rem from which the group of sections stands open with its label beside the chips. */
 const wide = 48
 
 /** Lets a chip with a long label wrap inside the group instead of widening the page. */
@@ -26,25 +27,31 @@ export function SectionFilters({ members, sections, chosen, onChange }: SectionF
   const translate = useTranslate()
   const id = useId()
   const [measure, width] = useWidthInRem()
-  const [expanded, setExpanded] = useState(chosen.length > 0)
+  const anyChosen = chosen.length > 0
+  const [expanded, setExpanded] = useState(anyChosen)
+  const [choseBefore, setChoseBefore] = useState(anyChosen)
+  if (choseBefore !== anyChosen) {
+    setChoseBefore(anyChosen)
+    if (anyChosen) setExpanded(true)
+  }
   const open = width >= wide
   const count = (section: SectionFilter) => members.filter((member) => inSection(member, section)).length
   const withoutSection = count('none')
 
   return (
-    <div ref={measure} className="@container/filters">
-      <Collapsible open={open || expanded} onOpenChange={setExpanded}>
+    <div ref={measure}>
+      <Collapsible open={open || expanded} onOpenChange={setExpanded} className="flex flex-col gap-2">
         {!open && (
           <CollapsibleTrigger asChild>
-            <Button variant="outline" className="group h-auto min-h-11 py-2 text-left whitespace-normal aria-expanded:bg-card">
+            <Button variant="outline" className="group h-auto self-start min-h-11 py-2 text-left whitespace-normal aria-expanded:bg-card">
               {translate('overview-filter-more')}
-              {chosen.length > 0 && ` ${translate('overview-filter-active', { count: chosen.length })}`}
+              {anyChosen && ` ${translate('overview-filter-active', { count: chosen.length })}`}
               <ChevronDownIcon aria-hidden className="transition-transform group-data-[state=open]:rotate-180" />
             </Button>
           </CollapsibleTrigger>
         )}
         <CollapsibleContent className="flex flex-wrap items-baseline gap-x-3 gap-y-1.5">
-          <span id={`${id}-sections`} className="basis-full text-sm text-muted-foreground @[48rem]/filters:basis-18">
+          <span id={`${id}-sections`} className={cn('text-sm text-muted-foreground', open ? 'basis-18' : 'basis-full')}>
             {translate('overview-filter-sections')}
           </span>
           <ToggleGroup

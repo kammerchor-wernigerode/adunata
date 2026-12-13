@@ -19,11 +19,16 @@ import { dataOf, failedToLoad } from '@/lib/dataOf'
 import { SectionFilters } from './-components/SectionFilters'
 import { chosenSections, inSection, type SectionFilter } from './-components/sectionFilter'
 
+/** The chosen chips of the address as written, also when the address reads like a number. */
+function sectionsInSearch({ sections }: Record<string, unknown>): { sections?: string } {
+  return typeof sections === 'string' || typeof sections === 'number' ? { sections: String(sections) } : {}
+}
+
 export const Route = createFileRoute('/_organizer/members/')({
   loader: ({ context: { queryClient } }) =>
     Promise.all([queryClient.prefetchQuery(getListMembersQueryOptions()), queryClient.prefetchQuery(getListSectionsQueryOptions())]),
-  validateSearch: ({ sections }: Record<string, unknown>): { sections?: string } =>
-    typeof sections === 'string' || typeof sections === 'number' ? { sections: String(sections) } : {},
+  shouldReload: false,
+  validateSearch: sectionsInSearch,
   component: MemberListPage,
 })
 
@@ -55,7 +60,7 @@ function MemberListPage() {
   const count = useRef<HTMLParagraphElement>(null)
   const deleted = useRouterState({ select: (state) => state.location.state.deleted })
   const navigate = Route.useNavigate()
-  const { sections: sectionsInAddress } = Route.useSearch()
+  const sectionsInAddress = useRouterState({ select: (state) => sectionsInSearch(state.location.search).sections })
   const [page, setPage] = useState(1)
   const members = useListMembers()
   const sections = useListSections()
@@ -68,7 +73,7 @@ function MemberListPage() {
   const chosen = chosenSections(sectionsInAddress, sectionList, list ?? [])
   const chosenKey = chosen.toSorted().join(',')
   const [pagedSections, setPagedSections] = useState(chosenKey)
-  if (pagedSections !== chosenKey) {
+  if (list && pagedSections !== chosenKey) {
     setPagedSections(chosenKey)
     setPage(1)
   }

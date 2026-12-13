@@ -14,10 +14,12 @@ import {
   getListSectionsMockHandler,
 } from '@/api/generated/api.msw'
 import type { Member, MemberChange, Section } from '@/api/generated/model'
+import { sessionQueryOptions } from '@/hooks/useOrganizer'
 import { createBundle, formatMessage } from '@/l10n/bundle'
 import type { Translate } from '@/l10n/translate'
 import { renderApp, silenceProvokedErrors, violations } from '@/testing/app'
 import { setupApiServer } from '@/testing/server'
+import { wideContainers } from '@/testing/wideContainers'
 
 const server = setupApiServer()
 
@@ -837,25 +839,6 @@ async function openMoreFilters() {
   if (!expanded()) await userEvent.click(moreFilters())
 }
 
-function wideContainers() {
-  document.documentElement.style.fontSize = '16px'
-  vi.stubGlobal(
-    'ResizeObserver',
-    class {
-      private readonly callback: ResizeObserverCallback
-      constructor(callback: ResizeObserverCallback) {
-        this.callback = callback
-      }
-      observe(target: Element) {
-        target.getBoundingClientRect = () => ({ width: 1280 }) as DOMRect
-        this.callback([{ target } as ResizeObserverEntry], this)
-      }
-      unobserve() {}
-      disconnect() {}
-    },
-  )
-}
-
 describe('section filter of the member list', () => {
   afterEach(() => {
     vi.unstubAllGlobals()
@@ -962,6 +945,40 @@ describe('section filter of the member list', () => {
     expect(pressed()).toEqual(['No section 1'])
     expect(expanded()).toBe(true)
     expect(moreFilters().textContent).toBe('More filters (1 active)')
+  })
+
+  it('opens the disclosure when the address chooses a chip later', async () => {
+    signedIn(sectioned, sectionList)
+    const { router } = renderApp('/members')
+    await screen.findByRole('link', { name: 'Anna Alt' })
+    expect(expanded()).toBe(false)
+    await act(() => router.navigate({ to: '/members', search: { sections: 'none' } }))
+    await waitFor(() => expect(expanded()).toBe(true))
+    expect(pressed()).toEqual(['No section 1'])
+  })
+
+  it('adds up two chips chosen while the session reloads', async () => {
+    signedIn(sectioned, sectionList)
+    const { router, queryClient } = renderApp('/members')
+    await screen.findByRole('link', { name: 'Anna Alt' })
+    await openMoreFilters()
+    let answer: (() => void) | undefined
+    server.use(
+      getCurrentSessionMockHandler(
+        () =>
+          new Promise<Member>((resolve) => {
+            answer = () => resolve(ada)
+          }),
+      ),
+    )
+    await queryClient.invalidateQueries({ queryKey: sessionQueryOptions().queryKey, refetchType: 'none' })
+    await userEvent.click(chip('Alto 3'))
+    await userEvent.click(chip('Bass 2'))
+    expect(pressed()).toEqual(['Alto 3', 'Bass 2'])
+    await waitFor(() => expect(answer).toBeDefined())
+    answer?.()
+    await waitFor(() => expect(router.state.location.search).toEqual({ sections: '3,5' }))
+    expect(pressed()).toEqual(['Alto 3', 'Bass 2'])
   })
 
   it('opens with one section chosen from a link', async () => {
@@ -1084,6 +1101,20 @@ describe('section filter of the member list', () => {
     await userEvent.click(chip('Alto 33'))
     expect(names()[0]).toBe('Member M001')
     expect(countStatus().textContent).toBe('1 to 25 of 33 members')
+  })
+
+  it('keeps the page when the address changes without changing the chosen chips', async () => {
+    signedIn(
+      many().map((member, index) => Object.assign(member, { sectionId: index % 3 === 0 ? 3 : 5 })),
+      sectionList,
+    )
+    vi.spyOn(window, 'scrollTo').mockImplementation(() => {})
+    const { router } = renderApp('/members?sections=5,3')
+    await screen.findByRole('link', { name: 'Member M001' })
+    await userEvent.click(screen.getByRole('button', { name: 'Next' }))
+    await act(() => router.navigate({ to: '/members', search: { sections: '3,5,999' } }))
+    await waitFor(() => expect(router.state.location.search).toEqual({ sections: '3,5,999' }))
+    expect(countStatus().textContent).toBe('26 to 50 of 97 members')
   })
 
   it('returns to page 1 when the address changes the chips', async () => {
