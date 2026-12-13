@@ -894,8 +894,11 @@ describe('section filter of the member list', () => {
     expect(chips()).toEqual(['Alto 3', 'Bass 2', 'Tenor 0', 'No section 1'])
   })
 
-  it('shows neither group nor disclosure without sections', async () => {
-    wideContainers()
+  it.each([
+    ['narrow', () => {}],
+    ['wide', wideContainers],
+  ])('shows neither group nor disclosure without sections in a %s container', async (_width, setUp) => {
+    setUp()
     signedIn(sectioned, [])
     renderApp('/members')
     await screen.findByRole('link', { name: 'Anna Alt' })
@@ -1083,7 +1086,7 @@ describe('section filter of the member list', () => {
     expect(countStatus().textContent).toBe('1 to 25 of 33 members')
   })
 
-  it('returns to page 1 when the address drops the chips', async () => {
+  it('returns to page 1 when the address changes the chips', async () => {
     signedIn(
       many().map((member, index) => Object.assign(member, { sectionId: index % 3 === 0 ? 3 : 5 })),
       sectionList,
@@ -1096,6 +1099,14 @@ describe('section filter of the member list', () => {
     await waitFor(() => expect(names()[0]).toBe('Member M001'))
     expect(countStatus().textContent).toBe('1 to 25 of 97 members')
     await act(() => router.navigate({ to: '/members', search: { sections: '5' } }))
+    await waitFor(() => expect(names()[0]).toBe('Member M002'))
+    expect(countStatus().textContent).toBe('1 to 25 of 64 members')
+    await userEvent.click(screen.getByRole('button', { name: 'Next' }))
+    await act(() => router.navigate({ to: '/members', search: { sections: '3' } }))
+    await waitFor(() => expect(names()[0]).toBe('Member M001'))
+    expect(countStatus().textContent).toBe('1 to 25 of 33 members')
+    await userEvent.click(screen.getByRole('button', { name: 'Next' }))
+    await act(async () => router.history.back())
     await waitFor(() => expect(names()[0]).toBe('Member M002'))
     expect(countStatus().textContent).toBe('1 to 25 of 64 members')
   })

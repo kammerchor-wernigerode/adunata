@@ -57,11 +57,6 @@ function MemberListPage() {
   const navigate = Route.useNavigate()
   const { sections: sectionsInAddress } = Route.useSearch()
   const [page, setPage] = useState(1)
-  const [pagedSections, setPagedSections] = useState(sectionsInAddress)
-  if (pagedSections !== sectionsInAddress) {
-    setPagedSections(sectionsInAddress)
-    setPage(1)
-  }
   const members = useListMembers()
   const sections = useListSections()
   const { copiedKey, failed: copyFailed, copy } = useCopyToClipboard()
@@ -71,6 +66,12 @@ function MemberListPage() {
   const sectionList = (failed ? undefined : dataOf(sections.data)) ?? []
   const sectionNames = new Map(sectionList.map((section) => [section.id, section.name]))
   const chosen = chosenSections(sectionsInAddress, sectionList, list ?? [])
+  const chosenKey = chosen.toSorted().join(',')
+  const [pagedSections, setPagedSections] = useState(chosenKey)
+  if (pagedSections !== chosenKey) {
+    setPagedSections(chosenKey)
+    setPage(1)
+  }
   const filtered = filter !== 'all' || chosen.length > 0
   const found = list?.filter((member) => matches(member, search, filter, chosen)) ?? []
   const pages = Math.max(1, Math.ceil(found.length / pageSize))
