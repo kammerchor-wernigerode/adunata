@@ -61,7 +61,7 @@ Significant: no, because it concerns only the tests.
 
 ### D6 A test for the overlays
 
-The new `client/e2e/overlays.e2e.ts` prepares its data through the API, as the other tests do, under names of its own. It opens and closes the dialog "Notify members?", the dialog "Remind members?", the calendar of a day field, the preselection with its list and the menu of the account. With the window lower than the overview, it checks the scroll lock of a dialog as the scenario "Page behind an open dialog" describes. `invitation.e2e.ts` notifies the line-up through the dialog again, by clicking "Notify <count> members" and then "Notify", and waits for the message "<count> members notified.".
+The new `client/e2e/overlays.e2e.ts` prepares its data through the API, as the other tests do, under names of its own. It opens and closes the dialog "Notify members?", the dialog "Remind members?", the calendar of a day field, the preselection with its list and the menu of the account. The preselection opens on a gathering without a project, because a gathering in a project takes its members from the line-up and offers no choice. The test signs in through Mailpit and adds active members, which would change what `invitation.e2e.ts` invites and which sign-in link it reads. It therefore runs in a Playwright project of its own after the project of `line-up.e2e.ts`, as that test runs after the others. With the window lower than the overview, it checks the scroll lock of a dialog as the scenario "Page behind an open dialog" describes. `invitation.e2e.ts` notifies the line-up through the dialog again, by clicking "Notify <count> members" and then "Notify", and waits for the message "<count> members notified.".
 
 Significant: no, because it concerns only the tests.
 
