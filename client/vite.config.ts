@@ -152,6 +152,7 @@ export default defineConfig(({ command, mode }) => {
     build: {
       license: { fileName: bundledLicensesFile },
       rolldownOptions: {
+        checks: { bundlerTimings: false },
         output: {
           codeSplitting: { groups: [{ name: 'react', test: /node_modules[\\/](react|react-dom|scheduler)[\\/]/ }] },
         },
