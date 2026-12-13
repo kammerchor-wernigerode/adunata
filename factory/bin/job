@@ -1382,7 +1382,8 @@ def ask_claude(job, prompt):
 def cmd_review(job):
     """Review the changes since `review_since` with the skill code-review and write round-N/comments-code.json.
 
-    An empty range gives an empty list without a call. An invalid answer starts Claude once more.
+    An empty range gives an empty list without a call, unless an earlier comment blocks: the review then judges
+    the replies of the builder. An invalid answer starts Claude once more.
     """
     require(job["stage"] == "review", f"{job['id']} is in {job['stage']}, not review")
     since, rnd = job.get("review_since"), job["round"]
@@ -1390,7 +1391,9 @@ def cmd_review(job):
     out, head = round_dir(job) / "comments-code.json", local_head(job)
     out.unlink(missing_ok=True)
     (round_dir(job) / "review-code.md").unlink(missing_ok=True)
-    if git(job, "diff", "--quiet", since, "HEAD", check=False).returncode == 0:
+    earlier = round_dir(job) / "earlier-comments.json"
+    open_points = any(i["blocking"] for i in json.loads(earlier.read_text())) if earlier.exists() else False
+    if not open_points and git(job, "diff", "--quiet", since, "HEAD", check=False).returncode == 0:
         out.write_text(json.dumps({"commit": head, "cost_usd": 0.0, "comments": []}, indent=2) + "\n")
         print(f"{job['id']}: nothing changed since {since[:7]}, no comments")
         return

@@ -69,7 +69,7 @@ The step needs the command line tool `claude`. The orchestrator still runs in ot
 
 `review.yaml` computes its range the same way in the step `Pull request context`.
 
-`job advance` to `review` stores the result as `review_since` in `job.json`. When `git diff --quiet <review_since> HEAD` finds no change, `job review` writes an empty list of comments and does not call Claude.
+`job advance` to `review` stores the result as `review_since` in `job.json`. When `git diff --quiet <review_since> HEAD` finds no change and no comment of `earlier-comments.json` blocks, `job review` writes an empty list of comments and does not call Claude. A blocking earlier comment needs a review even without a change, because the builder may answer it with a reply alone.
 
 Alternative considered: review the whole branch in every round. Two passes over one commit agreed on 3 of 11 findings, so every pass over old code brings new findings and the loop does not end.
 
