@@ -1347,9 +1347,9 @@ def parse_review_answer(stdout):
         return None, 0.0
     cost = output.get("total_cost_usd") or 0.0
     text = (output.get("result") or "").strip()
-    fenced = re.fullmatch(r"```(?:json)?\s*(.*?)\s*```", text, re.S)
+    fenced = re.findall(r"```(?:json)?\s*(.*?)\s*```", text, re.S)
     try:
-        comments = json.loads(fenced.group(1) if fenced else text)
+        comments = json.loads(fenced[-1] if fenced else text)
     except json.JSONDecodeError:
         return None, cost
     if comments_problems(comments):
@@ -1370,7 +1370,11 @@ def ask_claude(job, prompt):
     except subprocess.TimeoutExpired:
         print(f"job: the review stopped after {review['timeout_minutes']} minutes", file=sys.stderr)
         return None, 0.0
-    return parse_review_answer(res.stdout)
+    comments, cost = parse_review_answer(res.stdout)
+    if comments is None:
+        print(f"job: claude exited with {res.returncode} and gave no valid list of comments: "
+              f"{(res.stderr or res.stdout).strip()[-500:]}", file=sys.stderr)
+    return comments, cost
 
 
 def cmd_review(job):
@@ -1388,7 +1392,8 @@ def cmd_review(job):
         out.write_text(json.dumps({"commit": head, "cost_usd": 0.0, "comments": []}, indent=2) + "\n")
         print(f"{job['id']}: nothing changed since {since[:7]}, no comments")
         return
-    scope = "They are the changes since the last review." if job.get("reviewed_head") else "They are the whole branch."
+    whole = since == git(job, "merge-base", f"origin/{BASE}", "HEAD").stdout.strip()
+    scope = "They are the whole branch." if whole else "They are the changes since the last review."
     prompt = REVIEW_PROMPT.format(since=since, scope=scope, level=CONFIG["review"]["level"], round_folder=round_dir(job))
     unlock(job["id"])
     total = 0.0
@@ -1652,6 +1657,7 @@ def self_check():
     check_earlier_comments()
     assert parse_review_answer('{"result": "```json\\n[]\\n```", "total_cost_usd": 2.5}') == ([], 2.5)
     assert parse_review_answer('{"result": "No findings."}') == (None, 0.0)
+    assert parse_review_answer('{"result": "Here they are:\\n```json\\n[]\\n```", "total_cost_usd": 1}') == ([], 1)
     assert parse_review_answer("Error: rate limited") == (None, 0.0)
     assert spec_hash(Path("/nonexistent/spec.md")) is None
     assert has_evidence("VERDICT: PASS\n\n## Evidence\n- git diff: 3 files\n\n## Notes\nNone.\n")
