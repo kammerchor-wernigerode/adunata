@@ -443,7 +443,7 @@ describe('form of a project', () => {
     expect(deutsch('project-edit-title', { name: 'Weihnachtsoratorium' })).toBe('Weihnachtsoratorium bearbeiten')
   })
 
-  it('sends an unknown project to the gathering list', async () => {
+  it('sends the form of an unknown project to the gathering list', async () => {
     signedIn()
     const { router } = renderApp('/projects/5/edit')
     await waitFor(() => expect(router.state.location.pathname).toBe('/gatherings'))
@@ -624,7 +624,7 @@ describe('page of a project', () => {
     await waitFor(() => expect(router.state.location.pathname).toBe('/projects/7/edit'))
   })
 
-  it('sends an unknown project to the gathering list', async () => {
+  it('sends the page of an unknown project to the gathering list', async () => {
     signedIn()
     const { router } = renderApp('/projects/5')
     await waitFor(() => expect(router.state.location.pathname).toBe('/gatherings'))
