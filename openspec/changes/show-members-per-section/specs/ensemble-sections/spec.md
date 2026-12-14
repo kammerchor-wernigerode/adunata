@@ -1,7 +1,7 @@
 ## MODIFIED Requirements
 
 ### Requirement: List of sections
-The list SHALL have the listing width, the main heading "Sections", in German "Register", and the page action "Add section", in German "Register hinzufügen", placed like the page action of the member list. Below the heading a line in the soft text colour SHALL say "This order applies wherever Adunata shows sections.", in German "Die Reihenfolge gilt überall, wo Adunata Register zeigt." Each row SHALL show the name as a link to the form of the section and, after the name in the soft text colour, the number of members of the section as "23 members", "One member" or "No member", in German "23 Mitglieder", "Ein Mitglied" or "Kein Mitglied". The number SHALL count every member whose section it is, active or not. A row SHALL keep its number after a section is moved. When the members cannot be loaded, the page SHALL show the alert of "Page that does not load" of the user interface in place of the list, and SHALL keep the page action "Add section".
+The list SHALL have the listing width, the main heading "Sections", in German "Register", and the page action "Add section", in German "Register hinzufügen", placed like the page action of the member list. Below the heading a line in the soft text colour SHALL say "This order applies wherever Adunata shows sections.", in German "Die Reihenfolge gilt überall, wo Adunata Register zeigt." Each row SHALL show the name as a link to the form of the section and, after the name in the soft text colour, the number of members of the section as "23 members", "One member" or "No member", in German "23 Mitglieder", "Ein Mitglied" or "Kein Mitglied". The number SHALL count every member whose section it is, active or not. A row SHALL keep its number after a section is moved. When the members cannot be loaded while at least one section exists, the page SHALL show the alert of "Page that does not load" of the user interface in place of the list, and SHALL keep the page action "Add section". While no section exists, a failed member list SHALL show no alert.
 
 #### Scenario: English list
 - **WHEN** an organizer with English as the language of the interface opens the list of sections while at least one section exists
@@ -16,7 +16,7 @@ The list SHALL have the listing width, the main heading "Sections", in German "R
 - **THEN** the row of Alto still shows "One member" and the row of Soprano still shows "23 members"
 
 #### Scenario: Members do not load on the list
-- **WHEN** an organizer opens the list of sections and `GET /api/members` fails
+- **WHEN** an organizer opens the list of sections while at least one section exists and `GET /api/members` fails
 - **THEN** the page shows the alert with "Try again", in German "Erneut versuchen", in place of the list and keeps the page action "Add section"
 
 ### Requirement: Narrow list of sections
@@ -54,7 +54,7 @@ Deleting a section SHALL leave its members without a section. Their invitations,
 |One|Alt has one member. That member has no section afterwards. Its invitations and responses stay.|Alt hat ein Mitglied. Es steht danach ohne Register da. Seine Einladungen und Rückmeldungen bleiben.|
 |None|Alt has no member.|Alt hat kein Mitglied.|
 
-The warning during the withdraw period SHALL stay as "Notice while a section is deleted" describes. When the members cannot be loaded, the alert of "Page that does not load" of the user interface SHALL stand in place of the text and the button "Delete section" SHALL be disabled until the text shows.
+The warning during the withdraw period SHALL stay as "Notice while a section is deleted" describes. When the members cannot be loaded, the alert of "Page that does not load" of the user interface SHALL stand in place of the text and the button "Delete section" SHALL be disabled until the text shows. During the withdraw period and the deletion the text SHALL keep the number it showed when the period started, even when the members fail to load meanwhile.
 
 #### Scenario: Delete a section with members
 - **WHEN** an organizer deletes the section Alto while Anna Bergmann belongs to it
