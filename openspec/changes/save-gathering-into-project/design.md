@@ -43,5 +43,5 @@ No section of `docs/arc42/` changes. The building block view and the cross-cutti
 
 ## Risks / Trade-offs
 
-- [A list that never answers keeps the form disabled] → The query of the list ends with an answer or an error like every query of the client, and an error leads to the alert. While the form waits, the `fieldset` disables "Cancel" too, as it does during every save today. The wait lasts no longer than one request, so the form keeps that behaviour.
+- [A list that never answers keeps the form disabled] → The query of the list ends with an answer or an error like every query of the client. Every end without a usable list leads to the alert, also a query paused offline or a cancelled request, and only a 401 sends nothing without it, because the organizer moves to the sign-in page. While the form waits, the `fieldset` disables "Cancel" too, as it does during every save today. The wait lasts no longer than one request, so the form keeps that behaviour.
 - [The `projectIds` sent after the wait and the ticks shown could differ for a moment] → The handler adds only the project of origin, which the layout effect ticks on the next render, so both agree once the form renders again.

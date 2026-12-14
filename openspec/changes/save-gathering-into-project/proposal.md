@@ -4,7 +4,7 @@ An organizer who opens "Add gathering" from the page of a project expects the ne
 
 ## What Changes
 
-- A new gathering opened from the page of a project is saved into that project or not at all. While the list of projects loads, "Save" and "Save & add another" wait for it and then send the project of origin ticked.
+- A new gathering opened from the page of a project is saved into that project or not at all, unless the organizer removed its tick or the project is gone. While the list of projects loads, "Save" and "Save & add another" wait for it and then send the project of origin ticked.
 - When the list of projects failed to load, "Save" and "Save & add another" send nothing. The form names the failure in the alert region below its buttons, keeps every value and loads the list again, so that a later save can succeed.
 - "Save" opens the page of the project only when the stored gathering lies in that project, judged by the answer of the server. Otherwise it opens the page of the gathering.
 - The requirements name where "Cancel" leads: the page of the project the form was opened from, and the list of gatherings once that project is known to be deleted. The code already does this.
