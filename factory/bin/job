@@ -1526,6 +1526,9 @@ def cmd_merge(job):
         if matching:
             why = ("A person merges the pull request once the change to deploy, CI, operation or the instructions of agents is right. "
                    "The branch changes:\n\n" + "\n".join(f"- `{p}`" for p in matching))
+            uncounted = re.search(r"^- (\d+ failed or cancelled checks outside ci\.wait_for.*)$", remote.read_text(), re.M)
+            if uncounted:
+                why += f"\n\n{uncounted.group(1)}."
             return give_up(job_id, "approve", why, push_unpushed=False, rnd=job["round"])
         save(advance(job, "merging"))
     probe = git(job, "merge-tree", "--write-tree", verified, f"origin/{BASE}", check=False)
@@ -2341,7 +2344,8 @@ def check_merge_by_paths():
                 job = {"id": "001-demo", "issue": 1, "stage": stage, "round": 1, "round_limit": 5, "reviews": {},
                        "agents": {"reviewers": ["code"]}, "worktree": str(worktree), "pr": 7, "branch": "factory/001-demo"}
                 round_dir(job).mkdir(parents=True)
-                (round_dir(job) / "review-remote.md").write_text(f"VERDICT: PASS\nCOMMIT: {commit(name)}\n")
+                (round_dir(job) / "review-remote.md").write_text(f"VERDICT: PASS\nCOMMIT: {commit(name)}\n\n## Summary\n"
+                                                             "- 1 failed or cancelled checks outside ci.wait_for, not counted: Build\n")
                 save(job)
                 return job
 
@@ -2363,6 +2367,7 @@ def check_merge_by_paths():
             decision = (job_dir(job["id"]) / "decision.md").read_text()
             assert load(job["id"])["stage"] == "needs-human" and not merged
             assert decision.startswith("ESCALATE") and "`.github/workflows/ci.yaml`" in decision
+            assert "not counted: Build." in decision
 
             assert refused("merging", job_changing(".github/workflows/ci.yaml"))
             job = job_changing("server/src/main.rs")

@@ -62,7 +62,7 @@ The branch `remote PASS` of the skill `factory` runs `factory/bin/job merge <id>
 `.claude/agents/approver.md` is deleted. Three things that the approver wrote are no longer written:
 
 - The list of acceptance criteria with a verdict for each. `reviewer-openspec` checks the scenarios of the change in the last local round.
-- The explanation of a failed or cancelled check that is not counted. The final `review-remote.md` lists those checks.
+- The explanation of a failed or cancelled check that is not counted. The final `review-remote.md` lists those checks, and the `decision.md` of a job that waits for a person repeats that line.
 - The section "For the human". The `decision.md` of the script names the paths. The pull request holds the summary of `build.md`.
 
 ### Documentation and dashboard
