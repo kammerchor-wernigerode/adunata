@@ -31,7 +31,7 @@ The list of sections SHALL scroll only vertically at a width of 320 px and at a 
 - **THEN** `document.documentElement.scrollWidth` is not larger than its `clientWidth`, each name is whole inside the viewport and each number stands below its name
 
 ### Requirement: Alert after deleting a section
-After the deletion of a section the list SHALL open with a success alert and the focus on it, with the name and the number of members of the section in the state of the navigation. The alert SHALL say "Alt was deleted. 22 members now have no section.", in German "Alt ist gelöscht. 22 Mitglieder haben jetzt kein Register.", or "Alt was deleted. One member now has no section.", in German "Alt ist gelöscht. Ein Mitglied hat jetzt kein Register." For a section without members it SHALL say "Alt was deleted.", in German "Alt ist gelöscht." The number SHALL be the one that the text below "Delete section" showed when the deletion was sent. After the deletion the list and its line about members without a section SHALL show the members of the deleted section as members without a section. The list SHALL open once, with the alert, also when the members answer late after the deletion.
+After the deletion of a section the list SHALL open with a success alert and the focus on it, with the name and the number of members of the section in the state of the navigation. The alert SHALL say "Alt was deleted. 22 members now have no section.", in German "Alt ist gelöscht. 22 Mitglieder haben jetzt kein Register.", or "Alt was deleted. One member now has no section.", in German "Alt ist gelöscht. Ein Mitglied hat jetzt kein Register." For a section without members it SHALL say "Alt was deleted.", in German "Alt ist gelöscht." The number SHALL be the one that the text below "Delete section" showed when the deletion was sent. After the deletion the list and its line about members without a section SHALL show the members of the deleted section as members without a section. The list SHALL open once, with the alert, also when the members answer late or fail to load after the deletion.
 
 #### Scenario: Period ends
 - **WHEN** ten seconds pass after "Delete section", in German "Register löschen", on the form of Alt without members, without a second press
@@ -47,6 +47,10 @@ After the deletion of a section the list SHALL open with a success alert and the
 
 #### Scenario: Members answer late after the deletion
 - **WHEN** an organizer deletes Alto while it has 22 members and `GET /api/members` answers late after the deletion
+- **THEN** the list opens once, with "Alto was deleted. 22 members now have no section.", in German "Alto ist gelöscht. 22 Mitglieder haben jetzt kein Register."
+
+#### Scenario: Members fail to load after the deletion
+- **WHEN** an organizer deletes Alto while it has 22 members and `GET /api/members` fails after the deletion
 - **THEN** the list opens once, with "Alto was deleted. 22 members now have no section.", in German "Alto ist gelöscht. 22 Mitglieder haben jetzt kein Register."
 
 ### Requirement: Members of a deleted section
