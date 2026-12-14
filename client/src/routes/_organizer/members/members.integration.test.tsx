@@ -1,6 +1,7 @@
 // @vitest-environment jsdom
 import { readFileSync } from 'node:fs'
 import path from 'node:path'
+import { createMemoryHistory } from '@tanstack/react-router'
 import { act, fireEvent, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { http, HttpResponse } from 'msw'
@@ -8,14 +9,17 @@ import { afterEach, describe, expect, it, vi } from 'vitest'
 import {
   getCurrentSessionMockHandler,
   getLegalLinksMockHandler,
+  getListGatheringsMockHandler,
   getListMembersMockHandler,
   getListSectionsMockHandler,
 } from '@/api/generated/api.msw'
 import type { Member, MemberChange, Section } from '@/api/generated/model'
+import { sessionQueryOptions } from '@/hooks/useOrganizer'
 import { createBundle, formatMessage } from '@/l10n/bundle'
 import type { Translate } from '@/l10n/translate'
 import { renderApp, silenceProvokedErrors, violations } from '@/testing/app'
 import { setupApiServer } from '@/testing/server'
+import { wideContainers } from '@/testing/wideContainers'
 
 const server = setupApiServer()
 
@@ -785,5 +789,356 @@ describe('rows and pages of the member list', () => {
     await waitFor(() => expect(countStatus().textContent).toBe('1 to 25 of 97 members'))
     expect(deutsch('members-empty-search', { term: 'xyz' })).toBe('Kein Mitglied passt auf die Suche „xyz“.')
     expect(deutsch('members-empty-filter')).toBe('Kein Mitglied passt auf den Filter.')
+  })
+})
+
+const sectionList: Section[] = [
+  { id: 3, name: 'Alto' },
+  { id: 5, name: 'Bass' },
+  { id: 7, name: 'Tenor' },
+]
+
+/** Three members of Alto, one of them inactive, two of Bass and one without a section. */
+const sectioned: Member[] = [
+  { ...ada, id: 21, firstName: 'Anna', lastName: 'Alt', mail: 'anna@example.org', sectionId: 3 },
+  { ...ada, id: 22, firstName: 'Berta', lastName: 'Alt', mail: 'berta@example.org', sectionId: 3 },
+  { ...ada, id: 23, firstName: 'Hanna', lastName: 'Alt', mail: 'hanna@example.org', sectionId: 3, active: false },
+  { ...ada, id: 24, firstName: 'Bruno', lastName: 'Bass', mail: 'bruno@example.org', sectionId: 5 },
+  { ...ada, id: 25, firstName: 'Bodo', lastName: 'Bass', mail: 'bodo@example.org', sectionId: 5 },
+  { ...ada, id: 26, firstName: 'Nora', lastName: 'Ohne', mail: 'nora@example.org', sectionId: null },
+]
+
+function sectionChips(): HTMLElement[] {
+  return within(screen.getByRole('toolbar', { name: 'Sections' })).getAllByRole('button')
+}
+
+function chips(): string[] {
+  return sectionChips().map((button) => button.textContent)
+}
+
+function chip(name: string): HTMLElement {
+  return within(screen.getByRole('toolbar', { name: 'Sections' })).getByRole('button', { name })
+}
+
+function pressed(): string[] {
+  return sectionChips()
+    .filter((button) => button.getAttribute('aria-pressed') === 'true')
+    .map((button) => button.textContent)
+}
+
+function moreFilters(): HTMLElement {
+  return screen.getByRole('button', { name: /^More filters/ })
+}
+
+function expanded(): boolean {
+  return moreFilters().getAttribute('aria-expanded') === 'true'
+}
+
+/** Opens the disclosure "More filters" of a narrow container, unless it is open already. */
+async function openMoreFilters() {
+  if (!expanded()) await userEvent.click(moreFilters())
+}
+
+describe('section filter of the member list', () => {
+  afterEach(() => {
+    vi.unstubAllGlobals()
+    vi.restoreAllMocks()
+    document.documentElement.style.fontSize = ''
+  })
+
+  it('shows a chip per section in their order with the number of all its members and no section last', async () => {
+    signedIn(sectioned, sectionList)
+    const { container } = renderApp('/members')
+    await screen.findByRole('link', { name: 'Anna Alt' })
+    await openMoreFilters()
+    expect(chips()).toEqual(['Alto 3', 'Bass 2', 'Tenor 0', 'No section 1'])
+    for (const button of sectionChips()) {
+      expect(button.getAttribute('aria-pressed')).toBe('false')
+    }
+    expect(await violations(container)).toEqual([])
+    expect([deutsch('overview-filter-sections'), deutsch('overview-filter-no-section')]).toEqual(['Register', 'Ohne Register'])
+  })
+
+  it('shows no chip "No section" while every member has a section', async () => {
+    signedIn(sectioned.filter((member) => member.sectionId !== null), sectionList)
+    renderApp('/members')
+    await screen.findByRole('link', { name: 'Anna Alt' })
+    await openMoreFilters()
+    expect(chips()).toEqual(['Alto 3', 'Bass 2', 'Tenor 0'])
+  })
+
+  it('keeps the numbers while search and "Show" narrow the list', async () => {
+    signedIn(sectioned, sectionList)
+    renderApp('/members')
+    await screen.findByRole('link', { name: 'Anna Alt' })
+    await openMoreFilters()
+    await userEvent.click(screen.getByRole('radio', { name: 'Inactive' }))
+    await userEvent.type(screen.getByLabelText('Search by name or mail address'), 'xyz')
+    expect(chips()).toEqual(['Alto 3', 'Bass 2', 'Tenor 0', 'No section 1'])
+  })
+
+  it.each([
+    ['narrow', () => {}],
+    ['wide', wideContainers],
+  ])('shows neither group nor disclosure without sections in a %s container', async (_width, setUp) => {
+    setUp()
+    signedIn(sectioned, [])
+    renderApp('/members')
+    await screen.findByRole('link', { name: 'Anna Alt' })
+    expect(screen.queryByRole('toolbar', { name: 'Sections', hidden: true })).toBeNull()
+    expect(screen.queryByRole('button', { name: /^More filters/ })).toBeNull()
+  })
+
+  it('names the chosen chips in the closed disclosure of a narrow container', async () => {
+    signedIn(sectioned, sectionList)
+    const { container } = renderApp('/members')
+    await screen.findByRole('link', { name: 'Anna Alt' })
+    expect(expanded()).toBe(false)
+    expect(moreFilters().textContent).toBe('More filters')
+    await openMoreFilters()
+    await userEvent.click(chip('Alto 3'))
+    expect(moreFilters().textContent).toBe('More filters (1 active)')
+    expect(await violations(container)).toEqual([])
+    expect(`${deutsch('overview-filter-more')} ${deutsch('overview-filter-active', { count: 1 })}`).toBe('Weitere Filter (1 aktiv)')
+  })
+
+  it('stands open without a head in a wide container', async () => {
+    wideContainers()
+    signedIn(sectioned, sectionList)
+    renderApp('/members')
+    await screen.findByRole('link', { name: 'Anna Alt' })
+    await waitFor(() => expect(screen.queryByRole('button', { name: /^More filters/ })).toBeNull())
+    expect(chips()).toHaveLength(4)
+  })
+
+  it('adds the members of each chosen chip', async () => {
+    signedIn(sectioned, sectionList)
+    renderApp('/members')
+    await screen.findByRole('link', { name: 'Anna Alt' })
+    await openMoreFilters()
+    await userEvent.click(chip('Alto 3'))
+    await userEvent.click(chip('Bass 2'))
+    expect(names()).toEqual(['Anna Alt', 'Berta Alt', 'Hanna Alt', 'Bruno Bass', 'Bodo Bass'])
+    await userEvent.click(chip('Alto 3'))
+    await userEvent.click(chip('Bass 2'))
+    expect(names()).toHaveLength(6)
+    await userEvent.click(chip('No section 1'))
+    expect(names()).toEqual(['Nora Ohne'])
+  })
+
+  it('narrows the chosen section by "Show" and the search', async () => {
+    signedIn(sectioned, sectionList)
+    renderApp('/members')
+    await screen.findByRole('link', { name: 'Anna Alt' })
+    await openMoreFilters()
+    await userEvent.click(chip('Alto 3'))
+    await userEvent.click(screen.getByRole('radio', { name: 'Active' }))
+    await userEvent.type(screen.getByLabelText('Search by name or mail address'), 'ann')
+    expect(names()).toEqual(['Anna Alt'])
+  })
+
+  it('opens with "No section" chosen from a link', async () => {
+    signedIn(sectioned, sectionList)
+    renderApp('/members?sections=none')
+    await screen.findByRole('link', { name: 'Nora Ohne' })
+    expect(names()).toEqual(['Nora Ohne'])
+    expect(pressed()).toEqual(['No section 1'])
+    expect(expanded()).toBe(true)
+    expect(moreFilters().textContent).toBe('More filters (1 active)')
+  })
+
+  it('opens the disclosure when the address chooses a chip later', async () => {
+    signedIn(sectioned, sectionList)
+    const { router } = renderApp('/members')
+    await screen.findByRole('link', { name: 'Anna Alt' })
+    expect(expanded()).toBe(false)
+    await act(() => router.navigate({ to: '/members', search: { sections: 'none' } }))
+    await waitFor(() => expect(expanded()).toBe(true))
+    expect(pressed()).toEqual(['No section 1'])
+  })
+
+  it('adds up two chips chosen while the session reloads', async () => {
+    signedIn(sectioned, sectionList)
+    const { router, queryClient } = renderApp('/members')
+    await screen.findByRole('link', { name: 'Anna Alt' })
+    await openMoreFilters()
+    let answer: (() => void) | undefined
+    server.use(
+      getCurrentSessionMockHandler(
+        () =>
+          new Promise<Member>((resolve) => {
+            answer = () => resolve(ada)
+          }),
+      ),
+    )
+    await queryClient.invalidateQueries({ queryKey: sessionQueryOptions().queryKey, refetchType: 'none' })
+    await userEvent.click(chip('Alto 3'))
+    await userEvent.click(chip('Bass 2'))
+    expect(pressed()).toEqual(['Alto 3', 'Bass 2'])
+    await waitFor(() => expect(answer).toBeDefined())
+    answer?.()
+    await waitFor(() => expect(router.state.location.search).toEqual({ sections: '3,5' }))
+    expect(pressed()).toEqual(['Alto 3', 'Bass 2'])
+  })
+
+  it('opens with one section chosen from a link', async () => {
+    signedIn(sectioned, sectionList)
+    renderApp('/members?sections=3')
+    await screen.findByRole('link', { name: 'Anna Alt' })
+    expect(pressed()).toEqual(['Alto 3'])
+    expect(names()).toEqual(['Anna Alt', 'Berta Alt', 'Hanna Alt'])
+  })
+
+  it('opens with a section and "No section" chosen from a link', async () => {
+    signedIn(sectioned, sectionList)
+    renderApp('/members?sections=3,none')
+    await screen.findByRole('link', { name: 'Anna Alt' })
+    expect(pressed()).toEqual(['Alto 3', 'No section 1'])
+  })
+
+  it('ignores a section in the link that has no chip', async () => {
+    signedIn(sectioned, sectionList)
+    renderApp('/members?sections=999')
+    await screen.findByRole('link', { name: 'Anna Alt' })
+    expect(moreFilters().textContent).toBe('More filters')
+    await openMoreFilters()
+    expect(pressed()).toEqual([])
+    expect(names()).toHaveLength(6)
+  })
+
+  it('writes the chips into the address and keeps them on a reload', async () => {
+    signedIn(sectioned, sectionList)
+    const history = createMemoryHistory({ initialEntries: ['/members'] })
+    const { router, unmount } = renderApp(history)
+    await screen.findByRole('link', { name: 'Anna Alt' })
+    await openMoreFilters()
+    await userEvent.click(chip('Alto 3'))
+    expect(document.activeElement).toBe(chip('Alto 3'))
+    await userEvent.click(chip('No section 1'))
+    await waitFor(() => expect(router.state.location.search).toEqual({ sections: '3,none' }))
+    unmount()
+    renderApp(history)
+    await screen.findByRole('link', { name: 'Anna Alt' })
+    expect(pressed()).toEqual(['Alto 3', 'No section 1'])
+    expect(names()).toEqual(['Anna Alt', 'Berta Alt', 'Hanna Alt', 'Nora Ohne'])
+  })
+
+  it('keeps a single section on a reload', async () => {
+    signedIn(sectioned, sectionList)
+    const history = createMemoryHistory({ initialEntries: ['/members'] })
+    const { router, unmount } = renderApp(history)
+    await screen.findByRole('link', { name: 'Anna Alt' })
+    await openMoreFilters()
+    await userEvent.click(chip('Alto 3'))
+    await waitFor(() => expect(router.state.location.search).toEqual({ sections: '3' }))
+    unmount()
+    renderApp(history)
+    await screen.findByRole('link', { name: 'Anna Alt' })
+    expect(pressed()).toEqual(['Alto 3'])
+    await userEvent.click(chip('Alto 3'))
+    await waitFor(() => expect(history.location.pathname + history.location.search).toBe('/members'))
+  })
+
+  it('leaves the member list on Back after a chip', async () => {
+    signedIn(sectioned, sectionList)
+    server.use(getListGatheringsMockHandler({ upcoming: [], past: [], projects: [] }))
+    const { router } = renderApp(createMemoryHistory({ initialEntries: ['/gatherings', '/members'], initialIndex: 1 }))
+    await screen.findByRole('link', { name: 'Anna Alt' })
+    await openMoreFilters()
+    await userEvent.click(chip('Alto 3'))
+    await waitFor(() => expect(router.state.location.search).toEqual({ sections: '3' }))
+    await act(async () => router.history.back())
+    await waitFor(() => expect(router.state.location.pathname).toBe('/gatherings'))
+  })
+
+  it('keeps the alert of a deletion after a chip', async () => {
+    signedIn(sectioned, sectionList)
+    const { router } = renderApp('/gatherings')
+    server.use(getListGatheringsMockHandler({ upcoming: [], past: [], projects: [] }))
+    await act(() => router.navigate({ to: '/members', state: { deleted: 'Clara Schumann' } }))
+    await screen.findByText('Clara Schumann was deleted.')
+    await openMoreFilters()
+    await userEvent.click(chip('Alto 3'))
+    await waitFor(() => expect(router.state.location.search).toEqual({ sections: '3' }))
+    expect(screen.getByText('Clara Schumann was deleted.')).toBeTruthy()
+    expect(document.activeElement).toBe(chip('Alto 3'))
+  })
+
+  it('names an empty result of a section filter and resets the chips', async () => {
+    signedIn(sectioned.map((member) => (member.sectionId === 5 ? { ...member, sectionId: 7 } : member)), sectionList)
+    const { router } = renderApp('/members')
+    await screen.findByRole('link', { name: 'Anna Alt' })
+    await userEvent.click(screen.getByRole('radio', { name: 'Inactive' }))
+    await openMoreFilters()
+    await userEvent.click(chip('Tenor 2'))
+    expect(screen.getByText('No member matches the filter.')).toBeTruthy()
+    await userEvent.click(screen.getByRole('button', { name: 'Reset search and filters' }))
+    expect(pressed()).toEqual([])
+    expect(names()).toHaveLength(6)
+    await waitFor(() => expect(router.state.location.href).toBe('/members'))
+  })
+
+  it('announces a section chip at once', async () => {
+    signedIn(sectioned, sectionList)
+    renderApp('/members')
+    await screen.findByRole('link', { name: 'Anna Alt' })
+    await openMoreFilters()
+    await userEvent.click(chip('Alto 3'))
+    expect(countStatus().textContent).toBe('1 to 3 of 3 members')
+    expect(deutsch('members-range', { first: 1, last: 3, total: 3, filter: 'all' })).toBe('1 bis 3 von 3 Mitgliedern')
+  })
+
+  it('returns to page 1 on a section chip', async () => {
+    signedIn(
+      many().map((member, index) => Object.assign(member, { sectionId: index % 3 === 0 ? 3 : 5 })),
+      sectionList,
+    )
+    vi.spyOn(window, 'scrollTo').mockImplementation(() => {})
+    renderApp('/members')
+    await screen.findByRole('link', { name: 'Member M001' })
+    await userEvent.click(screen.getByRole('button', { name: 'Next' }))
+    await openMoreFilters()
+    await userEvent.click(chip('Alto 33'))
+    expect(names()[0]).toBe('Member M001')
+    expect(countStatus().textContent).toBe('1 to 25 of 33 members')
+  })
+
+  it('keeps the page when the address changes without changing the chosen chips', async () => {
+    signedIn(
+      many().map((member, index) => Object.assign(member, { sectionId: index % 3 === 0 ? 3 : 5 })),
+      sectionList,
+    )
+    vi.spyOn(window, 'scrollTo').mockImplementation(() => {})
+    const { router } = renderApp('/members?sections=5,3')
+    await screen.findByRole('link', { name: 'Member M001' })
+    await userEvent.click(screen.getByRole('button', { name: 'Next' }))
+    await act(() => router.navigate({ to: '/members', search: { sections: '3,5,999' } }))
+    await waitFor(() => expect(router.state.location.search).toEqual({ sections: '3,5,999' }))
+    expect(countStatus().textContent).toBe('26 to 50 of 97 members')
+  })
+
+  it('returns to page 1 when the address changes the chips', async () => {
+    signedIn(
+      many().map((member, index) => Object.assign(member, { sectionId: index % 3 === 0 ? 3 : 5 })),
+      sectionList,
+    )
+    vi.spyOn(window, 'scrollTo').mockImplementation(() => {})
+    const { router } = renderApp('/members?sections=5')
+    await screen.findByRole('link', { name: 'Member M002' })
+    await userEvent.click(screen.getByRole('button', { name: 'Next' }))
+    await act(() => router.navigate({ to: '/members' }))
+    await waitFor(() => expect(names()[0]).toBe('Member M001'))
+    expect(countStatus().textContent).toBe('1 to 25 of 97 members')
+    await act(() => router.navigate({ to: '/members', search: { sections: '5' } }))
+    await waitFor(() => expect(names()[0]).toBe('Member M002'))
+    expect(countStatus().textContent).toBe('1 to 25 of 64 members')
+    await userEvent.click(screen.getByRole('button', { name: 'Next' }))
+    await act(() => router.navigate({ to: '/members', search: { sections: '3' } }))
+    await waitFor(() => expect(names()[0]).toBe('Member M001'))
+    expect(countStatus().textContent).toBe('1 to 25 of 33 members')
+    await userEvent.click(screen.getByRole('button', { name: 'Next' }))
+    await act(async () => router.history.back())
+    await waitFor(() => expect(names()[0]).toBe('Member M002'))
+    expect(countStatus().textContent).toBe('1 to 25 of 64 members')
   })
 })

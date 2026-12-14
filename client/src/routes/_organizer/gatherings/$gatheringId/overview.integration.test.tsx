@@ -25,6 +25,7 @@ import { createQueryClient } from '@/lib/queryClient'
 import { createAppRouter } from '@/router'
 import { renderApp, silenceProvokedErrors, violations } from '@/testing/app'
 import { setupApiServer } from '@/testing/server'
+import { wideContainers } from '@/testing/wideContainers'
 import { DownloadOverview } from './-components/DownloadOverview'
 
 const server = setupApiServer()
@@ -737,26 +738,6 @@ function staffingRows(): string[][] {
   return within(staffing())
     .getAllByRole('listitem')
     .map((item) => [...item.children].slice(0, 2).map((child) => child.textContent))
-}
-
-/** Makes every measured container 1280 px wide at a root font size of 16 px. */
-function wideContainers() {
-  document.documentElement.style.fontSize = '16px'
-  vi.stubGlobal(
-    'ResizeObserver',
-    class {
-      private readonly callback: ResizeObserverCallback
-      constructor(callback: ResizeObserverCallback) {
-        this.callback = callback
-      }
-      observe(target: Element) {
-        target.getBoundingClientRect = () => ({ width: 1280 }) as DOMRect
-        this.callback([{ target } as ResizeObserverEntry], this)
-      }
-      unobserve() {}
-      disconnect() {}
-    },
-  )
 }
 
 describe('staffing of the overview', () => {
