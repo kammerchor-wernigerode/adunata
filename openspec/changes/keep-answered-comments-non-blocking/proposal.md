@@ -29,5 +29,5 @@ None. The software factory is tooling for development and has no capability in `
 
 - `factory/bin/job`: the verdict of a review, the text of `review-<r>.md`, `earlier-comments.json`, the dispute check and the prompt of `job review`.
 - `.claude/agents/reviewer-ui.md`.
-- `docs/maintenance/software-factory.md`.
+- `.claude/agents/builder.md` and the skill `factory`, which describe when a comment blocks and when a job goes to `needs-human`.
 - No change to a job in progress is needed. `job sync` reads the files of a round again and applies the rule.

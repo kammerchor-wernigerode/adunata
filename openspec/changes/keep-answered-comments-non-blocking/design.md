@@ -27,7 +27,9 @@ An earlier comment or thread is settled when it did not block and `replies.json`
 
 The check needs the earlier comments, so it cannot live in `blocks(c)`, which sees one comment. `earlier_comments(job)` already holds what the check needs: the id, `blocking` and `reply` of each earlier comment, thread and remark. A function without I/O takes a comment and those items and says whether the comment blocks. `sync` uses it for the verdict and for `review-<r>.md`, and `disputed_comments` uses it too.
 
-Whether an earlier comment blocked is the result of the same rule in its own round. A comment of round 5 that the rule kept from blocking is an earlier comment that did not block in round 6. `earlier_comments(job)` therefore writes `blocking` with the rule and not with `blocks(c)` alone.
+The items come from `round-<r>/earlier-comments.json`, which `advance` writes when the round enters review. The builder rewrites `replies.json` in every round, so the live file no longer holds the replies of an older round. Computing the items again would also recurse through every earlier round. A round without the file has no settled comment.
+
+Whether an earlier comment blocked is the result of the same rule in its own round. A comment of round 5 that the rule kept from blocking is an earlier comment that did not block in round 6. `earlier_comments(job)` therefore writes `blocking` with the rule and the `earlier-comments.json` of that round, and not with `blocks(c)` alone. A comment that raises a settled comment again takes over its reply when the builder gives it none. It then stays settled in every later round, and the builder need not answer the same point twice.
 
 Alternative considered: reject a `comments-<r>.json` that blocks with a settled comment, so that the reviewer has to write it again. A second run of the code review costs about 1 USD and can fail the same way. Reading the comment as not blocking costs nothing.
 
@@ -45,7 +47,7 @@ Alternative considered: protect every earlier comment that did not block, with o
 
 ### What the reviewers read
 
-Step 3 of the prompt of `job review` gains one sentence: an earlier comment that did not block and has a reply is settled, and a finding that raises it again carries no `blocking` and no label that blocks. `reviewer-ui.md` gains the same sentence in its step for `earlier-comments.json`.
+Step 3 of the prompt of `job review` gains one sentence: an earlier comment that did not block and has a reply is settled, and a finding that raises it again carries no `blocking` and no label that blocks. `reviewer-ui.md` gains the same sentence in its step for `earlier-comments.json`. `builder.md` tells the builder that its reply settles a comment that did not block.
 
 The script enforces the rule. The sentence only saves the reviewer from writing a comment that the script then reads differently.
 

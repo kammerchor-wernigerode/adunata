@@ -26,7 +26,7 @@ The worktree is a checkout of the job branch in `.worktrees/<job-id>` inside the
 
 ## Replies
 
-Write each reply to `<job folder>/replies.json` as one JSON object. A key is the id of a thread from `review-remote.md` or the id of a comment from a `review-*.md`. Its value is the text of the reply, with line breaks written as `\n`. Rewrite the whole file in every round. Keep each earlier reply to a thread or remark that the newest `review-remote.md` with `VERDICT: CHANGES` still lists, because the script posts the replies only after the next push. Delete the file when nothing needs a reply. The next review reads your replies. A reviewer that raises a blocking comment again after your reply sends the job to a person, so reply only with a reason that holds.
+Write each reply to `<job folder>/replies.json` as one JSON object. A key is the id of a thread from `review-remote.md` or the id of a comment from a `review-*.md`. Its value is the text of the reply, with line breaks written as `\n`. Rewrite the whole file in every round. Keep each earlier reply to a thread or remark that the newest `review-remote.md` with `VERDICT: CHANGES` still lists, because the script posts the replies only after the next push. Delete the file when nothing needs a reply. The next review reads your replies. A reviewer that raises a blocking comment again after your reply sends the job to a person, so reply only with a reason that holds. A comment that did not block and has your reply is settled. A later review that raises it again never blocks.
 
 ## Build
 
