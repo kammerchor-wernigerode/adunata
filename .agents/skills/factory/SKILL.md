@@ -79,7 +79,7 @@ Job: <id>. Job folder: <repo>/factory/jobs/<id>/. Main checkout: <repo>. Worktre
 
 `<header>` below means that line. Keep `Job folder: <path>/` exactly as shown: the job's cost is found by that string.
 
-Start a new `builder` for every round and name it `builder-<id>-<N>`, or `builder-<id>-<N>-settle` for a settle run. It reads what earlier rounds did from `build.md` and `git log`, so it needs no earlier conversation.
+Start a new `builder` for every round and name it `builder-<id>-<N>`, or `builder-<id>-<N>-settle-<k>` for the settle run `<k>`. It reads what earlier rounds did from `build.md` and `git log`, so it needs no earlier conversation.
 
 ## Advancing a job
 

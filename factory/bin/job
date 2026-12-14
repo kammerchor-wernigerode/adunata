@@ -1577,7 +1577,7 @@ def cmd_merge(job):
 
 
 def settled_before_merge(job, verified):
-    """True when every comment of the round has a reply. Otherwise refuse with `settle first`, or send the job
+    """True when every comment of the round but a praise has a reply. Otherwise refuse with `settle first`, or send the job
     to needs-human once SETTLE_RUNS refusals passed, when HEAD left the verified commit or when replies.json is
     invalid. An uncommitted change never reaches the merge, which takes the verified head."""
     job_id, rnd, comments = job["id"], job["round"], round_comments(job)
@@ -2496,11 +2496,20 @@ def check_settle_before_merge(job_changing, git_in, merged):
         assert merge_refusal(job) is None and load(job["id"])["stage"] == "needs-human" and not merged
         assert "cannot merge as verified" in (job_dir(job["id"]) / "decision.md").read_text()
 
+    job = job_changing("server/src/main.rs", comments=[{**suggestion, "label": "praise"}])
+    assert merge_refusal(job) is None and load(job["id"])["stage"] == "merged"
+
     job = job_changing("server/src/main.rs", comments=[suggestion])
     (Path(job["worktree"]) / "README.md").write_text("changed by the gate")
-    merge_refusal(job)
-    git_in("checkout", "-q", "--", "README.md")
+    assert "settle first" in merge_refusal(job)
     assert load(job["id"])["stage"] == "approve" and load(job["id"])["settle_refusals"] == 1
+    write_replies(job, {"r1-code-1": "Filed as #9."})
+    verified = header(round_dir(job) / "review-remote.md")["COMMIT"]
+    assert merge_refusal(load(job["id"])) is None and load(job["id"])["stage"] == "merged" and merged[0][-1] == verified
+    git_in("checkout", "-q", "--", "README.md")
+
+    job = job_changing("server/src/main.rs", comments=[suggestion])
+    merge_refusal(job)
     cmd_feedback(load(job["id"]), "Rename it.")
     assert load(job["id"])["settle_refusals"] == 0
 
