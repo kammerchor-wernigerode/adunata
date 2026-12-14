@@ -45,7 +45,7 @@ The changed paths are those of `git diff --name-only <merge base>...<verified he
 
 A job in `merging` only merges. It passed the check before.
 
-`advance` no longer needs a `decision.md` of an agent for the step from `approve`. It refuses `merging` when a path matches, so that a call by hand cannot pass the check. It always accepts `needs-human`, because `job feedback` sends a job in `approve` there before the builder gets the feedback.
+`advance` no longer needs a `decision.md` of an agent for the step from `approve`. It refuses `merging` when a path matches, so that a call by hand cannot pass the check. It always accepts `needs-human`, because `job feedback` sends a job in `approve` there before the builder gets the feedback. A move by hand with `job advance <id> needs-human` from `approve` writes its own `decision.md`, as one from `publish`, `remote` or `merging` does, because no agent writes one any more.
 
 Alternative considered: remove the stage `approve`. It would change the state machine, the dashboard and the meaning of old jobs for no gain. The stage now means that the script decides.
 
