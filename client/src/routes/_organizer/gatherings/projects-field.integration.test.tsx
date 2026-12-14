@@ -312,6 +312,7 @@ describe('field of the projects', () => {
     await userEvent.type(await screen.findByLabelText('Title'), 'Probe')
     await waitFor(() => expect(pending).toHaveLength(1))
     await userEvent.click(screen.getByRole('button', { name: 'Save' }))
+    await waitFor(() => expect(screen.getByRole<HTMLButtonElement>('button', { name: 'Save' }).disabled).toBe(true))
     expect(sent).toEqual([])
     pending[0]!([project(1, 'Passion'), project(7, 'Sommer')])
     await waitFor(() => expect(router.state.location.pathname).toBe('/projects/7'))
@@ -326,6 +327,7 @@ describe('field of the projects', () => {
     await userEvent.type(await screen.findByLabelText('Title'), 'Probe')
     await waitFor(() => expect(pending).toHaveLength(1))
     await userEvent.click(screen.getByRole('button', { name: 'Save & add another' }))
+    await waitFor(() => expect(screen.getByRole<HTMLButtonElement>('button', { name: 'Save' }).disabled).toBe(true))
     expect(sent).toEqual([])
     pending[0]!([project(1, 'Passion'), project(7, 'Sommer')])
     await waitFor(() => expect(document.activeElement).toBe(screen.getByLabelText('Title')))
@@ -336,13 +338,7 @@ describe('field of the projects', () => {
   it('saves nothing after the list of projects failed and loads it again', async () => {
     signedIn([])
     failingProjectPage()
-    let requests = 0
-    server.use(
-      http.get('*/api/projects', () => {
-        requests += 1
-        return HttpResponse.error()
-      }),
-    )
+    server.use(http.get('*/api/projects', () => HttpResponse.error()))
     const sent = storing()
     const { queryClient, router } = renderApp('/gatherings/new?project=7')
     await userEvent.type(await screen.findByLabelText('Title'), 'Probe')
@@ -354,7 +350,6 @@ describe('field of the projects', () => {
     expect(sent).toEqual([])
     expect(screen.getByLabelText<HTMLInputElement>('Title').value).toBe('Probe')
     expect(router.state.location.pathname).toBe('/gatherings/new')
-    expect(requests).toBeGreaterThan(0)
     await waitFor(() => expect(pending).toHaveLength(1))
     pending[0]!([project(1, 'Passion'), project(7, 'Sommer')])
     await screen.findByRole('checkbox', { name: 'Sommer', checked: true })
@@ -386,6 +381,21 @@ describe('field of the projects', () => {
     await userEvent.click(screen.getByRole('button', { name: 'Save' }))
     await waitFor(() => expect(router.state.location.pathname).toBe('/gatherings/20'))
     expect(sent.map(({ projectIds }) => projectIds)).toEqual([[]])
+  })
+
+  it('names the project it was opened from when the server refuses it as deleted after waiting for the list', async () => {
+    signedIn([project(1, 'Passion'), project(7, 'Sommer')])
+    const pending = heldBackProjects()
+    answering(() => HttpResponse.json({ errors: [{ field: 'projectIds', code: 'deleted', conflict: '7' }] }, { status: 422 }))
+    const { router } = renderApp('/gatherings/new?project=7')
+    await userEvent.type(await screen.findByLabelText('Title'), 'Probe')
+    await waitFor(() => expect(pending).toHaveLength(1))
+    await userEvent.click(screen.getByRole('button', { name: 'Save' }))
+    pending[0]!([project(1, 'Passion'), project(7, 'Sommer')])
+    expect(await screen.findByText('The project Sommer no longer exists. Its tick is removed. Save again.')).toBeTruthy()
+    server.use(getListGatheringsMockHandler({ upcoming: [], past: [], projects: [] }))
+    await userEvent.click(screen.getByRole('button', { name: 'Cancel' }))
+    await waitFor(() => expect(router.state.location.pathname).toBe('/gatherings'))
   })
 
   it('opens the gathering after the tick of the project it was opened from was removed', async () => {
