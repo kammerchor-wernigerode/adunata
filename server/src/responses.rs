@@ -698,7 +698,7 @@ fn csv(rows: &[OverviewRow], sections: &[Section], language: &str) -> String {
                 row.last_name.clone(),
                 row.first_name.clone(),
                 section_name(sections, row.section_id),
-                text(status_message(row.status)),
+                text(status_message(row)),
                 csv_time(row.arrival),
                 csv_time(row.departure),
                 beds(Beds::Need),
@@ -726,8 +726,9 @@ fn section_name(sections: &[Section], section_id: Option<i64>) -> String {
         .unwrap_or_default()
 }
 
-fn status_message(status: InvitationStatus) -> &'static str {
-    match status {
+fn status_message(row: &OverviewRow) -> &'static str {
+    match row.status {
+        InvitationStatus::Pending if !row.notified => "notify-not-notified",
         InvitationStatus::Pending => "status-pending",
         InvitationStatus::Accepted => "status-accepted",
         InvitationStatus::Tentative => "status-tentative",
@@ -1531,6 +1532,31 @@ mod tests {
         assert_eq!(
             records(&[row("Graf", "Sophie")], "en")[1],
             "Graf,Sophie,,Pending,,,,,,,"
+        );
+    }
+
+    #[test]
+    fn member_not_notified_yet() {
+        let anna = OverviewRow {
+            section_id: Some(1),
+            notified: false,
+            ..row("Becker", "Anna")
+        };
+        assert_eq!(
+            records_with(std::slice::from_ref(&anna), &sections(), "en")[1],
+            "Becker,Anna,Alto,not notified yet,,,,,,,"
+        );
+        assert_eq!(
+            records_with(std::slice::from_ref(&anna), &sections(), "de")[1],
+            "Becker,Anna,Alto,noch nicht benachrichtigt,,,,,,,"
+        );
+        let answered = OverviewRow {
+            status: InvitationStatus::Accepted,
+            ..anna
+        };
+        assert_eq!(
+            records_with(&[answered], &sections(), "en")[1],
+            "Becker,Anna,Alto,Accepted,,,,,,,"
         );
     }
 
