@@ -183,10 +183,11 @@ function InvitePage() {
         <CheckStep
           count={`${translate('project-invite-check-count', { count: chosen.length, name: data.name })} ${translate('project-invite-check-gatherings', { count: upcoming.length })}`}
           details={
-            <ul className="flex flex-col gap-1">
+            <ul className="divide-y divide-border border-y border-border">
               {upcoming.map(({ gathering }) => (
-                <li key={gathering.id} className="wrap-anywhere">
-                  <span className="font-medium">{gathering.title}</span>, {formatSpan(gathering.firstDay, gathering.lastDay, locale)}
+                <li key={gathering.id} className="py-2 wrap-anywhere">
+                  {gathering.title}
+                  <span className="block text-sm text-muted-foreground">{formatSpan(gathering.firstDay, gathering.lastDay, locale)}</span>
                 </li>
               ))}
             </ul>

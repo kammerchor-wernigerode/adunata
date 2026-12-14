@@ -112,7 +112,7 @@ export function ProjectLineUp({ projectId }: { projectId: number }) {
           </Button>
         </div>
         {closed && (
-          <p id="invite-members-reason" className="text-muted-foreground">
+          <p id="invite-members-reason" className="text-sm text-muted-foreground">
             {translate('project-invite-disabled')}
           </p>
         )}
