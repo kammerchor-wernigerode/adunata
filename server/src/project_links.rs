@@ -219,14 +219,14 @@ pub async fn record_named(
         .map(|_| ())
 }
 
-/// The pairs of gathering and member among the given gatherings, and among the given members when there are any, where a mail of a project named the gathering to the member, the gathering still lies in that project and is neither cancelled nor ended. A mail of any project counts, so the outcome does not depend on the order in which a member was mailed and placed.
+/// The pairs of gathering and member among the given gatherings and members where a mail of a project named the gathering to the member, the gathering still lies in that project and is neither cancelled nor ended. A mail of any project counts, so the outcome does not depend on the order in which a member was mailed and placed.
 pub async fn named_at(
     connection: &mut PgConnection,
     gathering_ids: &[i64],
-    member_ids: Option<&[i64]>,
+    member_ids: &[i64],
     today: Date,
 ) -> Result<Vec<(i64, i64)>, sqlx::Error> {
-    sqlx::query_as("SELECT DISTINCT named.gathering_id, named.member_id FROM project_mail_gatherings named JOIN gathering_projects ON gathering_projects.gathering_id = named.gathering_id AND gathering_projects.project_id = named.project_id JOIN gatherings ON gatherings.id = named.gathering_id WHERE named.gathering_id = ANY($1) AND ($2::bigint[] IS NULL OR named.member_id = ANY($2)) AND gatherings.cancelled_at IS NULL AND gatherings.last_day >= $3 ORDER BY 1, 2")
+    sqlx::query_as("SELECT DISTINCT named.gathering_id, named.member_id FROM project_mail_gatherings named JOIN gathering_projects ON gathering_projects.gathering_id = named.gathering_id AND gathering_projects.project_id = named.project_id JOIN gatherings ON gatherings.id = named.gathering_id WHERE named.gathering_id = ANY($1) AND named.member_id = ANY($2) AND gatherings.cancelled_at IS NULL AND gatherings.last_day >= $3 ORDER BY 1, 2")
         .bind(gathering_ids)
         .bind(member_ids)
         .bind(today)
@@ -2624,6 +2624,31 @@ mod integration {
         let mia = instance.member("Mia").await;
         instance.invite(oratorio, &[mia]).await;
         instance.add(passion, &[mia]).await;
+        assert_eq!(
+            instance.standing(concert, mia).await,
+            Some((true, true, None))
+        );
+    }
+
+    #[tokio::test]
+    async fn mail_of_another_project_notifies_when_the_gathering_joins_a_project() {
+        let instance = instance().await;
+        let passion = instance.project("Passion").await;
+        let oratorio = instance.project("Weihnachtsoratorium").await;
+        let concert = instance.titled_in(oratorio, "Konzert", 5, 6).await;
+        let mia = instance.member("Mia").await;
+        instance.invite(oratorio, &[mia]).await;
+        instance.add(passion, &[mia]).await;
+        assert_eq!(instance.standing(concert, mia).await, None);
+        let mut gathering = instance
+            .as_organizer("GET", &format!("/api/gatherings/{concert}"), &Value::Null)
+            .await
+            .json;
+        gathering["projectIds"] = json!([oratorio, passion]);
+        let joined = instance
+            .as_organizer("PUT", &format!("/api/gatherings/{concert}"), &gathering)
+            .await;
+        assert_eq!(joined.status, StatusCode::OK, "{}", joined.text);
         assert_eq!(
             instance.standing(concert, mia).await,
             Some((true, true, None))

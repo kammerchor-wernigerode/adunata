@@ -303,7 +303,7 @@ pub fn router() -> OpenApiRouter<AppState> {
         .routes(routes!(notify))
 }
 
-/// Gives every active member of a line-up of a project of the given gatherings an invitation, not notified yet and without a link, at each of them that is neither cancelled nor ended on the given date. With member ids it places only those members. A member taken out there by leaving a line-up stands there again, not notified yet and without a link. Skips every other pair that has an invitation, so a member taken off a gathering by hand stays taken out. Then marks the invitations notified where a mail of a project named the gathering to the member. Returns the ids of the members it placed. The caller holds the locks of the gatherings.
+/// Gives every active member of a line-up of a project of the given gatherings an invitation, not notified yet and without a link, at each of them that is neither cancelled nor ended on the given date. With member ids it places only those members. A member taken out there by leaving a line-up stands there again, not notified yet and without a link. Skips every other pair that has an invitation, so a member taken off a gathering by hand stays taken out. Then marks the invitations of the placed members notified where a mail of a project named the gathering to the member. Returns the ids of the members it placed. The caller holds the locks of the gatherings.
 pub async fn place_line_ups(
     connection: &mut PgConnection,
     gathering_ids: &[i64],
@@ -319,7 +319,7 @@ pub async fn place_line_ups(
     .fetch_all(&mut *connection)
     .await?;
     for (gathering_id, member_id) in
-        project_links::named_at(connection, gathering_ids, member_ids, today).await?
+        project_links::named_at(connection, gathering_ids, &placed, today).await?
     {
         notified_by_project_mail(connection, member_id, &[gathering_id]).await?;
     }
