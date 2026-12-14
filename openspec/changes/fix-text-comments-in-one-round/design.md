@@ -2,7 +2,7 @@
 
 ## Context
 
-`cmd_advance` sends a job from `review` to `build` when a review says CHANGES. `await_remote` does the same after a remote review that says CHANGES. `job publish` resolves every thread of the newest remote review, with or without a reply. The orchestrator then starts a builder with the prompt of the skill `factory`, which tells it to fix every blocking comment and to decide about the others. After the gate `reviewers(job)` names the reviewers of the round. `code` always runs. `job review` skips the call of Claude only for an empty range without an earlier blocking comment.
+`advance` sends a job from `review` to `build` when a review says CHANGES. It does the same from `remote` after a remote review that says CHANGES, whether `await_remote` or a person calls it. `job publish` resolves every thread of the newest remote review, with or without a reply. The orchestrator then starts a builder with the prompt of the skill `factory`, which tells it to fix every blocking comment and to decide about the others. After the gate `reviewers(job)` names the reviewers of the round. `code` always runs. `job review` skips the call of Claude only for an empty range without an earlier blocking comment.
 
 `holds_up(c, earlier)` says whether a comment blocks. `earlier_comments(job)` lists the comments of the newest review and the threads and remarks of the newest remote review, each with its path and whether it blocks. `review-openspec.md` holds only a verdict and prose, so a script cannot tell what a finding of `reviewer-openspec` concerns.
 
@@ -32,11 +32,11 @@ A function without I/O takes a path and says whether it is a text file. A commen
 
 ### When a round is a text round
 
-The step to `build` decides it, in `cmd_advance` from `review` and in `await_remote` from `remote`. The next round is a text round when all of these hold:
+The step to `build` decides it, in `advance` from `review` and from `remote`, before `next_round` resets the state of the round. It reads the files of the round only. The next round is a text round when all of these hold:
 
 - At least one comment or thread blocks. Each one that blocks has the path of a text file. From `review` these are the comments of the round for which `holds_up` is true. From `remote` these are the threads and remarks of `review-remote.md` that block.
 - No `review-openspec.md` of the round says CHANGES.
-- From `remote`: no counted check failed.
+- From `remote`: no counted check failed. The summary of `review-remote.md` counts them. A file without that count gives a normal round.
 - No feedback of the user waits for the round.
 
 `next_round` stores the result in `job.json` as `"text_round": true` or `false`. A `job.json` without the field is in a normal round. The line that `job advance` and `job publish` print for the orchestrator names a text round, as `round <N>, text only`.
