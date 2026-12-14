@@ -28,6 +28,7 @@
     ".claude/agents/*",
     ".agents/skills/factory/*"
   ],
+  "human_paths": [".github/*", "flake.nix", "nix/*", "deploy/*", "docs/operating/*"],
   "ci": {
     "wait_for": ["Verdict", "Review"],
     "wait_if_reported": ["CodeRabbit"],
