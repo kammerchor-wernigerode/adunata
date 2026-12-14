@@ -1,6 +1,6 @@
 import { useQueryClient } from '@tanstack/react-query'
 import { createFileRoute, Link, redirect, useRouter, useRouterState } from '@tanstack/react-router'
-import { useEffect, useRef } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import {
   getListAskedQueryKey,
   getListLineUpQueryKey,
@@ -68,6 +68,12 @@ function InvitePage() {
   const { pending, failed, submit, reset } = useSubmission()
   const focusContinue = useRef(false)
   const shownStep = useRef<string | undefined>(undefined)
+  const tickedKey = choice.ticked.join()
+  const [shownTicks, setShownTicks] = useState(tickedKey)
+  if (shownTicks !== tickedKey) {
+    setShownTicks(tickedKey)
+    reset()
+  }
 
   const lists = [projectGatherings, lineUp, asked, members, sections, gatherings]
   const loadFailed = lists.some(failedToLoad)
@@ -104,7 +110,6 @@ function InvitePage() {
   if (!data) return null
 
   function change(update: (current: Choice) => Choice) {
-    if (update(choice).ticked.join() !== choice.ticked.join()) reset()
     void navigate({
       search: {},
       state: (previous) => ({ ...previous, invite: update(previous.invite ?? emptyChoice) }),
