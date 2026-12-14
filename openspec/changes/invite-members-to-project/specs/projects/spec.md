@@ -183,7 +183,7 @@ Every mail of a project SHALL carry one calendar file with one `VEVENT` per name
 - **THEN** the sentence about the calendar file reads "The attached file adds the gathering to your calendar. That does not answer the invitation yet."
 
 ### Requirement: A mail of the project notifies
-A mail of the project SHALL count as the notification for each gathering it named to its member. Adunata SHALL record these gatherings per project and member. Every invitation of the member at such a gathering that is not taken out SHALL be notified, when the mail is queued for an invitation that exists then and when the member joins the line-up for one that the line-up creates later. An invitation that turns notified this way and has no personal link SHALL get one of its own without a mail. A gathering that joined the project after the mail SHALL not count as named. Deleting the project, the member or the gathering SHALL delete the record. The retention SHALL delete the record of a gathering together with its invitations.
+A mail of the project SHALL count as the notification for each gathering it named to its member. Adunata SHALL record these gatherings per project and member. Every invitation of the member at such a gathering that is not taken out SHALL be notified, when the mail is queued for an invitation that exists then, and when the member joins the line-up or turns active again for one that the line-up creates later. Joining and turning active SHALL notify only at a named gathering that is neither cancelled nor ended. An invitation that turns notified this way and has no personal link SHALL get one of its own without a mail. A gathering that joined the project after the mail SHALL not count as named. Deleting the project, the member or the gathering SHALL delete the record. The retention SHALL delete the record of a gathering together with its invitations.
 
 #### Scenario: Join after the mail
 - **WHEN** Mia was invited to a project with the gatherings "Probe" and "Konzert", a gathering "Generalprobe" then joins the project and Mia answers Yes to "Probe" through her link
@@ -197,6 +197,14 @@ A mail of the project SHALL count as the notification for each gathering it name
 - **WHEN** Mia stands at "Konzert" through the line-up of Passion, not notified yet, and an organizer invites her to Weihnachtsoratorium, in which "Konzert" lies too
 - **THEN** her invitation at "Konzert" is notified once the mail is queued
 
+#### Scenario: Cancelled named gathering
+- **WHEN** Mia stands at "Konzert" through the line-up of Passion, not notified yet, a mail of Weihnachtsoratorium named "Konzert" to her before she stood there, "Konzert" is cancelled and an organizer then adds her to the line-up of Weihnachtsoratorium
+- **THEN** her invitation at "Konzert" stays "not notified yet"
+
+#### Scenario: Member who turns active after the mail
+- **WHEN** a mail of the project named two gatherings to Clara, Clara turns inactive, answers Yes to the first and so joins the line-up, and an organizer then activates her
+- **THEN** her new invitation at the second gathering is notified and has an active link
+
 ## MODIFIED Requirements
 
 ### Requirement: Asked members of a project
@@ -209,6 +217,17 @@ An asked member SHALL be a member who was asked for a project and is not in its 
 #### Scenario: Member of the line-up is not asked
 - **WHEN** a member of the line-up of a project gets a link to that project
 - **THEN** the member stays in the line-up and is not asked
+
+### Requirement: Member who becomes active again
+When a member of a line-up becomes active again, through the form of the member or the command that grants the organizer role, the member SHALL get an invitation at every gathering of each of the member's projects that is neither past nor cancelled and where the member has none. The invitation SHALL be notified where a mail of that project named the gathering to the member and "not notified yet" elsewhere. No mail SHALL go out.
+
+#### Scenario: Activate a member of the line-up
+- **WHEN** a member of the line-up of Weihnachtsoratorium was inactive while a gathering of the project was created and an organizer activates the member
+- **THEN** the member has an invitation to that gathering, not notified yet, and the outbox of mails holds no new mail
+
+#### Scenario: Activate a member after a mail of the project
+- **WHEN** a mail of Weihnachtsoratorium named two gatherings to an asked member, who turned inactive and joined the line-up by answering Yes to the first, so the member has no invitation at the second, and an organizer then activates the member
+- **THEN** the member has an invitation to the second gathering that is notified, and the outbox of mails holds no new mail
 
 ### Requirement: Joining the line-up by answering
 The first Yes or Maybe of an asked member at a gathering of the project SHALL put the member in the line-up. The member SHALL then stand at every gathering as the line-up places members, with the answer at that gathering, each stored decline as No at its gathering that is neither past nor cancelled, notified at each other gathering that a mail of the project to this member named and "not notified yet" at the others. The member SHALL no longer be asked. Joining SHALL send no mail.
