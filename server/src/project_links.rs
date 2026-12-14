@@ -219,16 +219,16 @@ pub async fn record_named(
         .map(|_| ())
 }
 
-/// The gatherings of the project that a mail of the project named to the member and that are neither cancelled nor ended, in the order of their ids.
-pub async fn named_gatherings(
+/// The pairs of gathering and member among the given gatherings, and among the given members when there are any, where a mail of a project named the gathering to the member, the gathering still lies in that project and is neither cancelled nor ended. A mail of any project counts, so the outcome does not depend on the order in which a member was mailed and placed.
+pub async fn named_at(
     connection: &mut PgConnection,
-    project_id: i64,
-    member_id: i64,
+    gathering_ids: &[i64],
+    member_ids: Option<&[i64]>,
     today: Date,
-) -> Result<Vec<i64>, sqlx::Error> {
-    sqlx::query_scalar("SELECT named.gathering_id FROM project_mail_gatherings named JOIN gathering_projects ON gathering_projects.gathering_id = named.gathering_id AND gathering_projects.project_id = named.project_id JOIN gatherings ON gatherings.id = named.gathering_id WHERE named.project_id = $1 AND named.member_id = $2 AND gatherings.cancelled_at IS NULL AND gatherings.last_day >= $3 ORDER BY named.gathering_id")
-        .bind(project_id)
-        .bind(member_id)
+) -> Result<Vec<(i64, i64)>, sqlx::Error> {
+    sqlx::query_as("SELECT DISTINCT named.gathering_id, named.member_id FROM project_mail_gatherings named JOIN gathering_projects ON gathering_projects.gathering_id = named.gathering_id AND gathering_projects.project_id = named.project_id JOIN gatherings ON gatherings.id = named.gathering_id WHERE named.gathering_id = ANY($1) AND ($2::bigint[] IS NULL OR named.member_id = ANY($2)) AND gatherings.cancelled_at IS NULL AND gatherings.last_day >= $3 ORDER BY 1, 2")
+        .bind(gathering_ids)
+        .bind(member_ids)
         .bind(today)
         .fetch_all(connection)
         .await
@@ -993,6 +993,24 @@ mod integration {
                 )
                 .await;
             assert_eq!(added.status, StatusCode::CREATED, "{}", added.text);
+        }
+
+        /// Makes the member active through the form of the member.
+        async fn activate(&self, member_id: i64) {
+            let members = self.as_organizer("GET", "/api/members", &Value::Null).await;
+            let mut member = members
+                .json
+                .as_array()
+                .unwrap()
+                .iter()
+                .find(|member| member["id"] == member_id)
+                .unwrap()
+                .clone();
+            member["active"] = json!(true);
+            let changed = self
+                .as_organizer("PUT", &format!("/api/members/{member_id}"), &member)
+                .await;
+            assert_eq!(changed.status, StatusCode::OK, "{}", changed.text);
         }
 
         async fn execute(&self, statement: &str, id: i64) {
@@ -2597,7 +2615,7 @@ mod integration {
     }
 
     #[tokio::test]
-    async fn joining_after_a_cancellation_leaves_the_cancelled_gathering_not_notified() {
+    async fn mail_of_another_project_notifies_a_later_invitation() {
         let instance = instance().await;
         let passion = instance.project("Passion").await;
         let oratorio = instance.project("Weihnachtsoratorium").await;
@@ -2606,16 +2624,35 @@ mod integration {
         let mia = instance.member("Mia").await;
         instance.invite(oratorio, &[mia]).await;
         instance.add(passion, &[mia]).await;
-        instance
-            .execute(
-                "UPDATE gatherings SET cancelled_at = now() WHERE id = $1",
-                concert,
-            )
-            .await;
-        instance.add(oratorio, &[mia]).await;
         assert_eq!(
             instance.standing(concert, mia).await,
-            Some((false, false, None))
+            Some((true, true, None))
+        );
+    }
+
+    #[tokio::test]
+    async fn mail_of_another_project_notifies_a_reactivated_member() {
+        let instance = instance().await;
+        let passion = instance.project("Passion").await;
+        let oratorio = instance.project("Weihnachtsoratorium").await;
+        let concert = instance.titled_in(passion, "Konzert", 5, 6).await;
+        instance.join(concert, oratorio).await;
+        let mia = instance.member("Mia").await;
+        instance.invite(oratorio, &[mia]).await;
+        instance
+            .execute("UPDATE members SET active = false WHERE id = $1", mia)
+            .await;
+        instance
+            .execute(
+                &format!("INSERT INTO line_ups (project_id, member_id) VALUES ({passion}, $1)"),
+                mia,
+            )
+            .await;
+        assert_eq!(instance.standing(concert, mia).await, None);
+        instance.activate(mia).await;
+        assert_eq!(
+            instance.standing(concert, mia).await,
+            Some((true, true, None))
         );
     }
 
@@ -2636,22 +2673,7 @@ mod integration {
             StatusCode::OK
         );
         assert_eq!(instance.standing(second, clara).await, None);
-        let members = instance
-            .as_organizer("GET", "/api/members", &Value::Null)
-            .await;
-        let mut member = members
-            .json
-            .as_array()
-            .unwrap()
-            .iter()
-            .find(|member| member["id"] == clara)
-            .unwrap()
-            .clone();
-        member["active"] = json!(true);
-        let changed = instance
-            .as_organizer("PUT", &format!("/api/members/{clara}"), &member)
-            .await;
-        assert_eq!(changed.status, StatusCode::OK, "{}", changed.text);
+        instance.activate(clara).await;
         assert_eq!(
             instance.standing(second, clara).await,
             Some((true, true, None))
