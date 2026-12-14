@@ -24,6 +24,9 @@ erDiagram
   members ||--o{ project_links : holds
   project_links ||--o{ asked_declines : declines
   gatherings ||--o{ asked_declines : declined_in
+  project_links ||--o{ project_mail_gatherings : named_by_mail
+  gatherings ||--o{ project_mail_gatherings : named_in
+  projects |o--o{ mail_outbox : announced_by
 ```
 
 |Table|Written by|Holds|
@@ -32,17 +35,18 @@ erDiagram
 |`sign_in_links`|`access`|The hash of each sign-in link with its expiry.|
 |`sessions`|`access`|The hash of each session secret with its expiry.|
 |`gatherings`|`gatherings`|The gatherings with their days and a counter of changes.|
-|`invitations`|`invitations`|One row per member and gathering with whether the member was notified, by a mail about the gathering or by an answer through a link to a project, the hash of the personal link and whether the member is taken out there, by hand or by leaving a line-up. A member taken out keeps the row but does not stand at the gathering.|
+|`invitations`|`invitations`|One row per member and gathering with whether the member was notified, by a mail about the gathering, by a mail of a project that named it or by an answer through a link to a project, the hash of the personal link and whether the member is taken out there, by hand or by leaving a line-up. A member taken out keeps the row but does not stand at the gathering.|
 |`responses`|`responses`|At most one response per invitation.|
-|`mail_outbox`|`mail`|Each mail until its delivery ends, then only the result.|
+|`mail_outbox`|`mail`|Each mail until its delivery ends, then only the result, with the member, the invitation and the project it concerns.|
 |`sections`|`sections`|The sections of the ensemble with their names and positions.|
 |`projects`|`projects`|The projects of the ensemble with their names and descriptions.|
 |`gathering_projects`|`gatherings`|One row per gathering and project it lies in.|
 |`line_ups`|`projects`|One row per project and member of its line-up.|
 |`project_links`|`project_links`|One row per project and member with the hash of the link to the project and whether the member is asked.|
 |`asked_declines`|`project_links`|One row per decline of an asked member at a gathering of the project, with its comment.|
+|`project_mail_gatherings`|`project_links`|One row per project, member and gathering that a mail of the project named to the member.|
 
-Every relation in the diagram is a foreign key. All but the one from sections to members delete the dependent rows with their parent. A mail names a member and an invitation only when it has one, so a sign-in mail names no invitation. Deleting a member or a gathering removes everything that refers to it. Deleting a section is the one exception, because it leaves its members without a section instead of deleting them. No module has to know which other modules store data about it. The database also holds the rules that must never break, such as the allowed values of a status, as constraints.
+Every relation in the diagram is a foreign key. All but the one from sections to members delete the dependent rows with their parent. A mail names a member, an invitation and a project only when it has one, so a sign-in mail names neither an invitation nor a project. Deleting a member or a gathering removes everything that refers to it. Deleting a section is the one exception, because it leaves its members without a section instead of deleting them. No module has to know which other modules store data about it. The database also holds the rules that must never break, such as the allowed values of a status, as constraints.
 
 ## Configuration
 
@@ -82,13 +86,13 @@ An integration test in [`server/src/api.rs`](../../server/src/api.rs) calls ever
 
 Invitation links, links to projects and sign-in links follow one rule, see [ADR 0011](../decisions/0011-personal-links-in-the-url-fragment.md). Each carries a random secret of 256 bits in the fragment, such as `/invitation#3f9a…`. The module `secret` creates it and its SHA-256 hash. The rows of invitations, links to projects, sign-in links and sessions store only the hash. The mail that carries a link holds the secret while it waits in the outbox, see [mail delivery](#mail-delivery). The client reads the fragment and sends the secret only in the header `Authorization: Bearer <secret>`.
 
-The module `invitations` resolves the secret of an invitation through the extractor `PersonalLink`, which the routes of `responses` take as an argument. An unknown or revoked secret fails with status 404 and reveals no gathering or member. Resending and reminding both store the hash of a new secret in place of the old one. An invitation that is not notified yet has no secret and no link. Its first mail, which notifying, resending or the action to invite sends, gives it one. An answer through a link to a project also gives it one, the hash of a secret that no mail carries, so the invitation counts as notified with an active link until a resend replaces it. A notified invitation whose link an organizer revoked keeps it revoked. The link of a member taken out at a gathering still resolves, so its page says that nothing more is to do there, without a form. Taking the member back clears the hash, so the old link then fails like a replaced one.
+The module `invitations` resolves the secret of an invitation through the extractor `PersonalLink`, which the routes of `responses` take as an argument. An unknown or revoked secret fails with status 404 and reveals no gathering or member. Resending and reminding both store the hash of a new secret in place of the old one. An invitation that is not notified yet has no secret and no link. Its first mail, which notifying, resending or the action to invite sends, gives it one. A mail of a project that names its gathering and an answer through a link to a project also give it one, the hash of a secret that no mail carries, so the invitation counts as notified with an active link until a resend replaces it. A notified invitation whose link an organizer revoked keeps it revoked. The link of a member taken out at a gathering still resolves, so its page says that nothing more is to do there, without a form. Taking the member back clears the hash, so the old link then fails like a replaced one.
 
-The module `project_links` resolves the secret of a link to a project through the extractor `ProjectLink`, which the routes of `responses` behind such a link take as an argument. A secret of one kind fails with status 404 on the routes of the other. The link fails alike once it is revoked or replaced, once its member is neither asked nor in the line-up and once the last day of the last gathering of the project has passed. Deleting the project deletes its links.
+The module `project_links` resolves the secret of a link to a project through the extractor `ProjectLink`, which the routes of `responses` behind such a link take as an argument. A secret of one kind fails with status 404 on the routes of the other. The first mail of a project to a member creates the link, and each later mail of the project replaces it. The link fails alike once it is revoked or replaced, once its member is neither asked nor in the line-up and once the last day of the last gathering of the project has passed. Deleting the project deletes its links.
 
 ## Retention of personal data
 
-Personal data expires by default. Once per hour a task of the module `responses` applies two periods that count from the last day of a gathering. After the first period it clears the comments of the gathering's responses. After the second period it deletes the gathering's invitations, and their responses go along through the foreign key. The stored declines of asked members at the gathering follow the same two periods, and the asked members stay. The gathering itself stays, so organizers see a past gathering without invitations. The [configuration reference](../operating/configuration.md#settings) names both settings and their defaults. The same task deletes ended sessions and sign-in links that are used or expired.
+Personal data expires by default. Once per hour a task of the module `responses` applies two periods that count from the last day of a gathering. After the first period it clears the comments of the gathering's responses. After the second period it deletes the gathering's invitations, and their responses go along through the foreign key. The stored declines of asked members at the gathering follow the same two periods, and the asked members stay. The record of the gatherings that mails of projects named goes with the invitations. The gathering itself stays, so organizers see a past gathering without invitations. The [configuration reference](../operating/configuration.md#settings) names both settings and their defaults. The same task deletes ended sessions and sign-in links that are used or expired.
 
 Each module deletes its own rows through a public function, so `responses` asks `invitations`, `project_links` and `access` to do so. Deleting a member deletes the member's invitations, responses, links to projects, stored declines as an asked member, sessions, sign-in links and waiting mail through foreign keys. Mail loses its content once its delivery ends, see [mail delivery](#mail-delivery).
 
