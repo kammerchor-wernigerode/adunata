@@ -101,7 +101,7 @@ sequenceDiagram
 |Lock|`projects`, `gatherings`|The route locks the project before its gatherings, in the order of every writer of a line-up, so a join through the link, a save of the line-up and a second press wait until the commit.|
 |Check|`project_links`|The route refuses or skips members under the lock, as the capability `projects` states, and creates nothing when it refuses.|
 |Ask|`project_links`, `invitations`, `mail`|One transaction asks each member, records the gatherings the mail names and queues the mail. An invitation that the member has at a named gathering already turns notified. The capability `projects` states the rules.|
-|Join|`invitations`, `project_links`|When the member later stands at a gathering through any line-up, by joining it, by turning active again or because the gathering joins a project, `invitations` places the member and reads from `project_links` the recorded gatherings of every project that are neither cancelled nor ended, then marks the new invitations there notified.|
+|Join|`invitations`, `project_links`|When the member later stands at a gathering through any line-up, by joining it, by turning active again or because the gathering joins a project, `invitations` places the member and asks `project_links` which of the invitations it created or let stand again lie at a gathering that a mail of any project named to the member. It marks those notified. Placing already skips cancelled and ended gatherings, and an invitation that an organizer took back by hand is no such invitation.|
 
 ## Placing a line-up and notifying it
 
@@ -123,8 +123,8 @@ sequenceDiagram
   projects->>projects: adds the active members to the line-up
   projects->>invitations: places the added members at the locked gatherings
   invitations->>invitations: stores each invitation as not notified, without a secret
-  invitations->>project_links: reads the gatherings that a mail of a project named
-  invitations->>invitations: marks the invitations there notified
+  invitations->>project_links: reads which of the placed invitations a mail of a project named
+  invitations->>invitations: marks those invitations notified
   projects-->>Client: 201 with the number of members placed
   Organizer->>Client: chooses "Notify members" on the overview and confirms
   Client->>invitations: POST /api/gatherings/{id}/notifications
@@ -246,8 +246,8 @@ sequenceDiagram
   responses->>projects: joins the member to the line-up
   projects->>gatherings: locks the gatherings that have not ended, which the transaction holds already
   projects->>invitations: places the member at the locked gatherings
-  invitations->>project_links: reads the gatherings that a mail of a project named
-  invitations->>invitations: marks the invitations there notified
+  invitations->>project_links: reads which of the placed invitations a mail of a project named
+  invitations->>invitations: marks those invitations notified
   projects->>project_links: ends the asked state and hands over the declines
   projects->>responses: stores each handed-over decline
   responses->>invitations: records the answer at the invitation
@@ -259,7 +259,7 @@ sequenceDiagram
 |-|-|-|
 |Open|`responses`, `project_links`|The extractor resolves the link, and the page reads it again inside its read-only snapshot, so the state of the member and the gatherings agree. The capability `projects` states which links work and what each member sees.|
 |Lock|`responses`, `projects`, `gatherings`|Every answer locks the project first and reads the link again under that lock, so two cards that save at once never join the line-up twice. An answer that the checks refuse takes no further lock. Every other answer, a decline of an asked member included, then locks the gatherings of the project that have not ended, cancelled ones included, in ascending order and checks again, so a cancellation or a placement at the same moment is either seen by the answer or waits for it. Joining the line-up takes the same locks, which the transaction already holds.|
-|Write|`project_links`, `projects`, `invitations`, `responses`|`project_links` stores a decline that has no invitation. `projects` joins the line-up, `invitations` marks the new invitations at gatherings that a mail of a project named notified, `projects` hands over the stored declines, `invitations` records the answer at the invitation, and `responses` stores it. The capability `projects` and the [invitations specification](../../openspec/specs/invitations/spec.md) state the rules.|
+|Write|`project_links`, `projects`, `invitations`, `responses`|`project_links` stores a decline that has no invitation. `projects` joins the line-up, `invitations` marks the invitations it placed at gatherings that a mail of a project named to the member notified, `projects` hands over the stored declines, `invitations` records the answer at the invitation, and `responses` stores it. The capability `projects` and the [invitations specification](../../openspec/specs/invitations/spec.md) state the rules.|
 
 ## Start-up
 
