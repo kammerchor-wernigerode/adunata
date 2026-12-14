@@ -385,7 +385,7 @@ async fn invite_members(
         record_named(&mut transaction, project_id, member.id, &gathering_ids).await?;
         invitations::notified_by_project_mail(&mut transaction, member.id, &gathering_ids).await?;
         let link = state.public_url.link(&format!("/project#{secret}"));
-        let mail = project_mail(&member, project_id, &name, &named, &link, &instance, today);
+        let mail = project_mail(&member, project_id, &name, &named, &link, &instance);
         mail::enqueue(&mut transaction, &mail).await?;
         count += 1;
     }
@@ -393,7 +393,7 @@ async fn invite_members(
     Ok(Outcome::Invited(count))
 }
 
-/// The mail that asks a member to take part in a project, naming the given gatherings in their order with a calendar file of all of them.
+/// The mail that asks a member to take part in a project, naming the given gatherings in their order with a calendar file of all of them. Its span runs from the first day of the first gathering to the last day of the last.
 fn project_mail(
     member: &Member,
     project_id: i64,
@@ -401,7 +401,6 @@ fn project_mail(
     gatherings: &[(Gathering, Revision)],
     link: &str,
     instance: &mail::Instance,
-    today: Date,
 ) -> Mail {
     let localizer = localization::localizer();
     let language = member.language.as_str();
@@ -410,19 +409,12 @@ fn project_mail(
     args.set("name", name.to_owned());
     args.set("count", gatherings.len());
     let message = |id: &str| localizer.message(language, id, &args);
-    let first_day = gatherings
-        .iter()
-        .map(|(gathering, _)| gathering.first_day)
-        .min()
-        .unwrap_or(today);
-    let last_day = gatherings
-        .iter()
-        .map(|(gathering, _)| gathering.last_day)
-        .max()
-        .unwrap_or(today);
+    let (Some((first, _)), Some((last, _))) = (gatherings.first(), gatherings.last()) else {
+        unreachable!("a mail of a project names at least one gathering");
+    };
     let span = format!(
         "{}, {}",
-        localizer.date_span(language, first_day, last_day),
+        localizer.date_span(language, first.first_day, last.last_day),
         message("gatherings-count")
     );
     let greeting = message("invitation-mail-greeting");
@@ -580,7 +572,6 @@ mod tests {
             gatherings,
             "https://adunata.example.org/project#secret",
             &mail::Instance::default(),
-            date!(2027 - 01 - 01),
         )
     }
 
