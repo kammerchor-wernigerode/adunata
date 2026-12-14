@@ -1461,8 +1461,7 @@ def cmd_review(job):
     out, head = round_dir(job) / "comments-code.json", local_head(job)
     out.unlink(missing_ok=True)
     (round_dir(job) / "review-code.md").unlink(missing_ok=True)
-    paths = changed_paths(job)
-    if job.get("text_round") and paths and all(map(is_text_file, paths)):
+    if job.get("text_round") and (paths := changed_paths(job)) and all(map(is_text_file, paths)):
         out.write_text(json.dumps({"commit": head, "cost_usd": 0.0, "comments": []}, indent=2) + "\n")
         print(f"{job['id']}: text round that changed text files only, no comments")
         return
