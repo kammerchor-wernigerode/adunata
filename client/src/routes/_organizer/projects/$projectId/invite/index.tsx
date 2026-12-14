@@ -65,7 +65,7 @@ function InvitePage() {
   const sections = useListSections()
   const gatherings = useListGatherings()
   const projects = useListProjects()
-  const { pending, failed, submit } = useSubmission()
+  const { pending, failed, submit, reset } = useSubmission()
   const focusContinue = useRef(false)
   const shownStep = useRef<string | undefined>(undefined)
 
@@ -104,6 +104,7 @@ function InvitePage() {
   if (!data) return null
 
   function change(update: (current: Choice) => Choice) {
+    if (update(choice).ticked.join() !== choice.ticked.join()) reset()
     void navigate({
       search: {},
       state: (previous) => ({ ...previous, invite: update(previous.invite ?? emptyChoice) }),
