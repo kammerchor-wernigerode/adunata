@@ -1,28 +1,9 @@
 /// <reference lib="dom" />
 import { AxeBuilder } from '@axe-core/playwright'
 import { expect, test, type Page } from './fixtures.ts'
+import { session } from './session.ts'
 
-test.use({ locale: 'en-US' })
-
-function mailpit(): string {
-  const url = process.env.ADUNATA_E2E_MAILPIT_URL
-  if (!url) throw new Error('ADUNATA_E2E_MAILPIT_URL is missing, run the tests with pnpm run e2e')
-  return url
-}
-
-/** The path of the newest sign-in link in Mailpit, waiting until its mail arrives. */
-async function newestSignInLink(): Promise<string> {
-  for (let attempt = 0; attempt < 100; attempt++) {
-    const list = (await (await fetch(`${mailpit()}/api/v1/messages?limit=1`)).json()) as { messages: { ID: string }[] }
-    if (list.messages.length > 0) {
-      const message = (await (await fetch(`${mailpit()}/api/v1/message/${list.messages[0]!.ID}`)).json()) as { Text: string }
-      const found = message.Text.match(/\/sign-in#[0-9a-f]{64}/)
-      if (found) return found[0]
-    }
-    await new Promise((resolve) => setTimeout(resolve, 200))
-  }
-  throw new Error('no sign-in link arrived')
-}
+test.use({ locale: 'en-US', storageState: session })
 
 function isoDay(offset: number): string {
   const day = new Date()
@@ -102,16 +83,6 @@ async function created<T>(response: Promise<{ ok: () => boolean; json: () => Pro
 
 const longName = 'L'.repeat(100)
 
-async function signIn(page: Page): Promise<void> {
-  await page.goto('/sign-in')
-  await page.getByLabel('Mail address').fill('organizer@example.org')
-  await page.getByRole('button', { name: 'Send sign-in link' }).click()
-  await expect(page.getByRole('heading', { level: 1, name: 'Check your inbox' })).toBeFocused()
-  await page.goto(await newestSignInLink())
-  await page.getByRole('button', { name: 'Sign in' }).click()
-  await expect(page.getByRole('heading', { level: 1, name: 'Gatherings' })).toBeVisible()
-}
-
 /** Sets the width of the viewport and the size of the text. */
 async function view(page: Page, width: number, textSize: string): Promise<void> {
   await page.setViewportSize({ width, height: 844 })
@@ -122,13 +93,12 @@ async function view(page: Page, width: number, textSize: string): Promise<void> 
 }
 
 test('line-up of a project with sixty members, its page and the overview of a gathering in it', async ({ page }) => {
-  await signIn(page)
-
   const sections = [
     await created<{ id: number }>(page.request.post('/api/sections', { data: { name: 'Soprano' } })),
     await created<{ id: number }>(page.request.post('/api/sections', { data: { name: 'Alto' } })),
     await created<{ id: number }>(page.request.post('/api/sections', { data: { name: 'Tenor' } })),
   ]
+  const bass = await created<{ id: number }>(page.request.post('/api/sections', { data: { name: 'Bass' } }))
   const memberIds: number[] = []
   for (let index = 0; index < 60; index++) {
     const member = await created<{ id: number }>(
@@ -273,7 +243,6 @@ test('line-up of a project with sixty members, its page and the overview of a ga
 
   await view(page, 1280, '')
 
-  const bass = await created<{ id: number }>(page.request.post('/api/sections', { data: { name: 'Bass' } }))
   const takenIds: number[] = []
   for (let index = 0; index < 3; index++) {
     const member = await created<{ id: number }>(

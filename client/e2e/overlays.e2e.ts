@@ -1,27 +1,8 @@
 /// <reference lib="dom" />
 import { expect, test, type Page } from './fixtures.ts'
+import { session } from './session.ts'
 
-test.use({ locale: 'en-US' })
-
-function mailpit(): string {
-  const url = process.env.ADUNATA_E2E_MAILPIT_URL
-  if (!url) throw new Error('ADUNATA_E2E_MAILPIT_URL is missing, run the tests with pnpm run e2e')
-  return url
-}
-
-/** The path of the newest sign-in link in Mailpit, waiting until its mail arrives. */
-async function newestSignInLink(): Promise<string> {
-  for (let attempt = 0; attempt < 100; attempt++) {
-    const list = (await (await fetch(`${mailpit()}/api/v1/messages?limit=1`)).json()) as { messages: { ID: string }[] }
-    if (list.messages.length > 0) {
-      const message = (await (await fetch(`${mailpit()}/api/v1/message/${list.messages[0]!.ID}`)).json()) as { Text: string }
-      const found = message.Text.match(/\/sign-in#[0-9a-f]{64}/)
-      if (found) return found[0]
-    }
-    await new Promise((resolve) => setTimeout(resolve, 200))
-  }
-  throw new Error('no sign-in link arrived')
-}
+test.use({ locale: 'en-US', storageState: session })
 
 function isoDay(offset: number): string {
   const day = new Date()
@@ -33,18 +14,6 @@ async function created<T>(response: Promise<{ ok: () => boolean; json: () => Pro
   const answer = await response
   expect(answer.ok()).toBe(true)
   return (await answer.json()) as T
-}
-
-/** Signs the organizer in. Empties Mailpit first, so that the newest link is the new one and no link of an earlier test. The server sends 3 links to one address in an hour, and invitation.e2e.ts, line-up.e2e.ts and this test take all of them, so a further sign-in times out waiting for its mail. */
-async function signIn(page: Page): Promise<void> {
-  await fetch(`${mailpit()}/api/v1/messages`, { method: 'DELETE' })
-  await page.goto('/sign-in')
-  await page.getByLabel('Mail address').fill('organizer@example.org')
-  await page.getByRole('button', { name: 'Send sign-in link' }).click()
-  await expect(page.getByRole('heading', { level: 1, name: 'Check your inbox' })).toBeFocused()
-  await page.goto(await newestSignInLink())
-  await page.getByRole('button', { name: 'Sign in' }).click()
-  await expect(page.getByRole('heading', { level: 1, name: 'Gatherings' })).toBeVisible()
 }
 
 /** Stores a gathering in a project with one member who is notified and pending and one who is not notified yet, so that its overview offers both dialogs. */
@@ -69,7 +38,6 @@ async function nextFrames(page: Page): Promise<void> {
 }
 
 test('dialogs, popovers and the account menu keep the Content Security Policy and a dialog locks the page behind it', async ({ page }) => {
-  await signIn(page)
   const gatheringId = await gatheringWithBothDialogs(page)
 
   await page.setViewportSize({ width: 1280, height: 300 })
