@@ -21,7 +21,7 @@ export function TakeOffGathering({ gathering, invitationId, name }: { gathering:
   const period = useWithdrawPeriod(takeOff, (running) => {
     if (running) reset()
   })
-  const { counting, withdrawn, stop } = period
+  const { counting, paused, withdrawn, stop } = period
   const inLineUp = lineUp?.some((member) => member.invitationId === invitationId && !member.takenOut)
   if (!open || !inLineUp) return null
 
@@ -49,7 +49,7 @@ export function TakeOffGathering({ gathering, invitationId, name }: { gathering:
       <div role="status" className="mt-2 empty:hidden">
         {counting ? (
           <Alert variant="warning" className="wrap-anywhere">
-            {translate('taken-out-take-off-pending', { name })}
+            {translate(paused ? 'taken-out-take-off-paused' : 'taken-out-take-off-pending', { name })}
           </Alert>
         ) : (
           withdrawn && <p className="wrap-anywhere">{translate('taken-out-take-off-withdrawn', { name, title: gathering.title })}</p>

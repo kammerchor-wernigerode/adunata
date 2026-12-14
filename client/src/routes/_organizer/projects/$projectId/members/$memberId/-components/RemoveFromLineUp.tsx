@@ -21,7 +21,7 @@ export function RemoveFromLineUp({ projectId, entry }: { projectId: number; entr
   const period = useWithdrawPeriod(remove, (running) => {
     if (running) reset()
   })
-  const { counting, withdrawn, stop } = period
+  const { counting, paused, withdrawn, stop } = period
   const standing = entry.gatherings.filter((gathering) => !gathering.ended && !gathering.cancelled && !gathering.takenOut)
   const lapsing = standing.filter((gathering) => gathering.keptBy.length === 0 && (gathering.status === 'accepted' || gathering.status === 'tentative')).length
   const kept = standing.filter((gathering) => gathering.keptBy.length > 0)
@@ -53,7 +53,7 @@ export function RemoveFromLineUp({ projectId, entry }: { projectId: number; entr
       <div role="status" className="mt-2 empty:hidden">
         {counting ? (
           <Alert variant="warning" className="wrap-anywhere">
-            {translate('line-up-member-remove-pending', { name })}
+            {translate(paused ? 'line-up-member-remove-paused' : 'line-up-member-remove-pending', { name })}
           </Alert>
         ) : (
           withdrawn && <p className="wrap-anywhere">{translate('line-up-member-remove-withdrawn', { name })}</p>

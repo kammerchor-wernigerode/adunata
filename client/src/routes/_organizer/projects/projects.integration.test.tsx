@@ -518,6 +518,18 @@ describe('deletion of a project', () => {
     )
   })
 
+  it('says while the time stands that nothing happens', async () => {
+    signedIn()
+    renderApp('/projects/7/edit')
+    const user = await pressDelete()
+    await user.click(screen.getByRole('button', { name: 'Pause the time' }))
+    expect(warning()).toBe('Weihnachtsoratorium is not deleted while the time stands still. Press the button again to withdraw it. The list of gatherings opens afterwards.')
+    await user.click(screen.getByRole('button', { name: 'Let the time run' }))
+    expect(warning()).toBe('Weihnachtsoratorium will be deleted shortly. Press the button again to withdraw it. The list of gatherings opens afterwards.')
+    expect(deutsch('project-delete-paused', { name: 'Weihnachtsoratorium' })).toBe(
+      'Weihnachtsoratorium wird nicht gelöscht, solange die Zeit steht. Drücke den Knopf noch einmal, um das zu widerrufen. Danach geht es zur Liste der Treffen.',
+    )
+  })
   it('deletes after ten seconds and confirms it on the gathering list', async () => {
     const requests = signedIn()
     const { router } = renderApp('/projects/7/edit')
@@ -1023,3 +1035,8 @@ describe('line-up of a project', () => {
     expect(deutsch('line-up-saved')).toBe('Mitwirkende gespeichert.')
   })
 })
+
+/** The text of the warning alert of the withdraw period. */
+function warning() {
+  return screen.getAllByRole('status').find((region) => region.querySelector('[data-variant="warning"]'))!.textContent
+}

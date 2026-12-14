@@ -38,7 +38,7 @@ export function DeleteSection({
     setCountAtStart(running ? liveCount : undefined)
     onCountdown(running)
   })
-  const { counting, withdrawn, stop } = period
+  const { counting, paused, withdrawn, stop } = period
 
   function remove() {
     return submit(async () => {
@@ -71,7 +71,7 @@ export function DeleteSection({
       />
       <div role="status" className="mt-2 empty:hidden">
         {counting ? (
-          <Alert variant="warning">{translate('section-delete-pending', { name: section.name })}</Alert>
+          <Alert variant="warning">{translate(paused ? 'section-delete-paused' : 'section-delete-pending', { name: section.name })}</Alert>
         ) : (
           withdrawn && <p>{translate('member-delete-withdrawn', { name: section.name })}</p>
         )}

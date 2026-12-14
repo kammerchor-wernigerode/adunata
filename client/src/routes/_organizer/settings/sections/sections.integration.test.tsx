@@ -493,6 +493,18 @@ describe('deletion of a section', () => {
     expect(requests).toEqual([])
   })
 
+  it('says while the time stands that nothing happens', async () => {
+    signedIn()
+    renderApp('/settings/sections/2')
+    const user = await pressDelete()
+    await user.click(screen.getByRole('button', { name: 'Pause the time' }))
+    expect(warning()).toBe('Alto is not deleted while the time stands still. Press the button again to withdraw it. The list of sections opens afterwards. The deletion cannot be withdrawn then.')
+    await user.click(screen.getByRole('button', { name: 'Let the time run' }))
+    expect(warning()).toBe('Alto will be deleted shortly. Press the button again to withdraw it. The list of sections opens afterwards. The deletion cannot be withdrawn then.')
+    expect(deutsch('section-delete-paused', { name: 'Alt' })).toBe(
+      'Alt wird nicht gelöscht, solange die Zeit steht. Drücke den Knopf noch einmal, um das zu widerrufen. Danach geht es zur Liste der Register. Das Löschen lässt sich dann nicht mehr widerrufen.',
+    )
+  })
   it('withdraws the deletion', async () => {
     const requests = signedIn()
     renderApp('/settings/sections/2')
@@ -615,3 +627,8 @@ describe('deletion of a section', () => {
     expect(requests).toEqual([])
   })
 })
+
+/** The text of the warning alert of the withdraw period. */
+function warning() {
+  return screen.getAllByRole('status').find((region) => region.querySelector('[data-variant="warning"]'))!.textContent
+}

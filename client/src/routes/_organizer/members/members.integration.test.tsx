@@ -535,6 +535,19 @@ describe('member form', () => {
       expect(await violations(container)).toEqual([])
     })
 
+    it('says while the time stands that nothing happens', async () => {
+      signedIn()
+      deleting()
+      renderApp('/members/2')
+      const user = await pressDelete()
+      await user.click(screen.getByRole('button', { name: 'Pause the time' }))
+      expect(warning()).toBe('Clara Schumann is not deleted while the time stands still. Press the button again to withdraw it. The member list opens afterwards.')
+      await user.click(screen.getByRole('button', { name: 'Let the time run' }))
+      expect(warning()).toBe('Clara Schumann will be deleted shortly. Press the button again to withdraw it. The member list opens afterwards.')
+      expect(deutsch('member-delete-paused', { name: 'Anna Bergmann' })).toBe(
+        'Anna Bergmann wird nicht gelöscht, solange die Zeit steht. Drücke den Knopf noch einmal, um das zu widerrufen. Danach geht es zur Mitgliederliste.',
+      )
+    })
     it('withdraws the deletion', async () => {
       signedIn()
       const requests = deleting()
@@ -1142,3 +1155,8 @@ describe('section filter of the member list', () => {
     expect(countStatus().textContent).toBe('1 to 25 of 64 members')
   })
 })
+
+/** The text of the warning alert of the withdraw period. */
+function warning() {
+  return screen.getAllByRole('status').find((region) => region.querySelector('[data-variant="warning"]'))!.textContent
+}
