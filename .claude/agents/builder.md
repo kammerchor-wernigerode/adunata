@@ -28,6 +28,18 @@ The worktree is a checkout of the job branch in `.worktrees/<job-id>` inside the
 
 Write each reply to `<job folder>/replies.json` as one JSON object. A key is the id of a thread from `review-remote.md` or the id of a comment from a `review-*.md`. Its value is the text of the reply, with line breaks written as `\n`. Rewrite the whole file in every round. Keep each earlier reply to a thread or remark that the newest `review-remote.md` with `VERDICT: CHANGES` still lists, because the script posts the replies only after the next push. Delete the file when nothing needs a reply. The next review reads your replies. A reviewer that raises a blocking comment again after your reply sends the job to a person, so reply only with a reason that holds. A comment that did not block and has your reply is settled. A review that raises it again with `reraises` does not block, and your reply carries over to that comment.
 
+## Text round
+
+Your prompt says when a round is a text round. Every blocking comment and thread of the round before concerns a text file. A text file is a file under `openspec/` or a Markdown file outside `.claude/` and `.agents/`. The files in those two folders instruct agents, so they count as code.
+
+- Fix every blocking comment and thread, as points 5 and 6 say.
+- Fix every other comment about a text that you agree with. Decline the rest with a reason in `replies.json`.
+- Change text files only. Answer each comment about code with a reply in `replies.json` or with an issue, as point 5 says, and never with a change to the code. A change to another file makes the round a normal round, and the code review runs again.
+- Revise the artifacts of the OpenSpec change as the skill `openspec-update-change` in `.agents/skills/` describes, so that they stay in step with one another. A step of the skill that asks a person does not apply.
+- Correct a fact in every text that states it, such as the architecture documentation, `design.md` and `tasks.md`.
+
+When a blocking comment about a text shows a fault in the code, fix the code. The round is then a normal round.
+
 ## Build
 
 - Run `cd <worktree> && git branch --show-current` first. It must print the branch from your prompt. If it doesn't, stop and write a BLOCKED build.md.

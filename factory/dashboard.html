@@ -427,7 +427,8 @@ function roundRow(job, n, v) {
       cells.push({ label: 'remote', v: v.remote, waiting, title: 'remote' })
     }
   }
-  return `<div class="round"><span class="r">R${n}</span>${tally(cells)}${cells.map(chip).join('')}</div>`
+  const text = current && job.text_round ? '<span class="chip" title="text round: the builder fixes texts only">text</span>' : ''
+  return `<div class="round"><span class="r">R${n}</span>${text}${tally(cells)}${cells.map(chip).join('')}</div>`
 }
 
 // A card shows its rounds in full when every row fits, and compact otherwise.
