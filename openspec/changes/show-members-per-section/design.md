@@ -20,7 +20,7 @@ The issue settles every text and state. Its decisions stand as written in the de
 
 ### Numbers come from the member list of the API
 
-The open question of the issue asked whether the list of sections returns the numbers or a route of its own does. Neither: the client counts the members from `GET /api/members` through `useListMembers`, which it already has. The list of sections and the form of a section load it next to the sections in their loaders with `getListMembersQueryOptions`, as the member list does. A section counts the members whose `sectionId` is its `id`, and the line counts those whose `sectionId` is missing or null, as `inSection(member, 'none')` of the member list does. The count is two lines, so the page writes it itself rather than import from the folder of another route.
+The open question of the issue asked whether the list of sections returns the numbers or a route of its own does. Neither: the client counts the members from `GET /api/members` through `useListMembers`, which it already has. The list of sections and the form of a section load it next to the sections in their loaders with `getListMembersQueryOptions`, as the member list does. A section counts the members whose `sectionId` is its `id`, and the line counts those whose `sectionId` is missing or null, as `inSection(member, 'none')` of the member list does. The count is one line. The folder `-components` of the sections holds it once for the list and the form, rather than import from the folder of another route.
 
 Alternatives rejected:
 - A field `memberCount` on `Section`: the move route answers with `Section` too and its answer replaces the cache, so it would have to count as well. The number without a section belongs to no row, so `GET /api/sections` would need an envelope that breaks every caller. `Section` also reaches the overview of a gathering through `responses.rs`.
@@ -36,13 +36,13 @@ Not architecturally significant: it stays inside the client.
 
 ### Delete waits for the number
 
-The button "Delete section" stays disabled until the members are loaded, so the alert never lacks its number. When they fail to load, `LoadFailed` stands where the text would be and offers "Try again". The list of sections treats a failed member list like a failed section list and shows `LoadFailed` in place of the list, as the member list does with its two queries.
+The button "Delete section" stays disabled until the members are loaded, so the alert never lacks its number. The text keeps the number it showed when the withdraw period started until the deletion ends, and the deletion sends that number. A refetch of the members during the period, failed or not, changes neither. When they fail to load, `LoadFailed` stands where the text would be and offers "Try again". The list of sections treats a failed member list like a failed section list and shows `LoadFailed` in place of the list, as the member list does with its two queries. The page action "Add section" and the page "No sections yet" need no members, so they follow the sections alone, and without a section a failed member list shows no alert.
 
 Not architecturally significant: it is behaviour of one page.
 
 ### Fresh members after a deletion
 
-`SectionForm.done()` also invalidates `getListMembersQueryKey()` after a deletion, because the server sets `section_id` to null for every member of the deleted section. The list of sections then shows them in its line, and "Show these" opens a member list that shows them too, although its route has `shouldReload: false`.
+`SectionForm.done()` also refetches `getListMembersQueryKey()` after a deletion, because the server sets `section_id` to null for every member of the deleted section. It awaits the members before it refetches the sections. Navigation follows the sections refetch at once, and the loader of the list finds both fresh, so the form never renders without its section and redirects without the state of the alert. The list of sections then shows them in its line, and "Show these" opens a member list that shows them too, although its route has `shouldReload: false`.
 
 Not architecturally significant: cache handling in the client.
 
