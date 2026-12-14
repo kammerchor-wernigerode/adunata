@@ -148,6 +148,24 @@ test('line-up of a project with sixty members, its page and the overview of a ga
     page.request.post('/api/gatherings', { data: { title: 'Niemand', places: ['Wernigerode'], firstDay: isoDay(30), lastDay: isoDay(30), projectIds: [other.id] } }),
   )
 
+  const free = await created<{ id: number }>(
+    page.request.post('/api/gatherings', { data: { title: 'Frei', places: ['Wernigerode'], firstDay: isoDay(20), lastDay: isoDay(20), projectIds: [] } }),
+  )
+  await page.goto(`/gatherings/${free.id}/invite`)
+  await page.getByRole('button', { name: /Apply a preselection/ }).click()
+  await expect(page.getByRole('option', { name: /^All active members/ })).toBeVisible()
+  await page.emulateMedia({ forcedColors: 'active' })
+  const separators = await page.locator('[data-slot="command-separator"]').evaluateAll((elements) =>
+    elements.map((element) => {
+      const list = element.closest('[data-slot="command"]')!
+      return { height: Math.round(element.getBoundingClientRect().height), visible: getComputedStyle(element).backgroundColor !== getComputedStyle(list).backgroundColor }
+    }),
+  )
+  await page.emulateMedia({ forcedColors: 'none' })
+  expect(separators.length, 'separators of the preselection').toBeGreaterThan(0)
+  for (const separator of separators) expect(separator, 'separator of the preselection in forced colours').toEqual({ height: 1, visible: true })
+  await page.keyboard.press('Escape')
+
   await page.goto(`/projects/${project.id}`)
   await expect(page.getByRole('heading', { level: 2, name: 'Line-up (59)' })).toBeVisible()
   const groups = page.getByRole('region', { name: 'Line-up (59)' }).getByRole('heading', { level: 3 })
