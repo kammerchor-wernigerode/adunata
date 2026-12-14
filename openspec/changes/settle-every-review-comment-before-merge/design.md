@@ -51,13 +51,15 @@ A function without I/O takes the comments of the round, the earlier items and th
 
 For a job in `approve`, `cmd_merge` checks for open comments before it compares the paths with `human_paths`. A person who gets the pull request then finds every issue filed.
 
-When a comment is open, `job merge` changes nothing and exits with a refusal that the orchestrator can match:
+When a comment is open, `job merge` changes nothing but its count of refusals and exits with a refusal that the orchestrator can match:
 
 ```text
 <job-id>: settle first, <n> comments have no reply: r4-code-1, r4-code-3, r4-ui-2
 ```
 
-When `replies.json` exists, `job merge` checks it before the merge. In `approve` a key is valid when it is the id of a comment of the current round or an id that `earlier_comments(job)` lists. A key with an empty reply is refused, as today. `job merge` also refuses when the worktree has uncommitted changes or when its `HEAD` is not the commit that the remote review verified, because the settle run changes no file.
+When `replies.json` exists, `job merge` checks it before the merge. In `approve` a key is valid when it is the id of a comment of the current round or an id that `earlier_comments(job)` lists. A key with an empty reply is refused, as today. The worktree must have no uncommitted changes and its `HEAD` must be the commit that the remote review verified, because the settle run changes no file. When `replies.json` or the worktree fails these checks, `job merge` sends the job to `needs-human` with the reason. A plain refusal would leave the job in `approve` with no move for the orchestrator.
+
+`job merge` counts its refusals with `settle first` in `settle_refusals` of `job.json`, and a new round resets the count. Once the count reaches two, `job merge` sends the job to `needs-human` itself, with the reason that comments stay without a reply and their ids. The count lives in the job, so it survives a new session of the orchestrator. `job advance <id> needs-human` from `approve` writes only that the job was sent by hand, so the orchestrator could not give the reason.
 
 The check at the step from `build` to `gate` stays as it is. In a round after a settle run, `replies.json` may still hold the ids of that run. The builder rewrites the file in every round, as `builder.md` says, so those ids leave with the first rewrite. The settle run can only come before a round when a person sends a job in `needs-human` back with feedback.
 
@@ -72,15 +74,15 @@ Settle round <N>. Read round-<N>/review-*.md and the code each comment points at
 `builder.md` gains a section "Settle run" next to "Text round":
 
 - The job passed every check and review. What is left are comments that do not block and that no builder has read.
-- This section replaces the list of what a builder reads in a round. Read only the reviews of the round and the code each comment points at.
+- This section replaces every other section of `builder.md` except "Where you work". The sections on replies, the build, the tests, the commit and `build.md` would otherwise ask for a commit, a run of `factory/checks.sh` and a rewritten `replies.json`. Read only the reviews of the round and the code each comment points at.
 - Decline a comment with a reason or file an issue for debt worth keeping with `gh issue create` and no label. A reply that files an issue names it.
-- Add the replies to `replies.json` under the ids of the comments. Keep every reply that the file already holds.
-- Change no file of the branch, make no commit and leave `build.md` as it is.
+- Add the replies to `replies.json` under the ids of the comments. The file is one JSON object of ids and texts. Create it when it is missing. Keep every reply that the file already holds.
+- Change no file of the branch, make no commit, run no check and leave `build.md` as it is.
 - A comment that would be worth a fix gets an issue that says so.
 
 The builder starts with the model and effort that `job.json` gives it, as in every round. The prompt limits what it reads, so the run stays small.
 
-After the builder ends, the orchestrator runs `job merge` again. When `job merge` still refuses with `settle first`, the orchestrator starts the builder once more with the new refusal. After a second refusal it runs `factory/bin/job advance <id> needs-human` with the reason that comments stay without a reply.
+After the builder ends, the orchestrator runs `job merge` again. When `job merge` still refuses with `settle first`, the orchestrator starts the builder once more with the new refusal. After the second settle run `job merge` sends the job to `needs-human` itself, as the section above describes.
 
 The cost of the run counts for the job, because `cost_usd` finds the transcript by the job folder in the first prompt.
 
@@ -95,4 +97,6 @@ The dashboard needs no change. The job shows `approve` during the settle run. Th
 - A settle run costs one more builder per job with open comments. → It reads only the comments and the code they point at. The alternative is the loss of the comments.
 - The builder may decline every comment to end fast. → The author rule of Conventional Comments already trusts the builder with that choice in every round. Each reply stays in `replies.json` for a person to read.
 - Many small issues. → The builder files an issue only for debt worth keeping. The issue has no label, so the factory never builds it by itself.
+- `job merge` counts every refusal, also one that a resumed session gets before the settle run started. → The job then goes to a person one settle run early. That failure is safe. A count of settle runs instead would need a record that the run started.
+- A comment of the round before a remote CHANGES needs no reply at merge, because a builder may have fixed it. → The review of the next round raises again what the fix leaves open, and `job merge` checks that comment.
 - A comment that a fix would settle in minutes becomes an issue. → Accepted, because a fix would start a new round. Such a comment mostly meets a builder earlier, in the round after the first remote review.
