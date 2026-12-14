@@ -25,6 +25,7 @@ Non-Goals:
 - No new stage. The job stays in `approve` while the builder settles.
 - No change for a pull request that a person merges by hand, for example from `needs-human`. The factory cannot hold that merge.
 - No change for a review thread of a bot that does not block in a remote review that passes. The three final remote reviews of jobs 056 to 058 list no thread. The thread stays open on the pull request.
+- No settling of the notes of `review-openspec.md`. They have no ids, and a SUGGESTION there never blocks.
 - No duty to reply to a comment that the builder fixed in a round. The next review drops a comment that the fix settles.
 
 ## Decisions
@@ -33,7 +34,7 @@ Non-Goals:
 
 Point 5 of `builder.md` applies to every `review-*.md` in the round folder the prompt names, whether its review asked for changes or passed. The rule itself stays. The builder fixes each comment that blocks and decides about every other comment as the author of the change. To decide means to fix it, to decline it with a reason in `replies.json` or to file an issue without a label.
 
-The prompts in `SKILL.md` for `remote CHANGES` and for feedback after a remote review name the local reviews next to `review-remote.md` with the words `decide about every comment of its review-*.md files`. The text round keeps its rule that a comment about code gets a reply or an issue and never a change to the code.
+The prompts in `SKILL.md` for `remote CHANGES`, for feedback after a remote review and for every other feedback name the local reviews of the round before with the words `decide about every comment of its review-*.md files`. The text round keeps its rule that a comment about code gets a reply or an issue and never a change to the code.
 
 `factory/bin/job` needs no change for this part, because `check_replies` already accepts those ids.
 
@@ -42,6 +43,7 @@ The prompts in `SKILL.md` for `remote CHANGES` and for feedback after a remote r
 A comment is open when all of this holds:
 
 - It stands in a `comments-<r>.json` of the current round.
+- Its label is not `praise`. A compliment asks for no decision.
 - `replies.json` holds no reply under its id.
 - It raises no settled comment again. `round-<N>/earlier-comments.json` gives no reply for the id in its `reraises`.
 
@@ -57,7 +59,7 @@ When a comment is open, `job merge` changes nothing but its count of refusals an
 <job-id>: settle first, <n> comments have no reply: r4-code-1, r4-code-3, r4-ui-2
 ```
 
-When `replies.json` exists, `job merge` checks it before the merge. In `approve` a key is valid when it is the id of a comment of the current round or an id that `earlier_comments(job)` lists. A key with an empty reply is refused, as today. The worktree must have no uncommitted changes and its `HEAD` must be the commit that the remote review verified, because the settle run changes no file. When `replies.json` or the worktree fails these checks, `job merge` sends the job to `needs-human` with the reason. A plain refusal would leave the job in `approve` with no move for the orchestrator.
+When `replies.json` exists, `job merge` checks it before the merge. In `approve` a key is valid when it is the id of a comment of the current round or an id that `earlier_comments(job)` lists. A key with an empty reply is refused, as today. The `HEAD` of the worktree must be the commit that the remote review verified, because the settle run makes no commit. An uncommitted change needs no check, because `gh pr merge --match-head-commit` merges the verified head and the gate may leave a rewritten tracked file such as `client/src/routeTree.gen.ts` without Nix. When `replies.json` or `HEAD` fails these checks, `job merge` sends the job to `needs-human` with the reason. A plain refusal would leave the job in `approve` with no move for the orchestrator.
 
 `job merge` counts its refusals with `settle first` in `settle_refusals` of `job.json`, and a new round resets the count. Once the count reaches two, `job merge` sends the job to `needs-human` itself, with the reason that comments stay without a reply and their ids. The count lives in the job, so it survives a new session of the orchestrator. `job advance <id> needs-human` from `approve` writes only that the job was sent by hand, so the orchestrator could not give the reason.
 
@@ -91,6 +93,10 @@ The cost of the run counts for the job, because `cost_usd` finds the transcript 
 `AGENTS.md` says in "Pull requests" that the factory merges at once after CI and the review bots raised nothing that blocks. It gains one sentence, which says that a comment of the last review that does not block gets a reply or an issue first. `factory/NOTICE.md` gets the same fact where it describes Conventional Comments in the factory. The step **merge** of `SKILL.md` describes the refusal and the settle run.
 
 The dashboard needs no change. The job shows `approve` during the settle run. The builder's cost appears with the job.
+
+### Significance
+
+The change touches tooling for development only. It needs no architecture decision record and no change to `docs/arc42/`.
 
 ## Risks / Trade-offs
 

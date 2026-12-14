@@ -269,10 +269,11 @@ def holds_up(c, earlier):
 
 
 def open_comment_ids(comments, earlier, replies):
-    """The ids of the comments that no builder answered: no reply in `replies` and no settled comment raised
-    again. `comments` maps each id of a comment of the round to the comment. No I/O."""
+    """The ids of the comments that no builder answered: no praise, no reply in `replies` and no settled comment
+    raised again. `comments` maps each id of a comment of the round to the comment. No I/O."""
     settled = settled_ids(earlier)
-    return [cid for cid, c in comments.items() if not replies.get(cid) and c.get("reraises") not in settled]
+    return [cid for cid, c in comments.items()
+            if c.get("label") != "praise" and not replies.get(cid) and c.get("reraises") not in settled]
 
 
 def earlier_items(rd):
@@ -1577,11 +1578,10 @@ def cmd_merge(job):
 
 def settled_before_merge(job, verified):
     """True when every comment of the round has a reply. Otherwise refuse with `settle first`, or send the job
-    to needs-human once SETTLE_RUNS refusals passed or when the worktree or replies.json is wrong."""
+    to needs-human once SETTLE_RUNS refusals passed, when HEAD left the verified commit or when replies.json is
+    invalid. An uncommitted change never reaches the merge, which takes the verified head."""
     job_id, rnd, comments = job["id"], job["round"], round_comments(job)
     wrong = [f"replies.json: {', '.join(p)}" for p in [replies_json_problems(job, comments)] if p]
-    if git(job, "status", "--porcelain", "--untracked-files=no").stdout.strip():
-        wrong.append("The worktree has uncommitted changes.")
     if local_head(job) != verified:
         wrong.append(f"The worktree is at {local_head(job)[:7]}, not at the verified {verified[:7]}.")
     if wrong:
@@ -1844,7 +1844,7 @@ def self_check():
     assert after_remote("CHANGES", "feedback-2.md", True) == "build"
     earlier = [{"id": "r1-code-1", "blocking": False, "reply": "Holds."}, {"id": "r1-code-2", "blocking": True, "reply": "No."}]
     comments = {"r2-code-1": {"reraises": None}, "r2-code-2": {"reraises": None}, "r2-code-3": {"reraises": "r1-code-1"},
-                "r2-code-4": {"reraises": "r1-code-2"}}
+                "r2-code-4": {"reraises": "r1-code-2"}, "r2-ui-1": {"label": "praise"}}
     assert open_comment_ids(comments, earlier, {"r2-code-2": "Filed as #9.", "r2-code-1": ""}) == ["r2-code-1", "r2-code-4"]
     check_feedback_during_remote()
     check_merge_by_paths()
@@ -2490,13 +2490,19 @@ def check_settle_before_merge(job_changing, git_in, merged):
     assert "stay without a reply after 2 settle runs: r1-code-1" in (job_dir(job["id"]) / "decision.md").read_text()
 
     for spoil in (lambda job: write_replies(job, {"r1-code-1": "Filed.", "r7-code-1": "No."}),
-                  lambda job: (Path(job["worktree"]) / "README.md").write_text("changed"),
                   lambda job: git_in("commit", "-q", "--allow-empty", "-m", "Settle by commit")):
         job = job_changing("server/src/main.rs", comments=[suggestion])
         spoil(job)
         assert merge_refusal(job) is None and load(job["id"])["stage"] == "needs-human" and not merged
         assert "cannot merge as verified" in (job_dir(job["id"]) / "decision.md").read_text()
-        git_in("checkout", "-q", "--", "README.md")
+
+    job = job_changing("server/src/main.rs", comments=[suggestion])
+    (Path(job["worktree"]) / "README.md").write_text("changed by the gate")
+    merge_refusal(job)
+    git_in("checkout", "-q", "--", "README.md")
+    assert load(job["id"])["stage"] == "approve" and load(job["id"])["settle_refusals"] == 1
+    cmd_feedback(load(job["id"]), "Rename it.")
+    assert load(job["id"])["settle_refusals"] == 0
 
 
 def main(argv):
