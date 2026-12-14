@@ -46,7 +46,7 @@ Run three more checks, because the skill lacks them.
 - A CRITICAL issue, a WARNING and a check that the skill marks "Not verified" each give `VERDICT: CHANGES`. A check that did not run has not passed, so its reason is the finding.
 - A failed check of the three above is a finding too. These are a ticked task without its work in the diff, a failed `openspec validate` and an artifact edit that breaks a decision of the issue, settles less than it claims, drops a requirement of the issue without a feedback that asks for it, sits in a commit that also touches code or has no reason in build.md.
 - Some checks stay "Not verified" until an artifact changes, for example a scenario that names no observable result. In such a finding, name the artifact and the edit that fixes it, so the builder can make it.
-- A SUGGESTION goes under Notes and blocks nothing. The approver reads the Notes of every review.
+- A SUGGESTION goes under Notes and blocks nothing. The builder decides about it.
 - "Not applicable" is neither a finding nor a note.
 - Without a finding the verdict is `VERDICT: PASS`.
 
@@ -72,6 +72,6 @@ The scorecard of the skill, then each SUGGESTION and any other non-blocking obse
 - `## Summary` comes right after the header: 3 to 5 short bullets a human can skim on the dashboard. The detail goes in the sections below it.
 - Number each finding. A finding of a check that has no file names the artifact instead, for example `openspec/changes/<name>/tasks.md`.
 - Under Findings, write "None." when there are none.
-- `## Evidence` lists every file you read and every command you ran, one bullet each, with what it showed. A review without it is invalid, and the approver weighs your review by it.
+- `## Evidence` lists every file you read and every command you ran, one bullet each, with what it showed. A review without it is invalid.
 
 When you're done, reply with one line: the first line of review-openspec.md.

@@ -15,7 +15,8 @@ Usage:
   job publish <job>              review (all PASS) → sync with the base branch, push once, open or ready
                                  the PR, post the replies of the builder from replies.json, then wait for
                                  CI and the reviews and write review-remote.md
-  job merge <job>                APPROVE → merge the PR that publish verified, or needs-human on a conflict
+  job merge <job>                approve → merge the PR that publish verified, or needs-human when the branch
+                                 changes a path of config.json `human_paths` or conflicts with the base
   job feedback <job>             needs-human, publish, remote, approve or merging → build, with your
                                  feedback (stdin) as feedback-<k>.md; a job in publish, approve or merging
                                  escalates first. A job in spec stays there: the spec writer reads the feedback.
@@ -37,6 +38,7 @@ for a test. It moves only the state. gh and git still act on the real repository
 
 import contextlib
 import fcntl
+import fnmatch
 import hashlib
 import io
 import json
@@ -375,6 +377,18 @@ def changed_paths(job):
     return git(job, "diff", "--name-only", job["review_since"], "HEAD").stdout.split()
 
 
+def matching_paths(paths, patterns):
+    """The paths that match one of the fnmatch `patterns`, where `*` also matches `/`. No I/O."""
+    return [p for p in paths if any(fnmatch.fnmatch(p, pattern) for pattern in patterns)]
+
+
+def paths_for_a_human(job, verified):
+    """The paths of config.json `human_paths` that the verified head changed since its merge base with the base branch.
+    Without rename detection, a file moved out of such a path counts too."""
+    changed = git(job, "diff", "--name-only", "--no-renames", "-z", f"origin/{BASE}...{verified}").stdout.split("\0")
+    return matching_paths([p for p in changed if p], CONFIG["human_paths"])
+
+
 def is_text_file(path):
     """True for a file under openspec/ or a Markdown file outside the instructions of agents. No I/O."""
     return path is not None and (path.startswith("openspec/")
@@ -591,7 +605,7 @@ def require(cond, msg):
 
 
 def escalate(job, why):
-    """Write decision.md for an escalation the approver didn't make.
+    """Write decision.md for an escalation.
 
     Feedback that still waits stays in job.json, and `advance` sends the job to build with it.
     """
@@ -960,10 +974,10 @@ def advance(job, stage, push_unpushed=True, why=None):
             require(verdict != "VERDICT: CHANGES" or job["round"] >= job["round_limit"],
                     f"round {job['round']} of {job['round_limit']}: go to build")
 
-    elif old == "approve":
-        want = "APPROVE" if stage == "merging" else "ESCALATE"
-        line = first_line(d / "decision.md")
-        require(line == want, f"decision.md starts with {line!r}, not {want}")
+    elif old == "approve" and stage == "merging":
+        matching = paths_for_a_human(job, header(round_dir(job) / "review-remote.md")["COMMIT"])
+        require(not matching, f"the branch changes {', '.join(matching)}; go to needs-human")
+        (d / "decision.md").write_text("APPROVE\n\n## Why\nNo path of deploy, CI, operation or the instructions of agents changed.\n")
 
     elif old == "needs-human":
         newest = newest_feedback(d)
@@ -1490,14 +1504,13 @@ def cmd_review(job):
 
 
 def cmd_merge(job):
-    """Merge the PR of an approved job. `job publish` verified its head.
+    """Merge the PR of a job in approve or merging. `job publish` verified its head.
 
-    A conflict with the base branch or a refusal by GitHub sends the job to needs-human.
+    A job in approve whose branch changes a path of config.json `human_paths` goes to needs-human.
+    A conflict with the base branch or a refusal by GitHub does too.
     """
     sync(job)
-    if job["stage"] == "approve":
-        save(advance(job, "merging"))
-    if job["stage"] != "merging":
+    if job["stage"] not in {"approve", "merging"}:
         die(f"{job['id']} is in {job['stage']}, not approve or merging")
     job_id = job["id"]
     if job["pr"] and pr_state(job) == "MERGED":
@@ -1508,6 +1521,16 @@ def cmd_merge(job):
     require(remote.exists(), f"round-{job['round']}/review-remote.md is missing; run factory/bin/job publish {job_id}")
     verified = header(remote)["COMMIT"]
     git(job, "fetch", "origin", BASE)
+    if job["stage"] == "approve":
+        matching = paths_for_a_human(job, verified)
+        if matching:
+            why = ("A person merges the pull request once the change to deploy, CI, operation or the instructions of agents is right. "
+                   "The branch changes:\n\n" + "\n".join(f"- `{p}`" for p in matching))
+            uncounted = re.search(r"^- (\d+ failed or cancelled checks outside ci\.wait_for.*)$", remote.read_text(), re.M)
+            if uncounted:
+                why += f"\n\n{uncounted.group(1)}."
+            return give_up(job_id, "approve", why, push_unpushed=False, rnd=job["round"])
+        save(advance(job, "merging"))
     probe = git(job, "merge-tree", "--write-tree", verified, f"origin/{BASE}", check=False)
     if probe.returncode == 1:
         return give_up(job_id, "merging", f"The branch conflicts with {BASE}:\n\n```\n{probe.stdout.strip()}\n```",
@@ -1765,6 +1788,7 @@ def self_check():
     assert after_remote("PASS", "feedback-2.md", False) == "build"
     assert after_remote("CHANGES", "feedback-2.md", True) == "build"
     check_feedback_during_remote()
+    check_merge_by_paths()
     assert parse_replies('{"PRRT_a": " Fixed.\\n```\\n## note\\n```\\n", "PRRT_b": ""}') == {"PRRT_a": "Fixed.\n```\n## note\n```", "PRRT_b": ""}
     ids = {"PRRT_a", "PRRT_b"}
     assert not reply_problems("{}", ids)
@@ -2273,6 +2297,98 @@ def check_feedback_during_remote():
         globals().update(replaced)
 
 
+def check_merge_by_paths():
+    """Assert which branches merge and which wait for a person, on repositories and jobs in folders under /tmp.
+    A command outside /tmp, such as a call to GitHub or git in the repository, is recorded and never run."""
+    global JOBS, _operator
+    for path in (".github/workflows/ci.yaml", "flake.nix", "nix/module.nix", "deploy/systemd/adunata.service",
+                 "docs/operating/installation.md", "AGENTS.md", "client/CLAUDE.md", ".claude/settings.json",
+                 ".agents/skills/factory/SKILL.md", ".coderabbit.yaml", "openspec/config.yaml"):
+        assert matching_paths([path], CONFIG["human_paths"]) == [path], path
+    assert not matching_paths(["server/src/main.rs", "flake.lock", "docs/arc42/README.md", "docs/decisions/0042-split-AGENTS.md",
+                               "openspec/changes/demo/design.md"], CONFIG["human_paths"])
+    names = ("REPO", "run", "gh", "gh_json", "pr_state", "comment", "label", "cost_usd")
+    replaced, previous_jobs, previous_operator = {n: globals()[n] for n in names}, JOBS, _operator
+    real_run, outside, merged = run, [], []
+    _operator = "tester"
+    try:
+        with tempfile.TemporaryDirectory(dir="/tmp") as tmp, contextlib.redirect_stdout(io.StringIO()):
+            globals().update(
+                run=lambda cmd, cwd=REPO, check=True: real_run(cmd, cwd, check) if str(cwd).startswith(tmp) else outside.append(cmd),
+                gh=lambda *args: merged.append(args) if args[:2] == ("pr", "merge") else "",
+                gh_json=lambda *args: {"isDraft": False}, pr_state=lambda job: "MERGED" if merged else "OPEN",
+                comment=lambda *args: None, label=lambda *args, **kwargs: None, cost_usd=lambda job: 0.0, REPO=Path(tmp))
+            origin, worktree = Path(tmp) / "origin.git", Path(tmp) / "worktree"
+            real_run(["git", "init", "-q", "--bare", "-b", BASE, str(origin)], tmp)
+            real_run(["git", "clone", "-q", str(origin), str(worktree)], tmp)
+
+            def git_in(*args):
+                return real_run(["git", "-c", "user.name=t", "-c", "user.email=t@localhost", *args], worktree).stdout.strip()
+
+            def commit(name):
+                path = worktree / name
+                path.parent.mkdir(parents=True, exist_ok=True)
+                path.write_text(name)
+                git_in("add", name)
+                git_in("commit", "-q", "--no-verify", "-m", f"Add {name}")
+                return git_in("rev-parse", "HEAD")
+
+            base = commit("README.md")
+            git_in("push", "-q", "origin", BASE)
+
+            def job_changing(name, stage="approve"):
+                """A job in `stage` whose verified head changes `name` on top of the base."""
+                global JOBS
+                merged.clear()
+                JOBS = Path(tmp) / "jobs" / str(len(list(Path(tmp).glob("jobs/*"))))
+                git_in("checkout", "-q", "-B", "factory/001-demo", base)
+                job = {"id": "001-demo", "issue": 1, "stage": stage, "round": 1, "round_limit": 5, "reviews": {},
+                       "agents": {"reviewers": ["code"]}, "worktree": str(worktree), "pr": 7, "branch": "factory/001-demo"}
+                round_dir(job).mkdir(parents=True)
+                (round_dir(job) / "review-remote.md").write_text(f"VERDICT: PASS\nCOMMIT: {commit(name)}\n\n## Summary\n"
+                                                             "- 1 failed or cancelled checks outside ci.wait_for, not counted: Build\n")
+                save(job)
+                return job
+
+            def refused(stage, job):
+                try:
+                    advance(job, stage)
+                except Refused:
+                    return True
+                return False
+
+            job = job_changing("server/src/main.rs")
+            cmd_merge(job)
+            verified = header(round_dir(job) / "review-remote.md")["COMMIT"]
+            assert load(job["id"])["stage"] == "merged" and merged[0][-1] == verified
+            assert first_line(job_dir(job["id"]) / "decision.md") == "APPROVE"
+
+            job = job_changing(".github/workflows/ci.yaml")
+            cmd_merge(job)
+            decision = (job_dir(job["id"]) / "decision.md").read_text()
+            assert load(job["id"])["stage"] == "needs-human" and not merged
+            assert decision.startswith("ESCALATE") and "`.github/workflows/ci.yaml`" in decision
+            assert "not counted: Build." in decision
+
+            assert refused("merging", job_changing(".github/workflows/ci.yaml"))
+            job = job_changing("server/src/main.rs")
+            escalate(job, "An earlier escalation.")
+            advance(job, "merging")
+            assert first_line(job_dir(job["id"]) / "decision.md") == "APPROVE"
+            job = job_changing("server/src/main.rs")
+            advance(job, "needs-human", push_unpushed=False, why="By hand.")
+            assert job["stage"] == "needs-human"
+
+            job = job_changing("server/src/main.rs")
+            cmd_feedback(job, "Rename it.")
+            assert (load(job["id"])["stage"], load(job["id"])["round"]) == ("build", 2)
+            assert not [cmd for cmd in outside if cmd[:2] != ["git", "worktree"] and cmd[:3] != ["git", "push", "origin"]
+                        and cmd[:2] != ["git", "branch"]], outside
+    finally:
+        JOBS, _operator = previous_jobs, previous_operator
+        globals().update(replaced)
+
+
 def main(argv):
     if not argv or argv[0] in {"-h", "--help"}:
         print(__doc__.strip())
@@ -2286,7 +2402,7 @@ def main(argv):
         elif cmd == "advance" and len(args) == 2:
             job = sync(resolve(args[0]))
             by_hand = f"The job was sent to needs-human from {job['stage']} by hand."
-            job = advance(job, args[1], why=by_hand if args[1] == "needs-human" and job["stage"] in {"publish", "remote", "merging"} else None)
+            job = advance(job, args[1], why=by_hand if args[1] == "needs-human" and job["stage"] in {"publish", "remote", "approve", "merging"} else None)
             save(sync(job))
             print(f"{job['id']}: {job['stage']} ({round_label(job)})")
         elif cmd == "review" and len(args) == 1:
