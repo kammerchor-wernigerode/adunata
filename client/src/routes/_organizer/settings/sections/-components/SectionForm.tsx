@@ -2,7 +2,7 @@ import { useQueryClient } from '@tanstack/react-query'
 import { useNavigate } from '@tanstack/react-router'
 import { useEffect, useId, useRef, useState } from 'react'
 import { useForm } from 'react-hook-form'
-import { addSection, changeSection, getListSectionsQueryKey } from '@/api/generated/api'
+import { addSection, changeSection, getListMembersQueryKey, getListSectionsQueryKey } from '@/api/generated/api'
 import type { Section as EnsembleSection, FieldError as ServerFieldError, SectionChange } from '@/api/generated/model'
 import { Section } from '@/components/Section'
 import { Alert } from '@/components/ui/alert'
@@ -27,8 +27,8 @@ function nameErrorMessage(translate: Translate, error: ServerFieldError): string
   }
 }
 
-/** The form that adds a section or, given one, renames it. */
-export function SectionForm({ section }: { section?: EnsembleSection }) {
+/** The form that adds a section or, given one, renames it. `onDeleted` learns that the server deleted the section, before the list opens. */
+export function SectionForm({ section, onDeleted }: { section?: EnsembleSection; onDeleted?: () => void }) {
   const id = useId()
   const translate = useTranslate()
   const navigate = useNavigate()
@@ -45,7 +45,8 @@ export function SectionForm({ section }: { section?: EnsembleSection }) {
     focusAfterSave.current = false
   }, [isSubmitting, form])
 
-  async function done(state: { saved: string } | { deleted: string }) {
+  async function done(state: { saved: string } | { deleted: string; deletedMembers: number }) {
+    if ('deleted' in state) await queryClient.invalidateQueries({ queryKey: getListMembersQueryKey() })
     await queryClient.invalidateQueries({ queryKey: getListSectionsQueryKey() })
     await navigate({ to: '/settings/sections', state })
   }
@@ -106,7 +107,10 @@ export function SectionForm({ section }: { section?: EnsembleSection }) {
           section={section}
           locked={isSubmitting}
           onCountdown={setDeleting}
-          onDeleted={() => done({ deleted: section.name })}
+          onDeleted={(count) => {
+            onDeleted?.()
+            return done({ deleted: section.name, deletedMembers: count })
+          }}
         />
       )}
     </>

@@ -1,5 +1,7 @@
 import { createFileRoute, Navigate, redirect } from '@tanstack/react-router'
-import { getListSectionsQueryOptions, useListSections } from '@/api/generated/api'
+import { useState } from 'react'
+import { getListMembersQueryOptions, getListSectionsQueryOptions, useListSections } from '@/api/generated/api'
+import type { Section } from '@/api/generated/model'
 import { PageTitle } from '@/components/PageTitle'
 import { useTranslate } from '@/l10n/translate'
 import { dataOf } from '@/lib/dataOf'
@@ -7,7 +9,7 @@ import { SectionForm } from '../-components/SectionForm'
 
 export const Route = createFileRoute('/_organizer/settings/sections/$sectionId/')({
   loader: async ({ context: { queryClient }, params: { sectionId } }) => {
-    const sections = await queryClient.query(getListSectionsQueryOptions())
+    const [sections] = await Promise.all([queryClient.query(getListSectionsQueryOptions()), queryClient.prefetchQuery(getListMembersQueryOptions())])
     const list = dataOf(sections)
     if (list && !list.some((section) => String(section.id) === sectionId)) throw redirect({ to: '/settings/sections' })
   },
@@ -19,14 +21,15 @@ function EditSectionPage() {
   const translate = useTranslate()
   const { sectionId } = Route.useParams()
   const sections = useListSections()
+  const [deleted, setDeleted] = useState<Section>()
   const list = dataOf(sections.data)
   if (!list) return null
-  const section = list.find((candidate) => String(candidate.id) === sectionId)
+  const section = list.find((candidate) => String(candidate.id) === sectionId) ?? deleted
   if (!section) return <Navigate to="/settings/sections" />
   return (
     <>
       <PageTitle title={translate('section-edit-title', { name: section.name })} />
-      <SectionForm section={section} />
+      <SectionForm section={section} onDeleted={() => setDeleted(section)} />
     </>
   )
 }

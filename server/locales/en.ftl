@@ -593,12 +593,31 @@ sections-empty-staffing = The overview of a gathering then shows how each sectio
 sections-move-up = Move { $name } up
 sections-move-down = Move { $name } down
 sections-moved = { $name } is now in place { $place } of { $total }.
+sections-member-count = { $count ->
+        [0] No member
+        [one] One member
+       *[other] { $count } members
+    }
+sections-unassigned = { $count ->
+        [one] One member has no section.
+       *[other] { $count } members have no section.
+    }
+sections-unassigned-show = Show these
 sections-saved = { $name } was saved.
-sections-deleted = { $name } was deleted.
+sections-deleted = { $count ->
+        [0] { $name } was deleted.
+        [one] { $name } was deleted. One member now has no section.
+       *[other] { $name } was deleted. { $count } members now have no section.
+    }
 section-new-title = Add section
 section-edit-title = Edit { $name }
 section-name = Name
 section-delete = Delete section
+section-delete-consequence = { $count ->
+        [0] { $name } has no member.
+        [one] { $name } has one member. That member has no section afterwards. Its invitations and responses stay.
+       *[other] { $name } has { $count } members. They have no section afterwards. Their invitations and responses stay.
+    }
 section-delete-pending = { $name } will be deleted shortly. Press the button again to withdraw it. The list of sections opens afterwards. The deletion cannot be withdrawn then.
 error-section-taken = A section named { $conflict } already exists. Choose another name.
 
