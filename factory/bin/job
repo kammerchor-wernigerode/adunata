@@ -2303,9 +2303,10 @@ def check_merge_by_paths():
     global JOBS, _operator
     for path in (".github/workflows/ci.yaml", "flake.nix", "nix/module.nix", "deploy/systemd/adunata.service",
                  "docs/operating/installation.md", "AGENTS.md", "client/CLAUDE.md", ".claude/settings.json",
-                 ".agents/skills/factory/SKILL.md", ".coderabbit.yaml"):
+                 ".agents/skills/factory/SKILL.md", ".coderabbit.yaml", "openspec/config.yaml"):
         assert matching_paths([path], CONFIG["human_paths"]) == [path], path
-    assert not matching_paths(["server/src/main.rs", "flake.lock", "docs/arc42/README.md"], CONFIG["human_paths"])
+    assert not matching_paths(["server/src/main.rs", "flake.lock", "docs/arc42/README.md", "docs/decisions/0042-split-AGENTS.md",
+                               "openspec/changes/demo/design.md"], CONFIG["human_paths"])
     names = ("REPO", "run", "gh", "gh_json", "pr_state", "comment", "label", "cost_usd")
     replaced, previous_jobs, previous_operator = {n: globals()[n] for n in names}, JOBS, _operator
     real_run, outside, merged = run, [], []

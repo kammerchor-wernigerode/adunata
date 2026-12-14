@@ -27,12 +27,12 @@ Non-Goals:
 `factory/config.json` gains the key `human_paths`, with the same pattern syntax as `protected_paths`.
 
 ```json
-"human_paths": [".github/*", "flake.nix", "nix/*", "deploy/*", "docs/operating/*", "*AGENTS.md", "*CLAUDE.md", ".claude/*", ".agents/*", ".coderabbit.yaml"]
+"human_paths": [".github/*", "flake.nix", "nix/*", "deploy/*", "docs/operating/*", "AGENTS.md", "*/AGENTS.md", "CLAUDE.md", "*/CLAUDE.md", ".claude/*", ".agents/*", ".coderabbit.yaml", "openspec/config.yaml"]
 ```
 
 The guides under `docs/operating/` stand for operation. A job that changes how an operator installs, configures or runs an instance changes a guide there. Job 057 did, when it told operators to change the policy of their proxy.
 
-The instructions of agents wait too: `AGENTS.md` and `CLAUDE.md` in any folder, `.claude/`, `.agents/` and `.coderabbit.yaml`. Every later session of an agent and every later review follows them, so a fault there shows only after the merge. The gate refuses only a change to an existing file under `protected_paths`, and CI runs only `editorconfig` for a pull request that touches nothing else.
+The instructions of agents wait too: `AGENTS.md` and `CLAUDE.md` in any folder, `.claude/`, `.agents/`, `.coderabbit.yaml` and `openspec/config.yaml`. Every later session of an agent and every later review follows them, so a fault there shows only after the merge. The gate refuses only a change to an existing file under `protected_paths`, and CI runs only `editorconfig` for a pull request that touches nothing else.
 
 A function without I/O takes the changed paths of a branch and the patterns and returns the paths that match. It matches with `fnmatch`, as `factory/bin/gate` does for `protected_paths`, so `*` also matches `/`.
 

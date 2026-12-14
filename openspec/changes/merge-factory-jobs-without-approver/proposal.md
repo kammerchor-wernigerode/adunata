@@ -14,7 +14,7 @@ One topic still needs a person. It is a change to how Adunata is deployed, relea
 
 - **BREAKING** The role `approver` goes away. No agent decides about a merge.
 - After a remote review that passes, `factory/bin/job merge` decides by the paths that the branch changed. A branch that changes a path of deploy, CI, operation or the instructions of agents goes to `needs-human`. Every other branch merges at once.
-- The paths are a list in `factory/config.json` that holds `.github/`, `flake.nix`, `nix/`, `deploy/`, `docs/operating/`, every `AGENTS.md` and `CLAUDE.md`, `.claude/`, `.agents/` and `.coderabbit.yaml`.
+- The paths are a list in `factory/config.json` that holds `.github/`, `flake.nix`, `nix/`, `deploy/`, `docs/operating/`, every `AGENTS.md` and `CLAUDE.md`, `.claude/`, `.agents/`, `.coderabbit.yaml` and `openspec/config.yaml`.
 - A pull request no longer waits for a person because it adds a dependency, migrates the database, records an architecture decision or changes who may see or change what.
 - `decision.md` stays. The script writes it, with the paths that made the job wait.
 

@@ -29,7 +29,8 @@
     ".agents/skills/factory/*"
   ],
   "human_paths": [".github/*", "flake.nix", "nix/*", "deploy/*", "docs/operating/*",
-                  "*AGENTS.md", "*CLAUDE.md", ".claude/*", ".agents/*", ".coderabbit.yaml"],
+                  "AGENTS.md", "*/AGENTS.md", "CLAUDE.md", "*/CLAUDE.md",
+                  ".claude/*", ".agents/*", ".coderabbit.yaml", "openspec/config.yaml"],
   "ci": {
     "wait_for": ["Verdict", "Review"],
     "wait_if_reported": ["CodeRabbit"],
