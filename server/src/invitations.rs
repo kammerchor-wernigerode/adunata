@@ -636,6 +636,7 @@ fn cancellation_mail(
         recipient: member.mail.clone(),
         member_id: Some(member.id),
         invitation_id: Some(invitation_id),
+        project_id: None,
         subject: localizer.message(language, "cancellation-mail-subject", &args),
         preheader: localizer.message(language, "cancellation-mail-preheader", &args),
         text: format!(
@@ -1211,6 +1212,7 @@ fn invitation_mail(
         recipient: member.mail.clone(),
         member_id: Some(member.id),
         invitation_id: Some(invitation_id),
+        project_id: None,
         subject,
         preheader,
         text,

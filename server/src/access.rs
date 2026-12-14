@@ -327,6 +327,7 @@ fn sign_in_mail(organizer: &Member, link: &str, instance: &mail::Instance) -> Ma
         recipient: organizer.mail.clone(),
         member_id: Some(organizer.id),
         invitation_id: None,
+        project_id: None,
         text: format!("{greeting}\n\n{body}\n\n{link}\n\n{ignore}\n{footer_text}"),
         html: format!(
             "{}<p style=\"margin: 20px 0 12px;\">{}</p><p style=\"margin: 0 0 20px;\">{}</p>{}{}{footer_html}",

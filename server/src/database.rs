@@ -621,6 +621,55 @@ mod integration {
     }
 
     #[tokio::test]
+    async fn deleting_a_project_deletes_its_named_gatherings_and_waiting_mails() {
+        let database = fresh_database().await;
+        let pool = database.pool();
+        assert!(table_exists(&pool, "project_mail_gatherings").await);
+        for statement in [
+            MEMBERS,
+            "INSERT INTO projects (name) VALUES ('Weihnachtsoratorium')",
+            "INSERT INTO gatherings (title, places, first_day, last_day) VALUES ('Probe', ARRAY['Wernigerode'], CURRENT_DATE + 5, CURRENT_DATE + 6)",
+            "INSERT INTO project_links (project_id, member_id, asked) SELECT projects.id, members.id, true FROM projects, members WHERE members.first_name = 'Clara'",
+            "INSERT INTO project_mail_gatherings (project_id, member_id, gathering_id) SELECT project_id, member_id, gatherings.id FROM project_links, gatherings",
+            "INSERT INTO mail_outbox (recipient, subject, text_body, html_body, member_id, project_id) SELECT 'clara@example.org', 'Einladung', 'Text', 'HTML', member_id, project_id FROM project_links",
+        ] {
+            sqlx::raw_sql(sqlx::AssertSqlSafe(statement))
+                .execute(&pool)
+                .await
+                .unwrap();
+        }
+        let count = |table: &'static str| {
+            let pool = pool.clone();
+            async move {
+                sqlx::query_scalar::<_, i64>(sqlx::AssertSqlSafe(format!(
+                    "SELECT count(*) FROM {table}"
+                )))
+                .fetch_one(&pool)
+                .await
+                .unwrap()
+            }
+        };
+        assert_eq!(
+            (
+                count("project_mail_gatherings").await,
+                count("mail_outbox").await
+            ),
+            (1, 1)
+        );
+        sqlx::query("DELETE FROM projects")
+            .execute(&pool)
+            .await
+            .unwrap();
+        assert_eq!(
+            (
+                count("project_mail_gatherings").await,
+                count("mail_outbox").await
+            ),
+            (0, 0)
+        );
+    }
+
+    #[tokio::test]
     async fn start_after_a_downgrade() {
         let database = fresh_database().await;
         let pool = database.pool();
