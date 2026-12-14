@@ -27,8 +27,8 @@ function nameErrorMessage(translate: Translate, error: ServerFieldError): string
   }
 }
 
-/** The form that adds a section or, given one, renames it. */
-export function SectionForm({ section }: { section?: EnsembleSection }) {
+/** The form that adds a section or, given one, renames it. `onDeleted` learns that the server deleted the section, before the list opens. */
+export function SectionForm({ section, onDeleted }: { section?: EnsembleSection; onDeleted?: () => void }) {
   const id = useId()
   const translate = useTranslate()
   const navigate = useNavigate()
@@ -107,7 +107,10 @@ export function SectionForm({ section }: { section?: EnsembleSection }) {
           section={section}
           locked={isSubmitting}
           onCountdown={setDeleting}
-          onDeleted={(count) => done({ deleted: section.name, deletedMembers: count })}
+          onDeleted={(count) => {
+            onDeleted?.()
+            return done({ deleted: section.name, deletedMembers: count })
+          }}
         />
       )}
     </>

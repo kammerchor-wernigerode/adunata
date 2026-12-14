@@ -16,8 +16,8 @@ import { RadioGroupChip } from '@/components/ui/radio-group-chip'
 import { useCopyToClipboard } from '@/hooks/useCopyToClipboard'
 import { useTranslate, type Translate } from '@/l10n/translate'
 import { dataOf, failedToLoad } from '@/lib/dataOf'
+import { chosenSections, inSection, type SectionFilter } from '@/lib/sectionFilter'
 import { SectionFilters } from './-components/SectionFilters'
-import { chosenSections, inSection, type SectionFilter } from './-components/sectionFilter'
 
 /** The chosen chips of the address as written, also when the address reads like a number. */
 function sectionsInSearch({ sections }: Record<string, unknown>): { sections?: string } {

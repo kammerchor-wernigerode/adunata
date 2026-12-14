@@ -230,6 +230,19 @@ describe('list of sections', () => {
     expect(screen.getByRole('link', { name: 'Add section' })).toBeTruthy()
   })
 
+  it('loads the sections and the members again from the alert', async () => {
+    signedIn(choir(), [...membersOf(2, 22)])
+    server.use(
+      http.get('*/api/members', () => new HttpResponse(null, { status: 500 }), { once: true }),
+      http.get('*/api/sections', () => new HttpResponse(null, { status: 500 }), { once: true }),
+    )
+    renderApp('/settings/sections')
+    await userEvent.click(await screen.findByRole('button', { name: 'Try again' }))
+    await waitFor(() => expect(names()).toEqual(['Soprano', 'Alto', 'Tenor', 'Bass']))
+    expect(counts()).toEqual(['No member', '22 members', 'No member', 'No member'])
+    expect(screen.queryByRole('button', { name: 'Try again' })).toBeNull()
+  })
+
   it('invites to add the first section while the members do not load', async () => {
     signedIn([])
     server.use(http.get('*/api/members', () => new HttpResponse(null, { status: 500 })))
@@ -387,6 +400,73 @@ describe('deletion of a section', () => {
     expect(router.state.location.state.deleted).toBe('Alto')
     expect(await screen.findByText('Alto was deleted. 22 members now have no section.')).toBeTruthy()
     expect(router.history.length).toBe(entries + 1)
+  })
+
+  it('opens the list once with the alert while the sections load again before the late members answer', async () => {
+    signedIn(choir(), [...membersOf(1, 3), ...membersOf(2, 22)])
+    const { router, queryClient } = renderApp('/settings/sections/2')
+    await screen.findByText(/^Alto has 22 members/)
+    const entries = router.history.length
+    await pressDelete()
+    const late: (() => void)[] = []
+    let answering = false
+    server.use(
+      http.get('*/api/members', async () => {
+        if (!answering) await new Promise<void>((resolve) => late.push(resolve))
+      }),
+    )
+    await act(() => vi.advanceTimersByTimeAsync(10000))
+    await waitFor(() => expect(late.length).toBeGreaterThan(0))
+    await act(() => queryClient.refetchQueries({ queryKey: ['/api/sections'] }))
+    expect(JSON.stringify(queryClient.getQueryData(['/api/sections']))).not.toContain('Alto')
+    expect(screen.getByText(/^Alto has 22 members/)).toBeTruthy()
+    expect(screen.getByRole('button', { name: 'Delete section' }).matches(':disabled')).toBe(true)
+    answering = true
+    for (const answer of late) answer()
+    await waitFor(() => expect(router.state.location.pathname).toBe('/settings/sections'))
+    expect(await screen.findByText('Alto was deleted. 22 members now have no section.')).toBeTruthy()
+    expect(router.history.length).toBe(entries + 1)
+  })
+
+  it('opens the list once with the alert when the members fail to load after the deletion', async () => {
+    signedIn(choir(), [...membersOf(1, 3), ...membersOf(2, 22)])
+    const { router } = renderApp('/settings/sections/2')
+    await screen.findByText(/^Alto has 22 members/)
+    const entries = router.history.length
+    await pressDelete()
+    const late: (() => void)[] = []
+    let failed = false
+    let answering = false
+    server.use(
+      http.get('*/api/members', async () => {
+        if (!failed) {
+          failed = true
+          return HttpResponse.error()
+        }
+        if (!answering) await new Promise<void>((resolve) => late.push(resolve))
+        return undefined
+      }),
+    )
+    await act(() => vi.advanceTimersByTimeAsync(10000))
+    await waitFor(() => expect(late.length).toBeGreaterThan(0))
+    await act(() => vi.advanceTimersByTimeAsync(500))
+    expect(screen.queryByText('Alto has no member.')).toBeNull()
+    answering = true
+    for (const answer of late) answer()
+    await waitFor(() => expect(router.state.location.pathname).toBe('/settings/sections'))
+    expect(await screen.findByText('Alto was deleted. 22 members now have no section.')).toBeTruthy()
+    expect(router.history.length).toBe(entries + 1)
+  })
+
+  it('names the members the form knew when the section is already gone', async () => {
+    signedIn(choir(), [...membersOf(1, 3), ...membersOf(2, 22)])
+    server.use(http.delete('*/api/sections/:id', () => new HttpResponse(null, { status: 404 })))
+    const { router } = renderApp('/settings/sections/2')
+    await screen.findByText(/^Alto has 22 members/)
+    await pressDelete()
+    await act(() => vi.advanceTimersByTimeAsync(10000))
+    await waitFor(() => expect(router.state.location.pathname).toBe('/settings/sections'))
+    expect(await screen.findByText('Alto was deleted. 22 members now have no section.')).toBeTruthy()
   })
 
   it('names one former member in the alert', async () => {

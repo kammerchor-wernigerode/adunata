@@ -18,8 +18,8 @@ import { Alert } from '@/components/ui/alert'
 import { Button } from '@/components/ui/button'
 import { useTranslate } from '@/l10n/translate'
 import { dataOf, failedToLoad } from '@/lib/dataOf'
+import { countMembers } from '@/lib/sectionFilter'
 import { orFallback } from '@/lib/succeeded'
-import { countMembers } from './-components/countMembers'
 
 export const Route = createFileRoute('/_organizer/settings/sections/')({
   loader: ({ context: { queryClient } }) =>
@@ -42,10 +42,10 @@ function SectionListPage() {
   const focusAfterMove = useRef<string>(undefined)
 
   const sectionList = failedToLoad(sections) ? undefined : dataOf(sections.data)
-  const failed = failedToLoad(sections) || (failedToLoad(members) && sectionList?.length !== 0)
+  const failed = failedToLoad(sections) || (failedToLoad(members) && sectionList !== undefined && sectionList.length > 0)
   const memberList = failedToLoad(members) ? undefined : dataOf(members.data)
   const list = memberList && sectionList
-  const unassigned = memberList ? countMembers(memberList, null) : 0
+  const unassigned = memberList ? countMembers(memberList, 'none') : 0
 
   useEffect(() => {
     if (!focusAfterMove.current) return
@@ -130,12 +130,12 @@ function SectionListPage() {
                 <Link
                   to="/settings/sections/$sectionId"
                   params={{ sectionId: String(section.id) }}
-                  className="col-start-1 row-start-1 min-w-0 justify-self-start font-medium wrap-anywhere"
+                  className="col-start-1 row-start-1 min-w-0 font-medium wrap-anywhere"
                 >
                   {section.name}
                 </Link>
                 <span className="col-start-1 row-start-2 text-sm text-muted-foreground @columns/list:col-start-2 @columns/list:row-start-1">
-                  {translate('sections-member-count', { count: countMembers(memberList, section.id) })}
+                  {translate('sections-member-count', { count: countMembers(memberList, `${section.id}`) })}
                 </span>
                 <Button
                   id={buttonId(section, 'up')}

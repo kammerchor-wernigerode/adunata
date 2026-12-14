@@ -9,9 +9,9 @@ import { useSubmission } from '@/hooks/useSubmission'
 import { useWithdrawPeriod } from '@/hooks/useWithdrawPeriod'
 import { useTranslate } from '@/l10n/translate'
 import { dataOf, failedToLoad } from '@/lib/dataOf'
-import { countMembers } from './countMembers'
+import { countMembers } from '@/lib/sectionFilter'
 
-/** Names the members of a section and deletes it after a period in which the same button withdraws the deletion. Leaving the page within the period withdraws it too. The number of members stays as it was when the period started, until the deletion ends. */
+/** Names the members of a section and deletes it after a period in which the same button withdraws the deletion. Leaving the page within the period withdraws it too. The number of members stays as it was when the period started, and after a successful deletion it stays for good. */
 export function DeleteSection({
   section,
   locked,
@@ -29,9 +29,11 @@ export function DeleteSection({
   const members = useListMembers()
   const failedMembers = failedToLoad(members)
   const memberList = failedMembers ? undefined : dataOf(members.data)
-  const liveCount = memberList && countMembers(memberList, section.id)
+  const liveCount = memberList && countMembers(memberList, `${section.id}`)
   const [countAtStart, setCountAtStart] = useState<number>()
-  const count = countAtStart ?? liveCount
+  const [deletedCount, setDeletedCount] = useState<number>()
+  const frozenCount = deletedCount ?? countAtStart
+  const count = frozenCount ?? liveCount
   const period = useWithdrawPeriod(remove, (running) => {
     setCountAtStart(running ? liveCount : undefined)
     onCountdown(running)
@@ -39,13 +41,11 @@ export function DeleteSection({
   const { counting, withdrawn, stop } = period
 
   function remove() {
-    if (count === undefined) {
-      stop()
-      return Promise.resolve()
-    }
     return submit(async () => {
+      if (count === undefined) return false
       const result = await deleteSection(section.id)
       if (result.status !== 204 && result.status !== 404) return false
+      setDeletedCount(count)
       await onDeleted(count)
       return true
     }).finally(stop)
@@ -56,7 +56,7 @@ export function DeleteSection({
       <h2 id={`${id}-heading`} className="font-heading text-lg">
         {translate('section-delete')}
       </h2>
-      {failedMembers && countAtStart === undefined ? (
+      {failedMembers && frozenCount === undefined ? (
         <div className="mt-2">
           <LoadFailed retry={members.refetch} />
         </div>
@@ -67,7 +67,7 @@ export function DeleteSection({
         period={period}
         label={translate('section-delete')}
         undoLabel={translate('member-delete-undo')}
-        disabled={pending || (!counting && (locked || count === undefined))}
+        disabled={pending || deletedCount !== undefined || (!counting && (locked || count === undefined))}
       />
       <div role="status" className="mt-2 empty:hidden">
         {counting ? (
