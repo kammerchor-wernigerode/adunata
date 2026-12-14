@@ -175,8 +175,9 @@ async function checkStaffing(page: Page, count: number): Promise<void> {
   })
   await page.setViewportSize({ width: 1280, height: 800 })
   await expect(block).toBeVisible()
-  await expect(block.locator('summary'), `no fold control at 1280 px with ${count} sections`).toBeHidden()
-  const first = block.getByRole('listitem').first()
+  const fold = block.getByRole('button', { name: /^Staffing/ })
+  await expect(fold, `no fold control at 1280 px with ${count} sections`).toBeHidden()
+  const first = block.getByRole('listitem').filter({ hasText: 'Section number 1 of the ensemble' })
   const [name, sentence, boxes] = await Promise.all([
     first.getByRole('button').first().boundingBox(),
     first.locator(':scope > span').first().boundingBox(),
@@ -192,13 +193,12 @@ async function checkStaffing(page: Page, count: number): Promise<void> {
     document.documentElement.style.fontSize = '200%'
   })
   await page.evaluate(() => document.fonts.ready)
-  const summary = block.locator('summary')
   if (count > 6) {
-    await expect(summary).toHaveText(`Staffing${count} sections`)
-    expect(await block.locator('details').evaluate((details: HTMLDetailsElement) => details.open), `folded with ${count} sections`).toBe(false)
-    await summary.click()
+    await expect(fold).toHaveText(`Staffing${count} sections`)
+    await expect(fold, `folded with ${count} sections`).toHaveAttribute('aria-expanded', 'false')
+    await fold.click()
   }
-  expect(await block.locator('details').evaluate((details: HTMLDetailsElement) => details.open), `unfolded with ${count} sections`).toBe(true)
+  await expect(fold, `unfolded with ${count} sections`).toHaveAttribute('aria-expanded', 'true')
   for (const button of await block.getByRole('button', { name: /filter list$/ }).all()) {
     expect(await button.evaluate((element) => element.scrollWidth <= element.clientWidth), `name without overflow with ${count} sections`).toBe(true)
   }
@@ -213,7 +213,7 @@ async function checkStaffing(page: Page, count: number): Promise<void> {
     document.documentElement.style.fontSize = ''
   })
   await page.setViewportSize({ width: 1280, height: 800 })
-  await expect(block.locator('summary'), 'fold control hidden after widening').toBeHidden()
+  await expect(fold, 'fold control hidden after widening').toBeHidden()
   await expect(firstName, 'focus kept across the breakpoint').toBeFocused()
   await page.setViewportSize({ width: 390, height: 844 })
 

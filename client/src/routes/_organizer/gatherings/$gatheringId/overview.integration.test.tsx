@@ -287,6 +287,7 @@ describe('summary of the overview', () => {
   it('names people and beds with the same numbers as the chip and the rows', async () => {
     organizerPage(weekend, overviewOf(beds))
     await screen.findByText(/3 people need 4 beds, one person offers 3\./)
+    await openFilters()
     expect(screen.getByRole('button', { name: 'One bed is missing.' })).toBeTruthy()
     expect(screen.getByRole('button', { name: 'Needs beds 3' })).toBeTruthy()
     expect(beds.filter((row) => row.beds === 'need').reduce((total, row) => total + (row.bedCount ?? 0), 0)).toBe(totalsOf(beds).bedsNeeded)
@@ -305,7 +306,7 @@ describe('summary of the overview', () => {
     const chip = screen.getByRole('button', { name: 'Needs beds 3' })
     expect(chip.getAttribute('aria-pressed')).toBe('true')
     expect(document.activeElement).toBe(chip)
-    expect(chip.closest('details')!.open).toBe(true)
+    expect(chip.closest('[data-slot=collapsible-content]')!.hasAttribute('hidden')).toBe(false)
     expect(names()).toEqual(['Anna Bergmann', 'Friedrich Dornbusch', 'Tobias Fuchs'])
     await userEvent.click(screen.getByRole('button', { name: 'One bed is missing.' }))
     expect(chip.getAttribute('aria-pressed')).toBe('true')
@@ -417,6 +418,7 @@ describe('search, filters and view', () => {
     ]
     organizerPage(weekend, overviewOf(shown))
     await rowOf('Jonas Becker')
+    await openFilters()
     expect(screen.getByRole('button', { name: 'Without car 1' })).toBeTruthy()
     await userEvent.click(screen.getByRole('button', { name: 'Needs a ride 2' }))
     expect(names()).toEqual(['Jonas Becker', 'Miriam Becker'])
@@ -428,6 +430,7 @@ describe('search, filters and view', () => {
   it('adds rows within a group and narrows them across groups', async () => {
     organizerPage()
     await rowOf('Anna Becker')
+    await openFilters()
     await userEvent.click(screen.getByRole('button', { name: 'Needs beds 2' }))
     await userEvent.click(screen.getByRole('button', { name: 'Offers beds 1' }))
     expect(names()).toEqual(['Anna Becker', 'Ben Kraus', 'Lena Wolf'])
@@ -439,6 +442,7 @@ describe('search, filters and view', () => {
   it('counts the shown rows and names the filters', async () => {
     organizerPage()
     await rowOf('Anna Becker')
+    await openFilters()
     expect(count()).toBe('5 invitations')
     await userEvent.click(screen.getByRole('radio', { name: 'Accepted 3' }))
     expect(count()).toBe('3 of 5 invitations: Accepted')
@@ -452,10 +456,15 @@ describe('search, filters and view', () => {
   it('names the active filters on the closed disclosure', async () => {
     organizerPage()
     await rowOf('Anna Becker')
-    const disclosure = screen.getByText('More filters').closest('details')!
-    expect(disclosure.open).toBe(false)
+    const trigger = screen.getByRole('button', { name: 'More filters' })
+    expect(trigger.getAttribute('aria-expanded')).toBe('false')
+    expect(trigger.getAttribute('data-variant')).toBe('outline')
+    await userEvent.click(trigger)
+    expect(trigger.getAttribute('aria-expanded')).toBe('true')
     await userEvent.click(screen.getByRole('button', { name: 'Needs beds 2' }))
-    expect(disclosure.querySelector('summary')!.textContent).toBe('More filters (1 active)')
+    await userEvent.click(trigger)
+    expect(screen.queryByRole('button', { name: 'Needs beds 2' })).toBeNull()
+    expect(trigger.textContent).toBe('More filters (1 active)')
     expect(deutsch('overview-filter-active', { count: 1 })).toBe('(1 aktiv)')
   })
 
@@ -637,6 +646,7 @@ describe('sections of the overview', () => {
   it('offers a counted chip per section in their order and the chip without a section last', async () => {
     const { container } = organizerPage(weekend, sectionedOverview)
     await rowOf('Anna Becker')
+    await openFilters()
     expect(chips()).toEqual(['Alto 3', 'Bass 2', 'Tenor 0', 'No section 1'])
     expect(deutsch('overview-filter-sections')).toBe('Register')
     expect(deutsch('overview-filter-no-section')).toBe('Ohne Register')
@@ -646,12 +656,14 @@ describe('sections of the overview', () => {
   it('shows no chip without a section while every invited member has one', async () => {
     organizerPage(weekend, { ...overviewOf(sectioned.slice(0, 5)), sections })
     await rowOf('Anna Becker')
+    await openFilters()
     expect(chips()).toEqual(['Alto 3', 'Bass 2', 'Tenor 0'])
   })
 
   it('narrows a section by status and adds a second section', async () => {
     organizerPage(weekend, sectionedOverview)
     await rowOf('Anna Becker')
+    await openFilters()
     await userEvent.click(screen.getByRole('button', { name: 'Alto 3' }))
     await userEvent.click(screen.getByRole('radio', { name: 'Pending 2' }))
     expect(names()).toEqual(['Sophie Graf'])
@@ -664,11 +676,11 @@ describe('sections of the overview', () => {
   it('names the chosen sections in the count and on the disclosure, and clears them on reset', async () => {
     organizerPage(weekend, sectionedOverview)
     await rowOf('Anna Becker')
+    await openFilters()
     await userEvent.click(screen.getByRole('button', { name: 'Alto 3' }))
     expect(count()).toBe('3 of 6 invitations: Alto')
     await userEvent.click(screen.getByRole('button', { name: 'Needs beds 2' }))
-    const disclosure = screen.getByText(/^More filters/).closest('details')!
-    expect(disclosure.querySelector('summary')!.textContent).toBe('More filters (2 active)')
+    expect(screen.getByRole('button', { name: /^More filters/ }).textContent).toBe('More filters (2 active)')
     await userEvent.type(screen.getByRole('searchbox'), 'xyz')
     await userEvent.click(screen.getByRole('button', { name: 'Reset search and filters' }))
     expect(screen.getByRole('button', { name: 'Alto 3' }).getAttribute('aria-pressed')).toBe('false')
@@ -690,6 +702,7 @@ describe('sections of the overview', () => {
   it('groups by section in their order, without a section in the rows and without an empty section', async () => {
     const { container } = organizerPage(weekend, sectionedOverview)
     await rowOf('Anna Becker')
+    await openFilters()
     await userEvent.selectOptions(screen.getByRole('combobox', { name: 'Group by' }), 'section')
     expect(headings()).toEqual(['Alto (3)', 'Bass (2)', 'No section (1)'])
     expect(chips()).toEqual(['Alto 3', 'Bass 2', 'Tenor 0', 'No section 1'])
@@ -727,6 +740,11 @@ describe('sections of the overview', () => {
     expect(container.querySelector('[class*="-order-1"]')).toBeNull()
   })
 })
+
+/** Opens the disclosure of the filters of sections, beds and cars, which a narrow container keeps closed. */
+async function openFilters() {
+  await userEvent.click(screen.getByRole('button', { name: /^More filters/ }))
+}
 
 /** The block of the staffing of the sections. */
 function staffing(): HTMLElement {
@@ -825,6 +843,7 @@ describe('staffing of the overview', () => {
   it('counts like the chips of the sections', async () => {
     organizerPage(weekend, sectionedOverview)
     await rowOf('Anna Becker')
+    await openFilters()
     expect(chips()).toEqual(['Alto 3', 'Bass 2', 'Tenor 0', 'No section 1'])
     expect(staffingRows().map(([, sentence]) => sentence)).toEqual(['2 of 3 accepted, 1 pending', '1 of 2 accepted, 1 declined', 'nobody invited', '0 of 1 accepted, 1 pending'])
   })
@@ -832,6 +851,7 @@ describe('staffing of the overview', () => {
   it('switches the filter of a section with its name and moves the focus to the count', async () => {
     organizerPage(weekend, sectionedOverview)
     await rowOf('Anna Becker')
+    await openFilters()
     const alto = within(staffing()).getByRole('button', { name: 'Alto, filter list' })
     await userEvent.click(alto)
     expect(screen.getByRole('button', { name: 'Alto 3' }).getAttribute('aria-pressed')).toBe('true')
@@ -849,6 +869,7 @@ describe('staffing of the overview', () => {
   it('acts on the chip without a section from its row', async () => {
     organizerPage(weekend, sectionedOverview)
     await rowOf('Anna Becker')
+    await openFilters()
     await userEvent.click(within(staffing()).getByRole('button', { name: 'No section, filter list' }))
     expect(screen.getByRole('button', { name: 'No section 1' }).getAttribute('aria-pressed')).toBe('true')
     expect(names()).toEqual(['Paul Ernst'])
@@ -857,6 +878,7 @@ describe('staffing of the overview', () => {
   it('shows the pending members of one section and keeps the search and other groups', async () => {
     organizerPage(weekend, sectionedOverview)
     await rowOf('Anna Becker')
+    await openFilters()
     await userEvent.click(screen.getByRole('button', { name: 'Bass 2' }))
     await userEvent.click(screen.getByRole('button', { name: 'Needs beds 2' }))
     await userEvent.type(screen.getByRole('searchbox'), 'a')
@@ -874,9 +896,11 @@ describe('staffing of the overview', () => {
   it('folds with more than 6 sections in a narrow container and names their number', async () => {
     organizerPage(weekend, { ...overviewOf(allSectioned), sections: many })
     await rowOf('Anna Becker')
-    const disclosure = staffing().querySelector('details')!
-    expect(disclosure.open).toBe(false)
-    expect(disclosure.querySelector('summary')!.textContent).toBe('Staffing13 sections')
+    const trigger = within(staffing()).getByRole('button', { name: /^Staffing/ })
+    expect(trigger.getAttribute('aria-expanded')).toBe('false')
+    expect(trigger.getAttribute('data-variant')).toBe('outline')
+    expect(trigger.textContent).toBe('Staffing13 sections')
+    expect(within(staffing()).queryAllByRole('listitem')).toHaveLength(0)
     expect(localStorage.getItem('adunata.staffing-open')).toBeNull()
     expect(deutsch('staffing-sections', { count: 13 })).toBe('13 Register')
   })
@@ -884,9 +908,9 @@ describe('staffing of the overview', () => {
   it('opens unfolded with up to 6 sections in a narrow container and stores nothing', async () => {
     organizerPage(weekend, { ...sectionedOverview, sections: [...sections, { id: 4, name: 'Soprano' }] })
     await rowOf('Anna Becker')
-    const disclosure = staffing().querySelector('details')!
-    expect(disclosure.open).toBe(true)
-    expect(disclosure.querySelector('summary')!.textContent).toBe('Staffing')
+    const trigger = within(staffing()).getByRole('button', { name: 'Staffing' })
+    expect(trigger.getAttribute('aria-expanded')).toBe('true')
+    expect(trigger.textContent).toBe('Staffing')
     expect(localStorage.getItem('adunata.staffing-open')).toBeNull()
   })
 
@@ -894,21 +918,21 @@ describe('staffing of the overview', () => {
     const overviewOfMany = { ...overviewOf(allSectioned), sections: many }
     const { unmount } = organizerPage(weekend, overviewOfMany)
     await rowOf('Anna Becker')
-    await userEvent.click(staffing().querySelector('summary')!)
-    expect(staffing().querySelector('details')!.open).toBe(true)
+    await userEvent.click(within(staffing()).getByRole('button', { name: /^Staffing/ }))
+    expect(within(staffing()).getByRole('button', { name: 'Staffing' }).getAttribute('aria-expanded')).toBe('true')
     expect(localStorage.getItem('adunata.staffing-open')).toBe('true')
     unmount()
     organizerPage({ ...weekend, id: 6 }, overviewOfMany)
     await rowOf('Anna Becker')
-    expect(staffing().querySelector('details')!.open).toBe(true)
+    expect(within(staffing()).getByRole('button', { name: 'Staffing' }).getAttribute('aria-expanded')).toBe('true')
   })
 
   it('stands open without a control that folds it in a wide container', async () => {
     wideContainers()
     organizerPage(weekend, { ...overviewOf(allSectioned), sections: many })
     await rowOf('Anna Becker')
-    await waitFor(() => expect(staffing().querySelector('summary')!.hidden).toBe(true))
-    expect(staffing().querySelector('details')!.open).toBe(true)
+    await waitFor(() => expect(within(staffing()).queryByRole('button', { name: /^Staffing/ })).toBeNull())
+    expect(staffing().querySelector('[data-slot=collapsible]')!.getAttribute('data-state')).toBe('open')
     expect(within(staffing()).getByRole('heading', { name: 'Staffing' })).toBeTruthy()
     expect(within(staffing()).getAllByRole('listitem')).toHaveLength(13)
   })

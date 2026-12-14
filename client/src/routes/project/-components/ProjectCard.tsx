@@ -113,7 +113,7 @@ export function ProjectCard({ gathering, inLineUp, secret }: { gathering: Projec
     return (
       <Collapsible className="mt-3">
         <CollapsibleTrigger asChild>
-          <Button variant="ghost" className="group h-auto min-h-11 px-0 py-2 text-left whitespace-normal hover:bg-transparent aria-expanded:bg-transparent">
+          <Button variant="outline" className="group h-auto min-h-11 py-2 text-left whitespace-normal aria-expanded:bg-card">
             {translate('attendees-heading')}
             <ChevronDownIcon aria-hidden className="transition-transform group-data-[state=open]:rotate-180" />
           </Button>
