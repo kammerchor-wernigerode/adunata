@@ -316,3 +316,42 @@ test('line-up of a project with sixty members, its page and the overview of a ga
   const lineUpBox = await page.getByRole('checkbox').last().boundingBox()
   expect(lineUpBox!.y + lineUpBox!.height, 'focused check box above the bar').toBeLessThanOrEqual(lineUpBar)
 })
+
+test('line-up without sections of a project with a long name', async ({ page }) => {
+  const name = 'W'.repeat(100)
+  const memberIds: number[] = []
+  for (let index = 0; index < 5; index++) {
+    const member = await created<{ id: number }>(
+      page.request.post('/api/members', { data: { firstName: `Solo${index}`, lastName: `Voice${index}`, mail: `solo-${index}@example.org`, language: 'en' } }),
+    )
+    memberIds.push(member.id)
+  }
+  const project = await created<{ id: number }>(page.request.post('/api/projects', { data: { name } }))
+  await created(page.request.post(`/api/projects/${project.id}/line-up`, { data: { memberIds } }))
+
+  for (const ensemble of ['without sections', 'with sections'] as const) {
+    await page.unroute('**/api/sections')
+    await page.route('**/api/sections', (route) => route.fulfill({ json: ensemble === 'with sections' ? [{ id: 0, name: 'Solo' }] : [] }))
+    await page.goto(`/projects/${project.id}`)
+    await expect(page.getByRole('heading', { level: 1, name })).toBeVisible()
+    const lineUp = page.getByRole('region', { name: 'Line-up (5)' })
+    await expect(lineUp).toBeVisible()
+    await expect(lineUp.getByRole('heading', { level: 3 }), `groups in an ensemble ${ensemble}`).toHaveCount(ensemble === 'without sections' ? 0 : 1)
+    for (const [width, textSize] of [
+      [320, ''],
+      [390, '200%'],
+    ] as const) {
+      const at = `at ${width} px with text at ${textSize || '100%'} in an ensemble ${ensemble}`
+      await view(page, width, textSize)
+      const group = lineUp.getByRole('button', { name: /^No section, / })
+      if ((await group.isVisible()) && (await group.getAttribute('aria-expanded')) === 'false') await group.click()
+      expect(await wholeInside(page, name), `name of the project ${at}`).toBe(true)
+      for (let index = 0; index < 5; index++) {
+        expect(await wholeInside(page, `Solo${index} Voice${index}`), `name of a member ${at}`).toBe(true)
+      }
+      expect(await page.evaluate(() => document.documentElement.scrollWidth <= document.documentElement.clientWidth), `page ${at}`).toBe(true)
+    }
+    await view(page, 1280, '')
+    await checkPage(page, `page of a project with a long name and a line-up without sections in an ensemble ${ensemble}`)
+  }
+})
