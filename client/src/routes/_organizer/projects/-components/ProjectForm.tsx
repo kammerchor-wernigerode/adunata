@@ -93,15 +93,15 @@ export function ProjectForm({ project }: { project?: Project }) {
     setRefusal(translate('error-unexpected'))
   }
 
-  function gone(deleted: Project) {
-    forget(deleted)
-    return navigate({ to: '/gatherings' })
-  }
-
   /** Drops a deleted project and refetches the lists and gatherings that still name it. */
   function forget(deleted: Project) {
     queryClient.removeQueries({ queryKey: getGetProjectQueryKey(deleted.id) })
     void queryClient.invalidateQueries({ predicate: namesProjects })
+  }
+
+  function gone(deleted: Project) {
+    forget(deleted)
+    return navigate({ to: '/gatherings' })
   }
 
   function cancel() {

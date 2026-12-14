@@ -45,6 +45,7 @@ curl -s -b "$jar" "${link%%/sign-in#*}/api/session"
 |`client/`|`pnpm test`|Unit tests|
 |`client/`|`pnpm run test:integration`|Integration tests|
 |`client/`|`pnpm run lint`|Lints, failing on warnings|
+|`client/`|`pnpm run build`|Builds the client into `client/dist`, failing on each warning or error that reaches Vite's logger. The failure comes after `client/dist` is written, so a script that runs after the build checks its exit status. Rolldown's note about slow plugins prints as info and never fails the build. Warnings that Vite drops, such as `CIRCULAR_DEPENDENCY`, and output a plugin writes straight to the console never reach the logger. `--logLevel error` hides the warning that failed the build, and `silent` hides every message|
 |`client/`|`pnpm run lint:editorconfig`|Rules of `.editorconfig` in the whole repository. Downloads `editorconfig-checker` on its first run|
 |`client/`|`pnpm run lint:licenses`|Licenses of the installed packages against the list in `server/deny.toml` and the exceptions in `client/license-exceptions.json`|
 

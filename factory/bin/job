@@ -1328,7 +1328,7 @@ REVIEW_PROMPT = """Review the changes of this branch. `git diff {since} HEAD` ho
 
 1. Invoke the Skill tool with skill `code-review` and args `{level} {since}..HEAD`. Wait for the JSON list of findings it returns.
 2. Drop each finding that has the severity `pre_existing` or concerns formatting or style that a linter or formatter of the repository checks.
-3. `{round_folder}/earlier-comments.json` holds the comments of earlier reviews, with the replies of the builder. Drop a finding that an earlier comment raises when the changes fix it or the reply answers it. Keep it when the changes leave it open and put the id of the earlier comment into `reraises`. For each earlier comment that blocks, check that the changes fix it. Raise it again when they do not.
+3. `{round_folder}/earlier-comments.json` holds the comments of earlier reviews, with the replies of the builder. Drop a finding that an earlier comment raises when the changes fix it or the reply answers it. Keep it when the changes leave it open and set `reraises` to the id of the one earlier comment that the finding raises again, or to null when it raises none. Never use a list. Give each earlier comment its own finding. For each earlier comment that blocks, check that the changes fix it. Raise it again when they do not.
 4. Print the remaining findings as one JSON array and nothing else. Each element has `path`, `line`, `label`, `decorations`, `subject`, `discussion` and `reraises`. They form a Conventional Comment: the label says what kind of comment it is, the subject is its main message in one sentence and the discussion gives the reason and the next step.
    - Use `issue` for a problem, with the fix you propose in the discussion. Use `question` when you are not sure that a problem exists. Use `suggestion` for an improvement. Use `todo` for a small change that is necessary and needs no thought, such as a comment or a document that the changes leave out of date.
    - Add the decoration `blocking` only when the changes break a promise. Name that promise in the discussion: a scenario of the OpenSpec change under `openspec/changes/`, behaviour that worked before this branch or a rule of `AGENTS.md`. The size of a problem never decides it.
@@ -1340,23 +1340,27 @@ COMMENT_FIELDS = ("path", "line", "label", "decorations", "subject", "discussion
 
 
 def parse_review_answer(stdout):
-    """The comments and the cost from the JSON output of `claude -p`. The comments are None for an invalid answer. No I/O."""
+    """The comments, the cost and the problems from the JSON output of `claude -p`. The comments are None for an invalid answer. No I/O."""
     try:
         output = json.loads(stdout)
     except json.JSONDecodeError:
-        return None, 0.0
+        return None, 0.0, ["the output is no JSON"]
     if not isinstance(output, dict):
-        return None, 0.0
+        return None, 0.0, ["the output is no JSON object"]
     cost = output.get("total_cost_usd") or 0.0
     text = (output.get("result") or "").strip()
     fenced = re.findall(r"```(?:json)?\s*(.*?)\s*```", text, re.S)
     try:
         comments = json.loads(fenced[-1] if fenced else text)
     except json.JSONDecodeError:
-        return None, cost
-    if comments_problems(comments):
-        return None, cost
-    return [{k: c.get(k) for k in COMMENT_FIELDS} for c in comments], cost
+        return None, cost, ["the result holds no JSON list of comments"]
+    for c in comments if isinstance(comments, list) else []:
+        if isinstance(c, dict) and isinstance(c.get("reraises"), list) and len(c["reraises"]) <= 1:
+            c["reraises"] = c["reraises"][0] if c["reraises"] else None
+    problems = comments_problems(comments)
+    if problems:
+        return None, cost, problems
+    return [{k: c.get(k) for k in COMMENT_FIELDS} for c in comments], cost, []
 
 
 def ask_claude(job, prompt):
@@ -1372,10 +1376,11 @@ def ask_claude(job, prompt):
     except subprocess.TimeoutExpired:
         print(f"job: the review stopped after {review['timeout_minutes']} minutes", file=sys.stderr)
         return None, 0.0
-    comments, cost = parse_review_answer(res.stdout)
+    comments, cost, problems = parse_review_answer(res.stdout)
     if comments is None:
         print(f"job: claude exited with {res.returncode} and gave no valid list of comments: "
-              f"{(res.stderr or res.stdout).strip()[-500:]}", file=sys.stderr)
+              f"{'; '.join(problems)[:500]}\nstdout: {res.stdout.strip()[-500:]}\nstderr: {res.stderr.strip()[-500:]}",
+              file=sys.stderr)
     return comments, cost
 
 
@@ -1667,10 +1672,17 @@ def self_check():
     check_sync_of_comments()
     check_review_since()
     check_earlier_comments()
-    assert parse_review_answer('{"result": "```json\\n[]\\n```", "total_cost_usd": 2.5}') == ([], 2.5)
-    assert parse_review_answer('{"result": "No findings."}') == (None, 0.0)
-    assert parse_review_answer('{"result": "Here they are:\\n```json\\n[]\\n```", "total_cost_usd": 1}') == ([], 1)
-    assert parse_review_answer("Error: rate limited") == (None, 0.0)
+    assert parse_review_answer('{"result": "```json\\n[]\\n```", "total_cost_usd": 2.5}') == ([], 2.5, [])
+    assert parse_review_answer('{"result": "No findings."}') [:2] == (None, 0.0)
+    assert parse_review_answer('{"result": "Here they are:\\n```json\\n[]\\n```", "total_cost_usd": 1}') == ([], 1, [])
+    assert parse_review_answer("Error: rate limited")[:2] == (None, 0.0)
+    for given, wanted in (([], None), (["r2-code-3"], "r2-code-3"), ("r2-code-3", "r2-code-3")):
+        answer = json.dumps([{"path": "a.rs", "line": 3, "label": "issue", "decorations": [], "subject": "S.",
+                              "discussion": "D.", "reraises": given}])
+        got, _, problems = parse_review_answer(json.dumps({"result": answer}))
+        assert not problems and got[0]["reraises"] == wanted, given
+    assert parse_review_answer(json.dumps({"result": json.dumps([{"path": "a.rs", "label": "issue", "decorations": [],
+        "subject": "S.", "discussion": "D.", "reraises": ["a", "b"]}])}))[2] == ["comment 1: reraises must be an id"]
     assert spec_hash(Path("/nonexistent/spec.md")) is None
     assert has_evidence("VERDICT: PASS\n\n## Evidence\n- git diff: 3 files\n\n## Notes\nNone.\n")
     assert not has_evidence("VERDICT: PASS\n\n## Findings\nNone.\n")
