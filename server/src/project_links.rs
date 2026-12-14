@@ -435,6 +435,7 @@ fn project_mail(
         mail::button(link, &message("invitation-mail-button")),
         mail::muted(&personal, "16px 0 0")
     );
+    html.push_str("<table role=\"presentation\" width=\"100%\" cellpadding=\"0\" cellspacing=\"0\" border=\"0\">");
     for (gathering, _) in gatherings {
         let place = localizer.place(language, &gathering.places, gathering.first_day);
         let full_date = localizer.full_date(language, gathering.first_day, gathering.last_day);
@@ -444,15 +445,18 @@ fn project_mail(
         write!(text, "{}\n\n", lines.join("\n")).expect("writing to a string cannot fail");
         write!(
             html,
-            "<div style=\"margin: 0 0 16px;\"><p class=\"muted\" style=\"margin: 0; color: {}; font-family: Georgia, serif; font-style: italic;\">{}</p><p style=\"margin: 0;\"><strong style=\"font-size: 18px;\">{}</strong></p>{}{}</div>",
+            "<tr><td style=\"padding: 0 0 16px;\"><p class=\"muted\" style=\"margin: 0; color: {}; font-size: 14px; line-height: 20px; font-family: Georgia, serif; font-style: italic;\">{}</p><p style=\"margin: 2px 0 0; font-size: 18px; line-height: 24px;\"><strong style=\"font-weight: 600;\">{}</strong></p><p style=\"margin: 2px 0 0;\">{}</p>{}</td></tr>",
             mail::MUTED.0,
             mail::escape_html(&place),
             mail::escape_html(&gathering.title),
-            mail::muted(&full_date, "0"),
-            deadline.map(|line| mail::muted(&line, "0")).unwrap_or_default()
+            mail::escape_html(&full_date),
+            deadline
+                .map(|line| mail::muted(&line, "2px 0 0"))
+                .unwrap_or_default()
         )
         .expect("writing to a string cannot fail");
     }
+    html.push_str("</table>");
     writeln!(text, "{attached}").expect("writing to a string cannot fail");
     html.push_str(&mail::muted(&attached, "0"));
     let (footer_text, footer_html) = mail::legal_footer(&instance.legal_links, language);
@@ -683,10 +687,10 @@ mod tests {
             "This link is personal.",
             "<hr style=\"margin: 24px 0 16px;\">",
             "Kloster Drübeck, March 2027",
-            "<strong style=\"font-size: 18px;\">Probenwochenende Frühjahr</strong>",
+            "font-size: 18px; line-height: 24px;\"><strong style=\"font-weight: 600;\">Probenwochenende Frühjahr</strong>",
             "Friday, March 12 to Sunday, March 14, 2027",
             "Answers until the end of February 25, 2027",
-            "<strong style=\"font-size: 18px;\">Generalprobe</strong>",
+            "font-size: 18px; line-height: 24px;\"><strong style=\"font-weight: 600;\">Generalprobe</strong>",
             "The attached file adds the gatherings to your calendar.",
         ];
         let mut from = 0;
@@ -697,6 +701,7 @@ mod tests {
             from += found + part.len();
         }
         assert_eq!(mail.html.matches("<h1").count(), 1);
+        assert_eq!(mail.html.matches("font-weight: 700").count(), 1);
         for absent in ["<h2", "<h3", "Bitte Noten", "strip"] {
             assert!(!mail.html.contains(absent), "{absent}");
             assert!(!mail.text.contains(absent), "{absent}");
