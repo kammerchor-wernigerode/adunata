@@ -101,7 +101,7 @@ sequenceDiagram
 |Lock|`projects`, `gatherings`|The route locks the project before its gatherings, in the order of every writer of a line-up, so a join through the link, a save of the line-up and a second press wait until the commit.|
 |Check|`project_links`|Without a gathering that takes responses the route refuses and creates nothing. It skips a member who is inactive, asked already or in the line-up, and a member for whom no gathering is left.|
 |Ask|`project_links`, `invitations`, `mail`|One transaction asks each member, records the gatherings the mail names and queues the mail. An invitation that the member has at a named gathering already turns notified. The capability `projects` states the rules.|
-|Join|`projects`, `invitations`|When the member later joins the line-up, by answering or by being added by hand, or turns active again, `projects` or `members` reads the recorded gatherings that are neither cancelled nor ended and lets `invitations` mark the new invitations there notified.|
+|Join|`projects`, `members`, `project_links`, `invitations`|When the member later joins the line-up, by answering or by being added by hand, or turns active again, `projects` or `members` reads the recorded gatherings that are neither cancelled nor ended and lets `invitations` mark the new invitations there notified.|
 
 ## Placing a line-up and notifying it
 
