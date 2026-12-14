@@ -624,12 +624,31 @@ sections-empty-staffing = Die Übersicht eines Treffens zeigt dann, wie jedes Re
 sections-move-up = { $name } nach oben
 sections-move-down = { $name } nach unten
 sections-moved = { $name } steht jetzt an Stelle { $place } von { $total }.
+sections-member-count = { $count ->
+        [0] Kein Mitglied
+        [one] Ein Mitglied
+       *[other] { $count } Mitglieder
+    }
+sections-unassigned = { $count ->
+        [one] Ein Mitglied hat kein Register.
+       *[other] { $count } Mitglieder haben kein Register.
+    }
+sections-unassigned-show = Diese anzeigen
 sections-saved = { $name } ist gespeichert.
-sections-deleted = { $name } ist gelöscht.
+sections-deleted = { $count ->
+        [0] { $name } ist gelöscht.
+        [one] { $name } ist gelöscht. Ein Mitglied hat jetzt kein Register.
+       *[other] { $name } ist gelöscht. { $count } Mitglieder haben jetzt kein Register.
+    }
 section-new-title = Register hinzufügen
 section-edit-title = { $name } bearbeiten
 section-name = Name
 section-delete = Register löschen
+section-delete-consequence = { $count ->
+        [0] { $name } hat kein Mitglied.
+        [one] { $name } hat ein Mitglied. Es steht danach ohne Register da. Seine Einladungen und Rückmeldungen bleiben.
+       *[other] { $name } hat { $count } Mitglieder. Sie stehen danach ohne Register da. Ihre Einladungen und Rückmeldungen bleiben.
+    }
 section-delete-pending = { $name } wird gleich gelöscht. Drücke den Knopf noch einmal, um das zu widerrufen. Danach geht es zur Liste der Register. Das Löschen lässt sich dann nicht mehr widerrufen.
 error-section-taken = Ein Register mit dem Namen { $conflict } gibt es schon. Wähle einen anderen Namen.
 

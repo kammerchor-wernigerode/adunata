@@ -2,7 +2,14 @@ import { useQueryClient } from '@tanstack/react-query'
 import { createFileRoute, Link, useRouterState } from '@tanstack/react-router'
 import { ArrowDown, ArrowUp } from 'lucide-react'
 import { useEffect, useId, useRef, useState } from 'react'
-import { getListSectionsQueryKey, getListSectionsQueryOptions, moveSection, useListSections } from '@/api/generated/api'
+import {
+  getListMembersQueryOptions,
+  getListSectionsQueryKey,
+  getListSectionsQueryOptions,
+  moveSection,
+  useListMembers,
+  useListSections,
+} from '@/api/generated/api'
 import type { Direction, Section as EnsembleSection } from '@/api/generated/model'
 import { LoadFailed } from '@/components/LoadFailed'
 import { PageTitle } from '@/components/PageTitle'
@@ -11,10 +18,12 @@ import { Alert } from '@/components/ui/alert'
 import { Button } from '@/components/ui/button'
 import { useTranslate } from '@/l10n/translate'
 import { dataOf, failedToLoad } from '@/lib/dataOf'
+import { countMembers } from '@/lib/sectionFilter'
 import { orFallback } from '@/lib/succeeded'
 
 export const Route = createFileRoute('/_organizer/settings/sections/')({
-  loader: ({ context: { queryClient } }) => queryClient.prefetchQuery(getListSectionsQueryOptions()),
+  loader: ({ context: { queryClient } }) =>
+    Promise.all([queryClient.prefetchQuery(getListSectionsQueryOptions()), queryClient.prefetchQuery(getListMembersQueryOptions())]),
   component: SectionListPage,
 })
 
@@ -24,14 +33,19 @@ function SectionListPage() {
   const queryClient = useQueryClient()
   const saved = useRouterState({ select: (state) => state.location.state.saved })
   const deleted = useRouterState({ select: (state) => state.location.state.deleted })
+  const deletedMembers = useRouterState({ select: (state) => state.location.state.deletedMembers })
   const sections = useListSections()
+  const members = useListMembers()
   const [moved, setMoved] = useState('')
   const [moveFailed, setMoveFailed] = useState(false)
   const moving = useRef(false)
   const focusAfterMove = useRef<string>(undefined)
 
-  const failed = failedToLoad(sections)
-  const list = failed ? undefined : dataOf(sections.data)
+  const sectionList = failedToLoad(sections) ? undefined : dataOf(sections.data)
+  const failed = failedToLoad(sections) || (failedToLoad(members) && sectionList !== undefined && sectionList.length > 0)
+  const memberList = failedToLoad(members) ? undefined : dataOf(members.data)
+  const list = memberList && sectionList
+  const unassigned = memberList ? countMembers(memberList, 'none') : 0
 
   useEffect(() => {
     if (!focusAfterMove.current) return
@@ -41,6 +55,10 @@ function SectionListPage() {
 
   function buttonId(section: EnsembleSection, direction: Direction) {
     return `${id}-${section.id}-${direction}`
+  }
+
+  function retry() {
+    return Promise.all([failedToLoad(sections) && sections.refetch(), failedToLoad(members) && members.refetch()])
   }
 
   async function shift(section: EnsembleSection, direction: Direction) {
@@ -72,7 +90,7 @@ function SectionListPage() {
 
   return (
     <>
-      <PageTitle title={translate('sections-title')} action={list && list.length > 0 ? add : undefined} />
+      <PageTitle title={translate('sections-title')} action={sectionList && sectionList.length > 0 ? add : undefined} />
       <p className="-mt-2 text-muted-foreground">{translate('sections-hint')}</p>
       {saved && (
         <Alert variant="success" tabIndex={-1} data-arrival-focus>
@@ -81,7 +99,7 @@ function SectionListPage() {
       )}
       {deleted && (
         <Alert variant="success" tabIndex={-1} data-arrival-focus>
-          {translate('sections-deleted', { name: deleted })}
+          {translate('sections-deleted', { name: deleted, count: deletedMembers ?? 0 })}
         </Alert>
       )}
       <p role="status" className="sr-only">
@@ -90,8 +108,8 @@ function SectionListPage() {
       <div role="alert" className="empty:hidden">
         {moveFailed && <Alert variant="error">{translate('error-unexpected')}</Alert>}
       </div>
-      {failed && <LoadFailed retry={sections.refetch} />}
-      {list && list.length === 0 && (
+      {failed && <LoadFailed retry={retry} />}
+      {sectionList && sectionList.length === 0 && (
         <Section aria-labelledby={`${id}-empty`} className="flex flex-col items-start gap-3">
           <h2 id={`${id}-empty`} className="font-heading text-lg">
             {translate('sections-empty-title')}
@@ -102,18 +120,28 @@ function SectionListPage() {
         </Section>
       )}
       {list && list.length > 0 && (
-        <Section padded={false} className="overflow-hidden">
+        <Section padded={false} className="@container/list overflow-hidden">
           <ul className="divide-y divide-border">
             {list.map((section, index) => (
-              <li key={section.id} className="grid grid-cols-[minmax(0,1fr)_auto_auto] items-center gap-x-1 px-4 py-1.5">
-                <Link to="/settings/sections/$sectionId" params={{ sectionId: String(section.id) }} className="font-medium break-words">
+              <li
+                key={section.id}
+                className="grid grid-cols-[minmax(0,1fr)_auto_auto] items-center gap-x-1 gap-y-1 px-4 py-1.5 @columns/list:grid-cols-[minmax(12rem,20rem)_minmax(0,1fr)_auto_auto] @columns/list:gap-x-3"
+              >
+                <Link
+                  to="/settings/sections/$sectionId"
+                  params={{ sectionId: String(section.id) }}
+                  className="col-start-1 row-start-1 min-w-0 font-medium wrap-anywhere"
+                >
                   {section.name}
                 </Link>
+                <span className="col-start-1 row-start-2 text-sm text-muted-foreground @columns/list:col-start-2 @columns/list:row-start-1">
+                  {translate('sections-member-count', { count: countMembers(memberList, `${section.id}`) })}
+                </span>
                 <Button
                   id={buttonId(section, 'up')}
                   variant="ghost"
                   size="icon"
-                  className="text-muted-foreground"
+                  className="col-start-2 row-span-2 row-start-1 text-muted-foreground @columns/list:col-start-3 @columns/list:row-span-1"
                   aria-label={translate('sections-move-up', { name: section.name })}
                   disabled={index === 0}
                   onClick={() => void shift(section, 'up')}
@@ -124,7 +152,7 @@ function SectionListPage() {
                   id={buttonId(section, 'down')}
                   variant="ghost"
                   size="icon"
-                  className="text-muted-foreground"
+                  className="col-start-3 row-span-2 row-start-1 text-muted-foreground @columns/list:col-start-4 @columns/list:row-span-1"
                   aria-label={translate('sections-move-down', { name: section.name })}
                   disabled={index === list.length - 1}
                   onClick={() => void shift(section, 'down')}
@@ -135,6 +163,14 @@ function SectionListPage() {
             ))}
           </ul>
         </Section>
+      )}
+      {list && list.length > 0 && unassigned > 0 && (
+        <p>
+          {translate('sections-unassigned', { count: unassigned })}{' '}
+          <Link to="/members" search={{ sections: 'none' }}>
+            {translate('sections-unassigned-show')}
+          </Link>
+        </p>
       )}
     </>
   )

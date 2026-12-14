@@ -7,7 +7,7 @@ import { ToggleGroup, ToggleGroupItem } from '@/components/ui/toggle-group'
 import { useWidthInRem } from '@/hooks/useWidthInRem'
 import { useTranslate } from '@/l10n/translate'
 import { cn } from '@/lib/utils'
-import { inSection, type SectionFilter } from './sectionFilter'
+import { countMembers, type SectionFilter } from '@/lib/sectionFilter'
 
 /** The width in rem from which the group of sections stands open with its label beside the chips. */
 const wide = 48
@@ -35,7 +35,7 @@ export function SectionFilters({ members, sections, chosen, onChange }: SectionF
     if (anyChosen) setExpanded(true)
   }
   const open = width >= wide
-  const count = (section: SectionFilter) => members.filter((member) => inSection(member, section)).length
+  const count = (section: SectionFilter) => countMembers(members, section)
   const withoutSection = count('none')
 
   return (

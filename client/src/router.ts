@@ -30,6 +30,8 @@ declare module '@tanstack/react-router' {
   interface HistoryState {
     /** The name of a member, section or project just deleted, which the list it returns to names in its alert. */
     deleted?: string
+    /** The number of members of a section just deleted, who now have no section, which the list of sections names in its alert. */
+    deletedMembers?: number
     /** The name of a section or project just saved, which the page it opens names in its alert. */
     saved?: string
     /** The gathering just created from the page of a project with the number of members of the line-up who stand at it, which that page names in its alert. */
