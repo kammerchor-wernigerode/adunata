@@ -34,7 +34,7 @@ Your prompt says when a round is a text round. Every blocking comment and thread
 
 - Fix every blocking comment and thread, as points 5 and 6 say.
 - Fix every other comment about a text that you agree with. Decline the rest with a reason in `replies.json`.
-- Change text files only. Answer each comment about code with a reply in `replies.json` or with an issue, as point 5 says, and never with a change to the code. A change to another file makes the round a normal round, and the code review runs again.
+- Change text files only. Answer each comment about code with a reply in `replies.json` or with an issue, as point 5 says, and never with a change to the code. A thread of a remote review always gets a reply, which may name the issue, because `job publish` resolves every thread. A change to another file makes the round a normal round, and the code review runs again.
 - Revise the artifacts of the OpenSpec change as the skill `openspec-update-change` in `.agents/skills/` describes, so that they stay in step with one another. A step of the skill that asks a person does not apply.
 - Correct a fact in every text that states it, such as the architecture documentation, `design.md` and `tasks.md`.
 
