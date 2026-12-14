@@ -40,7 +40,7 @@
 - **THEN** the form sends no `POST /api/gatherings` and the sign-in page opens
 
 #### Scenario: Save again after the list of projects loads
-- **WHEN** the organizer of the previous scenario presses "Save" again once `GET /api/projects` answers with a list holding Sommer
+- **WHEN** the organizer of the scenario "Save after the list of projects failed to load" presses "Save" again once `GET /api/projects` answers with a list holding Sommer
 - **THEN** the form sends one `POST /api/gatherings` whose `projectIds` hold the id of Sommer and opens the page of Sommer
 
 #### Scenario: Removed tick
