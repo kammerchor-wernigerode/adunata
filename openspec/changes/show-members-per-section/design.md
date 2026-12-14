@@ -36,13 +36,13 @@ Not architecturally significant: it stays inside the client.
 
 ### Delete waits for the number
 
-The button "Delete section" stays disabled until the members are loaded, so the alert never lacks its number. The text keeps the number it showed when the withdraw period started until the deletion ends, and the deletion sends that number. A refetch of the members during the period, failed or not, changes neither. When they fail to load, `LoadFailed` stands where the text would be and offers "Try again". The list of sections treats a failed member list like a failed section list and shows `LoadFailed` in place of the list, as the member list does with its two queries. The page action "Add section" and the page "No sections yet" need no members, so they follow the sections alone, and without a section a failed member list shows no alert.
+The button "Delete section" stays disabled until the members are loaded, so the alert never lacks its number. The text keeps the number it showed when the withdraw period started until the deletion ends, and the alert after the deletion names that number. A refetch of the members during the period, failed or not, changes neither. When they fail to load, `LoadFailed` stands where the text would be and offers "Try again". The list of sections treats a failed member list like a failed section list and shows `LoadFailed` in place of the list, as the member list does with its two queries. The page action "Add section" and the page "No sections yet" need no members, so they follow the sections alone, and without a section a failed member list shows no alert.
 
 Not architecturally significant: it is behaviour of one page.
 
 ### Fresh members after a deletion
 
-`SectionForm.done()` also refetches `getListMembersQueryKey()` after a deletion, because the server sets `section_id` to null for every member of the deleted section. It awaits the members before it refetches the sections. Navigation follows the sections refetch at once, and the loader of the list finds both fresh, so the form never renders without its section and redirects without the state of the alert. The list of sections then shows them in its line, and "Show these" opens a member list that shows them too, although its route has `shouldReload: false`.
+`SectionForm.done()` also invalidates `getListMembersQueryKey()` after a deletion, because the server sets `section_id` to null for every member of the deleted section. It awaits the invalidated members before it invalidates the sections. Navigation follows the invalidated sections at once, and the loader of the list finds both fresh, so the form never renders without its section and redirects without the state of the alert. The list of sections then shows them in its line, and "Show these" opens a member list that shows them too, although its route has `shouldReload: false`.
 
 Not architecturally significant: cache handling in the client.
 
