@@ -22,7 +22,8 @@ None.
 
 ### Modified Capabilities
 
-- `projects`: adds the action "Invite members", the selection for a project, the route that asks members, the mail of a project with its calendar file and the record of the gatherings a mail named. Modifies the section "Line-up", the asked members, joining the line-up by answering and the line-up at the gatherings.
+- `projects`: adds the action "Invite members", the selection for a project, the route that asks members, the mail of a project with its calendar file and the record of the gatherings a mail named. Modifies the section "Line-up", the asked members, joining the line-up by answering, the line-up at the gatherings and the gathering that draws from the line-up.
+- `gatherings`: a gathering that joins a project stands its members there notified where a mail of a project named it to them.
 - `invitations`: a mail of a project that named a gathering makes an invitation there notified, also one that a line-up creates later while the gathering is neither cancelled nor ended.
 
 ## Impact

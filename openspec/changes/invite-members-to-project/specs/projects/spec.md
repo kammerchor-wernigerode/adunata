@@ -183,7 +183,7 @@ Every mail of a project SHALL carry one calendar file with one `VEVENT` per name
 - **THEN** the sentence about the calendar file reads "The attached file adds the gathering to your calendar. That does not answer the invitation yet."
 
 ### Requirement: A mail of the project notifies
-A mail of the project SHALL count as the notification for each gathering it named to its member. Adunata SHALL record these gatherings per project and member. Every invitation of the member at such a gathering that is not taken out SHALL be notified, when the mail is queued for an invitation that exists then, and when a line-up creates it later, whether through the line-up of this or of another project and whether the member joins, turns active again or the gathering joins a project, so the outcome does not depend on whether the mail or the line-up came first. A line-up SHALL notify only at a named gathering that is neither cancelled nor ended. An invitation that turns notified this way and has no personal link SHALL get one of its own without a mail. A gathering that joined the project after the mail SHALL not count as named. Deleting the project, the member or the gathering SHALL delete the record. The retention SHALL delete the record of a gathering together with its invitations.
+A mail of the project SHALL count as the notification for each gathering it named to its member. Adunata SHALL record these gatherings per project and member. Every invitation of the member at such a gathering that is not taken out SHALL be notified, when the mail is queued for an invitation that exists then, and when a line-up creates it later, whether through the line-up of this or of another project and whether the member joins, turns active again or the gathering joins a project, so the outcome does not depend on whether the mail or the line-up came first. A line-up SHALL notify only an invitation that it creates or lets stand again after the member left a line-up, and only at a named gathering that is neither cancelled nor ended. Taking a member back at a gathering by hand SHALL leave the invitation not notified yet, as "Taking a member back" of `responses` states, also when a line-up places the member at another gathering later. An invitation that turns notified this way and has no personal link SHALL get one of its own without a mail. A gathering that joined the project after the mail SHALL not count as named. Deleting the project, the member or the gathering SHALL delete the record. The retention SHALL delete the record of a gathering together with its invitations.
 
 #### Scenario: Join after the mail
 - **WHEN** Mia was invited to a project with the gatherings "Probe" and "Konzert", a gathering "Generalprobe" then joins the project and Mia answers Yes to "Probe" through her link
@@ -204,6 +204,18 @@ A mail of the project SHALL count as the notification for each gathering it name
 #### Scenario: Member who turns active after the mail
 - **WHEN** a mail of the project named two gatherings to Clara, Clara turns inactive, answers Yes to the first and so joins the line-up, and an organizer then activates her
 - **THEN** her new invitation at the second gathering is notified and has an active link
+
+#### Scenario: Taken back by hand after the mail
+- **WHEN** a mail of Weihnachtsoratorium named "Konzert" and "Probe" to Mia, who stands at "Konzert" through the line-up of Passion, an organizer takes her off "Konzert" and back and then adds her to the line-up of Weihnachtsoratorium
+- **THEN** her invitation at "Konzert" is not notified yet and has no link, and her invitation at "Probe" is notified
+
+#### Scenario: Cancelled named gathering
+- **WHEN** a mail of the project named "Probe" and "Konzert" to Mia, "Probe" is then cancelled and an organizer adds her to the line-up
+- **THEN** Mia has no invitation at "Probe" and a notified one at "Konzert"
+
+#### Scenario: Ended named gathering
+- **WHEN** a mail of the project named "Probe" and "Konzert" to Mia, "Probe" has ended since and an organizer adds her to the line-up
+- **THEN** Mia has no invitation at "Probe" and a notified one at "Konzert"
 
 ## MODIFIED Requirements
 
@@ -251,6 +263,25 @@ The first Yes or Maybe of an asked member at a gathering of the project SHALL pu
 #### Scenario: Inactive asked member
 - **WHEN** an inactive asked member declined one gathering and answers Maybe at another
 - **THEN** the member is in the line-up and stands only at those two gatherings
+
+### Requirement: Gathering draws from the line-up
+When a gathering joins a project, by "Save" in its form or on creation from the page of the project, every active member of the line-up SHALL get an invitation to it at once, not notified yet unless a mail of a project to the member named the gathering, as "A mail of the project notifies" states, and no inactive member SHALL get one. Joining SHALL send no mail.
+
+#### Scenario: New gathering in a project
+- **WHEN** an organizer creates a gathering in a project whose line-up holds two active members and one inactive member
+- **THEN** the gathering has two invitations, both not notified yet, none for the inactive member, and the outbox of mails holds no new mail
+
+#### Scenario: New gathering in two projects
+- **WHEN** an organizer creates a gathering in the projects Weihnachtsoratorium and Passion and a member is in both line-ups
+- **THEN** the gathering has one invitation for that member
+
+#### Scenario: Existing gathering joins a project
+- **WHEN** an organizer ticks the project Weihnachtsoratorium in the form of a gathering without invited members and saves, and no mail of a project named the gathering to a member of its line-up
+- **THEN** every active member of the line-up of Weihnachtsoratorium has an invitation to the gathering, not notified yet
+
+#### Scenario: Gathering joins a project after a mail of another project
+- **WHEN** a mail of Weihnachtsoratorium named "Konzert" to Mia, who is in the line-up of Passion, and an organizer then ticks Passion in the form of "Konzert" and saves
+- **THEN** Mia's invitation at "Konzert" is notified and has an active link
 
 ### Requirement: Line-up stands at the gatherings
 A member of the line-up SHALL stand at every gathering of the project that is neither past nor cancelled, unless the member is taken out there. Standing at a gathering SHALL mean having an invitation there that is not taken out. A member who joins the line-up SHALL get an invitation at each such gathering where the member has none, not notified yet unless a mail of a project to the member named the gathering. A member who joins again SHALL stand again, not notified yet, at each such gathering where the member was taken out by leaving the line-up, unless a mail of a project to the member named the gathering. A past or cancelled gathering SHALL gain nobody. A gathering in two projects SHALL hold every member of both line-ups, with one invitation and one response per member.
