@@ -561,7 +561,6 @@ member-mail = Mail address
 member-language = Language of mail
 member-section = Section
 member-section-none = No section
-member-section-hint = Only organizers see the section.
 member-status = Status
 member-active = Active
 member-active-hint = Only active members receive invitations.

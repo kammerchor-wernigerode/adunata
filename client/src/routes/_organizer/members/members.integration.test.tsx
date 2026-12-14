@@ -410,16 +410,12 @@ describe('member form', () => {
       expect(options).toEqual(['No section', 'Soprano', 'Alto', 'Tenor', 'Bass'])
       const language = screen.getByLabelText('Language of mail')
       expect(language.compareDocumentPosition(select) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
-      expect(document.getElementById(select.getAttribute('aria-describedby') ?? '')?.textContent).toBe('Only organizers see the section.')
+      expect(select.hasAttribute('aria-describedby')).toBe(false)
       expect(await violations(container)).toEqual([])
       await userEvent.selectOptions(select, 'Alto')
       await userEvent.click(screen.getByRole('button', { name: 'Save' }))
       expect((await body).sectionId).toBe(12)
-      expect([deutsch('member-section'), deutsch('member-section-none'), deutsch('member-section-hint')]).toEqual([
-        'Register',
-        'Kein Register',
-        'Nur Organisatoren sehen das Register.',
-      ])
+      expect([deutsch('member-section'), deutsch('member-section-none')]).toEqual(['Register', 'Kein Register'])
     })
 
     it('removes the section', async () => {
@@ -469,7 +465,7 @@ describe('member form', () => {
       server.use(getListSectionsMockHandler(voices.filter((section) => section.name !== 'Alto')))
       await userEvent.click(screen.getByRole('button', { name: 'Save' }))
       await waitFor(() => expect(select.getAttribute('aria-invalid')).toBe('true'))
-      expect(document.getElementById(select.getAttribute('aria-describedby')?.split(' ')[1] ?? '')?.textContent).toBe(
+      expect(document.getElementById(select.getAttribute('aria-describedby') ?? '')?.textContent).toBe(
         'This section no longer exists. Choose another one.',
       )
       await waitFor(() => expect(within(select).queryByRole('option', { name: 'Alto' })).toBeNull())

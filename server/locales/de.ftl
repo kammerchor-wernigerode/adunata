@@ -558,7 +558,6 @@ member-mail = Mailadresse
 member-language = Sprache der Mails
 member-section = Register
 member-section-none = Kein Register
-member-section-hint = Nur Organisatoren sehen das Register.
 member-status = Status
 member-active = Aktiv
 member-active-hint = Nur aktive Mitglieder bekommen Einladungen.
