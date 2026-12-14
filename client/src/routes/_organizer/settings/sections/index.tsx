@@ -126,18 +126,25 @@ function SectionListPage() {
         <Section padded={false} className="@container/list overflow-hidden">
           <ul className="divide-y divide-border">
             {list.map((section, index) => (
-              <li key={section.id} className="grid grid-cols-[minmax(0,1fr)_auto_auto] items-center gap-x-1 px-4 py-1.5">
-                <span className="flex min-w-0 flex-col @columns/list:flex-row @columns/list:items-baseline @columns/list:gap-x-3">
-                  <Link to="/settings/sections/$sectionId" params={{ sectionId: String(section.id) }} className="min-w-0 font-medium wrap-anywhere">
-                    {section.name}
-                  </Link>
-                  <span className="shrink-0 text-sm text-muted-foreground">{translate('sections-member-count', { count: countIn(memberList ?? [], section.id) })}</span>
+              <li
+                key={section.id}
+                className="grid grid-cols-[minmax(0,1fr)_auto_auto] items-center gap-x-1 px-4 py-1.5 @columns/list:grid-cols-[minmax(12rem,20rem)_minmax(0,1fr)_auto_auto] @columns/list:gap-x-3"
+              >
+                <Link
+                  to="/settings/sections/$sectionId"
+                  params={{ sectionId: String(section.id) }}
+                  className="col-start-1 row-start-1 min-w-0 justify-self-start font-medium wrap-anywhere"
+                >
+                  {section.name}
+                </Link>
+                <span className="col-start-1 row-start-2 text-sm text-muted-foreground @columns/list:col-start-2 @columns/list:row-start-1">
+                  {translate('sections-member-count', { count: countIn(memberList ?? [], section.id) })}
                 </span>
                 <Button
                   id={buttonId(section, 'up')}
                   variant="ghost"
                   size="icon"
-                  className="text-muted-foreground"
+                  className="col-start-2 row-span-2 row-start-1 text-muted-foreground @columns/list:col-start-3 @columns/list:row-span-1"
                   aria-label={translate('sections-move-up', { name: section.name })}
                   disabled={index === 0}
                   onClick={() => void shift(section, 'up')}
@@ -148,7 +155,7 @@ function SectionListPage() {
                   id={buttonId(section, 'down')}
                   variant="ghost"
                   size="icon"
-                  className="text-muted-foreground"
+                  className="col-start-3 row-span-2 row-start-1 text-muted-foreground @columns/list:col-start-4 @columns/list:row-span-1"
                   aria-label={translate('sections-move-down', { name: section.name })}
                   disabled={index === list.length - 1}
                   onClick={() => void shift(section, 'down')}

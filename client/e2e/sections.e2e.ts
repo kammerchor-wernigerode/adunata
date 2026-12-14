@@ -55,6 +55,18 @@ test('list of sections with long names scrolls only vertically and puts the numb
   }
 })
 
+test('wide list of sections puts the number beside the name', async ({ page }) => {
+  await serve(page)
+  await page.setViewportSize({ width: 1280, height: 844 })
+  await page.goto('/settings/sections')
+  await expect(page.getByText('22 members')).toBeVisible()
+  const beside = await page.locator('main li').first().evaluate((row) => {
+    const [nameBox, countBox] = [row.querySelector('a')!.getBoundingClientRect(), row.querySelector('a + span')!.getBoundingClientRect()]
+    return countBox.left >= nameBox.right && countBox.top < nameBox.bottom
+  })
+  expect(beside).toBe(true)
+})
+
 test('form of a section with a long name and 22 members scrolls only vertically', async ({ page }) => {
   await serve(page)
   await page.goto('/settings/sections/1')

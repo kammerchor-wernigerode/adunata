@@ -46,8 +46,10 @@ export function SectionForm({ section }: { section?: EnsembleSection }) {
   }, [isSubmitting, form])
 
   async function done(state: { saved: string } | { deleted: string; deletedMembers: number }) {
-    await queryClient.invalidateQueries({ queryKey: getListSectionsQueryKey() })
-    if ('deleted' in state) await queryClient.invalidateQueries({ queryKey: getListMembersQueryKey() })
+    await Promise.all([
+      queryClient.invalidateQueries({ queryKey: getListSectionsQueryKey() }),
+      'deleted' in state && queryClient.invalidateQueries({ queryKey: getListMembersQueryKey() }),
+    ])
     await navigate({ to: '/settings/sections', state })
   }
 
