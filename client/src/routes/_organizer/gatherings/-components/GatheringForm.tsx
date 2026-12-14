@@ -25,7 +25,7 @@ import { RadioGroupChoice } from '@/components/ui/radio-group-choice'
 import { Textarea } from '@/components/ui/textarea'
 import { formatDay, formatSpan } from '@/l10n/dates'
 import { useLocale, useTranslate } from '@/l10n/translate'
-import { dataOf, failedToLoad } from '@/lib/dataOf'
+import { dataOf, failedToLoad, statusOf } from '@/lib/dataOf'
 import { finished } from '@/lib/succeeded'
 import { PlacesField, type PlacesFieldHandle } from './PlacesField'
 import { ProjectsField } from './ProjectsField'
@@ -52,7 +52,10 @@ export function GatheringForm({ gathering, project }: { gathering?: Gathering; p
   const projectsQuery = useListProjects()
   const projects = failedToLoad(projectsQuery) ? undefined : dataOf(projectsQuery.data)
   const [settledOrigin, setSettledOrigin] = useState(() => originIn(projects, project))
-  if (settledOrigin === undefined && projects !== undefined) setSettledOrigin(originIn(projects, project))
+  if (settledOrigin === undefined && projects !== undefined) {
+    setSettledOrigin(originIn(projects, project))
+    if (project !== undefined) setRefusal('')
+  }
   const origin = settledOrigin?.project
   const returnTo = settledOrigin ? origin : project
   const form = useForm<GatheringInput>({
@@ -105,24 +108,26 @@ export function GatheringForm({ gathering, project }: { gathering?: Gathering; p
         focusAfterSave.current = `${id}-responseDeadlineDays`
         return
       }
-      const projectIds = await ticksToSend(values.projectIds ?? [])
-      if (projectIds === undefined) return
-      const input = { ...values, projectIds, responseDeadlineDays }
-      if (!(await finished(() => save(input, addAnother)))) setRefusal(translate('error-unexpected'))
+      if (!(await finished(() => saveWithTicks(values, responseDeadlineDays, addAnother)))) setRefusal(translate('error-unexpected'))
     }
   }
 
-  /** The ticks to save. A new gathering from a project waits for a list of projects that still loads and adds the project of origin when that list holds it. Undefined when the list failed to load, which loads it again, or when the session ended. */
+  async function saveWithTicks(values: GatheringInput, responseDeadlineDays: GatheringInput['responseDeadlineDays'], addAnother: boolean) {
+    const projectIds = await ticksToSend(values.projectIds ?? [])
+    if (projectIds !== undefined) await save({ ...values, projectIds, responseDeadlineDays }, addAnother)
+  }
+
+  /** The ticks to save. A new gathering from a project waits for a list of projects that still loads and adds the project of origin when that list holds it. Undefined when the session ended or when no usable list came, which names the failure and loads the list again. */
   async function ticksToSend(ticked: number[]) {
     if (gathering || project === undefined || settledOrigin !== undefined) return ticked
     const list = projectsQuery.isFetching ? await projectsQuery.refetch({ cancelRefetch: false }) : projectsQuery
-    if (failedToLoad(list)) {
+    if (statusOf(list.data) === 401) return undefined
+    const loaded = failedToLoad(list) ? undefined : dataOf(list.data)
+    if (loaded === undefined) {
       setRefusal(translate('error-unexpected'))
       void projectsQuery.refetch()
       return undefined
     }
-    const loaded = dataOf(list.data)
-    if (loaded === undefined) return undefined
     const holdsOrigin = loaded.some((candidate) => candidate.id === project)
     return !holdsOrigin || ticked.includes(project) ? ticked : [...ticked, project]
   }
@@ -175,7 +180,7 @@ export function GatheringForm({ gathering, project }: { gathering?: Gathering; p
     const texts = refused.map((error) => {
       if (error.code === 'invited') return translate('error-projects-invited')
       if (error.code === 'cancelled') return translate('error-projects-cancelled')
-      if (error.code === 'deleted') return translate('error-project-deleted', { name: [...cachedProjects(), ...(settledOrigin?.firstList ?? [])].find((candidate) => String(candidate.id) === error.conflict)?.name ?? '' })
+      if (error.code === 'deleted') return translate('error-project-deleted', { name: [...(projects ?? []), ...cachedProjects(), ...(settledOrigin?.firstList ?? [])].find((candidate) => String(candidate.id) === error.conflict)?.name ?? '' })
       return message(translate, error)
     })
     form.setError('projectIds', { type: joinRefused ? joinRefusal : 'server', message: texts.join(' ') })

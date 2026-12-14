@@ -3,6 +3,7 @@ import { readFileSync } from 'node:fs'
 import path from 'node:path'
 import { act, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
+import { onlineManager } from '@tanstack/react-query'
 import { http, HttpResponse } from 'msw'
 import { describe, expect, it } from 'vitest'
 import { getListLineUpQueryKey, getListProjectsQueryKey } from '@/api/generated/api'
@@ -353,9 +354,78 @@ describe('field of the projects', () => {
     await waitFor(() => expect(pending).toHaveLength(1))
     pending[0]!([project(1, 'Passion'), project(7, 'Sommer')])
     await screen.findByRole('checkbox', { name: 'Sommer', checked: true })
+    expect(screen.queryByText('Something went wrong. Try again.')).toBeNull()
     await userEvent.click(screen.getByRole('button', { name: 'Save' }))
     await waitFor(() => expect(router.state.location.pathname).toBe('/projects/7'))
     expect(sent.map(({ projectIds }) => projectIds)).toEqual([[7]])
+  })
+
+  it('saves and adds nothing after the list of projects failed', async () => {
+    signedIn([])
+    server.use(http.get('*/api/projects', () => HttpResponse.error()))
+    const sent = storing()
+    const { queryClient, router } = renderApp('/gatherings/new?project=7')
+    await userEvent.type(await screen.findByLabelText('Title'), 'Probe')
+    await waitFor(() => expect(queryClient.getQueryState(getListProjectsQueryKey())).toMatchObject({ status: 'error', fetchStatus: 'idle' }))
+    await userEvent.click(screen.getByRole('button', { name: 'Save & add another' }))
+    expect(await screen.findByText('Something went wrong. Try again.')).toBeTruthy()
+    expect(sent).toEqual([])
+    expect(screen.getByLabelText<HTMLInputElement>('Title').value).toBe('Probe')
+    expect(router.state.location.pathname).toBe('/gatherings/new')
+  })
+
+  it('saves nothing and says so while the load of the list of projects waits for the network', async () => {
+    signedIn([])
+    server.use(http.get('*/api/projects', () => HttpResponse.error()))
+    const sent = storing()
+    const { queryClient } = renderApp('/gatherings/new?project=7')
+    await userEvent.type(await screen.findByLabelText('Title'), 'Probe')
+    await waitFor(() => expect(queryClient.getQueryState(getListProjectsQueryKey())).toMatchObject({ status: 'error', fetchStatus: 'idle' }))
+    onlineManager.setOnline(false)
+    try {
+      void queryClient.resetQueries({ queryKey: getListProjectsQueryKey() })
+      await waitFor(() => expect(queryClient.getQueryState(getListProjectsQueryKey())).toMatchObject({ status: 'pending', fetchStatus: 'paused' }))
+      await userEvent.click(screen.getByRole('button', { name: 'Save' }))
+      expect(await screen.findByText('Something went wrong. Try again.')).toBeTruthy()
+      expect(sent).toEqual([])
+    } finally {
+      onlineManager.setOnline(true)
+    }
+  })
+
+  it('saves nothing when the session ends while it waits for the list of projects', async () => {
+    signedIn([project(7, 'Sommer')])
+    const pending: (() => void)[] = []
+    server.use(
+      http.get('*/api/projects', () => HttpResponse.error(), { once: true }),
+      http.get(
+        '*/api/projects',
+        async () => {
+          await new Promise<void>((resolve) => pending.push(resolve))
+          return new HttpResponse(null, { status: 401 })
+        },
+        { once: true },
+      ),
+    )
+    const sent = storing()
+    const { router } = renderApp('/gatherings/new?project=7')
+    await userEvent.type(await screen.findByLabelText('Title'), 'Probe')
+    await waitFor(() => expect(pending).toHaveLength(1))
+    await userEvent.click(screen.getByRole('button', { name: 'Save' }))
+    await waitFor(() => expect(screen.getByRole<HTMLButtonElement>('button', { name: 'Save' }).disabled).toBe(true))
+    server.use(http.get('*/api/session', () => new HttpResponse(null, { status: 401 })))
+    pending[0]!()
+    await waitFor(() => expect(router.state.location.pathname).toBe('/sign-in'))
+    expect(sent).toEqual([])
+  })
+
+  it('cancels to the list of gatherings when the first list of projects lacks the project it was opened from', async () => {
+    signedIn([project(1, 'Passion')])
+    server.use(getListGatheringsMockHandler({ upcoming: [], past: [], projects: [] }))
+    const { router } = renderApp('/gatherings/new?project=7')
+    await screen.findByRole('checkbox', { name: 'Passion' })
+    await userEvent.click(screen.getByRole('button', { name: 'Cancel' }))
+    await waitFor(() => expect(router.state.location.pathname).toBe('/gatherings'))
   })
 
   it('saves at once without a project of origin while the list of projects is held back', async () => {
