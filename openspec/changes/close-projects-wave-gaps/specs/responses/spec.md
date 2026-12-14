@@ -1,7 +1,7 @@
 ## MODIFIED Requirements
 
 ### Requirement: Columns of the CSV file
-The file SHALL have the columns last name, first name, section, status, arrival, departure, beds needed, beds offered, free seats, seats needed and comment, in this order, also while the ensemble has no section. Each cell SHALL hold one plain value. The section cell SHALL hold the name of the section of the member and be empty for a member without one. The status cell of a member who is not notified yet SHALL hold "not notified yet", in German "noch nicht benachrichtigt", the words the overview uses for that state, and never the status of a member who has a mail and has not answered. Grouping on the page SHALL not change the order of the rows in the file.
+The file SHALL have the columns last name, first name, section, status, arrival, departure, beds needed, beds offered, free seats, seats needed and comment, in this order, also while the ensemble has no section. Each cell SHALL hold one plain value. The section cell SHALL hold the name of the section of the member and be empty for a member without one. The status cell of a member who is not notified yet and has no answer SHALL hold "not notified yet", in German "noch nicht benachrichtigt", the words the overview uses for that state, and never the status of a member who has a mail and has not answered. A member who is not notified yet and has an answer that an organizer entered SHALL keep the status of that answer. Grouping on the page SHALL not change the order of the rows in the file.
 
 #### Scenario: Member needs beds
 - **WHEN** Anna Becker of the section "Alto" accepted, arrives on 14 March 2027 at 18:00, leaves on 16 March 2027 at 15:00, needs 2 beds, has no car and commented "vegan"
