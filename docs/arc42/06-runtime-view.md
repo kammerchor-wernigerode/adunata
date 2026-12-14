@@ -122,6 +122,7 @@ sequenceDiagram
   projects->>projects: adds the active members to the line-up
   projects->>invitations: places the added members at the locked gatherings
   invitations->>invitations: stores each invitation as not notified, without a secret
+  projects->>invitations: marks those at gatherings that a mail of the project named notified
   projects-->>Client: 201 with the number of members placed
   Organizer->>Client: chooses "Notify members" on the overview and confirms
   Client->>invitations: POST /api/gatherings/{id}/notifications
@@ -136,7 +137,7 @@ sequenceDiagram
 |Step|Building block|What happens|
 |-|-|-|
 |Lock|`projects`, `gatherings`|Every writer locks the project before its gatherings and the gatherings before their invitations, so a gathering that joins the project at the same time waits and then draws the new members itself.|
-|Place|`invitations`|One function places line-ups for every caller: adding to a line-up, a gathering that joins a project and a member who turns active. It skips a gathering that is cancelled or ended and a member who has an invitation there already, unless the member was taken out there by leaving a line-up.|
+|Place|`invitations`, `projects`|One function places line-ups for every caller: adding to a line-up, a gathering that joins a project and a member who turns active. It skips a gathering that is cancelled or ended and a member who has an invitation there already, unless the member was taken out there by leaving a line-up. A member who joins a line-up is notified at once at each gathering that a mail of the project named to the member, see [inviting members to a project](#inviting-members-to-a-project).|
 |Notify|`invitations`, `mail`|One transaction gives each invitation of an active member that is not notified yet a link and queues its mail, as the [invitations specification](../../openspec/specs/invitations/spec.md) describes.|
 
 ## Taking members out
@@ -245,6 +246,8 @@ sequenceDiagram
   projects->>invitations: places the member at the locked gatherings
   projects->>project_links: ends the asked state and hands over the declines
   projects->>responses: stores each handed-over decline
+  projects->>project_links: reads the gatherings that a mail of the project named
+  projects->>invitations: marks the invitations there notified
   responses->>invitations: records the answer at the invitation
   responses->>responses: stores the Yes
   responses-->>Client: 200 with the stored values
@@ -254,7 +257,7 @@ sequenceDiagram
 |-|-|-|
 |Open|`responses`, `project_links`|The extractor resolves the link, and the page reads it again inside its read-only snapshot, so the state of the member and the gatherings agree. The capability `projects` states which links work and what each member sees.|
 |Lock|`responses`, `projects`, `gatherings`|Every answer locks the project first and reads the link again under that lock, so two cards that save at once never join the line-up twice. An answer that the checks refuse takes no further lock. Every other answer, a decline of an asked member included, then locks the gatherings of the project that have not ended, cancelled ones included, in ascending order and checks again, so a cancellation or a placement at the same moment is either seen by the answer or waits for it. Joining the line-up takes the same locks, which the transaction already holds.|
-|Write|`project_links`, `projects`, `invitations`, `responses`|`project_links` stores a decline that has no invitation. `projects` joins the line-up and hands over the stored declines, `invitations` records the answer at the invitation, and `responses` stores it. The capability `projects` and the [invitations specification](../../openspec/specs/invitations/spec.md) state the rules.|
+|Write|`project_links`, `projects`, `invitations`, `responses`|`project_links` stores a decline that has no invitation. `projects` joins the line-up, hands over the stored declines and lets `invitations` mark the invitations at gatherings that a mail of the project named notified, `invitations` records the answer at the invitation, and `responses` stores it. The capability `projects` and the [invitations specification](../../openspec/specs/invitations/spec.md) state the rules.|
 
 ## Start-up
 

@@ -209,7 +209,7 @@ export const ListInvitationsResponseItem = zod.object({
   "firstName": zod.string(),
   "lastName": zod.string(),
   "linkActive": zod.boolean().describe('Whether the personal link works. Revoking clears it until the next resend.'),
-  "notified": zod.boolean().describe('Whether the member was notified, by a mail about the gathering or by answering it through a link to a project. An invitation from a line-up has neither and no link until the members are notified.'),
+  "notified": zod.boolean().describe('Whether the member was notified, by a mail about the gathering, by a mail of a project that named it or by answering it through a link to a project. An invitation from a line-up has none of these and no link until the members are notified.'),
   "mail": zod.union([zod.enum(['waiting', 'sent', 'failed']).describe('Where the newest mail of an invitation stands.'),zod.null()]).optional()
 }).describe('One invitation as organizers manage it.')
 export const ListInvitationsResponse = zod.array(ListInvitationsResponseItem)

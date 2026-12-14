@@ -212,7 +212,7 @@ pub struct Invitation {
     pub last_name: String,
     /// Whether the personal link works. Revoking clears it until the next resend.
     pub link_active: bool,
-    /// Whether the member was notified, by a mail about the gathering or by answering it through a link to a project. An invitation from a line-up has neither and no link until the members are notified.
+    /// Whether the member was notified, by a mail about the gathering, by a mail of a project that named it or by answering it through a link to a project. An invitation from a line-up has none of these and no link until the members are notified.
     pub notified: bool,
     pub mail: Option<MailState>,
 }
