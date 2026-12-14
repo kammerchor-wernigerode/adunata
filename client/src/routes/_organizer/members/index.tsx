@@ -16,10 +16,19 @@ import { RadioGroupChip } from '@/components/ui/radio-group-chip'
 import { useCopyToClipboard } from '@/hooks/useCopyToClipboard'
 import { useTranslate, type Translate } from '@/l10n/translate'
 import { dataOf, failedToLoad } from '@/lib/dataOf'
+import { SectionFilters } from './-components/SectionFilters'
+import { chosenSections, inSection, type SectionFilter } from './-components/sectionFilter'
+
+/** The chosen chips of the address as written, also when the address reads like a number. */
+function sectionsInSearch({ sections }: Record<string, unknown>): { sections?: string } {
+  return typeof sections === 'string' || typeof sections === 'number' ? { sections: String(sections) } : {}
+}
 
 export const Route = createFileRoute('/_organizer/members/')({
   loader: ({ context: { queryClient } }) =>
     Promise.all([queryClient.prefetchQuery(getListMembersQueryOptions()), queryClient.prefetchQuery(getListSectionsQueryOptions())]),
+  shouldReload: false,
+  validateSearch: sectionsInSearch,
   component: MemberListPage,
 })
 
@@ -28,18 +37,19 @@ type Filter = 'all' | 'active' | 'inactive'
 const pageSize = 25
 const searchPause = 500
 
-function matches(member: Member, search: string, filter: Filter): boolean {
+function matches(member: Member, search: string, filter: Filter, sections: SectionFilter[]): boolean {
   const needle = search.trim().toLocaleLowerCase()
   const text = `${member.firstName} ${member.lastName} ${member.mail}`.toLocaleLowerCase()
   const status = filter === 'all' || (filter === 'active') === member.active
-  return status && text.includes(needle)
+  const sectioned = sections.length === 0 || sections.some((section) => inSection(member, section))
+  return status && sectioned && text.includes(needle)
 }
 
-function emptyMessage(translate: Translate, search: string, filter: Filter): string {
+function emptyMessage(translate: Translate, search: string, filtered: boolean): string {
   const term = search.trim()
-  if (term && filter !== 'all') return translate('members-empty-both', { term })
+  if (term && filtered) return translate('members-empty-both', { term })
   if (term) return translate('members-empty-search', { term })
-  if (filter !== 'all') return translate('members-empty-filter')
+  if (filtered) return translate('members-empty-filter')
   return translate('members-empty')
 }
 
@@ -47,17 +57,28 @@ function MemberListPage() {
   const translate = useTranslate()
   const [search, setSearch] = useState('')
   const [filter, setFilter] = useState<Filter>('all')
-  const [page, setPage] = useState(1)
   const count = useRef<HTMLParagraphElement>(null)
   const deleted = useRouterState({ select: (state) => state.location.state.deleted })
+  const navigate = Route.useNavigate()
+  const sectionsInAddress = useRouterState({ select: (state) => sectionsInSearch(state.location.search).sections })
+  const [page, setPage] = useState(1)
   const members = useListMembers()
   const sections = useListSections()
   const { copiedKey, failed: copyFailed, copy } = useCopyToClipboard()
 
   const failed = failedToLoad(members) || failedToLoad(sections)
   const list = failed ? undefined : dataOf(members.data)
-  const sectionNames = new Map(failed ? [] : dataOf(sections.data)?.map((section) => [section.id, section.name]))
-  const found = list?.filter((member) => matches(member, search, filter)) ?? []
+  const sectionList = (failed ? undefined : dataOf(sections.data)) ?? []
+  const sectionNames = new Map(sectionList.map((section) => [section.id, section.name]))
+  const chosen = chosenSections(sectionsInAddress, sectionList, list ?? [])
+  const chosenKey = chosen.toSorted().join(',')
+  const [pagedSections, setPagedSections] = useState(chosenKey)
+  if (list && pagedSections !== chosenKey) {
+    setPagedSections(chosenKey)
+    setPage(1)
+  }
+  const filtered = filter !== 'all' || chosen.length > 0
+  const found = list?.filter((member) => matches(member, search, filter, chosen)) ?? []
   const pages = Math.max(1, Math.ceil(found.length / pageSize))
   const first = (page - 1) * pageSize
   const shown = found.slice(first, first + pageSize)
@@ -89,10 +110,15 @@ function MemberListPage() {
     setPage(1)
   }
 
+  function changeSections(next: SectionFilter[]) {
+    void navigate({ search: next.length > 0 ? { sections: next.join(',') } : {}, replace: true, state: true, resetScroll: false })
+    setPage(1)
+  }
+
   function reset() {
     setSearch('')
     setFilter('all')
-    setPage(1)
+    changeSections([])
   }
 
   function retry() {
@@ -129,6 +155,7 @@ function MemberListPage() {
             </RadioGroupChip>
           ))}
         </RadioGroup>
+        {list && sectionList.length > 0 && <SectionFilters members={list} sections={sectionList} chosen={chosen} onChange={changeSections} />}
         {deleted && (
           <Alert variant="success" tabIndex={-1} data-arrival-focus>
             {translate('members-deleted', { name: deleted })}
@@ -149,8 +176,8 @@ function MemberListPage() {
       {failed && <LoadFailed retry={retry} />}
       {list && found.length === 0 && (
         <div className="flex flex-col items-start gap-3">
-          <p>{emptyMessage(translate, search, filter)}</p>
-          {(search.trim() || filter !== 'all') && (
+          <p>{emptyMessage(translate, search, filtered)}</p>
+          {(search.trim() || filtered) && (
             <Button variant="outline" onClick={reset}>
               {translate('overview-reset')}
             </Button>
