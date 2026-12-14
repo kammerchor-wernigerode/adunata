@@ -137,11 +137,10 @@ function InvitePage() {
       const result = await inviteToProject(id, { memberIds: chosen.map((member) => member.id) })
       if (result.status !== 201) return false
       await navigate({ to: '/projects/$projectId', params: { projectId }, state: { invited: result.data.count } })
-      await Promise.all(
-        [getListAskedQueryKey(id), getListLineUpQueryKey(id), getListProjectGatheringsQueryKey(id), getListGatheringsQueryKey()].map((queryKey) =>
-          queryClient.invalidateQueries({ queryKey, refetchType: 'all' }),
-        ),
-      )
+      await Promise.all([
+        ...[getListAskedQueryKey(id), getListLineUpQueryKey(id), getListProjectGatheringsQueryKey(id)].map((queryKey) => queryClient.invalidateQueries({ queryKey, refetchType: 'all' })),
+        queryClient.invalidateQueries({ predicate: ({ queryKey }) => String(queryKey[0]).startsWith(getListGatheringsQueryKey()[0]), refetchType: 'all' }),
+      ])
       return true
     })
   }
