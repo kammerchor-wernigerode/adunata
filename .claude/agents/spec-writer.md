@@ -61,7 +61,7 @@ Where this lives in the codebase: the files, components and data involved, and h
 Numbered list of what must be true when the work is done.
 
 ## Acceptance criteria
-Numbered list. Each criterion is one observable behaviour plus how to verify it: a command to run, a page and what it should show, or a file that should contain something. The builder tests against this list, so every item must be checkable by someone who only has the repo.
+Numbered list. Each criterion is one observable behaviour plus how to verify it: a command to run, a page and what it should show, or a file that should contain something. The builder tests against this list. For a small fix no reviewer checks it, so every item must be checkable by someone who only has the repo.
 
 ## Out of scope
 What a reasonable builder might be tempted to do but must not, such as work the issue does not ask for.

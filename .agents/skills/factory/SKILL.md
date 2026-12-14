@@ -125,7 +125,7 @@ First check every review. `factory/bin/job sync <id>` reports a review as `inval
 
 **merge.** Run `factory/bin/job merge <id>` in the background. No agent decides about a merge. The script compares the paths that the verified head changed with `human_paths` in `config.json`. A branch that changes one of them goes to `needs-human`, with the paths in `decision.md`, the decision as a comment on the PR and the label `factory:needs-human` on the issue. Every other branch merges, unless it now conflicts with the base. It prints `merged PR #<pr>` or `needs-human: …`. A refusal by GitHub also ends in `needs-human`.
 
-`factory/bin/job advance <id> needs-human` pushes commits that GitHub lacks once no check is pending, marks the PR ready, posts the decision on it and labels the issue `factory:needs-human`. A job without a PR stays local: the comment on the issue names the branch and the worktree. Run it in the background for a job with a PR, because it can wait for pending checks.
+`job publish` and `job merge` move a job to `needs-human` by themselves when they print `needs-human: …`, so never run `advance` after them. The other steps that send a job to a human run `factory/bin/job advance <id> needs-human`. It pushes commits that GitHub lacks once no check is pending, marks the PR ready, posts the decision on it and labels the issue `factory:needs-human`. A job without a PR stays local: the comment on the issue names the branch and the worktree. Run it in the background for a job with a PR, because it can wait for pending checks.
 
 A job is finished for this run when it reaches `merged`, `rejected`, `needs-info` or `needs-human`.
 
