@@ -1,7 +1,7 @@
 ## MODIFIED Requirements
 
 ### Requirement: Create a gathering from a project
-"Create gathering" on the page of a project SHALL open the form of a new gathering with this project ticked. That form SHALL never send a save that leaves out this project, unless the organizer removed its tick, the first list of projects does not hold it or the server refused it as deleted. While the list of projects loads, "Save" and "Save & add another" SHALL wait for it and then send this project ticked. When the list of projects failed to load, they SHALL send nothing, SHALL show "Something went wrong. Try again.", in German "Etwas ist schiefgegangen. Versuch es noch einmal.", in the alert region below the buttons, SHALL keep every value and SHALL load the list again. "Save" SHALL open the page of the project only when the gathering the server stored lies in this project, otherwise the page of the gathering. The page of the project SHALL show the notice of `gathering-saved`, such as "Probe, Sat, December 5, 2026 saved.", as a success alert with `data-arrival-focus`. While members stand at the new gathering, the notice SHALL go on with "3 members of the line-up stand at it, not notified yet.", in German "3 Mitwirkende stehen daran, noch nicht benachrichtigt.", with the number of its invitations. "Cancel" in that form SHALL open the page of the project, also while the list of projects loads and after it failed to load. While a save waits for the list, every button of the form SHALL stay disabled, as during any save. Once the server refused this project as deleted or the first list of projects does not hold it, "Cancel" SHALL open the list of gatherings. A form without a project of origin SHALL save without waiting for the list of projects.
+"Create gathering" on the page of a project SHALL open the form of a new gathering with this project ticked. That form SHALL never send a save that leaves out this project, unless the organizer removed its tick, the first list of projects does not hold it or the server refused it as deleted. While the list of projects loads, "Save" and "Save & add another" SHALL wait for it and then send this project ticked. When no usable list of projects came, because its load failed, paused offline or was cancelled, they SHALL send nothing, SHALL show "Something went wrong. Try again.", in German "Etwas ist schiefgegangen. Versuch es noch einmal.", in the alert region below the buttons, SHALL keep every value and SHALL load the list again. When the session ended while they wait, they SHALL send nothing and the sign-in page SHALL open. "Save" SHALL open the page of the project only when the gathering the server stored lies in this project, otherwise the page of the gathering. The page of the project SHALL show the notice of `gathering-saved`, such as "Probe, Sat, December 5, 2026 saved.", as a success alert with `data-arrival-focus`. While members stand at the new gathering, the notice SHALL go on with "3 members of the line-up stand at it, not notified yet.", in German "3 Mitwirkende stehen daran, noch nicht benachrichtigt.", with the number of its invitations. "Cancel" in that form SHALL open the page of the project, also while the list of projects loads and after it failed to load. While a save waits for the list, every button of the form SHALL stay disabled, as during any save. Once the server refused this project as deleted or the first list of projects does not hold it, "Cancel" SHALL open the list of gatherings. A form without a project of origin SHALL save without waiting for the list of projects.
 
 #### Scenario: Create from the project
 - **WHEN** an organizer chooses "Create gathering" on the page of the project Weihnachtsoratorium
@@ -26,6 +26,18 @@
 #### Scenario: Save after the list of projects failed to load
 - **WHEN** an organizer opens the form from the page of the project Sommer, `GET /api/projects` fails, and the organizer enters the title "Probe" and presses "Save"
 - **THEN** the form sends no `POST /api/gatherings`, shows "Something went wrong. Try again." in the alert region below the buttons, keeps "Probe" as the title and stays at the address of the form
+
+#### Scenario: Save and add another after the list of projects failed to load
+- **WHEN** an organizer opens the form from the page of the project Sommer, `GET /api/projects` fails, and the organizer enters the title "Probe" and presses "Save & add another"
+- **THEN** the form sends no `POST /api/gatherings`, shows "Something went wrong. Try again.", keeps "Probe" as the title and stays at the address of the form
+
+#### Scenario: Save while the list of projects waits for the network
+- **WHEN** an organizer opens the form from the page of the project Sommer, the load of the list of projects is paused because the browser is offline, and the organizer presses "Save"
+- **THEN** the form sends no `POST /api/gatherings` and shows "Something went wrong. Try again."
+
+#### Scenario: Session ends while the save waits for the list of projects
+- **WHEN** an organizer presses "Save" in a form opened from the page of the project Sommer while `GET /api/projects` has not answered yet, and it then answers 401
+- **THEN** the form sends no `POST /api/gatherings` and the sign-in page opens
 
 #### Scenario: Save again after the list of projects loads
 - **WHEN** the organizer of the previous scenario presses "Save" again once `GET /api/projects` answers with a list holding Sommer
@@ -53,4 +65,8 @@
 
 #### Scenario: Cancel after the project of origin was deleted
 - **WHEN** an organizer opens the form from the page of the project Sommer, the server answers "Save" that Sommer no longer exists and the organizer presses "Cancel"
+- **THEN** the list of gatherings opens
+
+#### Scenario: Cancel when the first list of projects lacks the project of origin
+- **WHEN** an organizer opens the form from the page of the project with the id 7, the first list of projects does not hold it and the organizer presses "Cancel"
 - **THEN** the list of gatherings opens
