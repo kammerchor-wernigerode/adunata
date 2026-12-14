@@ -8,13 +8,13 @@ The approver therefore does the work of a list. It reads the whole job folder an
 
 Most topics of the list do not need a person. In job 057 the approver escalated for a security header, a dependency, an architecture decision record and a rule for operators. A person merged the pull request without a change. A wait of that kind holds a finished job for hours.
 
-One topic still needs a person. It is a change to how Adunata is deployed, released, built in CI or operated. A fault there shows only after the merge, and no check of the factory covers it.
+One topic still needs a person. It is a change to how Adunata is deployed, released, built in CI or operated, or to the instructions that agents and review bots follow. A fault there shows only after the merge, and no check of the factory covers it.
 
 ## What Changes
 
 - **BREAKING** The role `approver` goes away. No agent decides about a merge.
-- After a remote review that passes, `factory/bin/job merge` decides by the paths that the branch changed. A branch that changes a path of deploy, CI or operation goes to `needs-human`. Every other branch merges at once.
-- The paths are a list in `factory/config.json` that holds `.github/`, `flake.nix`, `nix/`, `deploy/` and `docs/operating/`.
+- After a remote review that passes, `factory/bin/job merge` decides by the paths that the branch changed. A branch that changes a path of deploy, CI, operation or the instructions of agents goes to `needs-human`. Every other branch merges at once.
+- The paths are a list in `factory/config.json` that holds `.github/`, `flake.nix`, `nix/`, `deploy/`, `docs/operating/`, every `AGENTS.md` and `CLAUDE.md`, `.claude/`, `.agents/` and `.coderabbit.yaml`.
 - A pull request no longer waits for a person because it adds a dependency, migrates the database, records an architecture decision or changes who may see or change what.
 - `decision.md` stays. The script writes it, with the paths that made the job wait.
 

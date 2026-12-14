@@ -28,7 +28,8 @@
     ".claude/agents/*",
     ".agents/skills/factory/*"
   ],
-  "human_paths": [".github/*", "flake.nix", "nix/*", "deploy/*", "docs/operating/*"],
+  "human_paths": [".github/*", "flake.nix", "nix/*", "deploy/*", "docs/operating/*",
+                  "*AGENTS.md", "*CLAUDE.md", ".claude/*", ".agents/*", ".coderabbit.yaml"],
   "ci": {
     "wait_for": ["Verdict", "Review"],
     "wait_if_reported": ["CodeRabbit"],

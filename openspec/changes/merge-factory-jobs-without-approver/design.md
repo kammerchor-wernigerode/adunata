@@ -11,7 +11,7 @@
 Goals:
 
 - No agent runs between a remote review that passes and the merge.
-- A pull request waits for a person only when it changes deploy, CI or operation.
+- A pull request waits for a person only when it changes deploy, CI, operation or the instructions of agents.
 
 Non-Goals:
 
@@ -27,10 +27,12 @@ Non-Goals:
 `factory/config.json` gains the key `human_paths`, with the same pattern syntax as `protected_paths`.
 
 ```json
-"human_paths": [".github/*", "flake.nix", "nix/*", "deploy/*", "docs/operating/*"]
+"human_paths": [".github/*", "flake.nix", "nix/*", "deploy/*", "docs/operating/*", "*AGENTS.md", "*CLAUDE.md", ".claude/*", ".agents/*", ".coderabbit.yaml"]
 ```
 
 The guides under `docs/operating/` stand for operation. A job that changes how an operator installs, configures or runs an instance changes a guide there. Job 057 did, when it told operators to change the policy of their proxy.
+
+The instructions of agents wait too: `AGENTS.md` and `CLAUDE.md` in any folder, `.claude/`, `.agents/` and `.coderabbit.yaml`. Every later session of an agent and every later review follows them, so a fault there shows only after the merge. The gate refuses only a change to an existing file under `protected_paths`, and CI runs only `editorconfig` for a pull request that touches nothing else.
 
 A function without I/O takes the changed paths of a branch and the patterns and returns the paths that match. It matches with `fnmatch`, as `factory/bin/gate` does for `protected_paths`, so `*` also matches `/`.
 
@@ -40,8 +42,8 @@ The changed paths are those of `git diff --name-only <merge base>...<verified he
 
 `job merge` runs for a job in `approve` or `merging`, as today. For a job in `approve` it first reads the changed paths.
 
-- No path matches: it writes `decision.md` with `APPROVE` and one sentence that says no path of deploy, CI or operation changed. It then merges as today.
-- A path matches: it sends the job to `needs-human`. `decision.md` starts with `ESCALATE` and lists each matching path under `## Why`, with the sentence that a person merges the pull request once the change to deploy, CI or operation is right. The pull request gets the decision as a comment and the issue gets the label, as for every escalation with a pull request.
+- No path matches: it writes `decision.md` with `APPROVE` and one sentence that says no path of deploy, CI, operation or the instructions of agents changed. It then merges as today.
+- A path matches: it sends the job to `needs-human`. `decision.md` starts with `ESCALATE` and lists each matching path under `## Why`, with the sentence that a person merges the pull request once the change to deploy, CI, operation or the instructions of agents is right. The pull request gets the decision as a comment and the issue gets the label, as for every escalation with a pull request.
 
 A job in `merging` only merges. It passed the check before.
 

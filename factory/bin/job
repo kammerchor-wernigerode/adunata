@@ -977,7 +977,7 @@ def advance(job, stage, push_unpushed=True, why=None):
     elif old == "approve" and stage == "merging":
         matching = paths_for_a_human(job, header(round_dir(job) / "review-remote.md")["COMMIT"])
         require(not matching, f"the branch changes {', '.join(matching)}; go to needs-human")
-        (d / "decision.md").write_text("APPROVE\n\n## Why\nNo path of deploy, CI or operation changed.\n")
+        (d / "decision.md").write_text("APPROVE\n\n## Why\nNo path of deploy, CI, operation or the instructions of agents changed.\n")
 
     elif old == "needs-human":
         newest = newest_feedback(d)
@@ -1524,7 +1524,7 @@ def cmd_merge(job):
     if job["stage"] == "approve":
         matching = paths_for_a_human(job, verified)
         if matching:
-            why = ("A person merges the pull request once the change to deploy, CI or operation is right. "
+            why = ("A person merges the pull request once the change to deploy, CI, operation or the instructions of agents is right. "
                    "The branch changes:\n\n" + "\n".join(f"- `{p}`" for p in matching))
             return give_up(job_id, "approve", why, push_unpushed=False, rnd=job["round"])
         save(advance(job, "merging"))
@@ -2299,7 +2299,8 @@ def check_merge_by_paths():
     A command outside /tmp, such as a call to GitHub or git in the repository, is recorded and never run."""
     global JOBS, _operator
     for path in (".github/workflows/ci.yaml", "flake.nix", "nix/module.nix", "deploy/systemd/adunata.service",
-                 "docs/operating/installation.md"):
+                 "docs/operating/installation.md", "AGENTS.md", "client/CLAUDE.md", ".claude/settings.json",
+                 ".agents/skills/factory/SKILL.md", ".coderabbit.yaml"):
         assert matching_paths([path], CONFIG["human_paths"]) == [path], path
     assert not matching_paths(["server/src/main.rs", "flake.lock", "docs/arc42/README.md"], CONFIG["human_paths"])
     names = ("REPO", "run", "gh", "gh_json", "pr_state", "comment", "label", "cost_usd")
