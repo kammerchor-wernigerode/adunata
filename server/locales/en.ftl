@@ -247,6 +247,25 @@ invite-send = { $count ->
     }
 invite-back = Back to the choice
 invite-send-failed = The invitations were not sent. Try again.
+invite-asked = asked
+invite-in-line-up = in the line-up
+project-invite-subtitle = { $count ->
+        [one] to { $name } with one upcoming gathering
+       *[other] to { $name } with { $count } upcoming gatherings
+    }
+project-invite-disabled = Create an upcoming gathering first.
+project-invite-skipped = { $count ->
+        [one] One asked member stays unticked.
+       *[other] { $count } asked members stay unticked.
+    }
+project-invite-check-count = { $count ->
+        [one] One member receives an invitation to { $name }.
+       *[other] { $count } members receive an invitation to { $name }.
+    }
+project-invite-check-gatherings = { $count ->
+        [one] The mail names this gathering.
+       *[other] The mail names these { $count } gatherings.
+    }
 invitation-link-active = link works
 invitation-link-revoked = link revoked
 invitation-mail-waiting = mail waits

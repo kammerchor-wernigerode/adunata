@@ -244,6 +244,25 @@ invite-send = { $count ->
     }
 invite-back = Zurück zur Auswahl
 invite-send-failed = Die Einladungen sind nicht verschickt. Versuch es noch einmal.
+invite-asked = angefragt
+invite-in-line-up = wirkt mit
+project-invite-subtitle = { $count ->
+        [one] zu { $name } mit einem kommenden Treffen
+       *[other] zu { $name } mit { $count } kommenden Treffen
+    }
+project-invite-disabled = Lege zuerst ein kommendes Treffen an.
+project-invite-skipped = { $count ->
+        [one] Ein angefragtes Mitglied bleibt ohne Häkchen.
+       *[other] { $count } angefragte Mitglieder bleiben ohne Häkchen.
+    }
+project-invite-check-count = { $count ->
+        [one] Ein Mitglied bekommt eine Einladung zu { $name }.
+       *[other] { $count } Mitglieder bekommen eine Einladung zu { $name }.
+    }
+project-invite-check-gatherings = { $count ->
+        [one] Die Mail nennt dieses Treffen.
+       *[other] Die Mail nennt diese { $count } Treffen.
+    }
 invitation-link-active = Link gültig
 invitation-link-revoked = Link widerrufen
 invitation-mail-waiting = Mail wartet

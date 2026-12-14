@@ -28,6 +28,7 @@ function ProjectPage() {
   const savedGathering = useArrivalNotice('savedGathering')
   const lineUpSaved = useArrivalNotice('lineUpSaved')
   const lineUpRemoved = useArrivalNotice('lineUpRemoved')
+  const invited = useArrivalNotice('invited')
   const query = useGetProject(Number(projectId))
   if (statusOf(query.data) === 404) return <Navigate to="/gatherings" />
   const project = dataOf(query.data)
@@ -49,7 +50,9 @@ function ProjectPage() {
       ? gatheringNotice(savedGathering)
       : lineUpSaved
         ? lineUpNotice(translate, lineUpSaved)
-        : lineUpRemoved && translate('line-up-member-removed', { name: lineUpRemoved })
+        : lineUpRemoved
+          ? translate('line-up-member-removed', { name: lineUpRemoved })
+          : invited !== undefined && translate('invitations-sent', { count: invited })
 
   return (
     <>

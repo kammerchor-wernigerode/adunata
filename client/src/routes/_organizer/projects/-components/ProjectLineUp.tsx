@@ -1,7 +1,7 @@
 import { Link } from '@tanstack/react-router'
 import { ChevronDownIcon } from 'lucide-react'
 import { useState } from 'react'
-import { useListLineUp, useListSections } from '@/api/generated/api'
+import { useListLineUp, useListProjectGatherings, useListSections } from '@/api/generated/api'
 import type { LineUpMember, Section } from '@/api/generated/model'
 import { LoadFailed } from '@/components/LoadFailed'
 import { Button } from '@/components/ui/button'
@@ -11,6 +11,7 @@ import { useTranslate } from '@/l10n/translate'
 import { dataOf, failedToLoad } from '@/lib/dataOf'
 import { LineUpNames } from './LineUpNames'
 import { readLineUpOpen, storeLineUpOpen } from './lineUpStorage'
+import { takesResponses } from './takesResponses'
 
 /** The width in rem from which two groups of 14 rem with their gap stand side by side. Below it the groups stand below each other. */
 const wide = 29.5
@@ -29,11 +30,14 @@ function groupBySection(members: LineUpMember[], sections: Section[]): Group[] {
   ].filter((group) => group.members.length > 0)
 }
 
-/** The section "Line-up" of the page of a project: the count with the inactive members among it, the way to edit the line-up and the members in groups by section. In a narrow container a large line-up folds each group and remembers the choice on the device. */
+/** The section "Line-up" of the page of a project: the count with the inactive members among it, the ways to invite members and to edit the line-up and the members in groups by section. Inviting stays disabled with its reason while no gathering of the project takes responses. In a narrow container a large line-up folds each group and remembers the choice on the device. */
 export function ProjectLineUp({ projectId }: { projectId: number }) {
   const translate = useTranslate()
   const lineUp = useListLineUp(projectId)
   const sections = useListSections()
+  const projectGatherings = useListProjectGatherings(projectId)
+  const gatherings = failedToLoad(projectGatherings) ? undefined : dataOf(projectGatherings.data)
+  const closed = gatherings !== undefined && !takesResponses(gatherings)
   const [measure, width] = useWidthInRem()
   const [choices, setChoices] = useState(readLineUpOpen)
   const failed = failedToLoad(lineUp) || failedToLoad(sections)
@@ -83,11 +87,36 @@ export function ProjectLineUp({ projectId }: { projectId: number }) {
         <h2 id="line-up-heading">{members ? translate('line-up-title', { count: members.length }) : translate('line-up-legend')}</h2>
         {inactive > 0 && <p className="text-muted-foreground">{translate('line-up-inactive', { count: inactive })}</p>}
       </div>
-      <Button asChild variant="outline" className="h-auto min-h-11 w-fit max-w-full py-2 whitespace-normal">
-        <Link to="/projects/$projectId/line-up" params={{ projectId: String(projectId) }}>
-          {translate('line-up-edit')}
-        </Link>
-      </Button>
+      <div className="flex flex-col gap-2">
+        <div className="flex flex-wrap gap-3">
+          {closed ? (
+            <Button
+              aria-disabled="true"
+              aria-describedby="invite-members-reason"
+              onClick={(event) => event.preventDefault()}
+              className="h-auto min-h-11 max-w-full py-2 whitespace-normal aria-disabled:border-input aria-disabled:bg-card aria-disabled:text-muted-foreground forced-colors:aria-disabled:border-[GrayText] forced-colors:aria-disabled:text-[GrayText]"
+            >
+              {translate('invite-title')}
+            </Button>
+          ) : (
+            <Button asChild className="h-auto min-h-11 max-w-full py-2 whitespace-normal">
+              <Link to="/projects/$projectId/invite" params={{ projectId: String(projectId) }}>
+                {translate('invite-title')}
+              </Link>
+            </Button>
+          )}
+          <Button asChild variant="outline" className="h-auto min-h-11 max-w-full py-2 whitespace-normal">
+            <Link to="/projects/$projectId/line-up" params={{ projectId: String(projectId) }}>
+              {translate('line-up-edit')}
+            </Link>
+          </Button>
+        </div>
+        {closed && (
+          <p id="invite-members-reason" className="text-muted-foreground">
+            {translate('project-invite-disabled')}
+          </p>
+        )}
+      </div>
       {failed && (
         <LoadFailed
           retry={async () => {

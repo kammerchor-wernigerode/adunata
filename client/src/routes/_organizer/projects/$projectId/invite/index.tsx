@@ -1,0 +1,204 @@
+import { useQueryClient } from '@tanstack/react-query'
+import { createFileRoute, Link, redirect, useRouter, useRouterState } from '@tanstack/react-router'
+import { useEffect, useRef } from 'react'
+import {
+  getListAskedQueryKey,
+  getListGatheringsQueryKey,
+  getListLineUpQueryKey,
+  getListProjectGatheringsQueryKey,
+  getListProjectGatheringsQueryOptions,
+  inviteToProject,
+  useGetProject,
+  useListAsked,
+  useListGatherings,
+  useListLineUp,
+  useListMembers,
+  useListProjectGatherings,
+  useListProjects,
+  useListSections,
+} from '@/api/generated/api'
+import { CheckStep } from '@/components/invite/CheckStep'
+import { type Choice, ChoiceStep } from '@/components/invite/ChoiceStep'
+import { activeMembers, gatheringOptions } from '@/components/invite/choice'
+import { LoadFailed } from '@/components/LoadFailed'
+import { PageTitle } from '@/components/PageTitle'
+import { useSubmission } from '@/hooks/useSubmission'
+import { formatSpan } from '@/l10n/dates'
+import { useLocale, useTranslate } from '@/l10n/translate'
+import { dataOf, failedToLoad } from '@/lib/dataOf'
+import { loadProject } from '../../-components/loadProject'
+import { takesResponses } from '../../-components/takesResponses'
+
+type InviteSearch = { step?: 'check' }
+
+export const Route = createFileRoute('/_organizer/projects/$projectId/invite/')({
+  staticData: { width: 'reading' },
+  validateSearch: (search: Record<string, unknown>): InviteSearch => (search.step === 'check' ? { step: 'check' } : {}),
+  loader: async ({ context: { queryClient }, params: { projectId } }) => {
+    await loadProject(queryClient, projectId)
+    const gatherings = await queryClient.query(getListProjectGatheringsQueryOptions(Number(projectId)))
+    if (gatherings.status === 200 && !takesResponses(gatherings.data)) {
+      throw redirect({ to: '/projects/$projectId', params: { projectId } })
+    }
+  },
+  component: InvitePage,
+})
+
+const emptyChoice: Choice = { ticked: [], search: '', view: 'all' }
+
+/** The choice of members to ask for a project in the steps "Choice" and "Check". Members of the line-up and asked members have no check box. Each step has its own entry in the history, which also keeps the ticks, the search and the view. */
+function InvitePage() {
+  const translate = useTranslate()
+  const { locale } = useLocale()
+  const queryClient = useQueryClient()
+  const { projectId } = Route.useParams()
+  const id = Number(projectId)
+  const { step } = Route.useSearch()
+  const navigate = Route.useNavigate()
+  const router = useRouter()
+  const choice = useRouterState({ select: (state) => state.location.state.invite }) ?? emptyChoice
+  const checkFromChoice = useRouterState({ select: (state) => state.location.state.checkFromChoice })
+  const project = useGetProject(id)
+  const projectGatherings = useListProjectGatherings(id)
+  const lineUp = useListLineUp(id)
+  const asked = useListAsked(id)
+  const members = useListMembers()
+  const sections = useListSections()
+  const gatherings = useListGatherings()
+  const projects = useListProjects()
+  const { pending, failed, submit } = useSubmission()
+  const focusContinue = useRef(false)
+  const shownStep = useRef<string | undefined>(undefined)
+
+  const lists = [projectGatherings, lineUp, asked, members, sections, gatherings]
+  const loadFailed = lists.some(failedToLoad)
+  const data = dataOf(project.data)
+  const upcoming = loadFailed ? undefined : dataOf(projectGatherings.data)?.upcoming
+  const lineUpList = loadFailed ? undefined : dataOf(lineUp.data)
+  const askedList = loadFailed ? undefined : dataOf(asked.data)
+  const memberList = loadFailed ? undefined : dataOf(members.data)
+  const sectionList = loadFailed ? undefined : dataOf(sections.data)
+  const gatheringList = loadFailed ? undefined : dataOf(gatherings.data)
+  const projectList = failedToLoad(projects) ? [] : (dataOf(projects.data) ?? [])
+  const ready = upcoming && lineUpList && askedList && memberList && sectionList && gatheringList
+
+  const labels = new Map([
+    ...(askedList ?? []).map((memberId) => [String(memberId), translate('invite-asked')] as const),
+    ...(lineUpList ?? []).map((member) => [String(member.memberId), translate('invite-in-line-up')] as const),
+  ])
+  const askedIds = new Set(askedList?.map(String))
+  const active = activeMembers(memberList ?? [])
+  const eligible = active.filter((member) => !labels.has(String(member.id)))
+  const chosen = eligible.filter((member) => choice.ticked.includes(String(member.id)))
+  const shown = step === 'check' && chosen.length > 0 ? 'check' : 'choice'
+
+  useEffect(() => {
+    if (!ready) return
+    const previous = shownStep.current
+    shownStep.current = shown
+    if (previous === undefined || previous === shown) return
+    const target = focusContinue.current ? document.getElementById('invite-continue') : document.querySelector<HTMLElement>('main h1')
+    focusContinue.current = false
+    target?.focus()
+  }, [shown, ready])
+
+  if (!data) return null
+
+  function change(update: (current: Choice) => Choice) {
+    void navigate({
+      search: {},
+      state: (previous) => ({ ...previous, invite: update(previous.invite ?? emptyChoice) }),
+      replace: true,
+      resetScroll: false,
+    })
+  }
+
+  function toCheck() {
+    void navigate({ search: { step: 'check' }, state: (previous) => ({ ...previous, invite: choice, checkFromChoice: true }) })
+  }
+
+  function back() {
+    if (focusContinue.current) return
+    focusContinue.current = true
+    if (checkFromChoice) {
+      router.history.back()
+      return
+    }
+    void navigate({ search: {}, state: (previous) => ({ ...previous, invite: choice, checkFromChoice: undefined }) })
+  }
+
+  function skipped(memberIds: number[]) {
+    const count = active.filter((member) => askedIds.has(String(member.id)) && memberIds.includes(member.id)).length
+    return count > 0 ? translate('project-invite-skipped', { count }) : ''
+  }
+
+  function send() {
+    return submit(async () => {
+      const result = await inviteToProject(id, { memberIds: chosen.map((member) => member.id) })
+      if (result.status !== 201) return false
+      await navigate({ to: '/projects/$projectId', params: { projectId }, state: { invited: result.data.count } })
+      await Promise.all(
+        [getListAskedQueryKey(id), getListLineUpQueryKey(id), getListProjectGatheringsQueryKey(id), getListGatheringsQueryKey()].map((queryKey) =>
+          queryClient.invalidateQueries({ queryKey, refetchType: 'all' }),
+        ),
+      )
+      return true
+    })
+  }
+
+  function retry() {
+    return Promise.all(lists.filter(failedToLoad).map((list) => list.refetch()))
+  }
+
+  const title = shown === 'check' ? translate('invite-check-title') : translate('invite-title')
+
+  return (
+    <>
+      <div className="flex flex-col gap-1">
+        <PageTitle title={title} tabTitle={translate('invite-title')} />
+        {shown === 'choice' && upcoming && (
+          <p className="text-muted-foreground">{translate('project-invite-subtitle', { name: data.name, count: upcoming.length })}</p>
+        )}
+      </div>
+      {loadFailed && <LoadFailed retry={retry} />}
+      {ready && shown === 'choice' && (
+        <ChoiceStep
+          cancel={
+            <Link to="/projects/$projectId" params={{ projectId }}>
+              {translate('member-cancel')}
+            </Link>
+          }
+          active={active}
+          labels={labels}
+          skipped={skipped}
+          sectionNames={new Map(sectionList.map((section) => [section.id, section.name]))}
+          projects={projectList.filter((other) => other.activeLineUpCount > 0 && other.id !== id)}
+          options={gatheringOptions(gatheringList)}
+          choice={choice}
+          onChange={change}
+          onContinue={toCheck}
+        />
+      )}
+      {ready && shown === 'check' && (
+        <CheckStep
+          count={`${translate('project-invite-check-count', { count: chosen.length, name: data.name })} ${translate('project-invite-check-gatherings', { count: upcoming.length })}`}
+          details={
+            <ul className="flex flex-col gap-1">
+              {upcoming.map(({ gathering }) => (
+                <li key={gathering.id} className="wrap-anywhere">
+                  <span className="font-medium">{gathering.title}</span>, {formatSpan(gathering.firstDay, gathering.lastDay, locale)}
+                </li>
+              ))}
+            </ul>
+          }
+          chosen={chosen}
+          sections={sectionList}
+          pending={pending}
+          failed={failed}
+          onSend={() => void send()}
+          onBack={back}
+        />
+      )}
+    </>
+  )
+}
