@@ -422,7 +422,7 @@ pub async fn join_line_up(
         }
     }
     for member_id in &added {
-        let named = project_links::named_gatherings(connection, id, *member_id).await?;
+        let named = project_links::named_gatherings(connection, id, *member_id, today).await?;
         invitations::notified_by_project_mail(connection, *member_id, &named).await?;
     }
     Ok(placed)

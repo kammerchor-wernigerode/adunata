@@ -13,6 +13,7 @@ use crate::api::AppState;
 use crate::gatherings;
 use crate::invitations;
 use crate::localization;
+use crate::project_links;
 use crate::projects;
 use crate::validation::{
     ErrorCode, FieldError, field_error, invalid, is_foreign_key_violation, is_unique_violation,
@@ -357,7 +358,7 @@ pub async fn grant_organizer(
     Ok(member)
 }
 
-/// Places an active member at every gathering of the member's line-ups that is neither cancelled nor ended and where the member has no invitation, not notified yet. Locks the projects of the line-ups before their gatherings, so a gathering that joins one of them at the same time either waits and then draws the member, or commits first and is found here.
+/// Places an active member at every gathering of the member's line-ups that is neither cancelled nor ended and where the member has no invitation, not notified yet unless a mail of the project named the gathering to the member. Locks the projects of the line-ups before their gatherings, so a gathering that joins one of them at the same time either waits and then draws the member, or commits first and is found here.
 async fn place_in_line_ups(
     connection: &mut PgConnection,
     member_id: i64,
@@ -367,6 +368,11 @@ async fn place_in_line_ups(
     let gathering_ids =
         gatherings::lock_unended_in_projects(connection, &project_ids, today).await?;
     invitations::place_line_ups(connection, &gathering_ids, Some(&[member_id]), today).await?;
+    for project_id in project_ids {
+        let named =
+            project_links::named_gatherings(connection, project_id, member_id, today).await?;
+        invitations::notified_by_project_mail(connection, member_id, &named).await?;
+    }
     Ok(())
 }
 

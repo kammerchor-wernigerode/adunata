@@ -670,6 +670,44 @@ mod integration {
     }
 
     #[tokio::test]
+    async fn deleting_a_gathering_or_a_member_deletes_its_named_gatherings() {
+        let database = fresh_database().await;
+        let pool = database.pool();
+        for statement in [
+            MEMBERS,
+            "INSERT INTO projects (name) VALUES ('Weihnachtsoratorium')",
+            "INSERT INTO gatherings (title, places, first_day, last_day) VALUES ('Probe', ARRAY['Wernigerode'], CURRENT_DATE + 5, CURRENT_DATE + 6), ('Konzert', ARRAY['Wernigerode'], CURRENT_DATE + 9, CURRENT_DATE + 9)",
+            "INSERT INTO project_links (project_id, member_id, asked) SELECT projects.id, members.id, true FROM projects, members WHERE members.first_name IN ('Clara', 'Ben')",
+            "INSERT INTO project_mail_gatherings (project_id, member_id, gathering_id) SELECT project_id, member_id, gatherings.id FROM project_links, gatherings",
+        ] {
+            sqlx::raw_sql(sqlx::AssertSqlSafe(statement))
+                .execute(&pool)
+                .await
+                .unwrap();
+        }
+        let named = || {
+            let pool = pool.clone();
+            async move {
+                sqlx::query_scalar::<_, i64>("SELECT count(*) FROM project_mail_gatherings")
+                    .fetch_one(&pool)
+                    .await
+                    .unwrap()
+            }
+        };
+        assert_eq!(named().await, 4);
+        sqlx::query("DELETE FROM gatherings WHERE title = 'Probe'")
+            .execute(&pool)
+            .await
+            .unwrap();
+        assert_eq!(named().await, 2);
+        sqlx::query("DELETE FROM members WHERE first_name = 'Clara'")
+            .execute(&pool)
+            .await
+            .unwrap();
+        assert_eq!(named().await, 1);
+    }
+
+    #[tokio::test]
     async fn start_after_a_downgrade() {
         let database = fresh_database().await;
         let pool = database.pool();

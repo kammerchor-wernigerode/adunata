@@ -165,6 +165,17 @@ pub async fn notified_by_project_mail(
     Ok(())
 }
 
+/// The pairs of gathering and member at the given gatherings where an organizer took the member off by hand, as `taken_off_at` counts them.
+pub async fn taken_off_at_any(
+    connection: &mut PgConnection,
+    gathering_ids: &[i64],
+) -> Result<Vec<(i64, i64)>, sqlx::Error> {
+    sqlx::query_as("SELECT gathering_id, member_id FROM invitations WHERE gathering_id = ANY($1) AND taken_out = 'gathering'")
+        .bind(gathering_ids)
+        .fetch_all(connection)
+        .await
+}
+
 /// Whether an organizer took the member off the gathering by hand. Leaving a line-up does not count, because joining a line-up again brings the member back there.
 pub async fn taken_off_at(
     connection: &mut PgConnection,

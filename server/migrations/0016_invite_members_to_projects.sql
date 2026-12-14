@@ -10,4 +10,4 @@ CREATE INDEX project_mail_gatherings_gathering_id ON project_mail_gatherings (ga
 
 ALTER TABLE mail_outbox ADD COLUMN project_id BIGINT REFERENCES projects (id) ON DELETE CASCADE;
 
-CREATE INDEX mail_outbox_project_member ON mail_outbox (project_id, member_id, id);
+CREATE INDEX mail_outbox_project_member ON mail_outbox (project_id, member_id, id) WHERE project_id IS NOT NULL;

@@ -101,7 +101,7 @@ sequenceDiagram
 |Lock|`projects`, `gatherings`|The route locks the project before its gatherings, in the order of every writer of a line-up, so a join through the link, a save of the line-up and a second press wait until the commit.|
 |Check|`project_links`|Without a gathering that takes responses the route refuses and creates nothing. It skips a member who is inactive, asked already or in the line-up, and a member for whom no gathering is left.|
 |Ask|`project_links`, `invitations`, `mail`|One transaction asks each member, records the gatherings the mail names and queues the mail. An invitation that the member has at a named gathering already turns notified. The capability `projects` states the rules.|
-|Join|`projects`, `invitations`|When the member later joins the line-up, by answering or by being added by hand, `projects` reads the recorded gatherings and lets `invitations` mark the new invitations there notified.|
+|Join|`projects`, `invitations`|When the member later joins the line-up, by answering or by being added by hand, or turns active again, `projects` or `members` reads the recorded gatherings that are neither cancelled nor ended and lets `invitations` mark the new invitations there notified.|
 
 ## Placing a line-up and notifying it
 
@@ -137,7 +137,7 @@ sequenceDiagram
 |Step|Building block|What happens|
 |-|-|-|
 |Lock|`projects`, `gatherings`|Every writer locks the project before its gatherings and the gatherings before their invitations, so a gathering that joins the project at the same time waits and then draws the new members itself.|
-|Place|`invitations`, `projects`|One function places line-ups for every caller: adding to a line-up, a gathering that joins a project and a member who turns active. It skips a gathering that is cancelled or ended and a member who has an invitation there already, unless the member was taken out there by leaving a line-up. A member who joins a line-up is notified at once at each gathering that a mail of the project named to the member, see [inviting members to a project](#inviting-members-to-a-project).|
+|Place|`invitations`, `projects`|One function places line-ups for every caller: adding to a line-up, a gathering that joins a project and a member who turns active. It skips a gathering that is cancelled or ended and a member who has an invitation there already, unless the member was taken out there by leaving a line-up. A member who joins a line-up or turns active is notified at once at each gathering that a mail of the project named to the member, see [inviting members to a project](#inviting-members-to-a-project).|
 |Notify|`invitations`, `mail`|One transaction gives each invitation of an active member that is not notified yet a link and queues its mail, as the [invitations specification](../../openspec/specs/invitations/spec.md) describes.|
 
 ## Taking members out
