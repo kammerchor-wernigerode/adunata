@@ -1,3 +1,4 @@
+use std::collections::HashSet;
 use std::fmt::Write;
 
 use axum::Json;
@@ -371,7 +372,10 @@ async fn invite_members(
         .filter(|member| chosen.is_none_or(|ids| ids.contains(&member.id)))
         .filter(|member| !unavailable.contains(&member.id));
     let open_ids: Vec<i64> = open.iter().map(|(gathering, _)| gathering.id).collect();
-    let taken_off = invitations::taken_off_at_any(&mut transaction, &open_ids).await?;
+    let taken_off: HashSet<(i64, i64)> = invitations::taken_off_at_any(&mut transaction, &open_ids)
+        .await?
+        .into_iter()
+        .collect();
     let instance = state.mail_instance();
     let mut count = 0;
     for member in candidates {
@@ -396,7 +400,7 @@ async fn invite_members(
     Ok(Outcome::Invited(count))
 }
 
-/// The mail that asks a member to take part in a project, naming the given gatherings in their order with a calendar file of all of them. Its span runs from the first day of the first gathering to the latest last day of all of them.
+/// The mail that asks a member to take part in a project, naming the given gatherings in their order with a calendar file of all of them. Its span runs from the earliest first day to the latest last day of the gatherings.
 fn project_mail(
     member: &Member,
     project_id: i64,
@@ -412,8 +416,11 @@ fn project_mail(
     args.set("name", name.to_owned());
     args.set("count", gatherings.len());
     let message = |id: &str| localizer.message(language, id, &args);
-    let (Some((first, _)), Some(last_day)) = (
-        gatherings.first(),
+    let (Some(first_day), Some(last_day)) = (
+        gatherings
+            .iter()
+            .map(|(gathering, _)| gathering.first_day)
+            .min(),
         gatherings
             .iter()
             .map(|(gathering, _)| gathering.last_day)
@@ -423,7 +430,7 @@ fn project_mail(
     };
     let span = format!(
         "{}, {}",
-        localizer.date_span(language, first.first_day, last_day),
+        localizer.date_span(language, first_day, last_day),
         message("gatherings-count")
     );
     let greeting = message("invitation-mail-greeting");
@@ -702,6 +709,32 @@ mod tests {
         );
         assert!(
             mail.text.contains("March 1–30, 2027, 2 gatherings\n"),
+            "{}",
+            mail.text
+        );
+    }
+
+    #[test]
+    fn span_starts_at_the_earliest_first_day() {
+        let mail = mail_of(
+            "en",
+            &[
+                gathering(
+                    2,
+                    "Konzert",
+                    "St. Sylvestri",
+                    (date!(2027 - 03 - 10), date!(2027 - 03 - 12)),
+                ),
+                gathering(
+                    1,
+                    "Probe",
+                    "Gemeindehaus",
+                    (date!(2027 - 03 - 01), date!(2027 - 03 - 01)),
+                ),
+            ],
+        );
+        assert!(
+            mail.text.contains("March 1–12, 2027, 2 gatherings\n"),
             "{}",
             mail.text
         );
