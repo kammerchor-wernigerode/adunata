@@ -219,17 +219,15 @@ pub async fn record_named(
         .map(|_| ())
 }
 
-/// The pairs of gathering and member among the given gatherings and members where a mail of a project named the gathering to the member, the gathering still lies in that project and is neither cancelled nor ended. A mail of any project counts, so the outcome does not depend on the order in which a member was mailed and placed.
+/// The given pairs of gathering and member where a mail of a project named the gathering to the member and the gathering still lies in that project. A mail of any project counts, so the outcome does not depend on the order in which a member was mailed and placed.
 pub async fn named_at(
     connection: &mut PgConnection,
-    gathering_ids: &[i64],
-    member_ids: &[i64],
-    today: Date,
+    pairs: &[(i64, i64)],
 ) -> Result<Vec<(i64, i64)>, sqlx::Error> {
-    sqlx::query_as("SELECT DISTINCT named.gathering_id, named.member_id FROM project_mail_gatherings named JOIN gathering_projects ON gathering_projects.gathering_id = named.gathering_id AND gathering_projects.project_id = named.project_id JOIN gatherings ON gatherings.id = named.gathering_id WHERE named.gathering_id = ANY($1) AND named.member_id = ANY($2) AND gatherings.cancelled_at IS NULL AND gatherings.last_day >= $3 ORDER BY 1, 2")
+    let (gathering_ids, member_ids): (Vec<i64>, Vec<i64>) = pairs.iter().copied().unzip();
+    sqlx::query_as("SELECT DISTINCT named.gathering_id, named.member_id FROM project_mail_gatherings named JOIN gathering_projects ON gathering_projects.gathering_id = named.gathering_id AND gathering_projects.project_id = named.project_id WHERE (named.gathering_id, named.member_id) IN (SELECT * FROM unnest($1::bigint[], $2::bigint[])) ORDER BY 1, 2")
         .bind(gathering_ids)
         .bind(member_ids)
-        .bind(today)
         .fetch_all(connection)
         .await
 }
@@ -2624,6 +2622,89 @@ mod integration {
         let mia = instance.member("Mia").await;
         instance.invite(oratorio, &[mia]).await;
         instance.add(passion, &[mia]).await;
+        assert_eq!(
+            instance.standing(concert, mia).await,
+            Some((true, true, None))
+        );
+    }
+
+    #[tokio::test]
+    async fn placing_leaves_an_invitation_taken_back_by_hand_not_notified() {
+        let instance = instance().await;
+        let passion = instance.project("Passion").await;
+        let oratorio = instance.project("Weihnachtsoratorium").await;
+        let concert = instance.titled_in(passion, "Konzert", 5, 6).await;
+        instance.join(concert, oratorio).await;
+        let rehearsal = instance.titled_in(oratorio, "Probe", 3, 4).await;
+        let mia = instance.member("Mia").await;
+        instance.add(passion, &[mia]).await;
+        instance.invite(oratorio, &[mia]).await;
+        let invitation: i64 = sqlx::query_scalar(
+            "SELECT id FROM invitations WHERE gathering_id = $1 AND member_id = $2",
+        )
+        .bind(concert)
+        .bind(mia)
+        .fetch_one(&instance.pool)
+        .await
+        .unwrap();
+        for body in [
+            json!({ "takeOff": [invitation] }),
+            json!({ "takeBack": [invitation] }),
+        ] {
+            let changed = instance
+                .as_organizer("POST", &format!("/api/gatherings/{concert}/line-up"), &body)
+                .await;
+            assert_eq!(changed.status, StatusCode::OK, "{}", changed.text);
+        }
+        instance.add(oratorio, &[mia]).await;
+        assert_eq!(
+            instance.standing(concert, mia).await,
+            Some((false, false, None))
+        );
+        assert_eq!(
+            instance.standing(rehearsal, mia).await,
+            Some((true, true, None))
+        );
+    }
+
+    #[tokio::test]
+    async fn line_up_places_nobody_at_a_named_gathering_cancelled_since() {
+        let instance = instance().await;
+        let project = instance.project("Weihnachtsoratorium").await;
+        let concert = instance.titled_in(project, "Konzert", 5, 6).await;
+        let rehearsal = instance.titled_in(project, "Probe", 3, 4).await;
+        let mia = instance.member("Mia").await;
+        instance.invite(project, &[mia]).await;
+        instance
+            .execute(
+                "UPDATE gatherings SET cancelled_at = now() WHERE id = $1",
+                rehearsal,
+            )
+            .await;
+        instance.add(project, &[mia]).await;
+        assert_eq!(instance.standing(rehearsal, mia).await, None);
+        assert_eq!(
+            instance.standing(concert, mia).await,
+            Some((true, true, None))
+        );
+    }
+
+    #[tokio::test]
+    async fn line_up_places_nobody_at_a_named_gathering_ended_since() {
+        let instance = instance().await;
+        let project = instance.project("Weihnachtsoratorium").await;
+        let concert = instance.titled_in(project, "Konzert", 5, 6).await;
+        let rehearsal = instance.titled_in(project, "Probe", 3, 4).await;
+        let mia = instance.member("Mia").await;
+        instance.invite(project, &[mia]).await;
+        instance
+            .execute(
+                "UPDATE gatherings SET first_day = CURRENT_DATE - 3, last_day = CURRENT_DATE - 2 WHERE id = $1",
+                rehearsal,
+            )
+            .await;
+        instance.add(project, &[mia]).await;
+        assert_eq!(instance.standing(rehearsal, mia).await, None);
         assert_eq!(
             instance.standing(concert, mia).await,
             Some((true, true, None))

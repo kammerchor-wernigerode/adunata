@@ -1,3 +1,4 @@
+use std::collections::BTreeMap;
 use std::fmt::Write;
 
 use axum::Json;
@@ -303,29 +304,34 @@ pub fn router() -> OpenApiRouter<AppState> {
         .routes(routes!(notify))
 }
 
-/// Gives every active member of a line-up of a project of the given gatherings an invitation, not notified yet and without a link, at each of them that is neither cancelled nor ended on the given date. With member ids it places only those members. A member taken out there by leaving a line-up stands there again, not notified yet and without a link. Skips every other pair that has an invitation, so a member taken off a gathering by hand stays taken out. Then marks the invitations of the placed members notified where a mail of a project named the gathering to the member. Returns the ids of the members it placed. The caller holds the locks of the gatherings.
+/// Gives every active member of a line-up of a project of the given gatherings an invitation, not notified yet and without a link, at each of them that is neither cancelled nor ended on the given date. With member ids it places only those members. A member taken out there by leaving a line-up stands there again, not notified yet and without a link. Skips every other pair that has an invitation, so a member taken off a gathering by hand stays taken out. Then marks each invitation it placed notified where a mail of a project named its gathering to its member. Returns the ids of the members it placed. The caller holds the locks of the gatherings.
 pub async fn place_line_ups(
     connection: &mut PgConnection,
     gathering_ids: &[i64],
     member_ids: Option<&[i64]>,
     today: time::Date,
 ) -> Result<Vec<i64>, sqlx::Error> {
-    let mut placed: Vec<i64> = sqlx::query_scalar(
-        "INSERT INTO invitations (gathering_id, member_id, notified) SELECT DISTINCT gathering_projects.gathering_id, line_ups.member_id, false FROM gathering_projects JOIN gatherings ON gatherings.id = gathering_projects.gathering_id JOIN line_ups ON line_ups.project_id = gathering_projects.project_id JOIN members ON members.id = line_ups.member_id WHERE gathering_projects.gathering_id = ANY($1) AND gatherings.cancelled_at IS NULL AND gatherings.last_day >= $2 AND members.active AND ($3::bigint[] IS NULL OR line_ups.member_id = ANY($3)) ORDER BY 1, 2 ON CONFLICT (gathering_id, member_id) DO UPDATE SET taken_out = NULL, notified = false, secret_hash = NULL WHERE invitations.taken_out = 'line_up' RETURNING member_id",
+    let placed: Vec<(i64, i64)> = sqlx::query_as(
+        "INSERT INTO invitations (gathering_id, member_id, notified) SELECT DISTINCT gathering_projects.gathering_id, line_ups.member_id, false FROM gathering_projects JOIN gatherings ON gatherings.id = gathering_projects.gathering_id JOIN line_ups ON line_ups.project_id = gathering_projects.project_id JOIN members ON members.id = line_ups.member_id WHERE gathering_projects.gathering_id = ANY($1) AND gatherings.cancelled_at IS NULL AND gatherings.last_day >= $2 AND members.active AND ($3::bigint[] IS NULL OR line_ups.member_id = ANY($3)) ORDER BY 1, 2 ON CONFLICT (gathering_id, member_id) DO UPDATE SET taken_out = NULL, notified = false, secret_hash = NULL WHERE invitations.taken_out = 'line_up' RETURNING gathering_id, member_id",
     )
     .bind(gathering_ids)
     .bind(today)
     .bind(member_ids)
     .fetch_all(&mut *connection)
     .await?;
-    for (gathering_id, member_id) in
-        project_links::named_at(connection, gathering_ids, &placed, today).await?
-    {
-        notified_by_project_mail(connection, member_id, &[gathering_id]).await?;
+    let mut named: BTreeMap<i64, Vec<i64>> = BTreeMap::new();
+    if !placed.is_empty() {
+        for (gathering_id, member_id) in project_links::named_at(connection, &placed).await? {
+            named.entry(member_id).or_default().push(gathering_id);
+        }
     }
-    placed.sort_unstable();
-    placed.dedup();
-    Ok(placed)
+    for (member_id, gathering_ids) in named {
+        notified_by_project_mail(connection, member_id, &gathering_ids).await?;
+    }
+    let mut members: Vec<i64> = placed.into_iter().map(|(_, member_id)| member_id).collect();
+    members.sort_unstable();
+    members.dedup();
+    Ok(members)
 }
 
 /// Takes the given members, who left the line-up of the project, out at every gathering of the project that has not ended, cancelled ones included, unless another line-up of a project of the gathering holds them. Deletes their responses there, cancelled gatherings included, and drops the mail about these invitations that waits in the outbox, except at a cancelled gathering, whose waiting mail tells of the cancellation. The caller has deleted the rows of the line-up and holds the locks of the gatherings.
