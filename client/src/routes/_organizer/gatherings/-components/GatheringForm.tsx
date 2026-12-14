@@ -9,6 +9,7 @@ import {
   getGetGatheringQueryKey,
   getListGatheringsQueryKey,
   getListProjectsQueryKey,
+  getListProjectsQueryOptions,
   useListProjects,
 } from '@/api/generated/api'
 import type { Gathering, GatheringInput, Project, FieldError as ServerFieldError } from '@/api/generated/model'
@@ -104,9 +105,26 @@ export function GatheringForm({ gathering, project }: { gathering?: Gathering; p
         focusAfterSave.current = `${id}-responseDeadlineDays`
         return
       }
-      const input = { ...values, responseDeadlineDays }
+      const projectIds = await ticksToSend(values.projectIds ?? [])
+      if (projectIds === undefined) return
+      const input = { ...values, projectIds, responseDeadlineDays }
       if (!(await finished(() => save(input, addAnother)))) setRefusal(translate('error-unexpected'))
     }
+  }
+
+  /** The ticks to save. A new gathering from a project waits for a list of projects that still loads and adds the project of origin when that list holds it. Undefined when the list failed to load, which loads it again, or when the session ended. */
+  async function ticksToSend(ticked: number[]) {
+    if (gathering || project === undefined || settledOrigin !== undefined) return ticked
+    const list = projectsQuery.isFetching ? await projectsQuery.refetch({ cancelRefetch: false }) : projectsQuery
+    if (failedToLoad(list)) {
+      setRefusal(translate('error-unexpected'))
+      void projectsQuery.refetch()
+      return undefined
+    }
+    const loaded = dataOf(list.data)
+    if (loaded === undefined) return undefined
+    const holdsOrigin = loaded.some((candidate) => candidate.id === project)
+    return !holdsOrigin || ticked.includes(project) ? ticked : [...ticked, project]
   }
 
   function submit(addAnother: boolean) {
@@ -129,7 +147,7 @@ export function GatheringForm({ gathering, project }: { gathering?: Gathering; p
       await queryClient.invalidateQueries({ predicate: ({ queryKey }) => String(queryKey[0]).startsWith(`/api/gatherings/${result.data.id}/`) })
       if (addAnother) return startNext(result.data)
       const { title, firstDay, lastDay, invitationCount } = result.data
-      if (returnTo) return navigate({ to: '/projects/$projectId', params: { projectId: String(returnTo) }, state: { savedGathering: { title, firstDay, lastDay, invitationCount } } })
+      if (returnTo !== undefined && result.data.projectIds.includes(returnTo)) return navigate({ to: '/projects/$projectId', params: { projectId: String(returnTo) }, state: { savedGathering: { title, firstDay, lastDay, invitationCount } } })
       return navigate({ to: '/gatherings/$gatheringId', params: { gatheringId: String(result.data.id) } })
     }
     if (result.status === 401) return navigate({ to: '/sign-in' })
@@ -157,16 +175,22 @@ export function GatheringForm({ gathering, project }: { gathering?: Gathering; p
     const texts = refused.map((error) => {
       if (error.code === 'invited') return translate('error-projects-invited')
       if (error.code === 'cancelled') return translate('error-projects-cancelled')
-      if (error.code === 'deleted') return translate('error-project-deleted', { name: [...(projects ?? []), ...(settledOrigin?.firstList ?? [])].find((candidate) => String(candidate.id) === error.conflict)?.name ?? '' })
+      if (error.code === 'deleted') return translate('error-project-deleted', { name: [...cachedProjects(), ...(settledOrigin?.firstList ?? [])].find((candidate) => String(candidate.id) === error.conflict)?.name ?? '' })
       return message(translate, error)
     })
     form.setError('projectIds', { type: joinRefused ? joinRefusal : 'server', message: texts.join(' ') })
-    if (settledOrigin && origin !== undefined && deleted.includes(origin)) setSettledOrigin({ ...settledOrigin, project: undefined })
+    setSettledOrigin((current) => (current?.project !== undefined && deleted.includes(current.project) ? { ...current, project: undefined } : current))
     if (deleted.length > 0) {
       void queryClient.invalidateQueries({ queryKey: getListProjectsQueryKey() })
       void queryClient.invalidateQueries({ queryKey: getListGatheringsQueryKey() })
     }
     if (joinRefused && gathering) void queryClient.invalidateQueries({ queryKey: getGetGatheringQueryKey(gathering.id) })
+  }
+
+  /** The list of projects the cache holds now, which may be newer than the one this render saw. */
+  function cachedProjects() {
+    const cached = queryClient.getQueryData(getListProjectsQueryOptions().queryKey)
+    return cached?.status === 200 ? cached.data : []
   }
 
   function startNext(stored: Gathering) {

@@ -66,6 +66,26 @@ function answering(answer: (body: GatheringInput) => Response) {
   return sent
 }
 
+/** Answers each save with the stored gathering, which lies in the projects the form sent. */
+function storing() {
+  return answering((body) => HttpResponse.json({ ...rehearsal, title: body.title, projectIds: body.projectIds ?? [], id: 20 }, { status: 201 }))
+}
+
+/** Fails the requests of the page of a project, so a test can open it without serving it. */
+function failingProjectPage() {
+  server.use(http.get('*/api/projects/:id', () => HttpResponse.error()), http.get('*/api/projects/:id/gatherings', () => HttpResponse.error()))
+}
+
+/** Fails the first request of the list of projects and holds back the next one until the returned answer is called with a list. */
+function heldBackProjects() {
+  const pending: ((projects: Project[]) => void)[] = []
+  server.use(
+    http.get('*/api/projects', () => HttpResponse.error(), { once: true }),
+    http.get('*/api/projects', async () => HttpResponse.json(await new Promise<Project[]>((resolve) => pending.push(resolve))), { once: true }),
+  )
+  return pending
+}
+
 function field() {
   return screen.getByRole('group', { name: 'Projects' })
 }
@@ -277,9 +297,132 @@ describe('field of the projects', () => {
     server.use(getListProjectsMockHandler([project(1, 'Passion')]))
     await queryClient.invalidateQueries({ queryKey: getListProjectsQueryKey() })
     expect(queryClient.getQueryData<{ data: Project[] }>(getListProjectsQueryKey())?.data.map(({ name }) => name)).toEqual(['Passion'])
+    await waitFor(() => expect(within(field()).queryByRole('checkbox', { name: 'Sommer' })).toBeNull())
     await userEvent.type(screen.getByLabelText('Title'), 'Probe')
     await userEvent.click(screen.getByRole('button', { name: 'Save' }))
     expect(await screen.findByText('The project Sommer no longer exists. Its tick is removed. Save again.')).toBeTruthy()
+  })
+
+  it('waits for the list of projects before it saves a gathering opened from a project', async () => {
+    signedIn([project(1, 'Passion'), project(7, 'Sommer')])
+    failingProjectPage()
+    const pending = heldBackProjects()
+    const sent = storing()
+    const { router } = renderApp('/gatherings/new?project=7')
+    await userEvent.type(await screen.findByLabelText('Title'), 'Probe')
+    await waitFor(() => expect(pending).toHaveLength(1))
+    await userEvent.click(screen.getByRole('button', { name: 'Save' }))
+    expect(sent).toEqual([])
+    pending[0]!([project(1, 'Passion'), project(7, 'Sommer')])
+    await waitFor(() => expect(router.state.location.pathname).toBe('/projects/7'))
+    expect(sent.map(({ projectIds }) => projectIds)).toEqual([[7]])
+  })
+
+  it('waits for the list of projects before save and add another', async () => {
+    signedIn([project(1, 'Passion'), project(7, 'Sommer')])
+    const pending = heldBackProjects()
+    const sent = storing()
+    renderApp('/gatherings/new?project=7')
+    await userEvent.type(await screen.findByLabelText('Title'), 'Probe')
+    await waitFor(() => expect(pending).toHaveLength(1))
+    await userEvent.click(screen.getByRole('button', { name: 'Save & add another' }))
+    expect(sent).toEqual([])
+    pending[0]!([project(1, 'Passion'), project(7, 'Sommer')])
+    await waitFor(() => expect(document.activeElement).toBe(screen.getByLabelText('Title')))
+    expect(sent.map(({ projectIds }) => projectIds)).toEqual([[7]])
+    expect(ticks()).toEqual(['[ ] Passion', '[x] Sommer'])
+  })
+
+  it('saves nothing after the list of projects failed and loads it again', async () => {
+    signedIn([])
+    failingProjectPage()
+    let requests = 0
+    server.use(
+      http.get('*/api/projects', () => {
+        requests += 1
+        return HttpResponse.error()
+      }),
+    )
+    const sent = storing()
+    const { queryClient, router } = renderApp('/gatherings/new?project=7')
+    await userEvent.type(await screen.findByLabelText('Title'), 'Probe')
+    await waitFor(() => expect(queryClient.getQueryState(getListProjectsQueryKey())).toMatchObject({ status: 'error', fetchStatus: 'idle' }))
+    const pending: ((projects: Project[]) => void)[] = []
+    server.use(http.get('*/api/projects', async () => HttpResponse.json(await new Promise<Project[]>((resolve) => pending.push(resolve))), { once: true }))
+    await userEvent.click(screen.getByRole('button', { name: 'Save' }))
+    expect(await screen.findByText('Something went wrong. Try again.')).toBeTruthy()
+    expect(sent).toEqual([])
+    expect(screen.getByLabelText<HTMLInputElement>('Title').value).toBe('Probe')
+    expect(router.state.location.pathname).toBe('/gatherings/new')
+    expect(requests).toBeGreaterThan(0)
+    await waitFor(() => expect(pending).toHaveLength(1))
+    pending[0]!([project(1, 'Passion'), project(7, 'Sommer')])
+    await screen.findByRole('checkbox', { name: 'Sommer', checked: true })
+    await userEvent.click(screen.getByRole('button', { name: 'Save' }))
+    await waitFor(() => expect(router.state.location.pathname).toBe('/projects/7'))
+    expect(sent.map(({ projectIds }) => projectIds)).toEqual([[7]])
+  })
+
+  it('saves at once without a project of origin while the list of projects is held back', async () => {
+    signedIn([])
+    server.use(getListInvitationsMockHandler([]), getListMembersMockHandler([]), http.get('*/api/gatherings/:id/overview', () => HttpResponse.error()))
+    const pending = heldBackProjects()
+    const sent = storing()
+    const { router } = renderApp('/gatherings/new')
+    await userEvent.type(await screen.findByLabelText('Title'), 'Probe')
+    await waitFor(() => expect(pending).toHaveLength(1))
+    await userEvent.click(screen.getByRole('button', { name: 'Save' }))
+    await waitFor(() => expect(sent.map(({ projectIds }) => projectIds)).toEqual([[]]))
+    for (const answer of pending) answer([])
+    await waitFor(() => expect(router.state.location.pathname).toBe('/gatherings/20'))
+  })
+
+  it('saves at once without a project of origin while the list of projects fails', async () => {
+    signedIn([])
+    server.use(getListInvitationsMockHandler([]), getListMembersMockHandler([]), http.get('*/api/gatherings/:id/overview', () => HttpResponse.error()), http.get('*/api/projects', () => HttpResponse.error()))
+    const sent = storing()
+    const { router } = renderApp('/gatherings/new')
+    await userEvent.type(await screen.findByLabelText('Title'), 'Probe')
+    await userEvent.click(screen.getByRole('button', { name: 'Save' }))
+    await waitFor(() => expect(router.state.location.pathname).toBe('/gatherings/20'))
+    expect(sent.map(({ projectIds }) => projectIds)).toEqual([[]])
+  })
+
+  it('opens the gathering after the tick of the project it was opened from was removed', async () => {
+    signedIn([project(1, 'Passion'), project(7, 'Sommer')])
+    server.use(getListInvitationsMockHandler([]), getListMembersMockHandler([]))
+    const sent = storing()
+    const { router } = renderApp('/gatherings/new?project=7')
+    await userEvent.click(await screen.findByRole('checkbox', { name: 'Sommer', checked: true }))
+    await userEvent.type(screen.getByLabelText('Title'), 'Probe')
+    await userEvent.click(screen.getByRole('button', { name: 'Save' }))
+    await waitFor(() => expect(router.state.location.pathname).toBe('/gatherings/20'))
+    expect(sent.map(({ projectIds }) => projectIds)).toEqual([[]])
+  })
+
+  it('opens the gathering when the server stored it outside the project it was opened from', async () => {
+    signedIn([project(1, 'Passion'), project(7, 'Sommer')])
+    server.use(getListInvitationsMockHandler([]), getListMembersMockHandler([]))
+    const sent = answering((body) => HttpResponse.json({ ...rehearsal, title: body.title, projectIds: [], id: 20 }, { status: 201 }))
+    const { router } = renderApp('/gatherings/new?project=7')
+    await userEvent.type(await screen.findByLabelText('Title'), 'Probe')
+    await screen.findByRole('checkbox', { name: 'Sommer', checked: true })
+    await userEvent.click(screen.getByRole('button', { name: 'Save' }))
+    await waitFor(() => expect(router.state.location.pathname).toBe('/gatherings/20'))
+    expect(sent.map(({ projectIds }) => projectIds)).toEqual([[7]])
+  })
+
+  it('cancels to the list of gatherings after the project it was opened from was deleted meanwhile', async () => {
+    signedIn([project(1, 'Passion'), project(7, 'Sommer')])
+    answering(() => HttpResponse.json({ errors: [{ field: 'projectIds', code: 'deleted', conflict: '7' }] }, { status: 422 }))
+    const { router } = renderApp('/gatherings/new?project=7')
+    await userEvent.type(await screen.findByLabelText('Title'), 'Probe')
+    await screen.findByRole('checkbox', { name: 'Sommer', checked: true })
+    await userEvent.click(screen.getByRole('button', { name: 'Save' }))
+    await screen.findByText('The project Sommer no longer exists. Its tick is removed. Save again.')
+    server.use(getListGatheringsMockHandler({ upcoming: [], past: [], projects: [] }))
+    await userEvent.click(screen.getByRole('button', { name: 'Cancel' }))
+    await waitFor(() => expect(router.state.location.pathname).toBe('/gatherings'))
   })
 
   it('returns to the project it was opened from when the list fails', async () => {
