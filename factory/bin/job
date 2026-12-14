@@ -253,6 +253,19 @@ def blocks(c):
     return "blocking" in decorations or (c["label"] in BLOCKING_LABELS and "non-blocking" not in decorations)
 
 
+def holds_up(c, earlier):
+    """True when a valid comment blocks and raises no settled comment again, given the items of
+    earlier-comments.json. An earlier comment that did not block and has a reply is settled. No I/O."""
+    settled = {i["id"] for i in earlier if not i["blocking"] and i["reply"]}
+    return blocks(c) and c.get("reraises") not in settled
+
+
+def earlier_items(rd):
+    """The items of earlier-comments.json in a round folder, as the round started, or none without the file."""
+    path = rd / "earlier-comments.json"
+    return json.loads(path.read_text()) if path.exists() else []
+
+
 def comments_problems(comments):
     """What makes a list of review comments invalid, each problem with the position of its comment. No I/O."""
     if not isinstance(comments, list):
@@ -291,10 +304,11 @@ def comment_id(rnd, reviewer, position):
     return f"r{rnd}-{reviewer}-{position}"
 
 
-def render_review(data, rnd, reviewer):
-    """The text of review-<r>.md for the content of a valid comments-<r>.json. No I/O."""
+def render_review(data, rnd, reviewer, earlier=()):
+    """The text of review-<r>.md for the content of a valid comments-<r>.json and the items of its
+    earlier-comments.json. No I/O."""
     comments = data["comments"]
-    blocking = sum(1 for c in comments if blocks(c))
+    blocking = sum(1 for c in comments if holds_up(c, earlier))
     lines = [f"VERDICT: {'CHANGES' if blocking else 'PASS'}", f"COMMIT: {data['commit']}", "",
              "## Summary", f"- {len(comments)} comments, {blocking} of them blocking", "", "## Comments"]
     for i, c in enumerate(comments, 1):
@@ -302,6 +316,8 @@ def render_review(data, rnd, reviewer):
         lines += ["", f"### {comment_id(rnd, reviewer, i)}, `{where}`", ""]
         if c.get("reraises"):
             lines += [f"Raises `{c['reraises']}` again.", ""]
+        if blocks(c) and not holds_up(c, earlier):
+            lines += ["Does not block. The earlier comment did not block and has a reply.", ""]
         lines.append(comment_text(c))
     if not comments:
         lines.append("None.")
@@ -322,8 +338,9 @@ def review_verdict(rd, reviewer, check_evidence):
             return "invalid"
         if not isinstance(data, dict) or not isinstance(data.get("commit"), str) or comments_problems(data.get("comments")):
             return "invalid"
-        review.write_text(render_review(data, int(rd.name.split("-")[1]), reviewer))
-        return "CHANGES" if any(blocks(c) for c in data["comments"]) else "PASS"
+        earlier = earlier_items(rd)
+        review.write_text(render_review(data, int(rd.name.split("-")[1]), reviewer, earlier))
+        return "CHANGES" if any(holds_up(c, earlier) for c in data["comments"]) else "PASS"
     line = first_line(review)
     m = re.fullmatch(r"VERDICT:\s*(PASS|CHANGES)", line or "")
     if not m:
@@ -609,15 +626,19 @@ def newest_comment_round(job):
 
 def earlier_comments(job, replies=None):
     """The comments of the newest earlier review and the threads and remarks of the newest remote CHANGES, with
-    the replies of replies.json, or of `replies` when given."""
+    the replies of replies.json, or of `replies` when given. A comment that raises a settled one again keeps
+    its reply, so that it stays settled."""
     replies, items = builder_replies(job) if replies is None else replies, []
     n = newest_comment_round(job)
+    earlier_of_n = earlier_items(round_dir(job, n)) if n else []
+    settled_replies = {i["id"]: i["reply"] for i in earlier_of_n if not i["blocking"] and i["reply"]}
     for path in sorted(round_dir(job, n).glob("comments-*.json")) if n else []:
         reviewer = path.stem.removeprefix("comments-")
         for i, c in enumerate(json.loads(path.read_text())["comments"], 1):
             cid = comment_id(n, reviewer, i)
             items.append({"id": cid, "path": c["path"], "line": c.get("line"), "text": comment_text(c),
-                          "blocking": blocks(c), "reply": replies.get(cid)})
+                          "blocking": holds_up(c, earlier_of_n),
+                          "reply": replies.get(cid) or settled_replies.get(c.get("reraises"))})
     remote = newest_remote(job)
     for t in remote_threads(remote.read_text()) if remote else []:
         items.append({**t, "blocking": thread_blocks(t["text"]), "reply": replies.get(t["id"])})
@@ -630,11 +651,11 @@ def disputed_comments(job):
     """Blocking comments of this round that raise again a comment or thread that replies.json answers, as
     `<id> (raises <earlier id>)`."""
     answered = {i for i, r in builder_replies(job).items() if r}
-    disputed = []
+    earlier, disputed = earlier_items(round_dir(job)), []
     for path in sorted(round_dir(job).glob("comments-*.json")):
         reviewer = path.stem.removeprefix("comments-")
         for i, c in enumerate(json.loads(path.read_text())["comments"], 1):
-            if blocks(c) and c.get("reraises") in answered:
+            if holds_up(c, earlier) and c.get("reraises") in answered:
                 disputed.append(f"{comment_id(job['round'], reviewer, i)} (raises {c['reraises']})")
     return disputed
 
@@ -1328,7 +1349,7 @@ REVIEW_PROMPT = """Review the changes of this branch. `git diff {since} HEAD` ho
 
 1. Invoke the Skill tool with skill `code-review` and args `{level} {since}..HEAD`. Wait for the JSON list of findings it returns.
 2. Drop each finding that has the severity `pre_existing` or concerns formatting or style that a linter or formatter of the repository checks.
-3. `{round_folder}/earlier-comments.json` holds the comments of earlier reviews, with the replies of the builder. Drop a finding that an earlier comment raises when the changes fix it or the reply answers it. Keep it when the changes leave it open and set `reraises` to the id of the one earlier comment that the finding raises again, or to null when it raises none. Never use a list. Give each earlier comment its own finding. For each earlier comment that blocks, check that the changes fix it. Raise it again when they do not.
+3. `{round_folder}/earlier-comments.json` holds the comments of earlier reviews, with the replies of the builder. Drop a finding that an earlier comment raises when the changes fix it or the reply answers it. Keep it when the changes leave it open and set `reraises` to the id of the one earlier comment that the finding raises again, or to null when it raises none. Never use a list. Give each earlier comment its own finding. For each earlier comment that blocks, check that the changes fix it. Raise it again when they do not. An earlier comment that did not block and has a reply is settled. A finding that raises it again carries no `blocking` and no label that blocks.
 4. Print the remaining findings as one JSON array and nothing else. Each element has `path`, `line`, `label`, `decorations`, `subject`, `discussion` and `reraises`. They form a Conventional Comment: the label says what kind of comment it is, the subject is its main message in one sentence and the discussion gives the reason and the next step.
    - Use `issue` for a problem, with the fix you propose in the discussion. Use `question` when you are not sure that a problem exists. Use `suggestion` for an improvement. Use `todo` for a small change that is necessary and needs no thought, such as a comment or a document that the changes leave out of date.
    - Add the decoration `blocking` only when the changes break a promise. Name that promise in the discussion: a scenario of the OpenSpec change under `openspec/changes/`, behaviour that worked before this branch or a rule of `AGENTS.md`. The size of a problem never decides it.
@@ -1422,7 +1443,8 @@ def cmd_review(job):
     reload_unless_moved(job["id"], "review", rnd)
     require(comments is not None, f"the code review gave no valid list of comments twice (${total:.2f})")
     out.write_text(json.dumps({"commit": head, "cost_usd": round(total, 2), "comments": comments}, indent=2) + "\n")
-    print(f"{job['id']}: {len(comments)} comments, {sum(1 for c in comments if blocks(c))} blocking, ${total:.2f}")
+    blocking = sum(1 for c in comments if holds_up(c, earlier_items(round_dir(job))))
+    print(f"{job['id']}: {len(comments)} comments, {blocking} blocking, ${total:.2f}")
 
 
 def cmd_merge(job):
@@ -1735,6 +1757,12 @@ def check_comments():
     assert not blocks(comment("todo", "non-blocking"))
     assert not blocks(comment("issue"))
     assert not blocks(comment("suggestion", "if-minor"))
+    again = {**comment("issue", "blocking"), "reraises": "r1-code-1"}
+    settled = [{"id": "r1-code-1", "blocking": False, "reply": "The name is the domain term."}]
+    assert holds_up(comment("issue", "blocking"), settled)
+    assert not holds_up(again, settled)
+    assert holds_up(again, [{**settled[0], "reply": None}])
+    assert holds_up(again, [{**settled[0], "blocking": True}])
     assert comments_problems([comment("issue", "blocking", discussion="")]) == ["comment 1: blocking without a discussion"]
     assert comments_problems({"comments": []}) and comments_problems([{**comment("issue"), "line": "3"}])
 
@@ -1744,6 +1772,9 @@ def check_comments():
     assert "issue (blocking): The loop skips an empty list.\n\nIt breaks the scenario." in first
     assert render_review({"commit": "abc", "comments": [comment("todo", "non-blocking")]}, 1, "ui").startswith("VERDICT: PASS\n")
     assert render_review({"commit": "abc", "comments": []}, 1, "code").startswith("VERDICT: PASS\nCOMMIT: abc\n")
+    kept = render_review({"commit": "abc", "comments": [again]}, 2, "code", settled)
+    assert kept.startswith("VERDICT: PASS\n") and "- 1 comments, 0 of them blocking" in kept
+    assert "Raises `r1-code-1` again.\n\nDoes not block. The earlier comment did not block and has a reply.\n\nissue (blocking)" in kept
 
     assert parse_comment("issue (blocking, security): The token leaks.\n\nIt lands in the log.") == {
         "label": "issue", "decorations": ["blocking", "security"], "subject": "The token leaks.",
@@ -1797,12 +1828,16 @@ def check_earlier_comments():
                 round_dir(job, n).mkdir(parents=True)
             (round_dir(job, 1) / "comments-code.json").write_text(json.dumps({"commit": "a", "comments": [issue]}))
             (round_dir(job, 2) / "comments-code.json").write_text(json.dumps(
-                {"commit": "b", "comments": [{**issue, "label": "suggestion", "decorations": []}, issue]}))
+                {"commit": "b", "comments": [{**issue, "label": "suggestion", "decorations": []}, issue,
+                                             {**issue, "reraises": "r1-code-1"}]}))
+            (round_dir(job, 2) / "earlier-comments.json").write_text(json.dumps(
+                [{"id": "r1-code-1", "blocking": False, "reply": "The scenario does not apply here."}]))
             (round_dir(job, 2) / "comments-ui.json").write_text(json.dumps({"commit": "b", "comments": []}))
             (job_dir("001-demo") / "replies.json").write_text('{"r2-code-1": "The name stays, it is the domain term."}')
             items = earlier_comments(job)
             assert [(i["id"], i["blocking"], i["reply"]) for i in items] == [
-                ("r2-code-1", False, "The name stays, it is the domain term."), ("r2-code-2", True, None)]
+                ("r2-code-1", False, "The name stays, it is the domain term."), ("r2-code-2", True, None),
+                ("r2-code-3", False, "The scenario does not apply here.")]
             assert items[1]["text"] == "issue (blocking): It leaks.\n\nThe scenario promises a refusal."
 
             (round_dir(job, 2) / "review-remote.md").write_text(
@@ -1858,6 +1893,12 @@ def check_sync_of_comments():
             assert sync(job)["reviews"]["openspec"] == "PASS"
             (rd / "comments-code.json").write_text("[]")
             assert sync(job)["reviews"]["code"] == "invalid"
+            (rd / "earlier-comments.json").write_text(json.dumps(
+                [{"id": "r0-code-1", "blocking": False, "reply": "The scenario does not apply here."}]))
+            (rd / "comments-code.json").write_text(json.dumps(
+                {"commit": "abc", "comments": [{**valid, "reraises": "r0-code-1"}]}))
+            assert sync(job)["reviews"]["code"] == "PASS"
+            assert "Does not block. The earlier comment did not block and has a reply." in (rd / "review-code.md").read_text()
             merged = {**job, "stage": "merged", "reviews": {"code": "PASS", "ux": "PASS"}}
             (rd / "comments-code.json").unlink()
             (rd / "review-code.md").write_text("VERDICT: PASS\n\n## Findings\nNone.\n")
@@ -1885,24 +1926,35 @@ def check_reviewers(fake_job):
 
 
 def check_end_of_review(fake_job, refused):
-    """Assert that a blocking comment goes to build, unless it raises a comment that the builder answered."""
+    """Assert that a blocking comment goes to build, to needs-human when it raises an answered blocking comment
+    and to publish when it raises a settled one."""
     reraised = {"path": "a.rs", "line": 3, "label": "issue", "decorations": ["blocking"], "subject": "It leaks.",
                 "discussion": "The scenario promises a refusal.", "reraises": "r1-code-1"}
-    for replies, stage in (('{"r1-code-1": "The scenario does not apply here."}', "needs-human"), (None, "build")):
-        job = fake_job("review", 2, reviews={"code": "CHANGES"}, pr=None, branch="factory/001-demo",
-                       worktree=str(REPO / ".worktrees" / "001-demo"))
+    reply = "The scenario does not apply here."
+    for earlier_blocked, replies, stage in ((True, {"r1-code-1": reply}, "needs-human"), (True, None, "build"),
+                                            (False, {"r1-code-1": reply}, "publish")):
+        job = fake_job("review", 2, reviews={"code": "pending"}, pr=None, branch="factory/001-demo",
+                       worktree=str(REPO / ".worktrees" / "001-demo"), agents={"reviewers": {"code": "sonnet"}})
         (round_dir(job) / "checks.md").write_text("GATE: PASS\nCOMMIT: abc\n")
         (round_dir(job) / "comments-code.json").write_text(json.dumps({"commit": "abc", "comments": [reraised]}))
+        (round_dir(job) / "earlier-comments.json").write_text(json.dumps(
+            [{"id": "r1-code-1", "blocking": earlier_blocked, "reply": (replies or {}).get("r1-code-1")}]))
         if replies:
-            (job_dir(job["id"]) / "replies.json").write_text(replies)
+            (job_dir(job["id"]) / "replies.json").write_text(json.dumps(replies))
+        job = sync(job)
         other = "build" if stage == "needs-human" else "needs-human"
         assert refused(advance, dict(job), other)
-        advance(job, stage)
+        previous = local_head
+        globals().update(local_head=lambda job: "abc")
+        try:
+            advance(job, stage)
+        finally:
+            globals().update(local_head=previous)
         assert job["stage"] == stage and job["reviewed_head"] == "abc"
         if stage == "needs-human":
             assert "r2-code-1 (raises r1-code-1)" in (job_dir(job["id"]) / "decision.md").read_text()
         else:
-            assert job["round"] == 3
+            assert job["round"] == (3 if stage == "build" else 2)
 
 
 def check_feedback_during_remote():
