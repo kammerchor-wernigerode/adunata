@@ -17,7 +17,7 @@ export function DateBlock({ firstDay, lastDay, cancelled }: { firstDay: string; 
       )}
     >
       {blockMonths(firstDay, lastDay, locale)}
-      <b className="block font-heading text-lg font-[650]">{blockDays(firstDay, lastDay, locale)}</b>
+      <b className="block font-heading text-lg font-title">{blockDays(firstDay, lastDay, locale)}</b>
     </span>
   )
 }

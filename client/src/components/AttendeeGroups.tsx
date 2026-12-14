@@ -51,7 +51,7 @@ export function AttendeeGroups({ attendees }: { attendees: Attendees }) {
     <>
       {groups.map(({ status, names }) => (
         <div key={status} className="mt-3">
-          <h3 className="font-heading text-base font-[650]">{translate(`attendees-${status}`, { count: names.length })}</h3>
+          <h3 className="font-heading text-base font-title">{translate(`attendees-${status}`, { count: names.length })}</h3>
           {list(status, names)}
         </div>
       ))}
