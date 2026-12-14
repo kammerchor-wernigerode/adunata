@@ -106,15 +106,15 @@ A calendar keeps the entry of a gathering across downloads, so the file must nam
 
 ## Security headers
 
-One layer around the whole router sets these headers on every response, whether it comes from the API or serves the client:
+One layer around the whole router sets these headers on every response, whether it comes from the API or serves the client. It keeps a `Content-Security-Policy` that the entry page `index.html` sets itself:
 
 |Header|Value|Effect|
 |-|-|-|
 |`Referrer-Policy`|`no-referrer`|Sites that a page links to never learn its address.|
-|`Content-Security-Policy`|`default-src 'self'; frame-ancestors 'none'`|Pages load scripts, styles, fonts and data from Adunata only and no other site can frame them.|
+|`Content-Security-Policy`|`default-src 'self'; frame-ancestors 'none'`, on the entry page the policy with a nonce of [ADR 0027](../decisions/0027-nonce-for-style-elements-of-the-client.md)|Pages load scripts, styles, fonts and data from Adunata only and no other site can frame them.|
 |`X-Content-Type-Options`|`nosniff`|Browsers trust the declared content type.|
 
-Every API response also carries `Cache-Control: no-store`, so no cache keeps personal data. The client must therefore ship every script and style as a file and set styles only through the DOM, never as an inline element.
+Every API response also carries `Cache-Control: no-store`, so no cache keeps personal data. The client must therefore ship every script and style as a file and set styles only through the DOM, never as an inline element. The one exception is a style element that carries the nonce of the response, which the client hands to the libraries of its overlays. The entry page carries `Cache-Control: no-cache`, so no cache hands its nonce to another visitor.
 
 A middleware on `/api` rejects every request with a method other than `GET` or `HEAD` whose `Origin` header differs from the origin of `ADNT_HTTP_PUBLIC_URL`. A page on another origin can therefore not change data through the browser of a signed-in organizer. A request without `Origin` does not come from a browser page and passes.
 
@@ -209,7 +209,7 @@ Tests run at several levels. Each level checks what the level below cannot see.
 |Server integration|An API handler works with real routing against a real PostgreSQL and a real mail server for tests. Each test gets its own empty database with all migrations applied.|`duplicate_address` in [`server/src/members.rs`](../../server/src/members.rs)|
 |Client integration|A page works when someone drives it like a user, against mocks that Orval generates from the OpenAPI document. Each page passes the accessibility checks of axe.|[`client/src/routes/_organizer/members/members.integration.test.tsx`](../../client/src/routes/_organizer/members/members.integration.test.tsx)|
 |Contract|The tracked OpenAPI document matches the server. The generated client code matches the document.|`the_client_holds_the_current_document` in [`server/src/api.rs`](../../server/src/api.rs)|
-|End to end|A few complete flows work in a browser against the real binary, PostgreSQL and a mail server for tests. This level checks what needs computed colors and a layout, which are contrast, both color schemes and reflow on a narrow screen with enlarged text.|[`client/e2e/invitation.e2e.ts`](../../client/e2e/invitation.e2e.ts)|
+|End to end|A few complete flows work in a browser against the real binary, PostgreSQL and a mail server for tests. This level checks what needs computed colors and a layout, which are contrast, both color schemes and reflow on a narrow screen with enlarged text. It also checks the Content Security Policy, because every test fails once the browser logs a violation of it.|[`client/e2e/invitation.e2e.ts`](../../client/e2e/invitation.e2e.ts)|
 |Installation|Each supported way to run Adunata starts in a virtual machine, migrates the database, reports healthy and serves the client.|[`nix/test.nix`](../../nix/test.nix)|
 
 A unit test has no input or output. It uses no database, no mail server, no socket, no file and no router. Every other test is an integration test. On the server it lives in a module named `integration`, on the client in a file named `*.integration.test.ts` or `*.integration.test.tsx`.

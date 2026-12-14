@@ -1,6 +1,6 @@
 /// <reference lib="dom" />
 import { AxeBuilder } from '@axe-core/playwright'
-import { expect, test, type Locator, type Page } from '@playwright/test'
+import { expect, test, type Locator, type Page } from './fixtures.ts'
 
 test.use({ locale: 'en-US' })
 
@@ -332,11 +332,6 @@ async function expectWholeLineOnNarrowScreens(page: Page, line: Locator, label: 
 }
 
 test('organizer invites and a member answers through the personal link',async ({ page, context }) => {
-  const policyViolations: string[] = []
-  page.on('console', (message) => {
-    if (message.text().includes('Content Security Policy')) policyViolations.push(message.text())
-  })
-
   await page.goto('/sign-in')
   await page.getByLabel('Mail address').fill('organizer@example.org')
   await page.getByRole('button', { name: 'Send sign-in link' }).click()
@@ -390,9 +385,9 @@ test('organizer invites and a member answers through the personal link',async ({
   await expect(overviewLine).toHaveText(partOf)
   await expectWholeLineOnNarrowScreens(page, overviewLine, 'projects on the overview')
   await fetch(`${mailpit()}/api/v1/messages`, { method: 'DELETE' })
-  await expect(page.getByRole('button', { name: /^Notify (one member|\d+ members)$/ })).toBeVisible()
-  const gatheringId = new URL(page.url()).pathname.split('/').pop()
-  expect((await page.request.post(`/api/gatherings/${gatheringId}/notifications`)).status(), 'notify the line-up').toBe(201)
+  await page.getByRole('button', { name: /^Notify (one member|\d+ members)$/ }).click()
+  await page.getByRole('dialog').getByRole('button', { name: 'Notify', exact: true }).click()
+  await expect(page.getByText(/^(One member|\d+ members) notified\.$/)).toBeVisible()
   const rehearsalOverview = page.url()
   await page.goto('/gatherings')
   await page.getByRole('radio', { name: 'By date' }).click()
@@ -559,5 +554,4 @@ test('organizer invites and a member answers through the personal link',async ({
     document.documentElement.style.fontSize = ''
   })
   await showSectionsInOverview(page, overview)
-  expect(policyViolations).toEqual([])
 })

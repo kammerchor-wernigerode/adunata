@@ -164,7 +164,26 @@
         "e2e/**"
       ],
       "rules": {
-        "unicorn/consistent-function-scoping": "off"
+        "unicorn/consistent-function-scoping": "off",
+        "no-restricted-imports": [
+          "error",
+          {
+            "paths": [
+              {
+                "name": "@playwright/test",
+                "message": "Import test and expect from ./fixtures.ts, which fails a test on a violation of the Content Security Policy."
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "files": [
+        "e2e/fixtures.ts"
+      ],
+      "rules": {
+        "no-restricted-imports": "off"
       }
     }
   ],

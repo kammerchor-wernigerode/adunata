@@ -3,7 +3,10 @@ use axum::http::{StatusCode, Uri, header};
 use axum::response::{IntoResponse, Response};
 use rust_embed::Embed;
 
+use crate::{secret, serving};
+
 const INDEX: &str = "index.html";
+const NONCE_PLACEHOLDER: &str = "ADUNATA_CSP_NONCE";
 const PLAIN_TEXT: &str = "text/plain; charset=utf-8";
 
 #[derive(Embed)]
@@ -16,13 +19,31 @@ pub fn router() -> Router {
 
 async fn serve(uri: Uri) -> Response {
     let path = uri.path().trim_start_matches('/');
-    asset(path)
-        .or_else(|| is_client_route(path).then(|| asset(INDEX)).flatten())
-        .unwrap_or_else(|| StatusCode::NOT_FOUND.into_response())
+    let response = if path == INDEX {
+        entry_page()
+    } else {
+        asset(path).or_else(|| is_client_route(path).then(entry_page).flatten())
+    };
+    response.unwrap_or_else(|| StatusCode::NOT_FOUND.into_response())
+}
+
+/// Serves `index.html` with a fresh nonce in its HTML and in its Content Security Policy. No cache may hand that nonce to another visitor.
+fn entry_page() -> Option<Response> {
+    let file = Assets::get(INDEX)?;
+    let nonce = secret::generate();
+    let html = String::from_utf8_lossy(&file.data).replace(NONCE_PLACEHOLDER, &nonce);
+    let headers = [
+        (header::CONTENT_TYPE, "text/html".to_owned()),
+        (
+            header::CONTENT_SECURITY_POLICY,
+            serving::content_security_policy(Some(&nonce)),
+        ),
+        (header::CACHE_CONTROL, "no-cache".to_owned()),
+    ];
+    Some((headers, html).into_response())
 }
 
 fn asset(path: &str) -> Option<Response> {
-    let path = if path.is_empty() { INDEX } else { path };
     let file = Assets::get(path)?;
     let mime = match file.metadata.mimetype() {
         "text/plain" => PLAIN_TEXT,
@@ -70,6 +91,46 @@ mod integration {
         let response = get("/gatherings/42").await;
         assert_eq!(response.status(), StatusCode::OK);
         assert_eq!(response.headers()[header::CONTENT_TYPE], "text/html");
+    }
+
+    async fn nonce_of_entry_page(path: &str) -> String {
+        let response = get(path).await;
+        let policy = response.headers()[header::CONTENT_SECURITY_POLICY]
+            .to_str()
+            .unwrap()
+            .to_owned();
+        let nonce = policy
+            .split("'nonce-")
+            .nth(1)
+            .and_then(|rest| rest.split('\'').next())
+            .unwrap_or_else(|| panic!("{path} must carry a nonce in its policy: {policy}"))
+            .to_owned();
+        assert_eq!(nonce.len(), 64, "{nonce}");
+        let body = axum::body::to_bytes(response.into_body(), usize::MAX)
+            .await
+            .unwrap();
+        let html = String::from_utf8_lossy(&body);
+        assert!(
+            html.contains(&format!(r#"nonce="{nonce}""#)),
+            "{path} must carry the nonce of its policy: {html}"
+        );
+        assert!(!html.contains(NONCE_PLACEHOLDER), "{html}");
+        nonce
+    }
+
+    #[tokio::test]
+    async fn entry_page_carries_the_nonce_of_its_policy() {
+        for path in ["/", "/gatherings/42", "/index.html"] {
+            nonce_of_entry_page(path).await;
+        }
+    }
+
+    #[tokio::test]
+    async fn every_entry_page_gets_a_fresh_nonce() {
+        assert_ne!(
+            nonce_of_entry_page("/").await,
+            nonce_of_entry_page("/").await
+        );
     }
 
     #[tokio::test]

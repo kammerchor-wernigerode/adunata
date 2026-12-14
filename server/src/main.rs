@@ -329,30 +329,102 @@ mod integration {
 
     use super::*;
 
-    async fn headers(path: &str) -> HeaderMap {
+    async fn response(path: &str) -> axum::response::Response {
         let pool = sqlx::PgPool::connect_lazy("postgres://localhost").unwrap();
         app(api::testing::state(pool))
             .oneshot(Request::get(path).body(Body::empty()).unwrap())
             .await
             .unwrap()
-            .headers()
-            .clone()
+    }
+
+    async fn headers(path: &str) -> HeaderMap {
+        response(path).await.headers().clone()
     }
 
     fn assert_security_headers(headers: &HeaderMap) {
         assert_eq!(headers[header::REFERRER_POLICY], "no-referrer");
-        assert_eq!(
-            headers[header::CONTENT_SECURITY_POLICY],
-            "default-src 'self'; frame-ancestors 'none'"
-        );
         assert_eq!(headers[header::X_CONTENT_TYPE_OPTIONS], "nosniff");
     }
 
+    const POLICY_WITHOUT_NONCE: &str = "default-src 'self'; frame-ancestors 'none'";
+
     #[tokio::test]
     async fn entry_page_carries_security_headers() {
-        let headers = headers("/").await;
-        assert_security_headers(&headers);
-        assert!(!headers.contains_key(header::CACHE_CONTROL));
+        for path in ["/", "/index.html", "/gatherings/42"] {
+            let headers = headers(path).await;
+            assert_security_headers(&headers);
+            let policy = headers[header::CONTENT_SECURITY_POLICY].to_str().unwrap();
+            let nonce = policy
+                .strip_prefix("default-src 'self'; style-src 'self' 'nonce-")
+                .and_then(|rest| rest.strip_suffix("'; frame-ancestors 'none'"))
+                .unwrap_or_else(|| panic!("policy with a nonce on {path}: {policy}"));
+            assert!(
+                nonce.len() == 64 && nonce.chars().all(|c| c.is_ascii_hexdigit()),
+                "{path}: {nonce}"
+            );
+            assert_eq!(headers[header::CACHE_CONTROL], "no-cache", "{path}");
+        }
+    }
+
+    fn has_extension(path: &str, extension: &str) -> bool {
+        std::path::Path::new(path).extension() == Some(extension.as_ref())
+    }
+
+    async fn assets_linked_from(path: &str, open: &str, close: char) -> Vec<String> {
+        let response = response(path).await;
+        assert_eq!(response.status(), axum::http::StatusCode::OK, "{path}");
+        let body = axum::body::to_bytes(response.into_body(), usize::MAX)
+            .await
+            .unwrap();
+        String::from_utf8_lossy(&body)
+            .split(&format!("{open}/assets/"))
+            .skip(1)
+            .map(|rest| format!("/assets/{}", rest.split(close).next().unwrap()))
+            .collect()
+    }
+
+    async fn assets_of_client() -> Vec<String> {
+        let mut assets = assets_linked_from("/", "\"", '"').await;
+        let styles: Vec<String> = assets
+            .iter()
+            .filter(|path| has_extension(path, "css"))
+            .cloned()
+            .collect();
+        for style in styles {
+            assets.extend(assets_linked_from(&style, "url(", ')').await);
+        }
+        assets
+    }
+
+    #[tokio::test]
+    async fn asset_carries_policy_without_nonce() {
+        let assets = assets_of_client().await;
+        let links = |extension: &str| assets.iter().any(|path| has_extension(path, extension));
+        assert!(links("js") && links("css") && links("woff2"), "{assets:?}");
+        let notices = ["/licenses.txt", "/assets/LICENSE-literata.txt"];
+        for path in assets.iter().map(String::as_str).chain(notices) {
+            let response = response(path).await;
+            assert_eq!(response.status(), axum::http::StatusCode::OK, "{path}");
+            let headers = response.headers();
+            assert_security_headers(headers);
+            assert_eq!(
+                headers[header::CONTENT_SECURITY_POLICY],
+                POLICY_WITHOUT_NONCE,
+                "{path}"
+            );
+        }
+    }
+
+    #[tokio::test]
+    async fn missing_asset_carries_policy_without_nonce() {
+        let response = response("/assets/missing.js").await;
+        assert_eq!(response.status(), axum::http::StatusCode::NOT_FOUND);
+        let headers = response.headers();
+        assert_security_headers(headers);
+        assert_eq!(
+            headers[header::CONTENT_SECURITY_POLICY],
+            POLICY_WITHOUT_NONCE
+        );
     }
 
     mod local {
@@ -476,6 +548,10 @@ mod integration {
     async fn api_response_is_never_cached() {
         let headers = headers("/api/catalogs/de").await;
         assert_security_headers(&headers);
+        assert_eq!(
+            headers[header::CONTENT_SECURITY_POLICY],
+            POLICY_WITHOUT_NONCE
+        );
         assert_eq!(headers[header::CACHE_CONTROL], "no-store");
     }
 }

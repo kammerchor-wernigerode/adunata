@@ -21,7 +21,7 @@ pub async fn serve_until(
     .await
 }
 
-/// Adds the headers that keep pages out of foreign frames and their addresses out of referrers to every response.
+/// Adds the headers that keep pages out of foreign frames and their addresses out of referrers to every response. A `Content-Security-Policy` that a response sets itself stays.
 pub fn with_security_headers(app: Router) -> Router {
     app.layer(map_response(security_headers))
 }
@@ -31,16 +31,26 @@ pub fn without_caching(app: Router) -> Router {
     app.layer(map_response(no_store))
 }
 
+/// The Content Security Policy of a response. With a nonce it also admits the style elements carrying it.
+pub fn content_security_policy(nonce: Option<&str>) -> String {
+    let styles = nonce
+        .map(|nonce| format!("style-src 'self' 'nonce-{nonce}'; "))
+        .unwrap_or_default();
+    format!("default-src 'self'; {styles}frame-ancestors 'none'")
+}
+
 async fn security_headers(mut response: Response) -> Response {
     let headers = response.headers_mut();
     headers.insert(
         header::REFERRER_POLICY,
         HeaderValue::from_static("no-referrer"),
     );
-    headers.insert(
-        header::CONTENT_SECURITY_POLICY,
-        HeaderValue::from_static("default-src 'self'; frame-ancestors 'none'"),
-    );
+    headers
+        .entry(header::CONTENT_SECURITY_POLICY)
+        .or_insert_with(|| {
+            HeaderValue::from_str(&content_security_policy(None))
+                .expect("the policy must be a valid header value")
+        });
     headers.insert(
         header::X_CONTENT_TYPE_OPTIONS,
         HeaderValue::from_static("nosniff"),
@@ -78,10 +88,42 @@ async fn wait_for_termination() {
 mod integration {
     use std::time::Duration;
 
+    use axum::body::Body;
+    use axum::http::Request;
     use axum::routing::get;
     use tokio::io::{AsyncReadExt, AsyncWriteExt};
+    use tower::ServiceExt;
 
     use super::*;
+
+    async fn policy(app: Router) -> HeaderValue {
+        with_security_headers(app)
+            .oneshot(Request::get("/").body(Body::empty()).unwrap())
+            .await
+            .unwrap()
+            .headers()[header::CONTENT_SECURITY_POLICY]
+            .clone()
+    }
+
+    #[tokio::test]
+    async fn response_without_policy_gets_the_default() {
+        let app = Router::new().route("/", get(|| async { "plain" }));
+        assert_eq!(
+            policy(app).await,
+            "default-src 'self'; frame-ancestors 'none'"
+        );
+    }
+
+    #[tokio::test]
+    async fn response_with_policy_keeps_it() {
+        let own = content_security_policy(Some("abc"));
+        let header_value = own.clone();
+        let app = Router::new().route(
+            "/",
+            get(|| async move { ([(header::CONTENT_SECURITY_POLICY, header_value)], "page") }),
+        );
+        assert_eq!(policy(app).await, own.as_str());
+    }
 
     #[tokio::test]
     async fn stop_during_a_request() {
