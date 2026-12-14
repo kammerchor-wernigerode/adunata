@@ -74,6 +74,21 @@ cancellation-mail-preheader = Das Treffen findet nicht statt. Du musst nichts we
 cancellation-mail-body = { $title } in { $location }, { $span }, findet nicht statt. Du musst nichts weiter tun.
 cancellation-mail-calendar = Die angehängte Datei markiert den Eintrag in deinem Kalender als abgesagt.
 
+project-mail-subject = { $count ->
+        [one] Einladung: { $name }, ein Treffen
+       *[other] Einladung: { $name }, { $count } Treffen
+    }
+project-mail-preheader = Wirkst du mit? Sag uns zu jedem Treffen, ob du kommst.
+project-mail-request = wir fragen dich, ob du bei { $name } mitwirkst. Sag uns zu jedem Treffen unten, ob du kommst.
+project-mail-join = Sagst du ein Treffen mit Ja oder Vielleicht zu, wirkst du mit. Wirkst du nicht mit, musst du nichts tun.
+project-mail-deadline = Antworten bis einschließlich { $day }
+project-mail-deadline-passed = Die Frist ist abgelaufen.
+project-mail-begun = Das Treffen hat begonnen.
+project-mail-calendar = { $count ->
+        [one] Die angehängte Datei trägt das Treffen in deinen Kalender ein. Damit hast du noch nicht geantwortet.
+       *[other] Die angehängte Datei trägt die Treffen in deinen Kalender ein. Damit hast du noch nicht geantwortet.
+    }
+
 sign-in-mail-subject = Dein Anmeldelink für Adunata
 sign-in-mail-preheader = Der Link gilt eine Stunde und funktioniert einmal.
 sign-in-mail-body = öffne diesen Link innerhalb einer Stunde, um dich bei Adunata anzumelden. Er funktioniert einmal. Öffne ihn auf dem Gerät, auf dem du arbeiten willst.

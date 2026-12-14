@@ -3926,6 +3926,131 @@ const {mutation: mutationOptions, fetch: fetchOptions} = options ?
       return useMutation(getDeleteProjectMutationOptions(options), queryClient);
     }
 
+export type listAskedResponse200 = {
+  data: number[]
+  status: 200
+}
+
+export type listAskedResponse401 = {
+  data: void
+  status: 401
+}
+
+export type listAskedResponse404 = {
+  data: void
+  status: 404
+}
+
+export type listAskedResponseSuccess = (listAskedResponse200) & {
+  headers: Headers;
+};
+export type listAskedResponseError = (listAskedResponse401 | listAskedResponse404) & {
+  headers: Headers;
+};
+
+export type listAskedResponse = (listAskedResponseSuccess | listAskedResponseError)
+
+export const getListAskedUrl = (id: number,) => {
+
+
+
+
+  return `/api/projects/${id}/asked`
+}
+
+export const listAsked = async (id: number, options?: RequestInit): Promise<listAskedResponse> => {
+
+  const res = await fetch(getListAskedUrl(id),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+)
+
+
+  const body = [204, 205, 304].includes(res.status) ? null : await res.text();
+
+  const data: listAskedResponse['data'] = body ? JSON.parse(body) : {}
+  return { data, status: res.status, headers: res.headers } as listAskedResponse
+}
+
+
+
+
+
+export const getListAskedQueryKey = (id: number,) => {
+    return [
+    `/api/projects/${id}/asked`
+    ] as const;
+    }
+
+
+export const getListAskedQueryOptions = <TData = Awaited<ReturnType<typeof listAsked>>, TError = void>(id: number, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listAsked>>, TError, TData>>, fetch?: RequestInit}
+) => {
+
+const {query: queryOptions, fetch: fetchOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getListAskedQueryKey(id);
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof listAsked>>> = ({ signal }) => listAsked(id, { signal, ...fetchOptions });
+
+
+
+
+
+   return  { queryKey, queryFn, enabled: id !== null && id !== undefined, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof listAsked>>, TError, TData> & { queryKey: DataTag<QueryKey, TData, TError> }
+}
+
+export type ListAskedQueryResult = NonNullable<Awaited<ReturnType<typeof listAsked>>>
+export type ListAskedQueryError = void
+
+
+export function useListAsked<TData = Awaited<ReturnType<typeof listAsked>>, TError = void>(
+ id: number, options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof listAsked>>, TError, TData>> & Pick<
+        DefinedInitialDataOptions<
+          Awaited<ReturnType<typeof listAsked>>,
+          TError,
+          Awaited<ReturnType<typeof listAsked>>
+        > , 'initialData'
+      >, fetch?: RequestInit}
+ , queryClient?: QueryClient
+  ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+export function useListAsked<TData = Awaited<ReturnType<typeof listAsked>>, TError = void>(
+ id: number, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listAsked>>, TError, TData>> & Pick<
+        UndefinedInitialDataOptions<
+          Awaited<ReturnType<typeof listAsked>>,
+          TError,
+          Awaited<ReturnType<typeof listAsked>>
+        > , 'initialData'
+      >, fetch?: RequestInit}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+export function useListAsked<TData = Awaited<ReturnType<typeof listAsked>>, TError = void>(
+ id: number, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listAsked>>, TError, TData>>, fetch?: RequestInit}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+export function useListAsked<TData = Awaited<ReturnType<typeof listAsked>>, TError = void>(
+ id: number, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listAsked>>, TError, TData>>, fetch?: RequestInit}
+ , queryClient?: QueryClient
+ ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
+
+  const queryOptions = getListAskedQueryOptions(id,options)
+
+  const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+
+
+
+
+
+
 export type listProjectGatheringsResponse200 = {
   data: ProjectGatherings
   status: 200
@@ -4050,6 +4175,111 @@ export function useListProjectGatherings<TData = Awaited<ReturnType<typeof listP
 
 
 
+
+export type inviteToProjectResponse201 = {
+  data: Invited
+  status: 201
+}
+
+export type inviteToProjectResponse401 = {
+  data: void
+  status: 401
+}
+
+export type inviteToProjectResponse404 = {
+  data: void
+  status: 404
+}
+
+export type inviteToProjectResponse422 = {
+  data: ValidationErrors
+  status: 422
+}
+
+export type inviteToProjectResponseSuccess = (inviteToProjectResponse201) & {
+  headers: Headers;
+};
+export type inviteToProjectResponseError = (inviteToProjectResponse401 | inviteToProjectResponse404 | inviteToProjectResponse422) & {
+  headers: Headers;
+};
+
+export type inviteToProjectResponse = (inviteToProjectResponseSuccess | inviteToProjectResponseError)
+
+export const getInviteToProjectUrl = (id: number,) => {
+
+
+
+
+  return `/api/projects/${id}/invitations`
+}
+
+export const inviteToProject = async (id: number,
+    invitationRequest: InvitationRequest, options?: RequestInit): Promise<inviteToProjectResponse> => {
+
+  const res = await fetch(getInviteToProjectUrl(id),
+  {
+    ...options,
+    method: 'POST',
+    headers: getHeaders({ 'Content-Type': 'application/json' }, options?.headers),
+    body: JSON.stringify(invitationRequest)
+  }
+)
+
+
+  const body = [204, 205, 304].includes(res.status) ? null : await res.text();
+
+  const data: inviteToProjectResponse['data'] = body ? JSON.parse(body) : {}
+  return { data, status: res.status, headers: res.headers } as inviteToProjectResponse
+}
+
+
+
+
+
+export const getInviteToProjectMutationKey = () => ['inviteToProject'] as const;
+
+export const getInviteToProjectMutationOptions = <TError = void | ValidationErrors,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof inviteToProject>>, TError,InviteToProjectMutationVariables, TContext>, fetch?: RequestInit}
+): UseMutationOptions<Awaited<ReturnType<typeof inviteToProject>>, TError,InviteToProjectMutationVariables, TContext> => {
+
+const mutationKey = getInviteToProjectMutationKey();
+const {mutation: mutationOptions, fetch: fetchOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, fetch: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof inviteToProject>>, InviteToProjectMutationVariables> = (props) => {
+          const {id,data} = props ?? {};
+
+          return  inviteToProject(id,data,fetchOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type InviteToProjectMutationResult = NonNullable<Awaited<ReturnType<typeof inviteToProject>>>
+    export type InviteToProjectMutationBody = InvitationRequest
+    export type InviteToProjectMutationError = void | ValidationErrors
+    export type InviteToProjectMutationVariables = {id: number;data: InvitationRequest}
+
+    export const useInviteToProject = <TError = void | ValidationErrors,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof inviteToProject>>, TError,InviteToProjectMutationVariables, TContext>, fetch?: RequestInit}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof inviteToProject>>,
+        TError,
+        InviteToProjectMutationVariables,
+        TContext
+      > => {
+      return useMutation(getInviteToProjectMutationOptions(options), queryClient);
+    }
 
 export type listLineUpResponse200 = {
   data: LineUpMember[]

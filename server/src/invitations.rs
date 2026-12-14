@@ -144,6 +144,27 @@ pub async fn answered_through_project_link(
         .await
 }
 
+/// Marks the invitations of a member at the given gatherings notified, because a mail of a project named these gatherings to the member. Each one that was not notified gets a personal link of its own when it has none, without a mail. Leaves taken out invitations and notified ones as they are, so a link that an organizer revoked stays revoked.
+pub async fn notified_by_project_mail(
+    connection: &mut PgConnection,
+    member_id: i64,
+    gathering_ids: &[i64],
+) -> Result<(), sqlx::Error> {
+    let not_notified: Vec<i64> = sqlx::query_scalar("SELECT id FROM invitations WHERE member_id = $1 AND gathering_id = ANY($2) AND taken_out IS NULL AND NOT notified ORDER BY id")
+        .bind(member_id)
+        .bind(gathering_ids)
+        .fetch_all(&mut *connection)
+        .await?;
+    for id in not_notified {
+        sqlx::query("UPDATE invitations SET notified = true, secret_hash = COALESCE(secret_hash, $2) WHERE id = $1")
+            .bind(id)
+            .bind(secret::hash(&secret::generate()))
+            .execute(&mut *connection)
+            .await?;
+    }
+    Ok(())
+}
+
 /// Whether an organizer took the member off the gathering by hand. Leaving a line-up does not count, because joining a line-up again brings the member back there.
 pub async fn taken_off_at(
     connection: &mut PgConnection,

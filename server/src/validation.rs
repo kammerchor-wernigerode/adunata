@@ -31,6 +31,7 @@ pub enum ErrorCode {
     Deleted,
     InProject,
     TakenOut,
+    NoOpenGathering,
 }
 
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, ToSchema)]

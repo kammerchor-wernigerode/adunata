@@ -776,6 +776,14 @@ export const DeleteProjectParams = zod.object({
 export const DeleteProjectResponse = zod.void()
 
 
+export const ListAskedParams = zod.object({
+  "id": zod.int().describe('Id of the project')
+})
+
+export const ListAskedResponseItem = zod.int()
+export const ListAskedResponse = zod.array(ListAskedResponseItem)
+
+
 export const ListProjectGatheringsParams = zod.object({
   "id": zod.int().describe('Id of the project')
 })
@@ -844,6 +852,23 @@ export const ListProjectGatheringsResponse = zod.object({
   "otherProjects": zod.array(zod.string()).describe('The names of the other projects of the gathering, by name.')
 }).describe('A gathering on the page of a project, with the names of the other projects it lies in.'))
 }).describe('The gatherings of a project. Upcoming ones are neither cancelled nor ended and come by first day. The others follow with the latest first day first.')
+
+
+export const InviteToProjectParams = zod.object({
+  "id": zod.int().describe('Id of the project')
+})
+
+export const InviteToProjectBody = zod.object({
+  "memberIds": zod.array(zod.int()).nullish()
+}).describe('Which members to invite. Without ids Adunata invites every active member who is not invited yet.')
+
+export const inviteToProjectResponseCountMin = 0;
+
+
+
+export const InviteToProjectResponse = zod.object({
+  "count": zod.int().min(inviteToProjectResponseCountMin)
+}).describe('How many members the action reached. Each route that answers with it says which members it counts, such as the members invited, notified or placed from a line-up.')
 
 
 export const ListLineUpParams = zod.object({

@@ -395,7 +395,7 @@ pub async fn lock(connection: &mut PgConnection, id: i64) -> Result<bool, sqlx::
         .map(|found| found.is_some())
 }
 
-/// Puts the given members in the line-up of a project and places them at its open gatherings, without a mail. Ends the asked state of each member who joins, and each stored decline at an open gathering of the project becomes the response No. The caller holds the lock of the project. Locks its gatherings that have not ended, cancelled ones included, then writes, in the order of every writer of a line-up. A caller that locked them already loses no time, because the transaction holds those locks. Returns the ids of the members who gained an invitation from the line-up.
+/// Puts the given members in the line-up of a project and places them at its open gatherings, without a mail. Ends the asked state of each member who joins, and each stored decline at an open gathering of the project becomes the response No. Each invitation at a gathering that a mail of the project named to the member is notified. The caller holds the lock of the project. Locks its gatherings that have not ended, cancelled ones included, then writes, in the order of every writer of a line-up. A caller that locked them already loses no time, because the transaction holds those locks. Returns the ids of the members who gained an invitation from the line-up.
 pub async fn join_line_up(
     connection: &mut PgConnection,
     id: i64,
@@ -420,6 +420,10 @@ pub async fn join_line_up(
         {
             responses::store_handed_over_decline(connection, invitation_id, &decline).await?;
         }
+    }
+    for member_id in &added {
+        let named = project_links::named_gatherings(connection, id, *member_id).await?;
+        invitations::notified_by_project_mail(connection, *member_id, &named).await?;
     }
     Ok(placed)
 }

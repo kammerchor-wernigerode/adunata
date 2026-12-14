@@ -227,6 +227,7 @@ async fn expire(pool: &sqlx::PgPool, retention: Retention, today: Date) -> Resul
     if let Some(since) = kept_since(retention.responses, today) {
         invitations::delete_of_gatherings_ended_before(&mut transaction, since).await?;
         project_links::delete_declines_ended_before(&mut transaction, since).await?;
+        project_links::delete_named_ended_before(&mut transaction, since).await?;
     }
     access::delete_expired(&mut transaction).await?;
     transaction.commit().await
@@ -2852,6 +2853,41 @@ mod integration {
         .await
         .unwrap();
         assert_eq!(left(&pool).await, (1, 1, 1, 0));
+    }
+
+    #[tokio::test]
+    async fn gatherings_named_by_a_mail_of_the_project_expire_with_the_invitations() {
+        let database = fresh_database().await;
+        let pool = database.pool();
+        let project: i64 =
+            sqlx::query_scalar("INSERT INTO projects (name) VALUES ('Passion') RETURNING id")
+                .fetch_one(&pool)
+                .await
+                .unwrap();
+        let clara = member(&pool, "Clara", "de").await;
+        crate::project_links::testing::create(&pool, project, clara).await;
+        for (title, days_ago) in [("Herbstcamp", 31), ("Sommercamp", 366)] {
+            let ended = gathering(&pool, title, -days_ago - 2, -days_ago).await;
+            sqlx::query("INSERT INTO project_mail_gatherings (project_id, member_id, gathering_id) VALUES ($1, $2, $3)")
+                .bind(project)
+                .bind(clara)
+                .bind(ended)
+                .execute(&pool)
+                .await
+                .unwrap();
+        }
+        expire(
+            &pool,
+            retention(RetentionPeriod::Days(30), RetentionPeriod::Days(365)),
+            today(),
+        )
+        .await
+        .unwrap();
+        let left: Vec<String> = sqlx::query_scalar("SELECT gatherings.title FROM project_mail_gatherings JOIN gatherings ON gatherings.id = project_mail_gatherings.gathering_id")
+            .fetch_all(&pool)
+            .await
+            .unwrap();
+        assert_eq!(left, vec!["Herbstcamp".to_owned()]);
     }
 
     #[tokio::test]

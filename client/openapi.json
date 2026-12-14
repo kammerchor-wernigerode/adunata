@@ -1255,6 +1255,45 @@
         }
       }
     },
+    "/api/projects/{id}/asked": {
+      "get": {
+        "operationId": "list_asked",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "description": "Id of the project",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int64"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The ids of the asked members of the project",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "type": "integer",
+                    "format": "int64"
+                  }
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "No valid organizer session"
+          },
+          "404": {
+            "description": "No such project"
+          }
+        }
+      }
+    },
     "/api/projects/{id}/gatherings": {
       "get": {
         "operationId": "list_project_gatherings",
@@ -1286,6 +1325,61 @@
           },
           "404": {
             "description": "No such project"
+          }
+        }
+      }
+    },
+    "/api/projects/{id}/invitations": {
+      "post": {
+        "operationId": "invite_to_project",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "description": "Id of the project",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int64"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/InvitationRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "description": "Members asked for the project with a new link and their mail queued. Skips members who are inactive, asked already or in the line-up, and members taken off by hand at every gathering the mail would name. The answer counts the invited members",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Invited"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "No valid organizer session"
+          },
+          "404": {
+            "description": "No such project"
+          },
+          "422": {
+            "description": "No gathering of the project takes responses",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ValidationErrors"
+                }
+              }
+            }
           }
         }
       }
@@ -1783,7 +1877,8 @@
           "invited",
           "deleted",
           "inProject",
-          "takenOut"
+          "takenOut",
+          "noOpenGathering"
         ]
       },
       "FieldError": {
