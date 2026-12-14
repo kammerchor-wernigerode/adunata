@@ -73,6 +73,8 @@ Before the tests, Playwright builds the client and runs `cargo build --release` 
 
 Every test imports `test` and `expect` from [`client/e2e/fixtures.ts`](client/e2e/fixtures.ts), never from `@playwright/test`. Its `test` fails once a page of the browser context logs a violation of the Content Security Policy, so a new test checks the policy without code of its own.
 
+The files run in parallel against one server and one Mailpit. A test that acts as the organizer without testing the sign-in uses the session that [`client/e2e/session.setup.ts`](client/e2e/session.setup.ts) stores before the others start. A test reads only new mail to an address it owns through [`client/e2e/mailpit.ts`](client/e2e/mailpit.ts) and checks only data it created, because other files add members, sections and mail at the same time.
+
 The server writes its output to `client/test-results/server.log`, and the services write theirs to `client/test-results/services.log`.
 
 One run per checkout is the limit, because a second run removes the services of the first. A run that is killed leaves its server running on a free port. Find and end it:
