@@ -1,7 +1,7 @@
 ## MODIFIED Requirements
 
 ### Requirement: Not notified invitations
-An invitation SHALL record whether its member was notified of its gathering, by a mail about it, by a mail of a project that named it or by an answer through a link to a project. An invitation that the line-up creates SHALL be "not notified yet", in German "noch nicht benachrichtigt", without a mail and without a personal link, unless a mail of the project to its member named its gathering. It SHALL be pending and SHALL not count as revoked.
+An invitation SHALL record whether its member was notified of its gathering, by a mail about it, by a mail of a project that named it or by an answer through a link to a project. An invitation that the line-up creates SHALL be "not notified yet", in German "noch nicht benachrichtigt", without a mail and without a personal link, unless a mail of a project to its member named its gathering and the gathering is neither cancelled nor ended. It SHALL be pending and SHALL not count as revoked.
 
 #### Scenario: Line-up creates an invitation without a link
 - **WHEN** a member to whom no mail of the project went joins the line-up of a project with an upcoming gathering
@@ -20,7 +20,7 @@ An invitation SHALL record whether its member was notified of its gathering, by 
 - **THEN** Adunata stores the response and the invitation stays not notified
 
 ### Requirement: Notified invitations
-An invitation that the action to invite or a resend creates SHALL be notified from the start. An invitation SHALL count as notified once its mail is queued, also when that mail fails later. A resend SHALL make an invitation that is not notified notified. A mail of a project that names the gathering of an invitation and goes to its member SHALL make the invitation notified, when the mail is queued or when the line-up creates the invitation later. An answer of its member through a link to a project SHALL make an invitation notified. An invitation that turns notified by a mail of a project or by such an answer SHALL get a personal link of its own when it was not notified before and has none, without a mail. A link that an organizer revoked SHALL stay revoked. Every invitation that existed before the line-up came SHALL count as notified.
+An invitation that the action to invite or a resend creates SHALL be notified from the start. An invitation SHALL count as notified once its mail is queued, also when that mail fails later. A resend SHALL make an invitation that is not notified notified. A mail of a project that names the gathering of an invitation and goes to its member SHALL make the invitation notified when the mail is queued. It SHALL also make an invitation notified that a line-up creates later at that gathering while the gathering is neither cancelled nor ended. An answer of its member through a link to a project SHALL make an invitation notified. An invitation that turns notified by a mail of a project or by such an answer SHALL get a personal link of its own when it was not notified before and has none, without a mail. A link that an organizer revoked SHALL stay revoked. Every invitation that existed before the line-up came SHALL count as notified.
 
 #### Scenario: Invitation through the action to invite
 - **WHEN** an organizer invites an active member to an open gathering in no project
@@ -35,7 +35,7 @@ An invitation that the action to invite or a resend creates SHALL be notified fr
 - **THEN** Adunata queues the invitation mail with a new personal link and the invitation is notified
 
 #### Scenario: Mail of a project notifies
-- **WHEN** a mail of a project named a gathering to a member who then joins the line-up of the project
+- **WHEN** a mail of a project named an upcoming gathering to a member who then joins the line-up of the project
 - **THEN** the invitation of the member at that gathering is notified, its personal link is active and the overview of the gathering shows neither "not notified yet" nor "link revoked" for it
 
 #### Scenario: Answer through a link to a project notifies

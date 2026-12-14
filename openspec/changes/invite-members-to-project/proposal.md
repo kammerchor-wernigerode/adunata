@@ -11,7 +11,7 @@ An organizer who plans a project with eight gatherings has to ask each member fo
 - `POST /api/projects/{id}/invitations` asks the chosen members in one transaction. It makes each of them asked with a new link to the project, records which gatherings the mail named and queues one mail per member. It refuses with status 422 when no gathering of the project takes responses and skips members who are inactive, asked or in the line-up.
 - `GET /api/projects/{id}/asked` lists the asked members of a project for the selection.
 - The mail of a project: subject, hidden preheader, the name of the project as heading, the request, the button with the link to the project, one row per gathering that has neither ended nor been cancelled, and one calendar file with one event per named gathering.
-- A mail of the project counts as the notification for each gathering it named. A member who joins the line-up carries "not notified yet" only at gatherings that no mail of the project to this member named.
+- A mail of the project counts as the notification for each gathering it named. A member whom a line-up places carries "not notified yet" only at gatherings that no mail of a project to this member named, or that were cancelled or ended since.
 - The outbox records the project of a mail of a project, so the mail state of a member in a project can be read from its newest mail.
 
 ## Capabilities
@@ -23,7 +23,7 @@ None.
 ### Modified Capabilities
 
 - `projects`: adds the action "Invite members", the selection for a project, the route that asks members, the mail of a project with its calendar file and the record of the gatherings a mail named. Modifies the section "Line-up", the asked members, joining the line-up by answering and the line-up at the gatherings.
-- `invitations`: a mail of the project that named a gathering makes an invitation there notified.
+- `invitations`: a mail of a project that named a gathering makes an invitation there notified, also one that a line-up creates later while the gathering is neither cancelled nor ended.
 
 ## Impact
 
