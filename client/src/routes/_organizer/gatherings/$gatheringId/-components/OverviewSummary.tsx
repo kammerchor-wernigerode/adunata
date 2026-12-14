@@ -55,7 +55,7 @@ export function OverviewSummary({ gathering, overview, notice, focusNotice, onRe
         <p className="flex flex-wrap gap-x-5 gap-y-1">
           {statuses.map((status) => (
             <span key={status}>
-              <b className="font-heading text-xl font-title tabular-nums">{totals[status]}</b> {translate(`overview-total-${status}`)}
+              <b className="font-heading text-xl font-(--font-weight-title) tabular-nums">{totals[status]}</b> {translate(`overview-total-${status}`)}
             </span>
           ))}
         </p>

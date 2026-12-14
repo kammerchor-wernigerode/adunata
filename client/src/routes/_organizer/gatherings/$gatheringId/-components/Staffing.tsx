@@ -72,7 +72,7 @@ export function Staffing({ rows, sections, criteria, onFilter }: StaffingProps) 
         translate('staffing-title')
       ) : (
         <CollapsibleTrigger asChild>
-          <Button variant="outline" className="group h-auto min-h-11 max-w-full flex-wrap py-2 text-left font-heading text-lg font-title whitespace-normal aria-expanded:bg-card">
+          <Button variant="outline" className="group h-auto min-h-11 max-w-full flex-wrap py-2 text-left font-heading text-lg font-(--font-weight-title) whitespace-normal aria-expanded:bg-card">
             {translate('staffing-title')}
             {!open && <span className="font-sans text-sm font-normal text-muted-foreground">{translate('staffing-sections', { count: sections.length })}</span>}
             <ChevronDownIcon aria-hidden className="transition-transform group-data-[state=open]:rotate-180" />

@@ -81,9 +81,16 @@ test('year of past gatherings has the edge of a control, also in forced colours'
       await page.emulateMedia({ forcedColors, colorScheme })
       const edge = await year.evaluate((button) => {
         const style = getComputedStyle(button)
-        return { width: style.borderTopWidth, style: style.borderTopStyle, visible: style.borderTopColor !== style.backgroundColor }
+        const heading = getComputedStyle(document.querySelector('h2')!)
+        return {
+          width: style.borderTopWidth,
+          style: style.borderTopStyle,
+          visible: style.borderTopColor !== style.backgroundColor,
+          weight: style.fontWeight,
+          family: style.fontFamily === heading.fontFamily,
+        }
       })
-      expect(edge, `edge of the year in ${colorScheme} mode with forced colours ${forcedColors}`).toEqual({ width: '1px', style: 'solid', visible: true })
+      expect(edge, `edge and type of the year in ${colorScheme} mode with forced colours ${forcedColors}`).toEqual({ width: '1px', style: 'solid', visible: true, weight: '650', family: true })
     }
   }
 })

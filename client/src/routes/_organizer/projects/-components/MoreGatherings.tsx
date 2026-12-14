@@ -12,7 +12,7 @@ export function MoreGatherings({ label, heading: Heading, gatherings }: { label:
       <Section padded={false} className="overflow-hidden">
         <Heading>
           <CollapsibleTrigger asChild>
-            <Button variant="outline" className="group h-auto min-h-11 w-full justify-start rounded-none px-4 py-3 text-left font-heading font-title whitespace-normal aria-expanded:bg-card">
+            <Button variant="outline" className="group h-auto min-h-11 w-full justify-start rounded-none px-4 py-3 text-left font-heading font-(--font-weight-title) whitespace-normal aria-expanded:bg-card">
               {label}
               <ChevronDownIcon aria-hidden className="transition-transform group-data-[state=open]:rotate-180" />
             </Button>

@@ -24,7 +24,7 @@ export function DayStrip({ firstDay, lastDay, cancelled = false }: { firstDay: s
     return (
       <span key={day.toISOString()} data-slot="day" className={cn('px-1 py-2', cancelled && 'line-through')}>
         {weekday.format(day)}
-        <b className="block font-heading text-2xl font-title group-data-[many]/strip:text-lg">{date.format(day)}</b>
+        <b className="block font-heading text-2xl font-(--font-weight-title) group-data-[many]/strip:text-lg">{date.format(day)}</b>
       </span>
     )
   }

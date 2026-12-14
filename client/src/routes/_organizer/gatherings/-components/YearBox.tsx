@@ -21,7 +21,7 @@ export function YearBox({ year, count, heading: Heading, open, onOpenChange, chi
       <Section padded={false} className="overflow-hidden">
         <Heading>
           <CollapsibleTrigger asChild>
-            <Button variant="outline" className="group h-auto w-full justify-start rounded-none px-4 py-3 font-heading font-title aria-expanded:bg-card">
+            <Button variant="outline" className="group h-auto w-full justify-start rounded-none px-4 py-3 font-heading font-(--font-weight-title) aria-expanded:bg-card">
               {year}{' '}
               <span className="font-sans text-sm font-normal text-muted-foreground">{count}</span>
               <ChevronDownIcon aria-hidden className="transition-transform group-data-[state=open]:rotate-180" />
