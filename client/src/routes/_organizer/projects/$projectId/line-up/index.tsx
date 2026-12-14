@@ -37,7 +37,7 @@ type View = 'all' | 'lineUp'
 const announcePause = 500
 
 export const Route = createFileRoute('/_organizer/projects/$projectId/line-up/')({
-  staticData: { width: 'reading' },
+  staticData: { width: 'listing' },
   remountDeps: ({ params }) => params.projectId,
   validateSearch: (search: Record<string, unknown>): LineUpSearch => {
     const gathering = Number(search.gathering)

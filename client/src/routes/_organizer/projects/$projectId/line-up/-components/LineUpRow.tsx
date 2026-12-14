@@ -21,7 +21,7 @@ export function LineUpRow({ member, section, inLineUp, ticked, disabled, onTick 
       <Checkbox id={id} checked={ticked} disabled={disabled} onCheckedChange={(checked) => onTick(checked === true)} />
       <label htmlFor={id} className="flex min-h-11 min-w-0 flex-1 items-center gap-3 py-2 font-normal">
         <span className="flex min-w-0 flex-wrap items-baseline gap-x-2">
-          <span className="min-w-0 font-normal wrap-anywhere">
+          <span className="min-w-0 font-medium wrap-anywhere">
             {member.firstName} {member.lastName}
           </span>
           {section && <span className="text-sm text-muted-foreground">{section}</span>}

@@ -104,6 +104,14 @@ describe('page of one member in a project', () => {
     expect(deutsch('line-up-member-section')).toBe('Mitwirkung')
   })
 
+  it('shares the listing width with the header', async () => {
+    serve()
+    renderApp('/projects/7/members/2')
+    await screen.findByRole('heading', { level: 1, name: 'Clara Grün in Weihnachtsoratorium' })
+    expect(screen.getByRole('main').className).toContain('max-w-listing')
+    expect(screen.getByRole('banner').firstElementChild!.className).toContain('max-w-listing')
+  })
+
   it('names an inactive member', async () => {
     serve({ ...clara, active: false })
     renderApp('/projects/7/members/2')
