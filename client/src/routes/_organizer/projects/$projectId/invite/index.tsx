@@ -3,7 +3,6 @@ import { createFileRoute, Link, redirect, useRouter, useRouterState } from '@tan
 import { useEffect, useRef } from 'react'
 import {
   getListAskedQueryKey,
-  getListGatheringsQueryKey,
   getListLineUpQueryKey,
   getListProjectGatheringsQueryKey,
   getListProjectGatheringsQueryOptions,
@@ -139,7 +138,7 @@ function InvitePage() {
       await navigate({ to: '/projects/$projectId', params: { projectId }, state: { invited: result.data.count } })
       await Promise.all([
         ...[getListAskedQueryKey(id), getListLineUpQueryKey(id), getListProjectGatheringsQueryKey(id)].map((queryKey) => queryClient.invalidateQueries({ queryKey, refetchType: 'all' })),
-        queryClient.invalidateQueries({ predicate: ({ queryKey }) => String(queryKey[0]).startsWith(getListGatheringsQueryKey()[0]), refetchType: 'all' }),
+        queryClient.invalidateQueries({ predicate: ({ queryKey }) => /^\/api\/gatherings(\/|$)/.test(String(queryKey[0])) }),
       ])
       return true
     })
