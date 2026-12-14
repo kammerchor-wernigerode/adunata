@@ -1,5 +1,5 @@
 import { createFileRoute, Navigate, redirect } from '@tanstack/react-router'
-import { getListSectionsQueryOptions, useListSections } from '@/api/generated/api'
+import { getListMembersQueryOptions, getListSectionsQueryOptions, useListSections } from '@/api/generated/api'
 import { PageTitle } from '@/components/PageTitle'
 import { useTranslate } from '@/l10n/translate'
 import { dataOf } from '@/lib/dataOf'
@@ -7,7 +7,7 @@ import { SectionForm } from '../-components/SectionForm'
 
 export const Route = createFileRoute('/_organizer/settings/sections/$sectionId/')({
   loader: async ({ context: { queryClient }, params: { sectionId } }) => {
-    const sections = await queryClient.query(getListSectionsQueryOptions())
+    const [sections] = await Promise.all([queryClient.query(getListSectionsQueryOptions()), queryClient.prefetchQuery(getListMembersQueryOptions())])
     const list = dataOf(sections)
     if (list && !list.some((section) => String(section.id) === sectionId)) throw redirect({ to: '/settings/sections' })
   },

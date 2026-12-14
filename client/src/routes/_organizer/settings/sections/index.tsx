@@ -2,8 +2,15 @@ import { useQueryClient } from '@tanstack/react-query'
 import { createFileRoute, Link, useRouterState } from '@tanstack/react-router'
 import { ArrowDown, ArrowUp } from 'lucide-react'
 import { useEffect, useId, useRef, useState } from 'react'
-import { getListSectionsQueryKey, getListSectionsQueryOptions, moveSection, useListSections } from '@/api/generated/api'
-import type { Direction, Section as EnsembleSection } from '@/api/generated/model'
+import {
+  getListMembersQueryOptions,
+  getListSectionsQueryKey,
+  getListSectionsQueryOptions,
+  moveSection,
+  useListMembers,
+  useListSections,
+} from '@/api/generated/api'
+import type { Direction, Section as EnsembleSection, Member } from '@/api/generated/model'
 import { LoadFailed } from '@/components/LoadFailed'
 import { PageTitle } from '@/components/PageTitle'
 import { Section } from '@/components/Section'
@@ -14,9 +21,15 @@ import { dataOf, failedToLoad } from '@/lib/dataOf'
 import { orFallback } from '@/lib/succeeded'
 
 export const Route = createFileRoute('/_organizer/settings/sections/')({
-  loader: ({ context: { queryClient } }) => queryClient.prefetchQuery(getListSectionsQueryOptions()),
+  loader: ({ context: { queryClient } }) =>
+    Promise.all([queryClient.prefetchQuery(getListSectionsQueryOptions()), queryClient.prefetchQuery(getListMembersQueryOptions())]),
   component: SectionListPage,
 })
+
+/** The number of members, active or not, whose section has the given id, or who have no section for `null`. */
+function countIn(members: Member[], sectionId: number | null): number {
+  return members.filter((member) => (member.sectionId ?? null) === sectionId).length
+}
 
 function SectionListPage() {
   const id = useId()
@@ -24,14 +37,18 @@ function SectionListPage() {
   const queryClient = useQueryClient()
   const saved = useRouterState({ select: (state) => state.location.state.saved })
   const deleted = useRouterState({ select: (state) => state.location.state.deleted })
+  const deletedMembers = useRouterState({ select: (state) => state.location.state.deletedMembers })
   const sections = useListSections()
+  const members = useListMembers()
   const [moved, setMoved] = useState('')
   const [moveFailed, setMoveFailed] = useState(false)
   const moving = useRef(false)
   const focusAfterMove = useRef<string>(undefined)
 
-  const failed = failedToLoad(sections)
-  const list = failed ? undefined : dataOf(sections.data)
+  const failed = failedToLoad(sections) || failedToLoad(members)
+  const memberList = failed ? undefined : dataOf(members.data)
+  const list = failed || !memberList ? undefined : dataOf(sections.data)
+  const unassigned = memberList ? countIn(memberList, null) : 0
 
   useEffect(() => {
     if (!focusAfterMove.current) return
@@ -41,6 +58,10 @@ function SectionListPage() {
 
   function buttonId(section: EnsembleSection, direction: Direction) {
     return `${id}-${section.id}-${direction}`
+  }
+
+  function retry() {
+    return Promise.all([failedToLoad(sections) && sections.refetch(), failedToLoad(members) && members.refetch()])
   }
 
   async function shift(section: EnsembleSection, direction: Direction) {
@@ -81,7 +102,7 @@ function SectionListPage() {
       )}
       {deleted && (
         <Alert variant="success" tabIndex={-1} data-arrival-focus>
-          {translate('sections-deleted', { name: deleted })}
+          {translate('sections-deleted', { name: deleted, count: deletedMembers ?? 0 })}
         </Alert>
       )}
       <p role="status" className="sr-only">
@@ -90,7 +111,7 @@ function SectionListPage() {
       <div role="alert" className="empty:hidden">
         {moveFailed && <Alert variant="error">{translate('error-unexpected')}</Alert>}
       </div>
-      {failed && <LoadFailed retry={sections.refetch} />}
+      {failed && <LoadFailed retry={retry} />}
       {list && list.length === 0 && (
         <Section aria-labelledby={`${id}-empty`} className="flex flex-col items-start gap-3">
           <h2 id={`${id}-empty`} className="font-heading text-lg">
@@ -102,13 +123,16 @@ function SectionListPage() {
         </Section>
       )}
       {list && list.length > 0 && (
-        <Section padded={false} className="overflow-hidden">
+        <Section padded={false} className="@container/list overflow-hidden">
           <ul className="divide-y divide-border">
             {list.map((section, index) => (
               <li key={section.id} className="grid grid-cols-[minmax(0,1fr)_auto_auto] items-center gap-x-1 px-4 py-1.5">
-                <Link to="/settings/sections/$sectionId" params={{ sectionId: String(section.id) }} className="font-medium break-words">
-                  {section.name}
-                </Link>
+                <span className="flex min-w-0 flex-col @columns/list:flex-row @columns/list:items-baseline @columns/list:gap-x-3">
+                  <Link to="/settings/sections/$sectionId" params={{ sectionId: String(section.id) }} className="min-w-0 font-medium wrap-anywhere">
+                    {section.name}
+                  </Link>
+                  <span className="shrink-0 text-sm text-muted-foreground">{translate('sections-member-count', { count: countIn(memberList ?? [], section.id) })}</span>
+                </span>
                 <Button
                   id={buttonId(section, 'up')}
                   variant="ghost"
@@ -135,6 +159,14 @@ function SectionListPage() {
             ))}
           </ul>
         </Section>
+      )}
+      {list && list.length > 0 && unassigned > 0 && (
+        <p>
+          {translate('sections-unassigned', { count: unassigned })}{' '}
+          <Link to="/members" search={{ sections: 'none' }}>
+            {translate('sections-unassigned-show')}
+          </Link>
+        </p>
       )}
     </>
   )

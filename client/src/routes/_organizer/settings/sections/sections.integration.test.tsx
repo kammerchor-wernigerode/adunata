@@ -5,7 +5,7 @@ import { act, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { http, HttpResponse } from 'msw'
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import { getCurrentSessionMockHandler, getLegalLinksMockHandler, getListMembersMockHandler } from '@/api/generated/api.msw'
+import { getCurrentSessionMockHandler, getLegalLinksMockHandler } from '@/api/generated/api.msw'
 import type { Member, Section } from '@/api/generated/model'
 import { createBundle, formatMessage } from '@/l10n/bundle'
 import type { Translate } from '@/l10n/translate'
@@ -26,14 +26,28 @@ const choir = (): Section[] => [
   { id: 4, name: 'Bass' },
 ]
 
-/** Serves the sections like the server does and records every request that changes them. */
-function signedIn(initial: Section[] = choir()) {
+/** The given number of members of a section, the first of them inactive when asked for. */
+function membersOf(sectionId: number | undefined, count: number, inactive = false): Member[] {
+  return Array.from({ length: count }, (_, index) => ({
+    ...ada,
+    id: 1000 * (sectionId ?? 0) + index + 2,
+    lastName: `Member ${sectionId ?? 'none'} ${index}`,
+    mail: `m${sectionId ?? 0}-${index}@example.org`,
+    organizer: false,
+    active: !(inactive && index === 0),
+    sectionId,
+  }))
+}
+
+/** Serves the sections and members like the server does and records every request that changes them. Ada has a section unless the test gives other members. */
+function signedIn(initial: Section[] = choir(), initialMembers: Member[] = [{ ...ada, sectionId: 1 }]) {
   let sections = [...initial]
+  const members = initialMembers.map((member) => ({ ...member }))
   const requests: string[] = []
   server.use(
     getLegalLinksMockHandler({}),
     getCurrentSessionMockHandler(ada),
-    getListMembersMockHandler([ada]),
+    http.get('*/api/members', () => HttpResponse.json(members)),
     http.get('*/api/sections', () => HttpResponse.json(sections)),
     http.post('*/api/sections', async ({ request }) => {
       const { name } = (await request.json()) as { name: string }
@@ -57,10 +71,15 @@ function signedIn(initial: Section[] = choir()) {
     http.delete('*/api/sections/:id', ({ params }) => {
       requests.push('delete')
       sections = sections.filter((section) => String(section.id) !== params.id)
+      for (const member of members) if (String(member.sectionId) === params.id) member.sectionId = null
       return new HttpResponse(null, { status: 204 })
     }),
   )
   return requests
+}
+
+function counts(): string[] {
+  return [...screen.getByRole('main').querySelectorAll('ul > li')].map((row) => row.querySelector('a + span')!.textContent)
 }
 
 function names(): string[] {
@@ -147,10 +166,74 @@ describe('list of sections', () => {
     expect(names()).toEqual(['Soprano', 'Alto', 'Tenor', 'Bass'])
   })
 
+  it('shows the number of members per row, inactive members included', async () => {
+    signedIn(choir(), [...membersOf(1, 23), ...membersOf(2, 1), ...membersOf(4, 2, true)])
+    const { container } = renderApp('/settings/sections')
+    await screen.findByRole('link', { name: 'Alto' })
+    expect(counts()).toEqual(['23 members', 'One member', 'No member', '2 members'])
+    expect(screen.getByText('23 members').className).toContain('text-muted-foreground')
+    expect(await violations(container)).toEqual([])
+    expect([23, 1, 0, 2].map((count) => deutsch('sections-member-count', { count }))).toEqual(['23 Mitglieder', 'Ein Mitglied', 'Kein Mitglied', '2 Mitglieder'])
+  })
+
+  it('keeps the numbers after a move', async () => {
+    signedIn(choir(), [...membersOf(1, 23), ...membersOf(2, 1)])
+    renderApp('/settings/sections')
+    await userEvent.click(await screen.findByRole('button', { name: 'Move Alto up' }))
+    await waitFor(() => expect(names()).toEqual(['Alto', 'Soprano', 'Tenor', 'Bass']))
+    expect(counts()).toEqual(['One member', '23 members', 'No member', 'No member'])
+  })
+
+  it('names the members without a section below the list and links to them', async () => {
+    signedIn(choir(), [...membersOf(1, 3), ...membersOf(undefined, 8, true)])
+    const { container } = renderApp('/settings/sections')
+    const line = await screen.findByText('8 members have no section.', { exact: false })
+    const link = within(line).getByRole('link', { name: 'Show these' })
+    expect(link.getAttribute('href')).toBe('/members?sections=none')
+    expect(line.closest('ul')).toBeNull()
+    expect(await violations(container)).toEqual([])
+    expect(deutsch('sections-unassigned', { count: 8 })).toBe('8 Mitglieder haben kein Register.')
+    expect(deutsch('sections-unassigned-show')).toBe('Diese anzeigen')
+  })
+
+  it('names one member without a section', async () => {
+    signedIn(choir(), [{ ...ada, sectionId: null }])
+    renderApp('/settings/sections')
+    expect(await screen.findByText('One member has no section.', { exact: false })).toBeTruthy()
+    expect(deutsch('sections-unassigned', { count: 1 })).toBe('Ein Mitglied hat kein Register.')
+  })
+
+  it('opens the member list with the chip "No section" from the line', async () => {
+    signedIn(choir(), [...membersOf(1, 1), { ...ada, sectionId: null }])
+    const { router } = renderApp('/settings/sections')
+    await userEvent.click(await screen.findByRole('link', { name: 'Show these' }))
+    await waitFor(() => expect(router.state.location.pathname).toBe('/members'))
+    const chip = await screen.findByRole('button', { name: /^No section/ })
+    expect(chip.getAttribute('aria-pressed')).toBe('true')
+    await waitFor(() => expect(screen.queryByRole('link', { name: 'Ada Member 1 0' })).toBeNull())
+    expect(screen.getByRole('link', { name: 'Ada Lovelace' })).toBeTruthy()
+  })
+
+  it('shows no line while every member has a section', async () => {
+    signedIn()
+    renderApp('/settings/sections')
+    await screen.findByRole('link', { name: 'Alto' })
+    expect(screen.queryByRole('link', { name: 'Show these' })).toBeNull()
+  })
+
+  it('shows the list as failed when the members do not load', async () => {
+    signedIn()
+    server.use(http.get('*/api/members', () => new HttpResponse(null, { status: 500 })))
+    renderApp('/settings/sections')
+    expect(await screen.findByRole('button', { name: 'Try again' })).toBeTruthy()
+    expect(screen.getByRole('main').querySelector('ul')).toBeNull()
+  })
+
   it('invites to add the first section without a page action', async () => {
-    signedIn([])
+    signedIn([], [{ ...ada, sectionId: null }])
     const { container } = renderApp('/settings/sections')
     expect(await screen.findByRole('heading', { level: 2, name: 'No sections yet' })).toBeTruthy()
+    expect(screen.queryByRole('link', { name: 'Show these' })).toBeNull()
     expect(screen.getByText('Add a section for each voice or instrument, such as soprano or violin.')).toBeTruthy()
     expect(screen.getByText('The overview of a gathering then shows how each section is staffed.')).toBeTruthy()
     expect(screen.getAllByRole('link', { name: 'Add section' })).toHaveLength(1)
@@ -212,6 +295,61 @@ describe('deletion of a section', () => {
     vi.useRealTimers()
   })
 
+  it('names the members of the section below the heading', async () => {
+    signedIn(choir(), membersOf(2, 22, true))
+    const { container } = renderApp('/settings/sections/2')
+    const text = await screen.findByText('Alto has 22 members. They have no section afterwards. Their invitations and responses stay.')
+    expect(text.closest('section')?.querySelector('h2')?.textContent).toBe('Delete section')
+    expect(await violations(container)).toEqual([])
+    expect(deutsch('section-delete-consequence', { name: 'Alto', count: 22 })).toBe(
+      'Alto hat 22 Mitglieder. Sie stehen danach ohne Register da. Ihre Einladungen und Rückmeldungen bleiben.',
+    )
+  })
+
+  it('names one member and no member of the section', async () => {
+    signedIn(choir(), [...membersOf(2, 1), ...membersOf(1, 3)])
+    const { router } = renderApp('/settings/sections/2')
+    expect(await screen.findByText('Alto has one member. That member has no section afterwards. Its invitations and responses stay.')).toBeTruthy()
+    await act(() => router.navigate({ to: '/settings/sections/$sectionId', params: { sectionId: '3' } }))
+    expect(await screen.findByText('Tenor has no member.')).toBeTruthy()
+    expect(deutsch('section-delete-consequence', { name: 'Alto', count: 1 })).toBe(
+      'Alto hat ein Mitglied. Es steht danach ohne Register da. Seine Einladungen und Rückmeldungen bleiben.',
+    )
+    expect(deutsch('section-delete-consequence', { name: 'Alto', count: 0 })).toBe('Alto hat kein Mitglied.')
+  })
+
+  it('disables the deletion while the members do not load', async () => {
+    signedIn()
+    server.use(http.get('*/api/members', () => new HttpResponse(null, { status: 500 })))
+    renderApp('/settings/sections/2')
+    expect(await screen.findByRole('button', { name: 'Try again' })).toBeTruthy()
+    expect(screen.getByRole('button', { name: 'Delete section' }).matches(':disabled')).toBe(true)
+  })
+
+  it('names the former members in the alert and in the line below the list', async () => {
+    signedIn(choir(), [...membersOf(1, 3), ...membersOf(2, 22)])
+    const { router } = renderApp('/settings/sections/2')
+    await screen.findByText(/^Alto has 22 members/)
+    await pressDelete()
+    await act(() => vi.advanceTimersByTimeAsync(10000))
+    await waitFor(() => expect(router.state.location.pathname).toBe('/settings/sections'))
+    const alert = await screen.findByText('Alto was deleted. 22 members now have no section.')
+    await waitFor(() => expect(alert.closest('[data-slot="alert"]')).toBe(document.activeElement))
+    expect(await screen.findByText('22 members have no section.', { exact: false })).toBeTruthy()
+    expect(deutsch('sections-deleted', { name: 'Alto', count: 22 })).toBe('Alto ist gelöscht. 22 Mitglieder haben jetzt kein Register.')
+  })
+
+  it('names one former member in the alert', async () => {
+    signedIn(choir(), [...membersOf(1, 3), ...membersOf(2, 1)])
+    const { router } = renderApp('/settings/sections/2')
+    await screen.findByText(/^Alto has one member/)
+    await pressDelete()
+    await act(() => vi.advanceTimersByTimeAsync(10000))
+    await waitFor(() => expect(router.state.location.pathname).toBe('/settings/sections'))
+    expect(await screen.findByText('Alto was deleted. One member now has no section.')).toBeTruthy()
+    expect(deutsch('sections-deleted', { name: 'Alto', count: 1 })).toBe('Alto ist gelöscht. Ein Mitglied hat jetzt kein Register.')
+  })
+
   it('offers to withdraw and warns', async () => {
     const requests = signedIn()
     renderApp('/settings/sections/2')
@@ -249,7 +387,7 @@ describe('deletion of a section', () => {
     expect(alert.closest('[data-slot="alert"]')).toBe(document.activeElement)
     expect(router.state.location.href).toBe('/settings/sections')
     await waitFor(() => expect(names()).toEqual(['Soprano', 'Tenor', 'Bass']))
-    expect(deutsch('sections-deleted', { name: 'Alto' })).toBe('Alto ist gelöscht.')
+    expect(deutsch('sections-deleted', { name: 'Alto', count: 0 })).toBe('Alto ist gelöscht.')
   })
 
   it('offers no withdrawal once the deletion is sent', async () => {
