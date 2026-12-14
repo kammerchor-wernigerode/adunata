@@ -10,7 +10,7 @@ import {
   useListMembers,
   useListSections,
 } from '@/api/generated/api'
-import type { Direction, Section as EnsembleSection, Member } from '@/api/generated/model'
+import type { Direction, Section as EnsembleSection } from '@/api/generated/model'
 import { LoadFailed } from '@/components/LoadFailed'
 import { PageTitle } from '@/components/PageTitle'
 import { Section } from '@/components/Section'
@@ -19,17 +19,13 @@ import { Button } from '@/components/ui/button'
 import { useTranslate } from '@/l10n/translate'
 import { dataOf, failedToLoad } from '@/lib/dataOf'
 import { orFallback } from '@/lib/succeeded'
+import { countMembers } from './-components/countMembers'
 
 export const Route = createFileRoute('/_organizer/settings/sections/')({
   loader: ({ context: { queryClient } }) =>
     Promise.all([queryClient.prefetchQuery(getListSectionsQueryOptions()), queryClient.prefetchQuery(getListMembersQueryOptions())]),
   component: SectionListPage,
 })
-
-/** The number of members, active or not, whose section has the given id, or who have no section for `null`. */
-function countIn(members: Member[], sectionId: number | null): number {
-  return members.filter((member) => (member.sectionId ?? null) === sectionId).length
-}
 
 function SectionListPage() {
   const id = useId()
@@ -45,10 +41,11 @@ function SectionListPage() {
   const moving = useRef(false)
   const focusAfterMove = useRef<string>(undefined)
 
-  const failed = failedToLoad(sections) || failedToLoad(members)
-  const memberList = failed ? undefined : dataOf(members.data)
-  const list = failed || !memberList ? undefined : dataOf(sections.data)
-  const unassigned = memberList ? countIn(memberList, null) : 0
+  const sectionList = failedToLoad(sections) ? undefined : dataOf(sections.data)
+  const failed = failedToLoad(sections) || (failedToLoad(members) && sectionList?.length !== 0)
+  const memberList = failedToLoad(members) ? undefined : dataOf(members.data)
+  const list = memberList && sectionList
+  const unassigned = memberList ? countMembers(memberList, null) : 0
 
   useEffect(() => {
     if (!focusAfterMove.current) return
@@ -93,7 +90,7 @@ function SectionListPage() {
 
   return (
     <>
-      <PageTitle title={translate('sections-title')} action={list && list.length > 0 ? add : undefined} />
+      <PageTitle title={translate('sections-title')} action={sectionList && sectionList.length > 0 ? add : undefined} />
       <p className="-mt-2 text-muted-foreground">{translate('sections-hint')}</p>
       {saved && (
         <Alert variant="success" tabIndex={-1} data-arrival-focus>
@@ -112,7 +109,7 @@ function SectionListPage() {
         {moveFailed && <Alert variant="error">{translate('error-unexpected')}</Alert>}
       </div>
       {failed && <LoadFailed retry={retry} />}
-      {list && list.length === 0 && (
+      {sectionList && sectionList.length === 0 && (
         <Section aria-labelledby={`${id}-empty`} className="flex flex-col items-start gap-3">
           <h2 id={`${id}-empty`} className="font-heading text-lg">
             {translate('sections-empty-title')}
@@ -128,7 +125,7 @@ function SectionListPage() {
             {list.map((section, index) => (
               <li
                 key={section.id}
-                className="grid grid-cols-[minmax(0,1fr)_auto_auto] items-center gap-x-1 px-4 py-1.5 @columns/list:grid-cols-[minmax(12rem,20rem)_minmax(0,1fr)_auto_auto] @columns/list:gap-x-3"
+                className="grid grid-cols-[minmax(0,1fr)_auto_auto] items-center gap-x-1 gap-y-1 px-4 py-1.5 @columns/list:grid-cols-[minmax(12rem,20rem)_minmax(0,1fr)_auto_auto] @columns/list:gap-x-3"
               >
                 <Link
                   to="/settings/sections/$sectionId"
@@ -138,7 +135,7 @@ function SectionListPage() {
                   {section.name}
                 </Link>
                 <span className="col-start-1 row-start-2 text-sm text-muted-foreground @columns/list:col-start-2 @columns/list:row-start-1">
-                  {translate('sections-member-count', { count: countIn(memberList ?? [], section.id) })}
+                  {translate('sections-member-count', { count: countMembers(memberList, section.id) })}
                 </span>
                 <Button
                   id={buttonId(section, 'up')}

@@ -1,4 +1,4 @@
-import { useId } from 'react'
+import { useId, useState } from 'react'
 import { deleteSection, useListMembers } from '@/api/generated/api'
 import type { Section as EnsembleSection } from '@/api/generated/model'
 import { LoadFailed } from '@/components/LoadFailed'
@@ -9,8 +9,9 @@ import { useSubmission } from '@/hooks/useSubmission'
 import { useWithdrawPeriod } from '@/hooks/useWithdrawPeriod'
 import { useTranslate } from '@/l10n/translate'
 import { dataOf, failedToLoad } from '@/lib/dataOf'
+import { countMembers } from './countMembers'
 
-/** Names the members of a section and deletes it after a period in which the same button withdraws the deletion. Leaving the page within the period withdraws it too. */
+/** Names the members of a section and deletes it after a period in which the same button withdraws the deletion. Leaving the page within the period withdraws it too. The number of members stays as it was when the period started, until the deletion ends. */
 export function DeleteSection({
   section,
   locked,
@@ -25,12 +26,17 @@ export function DeleteSection({
   const id = useId()
   const translate = useTranslate()
   const { pending, failed, submit } = useSubmission()
-  const period = useWithdrawPeriod(remove, onCountdown)
-  const { counting, withdrawn, stop } = period
   const members = useListMembers()
   const failedMembers = failedToLoad(members)
   const memberList = failedMembers ? undefined : dataOf(members.data)
-  const count = memberList?.filter((member) => member.sectionId === section.id).length
+  const liveCount = memberList && countMembers(memberList, section.id)
+  const [countAtStart, setCountAtStart] = useState<number>()
+  const count = countAtStart ?? liveCount
+  const period = useWithdrawPeriod(remove, (running) => {
+    setCountAtStart(running ? liveCount : undefined)
+    onCountdown(running)
+  })
+  const { counting, withdrawn, stop } = period
 
   function remove() {
     if (count === undefined) {
@@ -50,7 +56,7 @@ export function DeleteSection({
       <h2 id={`${id}-heading`} className="font-heading text-lg">
         {translate('section-delete')}
       </h2>
-      {failedMembers ? (
+      {failedMembers && countAtStart === undefined ? (
         <div className="mt-2">
           <LoadFailed retry={members.refetch} />
         </div>
