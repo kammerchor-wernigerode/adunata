@@ -375,6 +375,41 @@ def changed_paths(job):
     return git(job, "diff", "--name-only", job["review_since"], "HEAD").stdout.split()
 
 
+def is_text_file(path):
+    """True for a file under openspec/ or a Markdown file outside the instructions of agents. No I/O."""
+    return path is not None and (path.startswith("openspec/")
+                                 or (path.endswith(".md") and not path.startswith((".claude/", ".agents/"))))
+
+
+def is_text_round(blocking_paths, openspec_changes, checks_failed, feedback):
+    """True when the next round only fixes texts: something blocks, every blocking comment or thread concerns a
+    text file, reviewer-openspec raised nothing, no counted check failed and no feedback waits. No I/O."""
+    return (bool(blocking_paths) and all(map(is_text_file, blocking_paths))
+            and not (openspec_changes or checks_failed or feedback))
+
+
+def text_round_follows(job, rnd, after_remote, feedback=None):
+    """Whether the round after round `rnd` is a text round, read from the files of round `rnd` only."""
+    rd = round_dir(job, rnd)
+    if after_remote:
+        text = (rd / "review-remote.md").read_text()
+        paths = [t["path"] for t in remote_threads(text) if thread_blocks(t["text"])]
+        paths += [r["path"] for r in remote_remarks(text)]
+        counted = re.search(r"^- \d+ checks finished, (\d+) failed", text, re.M)
+        checks_failed = counted is None or int(counted.group(1)) > 0
+    else:
+        earlier = earlier_items(rd)
+        paths = [c["path"] for f in sorted(rd.glob("comments-*.json"))
+                 for c in json.loads(f.read_text())["comments"] if holds_up(c, earlier)]
+        checks_failed = False
+    openspec_changes = first_line(rd / "review-openspec.md") == "VERDICT: CHANGES"
+    return is_text_round(paths, openspec_changes, checks_failed, feedback)
+
+
+def round_label(job):
+    return f"round {job['round']}" + (", text only" if job.get("text_round") else "")
+
+
 def follows_remote_changes(job):
     return job["round"] > 1 and first_line(round_dir(job, job["round"] - 1) / "review-remote.md") == "VERDICT: CHANGES"
 
@@ -686,8 +721,9 @@ def check_reviews_done(job):
                      f"or review-{bad[0]}.md has no verdict on its first line or no Evidence" if bad else "")
 
 
-def next_round(job, feedback=None):
-    """Start the next round. `feedback` names the feedback-<k>.md that the round answers."""
+def next_round(job, feedback=None, text_round=False):
+    """Start the next round. `feedback` names the feedback-<k>.md that the round answers. A text round only
+    fixes texts."""
     job["round"] += 1
     round_dir(job).mkdir(exist_ok=True)
     job["gate"] = None
@@ -700,6 +736,7 @@ def next_round(job, feedback=None):
     job["synced_head"] = None
     job["feedback"] = feedback
     job["feedback_waiting"] = None
+    job["text_round"] = text_round
 
 
 def local_head(job):
@@ -898,7 +935,7 @@ def advance(job, stage, push_unpushed=True, why=None):
                               f"from: {', '.join(changes)}.")
         job["reviewed_head"] = reviewed
         if stage == "build":
-            next_round(job)
+            next_round(job, text_round=text_round_follows(job, job["round"], after_remote=False))
 
     elif old == "publish" and stage == "remote":
         require(job["pr"] and job.get("published_head"), "nothing is published yet; run factory/bin/job publish")
@@ -917,7 +954,7 @@ def advance(job, stage, push_unpushed=True, why=None):
                     f"review-remote.md starts with {verdict!r}, not VERDICT: CHANGES")
             require(job["round"] < job["round_limit"],
                     f"round {job['round']} of {job['round_limit']}: go to needs-human")
-            next_round(job)
+            next_round(job, text_round=text_round_follows(job, job["round"], True, job.get("feedback_waiting")))
         else:
             require(verdict != "VERDICT: PASS", "the remote review passed")
             require(verdict != "VERDICT: CHANGES" or job["round"] >= job["round_limit"],
@@ -996,7 +1033,7 @@ def cmd_create(number):
         "worktree": str(REPO / ".worktrees" / job_id),
         "stage": "intake", "round": 0, "round_limit": CONFIG["max_rounds"],
         "intake": None, "agents": None, "gate": None, "reviews": {}, "remote": None,
-        "reviewed_head": None, "review_since": None,
+        "reviewed_head": None, "review_since": None, "text_round": False,
         "ci_since": None, "published_head": None, "cost_usd": 0.0, "started": now(), "ended": None,
     }
     write_issue_md(job)
@@ -1312,7 +1349,7 @@ def await_remote(job):
         print(f"{job_id}: remote PASS, round {rnd}")
     else:
         print(f"{job_id}: remote CHANGES ({len(failed)} checks, {len(blocking)} threads, {len(remarks)} remarks), "
-              f"round {job['round']}")
+              f"{round_label(job)}")
 
 
 def after_remote(verdict, feedback, last_round):
@@ -1414,8 +1451,9 @@ def record_review_cost(job, cost):
 def cmd_review(job):
     """Review the changes since `review_since` with the skill code-review and write round-N/comments-code.json.
 
-    An empty range gives an empty list without a call, unless an earlier comment blocks: the review then judges
-    the replies of the builder. An invalid answer starts Claude once more.
+    A text round that changed text files only gives an empty list without a call. An empty range gives one
+    too, unless an earlier comment blocks: the review then judges the replies of the builder. An invalid answer
+    starts Claude once more.
     """
     require(job["stage"] == "review", f"{job['id']} is in {job['stage']}, not review")
     since, rnd = job.get("review_since"), job["round"]
@@ -1423,6 +1461,10 @@ def cmd_review(job):
     out, head = round_dir(job) / "comments-code.json", local_head(job)
     out.unlink(missing_ok=True)
     (round_dir(job) / "review-code.md").unlink(missing_ok=True)
+    if job.get("text_round") and (paths := changed_paths(job)) and all(map(is_text_file, paths)):
+        out.write_text(json.dumps({"commit": head, "cost_usd": 0.0, "comments": []}, indent=2) + "\n")
+        print(f"{job['id']}: text round that changed text files only, no comments")
+        return
     earlier = round_dir(job) / "earlier-comments.json"
     open_points = any(i["blocking"] for i in json.loads(earlier.read_text())) if earlier.exists() else False
     if not open_points and git(job, "diff", "--quiet", since, "HEAD", check=False).returncode == 0:
@@ -1694,6 +1736,8 @@ def self_check():
     check_sync_of_comments()
     check_review_since()
     check_earlier_comments()
+    check_text_rounds()
+    check_review_of_text_round()
     assert parse_review_answer('{"result": "```json\\n[]\\n```", "total_cost_usd": 2.5}') == ([], 2.5, [])
     assert parse_review_answer('{"result": "No findings."}') [:2] == (None, 0.0)
     assert parse_review_answer('{"result": "Here they are:\\n```json\\n[]\\n```", "total_cost_usd": 1}') == ([], 1, [])
@@ -1868,6 +1912,103 @@ def check_earlier_comments():
         JOBS = previous_jobs
 
 
+def check_text_rounds():
+    """Assert which files are texts and which round ends give a text round. Every job lives in a folder under /tmp."""
+    for path in ("docs/arc42/05-building-block-view.md", "CONTRIBUTING.md", "openspec/changes/x/.openspec.yaml"):
+        assert is_text_file(path), path
+    for path in ("server/src/main.rs", ".claude/agents/builder.md", ".agents/skills/factory/SKILL.md", None):
+        assert not is_text_file(path), path
+    texts = ["docs/arc42/05-building-block-view.md", "openspec/changes/x/tasks.md"]
+    assert is_text_round(texts, False, False, None)
+    assert not is_text_round(texts + ["server/src/main.rs"], False, False, None)
+    assert not is_text_round(texts + [None], False, False, None)
+    assert not is_text_round([], False, False, None)
+    assert not is_text_round(texts, True, False, None)
+    assert not is_text_round(texts, False, True, None)
+    assert not is_text_round(texts, False, False, "feedback-1.md")
+    assert round_label({"round": 2}) == "round 2"
+    assert round_label({"round": 2, "text_round": True}) == "round 2, text only"
+
+    global JOBS
+    previous_jobs = JOBS
+    todo = {"path": "docs/guide.md", "line": 3, "label": "todo", "decorations": [], "subject": "Name the flag.",
+            "discussion": "The guide leaves it out.", "reraises": None}
+    remote = ("VERDICT: CHANGES\nCOMMIT: b\n\n## Summary\n- 8 checks finished, {failed} failed\n\n## Review threads\n\n"
+              "### {path}:7\n\nThread `PRRT_a`, comment `1`, https://x\n\n> todo: Name the flag.\n\n"
+              "### a.rs:9\n\nThread `PRRT_b`, comment `2`, https://y\n\n> suggestion: Rename it.\n\n## Review remarks\nNone.\n")
+    try:
+        with tempfile.TemporaryDirectory(dir="/tmp") as tmp:
+            JOBS = Path(tmp)
+            job = {"id": "001-demo", "round": 1}
+            rd = round_dir(job)
+            rd.mkdir(parents=True)
+            (rd / "comments-code.json").write_text(json.dumps(
+                {"commit": "a", "comments": [todo, {**todo, "path": "a.rs", "label": "suggestion"}]}))
+            assert text_round_follows(job, 1, after_remote=False)
+            (rd / "comments-ui.json").write_text(json.dumps({"commit": "a", "comments": [{**todo, "path": "client/a.tsx"}]}))
+            assert not text_round_follows(job, 1, after_remote=False)
+            (rd / "comments-ui.json").unlink()
+            (rd / "review-openspec.md").write_text("VERDICT: CHANGES\n")
+            assert not text_round_follows(job, 1, after_remote=False)
+            (rd / "review-openspec.md").write_text("VERDICT: PASS\n")
+            (rd / "review-remote.md").write_text(remote.format(failed=0, path="openspec/changes/x/tasks.md"))
+            assert text_round_follows(job, 1, after_remote=True)
+            assert not text_round_follows(job, 1, after_remote=True, feedback="feedback-1.md")
+            (rd / "review-remote.md").write_text(remote.format(failed=1, path="openspec/changes/x/tasks.md"))
+            assert not text_round_follows(job, 1, after_remote=True)
+            (rd / "review-remote.md").write_text(remote.format(failed=0, path="server/src/main.rs"))
+            assert not text_round_follows(job, 1, after_remote=True)
+            (rd / "review-remote.md").write_text("VERDICT: CHANGES\n")
+            assert not text_round_follows(job, 1, after_remote=True)
+    finally:
+        JOBS = previous_jobs
+
+
+def check_review_of_text_round():
+    """Assert when `job review` of a text round calls Claude, on a repository and a job in folders under /tmp.
+    `ask_claude` is replaced, so no check calls Claude."""
+    global JOBS
+    previous_jobs, previous_ask, calls = JOBS, ask_claude, []
+    blocking = [{"id": "r1-code-1", "blocking": True, "reply": None}]
+    globals().update(ask_claude=lambda job, prompt: calls.append(prompt) or ([], 0.0))
+    try:
+        with tempfile.TemporaryDirectory(dir="/tmp") as tmp, contextlib.redirect_stdout(io.StringIO()):
+            JOBS, worktree = Path(tmp) / "jobs", Path(tmp) / "worktree"
+            worktree.mkdir()
+            job = {"id": "001-demo", "stage": "review", "round": 2, "worktree": str(worktree)}
+
+            def commit(name):
+                path = worktree / name
+                path.parent.mkdir(parents=True, exist_ok=True)
+                path.write_text(name)
+                git(job, "add", name)
+                git(job, "-c", "user.name=t", "-c", "user.email=t@localhost", "commit", "-q", "--no-verify", "-m", f"Add {name}")
+                return local_head(job)
+
+            git(job, "init", "-q", "-b", BASE)
+            base = commit("README.md")
+            git(job, "update-ref", f"refs/remotes/origin/{BASE}", base)
+            round_dir(job).mkdir(parents=True)
+            (round_dir(job) / "earlier-comments.json").write_text(json.dumps(blocking))
+
+            def review(text_round):
+                calls.clear()
+                saved = {**job, "review_since": base, "text_round": text_round}
+                save(saved)
+                cmd_review(saved)
+                written = json.loads((round_dir(job) / "comments-code.json").read_text())
+                return bool(calls), written["cost_usd"], written["comments"]
+
+            commit("docs/guide.md")
+            assert review(True) == (False, 0.0, [])
+            assert review(False)[0]
+            commit("server/src/main.rs")
+            assert review(True)[0]
+    finally:
+        JOBS = previous_jobs
+        globals().update(ask_claude=previous_ask)
+
+
 def check_sync_of_comments():
     """Assert how `sync` turns comments-<r>.json into reviews. Every job lives in a folder under /tmp."""
     global JOBS
@@ -1955,6 +2096,7 @@ def check_end_of_review(fake_job, refused):
             assert "r2-code-1 (raises r1-code-1)" in (job_dir(job["id"]) / "decision.md").read_text()
         else:
             assert job["round"] == (3 if stage == "build" else 2)
+            assert job.get("text_round") is (False if stage == "build" else None)
 
 
 def check_feedback_during_remote():
@@ -2082,8 +2224,8 @@ def check_feedback_during_remote():
             saved, give_ups = await_with(passed)
             assert saved["stage"] == "approve" and not give_ups
 
-            def thread(body):
-                return {"id": "PRRT_a", "path": "a.rs", "line": 3,
+            def thread(body, path="a.rs"):
+                return {"id": "PRRT_a", "path": path, "line": 3,
                         "comments": {"nodes": [{"databaseId": 1, "url": "https://x", "body": body}]}}
 
             for body, stage in (("issue (blocking): It leaks.\n\nThe scenario promises a refusal.", "build"),
@@ -2092,8 +2234,14 @@ def check_feedback_during_remote():
                 saved, give_ups = await_with(passed, threads=[thread(body)])
                 assert saved["stage"] == stage and not give_ups, body
                 assert "Thread `PRRT_a`" in (round_dir(saved, 2) / "review-remote.md").read_text()
-            saved, give_ups = await_with([{"name": "Verdict", "bucket": "fail"}])
-            assert saved["stage"] == "build" and not give_ups
+                assert saved.get("text_round") is (False if stage == "build" else None), body
+            todo = thread("todo: Name the flag.", path="docs/guide.md")
+            saved, give_ups = await_with(passed, threads=[todo])
+            assert (saved["stage"], saved["round"], saved["text_round"]) == ("build", 3, True) and not give_ups
+            saved, give_ups = await_with(passed, threads=[todo], feedback_waiting="feedback-1.md")
+            assert (saved["stage"], saved["text_round"]) == ("build", False)
+            saved, give_ups = await_with([{"name": "Verdict", "bucket": "fail"}], threads=[todo])
+            assert (saved["stage"], saved["text_round"]) == ("build", False) and not give_ups
 
             printed = io.StringIO()
             with contextlib.redirect_stdout(printed):
@@ -2140,7 +2288,7 @@ def main(argv):
             by_hand = f"The job was sent to needs-human from {job['stage']} by hand."
             job = advance(job, args[1], why=by_hand if args[1] == "needs-human" and job["stage"] in {"publish", "remote", "merging"} else None)
             save(sync(job))
-            print(f"{job['id']}: {job['stage']} (round {job['round']})")
+            print(f"{job['id']}: {job['stage']} ({round_label(job)})")
         elif cmd == "review" and len(args) == 1:
             cmd_review(resolve(args[0]))
         elif cmd == "publish" and len(args) == 1:
