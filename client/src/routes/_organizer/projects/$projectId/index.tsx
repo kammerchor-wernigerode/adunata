@@ -34,7 +34,7 @@ function ProjectPage() {
   if (!project) return null
 
   function summary({ firstDay, lastDay, gatheringCount }: Project) {
-    if (!firstDay || !lastDay) return translate('project-no-gatherings')
+    if (!firstDay || !lastDay) return undefined
     return `${formatSpan(firstDay, lastDay, locale)}, ${translate('gatherings-count', { count: gatheringCount })}`
   }
 
