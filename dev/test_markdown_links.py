@@ -26,13 +26,14 @@ def script(root, *args, cwd=None):
 def git(root, *args):
     run(["git", *args], root).check_returncode()
 
-TARGET = """# Workflow `review`
+TARGET = """\ufeff# Workflow `review`
 
 ## Same
 ## Same
 ## D2: `Option<StyleNonce>`
 ## A &amp; B
 ## The _main_ thing
+## a < b > c
 ## /factory run <n>
 
 Sub
@@ -110,6 +111,7 @@ A --> B
 ```
 [fenced after open comment](missing.md)
 ```
+[ok](target.md#a--b--c) \\[escaped\\](missing.md)
 """
 
 

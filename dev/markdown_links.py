@@ -40,7 +40,7 @@ QUOTE_PREFIX = re.compile(r"^[\s>]*")
 COMMENT = re.compile(r"<!--.*?-->", re.DOTALL)
 CODE_SPAN = re.compile(r"(`+)(?!`)(.*?)(?<!`)\1(?!`)")
 INLINE_LINK = re.compile(
-    r"\]\(\s*(<[^>]*>|(?:[^\s()]|\([^\s()]*\))+)(?:\s+(?:\"[^\"]*\"|'[^']*'|\([^)]*\)))?\s*\)"
+    r"(?<!\\)\]\(\s*(<[^>]*>|(?:[^\s()]|\([^\s()]*\))+)(?:\s+(?:\"[^\"]*\"|'[^']*'|\([^)]*\)))?\s*\)"
 )
 REFERENCE = re.compile(
     r"^ {0,3}\[(?!\^)[^\]]+\]:\s*(<[^>]*>|\S+)(?:\s+(?:\"[^\"]*\"|'[^']*'|\([^)]*\)))?\s*$"
@@ -51,7 +51,7 @@ NO_SETEXT_TEXT = re.compile(r"^\s*$|^ {0,3}([-*+]\s|\d+[.)]\s|[>#<|])")
 EXPLICIT_ANCHOR = re.compile(r"<a\s[^>]*\b(?:id|name)=[\"']([^\"']+)[\"']")
 SCHEME = re.compile(r"^[A-Za-z][A-Za-z0-9+.-]*:|^//")
 LINK_TEXT = re.compile(r"!?\[([^\]]*)\]\([^)]*\)")
-TAG = re.compile(r"<[^>]+>")
+TAG = re.compile(r"</?[A-Za-z][^>]*>")
 NOT_SLUG = re.compile(r"[^\w\- ]")
 UNDERSCORE_EMPHASIS = re.compile(r"(?<!\w)_+(\S(?:.*?\S)?)_+(?!\w)")
 
@@ -155,7 +155,7 @@ def heading_texts(lines):
 
 @cache
 def anchors(path):
-    lines = without_front_matter(prose_lines(path.read_text(encoding="utf-8"), code_span=code_text))
+    lines = without_front_matter(prose_lines(path.read_text(encoding="utf-8-sig"), code_span=code_text))
     found = {match.lower() for line in lines for match in EXPLICIT_ANCHOR.findall(line)}
     occurrences = {}
     for text in heading_texts(lines):
@@ -228,7 +228,7 @@ def check(file):
     if not source.is_file():
         return [f"{file}: file not found"]
     try:
-        text = source.read_text(encoding="utf-8")
+        text = source.read_text(encoding="utf-8-sig")
     except (OSError, UnicodeDecodeError):
         return [f"{file}: cannot read"]
     broken = []
