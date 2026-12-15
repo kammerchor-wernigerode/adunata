@@ -24,4 +24,5 @@ None.
 
 - `client/src/routes/_organizer/members/index.tsx`: the address the page reads, the loader and its reload rule.
 - `client/src/routes/_organizer/members/members.integration.test.tsx`: new tests and the repaired test.
+- `client/src/router.ts`: the mark in the history state that a chip of the member list wrote the address.
 - No change to server, API, database, catalog or documentation.
