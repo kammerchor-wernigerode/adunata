@@ -1,9 +1,9 @@
-use axum::Router;
 use axum::http::{StatusCode, Uri, header};
 use axum::response::{IntoResponse, Response};
+use axum::{Extension, Router};
 use rust_embed::Embed;
 
-use crate::{secret, serving};
+use crate::serving::StyleNonce;
 
 const INDEX: &str = "index.html";
 const NONCE_PLACEHOLDER: &str = "ADUNATA_CSP_NONCE";
@@ -27,20 +27,26 @@ async fn serve(uri: Uri) -> Response {
     response.unwrap_or_else(|| StatusCode::NOT_FOUND.into_response())
 }
 
-/// Serves `index.html` with a fresh nonce in its HTML and in its Content Security Policy. No cache may hand that nonce to another visitor.
 fn entry_page() -> Option<Response> {
     let file = Assets::get(INDEX)?;
-    let nonce = secret::generate();
-    let html = String::from_utf8_lossy(&file.data).replace(NONCE_PLACEHOLDER, &nonce);
+    Some(entry_page_with(&file.data, StyleNonce::generate()))
+}
+
+/// Serves `index.html` with a fresh nonce in its HTML, which the layer for the security headers adds to the Content Security Policy. No cache may hand that nonce to another visitor.
+fn entry_page_with(index: &[u8], nonce: Result<StyleNonce, getrandom::Error>) -> Response {
+    let nonce = match nonce {
+        Ok(nonce) => nonce,
+        Err(error) => {
+            tracing::error!(%error, "nonce of the entry page could not be generated");
+            return StatusCode::INTERNAL_SERVER_ERROR.into_response();
+        }
+    };
+    let html = String::from_utf8_lossy(index).replace(NONCE_PLACEHOLDER, nonce.as_str());
     let headers = [
-        (header::CONTENT_TYPE, "text/html".to_owned()),
-        (
-            header::CONTENT_SECURITY_POLICY,
-            serving::content_security_policy(Some(&nonce)),
-        ),
-        (header::CACHE_CONTROL, "no-cache".to_owned()),
+        (header::CONTENT_TYPE, "text/html"),
+        (header::CACHE_CONTROL, "no-cache"),
     ];
-    Some((headers, html).into_response())
+    (headers, Extension(nonce), html).into_response()
 }
 
 fn asset(path: &str) -> Option<Response> {
@@ -65,7 +71,7 @@ mod integration {
     use tower::ServiceExt;
 
     async fn get(path: &str) -> Response {
-        router()
+        crate::serving::with_security_headers(router())
             .oneshot(Request::get(path).body(Body::empty()).unwrap())
             .await
             .unwrap()
@@ -131,6 +137,32 @@ mod integration {
             nonce_of_entry_page("/").await,
             nonce_of_entry_page("/").await
         );
+    }
+
+    #[tokio::test]
+    async fn failing_random_generator_answers_with_server_error() {
+        let logs = crate::test_logs::captured_logs();
+        let failing = Router::new().fallback(|| async {
+            entry_page_with(b"<html></html>", Err(getrandom::Error::UNEXPECTED))
+        });
+        let response = crate::serving::with_security_headers(failing)
+            .oneshot(Request::get("/").body(Body::empty()).unwrap())
+            .await
+            .unwrap();
+        assert_eq!(response.status(), StatusCode::INTERNAL_SERVER_ERROR);
+        assert_eq!(
+            response.headers()[header::CONTENT_SECURITY_POLICY],
+            "default-src 'self'; frame-ancestors 'none'"
+        );
+        assert!(
+            logs.text()
+                .contains("nonce of the entry page could not be generated"),
+            "the failure must be logged"
+        );
+        let body = axum::body::to_bytes(response.into_body(), usize::MAX)
+            .await
+            .unwrap();
+        assert!(body.is_empty());
     }
 
     #[tokio::test]

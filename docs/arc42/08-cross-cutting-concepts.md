@@ -106,7 +106,7 @@ A calendar keeps the entry of a gathering across downloads, so the file must nam
 
 ## Security headers
 
-One layer around the whole router sets these headers on every response, whether it comes from the API or serves the client. It keeps a `Content-Security-Policy` that the entry page `index.html` sets itself:
+One layer around the whole router sets these headers on every response, whether it comes from the API or serves the client. It sets the `Content-Security-Policy` on every response and replaces one a route set. Only the entry page `index.html` hands it a nonce, which the layer adds to the policy:
 
 |Header|Value|Effect|
 |-|-|-|
@@ -122,7 +122,7 @@ A middleware on `/api` rejects every request with a method other than `GET` or `
 
 The server checks every value again, whatever the client checked before. A handler answers a rejected value with status 422 and a list of field errors from the module `validation`. Each error names the field and a code, never a text. The client turns the code into a message from the catalog and shows it at the field, so the text of an error lives in the catalog like every other text.
 
-Other failures answer with a status and no field errors. A missing session ends in status 401, a request from another origin in 403, an unknown or revoked link in 404 and a failure of the database in 500. The client sends a visitor whose session ended to the sign-in page.
+Other failures answer with a status and no field errors. A missing session ends in status 401, a request from another origin in 403, an unknown or revoked link in 404 and a failure of the database or of the random generator for the nonce of the entry page in 500. The client sends a visitor whose session ended to the sign-in page.
 
 ## User interface
 
