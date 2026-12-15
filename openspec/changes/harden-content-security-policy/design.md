@@ -52,7 +52,7 @@ Significant: no. It follows the error handling concept, where a failure of a dep
 
 ### D4 The fixture listens for `securitypolicyviolation`
 
-`client/e2e/fixtures.ts` exposes a binding on the browser context with `context.exposeBinding` and adds an init script with `context.addInitScript`. The script registers a listener for `securitypolicyviolation` on `document` before any script of the page runs, and the listener calls the binding with the directive, the blocked URI and the URL of the document. The fixture collects them and fails the test after it, as today. Both calls cover every page of the context, also the ones `invitation.e2e.ts` opens with `context.newPage()`. The listener calls the binding in the same task as the event, so the report leaves the page before a later close of the page. The fixture waits for no further report, because Playwright delivers a binding call that already left the page.
+`client/e2e/fixtures.ts` exposes a binding on the browser context with `context.exposeBinding` and adds an init script with `context.addInitScript`. The script registers a listener for `securitypolicyviolation` on `document` before any script of the page runs, and the listener calls the binding with the directive, the blocked URI and the URL of the document. The fixture collects them and fails the test after it, as today. Both calls cover every page and frame of the context, also the ones `invitation.e2e.ts` opens with `context.newPage()`. The listener calls the binding in the same task as the event, so the report leaves the page before a later close of the page. The fixture waits for no further report, because Playwright delivers a binding call that already left the page.
 
 A test in `client/e2e/` proves the listener: it serves a page through `page.route` with a policy that blocks an inline style and expects the collected violation. That test sits next to the fixture's other users and runs in the project `chromium`.
 
@@ -60,9 +60,9 @@ Alternative considered: keep the console and match both texts of Chromium and Fi
 
 Significant: no, because it concerns only the tests.
 
-### D5 The lint rule forbids every way to Playwright's test function
+### D5 The lint rule forbids every import path to Playwright's test function
 
-`no-restricted-imports` for `e2e/**` keeps `paths` for `@playwright/test` and gains `patterns` for `@playwright/test/*`, `playwright/test`, `playwright/test/*` and `playwright/lib/*`, with the same message. `@axe-core/playwright` stays allowed. `e2e/fixtures.ts` stays exempt. `client/playwright.config.ts` lies outside `e2e/**` and needs no exemption.
+`no-restricted-imports` for `e2e/**` keeps `paths` for `@playwright/test` and gains `patterns` for `@playwright/test/*`, `playwright/test`, `playwright/test/*` and `playwright/lib/*`, with the same message. `@axe-core/playwright` stays allowed. `e2e/fixtures.ts` stays exempt. `client/playwright.config.ts` lies outside `e2e/**` and needs no exemption. The rule checks `import` and `export ... from`. A dynamic `import()` or a `require` of these paths passes it.
 
 Significant: no, because it concerns only the linter.
 
@@ -79,6 +79,8 @@ Significant: no, because it concerns only the development server.
 - [A later route needs a policy of its own] → The layer replaces it. Such a route needs a new extension type and a decision of its own.
 - [A failure of the random source repeats] → Every entry page answers with status 500 while the API keeps working. The log names the cause.
 - [Playwright changes the exports of `playwright`] → A new subpath that yields `test` passes the lint rule until a pattern names it.
+- [A test loads Playwright's test function through `import()` or `require`] → The lint rule misses it, and only a review notices that the test bypasses the fixture.
+- [A worker breaks the policy] → A worker has no `document`, so the listener of the fixture misses its violation. The client starts no worker today.
 
 ## Migration Plan
 
@@ -87,6 +89,6 @@ No migration. Every response carries the policy it carries today.
 ## Architecture documentation
 
 - `docs/arc42/08-cross-cutting-concepts.md`, section Security headers: the sentence that the layer keeps a policy the entry page sets itself states that the layer sets the policy on every response and replaces one a route set, and that only the entry page hands it a nonce. The section Validation and error handling names the failure of the random source on the entry page next to the failure of the database as a cause of status 500. The row End to end of the section Testing says that every test fails once a page reports a violation of the policy, not once the browser logs one.
-- `docs/arc42/05-building-block-view.md`: the row of `serving` names the nonce type in its interface and `secret` as its dependency. The row of `client` depends on `serving` only.
+- `docs/arc42/05-building-block-view.md`: the row of `serving` builds the policy of every response, names the nonce type in its interface and `secret` as its dependency. The row of `client` depends on `serving` only. The row of `secret` names the random bits of the nonce and the generator that reports a failure.
 
 No decision of this change is architecturally significant, so it drafts no record. ADR 0027 keeps holding, because the nonce still comes from the generator of the operating system and the policy keeps its value.

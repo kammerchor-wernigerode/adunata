@@ -8,7 +8,7 @@ The entry page carries a Content Security Policy with a nonce since the change `
 - The policy takes only a nonce that Adunata generated. A type that only the random source can create carries it, so no caller can pass text that changes the directives.
 - When the random source fails while the entry page is served, the request answers with status 500 and the process keeps running. The other callers of the secret generator, for sign-in links, sessions, invitations and project links, keep their behaviour.
 - The shared fixture of the browser tests detects a violation through the browser event `securitypolicyviolation` instead of a console text.
-- The lint rule for the browser tests forbids every import of the test function of Playwright past the fixture, also `playwright/test` and subpaths.
+- The lint rule for the browser tests forbids every static import of the test function of Playwright past the fixture, also `playwright/test` and subpaths.
 - Under `vite dev` the entry page carries no placeholder for the nonce, so the client passes none to `setNonce`.
 
 ## Capabilities
@@ -26,7 +26,7 @@ Both requirements come from the unarchived change `keep-content-security-policy-
 
 ## Impact
 
-- Server: `server/src/serving.rs` (layer, policy, nonce type), `server/src/client.rs` (entry page), `server/src/secret.rs` (a fallible generator next to `generate`) and the tests in `server/src/main.rs`.
+- Server: `server/src/serving.rs` (layer, policy, nonce type), `server/src/client.rs` (entry page) and `server/src/secret.rs` (a fallible generator next to `generate`).
 - Client: `client/vite.config.ts`, `client/e2e/fixtures.ts` and `client/.oxlintrc.json`.
 - Documentation: `docs/arc42/05-building-block-view.md`, `docs/arc42/08-cross-cutting-concepts.md` and `CONTRIBUTING.md`.
 - No operator needs to act. Every response carries the same policy as today.
