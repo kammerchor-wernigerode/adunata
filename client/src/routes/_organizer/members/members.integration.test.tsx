@@ -889,6 +889,14 @@ function counted(members: Member[], sections: Section[]) {
   return requests
 }
 
+/** Waits until the router is idle and no query fetches, so a reload started in the background has reached the mock. */
+async function settled({ router, queryClient }: Pick<ReturnType<typeof renderApp>, 'router' | 'queryClient'>) {
+  await waitFor(() => {
+    expect(router.state.status).toBe('idle')
+    expect(queryClient.isFetching()).toBe(0)
+  })
+}
+
 describe('section filter of the member list', () => {
   afterEach(() => {
     vi.unstubAllGlobals()
@@ -1248,24 +1256,27 @@ describe('section filter of the member list', () => {
     signedIn(sectioned, sectionList)
     const members = [...sectioned]
     const requests = counted(members, sectionList)
-    renderApp('/members')
+    const app = renderApp('/members')
     await screen.findByRole('link', { name: 'Anna Alt' })
     expect(requests.members).toBe(1)
     members.push({ ...ada, id: 27, firstName: 'Paula', lastName: 'Neu', mail: 'paula@example.org', sectionId: 3 })
     await chooseInHeader('Members')
     expect(await screen.findByRole('link', { name: 'Paula Neu' })).toBeTruthy()
+    await settled(app)
     expect(requests.members).toBe(2)
   })
 
   it('drops the chips and loads the members again on "Members" in the header', async () => {
     signedIn(sectioned, sectionList)
     const requests = counted(sectioned, sectionList)
-    const { router } = renderApp('/members?sections=3')
+    const { router, queryClient } = renderApp('/members?sections=3')
     await screen.findByRole('link', { name: 'Anna Alt' })
     expect(requests.members).toBe(1)
     await chooseInHeader('Members')
     await waitFor(() => expect(router.state.location.href).toBe('/members'))
     await waitFor(() => expect(requests.members).toBe(2))
+    await settled({ router, queryClient })
+    expect(requests.members).toBe(2)
     expect(pressed()).toEqual([])
     expect(names()).toHaveLength(6)
   })
@@ -1273,14 +1284,14 @@ describe('section filter of the member list', () => {
   it('loads nothing on a chip', async () => {
     signedIn(sectioned, sectionList)
     const requests = counted(sectioned, sectionList)
-    const { router } = renderApp('/members')
+    const { router, queryClient } = renderApp('/members')
     await screen.findByRole('link', { name: 'Anna Alt' })
     await openMoreFilters()
     await userEvent.click(chip('Alto 3'))
     await waitFor(() => expect(router.state.location.search).toEqual({ sections: '3' }))
     await userEvent.click(chip('Alto 3'))
     await waitFor(() => expect(router.state.location.href).toBe('/members'))
-    await waitFor(() => expect(router.state.status).toBe('idle'))
+    await settled({ router, queryClient })
     expect(requests).toEqual({ members: 1, sections: 1 })
   })
 })

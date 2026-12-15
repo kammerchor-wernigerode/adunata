@@ -1,6 +1,6 @@
 ## 1. Tests that count requests
 
-- [ ] 1.1 Make "loads nothing on a chip", "loads the members again on \"Members\" in the header" and "drops the chips and loads the members again on \"Members\" in the header" in `client/src/routes/_organizer/members/members.integration.test.tsx` wait until the router is idle and `queryClient.isFetching()` is 0 before they compare a count of requests. Verify: the three tests pass with `pnpm run test:integration` in `client/`.
+- [x] 1.1 Make "loads nothing on a chip", "loads the members again on \"Members\" in the header" and "drops the chips and loads the members again on \"Members\" in the header" in `client/src/routes/_organizer/members/members.integration.test.tsx` wait until the router is idle and `queryClient.isFetching()` is 0 before they compare a count of requests. Verify: the three tests pass with `pnpm run test:integration` in `client/`.
 
 ## 2. History of the member list
 
