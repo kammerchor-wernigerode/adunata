@@ -602,7 +602,7 @@ enum MailKind {
     Again,
 }
 
-/// The mail that asks a member to take part in a project, naming the given gatherings in their order with a calendar file of all of them. Its span runs from the earliest first day to the latest last day of the gatherings. The mail "Invite again" has its own subject, preheader and request and tells after the sentence about joining that a reply does not reach Adunata.
+/// The mail that asks a member to take part in a project, naming the given gatherings in their order with a calendar file of all of them. Its span runs from the earliest first day to the latest last day of the gatherings. The mail "Invite again" has its own subject, preheader and request and appends the reply sentence of the reminder after the sentence about joining, in its ensemble variant when the instance has an ensemble name.
 fn project_mail(
     member: &Member,
     project_id: i64,

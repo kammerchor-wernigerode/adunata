@@ -277,7 +277,7 @@ async fn line_up(
         ("memberId" = i64, Path, description = "Id of the member"),
     ),
     responses(
-        (status = 200, description = "The member of the line-up or the asked member with the link to the project, which is missing when the member never had one. A member of the line-up has the gatherings of the project at which the member stands or is taken out, by first day, and no declines. An asked member has the stored declines at gatherings that still lie in the project, with title and days of each gathering, by first day, and no gatherings", body = LineUpEntry),
+        (status = 200, description = "The member of the line-up or the asked member with the link to the project, which is null when the member never had one. A member of the line-up has the gatherings of the project at which the member stands or is taken out, by first day, and no declines. An asked member has the stored declines at gatherings that still lie in the project, with title and days of each gathering, by first day, and no gatherings", body = LineUpEntry),
         (status = 401, description = "No valid organizer session"),
         (status = 404, description = "No such project, or the member is neither in its line-up nor asked for it"),
     )
