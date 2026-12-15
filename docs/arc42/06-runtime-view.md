@@ -263,6 +263,46 @@ sequenceDiagram
 |Lock|`responses`, `projects`, `gatherings`|Every answer locks the project first and reads the link again under that lock, so two cards that save at once never join the line-up twice. An answer that the checks refuse takes no further lock. Every other answer, a decline of an asked member included, then locks the gatherings of the project that have not ended, cancelled ones included, in ascending order and checks again, so a cancellation or a placement at the same moment is either seen by the answer or waits for it. Joining the line-up takes the same locks, which the transaction already holds.|
 |Write|`project_links`, `projects`, `invitations`, `responses`|`project_links` stores a decline that has no invitation. `projects` joins the line-up, `invitations` marks the invitations it placed at gatherings that a mail of a project named to the member notified, `projects` hands over the stored declines, `invitations` records the answer at the invitation, and `responses` stores it. The capability `projects` and the [invitations specification](../../openspec/specs/invitations/spec.md) state the rules.|
 
+## Joining a gathering with invited members
+
+An organizer ticks a project for a gathering that already has invited members. The form first asks the server what the save would do and shows the step "Check the change". Saving from the step sends the confirmation the check returned, so the server refuses with `changed` once the outcome moved in between.
+
+```mermaid
+sequenceDiagram
+  actor Organizer
+  participant Client
+  participant gatherings
+  participant project_links
+  participant invitations
+  participant projects
+  Organizer->>Client: ticks a project and chooses "Save"
+  Client->>gatherings: POST /api/gatherings/{id}/join-check with the projectIds
+  gatherings-->>Client: counts per project, members who leave and the confirmation
+  Organizer->>Client: chooses "Save and add to the project"
+  Client->>gatherings: PUT /api/gatherings/{id} with the joinConfirmation
+  gatherings->>projects: locks the named projects in id order
+  gatherings->>gatherings: locks this gathering and the unended gatherings of the projects in id order
+  gatherings->>invitations: locks the invitations of the gathering
+  gatherings->>gatherings: checks the values and the confirmation, writes the projects and the fields
+  loop each member who leaves the gathering
+    gatherings->>project_links: makes the member asked and keeps the old link for the earliest project
+    gatherings->>project_links: stores a decline with its comment
+  end
+  gatherings->>invitations: deletes the invitations of those members
+  gatherings->>projects: joins the members who accepted to each new line-up
+  projects->>invitations: places them at the locked gatherings
+  gatherings->>invitations: places the line-ups at the gathering
+  gatherings-->>Client: 200 with the saved gathering
+  Client->>Client: opens the overview with the notice of the save
+```
+
+|Step|Building block|What happens|
+|-|-|-|
+|Check|`gatherings`|One function computes the outcome from the stored state for the check and for the save, so both agree. The confirmation is a hash of that outcome with the members behind each count. When every count is 0, the client saves at once without the step.|
+|Lock|`gatherings`, `projects`, `invitations`|A save with a confirmation locks the projects first, then the gatherings by id and then the invitations of the gathering, in the order every writer of a line-up keeps. An answer through a link waits on its invitation until the join commits. A save without a confirmation that turns out to join a gathering with invited members is refused with `changed` before it writes anything.|
+|Write|`project_links`, `invitations`, `projects`|The members who leave the gathering become asked and lose their invitations, and a decline moves to the project with its comment. The others enter the line-up or stay as they are. The capability `projects` states who counts where and which project keeps the old link.|
+|Arrive|Client, `responses`, `project_links`|An old link to the gathering answers 404 on `GET /api/invitation`. The response page then asks `GET /api/project` with the same secret and on 200 replaces its address with `/project#secret`, whose page names the gathering that moved. On a 404 it shows the invalid link, and when the request fails the page shows the error of the route. The [personal links](08-cross-cutting-concepts.md#personal-links) concept says how long the old link works.|
+
 ## Start-up
 
 The operator or the service manager runs `adunata serve`. The order matters, because each step fails before the next one causes an effect. The [installation guide](../operating/installation.md#commands) lists the exit statuses, see [ADR 0019](../decisions/0019-exit-statuses-from-sysexits-for-a-failed-start.md).

@@ -27,7 +27,7 @@ pub enum ErrorCode {
     Comma,
     Duplicate,
     TooMany,
-    Invited,
+    Changed,
     Deleted,
     InProject,
     TakenOut,

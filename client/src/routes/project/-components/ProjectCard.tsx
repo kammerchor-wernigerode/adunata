@@ -10,6 +10,7 @@ import { ResponseForm, type SaveResult } from '@/components/ResponseForm'
 import { Section } from '@/components/Section'
 import { Button } from '@/components/ui/button'
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from '@/components/ui/collapsible'
+import { projectQueryKey } from '@/hooks/useProjectPage'
 import { formatDay } from '@/l10n/dates'
 import { joinPlaces } from '@/l10n/places'
 import { useLocale, useTranslate } from '@/l10n/translate'
@@ -17,7 +18,6 @@ import { ownAnswer } from '@/lib/ownAnswer'
 import { authorization } from '@/lib/personalLink'
 import { sameResponse } from '@/lib/sameResponse'
 import { cn } from '@/lib/utils'
-import { projectQueryKey } from '../-projectLink'
 
 /** What the card shows: the form, or the response saved through it, which notes whether that save joined the line-up. `form` comes from changing a stored response and moves the focus to the chosen option, `answering` keeps the form while the member answers, so a refetch never replaces a draft. Without a choice the card shows the stored response or, without one, the form. */
 type View = 'form' | 'answering' | { saved: ResponseValues; joined: boolean }

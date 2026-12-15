@@ -36,6 +36,8 @@ import type {
   InvitationPage,
   InvitationRequest,
   Invited,
+  JoinCheck,
+  JoinCheckInput,
   LegalLinks,
   LineUpChange,
   LineUpEntry,
@@ -990,6 +992,111 @@ const {mutation: mutationOptions, fetch: fetchOptions} = options ?
         TContext
       > => {
       return useMutation(getInviteMutationOptions(options), queryClient);
+    }
+
+export type checkJoinResponse200 = {
+  data: JoinCheck
+  status: 200
+}
+
+export type checkJoinResponse401 = {
+  data: void
+  status: 401
+}
+
+export type checkJoinResponse404 = {
+  data: void
+  status: 404
+}
+
+export type checkJoinResponse422 = {
+  data: ValidationErrors
+  status: 422
+}
+
+export type checkJoinResponseSuccess = (checkJoinResponse200) & {
+  headers: Headers;
+};
+export type checkJoinResponseError = (checkJoinResponse401 | checkJoinResponse404 | checkJoinResponse422) & {
+  headers: Headers;
+};
+
+export type checkJoinResponse = (checkJoinResponseSuccess | checkJoinResponseError)
+
+export const getCheckJoinUrl = (id: number,) => {
+
+
+
+
+  return `/api/gatherings/${id}/join-check`
+}
+
+export const checkJoin = async (id: number,
+    joinCheckInput: JoinCheckInput, options?: RequestInit): Promise<checkJoinResponse> => {
+
+  const res = await fetch(getCheckJoinUrl(id),
+  {
+    ...options,
+    method: 'POST',
+    headers: getHeaders({ 'Content-Type': 'application/json' }, options?.headers),
+    body: JSON.stringify(joinCheckInput)
+  }
+)
+
+
+  const body = [204, 205, 304].includes(res.status) ? null : await res.text();
+
+  const data: checkJoinResponse['data'] = body ? JSON.parse(body) : {}
+  return { data, status: res.status, headers: res.headers } as checkJoinResponse
+}
+
+
+
+
+
+export const getCheckJoinMutationKey = () => ['checkJoin'] as const;
+
+export const getCheckJoinMutationOptions = <TError = void | ValidationErrors,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof checkJoin>>, TError,CheckJoinMutationVariables, TContext>, fetch?: RequestInit}
+): UseMutationOptions<Awaited<ReturnType<typeof checkJoin>>, TError,CheckJoinMutationVariables, TContext> => {
+
+const mutationKey = getCheckJoinMutationKey();
+const {mutation: mutationOptions, fetch: fetchOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, fetch: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof checkJoin>>, CheckJoinMutationVariables> = (props) => {
+          const {id,data} = props ?? {};
+
+          return  checkJoin(id,data,fetchOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type CheckJoinMutationResult = NonNullable<Awaited<ReturnType<typeof checkJoin>>>
+    export type CheckJoinMutationBody = JoinCheckInput
+    export type CheckJoinMutationError = void | ValidationErrors
+    export type CheckJoinMutationVariables = {id: number;data: JoinCheckInput}
+
+    export const useCheckJoin = <TError = void | ValidationErrors,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof checkJoin>>, TError,CheckJoinMutationVariables, TContext>, fetch?: RequestInit}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof checkJoin>>,
+        TError,
+        CheckJoinMutationVariables,
+        TContext
+      > => {
+      return useMutation(getCheckJoinMutationOptions(options), queryClient);
     }
 
 export type listLineUpAtResponse200 = {

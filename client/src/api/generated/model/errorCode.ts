@@ -29,7 +29,7 @@ export const ErrorCode = {
   comma: 'comma',
   duplicate: 'duplicate',
   tooMany: 'tooMany',
-  invited: 'invited',
+  changed: 'changed',
   deleted: 'deleted',
   inProject: 'inProject',
   takenOut: 'takenOut',

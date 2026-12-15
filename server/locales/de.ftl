@@ -870,7 +870,6 @@ notify-not-notified = noch nicht benachrichtigt
 notify-cancelled-nobody = Niemand hat eine Absage bekommen.
 projects-field = Projekte
 projects-more = Weitere Projekte ({ $count })
-projects-invited-only = In ein Projekt kommt nur ein Treffen ohne Eingeladene.
 projects-preview-join = { $count ->
         [one] Einer der Mitwirkenden von { $names } steht nach dem Speichern an diesem Treffen, noch nicht benachrichtigt.
        *[other] { $count } Mitwirkende von { $names } stehen nach dem Speichern an diesem Treffen, noch nicht benachrichtigt.
@@ -897,9 +896,53 @@ projects-preview-leave = { $count ->
         [one] Ein Mitglied bleibt an diesem Treffen.
        *[other] Alle { $count } bleiben an diesem Treffen.
     }
-error-projects-invited = Inzwischen sind Mitglieder zu diesem Treffen eingeladen. In ein Projekt kommt nur ein Treffen ohne Eingeladene.
 error-projects-cancelled = Dieses Treffen wurde inzwischen abgesagt. Ein abgesagtes Treffen kommt in kein Projekt.
 error-project-deleted = Das Projekt { $name } gibt es nicht mehr. Sein Häkchen ist entfernt. Speichere noch einmal.
+join-check-title = Änderung prüfen
+join-check-opening = { $count ->
+        [one] { $title } kommt in { $name }. Für das eine eingeladene Mitglied gilt dann:
+       *[other] { $title } kommt in { $name }. Für seine { $count } Eingeladenen gilt dann:
+    }
+join-check-entering = { $count ->
+        [one] Ein Mitglied{ $cut } wirkt in { $name } mit, denn es hat zugesagt oder vorläufig zugesagt.
+       *[other] { $count }{ $cut } wirken in { $name } mit, denn sie haben zugesagt oder vorläufig zugesagt.
+    }
+join-check-asked = { $count ->
+        [one] Ein Mitglied{ $cut } steht nicht mehr an { $title } und ist in { $name } angefragt.
+       *[other] { $count }{ $cut } stehen nicht mehr an { $title } und sind in { $name } angefragt.
+    }
+join-check-split = { $declined ->
+        [one] Einer davon hat abgesagt
+       *[other] { $declined } davon haben abgesagt
+    }, { $neverAnswered ->
+        [one] einer nie geantwortet
+       *[other] { $neverAnswered } nie geantwortet
+    }.
+join-check-all-declined = { $count ->
+        [one] Es hat abgesagt.
+       *[other] Sie haben abgesagt.
+    }
+join-check-none-answered = { $count ->
+        [one] Es hat nie geantwortet.
+       *[other] Sie haben nie geantwortet.
+    }
+join-check-link = { $count ->
+        [one] Sein Link zu { $title } führt dann zum Projekt.
+       *[other] Ihr Link zu { $title } führt dann zum Projekt.
+    }
+join-check-from-line-up = { $count ->
+        [one] Einer der Mitwirkenden von { $name }{ $cut } kommt an { $title }, noch nicht benachrichtigt.
+       *[other] { $count } Mitwirkende von { $name }{ $cut } kommen an { $title }, noch nicht benachrichtigt.
+    }
+join-check-closing = { $count ->
+        [0] Das lässt sich nicht zurücknehmen.
+        [one] Das lässt sich nicht zurücknehmen. Hängst du das Treffen später aus, kommt das eine Mitglied nicht zurück.
+       *[other] Das lässt sich nicht zurücknehmen. Hängst du das Treffen später aus, kommen die { $count } nicht zurück.
+    }
+join-check-save = Speichern und ins Projekt hängen
+join-check-back = Zurück zum Formular
+join-check-changed = An { $title } hat sich inzwischen etwas geändert. Prüfe die Änderung noch einmal.
+project-moved-gathering = { $title } gehört jetzt zu { $name }.
 error-unexpected = Etwas ist schiefgegangen. Versuch es noch einmal.
 error-page-title = Die Seite lädt gerade nicht
 error-page-text = Adunata hat nicht geantwortet. Versuch es in einem Moment noch einmal.

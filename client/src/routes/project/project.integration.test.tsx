@@ -179,6 +179,21 @@ describe('page of a project', () => {
     expect(screen.queryByRole('button', { name: /^Past/ })).toBeNull()
   })
 
+  it('says in a status that a gathering reached through its old link now belongs to the project', async () => {
+    openLink(() => HttpResponse.json({ ...asked, movedGathering: 'Adventssingen' }))
+    const notice = await screen.findByText('Adventssingen now belongs to Weihnachtsoratorium.')
+    expect(notice.tagName).toBe('P')
+    expect(notice.closest('[role="status"]')).toBeTruthy()
+    expect(notice.closest('[role="alert"]')).toBeNull()
+    expect(deutsch('project-moved-gathering', { title: 'Adventssingen', name: 'Weihnachtsoratorium' })).toBe('Adventssingen gehört jetzt zu Weihnachtsoratorium.')
+  })
+
+  it('has no notice when the link is the link of the project', async () => {
+    openLink(() => HttpResponse.json({ ...asked, movedGathering: null }))
+    await screen.findByRole('heading', { level: 1, name: 'Weihnachtsoratorium' })
+    expect(screen.queryByText(/now belongs to/)).toBeNull()
+  })
+
   it('shows one page for an invalid link that names no project', async () => {
     const { container } = openLink(() => new HttpResponse(null, { status: 404 }), 'orga@example.org')
     const heading = await screen.findByRole('heading', { level: 1, name: 'This link is not valid' })
