@@ -2,6 +2,7 @@
 
 - [x] 1.1 Add migration `server/migrations/0017_keep_old_links_to_gatherings.sql` that creates `project_link_old_links` as design decision 1 describes; verify that the server tests start against a migrated database.
 - [x] 1.2 In `server/src/project_links.rs`, let `resolve` find a hash in `project_link_old_links` only while `project_links.secret_hash` equals its `link_hash`, with the same filter as a link to a project, and let `ProjectLink` carry the gathering of an old link; add a function that makes a member asked by a join and stores an old link, treating an existing row as design decision 1 describes; leave `ask` and `testing::revoke` as they are. Verify with the tests of 4.4.
+- [x] 1.3 In `server/src/project_links.rs`, add `delete_old_links_ended_before` and call it in `responses::expire` after the second period, together with the invitations and the stored declines, as design decision 1 describes; verify with an integration test that the old links of a gathering expire with its invitations.
 
 ## 2. Join on the server
 

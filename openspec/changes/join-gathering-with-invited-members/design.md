@@ -111,4 +111,5 @@ Migration `0017` creates `project_link_old_links`. It starts empty, and dropping
 
 - `docs/arc42/05-building-block-view.md`: `gatherings` now also depends on `project_links`, for asking and storing old links, and on `projects`, for `join_line_up`. The table rows of `gatherings` and `project_links` name the check route and the old links.
 - `docs/arc42/06-runtime-view.md`: a new scenario "Joining a gathering with invited members" with the order of decision 4.
-- `docs/arc42/08-cross-cutting-concepts.md`: the data model gains `project_link_old_links` in the diagram and the table. "Personal links" states the one exception to "A secret of one kind fails with status 404 on the routes of the other" and that an old link follows the hash of the link to the project.
+- `docs/arc42/08-cross-cutting-concepts.md`: the data model gains `project_link_old_links` in the diagram and the table. "Personal links" states the one exception to "A secret of one kind fails with status 404 on the routes of the other" and that an old link follows the hash of the link to the project. "Retention of personal data" names the old links among the records that go with the invitations, and "Personal links" says that an old link expires with them.
+- `docs/operating/configuration.md`: the row of `response-days` names the old links to gatherings among what Adunata deletes.
