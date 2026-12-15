@@ -3,7 +3,7 @@
 ## Context
 
 - sqlx is built without TLS, so Adunata talks to PostgreSQL only in plain text.
-- The sqlx feature `tls-rustls` resolves to the webpki variant and pulls in `webpki-roots` under CDLA-Permissive-2.0, which [ADR 0016](../../../docs/decisions/0016-trust-store-of-the-host-for-mail-server-certificates.md) rules out. `tls-rustls-ring-native-roots` reads the trust store of the host through `rustls-native-certs`, which lettre already locks. It adds no crate, but two edges in `server/Cargo.lock`.
+- The sqlx feature `tls-rustls` resolves to the webpki variant and pulls in `webpki-roots` under CDLA-Permissive-2.0, which [ADR 0016](../../../../docs/decisions/0016-trust-store-of-the-host-for-mail-server-certificates.md) rules out. `tls-rustls-ring-native-roots` reads the trust store of the host through `rustls-native-certs`, which lettre already locks. It adds no crate, but two edges in `server/Cargo.lock`.
 - sqlx parses `sslmode`, `sslrootcert`, `sslcert`, `sslkey`, `host`, `hostaddr`, `port`, `dbname`, `user`, `password`, `application_name`, `options` and `statement-cache-capacity` from the URL, plus aliases such as `ssl-mode`. It drops any other parameter with a warning that logs its value. It also reads `PGSSLMODE`, `PGSSLROOTCERT`, `PGSSLCERT` and `PGSSLKEY` from the environment. An invalid `PGSSLMODE` silently becomes `prefer`, and a client certificate without its key fails the handshake.
 - sqlx reads `sslrootcert` only for `verify-ca` and `verify-full`, although its own documentation says `require` checks the authority too. It adds the file to the trust store of the host. It reads the file only when it connects, and a missing file shows as `No such file or directory` without the path. `PgConnectOptions` offers no getter for the file. `allow` behaves like `disable`.
 - rustls reports a failed certificate check as `io::Error` of kind `InvalidData`. sqlx reports a server without TLS under `require` or stricter as `sqlx::Error::Tls`.
@@ -56,7 +56,7 @@ Not architecturally significant, because tests are tooling.
 
 ### ADR NNNN: TLS to the database configured in its URL
 
-**Context.** Adunata talks to PostgreSQL only without TLS. Operators with a database on another host need encryption and a check against their own authority. [ADR 0016](../../../docs/decisions/0016-trust-store-of-the-host-for-mail-server-certificates.md) rules out compiled-in roots under CDLA-Permissive-2.0 and checks the mail server against the trust store of the host. PostgreSQL clients take TLS settings from `sslmode` and `sslrootcert` in the connection URL.
+**Context.** Adunata talks to PostgreSQL only without TLS. Operators with a database on another host need encryption and a check against their own authority. [ADR 0016](../../../../docs/decisions/0016-trust-store-of-the-host-for-mail-server-certificates.md) rules out compiled-in roots under CDLA-Permissive-2.0 and checks the mail server against the trust store of the host. PostgreSQL clients take TLS settings from `sslmode` and `sslrootcert` in the connection URL.
 
 **Decision.** We will build sqlx with rustls and the trust store of the host. The operator chooses the TLS mode and an extra authority with `sslmode` and `sslrootcert` in the database URL. Adunata accepts only parameters it supports and checks before the start that the file in `sslrootcert` is readable.
 

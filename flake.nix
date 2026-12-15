@@ -45,6 +45,7 @@
           patchelf
           pnpm
           postgresql_17
+          python3
           rust-analyzer
           rustc
           rustfmt
@@ -732,6 +733,12 @@
               touch $out
             '';
 
+            markdownLinks = pkgs.runCommand "check-markdown-links" { nativeBuildInputs = [ tools.python3 ]; } ''
+              cd ${self}
+              find . -name '*.md' -exec python3 dev/markdown_links.py {} +
+              touch $out
+            '';
+
             editorconfig =
               pkgs.runCommand "check-editorconfig" { nativeBuildInputs = [ tools.editorconfig-checker ]; }
                 ''
@@ -811,6 +818,7 @@
               tools.rust-analyzer
               tools.nodejs_26
               tools.pnpm
+              tools.python3
               tools.sccache
             ];
 

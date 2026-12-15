@@ -26,7 +26,7 @@ This file routes. It names where things live and the rules that apply everywhere
 - Small fixes need no change proposal.
 - An architecturally significant decision gets a record in `docs/decisions/`. Significant means that an operator or a running instance notices it. Tooling for development, tests and CI never is, even where a record mentions it. [ADR 0001](docs/decisions/0001-record-architecture-decisions.md) defines what counts. The development environment is not architecture. `README.md`, `CONTRIBUTING.md` and `docs/maintenance/` document it. The [testing concept](docs/arc42/08-cross-cutting-concepts.md#testing) is a concept of the architecture documentation and no decision.
 - Plan each change from its own problem and the current code. Archived changes are no template.
-- Archive merged OpenSpec changes together in a pull request of their own, once every change of a piece of work is merged or whenever a maintainer chooses. Nobody pushes to `main` directly. CI checks only `editorconfig` for a pull request that touches only files no other check reads, such as `openspec/`, `factory/` or the documentation. The job `changes` in `.github/workflows/ci.yaml` lists them.
+- Archive merged OpenSpec changes together in a pull request of their own, once every change of a piece of work is merged or whenever a maintainer chooses. After the move, `python3 dev/markdown_links.py` must print nothing, as the skill `markdown-links` describes. Nobody pushes to `main` directly. CI checks only `editorconfig` for a pull request that touches only files no other check reads, such as `openspec/`, `factory/` or the documentation. The job `changes` in `.github/workflows/ci.yaml` lists them.
 - When an agent repeats a mistake, add a rule here.
 
 ## Software factory
@@ -87,7 +87,7 @@ Rust code stays plain, so that it is easy to read and to change.
 
 - Documentation describes the current state and, where planned, the target state. It never describes the past.
 - Documentation is not a changelog. Git records changes. Specs and plans are exempt, because they capture a target state at a point in time. Architecture decision records are exempt too, because they keep superseded decisions next to the ones that replace them.
-- Each fact has one home. Documentation links to it instead of copying it. Links are relative and must resolve.
+- Each fact has one home. Documentation links to it instead of copying it. Links are relative and must resolve. `python3 dev/markdown_links.py` checks them. The skill `markdown-links` says how to repair one.
 - Documentation, issues and pull requests name no maintainer or contributor.
 - Architecture documentation lives in `docs/arc42/` and follows the skill `arc42`. It holds concepts. Commands, jobs of CI and values of settings live in the guides it links to.
 - Markdown has no hard line breaks. A paragraph is one line. Tables use minimal padding (`|-|-|`).

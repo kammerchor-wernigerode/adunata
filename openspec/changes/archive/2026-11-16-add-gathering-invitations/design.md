@@ -4,12 +4,12 @@
 
 See [proposal.md](proposal.md) for the motivation and the [specs](specs/) for the requirements.
 
-The foundation is in place. One binary serves a JSON API and the embedded React client, see [ADR 0003](../../../docs/decisions/0003-single-page-client-with-api.md). Every mail goes through the outbox, see [ADR 0006](../../../docs/decisions/0006-outbox-for-mail.md). The server splits into modules whose boundaries the compiler checks, see [ADR 0007](../../../docs/decisions/0007-modular-monolith.md). The module `spike` and its form exercise the stack from client to mail. Feature modules replace it.
+The foundation is in place. One binary serves a JSON API and the embedded React client, see [ADR 0003](../../../../docs/decisions/0003-single-page-client-with-api.md). Every mail goes through the outbox, see [ADR 0006](../../../../docs/decisions/0006-outbox-for-mail.md). The server splits into modules whose boundaries the compiler checks, see [ADR 0007](../../../../docs/decisions/0007-modular-monolith.md). The module `spike` and its form exercise the stack from client to mail. Feature modules replace it.
 
 These constraints shape the approach:
 
 - At most about 10 people use one instance at the same time. One instance runs as one process.
-- Operators often have no operations experience. Running Adunata in Docker or as a systemd service needs nothing beyond settings. A setting without a safe default is required, as [instance-configuration](../../specs/instance-configuration/spec.md) states.
+- Operators often have no operations experience. Running Adunata in Docker or as a systemd service needs nothing beyond settings. A setting without a safe default is required, as [instance-configuration](../../../specs/instance-configuration/spec.md) states.
 - Logs carry no personal data and no links that grant access, as arc42 section 8 states under logging.
 - The outbox stores the full content of every mail. An invitation mail contains a personal link.
 - Operators run Adunata behind a reverse proxy. Its access log records the path and query of every request, which Adunata cannot control. In the documented container setup the proxy reaches Adunata through a Docker network, not through loopback.
@@ -36,7 +36,7 @@ These constraints shape the approach:
 
 ## Decisions
 
-Decisions 1 to 4 are drafts for records in `docs/decisions/`. None of them supersedes an earlier record. Decision 4 settles the retention of mail content, which [ADR 0006](../../../docs/decisions/0006-outbox-for-mail.md) leaves open. That record gains a line that points to the new one. All four records are Accepted when the change lands. Each record states its consequences in its own section, as the template requires.
+Decisions 1 to 4 are drafts for records in `docs/decisions/`. None of them supersedes an earlier record. Decision 4 settles the retention of mail content, which [ADR 0006](../../../../docs/decisions/0006-outbox-for-mail.md) leaves open. That record gains a line that points to the new one. All four records are Accepted when the change lands. Each record states its consequences in its own section, as the template requires.
 
 ### 1. Sign-in by mail link
 
@@ -44,7 +44,7 @@ Record: `0010-sign-in-by-mail-link.md`
 
 An organizer enters a mail address. If it belongs to an active organizer and the limits allow it, Adunata creates a sign-in link and puts a mail with it into the outbox. The response is the same in every case. The link opens a page with a button. Only the button's request redeems the link and starts a session. A program that checks mail for malicious content opens the page but never presses the button, so it neither uses up the link nor signs in. Redeeming is one statement, `UPDATE … SET used_at = now() WHERE used_at IS NULL AND expires_at > now() RETURNING …`, so two clicks cannot both succeed. The link works in any browser, because organizers often request it on a laptop and open the mail on a phone. A forwarded link therefore signs in whoever opens it within the hour.
 
-A session is a random 256-bit identifier in a cookie. Outside `localhost` the cookie is named `__Host-adunata_session` and carries `Secure`, `HttpOnly`, `SameSite=Strict` and `Path=/`. The prefix makes browsers refuse the cookie from any other host, so a sibling subdomain cannot plant one. On `localhost` the cookie drops the prefix and `Secure`, because browsers reject both on plain HTTP. Browsers scope cookies by host and ignore the port. Worktrees that run side by side on `localhost` with their own ports, see [ADR 0009](../../../docs/decisions/0009-optional-worktree-tooling.md), would otherwise overwrite each other's session. On `localhost` the cookie name therefore ends with the port of `ADUNATA_PUBLIC_URL`, such as `adunata_session_8081`. The database stores only a SHA-256 hash of the identifier, with the member and the end of the session 14 days after sign-in. Each request that needs an organizer loads the session together with the member. The request fails unless the member is active and holds the organizer role. Revoking the role or deactivating the member therefore ends every session at the next request without extra bookkeeping. Signing out deletes the session.
+A session is a random 256-bit identifier in a cookie. Outside `localhost` the cookie is named `__Host-adunata_session` and carries `Secure`, `HttpOnly`, `SameSite=Strict` and `Path=/`. The prefix makes browsers refuse the cookie from any other host, so a sibling subdomain cannot plant one. On `localhost` the cookie drops the prefix and `Secure`, because browsers reject both on plain HTTP. Browsers scope cookies by host and ignore the port. Worktrees that run side by side on `localhost` with their own ports, see [ADR 0009](../../../../docs/decisions/0009-optional-worktree-tooling.md), would otherwise overwrite each other's session. On `localhost` the cookie name therefore ends with the port of `ADUNATA_PUBLIC_URL`, such as `adunata_session_8081`. The database stores only a SHA-256 hash of the identifier, with the member and the end of the session 14 days after sign-in. Each request that needs an organizer loads the session together with the member. The request fails unless the member is active and holds the organizer role. Revoking the role or deactivating the member therefore ends every session at the next request without extra bookkeeping. Signing out deletes the session.
 
 One middleware on `/api` rejects every request with a method other than `GET` or `HEAD` whose `Origin` header differs from the origin of `ADUNATA_PUBLIC_URL`. `SameSite` alone would not suffice, because a page on a sibling subdomain counts as the same site. A form without a body could also reach a handler that parses none. The middleware covers both without a token. In development the Vite server runs on its own port and forwards `/api` to Adunata together with the browser's `Origin`. The proxy in `client/vite.config.ts` therefore sets `Origin` to `ADUNATA_PUBLIC_URL` on every forwarded request.
 
@@ -156,7 +156,7 @@ A background task runs once per hour. It deletes ended sessions and sign-in link
 
 ### 6. User interface
 
-The client builds on the components and libraries of [ADR 0008](../../../docs/decisions/0008-client-libraries.md). A round of prototypes with automated checks and blind grading settled these rules. They go into arc42 section 8 as a new concept.
+The client builds on the components and libraries of [ADR 0008](../../../../docs/decisions/0008-client-libraries.md). A round of prototypes with automated checks and blind grading settled these rules. They go into arc42 section 8 as a new concept.
 
 Tokens and type:
 
@@ -188,7 +188,7 @@ Each page gets an axe check in its client slice test. Axe in jsdom computes no c
 
 ### 7. Tests that change
 
-The end-to-end test signs in through Mailpit, creates a gathering, invites a member, reads the invitation link from Mailpit and answers through it. The memory check in [`flake.nix`](../../../flake.nix) posts to a fixed route today. It gets its link the same way in a set-up step and then loads the response page and stores responses under load.
+The end-to-end test signs in through Mailpit, creates a gathering, invites a member, reads the invitation link from Mailpit and answers through it. The memory check in [`flake.nix`](../../../../flake.nix) posts to a fixed route today. It gets its link the same way in a set-up step and then loads the response page and stores responses under load.
 
 ### 8. Affected arc42 sections
 
@@ -206,7 +206,7 @@ The end-to-end test signs in through Mailpit, creates a gathering, invites a mem
 |11 Risks and technical debt|Updates the risk on date ranges, because gatherings may span the end of a month.|
 |12 Glossary|Adds organizer session, sign-in link, period of presence, tentative, retention period and trusted proxy.|
 
-The operating documentation gains every new setting in [`docs/operating/configuration.md`](../../../docs/operating/configuration.md). It also describes the subcommand `grant-organizer` for an emergency, and the Compose example sets `ADUNATA_TRUSTED_PROXIES`.
+The operating documentation gains every new setting in [`docs/operating/configuration.md`](../../../../docs/operating/configuration.md). It also describes the subcommand `grant-organizer` for an emergency, and the Compose example sets `ADUNATA_TRUSTED_PROXIES`.
 
 ## Risks / Trade-offs
 
@@ -214,7 +214,7 @@ The operating documentation gains every new setting in [`docs/operating/configur
 - [The required time zone adds one setting to the first start.] → Adunata names the missing setting with all other problems in one round, and the example configuration sets it.
 - [A forwarded sign-in link signs in whoever opens it first within one hour.] → The link works once and only for active organizers. Binding it to a browser would break the common switch from laptop to phone.
 - [The calendar grid is harder to use with a keyboard and a screen reader than plain selects.] → It offers only the days of the gathering, has its own client slice test and runs through axe in the end-to-end test. A gathering has few days, so the grid stays small.
-- [The fragment carries the secret, so the response page works only with JavaScript.] → The whole client needs JavaScript already, see [ADR 0003](../../../docs/decisions/0003-single-page-client-with-api.md).
+- [The fragment carries the secret, so the response page works only with JavaScript.] → The whole client needs JavaScript already, see [ADR 0003](../../../../docs/decisions/0003-single-page-client-with-api.md).
 - [Mail lists date ranges through Fluent, which covers only ranges within one month today. A gathering from 30 April to 2 May crosses a month.] → The catalogs gain messages for ranges across months and years, with tests.
 - [Retention of responses deletes invitations as well. Organizers then see a past gathering without invitations.] → The spec states this behavior and the operating documentation describes it next to the setting.
 

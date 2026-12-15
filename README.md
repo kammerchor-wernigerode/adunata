@@ -37,7 +37,7 @@ The [contributing guide](CONTRIBUTING.md#settings) explains the settings files t
 
 ### With Nix
 
-Install [Nix](https://nixos.org/download/) and enable flakes. Install Docker or Podman with Compose as well. The development shell provides Rust, Node.js 26, pnpm, `cargo-deny` and `cargo-about`. It compiles Rust through sccache, which shares compiled dependencies between checkouts.
+Install [Nix](https://nixos.org/download/) and enable flakes. Install Docker or Podman with Compose as well. The development shell provides Rust, Node.js 26, pnpm, Python 3, `cargo-deny` and `cargo-about`. It compiles Rust through sccache, which shares compiled dependencies between checkouts.
 
 ```sh
 nix develop
@@ -56,6 +56,7 @@ Install these tools:
 - [rustup](https://rustup.rs), which installs the version of Rust that [`server/rust-toolchain.toml`](server/rust-toolchain.toml) pins, with `clippy`, `rustfmt` and the sources of the standard library
 - Node.js in the version that [`.node-version`](.node-version) names. fnm reads this file and picks the newest installed release of that major version
 - [pnpm](https://pnpm.io/installation) in the version that `packageManager` in [`client/package.json`](client/package.json) names
+- Python 3.9 or later, which checks the links between Markdown files
 - Docker or Podman with Compose
 
 ### Services

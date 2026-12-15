@@ -13,6 +13,7 @@ if command -v nix >/dev/null 2>&1; then
   exec nix build --print-build-logs --no-link ".#checks.$system.integration"
 fi
 
+python3 dev/markdown_links.py
 (
   cd client
   pnpm install --frozen-lockfile
