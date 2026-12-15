@@ -27,7 +27,8 @@ None.
 ## Impact
 
 - Server: `server/src/sections.rs` (body of add and change, one transaction for name and members), `server/src/members.rs` (a public function that sets the section of given members), `client/openapi.json` and the generated client in `client/src/api/generated/`.
-- Client: `client/src/routes/_organizer/settings/sections/-components/SectionForm.tsx`, `DeleteSection.tsx`, a new row component next to them, the loader of `client/src/routes/_organizer/settings/sections/new/index.tsx`, and new keys in `server/locales/en.ftl` and `server/locales/de.ftl`.
+- Client: `client/src/routes/_organizer/settings/sections/-components/SectionForm.tsx`, `DeleteSection.tsx`, `client/src/components/Section.tsx` for the band after a form of several cards, a new row component next to them, the loader of `client/src/routes/_organizer/settings/sections/new/index.tsx`, and new keys in `server/locales/en.ftl` and `server/locales/de.ftl`.
 - Tests: `server/src/sections.rs`, `client/src/routes/_organizer/settings/sections/sections.integration.test.tsx`, `client/e2e/sections.e2e.ts`.
 - Documentation: `docs/arc42/05-building-block-view.md` names the new dependency of `sections` on `members`.
+- Archive: `close-projects-wave-gaps` modifies "Notice while a section is deleted" as well, and the delta here holds all of its text, so that change archives first.
 - No migration, no new dependency.

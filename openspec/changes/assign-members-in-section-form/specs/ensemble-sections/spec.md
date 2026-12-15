@@ -1,7 +1,7 @@
 ## MODIFIED Requirements
 
 ### Requirement: Form of a section
-The form SHALL have the reading width, the heading "Add section", in German "Register hinzufügen", for a new section or "Edit Alto" for the section Alto, in German "Alt bearbeiten" for the section Alt, the field "Name", the list "Members", in German "Mitglieder", below it and the buttons "Save", in German "Speichern", and "Cancel", in German "Abbrechen". "Cancel", in German "Abbrechen", SHALL return to the list. "Save" and "Cancel" SHALL stand in a bar at the lower edge of the form, set apart by an edge, which sticks to the bottom of the window while the list scrolls, as "Bar of the page "Edit line-up"" of the projects describes. The bar SHALL hold the region with `role="alert"` of the form above the buttons.
+The form SHALL have the reading width, the heading "Add section", in German "Register hinzufügen", for a new section or "Edit Alto" for the section Alto, in German "Alt bearbeiten" for the section Alt, the field "Name", the list "Members", in German "Mitglieder", below it and the buttons "Save", in German "Speichern", and "Cancel", in German "Abbrechen". "Cancel", in German "Abbrechen", SHALL return to the list. "Save" and "Cancel" SHALL stand in a bar at the lower edge of the form, set apart by an edge, which sticks to the bottom of the window while the list scrolls, as "Bar of the page "Edit line-up"" of the projects describes. The bar SHALL hold the region with `role="alert"` of the form above the buttons. The field "Name" SHALL stand in a card of its own. The legend, the hint, the search, the choice "Show" and the status line of the list "Members" SHALL stand on the page colour below it, and the rows in a card below them that ends with the bar. While the form shows no list, the bar SHALL end the card of the field "Name".
 
 #### Scenario: Cancel
 - **WHEN** an organizer presses "Cancel", in German "Abbrechen", on the form of a new section
@@ -16,7 +16,7 @@ The form SHALL have the reading width, the heading "Add section", in German "Reg
 - **THEN** the checkbox stands fully above the bar
 
 ### Requirement: Notice while a section is deleted
-During the withdraw period a warning alert with `role="status"` below the button SHALL say "Alt will be deleted shortly. Press the button again to withdraw it. The list of sections opens afterwards. The deletion cannot be withdrawn then.", in German "Alt wird gleich gelöscht. Drücke den Knopf noch einmal, um das zu widerrufen. Danach geht es zur Liste der Register. Das Löschen lässt sich dann nicht mehr widerrufen." While the time stands, its first sentence SHALL read "Alt is not deleted while the time stands still.", in German "Alt wird nicht gelöscht, solange die Zeit steht.", and the other sentences SHALL stay. While the list "Members" holds a tick that differs from the stored section of its member, both texts SHALL end with "Your changes to the members are lost then.", in German "Deine Änderungen an den Mitgliedern gehen dabei verloren."
+During the withdraw period a warning alert with `role="status"` below the button SHALL say "Alt will be deleted shortly. Press the button again to withdraw it. The list of sections opens afterwards. The deletion cannot be withdrawn then.", in German "Alt wird gleich gelöscht. Drücke den Knopf noch einmal, um das zu widerrufen. Danach geht es zur Liste der Register. Das Löschen lässt sich dann nicht mehr widerrufen." While the time stands, its first sentence SHALL read "Alt is not deleted while the time stands still.", in German "Alt wird nicht gelöscht, solange die Zeit steht.", and the other sentences SHALL stay. While the list "Members" shows a tick that differs from the stored section of its member, both texts SHALL end with "Your changes to the members are lost then.", in German "Deine Änderungen an den Mitgliedern gehen dabei verloren."
 
 #### Scenario: Period to withdraw
 - **WHEN** an organizer presses "Delete section", in German "Register löschen", on the form of Alt
@@ -147,11 +147,19 @@ A status line above the list SHALL say how many members are ticked of all listed
 - **THEN** the region with `role="status"` speaks only the line with three ticks, 500 ms after the last tick
 
 ### Requirement: Empty list "Members" after search and "Show"
-When search and "Show" leave no row, the list SHALL say "No member matches search and filter.", in German "Kein Mitglied passt auf Suche und Filter.", and offer the button "Reset search and filter", in German "Suche und Filter zurücksetzen". The button SHALL empty the search, choose "All" and move the focus to the search field.
+When search and "Show" leave no row, the list SHALL name the search term and whether "Show" filters, as "Empty list after filter or search" of the user interface asks. It SHALL offer the button "Reset search and filter", in German "Suche und Filter zurücksetzen". The button SHALL empty the search, choose "All" and move the focus to the search field.
 
 #### Scenario: Nothing matches
-- **WHEN** an organizer chooses "No section" and searches for a name that no member without a section has
-- **THEN** the list says "No member matches search and filter." and offers "Reset search and filter"
+- **WHEN** an organizer chooses "No section" and searches for "Anna", whom no member without a section matches
+- **THEN** the list says "No member matches the search “Anna” and the filter.", in German "Kein Mitglied passt auf die Suche „Anna“ und den Filter.", and offers "Reset search and filter"
+
+#### Scenario: Search alone matches nobody
+- **WHEN** an organizer searches for "xyz" while "All" is chosen
+- **THEN** the list says "No member matches the search “xyz”.", in German "Kein Mitglied passt auf die Suche „xyz“."
+
+#### Scenario: Filter alone matches nobody
+- **WHEN** an organizer chooses "Selected" on the form of a new section before any tick
+- **THEN** the list says "No member matches the filter.", in German "Kein Mitglied passt auf den Filter."
 
 #### Scenario: Reset
 - **WHEN** the organizer chooses "Reset search and filter"
@@ -173,11 +181,15 @@ When search and "Show" leave no row, the list SHALL say "No member matches searc
 - **THEN** the list of sections opens with "Alto was saved." and Alto as its last row with "2 members"
 
 ### Requirement: Members that do not load in the form of a section
-When the members cannot be loaded, the alert of "Page that does not load" of the user interface SHALL stand in place of the list "Members", on the form of a new section too. "Save" SHALL then store the name without a change of members.
+When the members cannot be loaded, the alert of "Page that does not load" of the user interface SHALL stand in place of the list "Members", on the form of a new section too. "Save" SHALL then store the name without a change of members, also when ticks were set before the list failed to load. The ticks SHALL return once the list loads again.
 
 #### Scenario: Members fail to load
 - **WHEN** an organizer opens the form of a new section and `GET /api/members` fails
 - **THEN** in place of the list the page shows the alert with "Try again", in German "Erneut versuchen", and "Save" adds the section without members
+
+#### Scenario: Members fail to load again after ticks
+- **WHEN** an organizer ticks Ben on the form of Alto, a new load of `GET /api/members` fails and the organizer presses "Save"
+- **THEN** the alert stands in place of the list, the warning of the deletion does not say "Your changes to the members are lost then." and the save sends no member to put in or take out
 
 ### Requirement: Narrow list "Members"
 A name of 100 characters in the list "Members" SHALL wrap and never be cut. The status at the end of a row SHALL wrap or move below the name and never leave the row. The form SHALL scroll only vertically at 320 px and at 390 px with text at 200 %.
