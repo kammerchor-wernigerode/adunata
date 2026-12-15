@@ -126,6 +126,32 @@ Text <!-- a fence ends this paragraph
 A --> B
 ```
 [after fence below comment](fence-stop.md)
+## Heading <!-- a heading holds one line
+[after heading](heading-stop.md) -->
+Text <!-- a list item ends this paragraph
+- item
+[after list item](list-stop.md) -->
+Text <!-- a block quote ends this paragraph
+> quoted
+[after quote start](quote-stop.md) -->
+Text <!-- a thematic break ends this paragraph
+***
+[after break](break-stop.md) -->
+Text <!-- an HTML block ends this paragraph
+<!-- one line -->
+[after block start](block-stop.md) -->
+Text <!-- an HTML block of several lines ends this paragraph
+<!-- block
+--> [rest of the closing line of the block](missing.md)
+
+    <!-- indented by four spaces, so no block
+[after indented comment](indented.md)
+
+<!-- note --> <a id="kept"></a>
+<!--
+a block of several lines
+--> <a id="kept-too"></a>
+[ok](#kept) [ok](#kept-too)
 <!-- never closed
 ```
 [fenced after open comment](missing.md)
@@ -165,6 +191,12 @@ class MarkdownLinksTest(unittest.TestCase):
                 "docs/source.md:70: after-mermaid.md: file not found",
                 "docs/source.md:72: one-line.md: file not found",
                 "docs/source.md:80: fence-stop.md: file not found",
+                "docs/source.md:82: heading-stop.md: file not found",
+                "docs/source.md:85: list-stop.md: file not found",
+                "docs/source.md:88: quote-stop.md: file not found",
+                "docs/source.md:91: break-stop.md: file not found",
+                "docs/source.md:94: block-stop.md: file not found",
+                "docs/source.md:100: indented.md: file not found",
                 "docs/bad.md: cannot read",
             ],
         )

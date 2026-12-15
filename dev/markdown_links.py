@@ -49,6 +49,11 @@ HEADING = re.compile(r"^ {0,3}(#{1,6})\s+(.*?)(?:\s+#+)?\s*$")
 SETEXT_UNDERLINE = re.compile(r"^ {0,3}(=+|-+)\s*$")
 NO_SETEXT_TEXT = re.compile(r"^\s*$|^ {0,3}([-*+]\s|\d+[.)]\s|[>#<|])")
 EXPLICIT_ANCHOR = re.compile(r"<a\s[^>]*\b(?:id|name)=[\"']([^\"']+)[\"']")
+QUOTE_MARKERS = re.compile(r"^(?:\s*>)*")
+BLOCK_COMMENT = re.compile(r"^ {0,3}<!--")
+INTERRUPTS_PARAGRAPH = re.compile(
+    r"^ {0,3}(?:#{1,6}(?:\s|$)|([-*_])(?: *\1){2,} *$|=+ *$|[-*+](?:\s|$)|\d{1,9}[.)](?:\s|$)|<!--)"
+)
 SCHEME = re.compile(r"^[A-Za-z][A-Za-z0-9+.-]*:|^//")
 LINK_TEXT = re.compile(r"!?\[([^\]]*)\]\([^)]*\)")
 TAG = re.compile(r"</?[A-Za-z][^>]*>")
@@ -80,35 +85,54 @@ def is_blank(line):
     return not QUOTE_PREFIX.sub("", line).strip()
 
 
-def paragraph_close(source, index):
-    """The index of the line from `index` on whose `-->` closes an inline comment, or None.
+def unquoted(line):
+    return QUOTE_MARKERS.sub("", line)
 
-    An inline comment cannot cross the end of its paragraph, which a blank line or a fence ends.
+
+def anchors_only(html):
+    """The explicit anchors of a line of an HTML block, which holds no Markdown links."""
+    return " ".join(match.group(0) for match in EXPLICIT_ANCHOR.finditer(COMMENT.sub("", html)))
+
+
+def paragraph_close(source, index, depth):
+    """The index of the line after `index` whose `-->` closes an inline comment, or None.
+
+    An inline comment cannot cross the end of its paragraph. A blank line ends it, and so does each
+    line that interrupts a paragraph in CommonMark: a fence, a heading, a thematic break, an item
+    of a list, a deeper block quote or the start of an HTML comment block.
     """
+    if HEADING.match(unquoted(source[index])):
+        return None
     for later in range(index + 1, len(source)):
         line = source[later]
-        if is_blank(line) or opens(line):
+        if (
+            is_blank(line)
+            or opens(line)
+            or quote_depth(line) > depth
+            or INTERRUPTS_PARAGRAPH.match(unquoted(line))
+        ):
             return None
         if "-->" in line:
             return later
     return None
 
 
-def visible(prose, source, index, depth, at_line_start):
-    """The visible part of `prose` and the comment it leaves open.
+def visible(line, prose, source, index, depth, at_line_start):
+    """The visible part of `prose`, which is `line` with code spans replaced, and the comment it leaves open.
 
-    A comment that starts its line is an HTML block, as CommonMark reads it. It ends on the first
-    line that holds `-->`, so a block that holds `-->` on its first line ends there. Otherwise it
-    ends at the line with `-->`, with its block quote or at the end of the file. A comment inside a
-    line of text is inline. It hides text only when its paragraph holds a later `-->`.
+    A comment that starts its line, indented by at most three spaces, is an HTML block, as
+    CommonMark reads it. The block ends on the first line that holds `-->`, which may be its own
+    first line, with its block quote or at the end of the file. A line of the block keeps only its
+    explicit anchors. A comment inside a line of text is inline. It hides text only when its
+    paragraph holds a later `-->`.
     """
-    if at_line_start and QUOTE_PREFIX.sub("", prose).startswith("<!--"):
-        return ("", None) if "-->" in prose else ("", ("block", depth))
+    if at_line_start and BLOCK_COMMENT.match(unquoted(line)):
+        return (anchors_only(line), None) if "-->" in line else ("", ("block", depth))
     prose = COMMENT.sub("", prose)
     start = prose.find("<!--")
     if start < 0:
         return prose, None
-    close = paragraph_close(source, index)
+    close = paragraph_close(source, index, depth)
     return (prose[:start], ("inline", close)) if close is not None else (prose, None)
 
 
@@ -129,21 +153,22 @@ def prose_lines(text, code_span=""):
                 fence = None
             lines.append("")
         elif comment and comment[0] == "block":
-            if "-->" in line:
+            end = line.find("-->")
+            if end >= 0:
                 comment = None
-            lines.append("")
+            lines.append(anchors_only(line[end + 3 :]) if end >= 0 else "")
         elif comment:
             if index < comment[1]:
                 lines.append("")
                 continue
-            rest = CODE_SPAN.sub(code_span, line[line.find("-->") + 3 :])
-            prose, comment = visible(rest, source, index, depth, at_line_start=False)
+            rest = line[line.find("-->") + 3 :]
+            prose, comment = visible(rest, CODE_SPAN.sub(code_span, rest), source, index, depth, at_line_start=False)
             lines.append(prose)
         elif opens(line):
             fence = opens(line)
             lines.append("")
         else:
-            prose, comment = visible(CODE_SPAN.sub(code_span, line), source, index, depth, at_line_start=True)
+            prose, comment = visible(line, CODE_SPAN.sub(code_span, line), source, index, depth, at_line_start=True)
             lines.append(prose)
     return lines
 
