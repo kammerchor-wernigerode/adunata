@@ -29,7 +29,7 @@ remote (script)    → wait for CI and the review bots → round-N/review-remote
 merge (script)     → a comment or thread without a reply: settle first → builder replies, changes nothing; posts the replies, resolves the threads; a path of human_paths changed: decision as PR comment, label factory:needs-human; else gh pr merge of the head that remote verified
 ```
 
-A job has at most `max_rounds` build rounds (`config.json`). A round is one build → gate → review → publish → remote pass. A gate failure, a blocking comment of a local review, a remote CHANGES and feedback in `remote` each end it and start the next. `factory/bin/job advance` sends the job to `needs-human` instead of another round when the last one fails. A text round after a normal round raises `round_limit` in `job.json` by one, so it uses up none of the rounds.
+A job has at most `max_rounds` build rounds (`config.json`). A round is one build → gate → review → publish → remote pass. A gate failure, a blocking comment of a local review, a remote CHANGES and feedback in `remote` each end it and start the next. `factory/bin/job advance` sends the job to `needs-human` instead of another round when the last one fails. A text round after a normal round raises `round_limit` in `job.json` by one, so it uses up none of the rounds. A normal round at the limit still ends the job, because `advance` checks the limit first.
 
 ## Files
 
