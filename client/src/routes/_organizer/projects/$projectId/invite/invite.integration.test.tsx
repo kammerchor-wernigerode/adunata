@@ -82,7 +82,7 @@ function openChoice({ name = 'Weihnachtsoratorium', upcoming = three, lineUp = [
     http.get('*/api/projects/7', () => HttpResponse.json(project(7, name, lineUp.length))),
     http.get('*/api/projects/7/gatherings', () => HttpResponse.json({ upcoming, pastAndCancelled: [] })),
     http.get('*/api/projects/:id/line-up', ({ params }) => HttpResponse.json((params.id === '7' ? lineUp : [miriam, clara, mia]).map(inLineUp))),
-    http.get('*/api/projects/7/asked', () => HttpResponse.json(asked.map((person) => person.id))),
+    http.get('*/api/projects/7/asked', () => HttpResponse.json(asked.map((person) => ({ memberId: person.id, firstName: person.firstName, lastName: person.lastName, active: person.active, declineCount: 0, mail: 'sent' })))),
     http.get('*/api/gatherings/40/invitations', () =>
       HttpResponse.json(invitees.map((invitee) => ({ id: 400 + invitee.id, memberId: invitee.id, firstName: invitee.firstName, lastName: invitee.lastName, linkActive: true, notified: true, mail: 'sent' }))),
     ),
@@ -127,10 +127,10 @@ describe('selection of members for a project', () => {
     expect(within(claraRow).queryByRole('checkbox')).toBeNull()
     const benRow = await row('Ben Adler')
     expect(benRow.textContent).toContain('asked')
-    expect(within(benRow).queryByRole('checkbox')).toBeNull()
+    expect(within(benRow).getByRole('checkbox').getAttribute('aria-checked')).toBe('false')
     expect(box(/Mia Lorenz/)).toBeTruthy()
     expect(screen.queryByText(/Tom Ritter/)).toBeNull()
-    expect(screen.getAllByRole('checkbox')).toHaveLength(3)
+    expect(screen.getAllByRole('checkbox')).toHaveLength(4)
     expect(screen.getByRole('link', { name: 'Cancel' }).getAttribute('href')).toBe('/projects/7')
     expect(await violations(container)).toEqual([])
     expect(deutsch('invite-in-line-up')).toBe('wirkt mit')
@@ -151,13 +151,23 @@ describe('selection of members for a project', () => {
 
   it('never ticks an asked member or a member of the line-up and names the asked ones it skipped', async () => {
     openChoice({ asked: [ben, lea] })
-    await waitFor(() => expect(screen.getAllByRole('checkbox')).toHaveLength(2))
+    await waitFor(() => expect(screen.getAllByRole('checkbox')).toHaveLength(4))
     await applyPreselection(/All active members \(5\)/)
     await waitFor(() => expect(statusLine().textContent).toBe('2 applied. 2 asked members stay unticked. 2 of 5 active members selected'))
     expect(box(/Miriam Çelik/).getAttribute('aria-checked')).toBe('true')
     expect(box(/Mia Lorenz/).getAttribute('aria-checked')).toBe('true')
+    expect(box(/Ben Adler/).getAttribute('aria-checked')).toBe('false')
+    expect(box(/Lea Vogel/).getAttribute('aria-checked')).toBe('false')
     expect(deutsch('project-invite-skipped', { count: 2 })).toBe('2 angefragte Mitglieder bleiben ohne Häkchen.')
     expect(deutsch('project-invite-skipped', { count: 1 })).toBe('Ein angefragtes Mitglied bleibt ohne Häkchen.')
+  })
+
+  it('counts only the asked members that stay unticked after a tick by hand', async () => {
+    openChoice({ asked: [ben, lea] })
+    await userEvent.click(await screen.findByRole('checkbox', { name: /Ben Adler/ }))
+    await applyPreselection(/All active members \(5\)/)
+    await waitFor(() => expect(statusLine().textContent).toBe('2 applied. One asked member stays unticked. 3 of 5 active members selected'))
+    expect(box(/Ben Adler/).getAttribute('aria-checked')).toBe('true')
   })
 
   it('names one asked member among the invitees of a gathering', async () => {
@@ -169,7 +179,7 @@ describe('selection of members for a project', () => {
 
   it('offers the line-ups of other projects only', async () => {
     openChoice({ projects: [project(7, 'Weihnachtsoratorium', 1), project(8, 'Passion', 3)] })
-    await waitFor(() => expect(screen.getAllByRole('checkbox')).toHaveLength(3))
+    await waitFor(() => expect(screen.getAllByRole('checkbox')).toHaveLength(4))
     await userEvent.click(screen.getByRole('button', { name: /Apply a preselection/ }))
     const lineUps = screen.getByRole('group', { name: 'Line-up of a project' })
     expect(within(lineUps).getAllByRole('option').map((option) => option.textContent)).toEqual(['Passion (3)'])
@@ -248,5 +258,48 @@ describe('selection of members for a project', () => {
     await userEvent.click(screen.getByRole('checkbox', { name: /Mia Lorenz/ }))
     await continueToCheck()
     expect(screen.queryByText('The invitations were not sent. Try again.')).toBeNull()
+  })
+  it('ticks an asked member by hand and names the new link in the check', async () => {
+    const sent = recordInvite()
+    openChoice({ asked: [ben, lea] })
+    await userEvent.click(await screen.findByRole('checkbox', { name: /Ben Adler/ }))
+    expect((await row('Ben Adler')).textContent).toContain('invited again')
+    expect((await row('Lea Vogel')).textContent).toContain('asked')
+    await userEvent.click(box(/Lea Vogel/))
+    await userEvent.click(box(/Mia Lorenz/))
+    expect(statusLine().textContent).toBe('3 of 5 active members selected')
+    await continueToCheck()
+    expect(screen.getByText('3 members receive an invitation to Weihnachtsoratorium. The mail names these 3 gatherings. 2 of them are asked already and receive a new link.')).toBeTruthy()
+    await userEvent.click(screen.getByRole('button', { name: 'Send 3 invitations' }))
+    await screen.findByText('3 members invited.')
+    expect(sent).toEqual([{ memberIds: [2, 4, 6] }])
+    expect(deutsch('invite-invited-again')).toBe('wird erneut eingeladen')
+    expect(deutsch('project-invite-check-asked', { count: 2 })).toBe('2 davon sind schon angefragt und bekommen einen neuen Link.')
+    expect(deutsch('project-invite-check-asked', { count: 1 })).toBe('Eines davon ist schon angefragt und bekommt einen neuen Link.')
+  })
+
+  it('names one asked member among the chosen in its own form', async () => {
+    openChoice()
+    await userEvent.click(await screen.findByRole('checkbox', { name: /Ben Adler/ }))
+    await continueToCheck()
+    expect(screen.getByText('One member receives an invitation to Weihnachtsoratorium. The mail names these 3 gatherings. One of them is asked already and receives a new link.')).toBeTruthy()
+  })
+
+  it('never ticks an asked member through the line-up of another project', async () => {
+    openChoice({ projects: [project(8, 'Passion', 3)], asked: [mia] })
+    await applyPreselection(/Passion \(3\)/)
+    await waitFor(() => expect(statusLine().textContent).toBe('1 applied. One asked member stays unticked. 1 of 5 active members selected'))
+    expect(box(/Mia Lorenz/).getAttribute('aria-checked')).toBe('false')
+  })
+  it('opens from "Invite again" with every active asked member ticked and only them shown', async () => {
+    const { router } = openChoice({ asked: [ben, lea, tom] })
+    await screen.findByRole('heading', { level: 1, name: 'Invite members' })
+    await router.navigate({ to: '/projects/$projectId', params: { projectId: '7' } })
+    await userEvent.click(await screen.findByRole('button', { name: 'Asked (3)' }))
+    await userEvent.click(screen.getByRole('link', { name: 'Invite again' }))
+    await screen.findByRole('heading', { level: 1, name: 'Invite members' })
+    expect(screen.getByRole('radio', { name: 'Selected' }).getAttribute('aria-checked')).toBe('true')
+    expect(screen.getAllByRole('checkbox').map((checkbox) => checkbox.closest('li')!.textContent)).toEqual(['Ben Adlerinvited again', 'Lea Vogelinvited again'])
+    expect(statusLine().textContent).toBe('2 of 5 active members selected')
   })
 })

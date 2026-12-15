@@ -11,6 +11,7 @@ import { useLocale, useTranslate } from '@/l10n/translate'
 import { dataOf, statusOf } from '@/lib/dataOf'
 import { lineUpNotice } from '@/lib/lineUpNotice'
 import { loadProject } from '../-components/loadProject'
+import { ProjectAsked } from '../-components/ProjectAsked'
 import { ProjectGatherings } from '../-components/ProjectGatherings'
 import { ProjectLineUp } from '../-components/ProjectLineUp'
 
@@ -19,7 +20,7 @@ export const Route = createFileRoute('/_organizer/projects/$projectId/')({
   component: ProjectPage,
 })
 
-/** The organizer's view of one project: its name, span, description, gatherings and line-up. */
+/** The organizer's view of one project: its name, span, description, gatherings, line-up and asked members. */
 function ProjectPage() {
   const translate = useTranslate()
   const { locale } = useLocale()
@@ -28,6 +29,7 @@ function ProjectPage() {
   const savedGathering = useArrivalNotice('savedGathering')
   const lineUpSaved = useArrivalNotice('lineUpSaved')
   const lineUpRemoved = useArrivalNotice('lineUpRemoved')
+  const askedStopped = useArrivalNotice('askedStopped')
   const invited = useArrivalNotice('invited')
   const query = useGetProject(Number(projectId))
   if (statusOf(query.data) === 404) return <Navigate to="/gatherings" />
@@ -52,7 +54,9 @@ function ProjectPage() {
         ? lineUpNotice(translate, lineUpSaved)
         : lineUpRemoved
           ? translate('line-up-member-removed', { name: lineUpRemoved })
-          : invited !== undefined && translate('invitations-sent', { count: invited })
+          : askedStopped
+            ? translate('asked-stopped', { name: askedStopped })
+            : invited !== undefined && translate('invitations-sent', { count: invited })
 
   return (
     <>
@@ -75,6 +79,7 @@ function ProjectPage() {
       {project.description && <ProjectDescription key={project.description} description={project.description} />}
       <ProjectGatherings projectId={project.id} />
       <ProjectLineUp projectId={project.id} />
+      <ProjectAsked projectId={project.id} />
     </>
   )
 }

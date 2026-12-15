@@ -5,6 +5,8 @@
  * OpenAPI spec version: 0.0.0
  */
 
+export * from './askedDecline';
+export * from './askedMember';
 export * from './attendee';
 export * from './attendees';
 export * from './beds';
@@ -48,6 +50,7 @@ export * from './project';
 export * from './projectChange';
 export * from './projectGathering';
 export * from './projectGatherings';
+export * from './projectLinkState';
 export * from './projectPage';
 export * from './projectPageGathering';
 export * from './responseCounts';

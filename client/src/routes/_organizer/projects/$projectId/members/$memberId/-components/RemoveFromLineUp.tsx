@@ -10,7 +10,7 @@ import { useWithdrawPeriod } from '@/hooks/useWithdrawPeriod'
 import { joinPlaces } from '@/l10n/places'
 import { useLocale, useTranslate } from '@/l10n/translate'
 
-/** The section "Line-up" of the page of one member in a project: what taking the member out changes, and the button that does it after a period in which the same button withdraws it. Leaving the page within the period withdraws it too. */
+/** The section "Line-up" of the page of one member in a project: what taking the member out changes, including the end of an active link to the project, and the button that does it after a period in which the same button withdraws it. Leaving the page within the period withdraws it too. */
 export function RemoveFromLineUp({ projectId, entry }: { projectId: number; entry: LineUpEntry }) {
   const translate = useTranslate()
   const { locale } = useLocale()
@@ -28,6 +28,7 @@ export function RemoveFromLineUp({ projectId, entry }: { projectId: number; entr
   const consequence = [
     translate('line-up-member-consequence', { name }),
     ...(lapsing > 0 ? [translate('line-up-member-lapse', { count: lapsing })] : []),
+    ...(entry.link?.active ? [translate('line-up-member-link')] : []),
     ...kept.map((gathering) => translate('line-up-member-stays', { name, title: gathering.title, others: joinPlaces(gathering.keptBy, locale) })),
   ].join(' ')
 
