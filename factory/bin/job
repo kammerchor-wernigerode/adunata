@@ -225,8 +225,6 @@ COMMENT_LABELS = {"praise", "nitpick", "suggestion", "issue", "todo", "question"
 NEVER_BLOCKING = {"praise", "nitpick", "thought", "note", "quibble"}
 BLOCKING_LABELS = {"todo", "chore", "typo"}
 SMALL_TASK_LINES = 20
-GENERATED_PATHS = ["client/openapi.json", "client/src/api/generated/*", "client/src/routeTree.gen.ts",
-                   ".agents/skills/openspec-*", ".claude/skills/openspec-*"]
 COMMENT_LINE = re.compile(r"([\w-]+)(?:\s*\(([^)]*)\))?:\s*(\S.*)")
 
 
@@ -401,40 +399,16 @@ def changed_paths(job):
     return git(job, "diff", "--name-only", job["review_since"], "HEAD").stdout.split()
 
 
-def is_written_code(path):
-    """True for a file that is neither a text file nor generated, as the review workflow counts it. No I/O."""
-    return not is_text_file(path) and not (path and matching_paths([path], GENERATED_PATHS))
-
-
 def code_lines_changed(job):
-    """The lines added and removed since `review_since` in written code. A binary file counts as more than
+    """The lines added and removed since `review_since` outside text files. A binary file counts as more than
     SMALL_TASK_LINES."""
     stat = git(job, "diff", "--numstat", "--no-renames", "-z", job["review_since"], "HEAD").stdout
     total = 0
     for entry in filter(None, stat.split("\0")):
         added, removed, path = entry.split("\t", 2)
-        if is_written_code(path):
+        if not is_text_file(path):
             total += SMALL_TASK_LINES + 1 if added == "-" else int(added) + int(removed)
     return total
-
-
-def round_paths(job):
-    """The files that changed since the commit that the gate of the round before checked, or since
-    `review_since` without one."""
-    checks = round_dir(job, job["round"] - 1) / "checks.md"
-    start = header(checks).get("COMMIT") if checks.exists() else None
-    if not start or git(job, "merge-base", "--is-ancestor", start, "HEAD", check=False).returncode != 0:
-        return changed_paths(job)
-    return git(job, "diff", "--name-only", start, "HEAD").stdout.split()
-
-
-def skips_code_review(paths, earlier_blocking, lines):
-    """True when a text round needs no call of Claude: it changed `paths`, among them the file of every earlier
-    blocking comment about written code and no other written code, and changed at most SMALL_TASK_LINES `lines`
-    of written code since the last call. No I/O."""
-    asked = {i["path"] for i in earlier_blocking if is_written_code(i["path"])}
-    return (bool(paths) and asked <= set(paths) and all(p in asked for p in paths if is_written_code(p))
-            and lines <= SMALL_TASK_LINES)
 
 
 def code_left_unreviewed(job):
@@ -827,8 +801,7 @@ def check_reviews_done(job):
 
 def next_round(job, feedback=None, text_round=False):
     """Start the next round. `feedback` names the feedback-<k>.md that the round answers. A text round only
-    fixes texts and small tasks. A text round after a normal round raises `round_limit` by one. `advance` checks
-    the limit before, so a normal round at the limit still ends the job."""
+    fixes texts and small tasks. A text round after a normal round raises `round_limit` by one."""
     if text_round and not job.get("text_round"):
         job["round_limit"] += 1
     job["round"] += 1
@@ -1580,8 +1553,9 @@ def record_review_cost(job, cost):
 def cmd_review(job):
     """Review the changes since `review_since` with the skill code-review and write round-N/comments-code.json.
 
-    A text round gives an empty list without a call when `skips_code_review` holds. Such a list keeps the
-    count of unreviewed lines as `unreviewed_lines`. An empty range gives an empty list too, unless
+    A text round gives an empty list without a call while the lines added and removed outside text files since
+    `review_since` stay at most SMALL_TASK_LINES and the round changed the file of every earlier blocking comment
+    about code. Such a list keeps that count as `unreviewed_lines`. An empty range gives an empty list too, unless
     an earlier comment blocks: the review then judges the replies of the builder. An invalid answer starts Claude
     once more.
     """
@@ -1593,7 +1567,9 @@ def cmd_review(job):
     (round_dir(job) / "review-code.md").unlink(missing_ok=True)
     earlier = round_dir(job) / "earlier-comments.json"
     earlier_blocking = [i for i in json.loads(earlier.read_text()) if i["blocking"]] if earlier.exists() else []
-    if job.get("text_round") and skips_code_review(round_paths(job), earlier_blocking, lines := code_lines_changed(job)):
+    if (job.get("text_round") and (paths := changed_paths(job))
+            and all(is_text_file(i["path"]) or i["path"] in paths for i in earlier_blocking)
+            and (lines := code_lines_changed(job)) <= SMALL_TASK_LINES):
         out.write_text(json.dumps({"commit": head, "cost_usd": 0.0, "comments": [], "unreviewed_lines": lines},
                                   indent=2) + "\n")
         print(f"{job['id']}: text round with {lines} unreviewed lines outside text files, no comments")
@@ -2120,16 +2096,6 @@ def check_text_rounds():
     assert thread_label("todo (blocking, documentation): Name the flag.\n\nIt is missing.") == "todo"
     assert thread_label("**Potential issue**\n\nRename it.") is None
     assert thread_label("praise (blocking): Nice.\n\nYes.") is None
-    rs, doc = "server/src/a.rs", "docs/a.md"
-    asked = [{"path": rs}, {"path": doc}]
-    assert skips_code_review([rs, doc], asked, SMALL_TASK_LINES)
-    assert skips_code_review([rs, doc, "client/openapi.json"], asked, SMALL_TASK_LINES)
-    assert not skips_code_review([rs, doc], asked, SMALL_TASK_LINES + 1)
-    assert not skips_code_review([doc], asked, 0)
-    assert not skips_code_review([rs, doc, "server/src/b.rs"], asked, 3)
-    assert not skips_code_review([], [], 0)
-    assert skips_code_review([doc], [{"path": doc}], 0)
-    assert not skips_code_review([doc], [{"path": None}], 0)
     assert round_label({"round": 2}) == "round 2"
     assert round_label({"round": 2, "text_round": True}) == "round 2, text only"
 
@@ -2220,42 +2186,29 @@ def check_review_of_text_round():
                 written = json.loads((round_dir(job) / "comments-code.json").read_text())
                 return bool(calls), written["cost_usd"], written["comments"]
 
-            def ask_about(*paths):
-                (round_dir(job) / "earlier-comments.json").write_text(json.dumps(
-                    blocking + [{**blocking[0], "id": f"r1-code-{n}", "path": p} for n, p in enumerate(paths, 2)]))
 
-            def checked_by_last_gate():
-                (round_dir(job, 1) / "checks.md").write_text(f"GATE: PASS\nCOMMIT: {local_head(job)}\n")
 
-            round_dir(job, 1).mkdir()
             commit("docs/guide.md")
             assert review(True) == (False, 0.0, [])
             assert not code_left_unreviewed(job)
             assert review(False)[0]
-            ask_about("server/src/main.rs")
             commit("server/src/main.rs")
             assert review(False)[0]
             assert review(True) == (False, 0.0, [])
             commit("server/src/main.rs", lines=SMALL_TASK_LINES)
             assert review(True) == (False, 0.0, [])
             assert code_left_unreviewed(job)
-            commit("server/src/lib.rs")
+            (round_dir(job) / "earlier-comments.json").write_text(json.dumps(
+                blocking + [{**blocking[0], "id": "r1-code-2", "path": "server/src/main.rs"}]))
+            assert review(True) == (False, 0.0, [])
+            (round_dir(job) / "earlier-comments.json").write_text(json.dumps(
+                blocking + [{**blocking[0], "id": "r1-code-2", "path": "server/src/lib.rs"}]))
             assert review(True)[0]
             assert not code_left_unreviewed(job)
-            checked_by_last_gate()
-            commit("server/src/main.rs", lines=2)
-            assert review(True) == (False, 0.0, [])
-            checked_by_last_gate()
-            commit("docs/other.md")
-            assert review(True)[0]
-            (round_dir(job, 1) / "checks.md").unlink()
-            git(job, "rm", "-q", "server/src/lib.rs")
+            (round_dir(job) / "earlier-comments.json").write_text(json.dumps(blocking))
             commit("server/src/main.rs", lines=SMALL_TASK_LINES + 1)
             assert review(True)[0]
             commit("server/src/main.rs")
-            commit("client/openapi.json", lines=SMALL_TASK_LINES + 1)
-            assert review(True) == (False, 0.0, [])
-            ask_about("server/src/main.rs", "server/logo.png")
             (worktree / "server/logo.png").write_bytes(b"\0\1")
             git(job, "add", "server/logo.png")
             git(job, "-c", "user.name=t", "-c", "user.email=t@localhost", "commit", "-q", "--no-verify", "-m", "Add logo")
