@@ -81,6 +81,12 @@ project-mail-subject = { $count ->
 project-mail-preheader = Will you take part? Tell us for each gathering whether you come.
 project-mail-request = we are asking whether you take part in { $name }. Tell us for each gathering below whether you come.
 project-mail-join = If you answer Yes or Maybe for a gathering, you join the line-up. If you do not take part, there is nothing to do.
+project-mail-again-subject = { $count ->
+        [one] Once more: { $name }, one gathering
+       *[other] Once more: { $name }, { $count } gatherings
+    }
+project-mail-again-preheader = We are asking once more whether you take part.
+project-mail-again-request = we are asking once more whether you take part in { $name }. Tell us for each gathering below whether you come.
 project-mail-deadline = Answers until the end of { $day }
 project-mail-deadline-passed = The deadline has passed.
 project-mail-begun = The gathering has begun.
@@ -249,6 +255,7 @@ invite-back = Back to the choice
 invite-send-failed = The invitations were not sent. Try again.
 invite-asked = asked
 invite-in-line-up = in the line-up
+invite-invited-again = invited again
 project-invite-subtitle = { $count ->
         [one] to { $name } with one upcoming gathering
        *[other] to { $name } with { $count } upcoming gatherings
@@ -265,6 +272,10 @@ project-invite-check-count = { $count ->
 project-invite-check-gatherings = { $count ->
         [one] The mail names this gathering.
        *[other] The mail names these { $count } gatherings.
+    }
+project-invite-check-asked = { $count ->
+        [one] One of them is asked already and receives a new link.
+       *[other] { $count } of them are asked already and receive a new link.
     }
 invitation-link-active = link works
 invitation-link-revoked = link revoked
@@ -773,6 +784,28 @@ line-up-member-remove-pending = { $name } will be removed shortly. Press the but
 line-up-member-remove-paused = { $name } is not removed while the time stands still. Press the button again to withdraw it. The page of the project opens afterwards.
 line-up-member-remove-withdrawn = { $name } stays in the line-up.
 line-up-member-removed = { $name } was removed from the line-up.
+line-up-member-link = The link to the project stops working then.
+project-link-title = Link to the project
+asked-title = Asked ({ $count })
+asked-no-reminder = Asked members receive no reminder.
+asked-invite-again = Invite again
+asked-declines = { $count ->
+        [one] declines { $count } gathering
+       *[other] declines { $count } gatherings
+    }
+asked-invited-again = { $name } invited again.
+asked-state-inactive = asked, inactive
+asked-no-declines = No declines yet.
+asked-add = Add to the line-up
+asked-add-consequence = Added by hand, { $firstName } stands at every gathering.
+asked-added = { $name } is in the line-up now.
+asked-stop = Stop asking
+asked-stop-consequence = The link to the project stops working then.
+asked-stop-undo = Withdraw stop asking
+asked-stop-pending = { $name } will no longer be asked shortly. Press the button again to withdraw it. The page of the project opens afterwards.
+asked-stop-paused = { $name } stays asked while the time stands still. Press the button again to withdraw it. The page of the project opens afterwards.
+asked-stop-withdrawn = { $name } stays asked.
+asked-stopped = { $name } is no longer asked.
 line-up-removed = is removed
 line-up-removed-lapsing = { $count ->
         [one] is removed, one acceptance lapses

@@ -1,0 +1,70 @@
+import { inviteToProject, revokeLink } from '@/api/generated/api'
+import type { LineUpEntry } from '@/api/generated/model'
+import { Section } from '@/components/Section'
+import { Alert } from '@/components/ui/alert'
+import { Button } from '@/components/ui/button'
+import { useSubmission } from '@/hooks/useSubmission'
+import { useTranslate } from '@/l10n/translate'
+
+type ProjectLinkSectionProps = {
+  projectId: number
+  entry: LineUpEntry
+  /** Whether a gathering of the project takes responses, which "Invite again" needs. */
+  open: boolean
+  /** Reads the member again after an action, with the notice of its success or nothing after a failure. */
+  onDone: (notice?: string) => Promise<unknown>
+}
+
+/** The section "Link to the project" of the page of one member: the state of the link and the newest mail of the project, "Invite again" for an active asked member and "Revoke link" while the link works. */
+export function ProjectLinkSection({ projectId, entry, open, onDone }: ProjectLinkSectionProps) {
+  const translate = useTranslate()
+  const { pending, failed, submit } = useSubmission()
+  const name = `${entry.firstName} ${entry.lastName}`
+  const { link } = entry
+  const state = link
+    ? [translate(link.active ? 'invitation-link-active' : 'invitation-link-revoked'), link.mail && translate(`invitation-mail-${link.mail}`)].filter(Boolean).join(', ')
+    : translate('notify-not-notified')
+
+  function act(action: () => Promise<boolean>, notice: string) {
+    return submit(async () => {
+      const done = await action()
+      await onDone(done ? notice : undefined)
+      return done
+    })
+  }
+
+  function inviteAgain() {
+    return act(async () => {
+      const result = await inviteToProject(projectId, { memberIds: [entry.memberId] })
+      return result.status === 201 && result.data.count > 0
+    }, translate('asked-invited-again', { name }))
+  }
+
+  function revoke() {
+    return act(async () => (await revokeLink(projectId, entry.memberId)).status === 204, translate('invitation-revoked', { name }))
+  }
+
+  return (
+    <Section aria-labelledby="project-link-heading">
+      <h2 id="project-link-heading" className="mb-2">
+        {translate('project-link-title')}
+      </h2>
+      <p className="mb-3 text-sm text-muted-foreground">{state}</p>
+      <div className="flex flex-wrap gap-3 empty:hidden">
+        {entry.asked && entry.active && open && (
+          <Button variant="outline" disabled={pending} onClick={() => void inviteAgain()}>
+            {translate('asked-invite-again')}
+          </Button>
+        )}
+        {link?.active && (
+          <Button variant="outline" disabled={pending} onClick={() => void revoke()}>
+            {translate('invitation-revoke')}
+          </Button>
+        )}
+      </div>
+      <div role="alert" className="mt-3 empty:mt-0">
+        {failed && <Alert variant="error">{translate('error-unexpected')}</Alert>}
+      </div>
+    </Section>
+  )
+}

@@ -24,6 +24,7 @@ import type {
 } from '@tanstack/react-query';
 
 import type {
+  AskedMember,
   Gathering,
   GatheringInput,
   GatheringLineUpChange,
@@ -4034,7 +4035,7 @@ const {mutation: mutationOptions, fetch: fetchOptions} = options ?
     }
 
 export type listAskedResponse200 = {
-  data: number[]
+  data: AskedMember[]
   status: 200
 }
 
@@ -4157,6 +4158,107 @@ export function useListAsked<TData = Awaited<ReturnType<typeof listAsked>>, TErr
 
 
 
+
+export type stopAskingResponse204 = {
+  data: void
+  status: 204
+}
+
+export type stopAskingResponse401 = {
+  data: void
+  status: 401
+}
+
+export type stopAskingResponse404 = {
+  data: void
+  status: 404
+}
+
+export type stopAskingResponseSuccess = (stopAskingResponse204) & {
+  headers: Headers;
+};
+export type stopAskingResponseError = (stopAskingResponse401 | stopAskingResponse404) & {
+  headers: Headers;
+};
+
+export type stopAskingResponse = (stopAskingResponseSuccess | stopAskingResponseError)
+
+export const getStopAskingUrl = (id: number,
+    memberId: number,) => {
+
+
+
+
+  return `/api/projects/${id}/asked/${memberId}`
+}
+
+export const stopAsking = async (id: number,
+    memberId: number, options?: RequestInit): Promise<stopAskingResponse> => {
+
+  const res = await fetch(getStopAskingUrl(id,memberId),
+  {
+    ...options,
+    method: 'DELETE'
+
+
+  }
+)
+
+
+  const body = [204, 205, 304].includes(res.status) ? null : await res.text();
+
+  const data: stopAskingResponse['data'] = body ? JSON.parse(body) : undefined
+  return { data, status: res.status, headers: res.headers } as stopAskingResponse
+}
+
+
+
+
+
+export const getStopAskingMutationKey = () => ['stopAsking'] as const;
+
+export const getStopAskingMutationOptions = <TError = void,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof stopAsking>>, TError,StopAskingMutationVariables, TContext>, fetch?: RequestInit}
+): UseMutationOptions<Awaited<ReturnType<typeof stopAsking>>, TError,StopAskingMutationVariables, TContext> => {
+
+const mutationKey = getStopAskingMutationKey();
+const {mutation: mutationOptions, fetch: fetchOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, fetch: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof stopAsking>>, StopAskingMutationVariables> = (props) => {
+          const {id,memberId} = props ?? {};
+
+          return  stopAsking(id,memberId,fetchOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type StopAskingMutationResult = NonNullable<Awaited<ReturnType<typeof stopAsking>>>
+
+    export type StopAskingMutationError = void
+    export type StopAskingMutationVariables = {id: number;memberId: number}
+
+    export const useStopAsking = <TError = void,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof stopAsking>>, TError,StopAskingMutationVariables, TContext>, fetch?: RequestInit}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof stopAsking>>,
+        TError,
+        StopAskingMutationVariables,
+        TContext
+      > => {
+      return useMutation(getStopAskingMutationOptions(options), queryClient);
+    }
 
 export type listProjectGatheringsResponse200 = {
   data: ProjectGatherings
@@ -4745,6 +4847,107 @@ export function useGetLineUpEntry<TData = Awaited<ReturnType<typeof getLineUpEnt
 
 
 
+
+export type revokeLinkResponse204 = {
+  data: void
+  status: 204
+}
+
+export type revokeLinkResponse401 = {
+  data: void
+  status: 401
+}
+
+export type revokeLinkResponse404 = {
+  data: void
+  status: 404
+}
+
+export type revokeLinkResponseSuccess = (revokeLinkResponse204) & {
+  headers: Headers;
+};
+export type revokeLinkResponseError = (revokeLinkResponse401 | revokeLinkResponse404) & {
+  headers: Headers;
+};
+
+export type revokeLinkResponse = (revokeLinkResponseSuccess | revokeLinkResponseError)
+
+export const getRevokeLinkUrl = (id: number,
+    memberId: number,) => {
+
+
+
+
+  return `/api/projects/${id}/members/${memberId}/revocation`
+}
+
+export const revokeLink = async (id: number,
+    memberId: number, options?: RequestInit): Promise<revokeLinkResponse> => {
+
+  const res = await fetch(getRevokeLinkUrl(id,memberId),
+  {
+    ...options,
+    method: 'POST'
+
+
+  }
+)
+
+
+  const body = [204, 205, 304].includes(res.status) ? null : await res.text();
+
+  const data: revokeLinkResponse['data'] = body ? JSON.parse(body) : undefined
+  return { data, status: res.status, headers: res.headers } as revokeLinkResponse
+}
+
+
+
+
+
+export const getRevokeLinkMutationKey = () => ['revokeLink'] as const;
+
+export const getRevokeLinkMutationOptions = <TError = void,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof revokeLink>>, TError,RevokeLinkMutationVariables, TContext>, fetch?: RequestInit}
+): UseMutationOptions<Awaited<ReturnType<typeof revokeLink>>, TError,RevokeLinkMutationVariables, TContext> => {
+
+const mutationKey = getRevokeLinkMutationKey();
+const {mutation: mutationOptions, fetch: fetchOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, fetch: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof revokeLink>>, RevokeLinkMutationVariables> = (props) => {
+          const {id,memberId} = props ?? {};
+
+          return  revokeLink(id,memberId,fetchOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type RevokeLinkMutationResult = NonNullable<Awaited<ReturnType<typeof revokeLink>>>
+
+    export type RevokeLinkMutationError = void
+    export type RevokeLinkMutationVariables = {id: number;memberId: number}
+
+    export const useRevokeLink = <TError = void,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof revokeLink>>, TError,RevokeLinkMutationVariables, TContext>, fetch?: RequestInit}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof revokeLink>>,
+        TError,
+        RevokeLinkMutationVariables,
+        TContext
+      > => {
+      return useMutation(getRevokeLinkMutationOptions(options), queryClient);
+    }
 
 export type listSectionsResponse200 = {
   data: Section[]

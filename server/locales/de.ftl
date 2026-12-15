@@ -81,6 +81,12 @@ project-mail-subject = { $count ->
 project-mail-preheader = Wirkst du mit? Sag uns zu jedem Treffen, ob du kommst.
 project-mail-request = wir fragen dich, ob du bei { $name } mitwirkst. Sag uns zu jedem Treffen unten, ob du kommst.
 project-mail-join = Sagst du ein Treffen mit Ja oder Vielleicht zu, wirkst du mit. Wirkst du nicht mit, musst du nichts tun.
+project-mail-again-subject = { $count ->
+        [one] Noch einmal: { $name }, ein Treffen
+       *[other] Noch einmal: { $name }, { $count } Treffen
+    }
+project-mail-again-preheader = Wir fragen noch einmal, ob du mitwirkst.
+project-mail-again-request = wir fragen dich noch einmal, ob du bei { $name } mitwirkst. Sag uns zu jedem Treffen unten, ob du kommst.
 project-mail-deadline = Antworten bis einschließlich { $day }
 project-mail-deadline-passed = Die Frist ist abgelaufen.
 project-mail-begun = Das Treffen hat begonnen.
@@ -246,6 +252,7 @@ invite-back = Zurück zur Auswahl
 invite-send-failed = Die Einladungen sind nicht verschickt. Versuch es noch einmal.
 invite-asked = angefragt
 invite-in-line-up = wirkt mit
+invite-invited-again = wird erneut eingeladen
 project-invite-subtitle = { $count ->
         [one] zu { $name } mit einem kommenden Treffen
        *[other] zu { $name } mit { $count } kommenden Treffen
@@ -262,6 +269,10 @@ project-invite-check-count = { $count ->
 project-invite-check-gatherings = { $count ->
         [one] Die Mail nennt dieses Treffen.
        *[other] Die Mail nennt diese { $count } Treffen.
+    }
+project-invite-check-asked = { $count ->
+        [one] Eines davon ist schon angefragt und bekommt einen neuen Link.
+       *[other] { $count } davon sind schon angefragt und bekommen einen neuen Link.
     }
 invitation-link-active = Link gültig
 invitation-link-revoked = Link widerrufen
@@ -770,6 +781,25 @@ line-up-member-remove-pending = { $name } wird gleich herausgenommen. Drücke de
 line-up-member-remove-paused = { $name } wird nicht herausgenommen, solange die Zeit steht. Drücke den Knopf noch einmal, um das zu widerrufen. Danach geht es zur Seite des Projekts.
 line-up-member-remove-withdrawn = { $name } wirkt weiter mit.
 line-up-member-removed = { $name } ist aus den Mitwirkenden genommen.
+line-up-member-link = Der Link zum Projekt gilt danach nicht mehr.
+project-link-title = Link zum Projekt
+asked-title = Angefragt ({ $count })
+asked-no-reminder = Angefragte bekommen keine Erinnerung.
+asked-invite-again = Erneut einladen
+asked-declines = sagt { $count } Treffen ab
+asked-invited-again = { $name } erneut eingeladen.
+asked-state-inactive = angefragt, inaktiv
+asked-no-declines = Noch keine Absagen.
+asked-add = Von Hand eintragen
+asked-add-consequence = Von Hand eingetragen steht { $firstName } an jedem Treffen.
+asked-added = { $name } wirkt jetzt mit.
+asked-stop = Nicht mehr anfragen
+asked-stop-consequence = Der Link zum Projekt gilt danach nicht mehr.
+asked-stop-undo = Nicht mehr anfragen widerrufen
+asked-stop-pending = { $name } ist gleich nicht mehr angefragt. Drücke den Knopf noch einmal, um das zu widerrufen. Danach geht es zur Seite des Projekts.
+asked-stop-paused = { $name } bleibt angefragt, solange die Zeit steht. Drücke den Knopf noch einmal, um das zu widerrufen. Danach geht es zur Seite des Projekts.
+asked-stop-withdrawn = { $name } bleibt angefragt.
+asked-stopped = { $name } ist nicht mehr angefragt.
 line-up-removed = wird herausgenommen
 line-up-removed-lapsing = { $count ->
         [one] wird herausgenommen, eine Zusage verfällt

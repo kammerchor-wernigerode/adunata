@@ -4,19 +4,22 @@ import { randomBytes } from 'node:crypto'
 import path from 'node:path'
 import { AxeBuilder } from '@axe-core/playwright'
 import { expect, test, type Page } from './fixtures.ts'
+import { session } from './session.ts'
 
 test.use({ locale: 'en-US' })
 
 const root = path.resolve(import.meta.dirname, '../..')
 
-/** Runs SQL in the database of the test stack. No route creates a link to a project yet, so the tests write it themselves. */
-function sql(statement: string): void {
+/** Runs SQL in the database of the test stack and returns what it prints. The tests write the links themselves, because the e2e stack sends no mail and the tests need fixed secrets and inactive members. */
+function sql(statement: string): string {
   const composeProject = process.env.ADUNATA_E2E_COMPOSE_PROJECT
   if (!composeProject) throw new Error('ADUNATA_E2E_COMPOSE_PROJECT is missing, run the tests with pnpm run e2e')
-  execFileSync('docker', ['compose', '-p', composeProject, 'exec', '-T', 'postgres', 'psql', '-U', 'adunata', '-d', 'adunata', '-v', 'ON_ERROR_STOP=1', '-q', '-c', statement], {
+  return execFileSync('docker', ['compose', '-p', composeProject, 'exec', '-T', 'postgres', 'psql', '-U', 'adunata', '-d', 'adunata', '-v', 'ON_ERROR_STOP=1', '-q', '-t', '-A', '-c', statement], {
     cwd: root,
-    stdio: ['ignore', 'ignore', 'inherit'],
+    stdio: ['ignore', 'pipe', 'inherit'],
   })
+    .toString()
+    .trim()
 }
 
 const lengths = [1, 3, 7, 14]
@@ -44,6 +47,17 @@ function project({ name, gatherings, inLineUp = false }: { name: string; gatheri
     ${lineUp}
     SELECT 1`)
   return secret
+}
+
+const longLastName = 'L'.repeat(100)
+
+/** Stores a project without gatherings and with an empty line-up, and `count` inactive asked members, the first with a last name of 100 characters. Returns the id of the project. */
+function askedProject(count: number): string {
+  const tag = randomBytes(6).toString('hex')
+  return sql(`WITH project AS (INSERT INTO projects (name) VALUES ('Asked ${tag}') RETURNING id),
+    member AS (INSERT INTO members (first_name, last_name, mail, language, active) SELECT 'Asked', CASE WHEN n = 1 THEN '${longLastName}' ELSE 'Member ' || n END, 'asked-' || n || '-${tag}@example.org', 'en', false FROM generate_series(1, ${count}) AS n RETURNING id),
+    link AS (INSERT INTO project_links (project_id, member_id, asked) SELECT project.id, member.id, true FROM project, member)
+    SELECT id FROM project`)
 }
 
 /** Waits until no finite CSS transition or animation runs any more, so that axe sees the final colors. */
@@ -171,4 +185,28 @@ test('page of a project for a member of the line-up and of an invalid link', asy
   await page.goto(`/project#${'0'.repeat(64)}`)
   await expect(page.getByRole('heading', { level: 1, name: 'This link is not valid' })).toBeVisible()
   await checkPage(page, 'page of an invalid link to a project')
+})
+
+test.describe('page of a project for organizers', () => {
+  test.use({ storageState: session })
+
+  test('section "Asked" with 60 asked members and a name of 100 characters, open and folded', async ({ page }) => {
+    await page.goto(`/projects/${askedProject(60)}`)
+    const trigger = page.getByRole('button', { name: 'Asked (60)' })
+    await expect(trigger).toHaveAttribute('aria-expanded', 'true')
+    await expect(page.getByRole('link', { name: `Asked ${longLastName}` })).toBeVisible()
+    await checkPage(page, 'page with the section "Asked" open')
+    await page.setViewportSize({ width: 390, height: 844 })
+    await page.evaluate(() => {
+      document.documentElement.style.fontSize = '200%'
+    })
+    expect(await wholeInside(page, longLastName), 'last name of 100 characters at 390 px with text at 200 %').toBe(true)
+    await page.evaluate(() => {
+      document.documentElement.style.fontSize = ''
+    })
+    await page.setViewportSize({ width: 1280, height: 800 })
+    await trigger.click()
+    await expect(trigger).toHaveAttribute('aria-expanded', 'false')
+    await checkPage(page, 'page with the section "Asked" folded')
+  })
 })
