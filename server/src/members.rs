@@ -192,7 +192,7 @@ async fn delete_member(
     }
 }
 
-/// Deletes a member. Foreign keys delete everything that references the member in the same statement. The guard of the last organizer, [`is_last_organizer`], names its lock mode and why a writer that references an organizer never waits for it.
+/// Deletes a member. Foreign keys delete everything that references the member in the same statement. See [`is_last_organizer`] for the lock mode of its guard and why a writer that references an organizer never waits for it. The `DELETE` itself still waits for every writer that holds a key-share lock on the deleted member.
 async fn delete_guarded(pool: &sqlx::PgPool, id: i64) -> Result<Outcome<()>, sqlx::Error> {
     let mut transaction = pool.begin().await?;
     if is_last_organizer(&mut transaction, id).await? {
