@@ -1,5 +1,6 @@
 import { createFileRoute } from '@tanstack/react-router'
 import { ContactSentence } from '@/components/ContactSentence'
+import { Frame } from '@/components/Frame'
 import { InvalidLink } from '@/components/InvalidLink'
 import { PageTitle } from '@/components/PageTitle'
 import { ProjectDescription } from '@/components/ProjectDescription'
@@ -40,7 +41,11 @@ function ProjectLinkPage() {
       <Section>
         <PageTitle title={name} subtitle={subtitle} />
         <div role="status">
-          {movedGathering && <p className="mt-3 rounded-lg border border-foreground px-3 py-2.5 wrap-anywhere">{translate('project-moved-gathering', { title: movedGathering, name })}</p>}
+          {movedGathering && (
+            <Frame className="mt-3">
+              <p>{translate('project-moved-gathering', { title: movedGathering, name })}</p>
+            </Frame>
+          )}
         </div>
         <div role="alert" className="mt-3 empty:mt-0">
           {refetchFailed && <Alert variant="error">{translate('error-unexpected')}</Alert>}

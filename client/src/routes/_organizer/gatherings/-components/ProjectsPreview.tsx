@@ -1,6 +1,7 @@
 import { useQueries } from '@tanstack/react-query'
 import { getListLineUpQueryOptions } from '@/api/generated/api'
 import type { Gathering, Project } from '@/api/generated/model'
+import { Frame } from '@/components/Frame'
 import { joinPlaces } from '@/l10n/places'
 import { useLocale, useTranslate } from '@/l10n/translate'
 
@@ -50,11 +51,11 @@ export function ProjectsPreview({ ticked, projects, gathering, lastDay, today, a
   return (
     <>
       {sentences.length > 0 && (
-        <div data-slot="projects-preview" className="mt-3 flex min-w-0 flex-col gap-2 rounded-lg border border-foreground px-3 py-2.5 wrap-anywhere">
+        <Frame data-slot="projects-preview" className="mt-3">
           {sentences.map((sentence) => (
             <p key={sentence}>{sentence}</p>
           ))}
-        </div>
+        </Frame>
       )}
       <p role="status" data-slot="projects-preview-status" className="sr-only">
         {announce ? sentences[0] : undefined}
