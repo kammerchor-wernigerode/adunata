@@ -52,7 +52,7 @@ The deletion locks only the gathering, then the cascade locks its invitations an
 
 ### Where the code lives
 
-The handler `delete_gathering` and the function that deletes under the lock live in `server/src/gatherings.rs`, next to `get_gathering` and `change_gathering`, and the route joins `routes!(get_gathering, change_gathering, delete_gathering)`. Recipients, mail and calendar stay private to `invitations`, which owns the mail about a gathering. `invitations` gains one `pub` function, for example `queue_cancellation_of_deleted(connection, gathering_id, today, instance)`, that calls `gatherings::cancel`, reads the recipients, builds the calendar file and queues the mails without an invitation, and returns whether it queued anything. `cancellation_mail` takes the invitation id as `Option<i64>`, and `cancel_gathering` passes `Some(invitation_id)` as before, so the cancellation stays unchanged. The two modules depend on each other already, so the dependency graph keeps its shape. No visibility widens beyond `pub`.
+The handler `delete_gathering` and the function that deletes under the lock live in `server/src/gatherings.rs`, next to `get_gathering` and `change_gathering`, and the route joins `routes!(get_gathering, change_gathering, delete_gathering)`. Recipients, mail and calendar stay private to `invitations`, which owns the mail about a gathering. `invitations` gains one `pub` function, `cancel_before_deletion(connection, id, today, instance) -> Result<(), sqlx::Error>`. It calls `gatherings::cancel` and returns at once when that yields `None`. Otherwise it hands the cancelled gathering to the private `queue_cancellation_mails`, which reads the recipients, builds the calendar file and queues one mail per recipient. `cancel_gathering` calls the same function, so both share one query and one mail. A private enum `Belonging` tells it whether a mail belongs to its invitation, as with `Belonging::Invitation` for a cancellation, or to the member alone, as with `Belonging::Member` for a deletion. `cancellation_mail` takes the invitation id as `Option<i64>`, and `cancel_gathering` passes `Some(invitation_id)` as before, so the cancellation stays unchanged. The two modules depend on each other already, so the dependency graph keeps its shape. No visibility widens beyond `pub`.
 
 Alternative: put the handler in `invitations.rs` beside `cancel`. Two routers would then share one path for different methods, and the deletion of a gathering would sit in the module of invitations.
 
@@ -87,6 +87,8 @@ None of these decisions is architecturally significant. The deletion adds a rout
 ### arc42
 
 - `docs/arc42/05-building-block-view.md`: the interface of `gatherings` names the deletion of a gathering, and the interface of `invitations` names the function that queues the cancellation mail of a gathering being deleted.
+- `docs/arc42/08-cross-cutting-concepts.md`: the retention concept names the deletion of a gathering among the paths that delete personal data, and that its foreign keys delete the rows of other modules, an exception to the rule that each module deletes its own rows.
+- `docs/arc42/12-glossary.md`: the entry "Cancellation" says that a cancelled gathering stays visible until an organizer deletes it.
 - `docs/arc42/06-runtime-view.md`: a short section "Deleting a gathering" with a sequence diagram and table: lock the gathering, cancel and queue the mails for an open one, delete, and why the mails go in before the `DELETE`.
 
 ## Risks / Trade-offs

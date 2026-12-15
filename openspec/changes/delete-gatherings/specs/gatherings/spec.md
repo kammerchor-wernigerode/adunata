@@ -132,3 +132,20 @@ After a gathering was deleted, the gathering list SHALL show the success alert b
 #### Scenario: Opened from a project
 - **WHEN** an organizer opened the gathering from the page of a project and deletes it
 - **THEN** the gathering list opens with the alert, not the page of the project
+
+## MODIFIED Requirements
+
+### Requirement: Cancel gatherings
+An organizer SHALL be able to cancel a gathering that has not ended. A cancelled gathering SHALL stay visible to organizers as cancelled until an organizer deletes it. Adunata SHALL inform every notified member at the gathering by mail, also an inactive one, and no member who is not notified yet. The subject of that mail SHALL name the title and the span of the gathering, separated by a comma, with the same prefix as the browser tab of a cancelled response page.
+
+#### Scenario: Cancellation mail
+- **WHEN** an organizer cancels a gathering
+- **THEN** Adunata sends every notified member at the gathering a mail in the member's language that names the cancelled gathering, and its subject reads `<prefix>: <title>, <span>` with the span in the member's language, for example `Cancelled: Probenwochenende, March 12–14, 2027`, in German `Abgesagt: Probenwochenende, 12.–14. März 2027`
+
+#### Scenario: Not notified member gets no cancellation
+- **WHEN** an organizer cancels a gathering with one notified and one not notified invitation
+- **THEN** Adunata queues the cancellation mail for the notified member only
+
+#### Scenario: Notified inactive member gets the cancellation
+- **WHEN** an organizer cancels a gathering in a project at which a notified member stands who was deactivated since
+- **THEN** Adunata queues the cancellation mail for that member

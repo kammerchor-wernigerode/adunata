@@ -24,3 +24,5 @@
 
 - [x] 4.1 Update `docs/arc42/05-building-block-view.md` with the deletion in the interface of `gatherings` and the function that queues the cancellation mail of a deleted gathering in the interface of `invitations`. Verify that every link in the file resolves.
 - [x] 4.2 Add the section "Deleting a gathering" to `docs/arc42/06-runtime-view.md` with a sequence diagram and a table of its steps: lock, cancel and queue the mails of an open gathering, delete. Verify that the diagram renders as Mermaid and every link resolves.
+- [x] 4.3 Name the deletion of a gathering in the retention concept of `docs/arc42/08-cross-cutting-concepts.md`, with what its foreign keys delete and why that is the exception to the rule that each module deletes its own rows. Verify that every link in the file resolves.
+- [x] 4.4 Add "until an organizer deletes it" to the entry "Cancellation" in `docs/arc42/12-glossary.md`. Verify that it matches "Cancel gatherings" in the delta spec.

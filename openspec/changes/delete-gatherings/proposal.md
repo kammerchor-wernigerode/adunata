@@ -21,7 +21,7 @@ None.
 
 ### Modified Capabilities
 
-- `gatherings`: adds the deletion of a gathering, its mail, its section on the overview and its alert on the gathering list.
+- `gatherings`: adds the deletion of a gathering, its mail, its section on the overview and its alert on the gathering list. "Cancel gatherings" says that a cancelled gathering stays visible until an organizer deletes it.
 
 ## Impact
 
@@ -29,4 +29,4 @@ None.
 - API: the OpenAPI document and the client code that Orval generates gain `deleteGathering`.
 - Client: a new component `DeleteGathering.tsx` under `client/src/routes/_organizer/gatherings/$gatheringId/-components/`, the overview page in `client/src/routes/_organizer/gatherings/$gatheringId/index.tsx` and the gathering list in `client/src/routes/_organizer/gatherings/index.tsx`.
 - Catalogs: new entries in `server/locales/en.ftl` and `server/locales/de.ftl`, and the rename of `project-deleted`.
-- Documentation: the building block view and the runtime view in `docs/arc42/`.
+- Documentation: the building block view, the runtime view, the retention concept and the glossary in `docs/arc42/`.
