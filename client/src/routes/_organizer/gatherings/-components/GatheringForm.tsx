@@ -30,7 +30,7 @@ import { Textarea } from '@/components/ui/textarea'
 import { formatDay, formatSpan } from '@/l10n/dates'
 import { useLocale, useTranslate } from '@/l10n/translate'
 import { dataOf, failedToLoad, statusOf } from '@/lib/dataOf'
-import { finished } from '@/lib/succeeded'
+import { finished, orFallback } from '@/lib/succeeded'
 import { JoinCheckStep } from './JoinCheckStep'
 import { PlacesField, type PlacesFieldHandle } from './PlacesField'
 import { ProjectsField } from './ProjectsField'
@@ -185,14 +185,16 @@ export function GatheringForm({ gathering, project, onStepChange }: Props) {
     await settle(answer, values, false, false)
   }
 
+  /** Saves the change confirmed in the step. Once the server took the save, nothing that follows reopens the step, so a second click never saves without the join. */
   async function saveFromStep() {
     if (!gathering || !step) return
     const { values, check } = step
     showStep({ ...step, error: '', pending: true })
+    const result = await orFallback<changeGatheringResponse | undefined>(() => changeGathering(gathering.id, { ...values, joinConfirmation: check.confirmation }), undefined)
+    if (result?.status === 200) return settle(result, values, false, true)
     const done = await finished(async () => {
-      const result = await changeGathering(gathering.id, { ...values, joinConfirmation: check.confirmation })
-      if (result.status === 422 && refusedAsChanged(result.data)) return checkAgain(values)
-      if (result.status === 200 || result.status === 401 || result.status === 422) {
+      if (result?.status === 422 && refusedAsChanged(result.data)) return checkAgain(values)
+      if (result?.status === 401 || result?.status === 422) {
         if (result.status === 422) showStep(undefined)
         return settle(result, values, false, true)
       }
