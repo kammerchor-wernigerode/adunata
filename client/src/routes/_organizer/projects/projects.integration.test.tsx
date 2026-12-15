@@ -1186,6 +1186,27 @@ describe('section "Asked" of a project', () => {
     expect(within(section).queryByRole('link', { name: 'Invite again' })).toBeNull()
   })
 
+  it('offers no "Invite again" while every asked member is inactive', async () => {
+    signedIn()
+    withGatherings({ upcoming: [entry(20)], pastAndCancelled: [] })
+    server.use(getListAskedMockHandler(askedMembers(1, () => ({ active: false }))))
+    renderApp('/projects/7')
+    const section = (await askedTrigger(1)).closest('section')!
+    await waitFor(() => expect(within(section).getByText('Asked0 Member00')).toBeTruthy())
+    expect(within(section).queryByRole('link', { name: 'Invite again' })).toBeNull()
+  })
+
+  it('names a failed load of the asked members and loads them again', async () => {
+    signedIn()
+    let failing = true
+    server.use(http.get('*/api/projects/7/asked', () => (failing ? new HttpResponse(null, { status: 500 }) : HttpResponse.json(askedMembers(1)))))
+    renderApp('/projects/7')
+    const retry = await screen.findByRole('button', { name: 'Try again' })
+    failing = false
+    await userEvent.click(retry)
+    expect(await askedTrigger(1)).toBeTruthy()
+  })
+
   it('wraps a name of 100 characters inside its row', async () => {
     signedIn()
     server.use(getListAskedMockHandler(askedMembers(1, () => ({ lastName: 'L'.repeat(100) }))))

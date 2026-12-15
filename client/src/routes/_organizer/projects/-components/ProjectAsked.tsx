@@ -1,19 +1,21 @@
 import { Link } from '@tanstack/react-router'
 import { ChevronDownIcon, TriangleAlert } from 'lucide-react'
 import { useListAsked, useListLineUp, useListProjectGatherings } from '@/api/generated/api'
+import { LoadFailed } from '@/components/LoadFailed'
 import { Button } from '@/components/ui/button'
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from '@/components/ui/collapsible'
 import { useTranslate } from '@/l10n/translate'
 import { dataOf, failedToLoad } from '@/lib/dataOf'
 import { takesResponses } from './takesResponses'
 
-/** The section "Asked" of the page of a project: the asked members behind a trigger with their count, open at first while the line-up is empty. Open, it says that asked members receive no reminder, offers "Invite again" while a gathering of the project takes responses and lists the asked members with their declines, an inactive state and a failed mail. Renders nothing without an asked member. */
+/** The section "Asked" of the page of a project: the asked members behind a trigger with their count, open at first while the line-up is empty. Open, it says that asked members receive no reminder, offers "Invite again" while an asked member is active and a gathering of the project takes responses and lists the asked members with their declines, an inactive state and a failed mail. Renders nothing without an asked member, and an error with a retry when the asked members cannot load. */
 export function ProjectAsked({ projectId }: { projectId: number }) {
   const translate = useTranslate()
   const asked = useListAsked(projectId)
   const lineUp = useListLineUp(projectId)
   const projectGatherings = useListProjectGatherings(projectId)
-  if (failedToLoad(asked) || failedToLoad(lineUp)) return null
+  if (failedToLoad(asked)) return <LoadFailed retry={() => asked.refetch()} />
+  if (failedToLoad(lineUp)) return null
   const members = dataOf(asked.data)
   const lineUpList = dataOf(lineUp.data)
   const gatherings = failedToLoad(projectGatherings) ? undefined : dataOf(projectGatherings.data)
@@ -33,7 +35,7 @@ export function ProjectAsked({ projectId }: { projectId: number }) {
         </h2>
         <CollapsibleContent className="flex flex-col gap-4">
           <p className="text-muted-foreground">{translate('asked-no-reminder')}</p>
-          {gatherings && takesResponses(gatherings) && (
+          {ticked.length > 0 && gatherings && takesResponses(gatherings) && (
             <Button asChild variant="outline" className="h-auto min-h-11 w-fit max-w-full py-2 whitespace-normal">
               <Link to="/projects/$projectId/invite" params={{ projectId: String(projectId) }} state={{ invite: { ticked, search: '', view: 'selected' } }}>
                 {translate('asked-invite-again')}

@@ -535,6 +535,20 @@ describe('page of an asked member in a project', () => {
     expect(screen.getByRole('button', { name: 'Stop asking' })).toBeTruthy()
   })
 
+  it('names a failure when the server adds nobody, because the member became inactive meanwhile', async () => {
+    serveAsked()
+    renderApp('/projects/7/members/4')
+    await screen.findByRole('button', { name: 'Add to the line-up' })
+    server.use(
+      http.post('*/api/projects/7/line-up', () => HttpResponse.json({ count: 0 }, { status: 201 })),
+      http.get('*/api/projects/7/line-up/4', () => HttpResponse.json({ ...mia, active: false })),
+    )
+    await userEvent.click(await screen.findByRole('button', { name: 'Add to the line-up' }))
+    const error = await screen.findByText('Something went wrong. Try again.')
+    expect(error.closest('[role="alert"]')).toBeTruthy()
+    expect(screen.queryByText('Mia Zander is in the line-up now.')).toBeNull()
+  })
+
   it('offers to withdraw "Stop asking", pauses and withdraws it', async () => {
     const requests = serveAsked()
     const { container } = renderApp('/projects/7/members/4')
@@ -582,5 +596,19 @@ describe('page of an asked member in a project', () => {
     expect(error.closest('[role="alert"]')).toBeTruthy()
     expect(router.state.location.pathname).toBe('/projects/7/members/4')
     expect(screen.getByRole('button', { name: 'Stop asking' })).toBeTruthy()
+  })
+
+  it('reads the member again when "Stop asking" finds her in the line-up meanwhile', async () => {
+    serveAsked()
+    renderApp('/projects/7/members/4')
+    await screen.findByRole('button', { name: 'Stop asking' })
+    server.use(
+      http.delete('*/api/projects/7/asked/4', () => new HttpResponse(null, { status: 404 })),
+      http.get('*/api/projects/7/line-up/4', () => HttpResponse.json({ ...mia, asked: false, declines: [], gatherings: [gathering(6, 'Probe')] })),
+    )
+    await pressStop()
+    await act(() => vi.advanceTimersByTimeAsync(10000))
+    expect(await screen.findByRole('button', { name: 'Remove from the line-up' })).toBeTruthy()
+    expect(screen.getByRole('heading', { level: 1, name: 'Mia Zander in Weihnachtsoratorium' }).nextElementSibling!.textContent).toBe('in the line-up')
   })
 })

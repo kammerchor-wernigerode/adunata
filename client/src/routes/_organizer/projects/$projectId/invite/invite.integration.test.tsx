@@ -162,6 +162,14 @@ describe('selection of members for a project', () => {
     expect(deutsch('project-invite-skipped', { count: 1 })).toBe('Ein angefragtes Mitglied bleibt ohne Häkchen.')
   })
 
+  it('counts only the asked members that stay unticked after a tick by hand', async () => {
+    openChoice({ asked: [ben, lea] })
+    await userEvent.click(await screen.findByRole('checkbox', { name: /Ben Adler/ }))
+    await applyPreselection(/All active members \(5\)/)
+    await waitFor(() => expect(statusLine().textContent).toBe('2 applied. One asked member stays unticked. 3 of 5 active members selected'))
+    expect(box(/Ben Adler/).getAttribute('aria-checked')).toBe('true')
+  })
+
   it('names one asked member among the invitees of a gathering', async () => {
     openChoice({ invitees: [ben, mia] })
     await applyPreselection(/Stimmprobe/)

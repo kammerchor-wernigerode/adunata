@@ -27,8 +27,8 @@ type ChoiceStepProps = {
   labels: Map<string, string>
   /** The members who keep a check box but whom no preselection ticks, such as asked members, by id. */
   reinvitable?: Set<string>
-  /** The sentence about the members a preselection named but left unticked, which follows the sentence about the applied members, or nothing. */
-  skipped?: (memberIds: number[]) => string
+  /** The sentence about the members a preselection named but left unticked among the given ticks, which follows the sentence about the applied members, or nothing. */
+  skipped?: (memberIds: number[], ticked: string[]) => string
   sectionNames: Map<number, string>
   projects: Project[]
   options: GatheringOption[]
@@ -54,6 +54,7 @@ export function ChoiceStep({ cancel, active, labels, reinvitable = noMembers, sk
   const latestTicks = useRef(choice.ticked)
   const tickable = new Set(active.filter((member) => !labels.has(String(member.id))).map((member) => String(member.id)))
   const eligible = new Set([...tickable].filter((id) => !reinvitable.has(id)))
+  const latestEligible = useRef(eligible)
   const ticked = choice.ticked.filter((id) => tickable.has(id))
   const term = choice.search.trim()
   const inView = choice.view === 'selected' ? active.filter((member) => shownSelected.includes(String(member.id))) : active
@@ -66,6 +67,7 @@ export function ChoiceStep({ cancel, active, labels, reinvitable = noMembers, sk
 
   useEffect(() => {
     latestTicks.current = choice.ticked
+    latestEligible.current = eligible
   })
 
   useEffect(() => {
@@ -92,11 +94,11 @@ export function ChoiceStep({ cancel, active, labels, reinvitable = noMembers, sk
   }
 
   function apply(memberIds: number[]) {
-    const result = applyPreselection(latestTicks.current, memberIds, eligible)
-    onChange((current) => ({ ...current, ticked: applyPreselection(current.ticked, memberIds, eligible).ticked }))
+    const result = applyPreselection(latestTicks.current, memberIds, latestEligible.current)
+    onChange((current) => ({ ...current, ticked: applyPreselection(current.ticked, memberIds, latestEligible.current).ticked }))
     setShownSelected((shown) => [...shown, ...result.ticked])
     setPreselectionFailed(false)
-    setApplied([translate('invite-applied', { count: result.count, already: result.already }), skipped?.(memberIds)].filter(Boolean).join(' '))
+    setApplied([translate('invite-applied', { count: result.count, already: result.already }), skipped?.(memberIds, result.ticked)].filter(Boolean).join(' '))
   }
 
   /** Applies the members a request names, or names the failure and keeps every tick when it fails. */

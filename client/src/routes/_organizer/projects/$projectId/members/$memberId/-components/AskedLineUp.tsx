@@ -1,6 +1,6 @@
 import { useQueryClient } from '@tanstack/react-query'
 import { useNavigate } from '@tanstack/react-router'
-import { changeLineUp, stopAsking } from '@/api/generated/api'
+import { changeLineUp, getLineUpEntry, stopAsking } from '@/api/generated/api'
 import type { LineUpEntry } from '@/api/generated/model'
 import { Section } from '@/components/Section'
 import { Alert } from '@/components/ui/alert'
@@ -31,16 +31,25 @@ export function AskedLineUp({ projectId, entry, onDone }: AskedLineUpProps) {
 
   function add() {
     return submit(async () => {
-      const done = (await changeLineUp(projectId, { memberIds: [entry.memberId] })).status === 201
+      const done = (await changeLineUp(projectId, { memberIds: [entry.memberId] })).status === 201 && (await joined())
       await onDone(done ? translate('asked-added', { name }) : undefined)
       return done
     })
   }
 
+  /** Whether the member stands in the line-up now, because saving the line-up skips a member who became inactive meanwhile. */
+  async function joined() {
+    const result = await getLineUpEntry(projectId, entry.memberId)
+    return result.status === 200 && !result.data.asked
+  }
+
   function stop() {
     return submit(async () => {
       const done = (await stopAsking(projectId, entry.memberId)).status === 204
-      if (!done) return false
+      if (!done) {
+        await onDone()
+        return false
+      }
       await queryClient.invalidateQueries({ predicate: ({ queryKey }) => /^\/api\/(projects|gatherings)(\/|$)/.test(String(queryKey[0])), refetchType: 'none' })
       await navigate({ to: '/projects/$projectId', params: { projectId: String(projectId) }, state: { askedStopped: name } })
       return true

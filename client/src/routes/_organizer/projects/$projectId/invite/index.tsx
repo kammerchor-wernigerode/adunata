@@ -129,8 +129,8 @@ function InvitePage() {
     void navigate({ search: {}, state: (previous) => ({ ...previous, invite: choice, checkFromChoice: undefined }) })
   }
 
-  function skipped(memberIds: number[]) {
-    const count = active.filter((member) => askedIds.has(String(member.id)) && memberIds.includes(member.id)).length
+  function skipped(memberIds: number[], ticked: string[]) {
+    const count = active.filter((member) => askedIds.has(String(member.id)) && memberIds.includes(member.id) && !ticked.includes(String(member.id))).length
     return count > 0 ? translate('project-invite-skipped', { count }) : ''
   }
 
@@ -152,7 +152,7 @@ function InvitePage() {
       await navigate({ to: '/projects/$projectId', params: { projectId }, state: { invited: result.data.count } })
       await Promise.all([
         ...[getListAskedQueryKey(id), getListLineUpQueryKey(id), getListProjectGatheringsQueryKey(id)].map((queryKey) => queryClient.invalidateQueries({ queryKey, refetchType: 'all' })),
-        queryClient.invalidateQueries({ predicate: ({ queryKey }) => /^\/api\/gatherings(\/|$)/.test(String(queryKey[0])) }),
+        queryClient.invalidateQueries({ predicate: ({ queryKey }) => /^\/api\/gatherings(\/|$)/.test(String(queryKey[0])) || String(queryKey[0]).startsWith(`/api/projects/${id}/line-up/`) }),
       ])
       return true
     })
