@@ -1,4 +1,4 @@
-import { createFileRoute, Link, type ParsedLocation, useRouterState } from '@tanstack/react-router'
+import { createFileRoute, Link, type ParsedLocation, useRouter, useRouterState } from '@tanstack/react-router'
 import { Check, Copy } from 'lucide-react'
 import { useEffect, useRef, useState } from 'react'
 import { getListMembersQueryKey, getListMembersQueryOptions, getListSectionsQueryOptions, useListMembers, useListSections } from '@/api/generated/api'
@@ -24,6 +24,15 @@ function sectionsInSearch({ sections }: Record<string, unknown>): { sections?: s
   return typeof sections === 'string' || typeof sections === 'number' ? { sections: String(sections) } : {}
 }
 
+/** The address a chip navigates to until that navigation ends, which then loads nothing. Read once, so a later load of the same address reloads. An object, because the router splits the page into a chunk of its own, which cannot assign a binding it imports. */
+const chipMark: { address?: string } = {}
+
+function isChip(location: ParsedLocation): boolean {
+  const chip = chipMark.address === location.href
+  chipMark.address = undefined
+  return chip
+}
+
 /** The address the member list shows: the pending one while it stays on the member list, the shown one while another page loads. */
 function memberListAddress({ location, resolvedLocation }: { location: ParsedLocation; resolvedLocation?: ParsedLocation }): ParsedLocation {
   return location.pathname === '/members' ? location : (resolvedLocation ?? location)
@@ -34,7 +43,7 @@ export const Route = createFileRoute('/_organizer/members/')({
     if (cause === 'stay') await queryClient.invalidateQueries({ queryKey: getListMembersQueryKey() })
     return Promise.all([queryClient.prefetchQuery(getListMembersQueryOptions()), queryClient.prefetchQuery(getListSectionsQueryOptions())])
   },
-  shouldReload: ({ cause, location }) => cause === 'stay' && !location.state.sectionChip,
+  shouldReload: ({ cause, location }) => !isChip(location) && cause === 'stay',
   validateSearch: sectionsInSearch,
   component: MemberListPage,
 })
@@ -66,6 +75,7 @@ function MemberListPage() {
   const [filter, setFilter] = useState<Filter>('all')
   const count = useRef<HTMLParagraphElement>(null)
   const deleted = useRouterState({ select: (state) => memberListAddress(state).state.deleted })
+  const router = useRouter()
   const navigate = Route.useNavigate()
   const sectionsInAddress = useRouterState({ select: (state) => sectionsInSearch(memberListAddress(state).search).sections })
   const [page, setPage] = useState(1)
@@ -118,11 +128,11 @@ function MemberListPage() {
   }
 
   function changeSections(next: SectionFilter[]) {
-    void navigate({
-      search: next.length > 0 ? { sections: next.join(',') } : {},
-      replace: true,
-      state: (previous) => ({ ...previous, sectionChip: true }),
-      resetScroll: false,
+    const chosenSearch = next.length > 0 ? { sections: next.join(',') } : {}
+    const chosenAddress = router.buildLocation({ to: '/members', search: chosenSearch }).href
+    chipMark.address = chosenAddress
+    void navigate({ search: chosenSearch, replace: true, state: true, resetScroll: false }).finally(() => {
+      if (chipMark.address === chosenAddress) chipMark.address = undefined
     })
     setPage(1)
   }

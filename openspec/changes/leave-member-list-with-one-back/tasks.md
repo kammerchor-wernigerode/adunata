@@ -4,9 +4,9 @@
 
 ## 2. History of the member list
 
-- [ ] 2.1 Add a test for the scenario "Chip on and off, then Members" of `member-roster`: start on a memory history `['/gatherings', '/members']`, turn "Alto" on and off, choose "Members" in the header, check that a second `GET /api/members` goes out, that `router.history.length` is unchanged and that one `router.history.back()` shows `/gatherings`. Verify: it fails on the current code.
-- [ ] 2.2 Add a test for the scenario "Back and Forward within the member list": with the entries `/members?sections=3` and `/members`, go back and forward and check one more `GET /api/members` after each step, waiting until no query fetches. Verify: `pnpm run test:integration` in `client/`.
-- [ ] 2.3 Replace the history mark of the chip with the one-shot chip mark of design decision 1 in `client/src/routes/_organizer/members/index.tsx`, keep the state of the entry with `state: true` and remove `sectionChip` from `HistoryState` in `client/src/router.ts`. Verify: 2.1, 2.2 and every test of the section filter pass, among them "loads nothing on a chip", "leaves the member list on Back after a chip" and "keeps the alert of a deletion after a chip".
+- [x] 2.1 Add a test for the scenario "Chip on and off, then Members" of `member-roster`: start on a memory history `['/gatherings', '/members']`, turn "Alto" on and off, choose "Members" in the header, check that a second `GET /api/members` goes out, that `router.history.length` is unchanged and that one `router.history.back()` shows `/gatherings`. Verify: it fails on the current code.
+- [x] 2.2 Add a test for the scenario "Back and Forward within the member list": with the entries `/members?sections=3` and `/members`, go back and forward and check one more `GET /api/members` after each step, waiting until no query fetches. Verify: `pnpm run test:integration` in `client/`.
+- [x] 2.3 Replace the history mark of the chip with the one-shot chip mark of design decision 1 in `client/src/routes/_organizer/members/index.tsx`, keep the state of the entry with `state: true` and remove `sectionChip` from `HistoryState` in `client/src/router.ts`. Verify: 2.1, 2.2 and every test of the section filter pass, among them "loads nothing on a chip", "leaves the member list on Back after a chip" and "keeps the alert of a deletion after a chip".
 
 ## 3. Chip chosen right before leaving
 
