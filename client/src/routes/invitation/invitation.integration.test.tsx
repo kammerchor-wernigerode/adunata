@@ -7,7 +7,7 @@ import type { QueryClient } from '@tanstack/react-query'
 import { http, HttpResponse } from 'msw'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { getLegalLinksMockHandler } from '@/api/generated/api.msw'
-import type { InvitationPage, ResponseValues } from '@/api/generated/model'
+import type { InvitationPage, ProjectPage, ProjectPageGathering, ResponseValues } from '@/api/generated/model'
 import { createBundle, formatMessage } from '@/l10n/bundle'
 import { joinPlaces } from '@/l10n/places'
 import type { Translate } from '@/l10n/translate'
@@ -37,7 +37,32 @@ const page: InvitationPage = {
   calendar: false,
 }
 
-function openLink(answer: (request: Request) => Response, contactMail?: string, project: () => Response = () => new HttpResponse(null, { status: 404 })) {
+function movedProject(response: ProjectPageGathering['response']): ProjectPage {
+  return {
+    name: 'Weihnachtsoratorium',
+    description: null,
+    firstName: 'Clara',
+    inLineUp: false,
+    movedGathering: 'Rehearsal weekend',
+    gatherings: [
+      {
+        id: 1,
+        title: 'Rehearsal weekend',
+        places: ['Drübeck Abbey'],
+        firstDay: '2027-03-12',
+        lastDay: '2027-03-14',
+        lastDayToAnswer: null,
+        state: 'open',
+        otherProjects: [],
+        response,
+        attendees: null,
+        calendar: false,
+      },
+    ],
+  }
+}
+
+function openLink(answer: (request: Request) => Response, contactMail?: string, project: (info: { request: Request }) => Response = () => new HttpResponse(null, { status: 404 })) {
   const requests: Request[] = []
   server.use(
     getLegalLinksMockHandler({ privacyUrl: 'https://choir.example.org/privacy', contactMail }),
@@ -114,35 +139,33 @@ describe('response page', () => {
   })
 
   it('opens the page of the project for the old link of a gathering that joined it and keeps the response', async () => {
-    const project = {
-      name: 'Weihnachtsoratorium',
-      description: null,
-      firstName: 'Clara',
-      inLineUp: false,
-      movedGathering: 'Rehearsal weekend',
-      gatherings: [
-        {
-          id: 1,
-          title: 'Rehearsal weekend',
-          places: ['Drübeck Abbey'],
-          firstDay: '2027-03-12',
-          lastDay: '2027-03-14',
-          lastDayToAnswer: null,
-          state: 'open',
-          otherProjects: [],
-          response: { status: 'declined', arrival: null, departure: null, beds: null, bedCount: null, car: null, freeSeats: null, comment: null },
-          attendees: null,
-          calendar: false,
-        },
-      ],
-    }
-    const { router } = openLink(() => new HttpResponse(null, { status: 404 }), undefined, () => HttpResponse.json(project))
+    const projectRequests: Request[] = []
+    const { router } = openLink(
+      () => new HttpResponse(null, { status: 404 }),
+      undefined,
+      ({ request }) => {
+        projectRequests.push(request)
+        return HttpResponse.json(movedProject({ status: 'declined', arrival: null, departure: null, beds: null, bedCount: null, car: null, freeSeats: null, comment: null }))
+      },
+    )
     expect(await screen.findByText('Rehearsal weekend now belongs to Weihnachtsoratorium.')).toBeTruthy()
     expect(router.state.location.pathname).toBe('/project')
     expect(router.state.location.hash).toBe(secret)
     expect(router.history.length).toBe(1)
+    expect(projectRequests[0]!.url).not.toContain(secret)
+    expect(projectRequests[0]!.headers.get('authorization')).toBe(`Bearer ${secret}`)
     expect(screen.getByText('Your response: No')).toBeTruthy()
     expect(screen.queryByRole('heading', { name: 'This link is not valid' })).toBeNull()
+  })
+
+  it('opens the page of the project with the choice for the old link of a member who never answered', async () => {
+    openLink(
+      () => new HttpResponse(null, { status: 404 }),
+      undefined,
+      () => HttpResponse.json(movedProject(null)),
+    )
+    await screen.findByText('Rehearsal weekend now belongs to Weihnachtsoratorium.')
+    for (const name of ['Yes', 'Maybe', 'No']) expect(screen.getByRole('radio', { name })).toBeTruthy()
   })
 
   it('stays on an invalid link that no project knows either', async () => {
