@@ -305,7 +305,7 @@ sequenceDiagram
 
 ## Deleting a gathering
 
-An organizer deletes a gathering from its overview. The client waits ten seconds, in which the organizer may withdraw the deletion, and then sends the request. The members who were told of an open gathering learn that it is cancelled.
+An organizer deletes a gathering from its overview. The client sends the request once the period ends in which the organizer may withdraw the deletion, as the capability `user-interface` states. The members who were told of an open gathering learn that it is cancelled.
 
 ```mermaid
 sequenceDiagram
@@ -315,7 +315,7 @@ sequenceDiagram
   participant invitations
   participant mail
   participant Mailserver as Mail server
-  Organizer->>Client: chooses "Delete gathering" and lets ten seconds pass
+  Organizer->>Client: deletes the gathering and lets the withdraw period pass
   Client->>gatherings: DELETE /api/gatherings/{id}
   gatherings->>gatherings: locks the gathering
   gatherings->>invitations: cancels an open gathering
