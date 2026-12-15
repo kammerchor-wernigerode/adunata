@@ -39,13 +39,13 @@ Evidence from the run that merged #300 to #343:
 
 ### `job merge` for a job in `needs-human`
 
-`job merge` accepts a job in `needs-human` that has a pull request. The orchestrator runs it only when a person said to merge that job. A job in `needs-human` without a pull request is refused.
+`job merge` accepts a job in `needs-human` that has a pull request, and only with the flag `--approved`. The orchestrator passes the flag only when a person said to merge that job. After the merge the script records in a comment on the pull request that a person approved it and that the check of `human_paths` did not run. A job in `needs-human` without a pull request is refused.
 
 The commit to merge is the head of the pull request on GitHub. The script refuses when the worktree is not at that head, because then a commit is not pushed or the branch moved.
 
 The steps then follow those of a job in `approve`, with three differences:
 
-- The settle check also covers the threads of the newest `review-remote.md` of the job, whatever round it belongs to. The script posts the replies on those threads and resolves them.
+- The settle check also covers the threads of the newest `review-remote.md` of the job, whatever round it belongs to. The script posts the replies on those threads and resolves them. A thread that the pull request holds resolved needs no reply. When those threads lie in an earlier round, the refusal `settle first` names the file, so that the orchestrator passes it to the settle run.
 - The check of `human_paths` does not run, because the person approved the change.
 - The script reads the checks of the pull request before the settle check, so that a pending check costs no settle run. A check of `ci.wait_for` passes when GitHub reports it as passed or skipped. While one is pending, failed, cancelled or not reported, the script refuses and names the check with its state.
 
@@ -79,7 +79,7 @@ Alternative: no issue at all. Rejected, because a blocking comment that a person
 
 When `advance` moves a job to `merged` from a stage other than `merging` and `open_before_merge` returns an id, it posts one comment on the pull request. The comment lists each open comment with its id, label, subject, file and line. It lists each open thread with its link. A thread that the pull request holds resolved counts as answered, because the push of a later round resolved it. `job summary` names such a job. It finds the open ids again from the files of the job and keeps no state for it, so it also names jobs that were merged on GitHub before this change.
 
-The step to `merged` never fails because of this. A missing or invalid `replies.json`, a missing file of the round and a refusal by GitHub are printed and skipped, because `job queue` runs the step for every job in one loop.
+The step to `merged` never fails because of this. An invalid `replies.json` answers nothing, so every comment and thread is named. A missing file of the round and a refusal by GitHub are printed and skipped, because `job queue` runs the step for every job in one loop.
 
 ### Documentation
 

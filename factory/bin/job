@@ -19,7 +19,7 @@ Usage:
                                  changes a path of config.json `human_paths` or conflicts with the base.
                                  Refuses with `settle first` while a comment or a thread of the round has no
                                  reply, then posts the replies on the threads and resolves them.
-                                 needs-human with a PR → merge the head of the PR once a person said so, without
+  job merge <job> --approved     needs-human with a PR → merge the head of the PR once a person said so, without
                                  the check of `human_paths`. Refuses while a check of `ci.wait_for` has not passed
                                  and leaves the job in needs-human on any refusal
   job feedback <job>             needs-human, publish, remote, approve or merging → build, with your
@@ -31,7 +31,8 @@ Usage:
   job reject <job>               needs-info or needs-human → rejected, with your reason (stdin) as rejection.md
   job agents <job> <json>        record the routed agent set in the stage intake or spec (called by factory/bin/route)
   job sync <job>                 refresh reviews, gate and cost from the job's files
-  job summary [<job>...]         table of jobs: issue, stage, PR, cost, time
+  job summary [<job>...]         table of jobs: issue, stage, PR, cost, time, then each merged job with
+                                 comments or threads without a reply
   job self-check                 assert the comments, the reviews and the moves of a job; run by hand,
                                  wired into nothing
 
@@ -760,12 +761,29 @@ def round_threads(job):
     return remote_threads(path.read_text()) if path else []
 
 
-def open_before_merge(job):
+def open_before_merge(job, replies=None):
     """The ids of the comments of this round and then of the threads of the newest remote review that no builder
-    answered."""
-    replies = builder_replies(job)
+    answered in replies.json, or in `replies` when given."""
+    replies = builder_replies(job) if replies is None else replies
     return (open_comment_ids(round_comments(job), earlier_items(round_dir(job)), replies)
             + open_thread_ids(round_threads(job), replies))
+
+
+def unresolved_only(job, unanswered):
+    """`unanswered` without the threads that the PR holds resolved or no longer holds."""
+    threads = {t["id"] for t in round_threads(job)}
+    if not any(i in threads for i in unanswered):
+        return unanswered
+    unresolved = open_pr_threads(job)
+    return [i for i in unanswered if i not in threads or i in unresolved]
+
+
+def open_after_merge(job):
+    """The ids that open_before_merge names. An invalid replies.json answers nothing."""
+    try:
+        return open_before_merge(job)
+    except Refused:
+        return open_before_merge(job, replies={})
 
 
 def name_open_comments(job):
@@ -773,11 +791,7 @@ def name_open_comments(job):
     A thread that the PR holds resolved counts as answered, because a push of a later round resolved it.
     A failure is printed and skipped, so that `job queue` goes on with the next job."""
     try:
-        threads = {t["id"] for t in round_threads(job)}
-        unanswered = open_before_merge(job)
-        if any(i in threads for i in unanswered):
-            unresolved = open_pr_threads(job)
-            unanswered = [i for i in unanswered if i not in threads or i in unresolved]
+        unanswered = unresolved_only(job, open_after_merge(job))
         if unanswered:
             comment("pr", job["pr"], open_comments_text(job, unanswered))
     except Exception as e:
@@ -1644,18 +1658,20 @@ def cmd_review(job):
     print(f"{job['id']}: {len(comments)} comments, {blocking} blocking, ${total:.2f}")
 
 
-def cmd_merge(job):
+def cmd_merge(job, approved=False):
     """Merge the PR of a job in approve or merging, which `job publish` verified, or of a job in needs-human with a
-    PR, which a person approved.
+    PR, which a person approved. `approved` says that a person did, and a job in needs-human merges only with it.
 
     A job in approve or needs-human whose last local review left a comment without a reply, or whose newest remote
     review lists a thread without one, but a praise, is refused with `settle first`, until SETTLE_RUNS refusals passed.
     Once all are answered, it posts the replies on the threads and resolves them, before it checks the paths.
     A job in approve whose branch changes a path of config.json `human_paths` goes to needs-human.
-    A job in approve or merging goes to needs-human when the settle runs are used up, when its worktree is not the
-    verified commit, when replies.json is invalid, on a conflict with the base branch or on a refusal by GitHub.
-    A job in needs-human merges the head of its PR. It skips `human_paths` and is refused while a check of
-    `ci.wait_for` has not passed. Each of the other cases refuses it too and leaves it in needs-human.
+    A job in approve goes to needs-human when the settle runs are used up, when its worktree is not the verified
+    commit or when replies.json is invalid. A job in approve or merging goes there on a conflict with the base
+    branch or on a refusal by GitHub.
+    A job in needs-human merges the head of its PR. It skips `human_paths`, which a comment on the PR records, and
+    is refused while a check of `ci.wait_for` has not passed. A thread that the PR holds resolved needs no reply.
+    Each of the other cases refuses it too and leaves it in needs-human.
     """
     sync(job)
     if job["stage"] not in {"approve", "merging", "needs-human"}:
@@ -1667,6 +1683,8 @@ def cmd_merge(job):
         save(advance(sync(job), "merged"))
         print(f"{job_id}: merged PR #{job['pr']}")
         return
+    require(approved == approved_by_person, f"{job_id} is in {job['stage']}; `--approved` is for a job in needs-human "
+            "that a person said to merge, and such a job merges only with it")
     if approved_by_person:
         remote = last_remote(job)
         verified = gh_json("pr", "view", str(job["pr"]), "--json", "headRefOid")["headRefOid"]
@@ -1707,6 +1725,12 @@ def cmd_merge(job):
     run(["git", "push", "origin", "--delete", job["branch"]], check=False)
     save(advance(sync(job), "merged"))
     print(f"{job_id}: merged PR #{job['pr']}")
+    if approved_by_person:
+        try:
+            comment("pr", job["pr"], "### Factory: merged on approval\n\nA person approved the merge in the chat. "
+                    "The check of `human_paths` did not run.")
+        except Refused as e:
+            print(f"{job_id}: the approval was not recorded on the PR: {e}", file=sys.stderr)
 
 
 def stop_merge(job, why):
@@ -1744,6 +1768,8 @@ def settled_before_merge(job, verified):
         stop_merge(job, "The job cannot merge as verified:\n\n" + "\n".join(f"- {w}" for w in wrong))
         return False
     unanswered = open_before_merge(job)
+    if job["stage"] == "needs-human":
+        unanswered = unresolved_only(job, unanswered)
     if not unanswered:
         return True
     if job.get("settle_refusals", 0) >= SETTLE_RUNS:
@@ -1752,7 +1778,10 @@ def settled_before_merge(job, verified):
         return False
     job["settle_refusals"] = job.get("settle_refusals", 0) + 1
     save(job)
-    raise Refused(f"{job_id}: settle first, {len(unanswered)} comments or threads have no reply: {', '.join(unanswered)}")
+    remote = last_remote(job)
+    elsewhere = remote and remote.parent != round_dir(job) and any(t["id"] in unanswered for t in round_threads(job))
+    raise Refused(f"{job_id}: settle first, {len(unanswered)} comments or threads have no reply: {', '.join(unanswered)}"
+                  + (f". The threads are in {remote.parent.name}/review-remote.md" if elsewhere else ""))
 
 
 def push_head(job, head):
@@ -1972,7 +2001,7 @@ def merged_without_reply(job):
     if job["stage"] != "merged":
         return []
     try:
-        return open_before_merge(job)
+        return open_after_merge(job)
     except Exception:
         return []
 
@@ -2868,9 +2897,9 @@ def check_merge_approved_by_person(job_changing, git_in, merged, base):
             calls.append(("reply" if "Reply" in query else "resolve", next(a for a in args if a.startswith("id="))[3:]))
         return ""
 
-    def merge_refusal(job):
+    def merge_refusal(job, approved=True):
         try:
-            cmd_merge(job)
+            cmd_merge(job, approved=approved)
         except Refused as e:
             return str(e)
         return None
@@ -2889,6 +2918,7 @@ def check_merge_approved_by_person(job_changing, git_in, merged, base):
     gh_json = lambda *args: {"isDraft": False, "headRefOid": pr["head"] or git_in("rev-parse", "HEAD")}
     try:
         job = job_changing(".github/workflows/ci.yaml", stage="needs-human")
+        assert "merges only with it" in merge_refusal(job, approved=False) and stays(job)
         assert merge_refusal(job) is None and load(job["id"])["stage"] == "merged"
         assert merged[0][-1] == git_in("rev-parse", "HEAD")
 
@@ -2936,7 +2966,14 @@ def check_merge_approved_by_person(job_changing, git_in, merged, base):
         round_dir(job, 2).mkdir()
         (round_dir(job, 2) / "comments-code.json").write_text(json.dumps({"commit": base, "comments": []}))
         save({**job, "round": 2})
-        assert merge_refusal(load(job["id"])) == "001-demo: settle first, 1 comments or threads have no reply: PRRT_a"
+        assert merge_refusal(load(job["id"])) == ("001-demo: settle first, 1 comments or threads have no reply: PRRT_a. "
+                                                   "The threads are in round-1/review-remote.md")
+        pr_threads.clear()
+        assert merge_refusal(load(job["id"])) is None and load(job["id"])["stage"] == "merged" and not calls
+        pr_threads.update(PRRT_a=False)
+        job = job_changing("server/src/main.rs", stage="needs-human", threads=["PRRT_a"])
+        round_dir(job, 2).mkdir(exist_ok=True)
+        save({**job, "round": 2})
         write_replies(job, {"PRRT_a": "Declined."})
         assert merge_refusal(load(job["id"])) is None and load(job["id"])["stage"] == "merged"
         assert calls == [("reply", "PRRT_a"), ("resolve", "PRRT_a")], calls
@@ -2984,7 +3021,7 @@ def check_merge_on_github(job_changing):
         merged_on_github(**{"replies.json": json.dumps({"r1-code-1": "Filed as #9.", "PRRT_a": "Declined."})})
         assert not posted
         merged_on_github(**{"replies.json": "[]"})
-        assert not posted
+        assert len(posted) == 1 and "r1-code-1" in posted[0], posted
         merged_on_github(**{"comments-code.json": None, "review-remote.md": None})
         assert not posted
 
@@ -3016,8 +3053,8 @@ def main(argv):
             cmd_review(resolve(args[0]))
         elif cmd == "publish" and len(args) == 1:
             cmd_publish(resolve(args[0]))
-        elif cmd == "merge" and len(args) == 1:
-            cmd_merge(resolve(args[0]))
+        elif cmd == "merge" and (len(args) == 1 or args[1:] == ["--approved"]):
+            cmd_merge(resolve(args[0]), approved=len(args) == 2)
         elif cmd == "feedback" and len(args) == 1:
             cmd_feedback(resolve(args[0]), sys.stdin.read())
         elif cmd == "reject" and len(args) == 1:
