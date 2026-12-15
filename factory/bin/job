@@ -126,7 +126,6 @@ def operator():
     return _operator
 
 
-
 def job_dir(job_id):
     return JOBS / job_id
 
@@ -471,7 +470,6 @@ def follows_remote_changes(job):
     return job["round"] > 1 and first_line(round_dir(job, job["round"] - 1) / "review-remote.md") == "VERDICT: CHANGES"
 
 
-
 def quote(text):
     return "\n".join("> " + line for line in (text.strip() or "(empty)").splitlines())
 
@@ -532,7 +530,6 @@ def label(kind, number, add=None, remove=None):
     if remove:
         args += ["--remove-label", remove]
     gh(*args)
-
 
 
 def transcripts_dir():
@@ -606,7 +603,6 @@ def cost_usd(job):
     return round(total, 2)
 
 
-
 def sync(job):
     d = job_dir(job["id"])
     intake = d / "intake.md"
@@ -631,7 +627,6 @@ def sync(job):
             job["reviews"] = {r: review_verdict(rd, r, fresh and r == "openspec") for r in job["reviews"]}
     job["cost_usd"] = cost_usd(job)
     return job
-
 
 
 def require(cond, msg):
@@ -1130,7 +1125,6 @@ def advance(job, stage, push_unpushed=True, why=None):
     job["stage"] = stage
     job["ended"] = now() if stage in TERMINAL | WAITING else None
     return job
-
 
 
 def slugify(title):
@@ -2286,7 +2280,6 @@ def check_review_of_text_round():
                 cmd_review(saved)
                 written = json.loads((round_dir(job) / "comments-code.json").read_text())
                 return bool(calls), written["cost_usd"], written["comments"]
-
 
 
             commit("docs/guide.md")
