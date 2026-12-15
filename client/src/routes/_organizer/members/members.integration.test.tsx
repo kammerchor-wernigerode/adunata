@@ -1334,6 +1334,7 @@ describe('section filter of the member list', () => {
 
   it('keeps a chip chosen during the session check while another page loads and after Back', async () => {
     signedIn(sectioned, sectionList)
+    const requests = counted(sectioned, sectionList)
     const gatherings = holdGatherings()
     const { router, queryClient } = renderApp('/members')
     await screen.findByRole('link', { name: 'Anna Alt' })
@@ -1373,6 +1374,10 @@ describe('section filter of the member list', () => {
     expect(router.state.location.search).toEqual({ sections: '3' })
     await screen.findByRole('link', { name: 'Anna Alt' })
     expect(pressed()).toEqual(['Alto 3'])
+    await settled({ router, queryClient })
+    const loaded = requests.members
+    await act(() => router.navigate({ to: '/members', search: { sections: '3' } }))
+    await waitFor(() => expect(requests.members).toBe(loaded + 1))
   })
 
   it('loads the members again on Back and Forward within the member list', async () => {
