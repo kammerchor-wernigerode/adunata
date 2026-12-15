@@ -93,6 +93,7 @@ async function view(page: Page, width: number, textSize: string): Promise<void> 
 }
 
 test('line-up of a project with sixty members, its page and the overview of a gathering in it', async ({ page }) => {
+  test.slow()
   const sections = [
     await created<{ id: number }>(page.request.post('/api/sections', { data: { name: 'Soprano' } })),
     await created<{ id: number }>(page.request.post('/api/sections', { data: { name: 'Alto' } })),

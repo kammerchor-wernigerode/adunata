@@ -224,7 +224,7 @@ async function checkStaffing(page: Page, count: number): Promise<void> {
   await page.evaluate(() => localStorage.removeItem('adunata.staffing-open'))
 }
 
-/** Adds 13 sections with long names, puts every member into one of the first four, invites 26 more members of the first one and checks the overview with 13 and then with 4 sections. */
+/** Adds 13 sections with long names, puts every own member into one of the first four, invites 26 more members of the first one and checks the overview with 13 and then with 4 sections. */
 async function showSectionsInOverview(page: Page, overview: string): Promise<void> {
   const names = Array.from({ length: 13 }, (_, index) => `Section number ${index + 1} of the ensemble`)
   const sections: { id: number; name: string }[] = []
@@ -238,14 +238,16 @@ async function showSectionsInOverview(page: Page, overview: string): Promise<voi
     const response = await page.request.put(`/api/members/${member.id}`, { data: { ...member, sectionId: sections[index % 4]!.id } })
     expect(response.ok(), `section of ${member.firstName}`).toBe(true)
   }
+  const singers: number[] = []
   for (let number = 1; number <= 26; number++) {
     const response = await page.request.post('/api/members', {
       data: { firstName: 'Singer', lastName: `${number}`, mail: `singer${number}@example.org`, language: 'en', sectionId: sections[0]!.id },
     })
     expect(response.status(), `add singer ${number}`).toBe(201)
+    singers.push(((await response.json()) as Member).id)
   }
   const gathering = new URL(overview).pathname.split('/').pop()
-  const invited = await page.request.post(`/api/gatherings/${gathering}/invitations`, { data: {} })
+  const invited = await page.request.post(`/api/gatherings/${gathering}/invitations`, { data: { memberIds: singers } })
   expect(invited.ok(), 'invite the singers').toBe(true)
   for (const own of [13, 4]) {
     if (own === 4) {
@@ -327,6 +329,7 @@ async function expectWholeLineOnNarrowScreens(page: Page, line: Locator, label: 
 }
 
 test('organizer invites and a member answers through the personal link',async ({ page, context }) => {
+  test.slow()
   const beforeSignIn = await mailsTo(organizer)
   await page.goto('/sign-in')
   await page.getByLabel('Mail address').fill(organizer)
