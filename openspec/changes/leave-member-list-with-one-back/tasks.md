@@ -20,4 +20,4 @@
 
 ## 5. Report
 
-- [ ] 5.1 State under `## Summary` of `build.md` whether 3.1 and 4.1 reproduced their gap and what changed for each, as design decision 4 says. Verify: `build.md` names both.
+- [x] 5.1 State under `## Summary` of `build.md` whether 3.1 and 4.1 reproduced their gap and what changed for each, as design decision 4 says. Verify: `build.md` names both.
