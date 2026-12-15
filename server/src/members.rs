@@ -357,7 +357,7 @@ pub async fn grant_organizer(
     Ok(member)
 }
 
-/// Places an active member at every gathering of the member's line-ups that is neither cancelled nor ended and where the member has no invitation, not notified yet. Locks the projects of the line-ups before their gatherings, so a gathering that joins one of them at the same time either waits and then draws the member, or commits first and is found here.
+/// Places an active member at every gathering of the member's line-ups that is neither cancelled nor ended and where the member has no invitation, not notified yet unless a mail of a project named the gathering to the member. Locks the projects of the line-ups before their gatherings, so a gathering that joins one of them at the same time either waits and then draws the member, or commits first and is found here.
 async fn place_in_line_ups(
     connection: &mut PgConnection,
     member_id: i64,
@@ -366,8 +366,9 @@ async fn place_in_line_ups(
     let project_ids = projects::lock_of_line_up_member(connection, member_id).await?;
     let gathering_ids =
         gatherings::lock_unended_in_projects(connection, &project_ids, today).await?;
-    invitations::place_line_ups(connection, &gathering_ids, Some(&[member_id]), today).await?;
-    Ok(())
+    invitations::place_line_ups(connection, &gathering_ids, Some(&[member_id]), today)
+        .await
+        .map(|_| ())
 }
 
 /// The active members, the only ones that new invitations reach.

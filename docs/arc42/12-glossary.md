@@ -8,7 +8,7 @@
 |Organizer role|The right to use organizer functions. Organizers grant it to active members and revoke it. An instance always keeps at least one active organizer.|
 |Section|A voice or instrument group of an ensemble, such as alto or first violin. German calls it Register. Organizers keep the sections with unique names in an order they set.|
 |Gathering|A continuous span of one or more days on which an ensemble meets to rehearse or to give concerts, such as a rehearsal weekend, a rehearsal camp during the week or a concert.|
-|Invitation|The request to one member to attend one gathering. An invitation gets its own personal link with its first mail or with the first answer of its member through a link to a project. Until then it is not notified yet.|
+|Invitation|The request to one member to attend one gathering. An invitation gets its own personal link with its first mail, with a mail of a project that names its gathering or with the first answer of its member through a link to a project. Until then it is not notified yet.|
 |Organizer session|The signed-in state of an organizer in one browser. It ends after 14 days, on sign-out or when the member loses the role or is deactivated.|
 |Sign-in link|The single-use link that Adunata mails to an organizer who wants to sign in. It works once within one hour and only after the organizer presses a button.|
 |Trusted proxy|A reverse proxy whose network the operator names in `ADNT_HTTP_TRUSTED_PROXIES`. Adunata takes the network address of a client from its `X-Forwarded-For` header.|
@@ -20,7 +20,7 @@
 |Project|A collection of gatherings with a name and a description, such as the rehearsals and concerts of a Christmas oratorio. A gathering lies in no, one or several projects. A project spans from the first day of its first gathering to the last day of its last one. A project is never a gathering.|
 |Line-up|The members who take part in a project. A member of the line-up stands at every gathering of the project that is neither past nor cancelled, unless taken out there, which means the member has an invitation there.|
 |Taken out|A member who keeps the invitation at a gathering but does not stand there, because an organizer took the member off that gathering or out of the line-up of its project. German calls it herausgenommen. A member taken out counts nowhere and receives no mail about the gathering.|
-|Asked member|A member who was asked for a project and is not in its line-up. An asked member stands at no gathering of the project except through another project and can decline single gatherings. The first Yes or Maybe through the link to the project puts the member in the line-up. German calls it Angefragt.|
+|Asked member|A member who was asked for a project and is not in its line-up. The first mail of the project makes a member asked. An asked member stands at no gathering of the project except through another project and can decline single gatherings. The first Yes or Maybe through the link to the project puts the member in the line-up. German calls it Angefragt.|
 |Link to a project|The personal link of one member to one project. It opens every gathering of the project for an asked member and the own gatherings for a member of the line-up, until the last day of the last gathering of the project has passed.|
 |Instance|One installation of Adunata, run by one ensemble.|
 |Operator|The person who installs, configures and updates an instance.|

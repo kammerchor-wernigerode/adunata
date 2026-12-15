@@ -22,6 +22,8 @@ pub struct Mail {
     pub recipient: String,
     pub member_id: Option<i64>,
     pub invitation_id: Option<i64>,
+    /// The project whose mail this is, so the mail state of a member in a project can be read from its newest mail.
+    pub project_id: Option<i64>,
     pub subject: String,
     /// The hidden text a mail client shows next to the subject in the inbox. Only the HTML part carries it.
     pub preheader: String,
@@ -211,7 +213,7 @@ pub fn transport(smtp: &Smtp) -> Result<Transport, lettre::transport::smtp::Erro
 /// Adds a mail to the outbox. The HTML part goes in inside the frame with its preheader, and the plain text starts with the name of the ensemble if it is set.
 pub async fn enqueue(connection: &mut PgConnection, mail: &Mail) -> Result<(), sqlx::Error> {
     let ensemble_name = mail.ensemble_name.as_deref();
-    sqlx::query("INSERT INTO mail_outbox (recipient, member_id, invitation_id, subject, text_body, html_body, calendar) VALUES ($1, $2, $3, $4, $5, $6, $7)")
+    sqlx::query("INSERT INTO mail_outbox (recipient, member_id, invitation_id, subject, text_body, html_body, calendar, project_id) VALUES ($1, $2, $3, $4, $5, $6, $7, $8)")
         .bind(&mail.recipient)
         .bind(mail.member_id)
         .bind(mail.invitation_id)
@@ -225,6 +227,7 @@ pub async fn enqueue(connection: &mut PgConnection, mail: &Mail) -> Result<(), s
             ensemble_name,
         ))
         .bind(&mail.calendar)
+        .bind(mail.project_id)
         .execute(connection)
         .await
         .map(|_| ())
@@ -736,6 +739,7 @@ mod tests {
                 recipient: "ada@example.org".to_owned(),
                 member_id: Some(member_id),
                 invitation_id: None,
+                project_id: None,
                 preheader: "Preheader".to_owned(),
                 subject: format!("Invitation {token}"),
                 text: format!("Plain {token}"),
@@ -745,6 +749,42 @@ mod tests {
                 ensemble_name: None,
             };
             enqueue(&mut connection, &mail).await.unwrap();
+        }
+
+        #[tokio::test]
+        async fn mail_of_a_project_keeps_its_project_after_delivery() {
+            let database = fresh_database().await;
+            let pool = database.pool();
+            let project: i64 =
+                sqlx::query_scalar("INSERT INTO projects (name) VALUES ('Passion') RETURNING id")
+                    .fetch_one(&pool)
+                    .await
+                    .unwrap();
+            let mut connection = pool.acquire().await.unwrap();
+            let mail = Mail {
+                recipient: "clara@example.org".to_owned(),
+                member_id: None,
+                invitation_id: None,
+                project_id: Some(project),
+                preheader: String::new(),
+                subject: "Einladung".to_owned(),
+                text: String::new(),
+                html: String::new(),
+                language: "de".to_owned(),
+                calendar: None,
+                ensemble_name: None,
+            };
+            enqueue(&mut connection, &mail).await.unwrap();
+            let id: i64 = sqlx::query_scalar("SELECT id FROM mail_outbox")
+                .fetch_one(&pool)
+                .await
+                .unwrap();
+            mark_sent(&mut connection, id).await.unwrap();
+            let stored: Option<i64> = sqlx::query_scalar("SELECT project_id FROM mail_outbox")
+                .fetch_one(&pool)
+                .await
+                .unwrap();
+            assert_eq!(stored, Some(project));
         }
 
         #[tokio::test]
@@ -773,6 +813,7 @@ mod tests {
                     recipient: "clara@example.org".to_owned(),
                     member_id: None,
                     invitation_id: Some(invitation_id),
+                    project_id: None,
                     preheader: String::new(),
                     subject: subject.to_owned(),
                     text: String::new(),
@@ -900,6 +941,7 @@ mod tests {
                 recipient: "organizer@example.org".to_owned(),
                 member_id: None,
                 invitation_id: None,
+                project_id: None,
                 preheader: "Preheader".to_owned(),
                 subject: format!("Response {token}"),
                 text: format!("Plain {token}"),
@@ -1150,6 +1192,7 @@ mod tests {
                 recipient: "organizer@example.org".to_owned(),
                 member_id: None,
                 invitation_id: None,
+                project_id: None,
                 preheader: "Preheader".to_owned(),
                 subject: format!("Links {token}"),
                 text: format!("Answer here: {link}"),
@@ -1178,6 +1221,7 @@ mod tests {
                 recipient: "organizer@example.org".to_owned(),
                 member_id: None,
                 invitation_id: None,
+                project_id: None,
                 preheader: "Preheader".to_owned(),
                 subject: format!("Frame {token}"),
                 text: format!("Plain {token}"),
@@ -1215,6 +1259,7 @@ mod tests {
                 recipient: "organizer@example.org".to_owned(),
                 member_id: None,
                 invitation_id: None,
+                project_id: None,
                 preheader: "Preheader".to_owned(),
                 subject: title.clone(),
                 text: title.clone(),
@@ -1252,6 +1297,7 @@ mod tests {
                 recipient: "ada@example.org".to_owned(),
                 member_id: Some(member_id),
                 invitation_id: None,
+                project_id: None,
                 preheader: "Preheader".to_owned(),
                 subject: format!("Named {token}"),
                 text: token.clone(),
@@ -1286,6 +1332,7 @@ mod tests {
                 recipient: "old@example.org".to_owned(),
                 member_id: Some(member_id),
                 invitation_id: None,
+                project_id: None,
                 preheader: "Preheader".to_owned(),
                 subject: format!("Moved {token}"),
                 text: token.clone(),
@@ -1318,6 +1365,7 @@ mod tests {
                 recipient: "organizer@example.org".to_owned(),
                 member_id: None,
                 invitation_id: None,
+                project_id: None,
                 preheader: "Preheader".to_owned(),
                 subject: "Rolled back".to_owned(),
                 text: "Rolled back".to_owned(),
@@ -1343,6 +1391,7 @@ mod tests {
                 recipient: "organizer@example.org".to_owned(),
                 member_id: None,
                 invitation_id: None,
+                project_id: None,
                 preheader: "Preheader".to_owned(),
                 subject: format!("Calendar {token}"),
                 text: format!("Plain {token}"),

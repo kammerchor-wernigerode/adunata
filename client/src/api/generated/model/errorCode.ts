@@ -33,4 +33,5 @@ export const ErrorCode = {
   deleted: 'deleted',
   inProject: 'inProject',
   takenOut: 'takenOut',
+  noOpenGathering: 'noOpenGathering',
 } as const;

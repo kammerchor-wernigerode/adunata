@@ -1,5 +1,5 @@
 import { useQueryClient } from '@tanstack/react-query'
-import { createFileRoute, redirect, useRouter, useRouterState } from '@tanstack/react-router'
+import { createFileRoute, Link, redirect, useRouter, useRouterState } from '@tanstack/react-router'
 import { useEffect, useRef } from 'react'
 import {
   getGetGatheringQueryKey,
@@ -21,9 +21,9 @@ import { PageTitle } from '@/components/PageTitle'
 import { useSubmission } from '@/hooks/useSubmission'
 import { useLocale, useTranslate } from '@/l10n/translate'
 import { dataOf, failedToLoad } from '@/lib/dataOf'
-import { CheckStep } from './-components/CheckStep'
-import { type Choice, ChoiceStep } from './-components/ChoiceStep'
-import { activeMembers, gatheringOptions, shortSpan } from './-components/choice'
+import { CheckStep } from '@/components/invite/CheckStep'
+import { type Choice, ChoiceStep } from '@/components/invite/ChoiceStep'
+import { activeMembers, gatheringOptions, shortSpan } from '@/components/invite/choice'
 
 type InviteSearch = { step?: 'check' }
 
@@ -146,9 +146,13 @@ function InvitePage() {
       {loadFailed && <LoadFailed retry={retry} />}
       {ready && shown === 'choice' && (
         <ChoiceStep
-          gathering={data}
+          cancel={
+            <Link to="/gatherings/$gatheringId" params={{ gatheringId }}>
+              {translate('member-cancel')}
+            </Link>
+          }
           active={active}
-          invited={invited}
+          labels={new Map([...invited].map((memberId) => [memberId, translate('invite-invited')]))}
           sectionNames={new Map(sectionList.map((section) => [section.id, section.name]))}
           projects={projectList.filter((project) => project.activeLineUpCount > 0)}
           options={gatheringOptions(gatheringList, id)}
@@ -159,7 +163,7 @@ function InvitePage() {
       )}
       {ready && shown === 'check' && (
         <CheckStep
-          gathering={data}
+          count={translate('invite-check-count', { count: chosen.length, title: data.title })}
           chosen={chosen}
           everyone={chosen.length === notInvited.length}
           sections={sectionList}

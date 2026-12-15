@@ -1,3 +1,4 @@
+use std::collections::BTreeMap;
 use std::fmt::Write;
 
 use axum::Json;
@@ -21,6 +22,7 @@ use crate::gatherings::{self, Gathering};
 use crate::localization;
 use crate::mail::{self, Mail};
 use crate::members::{self, Member};
+use crate::project_links;
 use crate::responses::{self, InvitationStatus};
 use crate::secret;
 use crate::validation::{self, ErrorCode, field_error, invalid};
@@ -144,6 +146,38 @@ pub async fn answered_through_project_link(
         .await
 }
 
+/// Marks the invitations of a member at the given gatherings notified, because a mail of a project named these gatherings to the member. Each one that was not notified gets a personal link of its own when it has none, without a mail. Leaves taken out invitations and notified ones as they are, so a link that an organizer revoked stays revoked.
+pub async fn notified_by_project_mail(
+    connection: &mut PgConnection,
+    member_id: i64,
+    gathering_ids: &[i64],
+) -> Result<(), sqlx::Error> {
+    let not_notified: Vec<i64> = sqlx::query_scalar("SELECT id FROM invitations WHERE member_id = $1 AND gathering_id = ANY($2) AND taken_out IS NULL AND NOT notified ORDER BY id")
+        .bind(member_id)
+        .bind(gathering_ids)
+        .fetch_all(&mut *connection)
+        .await?;
+    for id in not_notified {
+        sqlx::query("UPDATE invitations SET notified = true, secret_hash = COALESCE(secret_hash, $2) WHERE id = $1")
+            .bind(id)
+            .bind(secret::hash(&secret::generate()))
+            .execute(&mut *connection)
+            .await?;
+    }
+    Ok(())
+}
+
+/// The pairs of gathering and member at the given gatherings where an organizer took the member off by hand, as `taken_off_at` counts them.
+pub async fn taken_off_at_any(
+    connection: &mut PgConnection,
+    gathering_ids: &[i64],
+) -> Result<Vec<(i64, i64)>, sqlx::Error> {
+    sqlx::query_as("SELECT gathering_id, member_id FROM invitations WHERE gathering_id = ANY($1) AND taken_out = 'gathering'")
+        .bind(gathering_ids)
+        .fetch_all(connection)
+        .await
+}
+
 /// Whether an organizer took the member off the gathering by hand. Leaving a line-up does not count, because joining a line-up again brings the member back there.
 pub async fn taken_off_at(
     connection: &mut PgConnection,
@@ -191,7 +225,7 @@ pub struct Invitation {
     pub last_name: String,
     /// Whether the personal link works. Revoking clears it until the next resend.
     pub link_active: bool,
-    /// Whether the member was notified, by a mail about the gathering or by answering it through a link to a project. An invitation from a line-up has neither and no link until the members are notified.
+    /// Whether the member was notified, by a mail about the gathering, by a mail of a project that named it or by answering it through a link to a project. An invitation from a line-up has none of these and no link until the members are notified.
     pub notified: bool,
     pub mail: Option<MailState>,
 }
@@ -270,24 +304,34 @@ pub fn router() -> OpenApiRouter<AppState> {
         .routes(routes!(notify))
 }
 
-/// Gives every active member of a line-up of a project of the given gatherings an invitation, not notified yet and without a link, at each of them that is neither cancelled nor ended on the given date. With member ids it places only those members. A member taken out there by leaving a line-up stands there again, not notified yet and without a link. Skips every other pair that has an invitation, so a member taken off a gathering by hand stays taken out. Returns the ids of the members it placed. The caller holds the locks of the gatherings.
+/// Gives every active member of a line-up of a project of the given gatherings an invitation, not notified yet and without a link, at each of them that is neither cancelled nor ended on the given date. With member ids it places only those members. A member taken out there by leaving a line-up stands there again, not notified yet and without a link. Skips every other pair that has an invitation, so a member taken off a gathering by hand stays taken out. Then marks each invitation it placed notified where a mail of a project named its gathering to its member. Returns the ids of the members it placed. The caller holds the locks of the gatherings.
 pub async fn place_line_ups(
     connection: &mut PgConnection,
     gathering_ids: &[i64],
     member_ids: Option<&[i64]>,
     today: time::Date,
 ) -> Result<Vec<i64>, sqlx::Error> {
-    let mut placed: Vec<i64> = sqlx::query_scalar(
-        "INSERT INTO invitations (gathering_id, member_id, notified) SELECT DISTINCT gathering_projects.gathering_id, line_ups.member_id, false FROM gathering_projects JOIN gatherings ON gatherings.id = gathering_projects.gathering_id JOIN line_ups ON line_ups.project_id = gathering_projects.project_id JOIN members ON members.id = line_ups.member_id WHERE gathering_projects.gathering_id = ANY($1) AND gatherings.cancelled_at IS NULL AND gatherings.last_day >= $2 AND members.active AND ($3::bigint[] IS NULL OR line_ups.member_id = ANY($3)) ORDER BY 1, 2 ON CONFLICT (gathering_id, member_id) DO UPDATE SET taken_out = NULL, notified = false, secret_hash = NULL WHERE invitations.taken_out = 'line_up' RETURNING member_id",
+    let placed: Vec<(i64, i64)> = sqlx::query_as(
+        "INSERT INTO invitations (gathering_id, member_id, notified) SELECT DISTINCT gathering_projects.gathering_id, line_ups.member_id, false FROM gathering_projects JOIN gatherings ON gatherings.id = gathering_projects.gathering_id JOIN line_ups ON line_ups.project_id = gathering_projects.project_id JOIN members ON members.id = line_ups.member_id WHERE gathering_projects.gathering_id = ANY($1) AND gatherings.cancelled_at IS NULL AND gatherings.last_day >= $2 AND members.active AND ($3::bigint[] IS NULL OR line_ups.member_id = ANY($3)) ORDER BY 1, 2 ON CONFLICT (gathering_id, member_id) DO UPDATE SET taken_out = NULL, notified = false, secret_hash = NULL WHERE invitations.taken_out = 'line_up' RETURNING gathering_id, member_id",
     )
     .bind(gathering_ids)
     .bind(today)
     .bind(member_ids)
-    .fetch_all(connection)
+    .fetch_all(&mut *connection)
     .await?;
-    placed.sort_unstable();
-    placed.dedup();
-    Ok(placed)
+    let mut named: BTreeMap<i64, Vec<i64>> = BTreeMap::new();
+    if !placed.is_empty() {
+        for (gathering_id, member_id) in project_links::named_at(connection, &placed).await? {
+            named.entry(member_id).or_default().push(gathering_id);
+        }
+    }
+    for (member_id, gathering_ids) in named {
+        notified_by_project_mail(connection, member_id, &gathering_ids).await?;
+    }
+    let mut members: Vec<i64> = placed.into_iter().map(|(_, member_id)| member_id).collect();
+    members.sort_unstable();
+    members.dedup();
+    Ok(members)
 }
 
 /// Takes the given members, who left the line-up of the project, out at every gathering of the project that has not ended, cancelled ones included, unless another line-up of a project of the gathering holds them. Deletes their responses there, cancelled gatherings included, and drops the mail about these invitations that waits in the outbox, except at a cancelled gathering, whose waiting mail tells of the cancellation. The caller has deleted the rows of the line-up and holds the locks of the gatherings.
@@ -636,6 +680,7 @@ fn cancellation_mail(
         recipient: member.mail.clone(),
         member_id: Some(member.id),
         invitation_id: Some(invitation_id),
+        project_id: None,
         subject: localizer.message(language, "cancellation-mail-subject", &args),
         preheader: localizer.message(language, "cancellation-mail-preheader", &args),
         text: format!(
@@ -1211,6 +1256,7 @@ fn invitation_mail(
         recipient: member.mail.clone(),
         member_id: Some(member.id),
         invitation_id: Some(invitation_id),
+        project_id: None,
         subject,
         preheader,
         text,

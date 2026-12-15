@@ -1,4 +1,5 @@
-import type { Gathering, Member, Section as SectionModel } from '@/api/generated/model'
+import type { ReactNode } from 'react'
+import type { Member, Section as SectionModel } from '@/api/generated/model'
 import { Section } from '@/components/Section'
 import { Alert } from '@/components/ui/alert'
 import { Button } from '@/components/ui/button'
@@ -6,9 +7,10 @@ import { useTranslate } from '@/l10n/translate'
 import { namesPerSection } from './choice'
 
 type CheckStepProps = {
-  gathering: Gathering
+  count: string
+  details?: ReactNode
   chosen: Member[]
-  everyone: boolean
+  everyone?: boolean
   sections: SectionModel[]
   pending: boolean
   failed: boolean
@@ -16,12 +18,13 @@ type CheckStepProps = {
   onBack: () => void
 }
 
-/** The step "Check", which names the count and the chosen members per section before anything is sent. */
-export function CheckStep({ gathering, chosen, everyone, sections, pending, failed, onSend, onBack }: CheckStepProps) {
+/** The step "Check", which names the count, the details below it and the chosen members per section before anything is sent. */
+export function CheckStep({ count, details, chosen, everyone = false, sections, pending, failed, onSend, onBack }: CheckStepProps) {
   const translate = useTranslate()
   return (
     <Section className="flex flex-col gap-4">
-      <p>{translate('invite-check-count', { count: chosen.length, title: gathering.title })}</p>
+      <p>{count}</p>
+      {details}
       {everyone && <p className="font-semibold">{translate('invite-check-everyone')}</p>}
       <div className="flex flex-col gap-2">
         {namesPerSection(chosen, sections, translate('overview-filter-no-section')).map((group) => (

@@ -74,6 +74,21 @@ cancellation-mail-preheader = The gathering does not take place. There is nothin
 cancellation-mail-body = { $title } in { $location }, { $span }, does not take place. There is nothing more for you to do.
 cancellation-mail-calendar = The attached file marks the entry in your calendar as cancelled.
 
+project-mail-subject = { $count ->
+        [one] Invitation: { $name }, one gathering
+       *[other] Invitation: { $name }, { $count } gatherings
+    }
+project-mail-preheader = Will you take part? Tell us for each gathering whether you come.
+project-mail-request = we are asking whether you take part in { $name }. Tell us for each gathering below whether you come.
+project-mail-join = If you answer Yes or Maybe for a gathering, you join the line-up. If you do not take part, there is nothing to do.
+project-mail-deadline = Answers until the end of { $day }
+project-mail-deadline-passed = The deadline has passed.
+project-mail-begun = The gathering has begun.
+project-mail-calendar = { $count ->
+        [one] The attached file adds the gathering to your calendar. That does not answer the invitation yet.
+       *[other] The attached file adds the gatherings to your calendar. That does not answer the invitation yet.
+    }
+
 sign-in-mail-subject = Your sign-in link for Adunata
 sign-in-mail-preheader = The link works for one hour and only once.
 sign-in-mail-body = open this link within one hour to sign in to Adunata. It works once. Open it on the device you want to work on.
@@ -232,6 +247,25 @@ invite-send = { $count ->
     }
 invite-back = Back to the choice
 invite-send-failed = The invitations were not sent. Try again.
+invite-asked = asked
+invite-in-line-up = in the line-up
+project-invite-subtitle = { $count ->
+        [one] to { $name } with one upcoming gathering
+       *[other] to { $name } with { $count } upcoming gatherings
+    }
+project-invite-disabled = Create an upcoming gathering first.
+project-invite-skipped = { $count ->
+        [one] One asked member stays unticked.
+       *[other] { $count } asked members stay unticked.
+    }
+project-invite-check-count = { $count ->
+        [one] One member receives an invitation to { $name }.
+       *[other] { $count } members receive an invitation to { $name }.
+    }
+project-invite-check-gatherings = { $count ->
+        [one] The mail names this gathering.
+       *[other] The mail names these { $count } gatherings.
+    }
 invitation-link-active = link works
 invitation-link-revoked = link revoked
 invitation-mail-waiting = mail waits

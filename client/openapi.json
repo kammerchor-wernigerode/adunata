@@ -1255,6 +1255,45 @@
         }
       }
     },
+    "/api/projects/{id}/asked": {
+      "get": {
+        "operationId": "list_asked",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "description": "Id of the project",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int64"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The ids of the asked members of the project",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "type": "integer",
+                    "format": "int64"
+                  }
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "No valid organizer session"
+          },
+          "404": {
+            "description": "No such project"
+          }
+        }
+      }
+    },
     "/api/projects/{id}/gatherings": {
       "get": {
         "operationId": "list_project_gatherings",
@@ -1286,6 +1325,61 @@
           },
           "404": {
             "description": "No such project"
+          }
+        }
+      }
+    },
+    "/api/projects/{id}/invitations": {
+      "post": {
+        "operationId": "invite_to_project",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "description": "Id of the project",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int64"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/InvitationRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "description": "Members asked for the project with a new link and their mail queued. Skips members who are inactive, asked already or in the line-up, and members taken off by hand at every gathering the mail would name. The answer counts the invited members",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Invited"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "No valid organizer session"
+          },
+          "404": {
+            "description": "No such project"
+          },
+          "422": {
+            "description": "No gathering of the project takes responses",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ValidationErrors"
+                }
+              }
+            }
           }
         }
       }
@@ -1353,7 +1447,7 @@
         },
         "responses": {
           "201": {
-            "description": "Active members added to the line-up and placed at every gathering of the project that is neither cancelled nor ended, not notified yet. Removed members taken out of the line-up and taken out at every gathering of the project that has not ended, unless another line-up of a project of the gathering holds them, with their responses there deleted. A member in both lists is neither added nor taken out. No mail goes out. The answer counts the added members who gained an invitation and the members taken out of the line-up",
+            "description": "Active members added to the line-up and placed at every gathering of the project that is neither cancelled nor ended, not notified yet unless a mail of a project named the gathering to the member, which notifies each invitation at a named gathering that is neither cancelled nor ended. Removed members taken out of the line-up and taken out at every gathering of the project that has not ended, unless another line-up of a project of the gathering holds them, with their responses there deleted. A member in both lists is neither added nor taken out. No mail goes out. The answer counts the added members who gained an invitation and the members taken out of the line-up",
             "content": {
               "application/json": {
                 "schema": {
@@ -1783,7 +1877,8 @@
           "invited",
           "deleted",
           "inProject",
-          "takenOut"
+          "takenOut",
+          "noOpenGathering"
         ]
       },
       "FieldError": {
@@ -2154,7 +2249,7 @@
           },
           "notified": {
             "type": "boolean",
-            "description": "Whether the member was notified, by a mail about the gathering or by answering it through a link to a project. An invitation from a line-up has neither and no link until the members are notified."
+            "description": "Whether the member was notified, by a mail about the gathering, by a mail of a project that named it or by answering it through a link to a project. An invitation from a line-up has none of these and no link until the members are notified."
           },
           "mail": {
             "oneOf": [
