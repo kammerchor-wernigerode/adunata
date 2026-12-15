@@ -897,6 +897,18 @@ async function settled({ router, queryClient }: Pick<ReturnType<typeof renderApp
   })
 }
 
+/** Answers the members once and fails every later request for them as the given answer says, counting the requests. */
+function failingReload(failure: () => Response) {
+  const requests = { members: 0 }
+  server.use(
+    http.get('*/api/members', () => {
+      requests.members++
+      return requests.members === 1 ? HttpResponse.json(sectioned) : failure()
+    }),
+  )
+  return requests
+}
+
 describe('section filter of the member list', () => {
   afterEach(() => {
     vi.unstubAllGlobals()
@@ -1380,5 +1392,21 @@ describe('section filter of the member list', () => {
     await waitFor(() => expect(requests.members).toBe(3))
     await settled({ router, queryClient })
     expect(requests.members).toBe(3)
+  })
+
+  it.each([
+    ['an error status', () => new HttpResponse(null, { status: 500 })],
+    ['no answer', () => HttpResponse.error()],
+  ])('loads the members once when the reload on "Members" in the header gets %s', async (_answer, failure) => {
+    silenceProvokedErrors('The API answered with status 500')
+    signedIn(sectioned, sectionList)
+    const requests = failingReload(failure)
+    const app = renderApp('/members')
+    await screen.findByRole('link', { name: 'Anna Alt' })
+    expect(requests.members).toBe(1)
+    await chooseInHeader('Members')
+    expect(await screen.findByText('Something went wrong. Try again.')).toBeTruthy()
+    await settled(app)
+    expect(requests.members).toBe(2)
   })
 })

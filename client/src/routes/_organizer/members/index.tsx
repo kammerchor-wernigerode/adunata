@@ -43,9 +43,10 @@ function useMemberListAddress(): ParsedLocation {
 }
 
 export const Route = createFileRoute('/_organizer/members/')({
-  loader: async ({ cause, context: { queryClient } }) => {
-    if (cause === 'stay') await queryClient.invalidateQueries({ queryKey: getListMembersQueryKey() })
-    return Promise.all([queryClient.prefetchQuery(getListMembersQueryOptions()), queryClient.prefetchQuery(getListSectionsQueryOptions())])
+  loader: ({ cause, context: { queryClient } }) => {
+    const sections = queryClient.prefetchQuery(getListSectionsQueryOptions())
+    if (cause === 'stay') return Promise.all([queryClient.invalidateQueries({ queryKey: getListMembersQueryKey() }), sections])
+    return Promise.all([queryClient.prefetchQuery(getListMembersQueryOptions()), sections])
   },
   shouldReload: ({ cause, location }) => !isChip(location) && cause === 'stay',
   validateSearch: sectionsInSearch,

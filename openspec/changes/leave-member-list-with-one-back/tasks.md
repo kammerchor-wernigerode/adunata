@@ -15,8 +15,8 @@
 
 ## 4. One load on a failed reload
 
-- [ ] 4.1 Add tests for the scenarios "Reload answered with an error status" and "Reload without an answer" of `member-roster`, with `counted`-style handlers that answer the second `GET /api/members` with status 500 or with `HttpResponse.error()`, waiting until no query fetches before the count. Verify: run them on the current code and note which fails.
-- [ ] 4.2 Only if a test of 4.1 failed, apply design decision 3 in the loader of `index.tsx`. Verify: 4.1 and "loads the members again on \"Members\" in the header" pass.
+- [x] 4.1 Add tests for the scenarios "Reload answered with an error status" and "Reload without an answer" of `member-roster`, with `counted`-style handlers that answer the second `GET /api/members` with status 500 or with `HttpResponse.error()`, waiting until no query fetches before the count. Verify: run them on the current code and note which fails.
+- [x] 4.2 Only if a test of 4.1 failed, apply design decision 3 in the loader of `index.tsx`. Verify: 4.1 and "loads the members again on \"Members\" in the header" pass.
 
 ## 5. Report
 
