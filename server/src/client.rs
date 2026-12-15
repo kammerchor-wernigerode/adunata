@@ -38,7 +38,11 @@ fn entry_page_with(index: &[u8], nonce: Result<StyleNonce, getrandom::Error>) ->
         Ok(nonce) => nonce,
         Err(error) => {
             tracing::error!(%error, "nonce of the entry page could not be generated");
-            return StatusCode::INTERNAL_SERVER_ERROR.into_response();
+            return (
+                StatusCode::INTERNAL_SERVER_ERROR,
+                [(header::CACHE_CONTROL, "no-store")],
+            )
+                .into_response();
         }
     };
     let html = String::from_utf8_lossy(index).replace(NONCE_PLACEHOLDER, nonce.as_str());
@@ -150,6 +154,7 @@ mod integration {
             .await
             .unwrap();
         assert_eq!(response.status(), StatusCode::INTERNAL_SERVER_ERROR);
+        assert_eq!(response.headers()[header::CACHE_CONTROL], "no-store");
         assert_eq!(
             response.headers()[header::CONTENT_SECURITY_POLICY],
             "default-src 'self'; frame-ancestors 'none'"
