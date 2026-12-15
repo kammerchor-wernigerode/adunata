@@ -162,6 +162,7 @@ test('line-up of a project with sixty members, its page and the overview of a ga
   await expect(page.getByRole('heading', { level: 1, name: 'Line-up of Weihnachtsoratorium' })).toBeVisible()
   await page.getByRole('checkbox', { name: /Singer59 / }).check()
   await checkPage(page, 'page "Edit line-up"')
+  expect(await fits(page, 640, ''), 'page "Edit line-up" at 640 px').toBe(true)
   expect(await edgesInForcedColours(page, '[data-slot="checkbox"]'), 'check boxes in forced colours').toBe(true)
   await page.setViewportSize({ width: 390, height: 844 })
   await page.evaluate(() => {
