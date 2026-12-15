@@ -665,6 +665,105 @@ const {mutation: mutationOptions, fetch: fetchOptions} = options ?
       return useMutation(getChangeGatheringMutationOptions(options), queryClient);
     }
 
+export type deleteGatheringResponse204 = {
+  data: void
+  status: 204
+}
+
+export type deleteGatheringResponse401 = {
+  data: void
+  status: 401
+}
+
+export type deleteGatheringResponse404 = {
+  data: void
+  status: 404
+}
+
+export type deleteGatheringResponseSuccess = (deleteGatheringResponse204) & {
+  headers: Headers;
+};
+export type deleteGatheringResponseError = (deleteGatheringResponse401 | deleteGatheringResponse404) & {
+  headers: Headers;
+};
+
+export type deleteGatheringResponse = (deleteGatheringResponseSuccess | deleteGatheringResponseError)
+
+export const getDeleteGatheringUrl = (id: number,) => {
+
+
+
+
+  return `/api/gatherings/${id}`
+}
+
+export const deleteGathering = async (id: number, options?: RequestInit): Promise<deleteGatheringResponse> => {
+
+  const res = await fetch(getDeleteGatheringUrl(id),
+  {
+    ...options,
+    method: 'DELETE'
+
+
+  }
+)
+
+
+  const body = [204, 205, 304].includes(res.status) ? null : await res.text();
+
+  const data: deleteGatheringResponse['data'] = body ? JSON.parse(body) : undefined
+  return { data, status: res.status, headers: res.headers } as deleteGatheringResponse
+}
+
+
+
+
+
+export const getDeleteGatheringMutationKey = () => ['deleteGathering'] as const;
+
+export const getDeleteGatheringMutationOptions = <TError = void,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof deleteGathering>>, TError,DeleteGatheringMutationVariables, TContext>, fetch?: RequestInit}
+): UseMutationOptions<Awaited<ReturnType<typeof deleteGathering>>, TError,DeleteGatheringMutationVariables, TContext> => {
+
+const mutationKey = getDeleteGatheringMutationKey();
+const {mutation: mutationOptions, fetch: fetchOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, fetch: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof deleteGathering>>, DeleteGatheringMutationVariables> = (props) => {
+          const {id} = props ?? {};
+
+          return  deleteGathering(id,fetchOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type DeleteGatheringMutationResult = NonNullable<Awaited<ReturnType<typeof deleteGathering>>>
+
+    export type DeleteGatheringMutationError = void
+    export type DeleteGatheringMutationVariables = {id: number}
+
+    export const useDeleteGathering = <TError = void,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof deleteGathering>>, TError,DeleteGatheringMutationVariables, TContext>, fetch?: RequestInit}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof deleteGathering>>,
+        TError,
+        DeleteGatheringMutationVariables,
+        TContext
+      > => {
+      return useMutation(getDeleteGatheringMutationOptions(options), queryClient);
+    }
+
 export type cancelResponse204 = {
   data: void
   status: 204

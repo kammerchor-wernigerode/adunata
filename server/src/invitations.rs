@@ -623,30 +623,64 @@ async fn cancel_gathering(state: &AppState, id: i64) -> Result<Outcome<()>, sqlx
             Some(_) => Outcome::Closed(ErrorCode::Ended),
         });
     };
+    queue_cancellation_mails(
+        &mut transaction,
+        &gathering,
+        today,
+        &state.mail_instance(),
+        Belonging::Invitation,
+    )
+    .await?;
+    transaction.commit().await?;
+    Ok(Outcome::Done(()))
+}
+
+/// Cancels a gathering that is about to be deleted, unless it is cancelled already or has ended, and queues the cancellation mail for every member a cancellation would reach. Each mail belongs to its member alone, so it stays in the outbox once the gathering and its invitations are gone. The caller holds the lock of the gathering and deletes it in the same transaction.
+pub async fn cancel_before_deletion(
+    connection: &mut PgConnection,
+    id: i64,
+    today: time::Date,
+    instance: &mail::Instance,
+) -> Result<(), sqlx::Error> {
+    let Some(gathering) = gatherings::cancel(connection, id, today).await? else {
+        return Ok(());
+    };
+    queue_cancellation_mails(connection, &gathering, today, instance, Belonging::Member).await
+}
+
+/// Whether a cancellation mail belongs to the invitation it is about or to the member alone.
+#[derive(Clone, Copy, PartialEq)]
+enum Belonging {
+    Invitation,
+    Member,
+}
+
+/// Queues the cancellation mail of a cancelled gathering, with its calendar file, for every invitation that is notified and not taken out.
+async fn queue_cancellation_mails(
+    connection: &mut PgConnection,
+    gathering: &Gathering,
+    today: time::Date,
+    instance: &mail::Instance,
+    belonging: Belonging,
+) -> Result<(), sqlx::Error> {
     let invited: Vec<(i64, i64)> = sqlx::query_as(
         "SELECT id, member_id FROM invitations WHERE gathering_id = $1 AND notified AND taken_out IS NULL ORDER BY id",
     )
-    .bind(id)
-    .fetch_all(&mut *transaction)
+    .bind(gathering.id)
+    .fetch_all(&mut *connection)
     .await?;
-    let calendar = calendar_file(&mut transaction, id, today).await?;
+    let calendar = calendar_file(connection, gathering.id, today).await?;
     for (invitation_id, member_id) in invited {
-        if let Some(member) = members::find(&mut transaction, member_id).await? {
+        if let Some(member) = members::find(connection, member_id).await? {
+            let invitation_id = (belonging == Belonging::Invitation).then_some(invitation_id);
             mail::enqueue(
-                &mut transaction,
-                &cancellation_mail(
-                    &member,
-                    &gathering,
-                    invitation_id,
-                    &calendar,
-                    &state.mail_instance(),
-                ),
+                connection,
+                &cancellation_mail(&member, gathering, invitation_id, &calendar, instance),
             )
             .await?;
         }
     }
-    transaction.commit().await?;
-    Ok(Outcome::Done(()))
+    Ok(())
 }
 
 /// The calendar file of a gathering as the response page serves it, read in the transaction that queues the mails about it.
@@ -664,7 +698,7 @@ async fn calendar_file(
 fn cancellation_mail(
     member: &Member,
     gathering: &Gathering,
-    invitation_id: i64,
+    invitation_id: Option<i64>,
     calendar: &str,
     instance: &mail::Instance,
 ) -> Mail {
@@ -689,7 +723,7 @@ fn cancellation_mail(
     Mail {
         recipient: member.mail.clone(),
         member_id: Some(member.id),
-        invitation_id: Some(invitation_id),
+        invitation_id,
         project_id: None,
         subject: localizer.message(language, "cancellation-mail-subject", &args),
         preheader: localizer.message(language, "cancellation-mail-preheader", &args),
@@ -1484,7 +1518,7 @@ mod tests {
             with.ensemble_name.as_deref(),
             Some("Vocal Ensemble Lindenhall")
         );
-        let cancellation = cancellation_mail(&member, &gathering, 11, CALENDAR, &named());
+        let cancellation = cancellation_mail(&member, &gathering, Some(11), CALENDAR, &named());
         assert_eq!(
             cancellation.ensemble_name.as_deref(),
             Some("Vocal Ensemble Lindenhall")
@@ -1570,7 +1604,7 @@ mod tests {
                     cancellation_mail(
                         &member,
                         &gathering,
-                        11,
+                        Some(11),
                         CALENDAR,
                         &mail::Instance::default(),
                     ),
@@ -1636,7 +1670,7 @@ mod tests {
         let mail = cancellation_mail(
             &member,
             &gathering,
-            11,
+            Some(11),
             CALENDAR,
             &mail::Instance::default(),
         );
@@ -1657,7 +1691,7 @@ mod tests {
             privacy: Some("https://ensemble.example.org/privacy".to_owned()),
             imprint: Some("https://ensemble.example.org/imprint".to_owned()),
         };
-        let mail = cancellation_mail(&member, &gathering, 11, CALENDAR, &links(&legal));
+        let mail = cancellation_mail(&member, &gathering, Some(11), CALENDAR, &links(&legal));
         let (footer_text, footer_html) = mail::legal_footer(&legal, &member.language);
         assert!(footer_text.contains("Datenschutzerklärung: https://ensemble.example.org/privacy"));
         assert!(
@@ -1680,7 +1714,7 @@ mod tests {
         let mail = cancellation_mail(
             &member,
             &gathering,
-            11,
+            Some(11),
             CALENDAR,
             &mail::Instance::default(),
         );
@@ -1694,7 +1728,7 @@ mod tests {
         let mail = cancellation_mail(
             &member,
             &gathering,
-            11,
+            Some(11),
             CALENDAR,
             &mail::Instance::default(),
         );
@@ -1736,7 +1770,7 @@ mod tests {
         let mail = cancellation_mail(
             &member,
             &gathering,
-            11,
+            Some(11),
             CALENDAR,
             &mail::Instance::default(),
         );
@@ -1829,7 +1863,7 @@ mod tests {
             let mail = cancellation_mail(
                 &member,
                 &gathering,
-                11,
+                Some(11),
                 CALENDAR,
                 &mail::Instance::default(),
             );
@@ -1987,7 +2021,13 @@ mod tests {
                 gathering.title.clone(),
             ),
             (
-                cancellation_mail(member, gathering, 11, CALENDAR, &mail::Instance::default()),
+                cancellation_mail(
+                    member,
+                    gathering,
+                    Some(11),
+                    CALENDAR,
+                    &mail::Instance::default(),
+                ),
                 format!("{cancelled}: {}", gathering.title),
             ),
         ]
@@ -2195,7 +2235,7 @@ mod tests {
         let cancellation = cancellation_mail(
             &member,
             &gathering,
-            11,
+            Some(11),
             CALENDAR,
             &mail::Instance::default(),
         );
@@ -2234,7 +2274,7 @@ mod tests {
             cancellation_mail(
                 &member,
                 &gathering,
-                11,
+                Some(11),
                 CALENDAR,
                 &mail::Instance::default(),
             ),

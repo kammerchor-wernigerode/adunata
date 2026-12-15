@@ -194,6 +194,13 @@ export const ChangeGatheringResponse = zod.object({
 }).describe('A span of days on which the ensemble meets, as organizers see it.')
 
 
+export const DeleteGatheringParams = zod.object({
+  "id": zod.int().describe('Id of the gathering')
+})
+
+export const DeleteGatheringResponse = zod.void()
+
+
 export const CancelParams = zod.object({
   "id": zod.int().describe('Id of the gathering')
 })
