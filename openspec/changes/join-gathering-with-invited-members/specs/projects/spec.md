@@ -267,7 +267,7 @@ The step SHALL hold at 320 px and at 390 px with text at 200 %. A name of a memb
 - **THEN** the whole name is visible and the page has no horizontal scrollbar
 
 ### Requirement: Arrival through the old link
-When a member opens the old link to a gathering that became a link to a project, the client SHALL find out through the routes of a link to a project that the secret opens a project and SHALL then show the page at `/project` with the secret only in the fragment and in the header `Authorization`, replacing the entry of the history. The card of the gathering SHALL show a kept decline as the stored response, "Your response: No", in German "Deine Antwort: Nein".
+When a member opens the old link to a gathering that became a link to a project, the client SHALL find out through the routes of a link to a project that the secret opens a project and SHALL then show the page at `/project` with the secret only in the fragment and in the header `Authorization`, replacing the entry of the history. When that request fails with another status than 200 or 404, the page SHALL show the error page of a page whose data does not load instead of the page of an invalid link. The card of the gathering SHALL show a kept decline as the stored response, "Your response: No", in German "Deine Antwort: Nein".
 
 #### Scenario: Arrival with a kept decline
 - **WHEN** Clara declined "Adventssingen", it joined Weihnachtsoratorium and Clara opens `/invitation#<her old secret>`
@@ -280,6 +280,10 @@ When a member opens the old link to a gathering that became a link to a project,
 #### Scenario: Invalid link stays invalid
 - **WHEN** someone opens `/invitation#<secret>` with a secret that matches neither an invitation nor a link to a project
 - **THEN** the page of an invalid link of a gathering opens and the address stays `/invitation`
+
+#### Scenario: Project of the old link fails to load
+- **WHEN** someone opens `/invitation#<secret>`, `GET /api/invitation` answers with status 404 and `GET /api/project` with status 500
+- **THEN** the page shows "The page is not loading right now", in German "Die Seite lädt gerade nicht", and not the page of an invalid link
 
 ### Requirement: Notice on arrival through the old link
 As long as the gathering of the old link lies in the project, the page opened through the old link SHALL show "{title} now belongs to {name}.", in German "{title} gehört jetzt zu {name}.", in its region for notices, as a paragraph in the ink colour with an edge, without an `Alert`, inside a live region. The page opened through any other link SHALL not show it.

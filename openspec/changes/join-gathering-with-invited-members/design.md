@@ -73,7 +73,7 @@ Significance: not significant. It is a domain rule in the specs.
 
 ### 6. Arrival on the client
 
-On a 404 of `GET /api/invitation`, the response page asks `GET /api/project` with the same secret. On 200 it navigates to `/project` with the fragment `#<secret>` and `replace: true`, and otherwise it shows the invalid link as today. `ProjectPage` gains `movedGathering: string | null`, the title of the gathering of the old link while that gathering lies in the project. The page renders the notice in its existing live region (`role="status"`) as a paragraph with `rounded-lg border border-foreground px-3 py-2.5 wrap-anywhere`, the classes of `ProjectsPreview`. `RootLayout` moves the focus to the `h1` after the path changes.
+On a 404 of `GET /api/invitation`, the response page asks `GET /api/project` with the same secret. On 200 it navigates to `/project` with the fragment `#<secret>` and `replace: true`. On a 404 it shows the invalid link as today, and any other status throws to the error of the route. `ProjectPage` gains `movedGathering: string | null`, the title of the gathering of the old link while that gathering lies in the project. The page renders the notice in its existing live region (`role="status"`) as a paragraph with `rounded-lg border border-foreground px-3 py-2.5 wrap-anywhere`, the classes of `ProjectsPreview`. `RootLayout` moves the focus to the `h1` after the path changes.
 
 Significance: not significant. The secret still travels only in the fragment and the header, as ADR 0011 decides.
 
