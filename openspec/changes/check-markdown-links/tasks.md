@@ -16,4 +16,4 @@
 
 - [x] 3.1 Add the skill `markdown-links` in `.agents/skills/` and link it from `.claude/skills/`.
 - [x] 3.2 Require in `AGENTS.md` that `python3 dev/markdown_links.py` prints nothing after an archive of OpenSpec changes.
-- [x] 3.3 State in `AGENTS.md` and `docs/maintenance/ci.md` that CI does not run the link check for a pull request that changes only documentation or OpenSpec artifacts.
+- [x] 3.3 State in `docs/maintenance/ci.md` that CI does not run the link check for a pull request that changes only documentation or OpenSpec artifacts.

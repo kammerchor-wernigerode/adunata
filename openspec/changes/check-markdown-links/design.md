@@ -47,7 +47,7 @@ No decision of this change is architecturally significant. No operator and no ru
 
 ### Architecture documentation
 
-In section 8 of `docs/arc42/` only the target of one link changes, from a main spec that does not exist yet to the delta spec of `join-gathering-with-invited-members`. No concept changes. `CONTRIBUTING.md` lists the check. `AGENTS.md` and `docs/maintenance/ci.md` say where it runs.
+In section 8 of `docs/arc42/` only the target of one link changes, from a main spec that does not exist yet to the delta spec of `join-gathering-with-invited-members`. No concept changes. `CONTRIBUTING.md` lists the check. `docs/maintenance/ci.md` says where it runs.
 
 ## Risks / Trade-offs
 
