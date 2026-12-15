@@ -1,7 +1,7 @@
-import { createFileRoute, Link, useRouterState } from '@tanstack/react-router'
+import { createFileRoute, Link, type ParsedLocation, useRouterState } from '@tanstack/react-router'
 import { Check, Copy } from 'lucide-react'
 import { useEffect, useRef, useState } from 'react'
-import { getListMembersQueryOptions, getListSectionsQueryOptions, useListMembers, useListSections } from '@/api/generated/api'
+import { getListMembersQueryKey, getListMembersQueryOptions, getListSectionsQueryOptions, useListMembers, useListSections } from '@/api/generated/api'
 import type { Member } from '@/api/generated/model'
 import { LoadFailed } from '@/components/LoadFailed'
 import { PageTitle } from '@/components/PageTitle'
@@ -24,10 +24,17 @@ function sectionsInSearch({ sections }: Record<string, unknown>): { sections?: s
   return typeof sections === 'string' || typeof sections === 'number' ? { sections: String(sections) } : {}
 }
 
+/** The address the member list shows: the pending one while it stays on the member list, the shown one while another page loads. */
+function memberListAddress({ location, resolvedLocation }: { location: ParsedLocation; resolvedLocation?: ParsedLocation }): ParsedLocation {
+  return location.pathname === '/members' ? location : (resolvedLocation ?? location)
+}
+
 export const Route = createFileRoute('/_organizer/members/')({
-  loader: ({ context: { queryClient } }) =>
-    Promise.all([queryClient.prefetchQuery(getListMembersQueryOptions()), queryClient.prefetchQuery(getListSectionsQueryOptions())]),
-  shouldReload: false,
+  loader: async ({ cause, context: { queryClient } }) => {
+    if (cause === 'stay') await queryClient.invalidateQueries({ queryKey: getListMembersQueryKey() })
+    return Promise.all([queryClient.prefetchQuery(getListMembersQueryOptions()), queryClient.prefetchQuery(getListSectionsQueryOptions())])
+  },
+  shouldReload: ({ cause, location }) => cause === 'stay' && !location.state.sectionChip,
   validateSearch: sectionsInSearch,
   component: MemberListPage,
 })
@@ -58,9 +65,9 @@ function MemberListPage() {
   const [search, setSearch] = useState('')
   const [filter, setFilter] = useState<Filter>('all')
   const count = useRef<HTMLParagraphElement>(null)
-  const deleted = useRouterState({ select: (state) => state.location.state.deleted })
+  const deleted = useRouterState({ select: (state) => memberListAddress(state).state.deleted })
   const navigate = Route.useNavigate()
-  const sectionsInAddress = useRouterState({ select: (state) => sectionsInSearch(state.location.search).sections })
+  const sectionsInAddress = useRouterState({ select: (state) => sectionsInSearch(memberListAddress(state).search).sections })
   const [page, setPage] = useState(1)
   const members = useListMembers()
   const sections = useListSections()
@@ -111,7 +118,12 @@ function MemberListPage() {
   }
 
   function changeSections(next: SectionFilter[]) {
-    void navigate({ search: next.length > 0 ? { sections: next.join(',') } : {}, replace: true, state: true, resetScroll: false })
+    void navigate({
+      search: next.length > 0 ? { sections: next.join(',') } : {},
+      replace: true,
+      state: (previous) => ({ ...previous, sectionChip: true }),
+      resetScroll: false,
+    })
     setPage(1)
   }
 
