@@ -47,9 +47,9 @@ The steps then follow those of a job in `approve`, with three differences:
 
 - The settle check also covers the threads of the newest `review-remote.md` of the job, whatever round it belongs to. The script posts the replies on those threads and resolves them.
 - The check of `human_paths` does not run, because the person approved the change.
-- The script reads the checks of the pull request. While one of the checks of `ci.wait_for` is pending or failed, it refuses and names the check.
+- The script reads the checks of the pull request before the settle check, so that a pending check costs no settle run. A check of `ci.wait_for` passes when GitHub reports it as passed or skipped. While one is pending, failed, cancelled or not reported, the script refuses and names the check with its state.
 
-A refusal leaves the job in `needs-human` and changes nothing but the count of refusals of the settle check. After `SETTLE_RUNS` refusals of the settle check the script refuses for good and names the open ids, so that the person decides.
+A refusal leaves the job in `needs-human` and changes nothing but the count of refusals of the settle check. It writes no `decision.md`. A move to `needs-human` resets the count, so the approval of a person starts with `SETTLE_RUNS` settle runs, even when the job escalated because its settle runs were used up. After `SETTLE_RUNS` refusals of the settle check the script refuses for good and names the open ids, so that the person decides.
 
 A conflict with the base and a refusal by GitHub leave the job in `needs-human` too. The script prints the cause.
 
@@ -63,6 +63,7 @@ Alternative: settle after the merge. Rejected, because the worktree of a merged 
 
 The orchestrator starts the settle run with the prompt it has today. The section "Settle run" of `.claude/agents/builder.md` says that the job passed every check and review. It gets these additions:
 
+- The newest `review-remote.md` of the job lists the threads. After the approval of a person it can belong to an earlier round than the one the prompt names.
 - A settle run may follow the approval of a person. Comments that block can then be among those to answer.
 - A comment that blocks and holds goes into the issue of the job. One that does not hold gets a reply with the reason.
 
@@ -76,7 +77,7 @@ Alternative: no issue at all. Rejected, because a blocking comment that a person
 
 ### A merge on GitHub
 
-When `advance` moves a job to `merged` from a stage other than `merging` and `open_before_merge` returns an id, it posts one comment on the pull request. The comment lists each open comment with its id, label, subject, file and line. It lists each open thread with its link. `job summary` names such a job.
+When `advance` moves a job to `merged` from a stage other than `merging` and `open_before_merge` returns an id, it posts one comment on the pull request. The comment lists each open comment with its id, label, subject, file and line. It lists each open thread with its link. A thread that the pull request holds resolved counts as answered, because the push of a later round resolved it. `job summary` names such a job. It finds the open ids again from the files of the job and keeps no state for it, so it also names jobs that were merged on GitHub before this change.
 
 The step to `merged` never fails because of this. A missing or invalid `replies.json`, a missing file of the round and a refusal by GitHub are printed and skipped, because `job queue` runs the step for every job in one loop.
 
