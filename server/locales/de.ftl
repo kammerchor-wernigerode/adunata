@@ -665,7 +665,6 @@ section-members-status-losing = { $count ->
         [one] ein Mitglied verliert sein Register
        *[other] { $count } verlieren ihr Register
     }
-section-members-empty = Kein Mitglied passt auf Suche und Filter.
 section-members-reset = Suche und Filter zurücksetzen
 section-member-in = in { $section }
 section-member-moves = wechselt von { $section }

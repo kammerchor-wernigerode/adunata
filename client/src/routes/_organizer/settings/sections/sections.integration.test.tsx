@@ -843,15 +843,26 @@ describe('list "Members" of a section', () => {
     await userEvent.click(screen.getByRole('radio', { name: 'No section' }))
     await userEvent.type(within(membersField()).getByRole('searchbox'), 'Anna')
     expect(within(membersField()).queryAllByRole('listitem')).toEqual([])
-    expect(within(membersField()).getByText('No member matches search and filter.')).toBeTruthy()
+    expect(within(membersField()).getByText('No member matches the search “Anna” and the filter.')).toBeTruthy()
     await userEvent.click(screen.getByRole('button', { name: 'Reset search and filter' }))
     const search = within(membersField()).getByRole('searchbox')
     expect((search as HTMLInputElement).value).toBe('')
     expect(screen.getByRole('radio', { name: 'All' }).getAttribute('aria-checked')).toBe('true')
     expect(rowNames()).toHaveLength(7)
     expect(document.activeElement).toBe(search)
-    expect(deutsch('section-members-empty')).toBe('Kein Mitglied passt auf Suche und Filter.')
+    expect(deutsch('members-empty-both', { term: 'Anna' })).toBe('Kein Mitglied passt auf die Suche „Anna“ und den Filter.')
     expect(deutsch('section-members-reset')).toBe('Suche und Filter zurücksetzen')
+  })
+
+  it('names the search term or the filter that leaves no row', async () => {
+    signedIn(choir(), roster())
+    renderApp('/settings/sections/new')
+    await screen.findByRole('group', { name: 'Members' })
+    await userEvent.type(within(membersField()).getByRole('searchbox'), 'xyz')
+    expect(within(membersField()).getByText('No member matches the search “xyz”.')).toBeTruthy()
+    await userEvent.clear(within(membersField()).getByRole('searchbox'))
+    await userEvent.click(screen.getByRole('radio', { name: 'Selected' }))
+    expect(within(membersField()).getByText('No member matches the filter.')).toBeTruthy()
   })
 })
 
@@ -867,6 +878,9 @@ describe('saving the members of a section', () => {
     expect(bar.className).toContain('border-t')
     expect(within(bar).getByRole('button', { name: 'Cancel' })).toBeTruthy()
     expect(bar.firstElementChild?.getAttribute('role')).toBe('alert')
+    expect(within(membersField()).getByRole('searchbox').closest('[data-slot=section]')).toBeNull()
+    expect(screen.getByRole('radio', { name: 'All' }).closest('[data-slot=section]')).toBeNull()
+    expect(checkbox('Anna Alt').closest('[data-slot=section]')).toBe(bar.parentElement)
   })
 
   it('saves the ticks with the name and shows the saved counts', async () => {
@@ -920,6 +934,29 @@ describe('saving the members of a section', () => {
     expect(deutsch('error-retry')).toBe('Erneut versuchen')
   })
 
+  it('saves only the name and keeps the ticks while the members fail to load again', async () => {
+    const { requests, queryClient } = await openAlto()
+    await userEvent.click(checkbox('Ben Tenor'))
+    server.use(http.get('*/api/members', () => new HttpResponse(null, { status: 500 })))
+    await act(() => queryClient.refetchQueries({ queryKey: ['/api/members'] }))
+    await waitFor(() => expect(screen.queryByRole('group', { name: 'Members' })).toBeNull())
+    await userEvent.click(screen.getByRole('button', { name: 'Save' }))
+    await waitFor(() => expect(requests).toEqual(['change {"name":"Alto","memberIds":[],"removedMemberIds":[]}']))
+  })
+
+  it('brings the ticks back once the members load again', async () => {
+    signedIn(choir(), roster())
+    const { queryClient } = renderApp('/settings/sections/2')
+    await screen.findByRole('group', { name: 'Members' })
+    await userEvent.click(checkbox('Ben Tenor'))
+    server.use(http.get('*/api/members', () => new HttpResponse(null, { status: 500 })))
+    await act(() => queryClient.refetchQueries({ queryKey: ['/api/members'] }))
+    await waitFor(() => expect(screen.queryByRole('group', { name: 'Members' })).toBeNull())
+    server.use(http.get('*/api/members', () => HttpResponse.json(roster())))
+    await act(() => queryClient.refetchQueries({ queryKey: ['/api/members'] }))
+    expect((await screen.findByRole('checkbox', { name: /^Ben Tenor/ })).getAttribute('aria-checked')).toBe('true')
+  })
+
   it('warns that unsaved ticks are lost by the deletion', async () => {
     await openAlto()
     await userEvent.click(checkbox('Emil Frei'))
@@ -932,6 +969,17 @@ describe('saving the members of a section', () => {
       'Alto is not deleted while the time stands still. Press the button again to withdraw it. The list of sections opens afterwards. The deletion cannot be withdrawn then. Your changes to the members are lost then.',
     )
     expect(deutsch('section-delete-unsaved')).toBe('Deine Änderungen an den Mitgliedern gehen dabei verloren.')
+  })
+
+  it('does not warn about a tick that another organizer saved meanwhile', async () => {
+    const { queryClient } = await openAlto()
+    await userEvent.click(checkbox('Emil Frei'))
+    const meanwhile = roster()
+    meanwhile.find((member) => member.id === 21)!.sectionId = 2
+    server.use(http.get('*/api/members', () => HttpResponse.json(meanwhile)))
+    await act(() => queryClient.refetchQueries({ queryKey: ['/api/members'] }))
+    await pressDelete()
+    expect(withdrawWarning()).not.toContain('Your changes to the members are lost then.')
   })
 
   it('does not warn about ticks that are back as stored', async () => {

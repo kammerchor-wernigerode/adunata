@@ -668,7 +668,6 @@ section-members-status-losing = { $count ->
         [one] one member loses its section
        *[other] { $count } lose their section
     }
-section-members-empty = No member matches search and filter.
 section-members-reset = Reset search and filter
 section-member-in = in { $section }
 section-member-moves = moves from { $section }
