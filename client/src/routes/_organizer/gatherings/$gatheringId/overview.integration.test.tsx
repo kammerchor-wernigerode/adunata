@@ -751,7 +751,7 @@ async function openFilters() {
 
 /** The block of the staffing of the sections. */
 function staffing(): HTMLElement {
-  return screen.getByRole('region', { name: /^Staffing/ })
+  return screen.getByRole('region', { name: 'Staffing' })
 }
 
 /** The rows of the staffing block as name and sentence. */
@@ -840,7 +840,7 @@ describe('staffing of the overview', () => {
   it('shows no block while no section exists', async () => {
     organizerPage()
     await rowOf('Anna Becker')
-    expect(screen.queryByRole('region', { name: /^Staffing/ })).toBeNull()
+    expect(screen.queryByRole('region', { name: 'Staffing' })).toBeNull()
   })
 
   it('counts like the chips of the sections', async () => {

@@ -1,5 +1,5 @@
 import { CheckIcon, ChevronDownIcon } from 'lucide-react'
-import { useId, useState } from 'react'
+import { useState } from 'react'
 import type { InvitationStatus, OverviewRow, Section as SectionData } from '@/api/generated/model'
 import { Section } from '@/components/Section'
 import { Button } from '@/components/ui/button'
@@ -27,7 +27,6 @@ type StaffingProps = {
 /** One row per section and one for members without a section, each with a box per invited member in groups of five and a sentence with the counts. The name and the pending part filter the list. In a narrow container the block folds and remembers the choice on the device. */
 export function Staffing({ rows, sections, criteria, onFilter }: StaffingProps) {
   const translate = useTranslate()
-  const id = useId()
   const [measure, width] = useWidthInRem()
   const [chosen, setChosen] = useState(readStaffingOpen)
   const isWide = width >= wide
@@ -67,7 +66,7 @@ export function Staffing({ rows, sections, criteria, onFilter }: StaffingProps) 
   }
 
   const heading = (
-    <h2 id={`${id}-heading`} className="font-heading text-lg">
+    <h2 className="font-heading text-lg">
       {isWide ? (
         translate('staffing-title')
       ) : (
@@ -123,7 +122,7 @@ export function Staffing({ rows, sections, criteria, onFilter }: StaffingProps) 
   )
 
   return (
-    <Section aria-labelledby={`${id}-heading`}>
+    <Section aria-label={translate('staffing-title')}>
       <div ref={measure} data-slot="staffing" className="@container/staffing">
         <Collapsible open={open} onOpenChange={fold}>
           {heading}

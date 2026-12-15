@@ -159,7 +159,7 @@ type Member = { id: number; firstName: string; lastName: string; mail: string; l
 
 /** Checks the staffing block: three columns in a wide page, folded with more than 6 sections on a phone at 200 %, no name that overflows, a section of more than 25 members on one page width and the boxes in forced colours. */
 async function checkStaffing(page: Page, count: number): Promise<void> {
-  const block = page.getByRole('region', { name: /^Staffing/ })
+  const block = page.getByRole('region', { name: 'Staffing', exact: true })
   await page.evaluate(() => {
     document.documentElement.style.fontSize = ''
   })
