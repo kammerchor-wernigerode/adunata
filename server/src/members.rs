@@ -192,7 +192,7 @@ async fn delete_member(
     }
 }
 
-/// Deletes a member. Foreign keys delete everything that references the member in the same statement. See [`is_last_organizer`] for the lock mode of its guard and why a writer that references an organizer never waits for it. The `DELETE` itself still waits for every writer that holds a key-share lock on the deleted member.
+/// Deletes a member. Foreign keys delete everything that references the member in the same statement. See [`is_last_organizer`] for the lock mode of its guard and why a writer that references an organizer never waits for it. The `DELETE` itself locks the row of the deleted member. So it waits for every writer that holds a key-share lock on that member, and it keeps the locks of the guard while it waits. A writer that references that member after the `DELETE` waits for it and fails its foreign key once the deletion commits.
 async fn delete_guarded(pool: &sqlx::PgPool, id: i64) -> Result<Outcome<()>, sqlx::Error> {
     let mut transaction = pool.begin().await?;
     if is_last_organizer(&mut transaction, id).await? {
@@ -773,6 +773,13 @@ mod integration {
         }
     }
 
+    fn deactivated(member: &Value) -> MemberChange {
+        MemberChange {
+            active: false,
+            ..serde_json::from_value(member.clone()).unwrap()
+        }
+    }
+
     /// Returns once a request of the test database waits for a lock, so that a test commits only after a concurrent change is blocked.
     async fn until_a_request_waits(pool: &PgPool) {
         for _ in 0..500 {
@@ -1023,35 +1030,68 @@ mod integration {
     }
 
     #[tokio::test]
-    async fn revocation_lets_a_writer_of_a_line_up_reference_the_organizers() {
+    async fn deleting_an_organizer_lets_a_writer_of_a_line_up_reference_another_organizer() {
         let instance = instance().await;
-        let second = instance.organizer("clara").await;
-        let second_id = second["id"].as_i64().unwrap();
+        let organizer = instance.organizer("clara").await;
+        let id = organizer["id"].as_i64().unwrap();
         let project = project(&instance.pool).await;
-        let writer = writer_of_line_up(&instance.pool, project, &[second_id, instance.root]).await;
-        let outcome = tokio::time::timeout(
-            std::time::Duration::from_secs(5),
-            change_guarded(
-                &instance.pool,
-                second_id,
-                &revoked(&second),
-                api::testing::day(0),
-            ),
-        )
-        .await
-        .expect("the revocation must not wait for a writer that references the organizers")
-        .unwrap();
-        assert!(matches!(outcome, Outcome::Done(_)));
+        let mut writer = writer_of_line_up(&instance.pool, project, &[id]).await;
+        let deleting = tokio::spawn({
+            let pool = instance.pool.clone();
+            async move { delete_guarded(&pool, id).await }
+        });
+        until_a_request_waits(&instance.pool).await;
+        projects::join_line_up(&mut writer, project, &[instance.root], api::testing::day(0))
+            .await
+            .expect("the writer must reference the other organizer while the deletion waits");
         writer.commit().await.unwrap();
+        assert!(matches!(
+            deleting.await.unwrap().unwrap(),
+            Outcome::Done(())
+        ));
+        let line_up: Vec<i64> =
+            sqlx::query_scalar("SELECT member_id FROM line_ups WHERE project_id = $1")
+                .bind(project)
+                .fetch_all(&instance.pool)
+                .await
+                .unwrap();
+        assert_eq!(line_up, vec![instance.root]);
         assert_eq!(instance.active_organizers().await, 1);
-        let line_up: Vec<i64> = sqlx::query_scalar(
-            "SELECT member_id FROM line_ups WHERE project_id = $1 ORDER BY member_id",
-        )
-        .bind(project)
-        .fetch_all(&instance.pool)
-        .await
-        .unwrap();
-        assert_eq!(line_up, vec![instance.root, second_id]);
+    }
+
+    #[tokio::test]
+    async fn removing_an_organizer_ignores_key_share_locks_on_the_organizers() {
+        for removal in [revoked, deactivated] {
+            let instance = instance().await;
+            let second = instance.organizer("clara").await;
+            let second_id = second["id"].as_i64().unwrap();
+            let project = project(&instance.pool).await;
+            let writer =
+                writer_of_line_up(&instance.pool, project, &[second_id, instance.root]).await;
+            let outcome = tokio::time::timeout(
+                std::time::Duration::from_secs(5),
+                change_guarded(
+                    &instance.pool,
+                    second_id,
+                    &removal(&second),
+                    api::testing::day(0),
+                ),
+            )
+            .await
+            .expect("the removal must not wait for a writer that references the organizers")
+            .unwrap();
+            assert!(matches!(outcome, Outcome::Done(_)));
+            writer.commit().await.unwrap();
+            assert_eq!(instance.active_organizers().await, 1);
+            let line_up: Vec<i64> = sqlx::query_scalar(
+                "SELECT member_id FROM line_ups WHERE project_id = $1 ORDER BY member_id",
+            )
+            .bind(project)
+            .fetch_all(&instance.pool)
+            .await
+            .unwrap();
+            assert_eq!(line_up, vec![instance.root, second_id]);
+        }
     }
 
     #[tokio::test]
