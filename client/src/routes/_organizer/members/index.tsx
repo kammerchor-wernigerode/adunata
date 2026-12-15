@@ -24,13 +24,11 @@ function sectionsInSearch({ sections }: Record<string, unknown>): { sections?: s
   return typeof sections === 'string' || typeof sections === 'number' ? { sections: String(sections) } : {}
 }
 
-/** The address a chip navigates to until that navigation ends, which then loads nothing. Read once, so a later load of the same address reloads. An object, because the router splits the page into a chunk of its own, which cannot assign a binding it imports. */
-const chipMark: { address?: string } = {}
+/** Where the latest chip navigation stands: chosen until its load starts, loading until the next load starts. Only its own load skips the reload, so a later load, also one that supersedes it, reloads. An object, because the router splits the page into a chunk of its own, which cannot assign a binding it imports. */
+const chipNavigation: { phase?: 'chosen' | 'loading' } = {}
 
-function isChip(location: ParsedLocation): boolean {
-  const chip = chipMark.address === location.href
-  chipMark.address = undefined
-  return chip
+function startLoad() {
+  chipNavigation.phase = chipNavigation.phase === 'chosen' ? 'loading' : undefined
 }
 
 /** The address the member list shows: the pending one while it stays on the member list, the last of those while another page loads. */
@@ -48,7 +46,7 @@ export const Route = createFileRoute('/_organizer/members/')({
     if (cause === 'stay') return Promise.all([queryClient.invalidateQueries({ queryKey: getListMembersQueryKey() }), sections])
     return Promise.all([queryClient.prefetchQuery(getListMembersQueryOptions()), sections])
   },
-  shouldReload: ({ cause, location }) => !isChip(location) && cause === 'stay',
+  shouldReload: ({ cause }) => cause === 'stay' && chipNavigation.phase !== 'loading',
   validateSearch: sectionsInSearch,
   component: MemberListPage,
 })
@@ -88,6 +86,8 @@ function MemberListPage() {
   const members = useListMembers()
   const sections = useListSections()
   const { copiedKey, failed: copyFailed, copy } = useCopyToClipboard()
+
+  useEffect(() => router.subscribe('onBeforeLoad', startLoad), [router])
 
   const failed = failedToLoad(members) || failedToLoad(sections)
   const list = failed ? undefined : dataOf(members.data)
@@ -135,11 +135,8 @@ function MemberListPage() {
 
   function changeSections(next: SectionFilter[]) {
     const chosenSearch = next.length > 0 ? { sections: next.join(',') } : {}
-    const chosenAddress = router.buildLocation({ to: '/members', search: chosenSearch }).href
-    chipMark.address = chosenAddress
-    void navigate({ search: chosenSearch, replace: true, state: true, resetScroll: false }).finally(() => {
-      if (chipMark.address === chosenAddress) chipMark.address = undefined
-    })
+    chipNavigation.phase = 'chosen'
+    void navigate({ search: chosenSearch, replace: true, state: true, resetScroll: false })
     setPage(1)
   }
 

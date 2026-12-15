@@ -889,12 +889,16 @@ function counted(members: Member[], sections: Section[]) {
   return requests
 }
 
-/** Waits until the router is idle and no query fetches, so a reload started in the background has reached the mock. */
+/** Waits until the router is idle and no query fetches, and again after a pause, so a reload that starts a few tasks later has reached the mock too. */
 async function settled({ router, queryClient }: Pick<ReturnType<typeof renderApp>, 'router' | 'queryClient'>) {
-  await waitFor(() => {
-    expect(router.state.status).toBe('idle')
-    expect(queryClient.isFetching()).toBe(0)
-  })
+  const idle = () =>
+    waitFor(() => {
+      expect(router.state.status).toBe('idle')
+      expect(queryClient.isFetching()).toBe(0)
+    })
+  await idle()
+  await act(() => new Promise((resolve) => setTimeout(resolve, 50)))
+  await idle()
 }
 
 /** Answers the members once and fails every later request for them as the given answer says, counting the requests. */
@@ -1378,6 +1382,40 @@ describe('section filter of the member list', () => {
     const loaded = requests.members
     await act(() => router.navigate({ to: '/members', search: { sections: '3' } }))
     await waitFor(() => expect(requests.members).toBe(loaded + 1))
+  })
+
+  it('loads the members again on "Members" in the header that supersedes the last chip off during the session check', async () => {
+    signedIn(sectioned, sectionList)
+    const requests = counted(sectioned, sectionList)
+    const { router, queryClient } = renderApp('/members?sections=3')
+    await screen.findByRole('link', { name: 'Anna Alt' })
+    await settled({ router, queryClient })
+    expect(requests.members).toBe(1)
+    await openMoreFilters()
+    let answer!: () => void
+    const answered = new Promise<void>((resolve) => {
+      answer = resolve
+    })
+    let asked = false
+    server.use(
+      getCurrentSessionMockHandler(async () => {
+        asked = true
+        await answered
+        return ada
+      }),
+    )
+    await queryClient.invalidateQueries({ queryKey: sessionQueryOptions().queryKey, refetchType: 'none' })
+    try {
+      await userEvent.click(chip('Alto 3'))
+      await waitFor(() => expect(asked).toBe(true))
+      await chooseInHeader('Members')
+    } finally {
+      answer()
+    }
+    await waitFor(() => expect(requests.members).toBe(2))
+    await settled({ router, queryClient })
+    expect(requests.members).toBe(2)
+    expect(router.state.location.href).toBe('/members')
   })
 
   it('loads the members again on Back and Forward within the member list', async () => {
