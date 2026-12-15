@@ -381,6 +381,9 @@ pub async fn assign_section(
 ) -> Result<(), sqlx::Error> {
     let joining = only_in(member_ids, removed_member_ids);
     let leaving = only_in(removed_member_ids, member_ids);
+    if joining.is_empty() && leaving.is_empty() {
+        return Ok(());
+    }
     sqlx::query(
         "SELECT id FROM members WHERE id = ANY($1) OR id = ANY($2) ORDER BY id FOR NO KEY UPDATE",
     )
@@ -388,11 +391,13 @@ pub async fn assign_section(
     .bind(&leaving)
     .execute(&mut *connection)
     .await?;
-    sqlx::query("UPDATE members SET section_id = $1 WHERE id = ANY($2)")
-        .bind(section_id)
-        .bind(&joining)
-        .execute(&mut *connection)
-        .await?;
+    sqlx::query(
+        "UPDATE members SET section_id = $1 WHERE id = ANY($2) AND section_id IS DISTINCT FROM $1",
+    )
+    .bind(section_id)
+    .bind(&joining)
+    .execute(&mut *connection)
+    .await?;
     sqlx::query("UPDATE members SET section_id = NULL WHERE section_id = $1 AND id = ANY($2)")
         .bind(section_id)
         .bind(&leaving)
