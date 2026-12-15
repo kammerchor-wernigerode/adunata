@@ -20,7 +20,7 @@ A chip of the group "Sections", in German "Register", that the organizer chose r
 
 #### Scenario: Back after leaving with a chip
 - **WHEN** the gathering list from the scenario above is shown and the organizer presses "Back"
-- **THEN** the address is `/members?sections=3` and the chip "Alto" is on
+- **THEN** the address is `/members` with the chip "Alto" in its parameter `sections`, which the router writes for a chip as `sections=%223%22`, and the chip "Alto" is on
 
 ### Requirement: One load on a failed reload of the member list
 When "Members", in German "Mitglieder", in the header reloads the open member list and the load fails, Adunata SHALL load the members once and SHALL NOT start a second load after the failure. The repeated attempts the client makes within one load count as part of that load. The page SHALL name the failure with "Something went wrong. Try again.", in German "Etwas ist schiefgegangen. Versuch es noch einmal.".

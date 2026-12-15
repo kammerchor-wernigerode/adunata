@@ -41,6 +41,6 @@ No section of `docs/arc42/` changes. The building block `members` keeps its resp
 
 ## Risks / Trade-offs
 
-- [A chip navigation that a click in the header supersedes during the session check never reaches `shouldReload`, and a stale mark would skip a later reload of the same href, also in another test of the same file] → the mark ends with its navigation as decision 1 says, and the tests of 2.2 and 3.1 run in one file and catch a stale mark.
+- [A chip navigation that a click in the header supersedes during the session check never reaches `shouldReload`, and a stale mark would skip a later reload of the same href, also in another test of the same file] → the mark ends with its navigation as decision 1 says. Even without that, the next load of the member list reads and clears it, which after leaving for another page is the return to the list. 3.1 checks that the same address loads the members again after that return.
 - [The reload rule depends on when the installed router calls `shouldReload`] → the tests prove that a chip sends no request and that "Members" and Back or Forward send one, so an update of the router that changes it fails them.
 - [Archiving] → the delta only adds requirements, so it does not depend on the order in which `filter-members-by-section`, `keep-member-list-while-leaving` and this change are archived.

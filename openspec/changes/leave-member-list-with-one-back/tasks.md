@@ -10,7 +10,7 @@
 
 ## 3. Chip chosen right before leaving
 
-- [x] 3.1 Add a test for the scenarios "Chip during the session check, then Gatherings" and "Back after leaving with a chip": hold the session as "adds up two chips chosen while the session reloads" does and the gatherings with `holdGatherings`, turn on "Alto", choose "Gatherings" in the header, check the chip and the list while both are held, release both in `finally`, then go back and check `/members?sections=3` and the chip. Verify: run it on the current code and note whether it fails.
+- [x] 3.1 Add a test for the scenarios "Chip during the session check, then Gatherings" and "Back after leaving with a chip": hold the session as "adds up two chips chosen while the session reloads" does and the gatherings with `holdGatherings`, turn on "Alto", choose "Gatherings" in the header, check the chip and the list while both are held, release both in `finally`, then go back and check the path `/members`, the chosen section 3 in the search and the chip. Then navigate to that same address again and check one more `GET /api/members`. Verify: run it on the current code and note whether it fails.
 - [x] 3.2 Only if 3.1 failed, apply design decision 2 in `index.tsx`. Verify: 3.1 and "keeps chips, page and count while another page loads" pass.
 
 ## 4. One load on a failed reload
