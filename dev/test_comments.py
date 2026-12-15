@@ -1,4 +1,11 @@
+import contextlib
+import io
+import json
+import os
+import subprocess
+import tempfile
 import unittest
+from pathlib import Path
 
 import comments
 
@@ -132,8 +139,57 @@ class Comments(unittest.TestCase):
     def test_bracket_in_attribute_string(self):
         self.assertEqual(lines("a.rs", '/// In the OpenAPI document.\n#[derive(ToSchema)]\n#[schema(example = "[")]\npub struct A;\n'), [])
 
+    def test_regex_edge_cases(self):
+        self.assertEqual(lines("a.tsx", "const a = <Select<Option> /> // counted\nconst b = map.delete / 2 // counted\nconst c = x => /a/ // counted\n"), [1, 2, 3])
+        self.assertEqual(lines("a.ts", "const a = /b\\\nconst c = 2 // counted\n"), [2])
+
+    def test_shell_quotes_and_delimiters(self):
+        self.assertEqual(lines("a.sh", "echo $'a\\'b' # counted\ncat <<END-OF-FILE\n# data\nEND-OF-FILE\ncat <<'END MARK'\n# data\nEND MARK\nlet x=1<<n\n# counted\nx=1; let y=1<<n\necho $[1<<2]\necho \\$'a\\' # counted\n"), [1, 9, 12])
+
     def test_generated_code_does_not_count(self):
         self.assertEqual(lines("client/src/routeTree.gen.ts", "// counted elsewhere\n"), [])
+
+
+class Baseline(unittest.TestCase):
+    def check(self, files, baseline):
+        with tempfile.TemporaryDirectory() as folder:
+            top = Path(folder)
+            for name, text in files.items():
+                (top / name).write_text(text, encoding="utf-8")
+            subprocess.run(["git", "init", "-q"], cwd=top, check=True)
+            subprocess.run(["git", "add", "."], cwd=top, check=True)
+            (top / "untracked.ts").write_text("// not tracked\n", encoding="utf-8")
+            baseline_file = top / "baseline.json"
+            baseline_file.write_text(json.dumps(baseline), encoding="utf-8")
+            previous, comments.BASELINE = comments.BASELINE, baseline_file
+            output, errors, before = io.StringIO(), io.StringIO(), os.getcwd()
+            try:
+                os.chdir(top)
+                with contextlib.redirect_stdout(output), contextlib.redirect_stderr(errors):
+                    status = comments.main([])
+            finally:
+                os.chdir(before)
+                comments.BASELINE = previous
+            return status, output.getvalue(), errors.getvalue()
+
+    def test_more_comments_fail(self):
+        status, _, errors = self.check({"a.ts": "// one\n// two\n"}, {"a.ts": 1})
+        self.assertEqual(status, 1)
+        self.assertIn("a.ts: 2 comment lines", errors)
+
+    def test_fewer_comments_only_note(self):
+        status, output, _ = self.check({"a.ts": "// one\n"}, {"a.ts": 2})
+        self.assertEqual(status, 0)
+        self.assertIn("a.ts: 1 comment lines", output)
+
+    def test_gone_file_fails(self):
+        status, _, errors = self.check({"a.ts": "const a = 1\n"}, {"gone.ts": 1})
+        self.assertEqual(status, 1)
+        self.assertIn("gone.ts: the file is gone", errors)
+
+    def test_untracked_files_do_not_count(self):
+        status, _, _ = self.check({"a.ts": "const a = 1\n"}, {})
+        self.assertEqual(status, 0)
 
 
 if __name__ == "__main__":

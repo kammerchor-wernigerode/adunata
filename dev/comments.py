@@ -12,7 +12,7 @@ from pathlib import Path
 USAGE = """usage: comments.py [--update | --list]
 
 Without an option, fails when a file holds more comment lines than comments-baseline.json allows
-and names each file that holds fewer. --update writes the current counts to the baseline.
+or when the baseline names a file that is gone. It names each file that holds fewer. --update writes the current counts to the baseline.
 --list prints every comment line that counts as file:line: text."""
 
 BASELINE = Path(__file__).with_name("comments-baseline.json")
@@ -26,7 +26,7 @@ SCHEMA_DERIVES = re.compile(r"\b(ToSchema|IntoParams|Parser|Subcommand|Args|Valu
 RUST_ITEM = re.compile(r"^\s*(pub(\([^)]*\))?\s+)?(struct|enum)\s")
 REGEX_FOLLOWS = set("(,=:[!&|?{;+-*%>~^")
 REGEX_KEYWORDS = {"return", "typeof", "case", "do", "else", "in", "of", "new", "delete", "void", "throw", "yield", "await"}
-HEREDOC = re.compile(r"(?<!<)<<(?!<)(-?)\s*\\?(?:(['\"])([^'\"\n]+)\2|([A-Za-z_][\w-]*))")
+HEREDOC = re.compile(r"(?<!<)<<(?!<)(-?)\s*\\?(?:(['\"])([^'\"\n]+)\2|([A-Za-z_][^\s;&|<>()'\"]*))")
 RUST_STRING = re.compile(r'"(\\.|[^"\\])*"')
 EXTENSIONS = {".rs": "c", ".ts": "c", ".tsx": "c", ".js": "c", ".mjs": "c", ".py": "py", ".sh": "sh", ".nix": "nix"}
 
@@ -82,6 +82,8 @@ def block_end(text, start, nested):
 
 
 def starts_regex(text, slash):
+    if text[slash + 1 : slash + 2] == ">":
+        return False
     j = slash - 1
     while j >= 0 and text[j] in " \t\r\n":
         j -= 1
@@ -92,13 +94,13 @@ def starts_regex(text, slash):
     start = j
     while start >= 0 and (text[start].isalnum() or text[start] in "_$"):
         start -= 1
-    return text[start + 1 : j + 1] in REGEX_KEYWORDS
+    return text[start + 1 : j + 1] in REGEX_KEYWORDS and text[start : start + 1] != "."
 
 
 def regex_end(text, slash):
     i, in_class = slash + 1, False
     while i < len(text) and text[i] != "\n":
-        if text[i] == "\\":
+        if text[i] == "\\" and text[i + 1 : i + 2] != "\n":
             i += 1
         elif text[i] == "[":
             in_class = True
@@ -180,9 +182,9 @@ def hash_comments(text, nix):
                 if nix and quote == '"' and content.startswith("${", i):
                     i = interpolation_end(content, i)
                     continue
-                if char == "\\" and quote == '"':
+                if char == "\\" and quote in ('"', "$'"):
                     i += 1
-                elif char == quote:
+                elif char == quote[-1]:
                     quote = None
             elif nix and content.startswith("''", i):
                 in_indented, i = True, i + 2
@@ -193,15 +195,20 @@ def hash_comments(text, nix):
             elif not nix and char == "\\":
                 i += 1
             elif char in "\"'" and not (char == "'" and nix):
-                quote = char
+                quote = "$'" if char == "'" and not nix and content[i - 1 : i] == "$" and content[i - 2 : i - 1] != "\\" else char
             elif char == "#" and (nix or i == 0 or content[i - 1].isspace()):
                 found.append((number, number, content[i:]))
                 break
-            elif not nix and content[:i].count("((") <= content[:i].count("))") and HEREDOC.match(content, i):
+            elif not nix and not in_arithmetic(content, i) and HEREDOC.match(content, i):
                 operator = HEREDOC.match(content, i)
                 heredoc = (operator.group(1) == "-", operator.group(3) or operator.group(4))
             i += 1
     return found
+
+
+def in_arithmetic(content, position):
+    before = content[:position]
+    return bool(re.search(r"(^|[;&|]\s*)let\s", before.lstrip())) or before.count("((") > before.count("))")
 
 
 def interpolation_end(content, start):
@@ -313,16 +320,16 @@ def comments(path, text):
     return [(number, rows[number - 1].strip()) for number in sorted(numbers)]
 
 
-def scan(top):
+def scan(top, paths):
     result = {}
-    for path in tracked(top):
+    for path in paths:
         try:
             text = (top / path).read_text(encoding="utf-8")
         except (UnicodeDecodeError, OSError):
             continue
         try:
             found = comments(path, text)
-        except (SyntaxError, tokenize.TokenError, ValueError, IndexError) as error:
+        except (SyntaxError, ValueError, tokenize.TokenError) as error:
             raise SystemExit(f"{path}: cannot read its comments, {error}")
         if found:
             result[path] = found
@@ -334,7 +341,9 @@ def main(arguments):
         print(USAGE, file=sys.stderr)
         return 2
     top = root()
-    found = scan(top)
+    paths = tracked(top)
+    found = scan(top, paths)
+    tracked_paths = set(paths)
     counts = {path: len(lines) for path, lines in sorted(found.items())}
     if arguments == ["--list"]:
         for path, lines in sorted(found.items()):
@@ -348,7 +357,7 @@ def main(arguments):
     problems = []
     for path in sorted(set(counts) | set(baseline)):
         have, allowed = counts.get(path, 0), baseline.get(path, 0)
-        if allowed and not (top / path).is_file():
+        if allowed and path not in tracked_paths:
             problems.append(f"{path}: the file is gone, but the baseline still names it. Run python3 dev/comments.py --update.")
         elif have > allowed:
             problems.append(f"{path}: {have} comment lines, the baseline allows {allowed}. Remove the comment and let names, types or tests say it. After a rename, run python3 dev/comments.py --update.")
