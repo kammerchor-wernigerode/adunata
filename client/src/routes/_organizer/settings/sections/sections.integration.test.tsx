@@ -552,6 +552,18 @@ describe('deletion of a section', () => {
     expect(deutsch('sections-deleted', { name: 'Alto', count: 0 })).toBe('Alto ist gelöscht.')
   })
 
+  it('marks the cached projects and gatherings as stale after a deletion', async () => {
+    signedIn()
+    const { router, queryClient } = renderApp('/settings/sections/2')
+    queryClient.setQueryData(['/api/projects/5'], {})
+    queryClient.setQueryData(['/api/gatherings/7'], {})
+    await pressDelete()
+    await act(() => vi.advanceTimersByTimeAsync(10000))
+    await waitFor(() => expect(router.state.location.pathname).toBe('/settings/sections'))
+    expect(queryClient.getQueryState(['/api/projects/5'])?.isInvalidated).toBe(true)
+    expect(queryClient.getQueryState(['/api/gatherings/7'])?.isInvalidated).toBe(true)
+  })
+
   it('offers no withdrawal once the deletion is sent', async () => {
     signedIn()
     const pending: (() => void)[] = []
