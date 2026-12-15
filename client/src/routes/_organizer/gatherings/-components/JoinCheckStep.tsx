@@ -95,10 +95,10 @@ export function JoinCheckStep({ title, check, order, error, pending, onSave, onB
           {error && <Alert variant="error">{error}</Alert>}
         </div>
         <div className="flex flex-wrap gap-3">
-          <Button className="h-auto min-h-11 py-2 whitespace-normal" disabled={pending} onClick={onSave}>
+          <Button className="h-auto min-h-11 max-w-full py-2 whitespace-normal" disabled={pending} onClick={onSave}>
             {translate('join-check-save')}
           </Button>
-          <Button variant="outline" className="h-auto min-h-11 py-2 whitespace-normal" disabled={pending} onClick={onBack}>
+          <Button variant="outline" className="h-auto min-h-11 max-w-full py-2 whitespace-normal" disabled={pending} onClick={onBack}>
             {translate('join-check-back')}
           </Button>
         </div>
