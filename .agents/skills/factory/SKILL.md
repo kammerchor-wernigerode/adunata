@@ -105,7 +105,7 @@ Each step below runs when the previous agent or script finishes. Report one shor
 
 **review.** Start every reviewer of the round **at once**, so they run in parallel. The keys of `reviews` in `job.json` name them:
 
-- `code`: run `factory/bin/job review <id>` in the background. It runs the skill `code-review` of Claude Code on the changes since the last reviewed commit and writes `round-<N>/comments-code.json`. In a text round whose changes outside text files add and remove at most 20 lines, together with the text rounds right before it that skipped the call, it writes an empty list without a call. It needs the command line tool `claude`, also when you run in another coding agent.
+- `code`: run `factory/bin/job review <id>` in the background. It runs the skill `code-review` of Claude Code on the changes since the last reviewed commit and writes `round-<N>/comments-code.json`. In a text round whose changes stay within the limit for small tasks of `builder.md`, it writes an empty list without a call. It needs the command line tool `claude`, also when you run in another coding agent.
 - every other key `<r>`: start the role `reviewer-<r>` with the model from `agents.reviewers` and the prompt `<header> Review round <N>.` When `job.json` `feedback` names a `feedback-<k>.md`, add `This round answers feedback-<k>.md.` to the prompt of `openspec`.
 
 **WAIT FOR ALL.** Each time one finishes, run `factory/bin/job sync <id>` so the dashboard fills in. `sync` renders `review-<r>.md` from each `comments-<r>.json`. When every reviewer has finished:

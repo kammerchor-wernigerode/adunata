@@ -63,9 +63,9 @@ When a small task shows a fault in the behaviour, the builder fixes the code, as
 
 ### When `job review` skips the call
 
-`job review` skips the call of Claude in a text round when something changed since `review_since` and the changes outside text files add and remove at most 20 lines in total. It counts with `git diff --numstat --no-renames`, so a moved file counts with all its lines. An empty range still reaches the call when an earlier comment blocks, as today. A binary file outside the text files counts as more than 20 lines. A text round that changed text files only has 0 such lines and behaves as today.
+`job review` skips the call of Claude in a text round when something changed since `review_since`, the changes outside text files add and remove at most 20 lines in total and the round changed the file of every earlier blocking comment about code. A file left unchanged brings the call back, so that the review judges the reply of the builder or the missing fix. It counts with `git diff --numstat --no-renames`, so a moved file counts with all its lines. An empty range still reaches the call when an earlier comment blocks, as today. A binary file outside the text files counts as more than 20 lines. A text round that changed text files only has 0 such lines and behaves as today.
 
-A skipped review keeps its count as `unreviewed_lines` in `comments-code.json`. The next text round adds it to its own count, so a chain of text rounds cannot pass more than 20 lines without a code review. A review that calls Claude writes no such count, which resets it.
+A skipped review keeps its count as `unreviewed_lines` in `comments-code.json`. When that count is above 0, `advance` leaves `reviewed_head` at the commit that the last call saw. The next `review_since` then covers the skipped lines too, so a chain of rounds cannot pass more than 20 lines without a code review and a later call reviews every skipped line.
 
 The limit is a constant in `factory/bin/job` next to `BLOCKING_LABELS`. It is no setting, because nothing needs another value yet.
 
