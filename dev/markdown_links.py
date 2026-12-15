@@ -60,22 +60,34 @@ def blank_keeping_lines(match):
     return "\n" * match.group(0).count("\n")
 
 
+def quote_depth(line):
+    return QUOTE_PREFIX.match(line).group(0).count(">")
+
+
 def opens(line):
-    """The fence marker that `line` opens, or None."""
+    """The fence marker that `line` opens and the depth of its block quote, or None."""
     opening = FENCE.match(line)
     if not opening or (opening.group(1)[0] == "`" and "`" in opening.group(2)):
         return None
-    return opening.group(1)
+    return opening.group(1), quote_depth(line)
 
 
 def closes(line, fence):
-    marker = QUOTE_PREFIX.sub("", line).strip()
-    return marker.startswith(fence) and marker == marker[0] * len(marker)
+    marker, depth = fence
+    if quote_depth(line) != depth:
+        return False
+    rest = QUOTE_PREFIX.sub("", line).strip()
+    return rest.startswith(marker) and rest == rest[0] * len(rest)
 
 
-def opens_comment(line):
+def leaves_quote(line, fence):
+    return quote_depth(line) < fence[1]
+
+
+def opens_comment(line, later_lines):
+    """Whether `line` leaves a comment open that a later line closes."""
     start = line.rfind("<!--")
-    return start >= 0 and "-->" not in line[start:]
+    return start >= 0 and "-->" not in line[start:] and any("-->" in later for later in later_lines)
 
 
 def prose_lines(text, code_span=""):
@@ -83,20 +95,24 @@ def prose_lines(text, code_span=""):
     lines = []
     fence = None
     in_comment = False
-    for line in text.split("\n"):
+    source = text.split("\n")
+    for index, line in enumerate(source):
+        if fence and leaves_quote(line, fence):
+            fence = None
         if fence:
             if closes(line, fence):
                 fence = None
             lines.append("")
         elif in_comment:
-            in_comment = opens_comment(line[line.find("-->") + 3 :]) if "-->" in line else True
+            end = line.find("-->")
+            in_comment = end < 0 or opens_comment(line[end + 3 :], source[index + 1 :])
             lines.append(line)
         elif opens(line):
             fence = opens(line)
             lines.append("")
         else:
             prose = CODE_SPAN.sub(code_span, line)
-            in_comment = opens_comment(prose)
+            in_comment = opens_comment(prose, source[index + 1 :])
             lines.append(prose)
     return COMMENT.sub(blank_keeping_lines, "\n".join(lines)).split("\n")
 

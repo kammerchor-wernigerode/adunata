@@ -84,6 +84,17 @@ A --> B
 ```
 -->
 [after fence in comment](comment.md)
+```md
+> ```
+[quoted fence inside a fence](missing.md)
+```
+> ```md
+> [quoted](missing.md)
+[after quote](quote.md)
+<!-- never closed
+```
+[fenced after open comment](missing.md)
+```
 """
 
 
@@ -110,6 +121,7 @@ class MarkdownLinksTest(unittest.TestCase):
                 "docs/source.md:28: untitled.md: file not found",
                 "docs/source.md:34: late.md: file not found",
                 "docs/source.md:39: comment.md: file not found",
+                "docs/source.md:46: quote.md: file not found",
                 "docs/bad.md: cannot read",
             ],
         )
