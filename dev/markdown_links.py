@@ -76,24 +76,45 @@ def closes(line, fence):
     return rest.startswith(marker) and rest == rest[0] * len(rest)
 
 
-def visible(prose, closes_later, depth):
-    """The part of `prose` before any comment it opens, and the quote depth at which that comment ends.
+def is_blank(line):
+    return not QUOTE_PREFIX.sub("", line).strip()
 
-    A comment that starts its line ends with its block quote. A comment inside a line of text has
-    the depth -1, so only `-->` ends it.
+
+def paragraph_close(source, index):
+    """The index of the line from `index` on whose `-->` closes an inline comment, or None.
+
+    An inline comment cannot cross the end of its paragraph, which a blank line or a fence ends.
     """
+    for later in range(index + 1, len(source)):
+        line = source[later]
+        if is_blank(line) or opens(line):
+            return None
+        if "-->" in line:
+            return later
+    return None
+
+
+def visible(prose, source, index, depth, at_line_start):
+    """The visible part of `prose` and the comment it leaves open.
+
+    A comment that starts its line is an HTML block, as CommonMark reads it. It ends on the first
+    line that holds `-->`, so a block that holds `-->` on its first line ends there. Otherwise it
+    ends at the line with `-->`, with its block quote or at the end of the file. A comment inside a
+    line of text is inline. It hides text only when its paragraph holds a later `-->`.
+    """
+    if at_line_start and QUOTE_PREFIX.sub("", prose).startswith("<!--"):
+        return ("", None) if "-->" in prose else ("", ("block", depth))
     prose = COMMENT.sub("", prose)
     start = prose.find("<!--")
-    if start < 0 or not closes_later:
+    if start < 0:
         return prose, None
-    before = prose[:start]
-    return before, depth if not QUOTE_PREFIX.sub("", before) else -1
+    close = paragraph_close(source, index)
+    return (prose[:start], ("inline", close)) if close is not None else (prose, None)
 
 
 def prose_lines(text, code_span=""):
     """Lines of the file with fenced code and comments blanked out and code spans replaced."""
     source = text.split("\n")
-    last_close = max((index for index, line in enumerate(source) if "-->" in line), default=-1)
     lines = []
     fence = None
     comment = None
@@ -101,24 +122,28 @@ def prose_lines(text, code_span=""):
         depth = quote_depth(line)
         if fence and depth < fence[1]:
             fence = None
-        if comment is not None and depth < comment:
+        if comment and comment[0] == "block" and depth < comment[1]:
             comment = None
         if fence:
             if closes(line, fence):
                 fence = None
             lines.append("")
-        elif comment is not None:
-            end = line.find("-->")
-            if end < 0:
+        elif comment and comment[0] == "block":
+            if "-->" in line:
+                comment = None
+            lines.append("")
+        elif comment:
+            if index < comment[1]:
                 lines.append("")
                 continue
-            prose, comment = visible(CODE_SPAN.sub(code_span, line[end + 3 :]), index < last_close, depth)
+            rest = CODE_SPAN.sub(code_span, line[line.find("-->") + 3 :])
+            prose, comment = visible(rest, source, index, depth, at_line_start=False)
             lines.append(prose)
         elif opens(line):
             fence = opens(line)
             lines.append("")
         else:
-            prose, comment = visible(CODE_SPAN.sub(code_span, line), index < last_close, depth)
+            prose, comment = visible(CODE_SPAN.sub(code_span, line), source, index, depth, at_line_start=True)
             lines.append(prose)
     return lines
 

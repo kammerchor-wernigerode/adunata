@@ -103,15 +103,34 @@ A --> B
 > > ```
 > [inside quoted fence](missing.md)
 > ```
-<!-- a --> <!-- b
+[ok](target.md#a--b--c) \\[escaped\\](missing.md)
+Text <!-- a --> <!-- b
 [hidden](missing.md)
---> <!-- never closed
+--> <!-- reopened without end
 [after reopened comment](reopened.md)
+
+Note: <!-- the arrow in the fence below closes nothing
+[before blank line](before-blank.md)
+
+```mermaid
+A --> B
+```
+[after mermaid](after-mermaid.md)
+<!-- a block comment --> [same line as block comment](missing.md)
+[after one-line block comment](one-line.md)
+Text <!-- a
+b --> c <!-- d
+[hidden again](missing.md) -->
+Text <!-- a fence ends this paragraph
+```
+A --> B
+```
+[after fence below comment](fence-stop.md)
 <!-- never closed
 ```
 [fenced after open comment](missing.md)
 ```
-[ok](target.md#a--b--c) \\[escaped\\](missing.md)
+[hidden by open block comment](missing.md)
 """
 
 
@@ -141,7 +160,11 @@ class MarkdownLinksTest(unittest.TestCase):
                 "docs/source.md:46: quote.md: file not found",
                 "docs/source.md:48: quoted-comment.md: file not found",
                 "docs/source.md:53: deep.md: file not found",
-                "docs/source.md:61: reopened.md: file not found",
+                "docs/source.md:62: reopened.md: file not found",
+                "docs/source.md:65: before-blank.md: file not found",
+                "docs/source.md:70: after-mermaid.md: file not found",
+                "docs/source.md:72: one-line.md: file not found",
+                "docs/source.md:80: fence-stop.md: file not found",
                 "docs/bad.md: cannot read",
             ],
         )
