@@ -27,7 +27,7 @@ Non-Goals:
 
 ### An open thread
 
-A thread is open when `round-<N>/review-remote.md` of the current round lists it and `replies.json` holds no reply under its id. The list of open ids that `job merge` checks holds the open comments first and the open threads after them.
+A thread is open when `round-<N>/review-remote.md` of the current round lists it, its first comment has another label than `praise` and `replies.json` holds no reply under its id. A `praise` needs no reply, as for a comment of a local review. The list of open ids that `job merge` checks holds the open comments first and the open threads after them.
 
 The function without I/O that returns the open comments stays as it is. A second one takes the threads of the remote review and the replies and returns the ids of the open threads.
 
@@ -60,6 +60,10 @@ Settle round <N>. Read round-<N>/review-*.md and the code each comment or thread
 ### Documentation
 
 `AGENTS.md` and `factory/NOTICE.md` name the threads of the last remote review next to the comments of the last local review, where they say what gets a reply or an issue before the merge. The step **merge** of `SKILL.md` describes the new refusal and that the script posts the replies and resolves the threads.
+
+### Significance
+
+The change touches tooling for development only. It needs no architecture decision record and no change to `docs/arc42/`.
 
 ## Risks / Trade-offs
 

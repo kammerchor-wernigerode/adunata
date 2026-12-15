@@ -278,8 +278,9 @@ def open_comment_ids(comments, earlier, replies):
 
 
 def open_thread_ids(threads, replies):
-    """The ids of the threads of a remote review that `replies` does not answer. No I/O."""
-    return [t["id"] for t in threads if not replies.get(t["id"])]
+    """The ids of the threads of a remote review that `replies` does not answer, but a praise. No I/O."""
+    return [t["id"] for t in threads
+            if (parse_comment(t["text"]) or {}).get("label") != "praise" and not replies.get(t["id"])]
 
 
 def earlier_items(rd):
@@ -1591,7 +1592,7 @@ def cmd_merge(job):
                 post_builder_replies(job, remote, skip_gone=True)
                 resolve_remote_threads(job, remote, skip_gone=True)
             except Refused as e:
-                return give_up(job_id, "approve", f"The review threads were not answered:\n\n```\n{e}\n```",
+                return give_up(job_id, "approve", f"Posting the replies or resolving the review threads failed:\n\n```\n{e}\n```",
                                push_unpushed=False, rnd=job["round"])
         matching = paths_for_a_human(job, verified)
         if matching:
@@ -1887,7 +1888,8 @@ def self_check():
     comments = {"r2-code-1": {"reraises": None}, "r2-code-2": {"reraises": None}, "r2-code-3": {"reraises": "r1-code-1"},
                 "r2-code-4": {"reraises": "r1-code-2"}, "r2-ui-1": {"label": "praise"}}
     assert open_comment_ids(comments, earlier, {"r2-code-2": "Filed as #9.", "r2-code-1": ""}) == ["r2-code-1", "r2-code-4"]
-    threads = [{"id": "PRRT_a"}, {"id": "PRRT_b"}, {"id": "PRRT_c"}]
+    threads = [{"id": "PRRT_a", "text": "suggestion: Name it."}, {"id": "PRRT_b", "text": "question: Why?"},
+               {"id": "PRRT_c", "text": "Unlabeled."}, {"id": "PRRT_d", "text": "praise: Clear."}]
     assert open_thread_ids(threads, {"PRRT_a": "Filed as #9.", "PRRT_c": ""}) == ["PRRT_b", "PRRT_c"]
     check_feedback_during_remote()
     check_merge_by_paths()
@@ -2601,6 +2603,11 @@ def check_settle_threads_before_merge(job_changing, merged):
         write_replies(job, {"r1-code-1": "Filed as #9.", "PRRT_a": "Declined."})
         assert merge_refusal(job) == "001-demo: settle first, 1 comments or threads have no reply: PRRT_b"
         assert load(job["id"])["stage"] == "approve" and not merged and not calls
+        try:
+            advance(load(job["id"]), "merging")
+            raise AssertionError("approve → merging passed with an open thread")
+        except Refused as e:
+            assert "PRRT_b have no reply" in str(e)
         write_replies(job, {"r1-code-1": "Filed as #9.", "PRRT_a": "Declined.", "PRRT_b": "Filed as #10."})
         assert merge_refusal(load(job["id"])) is None and load(job["id"])["stage"] == "merged"
         assert [c for c in calls if c != "fetch"] == [("reply", "PRRT_a"), ("reply", "PRRT_b"),
@@ -2624,6 +2631,19 @@ def check_settle_threads_before_merge(job_changing, merged):
         job = job_changing("server/src/main.rs", comments=[suggestion])
         write_replies(job, {"r1-code-1": "Filed as #9."})
         assert merge_refusal(job) is None and load(job["id"])["stage"] == "merged" and not calls
+
+        pr_threads.update(PRRT_a=False)
+
+        def refusing_gh(*args):
+            if any("addPullRequestReviewThreadReply" in a for a in args):
+                raise Refused("HTTP 502")
+            return fake_gh(*args)
+
+        gh = refusing_gh
+        job = job_changing("server/src/main.rs", threads=["PRRT_a"])
+        write_replies(job, {"PRRT_a": "Declined."})
+        assert merge_refusal(job) is None and load(job["id"])["stage"] == "needs-human" and not merged
+        assert "HTTP 502" in (job_dir(job["id"]) / "decision.md").read_text()
     finally:
         gh = previous_gh
 
