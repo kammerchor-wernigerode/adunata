@@ -1320,6 +1320,49 @@ describe('section filter of the member list', () => {
     await waitFor(() => expect(router.state.location.pathname).toBe('/gatherings'))
   })
 
+  it('keeps a chip chosen during the session check while another page loads and after Back', async () => {
+    signedIn(sectioned, sectionList)
+    const gatherings = holdGatherings()
+    const { router, queryClient } = renderApp('/members')
+    await screen.findByRole('link', { name: 'Anna Alt' })
+    await openMoreFilters()
+    let answer!: () => void
+    const answered = new Promise<void>((resolve) => {
+      answer = resolve
+    })
+    let asked = false
+    server.use(
+      getCurrentSessionMockHandler(async () => {
+        asked = true
+        await answered
+        return ada
+      }),
+    )
+    await queryClient.invalidateQueries({ queryKey: sessionQueryOptions().queryKey, refetchType: 'none' })
+    try {
+      await userEvent.click(chip('Alto 3'))
+      await waitFor(() => expect(asked).toBe(true))
+      await chooseInHeader('Gatherings')
+      expect(router.state.location.pathname).toBe('/gatherings')
+      expect(pressed()).toEqual(['Alto 3'])
+      expect(names()).toEqual(['Anna Alt', 'Berta Alt', 'Hanna Alt'])
+      answer()
+      await gatherings.requested
+      expect(router.state.location.pathname).toBe('/gatherings')
+      expect(pressed()).toEqual(['Alto 3'])
+      expect(names()).toEqual(['Anna Alt', 'Berta Alt', 'Hanna Alt'])
+    } finally {
+      answer()
+      gatherings.release()
+    }
+    expect(await screen.findByRole('heading', { level: 1, name: 'Gatherings' })).toBeTruthy()
+    await act(async () => router.history.back())
+    await waitFor(() => expect(router.state.location.pathname).toBe('/members'))
+    expect(router.state.location.search).toEqual({ sections: '3' })
+    await screen.findByRole('link', { name: 'Anna Alt' })
+    expect(pressed()).toEqual(['Alto 3'])
+  })
+
   it('loads the members again on Back and Forward within the member list', async () => {
     signedIn(sectioned, sectionList)
     const requests = counted(sectioned, sectionList)

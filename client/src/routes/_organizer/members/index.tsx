@@ -33,9 +33,13 @@ function isChip(location: ParsedLocation): boolean {
   return chip
 }
 
-/** The address the member list shows: the pending one while it stays on the member list, the shown one while another page loads. */
-function memberListAddress({ location, resolvedLocation }: { location: ParsedLocation; resolvedLocation?: ParsedLocation }): ParsedLocation {
-  return location.pathname === '/members' ? location : (resolvedLocation ?? location)
+/** The address the member list shows: the pending one while it stays on the member list, the last of those while another page loads. */
+function useMemberListAddress(): ParsedLocation {
+  const location = useRouterState({ select: (state) => state.location })
+  const [lastOnList, setLastOnList] = useState(location)
+  const onList = location.pathname === '/members'
+  if (onList && lastOnList !== location) setLastOnList(location)
+  return onList ? location : lastOnList
 }
 
 export const Route = createFileRoute('/_organizer/members/')({
@@ -74,10 +78,11 @@ function MemberListPage() {
   const [search, setSearch] = useState('')
   const [filter, setFilter] = useState<Filter>('all')
   const count = useRef<HTMLParagraphElement>(null)
-  const deleted = useRouterState({ select: (state) => memberListAddress(state).state.deleted })
+  const address = useMemberListAddress()
+  const deleted = address.state.deleted
   const router = useRouter()
   const navigate = Route.useNavigate()
-  const sectionsInAddress = useRouterState({ select: (state) => sectionsInSearch(memberListAddress(state).search).sections })
+  const sectionsInAddress = sectionsInSearch(address.search).sections
   const [page, setPage] = useState(1)
   const members = useListMembers()
   const sections = useListSections()
