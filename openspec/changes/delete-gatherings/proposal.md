@@ -21,7 +21,7 @@ None.
 
 ### Modified Capabilities
 
-- `gatherings`: adds the deletion of a gathering, its mail, its section on the overview and its alert on the gathering list. "Cancel gatherings" says that a cancelled gathering stays visible until an organizer deletes it.
+- `gatherings`: adds the deletion of a gathering, its mail, its section on the overview and its alert on the gathering list. "Cancel gatherings" says that a cancelled gathering stays visible until an organizer deletes it. Its other text and scenarios are those of the unarchived change `add-project-line-up`, which already modifies the same requirement, so archiving the two changes in either order keeps its recipients. This change adds nothing to them.
 
 ## Impact
 

@@ -80,6 +80,10 @@ The deletion navigates to `/gatherings` with the state `deleted` holding the tit
 
 Alternative: a second state key and a second entry with the same text. It adds a branch to the list for no difference a person sees.
 
+### Base of the modified requirement
+
+The MODIFIED requirement "Cancel gatherings" starts from the text in the unarchived change `add-project-line-up`, not from `openspec/specs/gatherings/spec.md`. That change already says that only notified members get the cancellation, also inactive ones, and adds two scenarios for it. The code of main sends the mail to exactly them. Starting from the main spec would revert those rules if this change were archived second. This change adds only that a cancelled gathering stays visible until an organizer deletes it.
+
 ### Architectural significance
 
 None of these decisions is architecturally significant. The deletion adds a route and a control inside the existing modules and data model, and neither an operator nor the running instance notices anything new. No decision record is drafted.
