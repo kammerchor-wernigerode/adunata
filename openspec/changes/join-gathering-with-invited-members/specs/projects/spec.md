@@ -286,11 +286,11 @@ When a member opens the old link to a gathering that became a link to a project,
 - **THEN** the page shows "The page is not loading right now", in German "Die Seite lädt gerade nicht", and not the page of an invalid link
 
 ### Requirement: Notice on arrival through the old link
-As long as the gathering of the old link lies in the project, the page opened through the old link SHALL show "{title} now belongs to {name}.", in German "{title} gehört jetzt zu {name}.", in its region for notices, as a paragraph in the ink colour with an edge, without an `Alert`, inside a live region. The page opened through any other link SHALL not show it.
+As long as the gathering of the old link lies in the project, the page opened through the old link SHALL show "{title} now belongs to {name}.", in German "{title} gehört jetzt zu {name}.", in its region for notices, as a paragraph inside a block with an edge in the text colour, without an `Alert`, inside a live region. The page opened through any other link SHALL not show it.
 
 #### Scenario: Notice with an edge
 - **WHEN** Clara opens her old link to "Adventssingen" after it joined Weihnachtsoratorium
-- **THEN** the region for notices reads "Adventssingen now belongs to Weihnachtsoratorium." as a paragraph with an edge and no `Alert`
+- **THEN** the region for notices reads "Adventssingen now belongs to Weihnachtsoratorium." as a paragraph inside a block with an edge and no `Alert`
 
 #### Scenario: Link of the mail of the project
 - **WHEN** Clara had a link to Weihnachtsoratorium from a mail of the project before the join and opens that link
