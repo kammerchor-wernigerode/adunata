@@ -39,6 +39,10 @@ Sub
 ---
 
 <a id="Explicit"></a>
+
+## Twice
+## Twice
+## Twice-1
 """
 
 SOURCE = """[ok](target.md#workflow-review) [ok](target.md#same-1) [ok](/docs/target.md) [ok](#local)
@@ -75,6 +79,11 @@ A --> B
 > [quoted](missing.md)
 > ```
 ```code``` opens no fence, so [late](late.md) is checked
+[ok](target.md#twice-1) [ok](target.md#twice-1-1)
+<!--
+```
+-->
+[after fence in comment](comment.md)
 """
 
 
@@ -100,6 +109,7 @@ class MarkdownLinksTest(unittest.TestCase):
                 "docs/source.md:23: after.md: file not found",
                 "docs/source.md:28: untitled.md: file not found",
                 "docs/source.md:34: late.md: file not found",
+                "docs/source.md:39: comment.md: file not found",
                 "docs/bad.md: cannot read",
             ],
         )

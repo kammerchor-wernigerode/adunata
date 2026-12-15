@@ -73,21 +73,31 @@ def closes(line, fence):
     return marker.startswith(fence) and marker == marker[0] * len(marker)
 
 
+def opens_comment(line):
+    start = line.rfind("<!--")
+    return start >= 0 and "-->" not in line[start:]
+
+
 def prose_lines(text, code_span=""):
     """Lines of the file with fenced code and comments blanked out and code spans replaced."""
     lines = []
     fence = None
+    in_comment = False
     for line in text.split("\n"):
-        opening = opens(line)
         if fence:
             if closes(line, fence):
                 fence = None
             lines.append("")
-        elif opening:
-            fence = opening
+        elif in_comment:
+            in_comment = opens_comment(line[line.find("-->") + 3 :]) if "-->" in line else True
+            lines.append(line)
+        elif opens(line):
+            fence = opens(line)
             lines.append("")
         else:
-            lines.append(CODE_SPAN.sub(code_span, line))
+            prose = CODE_SPAN.sub(code_span, line)
+            in_comment = opens_comment(prose)
+            lines.append(prose)
     return COMMENT.sub(blank_keeping_lines, "\n".join(lines)).split("\n")
 
 
@@ -125,12 +135,15 @@ def heading_texts(lines):
 def anchors(path):
     lines = without_front_matter(prose_lines(path.read_text(encoding="utf-8"), code_span=code_text))
     found = {match.lower() for line in lines for match in EXPLICIT_ANCHOR.findall(line)}
-    counts = {}
+    occurrences = {}
     for text in heading_texts(lines):
         base = slug(text)
-        count = counts.get(base, 0)
-        counts[base] = count + 1
-        found.add(f"{base}-{count}" if count else base)
+        anchor = base
+        while anchor in occurrences:
+            occurrences[base] += 1
+            anchor = f"{base}-{occurrences[base]}"
+        occurrences[anchor] = 0
+        found.add(anchor)
     return found
 
 
