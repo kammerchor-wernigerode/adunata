@@ -1,7 +1,7 @@
 ## MODIFIED Requirements
 
 ### Requirement: Content Security Policy
-Every response of Adunata SHALL carry a `Content-Security-Policy` that admits scripts, styles, fonts and data only from Adunata and forbids framing by any site. The entry page, which Adunata serves at `/`, at `/index.html` and at every other path whose last segment has no dot and that no file or API route answers, SHALL also admit style elements carrying a nonce, which SHALL be new for each response and SHALL come from the random generator of the operating system. The policy SHALL admit no other inline style. The entry page SHALL carry `Cache-Control: no-cache`. No response SHALL leave Adunata with a policy that a route set on its own. When the random generator fails, the entry page SHALL answer with status 500 and `Cache-Control: no-store`, and the process SHALL keep serving.
+Every response of Adunata SHALL carry a `Content-Security-Policy` that admits scripts, styles, fonts and data only from Adunata and forbids framing by any site. The entry page, which Adunata serves at `/`, at `/index.html` and at every other path whose last segment has no dot and that no file or API route answers, SHALL also admit style elements carrying a nonce, which SHALL be new for each response and SHALL come from the random generator of the operating system. The policy SHALL admit no other inline style. The entry page SHALL carry `Cache-Control: no-cache` when it answers with status 200. No response SHALL leave Adunata with a policy that a route set on its own. When the random generator fails, the entry page SHALL answer with status 500 and `Cache-Control: no-store`, and the process SHALL keep serving.
 
 #### Scenario: API response
 - **WHEN** a client requests `/api/catalogs/de`

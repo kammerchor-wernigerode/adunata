@@ -2,7 +2,7 @@
 
 See proposal.md for the gaps. `client::entry_page` calls `serving::StyleNonce::generate()` and hands the result to `entry_page_with`, which takes `Result<StyleNonce, getrandom::Error>`, logs an error and answers a bare 500. On success it sends `Cache-Control: no-cache` and hands the nonce to the layer for the security headers as `Extension(nonce)`. `serving::security_headers` reads the nonce with `response.extensions().get::<StyleNonce>()`. `StyleNonce::generate` wraps `secret::try_generate`, the only fallible generator of `secret`. The test `failing_random_generator_answers_with_server_error` in `server/src/client.rs` builds `getrandom::Error::UNEXPECTED`.
 
-The requirement "Content Security Policy" and its scenario "Random generator fails on the entry page" live only in the unarchived change `harden-content-security-policy`, not yet in `openspec/specs/service-operation/spec.md`. The delta spec of this change restates that requirement in full.
+The requirement "Content Security Policy" is not yet in `openspec/specs/service-operation/spec.md`. The unarchived change `keep-content-security-policy-in-overlays` adds it, and the unarchived change `harden-content-security-policy` modifies it and adds the scenario "Random generator fails on the entry page". The delta spec of this change restates that requirement in full.
 
 ## Goals / Non-Goals
 
@@ -48,5 +48,5 @@ No decision record is drafted. [ADR 0027](../../../docs/decisions/0027-nonce-for
 
 ## Risks / Trade-offs
 
-- Two active changes restate the requirement "Content Security Policy" → archive `harden-content-security-policy` before this change, so the later delta wins.
+- The delta of this change modifies a requirement that two unarchived changes add and modify → archive `keep-content-security-policy-in-overlays` first, then `harden-content-security-policy` and then this change, so that each delta finds the requirement and the latest wins.
 - `Option` drops the error value at the boundary of `serving` → the log of `serving` keeps the cause, and `client` needs nothing more than the fact of the failure.

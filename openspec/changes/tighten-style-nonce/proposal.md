@@ -16,7 +16,7 @@ None.
 
 ### Modified Capabilities
 
-- `service-operation`: the requirement "Content Security Policy" states that the failed entry page carries `Cache-Control: no-store`, and its scenario "Random generator fails on the entry page" names the header. The requirement comes from the unarchived change `harden-content-security-policy`, which is merged.
+- `service-operation`: the requirement "Content Security Policy" states that the failed entry page carries `Cache-Control: no-store`, and its scenario "Random generator fails on the entry page" names the header. The requirement comes from the unarchived changes `keep-content-security-policy-in-overlays`, which adds it, and `harden-content-security-policy`, which modifies it. Both are merged.
 
 ## Impact
 
