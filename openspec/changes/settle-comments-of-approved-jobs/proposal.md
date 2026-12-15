@@ -12,7 +12,7 @@ Each settle run also files one issue per comment that is worth keeping. The same
 
 ## What Changes
 
-- `job merge` accepts a job in `needs-human` that has a pull request. The call is the approval of a person. It skips the check of `human_paths` and keeps every other check.
+- `job merge` accepts a job in `needs-human` that has a pull request. The flag `--approved` states the approval of a person. It skips the check of `human_paths` and keeps every other check.
 - Such a job is settled before the merge like a job in `approve`. The settle run then also answers comments that block.
 - `job merge` refuses such a job while a check of the pull request is pending or failed.
 - For such a job the script posts the replies and resolves the threads of the newest remote review of the job, also when that review belongs to an earlier round.

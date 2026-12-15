@@ -1755,8 +1755,8 @@ def unpassed_checks(checks, wait_for):
 
 
 def settled_before_merge(job, verified):
-    """True when every comment of the round and every thread of the newest remote review has a reply, but a praise.
-    Otherwise refuse with `settle first`, or stop the merge once SETTLE_RUNS refusals passed, when HEAD left the
+    """True when every comment of the round and every thread of the newest remote review has a reply, but a praise
+    and, for a job in needs-human, a thread that the PR holds resolved. Otherwise refuse with `settle first`, or stop the merge once SETTLE_RUNS refusals passed, when HEAD left the
     verified commit or when replies.json is invalid. An uncommitted change never reaches the merge, which takes the
     verified head."""
     job_id = job["id"]
@@ -2919,6 +2919,7 @@ def check_merge_approved_by_person(job_changing, git_in, merged, base):
     try:
         job = job_changing(".github/workflows/ci.yaml", stage="needs-human")
         assert "merges only with it" in merge_refusal(job, approved=False) and stays(job)
+        assert "merges only with it" in merge_refusal({**job, "stage": "approve"})
         assert merge_refusal(job) is None and load(job["id"])["stage"] == "merged"
         assert merged[0][-1] == git_in("rev-parse", "HEAD")
 
