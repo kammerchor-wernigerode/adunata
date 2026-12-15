@@ -344,8 +344,6 @@ test('line-up without sections of a project with a long name', async ({ page }) 
     ] as const) {
       const at = `at ${width} px with text at ${textSize || '100%'} in an ensemble ${ensemble}`
       await view(page, width, textSize)
-      const group = lineUp.getByRole('button', { name: /^No section, / })
-      if ((await group.isVisible()) && (await group.getAttribute('aria-expanded')) === 'false') await group.click()
       expect(await wholeInside(page, name), `name of the project ${at}`).toBe(true)
       for (let index = 0; index < 5; index++) {
         expect(await wholeInside(page, `Solo${index} Voice${index}`), `name of a member ${at}`).toBe(true)
