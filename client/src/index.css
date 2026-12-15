@@ -17,6 +17,7 @@
     --container-name-column: 14rem;
     --container-name-column-narrow: 9rem;
     --container-overview-side: 26rem;
+    --overview-side-share: 40%;
     --font-weight-title: 650;
     --animate-drain: drain 10s linear forwards;
 

@@ -48,7 +48,7 @@ export function OverviewSummary({ gathering, overview, notice, focusNotice, onRe
   }, [focusNotice, notice])
 
   return (
-    <Section aria-label={translate('overview-title')} className="grid gap-4 @columns/page:grid-cols-[1fr_var(--container-overview-side)] @columns/page:gap-8">
+    <Section aria-label={translate('overview-title')} className="grid gap-4 @columns/page:grid-cols-[minmax(0,1fr)_min(var(--overview-side-share),var(--container-overview-side))] @columns/page:gap-8">
       <div className="flex flex-col gap-3">
         <h2>{translate('overview-answered', { answered, total: rows.length })}</h2>
         <TallyBar accepted={totals.accepted} tentative={totals.tentative} declined={totals.declined} total={rows.length} />
