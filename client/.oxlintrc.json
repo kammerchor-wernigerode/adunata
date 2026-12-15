@@ -165,6 +165,7 @@
       ],
       "rules": {
         "unicorn/consistent-function-scoping": "off",
+        "typescript/no-require-imports": "error",
         "no-restricted-imports": [
           "error",
           {
