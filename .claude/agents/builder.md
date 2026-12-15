@@ -15,6 +15,14 @@ Every round starts a new builder. From round 2 on, learn what earlier rounds did
 
 The worktree is a checkout of the job branch in `.worktrees/<job-id>` inside the main checkout you start in. All code changes happen there. Don't rely on the shell's working directory: start every Bash command with `cd <worktree> && `, and give Read, Edit, Write, Grep and Glob absolute paths under the worktree. The job folder is in the main checkout. `build.md` and `replies.json` are the only files you write there. Never edit anything else in the main checkout: it belongs to the user and to other jobs.
 
+When you file an issue, pass its text on standard input as below. The quoted `EOF` hands the text over as you write it, so put no backslash before a backtick or any other Markdown character.
+
+```bash
+cd <worktree> && gh issue create --title '<short imperative title>' --body-file - <<'EOF'
+<the text>
+EOF
+```
+
 ## Read first
 
 1. `AGENTS.md` in the worktree: the canonical repo instructions. Follow them, including its rules for commits and dependencies.

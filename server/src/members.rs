@@ -192,7 +192,7 @@ async fn delete_member(
     }
 }
 
-/// Deletes a member. Foreign keys delete everything that references the member in the same statement.
+/// Deletes a member. Foreign keys delete everything that references the member in the same statement. See [`is_last_organizer`] for the lock mode of its guard and why a writer that references an organizer never waits for it. The `DELETE` itself locks the row of the deleted member. So it waits for every writer that holds a key-share lock on that member, and it keeps the locks of the guard while it waits. A writer that references that member after the `DELETE` waits for it and fails its foreign key once the deletion commits.
 async fn delete_guarded(pool: &sqlx::PgPool, id: i64) -> Result<Outcome<()>, sqlx::Error> {
     let mut transaction = pool.begin().await?;
     if is_last_organizer(&mut transaction, id).await? {
@@ -216,7 +216,7 @@ enum Outcome<T> {
     LastOrganizer,
 }
 
-/// Changes a member. Only a change that takes the role or the activity from an active organizer takes the guard of the last organizer, which locks the organizers before the own row, in the order of every other guard. Any other change locks only the own row, `FOR NO KEY UPDATE`, so that a writer that holds a gathering and inserts a row that references the member never waits for it. When the locked row shows that the unlocked read chose the wrong path, because a concurrent change of the member committed in between, the change starts again. So a guarded change never places a member and an unguarded one never locks the organizers. A member who turns active is placed at the open gatherings of the member's line-ups.
+/// Changes a member. Only a change that takes the role or the activity from an active organizer takes the guard of the last organizer, [`is_last_organizer`], which locks the organizers before the own row, in the order of every other guard. Any other change locks only the own row, `FOR NO KEY UPDATE`, so that a writer that holds a gathering and inserts a row that references the member never waits for it. When the locked row shows that the unlocked read chose the wrong path, because a concurrent change of the member committed in between, the change starts again. So a guarded change never places a member and an unguarded one never locks the organizers. A member who turns active is placed at the open gatherings of the member's line-ups.
 async fn change_guarded(
     pool: &sqlx::PgPool,
     id: i64,
@@ -262,10 +262,10 @@ async fn is_active_organizer(connection: &mut PgConnection, id: i64) -> Result<b
     .await
 }
 
-/// Locks the rows of every active organizer and tells whether the member is the only one. Revoking the role of an active organizer, deactivating one and deleting a member call it before they change anything, so two organizers who remove each other at once cannot leave the instance without one.
+/// Locks the rows of every active organizer `FOR NO KEY UPDATE`, in the order of their ids, and tells whether the member is the only one. Revoking the role of an active organizer, deactivating one and deleting a member call it before they change anything, so two organizers who remove each other at once cannot leave the instance without one. The lock mode lets two guards exclude each other, while a writer that inserts a row that references an organizer never waits for a guard.
 async fn is_last_organizer(connection: &mut PgConnection, id: i64) -> Result<bool, sqlx::Error> {
     let organizers: Vec<i64> = sqlx::query_scalar(
-        "SELECT id FROM members WHERE active AND organizer ORDER BY id FOR UPDATE",
+        "SELECT id FROM members WHERE active AND organizer ORDER BY id FOR NO KEY UPDATE",
     )
     .fetch_all(connection)
     .await?;
@@ -773,6 +773,13 @@ mod integration {
         }
     }
 
+    fn deactivated(member: &Value) -> MemberChange {
+        MemberChange {
+            active: false,
+            ..serde_json::from_value(member.clone()).unwrap()
+        }
+    }
+
     /// Returns once a request of the test database waits for a lock, so that a test commits only after a concurrent change is blocked.
     async fn until_a_request_waits(pool: &PgPool) {
         for _ in 0..500 {
@@ -818,15 +825,32 @@ mod integration {
         assert_eq!(instance.active_organizers().await, 1);
     }
 
+    async fn project(pool: &PgPool) -> i64 {
+        sqlx::query_scalar("INSERT INTO projects (name) VALUES ('Passion') RETURNING id")
+            .fetch_one(pool)
+            .await
+            .unwrap()
+    }
+
+    /// An open transaction that holds the project and has put the members in its line-up, so it holds a key-share lock on each of them.
+    async fn writer_of_line_up(
+        pool: &PgPool,
+        project: i64,
+        members: &[i64],
+    ) -> sqlx::Transaction<'static, sqlx::Postgres> {
+        let mut writer = pool.begin().await.unwrap();
+        assert!(projects::lock(&mut writer, project).await.unwrap());
+        projects::join_line_up(&mut writer, project, members, api::testing::day(0))
+            .await
+            .unwrap();
+        writer
+    }
+
     /// A member of the line-up of a project with one upcoming gathering at which the member has no invitation yet, as after an activation that placed nothing.
     async fn member_missing_from_a_gathering(instance: &Instance) -> (Value, i64) {
         let member = instance.add(&ada()).await;
         let id = member["id"].as_i64().unwrap();
-        let project: i64 =
-            sqlx::query_scalar("INSERT INTO projects (name) VALUES ('Passion') RETURNING id")
-                .fetch_one(&instance.pool)
-                .await
-                .unwrap();
+        let project = project(&instance.pool).await;
         let gathering = crate::invitations::testing::gathering(&instance.pool, "Probe", 3, 4).await;
         sqlx::query("INSERT INTO gathering_projects (gathering_id, project_id) VALUES ($1, $2)")
             .bind(gathering)
@@ -965,6 +989,109 @@ mod integration {
             Outcome::LastOrganizer
         ));
         assert_eq!(instance.active_organizers().await, 1);
+    }
+
+    #[tokio::test]
+    async fn deletion_lets_a_writer_of_a_line_up_reference_an_organizer() {
+        let instance = instance().await;
+        let member = instance.add(&ada()).await;
+        let id = member["id"].as_i64().unwrap();
+        let organizer = instance.organizer("clara").await;
+        let organizer_id = organizer["id"].as_i64().unwrap();
+        let project = project(&instance.pool).await;
+        let mut writer = writer_of_line_up(&instance.pool, project, &[id]).await;
+        let deleting = tokio::spawn({
+            let pool = instance.pool.clone();
+            async move { delete_guarded(&pool, id).await }
+        });
+        until_a_request_waits(&instance.pool).await;
+        projects::join_line_up(&mut writer, project, &[organizer_id], api::testing::day(0))
+            .await
+            .expect("the writer must reference the organizer while the deletion waits");
+        writer.commit().await.unwrap();
+        assert!(matches!(
+            deleting.await.unwrap().unwrap(),
+            Outcome::Done(())
+        ));
+        let line_up: Vec<i64> =
+            sqlx::query_scalar("SELECT member_id FROM line_ups WHERE project_id = $1")
+                .bind(project)
+                .fetch_all(&instance.pool)
+                .await
+                .unwrap();
+        assert_eq!(line_up, vec![organizer_id]);
+        assert_eq!(count(&instance.pool, "line_ups", id).await, 0);
+        let remaining: i64 = sqlx::query_scalar("SELECT count(*) FROM members WHERE id = $1")
+            .bind(id)
+            .fetch_one(&instance.pool)
+            .await
+            .unwrap();
+        assert_eq!(remaining, 0);
+    }
+
+    #[tokio::test]
+    async fn deleting_an_organizer_lets_a_writer_of_a_line_up_reference_another_organizer() {
+        let instance = instance().await;
+        let organizer = instance.organizer("clara").await;
+        let id = organizer["id"].as_i64().unwrap();
+        let project = project(&instance.pool).await;
+        let mut writer = writer_of_line_up(&instance.pool, project, &[id]).await;
+        let deleting = tokio::spawn({
+            let pool = instance.pool.clone();
+            async move { delete_guarded(&pool, id).await }
+        });
+        until_a_request_waits(&instance.pool).await;
+        projects::join_line_up(&mut writer, project, &[instance.root], api::testing::day(0))
+            .await
+            .expect("the writer must reference the other organizer while the deletion waits");
+        writer.commit().await.unwrap();
+        assert!(matches!(
+            deleting.await.unwrap().unwrap(),
+            Outcome::Done(())
+        ));
+        let line_up: Vec<i64> =
+            sqlx::query_scalar("SELECT member_id FROM line_ups WHERE project_id = $1")
+                .bind(project)
+                .fetch_all(&instance.pool)
+                .await
+                .unwrap();
+        assert_eq!(line_up, vec![instance.root]);
+        assert_eq!(instance.active_organizers().await, 1);
+    }
+
+    #[tokio::test]
+    async fn removing_an_organizer_ignores_key_share_locks_on_the_organizers() {
+        for removal in [revoked, deactivated] {
+            let instance = instance().await;
+            let second = instance.organizer("clara").await;
+            let second_id = second["id"].as_i64().unwrap();
+            let project = project(&instance.pool).await;
+            let writer =
+                writer_of_line_up(&instance.pool, project, &[second_id, instance.root]).await;
+            let outcome = tokio::time::timeout(
+                std::time::Duration::from_secs(5),
+                change_guarded(
+                    &instance.pool,
+                    second_id,
+                    &removal(&second),
+                    api::testing::day(0),
+                ),
+            )
+            .await
+            .expect("the removal must not wait for a writer that references the organizers")
+            .unwrap();
+            assert!(matches!(outcome, Outcome::Done(_)));
+            writer.commit().await.unwrap();
+            assert_eq!(instance.active_organizers().await, 1);
+            let line_up: Vec<i64> = sqlx::query_scalar(
+                "SELECT member_id FROM line_ups WHERE project_id = $1 ORDER BY member_id",
+            )
+            .bind(project)
+            .fetch_all(&instance.pool)
+            .await
+            .unwrap();
+            assert_eq!(line_up, vec![instance.root, second_id]);
+        }
     }
 
     #[tokio::test]
