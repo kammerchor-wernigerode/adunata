@@ -117,9 +117,18 @@ mod tests {
     fn failing_random_generator_yields_no_nonce_and_logs_the_cause() {
         let logs = crate::test_logs::captured_logs();
         assert!(nonce_from(Err(getrandom::Error::UNEXPECTED)).is_none());
-        let text = logs.text();
-        assert!(text.contains("random generator failed to create a style nonce"));
-        assert!(text.contains(&getrandom::Error::UNEXPECTED.to_string()));
+        let cause = getrandom::Error::UNEXPECTED.to_string();
+        assert!(
+            logs.text()
+                .lines()
+                .map(|line| serde_json::from_str::<serde_json::Value>(line).unwrap())
+                .any(|entry| {
+                    entry["level"] == "ERROR"
+                        && entry["fields"]["message"]
+                            == "random generator failed to create a style nonce"
+                        && entry["fields"]["error"] == cause.as_str()
+                })
+        );
     }
 
     #[test]
