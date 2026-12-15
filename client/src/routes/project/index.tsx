@@ -6,12 +6,12 @@ import { ProjectDescription } from '@/components/ProjectDescription'
 import { Section } from '@/components/Section'
 import { Alert } from '@/components/ui/alert'
 import { useFragmentSecret } from '@/hooks/useFragmentSecret'
+import { useProjectPage } from '@/hooks/useProjectPage'
 import { formatSpan } from '@/l10n/dates'
 import { useLocale, useTranslate } from '@/l10n/translate'
 import { dataOf } from '@/lib/dataOf'
 import { PastGatherings } from './-components/PastGatherings'
 import { ProjectCard } from './-components/ProjectCard'
-import { useProjectPage } from './-projectLink'
 
 export const Route = createFileRoute('/project/')({ staticData: { width: 'reading' }, component: ProjectLinkPage })
 
