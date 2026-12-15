@@ -848,6 +848,47 @@ async function openMoreFilters() {
   if (!expanded()) await userEvent.click(moreFilters())
 }
 
+/** Opens a page through its link in the navigation of the header. */
+async function chooseInHeader(page: string) {
+  await userEvent.click(within(screen.getByRole('navigation', { name: 'Main navigation' })).getByRole('link', { name: page }))
+}
+
+/** Holds the answer to the request for the gatherings until the test releases it. */
+function holdGatherings() {
+  let release!: () => void
+  const held = new Promise<void>((resolve) => {
+    release = resolve
+  })
+  let asked!: () => void
+  const requested = new Promise<void>((resolve) => {
+    asked = resolve
+  })
+  server.use(
+    getListGatheringsMockHandler(async () => {
+      asked()
+      await held
+      return { upcoming: [], past: [], projects: [] }
+    }),
+  )
+  return { requested, release }
+}
+
+/** Answers the members and the sections and counts the requests for each. */
+function counted(members: Member[], sections: Section[]) {
+  const requests = { members: 0, sections: 0 }
+  server.use(
+    getListMembersMockHandler(() => {
+      requests.members++
+      return members
+    }),
+    getListSectionsMockHandler(() => {
+      requests.sections++
+      return sections
+    }),
+  )
+  return requests
+}
+
 describe('section filter of the member list', () => {
   afterEach(() => {
     vi.unstubAllGlobals()
@@ -963,6 +1004,7 @@ describe('section filter of the member list', () => {
     expect(expanded()).toBe(false)
     await act(() => router.navigate({ to: '/members', search: { sections: 'none' } }))
     await waitFor(() => expect(expanded()).toBe(true))
+    expect(moreFilters().textContent).toBe('More filters (1 active)')
     expect(pressed()).toEqual(['No section 1'])
   })
 
@@ -971,21 +1013,27 @@ describe('section filter of the member list', () => {
     const { router, queryClient } = renderApp('/members')
     await screen.findByRole('link', { name: 'Anna Alt' })
     await openMoreFilters()
-    let answer: (() => void) | undefined
+    let answer!: () => void
+    const answered = new Promise<void>((resolve) => {
+      answer = resolve
+    })
+    let asked = false
     server.use(
-      getCurrentSessionMockHandler(
-        () =>
-          new Promise<Member>((resolve) => {
-            answer = () => resolve(ada)
-          }),
-      ),
+      getCurrentSessionMockHandler(async () => {
+        asked = true
+        await answered
+        return ada
+      }),
     )
     await queryClient.invalidateQueries({ queryKey: sessionQueryOptions().queryKey, refetchType: 'none' })
-    await userEvent.click(chip('Alto 3'))
-    await userEvent.click(chip('Bass 2'))
-    expect(pressed()).toEqual(['Alto 3', 'Bass 2'])
-    await waitFor(() => expect(answer).toBeDefined())
-    answer?.()
+    try {
+      await userEvent.click(chip('Alto 3'))
+      await userEvent.click(chip('Bass 2'))
+      expect(pressed()).toEqual(['Alto 3', 'Bass 2'])
+      await waitFor(() => expect(asked).toBe(true))
+    } finally {
+      answer()
+    }
     await waitFor(() => expect(router.state.location.search).toEqual({ sections: '3,5' }))
     expect(pressed()).toEqual(['Alto 3', 'Bass 2'])
   })
@@ -1149,5 +1197,90 @@ describe('section filter of the member list', () => {
     await act(async () => router.history.back())
     await waitFor(() => expect(names()[0]).toBe('Member M002'))
     expect(countStatus().textContent).toBe('1 to 25 of 64 members')
+  })
+
+  it('keeps chips, page and count while another page loads', async () => {
+    signedIn(
+      many(30).map((member) => Object.assign(member, { sectionId: 3 })),
+      sectionList,
+    )
+    vi.spyOn(window, 'scrollTo').mockImplementation(() => {})
+    const gatherings = holdGatherings()
+    const { router } = renderApp('/members?sections=3')
+    await screen.findByRole('link', { name: 'Member M001' })
+    await userEvent.click(screen.getByRole('button', { name: 'Next' }))
+    try {
+      await chooseInHeader('Gatherings')
+      await gatherings.requested
+      expect(router.state.location.pathname).toBe('/gatherings')
+      expect(pressed()).toEqual(['Alto 30'])
+      expect(names()).toEqual(['Member M026', 'Member M027', 'Member M028', 'Member M029', 'Member M030'])
+      expect(visibleCount().textContent).toBe('26 to 30 of 30 members')
+      expect(countStatus().textContent).toBe('26 to 30 of 30 members')
+      expect(within(screen.getByRole('navigation', { name: 'Pages' })).getByText('Page 2 of 2')).toBeTruthy()
+    } finally {
+      gatherings.release()
+    }
+    expect(await screen.findByRole('heading', { level: 1, name: 'Gatherings' })).toBeTruthy()
+    expect(deutsch('members-range', { first: 26, last: 30, total: 30, filter: 'all' })).toBe('26 bis 30 von 30 Mitgliedern')
+  })
+
+  it('keeps the alert of a deletion while another page loads', async () => {
+    signedIn(sectioned, sectionList)
+    const gatherings = holdGatherings()
+    const { router } = renderApp('/members')
+    await screen.findByRole('link', { name: 'Anna Alt' })
+    await act(() => router.navigate({ to: '/members', state: { deleted: 'Anna Bergmann' } }))
+    await screen.findByText('Anna Bergmann was deleted.')
+    try {
+      await chooseInHeader('Gatherings')
+      await gatherings.requested
+      expect(router.state.location.pathname).toBe('/gatherings')
+      expect(screen.getByText('Anna Bergmann was deleted.')).toBeTruthy()
+    } finally {
+      gatherings.release()
+    }
+    expect(await screen.findByRole('heading', { level: 1, name: 'Gatherings' })).toBeTruthy()
+    expect(deutsch('members-deleted', { name: 'Anna Bergmann' })).toBe('Anna Bergmann ist gelöscht.')
+  })
+
+  it('loads the members again on "Members" in the header', async () => {
+    signedIn(sectioned, sectionList)
+    const members = [...sectioned]
+    const requests = counted(members, sectionList)
+    renderApp('/members')
+    await screen.findByRole('link', { name: 'Anna Alt' })
+    expect(requests.members).toBe(1)
+    members.push({ ...ada, id: 27, firstName: 'Paula', lastName: 'Neu', mail: 'paula@example.org', sectionId: 3 })
+    await chooseInHeader('Members')
+    expect(await screen.findByRole('link', { name: 'Paula Neu' })).toBeTruthy()
+    expect(requests.members).toBe(2)
+  })
+
+  it('drops the chips and loads the members again on "Members" in the header', async () => {
+    signedIn(sectioned, sectionList)
+    const requests = counted(sectioned, sectionList)
+    const { router } = renderApp('/members?sections=3')
+    await screen.findByRole('link', { name: 'Anna Alt' })
+    expect(requests.members).toBe(1)
+    await chooseInHeader('Members')
+    await waitFor(() => expect(router.state.location.href).toBe('/members'))
+    await waitFor(() => expect(requests.members).toBe(2))
+    expect(pressed()).toEqual([])
+    expect(names()).toHaveLength(6)
+  })
+
+  it('loads nothing on a chip', async () => {
+    signedIn(sectioned, sectionList)
+    const requests = counted(sectioned, sectionList)
+    const { router } = renderApp('/members')
+    await screen.findByRole('link', { name: 'Anna Alt' })
+    await openMoreFilters()
+    await userEvent.click(chip('Alto 3'))
+    await waitFor(() => expect(router.state.location.search).toEqual({ sections: '3' }))
+    await userEvent.click(chip('Alto 3'))
+    await waitFor(() => expect(router.state.location.href).toBe('/members'))
+    await waitFor(() => expect(router.state.status).toBe('idle'))
+    expect(requests).toEqual({ members: 1, sections: 1 })
   })
 })
