@@ -80,6 +80,10 @@ The overview of a gathering SHALL show a section "Delete gathering", in German "
 - **WHEN** an organizer presses "Delete gathering" and then "Withdraw deletion", in German "Löschen widerrufen", within ten seconds
 - **THEN** no request to delete goes out and the status region reads "Probenwochenende stays.", in German "Probenwochenende bleibt."
 
+#### Scenario: Withdraw by leaving
+- **WHEN** an organizer presses "Delete gathering" and opens another gathering within ten seconds
+- **THEN** no request to delete goes out and the gathering stays
+
 #### Scenario: Deletion fails
 - **WHEN** the server answers the deletion with status 500
 - **THEN** the section shows the text of `error-unexpected` in a region with `role="alert"` of its own and the overview stays open
