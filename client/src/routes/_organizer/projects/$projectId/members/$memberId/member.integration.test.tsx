@@ -50,6 +50,9 @@ const clara: LineUpEntry = {
   firstName: 'Clara',
   lastName: 'Grün',
   active: true,
+  asked: false,
+  link: null,
+  declines: [],
   gatherings: [
     gathering(5, 'Stimmprobe', { takenOut: true }),
     gathering(6, 'Probe', { status: 'accepted' }),

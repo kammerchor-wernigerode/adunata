@@ -81,6 +81,12 @@ project-mail-subject = { $count ->
 project-mail-preheader = Will you take part? Tell us for each gathering whether you come.
 project-mail-request = we are asking whether you take part in { $name }. Tell us for each gathering below whether you come.
 project-mail-join = If you answer Yes or Maybe for a gathering, you join the line-up. If you do not take part, there is nothing to do.
+project-mail-again-subject = { $count ->
+        [one] Once more: { $name }, one gathering
+       *[other] Once more: { $name }, { $count } gatherings
+    }
+project-mail-again-preheader = We are asking once more whether you take part.
+project-mail-again-request = we are asking once more whether you take part in { $name }. Tell us for each gathering below whether you come.
 project-mail-deadline = Answers until the end of { $day }
 project-mail-deadline-passed = The deadline has passed.
 project-mail-begun = The gathering has begun.

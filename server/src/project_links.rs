@@ -7,8 +7,10 @@ use axum::http::StatusCode;
 use axum::http::request::Parts;
 use axum::response::{IntoResponse, Response};
 use fluent_bundle::FluentArgs;
+use serde::{Deserialize, Serialize};
 use sqlx::PgConnection;
 use time::{Date, OffsetDateTime};
+use utoipa::ToSchema;
 use utoipa_axum::router::OpenApiRouter;
 use utoipa_axum::routes;
 
@@ -16,13 +18,15 @@ use crate::access::Organizer;
 use crate::api::AppState;
 use crate::calendar;
 use crate::gatherings::{self, Gathering, Revision};
-use crate::invitations::{self, InvitationRequest, Invited};
+use crate::invitations::{self, InvitationRequest, Invited, MailState};
 use crate::localization;
 use crate::mail::{self, Mail};
 use crate::members::{self, Member};
 use crate::projects;
 use crate::secret;
 use crate::validation::{ErrorCode, field_error, invalid};
+
+time::serde::format_description!(iso_date, Date, "[year]-[month]-[day]");
 
 /// A member who opened a project through the link to it. The `responses` module takes it as an argument, so a request fails with status 404 before any handler runs unless its secret in `Authorization: Bearer` matches a link whose member is asked or in the line-up of a project that is not past. Every such case fails alike and reveals no project or member.
 pub struct ProjectLink {
@@ -163,6 +167,77 @@ pub async fn leave_asked(
         .await
 }
 
+/// Ends the asked state of the given members in a project and makes their links to it stop working, keeping the rows, their declines and the record of named gatherings. The caller holds the lock of the project.
+pub async fn end_links(
+    connection: &mut PgConnection,
+    project_id: i64,
+    member_ids: &[i64],
+) -> Result<(), sqlx::Error> {
+    sqlx::query("UPDATE project_links SET asked = false, secret_hash = NULL WHERE project_id = $1 AND member_id = ANY($2)")
+        .bind(project_id)
+        .bind(member_ids)
+        .execute(connection)
+        .await
+        .map(|_| ())
+}
+
+/// The link of a member to a project as organizers see it.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, ToSchema, sqlx::FromRow)]
+#[serde(rename_all = "camelCase")]
+pub struct ProjectLinkState {
+    /// Whether the link works. Revoking, stopping to ask and taking out of the line-up clear it until the next mail of the project.
+    pub active: bool,
+    /// Where the newest mail of the project to the member stands, if any.
+    pub mail: Option<MailState>,
+}
+
+/// The state of the link of a member to a project, or `None` when the member never had one.
+pub async fn link_state(
+    connection: &mut PgConnection,
+    project_id: i64,
+    member_id: i64,
+) -> Result<Option<ProjectLinkState>, sqlx::Error> {
+    let query = format!(
+        "SELECT secret_hash IS NOT NULL AS active, {NEWEST_MAIL} AS mail FROM project_links WHERE project_id = $1 AND member_id = $2"
+    );
+    sqlx::query_as(sqlx::AssertSqlSafe(query))
+        .bind(project_id)
+        .bind(member_id)
+        .fetch_optional(connection)
+        .await
+}
+
+/// The state of the newest mail of the project `$1` to the member of the row of `project_links`.
+const NEWEST_MAIL: &str = "(SELECT CASE WHEN sent_at IS NOT NULL THEN 'sent' WHEN failed_at IS NOT NULL THEN 'failed' ELSE 'waiting' END FROM mail_outbox WHERE mail_outbox.project_id = $1 AND mail_outbox.member_id = project_links.member_id ORDER BY mail_outbox.id DESC LIMIT 1)";
+
+/// A gathering that an asked member declined, as organizers see it.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, ToSchema, sqlx::FromRow)]
+#[serde(rename_all = "camelCase")]
+pub struct AskedDecline {
+    pub gathering_id: i64,
+    pub title: String,
+    #[serde(with = "iso_date")]
+    #[schema(value_type = String, format = Date)]
+    pub first_day: Date,
+    #[serde(with = "iso_date")]
+    #[schema(value_type = String, format = Date)]
+    pub last_day: Date,
+    pub comment: Option<String>,
+}
+
+/// The stored declines of a member asked for a project with the title and days of each gathering, by first day.
+pub async fn declines_with_gatherings(
+    connection: &mut PgConnection,
+    project_id: i64,
+    member_id: i64,
+) -> Result<Vec<AskedDecline>, sqlx::Error> {
+    sqlx::query_as("SELECT gatherings.id AS gathering_id, gatherings.title, gatherings.first_day, gatherings.last_day, asked_declines.comment FROM asked_declines JOIN gatherings ON gatherings.id = asked_declines.gathering_id WHERE asked_declines.project_id = $1 AND asked_declines.member_id = $2 ORDER BY gatherings.first_day, gatherings.id")
+        .bind(project_id)
+        .bind(member_id)
+        .fetch_all(connection)
+        .await
+}
+
 /// Clears the comments of the stored declines at every gathering whose last day lies before the given date.
 pub async fn clear_comments_ended_before(
     connection: &mut PgConnection,
@@ -248,6 +323,22 @@ pub fn router() -> OpenApiRouter<AppState> {
     OpenApiRouter::new()
         .routes(routes!(list_asked))
         .routes(routes!(invite_to_project))
+        .routes(routes!(revoke_link))
+        .routes(routes!(stop_asking))
+}
+
+/// A member asked for a project, as the page of the project lists the member.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, ToSchema, sqlx::FromRow)]
+#[serde(rename_all = "camelCase")]
+pub struct AskedMember {
+    pub member_id: i64,
+    pub first_name: String,
+    pub last_name: String,
+    pub active: bool,
+    /// The number of gatherings of the project the member declined as an asked member.
+    pub decline_count: i64,
+    /// Where the newest mail of the project to the member stands, if any.
+    pub mail: Option<MailState>,
 }
 
 #[utoipa::path(
@@ -255,21 +346,21 @@ pub fn router() -> OpenApiRouter<AppState> {
     path = "/api/projects/{id}/asked",
     params(("id" = i64, Path, description = "Id of the project")),
     responses(
-        (status = 200, description = "The ids of the asked members of the project", body = Vec<i64>),
+        (status = 200, description = "The asked members of the project with the count of their stored declines and the state of the newest mail of the project, sorted by last name, then first name", body = Vec<AskedMember>),
         (status = 401, description = "No valid organizer session"),
         (status = 404, description = "No such project"),
     )
 )]
 async fn list_asked(_: Organizer, State(state): State<AppState>, Path(id): Path<i64>) -> Response {
     match asked_members(&state, id).await {
-        Ok(Some(ids)) => Json(ids).into_response(),
+        Ok(Some(members)) => Json(members).into_response(),
         Ok(None) => StatusCode::NOT_FOUND.into_response(),
         Err(_) => StatusCode::INTERNAL_SERVER_ERROR.into_response(),
     }
 }
 
-/// The ids of the asked members of the project, read from one snapshot, or `None` without such a project.
-async fn asked_members(state: &AppState, id: i64) -> Result<Option<Vec<i64>>, sqlx::Error> {
+/// The asked members of the project, read from one snapshot, or `None` without such a project.
+async fn asked_members(state: &AppState, id: i64) -> Result<Option<Vec<AskedMember>>, sqlx::Error> {
     let mut transaction = state.pool.begin().await?;
     sqlx::query("SET TRANSACTION ISOLATION LEVEL REPEATABLE READ, READ ONLY")
         .execute(&mut *transaction)
@@ -281,14 +372,106 @@ async fn asked_members(state: &AppState, id: i64) -> Result<Option<Vec<i64>>, sq
         transaction.rollback().await?;
         return Ok(None);
     }
-    let ids = sqlx::query_scalar(
-        "SELECT member_id FROM project_links WHERE project_id = $1 AND asked ORDER BY member_id",
-    )
-    .bind(id)
-    .fetch_all(&mut *transaction)
-    .await?;
+    let query = format!(
+        "SELECT members.id AS member_id, members.first_name, members.last_name, members.active, (SELECT count(*) FROM asked_declines WHERE asked_declines.project_id = $1 AND asked_declines.member_id = members.id) AS decline_count, {NEWEST_MAIL} AS mail FROM project_links JOIN members ON members.id = project_links.member_id WHERE project_links.project_id = $1 AND project_links.asked ORDER BY lower(members.last_name), lower(members.first_name), members.id"
+    );
+    let members = sqlx::query_as(sqlx::AssertSqlSafe(query))
+        .bind(id)
+        .fetch_all(&mut *transaction)
+        .await?;
     transaction.commit().await?;
-    Ok(Some(ids))
+    Ok(Some(members))
+}
+
+#[utoipa::path(
+    post,
+    path = "/api/projects/{id}/members/{memberId}/revocation",
+    params(
+        ("id" = i64, Path, description = "Id of the project"),
+        ("memberId" = i64, Path, description = "Id of the member"),
+    ),
+    responses(
+        (status = 204, description = "The link of the member to the project stopped working. The member stays asked or in the line-up, and no mail goes out"),
+        (status = 401, description = "No valid organizer session"),
+        (status = 404, description = "No such project, or the member is neither asked nor in the line-up or never had a link to the project"),
+    )
+)]
+async fn revoke_link(
+    _: Organizer,
+    State(state): State<AppState>,
+    Path((id, member_id)): Path<(i64, i64)>,
+) -> Response {
+    match revoke(&state, id, member_id).await {
+        Ok(true) => StatusCode::NO_CONTENT.into_response(),
+        Ok(false) => StatusCode::NOT_FOUND.into_response(),
+        Err(_) => StatusCode::INTERNAL_SERVER_ERROR.into_response(),
+    }
+}
+
+/// Clears the hash of the link of a member who is asked or in the line-up of the project, under the lock of the project. Tells whether such a link existed.
+async fn revoke(state: &AppState, project_id: i64, member_id: i64) -> Result<bool, sqlx::Error> {
+    let mut transaction = state.pool.begin().await?;
+    if !projects::lock(&mut transaction, project_id).await? {
+        return Ok(false);
+    }
+    let revoked = sqlx::query("UPDATE project_links SET secret_hash = NULL WHERE project_id = $1 AND member_id = $2 AND (asked OR EXISTS (SELECT 1 FROM line_ups WHERE line_ups.project_id = $1 AND line_ups.member_id = $2))")
+        .bind(project_id)
+        .bind(member_id)
+        .execute(&mut *transaction)
+        .await?
+        .rows_affected()
+        > 0;
+    transaction.commit().await?;
+    Ok(revoked)
+}
+
+#[utoipa::path(
+    delete,
+    path = "/api/projects/{id}/asked/{memberId}",
+    params(
+        ("id" = i64, Path, description = "Id of the project"),
+        ("memberId" = i64, Path, description = "Id of the member"),
+    ),
+    responses(
+        (status = 204, description = "The member is no longer asked, the link to the project stopped working and the declines the member stored as an asked member are deleted. No mail goes out"),
+        (status = 401, description = "No valid organizer session"),
+        (status = 404, description = "No such project, or the member is not asked for it"),
+    )
+)]
+async fn stop_asking(
+    _: Organizer,
+    State(state): State<AppState>,
+    Path((id, member_id)): Path<(i64, i64)>,
+) -> Response {
+    match stop(&state, id, member_id).await {
+        Ok(true) => StatusCode::NO_CONTENT.into_response(),
+        Ok(false) => StatusCode::NOT_FOUND.into_response(),
+        Err(_) => StatusCode::INTERNAL_SERVER_ERROR.into_response(),
+    }
+}
+
+/// Ends the asked state of a member, clears the link and deletes the stored declines, under the lock of the project. Keeps the record of named gatherings. Tells whether the member was asked.
+async fn stop(state: &AppState, project_id: i64, member_id: i64) -> Result<bool, sqlx::Error> {
+    let mut transaction = state.pool.begin().await?;
+    if !projects::lock(&mut transaction, project_id).await? {
+        return Ok(false);
+    }
+    let stopped = sqlx::query("UPDATE project_links SET asked = false, secret_hash = NULL WHERE project_id = $1 AND member_id = $2 AND asked")
+        .bind(project_id)
+        .bind(member_id)
+        .execute(&mut *transaction)
+        .await?
+        .rows_affected()
+        > 0;
+    if stopped {
+        sqlx::query("DELETE FROM asked_declines WHERE project_id = $1 AND member_id = $2")
+            .bind(project_id)
+            .bind(member_id)
+            .execute(&mut *transaction)
+            .await?;
+    }
+    transaction.commit().await?;
+    Ok(stopped)
 }
 
 #[utoipa::path(
@@ -297,7 +480,7 @@ async fn asked_members(state: &AppState, id: i64) -> Result<Option<Vec<i64>>, sq
     params(("id" = i64, Path, description = "Id of the project")),
     request_body = InvitationRequest,
     responses(
-        (status = 201, description = "Members asked for the project with a new link and their mail queued. Skips members who are inactive, asked already or in the line-up, and members taken off by hand at every gathering the mail would name. The answer counts the invited members", body = Invited),
+        (status = 201, description = "Members asked for the project with a new link in place of an old one and their mail queued. An asked member gets the mail \"Invite again\", any other member the first mail of the project. Skips members who are inactive or in the line-up, and members taken off by hand at every gathering the mail would name. Without `memberIds` it also skips asked members. The answer counts the invited members of both kinds", body = Invited),
         (status = 401, description = "No valid organizer session"),
         (status = 404, description = "No such project"),
         (status = 422, description = "No gathering of the project takes responses", body = crate::validation::ValidationErrors),
@@ -332,7 +515,7 @@ fn takes_responses(gathering: &Gathering) -> bool {
     !gathering.cancelled && !gathering.begun && !gathering.deadline_passed
 }
 
-/// Asks the chosen active members who are neither asked nor in the line-up, with a new link and one mail each that names the gatherings of the project that have neither ended nor been cancelled, without those where the member was taken off by hand. Locks the project, then its gatherings that have not ended, in the order of every writer of a line-up, so a join and a save of the line-up wait until the commit.
+/// Asks the chosen active members who are not in the line-up, with a new link and one mail each that names the gatherings of the project that have neither ended nor been cancelled, without those where the member was taken off by hand. An asked member gets the mail "Invite again". Without a choice it asks every active member who is neither asked nor in the line-up. Locks the project, then its gatherings that have not ended, in the order of every writer of a line-up, so a join and a save of the line-up wait until the commit.
 async fn invite_members(
     state: &AppState,
     project_id: i64,
@@ -360,15 +543,24 @@ async fn invite_members(
     if !open.iter().any(|(gathering, _)| takes_responses(gathering)) {
         return Ok(Outcome::NoOpenGathering);
     }
-    let unavailable: Vec<i64> = sqlx::query_scalar("SELECT member_id FROM line_ups WHERE project_id = $1 UNION SELECT member_id FROM project_links WHERE project_id = $1 AND asked")
-        .bind(project_id)
-        .fetch_all(&mut *transaction)
-        .await?;
+    let in_line_up: Vec<i64> =
+        sqlx::query_scalar("SELECT member_id FROM line_ups WHERE project_id = $1")
+            .bind(project_id)
+            .fetch_all(&mut *transaction)
+            .await?;
+    let asked: Vec<i64> =
+        sqlx::query_scalar("SELECT member_id FROM project_links WHERE project_id = $1 AND asked")
+            .bind(project_id)
+            .fetch_all(&mut *transaction)
+            .await?;
     let candidates = members::active_members(&mut transaction)
         .await?
         .into_iter()
-        .filter(|member| chosen.is_none_or(|ids| ids.contains(&member.id)))
-        .filter(|member| !unavailable.contains(&member.id));
+        .filter(|member| !in_line_up.contains(&member.id))
+        .filter(|member| match chosen {
+            Some(ids) => ids.contains(&member.id),
+            None => !asked.contains(&member.id),
+        });
     let open_ids: Vec<i64> = open.iter().map(|(gathering, _)| gathering.id).collect();
     let taken_off: HashSet<(i64, i64)> = invitations::taken_off_at_any(&mut transaction, &open_ids)
         .await?
@@ -390,7 +582,12 @@ async fn invite_members(
         record_named(&mut transaction, project_id, member.id, &gathering_ids).await?;
         invitations::notified_by_project_mail(&mut transaction, member.id, &gathering_ids).await?;
         let link = state.public_url.link(&format!("/project#{secret}"));
-        let mail = project_mail(&member, project_id, &name, &named, &link, &instance);
+        let kind = if asked.contains(&member.id) {
+            MailKind::Again
+        } else {
+            MailKind::First
+        };
+        let mail = project_mail(&member, project_id, &name, &named, &link, &instance, kind);
         mail::enqueue(&mut transaction, &mail).await?;
         count += 1;
     }
@@ -398,7 +595,14 @@ async fn invite_members(
     Ok(Outcome::Invited(count))
 }
 
-/// The mail that asks a member to take part in a project, naming the given gatherings in their order with a calendar file of all of them. Its span runs from the earliest first day to the latest last day of the gatherings.
+/// Which mail of a project asks a member: the first one, or "Invite again" to a member who is asked already.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+enum MailKind {
+    First,
+    Again,
+}
+
+/// The mail that asks a member to take part in a project, naming the given gatherings in their order with a calendar file of all of them. Its span runs from the earliest first day to the latest last day of the gatherings. The mail "Invite again" has its own subject, preheader and request and tells after the sentence about joining that a reply does not reach Adunata.
 fn project_mail(
     member: &Member,
     project_id: i64,
@@ -406,6 +610,7 @@ fn project_mail(
     gatherings: &[(Gathering, Revision)],
     link: &str,
     instance: &mail::Instance,
+    kind: MailKind,
 ) -> Mail {
     let localizer = localization::localizer();
     let language = member.language.as_str();
@@ -432,12 +637,27 @@ fn project_mail(
         message("gatherings-count")
     );
     let greeting = message("invitation-mail-greeting");
-    let request = message("project-mail-request");
+    let prefix = match kind {
+        MailKind::First => "project-mail",
+        MailKind::Again => "project-mail-again",
+    };
+    let request = message(&format!("{prefix}-request"));
+    let suffix = if instance.ensemble_name.is_some() {
+        "-ensemble"
+    } else {
+        ""
+    };
+    let reply = |key: &str| match kind {
+        MailKind::First => String::new(),
+        MailKind::Again => format!(" {}", message(&format!("{key}{suffix}"))),
+    };
     let join = message("project-mail-join");
+    let join_text = format!("{join}{}", reply("reminder-mail-reply-link"));
+    let join_html = format!("{join}{}", reply("reminder-mail-reply-button"));
     let personal = message("invitation-mail-personal");
     let attached = message("project-mail-calendar");
     let mut text = format!(
-        "{name}\n{span}\n\n{greeting}\n\n{request}\n\n{join}\n\n{link}\n\n{personal}\n\n---\n\n"
+        "{name}\n{span}\n\n{greeting}\n\n{request}\n\n{join_text}\n\n{link}\n\n{personal}\n\n---\n\n"
     );
     let mut html = format!(
         "{}{}<p style=\"margin: 20px 0 12px;\">{}</p><p style=\"margin: 0 0 20px;\">{}</p><p style=\"margin: 0 0 20px;\">{}</p>{}{}<hr style=\"margin: 24px 0 16px;\">",
@@ -445,7 +665,7 @@ fn project_mail(
         mail::muted(&span, "6px 0 0"),
         mail::escape_html(&greeting),
         mail::escape_html(&request),
-        mail::escape_html(&join),
+        mail::escape_html(&join_html),
         mail::button(link, &message("invitation-mail-button")),
         mail::muted(&personal, "16px 0 0")
     );
@@ -481,8 +701,8 @@ fn project_mail(
         member_id: Some(member.id),
         invitation_id: None,
         project_id: Some(project_id),
-        subject: message("project-mail-subject"),
-        preheader: message("project-mail-preheader"),
+        subject: message(&format!("{prefix}-subject")),
+        preheader: message(&format!("{prefix}-preheader")),
         text,
         html,
         language: member.language.clone(),
@@ -590,6 +810,7 @@ mod tests {
             gatherings,
             "https://adunata.example.org/project#secret",
             &mail::Instance::default(),
+            MailKind::First,
         )
     }
 
@@ -814,6 +1035,115 @@ mod tests {
         let gatherings = oratorio();
         let mail = mail_of("en", &gatherings);
         assert_eq!(mail.calendar, Some(calendar::file_of_all(&gatherings)));
+    }
+
+    fn again_of(
+        language: &str,
+        gatherings: &[(Gathering, Revision)],
+        ensemble_name: Option<&str>,
+    ) -> Mail {
+        project_mail(
+            &mehmet(language),
+            1,
+            "Weihnachtsoratorium 2027",
+            gatherings,
+            "https://adunata.example.org/project#secret",
+            &mail::Instance {
+                ensemble_name: ensemble_name.map(str::to_owned),
+                ..mail::Instance::default()
+            },
+            MailKind::Again,
+        )
+    }
+
+    #[test]
+    fn invite_again_subjects() {
+        let one = &oratorio()[..1];
+        for (language, gatherings, subject) in [
+            (
+                "en",
+                &oratorio()[..],
+                "Once more: Weihnachtsoratorium 2027, 2 gatherings",
+            ),
+            (
+                "de",
+                &oratorio()[..],
+                "Noch einmal: Weihnachtsoratorium 2027, 2 Treffen",
+            ),
+            (
+                "en",
+                one,
+                "Once more: Weihnachtsoratorium 2027, one gathering",
+            ),
+            (
+                "de",
+                one,
+                "Noch einmal: Weihnachtsoratorium 2027, ein Treffen",
+            ),
+        ] {
+            assert_eq!(again_of(language, gatherings, None).subject, subject);
+        }
+    }
+
+    #[test]
+    fn invite_again_html_with_the_name_of_the_ensemble() {
+        let mail = again_of("en", &oratorio(), Some("Kammerchor"));
+        assert_eq!(
+            mail.preheader,
+            "We are asking once more whether you take part."
+        );
+        let parts = [
+            "<h1",
+            "Weihnachtsoratorium 2027</h1>",
+            "Hello Mehmet,",
+            "we are asking once more whether you take part in Weihnachtsoratorium 2027. Tell us for each gathering below whether you come.",
+            "If you answer Yes or Maybe for a gathering, you join the line-up. If you do not take part, there is nothing to do. Answer with the button. A reply to this mail does not arrive.",
+            "href=\"https://adunata.example.org/project#secret\"",
+            "Answer now",
+            "This link is personal.",
+            "<hr style=\"margin: 24px 0 16px;\">",
+            "Probenwochenende Frühjahr",
+            "Generalprobe",
+            "The attached file adds the gatherings to your calendar.",
+        ];
+        let mut from = 0;
+        for part in parts {
+            let found = mail.html[from..]
+                .find(part)
+                .unwrap_or_else(|| panic!("{part} after {from} in {}", mail.html));
+            from += found + part.len();
+        }
+        assert_eq!(mail.html.matches("<h1").count(), 1);
+        for absent in ["Bitte Noten", "tentative", "through the link"] {
+            assert!(!mail.html.contains(absent), "{absent}");
+        }
+        assert!(
+            mail.text
+                .contains("Answer through the link. A reply to this mail does not arrive.")
+        );
+        assert_eq!(mail.calendar, Some(calendar::file_of_all(&oratorio())));
+    }
+
+    #[test]
+    fn invite_again_german_plain_text_without_the_name_of_the_ensemble() {
+        let mail = again_of("de", &oratorio(), None);
+        let english = again_of("en", &oratorio(), None);
+        assert!(english.text.contains("there is nothing to do. Answer through the link. A reply to this mail does not reach Adunata.\n"), "{}", english.text);
+        assert!(
+            mail.text.contains("wir fragen dich noch einmal, ob du bei Weihnachtsoratorium 2027 mitwirkst. Sag uns zu jedem Treffen unten, ob du kommst.\n"),
+            "{}",
+            mail.text
+        );
+        let localizer = localization::localizer();
+        let args = FluentArgs::new();
+        let join = format!(
+            "{} {}\n\nhttps://adunata.example.org/project#secret\n",
+            localizer.message("de", "project-mail-join", &args),
+            localizer.message("de", "reminder-mail-reply-link", &args)
+        );
+        assert!(mail.text.contains(&join), "{}", mail.text);
+        assert!(mail.text.contains("\n---\n"));
+        assert!(!mail.text.contains(&mail.preheader));
     }
 }
 
@@ -2201,7 +2531,7 @@ mod integration {
     }
 
     #[tokio::test]
-    async fn second_press_mails_nobody_twice() {
+    async fn second_press_invites_again() {
         let instance = instance().await;
         let project = instance.project("Weihnachtsoratorium").await;
         let first = instance.gathering_in(project, 5, 6).await;
@@ -2211,10 +2541,32 @@ mod integration {
         let invited = instance.invite(project, &[mia, ben]).await;
         assert_eq!(invited.status, StatusCode::CREATED, "{}", invited.text);
         assert_eq!(invited.json, json!({ "count": 2 }));
-        assert_eq!(instance.mails().await, 2);
+        let first_mails = instance.outbox().await;
+        assert_eq!(first_mails.len(), 2);
         let again = instance.invite(project, &[mia, ben]).await;
-        assert_eq!(again.json, json!({ "count": 0 }));
-        assert_eq!(instance.mails().await, 2);
+        assert_eq!(again.json, json!({ "count": 2 }));
+        let outbox = instance.outbox().await;
+        assert_eq!(outbox.len(), 4);
+        for queued in &outbox[..2] {
+            assert!(
+                queued.subject.starts_with("Einladung:"),
+                "{}",
+                queued.subject
+            );
+            assert_eq!(
+                instance.page(&queued.secret()).await.status,
+                StatusCode::NOT_FOUND
+            );
+        }
+        for queued in &outbox[2..] {
+            assert!(
+                queued.subject.starts_with("Noch einmal:"),
+                "{}",
+                queued.subject
+            );
+            assert_eq!(queued.project_id, Some(project));
+            assert_eq!(instance.page(&queued.secret()).await.status, StatusCode::OK);
+        }
         for member in [mia, ben] {
             assert!(instance.asked(project, member).await);
             for gathering in [first, second] {
@@ -2222,6 +2574,313 @@ mod integration {
             }
         }
         assert_eq!(instance.line_up(project).await, Vec::<i64>::new());
+    }
+
+    #[tokio::test]
+    async fn one_send_with_both_kinds() {
+        let instance = instance().await;
+        let project = instance.project("Passion").await;
+        instance.gathering_in(project, 5, 6).await;
+        let ben = instance.member("Ben").await;
+        let mia = instance.member("Mia").await;
+        instance.invite(project, &[ben]).await;
+        let invited = instance.invite(project, &[ben, mia, ben]).await;
+        assert_eq!(invited.json, json!({ "count": 2 }));
+        let outbox = instance.outbox().await;
+        let subjects = |member: i64| -> Vec<&str> {
+            outbox[1..]
+                .iter()
+                .filter(|queued| queued.member_id == member)
+                .map(|queued| queued.subject.as_str())
+                .collect()
+        };
+        assert_eq!(subjects(ben), vec!["Noch einmal: Passion, ein Treffen"]);
+        assert_eq!(subjects(mia), vec!["Einladung: Passion, ein Treffen"]);
+        assert!(instance.asked(project, mia).await);
+    }
+
+    #[tokio::test]
+    async fn send_without_a_choice_skips_asked_members() {
+        let instance = instance().await;
+        let project = instance.project("Passion").await;
+        instance.gathering_in(project, 5, 6).await;
+        let ben = instance.member("Ben").await;
+        instance.invite(project, &[ben]).await;
+        let mia = instance.member("Mia").await;
+        let invited = instance
+            .as_organizer(
+                "POST",
+                &format!("/api/projects/{project}/invitations"),
+                &json!({}),
+            )
+            .await;
+        assert_eq!(invited.status, StatusCode::CREATED, "{}", invited.text);
+        let later: Vec<i64> = instance.outbox().await[1..]
+            .iter()
+            .map(|queued| queued.member_id)
+            .collect();
+        assert!(later.contains(&mia));
+        assert!(!later.contains(&ben));
+    }
+
+    #[tokio::test]
+    async fn asked_member_gets_no_reminder_of_a_gathering_of_the_project() {
+        let instance = instance().await;
+        let project = instance.project("Passion").await;
+        let probe = instance.gathering_in(project, 5, 6).await;
+        let mia = instance.member("Mia").await;
+        instance.invite(project, &[mia]).await;
+        let reminded = instance
+            .as_organizer(
+                "POST",
+                &format!("/api/gatherings/{probe}/reminders"),
+                &Value::Null,
+            )
+            .await;
+        assert_eq!(reminded.status, StatusCode::CREATED, "{}", reminded.text);
+        let to_mia = instance
+            .outbox()
+            .await
+            .iter()
+            .filter(|queued| queued.member_id == mia)
+            .count();
+        assert_eq!(to_mia, 1);
+    }
+
+    #[tokio::test]
+    async fn revoking_keeps_the_member_asked_with_the_declines() {
+        let instance = instance().await;
+        let project = instance.project("Passion").await;
+        let probe = instance.gathering_in(project, 5, 6).await;
+        instance.gathering_in(project, 9, 10).await;
+        let mia = instance.member("Mia").await;
+        instance.invite(project, &[mia]).await;
+        let secret = instance.outbox().await[0].secret();
+        instance.answer(&secret, probe, &no("Urlaub")).await;
+        let revoked = instance
+            .as_organizer(
+                "POST",
+                &format!("/api/projects/{project}/members/{mia}/revocation"),
+                &Value::Null,
+            )
+            .await;
+        assert_eq!(revoked.status, StatusCode::NO_CONTENT, "{}", revoked.text);
+        assert_eq!(instance.page(&secret).await.status, StatusCode::NOT_FOUND);
+        assert!(instance.asked(project, mia).await);
+        assert_eq!(instance.declines().await, 1);
+        assert_eq!(instance.mails().await, 1);
+    }
+
+    #[tokio::test]
+    async fn revoking_keeps_a_member_in_the_line_up() {
+        let instance = instance().await;
+        let project = instance.project("Passion").await;
+        let probe = instance.gathering_in(project, 5, 6).await;
+        let clara = instance.member("Clara").await;
+        instance.invite(project, &[clara]).await;
+        let secret = instance.outbox().await[0].secret();
+        instance.answer(&secret, probe, &yes()).await;
+        let revoked = instance
+            .as_organizer(
+                "POST",
+                &format!("/api/projects/{project}/members/{clara}/revocation"),
+                &Value::Null,
+            )
+            .await;
+        assert_eq!(revoked.status, StatusCode::NO_CONTENT);
+        assert_eq!(instance.page(&secret).await.status, StatusCode::NOT_FOUND);
+        assert_eq!(instance.line_up(project).await, vec![clara]);
+        assert_eq!(
+            instance.standing(probe, clara).await,
+            Some((true, true, Some("accepted".to_owned())))
+        );
+    }
+
+    #[tokio::test]
+    async fn stopping_ends_the_asked_state_and_deletes_the_declines() {
+        let instance = instance().await;
+        let project = instance.project("Passion").await;
+        let probe = instance.gathering_in(project, 5, 6).await;
+        let mia = instance.member("Mia").await;
+        instance.invite(project, &[mia]).await;
+        let secret = instance.outbox().await[0].secret();
+        instance.answer(&secret, probe, &no("Urlaub")).await;
+        let stopped = instance
+            .as_organizer(
+                "DELETE",
+                &format!("/api/projects/{project}/asked/{mia}"),
+                &Value::Null,
+            )
+            .await;
+        assert_eq!(stopped.status, StatusCode::NO_CONTENT, "{}", stopped.text);
+        assert_eq!(instance.page(&secret).await.status, StatusCode::NOT_FOUND);
+        assert!(!instance.asked(project, mia).await);
+        assert_eq!(instance.declines().await, 0);
+        assert_eq!(instance.mails().await, 1);
+        let named: i64 = sqlx::query_scalar(
+            "SELECT count(*) FROM project_mail_gatherings WHERE project_id = $1 AND member_id = $2",
+        )
+        .bind(project)
+        .bind(mia)
+        .fetch_one(&instance.pool)
+        .await
+        .unwrap();
+        assert_eq!(named, 1);
+        let asked = instance
+            .as_organizer(
+                "GET",
+                &format!("/api/projects/{project}/asked"),
+                &Value::Null,
+            )
+            .await;
+        assert_eq!(asked.json, json!([]));
+        instance.invite(project, &[mia]).await;
+        let first_mail = &instance.outbox().await[1];
+        assert!(
+            first_mail.subject.starts_with("Einladung:"),
+            "{}",
+            first_mail.subject
+        );
+        assert_eq!(
+            instance.page(&first_mail.secret()).await.status,
+            StatusCode::OK
+        );
+        assert!(instance.asked(project, mia).await);
+    }
+
+    #[tokio::test]
+    async fn routes_of_one_link_refuse_what_they_do_not_apply_to() {
+        let instance = instance().await;
+        let project = instance.project("Passion").await;
+        let probe = instance.gathering_in(project, 5, 6).await;
+        let clara = instance.member("Clara").await;
+        instance.invite(project, &[clara]).await;
+        let secret = instance.outbox().await[0].secret();
+        instance.answer(&secret, probe, &yes()).await;
+        let mia = instance.member("Mia").await;
+        for (method, path) in [
+            ("DELETE", format!("/api/projects/{project}/asked/{clara}")),
+            ("DELETE", format!("/api/projects/{project}/asked/{mia}")),
+            ("DELETE", format!("/api/projects/999999/asked/{clara}")),
+            (
+                "POST",
+                format!("/api/projects/{project}/members/{mia}/revocation"),
+            ),
+            (
+                "POST",
+                format!("/api/projects/999999/members/{clara}/revocation"),
+            ),
+        ] {
+            let answer = instance.as_organizer(method, &path, &Value::Null).await;
+            assert_eq!(answer.status, StatusCode::NOT_FOUND, "{method} {path}");
+        }
+        for (method, path) in [
+            ("DELETE", format!("/api/projects/{project}/asked/{clara}")),
+            (
+                "POST",
+                format!("/api/projects/{project}/members/{clara}/revocation"),
+            ),
+        ] {
+            let answer = instance
+                .request(
+                    Request::builder()
+                        .method(method)
+                        .uri(&path)
+                        .body(Body::empty())
+                        .unwrap(),
+                )
+                .await;
+            assert_eq!(answer.status, StatusCode::UNAUTHORIZED, "{method} {path}");
+        }
+        assert_eq!(instance.line_up(project).await, vec![clara]);
+        assert_eq!(instance.page(&secret).await.status, StatusCode::OK);
+        assert_eq!(instance.mails().await, 1);
+    }
+
+    #[tokio::test]
+    async fn taking_out_ends_the_link_also_after_adding_again() {
+        let instance = instance().await;
+        let project = instance.project("Passion").await;
+        let probe = instance.gathering_in(project, 5, 6).await;
+        let clara = instance.member("Clara").await;
+        instance.invite(project, &[clara]).await;
+        let secret = instance.outbox().await[0].secret();
+        instance.answer(&secret, probe, &yes()).await;
+        let removed = instance
+            .as_organizer(
+                "POST",
+                &format!("/api/projects/{project}/line-up"),
+                &json!({ "removedMemberIds": [clara] }),
+            )
+            .await;
+        assert_eq!(removed.status, StatusCode::CREATED, "{}", removed.text);
+        assert_eq!(instance.page(&secret).await.status, StatusCode::NOT_FOUND);
+        assert!(!instance.asked(project, clara).await);
+        instance.add(project, &[clara]).await;
+        assert_eq!(instance.page(&secret).await.status, StatusCode::NOT_FOUND);
+        assert!(!instance.asked(project, clara).await);
+        assert_eq!(instance.mails().await, 1);
+        let removed_again = instance
+            .as_organizer(
+                "POST",
+                &format!("/api/projects/{project}/line-up"),
+                &json!({ "removedMemberIds": [clara] }),
+            )
+            .await;
+        assert_eq!(removed_again.status, StatusCode::CREATED);
+        instance.invite(project, &[clara]).await;
+        let new_mail = &instance.outbox().await[1];
+        assert_eq!(
+            instance.page(&new_mail.secret()).await.status,
+            StatusCode::OK
+        );
+        assert_eq!(instance.page(&secret).await.status, StatusCode::NOT_FOUND);
+        assert!(instance.asked(project, clara).await);
+    }
+
+    #[tokio::test]
+    async fn taking_out_an_asked_member_ends_the_asked_state() {
+        let instance = instance().await;
+        let project = instance.project("Passion").await;
+        instance.gathering_in(project, 5, 6).await;
+        let mia = instance.member("Mia").await;
+        instance.invite(project, &[mia]).await;
+        let secret = instance.outbox().await[0].secret();
+        instance.add(project, &[mia]).await;
+        let removed = instance
+            .as_organizer(
+                "POST",
+                &format!("/api/projects/{project}/line-up"),
+                &json!({ "removedMemberIds": [mia] }),
+            )
+            .await;
+        assert_eq!(removed.status, StatusCode::CREATED);
+        assert_eq!(instance.page(&secret).await.status, StatusCode::NOT_FOUND);
+        assert!(!instance.asked(project, mia).await);
+    }
+
+    #[tokio::test]
+    async fn asked_members_listed() {
+        let instance = instance().await;
+        let project = instance.project("Passion").await;
+        let probe = instance.gathering_in(project, 5, 6).await;
+        instance.gathering_in(project, 9, 10).await;
+        let mia = instance.member("Mia").await;
+        let ben = instance.member("Ben").await;
+        instance.invite(project, &[mia, ben]).await;
+        let secret = instance
+            .outbox()
+            .await
+            .into_iter()
+            .find(|queued| queued.member_id == mia)
+            .unwrap()
+            .secret();
+        instance.answer(&secret, probe, &no("Urlaub")).await;
+        sqlx::query("UPDATE mail_outbox SET failed_at = now(), recipient = NULL, subject = NULL, text_body = NULL, html_body = NULL, calendar = NULL WHERE member_id = $1")
+            .bind(ben)
+            .execute(&instance.pool)
+            .await
+            .unwrap();
         let asked = instance
             .as_organizer(
                 "GET",
@@ -2230,11 +2889,71 @@ mod integration {
             )
             .await;
         assert_eq!(asked.status, StatusCode::OK);
-        assert_eq!(asked.json, json!([mia.min(ben), mia.max(ben)]));
-        for queued in instance.outbox().await {
-            assert_eq!(queued.project_id, Some(project));
-            assert_eq!(instance.page(&queued.secret()).await.status, StatusCode::OK);
-        }
+        assert_eq!(
+            asked.json,
+            json!([
+                { "memberId": ben, "firstName": "Ben", "lastName": "Tester", "active": true, "declineCount": 0, "mail": "failed" },
+                { "memberId": mia, "firstName": "Mia", "lastName": "Tester", "active": true, "declineCount": 1, "mail": "waiting" },
+            ])
+        );
+    }
+
+    #[tokio::test]
+    async fn entry_of_an_asked_member() {
+        let instance = instance().await;
+        let project = instance.project("Passion").await;
+        let probe = instance.titled_in(project, "Stimmprobe", 5, 6).await;
+        instance.gathering_in(project, 9, 10).await;
+        let mia = instance.member("Mia").await;
+        instance.invite(project, &[mia]).await;
+        let secret = instance.outbox().await[0].secret();
+        instance.answer(&secret, probe, &no("Urlaub")).await;
+        let entry = instance
+            .as_organizer(
+                "GET",
+                &format!("/api/projects/{project}/line-up/{mia}"),
+                &Value::Null,
+            )
+            .await;
+        assert_eq!(entry.status, StatusCode::OK, "{}", entry.text);
+        assert_eq!(entry.json["asked"], json!(true));
+        assert_eq!(entry.json["active"], json!(true));
+        assert_eq!(
+            entry.json["link"],
+            json!({ "active": true, "mail": "waiting" })
+        );
+        assert_eq!(entry.json["gatherings"], json!([]));
+        let declines = entry.json["declines"].as_array().unwrap();
+        assert_eq!(declines.len(), 1);
+        assert_eq!(declines[0]["gatheringId"], json!(probe));
+        assert_eq!(declines[0]["title"], json!("Stimmprobe"));
+        assert_eq!(declines[0]["comment"], json!("Urlaub"));
+        assert!(declines[0]["firstDay"].is_string() && declines[0]["lastDay"].is_string());
+    }
+
+    #[tokio::test]
+    async fn entry_of_a_member_of_the_line_up() {
+        let instance = instance().await;
+        let project = instance.project("Passion").await;
+        instance.gathering_in(project, 5, 6).await;
+        let ben = instance.member("Ben").await;
+        instance.add(project, &[ben]).await;
+        let path = format!("/api/projects/{project}/line-up/{ben}");
+        let entry = instance.as_organizer("GET", &path, &Value::Null).await;
+        assert_eq!(entry.status, StatusCode::OK, "{}", entry.text);
+        assert_eq!(entry.json["asked"], json!(false));
+        assert_eq!(entry.json["link"], Value::Null);
+        assert_eq!(entry.json["declines"], json!([]));
+        assert_eq!(entry.json["gatherings"].as_array().unwrap().len(), 1);
+        let mia = instance.member("Mia").await;
+        let neither = instance
+            .as_organizer(
+                "GET",
+                &format!("/api/projects/{project}/line-up/{mia}"),
+                &Value::Null,
+            )
+            .await;
+        assert_eq!(neither.status, StatusCode::NOT_FOUND);
     }
 
     #[tokio::test]
@@ -2290,10 +3009,8 @@ mod integration {
             .await;
         let clara = instance.member("Clara").await;
         instance.add(project, &[clara]).await;
-        let ben = instance.member("Ben").await;
-        create(&instance.pool, project, ben).await;
         let mia = instance.member("Mia").await;
-        let invited = instance.invite(project, &[inactive, clara, ben, mia]).await;
+        let invited = instance.invite(project, &[inactive, clara, mia]).await;
         assert_eq!(invited.json, json!({ "count": 1 }));
         let outbox = instance.outbox().await;
         assert_eq!(outbox.len(), 1);

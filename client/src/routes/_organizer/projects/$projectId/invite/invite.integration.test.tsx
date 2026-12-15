@@ -82,7 +82,7 @@ function openChoice({ name = 'Weihnachtsoratorium', upcoming = three, lineUp = [
     http.get('*/api/projects/7', () => HttpResponse.json(project(7, name, lineUp.length))),
     http.get('*/api/projects/7/gatherings', () => HttpResponse.json({ upcoming, pastAndCancelled: [] })),
     http.get('*/api/projects/:id/line-up', ({ params }) => HttpResponse.json((params.id === '7' ? lineUp : [miriam, clara, mia]).map(inLineUp))),
-    http.get('*/api/projects/7/asked', () => HttpResponse.json(asked.map((person) => person.id))),
+    http.get('*/api/projects/7/asked', () => HttpResponse.json(asked.map((person) => ({ memberId: person.id, firstName: person.firstName, lastName: person.lastName, active: person.active, declineCount: 0, mail: 'sent' })))),
     http.get('*/api/gatherings/40/invitations', () =>
       HttpResponse.json(invitees.map((invitee) => ({ id: 400 + invitee.id, memberId: invitee.id, firstName: invitee.firstName, lastName: invitee.lastName, linkActive: true, notified: true, mail: 'sent' }))),
     ),

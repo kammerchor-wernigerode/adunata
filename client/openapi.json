@@ -1272,14 +1272,13 @@
         ],
         "responses": {
           "200": {
-            "description": "The ids of the asked members of the project",
+            "description": "The asked members of the project with the count of their stored declines and the state of the newest mail of the project, sorted by last name, then first name",
             "content": {
               "application/json": {
                 "schema": {
                   "type": "array",
                   "items": {
-                    "type": "integer",
-                    "format": "int64"
+                    "$ref": "#/components/schemas/AskedMember"
                   }
                 }
               }
@@ -1290,6 +1289,44 @@
           },
           "404": {
             "description": "No such project"
+          }
+        }
+      }
+    },
+    "/api/projects/{id}/asked/{memberId}": {
+      "delete": {
+        "operationId": "stop_asking",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "description": "Id of the project",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int64"
+            }
+          },
+          {
+            "name": "memberId",
+            "in": "path",
+            "description": "Id of the member",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int64"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "The member is no longer asked, the link to the project stopped working and the declines the member stored as an asked member are deleted. No mail goes out"
+          },
+          "401": {
+            "description": "No valid organizer session"
+          },
+          "404": {
+            "description": "No such project, or the member is not asked for it"
           }
         }
       }
@@ -1356,7 +1393,7 @@
         },
         "responses": {
           "201": {
-            "description": "Members asked for the project with a new link and their mail queued. Skips members who are inactive, asked already or in the line-up, and members taken off by hand at every gathering the mail would name. The answer counts the invited members",
+            "description": "Members asked for the project with a new link in place of an old one and their mail queued. An asked member gets the mail \"Invite again\", any other member the first mail of the project. Skips members who are inactive or in the line-up, and members taken off by hand at every gathering the mail would name. Without `memberIds` it also skips asked members. The answer counts the invited members of both kinds",
             "content": {
               "application/json": {
                 "schema": {
@@ -1492,7 +1529,7 @@
         ],
         "responses": {
           "200": {
-            "description": "The member of the line-up with the gatherings of the project at which the member stands or is taken out, by first day",
+            "description": "The member of the line-up or the asked member with the link to the project, which is missing when the member never had one. A member of the line-up has the gatherings of the project at which the member stands or is taken out, by first day, and no declines. An asked member has the stored declines with title and days of each gathering, by first day, and no gatherings",
             "content": {
               "application/json": {
                 "schema": {
@@ -1505,7 +1542,45 @@
             "description": "No valid organizer session"
           },
           "404": {
-            "description": "No such project, or its line-up does not hold the member"
+            "description": "No such project, or the member is neither in its line-up nor asked for it"
+          }
+        }
+      }
+    },
+    "/api/projects/{id}/members/{memberId}/revocation": {
+      "post": {
+        "operationId": "revoke_link",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "description": "Id of the project",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int64"
+            }
+          },
+          {
+            "name": "memberId",
+            "in": "path",
+            "description": "Id of the member",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int64"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "The link of the member to the project stopped working. The member stays asked or in the line-up, and no mail goes out"
+          },
+          "401": {
+            "description": "No valid organizer session"
+          },
+          "404": {
+            "description": "No such project, or the member is neither asked nor in the line-up or never had a link to the project"
           }
         }
       }
@@ -1772,6 +1847,81 @@
   },
   "components": {
     "schemas": {
+      "AskedDecline": {
+        "type": "object",
+        "description": "A gathering that an asked member declined, as organizers see it.",
+        "required": [
+          "gatheringId",
+          "title",
+          "firstDay",
+          "lastDay"
+        ],
+        "properties": {
+          "gatheringId": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "title": {
+            "type": "string"
+          },
+          "firstDay": {
+            "type": "string",
+            "format": "date"
+          },
+          "lastDay": {
+            "type": "string",
+            "format": "date"
+          },
+          "comment": {
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        }
+      },
+      "AskedMember": {
+        "type": "object",
+        "description": "A member asked for a project, as the page of the project lists the member.",
+        "required": [
+          "memberId",
+          "firstName",
+          "lastName",
+          "active",
+          "declineCount"
+        ],
+        "properties": {
+          "memberId": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "firstName": {
+            "type": "string"
+          },
+          "lastName": {
+            "type": "string"
+          },
+          "active": {
+            "type": "boolean"
+          },
+          "declineCount": {
+            "type": "integer",
+            "format": "int64",
+            "description": "The number of gatherings of the project the member declined as an asked member."
+          },
+          "mail": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/MailState",
+                "description": "Where the newest mail of the project to the member stands, if any."
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        }
+      },
       "Attendee": {
         "type": "object",
         "description": "A member who accepted or accepted tentatively, as other invited members see them.",
@@ -2455,13 +2605,15 @@
       },
       "LineUpEntry": {
         "type": "object",
-        "description": "One member of the line-up of a project with the gatherings of the project at which the member stands or is taken out.",
+        "description": "One member of the line-up of a project, or one member asked for it, with the link of the member to the project. A member of the line-up has the gatherings of the project at which the member stands or is taken out, an asked member the stored declines.",
         "required": [
           "memberId",
           "firstName",
           "lastName",
           "active",
-          "gatherings"
+          "asked",
+          "gatherings",
+          "declines"
         ],
         "properties": {
           "memberId": {
@@ -2477,10 +2629,29 @@
           "active": {
             "type": "boolean"
           },
+          "asked": {
+            "type": "boolean"
+          },
+          "link": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/ProjectLinkState"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
           "gatherings": {
             "type": "array",
             "items": {
               "$ref": "#/components/schemas/MemberGathering"
+            }
+          },
+          "declines": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/AskedDecline"
             }
           }
         }
@@ -3051,6 +3222,30 @@
             "items": {
               "$ref": "#/components/schemas/ProjectGathering"
             }
+          }
+        }
+      },
+      "ProjectLinkState": {
+        "type": "object",
+        "description": "The link of a member to a project as organizers see it.",
+        "required": [
+          "active"
+        ],
+        "properties": {
+          "active": {
+            "type": "boolean",
+            "description": "Whether the link works. Revoking, stopping to ask and taking out of the line-up clear it until the next mail of the project."
+          },
+          "mail": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/MailState",
+                "description": "Where the newest mail of the project to the member stands, if any."
+              },
+              {
+                "type": "null"
+              }
+            ]
           }
         }
       },

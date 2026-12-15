@@ -81,6 +81,12 @@ project-mail-subject = { $count ->
 project-mail-preheader = Wirkst du mit? Sag uns zu jedem Treffen, ob du kommst.
 project-mail-request = wir fragen dich, ob du bei { $name } mitwirkst. Sag uns zu jedem Treffen unten, ob du kommst.
 project-mail-join = Sagst du ein Treffen mit Ja oder Vielleicht zu, wirkst du mit. Wirkst du nicht mit, musst du nichts tun.
+project-mail-again-subject = { $count ->
+        [one] Noch einmal: { $name }, ein Treffen
+       *[other] Noch einmal: { $name }, { $count } Treffen
+    }
+project-mail-again-preheader = Wir fragen noch einmal, ob du mitwirkst.
+project-mail-again-request = wir fragen dich noch einmal, ob du bei { $name } mitwirkst. Sag uns zu jedem Treffen unten, ob du kommst.
 project-mail-deadline = Antworten bis einschließlich { $day }
 project-mail-deadline-passed = Die Frist ist abgelaufen.
 project-mail-begun = Das Treffen hat begonnen.

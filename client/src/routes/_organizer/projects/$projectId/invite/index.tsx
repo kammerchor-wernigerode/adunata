@@ -88,10 +88,10 @@ function InvitePage() {
   const ready = upcoming && lineUpList && askedList && memberList && sectionList && gatheringList
 
   const labels = new Map([
-    ...(askedList ?? []).map((memberId) => [String(memberId), translate('invite-asked')] as const),
+    ...(askedList ?? []).map((member) => [String(member.memberId), translate('invite-asked')] as const),
     ...(lineUpList ?? []).map((member) => [String(member.memberId), translate('invite-in-line-up')] as const),
   ])
-  const askedIds = new Set(askedList?.map(String))
+  const askedIds = new Set(askedList?.map((member) => String(member.memberId)))
   const active = activeMembers(memberList ?? [])
   const eligible = active.filter((member) => !labels.has(String(member.id)))
   const chosen = eligible.filter((member) => choice.ticked.includes(String(member.id)))

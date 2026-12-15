@@ -14,7 +14,7 @@ use crate::access::Organizer;
 use crate::api::AppState;
 use crate::gatherings::{self, Gathering, RESPONSE_COUNTS, ResponseCounts};
 use crate::invitations::{self, MemberGathering};
-use crate::project_links;
+use crate::project_links::{self, AskedDecline, ProjectLinkState};
 use crate::responses;
 use crate::validation::{self, ErrorCode, FieldError, field_error, invalid, is_unique_violation};
 
@@ -176,7 +176,7 @@ pub struct LineUpChange {
     pub removed_member_ids: Vec<i64>,
 }
 
-/// One member of the line-up of a project with the gatherings of the project at which the member stands or is taken out.
+/// One member of the line-up of a project, or one member asked for it, with the link of the member to the project. A member of the line-up has the gatherings of the project at which the member stands or is taken out, an asked member the stored declines.
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, ToSchema)]
 #[serde(rename_all = "camelCase")]
 pub struct LineUpEntry {
@@ -184,7 +184,10 @@ pub struct LineUpEntry {
     pub first_name: String,
     pub last_name: String,
     pub active: bool,
+    pub asked: bool,
+    pub link: Option<ProjectLinkState>,
     pub gatherings: Vec<MemberGathering>,
+    pub declines: Vec<AskedDecline>,
 }
 
 pub fn router() -> OpenApiRouter<AppState> {
@@ -274,9 +277,9 @@ async fn line_up(
         ("memberId" = i64, Path, description = "Id of the member"),
     ),
     responses(
-        (status = 200, description = "The member of the line-up with the gatherings of the project at which the member stands or is taken out, by first day", body = LineUpEntry),
+        (status = 200, description = "The member of the line-up or the asked member with the link to the project, which is missing when the member never had one. A member of the line-up has the gatherings of the project at which the member stands or is taken out, by first day, and no declines. An asked member has the stored declines with title and days of each gathering, by first day, and no gatherings", body = LineUpEntry),
         (status = 401, description = "No valid organizer session"),
-        (status = 404, description = "No such project, or its line-up does not hold the member"),
+        (status = 404, description = "No such project, or the member is neither in its line-up nor asked for it"),
     )
 )]
 async fn get_line_up_entry(
@@ -291,7 +294,7 @@ async fn get_line_up_entry(
     }
 }
 
-/// The member of the line-up of the project with the gatherings, read from one snapshot, or `None` when the line-up of no such project holds the member.
+/// The member of the line-up of the project or the member asked for it, read from one snapshot, or `None` when the member is neither.
 async fn line_up_entry(
     state: &AppState,
     id: i64,
@@ -301,25 +304,43 @@ async fn line_up_entry(
     sqlx::query("SET TRANSACTION ISOLATION LEVEL REPEATABLE READ, READ ONLY")
         .execute(&mut *transaction)
         .await?;
-    let member: Option<(String, String, bool)> = sqlx::query_as("SELECT members.first_name, members.last_name, members.active FROM line_ups JOIN members ON members.id = line_ups.member_id WHERE line_ups.project_id = $1 AND line_ups.member_id = $2")
+    let member: Option<(String, String, bool, bool)> = sqlx::query_as("SELECT members.first_name, members.last_name, members.active, EXISTS (SELECT 1 FROM project_links WHERE project_links.project_id = $1 AND project_links.member_id = $2 AND project_links.asked) AND NOT EXISTS (SELECT 1 FROM line_ups WHERE line_ups.project_id = $1 AND line_ups.member_id = $2) FROM members WHERE members.id = $2 AND (EXISTS (SELECT 1 FROM line_ups WHERE line_ups.project_id = $1 AND line_ups.member_id = $2) OR EXISTS (SELECT 1 FROM project_links WHERE project_links.project_id = $1 AND project_links.member_id = $2 AND project_links.asked))")
         .bind(id)
         .bind(member_id)
         .fetch_optional(&mut *transaction)
         .await?;
-    let Some((first_name, last_name, active)) = member else {
+    let Some((first_name, last_name, active, asked)) = member else {
         transaction.rollback().await?;
         return Ok(None);
     };
-    let gatherings =
-        invitations::gatherings_of_member(&mut transaction, id, member_id, state.time_zone.today())
-            .await?;
+    let link = project_links::link_state(&mut transaction, id, member_id).await?;
+    let (gatherings, declines) = if asked {
+        (
+            Vec::new(),
+            project_links::declines_with_gatherings(&mut transaction, id, member_id).await?,
+        )
+    } else {
+        (
+            invitations::gatherings_of_member(
+                &mut transaction,
+                id,
+                member_id,
+                state.time_zone.today(),
+            )
+            .await?,
+            Vec::new(),
+        )
+    };
     transaction.commit().await?;
     Ok(Some(LineUpEntry {
         member_id,
         first_name,
         last_name,
         active,
+        asked,
+        link,
         gatherings,
+        declines,
     }))
 }
 
@@ -347,7 +368,7 @@ async fn change_line_up(
     }
 }
 
-/// Takes the removed members out of the line-up and out at the gatherings of the project that have not ended, then adds the active members among the ids and places them at the open gatherings of the project. Locks the project, then its gatherings that have not ended, then writes, so a gathering that joins the project meanwhile waits and draws the new members itself. Deletes the rows of the line-up before taking members out, so the check for another line-up sees the line-ups as they end up. It reads which members are active only under these locks. An asked member who joins leaves the asked state, and the stored declines become the response No. An id in both lists changes nothing. Returns the number of added members who gained an invitation and of members taken out, or `None` without such a project.
+/// Takes the removed members out of the line-up and out at the gatherings of the project that have not ended, ends the link of each removed member, then adds the active members among the ids and places them at the open gatherings of the project. Locks the project, then its gatherings that have not ended, then writes, so a gathering that joins the project meanwhile waits and draws the new members itself. Deletes the rows of the line-up before taking members out, so the check for another line-up sees the line-ups as they end up. It reads which members are active only under these locks. An asked member who joins leaves the asked state, and the stored declines become the response No. An id in both lists changes nothing. Returns the number of added members who gained an invitation and of members taken out, or `None` without such a project.
 async fn save_line_up(
     state: &AppState,
     id: i64,
@@ -370,6 +391,7 @@ async fn save_line_up(
     .fetch_all(&mut *transaction)
     .await?;
     invitations::take_out_of_line_up(&mut transaction, id, &removed, today).await?;
+    project_links::end_links(&mut transaction, id, &removed).await?;
     let active: Vec<i64> =
         sqlx::query_scalar("SELECT id FROM members WHERE id = ANY($1) AND active ORDER BY id")
             .bind(validation::only_in(

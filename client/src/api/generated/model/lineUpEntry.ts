@@ -4,15 +4,20 @@
  * Adunata
  * OpenAPI spec version: 0.0.0
  */
+import type { AskedDecline } from './askedDecline';
 import type { MemberGathering } from './memberGathering';
+import type { ProjectLinkState } from './projectLinkState';
 
 /**
- * One member of the line-up of a project with the gatherings of the project at which the member stands or is taken out.
+ * One member of the line-up of a project, or one member asked for it, with the link of the member to the project. A member of the line-up has the gatherings of the project at which the member stands or is taken out, an asked member the stored declines.
  */
 export interface LineUpEntry {
   memberId: number;
   firstName: string;
   lastName: string;
   active: boolean;
+  asked: boolean;
+  link?: ProjectLinkState | null;
   gatherings: MemberGathering[];
+  declines: AskedDecline[];
 }
