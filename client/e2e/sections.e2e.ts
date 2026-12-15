@@ -79,7 +79,26 @@ test('form of a section with a long name and 22 members scrolls only vertically'
       const rem = parseFloat(getComputedStyle(document.documentElement).fontSize)
       return { fits: document.documentElement.scrollWidth <= document.documentElement.clientWidth, band: (deletion!.top - rows!.bottom) / rem }
     })
-    expect(layout, `${width} px with text at ${fontSize}`).toEqual({ fits: true, band: 0.5 })
+    expect(layout.fits, `${width} px with text at ${fontSize}`).toBe(true)
+    expect(layout.band, `${width} px with text at ${fontSize}`).toBeCloseTo(0.5, 2)
+  }
+  await resize(page, 1280, '100%')
+  const wideBand = await page.evaluate(() => {
+    const [rows, deletion] = [...document.querySelectorAll('main [data-slot=section]')].slice(-2).map((card) => card.getBoundingClientRect())
+    return (deletion!.top - rows!.bottom) / parseFloat(getComputedStyle(document.documentElement).fontSize)
+  })
+  expect(wideBand).toBeCloseTo(1, 2)
+})
+
+test('empty list "Members" wraps a long search term', async ({ page }) => {
+  await serve(page)
+  await page.goto('/settings/sections/1')
+  await page.getByRole('searchbox').fill('W'.repeat(100))
+  await expect(page.getByText(/^No member matches/)).toBeVisible()
+  for (const [width, fontSize] of sizes) {
+    await resize(page, width, fontSize)
+    const fits = await page.evaluate(() => document.documentElement.scrollWidth <= document.documentElement.clientWidth)
+    expect(fits, `${width} px with text at ${fontSize}`).toBe(true)
   }
 })
 
