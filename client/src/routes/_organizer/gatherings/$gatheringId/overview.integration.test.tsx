@@ -726,6 +726,8 @@ describe('sections of the overview', () => {
     const groupBy = screen.getByRole<HTMLSelectElement>('combobox', { name: 'Group by' })
     expect([...groupBy.options].map((option) => option.text)).toEqual(['Status', 'Section', 'Nothing'])
     await userEvent.selectOptions(groupBy, 'section')
+    await openFilters()
+    expect(screen.getByText('Sections')).toBeTruthy()
     server.use(getOverviewMockHandler(overview))
     await queryClient.invalidateQueries()
     await waitFor(() => expect(screen.queryByText('Sections')).toBeNull())
@@ -736,6 +738,7 @@ describe('sections of the overview', () => {
   it('shows no group and no section in rows while no section exists', async () => {
     const { container } = organizerPage()
     await rowOf('Anna Becker')
+    await openFilters()
     expect(screen.queryByText('Sections')).toBeNull()
     expect(container.querySelector('[class*="-order-1"]')).toBeNull()
   })
