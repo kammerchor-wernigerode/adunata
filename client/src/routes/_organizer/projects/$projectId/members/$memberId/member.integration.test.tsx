@@ -17,7 +17,7 @@ import {
 import type { LineUpEntry, Member, MemberGathering, Project } from '@/api/generated/model'
 import { createBundle, formatMessage } from '@/l10n/bundle'
 import type { Translate } from '@/l10n/translate'
-import { renderApp, silenceProvokedErrors, violations } from '@/testing/app'
+import { renderApp, silenceProvokedErrors, violations, withdrawWarning } from '@/testing/app'
 import { setupApiServer } from '@/testing/server'
 
 const server = setupApiServer()
@@ -251,9 +251,9 @@ describe('page of one member in a project', () => {
     renderApp('/projects/7/members/2')
     const user = await pressRemove()
     await user.click(screen.getByRole('button', { name: 'Pause the time' }))
-    expect(warning()).toBe('Clara Grün is not removed while the time stands still. Press the button again to withdraw it. The page of the project opens afterwards.')
+    expect(withdrawWarning()).toBe('Clara Grün is not removed while the time stands still. Press the button again to withdraw it. The page of the project opens afterwards.')
     await user.click(screen.getByRole('button', { name: 'Let the time run' }))
-    expect(warning()).toBe('Clara Grün will be removed shortly. Press the button again to withdraw it. The page of the project opens afterwards.')
+    expect(withdrawWarning()).toBe('Clara Grün will be removed shortly. Press the button again to withdraw it. The page of the project opens afterwards.')
     expect(deutsch('line-up-member-remove-paused', { name: 'Clara Grün' })).toBe(
       'Clara Grün wird nicht herausgenommen, solange die Zeit steht. Drücke den Knopf noch einmal, um das zu widerrufen. Danach geht es zur Seite des Projekts.',
     )
@@ -298,8 +298,3 @@ describe('page of one member in a project', () => {
     expect(screen.queryByText('Something went wrong. Try again.')).toBeNull()
   })
 })
-
-/** The text of the warning alert of the withdraw period. */
-function warning() {
-  return screen.getAllByRole('status').find((region) => region.querySelector('[data-variant="warning"]'))!.textContent
-}

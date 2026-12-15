@@ -16,7 +16,7 @@ import {
 import type { Gathering, GatheringLineUpMember, OverviewRow } from '@/api/generated/model'
 import { createBundle, formatMessage } from '@/l10n/bundle'
 import type { Translate } from '@/l10n/translate'
-import { renderApp, violations } from '@/testing/app'
+import { renderApp, violations, withdrawWarning } from '@/testing/app'
 import { setupApiServer } from '@/testing/server'
 
 const server = setupApiServer()
@@ -316,9 +316,9 @@ describe('section "This gathering"', () => {
     serve()
     const user = await pressTakeOff()
     await user.click(screen.getByRole('button', { name: 'Pause the time' }))
-    expect(warning()).toBe('Clara Grün is not taken off this gathering while the time stands still. Press the button again to withdraw it. The overview of the gathering opens afterwards.')
+    expect(withdrawWarning()).toBe('Clara Grün is not taken off this gathering while the time stands still. Press the button again to withdraw it. The overview of the gathering opens afterwards.')
     await user.click(screen.getByRole('button', { name: 'Let the time run' }))
-    expect(warning()).toBe('Clara Grün will be taken off this gathering shortly. Press the button again to withdraw it. The overview of the gathering opens afterwards.')
+    expect(withdrawWarning()).toBe('Clara Grün will be taken off this gathering shortly. Press the button again to withdraw it. The overview of the gathering opens afterwards.')
     expect(deutsch('taken-out-take-off-paused', { name: 'Clara Grün' })).toBe(
       'Clara Grün wird nicht von diesem Treffen genommen, solange die Zeit steht. Drücke den Knopf noch einmal, um das zu widerrufen. Danach geht es zur Übersicht des Treffens.',
     )
@@ -369,8 +369,3 @@ describe('section "This gathering"', () => {
     expect(screen.queryByText('Something went wrong. Try again.')).toBeNull()
   })
 })
-
-/** The text of the warning alert of the withdraw period. */
-function warning() {
-  return screen.getAllByRole('status').find((region) => region.querySelector('[data-variant="warning"]'))!.textContent
-}

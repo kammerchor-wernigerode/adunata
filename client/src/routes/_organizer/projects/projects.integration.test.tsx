@@ -22,7 +22,7 @@ import {
 import type { Gathering, LineUpMember, Member, Project, ProjectGathering, ProjectGatherings, Section } from '@/api/generated/model'
 import { createBundle, formatMessage } from '@/l10n/bundle'
 import type { Translate } from '@/l10n/translate'
-import { renderApp, violations } from '@/testing/app'
+import { renderApp, violations, withdrawWarning } from '@/testing/app'
 import { forgetLineUpOpenInMemory } from './-components/lineUpStorage'
 import { setupApiServer } from '@/testing/server'
 
@@ -523,9 +523,9 @@ describe('deletion of a project', () => {
     renderApp('/projects/7/edit')
     const user = await pressDelete()
     await user.click(screen.getByRole('button', { name: 'Pause the time' }))
-    expect(warning()).toBe('Weihnachtsoratorium is not deleted while the time stands still. Press the button again to withdraw it. The list of gatherings opens afterwards.')
+    expect(withdrawWarning()).toBe('Weihnachtsoratorium is not deleted while the time stands still. Press the button again to withdraw it. The list of gatherings opens afterwards.')
     await user.click(screen.getByRole('button', { name: 'Let the time run' }))
-    expect(warning()).toBe('Weihnachtsoratorium will be deleted shortly. Press the button again to withdraw it. The list of gatherings opens afterwards.')
+    expect(withdrawWarning()).toBe('Weihnachtsoratorium will be deleted shortly. Press the button again to withdraw it. The list of gatherings opens afterwards.')
     expect(deutsch('project-delete-paused', { name: 'Weihnachtsoratorium' })).toBe(
       'Weihnachtsoratorium wird nicht gelöscht, solange die Zeit steht. Drücke den Knopf noch einmal, um das zu widerrufen. Danach geht es zur Liste der Treffen.',
     )
@@ -1036,8 +1036,3 @@ describe('line-up of a project', () => {
     expect(deutsch('line-up-saved')).toBe('Mitwirkende gespeichert.')
   })
 })
-
-/** The text of the warning alert of the withdraw period. */
-function warning() {
-  return screen.getAllByRole('status').find((region) => region.querySelector('[data-variant="warning"]'))!.textContent
-}

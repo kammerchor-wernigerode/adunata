@@ -17,7 +17,7 @@ import type { Member, MemberChange, Section } from '@/api/generated/model'
 import { sessionQueryOptions } from '@/hooks/useOrganizer'
 import { createBundle, formatMessage } from '@/l10n/bundle'
 import type { Translate } from '@/l10n/translate'
-import { renderApp, silenceProvokedErrors, violations } from '@/testing/app'
+import { renderApp, silenceProvokedErrors, violations, withdrawWarning } from '@/testing/app'
 import { setupApiServer } from '@/testing/server'
 import { wideContainers } from '@/testing/wideContainers'
 
@@ -537,9 +537,9 @@ describe('member form', () => {
       renderApp('/members/2')
       const user = await pressDelete()
       await user.click(screen.getByRole('button', { name: 'Pause the time' }))
-      expect(warning()).toBe('Clara Schumann is not deleted while the time stands still. Press the button again to withdraw it. The member list opens afterwards.')
+      expect(withdrawWarning()).toBe('Clara Schumann is not deleted while the time stands still. Press the button again to withdraw it. The member list opens afterwards.')
       await user.click(screen.getByRole('button', { name: 'Let the time run' }))
-      expect(warning()).toBe('Clara Schumann will be deleted shortly. Press the button again to withdraw it. The member list opens afterwards.')
+      expect(withdrawWarning()).toBe('Clara Schumann will be deleted shortly. Press the button again to withdraw it. The member list opens afterwards.')
       expect(deutsch('member-delete-paused', { name: 'Anna Bergmann' })).toBe(
         'Anna Bergmann wird nicht gelöscht, solange die Zeit steht. Drücke den Knopf noch einmal, um das zu widerrufen. Danach geht es zur Mitgliederliste.',
       )
@@ -1151,8 +1151,3 @@ describe('section filter of the member list', () => {
     expect(countStatus().textContent).toBe('1 to 25 of 64 members')
   })
 })
-
-/** The text of the warning alert of the withdraw period. */
-function warning() {
-  return screen.getAllByRole('status').find((region) => region.querySelector('[data-variant="warning"]'))!.textContent
-}
