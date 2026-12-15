@@ -8,22 +8,22 @@ import { useTranslate } from '@/l10n/translate'
 import { dataOf, failedToLoad } from '@/lib/dataOf'
 import { takesResponses } from './takesResponses'
 
-/** The section "Asked" of the page of a project: the asked members behind a trigger with their count, open at first while the line-up is empty. Open, it says that asked members receive no reminder, offers "Invite again" while an asked member is active and a gathering of the project takes responses and lists the asked members with their declines, an inactive state and a failed mail. Renders nothing without an asked member, and an error with a retry when the asked members cannot load. */
+/** The section "Asked" of the page of a project: the asked members behind a trigger with their count, open at first while the line-up is empty and folded when the line-up cannot load. Open, it says that asked members receive no reminder, offers "Invite again" while an asked member is active and a gathering of the project takes responses and lists the asked members with their declines, an inactive state and a failed mail. Renders nothing without an asked member, and an error with a retry when the asked members cannot load. */
 export function ProjectAsked({ projectId }: { projectId: number }) {
   const translate = useTranslate()
   const asked = useListAsked(projectId)
   const lineUp = useListLineUp(projectId)
   const projectGatherings = useListProjectGatherings(projectId)
   if (failedToLoad(asked)) return <LoadFailed retry={() => asked.refetch()} />
-  if (failedToLoad(lineUp)) return null
   const members = dataOf(asked.data)
-  const lineUpList = dataOf(lineUp.data)
+  const lineUpFailed = failedToLoad(lineUp)
+  const lineUpList = lineUpFailed ? undefined : dataOf(lineUp.data)
   const gatherings = failedToLoad(projectGatherings) ? undefined : dataOf(projectGatherings.data)
-  if (!members || !lineUpList || members.length === 0) return null
+  if (!members || !(lineUpList || lineUpFailed) || members.length === 0) return null
   const ticked = members.filter((member) => member.active).map((member) => String(member.memberId))
 
   return (
-    <Collapsible asChild defaultOpen={lineUpList.length === 0}>
+    <Collapsible asChild defaultOpen={lineUpList?.length === 0}>
       <section aria-labelledby="asked-heading" className="flex flex-col gap-4">
         <h2 id="asked-heading">
           <CollapsibleTrigger asChild>

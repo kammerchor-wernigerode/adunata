@@ -1207,6 +1207,13 @@ describe('section "Asked" of a project', () => {
     expect(await askedTrigger(1)).toBeTruthy()
   })
 
+  it('keeps the asked members folded when only the line-up fails to load', async () => {
+    signedIn()
+    server.use(getListAskedMockHandler(askedMembers(18)), http.get('*/api/projects/7/line-up', () => new HttpResponse(null, { status: 500 })))
+    renderApp('/projects/7')
+    expect((await askedTrigger(18)).getAttribute('aria-expanded')).toBe('false')
+  })
+
   it('wraps a name of 100 characters inside its row', async () => {
     signedIn()
     server.use(getListAskedMockHandler(askedMembers(1, () => ({ lastName: 'L'.repeat(100) }))))
