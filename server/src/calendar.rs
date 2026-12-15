@@ -9,12 +9,27 @@ const MAX_LINE_OCTETS: usize = 75;
 
 /// The calendar file of a gathering as RFC 5545 describes it, with whole days and a UID that stays the same across every download.
 pub fn file(gathering: &Gathering, revision: &Revision) -> String {
-    let changed = timestamp(revision.changed_at);
+    file_of_all(&[(gathering.clone(), revision.clone())])
+}
+
+/// The calendar file with one event per gathering, in the given order. Each event equals the event of the file of that single gathering.
+pub fn file_of_all(gatherings: &[(Gathering, Revision)]) -> String {
     let mut lines = vec![
         "BEGIN:VCALENDAR".to_owned(),
         "VERSION:2.0".to_owned(),
         "PRODID:-//Adunata//Adunata//EN".to_owned(),
         "CALSCALE:GREGORIAN".to_owned(),
+    ];
+    for (gathering, revision) in gatherings {
+        lines.extend(event(gathering, revision));
+    }
+    lines.push("END:VCALENDAR".to_owned());
+    lines.iter().map(|line| folded(line)).collect()
+}
+
+fn event(gathering: &Gathering, revision: &Revision) -> Vec<String> {
+    let changed = timestamp(revision.changed_at);
+    let mut lines = vec![
         "BEGIN:VEVENT".to_owned(),
         format!("UID:{}", uid(gathering.id, revision.created_at)),
         format!("DTSTAMP:{changed}"),
@@ -44,9 +59,8 @@ pub fn file(gathering: &Gathering, revision: &Revision) -> String {
         format!("LAST-MODIFIED:{changed}"),
         format!("SEQUENCE:{}", revision.version),
         "END:VEVENT".to_owned(),
-        "END:VCALENDAR".to_owned(),
     ]);
-    lines.iter().map(|line| folded(line)).collect()
+    lines
 }
 
 /// The UUID of version 5 for the name `gathering:<id>:<created>`, with the creation time in microseconds since the Unix epoch.
@@ -256,5 +270,41 @@ mod tests {
                 .count()
                 >= 3
         );
+    }
+
+    #[test]
+    fn file_of_several_gatherings_holds_the_event_of_each_single_file() {
+        let first = rehearsal_weekend();
+        let mut second = rehearsal_weekend();
+        second.id = 8;
+        second.title = "Concert".to_owned();
+        second.description = None;
+        let mut third = rehearsal_weekend();
+        third.id = 9;
+        third.cancelled = true;
+        let revision = changed_twice();
+        let mut later = changed_twice();
+        later.version = 5;
+        let gatherings = [
+            (first, revision.clone()),
+            (second, later),
+            (third, revision),
+        ];
+        let text = file_of_all(&gatherings);
+        let header = "BEGIN:VCALENDAR\r\nVERSION:2.0\r\nPRODID:-//Adunata//Adunata//EN\r\nCALSCALE:GREGORIAN\r\n";
+        let events: String = gatherings
+            .iter()
+            .map(|(gathering, revision)| {
+                file(gathering, revision)
+                    .strip_prefix(header)
+                    .unwrap()
+                    .strip_suffix("END:VCALENDAR\r\n")
+                    .unwrap()
+                    .to_owned()
+            })
+            .collect();
+        assert_eq!(text, format!("{header}{events}END:VCALENDAR\r\n"));
+        assert_eq!(text.matches("BEGIN:VEVENT").count(), 3);
+        assert!(text.contains("SEQUENCE:5"));
     }
 }

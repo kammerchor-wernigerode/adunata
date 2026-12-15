@@ -1,7 +1,7 @@
-import { type HistoryState, Link } from '@tanstack/react-router'
-import { useEffect, useRef, useState } from 'react'
+import type { HistoryState } from '@tanstack/react-router'
+import { type ReactElement, useEffect, useRef, useState } from 'react'
 import { listInvitations, listLineUp } from '@/api/generated/api'
-import type { Gathering, Member, Project } from '@/api/generated/model'
+import type { Member, Project } from '@/api/generated/model'
 import { ActionBar } from '@/components/ActionBar'
 import { SearchField } from '@/components/SearchField'
 import { Section } from '@/components/Section'
@@ -20,9 +20,13 @@ import { Preselection } from './Preselection'
 export type Choice = NonNullable<HistoryState['invite']>
 
 type ChoiceStepProps = {
-  gathering: Gathering
+  /** The link that "Cancel" follows. */
+  cancel: ReactElement
   active: Member[]
-  invited: Set<string>
+  /** The label of each member who has no check box, by id. */
+  labels: Map<string, string>
+  /** The sentence about the members a preselection named but left unticked, which follows the sentence about the applied members, or nothing. */
+  skipped?: (memberIds: number[]) => string
   sectionNames: Map<number, string>
   projects: Project[]
   options: GatheringOption[]
@@ -34,7 +38,7 @@ type ChoiceStepProps = {
 const announcePause = 500
 
 /** The step "Choice": a preselection, the search and the view of the members, the status line and the rows to tick. */
-export function ChoiceStep({ gathering, active, invited, sectionNames, projects, options, choice, onChange, onContinue }: ChoiceStepProps) {
+export function ChoiceStep({ cancel, active, labels, skipped, sectionNames, projects, options, choice, onChange, onContinue }: ChoiceStepProps) {
   const translate = useTranslate()
   const [applied, setApplied] = useState('')
   const [noneChosen, setNoneChosen] = useState(false)
@@ -44,7 +48,7 @@ export function ChoiceStep({ gathering, active, invited, sectionNames, projects,
   const members = useRef<HTMLFieldSetElement>(null)
   const mounted = useRef(true)
   const latestTicks = useRef(choice.ticked)
-  const eligible = new Set(active.filter((member) => !invited.has(String(member.id))).map((member) => String(member.id)))
+  const eligible = new Set(active.filter((member) => !labels.has(String(member.id))).map((member) => String(member.id)))
   const ticked = choice.ticked.filter((id) => eligible.has(id))
   const term = choice.search.trim()
   const inView = choice.view === 'selected' ? active.filter((member) => shownSelected.includes(String(member.id))) : active
@@ -87,7 +91,7 @@ export function ChoiceStep({ gathering, active, invited, sectionNames, projects,
     onChange((current) => ({ ...current, ticked: applyPreselection(current.ticked, memberIds, eligible).ticked }))
     setShownSelected((shown) => [...shown, ...result.ticked])
     setPreselectionFailed(false)
-    setApplied(translate('invite-applied', { count: result.count, already: result.already }))
+    setApplied([translate('invite-applied', { count: result.count, already: result.already }), skipped?.(memberIds)].filter(Boolean).join(' '))
   }
 
   /** Applies the members a request names, or names the failure and keeps every tick when it fails. */
@@ -188,7 +192,7 @@ export function ChoiceStep({ gathering, active, invited, sectionNames, projects,
               key={member.id}
               member={member}
               section={sectionNames.get(member.sectionId ?? 0)}
-              invited={invited.has(String(member.id))}
+              label={labels.get(String(member.id))}
               ticked={ticked.includes(String(member.id))}
               onTick={(on) => tick(String(member.id), on)}
             />
@@ -205,9 +209,7 @@ export function ChoiceStep({ gathering, active, invited, sectionNames, projects,
           {translate('invite-continue')}
         </Button>
         <Button asChild variant="outline" className="h-auto min-h-11 py-2 whitespace-normal">
-          <Link to="/gatherings/$gatheringId" params={{ gatheringId: String(gathering.id) }}>
-            {translate('member-cancel')}
-          </Link>
+          {cancel}
         </Button>
       </ActionBar>
     </Section>

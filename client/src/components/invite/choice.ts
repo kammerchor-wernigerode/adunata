@@ -15,8 +15,8 @@ function invitationCount(counts: ResponseCounts): number {
   return counts.accepted + counts.tentative + counts.declined + counts.pending
 }
 
-/** The gatherings whose invitees can be applied: upcoming ones by first day, then those of the last twelve months newest first, each with at least one invitation and never the own one. */
-export function gatheringOptions(list: GatheringList, own: number, today = new Date()): GatheringOption[] {
+/** The gatherings whose invitees can be applied: upcoming ones by first day, then those of the last twelve months newest first, each with at least one invitation and never the own one, if any. */
+export function gatheringOptions(list: GatheringList, own?: number, today = new Date()): GatheringOption[] {
   const yearAgo = subMonths(today, 12)
   const recent = list.past.filter((listed) => new Date(`${listed.gathering.lastDay}T00:00`) >= yearAgo)
   return [...list.upcoming, ...recent]

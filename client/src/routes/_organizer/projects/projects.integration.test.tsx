@@ -199,6 +199,7 @@ const blockedStorage = {
 function groupTriggers(section: HTMLElement) {
   return within(section)
     .queryAllByRole('button')
+    .filter((button) => button.hasAttribute('aria-expanded'))
     .map((button) => `${button.textContent} ${button.getAttribute('aria-expanded')}`)
 }
 
@@ -865,7 +866,7 @@ describe('line-up of a project', () => {
     const { container } = renderApp('/projects/7')
     const section = (await screen.findByRole('heading', { level: 2, name: 'Line-up (24)' })).closest('section')!
     await waitFor(() => expect(groupTriggers(section)).toEqual(['Soprano, 18 in the line-up false', 'Alto, 6 in the line-up false']))
-    for (const button of within(section).getAllByRole('button')) expect(button.parentElement!.tagName).toBe('H3')
+    for (const button of within(section).getAllByRole('button', { expanded: false })) expect(button.parentElement!.tagName).toBe('H3')
     expect(within(section).getAllByRole('heading', { level: 3 }).map((heading) => heading.textContent)).toEqual(['Soprano, 18 in the line-up', 'Alto, 6 in the line-up'])
     expect(within(section).queryAllByRole('listitem')).toEqual([])
     expect(await violations(container)).toEqual([])
@@ -1021,5 +1022,46 @@ describe('line-up of a project', () => {
     expect(alert.closest('[data-arrival-focus]')).toBeTruthy()
     expect(deutsch('line-up-saved-joined', { count: 2 })).toBe('Mitwirkende gespeichert. 2 kommen dazu und sind noch nicht benachrichtigt.')
     expect(deutsch('line-up-saved')).toBe('Mitwirkende gespeichert.')
+  })
+})
+
+describe('action "Invite members" of a project', () => {
+  it('comes first in the section "Line-up" and opens the selection', async () => {
+    signedIn([spanned(1)])
+    withGatherings({ upcoming: [entry(20)], pastAndCancelled: [] })
+    withLineUp(lineUp(25, () => null, [3, 4]))
+    const { container } = renderApp('/projects/7')
+    const section = (await screen.findByRole('heading', { level: 2, name: 'Line-up (25)' })).closest('section')!
+    expect(within(section).getByText('2 of them inactive')).toBeTruthy()
+    const invite = await within(section).findByRole('link', { name: 'Invite members' })
+    expect(within(section).getAllByRole('link').slice(0, 2).map((link) => link.textContent)).toEqual(['Invite members', 'Edit line-up'])
+    expect(invite.getAttribute('data-variant')).toBe('default')
+    expect(invite.getAttribute('href')).toBe('/projects/7/invite')
+    expect(within(section).queryByText('Create an upcoming gathering first.')).toBeNull()
+    expect(await violations(container)).toEqual([])
+    expect(deutsch('invite-title')).toBe('Mitglieder einladen')
+  })
+
+  it('is disabled with its reason while no gathering takes responses', async () => {
+    signedIn([spanned(3)])
+    withGatherings({
+      upcoming: [entry(20, { deadlinePassed: true }), entry(13, { begun: true })],
+      pastAndCancelled: [entry(22, { cancelled: true })],
+    })
+    const { container } = renderApp('/projects/7')
+    const section = (await screen.findByRole('heading', { level: 2, name: 'Line-up (0)' })).closest('section')!
+    const invite = await within(section).findByRole('button', { name: 'Invite members' })
+    expect(invite.getAttribute('aria-disabled')).toBe('true')
+    const reason = within(section).getByText('Create an upcoming gathering first.')
+    expect(reason.tagName).toBe('P')
+    expect(invite.getAttribute('aria-describedby')).toBe(reason.id)
+    expect(invite.compareDocumentPosition(reason) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
+    invite.focus()
+    expect(document.activeElement).toBe(invite)
+    await userEvent.click(invite)
+    expect(screen.getByRole('heading', { level: 1, name: 'Weihnachtsoratorium' })).toBeTruthy()
+    expect(within(section).queryByRole('link', { name: 'Invite members' })).toBeNull()
+    expect(await violations(container)).toEqual([])
+    expect(deutsch('project-invite-disabled')).toBe('Lege zuerst ein kommendes Treffen an.')
   })
 })
