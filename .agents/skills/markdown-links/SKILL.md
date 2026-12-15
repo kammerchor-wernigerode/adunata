@@ -44,7 +44,7 @@ A repair changes only the target of a link. It keeps the text of the link and of
 
 ## Archiving an OpenSpec change
 
-Archiving moves `openspec/changes/<name>/` one level deeper to `openspec/changes/archive/<date>-<name>/`. Every relative link in the change then needs one more `../`. Every link elsewhere to the change needs the new path. After the sync, a link to `openspec/changes/<name>/specs/<capability>/spec.md` points to `openspec/specs/<capability>/spec.md` instead. Without arguments the script reads the files that Git tracks, so stage the move and the synced main specs with `git add --all openspec` first. Then run the script and repair every link before the commit.
+Archiving moves `openspec/changes/<name>/` one level deeper to `openspec/changes/archive/<date>-<name>/`. A relative link from the change to a file outside the change then needs one more `../`. A link between two files of the change stays as it is, and so do links to a heading and links from the root. Every link elsewhere to the change needs the new path. After the sync, a link to `openspec/changes/<name>/specs/<capability>/spec.md` points to `openspec/specs/<capability>/spec.md` instead. Without arguments the script reads the files that Git tracks, so stage the move and the synced main specs with `git add --all openspec` first. Then run the script and repair every link before the commit.
 
 ## Where it runs
 
