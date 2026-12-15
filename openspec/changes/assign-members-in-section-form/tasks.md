@@ -1,0 +1,17 @@
+# Tasks
+
+## 1. Server
+
+- [ ] 1.1 Add the public function in `server/src/members.rs` that puts given members into a section and takes given members out of it only where they still have it, skipping unknown ids, as design.md describes. Verify with integration tests in `members.rs` or `sections.rs` for a move from another section, a removal, a removal of a member who is in another section by now, an id in both lists and an unknown id.
+- [ ] 1.2 Add `memberIds` and `removedMemberIds` with `#[serde(default)]` to `SectionChange` in `server/src/sections.rs` and write name and members in one transaction in `insert` and `rename`. Verify with integration tests in `sections.rs` for every scenario of "Members saved with a section", including that a `taken` name leaves `GET /api/members` unchanged and that a body with only `name` still works, and with the existing tests passing.
+- [ ] 1.3 Regenerate `client/openapi.json` with `cargo run -- openapi > ../client/openapi.json` in `server/` and the client with `pnpm run generate` in `client/`. Verify with `cargo test --bins -- api::integration::the_client_holds_the_current_document` and `pnpm run check:generated`.
+- [ ] 1.4 Update `docs/arc42/05-building-block-view.md`: add `sections --> members` to the diagram, name `members` among the dependencies of `sections` and the new function in the interface of `members`. Verify that the table and the diagram agree.
+
+## 2. Client
+
+- [ ] 2.1 Add the English and German texts of design.md to `server/locales/en.ftl` and `server/locales/de.ftl`. Verify that the localization tests pass and every key exists in both catalogs.
+- [ ] 2.2 Load the members in the loader of `client/src/routes/_organizer/settings/sections/new/index.tsx` with `prefetchQuery`, as `$sectionId/index.tsx` does. Verify with a test that the form of a new section shows the members.
+- [ ] 2.3 Add `SectionMemberRow.tsx` and `MembersField.tsx` in `client/src/routes/_organizer/settings/sections/-components/` with the fieldset, hint, search, choice "Show", status line with delayed announcement, empty state and rows, reusing the parts design.md names. Verify with tests in `sections.integration.test.tsx` for the scenarios of "List "Members" in the form of a section", "Rows of the list "Members"", "Search and "Show" in the list "Members"", "Rows stay in place in the list "Members"", "Status line of the list "Members"" and "Empty list "Members" after search and "Show"", including that Enter in the search field sends no request.
+- [ ] 2.4 Put the list into `SectionForm.tsx`, move "Save" and "Cancel" with the alert region into `ActionBar`, send the two lists of ids with the name and refresh the members query after every save. Verify with tests in `sections.integration.test.tsx` for "Saving the members of a section", the bar of "Form of a section" and "Members that do not load in the form of a section".
+- [ ] 2.5 Pass whether the list holds unsaved changes to `DeleteSection.tsx` and append "Your changes to the members are lost then." to the warning while the time runs and while it stands. Verify with tests in `sections.integration.test.tsx` for the scenarios of "Notice while a section is deleted".
+- [ ] 2.6 Extend `client/e2e/sections.e2e.ts` with the form of a section that lists a member with a last name of 100 characters in another section, at 320 px and at 390 px with text at 200 %, and with the sticking bar while the list of many members scrolls. Verify that the end-to-end tests pass.
