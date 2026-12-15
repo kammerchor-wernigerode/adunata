@@ -51,15 +51,6 @@ In section 8 of `docs/arc42/` only the target of one link changes, from a main s
 
 ## Risks / Trade-offs
 
-- The script reads a subset of CommonMark. A remark on a form outside this subset gets a reply, not a change, unless the repository uses that form. These forms fail a good link:
-  - an indented code block, because a list item indents its text the same way
-  - a code span that spans several lines
-  - a parenthesis escaped with `\` in a link target
-- These forms pass a broken link:
-  - a link in HTML, such as `<a href>` or `<img src>`
-  - a reference such as `[text][label]` without a definition of `label`
-  - a heading in a block quote or a list item, or a setext heading of several lines
-  - nested parentheses in a link target
-  - emphasis with underscores that spans several words with underscores inside
+- The script reads a subset of CommonMark. The section "Limits" of the skill `markdown-links` lists the forms it misreads. A remark on such a form gets a reply, not a change, unless the repository uses that form.
 - A pull request that changes only documentation or OpenSpec artifacts gets no link check in CI. The gate and `factory/checks.sh` before each push cover it.
 - A link to a main spec that only an unarchived change creates must point to the delta spec until the archive. After the archive the script reports the link. Whoever archives points it to the main spec.

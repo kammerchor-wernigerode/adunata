@@ -30,7 +30,26 @@ A file to check that Git tracks but that is missing on disk gets a line of its o
 
 Anchors follow GitHub. The script lowercases the heading and drops every character other than a letter, a digit, `_`, `-` or a space. Each space becomes `-`. The second heading with the same anchor gets `-1`, the third `-2`. A fragment matches without regard to case. Setext headings and explicit anchors such as `<a id="name"></a>` count too.
 
-It skips links with a scheme such as `https:` or `mailto:`, so it never reaches the network. It also skips fenced code, code spans and HTML comments, so an example of a broken link belongs in a fenced block. It reads a subset of CommonMark, and the design of the change `check-markdown-links` lists the forms it misreads. A link in an indented code block is checked, and a link in HTML is not.
+It skips links with a scheme such as `https:` or `mailto:`, so it never reaches the network. It also skips fenced code, code spans and HTML comments, so an example of a broken link belongs in a fenced block. It reads a subset of CommonMark, and [Limits](#limits) lists the forms it misreads.
+
+## Limits
+
+These forms fail a good link:
+
+- a link in an indented code block, because a list item indents its text the same way
+- Markdown link syntax in an HTML block other than a comment, such as `<div>`, which GitHub shows as text
+- a code span that spans several lines
+- a parenthesis escaped with `\` in a link target
+
+These forms pass a broken link:
+
+- a link in HTML, such as `<a href>` or `<img src>`
+- a reference such as `[text][label]` without a definition of `label`
+- a heading in a block quote or a list item, or a setext heading of several lines
+- nested parentheses in a link target
+- emphasis with underscores that spans several words with underscores inside
+
+Move an example of a broken link into a fenced block. For another false report, change the form of the link.
 
 ## Repairing a broken link
 
