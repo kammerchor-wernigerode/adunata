@@ -1565,7 +1565,7 @@ def cmd_merge(job):
     """Merge the PR of a job in approve or merging. `job publish` verified its head.
 
     A job in approve whose last local review left a comment without a reply, or whose remote review lists a
-    thread without one, is refused with `settle first`, until SETTLE_RUNS refusals passed. It then goes to
+    thread without one, but a praise, is refused with `settle first`, until SETTLE_RUNS refusals passed. It then goes to
     needs-human, and so does one whose worktree is not the verified commit or whose replies.json is invalid.
     Once all are answered, it posts the replies on the threads and resolves them, before it checks the paths.
     A job in approve whose branch changes a path of config.json `human_paths` goes to needs-human. A conflict
@@ -1618,7 +1618,7 @@ def cmd_merge(job):
 
 
 def settled_before_merge(job, verified):
-    """True when every comment of the round but a praise and every thread of its remote review has a reply. Otherwise refuse with `settle first`, or send the job
+    """True when every comment of the round and every thread of its remote review has a reply, but a praise. Otherwise refuse with `settle first`, or send the job
     to needs-human once SETTLE_RUNS refusals passed, when HEAD left the verified commit or when replies.json is
     invalid. An uncommitted change never reaches the merge, which takes the verified head."""
     job_id, rnd = job["id"], job["round"]

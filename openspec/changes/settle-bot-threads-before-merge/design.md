@@ -12,7 +12,7 @@
 
 Goals:
 
-- Every review thread that the last remote review lists has a reply of the builder before the job merges.
+- Every review thread that the last remote review lists has a reply of the builder before the job merges, but a praise.
 - The reply stands on the thread, where the reader of the pull request finds it.
 
 Non-Goals:

@@ -10,7 +10,7 @@ Job 063 shows the case. Its first remote review passed with five open threads of
 
 ## What Changes
 
-- A job never merges while a review thread that its last remote review lists has no reply. `factory/bin/job merge` refuses with `settle first` and names the threads next to the comments.
+- A job never merges while a review thread that its last remote review lists has no reply, unless the thread is a praise. `factory/bin/job merge` refuses with `settle first` and names the threads next to the comments.
 - The settle run of the builder answers those threads too. It declines each one with a reason or files an issue. It still changes no file of the branch.
 - `factory/bin/job merge` posts each reply on its thread and resolves the thread before it compares the paths with `human_paths`. A person who gets the pull request finds every thread answered.
 
