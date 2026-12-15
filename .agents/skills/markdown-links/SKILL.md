@@ -49,6 +49,8 @@ These forms pass a broken link:
 - nested parentheses in a link target
 - emphasis with underscores that spans several words with underscores inside
 
+A comment of several lines in a list item, after a list marker that cannot interrupt a paragraph or after a lazy line of a block quote can end at the wrong line. It then hides a link or shows one. No Markdown file of the repository has such a comment.
+
 Move an example of a broken link into a fenced block. For another false report, change the form of the link.
 
 ## Repairing a broken link
