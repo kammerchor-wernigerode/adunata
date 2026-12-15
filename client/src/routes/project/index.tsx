@@ -27,7 +27,7 @@ function ProjectLinkPage() {
   const data = dataOf(page.data)
   if (!data) return null
   const refetchFailed = page.isError
-  const { name, description, firstName, inLineUp, gatherings } = data
+  const { name, description, firstName, inLineUp, gatherings, movedGathering } = data
   const current = gatherings.filter((gathering) => gathering.state !== 'ended')
   const past = gatherings.filter((gathering) => gathering.state === 'ended')
   const answerable = current.filter((gathering) => gathering.state !== 'cancelled')
@@ -39,7 +39,9 @@ function ProjectLinkPage() {
     <>
       <Section>
         <PageTitle title={name} subtitle={subtitle} />
-        <div role="status" />
+        <div role="status">
+          {movedGathering && <p className="mt-3 rounded-lg border border-foreground px-3 py-2.5 wrap-anywhere">{translate('project-moved-gathering', { title: movedGathering, name })}</p>}
+        </div>
         <div role="alert" className="mt-3 empty:mt-0">
           {refetchFailed && <Alert variant="error">{translate('error-unexpected')}</Alert>}
         </div>

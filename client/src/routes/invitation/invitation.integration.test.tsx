@@ -37,11 +37,12 @@ const page: InvitationPage = {
   calendar: false,
 }
 
-function openLink(answer: (request: Request) => Response, contactMail?: string) {
+function openLink(answer: (request: Request) => Response, contactMail?: string, project: () => Response = () => new HttpResponse(null, { status: 404 })) {
   const requests: Request[] = []
   server.use(
     getLegalLinksMockHandler({ privacyUrl: 'https://choir.example.org/privacy', contactMail }),
     http.get('*/api/session', () => new HttpResponse(null, { status: 401 })),
+    http.get('*/api/project', project),
     http.get('*/api/invitation', ({ request }) => {
       requests.push(request)
       return answer(request)
@@ -110,6 +111,44 @@ describe('response page', () => {
     expect(link.getAttribute('href')).toBe('mailto:orga@example.org')
     expect(link.closest('p')!.textContent).toBe('You can also write to orga@example.org.')
     expect(await violations(container)).toEqual([])
+  })
+
+  it('opens the page of the project for the old link of a gathering that joined it and keeps the response', async () => {
+    const project = {
+      name: 'Weihnachtsoratorium',
+      description: null,
+      firstName: 'Clara',
+      inLineUp: false,
+      movedGathering: 'Rehearsal weekend',
+      gatherings: [
+        {
+          id: 1,
+          title: 'Rehearsal weekend',
+          places: ['Drübeck Abbey'],
+          firstDay: '2027-03-12',
+          lastDay: '2027-03-14',
+          lastDayToAnswer: null,
+          state: 'open',
+          otherProjects: [],
+          response: { status: 'declined', arrival: null, departure: null, beds: null, bedCount: null, car: null, freeSeats: null, comment: null },
+          attendees: null,
+          calendar: false,
+        },
+      ],
+    }
+    const { router } = openLink(() => new HttpResponse(null, { status: 404 }), undefined, () => HttpResponse.json(project))
+    expect(await screen.findByText('Rehearsal weekend now belongs to Weihnachtsoratorium.')).toBeTruthy()
+    expect(router.state.location.pathname).toBe('/project')
+    expect(router.state.location.hash).toBe(secret)
+    expect(router.history.length).toBe(1)
+    expect(screen.getByText('Your response: No')).toBeTruthy()
+    expect(screen.queryByRole('heading', { name: 'This link is not valid' })).toBeNull()
+  })
+
+  it('stays on an invalid link that no project knows either', async () => {
+    const { router } = openLink(() => new HttpResponse(null, { status: 404 }))
+    await screen.findByRole('heading', { level: 1, name: 'This link is not valid' })
+    expect(router.state.location.pathname).toBe('/invitation')
   })
 
   it('names the contact address on the page of a link without a secret', async () => {
