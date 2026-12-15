@@ -61,14 +61,22 @@ Each kind of alert SHALL have a sign of its own shape, so that the kinds differ 
 - **THEN** the circle and the triangle tell them apart
 
 ### Requirement: Typefaces
-Headings, the place of a gathering and the numbers of the day strip and of a tally SHALL use the serif typeface. Every other text SHALL use the sans-serif typeface. The place of a gathering SHALL be italic.
+Headings, the place of a gathering and the numbers of the day strip and of a tally SHALL use the serif typeface. The sub-heading "Upcoming" on the page of a project and the sub-heading "Past" in the section "Without project" of the gathering list SHALL use the sans-serif typeface. Every other text SHALL use the sans-serif typeface. The place of a gathering SHALL be italic.
 
 #### Scenario: Place of a gathering
 - **WHEN** a member opens the response page
 - **THEN** the place of the gathering is set in the italic serif typeface
 
+#### Scenario: Sub-heading on the page of a project
+- **WHEN** an organizer opens the page of a project with an upcoming gathering
+- **THEN** the heading "Upcoming" is set in the sans-serif typeface at the weight 600, while the heading "Gatherings" above it is set in the serif typeface at the weight 650
+
+#### Scenario: Sub-heading without a project
+- **WHEN** an organizer opens the gathering list by project with a past gathering without a project
+- **THEN** the heading "Past" in the section "Without project" is set in the sans-serif typeface at the weight 600, while the heading "Without project" above it and the head of each group of a project are set in the serif typeface at the weight 650
+
 ### Requirement: Type
-Body text SHALL have the weight 400, buttons, links and names 500, and labels, headings of fields and the main action 600. Headings SHALL have the weight 650. No text SHALL be heavier than 650, except in a mail: there the heading and the numbers of the day strip SHALL use Georgia, the serif font of the device, at the weight 700, because it has no weight between 400 and 700.
+Body text SHALL have the weight 400, buttons, links and names 500, and labels, headings of fields, the sub-heading "Upcoming" on the page of a project, the sub-heading "Past" in the section "Without project" of the gathering list and the main action 600. Other headings SHALL have the weight 650. No text SHALL be heavier than 650, except in a mail: there the heading and the numbers of the day strip SHALL use Georgia, the serif font of the device, at the weight 700, because it has no weight between 400 and 700. A weight SHALL be stated as a number only in the one place that defines the named weights, and components SHALL refer to a weight by its name.
 
 #### Scenario: Bold markup
 - **WHEN** a text marks a word as strong
@@ -77,6 +85,10 @@ Body text SHALL have the weight 400, buttons, links and names 500, and labels, h
 #### Scenario: Heading of a mail
 - **WHEN** someone reads the HTML part of an invitation mail
 - **THEN** its heading and the numbers of its day strip are set in Georgia at the weight 700, and no other text of the mail is heavier than 600
+
+#### Scenario: Weight of headings by name
+- **WHEN** someone searches `client/src` for `font-[650]`
+- **THEN** no file holds it, and the components that set the weight of a heading use the name the theme in `client/src/index.css` gives that weight
 
 ### Requirement: Size of text
 Body text SHALL be 1rem. No text SHALL be smaller than 0.875rem, except the labels of the days above a presence bar and the hint for a keyboard shortcut, which SHALL be 0.75rem.
@@ -96,6 +108,10 @@ No text SHALL be set in capitals or with widened letter spacing, and no text SHA
 - **WHEN** a page labels a group of chips
 - **THEN** the label is written like a sentence, in the sans-serif typeface with normal letter spacing
 
+#### Scenario: Shortcut in a command list
+- **WHEN** someone reads `client/src/components/ui/command.tsx`
+- **THEN** `CommandShortcut` has no class that widens the letter spacing, such as `tracking-widest`
+
 ### Requirement: Motion
 Motion SHALL only answer an action of the person, such as opening a menu or expanding a block. Nothing SHALL move when a page loads or scrolls. While the operating system asks for reduced motion, no block SHALL animate, and whatever the motion showed SHALL still be readable.
 
@@ -108,7 +124,7 @@ Motion SHALL only answer an action of the person, such as opening a menu or expa
 - **THEN** the menu appears without an animation
 
 ### Requirement: Edges and corners
-An edge SHALL be 1 px wide. A control SHALL have an edge in the colour for controls, and a separator or a card an edge in the separator colour. A control SHALL have a corner radius of 0.5rem, a card exactly 0.75rem, and a chip or a tag a fully rounded end. An entry of the places field SHALL have a corner radius of 0.4rem instead. Two edges SHALL be wider: a field with an error has 2 px, and a chosen option has 3 px while the operating system forces its own colours.
+An edge SHALL be 1 px wide. A control SHALL have an edge in the colour for controls, and a separator or a card an edge in the separator colour. A button that opens and closes content, such as the trigger of a fold, SHALL have the edge of a control. A trigger of a fold that forms the head of its card, namely a year of past gatherings or past projects in the gathering list, "More upcoming gatherings ({count})" and "Past and cancelled ({count})" on the page of a project and "Past ({count})" on the personal page of a project, SHALL instead share each edge the card already draws, so that exactly one line of 1 px bounds it on each side, and SHALL keep its own edge in the colour for controls on a side where the card has none. A separator SHALL stay visible while the operating system forces its own colours. A control SHALL have a corner radius of 0.5rem, a card exactly 0.75rem, and a chip or a tag a fully rounded end. An entry of the places field SHALL have a corner radius of 0.4rem instead. The preview below the field "Projects" of the form of a gathering SHALL have an edge in the text colour and the corner radius of a control. Two edges SHALL be wider: a field with an error has 2 px, and a chosen option has 3 px while the operating system forces its own colours.
 
 #### Scenario: Chosen option under forced colours
 - **WHEN** the operating system forces its own colours and an option is chosen
@@ -117,6 +133,30 @@ An edge SHALL be 1 px wide. A control SHALL have an edge in the colour for contr
 #### Scenario: Entry of the places field
 - **WHEN** someone reads `client/src/routes/_organizer/gatherings/-components/PlacesField.tsx`
 - **THEN** an entry of the field has the class `rounded-md`, which the theme resolves to 0.4rem
+
+#### Scenario: Edge of the preview of the projects
+- **WHEN** the form of a gathering shows the preview below the field "Projects" in the light and in the dark colour scheme
+- **THEN** the preview has an edge of 1 px in the text colour of that scheme and no alert colour
+
+#### Scenario: Trigger of a fold
+- **WHEN** someone reads every `CollapsibleTrigger` in `client/src/routes/` and opens a page with one of them, such as the year of past gatherings in the gathering list, in the light and in the dark colour scheme and while the operating system forces its own colours
+- **THEN** no button inside a `CollapsibleTrigger` has the variant `ghost`, and the trigger shows an edge of 1 px in the colour for controls, or in the colour of the system while it forces its own colours, or for a trigger that forms the head of its card the edge of the card on that side
+
+#### Scenario: Separator of the preselection under forced colours
+- **WHEN** the operating system forces its own colours and the choice of members to invite shows its preselection with projects and with sections
+- **THEN** each separator between the groups of the preselection is visible as a line of 1 px
+
+#### Scenario: Trigger that spans its card on a wide screen
+- **WHEN** an organizer opens the gathering list with a past year, the page of a project with past gatherings and a member opens the personal link of a project with past gatherings, each at 1280 px, in the light and in the dark colour scheme, folded and open
+- **THEN** the trigger of the year, of "Past and cancelled ({count})" and of "Past ({count})" shows exactly one line of 1 px on its left, its right, its top and its bottom, and no two lines stand side by side
+
+#### Scenario: Trigger that spans its card on a phone
+- **WHEN** the same pages open at 390 px, where their cards run from edge to edge without side edges
+- **THEN** each of the three triggers shows exactly one line of 1 px on its left, its right, its top and its bottom, where the lines on the left and the right are its own edge in the colour for controls
+
+#### Scenario: Trigger that spans its card under forced colours
+- **WHEN** the operating system forces its own colours and the same pages open at 1280 px and at 390 px
+- **THEN** each of the three triggers is bounded on every side by a visible line of 1 px
 
 ### Requirement: Flat surfaces
 Nothing SHALL use a shadow or a blur, and no gradient SHALL decorate a surface. A pattern that carries a meaning, such as the hatching of a tentative period or the dividers between days, is no decoration. A layer that floats above the page, such as a menu, SHALL set itself apart by its edge.
@@ -186,6 +226,10 @@ A block of running text on a page of the listing width SHALL keep to the reading
 #### Scenario: Search field
 - **WHEN** an organizer opens the list of members on a screen 1280 px wide
 - **THEN** the search field is narrower than the list
+
+#### Scenario: Widths of the line-up and the overview
+- **WHEN** someone reads `client/src/routes/_organizer/projects/-components/ProjectLineUp.tsx` and `client/src/routes/_organizer/gatherings/$gatheringId/-components/OverviewSummary.tsx`
+- **THEN** neither file states a width as a number in `rem`, and each width they use is a name defined in `client/src/index.css`
 
 ### Requirement: Sections reach the edge on a narrow screen
 A section SHALL run from edge to edge of the screen, without side edges and without rounded corners, while its page is narrower than the reading width on a page of that width, or narrower than a list needs for columns on a page of the listing width. A band in the page colour SHALL separate two such sections. On a wider page a section SHALL be a card. Controls that act on a list, such as search, filters and sorting, SHALL stand on the page colour.
@@ -367,7 +411,7 @@ The header SHALL stand on the page colour and show, in the serif typeface, the n
 - **THEN** the name wraps, the language select stays in the header and the page scrolls only vertically
 
 ### Requirement: Navigation in the header
-The navigation of organizers SHALL show the entries "Gatherings", "Members" and "Settings", in German "Treffen", "Mitglieder" and "Einstellungen", in this order. The current entry of the navigation SHALL have the weight 600 and an underline of 2 px in the primary colour. The entries SHALL wrap to a further line before they leave the screen.
+The navigation of organizers SHALL show the entries "Gatherings", "Members" and "Settings", in German "Treffen", "Mitglieder" and "Einstellungen", in this order. The current entry of the navigation SHALL have the weight 600 and an underline of 2 px in the primary colour. On every page under `/projects` the entry "Gatherings" SHALL be the current entry, with the same look and the same `aria-current` as on a page under `/gatherings`. The entries SHALL wrap to a further line before they leave the screen.
 
 #### Scenario: Current entry
 - **WHEN** an organizer is on the list of members
@@ -377,8 +421,14 @@ The navigation of organizers SHALL show the entries "Gatherings", "Members" and 
 - **WHEN** an organizer is on the list of sections, on the form of a new section or on the form of an existing section
 - **THEN** the entry "Settings", in German "Einstellungen", follows the entry for members and is the current entry
 
+#### Scenario: Gatherings entry on pages of a project
+- **WHEN** an organizer is on the form of a new project, on the page of a project or on the form of an existing project
+- **THEN** the entry "Gatherings", in German "Treffen", has `aria-current="page"` and no other entry has it
+
 ### Requirement: Page about one gathering
 A page or a mail about one gathering SHALL show, in this order, the place of the gathering in italics, its title and its day strip. The response page, the overview of a gathering and the mails about a gathering are such pages. The form of a gathering SHALL instead show title and places as fields and the day strip of the chosen days below the fields of the first and the last day.
+
+A gathering that lies in one or more projects SHALL show on such a page, directly below the day strip and muted in small text, the line "Part of {names}", in German "Teil von {names}". `{names}` SHALL be the current names of its projects by name ignoring case, joined in the language of the reader as "Joined places" of `gatherings` joins places. A mail SHALL show the line below the full date of its head, with the names as they were when Adunata stored the mail. A gathering without a project SHALL show no line. A name SHALL wrap and never be cut. The overview SHALL show each name as a link to the page of its project. The response page and the mails SHALL show the line without a link and SHALL show nothing else about a project.
 
 #### Scenario: Response page
 - **WHEN** a member opens the personal link of a gathering at Kloster Drübeck in March 2027
@@ -391,6 +441,61 @@ A page or a mail about one gathering SHALL show, in this order, the place of the
 #### Scenario: Form of a gathering
 - **WHEN** an organizer edits a gathering of 3 days
 - **THEN** the form shows no italic line of the place, and the day strip with three cells stands below the fields of the first and the last day
+
+#### Scenario: Response page of a gathering in a project
+- **WHEN** a member whose language is English opens the personal link of an open gathering with a description that lies in the project "Weihnachtsoratorium 2027"
+- **THEN** directly below the day strip and before the description the page shows "Part of Weihnachtsoratorium 2027" muted in small text, and the line holds no link
+- **AND** a member whose language is German gets the German text instead: "Part of Weihnachtsoratorium 2027", in German "Teil von Weihnachtsoratorium 2027"
+
+#### Scenario: Two projects by name ignoring case
+- **WHEN** a gathering lies in the projects "Weihnachtsoratorium 2027" and "Passion 2028" and a member whose language is English opens its personal link
+- **THEN** the line reads "Part of Passion 2028 and Weihnachtsoratorium 2027", in German "Teil von Passion 2028 und Weihnachtsoratorium 2027"
+
+#### Scenario: Names of mixed case
+- **WHEN** a gathering lies in the projects "Weihnachtsoratorium", "passion" and "Johannes" and a member whose language is English opens its personal link or reads its invitation
+- **THEN** the line reads "Part of Johannes, passion, and Weihnachtsoratorium", in German "Teil von Johannes, passion und Weihnachtsoratorium", on the response page, on the overview, in the list by date and in the mail
+
+#### Scenario: Three projects
+- **WHEN** a gathering lies in the projects "C", "A" and "B" and an organizer opens its overview
+- **THEN** the line reads "Part of A, B, and C", in German "Teil von A, B und C"
+
+#### Scenario: Gathering without a project
+- **WHEN** a member opens the personal link of a gathering that lies in no project and an organizer opens its overview
+- **THEN** neither page shows "Part of", in German "Teil von", the day strip of the response page is followed by the description of the gathering, and the day strip of the overview is followed by the notes for a cancelled or ended gathering, the deadline and the description
+
+#### Scenario: Response page in every state with a day strip
+- **WHEN** a member opens the personal link of a gathering in the project "Passion 2028" that is cancelled, that has begun or that has ended
+- **THEN** the page shows "Part of Passion 2028", in German "Teil von Passion 2028", below the day strip in each of the three states
+
+#### Scenario: Personal link carries only the names
+- **WHEN** someone requests `GET /api/invitation` with the personal link of a gathering in the project "Passion 2028", which has a description
+- **THEN** the gathering of the response carries `projectNames` with the single entry "Passion 2028" and holds neither the id nor the description of the project
+- **AND** the response page holds no link to a page under `/projects`
+
+#### Scenario: Overview links each project
+- **WHEN** an organizer opens the overview of a gathering in the projects "Weihnachtsoratorium 2027" and "Passion 2028"
+- **THEN** directly below the day strip, before the notes for a cancelled or ended gathering, the deadline and the description, the page shows muted in small text "Part of Passion 2028 and Weihnachtsoratorium 2027"
+- **AND** "Passion 2028" and "Weihnachtsoratorium 2027" are each a link to the page of their project that follows "Links", while "Part of" and " and " are plain text
+
+#### Scenario: Overview of a cancelled or ended gathering
+- **WHEN** an organizer opens the overview of a cancelled gathering and of an ended gathering, each in the project "Passion 2028"
+- **THEN** both pages show "Part of Passion 2028" with "Passion 2028" as a link below the day strip
+
+#### Scenario: Renamed project on the next load
+- **WHEN** an organizer renames the project "Passion 2028" to "Passion 2029" and then opens the overview of a gathering in it, and a member opens the personal link of that gathering
+- **THEN** both pages read "Part of Passion 2029", in German "Teil von Passion 2029"
+
+#### Scenario: Long names on a narrow screen
+- **WHEN** a gathering lies in two projects whose names have 100 characters without spaces, and its overview, its row in the gathering list by date and its response page are shown at 320 px and at 390 px with text at 200 %
+- **THEN** each name is visible in full and no page scrolls sideways
+
+#### Scenario: Mail keeps the name it was stored with
+- **WHEN** Adunata stores an invitation of a gathering in the project "Passion 2028" in the outbox and an organizer then renames the project to "Passion 2029"
+- **THEN** the stored mail still reads "Part of Passion 2028", the rename stores no new mail, and an invitation that the organizer resends afterwards reads "Part of Passion 2029"
+
+#### Scenario: Mail keeps the name of a deleted project
+- **WHEN** Adunata stores an invitation of a gathering in the project "Passion 2028" in the outbox and an organizer then deletes the project
+- **THEN** the stored mail still reads "Part of Passion 2028", the deletion stores no new mail, and an invitation that the organizer resends afterwards holds no "Part of"
 
 ### Requirement: Place of the main heading
 A page without navigation SHALL carry its main heading inside its first section. A page with navigation SHALL carry its main heading on the page colour above its first section.
@@ -518,15 +623,63 @@ A page whose data does not load SHALL show the heading "The page is not loading 
 - **THEN** the heading, the text and the button are English
 
 ### Requirement: Withdraw instead of confirm
-No dialog or second step SHALL ask "Are you sure?" before a deletion. The button of the deletion SHALL instead turn into a button that withdraws it for a period, and the deletion SHALL happen only when the period ends. The button SHALL keep the neutral look of a button in both states.
+No dialog or second step SHALL ask "Are you sure?" before a deletion or a single removal, such as taking a member out of a line-up or off a gathering. The button of the action SHALL instead turn into a button that withdraws it for a period, and the action SHALL happen only when the period ends. The withdraw button SHALL name what it withdraws, such as "Withdraw deletion", in German "Löschen widerrufen", or "Withdraw removal", in German "Herausnehmen widerrufen". The button SHALL keep the neutral look of a button in both states. When its label wraps, the number of seconds left SHALL stay on the line of the last word of the label.
+
+During the period a second button SHALL stand next to the withdraw button and stop the time. It SHALL read "Pause the time", in German "Zeit anhalten", while the time runs and "Let the time run", in German "Zeit weiterlaufen lassen", while it stands, and SHALL carry no `aria-pressed`. It SHALL appear when the period starts and disappear when the period ends or is withdrawn. Only a press SHALL stop or run on the time, never pointer, hover or focus. Stopping SHALL hold the number of seconds and the bar together, and running on SHALL continue both from the rest. While the time stands, nothing SHALL be deleted or removed, however long it stands, and the form SHALL stay disabled. A disabled checkbox of that form that is checked SHALL still look checked. Leaving the page while the time stands SHALL send nothing. The withdraw button SHALL withdraw the action whether the time runs or stands. After a press the focus SHALL stay on the pressed button.
+
+While the time stands, the warning alert of the period SHALL say so in its first sentence, such as "Anna Bergmann is not deleted while the time stands still.", in German "Anna Bergmann wird nicht gelöscht, solange die Zeit steht.", and keep its other sentences. Once the time runs again, the alert SHALL show its text of a running period. A visually hidden region with `role="status"` SHALL speak "The time stands still. Nothing happens until you let it run.", in German "Die Zeit steht. Nichts geschieht, bis du sie weiterlaufen lässt.", once on each stop and "The time runs again.", in German "Die Zeit läuft weiter.", once on each run on. No region SHALL speak on every second. Both buttons SHALL be at least 2.75rem high and wrap a long label. They SHALL stand side by side in a wide container and below each other in a narrow one.
 
 #### Scenario: No question
-- **WHEN** an organizer presses a button that deletes something
-- **THEN** no dialog and no question appear, and the same place offers to withdraw the deletion
+- **WHEN** an organizer presses a button that deletes something or takes a member out
+- **THEN** no dialog and no question appear, and the same place offers to withdraw the action
 
 #### Scenario: Neutral button
-- **WHEN** a button of a deletion shows either of its states
+- **WHEN** a button of a deletion or a removal shows either of its states
 - **THEN** it has the look of a button with the variant `outline` and no warning colour
+
+#### Scenario: Second button during the period
+- **WHEN** an organizer presses "Delete member", in German "Mitglied löschen"
+- **THEN** a button with the accessible name "Pause the time", in German "Zeit anhalten", the variant `outline` and no `aria-pressed` stands next to "Withdraw deletion", in German "Löschen widerrufen", and it is gone once the deletion is withdrawn or the period ends
+
+#### Scenario: Removal names its withdraw button
+- **WHEN** an organizer presses "Remove from the line-up" or "Take off this gathering"
+- **THEN** the button reads "Withdraw removal" and "Pause the time" stands next to it
+
+#### Scenario: Time stands
+- **WHEN** an organizer presses "Delete member", waits three seconds, presses "Pause the time" and then waits 60 seconds
+- **THEN** no request to delete goes out, the button reads "Let the time run", in German "Zeit weiterlaufen lassen", the withdraw button still shows 7, the bar has `animation-play-state` paused and the warning alert starts with "Anna Bergmann is not deleted while the time stands still."
+
+#### Scenario: Time runs on from the rest
+- **WHEN** the organizer then presses "Let the time run"
+- **THEN** the warning alert starts with "Anna Bergmann will be deleted shortly." again, no request to delete goes out within the next 6 seconds and the request to delete goes out 7 seconds after the press
+
+#### Scenario: Withdraw while the time stands
+- **WHEN** the time stands and the organizer presses "Withdraw deletion"
+- **THEN** no request to delete goes out, the second button is gone and the status says "Anna Bergmann stays.", in German "Anna Bergmann bleibt."
+
+#### Scenario: Leave the page while the time stands
+- **WHEN** the time stands and the organizer leaves the form, then 60 seconds pass
+- **THEN** no request to delete goes out and the member stays
+
+#### Scenario: Focus after a press
+- **WHEN** the organizer presses "Pause the time" and then "Let the time run" from the keyboard
+- **THEN** after each press the focus is on that same button
+
+#### Scenario: One announcement per press
+- **WHEN** the organizer presses "Pause the time", then "Let the time run", and three seconds pass
+- **THEN** the hidden status region held "The time stands still. Nothing happens until you let it run." after the first press, holds "The time runs again." after the second, and its text does not change while the seconds pass
+
+#### Scenario: Narrow container
+- **WHEN** the form is shown 320 px wide, or 390 px wide with text at 200 %, during the period
+- **THEN** the two buttons stand below each other, no label is cut and the page scrolls only vertically
+
+#### Scenario: Number with the last word
+- **WHEN** an organizer presses "Delete member" on the form of a member 390 px wide with text at 200 % and the label "Withdraw deletion" wraps
+- **THEN** the number of seconds left stands on the same line as the word "deletion", directly after it
+
+#### Scenario: Checked box during the period
+- **WHEN** an organizer presses "Delete member" on the form of an active member and then "Pause the time", in the light and in the dark colour scheme and while the operating system forces its own colours
+- **THEN** the disabled checkbox "Active" shows its check mark and looks checked, as it did before the press
 
 ### Requirement: Refused save
 A form SHALL show a refused save that no field explains as an `Alert` of the kind error. The alert SHALL stand in a region with `role="alert"` that exists before the failure. A field that the server marks SHALL carry `aria-invalid` and an edge of 2 px in the error colour.
@@ -556,3 +709,49 @@ Every page SHALL name the browser tab with its title, " · " and the name the he
 #### Scenario: Tab without a name
 - **WHEN** the operator set no name and an organizer opens the list of members
 - **THEN** the browser tab reads "Members · Adunata", in German "Mitglieder · Adunata"
+
+### Requirement: Overlays within the Content Security Policy
+Opening and closing a dialog, popover or menu SHALL make the browser report no violation of the Content Security Policy and drop no style. While a dialog is open, the page behind it SHALL not scroll. A dialog SHALL look and behave as it does in a browser without the policy.
+
+#### Scenario: Dialog "Notify members"
+- **WHEN** an organizer opens and closes the dialog "Notify members?", in German "Mitglieder benachrichtigen?", on the overview of a gathering served with the policy of Adunata
+- **THEN** the page fires no `securitypolicyviolation` event
+
+#### Scenario: Dialog of the reminder
+- **WHEN** an organizer opens and closes the dialog "Remind members?", in German "Mitglieder erinnern?", on the overview of a gathering with pending members, served with the policy of Adunata
+- **THEN** the page fires no `securitypolicyviolation` event
+
+#### Scenario: Popovers and menu
+- **WHEN** an organizer opens and closes the calendar of a day field, the preselection "Apply a preselection" with its list of choices and the menu of the account, on pages served with the policy of Adunata
+- **THEN** the pages fire no `securitypolicyviolation` event
+
+#### Scenario: Page behind an open dialog
+- **WHEN** an organizer opens a dialog on a page that is taller than the window and turns the mouse wheel over the page behind it
+- **THEN** the page does not scroll and the computed `overflow` of `body` is `hidden`
+- **AND** once the dialog closes, the computed `overflow` of `body` is what it was before the dialog opened
+
+### Requirement: Side column of the overview summary
+While its page is at least as wide as a list needs for columns, the summary of the overview of a gathering SHALL stand in two columns. The side column with beds, cars and rides SHALL take at most 40 % of the width of the summary and never more than the named width of the side column, and the left column SHALL take the rest. The share SHALL be a name defined in the one place that defines the named widths.
+
+#### Scenario: Between phone and desktop
+- **WHEN** an organizer opens the overview of a gathering at 704 px and at 768 px
+- **THEN** the side column is at most 40 % of the width of the grid of the summary, and the left column is within 1rem of the width that the former ratio `1.4fr 1fr` gives for the same grid and gap, which is about 22rem at 704 px and 24rem at 768 px
+
+#### Scenario: Desktop
+- **WHEN** an organizer opens the overview of a gathering at 1280 px
+- **THEN** the side column is at most 40 % of the width of the grid and at most 26rem wide
+
+#### Scenario: Named share
+- **WHEN** someone reads `client/src/routes/_organizer/gatherings/$gatheringId/-components/OverviewSummary.tsx`
+- **THEN** it states neither the share nor a width as a number, and the share is a variable defined in the `@theme` block of `client/src/index.css`
+
+### Requirement: Action bar follows its section
+A bar at the bottom of a section SHALL run from edge to edge of the screen exactly when its section does. The width below which a section runs from edge to edge SHALL be stated once per page width, and every block that follows that width SHALL take it from there.
+
+#### Scenario: Bar on a phone and on a desktop
+- **WHEN** someone opens a page with a bar at the bottom of its section, such as the line-up of a project on the listing width and the form of a section on the reading width, at 390 px and at 1280 px
+- **THEN** the left and the right edge of the bar line up with those of its section within 1 px and the page scrolls only vertically
+
+#### Scenario: One breakpoint per page width
+- **WHEN** someone reads `client/src/components/Section.tsx`, `client/src/components/ActionBar.tsx`, `YearBox.tsx`, `MoreGatherings.tsx` and `PastGatherings.tsx`
+- **THEN** none of them names the container variant `@max-reading/page` or `@max-columns/page`, each takes its classes per page width from `client/src/hooks/usePageWidth.ts`, and a unit test fails when the classes of one page width in that file use two different breakpoints

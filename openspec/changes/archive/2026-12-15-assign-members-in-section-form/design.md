@@ -51,7 +51,7 @@ New keys in both catalogs cover the legend, the hint, the three row ends, the ch
 
 ### Architecture
 
-The arc42 section [Building block view](../../../docs/arc42/05-building-block-view.md) changes. `sections` depends on `members`, so the diagram gains `sections --> members`, the row of `sections` names `members` among its dependencies and the row of `members` names the function that sets the section of given members. No other section changes, because the data model and the runtime of other flows stay as they are.
+The arc42 section [Building block view](../../../../docs/arc42/05-building-block-view.md) changes. `sections` depends on `members`, so the diagram gains `sections --> members`, the row of `sections` names `members` among its dependencies and the row of `members` names the function that sets the section of given members. No other section changes, because the data model and the runtime of other flows stay as they are.
 
 Significance: no decision here is architecturally significant. Extending two routes with optional fields and writing a column through its owning module changes neither what an operator configures nor how a running instance behaves beyond the feature itself, so the change drafts no decision record.
 

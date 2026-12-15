@@ -54,7 +54,7 @@ An organizer SHALL be able to delete a member. Adunata SHALL then delete the mem
 - **THEN** the member, the member's invitations, responses, sessions and queued mail are gone and the member's invitation links no longer work
 
 ### Requirement: Withdraw period of a deletion
-The form of the member SHALL send the deletion only after ten seconds in which the organizer can withdraw it. During those seconds the button "Delete member", in German "Mitglied löschen", SHALL read "Withdraw deletion", in German "Löschen widerrufen", with a number of seconds left that is hidden from screen readers and a bar in the primary colour that runs down.
+The form of the member SHALL send the deletion only after ten seconds in which the organizer can withdraw it. During those seconds the button "Delete member", in German "Mitglied löschen", SHALL read "Withdraw deletion", in German "Löschen widerrufen", with a number of seconds left that is hidden from screen readers and a bar in the primary colour that runs down. Next to it the button that stops the time SHALL stand, as "Withdraw instead of confirm" of the user interface describes.
 
 #### Scenario: Withdraw
 - **WHEN** the organizer presses "Withdraw deletion", in German "Löschen widerrufen", within the ten seconds
@@ -72,15 +72,27 @@ The form of the member SHALL send the deletion only after ten seconds in which t
 - **WHEN** the server refuses the deletion after the ten seconds
 - **THEN** the button reads "Delete member", in German "Mitglied löschen", again and the form shows an error alert with the reason
 
+#### Scenario: Stop the time
+- **WHEN** the organizer presses "Pause the time", in German "Zeit anhalten", during the ten seconds
+- **THEN** no request to delete goes out until the organizer presses "Let the time run", in German "Zeit weiterlaufen lassen", and the rest of the seconds pass
+
 ### Requirement: Notice during the withdraw period
-Below the button a warning alert with `role="status"` SHALL say that the member will be deleted shortly, that pressing the button again withdraws it and that the member list loads afterwards. It SHALL name no number of seconds and SHALL not be announced every second. In forced colours the bar SHALL disappear. While the operating system asks for reduced motion, the bar SHALL not move and the number SHALL still count.
+Below the button a warning alert with `role="status"` SHALL say that the member will be deleted shortly, that pressing the button again withdraws it and that the member list loads afterwards. While the time stands, its first sentence SHALL instead say that the member is not deleted while the time stands still, and the other sentences SHALL stay. It SHALL name no number of seconds and SHALL not be announced every second. In forced colours the bar SHALL disappear. While the operating system asks for reduced motion, the bar SHALL not move and the number SHALL still count.
 
 #### Scenario: Period to withdraw
 - **WHEN** an organizer presses "Delete member", in German "Mitglied löschen", on the form of Anna Bergmann
 - **THEN** no request to delete goes out, the button has the accessible name "Withdraw deletion", in German "Löschen widerrufen", and a warning alert says "Anna Bergmann will be deleted shortly. Press the button again to withdraw it. The member list opens afterwards.", in German "Anna Bergmann wird gleich gelöscht. Drücke den Knopf noch einmal, um das zu widerrufen. Danach geht es zur Mitgliederliste."
 
+#### Scenario: Time stands
+- **WHEN** the organizer then presses "Pause the time", in German "Zeit anhalten"
+- **THEN** the warning alert says "Anna Bergmann is not deleted while the time stands still. Press the button again to withdraw it. The member list opens afterwards.", in German "Anna Bergmann wird nicht gelöscht, solange die Zeit steht. Drücke den Knopf noch einmal, um das zu widerrufen. Danach geht es zur Mitgliederliste."
+
+#### Scenario: Time runs again
+- **WHEN** the organizer then presses "Let the time run", in German "Zeit weiterlaufen lassen"
+- **THEN** the warning alert says "Anna Bergmann will be deleted shortly. Press the button again to withdraw it. The member list opens afterwards." again
+
 ### Requirement: Member list
-Adunata SHALL show organizers the members sorted by last name, with a filter for active and inactive members and a search by name or mail address. Each row SHALL show on its first line the name as a link with the labels "Inactive", in German "Inaktiv", and "Organizer", in German "Organisator", where they apply, then the mail address and the copy button. The search SHALL be the shared search field.
+Adunata SHALL show organizers the members sorted by last name, with a filter for active and inactive members, a filter by section and a search by name or mail address. A member SHALL show only when it passes all three. Each row SHALL show on its first line the name as a link with the labels "Inactive", in German "Inaktiv", and "Organizer", in German "Organisator", where they apply, then the mail address and the copy button. The search SHALL be the shared search field.
 
 #### Scenario: Search
 - **WHEN** an organizer searches for part of a last name
@@ -96,14 +108,22 @@ Adunata SHALL show organizers the members sorted by last name, with a filter for
 
 #### Scenario: Empty after search
 - **WHEN** an organizer searches for "xyz" and no member matches
-- **THEN** the list reads "No member matches the search “xyz”.", in German "Kein Mitglied passt auf die Suche „xyz“.", and offers "Reset search and filters", in German "Suche und Filter zurücksetzen", which clears the search, sets the filter to "All", in German "Alle", and shows page 1
+- **THEN** the list reads "No member matches the search “xyz”.", in German "Kein Mitglied passt auf die Suche „xyz“.", and offers "Reset search and filters", in German "Suche und Filter zurücksetzen", which clears the search, sets the filter to "All", in German "Alle", turns off every chip of the group "Sections", in German "Register", and shows page 1
+
+#### Scenario: Empty after a section filter
+- **WHEN** an organizer turns on the chip "Tenor 2" while "Show" is set to "Inactive", in German "Inaktive", and both members of Tenor are active
+- **THEN** the list reads "No member matches the filter.", in German "Kein Mitglied passt auf den Filter.", and offers "Reset search and filters", in German "Suche und Filter zurücksetzen"
+
+#### Scenario: Reset clears the sections
+- **WHEN** an organizer chooses "Reset search and filters", in German "Suche und Filter zurücksetzen", while the chip "Tenor 2" is on
+- **THEN** no chip of the group "Sections", in German "Register", is on, the list shows every member and the address of the page is `/members`
 
 #### Scenario: Failure while loading
 - **WHEN** the request for the member list fails
 - **THEN** the page shows an alert of the kind error in place of the list
 
 ### Requirement: Announcement of the member count
-The member count SHALL announce the result of a search in a status region only once typing has paused for 500 ms, while its visible text follows every key press.
+The member count SHALL announce the result of a search in a status region only once typing has paused for 500 ms, while its visible text follows every key press. A change of the filter or of the chips of the group "Sections", in German "Register", SHALL be announced at once.
 
 #### Scenario: Visible count while typing
 - **WHEN** an organizer types "Lov" into the search field one key at a time
@@ -116,6 +136,10 @@ The member count SHALL announce the result of a search in a status region only o
 #### Scenario: Announce a filter change
 - **WHEN** an organizer chooses the filter "Active", in German "Aktive", and 40 members are active
 - **THEN** the status region of the member count reads "1 to 25 of 40 active members", in German "1 bis 25 von 40 aktiven Mitgliedern", without waiting for a pause
+
+#### Scenario: Announce a section chip
+- **WHEN** an organizer turns on the chip "Alto 3" while "Show" is set to "All", in German "Alle"
+- **THEN** the status region of the member count reads "1 to 3 of 3 members", in German "1 bis 3 von 3 Mitgliedern", without waiting for a pause
 
 ### Requirement: Copy mail address of a member
 Each row SHALL offer a button that copies only the member's mail address to the clipboard, without name and without angle brackets. The page SHALL announce the result of a copy in a status region of its own, separate from the member count.
@@ -156,7 +180,7 @@ The member list SHALL offer "Add member" as the page action in the page header. 
 - **THEN** the link "Add member" is the first control after the main heading outside the heading. The search field follows it
 
 ### Requirement: Paging of the member list
-The member list SHALL show 25 members per page of the filtered and sorted members, as "Paging of a list" and "Focus after a turn of the page" describe. Search and filter SHALL return to the first page.
+The member list SHALL show 25 members per page of the filtered and sorted members, as "Paging of a list" and "Focus after a turn of the page" describe. Search, filter and the chips of the group "Sections", in German "Register", SHALL return to the first page, also when the chips change in the address.
 
 #### Scenario: Next page
 - **WHEN** an organizer on page 1 of 97 members scrolled down chooses "Next", in German "Weiter"
@@ -165,6 +189,18 @@ The member list SHALL show 25 members per page of the filtered and sorted member
 #### Scenario: Search returns to page 1
 - **WHEN** an organizer on page 3 types into the search field
 - **THEN** the list shows the first page of the matching members
+
+#### Scenario: Section chip returns to page 1
+- **WHEN** an organizer on page 2 of 97 members turns on the chip of a section with 30 members
+- **THEN** the list shows members 1 to 25 of that section
+
+#### Scenario: Address change returns to page 1
+- **WHEN** an organizer on page 2 of a section opens the member list with an address that chooses other chips or none, as by a link or by Back to an earlier entry of the member list
+- **THEN** the list shows its first page
+
+#### Scenario: Address with the same chips keeps the page
+- **WHEN** an organizer on page 2 of "Alto" and "Bass" opens the member list with an address that chooses the same chips in another order or adds a value that names no chip
+- **THEN** the list stays on page 2
 
 #### Scenario: One page
 - **WHEN** the filtered list holds 25 members or fewer
@@ -200,16 +236,16 @@ When the server refuses a mail address as invalid, the form SHALL say "This mail
 - **THEN** the field shows "This mail address is incomplete. Enter an address such as name@example.org.", in German "Diese Mailadresse ist unvollständig. Gib eine Adresse wie name@example.org ein."
 
 ### Requirement: Section in the form of a member
-The form of a new and of an existing member SHALL offer the select "Section" after the language. Its first option SHALL be "No section" and the sections SHALL follow in their order. The hint "Only organizers see the section." SHALL describe the select. While no section exists, the form SHALL hide the field and save the member without a section. When the server refuses the section with the code `invalid`, the field SHALL say "This section no longer exists. Choose another one."
+The form of a new and of an existing member SHALL offer the select "Section" after the language. Its first option SHALL be "No section" and the sections SHALL follow in their order. The select SHALL carry no hint. While no section exists, the form SHALL hide the field and save the member without a section. When the server refuses the section with the code `invalid`, the field SHALL say "This section no longer exists. Choose another one."
 
 #### Scenario: German texts
 - **WHEN** the language of the organizer is German and the form of a member is open
-- **THEN** the select reads "Section", in German "Register", its first option "No section", in German "Kein Register", and its hint "Only organizers see the section.", in German "Nur Organisatoren sehen das Register."
+- **THEN** the select reads "Section", in German "Register", and its first option "No section", in German "Kein Register"
 - **AND** a refused section reads "This section no longer exists. Choose another one.", in German "Dieses Register gibt es nicht mehr. Wähle ein anderes."
 
 #### Scenario: Choose a section
 - **WHEN** the sections are Soprano, Alto, Tenor and Bass and an organizer opens the form of a member
-- **THEN** the select "Section" follows the language with the options "No section", "Soprano", "Alto", "Tenor" and "Bass", is described by "Only organizers see the section." and saving with "Alto" chosen stores the member in Alto
+- **THEN** the select "Section" follows the language with the options "No section", "Soprano", "Alto", "Tenor" and "Bass", has no hint below it and no `aria-describedby` while it has no error, and saving with "Alto" chosen stores the member in Alto
 
 #### Scenario: Remove the section
 - **WHEN** an organizer chooses "No section" on the form of a member of Alto and saves
@@ -237,3 +273,177 @@ Each row of the member list SHALL show the name of the member's section as plain
 #### Scenario: Narrow container
 - **WHEN** the member list is shown at 390 px
 - **THEN** the second line of the row of a member of Alto reads "Alto" before the mail address
+
+### Requirement: Section filter of the member list
+While at least one section exists, the member list SHALL offer the group "Sections", in German "Register", with one chip per section in the order of the sections. Each chip SHALL name the section and the number of its members, such as "Soprano 23". While a member has no section, the chip "No section N", in German "Ohne Register N", SHALL follow last. The chips SHALL switch on and off on their own, and each chosen chip SHALL add its members to the list.
+
+#### Scenario: Chips of the sections
+- **WHEN** an organizer opens the member list of an ensemble with 3 members of "Alto", 2 of "Bass" and 1 without a section, with the sections in the order "Alto", "Bass", "Tenor"
+- **THEN** the group "Sections", in German "Register", shows "Alto 3", "Bass 2", "Tenor 0" and "No section 1", in German "Ohne Register 1", in this order, and each chip reports whether it is pressed
+
+#### Scenario: Every member has a section
+- **WHEN** an organizer opens the member list while every member has a section
+- **THEN** the group "Sections", in German "Register", shows no chip "No section", in German "Ohne Register"
+
+#### Scenario: Two sections
+- **WHEN** the organizer turns on "Alto" and "Bass"
+- **THEN** the list shows the members of Alto and of Bass and no other member
+
+#### Scenario: No section
+- **WHEN** the organizer turns on "No section", in German "Ohne Register"
+- **THEN** the list shows only the members without a section
+
+#### Scenario: Section and status
+- **WHEN** the organizer turns on "Alto" while "Show" is set to "Active", in German "Aktive", and searches for "ann"
+- **THEN** the list shows only the active members of Alto whose name or mail address contains "ann"
+
+#### Scenario: No chip on
+- **WHEN** no chip of the group is on
+- **THEN** the list does not filter by section
+
+#### Scenario: Ensemble without sections
+- **WHEN** an organizer opens the member list while the ensemble has no section
+- **THEN** the page shows neither the group "Sections", in German "Register", nor the disclosure "More filters", in German "Weitere Filter"
+
+### Requirement: Numbers on the section chips
+The number on each chip of the group "Sections", in German "Register", SHALL count every member of that section, active or not. The search and "Show", in German "Anzeigen", SHALL not change it.
+
+#### Scenario: Inactive members count
+- **WHEN** the section "Alto" has 2 active and 1 inactive member
+- **THEN** its chip reads "Alto 3"
+
+#### Scenario: Search and Show leave the numbers
+- **WHEN** an organizer sets "Show" to "Inactive", in German "Inaktive", and searches for "xyz"
+- **THEN** the chip of "Alto" still reads "Alto 3"
+
+### Requirement: Disclosure of the section filter
+In a container narrower than 48rem the group "Sections", in German "Register", SHALL sit in a disclosure "More filters", in German "Weitere Filter", that names the number of chosen chips, such as "(1 active)", in German "(1 aktiv)". In a wider container the group SHALL stand open without a head that collapses it. In a wide container the label "Sections", in German "Register", SHALL stand beside the first line of its chips. The disclosure SHALL open when a later address of the open member list chooses a chip while none was chosen.
+
+#### Scenario: Narrow page
+- **WHEN** an organizer turns on "Alto" in a container narrower than 48rem
+- **THEN** the disclosure reads "More filters (1 active)", in German "Weitere Filter (1 aktiv)"
+
+#### Scenario: Nothing chosen in a narrow page
+- **WHEN** an organizer opens the member list in a container narrower than 48rem without a chosen chip
+- **THEN** the disclosure reads "More filters", in German "Weitere Filter", and is closed
+
+#### Scenario: Wide page
+- **WHEN** an organizer opens the member list in a container of 48rem or wider
+- **THEN** the chips of the group "Sections", in German "Register", are visible and the page shows no head "More filters", in German "Weitere Filter"
+
+#### Scenario: Chips wrap
+- **WHEN** the chips of the group "Sections", in German "Register", wrap onto more than one line in a container of 48rem or wider
+- **THEN** the label of the group stays beside their first line
+
+#### Scenario: Later address chooses a chip
+- **WHEN** an organizer has `/members` open in a container narrower than 48rem with the disclosure closed and the address changes to `/members?sections=none`, as by Forward in the browser
+- **THEN** the disclosure is open, reads "More filters (1 active)", in German "Weitere Filter (1 aktiv)", and the chip "No section", in German "Ohne Register", is on
+
+### Requirement: Section filter in the address
+The chosen chips of the group "Sections", in German "Register", SHALL be part of the address of the member list in the search parameter `sections`. A link SHALL be able to choose chips with a comma-separated list of section ids and `none` for "No section". Without a chosen chip the address SHALL be `/members`. A value that names no chip on the page SHALL not filter and SHALL not count as chosen. Chips chosen one after another SHALL add up, also while the check of the session of the organizer pages has not answered yet.
+
+#### Scenario: Link to members without a section
+- **WHEN** an organizer opens `/members?sections=none` while 8 members have no section
+- **THEN** the chip "No section 8", in German "Ohne Register 8", is on, the list shows only those 8 members and in a narrow container the disclosure is open and reads "More filters (1 active)", in German "Weitere Filter (1 aktiv)"
+
+#### Scenario: Link to one section
+- **WHEN** an organizer opens `/members?sections=3` while the section "Alto" with the id 3 has 3 members
+- **THEN** the chip "Alto 3" is on and the list shows only the members of Alto
+
+#### Scenario: Link to two chips
+- **WHEN** an organizer opens `/members?sections=3,none`
+- **THEN** the chip of the section with the id 3 and the chip "No section", in German "Ohne Register", are on
+
+#### Scenario: Reload keeps the chips
+- **WHEN** an organizer turns on "Alto" and "No section", in German "Ohne Register", and reloads the page
+- **THEN** both chips are still on and the list shows the same members
+
+#### Scenario: Unknown section
+- **WHEN** an organizer opens `/members?sections=999` and no section has the id 999
+- **THEN** no chip is on, the list shows every member and the disclosure names no active chip
+
+#### Scenario: Back after a chip
+- **WHEN** an organizer opens the member list from the gathering list, turns on "Alto" and goes back in the browser
+- **THEN** the gathering list opens
+
+#### Scenario: Two chips while the session check runs
+- **WHEN** an organizer turns on "Alto" with the id 3 and then "Bass" with the id 5 while the request for the session has not answered yet
+- **THEN** both chips are on, and once the session answers both chips are still on and the search parameter `sections` of the address reads `3,5`
+
+### Requirement: Member list on a narrow screen
+The member list with its filters SHALL scroll only vertically at 320 px and at 390 px with the text enlarged to 200 %.
+
+#### Scenario: Narrow screen with large text
+- **WHEN** an organizer opens the member list of an ensemble with 13 sections with long names at 390 px with the text enlarged to 200 % and opens "More filters", in German "Weitere Filter"
+- **THEN** every chip shows its whole label inside the page and the page scrolls only vertically
+
+#### Scenario: Smallest screen
+- **WHEN** an organizer opens the member list of the same ensemble at 320 px
+- **THEN** the page scrolls only vertically
+
+### Requirement: Member list while another page loads
+While an organizer leaves the member list for another page and that page still loads, the member list SHALL show and announce what it showed before. Its chosen chips of the group "Sections", in German "Register", its page of the paging, its visible count, its status region and the alert after deleting a member SHALL stay as they are until the other page is shown.
+
+#### Scenario: Filtered page while another page loads
+- **WHEN** an organizer on page 2 of the section "Alto" with 30 members chooses "Gatherings", in German "Treffen", in the header and the request for the gatherings has not answered yet
+- **THEN** the chip "Alto 30" is still on, the list still shows members 26 to 30 of Alto, the visible count and the status region of the member count still read "26 to 30 of 30 members", in German "26 bis 30 von 30 Mitgliedern", and the paging still marks page 2
+
+#### Scenario: Alert while another page loads
+- **WHEN** the member list shows "Anna Bergmann was deleted.", in German "Anna Bergmann ist gelöscht.", and the organizer chooses "Gatherings", in German "Treffen", in the header while the request for the gatherings has not answered yet
+- **THEN** the member list still shows the alert
+
+#### Scenario: Other page shown
+- **WHEN** the request for the gatherings answers
+- **THEN** the gathering list is shown in place of the member list
+
+### Requirement: Reload of the member list from the navigation
+Choosing "Members", in German "Mitglieder", in the header while the member list is open SHALL load the members again and show the answer. A change of the chips of the group "Sections", in German "Register", SHALL load nothing, because the page filters the members it already holds.
+
+#### Scenario: Members on the open member list
+- **WHEN** an organizer on `/members` chooses "Members", in German "Mitglieder", in the header after a member was added elsewhere
+- **THEN** Adunata sends a new request `GET /api/members` and the list shows the added member
+
+#### Scenario: Members on a filtered member list
+- **WHEN** an organizer on `/members?sections=3` chooses "Members", in German "Mitglieder", in the header
+- **THEN** the address is `/members`, no chip is on and Adunata sends a new request `GET /api/members`
+
+#### Scenario: Chip loads nothing
+- **WHEN** an organizer turns the chip "Alto" on and off again
+- **THEN** Adunata sends no request `GET /api/members` and no request `GET /api/sections`
+
+### Requirement: History of the member list
+A change of the chips of the group "Sections", in German "Register", SHALL add no entry to the history of the browser. Turning chips on and off on the member list at `/members` SHALL NOT make a later click on "Members", in German "Mitglieder", in the header add an entry to the history that the same click without the chips would not add. "Members" in the header and Back or Forward between two entries of the member list SHALL load the members again, also right after a chip.
+
+#### Scenario: Chip on and off, then Members
+- **WHEN** an organizer opens the member list from the gathering list, turns the chip "Alto" on and off again and chooses "Members", in German "Mitglieder", in the header
+- **THEN** Adunata sends a new request `GET /api/members`, the history holds as many entries as before the chips and one press of "Back" opens the gathering list
+
+#### Scenario: Back and Forward within the member list
+- **WHEN** the history holds the entries `/members?sections=3` and `/members` of the member list one after another and the organizer presses "Back" and then "Forward"
+- **THEN** Adunata sends a new request `GET /api/members` after each press
+
+#### Scenario: Chip off during the session check, then Members
+- **WHEN** an organizer on `/members?sections=3` turns the chip "Alto" off while the request for the session has not answered yet and chooses "Members", in German "Mitglieder", in the header before it answers
+- **THEN** Adunata sends a new request `GET /api/members` and the address is `/members`
+
+### Requirement: Chip chosen right before leaving the member list
+A chip of the group "Sections", in German "Register", that the organizer chose right before choosing another page in the header SHALL stay on while that page loads, also while the check of the session of the organizer pages has not answered yet. "Back" to the member list SHALL show the chip on again.
+
+#### Scenario: Chip during the session check, then Gatherings
+- **WHEN** an organizer on `/members` turns on the chip "Alto" with the id 3 while the request for the session has not answered yet and then chooses "Gatherings", in German "Treffen", in the header while the request for the gatherings has not answered yet
+- **THEN** the chip "Alto" is still on and the list shows only the members of Alto
+
+#### Scenario: Back after leaving with a chip
+- **WHEN** the gathering list from the scenario above is shown and the organizer presses "Back"
+- **THEN** the address is `/members` with the chip "Alto" in its parameter `sections`, which the router writes for a chip as `sections=%223%22`, and the chip "Alto" is on
+
+### Requirement: One load on a failed reload of the member list
+When "Members", in German "Mitglieder", in the header reloads the open member list and the load fails, Adunata SHALL load the members once and SHALL NOT start a second load after the failure. The repeated attempts the client makes within one load count as part of that load. The page SHALL name the failure with "Something went wrong. Try again.", in German "Etwas ist schiefgegangen. Versuch es noch einmal.".
+
+#### Scenario: Reload answered with an error status
+- **WHEN** an organizer on `/members` chooses "Members" in the header and the server answers `GET /api/members` with status 500
+- **THEN** exactly one more request `GET /api/members` goes out and the page shows "Something went wrong. Try again."
+
+#### Scenario: Reload without an answer
+- **WHEN** an organizer on `/members` chooses "Members" in the header and every request `GET /api/members` fails without an answer from the server
+- **THEN** Adunata loads the members once, starts no second load after that load failed and the page shows "Something went wrong. Try again."

@@ -98,7 +98,7 @@ The delta of `projects` modifies "Project data" of the change `add-projects` and
 - Its expiry at the end of the project: not significant, because members notice it and no operator does.
 - Tables `project_links` and `asked_declines`: not significant, because they extend the data model through a migration that runs at start-up as every migration does.
 - The module `project_links` and its dependencies: not significant, because they follow the modular monolith of ADR 0007, which restricts no direction.
-- Which invitations count as notified, and a secret that no mail carries for an answered invitation: not significant in the sense of [ADR 0001](../../../docs/decisions/0001-record-architecture-decisions.md), because they change no structure, quality attribute, dependency, interface or construction technique. They are rules of the domain, which the delta of `invitations` holds, and ADR 0011 covers the secret itself unchanged.
+- Which invitations count as notified, and a secret that no mail carries for an answered invitation: not significant in the sense of [ADR 0001](../../../../docs/decisions/0001-record-architecture-decisions.md), because they change no structure, quality attribute, dependency, interface or construction technique. They are rules of the domain, which the delta of `invitations` holds, and ADR 0011 covers the secret itself unchanged.
 - Declines in the retention: not significant, because they follow the periods the operator sets already.
 - Every other decision is not significant, because only members and organizers on pages notice it.
 

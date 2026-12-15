@@ -35,7 +35,7 @@ The retention task deletes the old links of a gathering after the second period,
 
 Alternatives: putting the old hash into `project_links.secret_hash` fails when the member already has a working link and loses the gathering for the notice. Keeping the invitation as taken out would keep it resolving on the routes of a gathering, show it in the overview and hide the gathering from the page of the asked member (`taken_off_at`). Deleting old links in `ask` and the revocation would make every future writer of the hash remember them.
 
-Significance: not significant. The mechanism of [ADR 0011](../../../docs/decisions/0011-personal-links-in-the-url-fragment.md) stays: random secret, hash only, fragment, header, the same 404 for every failure. Only the table that holds a hash changes, and the specs and arc42 document that.
+Significance: not significant. The mechanism of [ADR 0011](../../../../docs/decisions/0011-personal-links-in-the-url-fragment.md) stays: random secret, hash only, fragment, header, the same 404 for every failure. Only the table that holds a hash changes, and the specs and arc42 document that.
 
 ### 2. A check route and a confirmation on save
 

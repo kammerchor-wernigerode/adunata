@@ -44,7 +44,7 @@ Not architecturally significant: it keeps the current interface and only documen
 - `docs/arc42/08-cross-cutting-concepts.md`, section Validation and error handling: the sentence on status 500 stays true and needs no change unless the builder finds it names the error type.
 - `docs/arc42/05-building-block-view.md`: the row of `serving` stays true. Its interface names `StyleNonce` as the nonce of the entry page and needs no change. The row of `client` stays true. It says that the entry page gets a fresh nonce and names neither the error type nor the failed entry page. The row of `secret` keeps its fallible generator, because `serving` still uses it.
 
-No decision record is drafted. [ADR 0027](../../../docs/decisions/0027-nonce-for-style-elements-of-the-client.md) already describes `no-cache` on the entry page and stays true.
+No decision record is drafted. [ADR 0027](../../../../docs/decisions/0027-nonce-for-style-elements-of-the-client.md) already describes `no-cache` on the entry page and stays true.
 
 ## Risks / Trade-offs
 
