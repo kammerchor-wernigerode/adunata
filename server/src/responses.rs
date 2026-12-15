@@ -228,6 +228,7 @@ async fn expire(pool: &sqlx::PgPool, retention: Retention, today: Date) -> Resul
         invitations::delete_of_gatherings_ended_before(&mut transaction, since).await?;
         project_links::delete_declines_ended_before(&mut transaction, since).await?;
         project_links::delete_named_ended_before(&mut transaction, since).await?;
+        project_links::delete_old_links_ended_before(&mut transaction, since).await?;
     }
     access::delete_expired(&mut transaction).await?;
     transaction.commit().await
@@ -2961,6 +2962,42 @@ mod integration {
             .await
             .unwrap();
         assert!(asked);
+    }
+
+    #[tokio::test]
+    async fn old_links_of_gatherings_that_joined_a_project_expire_with_the_invitations() {
+        let database = fresh_database().await;
+        let pool = database.pool();
+        let project: i64 =
+            sqlx::query_scalar("INSERT INTO projects (name) VALUES ('Passion') RETURNING id")
+                .fetch_one(&pool)
+                .await
+                .unwrap();
+        let clara = member(&pool, "Clara", "de").await;
+        crate::project_links::testing::create(&pool, project, clara).await;
+        for (title, days_ago) in [("Herbstcamp", 31), ("Sommercamp", 366)] {
+            let ended = gathering(&pool, title, -days_ago - 2, -days_ago).await;
+            sqlx::query("INSERT INTO project_link_old_links (project_id, member_id, gathering_id, secret_hash, link_hash) VALUES ($1, $2, $3, $4, 'link')")
+                .bind(project)
+                .bind(clara)
+                .bind(ended)
+                .bind(title.as_bytes())
+                .execute(&pool)
+                .await
+                .unwrap();
+        }
+        expire(
+            &pool,
+            retention(RetentionPeriod::Days(30), RetentionPeriod::Days(365)),
+            today(),
+        )
+        .await
+        .unwrap();
+        let left: Vec<String> = sqlx::query_scalar("SELECT gatherings.title FROM project_link_old_links JOIN gatherings ON gatherings.id = project_link_old_links.gathering_id")
+            .fetch_all(&pool)
+            .await
+            .unwrap();
+        assert_eq!(left, vec!["Herbstcamp".to_owned()]);
     }
 
     #[tokio::test]

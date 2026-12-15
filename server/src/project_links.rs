@@ -191,6 +191,18 @@ pub async fn delete_declines_ended_before(
         .map(|_| ())
 }
 
+/// Deletes the old links of every gathering whose last day lies before the given date.
+pub async fn delete_old_links_ended_before(
+    connection: &mut PgConnection,
+    date: Date,
+) -> Result<(), sqlx::Error> {
+    sqlx::query("DELETE FROM project_link_old_links USING gatherings WHERE gatherings.id = project_link_old_links.gathering_id AND gatherings.last_day < $1")
+        .bind(date)
+        .execute(connection)
+        .await
+        .map(|_| ())
+}
+
 /// Makes a member asked for a project with the hash of a new secret in place of an old one and returns the secret. Revives a member whose row says the member is no longer asked. The caller holds the lock of the project and has checked that its line-up does not hold the member.
 pub async fn ask(
     connection: &mut PgConnection,
