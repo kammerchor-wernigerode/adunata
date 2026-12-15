@@ -2139,6 +2139,21 @@ mod tests {
             assert_eq!(page().await, StatusCode::NOT_FOUND);
         }
 
+        /// Returns once a request of the test database waits for a lock, so that a test releases the lock only after the request is blocked.
+        async fn until_a_request_waits(pool: &sqlx::PgPool) {
+            for _ in 0..500 {
+                let waiting: i64 = sqlx::query_scalar("SELECT count(*) FROM pg_stat_activity WHERE datname = current_database() AND wait_event_type = 'Lock'")
+                    .fetch_one(pool)
+                    .await
+                    .unwrap();
+                if waiting > 0 {
+                    return;
+                }
+                tokio::time::sleep(std::time::Duration::from_millis(10)).await;
+            }
+            panic!("no request waits for a lock");
+        }
+
         #[tokio::test]
         async fn deletion_waits_for_the_lock_of_the_gathering() {
             let database = fresh_database().await;
@@ -2157,7 +2172,7 @@ mod tests {
                 let cookie = cookie.clone();
                 async move { delete_gathering(&pool, &cookie, weekend).await }
             });
-            tokio::time::sleep(std::time::Duration::from_millis(200)).await;
+            until_a_request_waits(&pool).await;
             assert!(!deletion.is_finished(), "the deletion waits for the lock");
             holder.commit().await.unwrap();
             assert_eq!(deletion.await.unwrap(), StatusCode::NO_CONTENT);
@@ -2179,7 +2194,7 @@ mod tests {
                     send(&pool, &cookie, "PUT", &path, &weekend(10, 13)).await.0
                 }
             });
-            tokio::time::sleep(std::time::Duration::from_millis(200)).await;
+            until_a_request_waits(&pool).await;
             assert!(!change.is_finished(), "the change waits for the deletion");
             sqlx::query("DELETE FROM gatherings WHERE id = $1")
                 .bind(id)
