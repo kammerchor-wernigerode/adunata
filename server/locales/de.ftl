@@ -651,6 +651,24 @@ section-delete-consequence = { $count ->
     }
 section-delete-pending = { $name } wird gleich gelöscht. Drücke den Knopf noch einmal, um das zu widerrufen. Danach geht es zur Liste der Register. Das Löschen lässt sich dann nicht mehr widerrufen.
 section-delete-paused = { $name } wird nicht gelöscht, solange die Zeit steht. Drücke den Knopf noch einmal, um das zu widerrufen. Danach geht es zur Liste der Register. Das Löschen lässt sich dann nicht mehr widerrufen.
+section-delete-unsaved = Deine Änderungen an den Mitgliedern gehen dabei verloren.
+section-members = Mitglieder
+section-members-hint = Ein Mitglied steht in höchstens einem Register. Wer hier ein Häkchen bekommt, verlässt sein bisheriges Register. Wer das Häkchen verliert, steht ohne Register da.
+section-members-no-section = Ohne Register
+section-members-selected = Ausgewählte
+section-members-status = { $selected } von { $total } ausgewählt
+section-members-status-moving = { $count ->
+        [one] ein Mitglied wechselt aus einem anderen Register
+       *[other] { $count } wechseln aus anderen Registern
+    }
+section-members-status-losing = { $count ->
+        [one] ein Mitglied verliert sein Register
+       *[other] { $count } verlieren ihr Register
+    }
+section-members-reset = Suche und Filter zurücksetzen
+section-member-in = in { $section }
+section-member-moves = wechselt von { $section }
+section-member-loses = verliert das Register
 error-section-taken = Ein Register mit dem Namen { $conflict } gibt es schon. Wähle einen anderen Namen.
 
 error-field-required = Fülle dieses Feld aus.

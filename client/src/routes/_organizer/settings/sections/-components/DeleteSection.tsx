@@ -11,15 +11,17 @@ import { useTranslate } from '@/l10n/translate'
 import { dataOf, failedToLoad } from '@/lib/dataOf'
 import { countMembers } from '@/lib/sectionFilter'
 
-/** Names the members of a section and deletes it after a period in which the same button withdraws the deletion. Leaving the page within the period withdraws it too. The number of members stays as it was when the period started, and after a successful deletion it stays for good. */
+/** Names the members of a section and deletes it, warning that unsaved changes of its members are lost, after a period in which the same button withdraws the deletion. Leaving the page within the period withdraws it too. The number of members stays as it was when the period started, and after a successful deletion it stays for good. */
 export function DeleteSection({
   section,
   locked,
+  unsaved,
   onCountdown,
   onDeleted,
 }: {
   section: EnsembleSection
   locked: boolean
+  unsaved: boolean
   onCountdown: (running: boolean) => void
   onDeleted: (count: number) => Promise<void>
 }) {
@@ -71,7 +73,10 @@ export function DeleteSection({
       />
       <div role="status" className="mt-2 empty:hidden">
         {counting ? (
-          <Alert variant="warning">{translate(paused ? 'section-delete-paused' : 'section-delete-pending', { name: section.name })}</Alert>
+          <Alert variant="warning">
+            {translate(paused ? 'section-delete-paused' : 'section-delete-pending', { name: section.name })}
+            {unsaved && ` ${translate('section-delete-unsaved')}`}
+          </Alert>
         ) : (
           withdrawn && <p>{translate('member-delete-withdrawn', { name: section.name })}</p>
         )}
