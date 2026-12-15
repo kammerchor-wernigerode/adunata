@@ -33,17 +33,14 @@ fn entry_page() -> Option<Response> {
 }
 
 /// Serves `index.html` with a fresh nonce in its HTML, which the layer for the security headers adds to the Content Security Policy. No cache may hand that nonce to another visitor.
-fn entry_page_with(index: &[u8], nonce: Result<StyleNonce, getrandom::Error>) -> Response {
-    let nonce = match nonce {
-        Ok(nonce) => nonce,
-        Err(error) => {
-            tracing::error!(%error, "nonce of the entry page could not be generated");
-            return (
-                StatusCode::INTERNAL_SERVER_ERROR,
-                [(header::CACHE_CONTROL, "no-store")],
-            )
-                .into_response();
-        }
+fn entry_page_with(index: &[u8], nonce: Option<StyleNonce>) -> Response {
+    let Some(nonce) = nonce else {
+        tracing::error!("nonce of the entry page could not be generated");
+        return (
+            StatusCode::INTERNAL_SERVER_ERROR,
+            [(header::CACHE_CONTROL, "no-store")],
+        )
+            .into_response();
     };
     let html = String::from_utf8_lossy(index).replace(NONCE_PLACEHOLDER, nonce.as_str());
     let headers = [
@@ -146,9 +143,7 @@ mod integration {
     #[tokio::test]
     async fn failing_random_generator_answers_with_server_error() {
         let logs = crate::test_logs::captured_logs();
-        let failing = Router::new().fallback(|| async {
-            entry_page_with(b"<html></html>", Err(getrandom::Error::UNEXPECTED))
-        });
+        let failing = Router::new().fallback(|| async { entry_page_with(b"<html></html>", None) });
         let response = crate::serving::with_security_headers(failing)
             .oneshot(Request::get("/").body(Body::empty()).unwrap())
             .await
