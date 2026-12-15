@@ -10,6 +10,7 @@ use utoipa_axum::routes;
 
 use crate::access::Organizer;
 use crate::api::AppState;
+use crate::members;
 use crate::validation::{ErrorCode, FieldError, field_error, invalid, is_unique_violation};
 
 const MAX_NAME_LENGTH: usize = 100;
@@ -27,11 +28,15 @@ pub struct Section {
     pub name: String,
 }
 
-/// What an organizer enters for a section.
+/// What an organizer enters for a section, with the members to put into it and those to take out of it.
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, ToSchema)]
 #[serde(rename_all = "camelCase")]
 pub struct SectionChange {
     pub name: String,
+    #[serde(default)]
+    pub member_ids: Vec<i64>,
+    #[serde(default)]
+    pub removed_member_ids: Vec<i64>,
 }
 
 /// Where a section moves by one place in the order.
@@ -78,7 +83,7 @@ async fn list_sections(_: Organizer, State(state): State<AppState>) -> Response 
     path = "/api/sections",
     request_body = SectionChange,
     responses(
-        (status = 201, description = "Section added as the last one", body = Section),
+        (status = 201, description = "Section added as the last one, with the given members moved into it. A member in both lists, an unknown id and a deleted member change nothing", body = Section),
         (status = 401, description = "No valid organizer session"),
         (status = 422, description = "Section invalid", body = crate::validation::ValidationErrors),
     )
@@ -111,7 +116,7 @@ async fn add_section(
     params(("id" = i64, Path, description = "Id of the section")),
     request_body = SectionChange,
     responses(
-        (status = 200, description = "Section renamed", body = Section),
+        (status = 200, description = "Section renamed, with the given members moved into it and the removed members taken out of it where they still are in it. A member in both lists, an unknown id and a deleted member change nothing", body = Section),
         (status = 401, description = "No valid organizer session"),
         (status = 404, description = "No such section"),
         (status = 422, description = "Section invalid", body = crate::validation::ValidationErrors),
@@ -146,12 +151,24 @@ async fn rename(
     id: i64,
     change: &SectionChange,
 ) -> Result<Option<Section>, sqlx::Error> {
+    let mut transaction = pool.begin().await?;
     let query = format!("UPDATE sections SET name = $2 WHERE id = $1 RETURNING {COLUMNS}");
-    sqlx::query_as(sqlx::AssertSqlSafe(query))
+    let stored: Option<Section> = sqlx::query_as(sqlx::AssertSqlSafe(query))
         .bind(id)
         .bind(change.name.trim())
-        .fetch_optional(pool)
-        .await
+        .fetch_optional(&mut *transaction)
+        .await?;
+    if stored.is_some() {
+        members::assign_section(
+            &mut transaction,
+            id,
+            &change.member_ids,
+            &change.removed_member_ids,
+        )
+        .await?;
+        transaction.commit().await?;
+    }
+    Ok(stored)
 }
 
 #[utoipa::path(
@@ -222,10 +239,17 @@ async fn insert(pool: &PgPool, section: &SectionChange) -> Result<Section, sqlx:
     let query = format!(
         "INSERT INTO sections (name, position) SELECT $1, coalesce(max(position), 0) + 1 FROM sections RETURNING {COLUMNS}"
     );
-    let stored = sqlx::query_as(sqlx::AssertSqlSafe(query))
+    let stored: Section = sqlx::query_as(sqlx::AssertSqlSafe(query))
         .bind(section.name.trim())
         .fetch_one(&mut *transaction)
         .await?;
+    members::assign_section(
+        &mut transaction,
+        stored.id,
+        &section.member_ids,
+        &section.removed_member_ids,
+    )
+    .await?;
     transaction.commit().await?;
     Ok(stored)
 }
@@ -369,6 +393,41 @@ mod integration {
             ids
         }
 
+        async fn member(&self, first_name: &str, section_id: Option<i64>) -> i64 {
+            let (status, added) = self
+                .send(
+                    "POST",
+                    "/api/members",
+                    &json!({ "firstName": first_name, "lastName": "Bergmann", "mail": format!("{first_name}@example.org"), "language": "de", "sectionId": section_id }),
+                )
+                .await;
+            assert_eq!(status, StatusCode::CREATED, "{added}");
+            added["id"].as_i64().unwrap()
+        }
+
+        async fn section_of(&self, member: i64) -> Value {
+            let (_, members) = self.send("GET", "/api/members", &Value::Null).await;
+            members
+                .as_array()
+                .unwrap()
+                .iter()
+                .find(|stored| stored["id"] == member)
+                .unwrap()["sectionId"]
+                .clone()
+        }
+
+        async fn row_version(&self, member: i64) -> (String, String) {
+            sqlx::query_as("SELECT xmin::text, xmax::text FROM members WHERE id = $1")
+                .bind(member)
+                .fetch_one(&self.pool)
+                .await
+                .unwrap()
+        }
+
+        async fn change(&self, id: i64, body: &Value) -> (StatusCode, Value) {
+            self.send("PUT", &format!("/api/sections/{id}"), body).await
+        }
+
         async fn names(&self) -> Vec<String> {
             let (_, list) = self.send("GET", "/api/sections", &Value::Null).await;
             names(&list)
@@ -445,6 +504,148 @@ mod integration {
             .await;
         assert_eq!(status, StatusCode::OK);
         assert_eq!(body, json!({ "id": id, "name": "Alto 1" }));
+    }
+
+    #[tokio::test]
+    async fn add_a_section_with_members() {
+        let instance = instance().await;
+        let tenor = instance.add("Tenor").await;
+        let anna = instance.member("Anna", None).await;
+        let ben = instance.member("Ben", Some(tenor)).await;
+        let (status, added) = instance
+            .send(
+                "POST",
+                "/api/sections",
+                &json!({ "name": "Alto", "memberIds": [anna, ben] }),
+            )
+            .await;
+        assert_eq!(status, StatusCode::CREATED);
+        for member in [anna, ben] {
+            assert_eq!(instance.section_of(member).await, added["id"]);
+        }
+    }
+
+    #[tokio::test]
+    async fn take_members_out() {
+        let instance = instance().await;
+        let alto = instance.add("Alto").await;
+        let anna = instance.member("Anna", Some(alto)).await;
+        let (status, _) = instance
+            .change(alto, &json!({ "name": "Alto", "removedMemberIds": [anna] }))
+            .await;
+        assert_eq!(status, StatusCode::OK);
+        assert_eq!(instance.section_of(anna).await, Value::Null);
+    }
+
+    #[tokio::test]
+    async fn member_moved_elsewhere_meanwhile_stays_there() {
+        let instance = instance().await;
+        let alto = instance.add("Alto").await;
+        let tenor = instance.add("Tenor").await;
+        let anna = instance.member("Anna", Some(tenor)).await;
+        let (status, _) = instance
+            .change(alto, &json!({ "name": "Alto", "removedMemberIds": [anna] }))
+            .await;
+        assert_eq!(status, StatusCode::OK);
+        assert_eq!(instance.section_of(anna).await, json!(tenor));
+    }
+
+    #[tokio::test]
+    async fn deleted_and_unknown_members_are_skipped() {
+        let instance = instance().await;
+        let alto = instance.add("Alto").await;
+        let anna = instance.member("Anna", None).await;
+        let ben = instance.member("Ben", None).await;
+        let (status, _) = instance
+            .send("DELETE", &format!("/api/members/{ben}"), &Value::Null)
+            .await;
+        assert_eq!(status, StatusCode::NO_CONTENT);
+        let (status, _) = instance
+            .change(
+                alto,
+                &json!({ "name": "Alto", "memberIds": [anna, ben, 999], "removedMemberIds": [998] }),
+            )
+            .await;
+        assert_eq!(status, StatusCode::OK);
+        assert_eq!(instance.section_of(anna).await, json!(alto));
+    }
+
+    #[tokio::test]
+    async fn member_in_both_lists_changes_nothing() {
+        let instance = instance().await;
+        let alto = instance.add("Alto").await;
+        let tenor = instance.add("Tenor").await;
+        let anna = instance.member("Anna", Some(alto)).await;
+        let ben = instance.member("Ben", Some(tenor)).await;
+        let (status, _) = instance
+            .change(
+                alto,
+                &json!({ "name": "Alto", "memberIds": [anna, ben], "removedMemberIds": [anna, ben] }),
+            )
+            .await;
+        assert_eq!(status, StatusCode::OK);
+        assert_eq!(instance.section_of(anna).await, json!(alto));
+        assert_eq!(instance.section_of(ben).await, json!(tenor));
+    }
+
+    #[tokio::test]
+    async fn taken_name_stores_no_member() {
+        let instance = instance().await;
+        let alto = instance.add("Alto").await;
+        let tenor = instance.add("Tenor").await;
+        let anna = instance.member("Anna", Some(alto)).await;
+        let ben = instance.member("Ben", None).await;
+        let (status, body) = instance
+            .change(tenor, &json!({ "name": "alto", "memberIds": [anna, ben] }))
+            .await;
+        assert_eq!(status, StatusCode::UNPROCESSABLE_ENTITY);
+        assert_eq!(body["errors"][0]["code"], "taken");
+        let (status, _) = instance
+            .send(
+                "POST",
+                "/api/sections",
+                &json!({ "name": "ALTO", "memberIds": [ben] }),
+            )
+            .await;
+        assert_eq!(status, StatusCode::UNPROCESSABLE_ENTITY);
+        assert_eq!(instance.section_of(anna).await, json!(alto));
+        assert_eq!(instance.section_of(ben).await, Value::Null);
+    }
+
+    #[tokio::test]
+    async fn rename_without_members_keeps_them() {
+        let instance = instance().await;
+        let alto = instance.add("Alto").await;
+        let anna = instance.member("Anna", Some(alto)).await;
+        let ben = instance.member("Ben", None).await;
+        let (status, _) = instance.change(alto, &json!({ "name": "Alto 1" })).await;
+        assert_eq!(status, StatusCode::OK);
+        assert_eq!(instance.section_of(anna).await, json!(alto));
+        assert_eq!(instance.section_of(ben).await, Value::Null);
+    }
+
+    #[tokio::test]
+    async fn rename_without_ticks_leaves_member_rows_untouched() {
+        let instance = instance().await;
+        let alto = instance.add("Alto").await;
+        let anna = instance.member("Anna", Some(alto)).await;
+        let before = instance.row_version(anna).await;
+        let (status, _) = instance.change(alto, &json!({ "name": "Alto 1" })).await;
+        assert_eq!(status, StatusCode::OK);
+        assert_eq!(instance.row_version(anna).await, before);
+    }
+
+    #[tokio::test]
+    async fn member_already_in_the_section_is_not_rewritten() {
+        let instance = instance().await;
+        let alto = instance.add("Alto").await;
+        let anna = instance.member("Anna", Some(alto)).await;
+        let (xmin, _) = instance.row_version(anna).await;
+        let (status, _) = instance
+            .change(alto, &json!({ "name": "Alto", "memberIds": [anna] }))
+            .await;
+        assert_eq!(status, StatusCode::OK);
+        assert_eq!(instance.row_version(anna).await.0, xmin);
     }
 
     #[tokio::test]

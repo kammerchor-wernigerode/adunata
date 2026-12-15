@@ -665,6 +665,24 @@ section-delete-consequence = { $count ->
     }
 section-delete-pending = { $name } will be deleted shortly. Press the button again to withdraw it. The list of sections opens afterwards. The deletion cannot be withdrawn then.
 section-delete-paused = { $name } is not deleted while the time stands still. Press the button again to withdraw it. The list of sections opens afterwards. The deletion cannot be withdrawn then.
+section-delete-unsaved = Your changes to the members are lost then.
+section-members = Members
+section-members-hint = A member is in one section at most. Whoever gets a tick here leaves the section they had. Whoever loses the tick has no section.
+section-members-no-section = No section
+section-members-selected = Selected
+section-members-status = { $selected } of { $total } selected
+section-members-status-moving = { $count ->
+        [one] one member moves from another section
+       *[other] { $count } move from other sections
+    }
+section-members-status-losing = { $count ->
+        [one] one member loses its section
+       *[other] { $count } lose their section
+    }
+section-members-reset = Reset search and filter
+section-member-in = in { $section }
+section-member-moves = moves from { $section }
+section-member-loses = loses the section
 error-section-taken = A section named { $conflict } already exists. Choose another name.
 
 error-field-required = Fill in this field.
