@@ -372,7 +372,7 @@ async fn place_in_line_ups(
         .map(|_| ())
 }
 
-/// Puts the given members into the section and takes the removed members out of it where they still are in it. An id in both lists, an unknown id and a deleted member change nothing. Locks the rows of the members first, in the order of their ids, so two saves of the same members wait for each other instead of deadlocking.
+/// Puts the given members into the section and takes the removed members out of it where they still are in it. An id in both lists, an unknown id, a deleted member and a member already in the section change nothing, and two empty lists touch no row. Locks the rows of the members first, in the order of their ids, so two saves of the same members wait for each other instead of deadlocking.
 pub async fn assign_section(
     connection: &mut PgConnection,
     section_id: i64,

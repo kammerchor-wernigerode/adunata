@@ -416,6 +416,14 @@ mod integration {
                 .clone()
         }
 
+        async fn row_version(&self, member: i64) -> (String, String) {
+            sqlx::query_as("SELECT xmin::text, xmax::text FROM members WHERE id = $1")
+                .bind(member)
+                .fetch_one(&self.pool)
+                .await
+                .unwrap()
+        }
+
         async fn change(&self, id: i64, body: &Value) -> (StatusCode, Value) {
             self.send("PUT", &format!("/api/sections/{id}"), body).await
         }
@@ -614,6 +622,30 @@ mod integration {
         assert_eq!(status, StatusCode::OK);
         assert_eq!(instance.section_of(anna).await, json!(alto));
         assert_eq!(instance.section_of(ben).await, Value::Null);
+    }
+
+    #[tokio::test]
+    async fn rename_without_ticks_leaves_member_rows_untouched() {
+        let instance = instance().await;
+        let alto = instance.add("Alto").await;
+        let anna = instance.member("Anna", Some(alto)).await;
+        let before = instance.row_version(anna).await;
+        let (status, _) = instance.change(alto, &json!({ "name": "Alto 1" })).await;
+        assert_eq!(status, StatusCode::OK);
+        assert_eq!(instance.row_version(anna).await, before);
+    }
+
+    #[tokio::test]
+    async fn member_already_in_the_section_is_not_rewritten() {
+        let instance = instance().await;
+        let alto = instance.add("Alto").await;
+        let anna = instance.member("Anna", Some(alto)).await;
+        let (xmin, _) = instance.row_version(anna).await;
+        let (status, _) = instance
+            .change(alto, &json!({ "name": "Alto", "memberIds": [anna] }))
+            .await;
+        assert_eq!(status, StatusCode::OK);
+        assert_eq!(instance.row_version(anna).await.0, xmin);
     }
 
     #[tokio::test]
