@@ -30,6 +30,10 @@ During the withdraw period a warning alert with `role="status"` below the button
 - **WHEN** an organizer ticks a member without a section on the form of Alt and presses "Delete section"
 - **THEN** the warning alert says "Alt will be deleted shortly. Press the button again to withdraw it. The list of sections opens afterwards. The deletion cannot be withdrawn then. Your changes to the members are lost then.", and after "Pause the time" it says "Alt is not deleted while the time stands still. Press the button again to withdraw it. The list of sections opens afterwards. The deletion cannot be withdrawn then. Your changes to the members are lost then."
 
+#### Scenario: Ticks no longer shown
+- **WHEN** an organizer ticks Ben on the form of Alto, presses "Delete section" and a new load of `GET /api/members` fails
+- **THEN** the warning alert no longer says "Your changes to the members are lost then."
+
 #### Scenario: Ticks back as stored
 - **WHEN** an organizer ticks a member on the form of Alt, clears the tick again and presses "Delete section"
 - **THEN** the warning alert does not say "Your changes to the members are lost then."
@@ -189,7 +193,7 @@ When the members cannot be loaded, the alert of "Page that does not load" of the
 
 #### Scenario: Members fail to load again after ticks
 - **WHEN** an organizer ticks Ben on the form of Alto, a new load of `GET /api/members` fails and the organizer presses "Save"
-- **THEN** the alert stands in place of the list, the warning of the deletion does not say "Your changes to the members are lost then." and the save sends no member to put in or take out
+- **THEN** the alert stands in place of the list and the save sends no member to put in or take out
 
 ### Requirement: Narrow list "Members"
 A name of 100 characters in the list "Members" SHALL wrap and never be cut. The status at the end of a row SHALL wrap or move below the name and never leave the row. The form SHALL scroll only vertically at 320 px and at 390 px with text at 200 %.
