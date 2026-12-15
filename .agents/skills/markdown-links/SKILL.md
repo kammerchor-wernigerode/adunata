@@ -28,7 +28,7 @@ A file to check that Git tracks but that is missing on disk gets a line of its o
 |`[text](other.md#heading)`, `[text](#heading)`|The Markdown file has a heading with that anchor|
 |`[text](/docs/file.md)`|Resolved from the root of the repository|
 
-Anchors follow GitHub. The script lowercases the heading and drops every character other than a letter, a digit, `_`, `-` or a space. Each space becomes `-`. The second heading with the same anchor gets `-1`, the third `-2`. A fragment matches without regard to case.
+Anchors follow GitHub. The script lowercases the heading and drops every character other than a letter, a digit, `_`, `-` or a space. Each space becomes `-`. The second heading with the same anchor gets `-1`, the third `-2`. A fragment matches without regard to case. Setext headings and explicit anchors such as `<a id="name"></a>` count too.
 
 It skips links with a scheme such as `https:` or `mailto:`, so it never reaches the network. It also skips fenced code, code spans and HTML comments, so an example of a broken link belongs in a code block.
 
@@ -44,8 +44,8 @@ A repair changes only the target of a link. It keeps the text of the link and of
 
 ## Archiving an OpenSpec change
 
-Archiving moves `openspec/changes/<name>/` one level deeper to `openspec/changes/archive/<date>-<name>/`. Every relative link in the change then needs one more `../`. Every link elsewhere to the change needs the new path. After the sync, a link to `openspec/changes/<name>/specs/<capability>/spec.md` points to `openspec/specs/<capability>/spec.md` instead. Without arguments the script reads the files that Git tracks, so stage the move with `git add --all openspec/changes` first. Then run the script and repair every link before the commit.
+Archiving moves `openspec/changes/<name>/` one level deeper to `openspec/changes/archive/<date>-<name>/`. Every relative link in the change then needs one more `../`. Every link elsewhere to the change needs the new path. After the sync, a link to `openspec/changes/<name>/specs/<capability>/spec.md` points to `openspec/specs/<capability>/spec.md` instead. Without arguments the script reads the files that Git tracks, so stage the move and the synced main specs with `git add --all openspec` first. Then run the script and repair every link before the commit.
 
 ## Where it runs
 
-`factory/checks.sh` runs the script, so the gate of the software factory fails on a broken link. With Nix the check is `markdownLinks` of the flake target `lint`. The gate does not run the tests of the script in `dev/test_markdown_links.py`. Run them with `python3 -m unittest discover --start-directory dev --pattern 'test_*.py'`.
+`factory/checks.sh` runs the script, so the gate of the software factory fails on a broken link. With Nix the check is `markdownLinks` of the flake target `lint`. The gate does not run the tests of the script in `dev/test_markdown_links.py`. [Tests and lints](../../../CONTRIBUTING.md#tests-and-lints) names the command for them.
