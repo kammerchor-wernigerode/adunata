@@ -1,6 +1,7 @@
 /// <reference types="vitest/config" />
 import { existsSync, readFileSync } from 'node:fs'
 import path from 'node:path'
+import { stripVTControlCharacters } from 'node:util'
 import tailwindcss from '@tailwindcss/vite'
 import { tanstackRouter } from '@tanstack/router-plugin/vite'
 import react from '@vitejs/plugin-react'
@@ -110,22 +111,44 @@ function fontLicenses(): Plugin {
   }
 }
 
-/** Lets the build fail once Vite logged a warning or an error, after the warning has printed as usual. */
+function recordingWarnings(logger: Logger, warnings: string[]): void {
+  for (const level of ['warn', 'warnOnce', 'error'] as const) {
+    const log = logger[level]
+    logger[level] = (message, options) => {
+      const warning = stripVTControlCharacters(message)
+      if (!warnings.includes(warning)) warnings.push(warning)
+      log(message, options)
+    }
+  }
+}
+
+/**
+ * Lets a written build fail once Vite logged a warning or an error, after the warning has printed as usual.
+ * Leaves a build that failed before writing its bundle with its own error.
+ */
 function failingOnWarnings(): Plugin {
+  const warnings: string[] = []
   let logger: Logger
-  let failedAlready = false
+  let bundleWritten = false
   return {
     name: 'failing-on-warnings',
     apply: 'build',
+    enforce: 'post',
     configResolved(config) {
       logger = config.logger
+      recordingWarnings(logger, warnings)
+    },
+    writeBundle: {
+      order: 'post',
+      handler() {
+        bundleWritten = true
+      },
     },
     closeBundle: {
       order: 'post',
-      handler(error) {
-        failedAlready ||= error !== undefined
-        if (logger.hasWarned && !failedAlready && !this.meta.watchMode) {
-          this.error('The build logged a warning or an error, so it fails.')
+      handler() {
+        if (bundleWritten && logger.hasWarned && !this.meta.watchMode) {
+          this.error(['The build fails, because it logged a warning or an error.', ...warnings].join('\n'))
         }
       },
     },
@@ -152,8 +175,6 @@ export default defineConfig(({ command, mode }) => {
     build: {
       license: { fileName: bundledLicensesFile },
       rolldownOptions: {
-        /** Prints rolldown's note about slow plugins as info, because it depends on the load of the machine and not on the code. */
-        onLog: (level, log, handler) => handler(log.code === 'PLUGIN_TIMINGS' ? 'info' : level, log),
         output: {
           codeSplitting: { groups: [{ name: 'react', test: /node_modules[\\/](react|react-dom|scheduler)[\\/]/ }] },
         },
