@@ -49,7 +49,7 @@ curl -s -b "$jar" "${link%%/sign-in#*}/api/session"
 |`client/`|`pnpm run lint:editorconfig`|Rules of `.editorconfig` in the whole repository. Downloads `editorconfig-checker` on its first run|
 |`client/`|`pnpm run lint:licenses`|Licenses of the installed packages against the list in `server/deny.toml` and the exceptions in `client/license-exceptions.json`|
 |Root|`python3 dev/markdown_links.py`|Links between Markdown files, as the skill [`markdown-links`](.agents/skills/markdown-links/SKILL.md) describes. Prints each broken link to stderr and nothing else|
-|Root|`python3 dev/comments.py`|Comments in code, as the skill [`delete-comment`](.agents/skills/delete-comment/SKILL.md) describes. Fails when a file holds more comment lines than `dev/comments-baseline.json` allows, or fewer, so the baseline only falls. `--update` lowers it after a deletion, `--list` prints every comment that counts|
+|Root|`python3 dev/comments.py`|Comments in code, as the skill [`delete-comment`](.agents/skills/delete-comment/SKILL.md) describes. Fails when a file holds more comment lines than `dev/comments-baseline.json` allows and names a file that holds fewer. It reads only files that Git tracks, as the flake check does. `--update` lowers the baseline after a deletion, `--list` prints every comment that counts|
 |Root|`python3 -m unittest discover --start-directory dev --pattern 'test_*.py'`|Tests of the scripts in `dev/`|
 
 `cargo test` finds PostgreSQL through `ADNT_DATABASE_URL` and Mailpit through `ADNT_SMTP_PORT` and `MAILPIT_UI_PORT`. It creates a separate database for each test and drops it when the test ends, so the user in `ADNT_DATABASE_URL` needs the right to create databases.

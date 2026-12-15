@@ -7,7 +7,7 @@ description: Review the code comments of Adunata one by one. Delete each comment
 
 Code in Adunata holds no comments. A comment that repeats the code goes out of date when the code changes, and nothing checks it. A comment that excuses a shortcut lets the shortcut stay, because the next reader takes the excuse as settled. Names, types and tests say what code does. Decision records in `docs/decisions/`, the architecture documentation in `docs/arc42/` and the specs in `openspec/specs/` say why.
 
-`dev/comments.py` enforces this for comments that remain. `dev/comments-baseline.json` holds the number of comment lines that each file may still have. The check fails when a file has more comment lines than that number. It also fails when a file has fewer, so that every deletion lowers the number and no later change can add a comment in its place.
+`dev/comments.py` enforces this for comments that remain. `dev/comments-baseline.json` holds the number of comment lines that each file may still have. The check fails when a file has more comment lines than that number. A file with fewer only gets a note, so that two pull requests that delete the same comment never break `main`. Lower the number with `--update` in the change that deletes a comment, so that no later change can add a comment in its place. The factory hands a change of the baseline to a person, because `factory/config.json` lists it under `human_paths`.
 
 ```sh
 python3 dev/comments.py           # check every tracked file against the baseline
@@ -39,7 +39,7 @@ The check ignores the Rust `///` of the third item, but the review does not. A t
     - **Keep.** It fits none of these. A forced category deletes a fact or files a pointless issue, so leave such a comment for a later round.
 3. Act on the category.
     - Tautology or stale: delete the comment lines. Change no code and rename nothing, so that the review of the deletion stays short.
-    - Excuse: delete the comment and open a GitHub issue. Write it with the skill `unslop`. The issue names the file and the function, describes the shortcut and a proper fix and quotes the deleted comment. Give it no label `factory`, because that label starts a build. A person adds it once they want the fix.
+    - Excuse: delete the comment and open a GitHub issue. Write it in plain English with short sentences, one fact each, and no filler. The issue names the file and the function, describes the shortcut and a proper fix and quotes the deleted comment. Give it no label `factory`, because that label starts a build. A person adds it once they want the fix.
     - Decision record: search `docs/decisions/`, `docs/arc42/` and `openspec/specs/` for the decision. Where one of them states it, delete the comment and name the file in the report. Otherwise check whether an operator or a running instance notices the decision, as [ADR 0001](../../../docs/decisions/0001-record-architecture-decisions.md) defines. If so, write a record from `docs/decisions/_decision_template.md` and delete the comment. A smaller decision keeps its comment, because a record would break the rule of ADR 0001.
     - Keep: leave the comment.
 4. Keep a comment whose deletion leaves an empty block that a linter rejects, such as an empty `catch`. Note it in the report.

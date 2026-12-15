@@ -11,8 +11,8 @@ from pathlib import Path
 
 USAGE = """usage: comments.py [--update | --list]
 
-Without an option, fails when a file holds more comment lines than comments-baseline.json allows,
-or fewer, so that the baseline only ever falls. --update writes the current counts to the baseline.
+Without an option, fails when a file holds more comment lines than comments-baseline.json allows
+and names each file that holds fewer. --update writes the current counts to the baseline.
 --list prints every comment line that counts as file:line: text."""
 
 BASELINE = Path(__file__).with_name("comments-baseline.json")
@@ -333,7 +333,8 @@ def main(arguments):
     if arguments not in ([], ["--update"], ["--list"]):
         print(USAGE, file=sys.stderr)
         return 2
-    found = scan(root())
+    top = root()
+    found = scan(top)
     counts = {path: len(lines) for path, lines in sorted(found.items())}
     if arguments == ["--list"]:
         for path, lines in sorted(found.items()):
@@ -347,10 +348,12 @@ def main(arguments):
     problems = []
     for path in sorted(set(counts) | set(baseline)):
         have, allowed = counts.get(path, 0), baseline.get(path, 0)
-        if have > allowed:
+        if allowed and not (top / path).is_file():
+            problems.append(f"{path}: the file is gone, but the baseline still names it. Run python3 dev/comments.py --update.")
+        elif have > allowed:
             problems.append(f"{path}: {have} comment lines, the baseline allows {allowed}. Remove the comment and let names, types or tests say it. After a rename, run python3 dev/comments.py --update.")
         elif have < allowed:
-            problems.append(f"{path}: {have} comment lines, the baseline still allows {allowed}. Run python3 dev/comments.py --update.")
+            print(f"{path}: {have} comment lines, the baseline still allows {allowed}. Run python3 dev/comments.py --update.")
     for problem in problems:
         print(problem, file=sys.stderr)
     return 1 if problems else 0
