@@ -33,19 +33,28 @@ pub fn without_caching(app: Router) -> Router {
     app.layer(map_response(no_store))
 }
 
-/// A nonce for style elements that only the random generator of the operating system can create, so it never adds a directive to the policy.
+/// A nonce for style elements that only the random generator of the operating system can create, so a route cannot put a value of its own into the policy. A nonce serves one response. Only the entry page attaches one. The type is `Clone` because the extensions of a response require it, and [`StyleNonce::generate`] is public because the entry page lives in another module.
 #[derive(Clone)]
 pub struct StyleNonce(String);
 
 impl StyleNonce {
-    /// Creates a nonce of 256 random bits, written as 64 hexadecimal characters.
-    pub fn generate() -> Result<StyleNonce, getrandom::Error> {
-        secret::try_generate().map(StyleNonce)
+    /// Creates a nonce of 256 random bits, written as 64 hexadecimal characters. Logs the cause and returns `None` when the random generator fails.
+    pub fn generate() -> Option<StyleNonce> {
+        nonce_from(secret::try_generate())
     }
 
     pub fn as_str(&self) -> &str {
         &self.0
     }
+}
+
+fn nonce_from(random: Result<String, getrandom::Error>) -> Option<StyleNonce> {
+    random
+        .inspect_err(
+            |error| tracing::error!(%error, "random generator failed to create a style nonce"),
+        )
+        .ok()
+        .map(StyleNonce)
 }
 
 /// The Content Security Policy of a response. With a nonce it also admits the style elements carrying it.
@@ -103,6 +112,23 @@ async fn wait_for_termination() {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn failing_random_generator_yields_no_nonce_and_logs_the_cause() {
+        let logs = crate::test_logs::captured_logs();
+        assert!(nonce_from(Err(getrandom::Error::UNEXPECTED)).is_none());
+        let cause = getrandom::Error::UNEXPECTED.to_string();
+        assert!(
+            logs.records().iter().any(|entry| {
+                entry["level"] == "ERROR"
+                    && entry["fields"]["message"]
+                        == "random generator failed to create a style nonce"
+                    && entry["fields"]["error"] == cause.as_str()
+            }),
+            "{}",
+            logs.text()
+        );
+    }
 
     #[test]
     fn policy_admits_styles_of_a_generated_nonce() {

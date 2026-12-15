@@ -32,14 +32,15 @@ fn entry_page() -> Option<Response> {
     Some(entry_page_with(&file.data, StyleNonce::generate()))
 }
 
-/// Serves `index.html` with a fresh nonce in its HTML, which the layer for the security headers adds to the Content Security Policy. No cache may hand that nonce to another visitor.
-fn entry_page_with(index: &[u8], nonce: Result<StyleNonce, getrandom::Error>) -> Response {
-    let nonce = match nonce {
-        Ok(nonce) => nonce,
-        Err(error) => {
-            tracing::error!(%error, "nonce of the entry page could not be generated");
-            return StatusCode::INTERNAL_SERVER_ERROR.into_response();
-        }
+/// Serves `index.html` with a fresh nonce in its HTML, which the layer for the security headers adds to the Content Security Policy. No cache may hand that nonce to another visitor. Without a nonce it logs the failure and answers status 500 with an empty body and `Cache-Control: no-store`, which unlike `no-cache` keeps every cache from storing the failure.
+fn entry_page_with(index: &[u8], nonce: Option<StyleNonce>) -> Response {
+    let Some(nonce) = nonce else {
+        tracing::error!("nonce of the entry page could not be generated");
+        return (
+            StatusCode::INTERNAL_SERVER_ERROR,
+            [(header::CACHE_CONTROL, "no-store")],
+        )
+            .into_response();
     };
     let html = String::from_utf8_lossy(index).replace(NONCE_PLACEHOLDER, nonce.as_str());
     let headers = [
@@ -142,22 +143,25 @@ mod integration {
     #[tokio::test]
     async fn failing_random_generator_answers_with_server_error() {
         let logs = crate::test_logs::captured_logs();
-        let failing = Router::new().fallback(|| async {
-            entry_page_with(b"<html></html>", Err(getrandom::Error::UNEXPECTED))
-        });
+        let failing = Router::new().fallback(|| async { entry_page_with(b"<html></html>", None) });
         let response = crate::serving::with_security_headers(failing)
             .oneshot(Request::get("/").body(Body::empty()).unwrap())
             .await
             .unwrap();
         assert_eq!(response.status(), StatusCode::INTERNAL_SERVER_ERROR);
+        assert_eq!(response.headers()[header::CACHE_CONTROL], "no-store");
         assert_eq!(
             response.headers()[header::CONTENT_SECURITY_POLICY],
             "default-src 'self'; frame-ancestors 'none'"
         );
         assert!(
+            logs.records().iter().any(|entry| {
+                entry["level"] == "ERROR"
+                    && entry["fields"]["message"]
+                        == "nonce of the entry page could not be generated"
+            }),
+            "{}",
             logs.text()
-                .contains("nonce of the entry page could not be generated"),
-            "the failure must be logged"
         );
         let body = axum::body::to_bytes(response.into_body(), usize::MAX)
             .await
