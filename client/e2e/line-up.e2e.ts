@@ -355,3 +355,32 @@ test('line-up without sections of a project with a long name', async ({ page }) 
     await checkPage(page, `page of a project with a long name and a line-up without sections in an ensemble ${ensemble}`)
   }
 })
+
+test('check before a gathering with an invited member joins a project with a long name', async ({ page }) => {
+  const name = `J${'o'.repeat(99)}`
+  const member = await created<{ id: number }>(
+    page.request.post('/api/members', { data: { firstName: 'Invited', lastName: longName, mail: 'invited-before-joining@example.org', language: 'en' } }),
+  )
+  await created(page.request.post('/api/projects', { data: { name } }))
+  const gathering = await created<{ id: number }>(
+    page.request.post('/api/gatherings', { data: { title: 'Vorher', places: ['Wernigerode'], firstDay: isoDay(50), lastDay: isoDay(50), projectIds: [] } }),
+  )
+  await created(page.request.post(`/api/gatherings/${gathering.id}/invitations`, { data: { memberIds: [member.id] } }))
+
+  await page.goto(`/gatherings/${gathering.id}/edit`)
+  await page.getByRole('checkbox', { name }).check()
+  await page.getByRole('button', { name: 'Save' }).click()
+  await expect(page.getByRole('heading', { level: 1, name: 'Check the change' })).toBeVisible()
+  for (const [width, textSize] of [
+    [320, ''],
+    [390, '200%'],
+  ] as const) {
+    const at = `at ${width} px with text at ${textSize || '100%'}`
+    await view(page, width, textSize)
+    expect(await wholeInside(page, name), `name of the project in the step ${at}`).toBe(true)
+    expect(await wholeInside(page, 'Back to the form'), `"Back to the form" ${at}`).toBe(true)
+    expect(await page.evaluate(() => document.documentElement.scrollWidth <= document.documentElement.clientWidth), `step ${at}`).toBe(true)
+  }
+  await view(page, 1280, '')
+  await checkPage(page, 'step "Check the change"')
+})
