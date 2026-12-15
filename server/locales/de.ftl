@@ -153,6 +153,7 @@ gatherings-projects-count = { $count ->
         [one] { $count } Projekt
        *[other] { $count } Projekte
     }
+gatherings-deleted = { $name } ist gelöscht.
 gathering-new-title = Treffen anlegen
 gathering-edit-title = { $title } bearbeiten
 gathering-edit = Treffen bearbeiten
@@ -701,7 +702,6 @@ projects-create = Projekt anlegen
 project-create-title = Projekt anlegen
 project-edit-title = { $name } bearbeiten
 project-saved = { $name } ist gespeichert.
-gatherings-deleted = { $name } ist gelöscht.
 project-delete = Projekt löschen
 project-delete-pending = { $name } wird gleich gelöscht. Drücke den Knopf noch einmal, um das zu widerrufen. Danach geht es zur Liste der Treffen.
 project-delete-paused = { $name } wird nicht gelöscht, solange die Zeit steht. Drücke den Knopf noch einmal, um das zu widerrufen. Danach geht es zur Liste der Treffen.
