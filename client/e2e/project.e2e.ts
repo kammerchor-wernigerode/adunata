@@ -4,6 +4,7 @@ import { randomBytes } from 'node:crypto'
 import path from 'node:path'
 import { AxeBuilder } from '@axe-core/playwright'
 import { expect, test, type Page } from './fixtures.ts'
+import { checkTriggerSpanningCard } from './foldTrigger.ts'
 import { session } from './session.ts'
 
 test.use({ locale: 'en-US' })
@@ -47,6 +48,14 @@ function project({ name, gatherings, inLineUp = false }: { name: string; gatheri
     ${lineUp}
     SELECT 1`)
   return secret
+}
+
+/** Adds a gathering that ended a month ago to the project of a name and returns the id of the project. */
+function addPastGathering(name: string): string {
+  return sql(`WITH gathering AS (INSERT INTO gatherings (title, places, first_day, last_day) VALUES ('Probe davor', ARRAY['Kloster Drübeck'], CURRENT_DATE - 30, CURRENT_DATE - 28) RETURNING id),
+    project AS (SELECT id FROM projects WHERE name = '${name}'),
+    joined AS (INSERT INTO gathering_projects (gathering_id, project_id) SELECT gathering.id, project.id FROM gathering, project)
+    SELECT id FROM project`)
 }
 
 const longLastName = 'L'.repeat(100)
@@ -187,8 +196,23 @@ test('page of a project for a member of the line-up and of an invalid link', asy
   await checkPage(page, 'page of an invalid link to a project')
 })
 
+test('trigger "Past" of a member shares the edges of its card', async ({ page }) => {
+  const name = `Lukaspassion ${randomBytes(6).toString('hex')}`
+  const secret = project({ name, gatherings: 1 })
+  addPastGathering(name)
+  await page.goto(`/project#${secret}`)
+  await checkTriggerSpanningCard(page, page.getByRole('button', { name: 'Past (1)' }), 'trigger "Past (1)"')
+})
+
 test.describe('page of a project for organizers', () => {
   test.use({ storageState: session })
+
+  test('trigger "Past and cancelled" shares the edges of its card', async ({ page }) => {
+    const name = `Markuspassion ${randomBytes(6).toString('hex')}`
+    project({ name, gatherings: 1 })
+    await page.goto(`/projects/${addPastGathering(name)}`)
+    await checkTriggerSpanningCard(page, page.getByRole('button', { name: 'Past and cancelled (1)' }), 'trigger "Past and cancelled (1)"')
+  })
 
   test('section "Asked" with 60 asked members and a name of 100 characters, open and folded', async ({ page }) => {
     await page.goto(`/projects/${askedProject(60)}`)

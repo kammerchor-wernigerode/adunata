@@ -228,6 +228,7 @@ async fn expire(pool: &sqlx::PgPool, retention: Retention, today: Date) -> Resul
         invitations::delete_of_gatherings_ended_before(&mut transaction, since).await?;
         project_links::delete_declines_ended_before(&mut transaction, since).await?;
         project_links::delete_named_ended_before(&mut transaction, since).await?;
+        project_links::delete_old_links_ended_before(&mut transaction, since).await?;
     }
     access::delete_expired(&mut transaction).await?;
     transaction.commit().await
@@ -1107,6 +1108,8 @@ pub struct ProjectPage {
     pub in_line_up: bool,
     /// The gatherings the link opens, by first day.
     pub gatherings: Vec<ProjectPageGathering>,
+    /// The title of the gathering whose old link opened the page, while that gathering lies in the project.
+    pub moved_gathering: Option<String>,
 }
 
 /// Expects the secret of the link to a project as `Authorization: Bearer <secret>`.
@@ -1160,8 +1163,12 @@ async fn build_project_page(
         project_links::declines(connection, link.project_id, link.member.id).await?
     };
     let mut shown = Vec::new();
+    let mut moved_gathering = None;
     for listed in gatherings::list_in_project(connection, link.project_id, today).await? {
         let gathering = listed.gathering;
+        if link.old_gathering_id == Some(gathering.id) {
+            moved_gathering = Some(gathering.title.clone());
+        }
         if invitations::taken_off_at(connection, gathering.id, link.member.id).await? {
             continue;
         }
@@ -1211,6 +1218,7 @@ async fn build_project_page(
         first_name: link.member.first_name.clone(),
         in_line_up: link.in_line_up,
         gatherings: shown,
+        moved_gathering,
     }))
 }
 
@@ -2954,6 +2962,42 @@ mod integration {
             .await
             .unwrap();
         assert!(asked);
+    }
+
+    #[tokio::test]
+    async fn old_links_of_gatherings_that_joined_a_project_expire_with_the_invitations() {
+        let database = fresh_database().await;
+        let pool = database.pool();
+        let project: i64 =
+            sqlx::query_scalar("INSERT INTO projects (name) VALUES ('Passion') RETURNING id")
+                .fetch_one(&pool)
+                .await
+                .unwrap();
+        let clara = member(&pool, "Clara", "de").await;
+        crate::project_links::testing::create(&pool, project, clara).await;
+        for (title, days_ago) in [("Herbstcamp", 31), ("Sommercamp", 366)] {
+            let ended = gathering(&pool, title, -days_ago - 2, -days_ago).await;
+            sqlx::query("INSERT INTO project_link_old_links (project_id, member_id, gathering_id, secret_hash, link_hash) VALUES ($1, $2, $3, $4, 'link')")
+                .bind(project)
+                .bind(clara)
+                .bind(ended)
+                .bind(title.as_bytes())
+                .execute(&pool)
+                .await
+                .unwrap();
+        }
+        expire(
+            &pool,
+            retention(RetentionPeriod::Days(30), RetentionPeriod::Days(365)),
+            today(),
+        )
+        .await
+        .unwrap();
+        let left: Vec<String> = sqlx::query_scalar("SELECT gatherings.title FROM project_link_old_links JOIN gatherings ON gatherings.id = project_link_old_links.gathering_id")
+            .fetch_all(&pool)
+            .await
+            .unwrap();
+        assert_eq!(left, vec!["Herbstcamp".to_owned()]);
     }
 
     #[tokio::test]

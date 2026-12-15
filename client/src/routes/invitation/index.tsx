@@ -1,6 +1,6 @@
 import { useQueryClient } from '@tanstack/react-query'
 import { format, parseISO, subDays } from 'date-fns'
-import { createFileRoute } from '@tanstack/react-router'
+import { createFileRoute, Navigate } from '@tanstack/react-router'
 import { useState } from 'react'
 import { answer, calendarFile } from '@/api/generated/api'
 import type { ResponseValues } from '@/api/generated/model'
@@ -10,6 +10,7 @@ import { InvalidLink } from '@/components/InvalidLink'
 import { PageTitle } from '@/components/PageTitle'
 import { Section } from '@/components/Section'
 import { ResponseForm, type SaveResult } from '@/components/ResponseForm'
+import { useProjectPage } from '@/hooks/useProjectPage'
 import { formatDay } from '@/l10n/dates'
 import { joinPlaces } from '@/l10n/places'
 import { useLocale, useTranslate } from '@/l10n/translate'
@@ -26,17 +27,21 @@ export const Route = createFileRoute('/invitation/')({ staticData: { width: 'rea
 /** What the section of the response shows for one personal link: the form, or the stored response after a save made through it. The values always come from the server. The receipt of the save shows only while the server still reports what was saved. `form` comes from changing a stored response and moves the focus to the question, `answering` keeps the form while the member answers, so a refetch never replaces a draft. Without a choice for the current link the page shows the stored response or, without one, the form. */
 type View = 'form' | 'answering' | { saved: ResponseValues }
 
-/** The page a member reaches through the personal link of an invitation. */
+/** The page a member reaches through the personal link of an invitation. A link the gathering does not know may be the old link of a gathering that joined a project, which then opens the page of the project. */
 function ResponsePage() {
   const translate = useTranslate()
   const { locale } = useLocale()
   const queryClient = useQueryClient()
   const secret = usePersonalLinkSecret()
   const page = useInvitationPage(secret)
+  const moved = useProjectPage(page.data?.status === 404 ? secret : '')
   const [chosen, setChosen] = useState<{ secret: string; view: View } | null>(null)
   if (chosen !== null && chosen.secret !== secret) setChosen(null)
   const view = chosen?.secret === secret ? chosen.view : null
 
+  if (moved.data?.status === 200) return <Navigate to="/project" hash={secret} replace />
+  if (moved.isError) throw moved.error
+  if (page.data?.status === 404 && moved.isPending) return null
   if (secret === '' || page.data?.status === 404) return <InvalidLink text={translate('invitation-invalid')} />
   if (page.isError) throw page.error
   const data = dataOf(page.data)

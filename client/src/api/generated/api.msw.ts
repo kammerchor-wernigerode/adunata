@@ -43,6 +43,8 @@ import type {
   InvitationPage,
   InvitationRequest,
   Invited,
+  JoinCheck,
+  JoinCheckInput,
   LegalLinks,
   LineUpChange,
   LineUpEntry,
@@ -78,6 +80,8 @@ export const getChangeGatheringResponseMock = (overrideResponse: Partial<Extract
 export const getListInvitationsResponseMock = (overrideResponse?: Invitation[]): Invitation[] => (overrideResponse ?? Array.from({ length: faker.number.int({min: 1, max: 10}) }, (_, i) => i + 1).map(() => ({id: faker.number.int(), memberId: faker.number.int(), firstName: faker.string.alpha({length: {min: 10, max: 20}}), lastName: faker.string.alpha({length: {min: 10, max: 20}}), linkActive: faker.datatype.boolean(), notified: faker.datatype.boolean(), mail: faker.helpers.arrayElement([faker.helpers.arrayElement(Object.values(MailState)),null,])})))
 
 export const getInviteResponseMock = (overrideResponse: Partial<Extract<Invited, object>> = {}): Invited => ({count: faker.number.int({min: 0}), ...overrideResponse})
+
+export const getCheckJoinResponseMock = (overrideResponse: Partial<Extract<JoinCheck, object>> = {}): JoinCheck => ({invitedCount: faker.number.int(), projects: Array.from({ length: faker.number.int({min: 1, max: 10}) }, (_, i) => i + 1).map(() => ({id: faker.number.int(), name: faker.string.alpha({length: {min: 10, max: 20}}), entering: faker.number.int(), asked: faker.number.int(), declined: faker.number.int(), neverAnswered: faker.number.int(), fromLineUp: faker.number.int()})), leaving: Array.from({ length: faker.number.int({min: 1, max: 10}) }, (_, i) => i + 1).map(() => ({firstName: faker.string.alpha({length: {min: 10, max: 20}}), lastName: faker.string.alpha({length: {min: 10, max: 20}})})), confirmation: faker.string.alpha({length: {min: 10, max: 20}}), ...overrideResponse})
 
 export const getListLineUpAtResponseMock = (overrideResponse?: GatheringLineUpMember[]): GatheringLineUpMember[] => (overrideResponse ?? Array.from({ length: faker.number.int({min: 1, max: 10}) }, (_, i) => i + 1).map(() => ({invitationId: faker.number.int(), memberId: faker.number.int(), firstName: faker.string.alpha({length: {min: 10, max: 20}}), lastName: faker.string.alpha({length: {min: 10, max: 20}}), sectionId: faker.helpers.arrayElement([faker.number.int(), null]), active: faker.datatype.boolean(), status: faker.helpers.arrayElement(Object.values(InvitationStatus)), notified: faker.datatype.boolean(), takenOut: faker.datatype.boolean()})))
 
@@ -117,7 +121,7 @@ export const getProjectPageResponseResponseValuesMock = (overrideResponse: Parti
 
 export const getProjectPageResponseAttendeesMock = (overrideResponse: Partial<Attendees> = {}): Attendees => ({...{coming: Array.from({ length: faker.number.int({min: 1, max: 10}) }, (_, i) => i + 1).map(() => ({name: faker.string.alpha({length: {min: 10, max: 20}}), status: faker.helpers.arrayElement(Object.values(ResponseStatus))})), declined: faker.number.int(), pending: faker.number.int()}, ...overrideResponse});
 
-export const getProjectPageResponseMock = (overrideResponse: Partial<Extract<ProjectPage, object>> = {}): ProjectPage => ({name: faker.string.alpha({length: {min: 10, max: 20}}), description: faker.helpers.arrayElement([faker.string.alpha({length: {min: 10, max: 20}}), null]), firstName: faker.string.alpha({length: {min: 10, max: 20}}), inLineUp: faker.datatype.boolean(), gatherings: Array.from({ length: faker.number.int({min: 1, max: 10}) }, (_, i) => i + 1).map(() => ({id: faker.number.int(), title: faker.string.alpha({length: {min: 10, max: 20}}), places: Array.from({ length: faker.number.int({min: 1, max: 10}) }, (_, i) => i + 1).map(() => (faker.string.alpha({length: {min: 10, max: 20}}))), firstDay: faker.date.past().toISOString().slice(0, 10), lastDay: faker.date.past().toISOString().slice(0, 10), lastDayToAnswer: faker.helpers.arrayElement([faker.date.past().toISOString().slice(0, 10), null]), state: faker.helpers.arrayElement(Object.values(LinkState)), otherProjects: Array.from({ length: faker.number.int({min: 1, max: 10}) }, (_, i) => i + 1).map(() => (faker.string.alpha({length: {min: 10, max: 20}}))), response: faker.helpers.arrayElement([{...getProjectPageResponseResponseValuesMock()},null,]), attendees: faker.helpers.arrayElement([{...getProjectPageResponseAttendeesMock()},null,]), calendar: faker.datatype.boolean()})), ...overrideResponse})
+export const getProjectPageResponseMock = (overrideResponse: Partial<Extract<ProjectPage, object>> = {}): ProjectPage => ({name: faker.string.alpha({length: {min: 10, max: 20}}), description: faker.helpers.arrayElement([faker.string.alpha({length: {min: 10, max: 20}}), null]), firstName: faker.string.alpha({length: {min: 10, max: 20}}), inLineUp: faker.datatype.boolean(), gatherings: Array.from({ length: faker.number.int({min: 1, max: 10}) }, (_, i) => i + 1).map(() => ({id: faker.number.int(), title: faker.string.alpha({length: {min: 10, max: 20}}), places: Array.from({ length: faker.number.int({min: 1, max: 10}) }, (_, i) => i + 1).map(() => (faker.string.alpha({length: {min: 10, max: 20}}))), firstDay: faker.date.past().toISOString().slice(0, 10), lastDay: faker.date.past().toISOString().slice(0, 10), lastDayToAnswer: faker.helpers.arrayElement([faker.date.past().toISOString().slice(0, 10), null]), state: faker.helpers.arrayElement(Object.values(LinkState)), otherProjects: Array.from({ length: faker.number.int({min: 1, max: 10}) }, (_, i) => i + 1).map(() => (faker.string.alpha({length: {min: 10, max: 20}}))), response: faker.helpers.arrayElement([{...getProjectPageResponseResponseValuesMock()},null,]), attendees: faker.helpers.arrayElement([{...getProjectPageResponseAttendeesMock()},null,]), calendar: faker.datatype.boolean()})), movedGathering: faker.helpers.arrayElement([faker.string.alpha({length: {min: 10, max: 20}}), null]), ...overrideResponse})
 
 export const getProjectCalendarFileResponseMock = (): string => (faker.word.sample())
 
@@ -249,6 +253,18 @@ export const getInviteMockHandler = (overrideResponse?: Invited | ((info: Parame
     ? (typeof overrideResponse === "function" ? await overrideResponse(info) : overrideResponse)
     : getInviteResponseMock(),
       { status: 201
+      })
+  }, options)
+}
+
+export const getCheckJoinMockHandler = (overrideResponse?: JoinCheck | ((info: Parameters<HttpResponseResolver<{ id: string }, JoinCheckInput>>[0]) => Promise<JoinCheck> | JoinCheck), options?: RequestHandlerOptions) => {
+  return http.post<{ id: string }, JoinCheckInput>('*/api/gatherings/:id/join-check', async (info: Parameters<HttpResponseResolver<{ id: string }, JoinCheckInput>>[0]) => {
+
+
+    return HttpResponse.json(overrideResponse !== undefined
+    ? (typeof overrideResponse === "function" ? await overrideResponse(info) : overrideResponse)
+    : getCheckJoinResponseMock(),
+      { status: 200
       })
   }, options)
 }
@@ -762,6 +778,7 @@ export const getAdunataMock = () => [
   getCancelMockHandler(),
   getListInvitationsMockHandler(),
   getInviteMockHandler(),
+  getCheckJoinMockHandler(),
   getListLineUpAtMockHandler(),
   getChangeLineUpAtMockHandler(),
   getNotifyMockHandler(),

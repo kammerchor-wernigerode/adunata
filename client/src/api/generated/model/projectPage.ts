@@ -18,4 +18,9 @@ export interface ProjectPage {
   inLineUp: boolean;
   /** The gatherings the link opens, by first day. */
   gatherings: ProjectPageGathering[];
+  /**
+     * The title of the gathering whose old link opened the page, while that gathering lies in the project.
+     * @nullable
+     */
+  movedGathering?: string | null;
 }

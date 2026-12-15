@@ -876,7 +876,6 @@ notify-not-notified = not notified yet
 notify-cancelled-nobody = Nobody was told of the cancellation.
 projects-field = Projects
 projects-more = More projects ({ $count })
-projects-invited-only = Only a gathering without invited members can join a project.
 projects-preview-join = { $count ->
         [one] One member of the line-up of { $names } stands at this gathering after saving, not notified yet.
        *[other] { $count } members of the line-up of { $names } stand at this gathering after saving, not notified yet.
@@ -903,9 +902,44 @@ projects-preview-leave = { $count ->
         [one] One member stays at this gathering.
        *[other] All { $count } stay at this gathering.
     }
-error-projects-invited = Members were invited to this gathering in the meantime. Only a gathering without invited members can join a project.
 error-projects-cancelled = This gathering was cancelled in the meantime. A cancelled gathering cannot join a project.
 error-project-deleted = The project { $name } no longer exists. Its tick is removed. Save again.
+join-check-title = Check the change
+join-check-opening = { $count ->
+        [one] { $title } joins { $name }. For its one invited member this then holds:
+       *[other] { $title } joins { $name }. For its { $count } invited members this then holds:
+    }
+join-check-entering = { $count ->
+        [one] One member{ $cut } takes part in { $name }, because they accepted or accepted tentatively.
+       *[other] { $count }{ $cut } take part in { $name }, because they accepted or accepted tentatively.
+    }
+join-check-asked = { $count ->
+        [one] One member{ $cut } no longer stands at { $title } and is asked in { $name }.
+       *[other] { $count }{ $cut } no longer stand at { $title } and are asked in { $name }.
+    }
+join-check-split = { $declined ->
+        [one] One of them declined
+       *[other] { $declined } of them declined
+    }, { $neverAnswered ->
+        [one] one never answered
+       *[other] { $neverAnswered } never answered
+    }.
+join-check-all-declined = They declined.
+join-check-none-answered = They never answered.
+join-check-link = Their link to { $title } then leads to the project.
+join-check-from-line-up = { $count ->
+        [one] One member of the line-up of { $name }{ $cut } comes to { $title }, not notified yet.
+       *[other] { $count } members of the line-up of { $name }{ $cut } come to { $title }, not notified yet.
+    }
+join-check-closing = { $count ->
+        [0] This cannot be taken back.
+        [one] This cannot be taken back. If you take the gathering out later, the one member does not come back.
+       *[other] This cannot be taken back. If you take the gathering out later, the { $count } do not come back.
+    }
+join-check-save = Save and add to the project
+join-check-back = Back to the form
+join-check-changed = Something changed at { $title } in the meantime. Check the change again.
+project-moved-gathering = { $title } now belongs to { $name }.
 error-unexpected = Something went wrong. Try again.
 error-page-title = The page is not loading right now
 error-page-text = Adunata did not answer. Try again in a moment.

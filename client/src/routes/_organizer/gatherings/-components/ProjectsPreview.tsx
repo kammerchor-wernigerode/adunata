@@ -1,6 +1,7 @@
 import { useQueries } from '@tanstack/react-query'
 import { getListLineUpQueryOptions } from '@/api/generated/api'
 import type { Gathering, Project } from '@/api/generated/model'
+import { Frame } from '@/components/Frame'
 import { joinPlaces } from '@/l10n/places'
 import { useLocale, useTranslate } from '@/l10n/translate'
 
@@ -15,7 +16,7 @@ type Props = {
   announce: boolean
 }
 
-/** Below the check boxes of the field "Projects", what saving does to the members of the gathering: how many members of the ticked line-ups stand at it, or that everyone stays when it leaves a project. Left out when nothing changes. */
+/** Below the check boxes of the field "Projects", what saving does to the members of the gathering: how many members of the ticked line-ups stand at it, or that everyone stays when it leaves a project and joins none. A tick that also joins a project shows no such sentence, because the step "Check the change" speaks for it. Left out when nothing changes. */
 export function ProjectsPreview({ ticked, projects, gathering, lastDay, today, announce }: Props) {
   const translate = useTranslate()
   const { locale } = useLocale()
@@ -24,7 +25,7 @@ export function ProjectsPreview({ ticked, projects, gathering, lastDay, today, a
   const joining = canJoin ? projects.filter((project) => ticked.includes(project.id)) : []
   const lineUps = useQueries({ queries: joining.map((project) => getListLineUpQueryOptions(project.id)) })
   const invitations = gathering?.invitationCount ?? 0
-  const leaving = !gathering?.ended && invitations > 0 && stored.some((projectId) => !ticked.includes(projectId))
+  const leaving = !gathering?.ended && invitations > 0 && stored.some((projectId) => !ticked.includes(projectId)) && ticked.every((projectId) => stored.includes(projectId))
 
   function joiningSentences(): string[] {
     const loaded = joining.map((project, index) => {
@@ -50,11 +51,11 @@ export function ProjectsPreview({ ticked, projects, gathering, lastDay, today, a
   return (
     <>
       {sentences.length > 0 && (
-        <div data-slot="projects-preview" className="mt-3 flex min-w-0 flex-col gap-2 rounded-lg border border-foreground px-3 py-2.5 wrap-anywhere">
+        <Frame data-slot="projects-preview" className="mt-3">
           {sentences.map((sentence) => (
             <p key={sentence}>{sentence}</p>
           ))}
-        </div>
+        </Frame>
       )}
       <p role="status" data-slot="projects-preview-status" className="sr-only">
         {announce ? sentences[0] : undefined}
