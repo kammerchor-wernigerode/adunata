@@ -63,7 +63,7 @@ export function ProjectsField({ id, projects, gathering, origin, value, onChange
       {more.length > 0 && (
         <Collapsible>
           <CollapsibleTrigger asChild>
-            <Button variant="ghost" className="group h-auto min-h-11 justify-start px-0 py-2 text-left whitespace-normal aria-expanded:bg-transparent">
+            <Button variant="outline" className="group h-auto min-h-11 justify-start py-2 text-left whitespace-normal aria-expanded:bg-card">
               {translate('projects-more', { count: more.length })}
               <ChevronDownIcon aria-hidden className="transition-transform group-data-[state=open]:rotate-180" />
             </Button>

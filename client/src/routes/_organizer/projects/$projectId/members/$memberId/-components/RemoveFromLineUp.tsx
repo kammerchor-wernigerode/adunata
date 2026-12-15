@@ -21,7 +21,7 @@ export function RemoveFromLineUp({ projectId, entry }: { projectId: number; entr
   const period = useWithdrawPeriod(remove, (running) => {
     if (running) reset()
   })
-  const { counting, withdrawn, stop } = period
+  const { counting, paused, withdrawn, stop } = period
   const standing = entry.gatherings.filter((gathering) => !gathering.ended && !gathering.cancelled && !gathering.takenOut)
   const lapsing = standing.filter((gathering) => gathering.keptBy.length === 0 && (gathering.status === 'accepted' || gathering.status === 'tentative')).length
   const kept = standing.filter((gathering) => gathering.keptBy.length > 0)
@@ -48,12 +48,12 @@ export function RemoveFromLineUp({ projectId, entry }: { projectId: number; entr
   return (
     <Section aria-labelledby="member-line-up-heading">
       <h2 id="member-line-up-heading">{translate('line-up-member-section')}</h2>
-      <p className="mt-2 wrap-anywhere">{consequence}</p>
+      <p className="mt-2 max-w-reading wrap-anywhere">{consequence}</p>
       <WithdrawButtons period={period} label={translate('line-up-member-remove')} undoLabel={translate('line-up-member-remove-undo')} disabled={pending} />
-      <div role="status" className="mt-2 empty:hidden">
+      <div role="status" className="mt-2 max-w-reading empty:hidden">
         {counting ? (
           <Alert variant="warning" className="wrap-anywhere">
-            {translate('line-up-member-remove-pending', { name })}
+            {translate(paused ? 'line-up-member-remove-paused' : 'line-up-member-remove-pending', { name })}
           </Alert>
         ) : (
           withdrawn && <p className="wrap-anywhere">{translate('line-up-member-remove-withdrawn', { name })}</p>

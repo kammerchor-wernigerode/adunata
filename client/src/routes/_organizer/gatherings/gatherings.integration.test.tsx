@@ -1062,7 +1062,7 @@ describe('gathering list by project', () => {
     const span = within(head).getByText('Fri, December 4 – Sun, December 20, 2026')
     expect(span.className).toContain('text-muted-foreground')
     expect(head.className).toMatch(/flex-wrap/)
-    expect(head.className).toMatch(/font-\[650\]/)
+    expect(head.className).toContain('font-(--font-weight-title)')
     expect(within(head).getByRole('link').className).toMatch(/wrap-anywhere/)
   })
 
@@ -1106,7 +1106,7 @@ describe('gathering list by project', () => {
     const heads = within(section).getAllByRole('heading', { level: 4 })
     expect(heads.map((head) => within(head).getByRole('link').getAttribute('href'))).toEqual(['/projects/1', '/projects/2', '/projects/3'])
     expect(heads.every((head) => within(head).queryByRole('button') === null)).toBe(true)
-    expect(heads[0]!.className).toMatch(/font-\[650\]/)
+    expect(heads[0]!.className).toContain('font-(--font-weight-title)')
     expect(await violations(container)).toEqual([])
     expect(deutsch('gatherings-projects-count', { count: 1 })).toBe('1 Projekt')
     expect(deutsch('gatherings-projects-count', { count: 2 })).toBe('2 Projekte')

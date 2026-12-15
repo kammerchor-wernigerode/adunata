@@ -8,7 +8,7 @@ import { MemberGatherings } from './-components/MemberGatherings'
 import { RemoveFromLineUp } from './-components/RemoveFromLineUp'
 
 export const Route = createFileRoute('/_organizer/projects/$projectId/members/$memberId/')({
-  staticData: { width: 'reading' },
+  staticData: { width: 'listing' },
   loader: async ({ context: { queryClient }, params: { projectId, memberId } }) => {
     await loadProject(queryClient, projectId)
     const entry = await queryClient.fetchQuery(getGetLineUpEntryQueryOptions(Number(projectId), Number(memberId)))

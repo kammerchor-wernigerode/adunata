@@ -26,7 +26,7 @@ export function DeleteMember({
   const name = `${member.firstName} ${member.lastName}`
   const { pending, failed, submit } = useSubmission()
   const period = useWithdrawPeriod(remove, onCountdown)
-  const { counting, withdrawn, stop } = period
+  const { counting, paused, withdrawn, stop } = period
 
   function remove() {
     return submit(async () => {
@@ -50,7 +50,7 @@ export function DeleteMember({
       <WithdrawButtons period={period} label={translate('member-delete')} undoLabel={translate('member-delete-undo')} disabled={pending || (locked && !counting)} />
       <div role="status" className="mt-2 empty:hidden">
         {counting ? (
-          <Alert variant="warning">{translate('member-delete-pending', { name })}</Alert>
+          <Alert variant="warning">{translate(paused ? 'member-delete-paused' : 'member-delete-pending', { name })}</Alert>
         ) : (
           withdrawn && <p>{translate('member-delete-withdrawn', { name })}</p>
         )}

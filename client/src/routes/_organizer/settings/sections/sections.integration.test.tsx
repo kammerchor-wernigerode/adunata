@@ -9,7 +9,7 @@ import { getCurrentSessionMockHandler, getLegalLinksMockHandler } from '@/api/ge
 import type { Member, Section } from '@/api/generated/model'
 import { createBundle, formatMessage } from '@/l10n/bundle'
 import type { Translate } from '@/l10n/translate'
-import { renderApp, violations } from '@/testing/app'
+import { renderApp, violations, withdrawWarning } from '@/testing/app'
 import { setupApiServer } from '@/testing/server'
 
 const server = setupApiServer()
@@ -493,6 +493,18 @@ describe('deletion of a section', () => {
     expect(requests).toEqual([])
   })
 
+  it('says while the time stands that nothing happens', async () => {
+    signedIn()
+    renderApp('/settings/sections/2')
+    const user = await pressDelete()
+    await user.click(screen.getByRole('button', { name: 'Pause the time' }))
+    expect(withdrawWarning()).toBe('Alto is not deleted while the time stands still. Press the button again to withdraw it. The list of sections opens afterwards. The deletion cannot be withdrawn then.')
+    await user.click(screen.getByRole('button', { name: 'Let the time run' }))
+    expect(withdrawWarning()).toBe('Alto will be deleted shortly. Press the button again to withdraw it. The list of sections opens afterwards. The deletion cannot be withdrawn then.')
+    expect(deutsch('section-delete-paused', { name: 'Alt' })).toBe(
+      'Alt wird nicht gelöscht, solange die Zeit steht. Drücke den Knopf noch einmal, um das zu widerrufen. Danach geht es zur Liste der Register. Das Löschen lässt sich dann nicht mehr widerrufen.',
+    )
+  })
   it('withdraws the deletion', async () => {
     const requests = signedIn()
     renderApp('/settings/sections/2')

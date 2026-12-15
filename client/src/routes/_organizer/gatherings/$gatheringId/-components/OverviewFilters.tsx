@@ -1,5 +1,8 @@
+import { ChevronDownIcon } from 'lucide-react'
 import { useId, type Ref } from 'react'
 import type { OverviewRow, Section } from '@/api/generated/model'
+import { Button } from '@/components/ui/button'
+import { Collapsible, CollapsibleContent, CollapsibleTrigger } from '@/components/ui/collapsible'
 import { RadioGroup } from '@/components/ui/radio-group'
 import { RadioGroupChip } from '@/components/ui/radio-group-chip'
 import { ToggleGroup, ToggleGroupItem } from '@/components/ui/toggle-group'
@@ -20,7 +23,7 @@ type OverviewFiltersProps = {
   needChip: Ref<HTMLButtonElement>
 }
 
-/** The status chips as a radio group, and the chips of sections, beds and cars that switch on and off on their own. In a narrow container the chips of sections, beds and cars sit in a disclosure that names how many are on. */
+/** The status chips as a radio group, and the chips of sections, beds and cars that switch on and off on their own. In a narrow container the chips of sections, beds and cars sit in a disclosure that names how many are on, in a wide one they stand open without its trigger. */
 export function OverviewFilters({ rows, sections, criteria, onChange, expanded, onExpandedChange, needChip }: OverviewFiltersProps) {
   const translate = useTranslate()
   const id = useId()
@@ -53,12 +56,17 @@ export function OverviewFilters({ rows, sections, criteria, onChange, expanded, 
           ))}
         </RadioGroup>
       </div>
-      <details open={open || expanded} onToggle={(event) => !open && onExpandedChange(event.currentTarget.open)}>
-        <summary className="cursor-pointer py-2 font-medium" hidden={open}>
-          {translate('overview-filter-more')}
-          {active > 0 && ` ${translate('overview-filter-active', { count: active })}`}
-        </summary>
-        <div className="flex flex-col gap-2">
+      <Collapsible open={open || expanded} onOpenChange={onExpandedChange} className="flex flex-col gap-2">
+        {!open && (
+          <CollapsibleTrigger asChild>
+            <Button variant="outline" className="group h-auto min-h-11 self-start py-2 text-left whitespace-normal aria-expanded:bg-card">
+              {translate('overview-filter-more')}
+              {active > 0 && ` ${translate('overview-filter-active', { count: active })}`}
+              <ChevronDownIcon aria-hidden className="transition-transform group-data-[state=open]:rotate-180" />
+            </Button>
+          </CollapsibleTrigger>
+        )}
+        <CollapsibleContent className="flex flex-col gap-2">
           {sections.length > 0 && (
             <div className={line}>
               <span id={`${id}-sections`} className={label}>
@@ -122,8 +130,8 @@ export function OverviewFilters({ rows, sections, criteria, onChange, expanded, 
               </ToggleGroupItem>
             </ToggleGroup>
           </div>
-        </div>
-      </details>
+        </CollapsibleContent>
+      </Collapsible>
     </div>
   )
 }

@@ -1,8 +1,9 @@
-import { CheckIcon } from 'lucide-react'
-import { useId, useState, type MouseEvent } from 'react'
+import { CheckIcon, ChevronDownIcon } from 'lucide-react'
+import { useState } from 'react'
 import type { InvitationStatus, OverviewRow, Section as SectionData } from '@/api/generated/model'
 import { Section } from '@/components/Section'
 import { Button } from '@/components/ui/button'
+import { Collapsible, CollapsibleContent, CollapsibleTrigger } from '@/components/ui/collapsible'
 import { useWidthInRem } from '@/hooks/useWidthInRem'
 import { useTranslate } from '@/l10n/translate'
 import { inSection, statuses, type Criteria, type SectionFilter } from './rows'
@@ -26,7 +27,6 @@ type StaffingProps = {
 /** One row per section and one for members without a section, each with a box per invited member in groups of five and a sentence with the counts. The name and the pending part filter the list. In a narrow container the block folds and remembers the choice on the device. */
 export function Staffing({ rows, sections, criteria, onFilter }: StaffingProps) {
   const translate = useTranslate()
-  const id = useId()
   const [measure, width] = useWidthInRem()
   const [chosen, setChosen] = useState(readStaffingOpen)
   const isWide = width >= wide
@@ -36,10 +36,9 @@ export function Staffing({ rows, sections, criteria, onFilter }: StaffingProps) 
     ...(rows.some((row) => inSection(row, 'none')) ? [{ key: 'none' as const, name: translate('overview-filter-no-section') }] : []),
   ]
 
-  function toggleFold(event: MouseEvent) {
-    event.preventDefault()
-    storeStaffingOpen(!open)
-    setChosen(!open)
+  function fold(next: boolean) {
+    storeStaffingOpen(next)
+    setChosen(next)
   }
 
   function sentence(key: SectionFilter, name: string, staffing: StaffingCounts) {
@@ -67,8 +66,18 @@ export function Staffing({ rows, sections, criteria, onFilter }: StaffingProps) 
   }
 
   const heading = (
-    <h2 id={`${id}-heading`} className="inline font-heading text-lg">
-      {translate('staffing-title')}
+    <h2 className="font-heading text-lg">
+      {isWide ? (
+        translate('staffing-title')
+      ) : (
+        <CollapsibleTrigger asChild>
+          <Button variant="outline" className="group h-auto min-h-11 max-w-full flex-wrap py-2 text-left font-heading text-lg font-(--font-weight-title) whitespace-normal aria-expanded:bg-card">
+            {translate('staffing-title')}
+            {!open && <span className="font-sans text-sm font-normal text-muted-foreground">{translate('staffing-sections', { count: sections.length })}</span>}
+            <ChevronDownIcon aria-hidden className="transition-transform group-data-[state=open]:rotate-180" />
+          </Button>
+        </CollapsibleTrigger>
+      )}
     </h2>
   )
   const body = (
@@ -113,16 +122,12 @@ export function Staffing({ rows, sections, criteria, onFilter }: StaffingProps) 
   )
 
   return (
-    <Section aria-labelledby={`${id}-heading`}>
+    <Section aria-label={translate('staffing-title')}>
       <div ref={measure} data-slot="staffing" className="@container/staffing">
-        <details open={open}>
-          <summary hidden={isWide} className="min-h-11 cursor-pointer py-2" onClick={toggleFold}>
-            {!isWide && heading}
-            {!open && <span className="ml-2 text-sm text-muted-foreground">{translate('staffing-sections', { count: sections.length })}</span>}
-          </summary>
-          {isWide && heading}
-          {body}
-        </details>
+        <Collapsible open={open} onOpenChange={fold}>
+          {heading}
+          <CollapsibleContent>{body}</CollapsibleContent>
+        </Collapsible>
       </div>
     </Section>
   )

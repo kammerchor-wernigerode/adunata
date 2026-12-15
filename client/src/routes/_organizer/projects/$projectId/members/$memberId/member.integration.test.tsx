@@ -17,7 +17,7 @@ import {
 import type { LineUpEntry, Member, MemberGathering, Project } from '@/api/generated/model'
 import { createBundle, formatMessage } from '@/l10n/bundle'
 import type { Translate } from '@/l10n/translate'
-import { renderApp, silenceProvokedErrors, violations } from '@/testing/app'
+import { renderApp, silenceProvokedErrors, violations, withdrawWarning } from '@/testing/app'
 import { setupApiServer } from '@/testing/server'
 
 const server = setupApiServer()
@@ -102,6 +102,17 @@ describe('page of one member in a project', () => {
     expect(await violations(container)).toEqual([])
     expect(deutsch('line-up-member-title', { name: 'Clara Grün', project: 'Weihnachtsoratorium' })).toBe('Clara Grün in Weihnachtsoratorium')
     expect(deutsch('line-up-member-section')).toBe('Mitwirkung')
+  })
+
+  it('shares the listing width with the header', async () => {
+    serve()
+    renderApp('/projects/7/members/2')
+    await screen.findByRole('heading', { level: 1, name: 'Clara Grün in Weihnachtsoratorium' })
+    expect(screen.getByRole('main').className).toContain('max-w-listing')
+    expect(screen.getByRole('banner').firstElementChild!.className).toContain('max-w-listing')
+    const block = screen.getByRole('region', { name: 'Line-up' })
+    expect(block.querySelector('p')!.className).toContain('max-w-reading')
+    expect(block.querySelector(':scope > [role="status"]:not(.sr-only)')!.className).toContain('max-w-reading')
   })
 
   it('names an inactive member', async () => {
@@ -238,6 +249,18 @@ describe('page of one member in a project', () => {
     )
   })
 
+  it('says while the time stands that nothing happens', async () => {
+    serve()
+    renderApp('/projects/7/members/2')
+    const user = await pressRemove()
+    await user.click(screen.getByRole('button', { name: 'Pause the time' }))
+    expect(withdrawWarning()).toBe('Clara Grün is not removed while the time stands still. Press the button again to withdraw it. The page of the project opens afterwards.')
+    await user.click(screen.getByRole('button', { name: 'Let the time run' }))
+    expect(withdrawWarning()).toBe('Clara Grün will be removed shortly. Press the button again to withdraw it. The page of the project opens afterwards.')
+    expect(deutsch('line-up-member-remove-paused', { name: 'Clara Grün' })).toBe(
+      'Clara Grün wird nicht herausgenommen, solange die Zeit steht. Drücke den Knopf noch einmal, um das zu widerrufen. Danach geht es zur Seite des Projekts.',
+    )
+  })
   it('withdraws the removal', async () => {
     const changes = serve()
     renderApp('/projects/7/members/2')

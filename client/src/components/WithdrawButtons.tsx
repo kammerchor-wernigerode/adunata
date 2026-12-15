@@ -15,6 +15,9 @@ type Props = {
 export function WithdrawButtons({ period, label, undoLabel, accessibleLabel, disabled }: Props) {
   const translate = useTranslate()
   const { left, counting, paused, toggle, togglePause } = period
+  const undoLastSpace = undoLabel.lastIndexOf(' ') + 1
+  const undoHead = undoLabel.slice(0, undoLastSpace)
+  const undoLastWord = undoLabel.slice(undoLastSpace)
   const [announcement, setAnnouncement] = useState('')
   const [wasCounting, setWasCounting] = useState(counting)
   if (wasCounting !== counting) {
@@ -40,7 +43,12 @@ export function WithdrawButtons({ period, label, undoLabel, accessibleLabel, dis
         >
           {counting ? (
             <>
-              {undoLabel} <span aria-hidden="true">({left})</span>
+              <span>
+                {undoHead}
+                <span className="whitespace-nowrap">
+                  {undoLastWord} <span aria-hidden="true">({left})</span>
+                </span>
+              </span>
               <span
                 aria-hidden="true"
                 style={{ animationPlayState: paused ? 'paused' : 'running' }}

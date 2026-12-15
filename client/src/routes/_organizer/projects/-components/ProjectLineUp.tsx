@@ -68,7 +68,7 @@ export function ProjectLineUp({ projectId }: { projectId: number }) {
       <Collapsible key={key} open={choices[key] ?? false} onOpenChange={(open) => choose(key, open)} className="min-w-0">
         <h3>
           <CollapsibleTrigger asChild>
-            <Button variant="outline" className="group h-auto min-h-11 w-full justify-start px-3 py-2 text-left font-heading font-[650] whitespace-normal wrap-anywhere aria-expanded:bg-card">
+            <Button variant="outline" className="group h-auto min-h-11 w-full justify-start px-3 py-2 text-left font-heading font-(--font-weight-title) whitespace-normal wrap-anywhere aria-expanded:bg-card">
               {id === undefined ? translate('line-up-no-section-trigger', { count: groupMembers.length }) : translate('line-up-group-trigger', { name, count: groupMembers.length })}
               <ChevronDownIcon aria-hidden className="transition-transform group-data-[state=open]:rotate-180" />
             </Button>
@@ -125,9 +125,9 @@ export function ProjectLineUp({ projectId }: { projectId: number }) {
         />
       )}
       {members && members.length === 0 && <p className="text-muted-foreground">{translate('line-up-empty')}</p>}
-      {members && members.length > 0 && sectionList?.length === 0 && <LineUpNames projectId={projectId} members={members} className="columns-[9rem_2] gap-x-6 @columns/page:columns-[14rem]" />}
+      {members && members.length > 0 && sectionList?.length === 0 && <LineUpNames projectId={projectId} members={members} className="columns-[var(--container-name-column-narrow)_2] gap-x-6 @columns/page:columns-name-column" />}
       {members && members.length > 0 && sectionList && sectionList.length > 0 && (
-        <div ref={measure} className="grid grid-cols-[repeat(auto-fill,minmax(min(14rem,100%),1fr))] gap-x-6 gap-y-5">
+        <div ref={measure} className="grid grid-cols-[repeat(auto-fill,minmax(min(var(--container-name-column),100%),1fr))] gap-x-6 gap-y-5">
           {groupBySection(members, sectionList).map(group)}
         </div>
       )}

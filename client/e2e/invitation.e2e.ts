@@ -1,27 +1,16 @@
 /// <reference lib="dom" />
 import { AxeBuilder } from '@axe-core/playwright'
 import { expect, test, type Locator, type Page } from './fixtures.ts'
+import { linkInNewMail, mailsTo } from './mailpit.ts'
 
 test.use({ locale: 'en-US' })
 
-function mailpit(): string {
-  const url = process.env.ADUNATA_E2E_MAILPIT_URL
-  if (!url) throw new Error('ADUNATA_E2E_MAILPIT_URL is missing, run the tests with pnpm run e2e')
-  return url
-}
+/** The mail address of the organizer, who is the one member this test invites and reads mail for. */
+const organizer = 'organizer@example.org'
 
-/** The path of the newest link of a kind in Mailpit, such as /invitation#3f9a…, waiting until its mail arrives. */
-async function newestLink(kind: string): Promise<string> {
-  for (let attempt = 0; attempt < 100; attempt++) {
-    const list = (await (await fetch(`${mailpit()}/api/v1/messages?limit=1`)).json()) as { messages: { ID: string }[] }
-    if (list.messages.length > 0) {
-      const message = (await (await fetch(`${mailpit()}/api/v1/message/${list.messages[0]!.ID}`)).json()) as { Text: string }
-      const found = message.Text.match(new RegExp(`/${kind}#[0-9a-f]{64}`))
-      if (found) return found[0]
-    }
-    await new Promise((resolve) => setTimeout(resolve, 200))
-  }
-  throw new Error(`no ${kind} link arrived`)
+/** Whether a member belongs to this test. Tests that run at the same time add members of their own. */
+function ownMember(member: Member): boolean {
+  return member.mail === organizer || member.mail === 'grace@example.org' || /^singer\d+@example\.org$/.test(member.mail)
 }
 
 function isoDay(offset: number): string {
@@ -139,8 +128,8 @@ async function inviteEveryone(page: Page): Promise<void> {
   await expect(page.getByText(/members? invited\.$/)).toBeVisible()
 }
 
-/** Creates a gathering from one day to another, counted from today, and invites the one active member. Empties Mailpit first, so that the newest link is the new invitation. */
-async function createAndInvite(page: Page, title: string, firstDay: number, lastDay: number): Promise<void> {
+/** Creates a gathering from one day to another, counted from today, and invites every active member. Returns the mails to the organizer before the invitation, so that the link of the new one can be told apart. */
+async function createAndInvite(page: Page, title: string, firstDay: number, lastDay: number): Promise<Set<string>> {
   await page.goto('/gatherings/new')
   await page.getByLabel('Title').fill(title)
   await page.getByRole('textbox', { name: 'Places' }).fill('Drübeck Abbey')
@@ -148,8 +137,9 @@ async function createAndInvite(page: Page, title: string, firstDay: number, last
   await pickDay(page, 'Last day', isoDay(lastDay))
   await page.getByRole('button', { name: 'Save', exact: true }).click()
   await expect(page.getByRole('heading', { level: 1, name: title })).toBeVisible()
-  await fetch(`${mailpit()}/api/v1/messages`, { method: 'DELETE' })
+  const before = await mailsTo(organizer)
   await inviteEveryone(page)
+  return before
 }
 
 /** The gaps between the labels of the days that show, left to right, each with the next label in the same row. Waits two frames first, so the labels follow the width of the last resize. */
@@ -169,14 +159,15 @@ type Member = { id: number; firstName: string; lastName: string; mail: string; l
 
 /** Checks the staffing block: three columns in a wide page, folded with more than 6 sections on a phone at 200 %, no name that overflows, a section of more than 25 members on one page width and the boxes in forced colours. */
 async function checkStaffing(page: Page, count: number): Promise<void> {
-  const block = page.getByRole('region', { name: /^Staffing/ })
+  const block = page.getByRole('region', { name: 'Staffing', exact: true })
   await page.evaluate(() => {
     document.documentElement.style.fontSize = ''
   })
   await page.setViewportSize({ width: 1280, height: 800 })
   await expect(block).toBeVisible()
-  await expect(block.locator('summary'), `no fold control at 1280 px with ${count} sections`).toBeHidden()
-  const first = block.getByRole('listitem').first()
+  const fold = block.getByRole('button', { name: /^Staffing/ })
+  await expect(fold, `no fold control at 1280 px with ${count} sections`).toBeHidden()
+  const first = block.getByRole('listitem').filter({ hasText: 'Section number 1 of the ensemble' })
   const [name, sentence, boxes] = await Promise.all([
     first.getByRole('button').first().boundingBox(),
     first.locator(':scope > span').first().boundingBox(),
@@ -192,13 +183,12 @@ async function checkStaffing(page: Page, count: number): Promise<void> {
     document.documentElement.style.fontSize = '200%'
   })
   await page.evaluate(() => document.fonts.ready)
-  const summary = block.locator('summary')
   if (count > 6) {
-    await expect(summary).toHaveText(`Staffing${count} sections`)
-    expect(await block.locator('details').evaluate((details: HTMLDetailsElement) => details.open), `folded with ${count} sections`).toBe(false)
-    await summary.click()
+    await expect(fold).toHaveText(`Staffing${count} sections`)
+    await expect(fold, `folded with ${count} sections`).toHaveAttribute('aria-expanded', 'false')
+    await fold.click()
   }
-  expect(await block.locator('details').evaluate((details: HTMLDetailsElement) => details.open), `unfolded with ${count} sections`).toBe(true)
+  await expect(fold, `unfolded with ${count} sections`).toHaveAttribute('aria-expanded', 'true')
   for (const button of await block.getByRole('button', { name: /filter list$/ }).all()) {
     expect(await button.evaluate((element) => element.scrollWidth <= element.clientWidth), `name without overflow with ${count} sections`).toBe(true)
   }
@@ -213,7 +203,7 @@ async function checkStaffing(page: Page, count: number): Promise<void> {
     document.documentElement.style.fontSize = ''
   })
   await page.setViewportSize({ width: 1280, height: 800 })
-  await expect(block.locator('summary'), 'fold control hidden after widening').toBeHidden()
+  await expect(fold, 'fold control hidden after widening').toBeHidden()
   await expect(firstName, 'focus kept across the breakpoint').toBeFocused()
   await page.setViewportSize({ width: 390, height: 844 })
 
@@ -234,7 +224,7 @@ async function checkStaffing(page: Page, count: number): Promise<void> {
   await page.evaluate(() => localStorage.removeItem('adunata.staffing-open'))
 }
 
-/** Adds 13 sections with long names, puts every member into one of the first four, invites 26 more members of the first one and checks the overview with 13 and then with 4 sections. */
+/** Adds 13 sections with long names, puts every own member into one of the first four, invites 26 more members of the first one and checks the overview with 13 and then with 4 sections. */
 async function showSectionsInOverview(page: Page, overview: string): Promise<void> {
   const names = Array.from({ length: 13 }, (_, index) => `Section number ${index + 1} of the ensemble`)
   const sections: { id: number; name: string }[] = []
@@ -243,30 +233,37 @@ async function showSectionsInOverview(page: Page, overview: string): Promise<voi
     expect(response.status(), `add ${name}`).toBe(201)
     sections.push((await response.json()) as { id: number; name: string })
   }
-  const members = (await (await page.request.get('/api/members')).json()) as Member[]
+  const members = ((await (await page.request.get('/api/members')).json()) as Member[]).filter(ownMember)
   for (const [index, member] of members.entries()) {
     const response = await page.request.put(`/api/members/${member.id}`, { data: { ...member, sectionId: sections[index % 4]!.id } })
     expect(response.ok(), `section of ${member.firstName}`).toBe(true)
   }
+  const singers: number[] = []
   for (let number = 1; number <= 26; number++) {
     const response = await page.request.post('/api/members', {
       data: { firstName: 'Singer', lastName: `${number}`, mail: `singer${number}@example.org`, language: 'en', sectionId: sections[0]!.id },
     })
     expect(response.status(), `add singer ${number}`).toBe(201)
+    singers.push(((await response.json()) as Member).id)
   }
   const gathering = new URL(overview).pathname.split('/').pop()
-  const invited = await page.request.post(`/api/gatherings/${gathering}/invitations`, { data: {} })
+  const invited = await page.request.post(`/api/gatherings/${gathering}/invitations`, { data: { memberIds: singers } })
   expect(invited.ok(), 'invite the singers').toBe(true)
-  for (const count of [13, 4]) {
-    if (count === 4) {
+  for (const own of [13, 4]) {
+    if (own === 4) {
       for (const section of sections.slice(4)) await page.request.delete(`/api/sections/${section.id}`)
     }
     await page.evaluate(() => {
       document.documentElement.style.fontSize = ''
     })
     await page.setViewportSize({ width: 1280, height: 800 })
+    const loaded = page.waitForResponse((response) => new URL(response.url()).pathname.endsWith('/overview'))
     await page.goto(overview)
-    const rows = page.locator('main li:not([aria-hidden="true"])').filter({ has: page.getByRole('link') })
+    const count = ((await (await loaded).json()) as { sections: unknown[] }).sections.length
+    expect(count, `own ${own} sections and those of tests that run at the same time`).toBeGreaterThanOrEqual(own)
+    const rows = page
+      .locator('main li:not([aria-hidden="true"])')
+      .filter({ has: page.getByRole('link', { name: /^(Ada Lovelace|Grace Hopper|Singer \d+)$/ }) })
     await expect(rows.first()).toBeVisible()
     const first = rows.first()
     const [name, section, status] = await Promise.all([
@@ -332,11 +329,13 @@ async function expectWholeLineOnNarrowScreens(page: Page, line: Locator, label: 
 }
 
 test('organizer invites and a member answers through the personal link',async ({ page, context }) => {
+  test.slow()
+  const beforeSignIn = await mailsTo(organizer)
   await page.goto('/sign-in')
-  await page.getByLabel('Mail address').fill('organizer@example.org')
+  await page.getByLabel('Mail address').fill(organizer)
   await page.getByRole('button', { name: 'Send sign-in link' }).click()
   await expect(page.getByRole('heading', { level: 1, name: 'Check your inbox' })).toBeFocused()
-  await page.goto(await newestLink('sign-in'))
+  await page.goto(await linkInNewMail('sign-in', organizer, beforeSignIn))
   await page.getByRole('button', { name: 'Sign in' }).click()
   await expect(page.getByRole('heading', { level: 1, name: 'Gatherings' })).toBeVisible()
   expect(await alertColourLeaks(page), 'alert colours on the gatherings').toEqual([])
@@ -370,7 +369,7 @@ test('organizer invites and a member answers through the personal link',async ({
     expect(created.status(), `create ${name}`).toBe(201)
     projectIds.push(((await created.json()) as { id: number }).id)
   }
-  const everyone = ((await (await page.request.get('/api/members')).json()) as Member[]).filter((one) => one.active).map((one) => one.id)
+  const everyone = ((await (await page.request.get('/api/members')).json()) as Member[]).filter((one) => one.active && ownMember(one)).map((one) => one.id)
   expect((await page.request.post(`/api/projects/${projectIds[0]}/line-up`, { data: { memberIds: everyone } })).status(), 'line-up').toBe(201)
   const partOf = `Part of ${projects[1]} and ${projects[0]}`
   await page.getByRole('link', { name: 'Create gathering' }).click()
@@ -384,7 +383,7 @@ test('organizer invites and a member answers through the personal link',async ({
   const overviewLine = page.locator('main p', { hasText: /^Part of / })
   await expect(overviewLine).toHaveText(partOf)
   await expectWholeLineOnNarrowScreens(page, overviewLine, 'projects on the overview')
-  await fetch(`${mailpit()}/api/v1/messages`, { method: 'DELETE' })
+  const beforeNotice = await mailsTo(organizer)
   await page.getByRole('button', { name: /^Notify (one member|\d+ members)$/ }).click()
   await page.getByRole('dialog').getByRole('button', { name: 'Notify', exact: true }).click()
   await expect(page.getByText(/^(One member|\d+ members) notified\.$/)).toBeVisible()
@@ -397,7 +396,7 @@ test('organizer invites and a member answers through the personal link',async ({
   await page.goto(rehearsalOverview)
 
   const member = await context.newPage()
-  await member.goto(await newestLink('invitation'))
+  await member.goto(await linkInNewMail('invitation', organizer, beforeNotice))
   await expect(member.getByRole('heading', { level: 1, name: 'Rehearsal weekend' })).toBeVisible()
   const responseLine = member.locator('main p', { hasText: /^Part of / })
   await expect(responseLine).toHaveText(partOf)
@@ -450,9 +449,9 @@ test('organizer invites and a member answers through the personal link',async ({
     expect(await reflowsAt200Percent(page), `overview at 200 % in ${colorScheme} mode`).toBe(true)
   }
 
-  await createAndInvite(page, 'Summer camp', 40, 46)
+  const beforeCamp = await createAndInvite(page, 'Summer camp', 40, 46)
   const camp = await context.newPage()
-  await camp.goto(await newestLink('invitation'))
+  await camp.goto(await linkInNewMail('invitation', organizer, beforeCamp))
   await expect(camp.getByRole('heading', { level: 1, name: 'Summer camp' })).toBeVisible()
   await camp.evaluate(() => {
     document.documentElement.style.fontSize = '200%'
@@ -463,9 +462,9 @@ test('organizer invites and a member answers through the personal link',async ({
   expect(await camp.evaluate(() => document.documentElement.scrollWidth <= document.documentElement.clientWidth), 'strip of 7 days at 320 px and 200 %').toBe(true)
   await camp.close()
 
-  await createAndInvite(page, 'Concert tour', 50, 63)
+  const beforeTour = await createAndInvite(page, 'Concert tour', 50, 63)
   const tour = await context.newPage()
-  await tour.goto(await newestLink('invitation'))
+  await tour.goto(await linkInNewMail('invitation', organizer, beforeTour))
   await tour.getByRole('radio', { name: 'Yes', exact: true }).check()
   await tour.getByRole('radio', { name: 'Neither' }).check()
   await tour.getByRole('radio', { name: 'No car' }).check()

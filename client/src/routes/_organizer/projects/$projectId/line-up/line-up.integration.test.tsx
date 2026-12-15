@@ -217,11 +217,18 @@ describe('page "Edit line-up"', () => {
     expect(statusLine().textContent).toBe('3 of 5 in the line-up')
   })
 
-  it('names the names at the weight 400', async () => {
+  it('names the names at the weight 500', async () => {
     lineUpPage('/projects/7/line-up')
-    const label = (await screen.findByRole('checkbox', { name: /Ben Grün/ })).closest('li')!.querySelector('label')!
-    expect(label.className).toContain('font-normal')
-    expect(screen.getByText('Ben Grün').className).toContain('font-normal')
+    await screen.findByRole('checkbox', { name: /Ben Grün/ })
+    expect(screen.getByText('Ben Grün').className).toContain('font-medium')
+  })
+
+  it('shares the listing width with the header', async () => {
+    lineUpPage('/projects/7/line-up?gathering=5')
+    await screen.findByRole('checkbox', { name: /Ben Grün/ })
+    expect(screen.getByRole('main').className).toContain('max-w-listing')
+    expect(screen.getByRole('banner').firstElementChild!.className).toContain('max-w-listing')
+    expect(screen.getByText(/^Whoever you add takes part/).className).toContain('max-w-reading')
   })
 
   it('counts the ticks in the status line and marks a ticked row', async () => {

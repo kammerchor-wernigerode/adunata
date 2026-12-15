@@ -142,7 +142,7 @@ export function MemberForm({ member }: { member?: Member }) {
                   <NativeSelect
                     id={`${id}-sectionId`}
                     aria-invalid={errors.sectionId ? true : undefined}
-                    aria-describedby={`${id}-sectionId-hint${errors.sectionId ? ` ${id}-sectionId-error` : ''}`}
+                    aria-describedby={errors.sectionId ? `${id}-sectionId-error` : undefined}
                     {...form.register('sectionId', { setValueAs: (value) => (value === '' || value === null ? null : Number(value)) })}
                   >
                     <NativeSelectOption value="">{translate('member-section-none')}</NativeSelectOption>
@@ -152,7 +152,6 @@ export function MemberForm({ member }: { member?: Member }) {
                       </NativeSelectOption>
                     ))}
                   </NativeSelect>
-                  <FieldDescription id={`${id}-sectionId-hint`}>{translate('member-section-hint')}</FieldDescription>
                   {errorOf('sectionId')}
                 </Field>
               )}
