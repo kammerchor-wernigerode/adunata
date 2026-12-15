@@ -648,9 +648,8 @@ describe('deletion of a section', () => {
   })
 })
 
-/** Three members of Alto, two of Tenor and two without a section, the inactive Dora among them, in the order of the server. */
-function roster(): Member[] {
-  const member = (id: number, firstName: string, lastName: string, sectionId: number | null, active = true): Member => ({
+function rosterMember(id: number, firstName: string, lastName: string, sectionId: number | null, active = true): Member {
+  return {
     ...ada,
     id,
     firstName,
@@ -659,15 +658,19 @@ function roster(): Member[] {
     organizer: false,
     active,
     sectionId,
-  })
+  }
+}
+
+/** Three members of Alto, two of Tenor and two without a section, the inactive Dora among them, in the order of the server. */
+function roster(): Member[] {
   return [
-    member(10, 'Anna', 'Alt', 2),
-    member(11, 'Berta', 'Alt', 2),
-    member(12, 'Clara', 'Alt', 2),
-    member(20, 'Dora', 'Frei', null, false),
-    member(21, 'Emil', 'Frei', null),
-    member(30, 'Ben', 'Tenor', 3),
-    member(31, 'Tim', 'Tenor', 3),
+    rosterMember(10, 'Anna', 'Alt', 2),
+    rosterMember(11, 'Berta', 'Alt', 2),
+    rosterMember(12, 'Clara', 'Alt', 2),
+    rosterMember(20, 'Dora', 'Frei', null, false),
+    rosterMember(21, 'Emil', 'Frei', null),
+    rosterMember(30, 'Ben', 'Tenor', 3),
+    rosterMember(31, 'Tim', 'Tenor', 3),
   ]
 }
 

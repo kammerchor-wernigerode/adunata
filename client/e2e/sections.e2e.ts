@@ -93,7 +93,7 @@ test('list "Members" wraps a long name and its section inside the row', async ({
         return box.left >= rowBox.left && box.right <= rowBox.right && box.top >= rowBox.top && box.bottom <= rowBox.bottom
       }
       const name = [...item.querySelectorAll('span')].find((span) => span.textContent === `Ida ${'L'.repeat(100)}`)!
-      const end = [...item.querySelectorAll('span')].find((span) => span.textContent?.startsWith('in 2 '))!
+      const end = [...item.querySelectorAll('span')].find((span) => span.textContent.startsWith('in 2 '))!
       return { fits: document.documentElement.scrollWidth <= document.documentElement.clientWidth, name: inside(name), end: inside(end) }
     })
     expect(layout, `${width} px with text at ${fontSize}`).toEqual({ fits: true, name: true, end: true })
@@ -107,7 +107,7 @@ test('bar of the form of a section sticks while the list scrolls', async ({ page
   await page.setViewportSize({ width: 1280, height: 720 })
   await page.goto('/settings/sections/1')
   await page.getByRole('checkbox', { name: /^Ada Many 50/ }).scrollIntoViewIfNeeded()
-  const bar = await page.getByRole('button', { name: 'Save' }).evaluate((save) => {
+  const buttons = await page.getByRole('button', { name: 'Save' }).evaluate((save) => {
     const cancel = [...save.parentElement!.querySelectorAll('button')].find((button) => button.textContent === 'Cancel')!
     const visible = (element: Element) => {
       const box = element.getBoundingClientRect()
@@ -116,7 +116,7 @@ test('bar of the form of a section sticks while the list scrolls', async ({ page
     const edge = save.parentElement!.parentElement!
     return { save: visible(save), cancel: visible(cancel), atBottom: Math.round(edge.getBoundingClientRect().bottom) === window.innerHeight, edge: getComputedStyle(edge).borderTopWidth !== '0px' }
   })
-  expect(bar).toEqual({ save: true, cancel: true, atBottom: true, edge: true })
+  expect(buttons).toEqual({ save: true, cancel: true, atBottom: true, edge: true })
   await page.getByRole('checkbox', { name: /^Ada Many 98/ }).focus()
   await page.keyboard.press('Tab')
   const last = page.getByRole('checkbox', { name: /^Ada Many 99/ })
