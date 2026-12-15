@@ -173,6 +173,17 @@
                 "name": "@playwright/test",
                 "message": "Import test and expect from ./fixtures.ts, which fails a test on a violation of the Content Security Policy."
               }
+            ],
+            "patterns": [
+              {
+                "group": [
+                  "@playwright/test/*",
+                  "playwright/test",
+                  "playwright/test/*",
+                  "playwright/lib/*"
+                ],
+                "message": "Import test and expect from ./fixtures.ts, which fails a test on a violation of the Content Security Policy."
+              }
             ]
           }
         ]
