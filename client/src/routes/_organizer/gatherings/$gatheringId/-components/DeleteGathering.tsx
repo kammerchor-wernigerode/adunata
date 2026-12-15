@@ -44,12 +44,14 @@ export function DeleteGathering({ gathering, onDeleted }: { gathering: Gathering
       <h2 id={`${id}-heading`} className="font-heading text-lg">
         {translate('gathering-delete')}
       </h2>
-      {consequence && <p className="mt-1">{consequence}</p>}
+      {consequence && <p className="mt-1 max-w-reading">{consequence}</p>}
       <WithdrawButtons period={period} label={translate('gathering-delete')} undoLabel={translate('member-delete-undo')} disabled={pending} />
       <div role="status" className="mt-2 empty:hidden">
         {counting ? (
           <Alert variant="warning">
-            {[translate(paused ? 'gathering-delete-paused' : 'gathering-delete-pending', { title: gathering.title }), consequence].filter(Boolean).join(' ')}
+            <p className="max-w-reading">
+              {[translate(paused ? 'gathering-delete-paused' : 'gathering-delete-pending', { title: gathering.title }), consequence].filter(Boolean).join(' ')}
+            </p>
           </Alert>
         ) : (
           withdrawn && <p>{translate('member-delete-withdrawn', { name: gathering.title })}</p>

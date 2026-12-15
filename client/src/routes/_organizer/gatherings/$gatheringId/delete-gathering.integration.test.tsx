@@ -225,6 +225,8 @@ describe('warning while a gathering is deleted', () => {
     organizerPage(weekend, twelve)
     const user = await pressDelete()
     expect(warning()).toBe(`Probenwochenende will be deleted shortly. Press the button again to withdraw it. The list of gatherings opens afterwards. ${twelveMails}`)
+    expect(screen.getByText(twelveMails).className).toContain('max-w-reading')
+    expect(screen.getByText(/^Probenwochenende will be deleted shortly/).className).toContain('max-w-reading')
     await user.click(screen.getByRole('button', { name: 'Pause the time' }))
     expect(warning()).toBe(`Probenwochenende is not deleted while the time stands still. Press the button again to withdraw it. The list of gatherings opens afterwards. ${twelveMails}`)
     expect(deutsch('gathering-delete-pending', { title: 'Probenwochenende' })).toBe(
