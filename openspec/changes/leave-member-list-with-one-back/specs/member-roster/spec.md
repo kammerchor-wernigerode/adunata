@@ -30,5 +30,5 @@ When "Members", in German "Mitglieder", in the header reloads the open member li
 - **THEN** exactly one more request `GET /api/members` goes out and the page shows "Something went wrong. Try again."
 
 #### Scenario: Reload without an answer
-- **WHEN** a client that makes no repeated attempts after a failed request, as in the tests of the client, is on `/members`, the organizer chooses "Members" in the header and the request `GET /api/members` fails without an answer from the server
-- **THEN** exactly one more request `GET /api/members` goes out and the page shows "Something went wrong. Try again."
+- **WHEN** an organizer on `/members` chooses "Members" in the header and every request `GET /api/members` fails without an answer from the server
+- **THEN** Adunata loads the members once, starts no second load after that load failed and the page shows "Something went wrong. Try again."
