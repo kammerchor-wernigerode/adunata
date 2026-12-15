@@ -63,7 +63,9 @@ When a small task shows a fault in the behaviour, the builder fixes the code, as
 
 ### When `job review` skips the call
 
-`job review` skips the call of Claude in a text round when the changes since `review_since` outside text files add and remove at most 20 lines in total. It counts with `git diff --numstat`. A binary file outside the text files counts as more than 20 lines. A text round that changed text files only has 0 such lines and behaves as today.
+`job review` skips the call of Claude in a text round when something changed since `review_since` and the changes outside text files add and remove at most 20 lines in total. It counts with `git diff --numstat --no-renames`, so a moved file counts with all its lines. An empty range still reaches the call when an earlier comment blocks, as today. A binary file outside the text files counts as more than 20 lines. A text round that changed text files only has 0 such lines and behaves as today.
+
+A skipped review keeps its count as `unreviewed_lines` in `comments-code.json`. The next text round adds it to its own count, so a chain of text rounds cannot pass more than 20 lines without a code review. A review that calls Claude writes no such count, which resets it.
 
 The limit is a constant in `factory/bin/job` next to `BLOCKING_LABELS`. It is no setting, because nothing needs another value yet.
 
@@ -77,6 +79,8 @@ Alternative: run the code review with a prompt that only checks the fixes. Rejec
 
 `next_round` raises `round_limit` by one when it starts a text round and the round that just ended was no text round. The round numbers and the folders stay as they are, so a job may show `round 6 of 6`.
 
+`advance` checks the limit before it calls `next_round`. A normal round at the limit that ends with small tasks only therefore still sends the job to `needs-human`.
+
 A second text round in a row counts against the limit. A reviewer that still runs in a text round, such as `reviewer-ui`, may raise a small task again and again. Such a chain then ends at the limit like any other. A job therefore runs at most twice as many rounds as its limit allowed at the start.
 
 Alternative: count rounds in a second field. Rejected, because every check of the limit would need both fields.
@@ -86,7 +90,7 @@ Alternative: count rounds in a second field. Rejected, because every check of th
 - `factory/dashboard.html` shows the chip `text` as today. Its title names small tasks too.
 - `.claude/agents/builder.md`, section "Text round": the definition of a text round, what the builder may change and that a change of more than 20 lines outside text files brings the code review back.
 - `.agents/skills/factory/SKILL.md`: the places that describe a text round or the round limit.
-- `AGENTS.md` and `factory/NOTICE.md`: the sentence on the text round.
+- `factory/NOTICE.md`: the sentence on the text round and the one on the round limit. `AGENTS.md` has no sentence on the text round and stays as it is.
 - No section of arc42 changes, because the factory is tooling for development.
 
 ### Significance
@@ -97,7 +101,7 @@ No decision of this change is architecturally significant. No operator and no ru
 
 - A code change of up to 20 lines merges without a code review. → The gate checks it, the builder may only fix what a small task names and the review workflow accepts the same limit for a push.
 - A reviewer labels a real fault as `todo`. → The fix is then code of more than a few lines in most cases and the review runs. A smaller fix passes the gate only.
-- The builder widens a text round with other fixes of code. → The line count then exceeds the limit and the review runs, as a change to another file brings it back today.
+- The builder widens a text round with other fixes of code. → The line count then exceeds the limit and the review runs, as a change to another file brings it back today. The round keeps its raised limit and its chip `text`, because `next_round` sets both before the build. The doubled limit bounds this.
 - A job runs more rounds than `max_rounds`. → Only a text round after a normal round adds to the limit, so the number of rounds at most doubles.
 
 ## Migration Plan

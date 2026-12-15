@@ -39,15 +39,15 @@ Write each reply to `<job folder>/replies.json` as one JSON object. A key is the
 
 ## Text round
 
-Your prompt says when a round is a text round. Every blocking comment and thread of the round before concerns a text file. A text file is a file under `openspec/` or a Markdown file outside `.claude/` and `.agents/`. The files in those two folders instruct agents, so they count as code.
+Your prompt says when a round is a text round. Every blocking comment and thread of the round before concerns a text file or is a small task. A text file is a file under `openspec/` or a Markdown file outside `.claude/` and `.agents/`. The files in those two folders instruct agents, so they count as code. A small task is a blocking comment or thread whose label is `todo`, `chore` or `typo`, whatever its decorations. A thread counts by the label of its first comment. A thread without a valid label, as CodeRabbit writes it, is no small task.
 
 - Fix every blocking comment and thread, as points 5 and 6 say.
 - Fix every other comment about a text that you agree with. Decline the rest with a reason in `replies.json`.
-- Change text files only. Answer each comment about code with a reply in `replies.json` or with an issue, as point 5 says, and never with a change to the code. A thread of a remote review always gets a reply, which may name the issue, because `job publish` resolves every thread. A change to another file makes the round a normal round, and the code review runs again.
+- Change text files. Fix a small task on a code file too, and change only what it asks for, such as a doc comment or a name. Answer each other comment about code with a reply in `replies.json` or with an issue, as point 5 says, and never with a change to the code. A thread of a remote review always gets a reply, which may name the issue, because `job publish` resolves every thread. When the changes outside text files add and remove more than 20 lines in total, the code review runs again. That count includes the text rounds right before yours that skipped the code review.
 - Revise the artifacts of the OpenSpec change as the skill `openspec-update-change` in `.agents/skills/` describes, so that they stay in step with one another. A step of the skill that asks a person does not apply.
 - Correct a fact in every text that states it, such as the architecture documentation, `design.md` and `tasks.md`.
 
-When a blocking comment about a text shows a fault in the code, fix the code. The round is then a normal round.
+When a blocking comment about a text or a small task shows a fault in the behaviour, fix the code. The size of that fix then decides whether the code review runs.
 
 ## Settle run
 

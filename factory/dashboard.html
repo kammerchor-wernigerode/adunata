@@ -427,7 +427,7 @@ function roundRow(job, n, v) {
       cells.push({ label: 'remote', v: v.remote, waiting, title: 'remote' })
     }
   }
-  const text = current && job.text_round ? '<span class="chip" title="text round: the builder fixes texts only">text</span>' : ''
+  const text = current && job.text_round ? '<span class="chip" title="text round: the builder fixes texts and small tasks only">text</span>' : ''
   return `<div class="round"><span class="r">R${n}</span>${text}${tally(cells)}${cells.map(chip).join('')}</div>`
 }
 
