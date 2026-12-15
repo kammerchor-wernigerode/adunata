@@ -110,6 +110,9 @@ describe('page of one member in a project', () => {
     await screen.findByRole('heading', { level: 1, name: 'Clara Grün in Weihnachtsoratorium' })
     expect(screen.getByRole('main').className).toContain('max-w-listing')
     expect(screen.getByRole('banner').firstElementChild!.className).toContain('max-w-listing')
+    const block = screen.getByRole('region', { name: 'Line-up' })
+    expect(block.querySelector('p')!.className).toContain('max-w-reading')
+    expect(block.querySelector(':scope > [role="status"]:not(.sr-only)')!.className).toContain('max-w-reading')
   })
 
   it('names an inactive member', async () => {
