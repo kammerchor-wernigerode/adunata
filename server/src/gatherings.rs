@@ -1855,7 +1855,7 @@ mod tests {
             assert_eq!(status, StatusCode::UNAUTHORIZED);
         }
 
-        /// Stores an invitation of a new member to the gathering with the given secret of the personal link and returns the ids of the member and the invitation.
+        /// Stores an invitation of a new member with the given first name to the gathering, notified or not and taken out or not, with the hash of the first name as the secret of its personal link, and returns the ids of the member and the invitation.
         async fn invitation(
             pool: &sqlx::PgPool,
             gathering_id: i64,
@@ -2036,7 +2036,10 @@ mod tests {
             let weekend =
                 crate::invitations::testing::gathering(&pool, "Probenwochenende", 10, 12).await;
             let (anna, _) = invitation(&pool, weekend, "Anna", true, None).await;
-            delete_gathering(&pool, &cookie, weekend).await;
+            assert_eq!(
+                delete_gathering(&pool, &cookie, weekend).await,
+                StatusCode::NO_CONTENT
+            );
             let port = crate::configuration::test_setting("ADNT_SMTP_PORT")
                 .and_then(|value| value.parse().ok())
                 .expect("ADNT_SMTP_PORT must name the port of the test Mailpit");
@@ -2135,7 +2138,10 @@ mod tests {
                     .status()
             };
             assert_eq!(page().await, StatusCode::OK);
-            delete_gathering(&pool, &cookie, weekend).await;
+            assert_eq!(
+                delete_gathering(&pool, &cookie, weekend).await,
+                StatusCode::NO_CONTENT
+            );
             assert_eq!(page().await, StatusCode::NOT_FOUND);
         }
 
