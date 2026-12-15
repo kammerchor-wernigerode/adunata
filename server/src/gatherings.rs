@@ -1909,7 +1909,7 @@ mod tests {
                 .unwrap()
         }
 
-        /// Puts the gathering in a new project, with the member asked there, a stored decline, a record of a project mail and an old link that name the gathering.
+        /// Puts the gathering in a new project, with the member in its line-up and asked there, a stored decline, a record of a project mail and an old link that name the gathering.
         async fn in_a_project(pool: &sqlx::PgPool, gathering_id: i64, member_id: i64) {
             let project: i64 =
                 sqlx::query_scalar("INSERT INTO projects (name) VALUES ('Passion') RETURNING id")
@@ -1918,6 +1918,7 @@ mod tests {
                     .unwrap();
             for query in [
                 "INSERT INTO gathering_projects (gathering_id, project_id) VALUES ($2, $1)",
+                "INSERT INTO line_ups (project_id, member_id) VALUES ($1, $3)",
                 "INSERT INTO project_links (project_id, member_id, asked) VALUES ($1, $3, true)",
                 "INSERT INTO asked_declines (project_id, gathering_id, member_id) VALUES ($1, $2, $3)",
                 "INSERT INTO project_mail_gatherings (project_id, gathering_id, member_id) VALUES ($1, $2, $3)",
