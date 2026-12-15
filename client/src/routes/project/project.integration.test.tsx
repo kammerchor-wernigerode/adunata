@@ -182,8 +182,9 @@ describe('page of a project', () => {
   it('says in a status that a gathering reached through its old link now belongs to the project', async () => {
     openLink(() => HttpResponse.json({ ...asked, movedGathering: 'Adventssingen' }))
     const notice = await screen.findByText('Adventssingen now belongs to Weihnachtsoratorium.')
+    expect(notice.tagName).toBe('P')
     expect(notice.closest('[role="status"]')).toBeTruthy()
-    expect(screen.queryByRole('alert', { name: /Adventssingen/ })).toBeNull()
+    expect(notice.closest('[role="alert"]')).toBeNull()
     expect(deutsch('project-moved-gathering', { title: 'Adventssingen', name: 'Weihnachtsoratorium' })).toBe('Adventssingen gehört jetzt zu Weihnachtsoratorium.')
   })
 

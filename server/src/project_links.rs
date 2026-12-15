@@ -3500,6 +3500,14 @@ mod integration {
             instance.page(&secret).await.json["name"],
             "Weihnachtsoratorium"
         );
+        let staying = instance
+            .with_secret("GET", "/api/invitation", &ben_secret, &Value::Null)
+            .await;
+        assert_eq!(staying.status, StatusCode::OK, "{}", staying.text);
+        assert_eq!(
+            instance.page(&ben_secret).await.status,
+            StatusCode::NOT_FOUND
+        );
     }
 
     #[tokio::test]
