@@ -42,9 +42,9 @@ export function ProjectAsked({ projectId }: { projectId: number }) {
               </Link>
             </Button>
           )}
-          <ul>
+          <ul className="divide-y divide-border">
             {members.map((member) => (
-              <li key={member.memberId} className="min-w-0 wrap-anywhere">
+              <li key={member.memberId} className="min-w-0 py-2.5 wrap-anywhere">
                 <Link to="/projects/$projectId/members/$memberId" params={{ projectId: String(projectId), memberId: String(member.memberId) }} className="font-medium">
                   {member.firstName} {member.lastName}
                 </Link>
