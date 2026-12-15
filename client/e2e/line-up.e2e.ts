@@ -355,3 +355,30 @@ test('line-up without sections of a project with a long name', async ({ page }) 
     await checkPage(page, `page of a project with a long name and a line-up without sections in an ensemble ${ensemble}`)
   }
 })
+
+/** How far the left and the right edge of the bar at the bottom of a section stand from those of its section, in px, and whether the page scrolls only vertically, at a width of the viewport. */
+async function barBeside(page: Page, width: number) {
+  await view(page, width, '')
+  return page.getByRole('button', { name: 'Save' }).evaluate((save) => {
+    const bar = save.parentElement!.parentElement!.getBoundingClientRect()
+    const section = save.closest('section')!.getBoundingClientRect()
+    return {
+      offsets: Math.max(Math.abs(bar.left - section.left), Math.abs(bar.right - section.right)) <= 1,
+      fits: document.documentElement.scrollWidth <= document.documentElement.clientWidth,
+    }
+  })
+}
+
+test('bar at the bottom of a section lines up with its section on a phone and on a desktop', async ({ page }) => {
+  const project = await created<{ id: number }>(page.request.post('/api/projects', { data: { name: 'Bar check' } }))
+  const section = await created<{ id: number }>(page.request.post('/api/sections', { data: { name: 'Bar check' } }))
+  for (const [name, path] of [
+    ['line-up of a project', `/projects/${project.id}/line-up`],
+    ['form of a section', `/settings/sections/${section.id}`],
+  ] as const) {
+    await page.goto(path)
+    for (const width of [390, 1280]) {
+      expect(await barBeside(page, width), `bar of the ${name} at ${width} px`).toEqual({ offsets: true, fits: true })
+    }
+  }
+})
