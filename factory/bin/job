@@ -2599,7 +2599,8 @@ def check_merge_by_paths():
     global JOBS, _operator
     for path in (".github/workflows/ci.yaml", "flake.nix", "nix/module.nix", "deploy/systemd/adunata.service",
                  "docs/operating/installation.md", "AGENTS.md", "client/CLAUDE.md", ".claude/settings.json",
-                 ".agents/skills/factory/SKILL.md", ".coderabbit.yaml", "openspec/config.yaml"):
+                 ".agents/skills/factory/SKILL.md", ".coderabbit.yaml", "openspec/config.yaml",
+                 "dev/comments.py", "dev/comments-baseline.json"):
         assert matching_paths([path], CONFIG["human_paths"]) == [path], path
     assert not matching_paths(["server/src/main.rs", "flake.lock", "docs/arc42/README.md", "docs/decisions/0042-split-AGENTS.md",
                                "openspec/changes/demo/design.md"], CONFIG["human_paths"])
