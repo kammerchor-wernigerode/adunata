@@ -163,7 +163,7 @@ export function GatheringForm({ gathering, project, onStepChange }: Props) {
     setSaved(undefined)
     if (gathering?.invited && joins(values)) return openStep(values)
     const result = gathering ? await changeGathering(gathering.id, values) : await createGathering(values)
-    if (result.status === 422 && refusedAsChanged(result.data)) return openStep(values)
+    if (result.status === 422 && refusedAsChanged(result.data)) return openStep(values, translate('join-check-changed', { title: values.title }))
     await settle(result, values, addAnother, false)
   }
 
@@ -172,15 +172,17 @@ export function GatheringForm({ gathering, project, onStepChange }: Props) {
     return (values.projectIds ?? []).some((projectId) => !(gathering?.projectIds ?? []).includes(projectId))
   }
 
-  /** Checks the join and opens the step "Check the change", or saves at once when it changes nothing for any member. */
-  async function openStep(values: GatheringInput) {
+  /** Checks the join and opens the step "Check the change" with the given error, or saves at once when it changes nothing for any member. */
+  async function openStep(values: GatheringInput, error = '') {
     if (!gathering) return
     const result = await checkJoin(gathering.id, { projectIds: values.projectIds ?? [] })
     if (result.status !== 200) return refuse(result, values)
     const check = result.data
     const changesNobody = check.projects.every((joined) => joined.entering === 0 && joined.asked === 0 && joined.fromLineUp === 0)
-    if (!changesNobody) return showStep({ values, check, error: '', pending: false })
-    await settle(await changeGathering(gathering.id, { ...values, joinConfirmation: check.confirmation }), values, false, false)
+    if (!changesNobody) return showStep({ values, check, error, pending: false })
+    const answer = await changeGathering(gathering.id, { ...values, joinConfirmation: check.confirmation })
+    if (answer.status === 422 && refusedAsChanged(answer.data)) return checkAgain(values)
+    await settle(answer, values, false, false)
   }
 
   async function saveFromStep() {

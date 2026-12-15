@@ -247,6 +247,18 @@ describe('step "Check the change"', () => {
     expect(screen.queryByRole('heading', { level: 1, name: 'Check the change' })).toBeNull()
   })
 
+  it('opens the step with the new numbers when the outcome changed before the save without the step', async () => {
+    signedIn()
+    const checks = checking(checked({ invitedCount: 4, projects: [joined({ entering: 0, asked: 0, declined: 0, neverAnswered: 0, fromLineUp: 0 })], leaving: [], confirmation: 'nothing' }), checked(withResponses))
+    const sent = answering(changed)
+    renderApp('/gatherings/1/edit')
+    await join('Weihnachtsoratorium')
+    await screen.findByRole('heading', { level: 1, name: 'Check the change' })
+    expect(sent.map((body) => body.joinConfirmation)).toEqual(['nothing'])
+    expect(checks).toEqual([[1], [1]])
+    expect(within(step()).getByRole('alert').textContent).toBe('Something changed at Adventssingen in the meantime. Check the change again.')
+  })
+
   it('opens the step when members were invited after the form opened', async () => {
     signedIn(undefined, { ...advent, invited: false, invitationCount: 0 })
     const checks = checking(checked(withResponses))
@@ -256,7 +268,7 @@ describe('step "Check the change"', () => {
     await screen.findByRole('heading', { level: 1, name: 'Check the change' })
     expect(sent.map((body) => body.joinConfirmation ?? null)).toEqual([null])
     expect(checks).toEqual([[1]])
-    expect(within(step()).getByRole('alert').textContent).toBe('')
+    expect(within(step()).getByRole('alert').textContent).toBe('Something changed at Adventssingen in the meantime. Check the change again.')
   })
 
   it('returns to the form with every value and the focus on "Save"', async () => {
