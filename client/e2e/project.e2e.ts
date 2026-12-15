@@ -10,7 +10,7 @@ test.use({ locale: 'en-US' })
 
 const root = path.resolve(import.meta.dirname, '../..')
 
-/** Runs SQL in the database of the test stack and returns what it prints. No route creates a link to a project yet, so the tests write it themselves. */
+/** Runs SQL in the database of the test stack and returns what it prints. The tests write the links themselves, because the e2e stack sends no mail and the tests need fixed secrets and inactive members. */
 function sql(statement: string): string {
   const composeProject = process.env.ADUNATA_E2E_COMPOSE_PROJECT
   if (!composeProject) throw new Error('ADUNATA_E2E_COMPOSE_PROJECT is missing, run the tests with pnpm run e2e')
