@@ -30,6 +30,8 @@ pub struct ProjectLink {
     pub member: Member,
     /// Whether the member is in the line-up of the project. Otherwise the member is asked.
     pub in_line_up: bool,
+    /// The gathering whose old link opened the project, when the secret was the link of the member to a gathering that joined the project.
+    pub old_gathering_id: Option<i64>,
     secret_hash: Vec<u8>,
 }
 
@@ -75,6 +77,7 @@ struct Found {
     asked: bool,
     in_line_up: bool,
     last_day: Option<Date>,
+    old_gathering_id: Option<i64>,
 }
 
 async fn resolve(
@@ -83,7 +86,7 @@ async fn resolve(
     today: Date,
 ) -> Result<Option<ProjectLink>, sqlx::Error> {
     let found: Option<Found> = sqlx::query_as(
-        "SELECT project_links.project_id, project_links.member_id, project_links.asked, EXISTS (SELECT 1 FROM line_ups WHERE line_ups.project_id = project_links.project_id AND line_ups.member_id = project_links.member_id) AS in_line_up, (SELECT max(gatherings.last_day) FROM gathering_projects JOIN gatherings ON gatherings.id = gathering_projects.gathering_id WHERE gathering_projects.project_id = project_links.project_id) AS last_day FROM project_links WHERE secret_hash = $1",
+        "WITH found AS (SELECT project_id, member_id, NULL::bigint AS old_gathering_id FROM project_links WHERE secret_hash = $1 UNION ALL SELECT old.project_id, old.member_id, old.gathering_id FROM project_link_old_links old JOIN project_links ON project_links.project_id = old.project_id AND project_links.member_id = old.member_id AND project_links.secret_hash = old.link_hash WHERE old.secret_hash = $1) SELECT project_links.project_id, project_links.member_id, project_links.asked, EXISTS (SELECT 1 FROM line_ups WHERE line_ups.project_id = project_links.project_id AND line_ups.member_id = project_links.member_id) AS in_line_up, (SELECT max(gatherings.last_day) FROM gathering_projects JOIN gatherings ON gatherings.id = gathering_projects.gathering_id WHERE gathering_projects.project_id = project_links.project_id) AS last_day, found.old_gathering_id FROM found JOIN project_links ON project_links.project_id = found.project_id AND project_links.member_id = found.member_id",
     )
     .bind(&secret_hash)
     .fetch_optional(&mut *connection)
@@ -99,6 +102,7 @@ async fn resolve(
             project_id: found.project_id,
             member,
             in_line_up: found.in_line_up,
+            old_gathering_id: found.old_gathering_id,
             secret_hash,
         }))
 }
@@ -201,6 +205,32 @@ pub async fn ask(
         .execute(connection)
         .await?;
     Ok(secret)
+}
+
+/// Makes a member asked for a project because a gathering with an invitation of the member joins it. A member asked with a link keeps it, and a member asked whose link was revoked stays without one. Any other member gets the hash of a new secret that no mail carries. With the hash of the link of the invitation, the link to the gathering then opens the project for as long as the link to the project stays as it is now. The caller holds the lock of the project and has checked that its line-up does not hold the member.
+pub async fn ask_through_join(
+    connection: &mut PgConnection,
+    project_id: i64,
+    member_id: i64,
+    old_link: Option<(i64, &[u8])>,
+) -> Result<(), sqlx::Error> {
+    sqlx::query("INSERT INTO project_links (project_id, member_id, secret_hash, asked) VALUES ($1, $2, $3, true) ON CONFLICT (project_id, member_id) DO UPDATE SET secret_hash = EXCLUDED.secret_hash, asked = true WHERE NOT project_links.asked")
+        .bind(project_id)
+        .bind(member_id)
+        .bind(secret::hash(&secret::generate()))
+        .execute(&mut *connection)
+        .await?;
+    let Some((gathering_id, secret_hash)) = old_link else {
+        return Ok(());
+    };
+    sqlx::query("INSERT INTO project_link_old_links (project_id, member_id, gathering_id, secret_hash, link_hash) SELECT project_id, member_id, $3, $4, secret_hash FROM project_links WHERE project_id = $1 AND member_id = $2 AND secret_hash IS NOT NULL ON CONFLICT (project_id, member_id, gathering_id) DO UPDATE SET secret_hash = EXCLUDED.secret_hash, link_hash = EXCLUDED.link_hash")
+        .bind(project_id)
+        .bind(member_id)
+        .bind(gathering_id)
+        .bind(secret_hash)
+        .execute(connection)
+        .await
+        .map(|_| ())
 }
 
 /// Records that a mail of the project named the given gatherings to the member. The member has a link to the project.
@@ -1119,6 +1149,74 @@ mod integration {
                 .unwrap()
         }
 
+        /// Answers an invitation through its link to the gathering.
+        async fn respond(&self, secret: &str, body: &Value) {
+            let answer = self
+                .with_secret("PUT", "/api/invitation/response", secret, body)
+                .await;
+            assert_eq!(answer.status, StatusCode::OK, "{}", answer.text);
+        }
+
+        /// The form of a gathering as it is stored, with the given projects ticked.
+        async fn form(&self, gathering: i64, projects: &[i64]) -> Value {
+            let stored = self
+                .as_organizer("GET", &format!("/api/gatherings/{gathering}"), &Value::Null)
+                .await
+                .json;
+            json!({
+                "title": stored["title"],
+                "places": stored["places"],
+                "description": stored["description"],
+                "firstDay": stored["firstDay"],
+                "lastDay": stored["lastDay"],
+                "responseDeadlineDays": stored["responseDeadlineDays"],
+                "projectIds": projects,
+            })
+        }
+
+        async fn check(&self, gathering: i64, projects: &[i64]) -> Answer {
+            self.as_organizer(
+                "POST",
+                &format!("/api/gatherings/{gathering}/join-check"),
+                &json!({ "projectIds": projects }),
+            )
+            .await
+        }
+
+        /// Saves the form with the given projects ticked and the confirmation of a check just before, as the step "Check the change" does.
+        async fn join_from_step(&self, gathering: i64, projects: &[i64]) -> Answer {
+            let check = self.check(gathering, projects).await;
+            assert_eq!(check.status, StatusCode::OK, "{}", check.text);
+            let mut form = self.form(gathering, projects).await;
+            form["joinConfirmation"] = check.json["confirmation"].clone();
+            self.as_organizer("PUT", &format!("/api/gatherings/{gathering}"), &form)
+                .await
+        }
+
+        async fn decline_comment(
+            &self,
+            project: i64,
+            member: i64,
+            gathering: i64,
+        ) -> Option<String> {
+            sqlx::query_scalar("SELECT comment FROM asked_declines WHERE project_id = $1 AND member_id = $2 AND gathering_id = $3")
+                .bind(project)
+                .bind(member)
+                .bind(gathering)
+                .fetch_one(&self.pool)
+                .await
+                .unwrap()
+        }
+
+        async fn has_link_row(&self, project: i64, member: i64) -> bool {
+            sqlx::query_scalar("SELECT EXISTS (SELECT 1 FROM project_links WHERE project_id = $1 AND member_id = $2)")
+                .bind(project)
+                .bind(member)
+                .fetch_one(&self.pool)
+                .await
+                .unwrap()
+        }
+
         async fn set_deadline(&self, gathering: i64, days: i32) {
             sqlx::query("UPDATE gatherings SET response_deadline_days = $2 WHERE id = $1")
                 .bind(gathering)
@@ -1452,6 +1550,20 @@ mod integration {
             instance.standing(probe, clara).await,
             Some((true, true, None))
         );
+        let advent = gathering(&instance.pool, "Adventssingen", 7, 8).await;
+        let clara_secret = instance.invitation_link(advent, clara).await;
+        let ben = instance.member("Ben").await;
+        let ben_secret = instance.invitation_link(advent, ben).await;
+        instance.respond(&ben_secret, &yes()).await;
+        let joined = instance.join_from_step(advent, &[project]).await;
+        assert_eq!(joined.status, StatusCode::OK, "{}", joined.text);
+        for secret in [&clara_secret, &ben_secret] {
+            let page = instance
+                .with_secret("GET", "/api/invitation", secret, &Value::Null)
+                .await;
+            assert_eq!(page.status, StatusCode::OK);
+            assert_eq!(instance.page(secret).await.status, StatusCode::NOT_FOUND);
+        }
     }
 
     #[tokio::test]
@@ -2807,5 +2919,600 @@ mod integration {
             instance.standing(concert, mia).await,
             Some((true, false, None))
         );
+    }
+
+    #[tokio::test]
+    async fn join_with_responses() {
+        let instance = instance().await;
+        let project = instance.project("Weihnachtsoratorium").await;
+        let probe = instance.titled_in(project, "Probe", 9, 10).await;
+        let advent = gathering(&instance.pool, "Adventssingen", 5, 6).await;
+        let lena = instance.member("Lena").await;
+        instance.add(project, &[lena]).await;
+        let ben = instance.member("Ben").await;
+        let tina = instance.member("Tina").await;
+        let clara = instance.member("Clara").await;
+        let hanna = instance.member("Hanna").await;
+        for (member, body) in [(ben, yes()), (tina, maybe()), (clara, no("Bin im Urlaub"))] {
+            let secret = instance.invitation_link(advent, member).await;
+            instance.respond(&secret, &body).await;
+        }
+        instance.invitation_link(advent, hanna).await;
+        let mails = instance.mails().await;
+        let check = instance.check(advent, &[project]).await;
+        assert_eq!(check.status, StatusCode::OK, "{}", check.text);
+        assert_eq!(check.json["invitedCount"], 4);
+        assert_eq!(
+            check.json["projects"],
+            json!([{ "id": project, "name": "Weihnachtsoratorium", "entering": 2, "asked": 2, "declined": 1, "neverAnswered": 1, "fromLineUp": 1 }])
+        );
+        assert_eq!(
+            check.json["leaving"],
+            json!([{ "firstName": "Clara", "lastName": "Tester" }, { "firstName": "Hanna", "lastName": "Tester" }])
+        );
+        assert_eq!(check.json["confirmation"].as_str().unwrap().len(), 64);
+        assert_eq!(instance.standing(advent, lena).await, None);
+        assert!(!instance.has_link_row(project, clara).await);
+
+        let joined = instance.join_from_step(advent, &[project]).await;
+        assert_eq!(joined.status, StatusCode::OK, "{}", joined.text);
+        assert_eq!(joined.json["projectIds"], json!([project]));
+        assert_eq!(instance.line_up(project).await, vec![lena, ben, tina]);
+        assert_eq!(
+            instance.standing(advent, ben).await,
+            Some((true, true, Some("accepted".to_owned())))
+        );
+        assert_eq!(
+            instance.standing(advent, tina).await,
+            Some((true, true, Some("tentative".to_owned())))
+        );
+        assert_eq!(instance.standing(advent, clara).await, None);
+        assert_eq!(instance.standing(advent, hanna).await, None);
+        assert!(instance.asked(project, clara).await);
+        assert!(instance.asked(project, hanna).await);
+        assert_eq!(
+            instance.decline_comment(project, clara, advent).await,
+            Some("Bin im Urlaub".to_owned())
+        );
+        assert_eq!(instance.declines().await, 1);
+        assert_eq!(
+            instance.standing(advent, lena).await,
+            Some((false, false, None))
+        );
+        assert_eq!(
+            instance.standing(probe, ben).await,
+            Some((false, false, None))
+        );
+        assert_eq!(
+            instance.standing(probe, tina).await,
+            Some((false, false, None))
+        );
+        assert_eq!(instance.mails().await, mails);
+    }
+
+    #[tokio::test]
+    async fn accepted_member_at_the_other_gatherings() {
+        let instance = instance().await;
+        let project = instance.project("Weihnachtsoratorium").await;
+        let probe = instance.titled_in(project, "Probe", 9, 10).await;
+        let voice_test = instance.titled_in(project, "Stimmprobe", 12, 13).await;
+        instance
+            .execute(
+                "UPDATE gatherings SET cancelled_at = now() WHERE id = $1",
+                voice_test,
+            )
+            .await;
+        let start = instance.titled_in(project, "Auftakt", -9, -8).await;
+        let advent = gathering(&instance.pool, "Adventssingen", 1, 1).await;
+        let ben = instance.member("Ben").await;
+        let secret = instance.invitation_link(advent, ben).await;
+        instance.respond(&secret, &yes()).await;
+        instance
+            .execute(
+                "UPDATE gatherings SET first_day = CURRENT_DATE - 1 WHERE id = $1",
+                advent,
+            )
+            .await;
+        let joined = instance.join_from_step(advent, &[project]).await;
+        assert_eq!(joined.status, StatusCode::OK, "{}", joined.text);
+        assert_eq!(
+            instance.standing(probe, ben).await,
+            Some((false, false, None))
+        );
+        assert_eq!(instance.standing(voice_test, ben).await, None);
+        assert_eq!(instance.standing(start, ben).await, None);
+        assert_eq!(
+            instance.standing(advent, ben).await,
+            Some((true, true, Some("accepted".to_owned())))
+        );
+    }
+
+    #[tokio::test]
+    async fn accepted_member_after_a_mail_of_a_project() {
+        let instance = instance().await;
+        let project = instance.project("Weihnachtsoratorium").await;
+        let probe = instance.titled_in(project, "Probe", 9, 10).await;
+        let advent = gathering(&instance.pool, "Adventssingen", 5, 6).await;
+        let ben = instance.member("Ben").await;
+        assert_eq!(
+            instance.invite(project, &[ben]).await.status,
+            StatusCode::CREATED
+        );
+        let secret = instance.invitation_link(advent, ben).await;
+        instance.respond(&secret, &yes()).await;
+        let joined = instance.join_from_step(advent, &[project]).await;
+        assert_eq!(joined.status, StatusCode::OK, "{}", joined.text);
+        assert_eq!(instance.line_up(project).await, vec![ben]);
+        assert_eq!(
+            instance.standing(probe, ben).await,
+            Some((true, true, None))
+        );
+    }
+
+    #[tokio::test]
+    async fn members_who_stay_at_a_joining_gathering() {
+        let instance = instance().await;
+        let oratorio = instance.project("Weihnachtsoratorium").await;
+        let passion = instance.project("Passion").await;
+        let advent = gathering(&instance.pool, "Adventssingen", 5, 6).await;
+        instance.join(advent, passion).await;
+        let emil = instance.member("Emil").await;
+        instance.add(oratorio, &[emil]).await;
+        let secret = instance.invitation_link(advent, emil).await;
+        instance.respond(&secret, &no("Keine Zeit")).await;
+        let fritz = instance.member("Fritz").await;
+        let greta = instance.member("Greta").await;
+        instance.add(passion, &[fritz, greta]).await;
+        let secret = instance.invitation_link(advent, greta).await;
+        instance.respond(&secret, &yes()).await;
+        let dora = instance.member("Dora").await;
+        sqlx::query("INSERT INTO invitations (gathering_id, member_id, notified, taken_out) VALUES ($1, $2, true, 'gathering')")
+            .bind(advent)
+            .bind(dora)
+            .execute(&instance.pool)
+            .await
+            .unwrap();
+        let check = instance.check(advent, &[passion, oratorio]).await;
+        assert_eq!(check.json["invitedCount"], 3);
+        assert_eq!(
+            check.json["projects"],
+            json!([{ "id": oratorio, "name": "Weihnachtsoratorium", "entering": 0, "asked": 0, "declined": 0, "neverAnswered": 0, "fromLineUp": 0 }])
+        );
+        assert_eq!(check.json["leaving"], json!([]));
+        let joined = instance.join_from_step(advent, &[passion, oratorio]).await;
+        assert_eq!(joined.status, StatusCode::OK, "{}", joined.text);
+        assert_eq!(
+            instance.standing(advent, emil).await,
+            Some((true, true, Some("declined".to_owned())))
+        );
+        assert_eq!(
+            instance.standing(advent, fritz).await,
+            Some((false, false, None))
+        );
+        assert_eq!(
+            instance.standing(advent, greta).await,
+            Some((true, true, Some("accepted".to_owned())))
+        );
+        assert_eq!(instance.line_up(oratorio).await, vec![emil]);
+        for member in [emil, fritz, greta, dora] {
+            assert!(!instance.has_link_row(oratorio, member).await);
+        }
+        let taken_out: Option<String> = sqlx::query_scalar(
+            "SELECT taken_out FROM invitations WHERE gathering_id = $1 AND member_id = $2",
+        )
+        .bind(advent)
+        .bind(dora)
+        .fetch_one(&instance.pool)
+        .await
+        .unwrap();
+        assert_eq!(taken_out.as_deref(), Some("gathering"));
+    }
+
+    #[tokio::test]
+    async fn join_of_a_cancelled_or_ended_gathering_with_invitations_is_refused() {
+        let instance = instance().await;
+        let project = instance.project("Weihnachtsoratorium").await;
+        let clara = instance.member("Clara").await;
+        let cancelled = gathering(&instance.pool, "Adventssingen", 5, 6).await;
+        let secret = instance.invitation_link(cancelled, clara).await;
+        instance.respond(&secret, &no("")).await;
+        instance
+            .execute(
+                "UPDATE gatherings SET cancelled_at = now() WHERE id = $1",
+                cancelled,
+            )
+            .await;
+        let ended = gathering(&instance.pool, "Auftakt", -5, -4).await;
+        instance.invitation_link(ended, clara).await;
+        for (id, field, code) in [
+            (cancelled, "projectIds", "cancelled"),
+            (ended, "gathering", "ended"),
+        ] {
+            let refusal = json!({ "errors": [{ "field": field, "code": code }] });
+            let check = instance.check(id, &[project]).await;
+            assert_eq!(check.status, StatusCode::UNPROCESSABLE_ENTITY);
+            assert_eq!(check.json, refusal);
+            let mut form = instance.form(id, &[project]).await;
+            form["joinConfirmation"] = json!("0");
+            let saved = instance
+                .as_organizer("PUT", &format!("/api/gatherings/{id}"), &form)
+                .await;
+            assert_eq!(saved.status, StatusCode::UNPROCESSABLE_ENTITY);
+            assert_eq!(saved.json, refusal);
+            assert!(instance.standing(id, clara).await.is_some());
+        }
+        assert!(!instance.has_link_row(project, clara).await);
+    }
+
+    #[tokio::test]
+    async fn checking_a_join_is_refused() {
+        let instance = instance().await;
+        let project = instance.project("Weihnachtsoratorium").await;
+        let advent = gathering(&instance.pool, "Adventssingen", 5, 6).await;
+        let without_session = instance
+            .request(
+                Request::builder()
+                    .method("POST")
+                    .uri(format!("/api/gatherings/{advent}/join-check"))
+                    .header(header::CONTENT_TYPE, "application/json")
+                    .body(Body::from(json!({ "projectIds": [project] }).to_string()))
+                    .unwrap(),
+            )
+            .await;
+        assert_eq!(without_session.status, StatusCode::UNAUTHORIZED);
+        let unknown = instance.check(advent + 1000, &[project]).await;
+        assert_eq!(unknown.status, StatusCode::NOT_FOUND);
+        let deleted = instance.check(advent, &[project, project + 1000]).await;
+        assert_eq!(deleted.status, StatusCode::UNPROCESSABLE_ENTITY);
+        assert_eq!(
+            deleted.json,
+            json!({ "errors": [{ "field": "projectIds", "code": "deleted", "conflict": (project + 1000).to_string() }] })
+        );
+    }
+
+    #[tokio::test]
+    async fn response_changed_after_the_check() {
+        let instance = instance().await;
+        let project = instance.project("Weihnachtsoratorium").await;
+        let advent = gathering(&instance.pool, "Adventssingen", 5, 6).await;
+        let clara = instance.member("Clara").await;
+        let secret = instance.invitation_link(advent, clara).await;
+        instance.respond(&secret, &no("")).await;
+        let check = instance.check(advent, &[project]).await;
+        instance.respond(&secret, &yes()).await;
+        let mut form = instance.form(advent, &[project]).await;
+        form["joinConfirmation"] = check.json["confirmation"].clone();
+        let saved = instance
+            .as_organizer("PUT", &format!("/api/gatherings/{advent}"), &form)
+            .await;
+        assert_eq!(saved.status, StatusCode::UNPROCESSABLE_ENTITY);
+        assert_eq!(
+            saved.json,
+            json!({ "errors": [{ "field": "projectIds", "code": "changed" }] })
+        );
+        let stored = instance.form(advent, &[]).await;
+        assert_eq!(stored["projectIds"], json!([]));
+        assert_eq!(
+            instance.standing(advent, clara).await,
+            Some((true, true, Some("accepted".to_owned())))
+        );
+        assert_eq!(instance.line_up(project).await, Vec::<i64>::new());
+    }
+
+    #[tokio::test]
+    async fn member_invited_after_the_form_opened() {
+        let instance = instance().await;
+        let project = instance.project("Weihnachtsoratorium").await;
+        let advent = gathering(&instance.pool, "Adventssingen", 5, 6).await;
+        let form = instance.form(advent, &[project]).await;
+        let clara = instance.member("Clara").await;
+        instance.invitation_link(advent, clara).await;
+        let saved = instance
+            .as_organizer("PUT", &format!("/api/gatherings/{advent}"), &form)
+            .await;
+        assert_eq!(saved.status, StatusCode::UNPROCESSABLE_ENTITY);
+        assert_eq!(
+            saved.json,
+            json!({ "errors": [{ "field": "projectIds", "code": "changed" }] })
+        );
+        assert_eq!(instance.form(advent, &[]).await["projectIds"], json!([]));
+        assert_eq!(
+            instance.standing(advent, clara).await,
+            Some((true, true, None))
+        );
+    }
+
+    #[tokio::test]
+    async fn unchanged_outcome_saves_form_and_join_together() {
+        let instance = instance().await;
+        let project = instance.project("Weihnachtsoratorium").await;
+        let advent = gathering(&instance.pool, "Adventssingen", 5, 6).await;
+        let clara = instance.member("Clara").await;
+        instance.invitation_link(advent, clara).await;
+        let check = instance.check(advent, &[project]).await;
+        let mut form = instance.form(advent, &[project]).await;
+        form["title"] = json!("Adventskonzert");
+        form["joinConfirmation"] = check.json["confirmation"].clone();
+        let saved = instance
+            .as_organizer("PUT", &format!("/api/gatherings/{advent}"), &form)
+            .await;
+        assert_eq!(saved.status, StatusCode::OK, "{}", saved.text);
+        assert_eq!(saved.json["title"], "Adventskonzert");
+        assert_eq!(saved.json["projectIds"], json!([project]));
+        assert!(instance.asked(project, clara).await);
+    }
+
+    #[tokio::test]
+    async fn old_link_opens_the_project() {
+        let instance = instance().await;
+        let project = instance.project("Weihnachtsoratorium").await;
+        instance.titled_in(project, "Probe", 9, 10).await;
+        let advent = gathering(&instance.pool, "Adventssingen", 5, 6).await;
+        let clara = instance.member("Clara").await;
+        let secret = instance.invitation_link(advent, clara).await;
+        instance.respond(&secret, &no("Bin im Urlaub")).await;
+        let joined = instance.join_from_step(advent, &[project]).await;
+        assert_eq!(joined.status, StatusCode::OK, "{}", joined.text);
+        let page = instance.page(&secret).await;
+        assert_eq!(page.status, StatusCode::OK, "{}", page.text);
+        assert_eq!(page.json["name"], "Weihnachtsoratorium");
+        assert_eq!(page.json["movedGathering"], "Adventssingen");
+        assert_eq!(page.json["gatherings"][0]["id"], advent);
+        assert_eq!(page.json["gatherings"][0]["response"]["status"], "declined");
+        for (method, path) in [
+            ("GET", "/api/invitation"),
+            ("PUT", "/api/invitation/response"),
+            ("GET", "/api/invitation/calendar"),
+        ] {
+            let answer = instance.with_secret(method, path, &secret, &yes()).await;
+            assert_eq!(answer.status, StatusCode::NOT_FOUND, "{method} {path}");
+        }
+    }
+
+    #[tokio::test]
+    async fn earlier_link_to_the_project_stays_beside_the_old_link() {
+        let instance = instance().await;
+        let project = instance.project("Weihnachtsoratorium").await;
+        instance.titled_in(project, "Probe", 9, 10).await;
+        let advent = gathering(&instance.pool, "Adventssingen", 5, 6).await;
+        let clara = instance.member("Clara").await;
+        assert_eq!(
+            instance.invite(project, &[clara]).await.status,
+            StatusCode::CREATED
+        );
+        let mailed = instance.outbox().await[0].secret();
+        let secret = instance.invitation_link(advent, clara).await;
+        instance.respond(&secret, &no("")).await;
+        let joined = instance.join_from_step(advent, &[project]).await;
+        assert_eq!(joined.status, StatusCode::OK, "{}", joined.text);
+        let by_mail = instance.page(&mailed).await;
+        assert_eq!(by_mail.status, StatusCode::OK);
+        assert_eq!(by_mail.json["movedGathering"], Value::Null);
+        assert_eq!(instance.page(&secret).await.status, StatusCode::OK);
+    }
+
+    #[tokio::test]
+    async fn revoked_links_give_no_old_link() {
+        let instance = instance().await;
+        let project = instance.project("Weihnachtsoratorium").await;
+        instance.titled_in(project, "Probe", 9, 10).await;
+        let advent = gathering(&instance.pool, "Adventssingen", 5, 6).await;
+        let clara = instance.member("Clara").await;
+        let hanna = instance.member("Hanna").await;
+        let revoked_to_gathering = instance.invitation_link(advent, hanna).await;
+        instance
+            .execute(
+                &format!("UPDATE invitations SET secret_hash = NULL WHERE member_id = {hanna} AND gathering_id = $1"),
+                advent,
+            )
+            .await;
+        create(&instance.pool, project, clara).await;
+        revoke(&instance.pool, project, clara).await;
+        let secret = instance.invitation_link(advent, clara).await;
+        instance.respond(&secret, &no("")).await;
+        let joined = instance.join_from_step(advent, &[project]).await;
+        assert_eq!(joined.status, StatusCode::OK, "{}", joined.text);
+        assert!(instance.asked(project, hanna).await);
+        for old in [&revoked_to_gathering, &secret] {
+            assert_eq!(instance.page(old).await.status, StatusCode::NOT_FOUND);
+            let answer = instance
+                .with_secret("GET", "/api/invitation", old, &Value::Null)
+                .await;
+            assert_eq!(answer.status, StatusCode::NOT_FOUND);
+        }
+        let hash: Option<Vec<u8>> = sqlx::query_scalar(
+            "SELECT secret_hash FROM project_links WHERE project_id = $1 AND member_id = $2",
+        )
+        .bind(project)
+        .bind(clara)
+        .fetch_one(&instance.pool)
+        .await
+        .unwrap();
+        assert_eq!(hash, None);
+    }
+
+    #[tokio::test]
+    async fn dead_link_of_a_former_member_of_the_line_up_stays_dead() {
+        let instance = instance().await;
+        let project = instance.project("Weihnachtsoratorium").await;
+        instance.titled_in(project, "Probe", 9, 10).await;
+        let advent = gathering(&instance.pool, "Adventssingen", 5, 6).await;
+        let clara = instance.member("Clara").await;
+        instance.add(project, &[clara]).await;
+        let earlier = create(&instance.pool, project, clara).await;
+        let removed = instance
+            .as_organizer(
+                "POST",
+                &format!("/api/projects/{project}/line-up"),
+                &json!({ "removedMemberIds": [clara] }),
+            )
+            .await;
+        assert!(removed.status.is_success());
+        assert_eq!(instance.page(&earlier).await.status, StatusCode::NOT_FOUND);
+        let secret = instance.invitation_link(advent, clara).await;
+        instance.respond(&secret, &no("")).await;
+        let joined = instance.join_from_step(advent, &[project]).await;
+        assert_eq!(joined.status, StatusCode::OK, "{}", joined.text);
+        assert_eq!(instance.page(&secret).await.status, StatusCode::OK);
+        assert_eq!(instance.page(&earlier).await.status, StatusCode::NOT_FOUND);
+    }
+
+    #[tokio::test]
+    async fn newer_mail_of_the_project_ends_the_old_link() {
+        let instance = instance().await;
+        let project = instance.project("Weihnachtsoratorium").await;
+        let probe = instance.titled_in(project, "Probe", 9, 10).await;
+        let advent = gathering(&instance.pool, "Adventssingen", 5, 6).await;
+        let clara = instance.member("Clara").await;
+        let secret = instance.invitation_link(advent, clara).await;
+        instance.respond(&secret, &no("")).await;
+        let joined = instance.join_from_step(advent, &[project]).await;
+        assert_eq!(joined.status, StatusCode::OK, "{}", joined.text);
+        assert_eq!(
+            instance.answer(&secret, probe, &yes()).await.status,
+            StatusCode::OK
+        );
+        assert_eq!(instance.line_up(project).await, vec![clara]);
+        assert_eq!(
+            instance
+                .standing(advent, clara)
+                .await
+                .map(|standing| standing.2),
+            Some(Some("declined".to_owned()))
+        );
+        assert_eq!(
+            instance
+                .standing(probe, clara)
+                .await
+                .map(|standing| standing.2),
+            Some(Some("accepted".to_owned()))
+        );
+        let removed = instance
+            .as_organizer(
+                "POST",
+                &format!("/api/projects/{project}/line-up"),
+                &json!({ "removedMemberIds": [clara] }),
+            )
+            .await;
+        assert!(removed.status.is_success());
+        assert_eq!(
+            instance.invite(project, &[clara]).await.status,
+            StatusCode::CREATED
+        );
+        let mailed = instance.outbox().await.last().unwrap().secret();
+        assert_eq!(instance.page(&secret).await.status, StatusCode::NOT_FOUND);
+        assert_eq!(instance.page(&mailed).await.status, StatusCode::OK);
+    }
+
+    #[tokio::test]
+    async fn revocation_and_end_of_the_project_end_the_old_link() {
+        let instance = instance().await;
+        let project = instance.project("Weihnachtsoratorium").await;
+        let probe = instance.titled_in(project, "Probe", 9, 10).await;
+        let advent = gathering(&instance.pool, "Adventssingen", 5, 6).await;
+        let clara = instance.member("Clara").await;
+        let hanna = instance.member("Hanna").await;
+        let clara_secret = instance.invitation_link(advent, clara).await;
+        let hanna_secret = instance.invitation_link(advent, hanna).await;
+        let joined = instance.join_from_step(advent, &[project]).await;
+        assert_eq!(joined.status, StatusCode::OK, "{}", joined.text);
+        revoke(&instance.pool, project, clara).await;
+        assert_eq!(
+            instance.page(&clara_secret).await.status,
+            StatusCode::NOT_FOUND
+        );
+        assert_eq!(instance.page(&hanna_secret).await.status, StatusCode::OK);
+        for id in [probe, advent] {
+            instance
+                .execute(
+                    "UPDATE gatherings SET first_day = CURRENT_DATE - 3, last_day = CURRENT_DATE - 2 WHERE id = $1",
+                    id,
+                )
+                .await;
+        }
+        assert_eq!(
+            instance.page(&hanna_secret).await.status,
+            StatusCode::NOT_FOUND
+        );
+    }
+
+    #[tokio::test]
+    async fn leaving_after_the_join_takes_nothing_back() {
+        let instance = instance().await;
+        let project = instance.project("Weihnachtsoratorium").await;
+        instance.titled_in(project, "Probe", 9, 10).await;
+        let advent = gathering(&instance.pool, "Adventssingen", 5, 6).await;
+        let lena = instance.member("Lena").await;
+        instance.add(project, &[lena]).await;
+        let ben = instance.member("Ben").await;
+        let clara = instance.member("Clara").await;
+        let ben_secret = instance.invitation_link(advent, ben).await;
+        instance.respond(&ben_secret, &yes()).await;
+        let secret = instance.invitation_link(advent, clara).await;
+        instance.respond(&secret, &no("")).await;
+        let joined = instance.join_from_step(advent, &[project]).await;
+        assert_eq!(joined.status, StatusCode::OK, "{}", joined.text);
+        let form = instance.form(advent, &[]).await;
+        let left = instance
+            .as_organizer("PUT", &format!("/api/gatherings/{advent}"), &form)
+            .await;
+        assert_eq!(left.status, StatusCode::OK, "{}", left.text);
+        assert_eq!(left.json["projectIds"], json!([]));
+        assert!(instance.standing(advent, ben).await.is_some());
+        assert!(instance.standing(advent, lena).await.is_some());
+        assert_eq!(instance.standing(advent, clara).await, None);
+        assert_eq!(instance.line_up(project).await, vec![lena, ben]);
+        assert!(instance.asked(project, clara).await);
+        let page = instance.page(&secret).await;
+        assert_eq!(page.status, StatusCode::OK);
+        assert_eq!(page.json["movedGathering"], Value::Null);
+    }
+
+    #[tokio::test]
+    async fn joining_two_projects_in_one_step() {
+        let instance = instance().await;
+        let oratorio = instance.project("Weihnachtsoratorium").await;
+        let passion = instance.project("Passion").await;
+        instance.titled_in(oratorio, "Probe", 5, 6).await;
+        instance.titled_in(passion, "Passionsprobe", 30, 31).await;
+        let advent = gathering(&instance.pool, "Adventssingen", 20, 21).await;
+        let lena = instance.member("Lena").await;
+        instance.add(passion, &[lena]).await;
+        let ben = instance.member("Ben").await;
+        let clara = instance.member("Clara").await;
+        let ben_secret = instance.invitation_link(advent, ben).await;
+        instance.respond(&ben_secret, &yes()).await;
+        let secret = instance.invitation_link(advent, clara).await;
+        instance.respond(&secret, &no("Bin im Urlaub")).await;
+        let joined = instance.join_from_step(advent, &[oratorio, passion]).await;
+        assert_eq!(joined.status, StatusCode::OK, "{}", joined.text);
+        assert_eq!(instance.line_up(oratorio).await, vec![ben]);
+        assert_eq!(instance.line_up(passion).await, vec![lena, ben]);
+        for project in [oratorio, passion] {
+            assert!(instance.asked(project, clara).await);
+            assert_eq!(
+                instance.decline_comment(project, clara, advent).await,
+                Some("Bin im Urlaub".to_owned())
+            );
+        }
+        assert!(instance.standing(advent, lena).await.is_some());
+        assert_eq!(
+            instance.page(&secret).await.json["name"],
+            "Weihnachtsoratorium"
+        );
+    }
+
+    #[tokio::test]
+    async fn old_link_of_two_projects_on_the_same_day_opens_the_first_by_name() {
+        let instance = instance().await;
+        let oratorio = instance.project("Weihnachtsoratorium").await;
+        let passion = instance.project("passion").await;
+        let advent = gathering(&instance.pool, "Adventssingen", 5, 6).await;
+        let clara = instance.member("Clara").await;
+        let secret = instance.invitation_link(advent, clara).await;
+        instance.respond(&secret, &no("")).await;
+        let joined = instance.join_from_step(advent, &[oratorio, passion]).await;
+        assert_eq!(joined.status, StatusCode::OK, "{}", joined.text);
+        assert_eq!(instance.page(&secret).await.json["name"], "passion");
     }
 }

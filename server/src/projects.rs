@@ -1242,7 +1242,7 @@ mod integration {
     }
 
     #[tokio::test]
-    async fn join_refused_with_invitations() {
+    async fn join_with_invitations_without_confirmation() {
         let instance = instance().await;
         let project = instance.create("Weihnachtsoratorium").await;
         let gathering = crate::invitations::testing::gathering(&instance.pool, "Probe", 3, 4).await;
@@ -1252,7 +1252,7 @@ mod integration {
             .send("PUT", &path, &gathering_with(3, 4, &[project]))
             .await;
         assert_eq!(status, StatusCode::UNPROCESSABLE_ENTITY);
-        assert_eq!(body, refused("invited"));
+        assert_eq!(body, refused("changed"));
         let (_, stored) = instance.send("GET", &path, &Value::Null).await;
         assert_eq!(stored["projectIds"], json!([]));
         assert_eq!(stored["invited"], true);
@@ -1296,7 +1296,7 @@ mod integration {
         inviting.commit().await.unwrap();
         let (status, body) = joining.await.unwrap();
         assert_eq!(status, StatusCode::UNPROCESSABLE_ENTITY);
-        assert_eq!(body, refused("invited"));
+        assert_eq!(body, refused("changed"));
     }
 
     #[tokio::test]

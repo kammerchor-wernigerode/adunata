@@ -822,7 +822,6 @@ notify-not-notified = noch nicht benachrichtigt
 notify-cancelled-nobody = Niemand hat eine Absage bekommen.
 projects-field = Projekte
 projects-more = Weitere Projekte ({ $count })
-projects-invited-only = In ein Projekt kommt nur ein Treffen ohne Eingeladene.
 projects-preview-join = { $count ->
         [one] Einer der Mitwirkenden von { $names } steht nach dem Speichern an diesem Treffen, noch nicht benachrichtigt.
        *[other] { $count } Mitwirkende von { $names } stehen nach dem Speichern an diesem Treffen, noch nicht benachrichtigt.
@@ -849,7 +848,6 @@ projects-preview-leave = { $count ->
         [one] Ein Mitglied bleibt an diesem Treffen.
        *[other] Alle { $count } bleiben an diesem Treffen.
     }
-error-projects-invited = Inzwischen sind Mitglieder zu diesem Treffen eingeladen. In ein Projekt kommt nur ein Treffen ohne Eingeladene.
 error-projects-cancelled = Dieses Treffen wurde inzwischen abgesagt. Ein abgesagtes Treffen kommt in kein Projekt.
 error-project-deleted = Das Projekt { $name } gibt es nicht mehr. Sein Häkchen ist entfernt. Speichere noch einmal.
 error-unexpected = Etwas ist schiefgegangen. Versuch es noch einmal.

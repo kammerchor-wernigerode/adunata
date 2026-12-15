@@ -1107,6 +1107,8 @@ pub struct ProjectPage {
     pub in_line_up: bool,
     /// The gatherings the link opens, by first day.
     pub gatherings: Vec<ProjectPageGathering>,
+    /// The title of the gathering whose old link opened the page, while that gathering lies in the project.
+    pub moved_gathering: Option<String>,
 }
 
 /// Expects the secret of the link to a project as `Authorization: Bearer <secret>`.
@@ -1160,8 +1162,12 @@ async fn build_project_page(
         project_links::declines(connection, link.project_id, link.member.id).await?
     };
     let mut shown = Vec::new();
+    let mut moved_gathering = None;
     for listed in gatherings::list_in_project(connection, link.project_id, today).await? {
         let gathering = listed.gathering;
+        if link.old_gathering_id == Some(gathering.id) {
+            moved_gathering = Some(gathering.title.clone());
+        }
         if invitations::taken_off_at(connection, gathering.id, link.member.id).await? {
             continue;
         }
@@ -1211,6 +1217,7 @@ async fn build_project_page(
         first_name: link.member.first_name.clone(),
         in_line_up: link.in_line_up,
         gatherings: shown,
+        moved_gathering,
     }))
 }
 

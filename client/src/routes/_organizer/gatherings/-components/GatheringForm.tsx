@@ -33,9 +33,6 @@ import { ProjectsPreview } from './ProjectsPreview'
 import { message } from './fieldMessage'
 import { deadlineDays, deadlineProblem, lastDayToAnswer, type DeadlineUnit } from './deadline'
 
-/** The error type of `projectIds` when the server refuses a join, whose text already says why the gathering can only leave its projects. */
-const joinRefusal = 'join'
-
 const fields = ['projectIds', 'title', 'places', 'description', 'firstDay', 'lastDay', 'responseDeadlineDays'] as const
 
 /** The form that creates a gathering or, given one, changes it. Opened from the page of a project, it starts with that project ticked and returns there. */
@@ -174,16 +171,15 @@ export function GatheringForm({ gathering, project }: { gathering?: Gathering; p
   /** Removes the ticks the server refused, names why at the field and keeps every other value. */
   function refuseProjects(ticked: number[], refused: ServerFieldError[]) {
     const deleted = refused.filter((error) => error.code === 'deleted').map((error) => Number(error.conflict))
-    const joinRefused = refused.some((error) => error.code === 'invited' || error.code === 'cancelled')
+    const joinRefused = refused.some((error) => error.code === 'cancelled')
     const kept = ticked.filter((projectId) => !deleted.includes(projectId) && (!joinRefused || (gathering?.projectIds ?? []).includes(projectId)))
     form.setValue('projectIds', kept)
     const texts = refused.map((error) => {
-      if (error.code === 'invited') return translate('error-projects-invited')
       if (error.code === 'cancelled') return translate('error-projects-cancelled')
       if (error.code === 'deleted') return translate('error-project-deleted', { name: [...(projects ?? []), ...cachedProjects(), ...(settledOrigin?.firstList ?? [])].find((candidate) => String(candidate.id) === error.conflict)?.name ?? '' })
       return message(translate, error)
     })
-    form.setError('projectIds', { type: joinRefused ? joinRefusal : 'server', message: texts.join(' ') })
+    form.setError('projectIds', { type: 'server', message: texts.join(' ') })
     setSettledOrigin((current) => (current?.project !== undefined && deleted.includes(current.project) ? { ...current, project: undefined } : current))
     if (deleted.length > 0) {
       void queryClient.invalidateQueries({ queryKey: getListProjectsQueryKey() })
@@ -374,7 +370,6 @@ export function GatheringForm({ gathering, project }: { gathering?: Gathering; p
                       onChange(projectIds)
                     }}
                     error={errors.projectIds?.message}
-                    joinRefused={errors.projectIds?.type === joinRefusal}
                     preview={<ProjectsPreview ticked={value ?? []} projects={projects ?? []} gathering={gathering} lastDay={chosenLastDay} today={today} announce={tickChanged} />}
                   />
                 )}
