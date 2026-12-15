@@ -6,15 +6,44 @@ Lets organizers invite members to a gathering by mail and gives each invited mem
 ## Requirements
 
 ### Requirement: Invite active members
-An organizer SHALL invite members to an open gathering by choosing them on a page of the gathering with the steps "Choice" and "Check", and SHALL send only from the step "Check". Opening the page and ticking SHALL send no mail. The step "Choice" SHALL list every active member sorted by last name with name and section and SHALL start with no tick. A member who is invited to the gathering already SHALL carry "invited", in German "eingeladen", and have no check box. Members who are not active SHALL not appear. The combobox "Apply a preselection", in German "Vorauswahl übernehmen", SHALL offer the invitees of each upcoming gathering with at least one invitation by first day, then of each gathering of the last twelve months newest first, cancelled ones included and the own gathering excluded, each named with title, span and count of invitations, and after a separator "All active members ({count})", in German "Alle aktiven Mitglieder ({count})". Applying a preselection SHALL tick each active member of it who is not invited to this gathering and SHALL never remove a tick. The step "Check" SHALL name the count and the names of the chosen members per section in the order of the sections, members without a section last under "No section", in German "Ohne Register". When the chosen members are every active member who is not invited yet, it SHALL say "These are all active members who are not invited yet.", in German "Das sind alle aktiven Mitglieder, die noch nicht eingeladen sind." Each step SHALL have its own entry in the browser history, and the Back key and a reload SHALL keep the step and every tick. The client SHALL send the chosen members as `memberIds`. Adunata SHALL invite each member at most once per gathering. Adunata SHALL refuse invitations and resends for a gathering that is cancelled or has ended. Deactivating a member SHALL leave the member's existing invitations and links working.
+An organizer SHALL invite members to an open gathering by choosing them on a page of the gathering with the steps "Choice" and "Check", and SHALL send only from the step "Check". Opening the page and ticking SHALL send no mail. The step "Choice" SHALL list every active member sorted by last name with name and section and SHALL start with no tick. Members who are not active SHALL not appear. The client SHALL send the chosen members as `memberIds`.
 
 #### Scenario: Choice starts empty
 - **WHEN** an organizer opens the choice of an open gathering with 3 active members, one inactive member and nobody invited
 - **THEN** the page shows the heading "Invite members", in German "Mitglieder einladen", 3 rows without a tick, no row of the inactive member and the status "0 of 3 active members selected", in German "0 von 3 aktiven Mitgliedern ausgewählt", and no mail is queued
 
+#### Scenario: Continue without a tick
+- **WHEN** an organizer presses "Continue", in German "Weiter", without a tick
+- **THEN** the page stays on the step "Choice" and shows the error alert "Choose at least one member.", in German "Wähle mindestens ein Mitglied."
+
+#### Scenario: Invite everyone
+- **WHEN** an organizer applies "All active members" on a gathering without invitations, presses "Continue" and then "Send {count} invitations"
+- **THEN** Adunata creates one invitation per active member and queues one mail per invitation
+
+#### Scenario: Invite a subset
+- **WHEN** an organizer ticks two active members and presses "Send 2 invitations" in the step "Check"
+- **THEN** the client sends `POST /api/gatherings/{id}/invitations` with exactly those two `memberIds`, Adunata creates invitations and queues mail for those two members only, and the overview opens with the success alert "2 members invited.", in German "2 Mitglieder eingeladen.", which has the focus
+
+#### Scenario: Sending fails
+- **WHEN** the server answers the invitation with an error, including 422 for a gathering closed in the meantime
+- **THEN** the step "Check" stays with every tick and shows the error alert "The invitations were not sent. Try again.", in German "Die Einladungen sind nicht verschickt. Versuch es noch einmal."
+
+### Requirement: Invited members in the choice
+A member who is invited to the gathering already SHALL carry "invited", in German "eingeladen", and have no check box.
+
 #### Scenario: Invited member has no check box
 - **WHEN** an organizer opens the choice of a gathering to which one of 3 active members is invited
 - **THEN** that member's row reads "invited", in German "eingeladen", and has no check box, and the other two rows have one
+
+### Requirement: Options of the preselection
+The combobox "Apply a preselection", in German "Vorauswahl übernehmen", SHALL offer the invitees of each upcoming gathering with at least one invitation by first day, then of each gathering of the last twelve months newest first, cancelled ones included and the own gathering excluded, each named with title, span and count of invitations, and after a separator "All active members ({count})", in German "Alle aktiven Mitglieder ({count})".
+
+#### Scenario: Options of the preselection
+- **WHEN** an organizer opens "Choose a preselection", in German "Wähle eine Vorauswahl", on a gathering while one upcoming gathering has invitations, one upcoming gathering has none, one gathering ended two months ago and one ended fourteen months ago
+- **THEN** the group "Invitees of a gathering", in German "Eingeladene eines Treffens", lists the upcoming gathering with invitations and then the one that ended two months ago, each with title, span and count, without the own gathering, followed by "All active members ({count})"
+
+### Requirement: Applying a preselection
+Applying a preselection SHALL tick each active member of it who is not invited to this gathering and SHALL never remove a tick.
 
 #### Scenario: Preselection adds ticks
 - **WHEN** an organizer ticks member A by hand and applies the preselection of an earlier gathering whose invitees are members B and C, and C is invited to this gathering already
@@ -24,13 +53,8 @@ An organizer SHALL invite members to an open gathering by choosing them on a pag
 - **WHEN** an organizer with one member ticked by hand applies "All active members (3)" on a gathering without invitations
 - **THEN** all 3 active members are ticked and the status line starts with "3 applied, 1 of them were ticked already.", in German "3 übernommen, 1 davon waren schon angehakt."
 
-#### Scenario: Options of the preselection
-- **WHEN** an organizer opens "Choose a preselection", in German "Wähle eine Vorauswahl", on a gathering while one upcoming gathering has invitations, one upcoming gathering has none, one gathering ended two months ago and one ended fourteen months ago
-- **THEN** the group "Invitees of a gathering", in German "Eingeladene eines Treffens", lists the upcoming gathering with invitations and then the one that ended two months ago, each with title, span and count, without the own gathering, followed by "All active members ({count})"
-
-#### Scenario: Continue without a tick
-- **WHEN** an organizer presses "Continue", in German "Weiter", without a tick
-- **THEN** the page stays on the step "Choice" and shows the error alert "Choose at least one member.", in German "Wähle mindestens ein Mitglied."
+### Requirement: Check step of the invitation
+The step "Check" SHALL name the count and the names of the chosen members per section in the order of the sections, members without a section last under "No section", in German "Ohne Register". When the chosen members are every active member who is not invited yet, it SHALL say "These are all active members who are not invited yet.", in German "Das sind alle aktiven Mitglieder, die noch nicht eingeladen sind."
 
 #### Scenario: Check names the chosen members
 - **WHEN** an organizer ticks Miriam Çelik and Hannah Grünewald of the section "Alto" and presses "Continue"
@@ -40,13 +64,8 @@ An organizer SHALL invite members to an open gathering by choosing them on a pag
 - **WHEN** an organizer ticks every active member who is not invited yet and presses "Continue"
 - **THEN** the step "Check" shows "These are all active members who are not invited yet."
 
-#### Scenario: Invite everyone
-- **WHEN** an organizer applies "All active members" on a gathering without invitations, presses "Continue" and then "Send {count} invitations"
-- **THEN** Adunata creates one invitation per active member and queues one mail per invitation
-
-#### Scenario: Invite a subset
-- **WHEN** an organizer ticks two active members and presses "Send 2 invitations" in the step "Check"
-- **THEN** the client sends `POST /api/gatherings/{id}/invitations` with exactly those two `memberIds`, Adunata creates invitations and queues mail for those two members only, and the overview opens with the success alert "2 members invited.", in German "2 Mitglieder eingeladen.", which has the focus
+### Requirement: Browser history of the invitation steps
+Each step SHALL have its own entry in the browser history, and the Back key and a reload SHALL keep the step and every tick.
 
 #### Scenario: Back key keeps the ticks
 - **WHEN** an organizer with two ticks opens the step "Check" and presses the Back key of the browser
@@ -60,9 +79,8 @@ An organizer SHALL invite members to an open gathering by choosing them on a pag
 - **WHEN** an organizer opens the address of the step "Check" without any tick
 - **THEN** the page shows the step "Choice"
 
-#### Scenario: Sending fails
-- **WHEN** the server answers the invitation with an error, including 422 for a gathering closed in the meantime
-- **THEN** the step "Check" stays with every tick and shows the error alert "The invitations were not sent. Try again.", in German "Die Einladungen sind nicht verschickt. Versuch es noch einmal."
+### Requirement: Limits of inviting members
+Adunata SHALL invite each member at most once per gathering. Adunata SHALL refuse invitations and resends for a gathering that is cancelled or has ended. Deactivating a member SHALL leave the member's existing invitations and links working.
 
 #### Scenario: Closed gathering
 - **WHEN** an organizer opens the address of the choice of a cancelled or ended gathering
@@ -92,7 +110,7 @@ The invitation mail SHALL name the gathering, its places joined as "Joined place
 - **THEN** both parts open with the place line "Köln and Düsseldorf, March 2027", in German "Köln und Düsseldorf, März 2027"
 
 ### Requirement: HTML part of the invitation mail
-The HTML part of the invitation mail SHALL show, in this order, the head, the greeting, the request to answer with the last day, the button with the personal link, the note that the link is personal, a separator, the description if any and the sentence about the calendar file. Once the gathering has begun, the sentence for a begun gathering of "Last day to answer in mails" SHALL replace the request and the button SHALL offer to view the gathering. For a gathering in one or more projects the head SHALL end below the full date with "Part of {names}", in German "Teil von {names}", as a muted paragraph with `class="muted"` in 14 px in the sans-serif typeface. The mail SHALL hold no link to a project and no description of a project, and its subject, its preheader and its calendar file SHALL stay as they are without a project.
+The HTML part of the invitation mail SHALL show, in this order, the head, the greeting, the request to answer with the last day, the button with the personal link, the note that the link is personal, a separator, the description if any and the sentence about the calendar file. Once the gathering has begun, the sentence for a begun gathering of "Last day to answer in mails" SHALL replace the request and the button SHALL offer to view the gathering.
 
 #### Scenario: Head and button of the HTML part
 - **WHEN** Adunata invites a member whose language is German to the gathering "Probenwochenende" at Kloster Drübeck from Friday 12 to Sunday 14 March 2027
@@ -118,6 +136,9 @@ The HTML part of the invitation mail SHALL show, in this order, the head, the gr
 #### Scenario: Entered values in the head
 - **WHEN** an organizer names a gathering `<b>Probe</b>` at the place `<i>Saal</i>` and Adunata sends the invitation
 - **THEN** the heading and the place line of the HTML part show the text as written and the HTML part holds no `<b>` or `<i>` element from it
+
+### Requirement: Project in the head of the invitation mail
+For a gathering in one or more projects the head SHALL end below the full date with "Part of {names}", in German "Teil von {names}", as a muted paragraph with `class="muted"` in 14 px in the sans-serif typeface. The mail SHALL hold no link to a project and no description of a project, and its subject, its preheader and its calendar file SHALL stay as they are without a project.
 
 #### Scenario: Head of a gathering in a project
 - **WHEN** an organizer invites a member whose language is English to the gathering of the scenario "Head and button of the HTML part", which lies in the project "Weihnachtsoratorium 2027", or resends the invitation
@@ -158,7 +179,7 @@ The plain text part of the invitation mail SHALL carry the same content in the s
 - **THEN** the plain text part holds no "Part of", in German "Teil von", and the full date is followed by an empty line and the greeting
 
 ### Requirement: Personal link
-Each notified invitation SHALL have its own link that identifies it through a random secret of at least 128 bits. An invitation that is not notified SHALL have no link. Adunata SHALL store only a hash of the secret. The link SHALL grant access to that one invitation and nothing else. The one exception is the link of a member who leaves a gathering because it joins a project and becomes asked there. That link SHALL stop opening the gathering and SHALL open the project instead, as "Old link to a gathering in a project" of `projects` describes. When the operator set a contact mail address, the page of an invalid link SHALL show it after its text in one sentence, as a link that opens a new mail to that address.
+Each notified invitation SHALL have its own link that identifies it through a random secret of at least 128 bits. An invitation that is not notified SHALL have no link. Adunata SHALL store only a hash of the secret.
 
 #### Scenario: Open a valid link
 - **WHEN** a member opens the personal link of an invitation
@@ -168,9 +189,15 @@ Each notified invitation SHALL have its own link that identifies it through a ra
 - **WHEN** someone opens a link with a secret that matches neither an invitation nor a link to a project
 - **THEN** Adunata shows a page that says the link is invalid and reveals no gathering or member
 
+### Requirement: Scope of the personal link
+The link SHALL grant access to that one invitation and nothing else. The one exception is the link of a member who leaves a gathering because it joins a project and becomes asked there. That link SHALL stop opening the gathering and SHALL open the project instead, as "Old link to a gathering in a project" of `projects` describes.
+
 #### Scenario: Link of a member who became asked
 - **WHEN** Clara declined the gathering "Adventssingen", it joins the project Weihnachtsoratorium and Clara opens her link to "Adventssingen"
 - **THEN** `GET /api/invitation` with her secret answers with status 404 and the browser shows the page of Clara in Weihnachtsoratorium at `/project`
+
+### Requirement: Contact on the page of an invalid link
+When the operator set a contact mail address, the page of an invalid link SHALL show it after its text in one sentence, as a link that opens a new mail to that address.
 
 #### Scenario: Text of an invalid link
 - **WHEN** a member opens a personal link that a newer one replaced and the operator set no contact mail address
@@ -215,7 +242,7 @@ Adunata SHALL keep personal links out of its logs. Pages reached through a perso
 - **THEN** no line that Adunata writes to its log contains the secret
 
 ### Requirement: Remind pending members
-An organizer SHALL be able to remind every member of a gathering who has not answered. The recipients SHALL be every notified invitation of the gathering that has no response and whose link is active, including invitations whose mail failed for good. For a gathering without a project the recipients SHALL include invitations of deactivated members. For a gathering in a project they SHALL include only active members. A member who is not notified yet SHALL not be reminded. A tentative answer SHALL count as an answer.
+An organizer SHALL be able to remind every member of a gathering who has not answered. The recipients SHALL be every notified invitation of the gathering that has no response and whose link is active, including invitations whose mail failed for good. A member who is not notified yet SHALL not be reminded. A tentative answer SHALL count as an answer.
 
 #### Scenario: Remind pending members
 - **WHEN** a gathering has one accepted, one tentative and two pending invitations with active links and an organizer reminds the pending members
@@ -236,14 +263,6 @@ An organizer SHALL be able to remind every member of a gathering who has not ans
 #### Scenario: Not notified member is skipped
 - **WHEN** a gathering has one pending notified invitation and one pending invitation that is not notified and an organizer reminds the pending members
 - **THEN** Adunata queues a reminder for the notified member only and reports a count of 1
-
-#### Scenario: Inactive member in a project is skipped
-- **WHEN** a gathering in a project has pending notified invitations of one active and one inactive member and an organizer reminds the pending members
-- **THEN** Adunata queues a reminder for the active member only
-
-#### Scenario: Inactive member without a project
-- **WHEN** a gathering without a project has a pending notified invitation of an inactive member and an organizer reminds the pending members
-- **THEN** Adunata queues a reminder for that member
 
 #### Scenario: Nobody to remind
 - **WHEN** every invited member has answered and an organizer reminds the pending members
@@ -269,6 +288,17 @@ An organizer SHALL be able to remind every member of a gathering who has not ans
 - **WHEN** an organizer reminds the pending members twice
 - **THEN** Adunata queues a reminder each time
 
+### Requirement: Reminders of deactivated members
+For a gathering without a project the recipients SHALL include invitations of deactivated members. For a gathering in a project they SHALL include only active members.
+
+#### Scenario: Inactive member in a project is skipped
+- **WHEN** a gathering in a project has pending notified invitations of one active and one inactive member and an organizer reminds the pending members
+- **THEN** Adunata queues a reminder for the active member only
+
+#### Scenario: Inactive member without a project
+- **WHEN** a gathering without a project has a pending notified invitation of an inactive member and an organizer reminds the pending members
+- **THEN** Adunata queues a reminder for that member
+
 ### Requirement: Language and subject of the reminder mail
 The reminder mail SHALL be written in the member's language. Its subject SHALL start with `Reminder:`, in German `Erinnerung:`, and then name the title and the span of the gathering, separated by a comma, as the invitation does.
 
@@ -281,7 +311,7 @@ The reminder mail SHALL be written in the member's language. Its subject SHALL s
 - **THEN** the subject of the mail starts with `Reminder: Probenwochenende, `
 
 ### Requirement: Reminder mail
-The body of the reminder mail SHALL follow the invitation mail, with the head of a mail about a gathering, the new personal link as the button "Answer now", in German "Jetzt antworten", and the links to the privacy notice and the imprint when the operator configured them. In place of the request to answer it SHALL say that no answer has arrived yet, with the last day to answer when there is one, and that a reply to the mail does not reach Adunata. For a gathering in one or more projects its head SHALL show "Part of {names}", in German "Teil von {names}", in both parts as the invitation mail does.
+The body of the reminder mail SHALL follow the invitation mail, with the head of a mail about a gathering, the new personal link as the button "Answer now", in German "Jetzt antworten", and the links to the privacy notice and the imprint when the operator configured them. In place of the request to answer it SHALL say that no answer has arrived yet, with the last day to answer when there is one, and that a reply to the mail does not reach Adunata.
 
 #### Scenario: Reminder content
 - **WHEN** Adunata reminds a member and the operator configured a privacy notice and an imprint
@@ -294,6 +324,9 @@ The body of the reminder mail SHALL follow the invitation mail, with the head of
 #### Scenario: Reminder without a deadline
 - **WHEN** Adunata reminds a member whose language is German for a gathering without a deadline
 - **THEN** the sentence after the greeting reads "we have no answer from you yet.", in German "von dir ist noch keine Antwort eingegangen."
+
+### Requirement: Project in the head of the reminder mail
+For a gathering in one or more projects its head SHALL show "Part of {names}", in German "Teil von {names}", in both parts as the invitation mail does.
 
 #### Scenario: Reminder of a gathering in a project
 - **WHEN** Adunata reminds the member Mehmet whose language is English of the gathering "Probenwochenende Frühjahr" at Kloster Drübeck from 12 to 14 March 2027, which lies in the project "Weihnachtsoratorium 2027"
@@ -453,7 +486,7 @@ An invitation SHALL record whether its member was notified of its gathering, by 
 - **THEN** Adunata stores the response and the invitation stays not notified
 
 ### Requirement: Notified invitations
-An invitation that the action to invite or a resend creates SHALL be notified from the start. An invitation SHALL count as notified once its mail is queued, also when that mail fails later. A resend SHALL make an invitation that is not notified notified. A mail of a project that names the gathering of an invitation and goes to its member SHALL make the invitation notified when the mail is queued. It SHALL also make an invitation notified that a line-up creates later at that gathering while the gathering is neither cancelled nor ended. An answer of its member through a link to a project SHALL make an invitation notified. An invitation that turns notified by a mail of a project or by such an answer SHALL get a personal link of its own when it was not notified before and has none, without a mail. A link that an organizer revoked SHALL stay revoked. Every invitation that existed before the line-up came SHALL count as notified.
+An invitation that the action to invite or a resend creates SHALL be notified from the start. An invitation SHALL count as notified once its mail is queued, also when that mail fails later. A resend SHALL make an invitation that is not notified notified. Every invitation that existed before the line-up came SHALL count as notified.
 
 #### Scenario: Invitation through the action to invite
 - **WHEN** an organizer invites an active member to an open gathering in no project
@@ -467,9 +500,19 @@ An invitation that the action to invite or a resend creates SHALL be notified fr
 - **WHEN** an organizer resends an invitation that is not notified
 - **THEN** Adunata queues the invitation mail with a new personal link and the invitation is notified
 
+#### Scenario: Invitations before the update
+- **WHEN** an instance is updated to the version with line-ups with invitations of earlier versions
+- **THEN** every one of them is notified
+
+### Requirement: Notification by a mail of a project
+A mail of a project that names the gathering of an invitation and goes to its member SHALL make the invitation notified when the mail is queued. It SHALL also make an invitation notified that a line-up creates later at that gathering while the gathering is neither cancelled nor ended.
+
 #### Scenario: Mail of a project notifies
 - **WHEN** a mail of a project named an upcoming gathering to a member who then joins the line-up of the project
 - **THEN** the invitation of the member at that gathering is notified, its personal link is active and the overview of the gathering shows neither "not notified yet" nor "link revoked" for it
+
+### Requirement: Link of an invitation notified by a project
+An answer of its member through a link to a project SHALL make an invitation notified. An invitation that turns notified by a mail of a project or by such an answer SHALL get a personal link of its own when it was not notified before and has none, without a mail. A link that an organizer revoked SHALL stay revoked.
 
 #### Scenario: Answer through a link to a project notifies
 - **WHEN** a member of the line-up whose invitation is not notified answers its gathering through the link to the project
@@ -478,10 +521,6 @@ An invitation that the action to invite or a resend creates SHALL be notified fr
 #### Scenario: Answer through a link to a project after a revocation
 - **WHEN** an organizer revoked the link of a notified invitation and its member answers the gathering through the link to the project
 - **THEN** Adunata stores the answer and the invitation stays notified with its link revoked
-
-#### Scenario: Invitations before the update
-- **WHEN** an instance is updated to the version with line-ups with invitations of earlier versions
-- **THEN** every one of them is notified
 
 ### Requirement: Notify members
 "Notify members", in German "Mitglieder benachrichtigen", SHALL send the invitation mail, with its calendar file and a new personal link, to every active member at the gathering who is not notified yet, SHALL make each of these invitations notified and SHALL report their count. Inactive members SHALL stay not notified. Adunata SHALL refuse it for a gathering that is cancelled or has ended, with the same errors as a resend, and SHALL accept it after the first day and after the deadline.

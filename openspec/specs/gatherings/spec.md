@@ -6,7 +6,7 @@ Lets organizers describe the gatherings an ensemble meets for, such as a rehears
 ## Requirements
 
 ### Requirement: Gathering data
-A gathering SHALL have a title, an ordered list of places, a first day and a last day. The description SHALL be optional. A gathering SHALL lie in no project, in one or in several. The last day SHALL NOT be before the first day. A first day equal to the last day SHALL be valid. A new first day SHALL NOT be before today in the time zone of the instance. When a gathering changes, this applies only if its first day differs from the stored one. The form SHALL offer only days that can be valid and SHALL move the last day along with the first day.
+A gathering SHALL have a title, an ordered list of places, a first day and a last day. The description SHALL be optional. A gathering SHALL lie in no project, in one or in several. The last day SHALL NOT be before the first day. A first day equal to the last day SHALL be valid.
 
 #### Scenario: Create a gathering
 - **WHEN** an organizer creates a gathering with title, the places "Köln" and "Düsseldorf", first day and last day
@@ -24,6 +24,9 @@ A gathering SHALL have a title, an ordered list of places, a first day and a las
 - **WHEN** an organizer creates a gathering whose first day is today and whose last day equals the first day
 - **THEN** Adunata stores the gathering
 
+### Requirement: First day of a gathering
+A new first day SHALL NOT be before today in the time zone of the instance. When a gathering changes, this applies only if its first day differs from the stored one.
+
 #### Scenario: New gathering starts in the past
 - **WHEN** an organizer creates a gathering whose first day lies before today
 - **THEN** Adunata rejects the gathering with the error code `firstDayInPast` on the first day and the form shows a translated message at the first day
@@ -35,6 +38,9 @@ A gathering SHALL have a title, an ordered list of places, a first day and a las
 #### Scenario: Running gathering keeps its first day
 - **WHEN** an organizer changes the title of a running gathering whose stored first day lies before today and sends that first day unchanged
 - **THEN** Adunata stores the change
+
+### Requirement: Days offered by the form of a gathering
+The form SHALL offer only days that can be valid and SHALL move the last day along with the first day.
 
 #### Scenario: Calendar of the first day
 - **WHEN** an organizer opens the calendar of the first day
@@ -75,7 +81,7 @@ An organizer SHALL be able to cancel a gathering that has not ended. A cancelled
 - **THEN** Adunata queues the cancellation mail for that member
 
 ### Requirement: Cancellation mail content
-The HTML part of the mail SHALL show the head of a mail about a gathering with the heading "Cancelled: ", in German "Abgesagt: ", and the title, a day strip with a dashed edge whose every weekday and every number is struck through on its own, then the greeting, the sentence that the gathering does not take place followed by "There is nothing more for you to do.", in German "Du musst nichts weiter tun.", and the sentence about the calendar file. Its plain text part SHALL carry the same content. For a gathering in one or more projects the head of both parts SHALL end with the line "Part of {names}", in German "Teil von {names}", below the full date, as the invitation mail shows it.
+The HTML part of the mail SHALL show the head of a mail about a gathering with the heading "Cancelled: ", in German "Abgesagt: ", and the title, a day strip with a dashed edge whose every weekday and every number is struck through on its own, then the greeting, the sentence that the gathering does not take place followed by "There is nothing more for you to do.", in German "Du musst nichts weiter tun.", and the sentence about the calendar file. Its plain text part SHALL carry the same content.
 
 #### Scenario: Content of the cancellation mail
 - **WHEN** an organizer cancels the gathering "Probenwochenende" at Kloster Drübeck from 12 to 14 March 2027 and a member's language is German
@@ -85,6 +91,9 @@ The HTML part of the mail SHALL show the head of a mail about a gathering with t
 #### Scenario: Legal links in the cancellation mail
 - **WHEN** the operator set the address of a privacy notice and of an imprint and an organizer cancels a gathering for a member whose language is German
 - **THEN** both parts of the cancellation mail end with links labelled "Privacy notice", in German "Datenschutzerklärung", and "Imprint", in German "Impressum", to the two addresses, after the sentence about the calendar file
+
+### Requirement: Project line of the cancellation mail
+For a gathering in one or more projects the head of both parts SHALL end with the line "Part of {names}", in German "Teil von {names}", below the full date, as the invitation mail shows it.
 
 #### Scenario: Cancellation of a gathering in a project
 - **WHEN** an organizer cancels the gathering "Probenwochenende Frühjahr" at Kloster Drübeck from 12 to 14 March 2027, which lies in the project "Weihnachtsoratorium 2027", for the member Mehmet whose language is English
@@ -115,19 +124,26 @@ The invitation links of a cancelled gathering SHALL show that it is cancelled an
 - **THEN** Adunata shows that the gathering is cancelled and offers no form
 
 ### Requirement: Gathering list
-Adunata SHALL show organizers the gathering list in the order "By project" or "By date", as the choice "Order" holds. Without a project the list SHALL stand by date. By date, Adunata SHALL show upcoming gatherings first, ordered by first day, and past gatherings separately. Adunata SHALL group past gatherings by the year of their first day, latest year first and latest gathering first within a year. Each year SHALL show its number of gatherings and SHALL open and close on its own. The client SHALL remember on the device which years of the list by date the organizer opened or closed. A year without a remembered choice SHALL start open only if it is the latest year. "Create project" and "Create gathering" SHALL stand in the head of the page in both orders. A failed load SHALL show an error alert in place of the sections.
+Adunata SHALL show organizers the gathering list in the order "By project" or "By date", as the choice "Order" holds. Without a project the list SHALL stand by date. By date, Adunata SHALL show upcoming gatherings first, ordered by first day, and past gatherings separately.
 
 #### Scenario: Gathering has ended
 - **WHEN** the last day of a gathering has passed
 - **THEN** Adunata lists the gathering among past gatherings of the list by date
 
+#### Scenario: No past gatherings
+- **WHEN** an organizer opens the gathering list by date without past gatherings
+- **THEN** Adunata shows no year below "Past" and shows the message it shows for an empty section
+
+#### Scenario: No project
+- **WHEN** an organizer opens the gathering list while no project exists, also on a device that remembers "By date" or "By project"
+- **THEN** the page shows no choice "Order" and shows "Upcoming" and "Past" as the list by date
+
+### Requirement: Past years of the gathering list
+Adunata SHALL group past gatherings by the year of their first day, latest year first and latest gathering first within a year. Each year SHALL show its number of gatherings and SHALL open and close on its own.
+
 #### Scenario: Years in order
 - **WHEN** an organizer opens the gathering list by date with past gatherings whose first days lie in 2024, 2025 and 2026
 - **THEN** Adunata shows the years 2026, 2025 and 2024 in this order as headings below "Past", each with the number of its gatherings
-
-#### Scenario: Only the latest year starts open
-- **WHEN** an organizer opens the gathering list by date on a device that remembers no choice, with past gatherings in 2024 and 2025 and none in the current year
-- **THEN** Adunata shows the gatherings of 2025 with the latest first and keeps 2024 closed
 
 #### Scenario: Several years open at once
 - **WHEN** the year 2025 of the list by date is open and the organizer opens the year 2024
@@ -137,14 +153,6 @@ Adunata SHALL show organizers the gathering list in the order "By project" or "B
 - **WHEN** the organizer closes an open year of the list by date
 - **THEN** Adunata hides its gatherings and still shows the year with its number of gatherings
 
-#### Scenario: Remember open years
-- **WHEN** an organizer closes 2025 and opens 2024 in the list by date, leaves the gathering list and comes back on the same device
-- **THEN** Adunata shows 2025 closed and 2024 open
-
-#### Scenario: New latest year
-- **WHEN** the device remembers choices for 2024 and 2025 of the list by date and a gathering in 2026 has ended since
-- **THEN** Adunata shows 2026 open and 2024 and 2025 as remembered
-
 #### Scenario: Gathering over New Year
 - **WHEN** a past gathering runs from 30 December 2025 to 2 January 2026
 - **THEN** the list by date lists it in the year 2025
@@ -153,28 +161,37 @@ Adunata SHALL show organizers the gathering list in the order "By project" or "B
 - **WHEN** a year of the list by date holds one past gathering and another year holds two
 - **THEN** Adunata shows "1 gathering" and "2 gatherings", in German "1 Treffen" and "2 Treffen"
 
-#### Scenario: Failure while loading
-- **WHEN** the request for the gathering list fails
-- **THEN** the page shows an alert of the kind error in place of the sections and shows no choice "Order"
+### Requirement: Remembered years of the gathering list
+The client SHALL remember on the device which years of the list by date the organizer opened or closed. A year without a remembered choice SHALL start open only if it is the latest year.
 
-#### Scenario: No past gatherings
-- **WHEN** an organizer opens the gathering list by date without past gatherings
-- **THEN** Adunata shows no year below "Past" and shows the message it shows for an empty section
+#### Scenario: Only the latest year starts open
+- **WHEN** an organizer opens the gathering list by date on a device that remembers no choice, with past gatherings in 2024 and 2025 and none in the current year
+- **THEN** Adunata shows the gatherings of 2025 with the latest first and keeps 2024 closed
+
+#### Scenario: Remember open years
+- **WHEN** an organizer closes 2025 and opens 2024 in the list by date, leaves the gathering list and comes back on the same device
+- **THEN** Adunata shows 2025 closed and 2024 open
+
+#### Scenario: New latest year
+- **WHEN** the device remembers choices for 2024 and 2025 of the list by date and a gathering in 2026 has ended since
+- **THEN** Adunata shows 2026 open and 2024 and 2025 as remembered
+
+### Requirement: Head actions of the gathering list
+"Create project" and "Create gathering" SHALL stand in the head of the page in both orders.
 
 #### Scenario: Actions in both orders
 - **WHEN** an organizer with one project opens the gathering list by project and then chooses "By date"
 - **THEN** the head of the page shows "Create project" and "Create gathering" in both orders, in German "Projekt anlegen" and "Treffen anlegen"
 
-#### Scenario: No project
-- **WHEN** an organizer opens the gathering list while no project exists, also on a device that remembers "By date" or "By project"
-- **THEN** the page shows no choice "Order" and shows "Upcoming" and "Past" as the list by date
+### Requirement: Failed load of the gathering list
+A failed load SHALL show an error alert in place of the sections.
+
+#### Scenario: Failure while loading
+- **WHEN** the request for the gathering list fails
+- **THEN** the page shows an alert of the kind error in place of the sections and shows no choice "Order"
 
 ### Requirement: Rows of the gathering list
-Each row SHALL show a date block, the title as a link, the location and the state of the responses: for a gathering with invitations that is not cancelled, a tally bar and the counts accepted, tentative, declined and pending as text, and for an upcoming one the note about the deadline. A cancelled gathering SHALL show the label "Cancelled", in German "Abgesagt", and one sentence with the number of invited members who were notified and so received the cancellation, never a tally bar. A cancelled gathering with invitations but none notified SHALL read "Nobody was told of the cancellation.", in German "Niemand hat eine Absage bekommen." A row in the group of a project SHALL name the other projects of its gathering below the location, muted in small text, as "also in Passion", in German "auch in Passion", with several names by name ignoring case and joined as places are joined. In the list by date, upcoming and past, a row of a gathering in one or more projects SHALL show "Part of {names}", in German "Teil von {names}", below the location, muted in small text and without a link, as "Page about one gathering" of `user-interface` describes the line. A row that stands under a project, in the group of a project or on the page of a project, SHALL never show "Part of". A row of the section "Without project" SHALL name no project.
-
-#### Scenario: Cancelled gathering in a year
-- **WHEN** an open year holds a cancelled past gathering to which 3 notified members were invited
-- **THEN** its row shows the label "Cancelled", in German "Abgesagt", with a dashed edge, no tally bar and "3 invitees were told of the cancellation.", in German "3 Eingeladene haben eine Absage bekommen."
+Each row SHALL show a date block, the title as a link, the location and the state of the responses: for a gathering with invitations that is not cancelled, a tally bar and the counts accepted, tentative, declined and pending as text, and for an upcoming one the note about the deadline.
 
 #### Scenario: Row with responses
 - **WHEN** an upcoming gathering has 18 accepted, 3 tentative, 6 declined and 4 pending invitations and its last day to answer is 25 February 2027
@@ -192,6 +209,13 @@ Each row SHALL show a date block, the title as a link, the location and the stat
 - **WHEN** a gathering that is not cancelled has no invitations
 - **THEN** its row reads "Nobody invited yet.", in German "Noch niemand eingeladen.", and shows no tally bar
 
+### Requirement: Cancelled gathering in a row
+A cancelled gathering SHALL show the label "Cancelled", in German "Abgesagt", and one sentence with the number of invited members who were notified and so received the cancellation, never a tally bar. A cancelled gathering with invitations but none notified SHALL read "Nobody was told of the cancellation.", in German "Niemand hat eine Absage bekommen."
+
+#### Scenario: Cancelled gathering in a year
+- **WHEN** an open year holds a cancelled past gathering to which 3 notified members were invited
+- **THEN** its row shows the label "Cancelled", in German "Abgesagt", with a dashed edge, no tally bar and "3 invitees were told of the cancellation.", in German "3 Eingeladene haben eine Absage bekommen."
+
 #### Scenario: Cancelled with one or no invitee
 - **WHEN** a cancelled gathering had one notified invitation, or no invitation
 - **THEN** its row reads "One invited person was told of the cancellation." or "Nobody was invited.", in German "Eine eingeladene Person hat eine Absage bekommen." or "Niemand war eingeladen."
@@ -204,6 +228,9 @@ Each row SHALL show a date block, the title as a link, the location and the stat
 - **WHEN** a cancelled gathering in a project had 5 invitations and none was notified
 - **THEN** its row reads "Nobody was told of the cancellation.", in German "Niemand hat eine Absage bekommen."
 
+### Requirement: Other projects in a row
+A row in the group of a project SHALL name the other projects of its gathering below the location, muted in small text, as "also in Passion", in German "auch in Passion", with several names by name ignoring case and joined as places are joined.
+
 #### Scenario: Also in another project
 - **WHEN** a gathering lies in the projects Weihnachtsoratorium and Passion and the organizer looks at its row in the group of Weihnachtsoratorium
 - **THEN** the row reads "also in Passion", in German "auch in Passion", below the location, and shows no "Part of", in German "Teil von"
@@ -211,6 +238,9 @@ Each row SHALL show a date block, the title as a link, the location and the stat
 #### Scenario: Also in two other projects
 - **WHEN** a gathering lies in the projects Weihnachtsoratorium, passion and Johannes and the organizer looks at its row in the group of Weihnachtsoratorium in English
 - **THEN** the row reads "also in Johannes and passion"
+
+### Requirement: Part of line in a row
+In the list by date, upcoming and past, a row of a gathering in one or more projects SHALL show "Part of {names}", in German "Teil von {names}", below the location, muted in small text and without a link, as "Project line on pages about a gathering" of `user-interface` describes the line. A row that stands under a project, in the group of a project or on the page of a project, SHALL never show "Part of". A row of the section "Without project" SHALL name no project.
 
 #### Scenario: Row of a gathering in projects
 - **WHEN** an organizer opens the gathering list by date with an upcoming gathering in the projects "Weihnachtsoratorium 2027" and "Passion 2028" and an open past year with a gathering in the project "Passion 2028"
@@ -226,11 +256,7 @@ Each row SHALL show a date block, the title as a link, the location and the stat
 - **THEN** the row of that gathering reads "also in Passion 2028", in German "auch in Passion 2028", below the location and shows no "Part of", in German "Teil von"
 
 ### Requirement: Page actions of gatherings
-The gathering list SHALL offer "Create project", in German "Projekt anlegen", with the variant `outline`, followed by "Create gathering", in German "Treffen anlegen", with the variant `primary`, as the page actions in the page header. Both SHALL stand also without any project. The page of a gathering SHALL offer "Edit gathering" as the page action in the page header. The page actions SHALL sit at the top right on the line of the main heading, outside the heading. When heading and actions do not fit on one line, the actions SHALL wrap below the heading. The page of a gathering that is cancelled or has ended SHALL offer no page action.
-
-#### Scenario: Create gathering in the header
-- **WHEN** an organizer opens the gathering list
-- **THEN** the link "Create project" is the first control after the main heading outside the heading and the link "Create gathering" follows it. The heading still names the page and the browser tab
+The gathering list SHALL offer "Create project", in German "Projekt anlegen", with the variant `outline`, followed by "Create gathering", in German "Treffen anlegen", with the variant `primary`, as the page actions in the page header. Both SHALL stand also without any project. The page of a gathering SHALL offer "Edit gathering" as the page action in the page header.
 
 #### Scenario: Create project opens the form
 - **WHEN** an organizer chooses "Create project" on the gathering list
@@ -240,12 +266,26 @@ The gathering list SHALL offer "Create project", in German "Projekt anlegen", wi
 - **WHEN** an organizer opens a gathering that is neither cancelled nor ended
 - **THEN** the link "Edit gathering" is the first control after the main heading outside the heading. Span, location and description follow below the header
 
+### Requirement: Placement of page actions
+The page actions SHALL sit at the top right on the line of the main heading, outside the heading. When heading and actions do not fit on one line, the actions SHALL wrap below the heading.
+
+#### Scenario: Create gathering in the header
+- **WHEN** an organizer opens the gathering list
+- **THEN** the link "Create project" is the first control after the main heading outside the heading and the link "Create gathering" follows it. The heading still names the page and the browser tab
+
+#### Scenario: Actions wrap
+- **WHEN** the main heading and the page actions do not fit on one line
+- **THEN** the page actions wrap below the heading
+
+### Requirement: No page action for a finished gathering
+The page of a gathering that is cancelled or has ended SHALL offer no page action.
+
 #### Scenario: No edit for an ended or cancelled gathering
 - **WHEN** an organizer opens a gathering that has ended or is cancelled
 - **THEN** the page shows no link "Edit gathering"
 
 ### Requirement: Save and add another gathering
-The form for a new gathering SHALL offer a second button "Save & add another", in German "Speichern & Weiter", after the button "Save". The form that changes a gathering SHALL NOT offer it. "Save" SHALL stay the button that the Enter key triggers and SHALL open the page of the stored gathering, unless the form was opened from the page of a project, as "Create a gathering from a project" of `projects` says.
+The form for a new gathering SHALL offer a second button "Save & add another", in German "Speichern & Weiter", after the button "Save". The form that changes a gathering SHALL NOT offer it. "Save" SHALL stay the button that the Enter key triggers and SHALL open the page of the stored gathering, unless the form was opened from the page of a project, as "Page opened after saving from a project" of `projects` says.
 
 #### Scenario: Second button only for a new gathering
 - **WHEN** an organizer opens the form for a new gathering and then the form that changes a gathering
@@ -710,15 +750,11 @@ After a project was deleted, the gathering list SHALL show a success alert below
 - **THEN** the gathering list shows no alert about a deleted project
 
 ### Requirement: Joining and leaving projects
-Only a gathering that is neither cancelled nor ended SHALL join a project. Adunata SHALL refuse every other join: a cancelled gathering with the code `cancelled` at the field `projectIds`, and an ended gathering as every change of it with the code `ended`. A gathering at which no member stands that joins a project SHALL draw its members from the line-up of the project, as "Gathering draws from the line-up" of `projects` describes. A gathering at which members stand SHALL join a project only as "Joining a gathering with invited members" of `projects` describes, and Adunata SHALL refuse such a join with the code `changed` at `projectIds` while the save does not confirm the outcome of the join as it stands at the save, as "Confirming the join" of `projects` describes. A gathering SHALL leave a project at any time its form is open, and everyone invited to it SHALL stay invited. A gathering in a project SHALL receive no invitation through the action to invite. A project that no longer exists SHALL be refused with the code `deleted` at the field `projectIds` and its id as `conflict`. Joining or leaving a project SHALL send no mail.
+Only a gathering that is neither cancelled nor ended SHALL join a project. Adunata SHALL refuse every other join: a cancelled gathering with the code `cancelled` at the field `projectIds`, and an ended gathering as every change of it with the code `ended`. A gathering at which no member stands that joins a project SHALL draw its members from the line-up of the project, as "Gathering draws from the line-up" of `projects` describes. Joining or leaving a project SHALL send no mail.
 
 #### Scenario: Join without invitations
 - **WHEN** an organizer ticks the project Weihnachtsoratorium for a gathering without invited members and saves, and no mail of a project named the gathering to a member of its line-up
 - **THEN** the gathering lies in Weihnachtsoratorium and every active member of its line-up stands at it, not notified yet
-
-#### Scenario: Join with invitations without confirmation
-- **WHEN** a request saves a gathering with an invited member and a project it does not lie in yet and confirms no outcome
-- **THEN** Adunata answers with status 422 and the code `changed` at `projectIds` and keeps the gathering, its invitations and the line-up as they were
 
 #### Scenario: Join of a cancelled gathering
 - **WHEN** an organizer saves a cancelled gathering with a project it does not lie in yet
@@ -736,24 +772,51 @@ Only a gathering that is neither cancelled nor ended SHALL join a project. Aduna
 - **WHEN** a request saves an ended gathering with invited members with a project it does not lie in yet
 - **THEN** Adunata refuses the change with the code `ended` and changes no invitation
 
+### Requirement: Join of a gathering with invited members
+A gathering at which members stand SHALL join a project only as "Joining a gathering with invited members" of `projects` describes, and Adunata SHALL refuse such a join with the code `changed` at `projectIds` while the save does not confirm the outcome of the join as it stands at the save, as "Confirming the join" of `projects` describes.
+
+#### Scenario: Join with invitations without confirmation
+- **WHEN** a request saves a gathering with an invited member and a project it does not lie in yet and confirms no outcome
+- **THEN** Adunata answers with status 422 and the code `changed` at `projectIds` and keeps the gathering, its invitations and the line-up as they were
+
+### Requirement: Leaving a project
+A gathering SHALL leave a project at any time its form is open, and everyone invited to it SHALL stay invited.
+
 #### Scenario: Leave with invitations
 - **WHEN** an organizer removes the tick of a project from a gathering with invited members and saves
 - **THEN** the gathering lies no longer in the project, every invitation stays and the outbox of mails holds no new mail
+
+### Requirement: Invitation of a gathering in a project
+A gathering in a project SHALL receive no invitation through the action to invite.
+
+#### Scenario: No invitation by the action to invite
+- **WHEN** an organizer uses the action to invite for a gathering that lies in a project
+- **THEN** the gathering receives no invitation
+
+### Requirement: Refusal of a deleted project
+A project that no longer exists SHALL be refused with the code `deleted` at the field `projectIds` and its id as `conflict`.
 
 #### Scenario: Project deleted meanwhile
 - **WHEN** an organizer saves a gathering with a ticked project that was deleted meanwhile
 - **THEN** Adunata refuses it with the code `deleted` at `projectIds` with the id of that project as `conflict` and stores nothing
 
 ### Requirement: Field of the projects
-The form of a gathering SHALL show the field "Projects", in German "Projekte", as its first `fieldset` before "Title", as a list of checkboxes with a `legend` and without a hint. It SHALL list the current projects in the order of current projects and a past project only when the gathering already lies in it or the form was opened from the page of that project. The first four projects and every ticked project SHALL stand open. The others SHALL stand behind the trigger "More projects (8)", in German "Weitere Projekte (8)", with `aria-expanded`. Without any project in the instance the field SHALL be left out. A new gathering SHALL start without a tick, and from the page of a project with that project ticked. "Save & add another" SHALL keep the ticks. "Save" SHALL open the page of the project when the form was opened from there and the stored gathering lies in that project, as "Create a gathering from a project" of `projects` describes, otherwise the page of the gathering. The form of a gathering with an invited member SHALL list the projects as the form of a gathering without invited members does, and SHALL show no sentence about invited members. When a tick joins a project for a gathering with an invited member, "Save" SHALL open the step "Check the change" that "Step "Check the change"" of `projects` describes instead of saving. When the server refuses a save of the form with `changed`, because members were invited after the form opened, the form SHALL open that step with the outcome as it stands now and the text of a refusal with `changed` that "Failed save from the step" of `projects` gives. The form of a cancelled gathering SHALL list only the projects it lies in, ticked. When the server refuses a join with `cancelled`, the field SHALL show "This gathering was cancelled in the meantime. A cancelled gathering cannot join a project.", in German "Dieses Treffen wurde inzwischen abgesagt. Ein abgesagtes Treffen kommt in kein Projekt.", and SHALL remove the new ticks. When the server refuses a deleted project, the field SHALL show "The project Passion no longer exists. Its tick is removed. Save again.", in German "Das Projekt Passion gibt es nicht mehr. Sein Häkchen ist entfernt. Speichere noch einmal.", and SHALL remove its tick. When the server refuses the project the form was opened from as deleted, "Save" SHALL open the page of the gathering. After each refusal the focus SHALL move to the text and every other value SHALL stay. Below the field SHALL stand the preview that "Preview of joining below the field "Projects"" and "Preview of leaving below the field "Projects"" of `projects` describe.
-
-#### Scenario: No project
-- **WHEN** an organizer opens the form of a new gathering in an instance without projects
-- **THEN** the form starts with "Title" and shows no field "Projects"
+The form of a gathering SHALL show the field "Projects", in German "Projekte", as its first `fieldset` before "Title", as a list of checkboxes with a `legend` and without a hint. It SHALL list the current projects in the order of current projects and a past project only when the gathering already lies in it or the form was opened from the page of that project.
 
 #### Scenario: One project
 - **WHEN** the instance has one current project
 - **THEN** the field "Projects" lists it unticked before "Title"
+
+#### Scenario: Past project
+- **WHEN** a gathering lies in a past project
+- **THEN** its form lists that project ticked, and the form of another gathering does not list it
+
+### Requirement: Open and folded projects in the field
+The first four projects and every ticked project SHALL stand open. The others SHALL stand behind the trigger "More projects (8)", in German "Weitere Projekte (8)", with `aria-expanded`. Without any project in the instance the field SHALL be left out.
+
+#### Scenario: No project
+- **WHEN** an organizer opens the form of a new gathering in an instance without projects
+- **THEN** the form starts with "Title" and shows no field "Projects"
 
 #### Scenario: Five projects
 - **WHEN** the instance has five current projects
@@ -767,21 +830,34 @@ The form of a gathering SHALL show the field "Projects", in German "Projekte", a
 - **WHEN** a gathering lies in the sixth of six current projects
 - **THEN** its form shows that project ticked among the open ones and "More projects (1)"
 
-#### Scenario: Past project
-- **WHEN** a gathering lies in a past project
-- **THEN** its form lists that project ticked, and the form of another gathering does not list it
+### Requirement: Ticks of a new gathering
+A new gathering SHALL start without a tick, and from the page of a project with that project ticked. "Save & add another" SHALL keep the ticks.
 
 #### Scenario: New gathering from a past project
 - **WHEN** an organizer chooses "Create gathering" on the page of a past project
 - **THEN** the field lists that project ticked
 
-#### Scenario: Cancelled gathering
-- **WHEN** an organizer opens the form of a cancelled gathering that lies in the project Weihnachtsoratorium
-- **THEN** the field lists only Weihnachtsoratorium, ticked
+#### Scenario: Save and add another keeps the ticks
+- **WHEN** an organizer ticks Weihnachtsoratorium and chooses "Save & add another"
+- **THEN** the form stays open with Weihnachtsoratorium still ticked
 
-#### Scenario: Cancelled meanwhile
-- **WHEN** an organizer ticks a project and saves a gathering that another organizer cancelled meanwhile
-- **THEN** the field shows "This gathering was cancelled in the meantime. A cancelled gathering cannot join a project.", the new tick is removed and the focus moves to the text
+### Requirement: Destination of Save in the form of a gathering
+"Save" SHALL open the page of the project when the form was opened from there and the stored gathering lies in that project, as "Page opened after saving from a project" of `projects` describes, otherwise the page of the gathering. When the server refuses the project the form was opened from as deleted, "Save" SHALL open the page of the gathering.
+
+#### Scenario: Deleted project of origin
+- **WHEN** an organizer opens the form from the page of the project Sommer, the server answers on "Save" that Sommer no longer exists and the organizer saves again
+- **THEN** Adunata opens the page of the new gathering
+
+#### Scenario: Save from the page of a project
+- **WHEN** an organizer chooses "Create gathering" on the page of the project Sommer and saves
+- **THEN** Adunata opens the page of the project Sommer
+
+#### Scenario: Save without a project of origin
+- **WHEN** an organizer saves the form of a gathering that was not opened from the page of a project
+- **THEN** Adunata opens the page of the gathering
+
+### Requirement: Field for a gathering with invited members
+The form of a gathering with an invited member SHALL list the projects as the form of a gathering without invited members does, and SHALL show no sentence about invited members.
 
 #### Scenario: Gathering with invited members
 - **WHEN** an organizer opens the form of a gathering with invited members that lies in the project Weihnachtsoratorium while the instance has the current projects Weihnachtsoratorium, Passion and Sommer
@@ -791,6 +867,9 @@ The form of a gathering SHALL show the field "Projects", in German "Projekte", a
 - **WHEN** an organizer ticks Passion in the form of a gathering with 27 invited members
 - **THEN** the field shows no preview below its check boxes
 
+### Requirement: Save step for a join with invited members
+When a tick joins a project for a gathering with an invited member, "Save" SHALL open the step "Check the change" that "Step "Check the change"" of `projects` describes instead of saving. When the server refuses a save of the form with `changed`, because members were invited after the form opened, the form SHALL open that step with the outcome as it stands now and the text of a refusal with `changed` that "Refused save from the step" of `projects` gives.
+
 #### Scenario: Save opens the step
 - **WHEN** an organizer ticks Passion in the form of a gathering with 27 invited members and chooses "Save"
 - **THEN** the step "Check the change" opens and the gathering does not lie in Passion yet
@@ -799,17 +878,33 @@ The form of a gathering SHALL show the field "Projects", in German "Projekte", a
 - **WHEN** an organizer opens the form of the gathering "Konzert" without invited members, another organizer invites 3 members to it, and the first organizer ticks Passion and chooses "Save"
 - **THEN** the step "Check the change" opens with the outcome for the 3 invited members, its region with `role="alert"` shows "Something changed at Konzert in the meantime. Check the change again." and "Konzert" does not lie in Passion yet
 
+### Requirement: Field of a cancelled gathering
+The form of a cancelled gathering SHALL list only the projects it lies in, ticked. When the server refuses a join with `cancelled`, the field SHALL show "This gathering was cancelled in the meantime. A cancelled gathering cannot join a project.", in German "Dieses Treffen wurde inzwischen abgesagt. Ein abgesagtes Treffen kommt in kein Projekt.", and SHALL remove the new ticks.
+
+#### Scenario: Cancelled gathering
+- **WHEN** an organizer opens the form of a cancelled gathering that lies in the project Weihnachtsoratorium
+- **THEN** the field lists only Weihnachtsoratorium, ticked
+
+#### Scenario: Cancelled meanwhile
+- **WHEN** an organizer ticks a project and saves a gathering that another organizer cancelled meanwhile
+- **THEN** the field shows "This gathering was cancelled in the meantime. A cancelled gathering cannot join a project.", the new tick is removed and the focus moves to the text
+
+### Requirement: Deleted project in the field
+When the server refuses a deleted project, the field SHALL show "The project Passion no longer exists. Its tick is removed. Save again.", in German "Das Projekt Passion gibt es nicht mehr. Sein Häkchen ist entfernt. Speichere noch einmal.", and SHALL remove its tick.
+
 #### Scenario: Deleted project
 - **WHEN** an organizer saves with the project Passion ticked and the server answers that Passion no longer exists
 - **THEN** the field shows "The project Passion no longer exists. Its tick is removed. Save again." with the focus and Passion is no longer ticked
 
-#### Scenario: Deleted project of origin
-- **WHEN** an organizer opens the form from the page of the project Sommer, the server answers on "Save" that Sommer no longer exists and the organizer saves again
-- **THEN** Adunata opens the page of the new gathering
+### Requirement: Focus after a refusal in the field
+After each refusal the focus SHALL move to the text and every other value SHALL stay.
 
-#### Scenario: Save and add another keeps the ticks
-- **WHEN** an organizer ticks Weihnachtsoratorium and chooses "Save & add another"
-- **THEN** the form stays open with Weihnachtsoratorium still ticked
+#### Scenario: Focus after a refusal
+- **WHEN** the server refuses a save of the form with the project Passion ticked because Passion no longer exists and the other fields hold values
+- **THEN** the focus moves to the text of the field and every other value stays
+
+### Requirement: Preview below the field of projects
+Below the field SHALL stand the preview that "Preview of joining below the field "Projects"" and "Preview of leaving below the field "Projects"" of `projects` describe.
 
 #### Scenario: Preview below the field
 - **WHEN** an organizer removes the tick of Weihnachtsoratorium in the form of a gathering with 25 invitations
@@ -1021,7 +1116,7 @@ The deletion SHALL lock the gathering before it reads or deletes anything and qu
 - **THEN** the change answers 404 once the deletion commits
 
 ### Requirement: Section to delete a gathering
-The overview of a gathering SHALL show a section "Delete gathering", in German "Treffen löschen", below the section of invitations, in every state of the gathering, once the overview of the responses has loaded. Its button "Delete gathering" SHALL follow "Withdraw instead of confirm" of the user interface with the withdraw period of ten seconds and the button that stops the time. It SHALL sit outside the page header.
+The overview of a gathering SHALL show a section "Delete gathering", in German "Treffen löschen", below the section of invitations, in every state of the gathering, once the overview of the responses has loaded. Its button "Delete gathering" SHALL follow "Withdraw instead of confirm" and "Pause button of the withdraw period" of the user interface with the withdraw period of ten seconds and the button that stops the time. It SHALL sit outside the page header.
 
 #### Scenario: Section in every state
 - **WHEN** an organizer opens an open gathering, a cancelled one and an ended one

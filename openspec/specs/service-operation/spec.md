@@ -316,7 +316,7 @@ The OCI image SHALL declare no healthcheck. The operating documentation SHALL sh
 - **THEN** the log holds no warning about mail confinement
 
 ### Requirement: Content Security Policy
-Every response of Adunata SHALL carry a `Content-Security-Policy` that admits scripts, styles, fonts and data only from Adunata and forbids framing by any site. The entry page, which Adunata serves at `/`, at `/index.html` and at every other path whose last segment has no dot and that no file or API route answers, SHALL also admit style elements carrying a nonce, which SHALL be new for each response and SHALL come from the random generator of the operating system. The policy SHALL admit no other inline style. The entry page SHALL carry `Cache-Control: no-cache` when it answers with status 200. No response SHALL leave Adunata with a policy that a route set on its own. When the random generator fails, the entry page SHALL answer with status 500 and `Cache-Control: no-store`, and the process SHALL keep serving.
+Every response of Adunata SHALL carry a `Content-Security-Policy` that admits scripts, styles, fonts and data only from Adunata and forbids framing by any site. No response SHALL leave Adunata with a policy that a route set on its own.
 
 #### Scenario: API response
 - **WHEN** a client requests `/api/catalogs/de`
@@ -325,6 +325,17 @@ Every response of Adunata SHALL carry a `Content-Security-Policy` that admits sc
 #### Scenario: Asset of the client
 - **WHEN** a browser requests `/licenses.txt` or a script, style or font of the client
 - **THEN** the response carries `Content-Security-Policy: default-src 'self'; frame-ancestors 'none'`
+
+#### Scenario: Route with a weaker policy of its own
+- **WHEN** a route behind the layer for the security headers answers with `Content-Security-Policy: default-src *`
+- **THEN** the response leaves with `Content-Security-Policy: default-src 'self'; frame-ancestors 'none'`
+
+#### Scenario: Route that writes a nonce into its own policy
+- **WHEN** a route behind the layer for the security headers answers with `Content-Security-Policy: default-src 'self'; style-src 'self' 'nonce-abc'; frame-ancestors 'none'`
+- **THEN** the response leaves with `Content-Security-Policy: default-src 'self'; frame-ancestors 'none'`
+
+### Requirement: Nonce of the entry page
+The entry page, which Adunata serves at `/`, at `/index.html` and at every other path whose last segment has no dot and that no file or API route answers, SHALL also admit style elements carrying a nonce, which SHALL be new for each response and SHALL come from the random generator of the operating system. The policy SHALL admit no other inline style. The entry page SHALL carry `Cache-Control: no-cache` when it answers with status 200.
 
 #### Scenario: Entry page
 - **WHEN** a browser requests `/`, `/index.html` or a client route such as `/gatherings/42`
@@ -338,13 +349,8 @@ Every response of Adunata SHALL carry a `Content-Security-Policy` that admits sc
 - **WHEN** a browser requests `/` twice
 - **THEN** the two responses carry different nonces
 
-#### Scenario: Route with a weaker policy of its own
-- **WHEN** a route behind the layer for the security headers answers with `Content-Security-Policy: default-src *`
-- **THEN** the response leaves with `Content-Security-Policy: default-src 'self'; frame-ancestors 'none'`
-
-#### Scenario: Route that writes a nonce into its own policy
-- **WHEN** a route behind the layer for the security headers answers with `Content-Security-Policy: default-src 'self'; style-src 'self' 'nonce-abc'; frame-ancestors 'none'`
-- **THEN** the response leaves with `Content-Security-Policy: default-src 'self'; frame-ancestors 'none'`
+### Requirement: Failure of the nonce generator
+When the random generator fails, the entry page SHALL answer with status 500 and `Cache-Control: no-store`, and the process SHALL keep serving.
 
 #### Scenario: Random generator fails on the entry page
 - **WHEN** the random generator of the operating system fails while Adunata serves the entry page

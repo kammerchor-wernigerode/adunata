@@ -247,7 +247,7 @@ The subjects of invitation, reminder and cancellation SHALL stay as they are whe
 - **THEN** the subject is the same as without the name
 
 ### Requirement: Preheader of every mail
-The HTML part of every mail SHALL start `<body>` with a preheader, a text the mail client shows next to the subject in the inbox. The preheader SHALL be the first element in `<body>`, before the table `page`, and SHALL be hidden with `display:none` and `mso-hide:all`. It SHALL be in the language of the recipient and escaped like every other text of the HTML part. It SHALL never equal the subject of its mail. The plain text part SHALL NOT carry it, so the preheader adds nothing to it. A sentence of the body MAY say the same words, as the reminder with a deadline does.
+The HTML part of every mail SHALL start `<body>` with a preheader, a text the mail client shows next to the subject in the inbox. The preheader SHALL be the first element in `<body>`, before the table `page`, and SHALL be hidden with `display:none` and `mso-hide:all`. It SHALL be in the language of the recipient and escaped like every other text of the HTML part. It SHALL never equal the subject of its mail.
 
 #### Scenario: Invitation
 - **WHEN** Adunata sends an invitation, or resends one, for a gathering that has not begun and whose deadline has not passed, to a member whose language is English
@@ -280,6 +280,9 @@ The HTML part of every mail SHALL start `<body>` with a preheader, a text the ma
 #### Scenario: Not the subject
 - **WHEN** Adunata sends any mail
 - **THEN** its preheader differs from its subject
+
+### Requirement: Preheader and the plain text part
+The plain text part SHALL NOT carry the preheader, so the preheader adds nothing to the plain text part. A sentence of the body MAY say the same words, as the reminder with a deadline does.
 
 #### Scenario: Plain text part
 - **WHEN** Adunata sends any mail

@@ -76,19 +76,22 @@ Headings, the place of a gathering and the numbers of the day strip and of a tal
 - **THEN** the heading "Past" in the section "Without project" is set in the sans-serif typeface at the weight 600, while the heading "Without project" above it and the head of each group of a project are set in the serif typeface at the weight 650
 
 ### Requirement: Type
-Body text SHALL have the weight 400, buttons, links and names 500, and labels, headings of fields, the sub-heading "Upcoming" on the page of a project, the sub-heading "Past" in the section "Without project" of the gathering list and the main action 600. Other headings SHALL have the weight 650. No text SHALL be heavier than 650, except in a mail: there the heading and the numbers of the day strip SHALL use Georgia, the serif font of the device, at the weight 700, because it has no weight between 400 and 700. A weight SHALL be stated as a number only in the one place that defines the named weights, and components SHALL refer to a weight by its name.
+Body text SHALL have the weight 400, buttons, links and names 500, and labels, headings of fields, the sub-heading "Upcoming" on the page of a project, the sub-heading "Past" in the section "Without project" of the gathering list and the main action 600. Other headings SHALL have the weight 650. A weight SHALL be stated as a number only in the one place that defines the named weights, and components SHALL refer to a weight by its name.
 
 #### Scenario: Bold markup
 - **WHEN** a text marks a word as strong
 - **THEN** the word has the weight 600
 
-#### Scenario: Heading of a mail
-- **WHEN** someone reads the HTML part of an invitation mail
-- **THEN** its heading and the numbers of its day strip are set in Georgia at the weight 700, and no other text of the mail is heavier than 600
-
 #### Scenario: Weight of headings by name
 - **WHEN** someone searches `client/src` for `font-[650]`
 - **THEN** no file holds it, and the components that set the weight of a heading use the name the theme in `client/src/index.css` gives that weight
+
+### Requirement: Weight of text in a mail
+No text SHALL be heavier than 650, except in a mail: there the heading and the numbers of the day strip SHALL use Georgia, the serif font of the device, at the weight 700, because it has no weight between 400 and 700.
+
+#### Scenario: Heading of a mail
+- **WHEN** someone reads the HTML part of an invitation mail
+- **THEN** its heading and the numbers of its day strip are set in Georgia at the weight 700, and no other text of the mail is heavier than 600
 
 ### Requirement: Size of text
 Body text SHALL be 1rem. No text SHALL be smaller than 0.875rem, except the labels of the days above a presence bar and the hint for a keyboard shortcut, which SHALL be 0.75rem.
@@ -124,19 +127,11 @@ Motion SHALL only answer an action of the person, such as opening a menu or expa
 - **THEN** the menu appears without an animation
 
 ### Requirement: Edges and corners
-An edge SHALL be 1 px wide. A control SHALL have an edge in the colour for controls, and a separator or a card an edge in the separator colour. A button that opens and closes content, such as the trigger of a fold, SHALL have the edge of a control. A trigger of a fold that forms the head of its card, namely a year of past gatherings or past projects in the gathering list, "More upcoming gatherings ({count})" and "Past and cancelled ({count})" on the page of a project and "Past ({count})" on the personal page of a project, SHALL instead share each edge the card already draws, so that exactly one line of 1 px bounds it on each side, and SHALL keep its own edge in the colour for controls on a side where the card has none. A separator SHALL stay visible while the operating system forces its own colours. A control SHALL have a corner radius of 0.5rem, a card exactly 0.75rem, and a chip or a tag a fully rounded end. An entry of the places field SHALL have a corner radius of 0.4rem instead. The preview below the field "Projects" of the form of a gathering SHALL have an edge in the text colour and the corner radius of a control. Two edges SHALL be wider: a field with an error has 2 px, and a chosen option has 3 px while the operating system forces its own colours.
+An edge SHALL be 1 px wide. A control SHALL have an edge in the colour for controls, and a separator or a card an edge in the separator colour. A button that opens and closes content, such as the trigger of a fold, SHALL have the edge of a control. A separator SHALL stay visible while the operating system forces its own colours. Two edges SHALL be wider: a field with an error has 2 px, and a chosen option has 3 px while the operating system forces its own colours.
 
 #### Scenario: Chosen option under forced colours
 - **WHEN** the operating system forces its own colours and an option is chosen
 - **THEN** the option has an edge of 3 px in the highlight colour of the system and the other options have 1 px
-
-#### Scenario: Entry of the places field
-- **WHEN** someone reads `client/src/routes/_organizer/gatherings/-components/PlacesField.tsx`
-- **THEN** an entry of the field has the class `rounded-md`, which the theme resolves to 0.4rem
-
-#### Scenario: Edge of the preview of the projects
-- **WHEN** the form of a gathering shows the preview below the field "Projects" in the light and in the dark colour scheme
-- **THEN** the preview has an edge of 1 px in the text colour of that scheme and no alert colour
 
 #### Scenario: Trigger of a fold
 - **WHEN** someone reads every `CollapsibleTrigger` in `client/src/routes/` and opens a page with one of them, such as the year of past gatherings in the gathering list, in the light and in the dark colour scheme and while the operating system forces its own colours
@@ -145,6 +140,9 @@ An edge SHALL be 1 px wide. A control SHALL have an edge in the colour for contr
 #### Scenario: Separator of the preselection under forced colours
 - **WHEN** the operating system forces its own colours and the choice of members to invite shows its preselection with projects and with sections
 - **THEN** each separator between the groups of the preselection is visible as a line of 1 px
+
+### Requirement: Trigger that forms the head of a card
+A trigger of a fold that forms the head of its card, namely a year of past gatherings or past projects in the gathering list, "More upcoming gatherings ({count})" and "Past and cancelled ({count})" on the page of a project and "Past ({count})" on the personal page of a project, SHALL share each edge the card draws instead of the edge of a control, so that exactly one line of 1 px bounds it on each side, and SHALL keep its own edge in the colour for controls on a side where the card has none.
 
 #### Scenario: Trigger that spans its card on a wide screen
 - **WHEN** an organizer opens the gathering list with a past year, the page of a project with past gatherings and a member opens the personal link of a project with past gatherings, each at 1280 px, in the light and in the dark colour scheme, folded and open
@@ -157,6 +155,17 @@ An edge SHALL be 1 px wide. A control SHALL have an edge in the colour for contr
 #### Scenario: Trigger that spans its card under forced colours
 - **WHEN** the operating system forces its own colours and the same pages open at 1280 px and at 390 px
 - **THEN** each of the three triggers is bounded on every side by a visible line of 1 px
+
+### Requirement: Corner radius of controls and cards
+A control SHALL have a corner radius of 0.5rem, a card exactly 0.75rem, and a chip or a tag a fully rounded end. An entry of the places field SHALL have a corner radius of 0.4rem instead. The preview below the field "Projects" of the form of a gathering SHALL have an edge in the text colour and the corner radius of a control.
+
+#### Scenario: Entry of the places field
+- **WHEN** someone reads `client/src/routes/_organizer/gatherings/-components/PlacesField.tsx`
+- **THEN** an entry of the field has the class `rounded-md`, which the theme resolves to 0.4rem
+
+#### Scenario: Edge of the preview of the projects
+- **WHEN** the form of a gathering shows the preview below the field "Projects" in the light and in the dark colour scheme
+- **THEN** the preview has an edge of 1 px in the text colour of that scheme and no alert colour
 
 ### Requirement: Flat surfaces
 Nothing SHALL use a shadow or a blur, and no gradient SHALL decorate a surface. A pattern that carries a meaning, such as the hatching of a tentative period or the dividers between days, is no decoration. A layer that floats above the page, such as a menu, SHALL set itself apart by its edge.
@@ -411,7 +420,7 @@ The header SHALL stand on the page colour and show, in the serif typeface, the n
 - **THEN** the name wraps, the language select stays in the header and the page scrolls only vertically
 
 ### Requirement: Navigation in the header
-The navigation of organizers SHALL show the entries "Gatherings", "Members" and "Settings", in German "Treffen", "Mitglieder" and "Einstellungen", in this order. The current entry of the navigation SHALL have the weight 600 and an underline of 2 px in the primary colour. On every page under `/projects` the entry "Gatherings" SHALL be the current entry, with the same look and the same `aria-current` as on a page under `/gatherings`. The entries SHALL wrap to a further line before they leave the screen.
+The navigation of organizers SHALL show the entries "Gatherings", "Members" and "Settings", in German "Treffen", "Mitglieder" and "Einstellungen", in this order. The current entry of the navigation SHALL have the weight 600 and an underline of 2 px in the primary colour. The entries SHALL wrap to a further line before they leave the screen.
 
 #### Scenario: Current entry
 - **WHEN** an organizer is on the list of members
@@ -421,14 +430,15 @@ The navigation of organizers SHALL show the entries "Gatherings", "Members" and 
 - **WHEN** an organizer is on the list of sections, on the form of a new section or on the form of an existing section
 - **THEN** the entry "Settings", in German "Einstellungen", follows the entry for members and is the current entry
 
+### Requirement: Navigation entry on pages of a project
+On every page under `/projects` the entry "Gatherings" SHALL be the current entry, with the same look and the same `aria-current` as on a page under `/gatherings`.
+
 #### Scenario: Gatherings entry on pages of a project
 - **WHEN** an organizer is on the form of a new project, on the page of a project or on the form of an existing project
 - **THEN** the entry "Gatherings", in German "Treffen", has `aria-current="page"` and no other entry has it
 
 ### Requirement: Page about one gathering
 A page or a mail about one gathering SHALL show, in this order, the place of the gathering in italics, its title and its day strip. The response page, the overview of a gathering and the mails about a gathering are such pages. The form of a gathering SHALL instead show title and places as fields and the day strip of the chosen days below the fields of the first and the last day.
-
-A gathering that lies in one or more projects SHALL show on such a page, directly below the day strip and muted in small text, the line "Part of {names}", in German "Teil von {names}". `{names}` SHALL be the current names of its projects by name ignoring case, joined in the language of the reader as "Joined places" of `gatherings` joins places. A mail SHALL show the line below the full date of its head, with the names as they were when Adunata stored the mail. A gathering without a project SHALL show no line. A name SHALL wrap and never be cut. The overview SHALL show each name as a link to the page of its project. The response page and the mails SHALL show the line without a link and SHALL show nothing else about a project.
 
 #### Scenario: Response page
 - **WHEN** a member opens the personal link of a gathering at Kloster Drübeck in March 2027
@@ -441,6 +451,9 @@ A gathering that lies in one or more projects SHALL show on such a page, directl
 #### Scenario: Form of a gathering
 - **WHEN** an organizer edits a gathering of 3 days
 - **THEN** the form shows no italic line of the place, and the day strip with three cells stands below the fields of the first and the last day
+
+### Requirement: Project line on pages about a gathering
+A gathering that lies in one or more projects SHALL show on a page or in a mail about one gathering, directly below the day strip and muted in small text, the line "Part of {names}", in German "Teil von {names}". `{names}` SHALL be the current names of its projects by name ignoring case, joined in the language of the reader as "Joined places" of `gatherings` joins places. A gathering without a project SHALL show no line.
 
 #### Scenario: Response page of a gathering in a project
 - **WHEN** a member whose language is English opens the personal link of an open gathering with a description that lies in the project "Weihnachtsoratorium 2027"
@@ -467,6 +480,24 @@ A gathering that lies in one or more projects SHALL show on such a page, directl
 - **WHEN** a member opens the personal link of a gathering in the project "Passion 2028" that is cancelled, that has begun or that has ended
 - **THEN** the page shows "Part of Passion 2028", in German "Teil von Passion 2028", below the day strip in each of the three states
 
+#### Scenario: Renamed project on the next load
+- **WHEN** an organizer renames the project "Passion 2028" to "Passion 2029" and then opens the overview of a gathering in it, and a member opens the personal link of that gathering
+- **THEN** both pages read "Part of Passion 2029", in German "Teil von Passion 2029"
+
+### Requirement: Project line in a mail about a gathering
+A mail SHALL show the line below the full date of its head, with the names as they were when Adunata stored the mail.
+
+#### Scenario: Mail keeps the name it was stored with
+- **WHEN** Adunata stores an invitation of a gathering in the project "Passion 2028" in the outbox and an organizer then renames the project to "Passion 2029"
+- **THEN** the stored mail still reads "Part of Passion 2028", the rename stores no new mail, and an invitation that the organizer resends afterwards reads "Part of Passion 2029"
+
+#### Scenario: Mail keeps the name of a deleted project
+- **WHEN** Adunata stores an invitation of a gathering in the project "Passion 2028" in the outbox and an organizer then deletes the project
+- **THEN** the stored mail still reads "Part of Passion 2028", the deletion stores no new mail, and an invitation that the organizer resends afterwards holds no "Part of"
+
+### Requirement: Links and wrapping of project names
+A name SHALL wrap and never be cut. The overview SHALL show each name as a link to the page of its project. The response page and the mails SHALL show the line without a link and SHALL show nothing else about a project.
+
 #### Scenario: Personal link carries only the names
 - **WHEN** someone requests `GET /api/invitation` with the personal link of a gathering in the project "Passion 2028", which has a description
 - **THEN** the gathering of the response carries `projectNames` with the single entry "Passion 2028" and holds neither the id nor the description of the project
@@ -481,21 +512,9 @@ A gathering that lies in one or more projects SHALL show on such a page, directl
 - **WHEN** an organizer opens the overview of a cancelled gathering and of an ended gathering, each in the project "Passion 2028"
 - **THEN** both pages show "Part of Passion 2028" with "Passion 2028" as a link below the day strip
 
-#### Scenario: Renamed project on the next load
-- **WHEN** an organizer renames the project "Passion 2028" to "Passion 2029" and then opens the overview of a gathering in it, and a member opens the personal link of that gathering
-- **THEN** both pages read "Part of Passion 2029", in German "Teil von Passion 2029"
-
 #### Scenario: Long names on a narrow screen
 - **WHEN** a gathering lies in two projects whose names have 100 characters without spaces, and its overview, its row in the gathering list by date and its response page are shown at 320 px and at 390 px with text at 200 %
 - **THEN** each name is visible in full and no page scrolls sideways
-
-#### Scenario: Mail keeps the name it was stored with
-- **WHEN** Adunata stores an invitation of a gathering in the project "Passion 2028" in the outbox and an organizer then renames the project to "Passion 2029"
-- **THEN** the stored mail still reads "Part of Passion 2028", the rename stores no new mail, and an invitation that the organizer resends afterwards reads "Part of Passion 2029"
-
-#### Scenario: Mail keeps the name of a deleted project
-- **WHEN** Adunata stores an invitation of a gathering in the project "Passion 2028" in the outbox and an organizer then deletes the project
-- **THEN** the stored mail still reads "Part of Passion 2028", the deletion stores no new mail, and an invitation that the organizer resends afterwards holds no "Part of"
 
 ### Requirement: Place of the main heading
 A page without navigation SHALL carry its main heading inside its first section. A page with navigation SHALL carry its main heading on the page colour above its first section.
@@ -623,63 +642,80 @@ A page whose data does not load SHALL show the heading "The page is not loading 
 - **THEN** the heading, the text and the button are English
 
 ### Requirement: Withdraw instead of confirm
-No dialog or second step SHALL ask "Are you sure?" before a deletion or a single removal, such as taking a member out of a line-up or off a gathering. The button of the action SHALL instead turn into a button that withdraws it for a period, and the action SHALL happen only when the period ends. The withdraw button SHALL name what it withdraws, such as "Withdraw deletion", in German "Löschen widerrufen", or "Withdraw removal", in German "Herausnehmen widerrufen". The button SHALL keep the neutral look of a button in both states. When its label wraps, the number of seconds left SHALL stay on the line of the last word of the label.
-
-During the period a second button SHALL stand next to the withdraw button and stop the time. It SHALL read "Pause the time", in German "Zeit anhalten", while the time runs and "Let the time run", in German "Zeit weiterlaufen lassen", while it stands, and SHALL carry no `aria-pressed`. It SHALL appear when the period starts and disappear when the period ends or is withdrawn. Only a press SHALL stop or run on the time, never pointer, hover or focus. Stopping SHALL hold the number of seconds and the bar together, and running on SHALL continue both from the rest. While the time stands, nothing SHALL be deleted or removed, however long it stands, and the form SHALL stay disabled. A disabled checkbox of that form that is checked SHALL still look checked. Leaving the page while the time stands SHALL send nothing. The withdraw button SHALL withdraw the action whether the time runs or stands. After a press the focus SHALL stay on the pressed button.
-
-While the time stands, the warning alert of the period SHALL say so in its first sentence, such as "Anna Bergmann is not deleted while the time stands still.", in German "Anna Bergmann wird nicht gelöscht, solange die Zeit steht.", and keep its other sentences. Once the time runs again, the alert SHALL show its text of a running period. A visually hidden region with `role="status"` SHALL speak "The time stands still. Nothing happens until you let it run.", in German "Die Zeit steht. Nichts geschieht, bis du sie weiterlaufen lässt.", once on each stop and "The time runs again.", in German "Die Zeit läuft weiter.", once on each run on. No region SHALL speak on every second. Both buttons SHALL be at least 2.75rem high and wrap a long label. They SHALL stand side by side in a wide container and below each other in a narrow one.
+No dialog or second step SHALL ask "Are you sure?" before a deletion or a single removal, such as taking a member out of a line-up or off a gathering. The button of the action SHALL instead turn into a button that withdraws it for a period, and the action SHALL happen only when the period ends. The withdraw button SHALL name what it withdraws, such as "Withdraw deletion", in German "Löschen widerrufen", or "Withdraw removal", in German "Herausnehmen widerrufen".
 
 #### Scenario: No question
 - **WHEN** an organizer presses a button that deletes something or takes a member out
 - **THEN** no dialog and no question appear, and the same place offers to withdraw the action
 
-#### Scenario: Neutral button
-- **WHEN** a button of a deletion or a removal shows either of its states
-- **THEN** it has the look of a button with the variant `outline` and no warning colour
-
-#### Scenario: Second button during the period
-- **WHEN** an organizer presses "Delete member", in German "Mitglied löschen"
-- **THEN** a button with the accessible name "Pause the time", in German "Zeit anhalten", the variant `outline` and no `aria-pressed` stands next to "Withdraw deletion", in German "Löschen widerrufen", and it is gone once the deletion is withdrawn or the period ends
-
 #### Scenario: Removal names its withdraw button
 - **WHEN** an organizer presses "Remove from the line-up" or "Take off this gathering"
 - **THEN** the button reads "Withdraw removal" and "Pause the time" stands next to it
 
-#### Scenario: Time stands
-- **WHEN** an organizer presses "Delete member", waits three seconds, presses "Pause the time" and then waits 60 seconds
-- **THEN** no request to delete goes out, the button reads "Let the time run", in German "Zeit weiterlaufen lassen", the withdraw button still shows 7, the bar has `animation-play-state` paused and the warning alert starts with "Anna Bergmann is not deleted while the time stands still."
+### Requirement: Look of the withdraw button
+The button SHALL keep the neutral look of a button before and during the withdraw period. When its label wraps, the number of seconds left SHALL stay on the line of the last word of the label.
 
-#### Scenario: Time runs on from the rest
-- **WHEN** the organizer then presses "Let the time run"
-- **THEN** the warning alert starts with "Anna Bergmann will be deleted shortly." again, no request to delete goes out within the next 6 seconds and the request to delete goes out 7 seconds after the press
-
-#### Scenario: Withdraw while the time stands
-- **WHEN** the time stands and the organizer presses "Withdraw deletion"
-- **THEN** no request to delete goes out, the second button is gone and the status says "Anna Bergmann stays.", in German "Anna Bergmann bleibt."
-
-#### Scenario: Leave the page while the time stands
-- **WHEN** the time stands and the organizer leaves the form, then 60 seconds pass
-- **THEN** no request to delete goes out and the member stays
-
-#### Scenario: Focus after a press
-- **WHEN** the organizer presses "Pause the time" and then "Let the time run" from the keyboard
-- **THEN** after each press the focus is on that same button
-
-#### Scenario: One announcement per press
-- **WHEN** the organizer presses "Pause the time", then "Let the time run", and three seconds pass
-- **THEN** the hidden status region held "The time stands still. Nothing happens until you let it run." after the first press, holds "The time runs again." after the second, and its text does not change while the seconds pass
-
-#### Scenario: Narrow container
-- **WHEN** the form is shown 320 px wide, or 390 px wide with text at 200 %, during the period
-- **THEN** the two buttons stand below each other, no label is cut and the page scrolls only vertically
+#### Scenario: Neutral button
+- **WHEN** a button of a deletion or a removal shows either of its states
+- **THEN** it has the look of a button with the variant `outline` and no warning colour
 
 #### Scenario: Number with the last word
 - **WHEN** an organizer presses "Delete member" on the form of a member 390 px wide with text at 200 % and the label "Withdraw deletion" wraps
 - **THEN** the number of seconds left stands on the same line as the word "deletion", directly after it
 
+### Requirement: Pause button of the withdraw period
+During the period a second button SHALL stand next to the withdraw button and stop the time. It SHALL read "Pause the time", in German "Zeit anhalten", while the time runs and "Let the time run", in German "Zeit weiterlaufen lassen", while it stands, and SHALL carry no `aria-pressed`. It SHALL appear when the period starts and disappear when the period ends or is withdrawn.
+
+#### Scenario: Second button during the period
+- **WHEN** an organizer presses "Delete member", in German "Mitglied löschen"
+- **THEN** a button with the accessible name "Pause the time", in German "Zeit anhalten", the variant `outline` and no `aria-pressed` stands next to "Withdraw deletion", in German "Löschen widerrufen", and it is gone once the deletion is withdrawn or the period ends
+
+### Requirement: Stopping the time in the withdraw period
+Only a press SHALL stop or run on the time, never pointer, hover or focus. Stopping SHALL hold the number of seconds and the bar together, and running on SHALL continue both from the rest. While the time stands, nothing SHALL be deleted or removed, however long it stands, and the form SHALL stay disabled. A disabled checkbox of that form that is checked SHALL still look checked. Leaving the page while the time stands SHALL send nothing.
+
+#### Scenario: Time stands
+- **WHEN** an organizer presses "Delete member", waits three seconds, presses "Pause the time" and then waits 60 seconds
+- **THEN** no request to delete goes out, the button reads "Let the time run", in German "Zeit weiterlaufen lassen", the withdraw button still shows 7, the bar has `animation-play-state` paused and the warning alert starts with "Anna Bergmann is not deleted while the time stands still."
+
+#### Scenario: Leave the page while the time stands
+- **WHEN** the time stands and the organizer leaves the form, then 60 seconds pass
+- **THEN** no request to delete goes out and the member stays
+
 #### Scenario: Checked box during the period
 - **WHEN** an organizer presses "Delete member" on the form of an active member and then "Pause the time", in the light and in the dark colour scheme and while the operating system forces its own colours
 - **THEN** the disabled checkbox "Active" shows its check mark and looks checked, as it did before the press
+
+### Requirement: Withdraw and focus during the period
+The withdraw button SHALL withdraw the action whether the time runs or stands. After a press the focus SHALL stay on the pressed button.
+
+#### Scenario: Withdraw while the time stands
+- **WHEN** the time stands and the organizer presses "Withdraw deletion"
+- **THEN** no request to delete goes out, the second button is gone and the status says "Anna Bergmann stays.", in German "Anna Bergmann bleibt."
+
+#### Scenario: Focus after a press
+- **WHEN** the organizer presses "Pause the time" and then "Let the time run" from the keyboard
+- **THEN** after each press the focus is on that same button
+
+### Requirement: Alert while the time stands
+While the time stands, the warning alert of the period SHALL say so in its first sentence, such as "Anna Bergmann is not deleted while the time stands still.", in German "Anna Bergmann wird nicht gelöscht, solange die Zeit steht.", and keep its other sentences. Once the time runs again, the alert SHALL show its text of a running period.
+
+#### Scenario: Time runs on from the rest
+- **WHEN** an organizer presses "Delete member", waits three seconds, presses "Pause the time", waits 60 seconds and then presses "Let the time run"
+- **THEN** the warning alert starts with "Anna Bergmann will be deleted shortly." again, no request to delete goes out within the next 6 seconds and the request to delete goes out 7 seconds after the press
+
+### Requirement: Announcements of the withdraw period
+A visually hidden region with `role="status"` SHALL speak "The time stands still. Nothing happens until you let it run.", in German "Die Zeit steht. Nichts geschieht, bis du sie weiterlaufen lässt.", once on each stop and "The time runs again.", in German "Die Zeit läuft weiter.", once on each run on. No region SHALL speak on every second.
+
+#### Scenario: One announcement per press
+- **WHEN** the organizer presses "Pause the time", then "Let the time run", and three seconds pass
+- **THEN** the hidden status region held "The time stands still. Nothing happens until you let it run." after the first press, holds "The time runs again." after the second, and its text does not change while the seconds pass
+
+### Requirement: Layout of the buttons in the withdraw period
+The withdraw button and the button that stops the time SHALL be at least 2.75rem high and wrap a long label. They SHALL stand side by side in a wide container and below each other in a narrow one.
+
+#### Scenario: Narrow container
+- **WHEN** the form is shown 320 px wide, or 390 px wide with text at 200 %, during the period
+- **THEN** the two buttons stand below each other, no label is cut and the page scrolls only vertically
 
 ### Requirement: Refused save
 A form SHALL show a refused save that no field explains as an `Alert` of the kind error. The alert SHALL stand in a region with `role="alert"` that exists before the failure. A field that the server marks SHALL carry `aria-invalid` and an edge of 2 px in the error colour.

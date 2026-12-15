@@ -54,7 +54,7 @@ An organizer SHALL be able to delete a member. Adunata SHALL then delete the mem
 - **THEN** the member, the member's invitations, responses, sessions and queued mail are gone and the member's invitation links no longer work
 
 ### Requirement: Withdraw period of a deletion
-The form of the member SHALL send the deletion only after ten seconds in which the organizer can withdraw it. During those seconds the button "Delete member", in German "Mitglied löschen", SHALL read "Withdraw deletion", in German "Löschen widerrufen", with a number of seconds left that is hidden from screen readers and a bar in the primary colour that runs down. Next to it the button that stops the time SHALL stand, as "Withdraw instead of confirm" of the user interface describes.
+The form of the member SHALL send the deletion only after ten seconds in which the organizer can withdraw it. During those seconds the button "Delete member", in German "Mitglied löschen", SHALL read "Withdraw deletion", in German "Löschen widerrufen", with a number of seconds left that is hidden from screen readers and a bar in the primary colour that runs down. Next to it the button that stops the time SHALL stand, as "Pause button of the withdraw period" of the user interface describes.
 
 #### Scenario: Withdraw
 - **WHEN** the organizer presses "Withdraw deletion", in German "Löschen widerrufen", within the ten seconds
@@ -77,7 +77,7 @@ The form of the member SHALL send the deletion only after ten seconds in which t
 - **THEN** no request to delete goes out until the organizer presses "Let the time run", in German "Zeit weiterlaufen lassen", and the rest of the seconds pass
 
 ### Requirement: Notice during the withdraw period
-Below the button a warning alert with `role="status"` SHALL say that the member will be deleted shortly, that pressing the button again withdraws it and that the member list loads afterwards. While the time stands, its first sentence SHALL instead say that the member is not deleted while the time stands still, and the other sentences SHALL stay. It SHALL name no number of seconds and SHALL not be announced every second. In forced colours the bar SHALL disappear. While the operating system asks for reduced motion, the bar SHALL not move and the number SHALL still count.
+Below the button a warning alert with `role="status"` SHALL say that the member will be deleted shortly, that pressing the button again withdraws it and that the member list loads afterwards. While the time stands, its first sentence SHALL instead say that the member is not deleted while the time stands still, and the other sentences SHALL stay. It SHALL name no number of seconds and SHALL not be announced every second.
 
 #### Scenario: Period to withdraw
 - **WHEN** an organizer presses "Delete member", in German "Mitglied löschen", on the form of Anna Bergmann
@@ -90,6 +90,17 @@ Below the button a warning alert with `role="status"` SHALL say that the member 
 #### Scenario: Time runs again
 - **WHEN** the organizer then presses "Let the time run", in German "Zeit weiterlaufen lassen"
 - **THEN** the warning alert says "Anna Bergmann will be deleted shortly. Press the button again to withdraw it. The member list opens afterwards." again
+
+### Requirement: Withdraw bar in forced colours and reduced motion
+In forced colours the bar SHALL disappear. While the operating system asks for reduced motion, the bar SHALL not move and the number SHALL still count.
+
+#### Scenario: Forced colours
+- **WHEN** an organizer presses "Delete member", in German "Mitglied löschen", while the page is shown in forced colours
+- **THEN** the bar disappears
+
+#### Scenario: Reduced motion
+- **WHEN** an organizer presses "Delete member", in German "Mitglied löschen", while the operating system asks for reduced motion
+- **THEN** the bar does not move and the number still counts
 
 ### Requirement: Member list
 Adunata SHALL show organizers the members sorted by last name, with a filter for active and inactive members, a filter by section and a search by name or mail address. A member SHALL show only when it passes all three. Each row SHALL show on its first line the name as a link with the labels "Inactive", in German "Inaktiv", and "Organizer", in German "Organisator", where they apply, then the mail address and the copy button. The search SHALL be the shared search field.
@@ -317,7 +328,7 @@ The number on each chip of the group "Sections", in German "Register", SHALL cou
 - **THEN** the chip of "Alto" still reads "Alto 3"
 
 ### Requirement: Disclosure of the section filter
-In a container narrower than 48rem the group "Sections", in German "Register", SHALL sit in a disclosure "More filters", in German "Weitere Filter", that names the number of chosen chips, such as "(1 active)", in German "(1 aktiv)". In a wider container the group SHALL stand open without a head that collapses it. In a wide container the label "Sections", in German "Register", SHALL stand beside the first line of its chips. The disclosure SHALL open when a later address of the open member list chooses a chip while none was chosen.
+In a container narrower than 48rem the group "Sections", in German "Register", SHALL sit in a disclosure "More filters", in German "Weitere Filter", that names the number of chosen chips, such as "(1 active)", in German "(1 aktiv)". In a wider container the group SHALL stand open without a head that collapses it. In a wide container the label "Sections", in German "Register", SHALL stand beside the first line of its chips.
 
 #### Scenario: Narrow page
 - **WHEN** an organizer turns on "Alto" in a container narrower than 48rem
@@ -335,12 +346,15 @@ In a container narrower than 48rem the group "Sections", in German "Register", S
 - **WHEN** the chips of the group "Sections", in German "Register", wrap onto more than one line in a container of 48rem or wider
 - **THEN** the label of the group stays beside their first line
 
+### Requirement: Disclosure opens for a later address
+The disclosure SHALL open when a later address of the open member list chooses a chip while none was chosen.
+
 #### Scenario: Later address chooses a chip
 - **WHEN** an organizer has `/members` open in a container narrower than 48rem with the disclosure closed and the address changes to `/members?sections=none`, as by Forward in the browser
 - **THEN** the disclosure is open, reads "More filters (1 active)", in German "Weitere Filter (1 aktiv)", and the chip "No section", in German "Ohne Register", is on
 
 ### Requirement: Section filter in the address
-The chosen chips of the group "Sections", in German "Register", SHALL be part of the address of the member list in the search parameter `sections`. A link SHALL be able to choose chips with a comma-separated list of section ids and `none` for "No section". Without a chosen chip the address SHALL be `/members`. A value that names no chip on the page SHALL not filter and SHALL not count as chosen. Chips chosen one after another SHALL add up, also while the check of the session of the organizer pages has not answered yet.
+The chosen chips of the group "Sections", in German "Register", SHALL be part of the address of the member list in the search parameter `sections`. A link SHALL be able to choose chips with a comma-separated list of section ids and `none` for "No section". Without a chosen chip the address SHALL be `/members`. A value that names no chip on the page SHALL not filter and SHALL not count as chosen.
 
 #### Scenario: Link to members without a section
 - **WHEN** an organizer opens `/members?sections=none` while 8 members have no section
@@ -365,6 +379,9 @@ The chosen chips of the group "Sections", in German "Register", SHALL be part of
 #### Scenario: Back after a chip
 - **WHEN** an organizer opens the member list from the gathering list, turns on "Alto" and goes back in the browser
 - **THEN** the gathering list opens
+
+### Requirement: Chips chosen during the session check
+Chips chosen one after another SHALL add up, also while the check of the session of the organizer pages has not answered yet.
 
 #### Scenario: Two chips while the session check runs
 - **WHEN** an organizer turns on "Alto" with the id 3 and then "Bass" with the id 5 while the request for the session has not answered yet

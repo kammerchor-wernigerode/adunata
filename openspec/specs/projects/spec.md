@@ -45,7 +45,7 @@ A project SHALL have a name and an optional description and no other data of its
 - **THEN** the gathering stays with every invitation and response, lies in no project any more and the outbox of mails holds no new mail
 
 ### Requirement: Span and order of projects
-A project SHALL begin with the first day of its first gathering and SHALL end with the last day of its last gathering, counting cancelled gatherings. Projects MAY overlap. A project SHALL be past once the last day of its last gathering has passed in the time zone of the instance, and current otherwise. A project without a gathering SHALL be current. The next gathering of a project SHALL be its first gathering by first day that is neither cancelled nor ended. Current projects SHALL have one order wherever Adunata lists them: projects without a gathering first, the newest first, then projects with a next gathering by the first day of that gathering, then current projects whose gatherings that have not ended are all cancelled, by their last day. The API SHALL list the current projects in this order, followed by the past projects with the latest last day first.
+A project SHALL begin with the first day of its first gathering and SHALL end with the last day of its last gathering, counting cancelled gatherings. Projects MAY overlap. A project SHALL be past once the last day of its last gathering has passed in the time zone of the instance, and current otherwise. A project without a gathering SHALL be current.
 
 #### Scenario: Span with a cancelled gathering at either end
 - **WHEN** a project has a cancelled gathering from 1 to 2 March, a gathering from 10 to 12 March and a cancelled gathering from 20 to 21 March
@@ -59,24 +59,29 @@ A project SHALL begin with the first day of its first gathering and SHALL end wi
 - **WHEN** a project has no gathering
 - **THEN** it is current, has no span and stands before every project with a gathering, after newer projects without a gathering
 
+### Requirement: Next gathering of a project
+The next gathering of a project SHALL be its first gathering by first day that is neither cancelled nor ended.
+
+#### Scenario: Next gathering skips a cancelled gathering
+- **WHEN** a project has a cancelled gathering from 1 to 2 March and a gathering from 10 to 12 March
+- **THEN** its next gathering is the one from 10 to 12 March
+
+### Requirement: Order of current and past projects
+Current projects SHALL have one order wherever Adunata lists them: projects without a gathering first, the newest first, then projects with a next gathering by the first day of that gathering, then current projects whose gatherings that have not ended are all cancelled, by their last day. The API SHALL list the current projects in this order, followed by the past projects with the latest last day first.
+
 #### Scenario: Order of current projects
 - **WHEN** project A has its next gathering in two weeks, project B in one week and project C has only a cancelled gathering next week
 - **THEN** the order is B, A, C
 
 ### Requirement: Form of a project
-The form SHALL live at `/projects/new` for a new project and at `/projects/<id>/edit` for an existing one, in reading width. From top it SHALL show the heading "Create project", in German "Projekt anlegen", or "Edit Weihnachtsoratorium" for the project Weihnachtsoratorium, in German "Weihnachtsoratorium bearbeiten", then a region with `role="alert"` that exists before any failure, then the field "Name", in German "Name", and the field "Description", in German "Beschreibung", as a text area of six rows, neither with a hint, then "Save", in German "Speichern", and "Cancel", in German "Abbrechen". The form of an existing project SHALL end with the section "Delete project", in German "Projekt löschen". While a save runs every field and button SHALL be disabled. "Cancel" SHALL open the gathering list from a new project and the page of the project from an existing one. The form of a deleted or unknown project SHALL redirect to the gathering list, also when the project is deleted while its form is open and the organizer saves it.
+From top it SHALL show the heading "Create project", in German "Projekt anlegen", or "Edit Weihnachtsoratorium" for the project Weihnachtsoratorium, in German "Weihnachtsoratorium bearbeiten", then a region with `role="alert"` that exists before any failure, then the field "Name", in German "Name", and the field "Description", in German "Beschreibung", as a text area of six rows, neither with a hint, then "Save", in German "Speichern", and "Cancel", in German "Abbrechen".
 
 #### Scenario: New project
 - **WHEN** an organizer opens `/projects/new`
 - **THEN** the page shows the heading "Create project", the fields "Name" and "Description", "Save" and "Cancel" and no section "Delete project"
 
-#### Scenario: Cancel a new project
-- **WHEN** an organizer presses "Cancel" in the form of a new project
-- **THEN** the gathering list opens and no project was stored
-
-#### Scenario: Cancel an existing project
-- **WHEN** an organizer presses "Cancel" in the form of the project Weihnachtsoratorium
-- **THEN** the page of the project Weihnachtsoratorium opens
+### Requirement: Address of the form of a project
+The form SHALL live at `/projects/new` for a new project and at `/projects/<id>/edit` for an existing one, in reading width. The form of a deleted or unknown project SHALL redirect to the gathering list, also when the project is deleted while its form is open and the organizer saves it.
 
 #### Scenario: Unknown project
 - **WHEN** an organizer opens `/projects/<id>/edit` for an id that no project has
@@ -86,12 +91,30 @@ The form SHALL live at `/projects/new` for a new project and at `/projects/<id>/
 - **WHEN** another organizer deletes the project Weihnachtsoratorium while its form is open and the organizer presses "Save"
 - **THEN** the gathering list opens
 
+### Requirement: Delete section in the form of a project
+The form of an existing project SHALL end with the section "Delete project", in German "Projekt löschen".
+
+#### Scenario: Existing project ends with the delete section
+- **WHEN** an organizer opens `/projects/<id>/edit` for the project Weihnachtsoratorium
+- **THEN** the form ends with the section "Delete project"
+
+### Requirement: Saving and cancelling in the form of a project
+While a save runs every field and button SHALL be disabled. "Cancel" SHALL open the gathering list from a new project and the page of the project from an existing one.
+
+#### Scenario: Cancel a new project
+- **WHEN** an organizer presses "Cancel" in the form of a new project
+- **THEN** the gathering list opens and no project was stored
+
+#### Scenario: Cancel an existing project
+- **WHEN** an organizer presses "Cancel" in the form of the project Weihnachtsoratorium
+- **THEN** the page of the project Weihnachtsoratorium opens
+
 #### Scenario: Locked while saving
 - **WHEN** an organizer presses "Save" and the server has not answered yet
 - **THEN** the fields "Name" and "Description" and the buttons "Save" and "Cancel" are disabled
 
 ### Requirement: Errors in the form of a project
-An empty name SHALL show "Fill in this field.", in German "Fülle dieses Feld aus.", at the field. A name longer than 100 characters SHALL show "This is too long.", in German "Das ist zu lang.". A taken name SHALL show "A project named Weihnachtsoratorium already exists. Choose another name.", in German "Ein Projekt mit dem Namen Weihnachtsoratorium gibt es schon. Wähle einen anderen Namen.", where Weihnachtsoratorium is the stored name. A description that is too long SHALL show "The description has 2010 characters. At most 2,000 are allowed.", in German "Die Beschreibung hat 2010 Zeichen. Erlaubt sind höchstens 2000.", for 2010 characters. A field with an error SHALL carry `aria-invalid="true"` and an `aria-describedby` that points to its error text, and the focus SHALL move to the first field with an error once the save has ended. A save that fails for another reason SHALL show "Something went wrong. Try again." as `error-unexpected` reads, as an error alert in the alert region, and every value SHALL stay.
+An empty name SHALL show "Fill in this field.", in German "Fülle dieses Feld aus.", at the field. A name longer than 100 characters SHALL show "This is too long.", in German "Das ist zu lang.". A taken name SHALL show "A project named Weihnachtsoratorium already exists. Choose another name.", in German "Ein Projekt mit dem Namen Weihnachtsoratorium gibt es schon. Wähle einen anderen Namen.", where Weihnachtsoratorium is the stored name.
 
 #### Scenario: Empty name
 - **WHEN** an organizer saves a new project with an empty name
@@ -101,9 +124,22 @@ An empty name SHALL show "Fill in this field.", in German "Fülle dieses Feld au
 - **WHEN** an organizer saves a new project "weihnachtsoratorium" while a project "Weihnachtsoratorium" exists
 - **THEN** the field "Name" has the focus and shows "A project named Weihnachtsoratorium already exists. Choose another name."
 
+### Requirement: Error for a description that is too long
+A description that is too long SHALL show "The description has 2010 characters. At most 2,000 are allowed.", in German "Die Beschreibung hat 2010 Zeichen. Erlaubt sind höchstens 2000.", for 2010 characters.
+
 #### Scenario: Description too long
 - **WHEN** an organizer saves a project with a description of 2010 characters
 - **THEN** the field "Description" has the focus and shows "The description has 2010 characters. At most 2,000 are allowed."
+
+### Requirement: Marking of a field with an error
+A field with an error SHALL carry `aria-invalid="true"` and an `aria-describedby` that points to its error text, and the focus SHALL move to the first field with an error once the save has ended.
+
+#### Scenario: Field with an error is marked
+- **WHEN** an organizer saves a new project with an empty name
+- **THEN** the field "Name" has `aria-invalid="true"`, an `aria-describedby` that points to its error text and the focus
+
+### Requirement: Unexpected failure of saving a project
+A save that fails for another reason SHALL show "Something went wrong. Try again." as `error-unexpected` reads, as an error alert in the alert region, and every value SHALL stay.
 
 #### Scenario: Unexpected failure
 - **WHEN** the server answers a save with status 500
@@ -125,23 +161,11 @@ An empty name SHALL show "Fill in this field.", in German "Fülle dieses Feld au
 - **THEN** the page of the project shows no alert about a saved project
 
 ### Requirement: Deleting a project
-The section "Delete project", in German "Projekt löschen", SHALL show one sentence of consequence below its heading. It SHALL start with "This also removes the line-up, the asked members and the links to the project.", in German "Das entfernt auch Mitwirkende, Angefragte und die Links zum Projekt.". For a project with several gatherings it SHALL then read "The 4 gatherings stay with everyone who stands at them.", in German "Die 4 Treffen bleiben mit allen, die daran stehen.", with the number of gatherings. For a project with one gathering it SHALL then read "The gathering stays with everyone who stands at it.", in German "Das Treffen bleibt mit allen, die daran stehen.". Deleting a project SHALL delete its line-up, its asked members with their stored declines and every link to it, and keep every invitation. Its button "Delete project" SHALL never ask for a confirmation. It SHALL turn into "Withdraw deletion", in German "Löschen widerrufen", with the seconds left for ten seconds, keep the variant `outline` and keep the focus. The number of seconds SHALL carry `aria-hidden`. While the period runs a region with `role="status"` SHALL read "Weihnachtsoratorium will be deleted shortly. Press the button again to withdraw it. The list of gatherings opens afterwards.", in German "Weihnachtsoratorium wird gleich gelöscht. Drücke den Knopf noch einmal, um das zu widerrufen. Danach geht es zur Liste der Treffen.". While the time stands, its first sentence SHALL read "Weihnachtsoratorium is not deleted while the time stands still.", in German "Weihnachtsoratorium wird nicht gelöscht, solange die Zeit steht.", and the other sentences SHALL stay. Pressing the button again SHALL keep the project and read "Weihnachtsoratorium stays.", in German "Weihnachtsoratorium bleibt.". When the period ends Adunata SHALL delete the project and open the gathering list with its notice. A failed deletion SHALL show the text of `error-unexpected` in a region with `role="alert"` of its own, and the project SHALL stay.
+Deleting a project SHALL delete its line-up, its asked members with their stored declines and every link to it, and keep every invitation. When the period ends Adunata SHALL delete the project and open the gathering list with its notice. A failed deletion SHALL show the text of `error-unexpected` in a region with `role="alert"` of its own, and the project SHALL stay.
 
 #### Scenario: Delete
 - **WHEN** an organizer presses "Delete project" in the form of the project Weihnachtsoratorium and waits ten seconds
 - **THEN** the project is deleted and the gathering list opens with "Weihnachtsoratorium was deleted."
-
-#### Scenario: Withdraw
-- **WHEN** an organizer presses "Delete project" and then "Withdraw deletion" within ten seconds
-- **THEN** the project stays and the status region reads "Weihnachtsoratorium stays."
-
-#### Scenario: Time stands
-- **WHEN** an organizer presses "Delete project" in the form of the project Weihnachtsoratorium and then "Pause the time"
-- **THEN** the status region reads "Weihnachtsoratorium is not deleted while the time stands still. Press the button again to withdraw it. The list of gatherings opens afterwards.", and after "Let the time run" it reads "Weihnachtsoratorium will be deleted shortly. Press the button again to withdraw it. The list of gatherings opens afterwards." again
-
-#### Scenario: Sentence of consequence
-- **WHEN** an organizer opens the form of a project with 4 gatherings, then of a project with one gathering and then of a project without a gathering
-- **THEN** the section "Delete project" reads "This also removes the line-up, the asked members and the links to the project. The 4 gatherings stay with everyone who stands at them.", then "This also removes the line-up, the asked members and the links to the project. The gathering stays with everyone who stands at it." and then "This also removes the line-up, the asked members and the links to the project."
 
 #### Scenario: Deleting keeps the invitations
 - **WHEN** an organizer deletes a project whose line-up stands at a gathering
@@ -155,16 +179,82 @@ The section "Delete project", in German "Projekt löschen", SHALL show one sente
 - **WHEN** the server answers the deletion with status 500
 - **THEN** the section shows the text of `error-unexpected` in its own alert region and the form stays open
 
-### Requirement: Page of a project
-The page SHALL live at `/projects/<id>` in listing width and SHALL have no tiles and no key figures. Its head SHALL show the name as `h1` and directly below it, muted, the span and the number of gatherings as one block with the name, such as "Fri, December 4 – Sun, December 20, 2026, 4 gatherings", in German "Fr., 4. – So., 20. Dezember 2026, 4 Treffen", with the span as `gathering-saved` writes it and the number as `gatherings-count` writes it. Without a gathering the head SHALL show no line below the name, because the section "Gatherings" says that the project has none. To the right SHALL stand "Edit project", in German "Projekt bearbeiten", with the variant `outline`, which opens the form of the project. In a narrow container the action SHALL break below the block and never between name and line. Below the head SHALL stand the notice after an action. Then SHALL follow the description in reading width with its line breaks. A description over 600 characters SHALL show eight lines and the button "Full description", in German "Ganze Beschreibung", which shows the rest. Without a description that part SHALL be left out. The browser tab SHALL show the name of the project. A deleted or unknown project SHALL redirect to the gathering list. A failed load of the page SHALL show the error of the route.
+### Requirement: Sentence of consequence of deleting a project
+The section "Delete project", in German "Projekt löschen", SHALL show one sentence of consequence below its heading. It SHALL start with "This also removes the line-up, the asked members and the links to the project.", in German "Das entfernt auch Mitwirkende, Angefragte und die Links zum Projekt.".
 
-#### Scenario: Project without a description
-- **WHEN** an organizer opens the page of a project without a description and without a gathering
-- **THEN** the page shows the name as `h1`, "Edit project" and no part for a description, and the text "No gatherings yet" stands on the page exactly once, at the start of "No gatherings yet. Create one or tick this project in the form of an existing gathering." in the section "Gatherings"
+#### Scenario: Sentence without a gathering
+- **WHEN** an organizer opens the form of a project without a gathering
+- **THEN** the section "Delete project" reads "This also removes the line-up, the asked members and the links to the project."
+
+### Requirement: Gatherings in the sentence of consequence
+For a project with several gatherings the sentence of consequence SHALL then read "The 4 gatherings stay with everyone who stands at them.", in German "Die 4 Treffen bleiben mit allen, die daran stehen.", with the number of gatherings. For a project with one gathering the sentence of consequence SHALL then read "The gathering stays with everyone who stands at it.", in German "Das Treffen bleibt mit allen, die daran stehen.".
+
+#### Scenario: Sentence of consequence
+- **WHEN** an organizer opens the form of a project with 4 gatherings, then of a project with one gathering and then of a project without a gathering
+- **THEN** the section "Delete project" reads "This also removes the line-up, the asked members and the links to the project. The 4 gatherings stay with everyone who stands at them.", then "This also removes the line-up, the asked members and the links to the project. The gathering stays with everyone who stands at it." and then "This also removes the line-up, the asked members and the links to the project."
+
+### Requirement: Button for deleting a project
+The section's button "Delete project" SHALL never ask for a confirmation. It SHALL turn into "Withdraw deletion", in German "Löschen widerrufen", with the seconds left for ten seconds, keep the variant `outline` and keep the focus. The number of seconds SHALL carry `aria-hidden`.
+
+#### Scenario: Delete without a confirmation
+- **WHEN** an organizer presses "Delete project" in the form of the project Weihnachtsoratorium
+- **THEN** no confirmation is asked, the button reads "Withdraw deletion" with the seconds left and keeps the focus
+
+### Requirement: Notice while a deletion is pending
+While the period runs a region with `role="status"` SHALL read "Weihnachtsoratorium will be deleted shortly. Press the button again to withdraw it. The list of gatherings opens afterwards.", in German "Weihnachtsoratorium wird gleich gelöscht. Drücke den Knopf noch einmal, um das zu widerrufen. Danach geht es zur Liste der Treffen.".
+
+#### Scenario: Notice during the period
+- **WHEN** an organizer presses "Delete project" in the form of the project Weihnachtsoratorium
+- **THEN** the region with `role="status"` reads "Weihnachtsoratorium will be deleted shortly. Press the button again to withdraw it. The list of gatherings opens afterwards."
+
+### Requirement: Notice while the time stands
+While the time stands, the first sentence of the status region SHALL read "Weihnachtsoratorium is not deleted while the time stands still.", in German "Weihnachtsoratorium wird nicht gelöscht, solange die Zeit steht.", and the other sentences SHALL stay.
+
+#### Scenario: Time stands
+- **WHEN** an organizer presses "Delete project" in the form of the project Weihnachtsoratorium and then "Pause the time"
+- **THEN** the status region reads "Weihnachtsoratorium is not deleted while the time stands still. Press the button again to withdraw it. The list of gatherings opens afterwards.", and after "Let the time run" it reads "Weihnachtsoratorium will be deleted shortly. Press the button again to withdraw it. The list of gatherings opens afterwards." again
+
+### Requirement: Withdrawing a deletion
+Pressing the button again SHALL keep the project and read "Weihnachtsoratorium stays.", in German "Weihnachtsoratorium bleibt.".
+
+#### Scenario: Withdraw
+- **WHEN** an organizer presses "Delete project" and then "Withdraw deletion" within ten seconds
+- **THEN** the project stays and the status region reads "Weihnachtsoratorium stays."
+
+### Requirement: Page of a project
+The page SHALL live at `/projects/<id>` in listing width and SHALL have no tiles and no key figures. Its head SHALL show the name as `h1` and directly below it, muted, the span and the number of gatherings as one block with the name, such as "Fri, December 4 – Sun, December 20, 2026, 4 gatherings", in German "Fr., 4. – So., 20. Dezember 2026, 4 Treffen", with the span as `gathering-saved` writes it and the number as `gatherings-count` writes it.
 
 #### Scenario: Span and number in the head
 - **WHEN** an organizer opens the page of a project with 4 gatherings from 4 to 20 December 2026
 - **THEN** the line below the name reads "Fri, December 4 – Sun, December 20, 2026, 4 gatherings"
+
+### Requirement: Head of a project without a gathering
+Without a gathering the head SHALL show no line below the name, because the section "Gatherings" says that the project has none.
+
+#### Scenario: Head without a gathering
+- **WHEN** an organizer opens the page of a project without a gathering
+- **THEN** the head shows the name and no line below it
+
+### Requirement: Edit action on the page of a project
+To the right SHALL stand "Edit project", in German "Projekt bearbeiten", with the variant `outline`, which opens the form of the project. In a narrow container the action SHALL break below the block and never between name and line.
+
+#### Scenario: Edit project opens the form
+- **WHEN** an organizer opens the page of the project Weihnachtsoratorium
+- **THEN** "Edit project" with the variant `outline` stands to the right of the head and opens the form of the project
+
+### Requirement: Notice on the page of a project
+Below the head SHALL stand the notice after an action.
+
+#### Scenario: Notice below the head
+- **WHEN** the page of a project shows the notice after an action
+- **THEN** the notice stands below the head and above the description
+
+### Requirement: Long description on the page of a project
+After the notice SHALL follow the description in reading width with its line breaks. A description over 600 characters SHALL show eight lines and the button "Full description", in German "Ganze Beschreibung", which shows the rest. Without a description that part SHALL be left out.
+
+#### Scenario: Project without a description
+- **WHEN** an organizer opens the page of a project without a description and without a gathering
+- **THEN** the page shows the name as `h1`, "Edit project" and no part for a description, and the text "No gatherings yet" stands on the page exactly once, at the start of "No gatherings yet. Create one or tick this project in the form of an existing gathering." in the section "Gatherings"
 
 #### Scenario: Long description
 - **WHEN** an organizer opens the page of a project with a description of 2000 characters
@@ -174,24 +264,43 @@ The page SHALL live at `/projects/<id>` in listing width and SHALL have no tiles
 - **WHEN** the page of a project shows a short description and a refetch brings a description of 2000 characters
 - **THEN** the description shows eight lines and the button "Full description"
 
+### Requirement: Title of the page of a project
+The browser tab SHALL show the name of the project.
+
 #### Scenario: Browser tab
 - **WHEN** an organizer opens the page of the project Weihnachtsoratorium
 - **THEN** the title of the document names Weihnachtsoratorium
+
+### Requirement: Unknown project and failed load of the page of a project
+A deleted or unknown project SHALL redirect to the gathering list. A failed load of the page SHALL show the error of the route.
 
 #### Scenario: Unknown project
 - **WHEN** an organizer opens `/projects/<id>` for an id that no project has
 - **THEN** the gathering list opens
 
 ### Requirement: Gatherings on the page of a project
-Below the description the page SHALL show the section "Gatherings", in German "Treffen", as `h2` with "Create gathering", in German "Treffen anlegen", to the right of the heading with the variant `outline`. Below it SHALL stand "Upcoming", in German "Kommende", as `h3` in the sans serif with the weight 600, followed by the gatherings that are neither cancelled nor ended, by first day, as rows of the gathering list with date block, title as link to the overview, places, tally bar and counts. Without such a gathering the heading "Upcoming" SHALL be left out. A gathering that lies in other projects too SHALL name them in its row below the places, muted in small text, as "also in Passion", in German "auch in Passion", with several names joined as places are joined. With up to four upcoming gatherings all of them SHALL stand open. With five or more the next three SHALL stand open and the others SHALL stand in a collapsed area "More upcoming gatherings (2)", in German "Weitere kommende Treffen (2)". Past and cancelled gatherings SHALL stand in a collapsed area "Past and cancelled (3)", in German "Vergangen und abgesagt (3)", with the latest first day first. Both collapsed areas SHALL look like a year of past gatherings on the gathering list, with a chevron and a trigger that carries `aria-expanded`. Without a gathering the section SHALL show "No gatherings yet. Create one or tick this project in the form of an existing gathering.", in German "Noch keine Treffen. Lege eines an oder hake dieses Projekt im Formular eines vorhandenen Treffens an.", and "Create gathering" SHALL be the one action of the page with the variant `primary`. A failed load of the gatherings SHALL show the failure of a load with a way to try again.
-
-#### Scenario: No gathering
-- **WHEN** an organizer opens the page of a project without a gathering
-- **THEN** the section "Gatherings" shows "No gatherings yet. Create one or tick this project in the form of an existing gathering." and "Create gathering" with the variant `primary`
+Below the description the page SHALL show the section "Gatherings", in German "Treffen", as `h2` with "Create gathering", in German "Treffen anlegen", to the right of the heading with the variant `outline`. Below it SHALL stand "Upcoming", in German "Kommende", as `h3` in the sans serif with the weight 600, followed by the gatherings that are neither cancelled nor ended, by first day, as rows of the gathering list with date block, title as link to the overview, places, tally bar and counts.
 
 #### Scenario: One gathering
 - **WHEN** an organizer opens the page of a project with one upcoming gathering
 - **THEN** "Upcoming" shows its row with the title as a link to its overview and there is no collapsed area
+
+### Requirement: Heading Upcoming on the page of a project
+Without a gathering that is neither cancelled nor ended the heading "Upcoming" SHALL be left out.
+
+#### Scenario: Only past gatherings
+- **WHEN** every gathering of a project has ended
+- **THEN** the section shows no heading "Upcoming" and only the collapsed area "Past and cancelled"
+
+### Requirement: Other projects of a gathering on the page of a project
+A gathering that lies in other projects too SHALL name them in its row below the places, muted in small text, as "also in Passion", in German "auch in Passion", with several names joined as places are joined.
+
+#### Scenario: Gathering in two projects
+- **WHEN** a gathering of the project Weihnachtsoratorium lies in the project Passion too
+- **THEN** its row on the page of Weihnachtsoratorium reads "also in Passion" below the places
+
+### Requirement: Open and collapsed upcoming gatherings
+With up to four upcoming gatherings all of them SHALL stand open. With five or more the next three SHALL stand open and the others SHALL stand in a collapsed area "More upcoming gatherings (2)", in German "Weitere kommende Treffen (2)".
 
 #### Scenario: Four upcoming gatherings
 - **WHEN** an organizer opens the page of a project with four upcoming gatherings
@@ -201,40 +310,48 @@ Below the description the page SHALL show the section "Gatherings", in German "T
 - **WHEN** an organizer opens the page of a project with five upcoming gatherings
 - **THEN** three rows stand open and the collapsed area reads "More upcoming gatherings (2)"
 
-#### Scenario: Eight gatherings
-- **WHEN** a project has five upcoming gatherings, two past gatherings and one cancelled gathering
-- **THEN** three rows stand open, "More upcoming gatherings (2)" and "Past and cancelled (3)" are collapsed, and expanding the second shows the three rows
-
 #### Scenario: Twenty gatherings
 - **WHEN** a project has 14 upcoming gatherings and 6 past ones
 - **THEN** three rows stand open, "More upcoming gatherings (11)" and "Past and cancelled (6)" are collapsed
 
-#### Scenario: Only past gatherings
-- **WHEN** every gathering of a project has ended
-- **THEN** the section shows no heading "Upcoming" and only the collapsed area "Past and cancelled"
+### Requirement: Past and cancelled gatherings on the page of a project
+Past and cancelled gatherings SHALL stand in a collapsed area "Past and cancelled (3)", in German "Vergangen und abgesagt (3)", with the latest first day first. Both collapsed areas SHALL look like a year of past gatherings on the gathering list, with a chevron and a trigger that carries `aria-expanded`.
 
-#### Scenario: Gathering in two projects
-- **WHEN** a gathering of the project Weihnachtsoratorium lies in the project Passion too
-- **THEN** its row on the page of Weihnachtsoratorium reads "also in Passion" below the places
+#### Scenario: Eight gatherings
+- **WHEN** a project has five upcoming gatherings, two past gatherings and one cancelled gathering
+- **THEN** three rows stand open, "More upcoming gatherings (2)" and "Past and cancelled (3)" are collapsed, and expanding the second shows the three rows
+
+### Requirement: Page of a project without a gathering
+Without a gathering the section SHALL show "No gatherings yet. Create one or tick this project in the form of an existing gathering.", in German "Noch keine Treffen. Lege eines an oder hake dieses Projekt im Formular eines vorhandenen Treffens an.", and "Create gathering" SHALL be the one action of the page with the variant `primary`.
+
+#### Scenario: No gathering
+- **WHEN** an organizer opens the page of a project without a gathering
+- **THEN** the section "Gatherings" shows "No gatherings yet. Create one or tick this project in the form of an existing gathering." and "Create gathering" with the variant `primary`
+
+### Requirement: Failed load of the gatherings of a project
+A failed load of the gatherings SHALL show the failure of a load with a way to try again.
 
 #### Scenario: Failed load of the gatherings
 - **WHEN** the server answers the gatherings of the project with status 500
 - **THEN** the page shows the head and the failure of the load with a button to try again
 
 ### Requirement: Create a gathering from a project
-"Create gathering" on the page of a project SHALL open the form of a new gathering with this project ticked. That form SHALL never send a save that leaves out this project, unless the organizer removed its tick, the first list of projects does not hold it or the server refused it as deleted. While the list of projects loads, "Save" and "Save & add another" SHALL wait for it and then send this project ticked. When no usable list of projects came, because its load failed, paused offline or was cancelled, they SHALL send nothing, SHALL show "Something went wrong. Try again.", in German "Etwas ist schiefgegangen. Versuch es noch einmal.", in the alert region below the buttons, SHALL keep every value and SHALL load the list again. When the session ended while they wait, they SHALL send nothing and the sign-in page SHALL open. "Save" SHALL open the page of the project only when the gathering the server stored lies in this project, otherwise the page of the gathering. The page of the project SHALL show the notice of `gathering-saved`, such as "Probe, Sat, December 5, 2026 saved.", as a success alert with `data-arrival-focus`. While members stand at the new gathering, the notice SHALL go on with "3 members of the line-up stand at it, not notified yet.", in German "3 Mitwirkende stehen daran, noch nicht benachrichtigt.", with the number of its invitations. "Cancel" in that form SHALL open the page of the project, also while the list of projects loads and after it failed to load. While a save waits for the list, every button of the form SHALL stay disabled, as during any save. Once the server refused this project as deleted or the first list of projects does not hold it, "Cancel" SHALL open the list of gatherings. A form without a project of origin SHALL save without waiting for the list of projects.
+"Create gathering" on the page of a project SHALL open the form of a new gathering with this project ticked. That form SHALL never send a save that leaves out this project, unless the organizer removed its tick, the first list of projects does not hold it or the server refused it as deleted. A form without a project of origin SHALL save without waiting for the list of projects.
 
 #### Scenario: Create from the project
 - **WHEN** an organizer chooses "Create gathering" on the page of the project Weihnachtsoratorium
 - **THEN** the form of a new gathering opens with Weihnachtsoratorium ticked
 
-#### Scenario: Return after saving
-- **WHEN** the organizer saves that gathering with the title "Probe" on 5 December 2026 while the line-up is empty
-- **THEN** the page of Weihnachtsoratorium opens with the focus on "Probe, Sat, December 5, 2026 saved." and lists the gathering under "Upcoming"
+#### Scenario: Removed tick
+- **WHEN** the organizer removes the tick of Sommer in a form opened from the page of Sommer and presses "Save"
+- **THEN** the form stores the gathering in no project and opens the page of the gathering
 
-#### Scenario: Return after saving with a line-up
-- **WHEN** the organizer saves that gathering while the line-up holds 3 active members
-- **THEN** the page of Weihnachtsoratorium opens with the focus on "Probe, Sat, December 5, 2026 saved. 3 members of the line-up stand at it, not notified yet."
+#### Scenario: Form without a project of origin
+- **WHEN** an organizer opens the form of a new gathering from the list of gatherings and presses "Save" while `GET /api/projects` has not answered or has failed
+- **THEN** the form sends `POST /api/gatherings` without waiting and opens the page of the gathering
+
+### Requirement: Save while the list of projects loads or fails
+While the list of projects loads, "Save" and "Save & add another" SHALL wait for it and then send the project of origin ticked. When no usable list of projects came, because its load failed, paused offline or was cancelled, they SHALL send nothing, SHALL show "Something went wrong. Try again.", in German "Etwas ist schiefgegangen. Versuch es noch einmal.", in the alert region below the buttons, SHALL keep every value and SHALL load the list again.
 
 #### Scenario: Save before the list of projects has loaded
 - **WHEN** an organizer opens the form from the page of the project Sommer, enters the title "Probe" and presses "Save" while `GET /api/projects` has not answered yet, and the list then arrives holding Sommer
@@ -256,28 +373,44 @@ Below the description the page SHALL show the section "Gatherings", in German "T
 - **WHEN** an organizer opens the form from the page of the project Sommer, the load of the list of projects is paused because the browser is offline, and the organizer presses "Save"
 - **THEN** the form sends no `POST /api/gatherings` and shows "Something went wrong. Try again."
 
-#### Scenario: Session ends while the save waits for the list of projects
-- **WHEN** an organizer presses "Save" in a form opened from the page of the project Sommer while `GET /api/projects` has not answered yet, and it then answers 401
-- **THEN** the form sends no `POST /api/gatherings` and the sign-in page opens
-
 #### Scenario: Save again after the list of projects loads
 - **WHEN** the organizer of the scenario "Save after the list of projects failed to load" presses "Save" again once `GET /api/projects` answers with a list holding Sommer
 - **THEN** the form sends one `POST /api/gatherings` whose `projectIds` hold the id of Sommer and opens the page of Sommer
 
-#### Scenario: Removed tick
-- **WHEN** the organizer removes the tick of Sommer in a form opened from the page of Sommer and presses "Save"
-- **THEN** the form stores the gathering in no project and opens the page of the gathering
+### Requirement: Session ending while a save waits for the list of projects
+When the session ended while "Save" and "Save & add another" wait, they SHALL send nothing and the sign-in page SHALL open. While a save waits for the list, every button of the form SHALL stay disabled, as during any save.
+
+#### Scenario: Session ends while the save waits for the list of projects
+- **WHEN** an organizer presses "Save" in a form opened from the page of the project Sommer while `GET /api/projects` has not answered yet, and it then answers 401
+- **THEN** the form sends no `POST /api/gatherings` and the sign-in page opens
+
+#### Scenario: Buttons disabled while the save waits for the list of projects
+- **WHEN** an organizer presses "Save" in a form opened from the page of the project Sommer while `GET /api/projects` has not answered yet
+- **THEN** every button of the form stays disabled until the save ends, as during any save
+
+### Requirement: Page opened after saving from a project
+"Save" SHALL open the page of the project only when the gathering the server stored lies in the project the form was opened from, otherwise the page of the gathering.
 
 #### Scenario: Stored outside the project
 - **WHEN** the organizer presses "Save" in a form opened from the page of Sommer with Sommer ticked and the server answers with a stored gathering whose `projectIds` do not hold Sommer
 - **THEN** the page of the gathering opens and the page of Sommer does not
 
-#### Scenario: Form without a project of origin
-- **WHEN** an organizer opens the form of a new gathering from the list of gatherings and presses "Save" while `GET /api/projects` has not answered or has failed
-- **THEN** the form sends `POST /api/gatherings` without waiting and opens the page of the gathering
+### Requirement: Notice after saving a gathering from a project
+After a save from the page of a project, the page of the project SHALL show the notice of `gathering-saved`, such as "Probe, Sat, December 5, 2026 saved.", as a success alert with `data-arrival-focus`. While members stand at the new gathering, the notice SHALL go on with "3 members of the line-up stand at it, not notified yet.", in German "3 Mitwirkende stehen daran, noch nicht benachrichtigt.", with the number of its invitations.
+
+#### Scenario: Return after saving
+- **WHEN** an organizer saves a new gathering with the title "Probe" on 5 December 2026 from the page of the project Weihnachtsoratorium while the line-up is empty
+- **THEN** the page of Weihnachtsoratorium opens with the focus on "Probe, Sat, December 5, 2026 saved." and lists the gathering under "Upcoming"
+
+#### Scenario: Return after saving with a line-up
+- **WHEN** an organizer saves a new gathering with the title "Probe" on 5 December 2026 from the page of the project Weihnachtsoratorium while the line-up holds 3 active members
+- **THEN** the page of Weihnachtsoratorium opens with the focus on "Probe, Sat, December 5, 2026 saved. 3 members of the line-up stand at it, not notified yet."
+
+### Requirement: Cancel in the form of a gathering from a project
+"Cancel" in a form opened from the page of a project SHALL open the page of the project, also while the list of projects loads and after it failed to load. Once the server refused the project of origin as deleted or the first list of projects does not hold it, "Cancel" SHALL open the list of gatherings.
 
 #### Scenario: Cancel returns to the project
-- **WHEN** the organizer presses "Cancel" in that form
+- **WHEN** an organizer presses "Cancel" in a form opened from the page of a project
 - **THEN** the page of the project opens
 
 #### Scenario: Cancel while the list of projects fails
@@ -300,19 +433,30 @@ A name of 100 characters and a description of 2000 characters SHALL wrap and nev
 - **THEN** the whole name is visible and the page has no horizontal scrollbar
 
 ### Requirement: Line-up of a project
-A project SHALL have a line-up of members, "Line-up", in German "Mitwirkende". A member of the line-up takes part in the project. A project without gatherings MAY have a line-up. An organizer SHALL add only active members to the line-up, and an asked member SHALL join it through the first Yes or Maybe through the link to the project. Only an organizer SHALL take a member out of the line-up, and no response of a member of the line-up SHALL take the member out. Adding, joining and taking out SHALL send no mail. The line-up SHALL hold each member at most once. Deleting a member SHALL remove the member from every line-up.
+A project SHALL have a line-up of members, "Line-up", in German "Mitwirkende". A member of the line-up takes part in the project. A project without gatherings MAY have a line-up. The line-up SHALL hold each member at most once.
 
 #### Scenario: Line-up without gatherings
 - **WHEN** an organizer adds two active members to the line-up of a project without gatherings
 - **THEN** the line-up of the project holds both members and the outbox of mails holds no new mail
 
-#### Scenario: Inactive member is never added
-- **WHEN** an organizer saves the line-up of a project with an active and an inactive member ticked
-- **THEN** only the active member enters the line-up
-
 #### Scenario: Member already in the line-up
 - **WHEN** an organizer adds a member who is in the line-up already
 - **THEN** the line-up holds the member once
+
+#### Scenario: No organizer session
+- **WHEN** a request to read or add to the line-up of a project comes without a valid organizer session
+- **THEN** Adunata answers with status 401 and changes nothing
+
+#### Scenario: Unknown project
+- **WHEN** an organizer reads or adds to the line-up of a project id that no project has
+- **THEN** Adunata answers with status 404 and changes nothing
+
+### Requirement: Adding to and taking out of the line-up
+An organizer SHALL add only active members to the line-up, and an asked member SHALL join it through the first Yes or Maybe through the link to the project. Only an organizer SHALL take a member out of the line-up, and no response of a member of the line-up SHALL take the member out. Adding, joining and taking out SHALL send no mail.
+
+#### Scenario: Inactive member is never added
+- **WHEN** an organizer saves the line-up of a project with an active and an inactive member ticked
+- **THEN** only the active member enters the line-up
 
 #### Scenario: Asked member joins by answering
 - **WHEN** an asked member answers Maybe at a gathering of the project through the link to it
@@ -326,20 +470,15 @@ A project SHALL have a line-up of members, "Line-up", in German "Mitwirkende". A
 - **WHEN** a member of the line-up declines a gathering of the project through the personal link
 - **THEN** the member stays in the line-up
 
-#### Scenario: No organizer session
-- **WHEN** a request to read or add to the line-up of a project comes without a valid organizer session
-- **THEN** Adunata answers with status 401 and changes nothing
+### Requirement: Deleting a member and the line-up
+Deleting a member SHALL remove the member from every line-up.
 
-#### Scenario: Unknown project
-- **WHEN** an organizer reads or adds to the line-up of a project id that no project has
-- **THEN** Adunata answers with status 404 and changes nothing
+#### Scenario: Deleted member leaves the line-up
+- **WHEN** an organizer deletes a member who is in the line-up of a project
+- **THEN** the line-up of the project no longer holds the member
 
 ### Requirement: Line-up stands at the gatherings
-A member of the line-up SHALL stand at every gathering of the project that is neither past nor cancelled, unless the member is taken out there. Standing at a gathering SHALL mean having an invitation there that is not taken out. A member who joins the line-up SHALL get an invitation at each such gathering where the member has none, not notified yet unless a mail of a project to the member named the gathering. A member who joins again SHALL stand again, not notified yet, at each such gathering where the member was taken out by leaving the line-up, unless a mail of a project to the member named the gathering. A past or cancelled gathering SHALL gain nobody. A gathering in two projects SHALL hold every member of both line-ups, with one invitation and one response per member.
-
-#### Scenario: Adding creates invitations at open gatherings only
-- **WHEN** a project has an upcoming gathering, a running gathering, a past gathering and a cancelled gathering and an organizer adds a member to its line-up
-- **THEN** the member has an invitation, not notified yet, at the upcoming and at the running gathering, none at the past and none at the cancelled gathering, and the outbox of mails holds no new mail
+A member of the line-up SHALL stand at every gathering of the project that is neither past nor cancelled, unless the member is taken out there. Standing at a gathering SHALL mean having an invitation there that is not taken out. A past or cancelled gathering SHALL gain nobody. A gathering in two projects SHALL hold every member of both line-ups, with one invitation and one response per member.
 
 #### Scenario: Member in two line-ups
 - **WHEN** a gathering lies in the projects Weihnachtsoratorium and Passion and an organizer adds a member to both line-ups
@@ -348,6 +487,13 @@ A member of the line-up SHALL stand at every gathering of the project that is ne
 #### Scenario: Existing response stays
 - **WHEN** a member accepted a gathering of the project Passion and an organizer adds the member to the line-up of Weihnachtsoratorium, in which that gathering lies too
 - **THEN** the member keeps the one invitation with the acceptance
+
+### Requirement: Invitations for a member who joins the line-up
+A member who joins the line-up SHALL get an invitation at each gathering of the project that is neither past nor cancelled where the member has none, not notified yet unless a mail of a project to the member named the gathering. A member who joins again SHALL stand again, not notified yet, at each gathering of the project that is neither past nor cancelled where the member was taken out by leaving the line-up, unless a mail of a project to the member named the gathering.
+
+#### Scenario: Adding creates invitations at open gatherings only
+- **WHEN** a project has an upcoming gathering, a running gathering, a past gathering and a cancelled gathering and an organizer adds a member to its line-up
+- **THEN** the member has an invitation, not notified yet, at the upcoming and at the running gathering, none at the past and none at the cancelled gathering, and the outbox of mails holds no new mail
 
 #### Scenario: Joining again
 - **WHEN** an organizer took Clara out of the line-up of Weihnachtsoratorium and later adds her again, and no mail of the project ever went to her
@@ -417,7 +563,7 @@ On the update to this version, each active member who enters a line-up SHALL get
 - **THEN** the member is in the line-up of the project and has no invitation at the further gathering
 
 ### Requirement: Section "Line-up" on the page of a project
-Below the section "Gatherings" the page of a project SHALL show the section "Line-up": the heading `h2` with the count, "Line-up (25)", in German "Mitwirkende (25)", counting inactive members, then, muted and only while the line-up has an inactive member, "one of them inactive", in German "davon eines inaktiv", or "2 of them inactive", in German "davon 2 inaktiv", then its actions: first "Invite members", in German "Mitglieder einladen", with the primary variant as "Action "Invite members" in the section "Line-up"" describes, then "Edit line-up", in German "Mitwirkende bearbeiten", with the variant `outline`, which opens the page "Edit line-up".
+Below the section "Gatherings" the page of a project SHALL show the section "Line-up". Its heading SHALL be an `h2` with the count, "Line-up (25)", in German "Mitwirkende (25)", counting inactive members. Below the heading, muted and only while the line-up has an inactive member, the section SHALL read "one of them inactive", in German "davon eines inaktiv", or "2 of them inactive", in German "davon 2 inaktiv".
 
 #### Scenario: Count with inactive members
 - **WHEN** an organizer opens the page of a project whose line-up holds 25 members, 2 of them inactive
@@ -431,12 +577,30 @@ Below the section "Gatherings" the page of a project SHALL show the section "Lin
 - **WHEN** every member of the line-up is active
 - **THEN** the section shows no line about inactive members
 
+### Requirement: Actions of the section "Line-up"
+After its heading and the line about inactive members the section "Line-up" SHALL show its actions. First SHALL stand "Invite members", in German "Mitglieder einladen", with the primary variant as "Action "Invite members" in the section "Line-up"" describes. Then SHALL stand "Edit line-up", in German "Mitwirkende bearbeiten", with the variant `outline`, which opens the page "Edit line-up".
+
+#### Scenario: Order of the actions
+- **WHEN** an organizer opens the page of a project
+- **THEN** the section "Line-up" offers "Invite members" with the primary variant and then "Edit line-up" with the variant `outline`, which opens the page "Edit line-up"
+
 ### Requirement: Members in the section "Line-up"
-The section SHALL list the members in groups by section, in the order of the sections, with "No section ({count})", in German "Ohne Register ({count})", last. Each group SHALL have an `h3` with name and count, such as "Alto (6)", in German "Alt (6)", followed by the names as a `ul`, alphabetical by last name. Each name SHALL be a link to the page of that member in the project. Each name SHALL be followed by its counts as "Counts behind each name" describes. An inactive member SHALL show "Inactive", in German "Inaktiv", after the name and its counts as text. Without any section in the ensemble the names SHALL stand as one list without groups. In a narrow container the groups SHALL fold as "Folded groups of the section "Line-up"" describes.
+The section SHALL list the members in groups by section, in the order of the sections, with "No section ({count})", in German "Ohne Register ({count})", last. Each group SHALL have an `h3` with name and count, such as "Alto (6)", in German "Alt (6)", followed by the names as a `ul`, alphabetical by last name. Without any section in the ensemble the names SHALL stand as one list without groups.
 
 #### Scenario: Groups by section
 - **WHEN** the line-up holds 4 members of the section "Soprano", 6 of the section "Alto" and 2 without a section, and "Soprano" comes before "Alto" in the order of the sections
 - **THEN** the section shows "Soprano (4)", "Alto (6)" and "No section (2)" as `h3` in this order, each followed by its names sorted by last name
+
+#### Scenario: Ensemble without sections
+- **WHEN** the ensemble has no section and the line-up holds 5 members
+- **THEN** the section shows the 5 names as one list without `h3`
+
+#### Scenario: Empty line-up
+- **WHEN** an organizer opens the page of a project without members in the line-up
+- **THEN** the section reads "Line-up (0)", "Nobody is in the line-up yet.", in German "Noch niemand wirkt mit.", and offers "Edit line-up"
+
+### Requirement: Names in the groups of the section "Line-up"
+Each name SHALL be a link to the page of that member in the project. Each name SHALL be followed by its counts as "Counts behind each name" describes. An inactive member SHALL show "Inactive", in German "Inaktiv", after the name and its counts as text.
 
 #### Scenario: Name opens the page of the member
 - **WHEN** an organizer chooses the name "Clara Grün" in the section "Line-up" of the project Weihnachtsoratorium
@@ -450,13 +614,12 @@ The section SHALL list the members in groups by section, in the order of the sec
 - **WHEN** the inactive member Ben Adler is in the line-up and counts 1 yes and 2 pending
 - **THEN** his entry reads "Ben Adler" as a link, then "1 yes, 2 pending" and then "Inactive"
 
-#### Scenario: Ensemble without sections
-- **WHEN** the ensemble has no section and the line-up holds 5 members
-- **THEN** the section shows the 5 names as one list without `h3`
+### Requirement: Folded groups in the section "Line-up" in a narrow container
+In a narrow container the groups SHALL fold as "Folded groups of the section "Line-up"" describes.
 
-#### Scenario: Empty line-up
-- **WHEN** an organizer opens the page of a project without members in the line-up
-- **THEN** the section reads "Line-up (0)", "Nobody is in the line-up yet.", in German "Noch niemand wirkt mit.", and offers "Edit line-up"
+#### Scenario: Groups fold in a narrow container
+- **WHEN** an organizer opens the section "Line-up" in a narrow container
+- **THEN** the groups fold as "Folded groups of the section "Line-up"" describes
 
 ### Requirement: Size of the section "Line-up"
 In a wide container the groups SHALL stand side by side in columns of at least 14 rem until the width ends, and in a narrow container below each other. Without sections the list SHALL stand in columns of at least 14 rem in a wide container and in two columns from 9 rem in a narrow one. A name of 100 characters SHALL break and never be cut. At 320 px and at 390 px with text at 200 % the page SHALL scroll only vertically.
@@ -511,26 +674,32 @@ The page SHALL list every active member and every inactive member of the line-up
 - **THEN** the name in each row has the weight 500
 
 ### Requirement: Rows of the line-up on the page "Edit line-up"
-The row of a member in the line-up SHALL show, to the right and muted, "in the line-up", in German "wirkt mit", and "Inactive" when the member is inactive, while its checkbox is ticked. Once its tick is cleared, it SHALL show "is removed", in German "wird herausgenommen", or with acceptances that lapse "is removed, 3 acceptances lapse", in German "wird herausgenommen, 3 Zusagen verfallen", or "is removed, one acceptance lapses", in German "wird herausgenommen, eine Zusage verfällt". The acceptances SHALL count as on the page of one member in a project. The view "Line-up" of the choice "Show" SHALL list the members of the line-up and the members ticked when the view was chosen.
+The row of a member in the line-up SHALL show, to the right and muted, "in the line-up", in German "wirkt mit", and "Inactive" when the member is inactive, while its checkbox is ticked. Once its tick is cleared, it SHALL show "is removed", in German "wird herausgenommen", or with acceptances that lapse "is removed, 3 acceptances lapse", in German "wird herausgenommen, 3 Zusagen verfallen", or "is removed, one acceptance lapses", in German "wird herausgenommen, eine Zusage verfällt".
 
 #### Scenario: Inactive member of the line-up
 - **WHEN** the inactive member Erik is in the line-up
 - **THEN** his row has a ticked checkbox and shows "in the line-up" and "Inactive"
 
+#### Scenario: Cleared tick without acceptances
+- **WHEN** an organizer clears the tick of Erik, who has no accepted or tentative response at a gathering of the project that is neither cancelled nor ended
+- **THEN** his row shows "is removed"
+
+### Requirement: Count of lapsing acceptances on the page "Edit line-up"
+The acceptances SHALL count as on the page of one member in a project.
+
 #### Scenario: Cleared tick with acceptances
 - **WHEN** Clara accepted three gatherings of the project that are neither cancelled nor ended and an organizer clears her tick
 - **THEN** her row shows "is removed, 3 acceptances lapse"
 
-#### Scenario: Cleared tick without acceptances
-- **WHEN** an organizer clears the tick of Erik, who has no accepted or tentative response at a gathering of the project that is neither cancelled nor ended
-- **THEN** his row shows "is removed"
+### Requirement: View "Line-up" on the page "Edit line-up"
+The view "Line-up" of the choice "Show" SHALL list the members of the line-up and the members ticked when the view was chosen.
 
 #### Scenario: View "Line-up"
 - **WHEN** an organizer ticks Ben and chooses "Line-up" under "Show"
 - **THEN** the rows show the members of the line-up and Ben
 
 ### Requirement: Status line of the page "Edit line-up"
-The status line SHALL name the members in the line-up, the members listed, the members ticked to join and the members whose tick was cleared, such as "25 of 58 in the line-up, 2 join, one is removed", in German "25 von 58 wirken mit, 2 kommen dazu, einer wird herausgenommen", with "one joins", in German "einer kommt dazu", and "3 are removed", in German "3 werden herausgenommen". While a removal makes acceptances lapse, it SHALL go on with "3 acceptances lapse", in German "3 Zusagen verfallen", or "one acceptance lapses", in German "eine Zusage verfällt". A part with 0 SHALL be left out. The visible line SHALL change at once, and a separate region with `role="status"` SHALL speak it once it has not changed for 500 ms.
+The status line SHALL name the members in the line-up, the members listed, the members ticked to join and the members whose tick was cleared, such as "25 of 58 in the line-up, 2 join, one is removed", in German "25 von 58 wirken mit, 2 kommen dazu, einer wird herausgenommen", with "one joins", in German "einer kommt dazu", and "3 are removed", in German "3 werden herausgenommen". A part with 0 SHALL be left out.
 
 #### Scenario: Two ticks
 - **WHEN** the line-up holds 25 of 58 listed members and an organizer ticks two rows
@@ -544,9 +713,15 @@ The status line SHALL name the members in the line-up, the members listed, the m
 - **WHEN** the line-up holds 25 of 58 listed members and an organizer ticks two rows and clears the tick of one member without acceptances
 - **THEN** the status line reads "25 of 58 in the line-up, 2 join, one is removed"
 
+### Requirement: Lapsing acceptances in the status line of the page "Edit line-up"
+While a removal makes acceptances lapse, the status line SHALL go on with "3 acceptances lapse", in German "3 Zusagen verfallen", or "one acceptance lapses", in German "eine Zusage verfällt".
+
 #### Scenario: Removals with acceptances
 - **WHEN** an organizer clears the ticks of three members of the line-up who hold 4 acceptances at gatherings of the project that are neither cancelled nor ended
 - **THEN** the status line reads "25 of 58 in the line-up, 3 are removed, 4 acceptances lapse"
+
+### Requirement: Announcement of the status line of the page "Edit line-up"
+The visible line SHALL change at once, and a separate region with `role="status"` SHALL speak it once it has not changed for 500 ms.
 
 #### Scenario: Delayed announcement
 - **WHEN** an organizer ticks three rows within 300 ms
@@ -597,15 +772,22 @@ Opened from the overview of a gathering, the page "Edit line-up" SHALL show belo
 - **THEN** the page shows no sentence below the `h1`
 
 ### Requirement: Saving the line-up
-"Save" without a change SHALL return without a notice. "Save" with a change SHALL add every ticked member outside the line-up and take out every member of the line-up whose tick was cleared, in one step, and SHALL return with a success alert that takes the focus. The alert SHALL read "Line-up saved. 2 joined and are not notified yet.", in German "Mitwirkende gespeichert. 2 kommen dazu und sind noch nicht benachrichtigt.", where the count is the added members who gained an invitation, or "Line-up saved.", in German "Mitwirkende gespeichert.", without such a member. With removals it SHALL go on with "3 were removed.", in German "3 sind herausgenommen.", or "One was removed.", in German "Einer ist herausgenommen.".
-
-#### Scenario: Save from the page of the project
-- **WHEN** an organizer opened the page from the page of a project with an upcoming gathering, ticks two members and chooses "Save"
-- **THEN** both members are in the line-up and at the gathering, not notified yet, and the page of the project opens with the focus on "Line-up saved. 2 joined and are not notified yet."
+"Save" without a change SHALL return without a notice. "Save" with a change SHALL add every ticked member outside the line-up and take out every member of the line-up whose tick was cleared, in one step, and SHALL return with a success alert that takes the focus.
 
 #### Scenario: Save from the overview of a gathering
 - **WHEN** an organizer opened the page from the overview of a gathering, ticks two members and chooses "Save"
 - **THEN** the overview of that gathering opens with the focus on "Line-up saved. 2 joined and are not notified yet.", lists both members with "not notified yet" and offers "Notify 2 members"
+
+#### Scenario: Save without a change
+- **WHEN** an organizer chooses "Save" without a change of a tick, or after ticking a row and clearing it again
+- **THEN** the page it was opened from opens without an alert about the line-up
+
+### Requirement: Alert after saving the line-up
+The alert SHALL read "Line-up saved. 2 joined and are not notified yet.", in German "Mitwirkende gespeichert. 2 kommen dazu und sind noch nicht benachrichtigt.", where the count is the added members who gained an invitation, or "Line-up saved.", in German "Mitwirkende gespeichert.", without such a member. With removals it SHALL go on with "3 were removed.", in German "3 sind herausgenommen.", or "One was removed.", in German "Einer ist herausgenommen.".
+
+#### Scenario: Save from the page of the project
+- **WHEN** an organizer opened the page from the page of a project with an upcoming gathering, ticks two members and chooses "Save"
+- **THEN** both members are in the line-up and at the gathering, not notified yet, and the page of the project opens with the focus on "Line-up saved. 2 joined and are not notified yet."
 
 #### Scenario: Save without a gathering that gains a member
 - **WHEN** an organizer adds a member to the line-up of a project without gatherings
@@ -618,10 +800,6 @@ Opened from the overview of a gathering, the page "Edit line-up" SHALL show belo
 #### Scenario: Save with only a removal
 - **WHEN** an organizer clears the tick of one member of the line-up and chooses "Save"
 - **THEN** the page it was opened from opens with the focus on "Line-up saved. One was removed."
-
-#### Scenario: Save without a change
-- **WHEN** an organizer chooses "Save" without a change of a tick, or after ticking a row and clearing it again
-- **THEN** the page it was opened from opens without an alert about the line-up
 
 ### Requirement: Failed save of the line-up
 A failed save of the line-up SHALL show the text of `error-unexpected` as an error alert in the region of the bar, SHALL keep every tick and SHALL hide the error at the next change of a tick.
@@ -638,15 +816,21 @@ A name of 100 characters on the page "Edit line-up" SHALL break and never be cut
 - **THEN** the whole name is visible and the page has no horizontal scrollbar
 
 ### Requirement: Asked members of a project
-An asked member SHALL be a member who was asked for a project and is not in its line-up. Adunata SHALL store an asked member per project together with the link of the member to that project. The first mail of the project to a member SHALL make the member asked and give the member a link to the project. Asking a member SHALL create no invitation, so an asked member stands at a gathering of the project only through another project. A member in the line-up of a project SHALL never be asked for it. A member SHALL stop being asked by joining the line-up, through "Stop asking" and when an organizer takes the member out of the line-up. The selection of members for a project, the section "Asked" of the page of the project and the page of one member in the project SHALL show asked members.
+An asked member SHALL be a member who was asked for a project and is not in its line-up. Adunata SHALL store an asked member per project together with the link of the member to that project. A member in the line-up of a project SHALL never be asked for it.
+
+#### Scenario: Member of the line-up is not asked
+- **WHEN** a member of the line-up of a project gets a link to that project
+- **THEN** the member stays in the line-up and is not asked
+
+### Requirement: Asking a member of a project
+The first mail of the project to a member SHALL make the member asked and give the member a link to the project. Asking a member SHALL create no invitation, so an asked member stands at a gathering of the project only through another project.
 
 #### Scenario: Asked member stands nowhere
 - **WHEN** an organizer invites a member who stands at no gathering to a project with two upcoming gatherings
 - **THEN** the member is asked, has no invitation at either gathering, is not in the line-up of the project and the outbox of mails holds one mail of the project to the member
 
-#### Scenario: Member of the line-up is not asked
-- **WHEN** a member of the line-up of a project gets a link to that project
-- **THEN** the member stays in the line-up and is not asked
+### Requirement: Ending the asking and listing asked members
+A member SHALL stop being asked by joining the line-up, through "Stop asking" and when an organizer takes the member out of the line-up. The selection of members for a project, the section "Asked" of the page of the project and the page of one member in the project SHALL show asked members.
 
 #### Scenario: Asked members listed
 - **WHEN** an organizer reads `GET /api/projects/{id}/asked` after Mia Zander was invited to the project and declined one gathering
@@ -664,7 +848,7 @@ A link to a project SHALL identify one member in one project through a random se
 - **THEN** the first link opens the page of an invalid link and the second opens the project
 
 ### Requirement: Gatherings opened by a link to a project
-A link to a project SHALL open the page of that project for its member and nothing else. For an asked member it SHALL open every gathering of the project. For a member of the line-up it SHALL open the gatherings of the project at which the member stands. A secret of a link to a project SHALL answer 404 on every route of a link to a gathering, and a secret of a link to a gathering SHALL answer 404 on every route of a link to a project, except the old link that "Old link to a gathering in a project" describes, which answers on the routes of a link to a project.
+A link to a project SHALL open the page of that project for its member and nothing else. For an asked member it SHALL open every gathering of the project. For a member of the line-up it SHALL open the gatherings of the project at which the member stands.
 
 #### Scenario: Asked member sees every gathering
 - **WHEN** an asked member opens the link to a project with three gatherings
@@ -673,6 +857,9 @@ A link to a project SHALL open the page of that project for its member and nothi
 #### Scenario: Member of the line-up sees own gatherings
 - **WHEN** a member of the line-up stands at two of the three gatherings of a project and opens the link to it
 - **THEN** the page and the data the server sends hold only those two gatherings
+
+### Requirement: Secrets of links to a project and to a gathering
+A secret of a link to a project SHALL answer 404 on every route of a link to a gathering, and a secret of a link to a gathering SHALL answer 404 on every route of a link to a project, except the old link that "Old link to a gathering in a project" describes, which answers on the routes of a link to a project.
 
 #### Scenario: Secret of a project on the routes of a gathering
 - **WHEN** a request to `GET /api/invitation`, `PUT /api/invitation/response` or `GET /api/invitation/calendar` carries the secret of a link to a project
@@ -756,15 +943,7 @@ An asked member SHALL not answer a gathering whose deadline has passed, which ha
 - **THEN** Adunata answers with status 422 and the code `deadlinePassed` and stores nothing
 
 ### Requirement: Joining the line-up by answering
-The first Yes or Maybe of an asked member at a gathering of the project SHALL put the member in the line-up. The member SHALL then stand at every gathering as the line-up places members, with the answer at that gathering, each stored decline as No at its gathering that is neither past nor cancelled, notified at each other gathering that a mail of a project to this member named and that is neither cancelled nor ended, as "A mail of the project notifies" states, and "not notified yet" at the others. The member SHALL no longer be asked. Joining SHALL send no mail.
-
-#### Scenario: Decline first, then Yes
-- **WHEN** an asked member to whom no mail of the project named a gathering declined the first of three upcoming gatherings and then answers Yes at the second
-- **THEN** the member is in the line-up, the first gathering holds No, the second Yes, the third an invitation without a response marked "not notified yet", and the outbox of mails holds no new mail
-
-#### Scenario: Decline first, then Yes after a mail
-- **WHEN** a mail of the project named three upcoming gatherings to an asked member, who declined the first and then answers Yes at the second
-- **THEN** the first gathering holds No, the second Yes and the third an invitation without a response that is notified
+The first Yes or Maybe of an asked member at a gathering of the project SHALL put the member in the line-up. The member SHALL no longer be asked. Joining SHALL send no mail.
 
 #### Scenario: Two cards at once
 - **WHEN** an asked member saves Yes on two cards at the same moment
@@ -777,6 +956,17 @@ The first Yes or Maybe of an asked member at a gathering of the project SHALL pu
 #### Scenario: Inactive asked member
 - **WHEN** an inactive asked member declined one gathering and answers Maybe at another
 - **THEN** the member is in the line-up and stands only at those two gatherings
+
+### Requirement: Standing of a member who joins by answering
+An asked member who joins the line-up by answering SHALL then stand at every gathering as the line-up places members, with the answer at that gathering, each stored decline as No at its gathering that is neither past nor cancelled, notified at each other gathering that a mail of a project to this member named and that is neither cancelled nor ended, as "A mail of the project notifies" states, and "not notified yet" at the others.
+
+#### Scenario: Decline first, then Yes
+- **WHEN** an asked member to whom no mail of the project named a gathering declined the first of three upcoming gatherings and then answers Yes at the second
+- **THEN** the member is in the line-up, the first gathering holds No, the second Yes, the third an invitation without a response marked "not notified yet", and the outbox of mails holds no new mail
+
+#### Scenario: Decline first, then Yes after a mail
+- **WHEN** a mail of the project named three upcoming gatherings to an asked member, who declined the first and then answers Yes at the second
+- **THEN** the first gathering holds No, the second Yes and the third an invitation without a response that is notified
 
 ### Requirement: Answers of a member of the line-up through the link
 A response through a link to a project SHALL be the same response as through the link to that gathering. The overview, the CSV file and the response page SHALL show it alike. A member of the line-up SHALL be able to change and decline answers through the link. Declining every gathering SHALL keep the member in the line-up. After the deadline the member SHALL only decline.
@@ -1083,7 +1273,7 @@ The trigger SHALL be a button inside the `h3` of the group with `aria-expanded`.
 - **THEN** the trigger reports `aria-expanded` true, the 6 names of the group show and every other group stays folded
 
 ### Requirement: Remembered fold of a group
-The device SHALL remember the choice of each group by its section across projects, and only a press on a trigger SHALL store a choice. A remembered choice SHALL win over the rule of 24 members in a narrow container. A blocked or unreadable storage SHALL leave every group folded at first. A storage that refuses to store a choice SHALL leave the choice in force until the page reloads, also on the page of another project. A storage that can no longer be read SHALL leave a choice stored since the page loaded in force until the page reloads.
+The device SHALL remember the choice of each group by its section across projects, and only a press on a trigger SHALL store a choice. A remembered choice SHALL win over the rule of 24 members in a narrow container. A blocked or unreadable storage SHALL leave every group folded at first.
 
 #### Scenario: Remembered choice after a reload
 - **WHEN** an organizer opens the group "Alto" in a narrow container and reloads the page
@@ -1100,6 +1290,9 @@ The device SHALL remember the choice of each group by its section across project
 #### Scenario: Blocked storage
 - **WHEN** the browser blocks the storage of the device and an organizer opens a group in a narrow container
 - **THEN** the group opens and the page shows no error
+
+### Requirement: Remembered fold of a group while storage fails
+A storage that refuses to store a choice SHALL leave the choice in force until the page reloads, also on the page of another project. A storage that can no longer be read SHALL leave a choice stored since the page loaded in force until the page reloads.
 
 #### Scenario: Storage that can no longer be read
 - **WHEN** an organizer opens the group "Alto" in a narrow container, the browser then refuses to read the storage of the device and the organizer opens the page of another project with 30 members in the line-up
@@ -1226,7 +1419,7 @@ The counts, the triggers of the groups and the preview SHALL hold at 320 px, at 
 - **THEN** the whole name and its counts are visible and the page has no horizontal scrollbar
 
 ### Requirement: Taking a member out of the line-up
-When an organizer takes a member out of the line-up of a project, alone on the page of the member or through "Edit line-up", the member SHALL leave the line-up and SHALL be taken out at every gathering of the project that has not ended, cancelled ones included, and the responses there SHALL be deleted. A gathering that has ended SHALL keep the member and the response. In the same transaction the member SHALL stop being asked and the link of the member to the project SHALL stop working, so adding the member again later does not make the old link work. Taking out SHALL send no mail and SHALL drop every mail about these invitations that waits in the outbox, except at a cancelled gathering, whose waiting mail tells of the cancellation. A mail of the project that still waits in the outbox SHALL go out and carry the link that no longer works.
+When an organizer takes a member out of the line-up of a project, alone on the page of the member or through "Edit line-up", the member SHALL leave the line-up and SHALL be taken out at every gathering of the project that has not ended, cancelled ones included, and the responses there SHALL be deleted. A gathering that has ended SHALL keep the member and the response.
 
 #### Scenario: Gatherings that have not ended
 - **WHEN** Clara accepted an upcoming gathering and a running gathering of the project Weihnachtsoratorium and an organizer takes her out of its line-up
@@ -1236,17 +1429,12 @@ When an organizer takes a member out of the line-up of a project, alone on the p
 - **WHEN** Clara accepted a gathering of the project that has ended and an organizer takes her out of the line-up
 - **THEN** Clara still stands at the ended gathering with her acceptance
 
-#### Scenario: Waiting mail is dropped
-- **WHEN** an organizer notified Clara a minute ago, her invitation mail still waits in the outbox, and the organizer takes her out of the line-up
-- **THEN** the outbox no longer holds that mail and no mail goes out to Clara
-
-#### Scenario: Waiting cancellation mail stays
-- **WHEN** Clara accepted "Stimmprobe", an organizer cancels it, the cancellation mail to Clara still waits in the outbox, and the organizer takes her out of the line-up
-- **THEN** Clara is taken out at "Stimmprobe" without a response, and the cancellation mail to her stays
-
 #### Scenario: Member outside the line-up
 - **WHEN** an organizer asks to take out a member who is not in the line-up of the project
 - **THEN** Adunata changes nothing
+
+### Requirement: Link and asking of a member taken out of the line-up
+In the same transaction the member SHALL stop being asked and the link of the member to the project SHALL stop working, so adding the member again later does not make the old link work.
 
 #### Scenario: Link stops working on the page of the member
 - **WHEN** Clara joined the line-up through her link to the project and an organizer takes her out on her page
@@ -1255,6 +1443,21 @@ When an organizer takes a member out of the line-up of a project, alone on the p
 #### Scenario: Link stops working through "Edit line-up"
 - **WHEN** Clara joined the line-up through her link, an organizer takes her out through "Edit line-up" and later adds her again by hand
 - **THEN** her old link opens the page of an invalid link and Clara is not asked
+
+### Requirement: Mails after taking a member out of the line-up
+Taking out SHALL send no mail and SHALL drop every mail about these invitations that waits in the outbox, except at a cancelled gathering, whose waiting mail tells of the cancellation. A mail of the project that still waits in the outbox SHALL go out and carry the link that no longer works.
+
+#### Scenario: Waiting mail is dropped
+- **WHEN** an organizer notified Clara a minute ago, her invitation mail still waits in the outbox, and the organizer takes her out of the line-up
+- **THEN** the outbox no longer holds that mail and no mail goes out to Clara
+
+#### Scenario: Waiting cancellation mail stays
+- **WHEN** Clara accepted "Stimmprobe", an organizer cancels it, the cancellation mail to Clara still waits in the outbox, and the organizer takes her out of the line-up
+- **THEN** Clara is taken out at "Stimmprobe" without a response, and the cancellation mail to her stays
+
+#### Scenario: Waiting mail of the project goes out
+- **WHEN** a mail of the project to Clara still waits in the outbox and an organizer takes her out of the line-up
+- **THEN** the mail goes out and carries the link that no longer works
 
 ### Requirement: Gathering in a second line-up of the member
 A member taken out of the line-up of one project SHALL keep standing at a gathering that also lies in another project whose line-up holds the member, and SHALL keep the response there.
@@ -1279,11 +1482,18 @@ Taking out of the line-up SHALL need an organizer session. Without one Adunata S
 - **THEN** Adunata answers with status 404 and changes nothing
 
 ### Requirement: Page of one member in a project
-The page SHALL live at `/projects/<id>/members/<memberId>` in listing width. Its heading `h1` and its browser tab SHALL read "{name} in {project}", in German "{name} in {project}". Below the heading it SHALL show, muted, "in the line-up", in German "wirkt mit", or for an inactive member "in the line-up, inactive", in German "wirkt mit, inaktiv", and for an asked member "asked", in German "angefragt", or for an inactive asked member "asked, inactive", in German "angefragt, inaktiv". The sections "Gatherings", "Link to the project" and "Line-up" SHALL follow in this order.
+The page SHALL live at `/projects/<id>/members/<memberId>` in listing width. Its heading `h1` and its browser tab SHALL read "{name} in {project}", in German "{name} in {project}". The sections "Gatherings", "Link to the project" and "Line-up" SHALL follow in this order.
 
 #### Scenario: Open the page
 - **WHEN** an organizer opens the page of the active member Clara Grün in the project Weihnachtsoratorium
 - **THEN** the `h1` and the browser tab read "Clara Grün in Weihnachtsoratorium", the line below reads "in the line-up", and the sections "Gatherings", "Link to the project" and "Line-up" follow
+
+#### Scenario: Width on a wide screen
+- **WHEN** an organizer opens the page of Clara Grün in Weihnachtsoratorium on a screen 1280 px wide
+- **THEN** the content and the header share the listing width
+
+### Requirement: Status line on the page of one member
+Below the heading the page SHALL show, muted, "in the line-up", in German "wirkt mit", or for an inactive member "in the line-up, inactive", in German "wirkt mit, inaktiv", and for an asked member "asked", in German "angefragt", or for an inactive asked member "asked, inactive", in German "angefragt, inaktiv".
 
 #### Scenario: Inactive member
 - **WHEN** an organizer opens the page of an inactive member of the line-up
@@ -1292,10 +1502,6 @@ The page SHALL live at `/projects/<id>/members/<memberId>` in listing width. Its
 #### Scenario: Asked member
 - **WHEN** an organizer opens the page of the asked member Mia Zander in Weihnachtsoratorium
 - **THEN** the `h1` reads "Mia Zander in Weihnachtsoratorium", the line below reads "asked", and the sections "Gatherings", "Link to the project" and "Line-up" follow in this order
-
-#### Scenario: Width on a wide screen
-- **WHEN** an organizer opens the page of Clara Grün in Weihnachtsoratorium on a screen 1280 px wide
-- **THEN** the content and the header share the listing width
 
 ### Requirement: Access to the page of one member
 A member who is neither in the line-up of the project nor asked for it SHALL redirect to the page of the project. A deleted or unknown project SHALL redirect to the gathering list. A failed load SHALL show the error of the route. Every route the page reads or writes SHALL need an organizer session and SHALL answer with status 401 without one.
@@ -1321,11 +1527,7 @@ A member who is neither in the line-up of the project nor asked for it SHALL red
 - **THEN** Adunata answers with status 401
 
 ### Requirement: Section "Gatherings" of the page of one member
-The section "Gatherings", in German "Treffen", SHALL list one row per gathering of the project at which the member stands or is taken out, by first day. A row SHALL show the title as a link to the page of the member's invitation at that gathering, the days and the response in the words of the rows of the overview, with "not notified yet", in German "noch nicht benachrichtigt", for an invitation that is not notified at a gathering that has not ended. A cancelled gathering SHALL show "Cancelled", in German "Abgesagt", in place of the response.
-
-#### Scenario: Rows of the gatherings
-- **WHEN** Clara accepted the gathering "Probe" and is pending and not notified at "Konzert"
-- **THEN** the section lists both gatherings by first day with their days, "Probe" links to Clara's invitation and shows "Accepted", and "Konzert" shows "Pending" and "not notified yet"
+The section "Gatherings", in German "Treffen", SHALL list one row per gathering of the project at which the member stands or is taken out, by first day. A cancelled gathering SHALL show "Cancelled", in German "Abgesagt", in place of the response.
 
 #### Scenario: Cancelled and ended gatherings
 - **WHEN** Clara is not notified at the cancelled gathering "Abgesagt" and accepted the ended gathering "Herbstcamp" without being notified
@@ -1335,6 +1537,13 @@ The section "Gatherings", in German "Treffen", SHALL list one row per gathering 
 - **WHEN** the project of the page has no gathering
 - **THEN** the section reads "No gatherings yet", in German "Noch keine Treffen"
 
+### Requirement: Row of a gathering on the page of one member
+A row SHALL show the title as a link to the page of the member's invitation at that gathering, the days and the response in the words of the rows of the overview, with "not notified yet", in German "noch nicht benachrichtigt", for an invitation that is not notified at a gathering that has not ended.
+
+#### Scenario: Rows of the gatherings
+- **WHEN** Clara accepted the gathering "Probe" and is pending and not notified at "Konzert"
+- **THEN** the section lists both gatherings by first day with their days, "Probe" links to Clara's invitation and shows "Accepted", and "Konzert" shows "Pending" and "not notified yet"
+
 ### Requirement: Taken out row on the page of one member
 The row of a gathering where the member is taken out SHALL show "taken out", in German "herausgenommen", in place of the response and SHALL have no link.
 
@@ -1343,11 +1552,14 @@ The row of a gathering where the member is taken out SHALL show "taken out", in 
 - **THEN** the row of "Stimmprobe" shows its title without a link, its days and "taken out"
 
 ### Requirement: Section "Line-up" of the page of one member
-The section "Line-up", in German "Mitwirkung", SHALL hold a sentence of consequence and the button "Remove from the line-up", in German "Aus den Mitwirkenden nehmen", with the variant `outline`. The sentence SHALL read "{name} then stands at no upcoming gathering of the project. 3 acceptances lapse.", in German "{name} steht danach an keinem kommenden Treffen des Projekts. 3 Zusagen verfallen.", and SHALL leave out the second sentence without an acceptance that lapses. While the member has an active link to the project, "The link to the project stops working then.", in German "Der Link zum Projekt gilt danach nicht mehr.", SHALL follow the sentences about acceptances and come before the sentences of "Gathering in a second project on the page of one member". This requirement covers a member of the line-up. An asked member gets the section as "Section "Line-up" for an asked member" describes.
+The section "Line-up", in German "Mitwirkung", SHALL hold a sentence of consequence and the button "Remove from the line-up", in German "Aus den Mitwirkenden nehmen", with the variant `outline`. This requirement covers a member of the line-up. An asked member gets the section as "Section "Line-up" for an asked member" describes.
 
 #### Scenario: Three acceptances lapse
 - **WHEN** Clara accepted two gatherings and tentatively accepted one gathering of the project that are neither cancelled nor ended and lie in no other project of her line-up, and has no link to the project
 - **THEN** the section reads "Clara Grün then stands at no upcoming gathering of the project. 3 acceptances lapse." and offers "Remove from the line-up"
+
+### Requirement: Sentence of consequence on the page of one member
+The sentence SHALL read "{name} then stands at no upcoming gathering of the project. 3 acceptances lapse.", in German "{name} steht danach an keinem kommenden Treffen des Projekts. 3 Zusagen verfallen.", and SHALL leave out the second sentence without an acceptance that lapses.
 
 #### Scenario: One acceptance lapses
 - **WHEN** one acceptance would lapse
@@ -1356,6 +1568,9 @@ The section "Line-up", in German "Mitwirkung", SHALL hold a sentence of conseque
 #### Scenario: Nothing lapses
 - **WHEN** Clara has no accepted or tentative response at a gathering of the project that is neither cancelled nor ended, or only at an ended or a cancelled one, and has no link to the project
 - **THEN** the section reads only "Clara Grün then stands at no upcoming gathering of the project."
+
+### Requirement: Sentence about the link on the page of one member
+While the member has an active link to the project, "The link to the project stops working then.", in German "Der Link zum Projekt gilt danach nicht mehr.", SHALL follow the sentences about acceptances and come before the sentences of "Gathering in a second project on the page of one member".
 
 #### Scenario: Member with an active link
 - **WHEN** Clara joined the line-up through her link to the project, which still works, and one acceptance would lapse
@@ -1369,15 +1584,11 @@ For each gathering of the project that is neither cancelled nor ended and also l
 - **THEN** the sentence goes on with "Clara Grün stays at Generalprobe, because Clara Grün is also in the line-up of Passion." and the acceptance at "Generalprobe" is not counted as lapsing
 
 ### Requirement: Withdraw period of removing from the line-up
-"Remove from the line-up" SHALL never ask. It SHALL turn into "Withdraw removal", in German "Herausnehmen widerrufen", with the seconds left for ten seconds, as "Withdraw instead of confirm" of `user-interface` describes. While the period runs a region with `role="status"` SHALL say that the member is removed shortly, that the button withdraws it and that the page of the project opens afterwards. While the time stands, the first sentence SHALL instead say that the member is not removed while the time stands still, and the other sentences SHALL stay.
+"Remove from the line-up" SHALL never ask. It SHALL turn into "Withdraw removal", in German "Herausnehmen widerrufen", with the seconds left for ten seconds, as "Withdraw instead of confirm" of `user-interface` describes.
 
 #### Scenario: Start the period
 - **WHEN** an organizer presses "Remove from the line-up" on the page of Clara Grün
 - **THEN** the button reads "Withdraw removal" with the seconds left behind `aria-hidden`, keeps the variant `outline` and the focus, "Pause the time" stands next to it, the region reads "Clara Grün will be removed shortly. Press the button again to withdraw it. The page of the project opens afterwards.", in German "Clara Grün wird gleich herausgenommen. Drücke den Knopf noch einmal, um das zu widerrufen. Danach geht es zur Seite des Projekts.", and no request goes out
-
-#### Scenario: Time stands
-- **WHEN** the organizer then presses "Pause the time"
-- **THEN** the region reads "Clara Grün is not removed while the time stands still. Press the button again to withdraw it. The page of the project opens afterwards.", in German "Clara Grün wird nicht herausgenommen, solange die Zeit steht. Drücke den Knopf noch einmal, um das zu widerrufen. Danach geht es zur Seite des Projekts.", and after "Let the time run" it reads "Clara Grün will be removed shortly. Press the button again to withdraw it. The page of the project opens afterwards." again
 
 #### Scenario: Withdraw
 - **WHEN** the organizer presses "Withdraw removal" within ten seconds
@@ -1386,6 +1597,13 @@ For each gathering of the project that is neither cancelled nor ended and also l
 #### Scenario: Bar in forced colours
 - **WHEN** the period runs with forced colours
 - **THEN** the draining bar of the button is hidden
+
+### Requirement: Status region of the withdraw period of removing from the line-up
+While the period runs a region with `role="status"` SHALL say that the member is removed shortly, that the button withdraws it and that the page of the project opens afterwards. While the time stands, the first sentence SHALL instead say that the member is not removed while the time stands still, and the other sentences SHALL stay.
+
+#### Scenario: Time stands
+- **WHEN** the organizer then presses "Pause the time"
+- **THEN** the region reads "Clara Grün is not removed while the time stands still. Press the button again to withdraw it. The page of the project opens afterwards.", in German "Clara Grün wird nicht herausgenommen, solange die Zeit steht. Drücke den Knopf noch einmal, um das zu widerrufen. Danach geht es zur Seite des Projekts.", and after "Let the time run" it reads "Clara Grün will be removed shortly. Press the button again to withdraw it. The page of the project opens afterwards." again
 
 ### Requirement: Outcome of removing from the line-up
 When the period ends, Adunata SHALL take the member out of the line-up and open the page of the project with "{name} was removed from the line-up.", in German "{name} ist aus den Mitwirkenden genommen.", as an `Alert` of the kind success with `data-arrival-focus`. A failed removal SHALL show the text of `error-unexpected` as an `Alert` of the kind error in a region of its own with `role="alert"`, and the member SHALL stay in the line-up.
@@ -1406,15 +1624,18 @@ A name or a title of 100 characters on the page of one member SHALL break and ne
 - **THEN** the whole name is visible in the heading and the sentences, the buttons stand below each other and the page has no horizontal scrollbar
 
 ### Requirement: Taken out member and the link to a project
-A gathering where a member of the line-up is taken out SHALL be closed to the member's link to the project: the page behind the link SHALL not list it, and an answer to it and its calendar file SHALL answer with status 404 and store nothing. The other gatherings of the project SHALL stay open to the link as before. A gathering where an organizer took the member off by hand SHALL be closed alike to the link of an asked member, and a decline the asked member stored for it SHALL not be handed over when the member joins the line-up.
-
-#### Scenario: Asked member taken off by hand
-- **WHEN** Clara was taken off "Stimmprobe" by hand, then taken out of the line-up, then invited to the project again, and opens the link of her new mail as an asked member
-- **THEN** the page lists "Probe" and not "Stimmprobe", an answer to "Stimmprobe" answers with status 404, and her Yes at "Probe" leaves her taken out at "Stimmprobe" without a response
+A gathering where a member of the line-up is taken out SHALL be closed to the member's link to the project: the page behind the link SHALL not list it, and an answer to it and its calendar file SHALL answer with status 404 and store nothing. The other gatherings of the project SHALL stay open to the link as before.
 
 #### Scenario: Taken off one gathering
 - **WHEN** Clara of the line-up of Weihnachtsoratorium was taken off "Stimmprobe" and opens her link to the project
 - **THEN** the page lists "Probe" and not "Stimmprobe", and an answer to "Stimmprobe" or a request for its calendar file through the link answers with status 404
+
+### Requirement: Asked member taken off a gathering by hand
+A gathering where an organizer took the member off by hand SHALL be closed alike to the link of an asked member, and a decline the asked member stored for it SHALL not be handed over when the member joins the line-up.
+
+#### Scenario: Asked member taken off by hand
+- **WHEN** Clara was taken off "Stimmprobe" by hand, then taken out of the line-up, then invited to the project again, and opens the link of her new mail as an asked member
+- **THEN** the page lists "Probe" and not "Stimmprobe", an answer to "Stimmprobe" answers with status 404, and her Yes at "Probe" leaves her taken out at "Stimmprobe" without a response
 
 ### Requirement: Gatherings that take responses
 A gathering SHALL take responses while it is not cancelled, has not begun and its deadline has not passed. Only these gatherings SHALL decide whether an organizer may invite members to a project.
@@ -1428,30 +1649,53 @@ A gathering SHALL take responses while it is not cancelled, has not begun and it
 - **THEN** the project has no gathering that takes responses
 
 ### Requirement: Action "Invite members" in the section "Line-up"
-The section "Line-up" of the page of a project SHALL offer "Invite members", in German "Mitglieder einladen", as its first action, as a button with the primary variant that opens the selection of members for this project at `/projects/<id>/invite`. Without a gathering of the project that takes responses the button SHALL be disabled with `aria-disabled="true"`, SHALL stay focusable, SHALL open nothing when pressed and SHALL have the sentence "Create an upcoming gathering first.", in German "Lege zuerst ein kommendes Treffen an.", below it as its `aria-describedby`. Creating a project or a gathering SHALL send no mail.
+The section "Line-up" of the page of a project SHALL offer "Invite members", in German "Mitglieder einladen", as its first action, as a button with the primary variant that opens the selection of members for this project at `/projects/<id>/invite`.
 
 #### Scenario: Button opens the selection
 - **WHEN** an organizer opens the page of a project with an upcoming gathering whose deadline has not passed and chooses "Invite members"
 - **THEN** the page `/projects/<id>/invite` opens
 
+### Requirement: Button "Invite members" without an open gathering
+Without a gathering of the project that takes responses the button SHALL be disabled with `aria-disabled="true"`, SHALL stay focusable, SHALL open nothing when pressed and SHALL have the sentence "Create an upcoming gathering first.", in German "Lege zuerst ein kommendes Treffen an.", below it as its `aria-describedby`.
+
 #### Scenario: Button disabled with its reason
 - **WHEN** an organizer opens the page of a project whose only gatherings are cancelled, have begun or have a passed deadline
 - **THEN** "Invite members" carries `aria-disabled="true"`, can take the focus, has the paragraph "Create an upcoming gathering first." below it as its description and pressing it leaves the page as it is
+
+### Requirement: No mail on creating a project or a gathering
+Creating a project or a gathering SHALL send no mail.
 
 #### Scenario: Creating sends no mail
 - **WHEN** an organizer creates a project and then a gathering in it
 - **THEN** the outbox of mails holds no new mail
 
 ### Requirement: Selection of members for a project
-The page at `/projects/<id>/invite` SHALL be the selection of members of a gathering with its steps "Choice" and "Check", the preselection, the search, the view, the status line and the history of the steps as "Invite active members" in `invitations` describes them, with the differences this requirement names. Below the heading "Invite members", in German "Mitglieder einladen", the step "Choice" SHALL say in muted text "to {name} with {count} upcoming gatherings", in German "zu {name} mit {count} kommenden Treffen", and for one gathering "to {name} with one upcoming gathering", in German "zu {name} mit einem kommenden Treffen", where `{count}` counts the gatherings of the project that have neither ended nor been cancelled. A member of the line-up SHALL have no check box and carry "in the line-up", in German "wirkt mit". An asked member SHALL have a check box and carry "asked", in German "angefragt", as "Asked members in the selection for a project" describes. Inactive members SHALL be missing. The preselection "Line-up of a project" SHALL not offer the own project. Opening the page while no gathering of the project takes responses SHALL lead to the page of the project.
+The page at `/projects/<id>/invite` SHALL be the selection of members of a gathering with its steps "Choice" and "Check", the preselection, the search, the view, the status line and the history of the steps as "Invite active members" and the requirements after it in `invitations` describe them, with the differences this requirement names. Opening the page while no gathering of the project takes responses SHALL lead to the page of the project.
+
+#### Scenario: No gathering takes responses
+- **WHEN** an organizer opens `/projects/<id>/invite` for a project whose only upcoming gathering has a passed deadline
+- **THEN** the page of the project opens
+
+### Requirement: Heading line of the selection of members for a project
+Below the heading "Invite members", in German "Mitglieder einladen", the step "Choice" SHALL say in muted text "to {name} with {count} upcoming gatherings", in German "zu {name} mit {count} kommenden Treffen", and for one gathering "to {name} with one upcoming gathering", in German "zu {name} mit einem kommenden Treffen", where `{count}` counts the gatherings of the project that have neither ended nor been cancelled.
+
+#### Scenario: One upcoming gathering
+- **WHEN** an organizer opens the selection of Weihnachtsoratorium with one upcoming gathering
+- **THEN** the page shows "Invite members" and below it, muted, "to Weihnachtsoratorium with one upcoming gathering"
+
+### Requirement: Rows of members in the selection for a project
+A member of the line-up SHALL have no check box and carry "in the line-up", in German "wirkt mit". An asked member SHALL have a check box and carry "asked", in German "angefragt", as "Asked members in the selection for a project" describes. Inactive members SHALL be missing.
 
 #### Scenario: Rows of the choice
 - **WHEN** an organizer opens the selection of Weihnachtsoratorium with 3 upcoming gatherings while Clara is in its line-up, Ben is asked, Mia is active and neither and Tom is inactive
 - **THEN** the page shows "Invite members", "to Weihnachtsoratorium with 3 upcoming gatherings" muted below it, Clara's row reads "in the line-up" without a check box, Ben's row has an unticked check box and reads "asked", Mia's row has a check box and Tom has no row
 
-#### Scenario: No gathering takes responses
-- **WHEN** an organizer opens `/projects/<id>/invite` for a project whose only upcoming gathering has a passed deadline
-- **THEN** the page of the project opens
+### Requirement: Preselection of the selection for a project
+The preselection "Line-up of a project" SHALL not offer the own project.
+
+#### Scenario: Own project not offered
+- **WHEN** an organizer opens the selection of Weihnachtsoratorium
+- **THEN** the preselection "Line-up of a project" does not offer Weihnachtsoratorium
 
 ### Requirement: Preselection on the selection for a project
 A preselection SHALL never tick a member who is asked or in the line-up. When it skipped asked members, the status line SHALL add after the sentence of the applied members "{skipped} asked members stay unticked.", in German "{skipped} angefragte Mitglieder bleiben ohne Häkchen.", and for one "One asked member stays unticked.", in German "Ein angefragtes Mitglied bleibt ohne Häkchen."
@@ -1465,19 +1709,39 @@ A preselection SHALL never tick a member who is asked or in the line-up. When it
 - **THEN** the status line contains "One asked member stays unticked."
 
 ### Requirement: Step "Check" of the selection for a project
-The step "Check the invitation", in German "Einladung prüfen", SHALL read "{count} members receive an invitation to {name}. The mail names these {gatherings} gatherings.", in German "{count} Mitglieder bekommen eine Einladung zu {name}. Die Mail nennt diese {gatherings} Treffen.", and for one member "One member receives an invitation to {name}. The mail names these {gatherings} gatherings.", in German "Ein Mitglied bekommt eine Einladung zu {name}. Die Mail nennt diese {gatherings} Treffen." With one gathering the second sentence SHALL read "The mail names this gathering.", in German "Die Mail nennt dieses Treffen." When asked members are ticked, the step SHALL add "{count} of them are asked already and receive a new link.", in German "{count} davon sind schon angefragt und bekommen einen neuen Link.", and for one "One of them is asked already and receives a new link.", in German "Eines davon ist schon angefragt und bekommt einen neuen Link." A list of the gatherings that have neither ended nor been cancelled SHALL follow, each with title and days, by first day. The names per section, the warning, the button "Send {count} invitations", "Back to the choice" and the error alert SHALL stay as the selection of a gathering has them. The sentence "These are all active members who are not invited yet." SHALL not appear.
+The step "Check the invitation", in German "Einladung prüfen", SHALL read "{count} members receive an invitation to {name}. The mail names these {gatherings} gatherings.", in German "{count} Mitglieder bekommen eine Einladung zu {name}. Die Mail nennt diese {gatherings} Treffen.", and for one member "One member receives an invitation to {name}. The mail names these {gatherings} gatherings.", in German "Ein Mitglied bekommt eine Einladung zu {name}. Die Mail nennt diese {gatherings} Treffen."
 
 #### Scenario: Two members and three gatherings
 - **WHEN** an organizer ticks two members on the selection of Weihnachtsoratorium with 3 upcoming gatherings and presses "Continue"
 - **THEN** the step reads "2 members receive an invitation to Weihnachtsoratorium. The mail names these 3 gatherings.", lists the 3 gatherings with title and days by first day and offers "Send 2 invitations"
 
+### Requirement: Second sentence of the step "Check" with one gathering
+With one gathering the second sentence SHALL read "The mail names this gathering.", in German "Die Mail nennt dieses Treffen."
+
 #### Scenario: One member and one gathering
 - **WHEN** an organizer ticks one member on the selection of a project with one upcoming gathering and presses "Continue"
 - **THEN** the step reads "One member receives an invitation to {name}. The mail names this gathering."
 
+### Requirement: Asked members in the step "Check" of the selection for a project
+When asked members are ticked, the step SHALL add "{count} of them are asked already and receive a new link.", in German "{count} davon sind schon angefragt und bekommen einen neuen Link.", and for one "One of them is asked already and receives a new link.", in German "Eines davon ist schon angefragt und bekommt einen neuen Link."
+
 #### Scenario: Asked members among the chosen
 - **WHEN** an organizer ticks three members, two of them asked, and presses "Continue"
 - **THEN** the step contains "2 of them are asked already and receive a new link."
+
+### Requirement: List of gatherings in the step "Check" of the selection for a project
+A list of the gatherings that have neither ended nor been cancelled SHALL follow, each with title and days, by first day.
+
+#### Scenario: List of the gatherings
+- **WHEN** an organizer ticks two members on the selection of Weihnachtsoratorium with 3 upcoming gatherings and presses "Continue"
+- **THEN** the step lists the 3 gatherings with title and days by first day
+
+### Requirement: Parts of the step "Check" that stay as in the selection of a gathering
+The names per section, the warning, the button "Send {count} invitations", "Back to the choice" and the error alert SHALL stay as the selection of a gathering has them. The sentence "These are all active members who are not invited yet." SHALL not appear.
+
+#### Scenario: Buttons and sentence
+- **WHEN** an organizer ticks two members on the selection of Weihnachtsoratorium and presses "Continue"
+- **THEN** the step offers "Send 2 invitations" and "Back to the choice" and does not hold "These are all active members who are not invited yet."
 
 ### Requirement: Sending the invitation to a project
 After "Send {count} invitations" the page of the project SHALL open with the success alert `invitations-sent`, such as "12 members invited.", in German "12 Mitglieder eingeladen.", which takes the focus through `data-arrival-focus`. When sending fails, the step "Check" SHALL stay with every tick and show the error alert "The invitations were not sent. Try again." in the region of the step.
@@ -1491,31 +1755,47 @@ After "Send {count} invitations" the page of the project SHALL open with the suc
 - **THEN** the step "Check" stays with every tick and shows "The invitations were not sent. Try again."
 
 ### Requirement: Route that invites members to a project
-`POST /api/projects/{id}/invitations` SHALL take `memberIds` and invite the chosen members in one transaction. It SHALL answer 401 without an organizer session, 404 for an unknown project and 422 with the field `project` and the code `noOpenGathering` when no gathering of the project takes responses, and SHALL then create nothing. It SHALL skip a member who is inactive or in the line-up, and a member for whom the mail would name no gathering. For each other chosen member it SHALL store the hash of a new secret of the link to the project in place of an old one, record each gathering the mail names for the member and queue one mail. A member who is asked SHALL get the mail "Invite again", and every other member SHALL get the first mail of the project, which makes the member asked. A member named twice SHALL get one mail. Without `memberIds` it SHALL invite every active member who is neither asked nor in the line-up and SHALL invite no asked member again. It SHALL answer 201 with the count of invited members of both kinds. `GET /api/projects/{id}/asked` SHALL list the asked members of the project for an organizer, each with id, first and last name, whether the member is active, the count of stored declines at gatherings that still lie in the project and the state of the newest mail of the project to the member.
+`POST /api/projects/{id}/invitations` SHALL take `memberIds` and invite the chosen members in one transaction. It SHALL skip a member who is inactive or in the line-up, and a member for whom the mail would name no gathering. For each other chosen member it SHALL store the hash of a new secret of the link to the project in place of an old one, record each gathering the mail names for the member and queue one mail.
 
 #### Scenario: Second press invites again
 - **WHEN** an organizer invites Mia and Ben to a project and then sends the same request again
 - **THEN** the first answer counts 2 and queues 2 first mails, the second answer counts 2 and queues 2 mails "Invite again", and the links of the first mails open the page of an invalid link
 
-#### Scenario: One send with both kinds
-- **WHEN** an organizer sends the asked member Ben and Mia, who was not asked, with Ben named twice
-- **THEN** the answer counts 2, Ben gets one mail "Invite again" and Mia gets the first mail of the project
+#### Scenario: Members skipped
+- **WHEN** an organizer invites an inactive member, a member of the line-up and Mia
+- **THEN** the answer counts 1 and only Mia gets a mail and is asked
+
+#### Scenario: Member who left the line-up
+- **WHEN** an organizer took Clara out of the line-up of the project and then invites her to it
+- **THEN** Clara is asked and gets a mail with a new link to the project
+
+### Requirement: Answers of the route that invites members to a project
+`POST /api/projects/{id}/invitations` SHALL answer 401 without an organizer session, 404 for an unknown project and 422 with the field `project` and the code `noOpenGathering` when no gathering of the project takes responses, and SHALL then create nothing. `POST /api/projects/{id}/invitations` SHALL answer 201 with the count of invited members of both kinds.
 
 #### Scenario: Refused without a gathering that takes responses
 - **WHEN** an organizer invites a member to a project whose only gatherings are cancelled or have begun
 - **THEN** Adunata answers with status 422 and the code `noOpenGathering`, the member is not asked and the outbox of mails holds no new mail
 
-#### Scenario: Members skipped
-- **WHEN** an organizer invites an inactive member, a member of the line-up and Mia
-- **THEN** the answer counts 1 and only Mia gets a mail and is asked
+### Requirement: Mail kind of a member invited to a project
+A member who is asked SHALL get the mail "Invite again", and every other member SHALL get the first mail of the project, which makes the member asked. A member named twice SHALL get one mail.
+
+#### Scenario: One send with both kinds
+- **WHEN** an organizer sends the asked member Ben and Mia, who was not asked, with Ben named twice
+- **THEN** the answer counts 2, Ben gets one mail "Invite again" and Mia gets the first mail of the project
+
+### Requirement: Invitation of every active member without a choice
+Without `memberIds` `POST /api/projects/{id}/invitations` SHALL invite every active member who is neither asked nor in the line-up and SHALL invite no asked member again.
 
 #### Scenario: Send without a choice
 - **WHEN** an organizer sends the invitation without `memberIds` while Ben is asked and Mia is active and neither asked nor in the line-up
 - **THEN** only Mia gets a mail
 
-#### Scenario: Member who left the line-up
-- **WHEN** an organizer took Clara out of the line-up of the project and then invites her to it
-- **THEN** Clara is asked and gets a mail with a new link to the project
+### Requirement: Route that lists the asked members of a project
+`GET /api/projects/{id}/asked` SHALL list the asked members of the project for an organizer, each with id, first and last name, whether the member is active, the count of stored declines at gatherings that still lie in the project and the state of the newest mail of the project to the member.
+
+#### Scenario: List of asked members
+- **WHEN** an organizer asks `GET /api/projects/{id}/asked` for a project with the asked member Mia
+- **THEN** the answer lists Mia with her id, first and last name, whether she is active, the count of stored declines at gatherings that still lie in the project and the state of the newest mail of the project to her
 
 ### Requirement: A new mail of the project replaces the link
 Each mail of the project to a member SHALL store the hash of a new secret in place of the old one in the transaction that queues the mail, so the link of an earlier mail of the project and every old link to a gathering that became a link of the member to the project stop working.
@@ -1529,18 +1809,25 @@ Each mail of the project to a member SHALL store the hash of a new secret in pla
 - **THEN** her old link to "Adventssingen" opens the page of an invalid link
 
 ### Requirement: Gatherings a mail of the project names
-A mail of the project SHALL name each gathering of the project that has neither ended nor been cancelled, ordered by first day, also one that has begun or whose deadline has passed. It SHALL name no gathering where the member is taken out, and SHALL count as no notification there. A member counts as taken out here only where an organizer took the member off the gathering by hand. A member who left a line-up and is taken out only for that reason SHALL find the gathering named, because joining the line-up places the member there again.
+A mail of the project SHALL name each gathering of the project that has neither ended nor been cancelled, ordered by first day, also one that has begun or whose deadline has passed. It SHALL name no gathering where the member is taken out, and SHALL count as no notification there.
 
 #### Scenario: Past and cancelled gatherings missing
 - **WHEN** a project has a past, a cancelled, a begun and two upcoming gatherings and an organizer invites a member
 - **THEN** the mail names the begun gathering and the two upcoming gatherings by first day and neither the past nor the cancelled one
 
+### Requirement: Member taken out in the mail of a project
+A member counts as taken out here only where an organizer took the member off the gathering by hand. A member who left a line-up and is taken out only for that reason SHALL find the gathering named, because joining the line-up places the member there again.
+
 #### Scenario: Taken off by hand
 - **WHEN** Clara was taken off the gathering "Stimmprobe" by hand and an organizer invites her to its project with the further gathering "Probe"
 - **THEN** her mail names "Probe" and not "Stimmprobe"
 
+#### Scenario: Member who left a line-up
+- **WHEN** Clara was taken out of the line-up of the project and is taken out at "Stimmprobe" only for that reason, and an organizer invites her to the project
+- **THEN** her mail names "Stimmprobe"
+
 ### Requirement: Mail of a project
-Each invited member SHALL receive one mail in the language of the member. Its subject SHALL read "Invitation: {name}, {count} gatherings", in German "Einladung: {name}, {count} Treffen", and with one named gathering "Invitation: {name}, one gathering", in German "Einladung: {name}, ein Treffen". Its preheader SHALL read "Will you take part? Tell us for each gathering whether you come.", in German "Wirkst du mit? Sag uns zu jedem Treffen, ob du kommst." The mail SHALL hold no description of the project, no place and no day strip in its head, and SHALL say "Maybe" and "take part" and never "tentative".
+Each invited member SHALL receive one mail in the language of the member. Its subject SHALL read "Invitation: {name}, {count} gatherings", in German "Einladung: {name}, {count} Treffen", and with one named gathering "Invitation: {name}, one gathering", in German "Einladung: {name}, ein Treffen". The mail SHALL hold no description of the project, no place and no day strip in its head, and SHALL say "Maybe" and "take part" and never "tentative".
 
 #### Scenario: Subject with several gatherings
 - **WHEN** Adunata sends the mail of the project Weihnachtsoratorium 2027 with two named gatherings to an English-speaking member
@@ -1550,27 +1837,54 @@ Each invited member SHALL receive one mail in the language of the member. Its su
 - **WHEN** Adunata sends the mail of the project Passion with one named gathering to an English-speaking member
 - **THEN** the subject is "Invitation: Passion, one gathering", in German "Einladung: Passion, ein Treffen"
 
-#### Scenario: Preheader
-- **WHEN** Adunata sends the mail of a project
-- **THEN** the first element in `<body>` of the HTML part is hidden with `display:none` and `mso-hide:all` and holds "Will you take part? Tell us for each gathering whether you come.", and the plain text part does not hold that sentence
-
 #### Scenario: No description
 - **WHEN** Adunata sends the mail of a project with a description to a member
 - **THEN** neither part of the mail holds the description and the HTML part holds no day strip
 
+### Requirement: Preheader of the mail of a project
+The mail's preheader SHALL read "Will you take part? Tell us for each gathering whether you come.", in German "Wirkst du mit? Sag uns zu jedem Treffen, ob du kommst."
+
+#### Scenario: Preheader
+- **WHEN** Adunata sends the mail of a project
+- **THEN** the first element in `<body>` of the HTML part is hidden with `display:none` and `mso-hide:all` and holds "Will you take part? Tell us for each gathering whether you come.", and the plain text part does not hold that sentence
+
 ### Requirement: HTML part of the mail of a project
-The HTML part SHALL show from top to bottom the hidden preheader, the frame with the name of the ensemble above the card, the name of the project as `h1`, in muted text "{span}, {count} gatherings", in German "{span}, {count} Treffen", with the count as `gatherings-count` forms it, so one gathering reads "{span}, 1 gathering", and with `{span}` formed like the span of a gathering from the earliest first day of the named gatherings to the latest last day of the named gatherings, the greeting `invitation-mail-greeting` 20 px below, the request "we are asking whether you take part in {name}. Tell us for each gathering below whether you come.", in German "wir fragen dich, ob du bei {name} mitwirkst. Sag uns zu jedem Treffen unten, ob du kommst.", 12 px below the greeting, the sentence "If you answer Yes or Maybe for a gathering, you join the line-up. If you do not take part, there is nothing to do.", in German "Sagst du ein Treffen mit Ja oder Vielleicht zu, wirkst du mit. Wirkst du nicht mit, musst du nichts tun.", 20 px below the request, the button `invitation-mail-button` with the link to the project, `invitation-mail-personal` in muted text, a rule with 24 px above and 16 px below, the named gatherings, the sentence about the calendar file in muted text and the footer with privacy notice and imprint. Each gathering SHALL be one row with 16 px between rows, showing the place line as `mail-place` forms it in muted italics, the title in 18 px inside a `strong`, the full date as `full-date-*` forms it and in muted text the line of its deadline. The titles SHALL be no headings.
+The HTML part SHALL show top down the hidden preheader, the frame with the name of the ensemble above the card, the name of the project as `h1`, the line of the span, the greeting, the request, the sentence about joining, the button `invitation-mail-button` with the link to the project, `invitation-mail-personal` in muted text, a rule with 24 px above and 16 px below, the named gatherings, the sentence about the calendar file in muted text and the footer with privacy notice and imprint.
 
 #### Scenario: Order of the HTML part
 - **WHEN** Adunata sends the mail of a project with two named gatherings to an English-speaking member
 - **THEN** the HTML part holds, in this order, the preheader, the name of the project in the only `h1`, the span of the two gatherings followed by ", 2 gatherings", "Hello {firstName},", the request, the sentence about joining, the button "Answer now" with `/project#<secret>`, the personal note, an `hr`, the two gatherings by first day and "The attached file adds the gatherings to your calendar. That does not answer the invitation yet."
+
+### Requirement: Head of the HTML part of the mail of a project
+Below the name of the project the HTML part SHALL show the line of the span in muted text as "{span}, {count} gatherings", in German "{span}, {count} Treffen", with the count as `gatherings-count` forms it, so one gathering reads "{span}, 1 gathering". Adunata SHALL form `{span}` like the span of a gathering from the earliest first day of the named gatherings to the latest last day of the named gatherings.
+
+#### Scenario: Line of the span with one gathering
+- **WHEN** Adunata sends the mail of a project with one named gathering to an English-speaking member
+- **THEN** the line below the name of the project reads the span of that gathering followed by ", 1 gathering" in muted text
+
+### Requirement: Greeting and request of the mail of a project
+The HTML part SHALL show the greeting `invitation-mail-greeting` 20 px below the line of the span. The request SHALL read "we are asking whether you take part in {name}. Tell us for each gathering below whether you come.", in German "wir fragen dich, ob du bei {name} mitwirkst. Sag uns zu jedem Treffen unten, ob du kommst.", 12 px below the greeting.
+
+#### Scenario: Request of the project
+- **WHEN** Adunata sends the mail of the project Weihnachtsoratorium 2027 to an English-speaking member
+- **THEN** the HTML part shows "Hello {firstName}," 20 px below the line of the span and "we are asking whether you take part in Weihnachtsoratorium 2027. Tell us for each gathering below whether you come." 12 px below it
+
+### Requirement: Sentence about joining in the mail of a project
+The sentence about joining SHALL read "If you answer Yes or Maybe for a gathering, you join the line-up. If you do not take part, there is nothing to do.", in German "Sagst du ein Treffen mit Ja oder Vielleicht zu, wirkst du mit. Wirkst du nicht mit, musst du nichts tun.", 20 px below the request.
+
+#### Scenario: Sentence about joining
+- **WHEN** Adunata sends the mail of a project to a German-speaking member
+- **THEN** the HTML part shows "Sagst du ein Treffen mit Ja oder Vielleicht zu, wirkst du mit. Wirkst du nicht mit, musst du nichts tun." 20 px below the request
+
+### Requirement: Rows of the gatherings in the mail of a project
+Each gathering SHALL be one row with 16 px between rows, showing the place line as `mail-place` forms it in muted italics, the title in 18 px inside a `strong`, the full date as `full-date-*` forms it and in muted text the line of its deadline. The titles SHALL be no headings.
 
 #### Scenario: Titles are no headings
 - **WHEN** someone reads the HTML part of a mail of a project
 - **THEN** each title of a gathering stands inside a `strong` with 18 px and no `h2` or `h3` holds it
 
 ### Requirement: Line of the deadline in the mail of a project
-The line of the deadline of a gathering SHALL read "Answers until the end of {day}", in German "Antworten bis einschließlich {day}", with `{day}` as `invitation-mail-deadline` forms it. Without a deadline the line SHALL be missing. After the deadline it SHALL read "The deadline has passed.", in German "Die Frist ist abgelaufen." Once the gathering has begun and while it has not ended, it SHALL read "The gathering has begun.", in German "Das Treffen hat begonnen.", whether or not it has a deadline. Both parts of the mail SHALL hold the same lines.
+The line of the deadline of a gathering SHALL read "Answers until the end of {day}", in German "Antworten bis einschließlich {day}", with `{day}` as `invitation-mail-deadline` forms it. Without a deadline the line SHALL be missing. After the deadline it SHALL read "The deadline has passed.", in German "Die Frist ist abgelaufen." Both parts of the mail SHALL hold the same lines.
 
 #### Scenario: Open deadline
 - **WHEN** a named gathering has the last day to answer February 25, 2027, which has not passed, and the member speaks English
@@ -1583,6 +1897,9 @@ The line of the deadline of a gathering SHALL read "Answers until the end of {da
 #### Scenario: Passed deadline
 - **WHEN** the deadline of a named gathering has passed and it has not begun
 - **THEN** its row ends with "The deadline has passed."
+
+### Requirement: Line of a begun gathering in the mail of a project
+Once the gathering has begun and while it has not ended, the line SHALL read "The gathering has begun.", in German "Das Treffen hat begonnen.", whether or not it has a deadline.
 
 #### Scenario: Begun gathering
 - **WHEN** a named gathering began yesterday and ends tomorrow
@@ -1600,22 +1917,35 @@ The plain text part SHALL follow the order of the HTML part without the preheade
 - **THEN** the plain text part holds the German forms of the request, "we are asking whether you take part in Weihnachtsoratorium 2027.", in German "wir fragen dich, ob du bei Weihnachtsoratorium 2027 mitwirkst.", of the first line of a deadline, "Answers until the end of February 25, 2027", in German "Antworten bis einschließlich 25. Februar 2027", and of the calendar sentence, "The attached file adds the gatherings to your calendar. That does not answer the invitation yet.", in German "Die angehängte Datei trägt die Treffen in deinen Kalender ein. Damit hast du noch nicht geantwortet."
 
 ### Requirement: Calendar file of the mail of a project
-Every mail of a project SHALL carry one calendar file with one `VEVENT` per named gathering, in the order of the gatherings in the mail. Each `VEVENT` SHALL equal the event of the calendar file of that single gathering, with the same `UID` and `SEQUENCE`, so a calendar that holds the single file of a gathering updates that entry and adds no second one. Adunata SHALL read every gathering in the transaction that queues the mail. The attachment SHALL be named `gathering.ics` as for every mail with a calendar file. The sentence about the calendar file SHALL be one catalog text with a selector on the number of named gatherings: with one gathering it SHALL read as `invitation-mail-calendar`, with several "The attached file adds the gatherings to your calendar. That does not answer the invitation yet.", in German "Die angehängte Datei trägt die Treffen in deinen Kalender ein. Damit hast du noch nicht geantwortet." The mail about a single gathering SHALL keep `invitation-mail-calendar`.
+Every mail of a project SHALL carry one calendar file with one `VEVENT` per named gathering, in the order of the gatherings in the mail. Each `VEVENT` SHALL equal the event of the calendar file of that single gathering, with the same `UID` and `SEQUENCE`, so a calendar that holds the single file of a gathering updates that entry and adds no second one. Adunata SHALL read every gathering in the transaction that queues the mail.
 
 #### Scenario: One event per gathering
 - **WHEN** Adunata sends the mail of a project with three named gatherings
 - **THEN** its calendar file holds one `VCALENDAR` with three `VEVENT`, and each has the `UID` and `SEQUENCE` of the calendar file of its gathering
+
+### Requirement: Name of the calendar file of the mail of a project
+The attachment SHALL be named `gathering.ics` as for every mail with a calendar file.
+
+#### Scenario: Name of the attachment
+- **WHEN** Adunata sends the mail of a project with three named gatherings
+- **THEN** the calendar file is attached as `gathering.ics`
+
+### Requirement: Sentence about the calendar file in the mail of a project
+The sentence about the calendar file SHALL be one catalog text with a selector on the number of named gatherings: with one gathering it SHALL read as `invitation-mail-calendar`, with several "The attached file adds the gatherings to your calendar. That does not answer the invitation yet.", in German "Die angehängte Datei trägt die Treffen in deinen Kalender ein. Damit hast du noch nicht geantwortet." The mail about a single gathering SHALL keep `invitation-mail-calendar`.
 
 #### Scenario: Sentence with one gathering
 - **WHEN** Adunata sends the mail of a project with one named gathering in English
 - **THEN** the sentence about the calendar file reads "The attached file adds the gathering to your calendar. That does not answer the invitation yet."
 
 ### Requirement: A mail of the project notifies
-A mail of the project SHALL count as the notification for each gathering it named to its member. Adunata SHALL record these gatherings per project and member. Every invitation of the member at such a gathering that is not taken out SHALL be notified, when the mail is queued for an invitation that exists then, and when a line-up creates it later, whether through the line-up of this or of another project and whether the member joins, turns active again or the gathering joins a project, so the outcome does not depend on whether the mail or the line-up came first. A line-up SHALL notify only an invitation that it creates or lets stand again after the member left a line-up, and only at a named gathering that is neither cancelled nor ended. Taking a member back at a gathering by hand SHALL leave the invitation not notified yet, as "Taking a member back" of `responses` states, also when a line-up places the member at another gathering later. An invitation that turns notified this way and has no personal link SHALL get one of its own without a mail. A gathering that joined the project after the mail SHALL not count as named. Deleting the project, the member or the gathering SHALL delete the record. The retention SHALL delete the record of a gathering together with its invitations.
+A mail of the project SHALL count as the notification for each gathering it named to its member. Adunata SHALL record these gatherings per project and member. A gathering that joined the project after the mail SHALL not count as named.
 
 #### Scenario: Join after the mail
 - **WHEN** Mia was invited to a project with the gatherings "Probe" and "Konzert", a gathering "Generalprobe" then joins the project and Mia answers Yes to "Probe" through her link
 - **THEN** Mia is in the line-up, "Probe" holds Yes, "Konzert" holds an invitation without a response that is notified and has an active link, "Generalprobe" holds an invitation marked "not notified yet" and the outbox of mails holds no new mail
+
+### Requirement: Invitations notified by a mail of the project
+Every invitation of the member at a gathering that a mail of the project named to the member and that is not taken out SHALL be notified, when the mail is queued for an invitation that exists then, and when a line-up creates it later, whether through the line-up of this or of another project and whether the member joins, turns active again or the gathering joins a project, so the outcome does not depend on whether the mail or the line-up came first.
 
 #### Scenario: Added by hand after the mail
 - **WHEN** Mia was invited to a project with the gathering "Konzert" and an organizer adds her to the line-up by hand
@@ -1625,13 +1955,12 @@ A mail of the project SHALL count as the notification for each gathering it name
 - **WHEN** Mia stands at "Konzert" through the line-up of Passion, not notified yet, and an organizer invites her to Weihnachtsoratorium, in which "Konzert" lies too
 - **THEN** her invitation at "Konzert" is notified once the mail is queued
 
-#### Scenario: Line-up of another project after the mail
-- **WHEN** a mail of Weihnachtsoratorium named "Konzert" to Mia, who stood nowhere, and an organizer then adds her to the line-up of Passion, in which "Konzert" lies too
-- **THEN** her invitation at "Konzert" is notified and has an active link
-
 #### Scenario: Member who turns active after the mail
 - **WHEN** a mail of the project named two gatherings to Clara, Clara turns inactive, answers Yes to the first and so joins the line-up, and an organizer then activates her
 - **THEN** her new invitation at the second gathering is notified and has an active link
+
+### Requirement: Line-up that notifies after a mail of the project
+A line-up SHALL notify only an invitation that it creates or lets stand again after the member left a line-up, and only at a named gathering that is neither cancelled nor ended. Taking a member back at a gathering by hand SHALL leave the invitation not notified yet, as "Taking a member back" of `responses` states, also when a line-up places the member at another gathering later.
 
 #### Scenario: Taken back by hand after the mail
 - **WHEN** a mail of Weihnachtsoratorium named "Konzert" and "Probe" to Mia, who stands at "Konzert" through the line-up of Passion, an organizer takes her off "Konzert" and back and then adds her to the line-up of Weihnachtsoratorium
@@ -1645,8 +1974,33 @@ A mail of the project SHALL count as the notification for each gathering it name
 - **WHEN** a mail of the project named "Probe" and "Konzert" to Mia, "Probe" has ended since and an organizer adds her to the line-up
 - **THEN** Mia has no invitation at "Probe" and a notified one at "Konzert"
 
+### Requirement: Personal link of an invitation notified by a mail of the project
+An invitation that turns notified this way and has no personal link SHALL get one of its own without a mail.
+
+#### Scenario: Line-up of another project after the mail
+- **WHEN** a mail of Weihnachtsoratorium named "Konzert" to Mia, who stood nowhere, and an organizer then adds her to the line-up of Passion, in which "Konzert" lies too
+- **THEN** her invitation at "Konzert" is notified and has an active link
+
+### Requirement: Record of the gatherings a mail of the project named
+Deleting the project, the member or the gathering SHALL delete the record. The retention SHALL delete the record of a gathering together with its invitations.
+
+#### Scenario: Deleted project
+- **WHEN** a mail of the project named "Konzert" to Mia and an organizer deletes the project
+- **THEN** the record of the gatherings that the mail named for Mia is deleted
+
+#### Scenario: Retention
+- **WHEN** a mail of the project named "Konzert" to Mia and the retention deletes "Konzert" together with its invitations
+- **THEN** the record of "Konzert" for Mia is deleted
+
 ### Requirement: Section "Asked" on the page of a project
-The page of a project SHALL show the section "Asked" directly after the section "Line-up" while the project has an asked member, and SHALL leave it out without one. The section SHALL be a `Collapsible` whose trigger is a `CollapsibleTrigger` reading "Asked ({count})", in German "Angefragt ({count})", with `aria-expanded` and `aria-controls`, where `{count}` counts every asked member, inactive ones included. The section SHALL be open when the page opens while the line-up is empty and folded when the page opens while the line-up has a member. Open, it SHALL show the sentence "Asked members receive no reminder.", in German "Angefragte bekommen keine Erinnerung.", then the button "Invite again", in German "Erneut einladen", with the variant `outline`, then the list of asked members. Without a gathering of the project that takes responses, or without an active asked member, the button "Invite again" SHALL be missing. When the asked members cannot load, the section SHALL show `error-unexpected` with a button "Try again" that loads them again, as the section "Line-up" does.
+The page of a project SHALL show the section "Asked" directly after the section "Line-up" while the project has an asked member, and SHALL leave it out without one. The section SHALL be a `Collapsible` whose trigger is a `CollapsibleTrigger` reading "Asked ({count})", in German "Angefragt ({count})", with `aria-expanded` and `aria-controls`, where `{count}` counts every asked member, inactive ones included.
+
+#### Scenario: No asked member
+- **WHEN** an organizer opens the page of a project without an asked member
+- **THEN** the page has no trigger "Asked" and no button "Invite again"
+
+### Requirement: Open and folded section "Asked" on the page of a project
+The section SHALL be open when the page opens while the line-up is empty and folded when the page opens while the line-up has a member. Open, it SHALL show the sentence "Asked members receive no reminder.", in German "Angefragte bekommen keine Erinnerung.", then the button "Invite again", in German "Erneut einladen", with the variant `outline`, then the list of asked members.
 
 #### Scenario: Folded beside a line-up
 - **WHEN** an organizer opens the page of a project whose line-up holds 5 members and which has 18 asked members
@@ -1656,9 +2010,8 @@ The page of a project SHALL show the section "Asked" directly after the section 
 - **WHEN** an organizer opens the page of a project with an empty line-up and one asked member
 - **THEN** the trigger reads "Asked (1)" with `aria-expanded="true"` and the name of the asked member is visible
 
-#### Scenario: No asked member
-- **WHEN** an organizer opens the page of a project without an asked member
-- **THEN** the page has no trigger "Asked" and no button "Invite again"
+### Requirement: Button "Invite again" in the section "Asked"
+Without a gathering of the project that takes responses, or without an active asked member, the button "Invite again" SHALL be missing.
 
 #### Scenario: No gathering takes responses
 - **WHEN** an organizer opens the section "Asked" of a project whose only gatherings are cancelled, have begun or have a passed deadline
@@ -1668,12 +2021,15 @@ The page of a project SHALL show the section "Asked" directly after the section 
 - **WHEN** an organizer opens the section "Asked" of a project with a gathering that takes responses, whose only asked member is inactive
 - **THEN** the section shows the sentence and the name and no button "Invite again"
 
+### Requirement: Error of the section "Asked" on the page of a project
+When the asked members cannot load, the section SHALL show `error-unexpected` with a button "Try again" that loads them again, as the section "Line-up" does.
+
 #### Scenario: Asked members fail to load
 - **WHEN** the server answers the list of asked members with status 500 and then, after "Try again", with the asked member Mia Zander
 - **THEN** the section first shows "Something went wrong. Try again." with the button "Try again" and then the name "Mia Zander"
 
 ### Requirement: Names in the section "Asked"
-The section "Asked" SHALL list the asked members as one `ul` without groups, alphabetical by last name, then first name. Each `li` SHALL hold the name as a link to the page of the member in the project and, in muted text after it, what the member said, such as "declines 1 gathering", in German "sagt 1 Treffen ab", or "declines {count} gatherings", in German "sagt {count} Treffen ab", counting the stored declines of the member for this project at gatherings that still lie in it. Without a stored decline that text SHALL be missing. An inactive asked member SHALL show `member-inactive` after it, as an inactive member of the line-up does. When the newest mail of the project to the member failed, the `li` SHALL show the sign `TriangleAlert` in `text-warning` and `invitation-mail-failed` as `MailNotice.tsx` shows a failed mail.
+The section "Asked" SHALL list the asked members as one `ul` without groups, alphabetical by last name, then first name. Each `li` SHALL hold the name as a link to the page of the member in the project and, in muted text after it, what the member said, such as "declines 1 gathering", in German "sagt 1 Treffen ab", or "declines {count} gatherings", in German "sagt {count} Treffen ab", counting the stored declines of the member for this project at gatherings that still lie in it.
 
 #### Scenario: Names, declines and a failed mail
 - **WHEN** the project has the asked members Mia Zander with 2 stored declines, Ben Adler without a decline and Clara Grün with 1 stored decline, whose newest mail of the project failed
@@ -1686,6 +2042,9 @@ The section "Asked" SHALL list the asked members as one `ul` without groups, alp
 #### Scenario: Sixty asked members
 - **WHEN** the project has 60 asked members in several sections
 - **THEN** the section shows one `ul` with 60 entries and no `h3`
+
+### Requirement: Marks of an asked member in the section "Asked"
+Without a stored decline that text SHALL be missing. An inactive asked member SHALL show `member-inactive` after it, as an inactive member of the line-up does. When the newest mail of the project to the member failed, the `li` SHALL show the sign `TriangleAlert` in `text-warning` and `invitation-mail-failed` as `MailNotice.tsx` shows a failed mail.
 
 #### Scenario: Decline at a gathering that left the project
 - **WHEN** the asked member Mia Zander declined "Probe" and "Probe" then leaves the project
@@ -1721,7 +2080,14 @@ In the selection of members for a project an active asked member SHALL have a ch
 - **THEN** neither asked member is ticked and the status line contains "2 asked members stay unticked."
 
 ### Requirement: Mail "Invite again"
-An asked member whom an organizer invites again SHALL receive the mail "Invite again" in the language of the member. It SHALL name the gatherings that the first mail of the project would name at the moment of sending, as "Gatherings a mail of the project names" states, with the same lines of the deadline. Its subject SHALL read "Once more: {name}, {count} gatherings", in German "Noch einmal: {name}, {count} Treffen", and with one named gathering "Once more: {name}, one gathering", in German "Noch einmal: {name}, ein Treffen". Its preheader SHALL read "We are asking once more whether you take part.", in German "Wir fragen noch einmal, ob du mitwirkst." Its request SHALL read "we are asking once more whether you take part in {name}. Tell us for each gathering below whether you come.", in German "wir fragen dich noch einmal, ob du bei {name} mitwirkst. Sag uns zu jedem Treffen unten, ob du kommst." The sentence before the button SHALL be `project-mail-join` followed by the sentence that the reminder of a gathering chooses. The HTML part uses `reminder-mail-reply-button`, "Answer with the button. A reply to this mail does not reach Adunata.", and the plain text part uses `reminder-mail-reply-link`, "Answer through the link. A reply to this mail does not reach Adunata.", and their variants `-ensemble`, "Answer with the button. A reply to this mail does not arrive." and "Answer through the link. A reply to this mail does not arrive.", when the operator set the name of the ensemble. Everything else SHALL follow "HTML part of the mail of a project", "Plain text part of the mail of a project" and "Calendar file of the mail of a project", with no description, no place and no day strip in its head, one row per named gathering and one calendar file with one `VEVENT` per named gathering. The mail SHALL say "Maybe" and never "tentative".
+An asked member whom an organizer invites again SHALL receive the mail "Invite again" in the language of the member. It SHALL name the gatherings that the first mail of the project would name at the moment of sending, as "Gatherings a mail of the project names" states, with the same lines of the deadline.
+
+#### Scenario: Named gatherings
+- **WHEN** a project has a past, a cancelled, a gathering with a passed deadline and an upcoming gathering and an organizer invites an asked member again
+- **THEN** the mail names the gathering with the passed deadline with "The deadline has passed." and the upcoming gathering, names neither the past nor the cancelled one, and its calendar file holds two `VEVENT`
+
+### Requirement: Subject and preheader of the mail "Invite again"
+The subject of the mail "Invite again" SHALL read "Once more: {name}, {count} gatherings", in German "Noch einmal: {name}, {count} Treffen", and with one named gathering "Once more: {name}, one gathering", in German "Noch einmal: {name}, ein Treffen". The preheader of the mail "Invite again" SHALL read "We are asking once more whether you take part.", in German "Wir fragen noch einmal, ob du mitwirkst."
 
 #### Scenario: Subject with several gatherings
 - **WHEN** Adunata sends the mail "Invite again" of Weihnachtsoratorium 2027 with two named gatherings to an English-speaking member
@@ -1731,17 +2097,26 @@ An asked member whom an organizer invites again SHALL receive the mail "Invite a
 - **WHEN** Adunata sends the mail "Invite again" of Passion with one named gathering
 - **THEN** the subject is "Once more: Passion, one gathering", in German "Noch einmal: Passion, ein Treffen"
 
-#### Scenario: HTML part with the name of the ensemble
-- **WHEN** Adunata sends the mail "Invite again" of Weihnachtsoratorium 2027 to an English-speaking member on an instance with the name of the ensemble
-- **THEN** the HTML part holds the hidden preheader "We are asking once more whether you take part.", the name of the project in the only `h1`, the request "we are asking once more whether you take part in Weihnachtsoratorium 2027. Tell us for each gathering below whether you come.", the sentence "If you answer Yes or Maybe for a gathering, you join the line-up. If you do not take part, there is nothing to do. Answer with the button. A reply to this mail does not arrive.", the button "Answer now" with `/project#<secret>`, the personal note, an `hr`, the named gatherings and the sentence about the calendar file, and no description of the project
+### Requirement: Request of the mail "Invite again"
+The request of the mail "Invite again" SHALL read "we are asking once more whether you take part in {name}. Tell us for each gathering below whether you come.", in German "wir fragen dich noch einmal, ob du bei {name} mitwirkst. Sag uns zu jedem Treffen unten, ob du kommst." The sentence before the button SHALL be `project-mail-join` followed by the sentence that the reminder of a gathering chooses. The mail SHALL say "Maybe" and never "tentative".
 
 #### Scenario: Plain text part without the name of the ensemble
 - **WHEN** Adunata sends the mail "Invite again" to a German-speaking member on an instance without the name of the ensemble
 - **THEN** the plain text part holds the German form of the request "we are asking once more whether you take part in {name}. Tell us for each gathering below whether you come.", in German "wir fragen dich noch einmal, ob du bei {name} mitwirkst. Sag uns zu jedem Treffen unten, ob du kommst.", and the German forms of `project-mail-join` and `reminder-mail-reply-link`, the full link in place of the button, `---` in place of the rule and not the preheader
 
-#### Scenario: Named gatherings
-- **WHEN** a project has a past, a cancelled, a gathering with a passed deadline and an upcoming gathering and an organizer invites an asked member again
-- **THEN** the mail names the gathering with the passed deadline with "The deadline has passed." and the upcoming gathering, names neither the past nor the cancelled one, and its calendar file holds two `VEVENT`
+### Requirement: Reply sentence of the mail "Invite again"
+The HTML part SHALL use `reminder-mail-reply-button`, "Answer with the button. A reply to this mail does not reach Adunata.", and the plain text part SHALL use `reminder-mail-reply-link`, "Answer through the link. A reply to this mail does not reach Adunata.". When the operator set the name of the ensemble, they SHALL use the variants `-ensemble`, "Answer with the button. A reply to this mail does not arrive." and "Answer through the link. A reply to this mail does not arrive.".
+
+#### Scenario: HTML part with the name of the ensemble
+- **WHEN** Adunata sends the mail "Invite again" of Weihnachtsoratorium 2027 to an English-speaking member on an instance with the name of the ensemble
+- **THEN** the HTML part holds the hidden preheader "We are asking once more whether you take part.", the name of the project in the only `h1`, the request "we are asking once more whether you take part in Weihnachtsoratorium 2027. Tell us for each gathering below whether you come.", the sentence "If you answer Yes or Maybe for a gathering, you join the line-up. If you do not take part, there is nothing to do. Answer with the button. A reply to this mail does not arrive.", the button "Answer now" with `/project#<secret>`, the personal note, an `hr`, the named gatherings and the sentence about the calendar file, and no description of the project
+
+### Requirement: Layout of the mail "Invite again"
+Everything else SHALL follow "HTML part of the mail of a project", "Plain text part of the mail of a project" and "Calendar file of the mail of a project", with no description, no place and no day strip in its head, one row per named gathering and one calendar file with one `VEVENT` per named gathering.
+
+#### Scenario: Rows and calendar file of the named gatherings
+- **WHEN** Adunata sends the mail "Invite again" of Weihnachtsoratorium 2027 with two named gatherings
+- **THEN** the mail holds no description, no place and no day strip in its head, one row per named gathering and one calendar file with two `VEVENT`
 
 ### Requirement: No reminder for an asked member
 An asked member SHALL receive no reminder for being asked, neither of a gathering nor of the project. "Invite again" SHALL be the only mail to an asked member after the first. A reminder of a gathering SHALL reach an asked member only through an invitation the member holds there through the line-up of another project.
@@ -1751,7 +2126,7 @@ An asked member SHALL receive no reminder for being asked, neither of a gatherin
 - **THEN** the outbox of mails holds no mail to Mia
 
 ### Requirement: Section "Link to the project" on the page of one member
-For every member who is asked or in the line-up the page of the member SHALL show the section "Link to the project", in German "Link zum Projekt", with a heading `h2`. It SHALL show the state of the link as `invitation-link-active` or `invitation-link-revoked`, followed by the state of the newest mail of the project to this member as `invitation-mail-sent`, `invitation-mail-waiting` or `invitation-mail-failed`, joined as the page of one invitation joins them, such as "link works, mail sent", in German "Link gültig, Mail verschickt". A member without a mail of the project SHALL show only the state of the link. A member of the line-up who never had a link to the project SHALL show `notify-not-notified`, "not notified yet", in German "noch nicht benachrichtigt", in place of the state of the link, as the page of an invitation that is not notified does. While the link is active the section SHALL offer `invitation-revoke`. For an active asked member, while a gathering of the project takes responses, it SHALL offer "Invite again", in German "Erneut einladen", before it. A failed action SHALL show `error-unexpected` as an `Alert` of the kind error in a region with `role="alert"`.
+For every member who is asked or in the line-up the page of the member SHALL show the section "Link to the project", in German "Link zum Projekt", with a heading `h2`. While the link is active the section SHALL offer `invitation-revoke`. For an active asked member, while a gathering of the project takes responses, it SHALL offer "Invite again", in German "Erneut einladen", before it. A failed action SHALL show `error-unexpected` as an `Alert` of the kind error in a region with `role="alert"`.
 
 #### Scenario: Asked member with a sent mail
 - **WHEN** an organizer opens the page of the asked member Mia, whose link is active and whose newest mail of the project was sent
@@ -1761,20 +2136,29 @@ For every member who is asked or in the line-up the page of the member SHALL sho
 - **WHEN** an organizer opens the page of Clara, who joined the line-up by answering Yes through her link and whose mail of the project was sent
 - **THEN** the section reads "link works, mail sent" and offers "Revoke link" and no "Invite again"
 
-#### Scenario: Member of the line-up added by hand
-- **WHEN** an organizer opens the page of Ben, whom an organizer added to the line-up by hand and who never had a link to the project
-- **THEN** the section "Link to the project" reads "not notified yet" and offers neither "Revoke link" nor "Invite again"
+### Requirement: State of the link and mail in the section "Link to the project"
+The section "Link to the project" SHALL show the state of the link as `invitation-link-active` or `invitation-link-revoked`, followed by the state of the newest mail of the project to this member as `invitation-mail-sent`, `invitation-mail-waiting` or `invitation-mail-failed`, joined as the page of one invitation joins them, such as "link works, mail sent", in German "Link gültig, Mail verschickt". A member without a mail of the project SHALL show only the state of the link.
 
 #### Scenario: Revoked link
 - **WHEN** an organizer opens the page of an asked member whose link was revoked
 - **THEN** the section reads "link revoked" followed by the state of the newest mail and offers "Invite again" and no "Revoke link"
 
+### Requirement: Member of the line-up without a link to the project in the section "Link to the project"
+A member of the line-up who never had a link to the project SHALL show `notify-not-notified`, "not notified yet", in German "noch nicht benachrichtigt", in place of the state of the link, as the page of an invitation that is not notified does.
+
+#### Scenario: Member of the line-up added by hand
+- **WHEN** an organizer opens the page of Ben, whom an organizer added to the line-up by hand and who never had a link to the project
+- **THEN** the section "Link to the project" reads "not notified yet" and offers neither "Revoke link" nor "Invite again"
+
 ### Requirement: "Invite again" for one member
-"Invite again" on the page of an asked member SHALL send the mail "Invite again" to this member at once, with a new link that replaces the old one in the transaction of the mail. The page SHALL then show the state of the new link and mail and the notice "{name} invited again.", in German "{name} erneut eingeladen.", as an `Alert` of the kind success that takes the focus. When the server invites nobody, because the member left the asked state meanwhile or has no gathering left to name, the page SHALL show `error-unexpected` in its region with `role="alert"` and read the member again. A mail of the project that still waits in the outbox SHALL go out and carry the link that the new one replaced.
+"Invite again" on the page of an asked member SHALL send the mail "Invite again" to this member at once, with a new link that replaces the old one in the transaction of the mail. The page SHALL then show the state of the new link and mail and the notice "{name} invited again.", in German "{name} erneut eingeladen.", as an `Alert` of the kind success that takes the focus. A mail of the project that still waits in the outbox SHALL go out and carry the link that the new one replaced.
 
 #### Scenario: Invite one member again
 - **WHEN** an organizer presses "Invite again" on the page of the asked member Mia Zander
 - **THEN** the outbox holds one mail "Invite again" to Mia, her old link opens the page of an invalid link, her new link opens the project and the page shows "Mia Zander invited again." with the focus
+
+### Requirement: Failed "Invite again" for one member
+When the server invites nobody, because the member left the asked state meanwhile or has no gathering left to name, the page SHALL show `error-unexpected` in its region with `role="alert"` and read the member again.
 
 #### Scenario: Member joined meanwhile
 - **WHEN** Mia answered Yes through her link after the organizer opened her page, and the organizer presses "Invite again"
@@ -1803,11 +2187,21 @@ For an asked member the section "Gatherings" of the page of the member SHALL lis
 - **THEN** the section "Gatherings" reads "No declines yet."
 
 ### Requirement: Section "Line-up" for an asked member
-For an asked member the section "Line-up", in German "Mitwirkung", SHALL hold "Add to the line-up", in German "Von Hand eintragen", with the sentence "Added by hand, {firstName} stands at every gathering.", in German "Von Hand eingetragen steht {firstName} an jedem Treffen.", and "Stop asking", in German "Nicht mehr anfragen", with the variant `outline` and the sentence "The link to the project stops working then.", in German "Der Link zum Projekt gilt danach nicht mehr." "Add to the line-up" SHALL add the member to the line-up as "Saving the line-up" does, without a mail, keeping the link, turning each stored decline at a gathering that is neither past nor cancelled into the response No and notifying the member at each gathering a mail of the project named. The page SHALL then stay, show the view of a member of the line-up and the notice "{name} is in the line-up now.", in German "{name} wirkt jetzt mit.", as an `Alert` of the kind success that takes the focus. For an inactive asked member "Add to the line-up" and its sentence SHALL be missing. A failed action SHALL show `error-unexpected` in a region with `role="alert"`. When the member does not stand in the line-up afterwards, such as a member who became inactive meanwhile, the action counts as failed.
+For an asked member the section "Line-up", in German "Mitwirkung", SHALL hold "Add to the line-up", in German "Von Hand eintragen", with the sentence "Added by hand, {firstName} stands at every gathering.", in German "Von Hand eingetragen steht {firstName} an jedem Treffen.", and "Stop asking", in German "Nicht mehr anfragen", with the variant `outline` and the sentence "The link to the project stops working then.", in German "Der Link zum Projekt gilt danach nicht mehr."
+
+#### Scenario: Active asked member
+- **WHEN** an organizer opens the page of the active asked member Mia Zander
+- **THEN** the section "Line-up" offers "Add to the line-up" with the sentence "Added by hand, Mia stands at every gathering." and "Stop asking" with the sentence "The link to the project stops working then."
+
+### Requirement: Adding an asked member to the line-up by hand
+"Add to the line-up" SHALL add the member to the line-up as "Saving the line-up" does, without a mail, keeping the link, turning each stored decline at a gathering that is neither past nor cancelled into the response No and notifying the member at each gathering a mail of the project named. The page SHALL then stay, show the view of a member of the line-up and the notice "{name} is in the line-up now.", in German "{name} wirkt jetzt mit.", as an `Alert` of the kind success that takes the focus.
 
 #### Scenario: Add an asked member by hand
 - **WHEN** an organizer presses "Add to the line-up" on the page of the asked member Mia Zander, who declined "Probe" and whose mail of the project named "Probe" and "Konzert"
 - **THEN** Mia is in the line-up and no longer asked, "Probe" holds No, "Konzert" holds a notified invitation without a response, her link still opens the project, the outbox holds no new mail and the page reads "in the line-up" below the heading and "Mia Zander is in the line-up now." with the focus
+
+### Requirement: Missing or failed "Add to the line-up"
+For an inactive asked member "Add to the line-up" and its sentence SHALL be missing. A failed action SHALL show `error-unexpected` in a region with `role="alert"`. When the member does not stand in the line-up afterwards, such as a member who became inactive meanwhile, the action counts as failed.
 
 #### Scenario: Inactive asked member
 - **WHEN** an organizer opens the page of an inactive asked member
@@ -1818,11 +2212,21 @@ For an asked member the section "Line-up", in German "Mitwirkung", SHALL hold "A
 - **THEN** the page shows "Something went wrong. Try again." in its region with `role="alert"` and no notice "Mia Zander is in the line-up now."
 
 ### Requirement: Withdraw period of "Stop asking"
-"Stop asking" SHALL never ask. It SHALL turn into "Withdraw stop asking", in German "Nicht mehr anfragen widerrufen", with the seconds left for ten seconds behind `aria-hidden`, keep the variant `outline` and the focus, and offer "Pause the time", as "Withdraw instead of confirm" of `user-interface` describes. While the period runs a region with `role="status"` SHALL read "{name} will no longer be asked shortly. Press the button again to withdraw it. The page of the project opens afterwards.", in German "{name} ist gleich nicht mehr angefragt. Drücke den Knopf noch einmal, um das zu widerrufen. Danach geht es zur Seite des Projekts." While the time stands its first sentence SHALL read "{name} stays asked while the time stands still.", in German "{name} bleibt angefragt, solange die Zeit steht.", and the other sentences SHALL stay. A withdrawal SHALL read "{name} stays asked.", in German "{name} bleibt angefragt."
+"Stop asking" SHALL never ask. It SHALL turn into "Withdraw stop asking", in German "Nicht mehr anfragen widerrufen", with the seconds left for ten seconds behind `aria-hidden`, keep the variant `outline` and the focus, and offer "Pause the time", as "Withdraw instead of confirm" and "Pause button of the withdraw period" of `user-interface` describe.
 
 #### Scenario: Start the period
 - **WHEN** an organizer presses "Stop asking" on the page of Mia Zander
 - **THEN** the button reads "Withdraw stop asking" with the seconds behind `aria-hidden`, "Pause the time" stands next to it, the region reads "Mia Zander will no longer be asked shortly. Press the button again to withdraw it. The page of the project opens afterwards." and no request goes out
+
+### Requirement: Message while the period of "Stop asking" runs
+While the period runs a region with `role="status"` SHALL read "{name} will no longer be asked shortly. Press the button again to withdraw it. The page of the project opens afterwards.", in German "{name} ist gleich nicht mehr angefragt. Drücke den Knopf noch einmal, um das zu widerrufen. Danach geht es zur Seite des Projekts."
+
+#### Scenario: Region while the period runs
+- **WHEN** the period of "Stop asking" runs on the page of Mia Zander
+- **THEN** a region with `role="status"` reads "Mia Zander will no longer be asked shortly. Press the button again to withdraw it. The page of the project opens afterwards."
+
+### Requirement: Message while the time stands or after a withdrawal of "Stop asking"
+While the time stands the first sentence of the region SHALL read "{name} stays asked while the time stands still.", in German "{name} bleibt angefragt, solange die Zeit steht.", and the other sentences SHALL stay. A withdrawal SHALL read "{name} stays asked.", in German "{name} bleibt angefragt."
 
 #### Scenario: Time stands
 - **WHEN** the organizer then presses "Pause the time"
@@ -1833,15 +2237,21 @@ For an asked member the section "Line-up", in German "Mitwirkung", SHALL hold "A
 - **THEN** no request goes out, Mia stays asked and the region reads "Mia Zander stays asked."
 
 ### Requirement: Outcome of "Stop asking"
-When the period ends, Adunata SHALL end the asked state of the member, make the link to the project invalid, delete the declines the member stored as an asked member of this project and send no mail. A mail of the project that still waits in the outbox SHALL go out and carry the link that no longer works. The page of the project SHALL open with "{name} is no longer asked.", in German "{name} ist nicht mehr angefragt.", as an `Alert` of the kind success with `data-arrival-focus`. The member SHALL then be neither asked nor in the line-up and MAY be invited again through the selection. A failed action SHALL show `error-unexpected` as an `Alert` of the kind error in a region of its own with `role="alert"`, and the member SHALL stay asked. After a failure the page SHALL read the member again, so a member who joined the line-up meanwhile shows the view of a member of the line-up.
+When the period ends, Adunata SHALL end the asked state of the member, make the link to the project invalid, delete the declines the member stored as an asked member of this project and send no mail. A mail of the project that still waits in the outbox SHALL go out and carry the link that no longer works. The page of the project SHALL open with "{name} is no longer asked.", in German "{name} ist nicht mehr angefragt.", as an `Alert` of the kind success with `data-arrival-focus`.
 
 #### Scenario: Period ends
 - **WHEN** an organizer presses "Stop asking" on the page of Mia Zander, who declined one gathering, and waits ten seconds
 - **THEN** Mia is not asked, her link opens the page of an invalid link, her decline is gone, the outbox holds no new mail and the page of the project opens with the focus on "Mia Zander is no longer asked."
 
+### Requirement: Invitation after "Stop asking"
+After "Stop asking" the member SHALL be neither asked nor in the line-up and MAY be invited again through the selection.
+
 #### Scenario: Invite after stop asking
 - **WHEN** an organizer stopped asking Mia and then ticks her in the selection of the project and sends
 - **THEN** Mia gets the first mail of the project with a new link and is asked again
+
+### Requirement: Failed "Stop asking"
+A failed action SHALL show `error-unexpected` as an `Alert` of the kind error in a region of its own with `role="alert"`, and the member SHALL stay asked. After a failure the page SHALL read the member again, so a member who joined the line-up meanwhile shows the view of a member of the line-up.
 
 #### Scenario: Stop asking fails
 - **WHEN** the server answers "Stop asking" with status 500
@@ -1863,7 +2273,18 @@ When the period ends, Adunata SHALL end the asked state of the member, make the 
 - **THEN** Adunata answers with status 404 and the member stays in the line-up with a working link
 
 ### Requirement: Joining a gathering with invited members
-A gathering at which members stand SHALL join a project while it is neither cancelled nor ended. An invited member SHALL be a member who stands at the gathering, so the join SHALL leave a member taken out there as it is. The join SHALL handle each invited member whom no line-up holds, as the line-ups stand before the join, of a project the gathering lies in after the save, by the response at this gathering. A member who accepted or accepted tentatively SHALL enter the line-up of the project, stay at the gathering with the response and the link to it, and stand at the other gatherings of the project as "Line-up stands at the gatherings" describes. Every active member of the line-up who does not stand at the gathering yet SHALL come to it as "Gathering draws from the line-up" describes. Joining SHALL send no mail.
+A gathering at which members stand SHALL join a project while it is neither cancelled nor ended. An invited member SHALL be a member who stands at the gathering, so the join SHALL leave a member taken out there as it is. Joining SHALL send no mail.
+
+#### Scenario: Member taken out at the gathering
+- **WHEN** an organizer took Dora off "Adventssingen" before it joins Weihnachtsoratorium
+- **THEN** Dora stays taken out there, is not asked for Weihnachtsoratorium and is not in its line-up
+
+#### Scenario: Join of a running gathering
+- **WHEN** "Adventssingen" began yesterday and ends tomorrow and joins Weihnachtsoratorium
+- **THEN** Adunata stores the join as for an upcoming gathering
+
+### Requirement: Responses of invited members at a join
+The join SHALL handle each invited member whom no line-up holds, as the line-ups stand before the join, of a project the gathering lies in after the save, by the response at this gathering. A member who accepted or accepted tentatively SHALL enter the line-up of the project, stay at the gathering with the response and the link to it, and stand at the other gatherings of the project as "Line-up stands at the gatherings" and "Invitations for a member who joins the line-up" describe.
 
 #### Scenario: Join with responses
 - **WHEN** the gathering "Adventssingen" lies in no project, 15 of its 27 invited members accepted, 3 accepted tentatively, 4 declined and 5 never answered, the line-up of Weihnachtsoratorium holds 7 active members of whom none stands at "Adventssingen", and an organizer saves the join of "Adventssingen" to Weihnachtsoratorium from the step "Check the change"
@@ -1877,20 +2298,22 @@ A gathering at which members stand SHALL join a project while it is neither canc
 - **WHEN** a mail of Weihnachtsoratorium named "Probe" to Ben, who was asked and then left the asked state, Ben accepted "Adventssingen", and "Adventssingen" joins Weihnachtsoratorium
 - **THEN** Ben's invitation at "Probe" is notified and has an active link
 
-#### Scenario: Member taken out at the gathering
-- **WHEN** an organizer took Dora off "Adventssingen" before it joins Weihnachtsoratorium
-- **THEN** Dora stays taken out there, is not asked for Weihnachtsoratorium and is not in its line-up
+### Requirement: Line-up members who come to a joining gathering
+Every active member of the line-up who does not stand at the gathering yet SHALL come to it as "Gathering draws from the line-up" describes.
 
-#### Scenario: Join of a running gathering
-- **WHEN** "Adventssingen" began yesterday and ends tomorrow and joins Weihnachtsoratorium
-- **THEN** Adunata stores the join as for an upcoming gathering
+#### Scenario: Members of the line-up come to the gathering
+- **WHEN** the line-up of Weihnachtsoratorium holds 7 active members of whom none stands at "Adventssingen" and "Adventssingen" joins Weihnachtsoratorium
+- **THEN** the 7 stand at "Adventssingen" without a response and not notified yet
 
 ### Requirement: Members who become asked through a join
-An invited member whom no line-up holds, as the line-ups stand before the join, of a project the gathering lies in after the save, and who declined or never answered SHALL become asked in the joining project and SHALL no longer stand at the gathering. Adunata SHALL keep no invitation and no response of the member there. A decline SHALL stay stored with its comment as the decline of the asked member at this gathering, which becomes the response No once the member enters the line-up, as "Joining the line-up by answering" describes.
+An invited member whom no line-up holds, as the line-ups stand before the join, of a project the gathering lies in after the save, and who declined or never answered SHALL become asked in the joining project and SHALL no longer stand at the gathering. Adunata SHALL keep no invitation and no response of the member there.
 
 #### Scenario: Kept decline
 - **WHEN** Clara declined "Adventssingen" with the comment "Bin im Urlaub" and "Adventssingen" joins Weihnachtsoratorium
 - **THEN** Clara is asked for Weihnachtsoratorium, has no invitation at "Adventssingen", her stored decline at "Adventssingen" holds the comment "Bin im Urlaub", and the overview of "Adventssingen" does not list her
+
+### Requirement: Declines kept for members who become asked through a join
+A decline SHALL stay stored with its comment as the decline of the asked member at this gathering, which becomes the response No once the member enters the line-up, as "Standing of a member who joins by answering" describes.
 
 #### Scenario: Kept decline counts after joining the line-up
 - **WHEN** Clara declined "Adventssingen", it joined Weihnachtsoratorium and Clara then answers Yes to "Probe" through the link to Weihnachtsoratorium
@@ -1926,7 +2349,7 @@ When a gathering that joined a project with invited members leaves it later, eve
 - **THEN** every member who stood at "Adventssingen" before still stands there, the line-up of Weihnachtsoratorium is unchanged, Clara has no invitation at "Adventssingen" and is still asked for Weihnachtsoratorium
 
 ### Requirement: Checking a join
-The route `POST /api/gatherings/{id}/join-check` SHALL need an organizer session, SHALL take the ids of the projects as the form ticks them and SHALL answer the outcome that "Outcome of a check" describes without storing anything. It SHALL answer with status 401 without a session, 404 for an unknown gathering and 422 with the codes of "Joining and leaving projects" of `gatherings` for a cancelled or ended gathering or a deleted project.
+The route `POST /api/gatherings/{id}/join-check` SHALL need an organizer session, SHALL take the ids of the projects as the form ticks them and SHALL answer the outcome that "Outcome of a check" describes without storing anything. It SHALL answer with status 401 without a session, 404 for an unknown gathering and 422 with the codes of "Joining and leaving projects" and "Refusal of a deleted project" of `gatherings` for a cancelled or ended gathering or a deleted project.
 
 #### Scenario: Check without a session
 - **WHEN** a request without a session cookie checks a join
@@ -1937,7 +2360,7 @@ The route `POST /api/gatherings/{id}/join-check` SHALL need an organizer session
 - **THEN** Adunata answers with status 422 and the code `deleted` at `projectIds` with the id of that project as `conflict`
 
 ### Requirement: Outcome of a check
-The outcome SHALL hold the number of invited members, then for each ticked project the gathering does not lie in yet its name, the number of members who enter its line-up, the number of members who become asked split into those who declined and those who never answered, and the number of members of its line-up who come to the gathering. It SHALL then hold the first and last names of every member who leaves the gathering, sorted by last name and then first name, and an opaque confirmation that stands for exactly this outcome.
+The outcome SHALL hold the number of invited members, then for each ticked project the gathering does not lie in yet its name, the number of members who enter its line-up, the number of members who become asked split into those who declined and those who never answered, and the number of members of its line-up who come to the gathering.
 
 #### Scenario: Outcome before the save
 - **WHEN** an organizer checks the join of "Adventssingen" with its 27 invited members to Weihnachtsoratorium as in "Join with responses"
@@ -1946,6 +2369,13 @@ The outcome SHALL hold the number of invited members, then for each ticked proje
 #### Scenario: Members who stay are not counted
 - **WHEN** "Adventssingen" lies in Passion, 10 of its 27 invited members stand there only through the line-up of Passion, and an organizer checks the join to Weihnachtsoratorium
 - **THEN** none of the 10 is counted among those who enter the line-up or become asked and none of them is named
+
+### Requirement: Names and confirmation in the outcome of a check
+The outcome SHALL then hold the first and last names of every member who leaves the gathering, sorted by last name and then first name, and an opaque confirmation that stands for exactly this outcome.
+
+#### Scenario: Names and confirmation
+- **WHEN** an organizer checks the join of "Adventssingen" with its 27 invited members to Weihnachtsoratorium as in "Join with responses"
+- **THEN** the answer holds the first and last names of the 9 members who leave the gathering, sorted by last name and then first name, and an opaque confirmation
 
 ### Requirement: Confirming the join
 A save that joins a project for a gathering at which members stand SHALL carry the confirmation of a check. The server SHALL compute the outcome again under the locks of the save and SHALL store the join only when the confirmation stands for that outcome. Otherwise it SHALL answer with status 422 and the code `changed` at `projectIds` and store nothing. The save of the form and the join SHALL happen in one transaction.
@@ -1963,7 +2393,7 @@ A save that joins a project for a gathering at which members stand SHALL carry t
 - **THEN** "Adventssingen" has the new title and lies in the project in the same transaction
 
 ### Requirement: Old link to a gathering in a project
-When a member becomes asked through a join, the link of the member to the gathering, if the invitation had an active one, SHALL become a link of the member to the project. It SHALL open the page of the member at `/project`, answer on every route of a link to a project as a link to the project does and answer with status 404 on every route of a link to a gathering. A working link to the project that the member had before SHALL keep working. A revoked one SHALL stay revoked, and the old link then SHALL open nothing. A link that stopped working because the member left the line-up SHALL stay stopped. An invitation without an active link SHALL give the member no link. "End of an old link" says when it stops.
+When a member becomes asked through a join, the link of the member to the gathering, if the invitation had an active one, SHALL become a link of the member to the project. It SHALL open the page of the member at `/project`, answer on every route of a link to a project as a link to the project does and answer with status 404 on every route of a link to a gathering. "End of an old link" says when it stops.
 
 #### Scenario: Old link opens the project
 - **WHEN** Clara declined "Adventssingen" through her link, "Adventssingen" joins Weihnachtsoratorium and Clara opens that link
@@ -1972,6 +2402,13 @@ When a member becomes asked through a join, the link of the member to the gather
 #### Scenario: Old link on the routes of a gathering
 - **WHEN** a request to `GET /api/invitation`, `PUT /api/invitation/response` or `GET /api/invitation/calendar` carries the old secret of Clara's link to "Adventssingen" after the join
 - **THEN** Adunata answers with status 404
+
+#### Scenario: Secrets of members who stay
+- **WHEN** "Adventssingen" joins Weihnachtsoratorium and Ben, who accepted, opens his link to "Adventssingen" and a request to `GET /api/project` carries his secret
+- **THEN** the link opens the response page of "Adventssingen" and the request answers with status 404
+
+### Requirement: Earlier links of a member who becomes asked through a join
+A working link to the project that the member had before SHALL keep working. A revoked one SHALL stay revoked, and the old link then SHALL open nothing. A link that stopped working because the member left the line-up SHALL stay stopped. An invitation without an active link SHALL give the member no link.
 
 #### Scenario: Earlier link to the project stays
 - **WHEN** Clara was asked for Weihnachtsoratorium by a mail of the project, declined "Adventssingen" and "Adventssingen" joins Weihnachtsoratorium
@@ -1988,10 +2425,6 @@ When a member becomes asked through a join, the link of the member to the gather
 #### Scenario: Former member of the line-up
 - **WHEN** Clara was taken out of the line-up of Weihnachtsoratorium, so the link of her earlier mail of the project no longer works, she declined "Adventssingen" and "Adventssingen" joins Weihnachtsoratorium
 - **THEN** her old link to "Adventssingen" opens the project and the link of her earlier mail still opens the page of an invalid link
-
-#### Scenario: Secrets of members who stay
-- **WHEN** "Adventssingen" joins Weihnachtsoratorium and Ben, who accepted, opens his link to "Adventssingen" and a request to `GET /api/project` carries his secret
-- **THEN** the link opens the response page of "Adventssingen" and the request answers with status 404
 
 ### Requirement: End of an old link
 A newer mail of the project, a revocation of the member's link to the project, the end of the project as "Expiry of a link to a project" describes and a member who is neither asked nor in the line-up SHALL stop the old link as they stop the link to the project.
@@ -2020,52 +2453,95 @@ When a member becomes asked in two or more projects through one join, the old li
 - **THEN** Clara's old link opens Passion
 
 ### Requirement: Step "Check the change"
-The step SHALL stand on the route of the form of the gathering in place of the title of the page and the form, and the form SHALL keep every value while the step is open. From the top it SHALL show the heading "Check the change", in German "Änderung prüfen", as the `h1` of the page with `tabIndex={-1}`, which receives the focus when the step opens, followed by a section with an edge named by the heading that holds the opening sentence, the paragraphs of "Texts of the consequences", the names of "Names in the step", the closing sentence, a region with `role="alert"`, and "Save and add to the project", in German "Speichern und ins Projekt hängen", as `primary` and "Back to the form", in German "Zurück zum Formular", as `outline`.
+The step SHALL stand on the route of the form of the gathering in place of the title of the page and the form, and the form SHALL keep every value while the step is open.
+
+#### Scenario: Step in place of the form
+- **WHEN** an organizer ticks Weihnachtsoratorium for "Adventssingen" as in "Join with responses" and chooses "Save"
+- **THEN** the step stands on the route of the form of the gathering in place of the title of the page and the form, and the form keeps every value while the step is open
+
+### Requirement: Content of the step "Check the change"
+From the top the step SHALL show the heading "Check the change", in German "Änderung prüfen", as the `h1` of the page with `tabIndex={-1}`, which receives the focus when the step opens.
 
 #### Scenario: Step with 27 invited members
 - **WHEN** an organizer ticks Weihnachtsoratorium for "Adventssingen" as in "Join with responses" and chooses "Save"
 - **THEN** the heading "Check the change" has the focus and the step reads "Adventssingen joins Weihnachtsoratorium. For its 27 invited members this then holds:", the three paragraphs of the consequences, the 9 names, "This cannot be taken back. If you take the gathering out later, the 9 do not come back.", an empty region with `role="alert"`, "Save and add to the project" and "Back to the form"
 
-### Requirement: Opening and closing sentence of the step
-The opening sentence SHALL read "{title} joins {name}. For its 27 invited members this then holds:", in German "{title} kommt in {name}. Für seine 27 Eingeladenen gilt dann:", and for one invited member "{title} joins {name}. For its one invited member this then holds:", in German "{title} kommt in {name}. Für das eine eingeladene Mitglied gilt dann:". The closing sentence SHALL read "This cannot be taken back. If you take the gathering out later, the 9 do not come back.", in German "Das lässt sich nicht zurücknehmen. Hängst du das Treffen später aus, kommen die 9 nicht zurück.", for one member who becomes asked "This cannot be taken back. If you take the gathering out later, the one member does not come back.", in German "Das lässt sich nicht zurücknehmen. Hängst du das Treffen später aus, kommt das eine Mitglied nicht zurück.", and without one only "This cannot be taken back.", in German "Das lässt sich nicht zurücknehmen."
+### Requirement: Section of the step "Check the change"
+Below the heading the step SHALL show a section with an edge named by the heading. The section SHALL hold the opening sentence, the paragraphs of "Texts of the consequences", the names of "Names in the step", the closing sentence, a region with `role="alert"`, and "Save and add to the project", in German "Speichern und ins Projekt hängen", as `primary` and "Back to the form", in German "Zurück zum Formular", as `outline`.
 
-#### Scenario: Nobody becomes asked
-- **WHEN** every invited member of the gathering accepted and an organizer opens the step
-- **THEN** the step shows no paragraph about asked members, no names and reads "This cannot be taken back." without a second sentence
+#### Scenario: Buttons of the section
+- **WHEN** an organizer opens the step "Check the change"
+- **THEN** the section named by the heading ends with a region with `role="alert"`, "Save and add to the project" with the variant `primary` and "Back to the form" with the variant `outline`
+
+### Requirement: Opening and closing sentence of the step
+The opening sentence SHALL read "{title} joins {name}. For its 27 invited members this then holds:", in German "{title} kommt in {name}. Für seine 27 Eingeladenen gilt dann:", and for one invited member "{title} joins {name}. For its one invited member this then holds:", in German "{title} kommt in {name}. Für das eine eingeladene Mitglied gilt dann:".
 
 #### Scenario: One invited member
 - **WHEN** the gathering "Adventssingen" has one invited member who declined and an organizer opens the step for Weihnachtsoratorium
 - **THEN** the step reads "Adventssingen joins Weihnachtsoratorium. For its one invited member this then holds:" and ends with "This cannot be taken back. If you take the gathering out later, the one member does not come back."
 
+### Requirement: Closing sentence of the step
+The closing sentence SHALL read "This cannot be taken back. If you take the gathering out later, the 9 do not come back.", in German "Das lässt sich nicht zurücknehmen. Hängst du das Treffen später aus, kommen die 9 nicht zurück.". Without a member who becomes asked it SHALL read only "This cannot be taken back.", in German "Das lässt sich nicht zurücknehmen."
+
+#### Scenario: Nobody becomes asked
+- **WHEN** every invited member of the gathering accepted and an organizer opens the step
+- **THEN** the step shows no paragraph about asked members, no names and reads "This cannot be taken back." without a second sentence
+
+### Requirement: Closing sentence of the step for one member
+For one member who becomes asked the closing sentence SHALL read "This cannot be taken back. If you take the gathering out later, the one member does not come back.", in German "Das lässt sich nicht zurücknehmen. Hängst du das Treffen später aus, kommt das eine Mitglied nicht zurück.".
+
+#### Scenario: One member becomes asked
+- **WHEN** one invited member of the gathering becomes asked and an organizer opens the step
+- **THEN** the step ends with "This cannot be taken back. If you take the gathering out later, the one member does not come back."
+
 ### Requirement: Texts of the consequences
-Each consequence SHALL be a paragraph of its own, without a paragraph for a count of 0, with the part before the first verb in the weight 600. The members who enter the line-up SHALL read "18 take part in {name}, because they accepted or accepted tentatively.", in German "18 wirken in {name} mit, denn sie haben zugesagt oder vorläufig zugesagt.", for one "One member takes part in {name}, because they accepted or accepted tentatively.", in German "Ein Mitglied wirkt in {name} mit, denn es hat zugesagt oder vorläufig zugesagt." The members of the line-up who come SHALL read "7 members of the line-up of {name} come to {title}, not notified yet.", in German "7 Mitwirkende von {name} kommen an {title}, noch nicht benachrichtigt.", for one "One member of the line-up of {name} comes to {title}, not notified yet.", in German "Einer der Mitwirkenden von {name} kommt an {title}, noch nicht benachrichtigt."
+Each consequence SHALL be a paragraph of its own, without a paragraph for a count of 0, with the part before the first verb in the weight 600.
+
+#### Scenario: Nobody comes from the line-up
+- **WHEN** every active member of the line-up of the ticked project stands at the gathering already and an organizer opens the step
+- **THEN** the step shows no paragraph about members of the line-up who come to the gathering
+
+### Requirement: Text of the members who enter the line-up
+The members who enter the line-up SHALL read "18 take part in {name}, because they accepted or accepted tentatively.", in German "18 wirken in {name} mit, denn sie haben zugesagt oder vorläufig zugesagt.", for one "One member takes part in {name}, because they accepted or accepted tentatively.", in German "Ein Mitglied wirkt in {name} mit, denn es hat zugesagt oder vorläufig zugesagt."
 
 #### Scenario: Plural texts
 - **WHEN** the step shows the join of "Adventssingen" as in "Join with responses"
 - **THEN** it reads "18 take part in Weihnachtsoratorium, because they accepted or accepted tentatively.", the paragraph of the asked members and "7 members of the line-up of Weihnachtsoratorium come to Adventssingen, not notified yet.", with "18", "9" and "7 members of the line-up of Weihnachtsoratorium" in the weight 600
 
-#### Scenario: Nobody comes from the line-up
-- **WHEN** every active member of the line-up of the ticked project stands at the gathering already and an organizer opens the step
-- **THEN** the step shows no paragraph about members of the line-up who come to the gathering
+### Requirement: Text of the members of the line-up who come
+The members of the line-up who come SHALL read "7 members of the line-up of {name} come to {title}, not notified yet.", in German "7 Mitwirkende von {name} kommen an {title}, noch nicht benachrichtigt.", for one "One member of the line-up of {name} comes to {title}, not notified yet.", in German "Einer der Mitwirkenden von {name} kommt an {title}, noch nicht benachrichtigt."
 
 #### Scenario: One of each
 - **WHEN** one invited member accepted, one declined and the line-up brings one member
 - **THEN** the step reads "One member takes part in Weihnachtsoratorium, because they accepted or accepted tentatively.", "One member no longer stands at Adventssingen and is asked in Weihnachtsoratorium. They declined. Their link to Adventssingen then leads to the project." and "One member of the line-up of Weihnachtsoratorium comes to Adventssingen, not notified yet."
 
 ### Requirement: Paragraph of the members who become asked
-The paragraph SHALL read "9 no longer stand at {title} and are asked in {name}.", in German "9 stehen nicht mehr an {title} und sind in {name} angefragt.", for one "One member no longer stands at {title} and is asked in {name}.", in German "Ein Mitglied steht nicht mehr an {title} und ist in {name} angefragt.", then the split, then "Their link to {title} then leads to the project.", in German "Ihr Link zu {title} führt dann zum Projekt.", for one member in German "Sein Link zu {title} führt dann zum Projekt." The split SHALL read "4 of them declined, 5 never answered.", in German "4 davon haben abgesagt, 5 nie geantwortet.", with "One of them declined", in German "Einer davon hat abgesagt", and "one never answered", in German "einer nie geantwortet", for a count of one. When all declined it SHALL read "They declined.", in German "Sie haben abgesagt.", for one member "Es hat abgesagt.", and when none answered "They never answered.", in German "Sie haben nie geantwortet.", for one member "Es hat nie geantwortet."
+The paragraph SHALL start with "9 no longer stand at {title} and are asked in {name}.", in German "9 stehen nicht mehr an {title} und sind in {name} angefragt.", for one "One member no longer stands at {title} and is asked in {name}.", in German "Ein Mitglied steht nicht mehr an {title} und ist in {name} angefragt.". The split SHALL follow.
 
 #### Scenario: Declined and never answered
 - **WHEN** of 9 members who become asked 4 declined and 5 never answered
 - **THEN** the paragraph reads "9 no longer stand at Adventssingen and are asked in Weihnachtsoratorium. 4 of them declined, 5 never answered. Their link to Adventssingen then leads to the project."
 
-#### Scenario: Only members who never answered
-- **WHEN** the 3 members who become asked never answered
-- **THEN** the paragraph reads "3 no longer stand at Adventssingen and are asked in Weihnachtsoratorium. They never answered. Their link to Adventssingen then leads to the project."
+### Requirement: Link sentence in the paragraph of the members who become asked
+After the split the paragraph SHALL end with "Their link to {title} then leads to the project.", in German "Ihr Link zu {title} führt dann zum Projekt.", for one member in German "Sein Link zu {title} führt dann zum Projekt."
+
+#### Scenario: Link sentence for one member in German
+- **WHEN** one member becomes asked and a German-speaking organizer opens the step for the gathering "Adventssingen"
+- **THEN** the paragraph ends with "Sein Link zu Adventssingen führt dann zum Projekt."
+
+### Requirement: Split of declined and never answered in the paragraph of asked members
+The split SHALL read "4 of them declined, 5 never answered.", in German "4 davon haben abgesagt, 5 nie geantwortet.", with "One of them declined", in German "Einer davon hat abgesagt", and "one never answered", in German "einer nie geantwortet", for a count of one.
 
 #### Scenario: One decline among several
 - **WHEN** of 6 members who become asked one declined and 5 never answered
 - **THEN** the split reads "One of them declined, 5 never answered."
+
+### Requirement: Split when all declined or none answered in the paragraph of asked members
+When all declined the split SHALL read "They declined.", in German "Sie haben abgesagt.", for one member "Es hat abgesagt.", and when none answered "They never answered.", in German "Sie haben nie geantwortet.", for one member "Es hat nie geantwortet."
+
+#### Scenario: Only members who never answered
+- **WHEN** the 3 members who become asked never answered
+- **THEN** the paragraph reads "3 no longer stand at Adventssingen and are asked in Weihnachtsoratorium. They never answered. Their link to Adventssingen then leads to the project."
 
 ### Requirement: Names in the step
 Below the paragraph of the members who become asked the step SHALL name them as running text and not as a table, each with first and last name, separated by commas, sorted by last name and then first name.
@@ -2103,11 +2579,14 @@ With two or more newly ticked projects the step SHALL show the opening sentence 
 - **THEN** the overview of "Adventssingen" opens and shows the notice "Adventssingen, 6–7 December 2027 saved." with the span as the form writes it
 
 ### Requirement: Failed save from the step
-A save that fails without an answer of the server or with an unexpected status SHALL show "Something went wrong. Try again.", as the catalog holds `error-unexpected`, as an `Alert` of the kind error in the region with `role="alert"`, and the step SHALL stay open with every value. A refusal with `changed` SHALL load the check again, show the new numbers and names in the open step and show "Something changed at {title} in the meantime. Check the change again.", in German "An {title} hat sich inzwischen etwas geändert. Prüfe die Änderung noch einmal.", as an `Alert` of the kind error in that region. Every other refusal SHALL close the step and show the form as a refused "Save" shows it.
+A save that fails without an answer of the server or with an unexpected status SHALL show "Something went wrong. Try again.", as the catalog holds `error-unexpected`, as an `Alert` of the kind error in the region with `role="alert"`, and the step SHALL stay open with every value.
 
 #### Scenario: Failed save
 - **WHEN** the server answers the save from the step with status 500
 - **THEN** the region with `role="alert"` shows "Something went wrong. Try again." as an `Alert` of the kind error and the step stays open with every value
+
+### Requirement: Refused save from the step
+A refusal with `changed` SHALL load the check again, show the new numbers and names in the open step and show "Something changed at {title} in the meantime. Check the change again.", in German "An {title} hat sich inzwischen etwas geändert. Prüfe die Änderung noch einmal.", as an `Alert` of the kind error in that region. Every other refusal SHALL close the step and show the form as a refused "Save" shows it.
 
 #### Scenario: Project deleted while the step was open
 - **WHEN** Weihnachtsoratorium is deleted while the step is open and the organizer chooses "Save and add to the project"
@@ -2129,7 +2608,7 @@ The step SHALL hold at 320 px and at 390 px with text at 200 %. A name of a memb
 - **THEN** the whole name is visible and the page has no horizontal scrollbar
 
 ### Requirement: Arrival through the old link
-When a member opens the old link to a gathering that became a link to a project, the client SHALL find out through the routes of a link to a project that the secret opens a project and SHALL then show the page at `/project` with the secret only in the fragment and in the header `Authorization`, replacing the entry of the history. When that request fails with another status than 200 or 404, the page SHALL show the error page of a page whose data does not load instead of the page of an invalid link. The card of the gathering SHALL show a kept decline as the stored response, "Your response: No", in German "Deine Antwort: Nein".
+When a member opens the old link to a gathering that became a link to a project, the client SHALL find out through the routes of a link to a project that the secret opens a project and SHALL then show the page at `/project` with the secret only in the fragment and in the header `Authorization`, replacing the entry of the history. The card of the gathering SHALL show a kept decline as the stored response, "Your response: No", in German "Deine Antwort: Nein".
 
 #### Scenario: Arrival with a kept decline
 - **WHEN** Clara declined "Adventssingen", it joined Weihnachtsoratorium and Clara opens `/invitation#<her old secret>`
@@ -2142,6 +2621,9 @@ When a member opens the old link to a gathering that became a link to a project,
 #### Scenario: Invalid link stays invalid
 - **WHEN** someone opens `/invitation#<secret>` with a secret that matches neither an invitation nor a link to a project
 - **THEN** the page of an invalid link of a gathering opens and the address stays `/invitation`
+
+### Requirement: Failed arrival through the old link
+When the request through the routes of a link to a project fails with another status than 200 or 404, the page SHALL show the error page of a page whose data does not load instead of the page of an invalid link.
 
 #### Scenario: Project of the old link fails to load
 - **WHEN** someone opens `/invitation#<secret>`, `GET /api/invitation` answers with status 404 and `GET /api/project` with status 500

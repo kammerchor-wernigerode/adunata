@@ -340,7 +340,7 @@ Adunata SHALL let an organizer download the overview of a gathering as a CSV fil
 - **THEN** Adunata answers 404
 
 ### Requirement: Columns of the CSV file
-The file SHALL have the columns last name, first name, section, status, arrival, departure, beds needed, beds offered, free seats, seats needed and comment, in this order, also while the ensemble has no section. Each cell SHALL hold one plain value. The section cell SHALL hold the name of the section of the member and be empty for a member without one. The status cell of a member who is not notified yet and has no answer SHALL hold "not notified yet", in German "noch nicht benachrichtigt", the words the overview uses for that state, and never the status of a member who has a mail and has not answered. A member who is not notified yet and has an answer that an organizer entered SHALL keep the status of that answer. Grouping on the page SHALL not change the order of the rows in the file.
+The file SHALL have the columns last name, first name, section, status, arrival, departure, beds needed, beds offered, free seats, seats needed and comment, in this order, also while the ensemble has no section. Each cell SHALL hold one plain value. The section cell SHALL hold the name of the section of the member and be empty for a member without one. Grouping on the page SHALL not change the order of the rows in the file.
 
 #### Scenario: Member needs beds
 - **WHEN** Anna Becker of the section "Alto" accepted, arrives on 14 March 2027 at 18:00, leaves on 16 March 2027 at 15:00, needs 2 beds, has no car and commented "vegan"
@@ -349,10 +349,6 @@ The file SHALL have the columns last name, first name, section, status, arrival,
 #### Scenario: Pending invitation
 - **WHEN** a member was notified and has not answered
 - **THEN** the row holds the names, the section, the status Pending and empty cells otherwise
-
-#### Scenario: Member not notified yet
-- **WHEN** Anna Becker of the section "Alto" stands at the gathering through the line-up of its project and was not notified yet
-- **THEN** the row in English reads `Becker,Anna,Alto,not notified yet,,,,,,,` and in German `Becker,Anna,Alto,noch nicht benachrichtigt,,,,,,,`
 
 #### Scenario: Member without a section
 - **WHEN** a member has no section
@@ -365,6 +361,13 @@ The file SHALL have the columns last name, first name, section, status, arrival,
 #### Scenario: Section name that looks like a formula
 - **WHEN** organizers named a section `=Alto`
 - **THEN** its cell reads `'=Alto`
+
+### Requirement: Status of a member not notified in the CSV file
+The status cell of a member who is not notified yet and has no answer SHALL hold "not notified yet", in German "noch nicht benachrichtigt", the words the overview uses for that state, and never the status of a member who has a mail and has not answered. A member who is not notified yet and has an answer that an organizer entered SHALL keep the status of that answer.
+
+#### Scenario: Member not notified yet
+- **WHEN** Anna Becker of the section "Alto" stands at the gathering through the line-up of its project and was not notified yet
+- **THEN** the row in English reads `Becker,Anna,Alto,not notified yet,,,,,,,` and in German `Becker,Anna,Alto,noch nicht benachrichtigt,,,,,,,`
 
 ### Requirement: Times and counts in the CSV file
 Arrival and departure SHALL be wall-clock times of the instance in the form `YYYY-MM-DD HH:MM` in every language, and empty when the member stated none. Beds needed and beds offered SHALL be whole numbers, and empty when the response neither needs nor offers beds. Seats needed SHALL hold `1` for a member who looks for a ride and be empty otherwise.
@@ -661,15 +664,7 @@ The response page SHALL name a last day as the last day included, with one wordi
 - **THEN** the page names no day to answer and states that the response can change until 11 March 2027 included
 
 ### Requirement: Closed link
-A link that accepts no response SHALL show a heading and a sentence for its state in the section below the gathering. Cancelled SHALL read "This gathering is cancelled", in German "Dieses Treffen ist abgesagt", and "You need to do nothing more.", in German "Du musst nichts weiter tun.", and name the browser tab "Cancelled: ", in German "Abgesagt: ", with the title. Taken out SHALL read "Nothing more to do for this gathering", in German "Für dieses Treffen ist nichts mehr zu tun", and "If you have questions, speak with the people who plan the gathering.", in German "Hast du Fragen, sprich mit den Leuten, die das Treffen planen.", without a response. Begun and ended SHALL each read their own heading, a sentence and the member's own response, if one is stored.
-
-#### Scenario: Cancelled
-- **WHEN** a member opens the link of a cancelled gathering
-- **THEN** the section reads "This gathering is cancelled", in German "Dieses Treffen ist abgesagt", and "You need to do nothing more.", in German "Du musst nichts weiter tun.", holds no empty paragraph and the browser tab starts with "Cancelled: ", in German "Abgesagt: "
-
-#### Scenario: Taken out
-- **WHEN** a member who was taken off a gathering opens the old link
-- **THEN** the section reads "Nothing more to do for this gathering" and "If you have questions, speak with the people who plan the gathering.", holds no response and the browser tab reads the title
+A link that accepts no response SHALL show a heading and a sentence for its state in the section below the gathering. Begun and ended SHALL each read their own heading, a sentence and the member's own response, if one is stored.
 
 #### Scenario: Ended
 - **WHEN** a member who accepted without a car opens the link after the last day
@@ -678,6 +673,20 @@ A link that accepts no response SHALL show a heading and a sentence for its stat
 #### Scenario: Begun
 - **WHEN** a member opens the link on the first day
 - **THEN** the section reads "The gathering has begun", in German "Das Treffen hat begonnen", and says to speak with the people who plan the gathering
+
+### Requirement: Closed link of a cancelled gathering
+Cancelled SHALL read "This gathering is cancelled", in German "Dieses Treffen ist abgesagt", and "You need to do nothing more.", in German "Du musst nichts weiter tun.", and name the browser tab "Cancelled: ", in German "Abgesagt: ", with the title.
+
+#### Scenario: Cancelled
+- **WHEN** a member opens the link of a cancelled gathering
+- **THEN** the section reads "This gathering is cancelled", in German "Dieses Treffen ist abgesagt", and "You need to do nothing more.", in German "Du musst nichts weiter tun.", holds no empty paragraph and the browser tab starts with "Cancelled: ", in German "Abgesagt: "
+
+### Requirement: Closed link of a taken out member
+Taken out SHALL read "Nothing more to do for this gathering", in German "Für dieses Treffen ist nichts mehr zu tun", and "If you have questions, speak with the people who plan the gathering.", in German "Hast du Fragen, sprich mit den Leuten, die das Treffen planen.", without a response.
+
+#### Scenario: Taken out
+- **WHEN** a member who was taken off a gathering opens the old link
+- **THEN** the section reads "Nothing more to do for this gathering" and "If you have questions, speak with the people who plan the gathering.", holds no response and the browser tab reads the title
 
 ### Requirement: Failed save
 When saving a response fails, the form SHALL show an error alert in a live region that exists before the alert, and keep every entered value. A failed download of the calendar file SHALL show an error alert the same way.
@@ -1055,11 +1064,14 @@ After the server accepts a resend from a row of the overview, the button SHALL d
 - **THEN** the row shows the sign of a warning with the notice and no button "Resend", in German "Neu senden"
 
 ### Requirement: Gathering without invitations
-An overview of an open gathering in no project without invitations SHALL show, instead of summary, search, filters and list, a section "Nobody invited yet", in German "Noch niemand eingeladen", that says each member receives a mail with a personal link and offers the link "Invite members", in German "Mitglieder einladen", in the primary look, which opens the choice of members. An open gathering in no project with invitations SHALL offer the link "Invite more members", in German "Weitere Mitglieder einladen", in the look `outline`, as long as an active member is not invited, and otherwise "Every active member is invited.", in German "Alle aktiven Mitglieder sind eingeladen.", and no link. A cancelled or ended gathering and a gathering in a project SHALL offer no link to invite. The overview SHALL offer no button that invites members directly.
+An overview of an open gathering in no project without invitations SHALL show, instead of summary, search, filters and list, a section "Nobody invited yet", in German "Noch niemand eingeladen", that says each member receives a mail with a personal link and offers the link "Invite members", in German "Mitglieder einladen", in the primary look, which opens the choice of members. The overview SHALL offer no button that invites members directly.
 
 #### Scenario: No invitations
 - **WHEN** an organizer opens the overview of an open gathering in no project without invitations and 97 active members
 - **THEN** the page shows "Nobody invited yet", in German "Noch niemand eingeladen", the link "Invite members" in the primary look, no button that invites members and no summary
+
+### Requirement: Link to invite more members
+An open gathering in no project with invitations SHALL offer the link "Invite more members", in German "Weitere Mitglieder einladen", in the look `outline`, as long as an active member is not invited, and otherwise "Every active member is invited.", in German "Alle aktiven Mitglieder sind eingeladen.", and no link. A cancelled or ended gathering and a gathering in a project SHALL offer no link to invite.
 
 #### Scenario: Some invitations
 - **WHEN** an organizer opens the overview of an open gathering in no project to which 2 of 3 active members are invited
@@ -1462,7 +1474,7 @@ An organizer SHALL take a member off one gathering in a project when a line-up o
 - **THEN** Adunata changes nothing
 
 ### Requirement: Taken out stays taken out
-A member taken out at a gathering SHALL stay taken out there through every later save of the gathering, change of a line-up and activation of the member, until an organizer takes the member back, except that a member taken out by leaving a line-up SHALL stand again once a line-up of a project of the gathering places the member, as "Line-up stands at the gatherings" of `projects` describes.
+A member taken out at a gathering SHALL stay taken out there through every later save of the gathering, change of a line-up and activation of the member, until an organizer takes the member back, except that a member taken out by leaving a line-up SHALL stand again once a line-up of a project of the gathering places the member, as "Invitations for a member who joins the line-up" of `projects` describes.
 
 #### Scenario: Later changes do not place the member again
 - **WHEN** an organizer took Clara off "Stimmprobe", then adds Ben to the line-up, saves "Stimmprobe" and deactivates and activates Clara
@@ -1491,7 +1503,7 @@ A gathering that no longer lies in a project SHALL offer a member taken out ther
 - **THEN** Clara stands at "Stimmprobe", notified with a new link, the invitation mail to her is queued and the count of invited members includes her
 
 ### Requirement: Routes of the line-up at a gathering
-Every route that reads the line-up at a gathering, takes members off it or takes them back SHALL need an organizer session and SHALL answer with status 401 without one. For an unknown gathering it SHALL answer with status 404. Taking off or back at a cancelled or ended gathering SHALL answer with status 422 and the code `cancelled` or `ended` at the field `gathering` and change nothing. An invitation named both to take off and to take back SHALL stay as it is, while the other invitations of the request change.
+Every route that reads the line-up at a gathering, takes members off it or takes them back SHALL need an organizer session and SHALL answer with status 401 without one. For an unknown gathering it SHALL answer with status 404. An invitation named both to take off and to take back SHALL stay as it is, while the other invitations of the request change.
 
 #### Scenario: Invitation in both lists
 - **WHEN** an organizer takes off Clara and Ben and takes back Ben in one request
@@ -1505,16 +1517,22 @@ Every route that reads the line-up at a gathering, takes members off it or takes
 - **WHEN** an organizer takes a member off a gathering id that no gathering has
 - **THEN** Adunata answers with status 404
 
+### Requirement: Line-up routes at a closed gathering
+Taking off or back at a cancelled or ended gathering SHALL answer with status 422 and the code `cancelled` or `ended` at the field `gathering` and change nothing.
+
 #### Scenario: Ended gathering
 - **WHEN** an organizer takes a member off a gathering that has ended
 - **THEN** Adunata answers with status 422 and the code `ended` at the field `gathering`, and the member and the response stay
 
 ### Requirement: Taken out member counts nowhere
-A member taken out at a gathering SHALL not stand there. Wherever a requirement speaks of the invitations of a gathering, its invited members or the members at it, the taken out member SHALL be left out. That covers the counts of the gathering list and of the page of a project, the counts behind each name in the section "Line-up" of a project, the rows, totals, filters, count and staffing block of the overview, the CSV file, the attendees and counts of the response page, "Notify members", the reminder and the mail and question of a cancellation.
+A member taken out at a gathering SHALL not stand there.
 
 #### Scenario: Counts of the gathering list
 - **WHEN** a gathering has three accepted members and an organizer takes one of them off it
 - **THEN** the gathering list and the page of the project count two accepted members for it
+
+### Requirement: Taken out member left out of counts
+Wherever a requirement speaks of the invitations of a gathering, its invited members or the members at it, the taken out member SHALL be left out. That covers the counts of the gathering list and of the page of a project, the counts behind each name in the section "Line-up" of a project, the rows, totals, filters, count and staffing block of the overview, the CSV file, the attendees and counts of the response page, "Notify members", the reminder and the mail and question of a cancellation.
 
 #### Scenario: Overview and CSV file
 - **WHEN** an organizer opens the overview of a gathering at which Clara is taken out and downloads its CSV file
@@ -1548,11 +1566,7 @@ For an invitation that is taken out, the routes that save a response on the memb
 - **THEN** the overview of the gathering opens
 
 ### Requirement: Link of a taken out member
-The old personal link of a member taken out at a gathering, whether taken off it or out of the line-up, SHALL still open its page in the state `takenOut`. It SHALL refuse a response with status 422 and the code `takenOut` at the field `gathering` and store nothing, and it SHALL refuse the calendar file with status 404. A link that never existed SHALL stay the page of an invalid link. A response through a link whose invitation is deleted while the response is on its way SHALL be answered with status 404.
-
-#### Scenario: Invitation deleted meanwhile
-- **WHEN** Clara sends a response through her link while her invitation is deleted
-- **THEN** Adunata answers with status 404 and stores nothing
+The old personal link of a member taken out at a gathering, whether taken off it or out of the line-up, SHALL still open its page in the state `takenOut`. It SHALL refuse a response with status 422 and the code `takenOut` at the field `gathering` and store nothing, and it SHALL refuse the calendar file with status 404. A link that never existed SHALL stay the page of an invalid link.
 
 #### Scenario: Response refused
 - **WHEN** Clara was taken off a gathering and sends a response through her old link
@@ -1565,6 +1579,13 @@ The old personal link of a member taken out at a gathering, whether taken off it
 #### Scenario: Unknown link
 - **WHEN** a member opens a link whose secret no invitation has
 - **THEN** the page reads "This link is not valid"
+
+### Requirement: Response through a deleted invitation
+A response through a link whose invitation is deleted while the response is on its way SHALL be answered with status 404.
+
+#### Scenario: Invitation deleted meanwhile
+- **WHEN** Clara sends a response through her link while her invitation is deleted
+- **THEN** Adunata answers with status 404 and stores nothing
 
 ### Requirement: Page of a taken out link
 The page of a taken out link SHALL show place, title and day strip and below them the heading "Nothing more to do for this gathering", in German "Für dieses Treffen ist nichts mehr zu tun", and "If you have questions, speak with the people who plan the gathering.", in German "Hast du Fragen, sprich mit den Leuten, die das Treffen planen.". It SHALL show no form, no response, no attendees and no calendar file. Its browser tab SHALL read the title.
@@ -1608,7 +1629,14 @@ The section "This gathering" SHALL hold the button "Take off this gathering", in
 - **THEN** it holds the button "Take off this gathering" with the variant `outline` and the accessible name "Take off this gathering: Clara Grün", in German "Clara Grün von diesem Treffen nehmen"
 
 ### Requirement: Withdraw period of taking off a gathering
-"Take off this gathering" SHALL never ask. It SHALL turn into "Withdraw removal", in German "Herausnehmen widerrufen", with the seconds left for ten seconds, as "Withdraw instead of confirm" of `user-interface` describes. While the period runs a region with `role="status"` SHALL say that the member is taken off shortly, that the button withdraws it and that the overview of the gathering opens afterwards. While the time stands, the first sentence SHALL instead say that the member is not taken off this gathering while the time stands still, and the other sentences SHALL stay.
+"Take off this gathering" SHALL never ask. It SHALL turn into "Withdraw removal", in German "Herausnehmen widerrufen", with the seconds left for ten seconds, as "Withdraw instead of confirm" of `user-interface` describes.
+
+#### Scenario: Withdraw
+- **WHEN** the organizer presses "Withdraw removal" within ten seconds at the gathering "Probe"
+- **THEN** no request goes out and the region reads "Clara Grün stays at Probe.", in German "Clara Grün steht weiter an Probe."
+
+### Requirement: Notice while the period of taking off runs
+While the period runs a region with `role="status"` SHALL say that the member is taken off shortly, that the button withdraws it and that the overview of the gathering opens afterwards. While the time stands, the first sentence SHALL instead say that the member is not taken off this gathering while the time stands still, and the other sentences SHALL stay.
 
 #### Scenario: Start the period
 - **WHEN** an organizer presses "Take off this gathering" on the page of the invitation of Clara Grün
@@ -1617,10 +1645,6 @@ The section "This gathering" SHALL hold the button "Take off this gathering", in
 #### Scenario: Time stands
 - **WHEN** the organizer then presses "Pause the time"
 - **THEN** the region reads "Clara Grün is not taken off this gathering while the time stands still. Press the button again to withdraw it. The overview of the gathering opens afterwards.", in German "Clara Grün wird nicht von diesem Treffen genommen, solange die Zeit steht. Drücke den Knopf noch einmal, um das zu widerrufen. Danach geht es zur Übersicht des Treffens.", and after "Let the time run" it reads "Clara Grün will be taken off this gathering shortly. Press the button again to withdraw it. The overview of the gathering opens afterwards." again
-
-#### Scenario: Withdraw
-- **WHEN** the organizer presses "Withdraw removal" within ten seconds at the gathering "Probe"
-- **THEN** no request goes out and the region reads "Clara Grün stays at Probe.", in German "Clara Grün steht weiter an Probe."
 
 ### Requirement: Outcome of taking off a gathering
 When the period ends, Adunata SHALL take the member off the gathering and open its overview with "{name} was taken off this gathering.", in German "{name} ist von diesem Treffen genommen.", as an `Alert` of the kind success with `data-arrival-focus`. A failed removal SHALL show the text of `error-unexpected` as an `Alert` of the kind error in a region of its own with `role="alert"`, and the member SHALL stay at the gathering.
@@ -1656,23 +1680,29 @@ While a gathering in a project is neither cancelled nor ended and a member whom 
 - **THEN** the section shows no list "Taken out"
 
 ### Requirement: Taking back on the overview
-After "Take back" the row SHALL disappear and, when the server took the member back, "{name} stands at this gathering again, not notified yet.", in German "{name} steht wieder an diesem Treffen, noch nicht benachrichtigt.", SHALL stand in a region with `role="status"`. When the server took nobody back, because no line-up of the gathering holds the member any more, the list SHALL reload without that notice. The focus SHALL move to the heading "Taken out" or, once the list is empty, to the heading of the section. A failed "Take back" SHALL keep the row and show the text of `error-unexpected` in a region with `role="alert"`.
+After "Take back" the row SHALL disappear and, when the server took the member back, "{name} stands at this gathering again, not notified yet.", in German "{name} steht wieder an diesem Treffen, noch nicht benachrichtigt.", SHALL stand in a region with `role="status"`. A failed "Take back" SHALL keep the row and show the text of `error-unexpected` in a region with `role="alert"`.
 
 #### Scenario: Take back one of two
 - **WHEN** an organizer chooses "Take back" for Clara Grün while Ben is taken out too
 - **THEN** Clara's row disappears, Clara stands in the rows of the overview with "not notified yet", the region reads "Clara Grün stands at this gathering again, not notified yet." and the focus is on "Taken out (1)"
 
-#### Scenario: Take back the last one
-- **WHEN** an organizer chooses "Take back" in the last row of the list
-- **THEN** the list is gone and the focus is on the heading "At this gathering"
+#### Scenario: Take back fails
+- **WHEN** the server answers "Take back" with status 500
+- **THEN** the row stays and the section shows the text of `error-unexpected` in its region with `role="alert"`
+
+### Requirement: Take back of a member who left the line-up
+When the server took nobody back, because no line-up of the gathering holds the member any more, the list SHALL reload without the notice that the member stands at this gathering again.
 
 #### Scenario: Member left the line-up meanwhile
 - **WHEN** an organizer chooses "Take back" for Ben, whom another organizer has taken out of the line-up meanwhile
 - **THEN** the list reloads without Ben and no notice says that Ben stands at this gathering again
 
-#### Scenario: Take back fails
-- **WHEN** the server answers "Take back" with status 500
-- **THEN** the row stays and the section shows the text of `error-unexpected` in its region with `role="alert"`
+### Requirement: Focus after taking back
+The focus SHALL move to the heading "Taken out" or, once the list is empty, to the heading of the section.
+
+#### Scenario: Take back the last one
+- **WHEN** an organizer chooses "Take back" in the last row of the list
+- **THEN** the list is gone and the focus is on the heading "At this gathering"
 
 ### Requirement: Everyone taken out
 When every member at an open gathering in a project is taken out, the overview SHALL show the section "Nobody at this gathering yet" as for a gathering without members, and that section SHALL also offer "Edit the line-up at this gathering" and the list "Taken out".
