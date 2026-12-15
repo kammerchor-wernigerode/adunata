@@ -3,7 +3,6 @@ import { Button } from '@/components/ui/button'
 import { useSubmission } from '@/hooks/useSubmission'
 import { useTranslate } from '@/l10n/translate'
 
-/** An error alert in place of a list that could not load, with a button that loads it again. */
 export function LoadFailed({ retry }: { retry: () => Promise<unknown> }) {
   const translate = useTranslate()
   const { pending, submit } = useSubmission()

@@ -192,7 +192,6 @@ def without_front_matter(lines):
 
 
 def heading_texts(lines):
-    """The texts of the ATX and setext headings among `lines`, in order."""
     previous = ""
     for line in lines:
         heading = HEADING.match(line)

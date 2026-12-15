@@ -7,9 +7,6 @@
 import type { Gathering } from './gathering';
 import type { ResponseCounts } from './responseCounts';
 
-/**
- * A gathering in the list, with the counts of its responses.
- */
 export interface ListedGathering {
   gathering: Gathering;
   counts: ResponseCounts;

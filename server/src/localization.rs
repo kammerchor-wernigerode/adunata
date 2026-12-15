@@ -117,7 +117,6 @@ impl Localizer {
         self.message(locale, "mail-place", &args)
     }
 
-    /// The short name of the weekday of a date, such as Fr.
     pub fn short_weekday(&self, locale: &str, date: Date) -> String {
         self.weekday(locale, date, "weekday-short")
     }

@@ -8,9 +8,6 @@ import type { Attendees } from './attendees';
 import type { LinkState } from './linkState';
 import type { ResponseValues } from './responseValues';
 
-/**
- * A gathering on the page behind a link to a project, as its member sees it.
- */
 export interface ProjectPageGathering {
   id: number;
   title: string;

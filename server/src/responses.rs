@@ -45,7 +45,6 @@ pub enum ResponseStatus {
     Declined,
 }
 
-/// Whether a member who comes needs beds, offers beds or needs none.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize, ToSchema, sqlx::Type)]
 #[serde(rename_all = "camelCase")]
 #[sqlx(type_name = "text", rename_all = "lowercase")]
@@ -55,7 +54,6 @@ pub enum Beds {
     None,
 }
 
-/// Whether a member who comes arrives by car, without one or looks for a ride.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize, ToSchema, sqlx::Type)]
 #[serde(rename_all = "camelCase")]
 #[sqlx(type_name = "text", rename_all = "lowercase")]
@@ -65,7 +63,6 @@ pub enum Car {
     Ride,
 }
 
-/// Who changed a response last.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize, ToSchema, sqlx::Type)]
 #[serde(rename_all = "camelCase")]
 #[sqlx(type_name = "text", rename_all = "lowercase")]
@@ -260,7 +257,6 @@ async fn store(
     .map(|result| result.rows_affected() > 0)
 }
 
-/// Deletes the responses of the given invitations.
 pub async fn delete_of(
     connection: &mut PgConnection,
     invitation_ids: &[i64],
@@ -287,7 +283,6 @@ pub async fn store_handed_over_decline(
         .map(|_| ())
 }
 
-/// The stored response of an invitation, if any.
 async fn stored(
     connection: &mut PgConnection,
     invitation_id: i64,
@@ -318,7 +313,6 @@ pub enum LinkState {
     TakenOut,
 }
 
-/// What a member sees of the gathering on the response page.
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, ToSchema)]
 #[serde(rename_all = "camelCase")]
 pub struct InvitedGathering {
@@ -340,14 +334,12 @@ pub struct InvitedGathering {
     pub project_names: Vec<String>,
 }
 
-/// The response page of one invitation as its member sees it.
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, ToSchema)]
 #[serde(rename_all = "camelCase")]
 pub struct InvitationPage {
     pub first_name: String,
     pub gathering: InvitedGathering,
     pub state: LinkState,
-    /// The member's stored response, which the form shows again.
     pub response: Option<ResponseValues>,
     /// Who comes. Absent once the gathering has ended or when it is cancelled.
     pub attendees: Option<Attendees>,
@@ -419,7 +411,6 @@ pub enum InvitationStatus {
     Declined,
 }
 
-/// One invitation in the overview with its response.
 #[expect(
     clippy::struct_excessive_bools,
     reason = "each flag is a separate field of the API contract"
@@ -454,7 +445,6 @@ pub struct OverviewRow {
     pub link_active: bool,
     /// Whether the member was notified, by a mail about the gathering or by answering it through a link to a project.
     pub notified: bool,
-    /// Whether the member is active.
     pub active: bool,
     pub mail: Option<MailState>,
 }
@@ -474,7 +464,6 @@ pub struct Totals {
     pub rides: i64,
 }
 
-/// Everything organizers plan a gathering with.
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, ToSchema)]
 pub struct Overview {
     pub rows: Vec<OverviewRow>,
@@ -610,7 +599,6 @@ async fn build_overview(
     }))
 }
 
-/// The language of a downloaded file.
 #[derive(Deserialize, IntoParams)]
 #[into_params(parameter_in = Query)]
 struct CsvLanguage {
@@ -754,7 +742,6 @@ fn push_record(file: &mut String, cells: [String; 11]) {
     file.push_str("\r\n");
 }
 
-/// Guards a value against formulas with a leading apostrophe, as OWASP recommends, then quotes it where RFC 4180 needs it.
 fn csv_cell(value: &str) -> String {
     let guarded = if value.starts_with(['=', '+', '-', '@', '\t', '\r']) {
         format!("'{value}")
@@ -1068,7 +1055,6 @@ fn calendar_response(gathering: &Gathering, revision: &gatherings::Revision) -> 
         .into_response()
 }
 
-/// A gathering on the page behind a link to a project, as its member sees it.
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, ToSchema)]
 #[serde(rename_all = "camelCase")]
 pub struct ProjectPageGathering {
@@ -1097,7 +1083,6 @@ pub struct ProjectPageGathering {
     pub calendar: bool,
 }
 
-/// The page of a project as the member of a link to it sees it.
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, ToSchema)]
 #[serde(rename_all = "camelCase")]
 pub struct ProjectPage {
@@ -1222,7 +1207,6 @@ async fn build_project_page(
     }))
 }
 
-/// A stored decline of an asked member as the response the page shows.
 fn declined(decline: &Decline) -> ResponseValues {
     ResponseValues {
         status: ResponseStatus::Declined,

@@ -52,7 +52,6 @@ export function formatMessage(bundles: readonly FluentBundle[], id: string, args
   return id
 }
 
-/** Formats a range of calendar days, given as ISO dates, the way readers of the locale expect. */
 export function formatDateRange(locale: Locale, start: string, end: string): string {
   const format = new Intl.DateTimeFormat(locale, { day: 'numeric', month: 'long', year: 'numeric', timeZone: 'UTC' })
   return format.formatRange(new Date(`${start}T00:00:00Z`), new Date(`${end}T00:00:00Z`))

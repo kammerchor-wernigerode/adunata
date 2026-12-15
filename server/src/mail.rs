@@ -74,21 +74,14 @@ pub fn escape_html(text: &str) -> String {
         .replace('\'', "&#39;")
 }
 
-/// Page colour of the frame in the light and in the dark scheme.
 const PAGE: (&str, &str) = ("#eef1f2", "#10161a");
-/// Surface colour of the frame in the light and in the dark scheme.
 const SURFACE: (&str, &str) = ("#ffffff", "#1a2329");
-/// Text colour of the frame in the light and in the dark scheme.
 const TEXT: (&str, &str) = ("#17232b", "#f1f4f5");
-/// Separator colour of the frame in the light and in the dark scheme.
 pub const SEPARATOR: (&str, &str) = ("#c9d1d6", "#36434b");
 /// Colour of muted text, such as notes and dates, in the light and in the dark scheme.
 pub const MUTED: (&str, &str) = ("#55646d", "#a9b6bd");
-/// Edge of the day strip in the light and in the dark scheme.
 pub const STRIP_EDGE: (&str, &str) = ("#7c8a93", "#7f8d96");
-/// Background of the button in the light and in the dark scheme.
 const BUTTON: (&str, &str) = ("#2f4a5a", "#9cc3d5");
-/// Label of the button in the light and in the dark scheme.
 const BUTTON_LABEL: (&str, &str) = ("#ffffff", "#0d1b22");
 /// The fonts of the device, so that the mail loads nothing.
 const FONTS: &str = "-apple-system, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif";
@@ -116,7 +109,6 @@ pub fn button(link: &str, label: &str) -> String {
     )
 }
 
-/// The heading of a mail in the serif font of the device.
 pub fn heading(text: &str) -> String {
     format!(
         "<h1 style=\"margin: 0; font-family: Georgia, 'Times New Roman', serif; font-size: 26px; line-height: 1.2; font-weight: 700;\">{}</h1>",
@@ -124,7 +116,6 @@ pub fn heading(text: &str) -> String {
     )
 }
 
-/// A paragraph in muted text at 14 px with the given margin.
 pub fn muted(text: &str, margin: &str) -> String {
     let color = MUTED.0;
     format!(
@@ -164,7 +155,6 @@ pub fn legal_footer(legal_links: &LegalLinks, language: &str) -> (String, String
     (text, html)
 }
 
-/// The name of the ensemble above the card, on the page colour in the serif font of the device.
 fn letterhead(ensemble_name: Option<&str>) -> String {
     let color = TEXT.0;
     ensemble_name.map_or_else(String::new, |name| {

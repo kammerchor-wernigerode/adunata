@@ -5,9 +5,6 @@
  * OpenAPI spec version: 0.0.0
  */
 
-/**
- * A member who leaves the gathering through a join.
- */
 export interface LeavingMember {
   firstName: string;
   lastName: string;

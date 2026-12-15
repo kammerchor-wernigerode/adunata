@@ -55,6 +55,7 @@ CI runs the checks up to `integration` on every push to a pull request that chan
 ## Code style
 
 - Every file follows `.editorconfig`.
+- Code holds no comments. `python3 dev/comments.py` fails when a file holds more comment lines than `dev/comments-baseline.json` allows. The skill `delete-comment` says what counts and where a fact goes instead.
 - Every dependency of server and client, including fonts, icons and tools for build and test, has a license approved by the OSI. A package that only tools for build and test use may have another license if [`client/license-exceptions.json`](client/license-exceptions.json) names it with a reason. Adunata meets the conditions of each license, such as shipping a notice or license text with the artifacts that contain the dependency. The commit that adds a dependency names its license.
 
 ### Rust

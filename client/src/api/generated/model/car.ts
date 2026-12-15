@@ -5,9 +5,6 @@
  * OpenAPI spec version: 0.0.0
  */
 
-/**
- * Whether a member who comes arrives by car, without one or looks for a ride.
- */
 export type Car = typeof Car[keyof typeof Car];
 
 

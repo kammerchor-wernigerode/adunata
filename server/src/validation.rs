@@ -65,7 +65,6 @@ pub fn field_error(field: &str, code: ErrorCode) -> FieldError {
     }
 }
 
-/// Answers with status 422 and the errors of each field.
 pub fn invalid(errors: Vec<FieldError>) -> Response {
     (
         StatusCode::UNPROCESSABLE_ENTITY,

@@ -25,7 +25,6 @@ pub struct AppState {
 }
 
 impl AppState {
-    /// What every mail of the instance shows besides its content.
     pub fn mail_instance(&self) -> mail::Instance {
         mail::Instance {
             legal_links: self.legal_links.clone(),
@@ -88,12 +87,10 @@ pub mod testing {
         }
     }
 
-    /// The time zone of every test instance.
     pub fn time_zone() -> InstanceTimeZone {
         InstanceTimeZone::parse("Europe/Berlin").expect("Berlin is a known time zone")
     }
 
-    /// The day that lies the given number of days from today in the time zone of the test instance.
     pub fn day(offset: i32) -> Date {
         time_zone().today() + Duration::days(offset.into())
     }
@@ -124,7 +121,6 @@ mod integration {
         "PUT /api/project/gatherings/{id}/response",
     ];
 
-    /// Replaces each path parameter such as `{id}` with `1`.
     fn with_example_parameters(path: &str) -> String {
         path.split('/')
             .map(|segment| {

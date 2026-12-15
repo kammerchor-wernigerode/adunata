@@ -739,6 +739,12 @@
               touch $out
             '';
 
+            comments = pkgs.runCommand "check-comments" { nativeBuildInputs = [ tools.python3 ]; } ''
+              cd ${self}
+              python3 dev/comments.py
+              touch $out
+            '';
+
             editorconfig =
               pkgs.runCommand "check-editorconfig" { nativeBuildInputs = [ tools.editorconfig-checker ]; }
                 ''

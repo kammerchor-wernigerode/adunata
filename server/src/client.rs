@@ -32,7 +32,6 @@ fn entry_page() -> Option<Response> {
     Some(entry_page_with(&file.data, StyleNonce::generate()))
 }
 
-/// Serves `index.html` with a fresh nonce in its HTML, which the layer for the security headers adds to the Content Security Policy. No cache may hand that nonce to another visitor. Without a nonce it logs the failure and answers status 500 with an empty body and `Cache-Control: no-store`, which unlike `no-cache` keeps every cache from storing the failure.
 fn entry_page_with(index: &[u8], nonce: Option<StyleNonce>) -> Response {
     let Some(nonce) = nonce else {
         tracing::error!("nonce of the entry page could not be generated");

@@ -28,7 +28,6 @@ const REQUESTS_PER_NETWORK_ADDRESS_AND_HOUR: usize = 20;
 const HOUR: Duration = Duration::from_hours(1);
 const SECURE_COOKIE_NAME: &str = "__Host-adunata_session";
 
-/// Rejects every request that may change data and comes from a page on another origin. A request without an `Origin` header does not come from a browser page and passes.
 pub fn with_origin_check(api: Router, public_url: &PublicUrl) -> Router {
     api.layer(from_fn_with_state(public_url.origin(), check_origin))
 }
@@ -45,13 +44,11 @@ async fn check_origin(State(origin): State<String>, request: Request, next: Next
     next.run(request).await
 }
 
-/// The mail address for which someone asks for a sign-in link.
 #[derive(Clone, Debug, Deserialize, ToSchema)]
 pub struct SignInRequest {
     pub mail: String,
 }
 
-/// What Adunata did about the first organizer at start-up.
 #[derive(Debug, PartialEq, Eq)]
 pub enum FirstOrganizerOutcome {
     Created,
@@ -119,7 +116,6 @@ pub async fn delete_expired(connection: &mut PgConnection) -> Result<(), sqlx::E
         .map(|_| ())
 }
 
-/// Counts sign-in requests per network address in memory, which is enough for one process.
 #[derive(Clone, Default)]
 pub struct SignInLimiter {
     requests: Arc<Mutex<HashMap<IpAddr, VecDeque<Instant>>>>,
@@ -150,7 +146,6 @@ impl SignInLimiter {
     }
 }
 
-/// The network address of the client. Behind a trusted proxy it is the rightmost entry of `X-Forwarded-For` that is no trusted proxy itself. Entries further left are whatever the client sent.
 pub struct ClientAddress(pub Option<IpAddr>);
 
 impl FromRequestParts<AppState> for ClientAddress {
@@ -457,7 +452,6 @@ async fn session_organizer(
     }
 }
 
-/// Browsers refuse a cookie with the prefix `__Host-` from any other host. On `localhost` they ignore the port, so the name carries it and instances side by side keep separate sessions.
 fn session_cookie_name(public_url: &PublicUrl) -> String {
     match public_url.localhost_port() {
         Some(port) => format!("adunata_session_{port}"),
@@ -743,7 +737,6 @@ mod tests {
                     .status()
             }
 
-            /// The secret of the newest sign-in link, read from the mail in the outbox.
             async fn link_secret(pool: &PgPool) -> String {
                 let text: String = sqlx::query_scalar(
                     "SELECT text_body FROM mail_outbox ORDER BY id DESC LIMIT 1",

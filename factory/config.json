@@ -30,7 +30,8 @@
   ],
   "human_paths": [".github/*", "flake.nix", "nix/*", "deploy/*", "docs/operating/*",
                   "AGENTS.md", "*/AGENTS.md", "CLAUDE.md", "*/CLAUDE.md",
-                  ".claude/*", ".agents/*", ".coderabbit.yaml", "openspec/config.yaml"],
+                  ".claude/*", ".agents/*", ".coderabbit.yaml", "openspec/config.yaml",
+                  "dev/comments.py", "dev/comments-baseline.json"],
   "ci": {
     "wait_for": ["Verdict", "Review"],
     "wait_if_reported": ["CodeRabbit"],

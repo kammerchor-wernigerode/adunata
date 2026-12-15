@@ -41,7 +41,6 @@ const announcePause = 500
 
 const noMembers = new Set<string>()
 
-/** The step "Choice": a preselection, the search and the view of the members, the status line and the rows to tick. */
 export function ChoiceStep({ cancel, active, labels, reinvitable = noMembers, skipped, sectionNames, projects, options, choice, onChange, onContinue }: ChoiceStepProps) {
   const translate = useTranslate()
   const [applied, setApplied] = useState('')
@@ -101,7 +100,6 @@ export function ChoiceStep({ cancel, active, labels, reinvitable = noMembers, sk
     setApplied([translate('invite-applied', { count: result.count, already: result.already }), skipped?.(memberIds, result.ticked)].filter(Boolean).join(' '))
   }
 
-  /** Applies the members a request names, or names the failure and keeps every tick when it fails. */
   async function applyLoaded(memberIds: Promise<number[] | undefined>) {
     const loaded = await memberIds.catch(() => undefined)
     if (!mounted.current) return

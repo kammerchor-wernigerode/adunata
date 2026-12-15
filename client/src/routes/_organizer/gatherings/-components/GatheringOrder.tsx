@@ -3,7 +3,6 @@ import { RadioGroupChip } from '@/components/ui/radio-group-chip'
 import { useTranslate } from '@/l10n/translate'
 import type { Order } from './orderStorage'
 
-/** The choice "Order" of the gathering list as chips. */
 export function GatheringOrder({ order, onChange }: { order: Order; onChange: (order: Order) => void }) {
   const translate = useTranslate()
   return (

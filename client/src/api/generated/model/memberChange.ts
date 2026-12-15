@@ -5,9 +5,6 @@
  * OpenAPI spec version: 0.0.0
  */
 
-/**
- * Every field of a member that an organizer can change.
- */
 export interface MemberChange {
   firstName: string;
   lastName: string;

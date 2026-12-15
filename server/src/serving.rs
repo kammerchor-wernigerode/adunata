@@ -28,7 +28,6 @@ pub fn with_security_headers(app: Router) -> Router {
     app.layer(map_response(security_headers))
 }
 
-/// Keeps every cache from storing a response, because API responses carry personal data.
 pub fn without_caching(app: Router) -> Router {
     app.layer(map_response(no_store))
 }
@@ -57,7 +56,6 @@ fn nonce_from(random: Result<String, getrandom::Error>) -> Option<StyleNonce> {
         .map(StyleNonce)
 }
 
-/// The Content Security Policy of a response. With a nonce it also admits the style elements carrying it.
 fn content_security_policy(nonce: Option<&StyleNonce>) -> String {
     let styles = nonce
         .map(|nonce| format!("style-src 'self' 'nonce-{}'; ", nonce.as_str()))

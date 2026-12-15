@@ -24,7 +24,6 @@ export function gatheringOptions(list: GatheringList, own?: number, today = new 
     .filter((option) => option.count > 0 && option.gathering.id !== own)
 }
 
-/** Active members sorted by last name, then first name. */
 export function activeMembers(members: Member[]): Member[] {
   return members
     .filter((member) => member.active)

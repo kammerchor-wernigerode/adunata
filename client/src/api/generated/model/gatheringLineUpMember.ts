@@ -20,6 +20,5 @@ export interface GatheringLineUpMember {
   /** The response at the gathering. A member taken out there has none. */
   status: InvitationStatus;
   notified: boolean;
-  /** Whether the member is taken out at the gathering and does not stand there. */
   takenOut: boolean;
 }

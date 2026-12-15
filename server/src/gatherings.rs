@@ -53,7 +53,6 @@ struct Row {
     invitation_count: i64,
 }
 
-/// A project a gathering lies in, as the gathering names it.
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, ToSchema)]
 pub struct GatheringProject {
     pub id: i64,
@@ -148,7 +147,6 @@ pub struct Revision {
     pub version: i32,
 }
 
-/// What an organizer enters for a gathering.
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, ToSchema)]
 #[serde(rename_all = "camelCase")]
 pub struct GatheringInput {
@@ -201,7 +199,6 @@ pub struct JoinedProject {
     pub from_line_up: i64,
 }
 
-/// A member who leaves the gathering through a join.
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, ToSchema)]
 #[serde(rename_all = "camelCase")]
 pub struct LeavingMember {
@@ -234,7 +231,6 @@ pub struct ResponseCounts {
     pub notified: i64,
 }
 
-/// A gathering in the list, with the counts of its responses.
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, ToSchema)]
 pub struct ListedGathering {
     pub gathering: Gathering,
@@ -425,7 +421,6 @@ fn deleted_errors(project_ids: &[i64], existing: &[i64]) -> Vec<FieldError> {
         .collect()
 }
 
-/// Lets the gathering lie in exactly the given projects.
 async fn write_projects(
     connection: &mut PgConnection,
     id: i64,

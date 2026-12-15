@@ -18,7 +18,6 @@ type CheckStepProps = {
   onBack: () => void
 }
 
-/** The step "Check", which names the count, the details below it and the chosen members per section before anything is sent. */
 export function CheckStep({ count, details, chosen, everyone = false, sections, pending, failed, onSend, onBack }: CheckStepProps) {
   const translate = useTranslate()
   return (

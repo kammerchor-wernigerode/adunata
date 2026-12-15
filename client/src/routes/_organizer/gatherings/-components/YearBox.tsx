@@ -16,7 +16,6 @@ type YearBoxProps = {
   children: ReactNode
 }
 
-/** A year that opens and closes, its button inside a heading with the year and its number of entries. */
 export function YearBox({ year, count, heading: Heading, open, onOpenChange, children }: YearBoxProps) {
   const width = usePageWidth()
   return (

@@ -8,7 +8,7 @@ The workflow `CI` runs its jobs for `x86_64-linux` and `aarch64-linux`, each on 
 
 A draft pull request builds only `x86_64` without image and VM test and skips `e2e`.
 
-The job `changes` runs first. If a pull request or a push changes only files that no check but `editorconfig` reads, it checks only `editorconfig` and every other job skips. The job lists these paths: the OpenSpec artifacts, the software factory, the files of coding agents and the documentation in `docs/`. A change to `README.md` or `CONTRIBUTING.md` runs every check. The link check of Markdown also reads the listed paths, but it runs for them only in `factory/checks.sh`.
+The job `changes` runs first. If a pull request or a push changes only files that no check but `editorconfig` reads, it checks only `editorconfig` and every other job skips. The job lists these paths: the OpenSpec artifacts, the software factory, the files of coding agents and the documentation in `docs/`. A change to `README.md` or `CONTRIBUTING.md` runs every check. The link check of Markdown and the comment check also read the listed paths, but they run for them only in `factory/checks.sh`.
 
 The job `Verdict` needs every other job and fails if one of them failed or was cancelled. It is the only check that the ruleset of `main` requires, so the matrix can change without touching the ruleset. A draft run reports it as `Verdict (draft)`, so its result cannot stand in for the full run of the same commit.
 

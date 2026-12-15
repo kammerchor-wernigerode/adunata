@@ -6,7 +6,6 @@ export type GroupRow = ListedGathering & { otherProjects: string[] }
 /** A project with all its gatherings by first day. */
 export type ProjectGroup = { project: Project; gatherings: GroupRow[] }
 
-/** The gathering list by project. */
 export type ProjectSections = {
   current: ProjectGroup[]
   upcomingWithoutProject: ListedGathering[]

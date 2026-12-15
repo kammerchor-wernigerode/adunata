@@ -12,7 +12,6 @@ export function succeeded(action: () => Promise<boolean>): Promise<boolean> {
   return orFallback(action, false)
 }
 
-/** Whether an action finished without throwing. */
 export function finished(action: () => Promise<unknown>): Promise<boolean> {
   return succeeded(async () => {
     await action()

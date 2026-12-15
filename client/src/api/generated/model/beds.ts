@@ -5,9 +5,6 @@
  * OpenAPI spec version: 0.0.0
  */
 
-/**
- * Whether a member who comes needs beds, offers beds or needs none.
- */
 export type Beds = typeof Beds[keyof typeof Beds];
 
 

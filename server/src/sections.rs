@@ -217,7 +217,6 @@ async fn move_section(
     }
 }
 
-/// Every section in its order.
 pub async fn ordered(connection: &mut PgConnection) -> Result<Vec<Section>, sqlx::Error> {
     let query = format!("SELECT {COLUMNS} FROM sections ORDER BY position");
     sqlx::query_as(sqlx::AssertSqlSafe(query))

@@ -103,7 +103,6 @@ async fn ask_for_readiness(address: SocketAddr) -> Result<(), String> {
     }
 }
 
-/// The status code of an HTTP status line such as `HTTP/1.0 200 OK`.
 fn status_code(status_line: &str) -> Option<u16> {
     status_line
         .strip_prefix("HTTP/")?

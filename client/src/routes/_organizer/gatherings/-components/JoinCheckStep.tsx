@@ -19,7 +19,6 @@ type Props = {
 
 const cut = '\u0000'
 
-/** A paragraph whose text up to the cut stands in the weight 600. */
 function strongStart(text: string) {
   const [before, after] = text.split(cut)
   return (

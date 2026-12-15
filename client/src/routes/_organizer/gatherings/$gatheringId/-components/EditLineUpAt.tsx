@@ -2,7 +2,6 @@ import { Link } from '@tanstack/react-router'
 import { Button } from '@/components/ui/button'
 import { useTranslate } from '@/l10n/translate'
 
-/** The link that opens the page "Line-up at this gathering". */
 export function EditLineUpAt({ gatheringId }: { gatheringId: number }) {
   const translate = useTranslate()
   return (

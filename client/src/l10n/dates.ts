@@ -6,7 +6,6 @@ export function formatDay(isoDate: string, locale: string, options: Intl.DateTim
   return new Intl.DateTimeFormat(locale, options).format(parseISO(isoDate))
 }
 
-/** Formats the span from the first to the last day of a gathering. */
 export function formatSpan(firstDay: string, lastDay: string, locale: string) {
   return new Intl.DateTimeFormat(locale, { weekday: 'short', day: 'numeric', month: 'long', year: 'numeric' }).formatRange(
     parseISO(firstDay),

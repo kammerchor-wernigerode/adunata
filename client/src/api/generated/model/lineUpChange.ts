@@ -5,9 +5,6 @@
  * OpenAPI spec version: 0.0.0
  */
 
-/**
- * The members to add to the line-up of a project and those to take out of it.
- */
 export interface LineUpChange {
   memberIds?: number[];
   removedMemberIds?: number[];

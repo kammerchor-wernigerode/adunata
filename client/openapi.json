@@ -1930,7 +1930,6 @@
     "schemas": {
       "AskedDecline": {
         "type": "object",
-        "description": "A gathering that an asked member declined, as organizers see it.",
         "required": [
           "gatheringId",
           "title",
@@ -1963,7 +1962,6 @@
       },
       "AskedMember": {
         "type": "object",
-        "description": "A member asked for a project, as the page of the project lists the member.",
         "required": [
           "memberId",
           "firstName",
@@ -2046,7 +2044,6 @@
       },
       "Beds": {
         "type": "string",
-        "description": "Whether a member who comes needs beds, offers beds or needs none.",
         "enum": [
           "need",
           "offer",
@@ -2055,7 +2052,6 @@
       },
       "Car": {
         "type": "string",
-        "description": "Whether a member who comes arrives by car, without one or looks for a ride.",
         "enum": [
           "drive",
           "none",
@@ -2070,7 +2066,6 @@
       },
       "ChangedBy": {
         "type": "string",
-        "description": "Who changed a response last.",
         "enum": [
           "member",
           "organizer"
@@ -2240,7 +2235,6 @@
       },
       "GatheringInput": {
         "type": "object",
-        "description": "What an organizer enters for a gathering.",
         "required": [
           "title",
           "places",
@@ -2382,8 +2376,7 @@
             "type": "boolean"
           },
           "takenOut": {
-            "type": "boolean",
-            "description": "Whether the member is taken out at the gathering and does not stand there."
+            "type": "boolean"
           }
         }
       },
@@ -2418,7 +2411,6 @@
       },
       "GatheringProject": {
         "type": "object",
-        "description": "A project a gathering lies in, as the gathering names it.",
         "required": [
           "id",
           "name"
@@ -2457,7 +2449,6 @@
       },
       "Invitation": {
         "type": "object",
-        "description": "One invitation as organizers manage it.",
         "required": [
           "id",
           "memberId",
@@ -2503,7 +2494,6 @@
       },
       "InvitationPage": {
         "type": "object",
-        "description": "The response page of one invitation as its member sees it.",
         "required": [
           "firstName",
           "gathering",
@@ -2523,8 +2513,7 @@
           "response": {
             "oneOf": [
               {
-                "$ref": "#/components/schemas/ResponseValues",
-                "description": "The member's stored response, which the form shows again."
+                "$ref": "#/components/schemas/ResponseValues"
               },
               {
                 "type": "null"
@@ -2589,7 +2578,6 @@
       },
       "InvitedGathering": {
         "type": "object",
-        "description": "What a member sees of the gathering on the response page.",
         "required": [
           "title",
           "places",
@@ -2736,7 +2724,6 @@
       },
       "LeavingMember": {
         "type": "object",
-        "description": "A member who leaves the gathering through a join.",
         "required": [
           "firstName",
           "lastName"
@@ -2784,7 +2771,6 @@
       },
       "LineUpChange": {
         "type": "object",
-        "description": "The members to add to the line-up of a project and those to take out of it.",
         "properties": {
           "memberIds": {
             "type": "array",
@@ -2857,7 +2843,6 @@
       },
       "LineUpMember": {
         "type": "object",
-        "description": "A member who takes part in a project.",
         "required": [
           "memberId",
           "firstName",
@@ -2913,7 +2898,6 @@
           },
           "removed": {
             "type": "integer",
-            "description": "The members taken out of the line-up.",
             "minimum": 0
           }
         }
@@ -2932,7 +2916,6 @@
       },
       "ListedGathering": {
         "type": "object",
-        "description": "A gathering in the list, with the counts of its responses.",
         "required": [
           "gathering",
           "counts"
@@ -2948,7 +2931,6 @@
       },
       "MailState": {
         "type": "string",
-        "description": "Where the newest mail of an invitation stands.",
         "enum": [
           "waiting",
           "sent",
@@ -3003,7 +2985,6 @@
       },
       "MemberChange": {
         "type": "object",
-        "description": "Every field of a member that an organizer can change.",
         "required": [
           "firstName",
           "lastName",
@@ -3146,7 +3127,6 @@
       },
       "Overview": {
         "type": "object",
-        "description": "Everything organizers plan a gathering with.",
         "required": [
           "rows",
           "totals",
@@ -3173,7 +3153,6 @@
       },
       "OverviewRow": {
         "type": "object",
-        "description": "One invitation in the overview with its response.",
         "required": [
           "invitationId",
           "firstName",
@@ -3290,8 +3269,7 @@
             "description": "Whether the member was notified, by a mail about the gathering or by answering it through a link to a project."
           },
           "active": {
-            "type": "boolean",
-            "description": "Whether the member is active."
+            "type": "boolean"
           },
           "mail": {
             "oneOf": [
@@ -3362,7 +3340,6 @@
       },
       "ProjectChange": {
         "type": "object",
-        "description": "What an organizer enters for a project.",
         "required": [
           "name"
         ],
@@ -3380,7 +3357,6 @@
       },
       "ProjectGathering": {
         "type": "object",
-        "description": "A gathering on the page of a project, with the names of the other projects it lies in.",
         "required": [
           "gathering",
           "counts",
@@ -3426,7 +3402,6 @@
       },
       "ProjectLinkState": {
         "type": "object",
-        "description": "The link of a member to a project as organizers see it.",
         "required": [
           "active"
         ],
@@ -3450,7 +3425,6 @@
       },
       "ProjectPage": {
         "type": "object",
-        "description": "The page of a project as the member of a link to it sees it.",
         "required": [
           "name",
           "firstName",
@@ -3492,7 +3466,6 @@
       },
       "ProjectPageGathering": {
         "type": "object",
-        "description": "A gathering on the page behind a link to a project, as its member sees it.",
         "required": [
           "id",
           "title",
@@ -3733,7 +3706,6 @@
       },
       "SignInRequest": {
         "type": "object",
-        "description": "The mail address for which someone asks for a sign-in link.",
         "required": [
           "mail"
         ],

@@ -6,9 +6,6 @@
  */
 import type { MailState } from './mailState';
 
-/**
- * A member asked for a project, as the page of the project lists the member.
- */
 export interface AskedMember {
   memberId: number;
   firstName: string;

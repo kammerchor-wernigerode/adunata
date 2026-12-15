@@ -630,7 +630,6 @@ const oratorio = project(1, 'Weihnachtsoratorium')
 const passion = project(2, 'Passion')
 const sommer = project(3, 'Sommer')
 
-/** Presses the check box of each project by name. */
 async function tick(...names: string[]) {
   for (const name of names) await userEvent.click(await screen.findByRole('checkbox', { name }))
 }

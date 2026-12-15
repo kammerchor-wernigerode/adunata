@@ -14,6 +14,7 @@ if command -v nix >/dev/null 2>&1; then
 fi
 
 python3 dev/markdown_links.py
+python3 dev/comments.py
 (
   cd client
   pnpm install --frozen-lockfile

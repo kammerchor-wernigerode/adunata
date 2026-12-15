@@ -167,7 +167,6 @@ export function GatheringForm({ gathering, project, onStepChange }: Props) {
     await settle(result, values, addAnother, false)
   }
 
-  /** Whether the ticks add a project the gathering does not lie in yet. */
   function joins(values: GatheringInput) {
     return (values.projectIds ?? []).some((projectId) => !(gathering?.projectIds ?? []).includes(projectId))
   }

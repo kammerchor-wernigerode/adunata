@@ -1,7 +1,6 @@
 import type { FieldError as ServerFieldError } from '@/api/generated/model'
 import type { Translate } from '@/l10n/translate'
 
-/** The text for a field error that the server reports about a member. */
 export function memberErrorMessage(translate: Translate, error: ServerFieldError): string {
   switch (error.code) {
     case 'required':

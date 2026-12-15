@@ -10,9 +10,6 @@ import type { ChangedBy } from './changedBy';
 import type { InvitationStatus } from './invitationStatus';
 import type { MailState } from './mailState';
 
-/**
- * One invitation in the overview with its response.
- */
 export interface OverviewRow {
   invitationId: number;
   firstName: string;
@@ -46,7 +43,6 @@ export interface OverviewRow {
   linkActive: boolean;
   /** Whether the member was notified, by a mail about the gathering or by answering it through a link to a project. */
   notified: boolean;
-  /** Whether the member is active. */
   active: boolean;
   mail?: MailState | null;
 }

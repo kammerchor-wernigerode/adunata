@@ -11,7 +11,6 @@ function describeFrame(data: unknown): string {
   return request instanceof Request ? `${request.method} ${request.url}` : String(data)
 }
 
-/** Fails with every request that no handler matched since the last call and forgets them. */
 export function failOnUnhandledRequests() {
   const requests = unhandledRequests.splice(0)
   if (requests.length > 0) {

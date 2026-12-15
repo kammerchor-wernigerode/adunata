@@ -113,7 +113,6 @@ function entry(day: number, changes: Partial<Gathering> = {}, otherProjects: str
   }
 }
 
-/** Serves the gatherings of every project. */
 function withGatherings(gatherings: ProjectGatherings) {
   server.use(getListProjectGatheringsMockHandler(gatherings))
 }
@@ -148,7 +147,6 @@ function standing(accepted: number, tentative: number, declined: number, pending
   return { accepted, tentative, declined, pending, notified: 0 }
 }
 
-/** Serves the line-up and the sections of the ensemble. */
 function withLineUp(members: LineUpMember[], sections: Section[] = []) {
   server.use(getListLineUpMockHandler(members), getListSectionsMockHandler(sections))
 }
@@ -184,7 +182,6 @@ function containersOf(width: number) {
   }
 }
 
-/** A storage of the device that the browser blocks. */
 const blockedStorage = {
   getItem: () => {
     throw new Error('blocked')

@@ -31,7 +31,6 @@ pub fn captured_logs() -> &'static CapturedLogs {
 }
 
 impl CapturedLogs {
-    /// Everything logged so far by every test of this binary.
     pub fn text(&self) -> String {
         String::from_utf8(self.0.lock().unwrap().clone()).unwrap()
     }

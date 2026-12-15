@@ -77,7 +77,6 @@ impl Project {
     }
 }
 
-/// Where a project stands in the order of projects.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord)]
 enum Group {
     WithoutGathering,
@@ -112,7 +111,6 @@ fn compare(a: &Row, b: &Row, today: Date) -> Ordering {
         .then(a.id.cmp(&b.id))
 }
 
-/// A gathering on the page of a project, with the names of the other projects it lies in.
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, ToSchema)]
 #[serde(rename_all = "camelCase")]
 pub struct ProjectGathering {
@@ -130,7 +128,6 @@ pub struct ProjectGatherings {
     pub past_and_cancelled: Vec<ProjectGathering>,
 }
 
-/// What an organizer enters for a project.
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, ToSchema)]
 #[serde(rename_all = "camelCase")]
 pub struct ProjectChange {
@@ -139,7 +136,6 @@ pub struct ProjectChange {
     pub description: Option<String>,
 }
 
-/// A member who takes part in a project.
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, ToSchema, sqlx::FromRow)]
 #[serde(rename_all = "camelCase")]
 pub struct LineUpMember {
@@ -162,11 +158,9 @@ pub struct LineUpMember {
 pub struct LineUpSaved {
     /// The added members who gained an invitation.
     pub count: usize,
-    /// The members taken out of the line-up.
     pub removed: usize,
 }
 
-/// The members to add to the line-up of a project and those to take out of it.
 #[derive(Clone, Debug, Deserialize, ToSchema)]
 #[serde(rename_all = "camelCase")]
 pub struct LineUpChange {
@@ -446,7 +440,6 @@ pub async fn join_line_up(
     Ok(placed)
 }
 
-/// The name and the description of the project with this id.
 pub async fn name_and_description(
     connection: &mut PgConnection,
     id: i64,
