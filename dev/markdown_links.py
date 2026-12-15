@@ -77,12 +77,17 @@ def closes(line, fence):
 
 
 def visible(prose, closes_later, depth):
-    """The part of `prose` before any comment it opens, and the quote depth of that comment."""
+    """The part of `prose` before any comment it opens, and the quote depth at which that comment ends.
+
+    A comment that starts its line ends with its block quote. A comment inside a line of text has
+    the depth -1, so only `-->` ends it.
+    """
     prose = COMMENT.sub("", prose)
     start = prose.find("<!--")
-    if start >= 0 and closes_later:
-        return prose[:start], depth
-    return prose, None
+    if start < 0 or not closes_later:
+        return prose, None
+    before = prose[:start]
+    return before, depth if not QUOTE_PREFIX.sub("", before) else -1
 
 
 def prose_lines(text, code_span=""):

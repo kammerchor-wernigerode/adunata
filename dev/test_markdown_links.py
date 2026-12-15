@@ -94,6 +94,8 @@ A --> B
 > <!--
 [after quoted comment](quoted-comment.md)
 -->
+> Text <!-- an inline comment
+[lazy line inside the comment](missing.md) -->
 > > ```
 > [after deep fence](deep.md)
 > ```
@@ -136,8 +138,8 @@ class MarkdownLinksTest(unittest.TestCase):
                 "docs/source.md:39: comment.md: file not found",
                 "docs/source.md:46: quote.md: file not found",
                 "docs/source.md:48: quoted-comment.md: file not found",
-                "docs/source.md:51: deep.md: file not found",
-                "docs/source.md:59: reopened.md: file not found",
+                "docs/source.md:53: deep.md: file not found",
+                "docs/source.md:61: reopened.md: file not found",
                 "docs/bad.md: cannot read",
             ],
         )
