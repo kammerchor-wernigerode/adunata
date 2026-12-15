@@ -964,7 +964,7 @@ export const GetLineUpEntryResponse = zod.object({
   "lastDay": zod.iso.date(),
   "comment": zod.string().nullish()
 }).describe('A gathering that an asked member declined, as organizers see it.'))
-}).describe('One member of the line-up of a project, or one member asked for it, with the link of the member to the project. A member of the line-up has the gatherings of the project at which the member stands or is taken out, an asked member the stored declines.')
+}).describe('One member of the line-up of a project, or one member asked for it, with the link of the member to the project. A member of the line-up has the gatherings of the project at which the member stands or is taken out, an asked member the stored declines at gatherings that still lie in the project.')
 
 
 export const RevokeLinkParams = zod.object({

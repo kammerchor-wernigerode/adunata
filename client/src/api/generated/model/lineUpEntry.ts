@@ -9,7 +9,7 @@ import type { MemberGathering } from './memberGathering';
 import type { ProjectLinkState } from './projectLinkState';
 
 /**
- * One member of the line-up of a project, or one member asked for it, with the link of the member to the project. A member of the line-up has the gatherings of the project at which the member stands or is taken out, an asked member the stored declines.
+ * One member of the line-up of a project, or one member asked for it, with the link of the member to the project. A member of the line-up has the gatherings of the project at which the member stands or is taken out, an asked member the stored declines at gatherings that still lie in the project.
  */
 export interface LineUpEntry {
   memberId: number;

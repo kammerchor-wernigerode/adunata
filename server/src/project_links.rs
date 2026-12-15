@@ -346,7 +346,7 @@ pub struct AskedMember {
     path = "/api/projects/{id}/asked",
     params(("id" = i64, Path, description = "Id of the project")),
     responses(
-        (status = 200, description = "The asked members of the project with the count of their stored declines and the state of the newest mail of the project, sorted by last name, then first name", body = Vec<AskedMember>),
+        (status = 200, description = "The asked members of the project with the count of their stored declines at gatherings that still lie in the project and the state of the newest mail of the project, sorted by last name, then first name", body = Vec<AskedMember>),
         (status = 401, description = "No valid organizer session"),
         (status = 404, description = "No such project"),
     )

@@ -1272,7 +1272,7 @@
         ],
         "responses": {
           "200": {
-            "description": "The asked members of the project with the count of their stored declines and the state of the newest mail of the project, sorted by last name, then first name",
+            "description": "The asked members of the project with the count of their stored declines at gatherings that still lie in the project and the state of the newest mail of the project, sorted by last name, then first name",
             "content": {
               "application/json": {
                 "schema": {
@@ -1529,7 +1529,7 @@
         ],
         "responses": {
           "200": {
-            "description": "The member of the line-up or the asked member with the link to the project, which is missing when the member never had one. A member of the line-up has the gatherings of the project at which the member stands or is taken out, by first day, and no declines. An asked member has the stored declines with title and days of each gathering, by first day, and no gatherings",
+            "description": "The member of the line-up or the asked member with the link to the project, which is missing when the member never had one. A member of the line-up has the gatherings of the project at which the member stands or is taken out, by first day, and no declines. An asked member has the stored declines at gatherings that still lie in the project, with title and days of each gathering, by first day, and no gatherings",
             "content": {
               "application/json": {
                 "schema": {
@@ -2605,7 +2605,7 @@
       },
       "LineUpEntry": {
         "type": "object",
-        "description": "One member of the line-up of a project, or one member asked for it, with the link of the member to the project. A member of the line-up has the gatherings of the project at which the member stands or is taken out, an asked member the stored declines.",
+        "description": "One member of the line-up of a project, or one member asked for it, with the link of the member to the project. A member of the line-up has the gatherings of the project at which the member stands or is taken out, an asked member the stored declines at gatherings that still lie in the project.",
         "required": [
           "memberId",
           "firstName",
