@@ -1,6 +1,6 @@
 ## 1. Withdraw period
 
-- [x] 1.1 Add `member-delete-paused`, `section-delete-paused`, `project-delete-paused`, `line-up-member-remove-paused` and `taken-out-take-off-paused` to `server/locales/en.ftl` and `server/locales/de.ftl` with the texts of the delta specs, and show each one in its place while `paused` is true. Verify with integration tests of the five places that pause, check the alert text, run on and check the text of today.
+- [x] 1.1 Add `member-delete-paused`, `section-delete-paused`, `project-delete-paused`, `line-up-member-remove-paused` and `taken-out-take-off-paused` to `server/locales/en.ftl` and `server/locales/de.ftl` with the texts of the delta specs, and show each one in its place while `paused` is true. Let `DeleteProject.tsx` render `WithdrawButtons`, so that it offers "Pause the time". Verify with integration tests of the five places that pause, check the alert text, run on and check the text of today.
 - [x] 1.2 Keep the number of `WithdrawButtons.tsx` with the last word of the undo label. Verify with a browser test on the form of a member at 390 px with text at 200 % that the number and "deletion" share one line.
 - [x] 1.3 Find why the checked and disabled checkbox "Active" looks unchecked, fix `client/src/components/ui/checkbox.tsx`, and verify with a browser test that "Active" shows its check mark and the primary background during the paused period in light and dark, and its check mark in forced colours.
 

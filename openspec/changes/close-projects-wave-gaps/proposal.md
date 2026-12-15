@@ -4,7 +4,7 @@ The reviews of the pull requests for projects, the choice of members and the wit
 
 ## What Changes
 
-- While the time of a withdraw period stands, the warning alert of the member, the section, the project, the member removed from a line-up and the member taken off a gathering swaps its first sentence for one that says nothing happens while the time stands. Once the time runs again, the alert shows its text of today.
+- While the time of a withdraw period stands, the warning alert of the member, the section, the project, the member removed from a line-up and the member taken off a gathering swaps its first sentence for one that says nothing happens while the time stands. Once the time runs again, the alert shows its text of today. Deleting a project gains the button "Pause the time", which the other four places already have.
 - The number of seconds of the withdraw button stays with the last word of its label when the label wraps.
 - A checked checkbox that is disabled looks checked in light, dark and forced colours, proven for "Active" in the form of a member during the withdraw period.
 - The page of a project without a gathering says "No gatherings yet" once, in the section "Gatherings".
@@ -24,11 +24,11 @@ None.
 
 ### Modified Capabilities
 
-- `projects`: the head of a project without a gathering, the width of two pages, the weight of names in "Edit line-up", and the alerts of deleting a project and of removing from a line-up while the time stands.
+- `projects`: the head of a project without a gathering, the width of two pages, the weight of names in "Edit line-up", the alerts of deleting a project and of removing from a line-up while the time stands, and "Pause the time" when deleting a project.
 - `user-interface`: named weights, edges of fold triggers and of separators in forced colours, plain lettering of shortcuts, named widths of the line-up and the overview, and the alert, the number and the checkbox during a withdraw period.
 - `member-roster`: the alert of deleting a member while the time stands and the section field without a hint.
 - `ensemble-sections`: the alert of deleting a section while the time stands.
-- `responses`: the status of a member who is not notified yet in the CSV file and the alert of taking off a gathering while the time stands.
+- `responses`: the status of a member who is not notified yet in the CSV file, the alert of taking off a gathering while the time stands and the fold triggers of the filters and the staffing block of the overview.
 
 ## Impact
 

@@ -41,3 +41,25 @@ The file SHALL have the columns last name, first name, section, status, arrival,
 #### Scenario: Withdraw
 - **WHEN** the organizer presses "Withdraw removal" within ten seconds at the gathering "Probe"
 - **THEN** no request goes out and the region reads "Clara Grün stays at Probe.", in German "Clara Grün steht weiter an Probe."
+
+### Requirement: Further filters of the overview
+In a narrow container the groups "Sections", in German "Register", "Beds", in German "Betten", and "Car", in German "Auto", SHALL sit in a disclosure "More filters", in German "Weitere Filter", whose trigger is a button with the edge of a control and a chevron and names the active filters, such as "(1 active)", in German "(1 aktiv)". In a wide container they SHALL stand open without a head that collapses them.
+
+#### Scenario: Narrow page
+- **WHEN** an organizer turns on "Needs beds", in German "Braucht Betten", in a container narrower than 48rem
+- **THEN** the disclosure reads "More filters (1 active)", in German "Weitere Filter (1 aktiv)"
+
+#### Scenario: Section chip in a narrow page
+- **WHEN** an organizer turns on "Alto" and "Needs beds", in German "Braucht Betten", in a container narrower than 48rem
+- **THEN** the disclosure reads "More filters (2 active)", in German "Weitere Filter (2 aktiv)"
+
+### Requirement: Folding the staffing block
+In a container narrower than 48rem the staffing block SHALL fold. Its heading SHALL then be a disclosure whose trigger is a button with the edge of a control and a chevron and, while folded, name the number of sections next to the heading, such as "13 sections", in German "13 Register", where the row "No section" does not count. Without a remembered choice it SHALL open unfolded with up to 6 sections and folded with more.
+
+#### Scenario: Many sections on a phone
+- **WHEN** an organizer without a remembered choice opens the overview at 390 px while the ensemble has 13 sections
+- **THEN** the block is folded and its heading reads "Staffing", in German "Besetzung", with "13 sections", in German "13 Register"
+
+#### Scenario: Few sections on a phone
+- **WHEN** an organizer without a remembered choice opens the overview at 390 px while the ensemble has 4 sections and a member has no section
+- **THEN** the block is unfolded
