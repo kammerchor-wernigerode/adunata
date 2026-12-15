@@ -971,6 +971,17 @@ describe('saving the members of a section', () => {
     expect(deutsch('section-delete-unsaved')).toBe('Deine Änderungen an den Mitgliedern gehen dabei verloren.')
   })
 
+  it('stops warning about ticks once the list no longer shows them', async () => {
+    const { queryClient } = await openAlto()
+    await userEvent.click(checkbox('Ben Tenor'))
+    await pressDelete()
+    expect(withdrawWarning()).toContain('Your changes to the members are lost then.')
+    server.use(http.get('*/api/members', () => new HttpResponse(null, { status: 500 })))
+    await act(() => queryClient.refetchQueries({ queryKey: ['/api/members'] }))
+    await waitFor(() => expect(screen.queryByRole('group', { name: 'Members' })).toBeNull())
+    expect(withdrawWarning()).not.toContain('Your changes to the members are lost then.')
+  })
+
   it('does not warn about a tick that another organizer saved meanwhile', async () => {
     const { queryClient } = await openAlto()
     await userEvent.click(checkbox('Emil Frei'))

@@ -73,8 +73,13 @@ test('form of a section with a long name and 22 members scrolls only vertically'
   await expect(page.getByText(/has 22 members/)).toBeVisible()
   for (const [width, fontSize] of sizes) {
     await resize(page, width, fontSize)
-    const fits = await page.evaluate(() => document.documentElement.scrollWidth <= document.documentElement.clientWidth)
-    expect(fits, `${width} px with text at ${fontSize}`).toBe(true)
+    const layout = await page.evaluate(() => {
+      const cards = [...document.querySelectorAll('main [data-slot=section]')]
+      const [rows, deletion] = cards.slice(-2).map((card) => card.getBoundingClientRect())
+      const rem = parseFloat(getComputedStyle(document.documentElement).fontSize)
+      return { fits: document.documentElement.scrollWidth <= document.documentElement.clientWidth, band: (deletion!.top - rows!.bottom) / rem }
+    })
+    expect(layout, `${width} px with text at ${fontSize}`).toEqual({ fits: true, band: 0.5 })
   }
 })
 
