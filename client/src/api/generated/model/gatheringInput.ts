@@ -5,9 +5,6 @@
  * OpenAPI spec version: 0.0.0
  */
 
-/**
- * What an organizer enters for a gathering.
- */
 export interface GatheringInput {
   title: string;
   /** The places in order. Each is trimmed and holds no comma. */

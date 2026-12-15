@@ -9,9 +9,7 @@ use sqlx::postgres::{PgConnectOptions, PgPoolOptions};
 static MIGRATOR: Migrator = sqlx::migrate!("./migrations");
 const ACQUIRE_TIMEOUT: Duration = Duration::from_secs(5);
 
-/// `EX_DATAERR` from `sysexits.h`: the data in the database does not fit this build.
 const DATA_ERROR: i32 = 65;
-/// `EX_TEMPFAIL` from `sysexits.h`: the connection failed for a reason that a later attempt may not meet.
 const TEMPORARY_FAILURE: i32 = 75;
 const FAILURE: i32 = 1;
 
@@ -327,7 +325,6 @@ pub mod testing {
         }
     }
 
-    /// A test database with all migrations applied.
     pub struct FreshDatabase {
         pool: PgPool,
         _database: TestDatabase,
@@ -371,7 +368,6 @@ pub mod testing {
         TestDatabase { server, name }
     }
 
-    /// Creates an empty database with all migrations applied.
     pub async fn fresh_database() -> FreshDatabase {
         let database = empty_database().await;
         let pool = super::connect(database.options())

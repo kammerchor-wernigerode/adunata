@@ -5,9 +5,6 @@
  * OpenAPI spec version: 0.0.0
  */
 
-/**
- * The mail address for which someone asks for a sign-in link.
- */
 export interface SignInRequest {
   mail: string;
 }

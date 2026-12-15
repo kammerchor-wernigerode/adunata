@@ -6,9 +6,6 @@
  */
 import type { MailState } from './mailState';
 
-/**
- * One invitation as organizers manage it.
- */
 export interface Invitation {
   id: number;
   memberId: number;

@@ -67,7 +67,6 @@ impl RetentionPeriod {
     }
 }
 
-/// Addresses of the privacy notice and the imprint, each optional.
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub struct LegalLinks {
     pub privacy: Option<String>,
@@ -125,7 +124,6 @@ pub struct Smtp {
     pub password: Option<String>,
 }
 
-/// How Adunata protects the connection to the mail server.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Encryption {
     /// Starts unencrypted and upgrades with STARTTLS. The mail is not sent if the server cannot upgrade.
@@ -205,12 +203,10 @@ impl InstanceTimeZone {
         jiff::tz::TimeZone::get(name).ok().map(|zone| Self { zone })
     }
 
-    /// The current date in the time zone of the instance.
     pub fn today(&self) -> Date {
         self.wall_clock(OffsetDateTime::now_utc()).date()
     }
 
-    /// Turns an instant into the date and wall-clock time of the instance.
     pub fn wall_clock(&self, instant: OffsetDateTime) -> PrimitiveDateTime {
         let timestamp = jiff::Timestamp::new(
             instant.unix_timestamp(),
@@ -411,7 +407,6 @@ fn variable_name(table: &str, key: &str) -> String {
         .replace('-', "_")
 }
 
-/// Answers the name of a setting with its value, if the source sets it.
 pub type Source<'a> = &'a dyn Fn(&str) -> Option<String>;
 
 /// The settings files `.env.local` and `.env` for development. Each file is a source of its own below the configuration file.
@@ -465,7 +460,6 @@ impl SettingsFiles {
         }
     }
 
-    /// The value of a setting from the given environment, else from the settings files in their order.
     #[cfg(test)]
     fn layered(&self, name: &str, environment: Source) -> Option<String> {
         environment(name).or_else(|| {
@@ -532,7 +526,6 @@ fn is_variable_name(key: &str) -> bool {
 }
 
 impl Configuration {
-    /// Reads the environment of the process and, if one is named, the configuration file.
     pub fn from_environment_and_file(file: Option<&str>) -> Result<Self, Vec<Problem>> {
         Self::from_sources(
             &|name| std::env::var(name).ok().filter(|value| !value.is_empty()),
@@ -1100,7 +1093,6 @@ fn parse_file(file: &str, text: &str) -> Result<FileSettings, Problem> {
     Ok((settings, problems))
 }
 
-/// The values a key of the file takes.
 #[derive(Clone, Copy)]
 enum Shape {
     /// A string only, because TOML would turn a bare `0x1F` or `1_000` into another text.
@@ -2025,7 +2017,6 @@ mod tests {
 
         const REQUIRED_FILE: &str = "[http]\npublic-url = \"https://adunata.example.org\"\nlisten-address = \"no address\"\n[database]\nurl = \"postgres://adunata@localhost/adunata\"\n[smtp]\nhost = \"mail.example.org\"\n[mail]\nsender = \"Adunata <adunata@example.org>\"\n[localization]\ntime-zone = \"Europe/Berlin\"\n";
 
-        /// A temporary directory with settings files that is removed when the test ends.
         struct SettingsDirectory {
             path: std::path::PathBuf,
         }

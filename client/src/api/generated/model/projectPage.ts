@@ -6,9 +6,6 @@
  */
 import type { ProjectPageGathering } from './projectPageGathering';
 
-/**
- * The page of a project as the member of a link to it sees it.
- */
 export interface ProjectPage {
   name: string;
   /** @nullable */

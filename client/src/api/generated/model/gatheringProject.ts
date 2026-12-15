@@ -5,9 +5,6 @@
  * OpenAPI spec version: 0.0.0
  */
 
-/**
- * A project a gathering lies in, as the gathering names it.
- */
 export interface GatheringProject {
   id: number;
   name: string;

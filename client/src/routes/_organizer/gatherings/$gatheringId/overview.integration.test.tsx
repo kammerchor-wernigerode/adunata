@@ -118,7 +118,6 @@ function organizerPage(gathering: Gathering = weekend, shown: Overview = overvie
   return renderApp('/gatherings/5')
 }
 
-/** The names of the rows that show, in their order. */
 function names(): string[] {
   return screen
     .getAllByRole('listitem')
@@ -611,7 +610,6 @@ describe('rows of the overview', () => {
   })
 })
 
-/** The labels of the section chips, in their order. */
 function chips(): string[] {
   const group = screen.getByRole('toolbar', { name: 'Sections', hidden: true })
   return within(group)
@@ -619,7 +617,6 @@ function chips(): string[] {
     .map((chip) => chip.textContent)
 }
 
-/** The headings of the groups, in their order. */
 function headings(): string[] {
   return screen
     .getAllByRole('heading', { level: 2 })
@@ -749,12 +746,10 @@ async function openFilters() {
   await userEvent.click(screen.getByRole('button', { name: /^More filters/ }))
 }
 
-/** The block of the staffing of the sections. */
 function staffing(): HTMLElement {
   return screen.getByRole('region', { name: 'Staffing' })
 }
 
-/** The rows of the staffing block as name and sentence. */
 function staffingRows(): string[][] {
   return within(staffing())
     .getAllByRole('listitem')

@@ -5,9 +5,6 @@
  * OpenAPI spec version: 0.0.0
  */
 
-/**
- * What a member sees of the gathering on the response page.
- */
 export interface InvitedGathering {
   title: string;
   /** The places in the order the organizer entered them. */

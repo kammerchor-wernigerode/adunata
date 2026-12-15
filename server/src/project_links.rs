@@ -111,7 +111,6 @@ async fn resolve(
         }))
 }
 
-/// A gathering that an asked member declined, with the comment of the decline.
 #[derive(Clone, Debug, PartialEq, Eq, sqlx::FromRow)]
 pub struct Decline {
     pub member_id: i64,
@@ -120,7 +119,6 @@ pub struct Decline {
     pub changed_at: OffsetDateTime,
 }
 
-/// The stored declines of a member asked for a project.
 pub async fn declines(
     connection: &mut PgConnection,
     project_id: i64,
@@ -185,7 +183,6 @@ pub async fn end_links(
         .map(|_| ())
 }
 
-/// The link of a member to a project as organizers see it.
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, ToSchema, sqlx::FromRow)]
 #[serde(rename_all = "camelCase")]
 pub struct ProjectLinkState {
@@ -214,7 +211,6 @@ pub async fn link_state(
 /// The state of the newest mail of the project `$1` to the member of the row of `project_links`.
 const NEWEST_MAIL: &str = "(SELECT CASE WHEN sent_at IS NOT NULL THEN 'sent' WHEN failed_at IS NOT NULL THEN 'failed' ELSE 'waiting' END FROM mail_outbox WHERE mail_outbox.project_id = $1 AND mail_outbox.member_id = project_links.member_id ORDER BY mail_outbox.id DESC LIMIT 1)";
 
-/// A gathering that an asked member declined, as organizers see it.
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, ToSchema, sqlx::FromRow)]
 #[serde(rename_all = "camelCase")]
 pub struct AskedDecline {
@@ -242,7 +238,6 @@ pub async fn declines_with_gatherings(
         .await
 }
 
-/// Clears the comments of the stored declines at every gathering whose last day lies before the given date.
 pub async fn clear_comments_ended_before(
     connection: &mut PgConnection,
     date: Date,
@@ -266,7 +261,6 @@ pub async fn delete_declines_ended_before(
         .map(|_| ())
 }
 
-/// Deletes the old links of every gathering whose last day lies before the given date.
 pub async fn delete_old_links_ended_before(
     connection: &mut PgConnection,
     date: Date,
@@ -369,7 +363,6 @@ pub fn router() -> OpenApiRouter<AppState> {
         .routes(routes!(stop_asking))
 }
 
-/// A member asked for a project, as the page of the project lists the member.
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, ToSchema, sqlx::FromRow)]
 #[serde(rename_all = "camelCase")]
 pub struct AskedMember {
@@ -1296,7 +1289,6 @@ mod integration {
             .await
         }
 
-        /// Sends a request as the signed-in organizer.
         async fn as_organizer(&self, method: &str, path: &str, body: &Value) -> Answer {
             self.request(
                 Request::builder()
@@ -1491,7 +1483,6 @@ mod integration {
                 .unwrap()
         }
 
-        /// Answers an invitation through its link to the gathering.
         async fn respond(&self, secret: &str, body: &Value) {
             let answer = self
                 .with_secret("PUT", "/api/invitation/response", secret, body)

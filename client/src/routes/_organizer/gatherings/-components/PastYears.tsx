@@ -9,7 +9,6 @@ type PastYearsProps = {
   gatherings: ListedGathering[]
   /** The heading that holds the button of each year. */
   heading: 'h3' | 'h4'
-  /** The key under which the device remembers the open years. */
   storageKey: string
 }
 

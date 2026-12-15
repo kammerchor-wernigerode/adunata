@@ -5,9 +5,6 @@
  * OpenAPI spec version: 0.0.0
  */
 
-/**
- * What an organizer enters for a project.
- */
 export interface ProjectChange {
   name: string;
   /** @nullable */

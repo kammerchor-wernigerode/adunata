@@ -215,7 +215,6 @@ pub struct Invited {
     pub count: usize,
 }
 
-/// Where the newest mail of an invitation stands.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize, ToSchema, sqlx::Type)]
 #[serde(rename_all = "camelCase")]
 #[sqlx(type_name = "text", rename_all = "lowercase")]
@@ -225,7 +224,6 @@ pub enum MailState {
     Failed,
 }
 
-/// One invitation as organizers manage it.
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, ToSchema, sqlx::FromRow)]
 #[serde(rename_all = "camelCase")]
 pub struct Invitation {
@@ -253,7 +251,6 @@ pub struct GatheringLineUpMember {
     /// The response at the gathering. A member taken out there has none.
     pub status: InvitationStatus,
     pub notified: bool,
-    /// Whether the member is taken out at the gathering and does not stand there.
     pub taken_out: bool,
 }
 
@@ -1191,12 +1188,10 @@ async fn invite_members(
     Ok(Outcome::Done(count))
 }
 
-/// The personal link of an invitation. The secret sits in the fragment, which browsers never send to a server.
 fn personal_link(public_url: &PublicUrl, secret: &str) -> String {
     public_url.link(&format!("/invitation#{secret}"))
 }
 
-/// Whether a mail with a personal link invites a member or reminds one who has not answered.
 #[derive(Clone, Copy, PartialEq)]
 enum MailKind {
     Invitation,
@@ -1396,7 +1391,6 @@ pub mod testing {
 
     use crate::api::{self, AppState};
 
-    /// Sends a request as the signed-in organizer whose session cookie is given.
     pub async fn send(
         state: AppState,
         cookie: &str,
@@ -1420,7 +1414,6 @@ pub mod testing {
         )
     }
 
-    /// Stores an active member and returns the id.
     pub async fn member(pool: &PgPool, first_name: &str, language: &str) -> i64 {
         sqlx::query_scalar(
             "INSERT INTO members (first_name, last_name, mail, language) VALUES ($1, 'Tester', $1 || '@example.org', $2) RETURNING id",
@@ -3587,7 +3580,6 @@ mod tests {
             project
         }
 
-        /// Puts the members into the line-up of the project through its route and returns the count it reports.
         async fn line_up(pool: &PgPool, cookie: &str, project: i64, members: &[i64]) -> Value {
             let (status, body) = send(
                 api::testing::state(pool.clone()),

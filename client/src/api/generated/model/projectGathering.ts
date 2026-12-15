@@ -7,9 +7,6 @@
 import type { Gathering } from './gathering';
 import type { ResponseCounts } from './responseCounts';
 
-/**
- * A gathering on the page of a project, with the names of the other projects it lies in.
- */
 export interface ProjectGathering {
   gathering: Gathering;
   counts: ResponseCounts;

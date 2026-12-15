@@ -28,7 +28,6 @@ use clap::{CommandFactory, Parser, Subcommand};
 use configuration::{Configuration, FirstOrganizer, PublicUrl};
 use tokio::net::TcpListener;
 
-/// `EX_CONFIG` from `sysexits.h`, so that a supervisor does not restart an instance whose configuration is invalid.
 const INVALID_CONFIGURATION: i32 = 78;
 
 /// Adunata organizes the gatherings of choirs and instrumental ensembles.
@@ -163,7 +162,6 @@ async fn connect(configuration: &Configuration) -> sqlx::PgPool {
         })
 }
 
-/// Makes the member with a mail address an active organizer, for an operator who lost every organizer mailbox.
 async fn grant_organizer(
     configuration: Configuration,
     mail: &str,
@@ -273,13 +271,11 @@ async fn listen(address: SocketAddr) -> std::io::Result<TcpListener> {
     })
 }
 
-/// Whether only this machine can reach the instance, which local mode needs because its log grants access.
 fn runs_only_on_this_machine(configuration: &Configuration) -> bool {
     configuration.public_url.localhost_port().is_some()
         && configuration.listen_address.ip().is_loopback()
 }
 
-/// Creates the first organizer if the instance has none and reports the outcome.
 async fn create_first_organizer(
     pool: &sqlx::PgPool,
     first_organizer: Option<&FirstOrganizer>,

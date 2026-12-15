@@ -6,9 +6,6 @@
  */
 import type { MailState } from './mailState';
 
-/**
- * The link of a member to a project as organizers see it.
- */
 export interface ProjectLinkState {
   /** Whether the link works. Revoking, stopping to ask and taking out of the line-up clear it until the next mail of the project. */
   active: boolean;

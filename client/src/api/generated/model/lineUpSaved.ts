@@ -14,9 +14,6 @@ export interface LineUpSaved {
      * @minimum 0
      */
   count: number;
-  /**
-     * The members taken out of the line-up.
-     * @minimum 0
-     */
+  /** @minimum 0 */
   removed: number;
 }

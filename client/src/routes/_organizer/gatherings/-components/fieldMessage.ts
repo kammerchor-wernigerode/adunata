@@ -14,7 +14,6 @@ const invalidMessages: Partial<Record<string, string>> = {
   responseDeadlineDays: 'error-deadline-invalid',
 }
 
-/** The text for a field of the gathering form that the server refused. */
 export function message(translate: Translate, error: ServerFieldError): string {
   const placeMessage = error.field === 'places' ? placeMessages[error.code] : undefined
   if (placeMessage) return translate(placeMessage)

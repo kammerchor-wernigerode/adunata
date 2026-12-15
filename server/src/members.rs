@@ -50,7 +50,6 @@ pub struct NewMember {
     pub section_id: Option<i64>,
 }
 
-/// Every field of a member that an organizer can change.
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, ToSchema)]
 #[serde(rename_all = "camelCase")]
 pub struct MemberChange {
@@ -297,7 +296,6 @@ pub async fn oldest_active_organizer(
         .await
 }
 
-/// The member with this id, active or not.
 pub async fn find(connection: &mut PgConnection, id: i64) -> Result<Option<Member>, sqlx::Error> {
     let query = format!("SELECT {COLUMNS} FROM members WHERE id = $1");
     sqlx::query_as(sqlx::AssertSqlSafe(query))
@@ -306,7 +304,6 @@ pub async fn find(connection: &mut PgConnection, id: i64) -> Result<Option<Membe
         .await
 }
 
-/// The member with this id if the member is active and holds the organizer role.
 pub async fn active_organizer(
     connection: &mut PgConnection,
     id: i64,
@@ -318,7 +315,6 @@ pub async fn active_organizer(
         .await
 }
 
-/// Whether any active member holds the organizer role.
 pub async fn has_active_organizer(connection: &mut PgConnection) -> Result<bool, sqlx::Error> {
     sqlx::query_scalar("SELECT EXISTS (SELECT 1 FROM members WHERE active AND organizer)")
         .fetch_one(connection)

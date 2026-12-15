@@ -68,7 +68,6 @@ export async function violations(container: HTMLElement): Promise<string[]> {
   )
 }
 
-/** The text of the warning alert of the withdraw period. */
 export function withdrawWarning() {
   return screen.getAllByRole('status').find((region) => region.querySelector('[data-variant="warning"]'))?.textContent
 }

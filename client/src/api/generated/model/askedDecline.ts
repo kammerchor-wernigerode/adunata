@@ -5,9 +5,6 @@
  * OpenAPI spec version: 0.0.0
  */
 
-/**
- * A gathering that an asked member declined, as organizers see it.
- */
 export interface AskedDecline {
   gatheringId: number;
   title: string;

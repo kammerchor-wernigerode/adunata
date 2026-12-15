@@ -19,7 +19,6 @@ import { memberErrorMessage } from './memberErrorMessage'
 
 const fields = ['firstName', 'lastName', 'mail', 'language', 'active', 'organizer', 'sectionId'] as const
 
-/** The form that adds a member or, given one, changes it. */
 export function MemberForm({ member }: { member?: Member }) {
   const id = useId()
   const translate = useTranslate()

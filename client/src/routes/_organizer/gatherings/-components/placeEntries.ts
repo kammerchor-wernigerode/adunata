@@ -47,7 +47,6 @@ export function open(entries: PlaceEntries, index: number): { entries: PlaceEntr
   return { entries: { places: entries.places.toSpliced(index, 1), typed: place, openedAt: index }, place }
 }
 
-/** Removes the entry of the place and returns where it stood. */
 export function remove(entries: PlaceEntries, place: string): { entries: PlaceEntries; index: number } {
   const index = entries.places.indexOf(place)
   const openedAt = entries.openedAt !== null && entries.openedAt > index ? entries.openedAt - 1 : entries.openedAt

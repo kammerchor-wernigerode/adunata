@@ -5,9 +5,6 @@
  * OpenAPI spec version: 0.0.0
  */
 
-/**
- * Where the newest mail of an invitation stands.
- */
 export type MailState = typeof MailState[keyof typeof MailState];
 
 

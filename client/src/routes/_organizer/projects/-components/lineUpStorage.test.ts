@@ -1,13 +1,11 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { forgetLineUpOpenInMemory, parseLineUpOpen, readLineUpOpen, storeLineUpOpen } from './lineUpStorage'
 
-/** A storage of the device that keeps its values in memory. */
 function memoryStorage() {
   const values = new Map<string, string>()
   return { getItem: (key: string) => values.get(key) ?? null, setItem: (key: string, value: string) => void values.set(key, value) }
 }
 
-/** A storage of the device that the browser blocks. */
 const blockedStorage = {
   getItem: () => {
     throw new Error('blocked')

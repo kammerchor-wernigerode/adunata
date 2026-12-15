@@ -848,7 +848,6 @@ async function openMoreFilters() {
   if (!expanded()) await userEvent.click(moreFilters())
 }
 
-/** Opens a page through its link in the navigation of the header. */
 async function chooseInHeader(page: string) {
   await userEvent.click(within(screen.getByRole('navigation', { name: 'Main navigation' })).getByRole('link', { name: page }))
 }

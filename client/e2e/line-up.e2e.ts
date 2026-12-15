@@ -54,7 +54,6 @@ async function checkPage(page: Page, name: string): Promise<void> {
   await page.emulateMedia({ colorScheme: 'light' })
 }
 
-/** Whether every control of a kind keeps a visible edge in forced colours. */
 async function edgesInForcedColours(page: Page, selector: string): Promise<boolean> {
   await page.emulateMedia({ forcedColors: 'active' })
   const edges = await page.locator(selector).evaluateAll((elements) =>
@@ -64,7 +63,6 @@ async function edgesInForcedColours(page: Page, selector: string): Promise<boole
   return edges.length > 0 && edges.every((edge) => edge !== '0px')
 }
 
-/** Whether the whole text of an element stands inside the viewport. */
 async function wholeInside(page: Page, text: string): Promise<boolean> {
   return page
     .getByText(text, { exact: false })
@@ -83,7 +81,6 @@ async function created<T>(response: Promise<{ ok: () => boolean; json: () => Pro
 
 const longName = 'L'.repeat(100)
 
-/** Sets the width of the viewport and the size of the text. */
 async function view(page: Page, width: number, textSize: string): Promise<void> {
   await page.setViewportSize({ width, height: 844 })
   await page.evaluate((size) => {

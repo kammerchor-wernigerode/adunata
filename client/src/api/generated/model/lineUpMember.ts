@@ -6,9 +6,6 @@
  */
 import type { ResponseCounts } from './responseCounts';
 
-/**
- * A member who takes part in a project.
- */
 export interface LineUpMember {
   memberId: number;
   firstName: string;

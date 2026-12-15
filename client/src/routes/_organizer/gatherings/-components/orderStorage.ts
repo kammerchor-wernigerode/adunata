@@ -1,4 +1,3 @@
-/** The order of the gathering list. */
 export type Order = 'project' | 'date'
 
 const orderKey = 'adunata.gathering-order'

@@ -5,9 +5,6 @@
  * OpenAPI spec version: 0.0.0
  */
 
-/**
- * Who changed a response last.
- */
 export type ChangedBy = typeof ChangedBy[keyof typeof ChangedBy];
 
 

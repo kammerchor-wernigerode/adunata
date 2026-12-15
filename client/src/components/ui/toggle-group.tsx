@@ -4,7 +4,6 @@ import type * as React from 'react'
 import { chipClassName } from '@/components/ui/radio-group-chip'
 import { cn } from '@/lib/utils'
 
-/** Chips that switch on and off on their own. Each reports whether it is pressed. */
 function ToggleGroup({ className, ...props }: React.ComponentProps<typeof ToggleGroupPrimitive.Root>) {
   return (
     <ToggleGroupPrimitive.Root

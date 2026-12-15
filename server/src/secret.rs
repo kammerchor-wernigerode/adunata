@@ -10,7 +10,6 @@ pub fn generate() -> String {
     try_generate().expect("the operating system must provide random numbers")
 }
 
-/// Creates a secret like [`generate`], but returns the error when the generator of the operating system fails.
 pub fn try_generate() -> Result<String, getrandom::Error> {
     let mut bytes = [0; SECRET_BYTES];
     getrandom::fill(&mut bytes)?;

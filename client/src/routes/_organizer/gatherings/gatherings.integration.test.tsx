@@ -260,7 +260,6 @@ function storing() {
   return stored
 }
 
-/** The text input of the field of the places. */
 function placesInput() {
   return screen.getByRole<HTMLInputElement>('textbox', { name: 'Places' })
 }
@@ -767,7 +766,6 @@ describe('gathering form', () => {
   })
 })
 
-/** Renders the given gatherings and returns the row of the given title. */
 async function rowOf(upcoming: ListedGathering[], past: ListedGathering[], title: string) {
   signedIn()
   server.use(getListGatheringsMockHandler({ upcoming, past, projects: [] }))
@@ -887,7 +885,6 @@ function pastProject(id: number, name: string, firstDay: string, lastDay: string
   return projectNamed(id, name, { firstDay, lastDay, gatheringCount: 1, past: true })
 }
 
-/** Serves the given gatherings and projects as the gathering list. */
 function byProject(upcoming: Gathering[], past: Gathering[], projects: Project[]) {
   signedIn()
   server.use(getListGatheringsMockHandler({ upcoming: upcoming.map((gathering) => listed(gathering)), past: past.map((gathering) => listed(gathering)), projects }))
@@ -901,7 +898,6 @@ function chip(name: string) {
   return screen.getByRole('radio', { name })
 }
 
-/** The names of the heads of the groups of a section at a level. */
 function groupHeads(section: HTMLElement, level: 3 | 4) {
   return within(section)
     .queryAllByRole('heading', { level })

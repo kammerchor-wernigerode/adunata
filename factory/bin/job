@@ -126,8 +126,6 @@ def operator():
     return _operator
 
 
-# ---- Job files -------------------------------------------------------------
-
 
 def job_dir(job_id):
     return JOBS / job_id
@@ -399,7 +397,6 @@ def reviewers(job):
 
 
 def changed_paths(job):
-    """The files that changed since `review_since`."""
     return git(job, "diff", "--name-only", job["review_since"], "HEAD").stdout.split()
 
 
@@ -474,8 +471,6 @@ def follows_remote_changes(job):
     return job["round"] > 1 and first_line(round_dir(job, job["round"] - 1) / "review-remote.md") == "VERDICT: CHANGES"
 
 
-# ---- Issue → issue.md ------------------------------------------------------
-
 
 def quote(text):
     return "\n".join("> " + line for line in (text.strip() or "(empty)").splitlines())
@@ -538,8 +533,6 @@ def label(kind, number, add=None, remove=None):
         args += ["--remove-label", remove]
     gh(*args)
 
-
-# ---- Cost from Claude Code transcripts -------------------------------------
 
 
 def transcripts_dir():
@@ -613,8 +606,6 @@ def cost_usd(job):
     return round(total, 2)
 
 
-# ---- Sync: fields derived from files ---------------------------------------
-
 
 def sync(job):
     d = job_dir(job["id"])
@@ -642,8 +633,6 @@ def sync(job):
     return job
 
 
-# ---- Transitions -----------------------------------------------------------
-
 
 def require(cond, msg):
     if not cond:
@@ -669,7 +658,6 @@ def pr_state(job):
 
 
 def remote_thread_ids(path):
-    """The ids of the threads that a review-remote.md lists."""
     return [t["id"] for t in remote_threads(path.read_text())]
 
 
@@ -799,7 +787,6 @@ def name_open_comments(job):
 
 
 def open_comments_text(job, unanswered):
-    """The comment on the PR that lists the comments and threads of `unanswered`."""
     comments, remote = round_comments(job), last_remote(job)
     text = remote.read_text() if remote else ""
     lines = []
@@ -817,7 +804,6 @@ def open_comments_text(job, unanswered):
 
 
 def round_comments(job):
-    """Id → comment for every comments-<r>.json of this round."""
     return {comment_id(job["round"], path.stem.removeprefix("comments-"), i): c
             for path in sorted(round_dir(job).glob("comments-*.json"))
             for i, c in enumerate(json.loads(path.read_text())["comments"], 1)}
@@ -1026,7 +1012,7 @@ def advance(job, stage, push_unpushed=True, why=None):
         require(int(git(job, "rev-list", "--count", f"origin/{BASE}..HEAD").stdout) > 0,
                 f"{job['branch']} has no commits on top of origin/{BASE}")
 
-    elif old == "build":  # → needs-human
+    elif old == "build":
         status = first_line(d / "build.md")
         require(status == "STATUS: BLOCKED", f"build.md starts with {status!r}, not STATUS: BLOCKED")
         escalate(job, "The builder is blocked:\n\n" + (section(d / "build.md", "Blocked") or "(no Blocked section)"))
@@ -1146,8 +1132,6 @@ def advance(job, stage, push_unpushed=True, why=None):
     return job
 
 
-# ---- Commands --------------------------------------------------------------
-
 
 def slugify(title):
     words = re.findall(r"[a-z0-9]+", title.lower())[:4]
@@ -1266,7 +1250,6 @@ def cmd_queue():
 
 
 def give_up(job_id, stage, why, push_unpushed=True, rnd=None):
-    """Send a job that sits in `stage`, and in round `rnd` when given, to needs-human with `why` as the decision."""
     current = load(job_id)
     if current["stage"] != stage or (rnd is not None and current["round"] != rnd):
         die(f"{job_id} moved to {current['stage']} round {current['round']} while in {stage}")
@@ -1371,7 +1354,6 @@ def pr_text(job):
 
 
 def find_open_pr(job):
-    """Store the open PR of the job's branch in the job, when there is one."""
     prs = gh_json("pr", "list", "--head", job["branch"], "--state", "open", "--json", "number,url")
     require(len(prs) <= 1, f"expected one open PR from {job['branch']}, found {len(prs)}")
     if prs:
@@ -1388,7 +1370,6 @@ def finished_action_links(job):
 
 
 def ready_pr(job):
-    """Find or open the job's PR, store it in the job and mark it ready."""
     if not job["pr"]:
         find_open_pr(job)
     if not job["pr"]:
@@ -1785,7 +1766,6 @@ def settled_before_merge(job, verified):
 
 
 def push_head(job, head):
-    """Push the captured head to the job's branch."""
     git(job, "push", "origin", f"{head}:refs/heads/{job['branch']}")
 
 

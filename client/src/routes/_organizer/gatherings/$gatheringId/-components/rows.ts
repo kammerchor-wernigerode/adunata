@@ -23,7 +23,6 @@ export const carTests: Record<CarFilter, (row: OverviewRow) => boolean> = {
   ride: (row) => row.car === 'ride',
 }
 
-/** Whether a row belongs to the section a filter names. */
 export function inSection(row: OverviewRow, section: SectionFilter): boolean {
   return section === 'none' ? (row.sectionId ?? null) === null : String(row.sectionId) === section
 }

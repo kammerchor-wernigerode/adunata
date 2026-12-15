@@ -8,9 +8,6 @@ import type { OverviewRow } from './overviewRow';
 import type { Section } from './section';
 import type { Totals } from './totals';
 
-/**
- * Everything organizers plan a gathering with.
- */
 export interface Overview {
   rows: OverviewRow[];
   totals: Totals;

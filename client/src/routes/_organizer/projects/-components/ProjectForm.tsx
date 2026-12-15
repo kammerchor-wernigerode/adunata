@@ -48,7 +48,6 @@ function errorMessage(translate: Translate, error: ServerFieldError, values: Val
   }
 }
 
-/** The form that creates a project or, given one, changes it. */
 export function ProjectForm({ project }: { project?: Project }) {
   const id = useId()
   const translate = useTranslate()
