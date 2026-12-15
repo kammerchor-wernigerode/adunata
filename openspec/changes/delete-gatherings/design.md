@@ -86,7 +86,7 @@ None of these decisions is architecturally significant. The deletion adds a rout
 
 ### arc42
 
-- `docs/arc42/05-building-block-view.md`: the interface of `gatherings` names the deletion of a gathering, and the interface of `invitations` names the function that queues the cancellation mail of a gathering being deleted.
+- `docs/arc42/05-building-block-view.md`: the interface of `invitations` names the function that queues the cancellation mail of a gathering being deleted.
 - `docs/arc42/08-cross-cutting-concepts.md`: the retention concept names the deletion of a gathering among the paths that delete personal data, and that its foreign keys delete the rows of other modules, an exception to the rule that each module deletes its own rows.
 - `docs/arc42/12-glossary.md`: the entry "Cancellation" says that a cancelled gathering stays visible until an organizer deletes it.
 - `docs/arc42/06-runtime-view.md`: a short section "Deleting a gathering" with a sequence diagram and table: lock the gathering, cancel and queue the mails for an open one, delete, and why the mails go in before the `DELETE`.
