@@ -10,11 +10,12 @@ import {
   getGetLineUpEntryMockHandler,
   getGetProjectMockHandler,
   getLegalLinksMockHandler,
+  getListAskedMockHandler,
   getListLineUpMockHandler,
   getListProjectGatheringsMockHandler,
   getListSectionsMockHandler,
 } from '@/api/generated/api.msw'
-import type { LineUpEntry, Member, MemberGathering, Project } from '@/api/generated/model'
+import type { Gathering, LineUpEntry, Member, MemberGathering, Project } from '@/api/generated/model'
 import { createBundle, formatMessage } from '@/l10n/bundle'
 import type { Translate } from '@/l10n/translate'
 import { renderApp, silenceProvokedErrors, violations, withdrawWarning } from '@/testing/app'
@@ -68,6 +69,7 @@ function serve(entry: LineUpEntry = clara) {
     getCurrentSessionMockHandler(ada),
     getGetProjectMockHandler(oratorio),
     getGetLineUpEntryMockHandler(entry),
+    getListAskedMockHandler([]),
     getListLineUpMockHandler([]),
     getListSectionsMockHandler([]),
     getListProjectGatheringsMockHandler({ upcoming: [], pastAndCancelled: [] }),
@@ -101,7 +103,7 @@ describe('page of one member in a project', () => {
     const heading = await screen.findByRole('heading', { level: 1, name: 'Clara Grün in Weihnachtsoratorium' })
     await waitFor(() => expect(document.title.startsWith('Clara Grün in Weihnachtsoratorium')).toBe(true))
     expect(heading.nextElementSibling!.textContent).toBe('in the line-up')
-    expect(screen.getAllByRole('heading', { level: 2 }).map((section) => section.textContent)).toEqual(['Gatherings', 'Line-up'])
+    expect(screen.getAllByRole('heading', { level: 2 }).map((section) => section.textContent)).toEqual(['Gatherings', 'Link to the project', 'Line-up'])
     expect(await violations(container)).toEqual([])
     expect(deutsch('line-up-member-title', { name: 'Clara Grün', project: 'Weihnachtsoratorium' })).toBe('Clara Grün in Weihnachtsoratorium')
     expect(deutsch('line-up-member-section')).toBe('Mitwirkung')
@@ -302,5 +304,283 @@ describe('page of one member in a project', () => {
     expect(screen.getByRole('button', { name: 'Remove from the line-up' })).toBeTruthy()
     await userEvent.click(screen.getByRole('button', { name: 'Remove from the line-up' }))
     expect(screen.queryByText('Something went wrong. Try again.')).toBeNull()
+  })
+})
+
+const probe: Gathering = {
+  id: 6,
+  title: 'Probe',
+  places: ['Wernigerode'],
+  description: null,
+  firstDay: '2027-03-12',
+  lastDay: '2027-03-14',
+  cancelled: false,
+  deadlinePassed: false,
+  begun: false,
+  ended: false,
+  projectIds: [7],
+  projects: [{ id: 7, name: 'Weihnachtsoratorium' }],
+  invited: false,
+  invitationCount: 0,
+}
+
+const mia: LineUpEntry = {
+  memberId: 4,
+  firstName: 'Mia',
+  lastName: 'Zander',
+  active: true,
+  asked: true,
+  link: { active: true, mail: 'sent' },
+  declines: [
+    { gatheringId: 6, title: 'Probe', firstDay: '2027-03-12', lastDay: '2027-03-14', comment: 'Bin im Urlaub' },
+    { gatheringId: 8, title: 'Konzert', firstDay: '2027-04-02', lastDay: '2027-04-02', comment: null },
+  ],
+  gatherings: [],
+}
+
+/** Serves the page of the asked member Mia in Weihnachtsoratorium with a gathering that takes responses, answers each action as the server does and records the requests. */
+function serveAsked(initial: LineUpEntry = mia, open = true) {
+  let entry = initial
+  const requests: string[] = []
+  const counts = { accepted: 0, tentative: 0, declined: 0, pending: 0, notified: 0 }
+  serve(initial)
+  server.use(
+    http.get('*/api/projects/7/line-up/4', () => HttpResponse.json(entry)),
+    getListProjectGatheringsMockHandler({ upcoming: [{ gathering: { ...probe, deadlinePassed: !open }, counts, otherProjects: [] }], pastAndCancelled: [] }),
+    http.post('*/api/projects/7/invitations', async ({ request }) => {
+      requests.push(`invite ${JSON.stringify(await request.json())}`)
+      entry = { ...entry, link: { active: true, mail: 'waiting' } }
+      return HttpResponse.json({ count: 1 }, { status: 201 })
+    }),
+    http.post('*/api/projects/7/members/4/revocation', () => {
+      requests.push('revoke')
+      entry = { ...entry, link: { active: false, mail: entry.link?.mail ?? null } }
+      return new HttpResponse(null, { status: 204 })
+    }),
+    http.post('*/api/projects/7/line-up', async ({ request }) => {
+      requests.push(`line-up ${JSON.stringify(await request.json())}`)
+      entry = { ...entry, asked: false, declines: [], gatherings: [gathering(6, 'Probe', { status: 'declined' }), gathering(8, 'Konzert')] }
+      return HttpResponse.json({ count: 1 }, { status: 201 })
+    }),
+    http.delete('*/api/projects/7/asked/4', () => {
+      requests.push('stop')
+      return new HttpResponse(null, { status: 204 })
+    }),
+  )
+  return requests
+}
+
+function linkSection() {
+  return screen.getByRole('region', { name: 'Link to the project' })
+}
+
+async function pressStop() {
+  vi.useFakeTimers({ shouldAdvanceTime: true })
+  const user = userEvent.setup({ advanceTimers: vi.advanceTimersByTime })
+  await user.click(await screen.findByRole('button', { name: 'Stop asking' }))
+  return user
+}
+
+describe('page of an asked member in a project', () => {
+  afterEach(() => {
+    vi.useRealTimers()
+  })
+
+  it('names the asked member, the declines, the link and the actions', async () => {
+    serveAsked()
+    const { container } = renderApp('/projects/7/members/4')
+    const heading = await screen.findByRole('heading', { level: 1, name: 'Mia Zander in Weihnachtsoratorium' })
+    expect(heading.nextElementSibling!.textContent).toBe('asked')
+    expect(screen.getAllByRole('heading', { level: 2 }).map((section) => section.textContent)).toEqual(['Gatherings', 'Link to the project', 'Line-up'])
+    const declines = within(screen.getByRole('region', { name: 'Gatherings' })).getAllByRole('listitem')
+    expect(declines.map((row) => row.textContent)).toEqual([
+      'ProbeFri, March 12 – Sun, March 14, 2027Declined“Bin im Urlaub”',
+      'KonzertFri, April 2, 2027Declined',
+    ])
+    expect(within(declines[0]!).queryByRole('link')).toBeNull()
+    expect(linkSection().textContent).toContain('link works, mail sent')
+    expect(await within(linkSection()).findByRole('button', { name: 'Invite again' })).toBeTruthy()
+    expect(within(linkSection()).getByRole('button', { name: 'Revoke link' })).toBeTruthy()
+    const lineUp = screen.getByRole('region', { name: 'Line-up' })
+    expect(lineUp.textContent).toContain('Added by hand, Mia stands at every gathering.')
+    expect(lineUp.textContent).toContain('The link to the project stops working then.')
+    expect(within(lineUp).getByRole('button', { name: 'Stop asking' }).getAttribute('data-variant')).toBe('outline')
+    expect(within(lineUp).getByRole('button', { name: 'Add to the line-up' })).toBeTruthy()
+    expect(await violations(container)).toEqual([])
+    expect(deutsch('project-link-title')).toBe('Link zum Projekt')
+    expect(deutsch('asked-add')).toBe('Von Hand eintragen')
+    expect(deutsch('asked-add-consequence', { firstName: 'Mia' })).toBe('Von Hand eingetragen steht Mia an jedem Treffen.')
+    expect(deutsch('asked-stop')).toBe('Nicht mehr anfragen')
+    expect(deutsch('asked-stop-consequence')).toBe('Der Link zum Projekt gilt danach nicht mehr.')
+  })
+
+  it('says that an asked member has no decline yet', async () => {
+    serveAsked({ ...mia, declines: [] })
+    renderApp('/projects/7/members/4')
+    const section = (await screen.findByRole('heading', { level: 2, name: 'Gatherings' })).closest('section')!
+    expect(section.textContent).toContain('No declines yet.')
+    expect(deutsch('asked-no-declines')).toBe('Noch keine Absagen.')
+  })
+
+  it('offers only "Stop asking" to an inactive asked member', async () => {
+    serveAsked({ ...mia, active: false })
+    renderApp('/projects/7/members/4')
+    const heading = await screen.findByRole('heading', { level: 1, name: 'Mia Zander in Weihnachtsoratorium' })
+    expect(heading.nextElementSibling!.textContent).toBe('asked, inactive')
+    const lineUp = screen.getByRole('region', { name: 'Line-up' })
+    expect(within(lineUp).getByRole('button', { name: 'Stop asking' })).toBeTruthy()
+    expect(within(lineUp).queryByRole('button', { name: 'Add to the line-up' })).toBeNull()
+    expect(lineUp.textContent).not.toContain('Added by hand')
+    expect(within(linkSection()).queryByRole('button', { name: 'Invite again' })).toBeNull()
+    expect(deutsch('asked-state-inactive')).toBe('angefragt, inaktiv')
+  })
+
+  it('offers "Invite again" and no "Revoke link" for a revoked link', async () => {
+    serveAsked({ ...mia, link: { active: false, mail: 'failed' } })
+    renderApp('/projects/7/members/4')
+    await screen.findByRole('heading', { level: 2, name: 'Link to the project' })
+    expect(linkSection().textContent).toContain('link revoked, mail failed')
+    expect(await within(linkSection()).findByRole('button', { name: 'Invite again' })).toBeTruthy()
+    expect(within(linkSection()).queryByRole('button', { name: 'Revoke link' })).toBeNull()
+  })
+
+  it('offers no "Invite again" while no gathering takes responses', async () => {
+    serveAsked(mia, false)
+    renderApp('/projects/7/members/4')
+    await screen.findByRole('heading', { level: 2, name: 'Link to the project' })
+    await waitFor(() => expect(within(linkSection()).getByRole('button', { name: 'Revoke link' })).toBeTruthy())
+    expect(within(linkSection()).queryByRole('button', { name: 'Invite again' })).toBeNull()
+  })
+
+  it('shows the link of a member of the line-up who joined through it', async () => {
+    serve({ ...clara, link: { active: true, mail: 'sent' } })
+    renderApp('/projects/7/members/2')
+    await screen.findByRole('heading', { level: 2, name: 'Link to the project' })
+    expect(linkSection().textContent).toContain('link works, mail sent')
+    expect(within(linkSection()).getByRole('button', { name: 'Revoke link' })).toBeTruthy()
+    expect(within(linkSection()).queryByRole('button', { name: 'Invite again' })).toBeNull()
+    expect(consequence().textContent).toBe('Clara Grün then stands at no upcoming gathering of the project. One acceptance lapses. The link to the project stops working then.')
+    expect(deutsch('line-up-member-link')).toBe('Der Link zum Projekt gilt danach nicht mehr.')
+  })
+
+  it('names a member of the line-up without a link as not notified', async () => {
+    serve()
+    renderApp('/projects/7/members/2')
+    await screen.findByRole('heading', { level: 2, name: 'Link to the project' })
+    expect(linkSection().textContent).toContain('not notified yet')
+    expect(within(linkSection()).queryByRole('button')).toBeNull()
+    expect(consequence().textContent).not.toContain('link')
+  })
+
+  it('invites the member again and names it in a focused notice', async () => {
+    const requests = serveAsked()
+    renderApp('/projects/7/members/4')
+    await userEvent.click(await within(await screen.findByRole('region', { name: 'Link to the project' })).findByRole('button', { name: 'Invite again' }))
+    const notice = await screen.findByText('Mia Zander invited again.')
+    expect(requests).toEqual(['invite {"memberIds":[4]}'])
+    await waitFor(() => expect(document.activeElement).toBe(notice.closest('[data-slot="alert"]')))
+    expect(notice.closest('[data-slot="alert"]')!.getAttribute('data-variant')).toBe('success')
+    await waitFor(() => expect(linkSection().textContent).toContain('link works, mail waits'))
+    expect(deutsch('asked-invited-again', { name: 'Mia Zander' })).toBe('Mia Zander erneut eingeladen.')
+  })
+
+  it('names a failure when the server invites nobody and reads the member again', async () => {
+    serveAsked()
+    let reads = 0
+    server.use(
+      http.post('*/api/projects/7/invitations', () => HttpResponse.json({ count: 0 }, { status: 201 })),
+      http.get('*/api/projects/7/line-up/4', () => {
+        reads += 1
+        return HttpResponse.json(reads > 1 ? { ...mia, asked: false, declines: [], gatherings: [gathering(6, 'Probe', { status: 'accepted' })] } : mia)
+      }),
+    )
+    renderApp('/projects/7/members/4')
+    await userEvent.click(await within(await screen.findByRole('region', { name: 'Link to the project' })).findByRole('button', { name: 'Invite again' }))
+    const error = await screen.findByText('Something went wrong. Try again.')
+    expect(error.closest('[role="alert"]')).toBeTruthy()
+    await waitFor(() => expect(screen.getByRole('heading', { level: 1, name: 'Mia Zander in Weihnachtsoratorium' }).nextElementSibling!.textContent).toBe('in the line-up'))
+    expect(screen.queryByText('Mia Zander invited again.')).toBeNull()
+  })
+
+  it('revokes the link and names it in a focused notice', async () => {
+    const requests = serveAsked()
+    renderApp('/projects/7/members/4')
+    await userEvent.click(await within(await screen.findByRole('region', { name: 'Link to the project' })).findByRole('button', { name: 'Revoke link' }))
+    const notice = await screen.findByText('Link of Mia Zander revoked.')
+    expect(requests).toEqual(['revoke'])
+    await waitFor(() => expect(document.activeElement).toBe(notice.closest('[data-slot="alert"]')))
+    await waitFor(() => expect(linkSection().textContent).toContain('link revoked, mail sent'))
+    expect(screen.getByText('“Bin im Urlaub”')).toBeTruthy()
+  })
+
+  it('adds the asked member to the line-up and shows the view of a member of the line-up', async () => {
+    const requests = serveAsked()
+    renderApp('/projects/7/members/4')
+    await userEvent.click(await screen.findByRole('button', { name: 'Add to the line-up' }))
+    const notice = await screen.findByText('Mia Zander is in the line-up now.')
+    expect(requests).toEqual(['line-up {"memberIds":[4]}'])
+    await waitFor(() => expect(document.activeElement).toBe(notice.closest('[data-slot="alert"]')))
+    expect(screen.getByRole('heading', { level: 1, name: 'Mia Zander in Weihnachtsoratorium' }).nextElementSibling!.textContent).toBe('in the line-up')
+    expect(screen.getByRole('button', { name: 'Remove from the line-up' })).toBeTruthy()
+    expect(deutsch('asked-added', { name: 'Mia Zander' })).toBe('Mia Zander wirkt jetzt mit.')
+  })
+
+  it('names a failed addition', async () => {
+    serveAsked()
+    server.use(http.post('*/api/projects/7/line-up', () => new HttpResponse(null, { status: 500 })))
+    renderApp('/projects/7/members/4')
+    await userEvent.click(await screen.findByRole('button', { name: 'Add to the line-up' }))
+    const error = await screen.findByText('Something went wrong. Try again.')
+    expect(error.closest('[role="alert"]')).toBeTruthy()
+    expect(screen.getByRole('button', { name: 'Stop asking' })).toBeTruthy()
+  })
+
+  it('offers to withdraw "Stop asking", pauses and withdraws it', async () => {
+    const requests = serveAsked()
+    const { container } = renderApp('/projects/7/members/4')
+    const user = await pressStop()
+    const undo = screen.getByRole('button', { name: 'Withdraw stop asking' })
+    expect(undo.textContent).toBe('Withdraw stop asking (10)')
+    expect(undo.getAttribute('data-variant')).toBe('outline')
+    expect(document.activeElement).toBe(undo)
+    expect(withdrawWarning()).toBe('Mia Zander will no longer be asked shortly. Press the button again to withdraw it. The page of the project opens afterwards.')
+    expect(await violations(container)).toEqual([])
+    await user.click(screen.getByRole('button', { name: 'Pause the time' }))
+    expect(withdrawWarning()).toBe('Mia Zander stays asked while the time stands still. Press the button again to withdraw it. The page of the project opens afterwards.')
+    await user.click(screen.getByRole('button', { name: 'Withdraw stop asking' }))
+    await act(() => vi.advanceTimersByTimeAsync(15000))
+    expect(requests).toEqual([])
+    expect(screen.getByText('Mia Zander stays asked.').closest('[role="status"]')).toBeTruthy()
+    expect(deutsch('asked-stop-undo')).toBe('Nicht mehr anfragen widerrufen')
+    expect(deutsch('asked-stop-pending', { name: 'Mia Zander' })).toBe('Mia Zander ist gleich nicht mehr angefragt. Drücke den Knopf noch einmal, um das zu widerrufen. Danach geht es zur Seite des Projekts.')
+    expect(deutsch('asked-stop-paused', { name: 'Mia Zander' })).toBe('Mia Zander bleibt angefragt, solange die Zeit steht. Drücke den Knopf noch einmal, um das zu widerrufen. Danach geht es zur Seite des Projekts.')
+    expect(deutsch('asked-stop-withdrawn', { name: 'Mia Zander' })).toBe('Mia Zander bleibt angefragt.')
+  })
+
+  it('stops asking after ten seconds and opens the page of the project with the notice in focus', async () => {
+    const requests = serveAsked()
+    const { router } = renderApp('/projects/7/members/4')
+    await pressStop()
+    await act(() => vi.advanceTimersByTimeAsync(9000))
+    expect(requests).toEqual([])
+    await act(() => vi.advanceTimersByTimeAsync(1000))
+    await waitFor(() => expect(router.state.location.pathname).toBe('/projects/7'))
+    expect(requests).toEqual(['stop'])
+    const alert = await screen.findByText('Mia Zander is no longer asked.')
+    expect(alert.closest('[data-slot="alert"]')?.getAttribute('data-variant')).toBe('success')
+    await waitFor(() => expect(alert.closest('[data-slot="alert"]')).toBe(document.activeElement))
+    expect(deutsch('asked-stopped', { name: 'Mia Zander' })).toBe('Mia Zander ist nicht mehr angefragt.')
+  })
+
+  it('names a failed "Stop asking" and keeps the member asked', async () => {
+    serveAsked()
+    server.use(http.delete('*/api/projects/7/asked/4', () => new HttpResponse(null, { status: 500 })))
+    const { router } = renderApp('/projects/7/members/4')
+    await pressStop()
+    await act(() => vi.advanceTimersByTimeAsync(10000))
+    const error = await screen.findByText('Something went wrong. Try again.')
+    expect(error.closest('[role="alert"]')).toBeTruthy()
+    expect(router.state.location.pathname).toBe('/projects/7/members/4')
+    expect(screen.getByRole('button', { name: 'Stop asking' })).toBeTruthy()
   })
 })

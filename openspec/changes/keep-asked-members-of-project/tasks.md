@@ -24,18 +24,18 @@
 ## 4. Client
 
 - [x] 4.1 Regenerate the API client with `pnpm run generate`
-- [ ] 4.2 Add the sentence about the link to the consequence in `RemoveFromLineUp.tsx` while the member has an active link
-- [ ] 4.3 Add `ProjectAsked.tsx` with the `Collapsible`, its trigger, sentence, button and list, and render it after `ProjectLineUp` on the page of a project
-- [ ] 4.4 Let asked members be ticked in `ChoiceStep` and `MemberRow` with `invite-asked` and `invite-invited-again`, keep them out of the preselection and add the sentence of `project-invite-check-asked` to the step "Check"
-- [ ] 4.5 Let the page of one member serve an asked member with its line below the heading, the declines in the section "Gatherings", `ProjectLinkSection.tsx` and `AskedLineUp.tsx` with "Add to the line-up" and "Stop asking"
-- [ ] 4.6 Show "{name} is no longer asked." on the page of the project through `useArrivalNotice('askedStopped')`
-- [ ] 4.7 Add the client keys of design.md to both catalogs
+- [x] 4.2 Add the sentence about the link to the consequence in `RemoveFromLineUp.tsx` while the member has an active link
+- [x] 4.3 Add `ProjectAsked.tsx` with the `Collapsible`, its trigger, sentence, button and list, and render it after `ProjectLineUp` on the page of a project
+- [x] 4.4 Let asked members be ticked in `ChoiceStep` and `MemberRow` with `invite-asked` and `invite-invited-again`, keep them out of the preselection and add the sentence of `project-invite-check-asked` to the step "Check"
+- [x] 4.5 Let the page of one member serve an asked member with its line below the heading, the declines in the section "Gatherings", `ProjectLinkSection.tsx` and `AskedLineUp.tsx` with "Add to the line-up" and "Stop asking"
+- [x] 4.6 Show "{name} is no longer asked." on the page of the project through `useArrivalNotice('askedStopped')`
+- [x] 4.7 Add the client keys of design.md to both catalogs
 
 ## 5. Client tests
 
-- [ ] 5.1 Integration tests of the section "Asked" with 0, 1, 18 and 60 asked members, folded and open, order, declines, failed mail and missing button
-- [ ] 5.2 Integration tests of the selection: no shortcut ticks an asked member, "Invite again" ticks every active asked member and shows only them, the labels and the sentence of the step "Check"
-- [ ] 5.3 Integration tests of the page of one member: asked, inactive asked, in the line-up with and without a link, the sentence of consequence with an active link, "Invite again" with its notice and a count of 0, "Revoke link", "Add to the line-up" and "Stop asking" with withdrawal, pause, outcome and failure
+- [x] 5.1 Integration tests of the section "Asked" with 0, 1, 18 and 60 asked members, folded and open, order, declines, failed mail and missing button
+- [x] 5.2 Integration tests of the selection: no shortcut ticks an asked member, "Invite again" ticks every active asked member and shows only them, the labels and the sentence of the step "Check"
+- [x] 5.3 Integration tests of the page of one member: asked, inactive asked, in the line-up with and without a link, the sentence of consequence with an active link, "Invite again" with its notice and a count of 0, "Revoke link", "Add to the line-up" and "Stop asking" with withdrawal, pause, outcome and failure
 - [ ] 5.4 End-to-end checks in `client/e2e/project.e2e.ts` that the page of a project scrolls only vertically with the section "Asked" folded and open, 60 asked members and a name of 100 characters, at 320 px and at 390 px with text at 200 %
 
 ## 6. Documentation

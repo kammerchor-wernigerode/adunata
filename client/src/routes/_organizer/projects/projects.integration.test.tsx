@@ -12,6 +12,7 @@ import {
   getLegalLinksMockHandler,
   getListInvitationsMockHandler,
   getListLineUpAtMockHandler,
+  getListAskedMockHandler,
   getListLineUpMockHandler,
   getListMembersMockHandler,
   getListProjectGatheringsMockHandler,
@@ -19,7 +20,7 @@ import {
   getListSectionsMockHandler,
   getOverviewMockHandler,
 } from '@/api/generated/api.msw'
-import type { Gathering, LineUpMember, Member, Project, ProjectGathering, ProjectGatherings, Section } from '@/api/generated/model'
+import type { AskedMember, Gathering, LineUpMember, Member, Project, ProjectGathering, ProjectGatherings, Section } from '@/api/generated/model'
 import { createBundle, formatMessage } from '@/l10n/bundle'
 import type { Translate } from '@/l10n/translate'
 import { renderApp, violations, withdrawWarning } from '@/testing/app'
@@ -51,6 +52,7 @@ function signedIn(initial: Project[] = [oratorio]) {
     getCurrentSessionMockHandler(ada),
     http.get('*/api/gatherings', () => HttpResponse.json({ upcoming: [], past: [], projects })),
     getListProjectGatheringsMockHandler({ upcoming: [], pastAndCancelled: [] }),
+    getListAskedMockHandler([]),
     getListLineUpMockHandler([]),
     getListSectionsMockHandler([]),
     http.get('*/api/projects/:id', ({ params }) => {
@@ -1076,5 +1078,122 @@ describe('action "Invite members" of a project', () => {
     expect(within(section).queryByRole('link', { name: 'Invite members' })).toBeNull()
     expect(await violations(container)).toEqual([])
     expect(deutsch('project-invite-disabled')).toBe('Lege zuerst ein kommendes Treffen an.')
+  })
+})
+
+/** `count` asked members, numbered by last name, as the server lists them. */
+function askedMembers(count: number, changes: (index: number) => Partial<AskedMember> = () => ({})): AskedMember[] {
+  return Array.from({ length: count }, (_, index) => ({
+    memberId: 300 + index,
+    firstName: `Asked${index}`,
+    lastName: `Member${String(index).padStart(2, '0')}`,
+    active: true,
+    declineCount: 0,
+    mail: 'sent' as const,
+    ...changes(index),
+  }))
+}
+
+function askedTrigger(count: number) {
+  return screen.findByRole('button', { name: `Asked (${count})` })
+}
+
+describe('section "Asked" of a project', () => {
+  it('leaves out the section without an asked member', async () => {
+    signedIn()
+    renderApp('/projects/7')
+    await screen.findByRole('heading', { level: 2, name: 'Line-up (0)' })
+    expect(screen.queryByRole('button', { name: /^Asked/ })).toBeNull()
+    expect(screen.queryByRole('link', { name: 'Invite again' })).toBeNull()
+  })
+
+  it('opens with one asked member while the line-up is empty', async () => {
+    signedIn()
+    withGatherings({ upcoming: [entry(20)], pastAndCancelled: [] })
+    server.use(getListAskedMockHandler(askedMembers(1)))
+    const { container } = renderApp('/projects/7')
+    const trigger = await askedTrigger(1)
+    expect(trigger.getAttribute('aria-expanded')).toBe('true')
+    expect(document.getElementById(trigger.getAttribute('aria-controls')!)).toBeTruthy()
+    const section = trigger.closest('section')!
+    expect(screen.getByRole('heading', { level: 2, name: 'Line-up (0)' }).compareDocumentPosition(section) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
+    expect(within(section).getByText('Asked members receive no reminder.')).toBeTruthy()
+    expect((await within(section).findByRole('link', { name: 'Invite again' })).getAttribute('data-variant')).toBe('outline')
+    expect(within(section).getByRole('link', { name: 'Asked0 Member00' }).getAttribute('href')).toBe('/projects/7/members/300')
+    expect(await violations(container)).toEqual([])
+    expect(deutsch('asked-title', { count: 18 })).toBe('Angefragt (18)')
+    expect(deutsch('asked-no-reminder')).toBe('Angefragte bekommen keine Erinnerung.')
+    expect(deutsch('asked-invite-again')).toBe('Erneut einladen')
+  })
+
+  it('folds 18 asked members beside a line-up and shows them on a press', async () => {
+    signedIn()
+    withGatherings({ upcoming: [entry(20)], pastAndCancelled: [] })
+    withLineUp(lineUp(5))
+    server.use(getListAskedMockHandler(askedMembers(18)))
+    renderApp('/projects/7')
+    const trigger = await askedTrigger(18)
+    expect(trigger.getAttribute('aria-expanded')).toBe('false')
+    expect(screen.queryByText('Asked members receive no reminder.')).toBeNull()
+    await userEvent.click(trigger)
+    const section = trigger.closest('section')!
+    expect(within(section).getByText('Asked members receive no reminder.')).toBeTruthy()
+    expect(await within(section).findByRole('link', { name: 'Invite again' })).toBeTruthy()
+    expect(within(section).getAllByRole('listitem')).toHaveLength(18)
+  })
+
+  it('lists sixty asked members in one list without groups', async () => {
+    signedIn()
+    server.use(getListAskedMockHandler(askedMembers(60)))
+    renderApp('/projects/7')
+    const section = (await askedTrigger(60)).closest('section')!
+    expect(within(section).getAllByRole('list')).toHaveLength(1)
+    expect(within(section).getAllByRole('listitem')).toHaveLength(60)
+    expect(within(section).queryAllByRole('heading', { level: 3 })).toEqual([])
+  })
+
+  it('names declines, an inactive member and a failed mail in the order of the server', async () => {
+    signedIn()
+    server.use(
+      getListAskedMockHandler([
+        { memberId: 2, firstName: 'Ben', lastName: 'Adler', active: true, declineCount: 0, mail: 'sent' },
+        { memberId: 3, firstName: 'Clara', lastName: 'Grün', active: true, declineCount: 1, mail: 'failed' },
+        { memberId: 5, firstName: 'Tom', lastName: 'Ritter', active: false, declineCount: 0, mail: 'sent' },
+        { memberId: 4, firstName: 'Mia', lastName: 'Zander', active: true, declineCount: 2, mail: 'waiting' },
+      ]),
+    )
+    renderApp('/projects/7')
+    const section = (await askedTrigger(4)).closest('section')!
+    expect(within(section).getAllByRole('listitem').map((item) => item.textContent)).toEqual([
+      'Ben Adler',
+      'Clara Grün declines 1 gatheringmail failed',
+      'Tom Ritter Inactive',
+      'Mia Zander declines 2 gatherings',
+    ])
+    expect(within(section).getAllByRole('listitem')[1]!.querySelector('svg.text-warning')).toBeTruthy()
+    expect(deutsch('asked-declines', { count: 1 })).toBe('sagt 1 Treffen ab')
+    expect(deutsch('asked-declines', { count: 2 })).toBe('sagt 2 Treffen ab')
+  })
+
+  it('offers no "Invite again" while no gathering takes responses', async () => {
+    signedIn()
+    withGatherings({ upcoming: [entry(20, { deadlinePassed: true })], pastAndCancelled: [] })
+    server.use(getListAskedMockHandler(askedMembers(1)))
+    renderApp('/projects/7')
+    const section = (await askedTrigger(1)).closest('section')!
+    await waitFor(() => expect(within(section).getByText('Asked0 Member00')).toBeTruthy())
+    expect(within(section).getByText('Asked members receive no reminder.')).toBeTruthy()
+    expect(within(section).queryByRole('link', { name: 'Invite again' })).toBeNull()
+  })
+
+  it('wraps a name of 100 characters inside its row', async () => {
+    signedIn()
+    server.use(getListAskedMockHandler(askedMembers(1, () => ({ lastName: 'L'.repeat(100) }))))
+    renderApp('/projects/7')
+    const section = (await askedTrigger(1)).closest('section')!
+    const item = within(section).getByRole('listitem')
+    expect(item.textContent).toContain('L'.repeat(100))
+    expect(item.className).toContain('min-w-0')
+    expect(item.className).toContain('wrap-anywhere')
   })
 })

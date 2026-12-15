@@ -255,6 +255,7 @@ invite-back = Back to the choice
 invite-send-failed = The invitations were not sent. Try again.
 invite-asked = asked
 invite-in-line-up = in the line-up
+invite-invited-again = invited again
 project-invite-subtitle = { $count ->
         [one] to { $name } with one upcoming gathering
        *[other] to { $name } with { $count } upcoming gatherings
@@ -271,6 +272,10 @@ project-invite-check-count = { $count ->
 project-invite-check-gatherings = { $count ->
         [one] The mail names this gathering.
        *[other] The mail names these { $count } gatherings.
+    }
+project-invite-check-asked = { $count ->
+        [one] One of them is asked already and receives a new link.
+       *[other] { $count } of them are asked already and receive a new link.
     }
 invitation-link-active = link works
 invitation-link-revoked = link revoked
@@ -761,6 +766,28 @@ line-up-member-remove-pending = { $name } will be removed shortly. Press the but
 line-up-member-remove-paused = { $name } is not removed while the time stands still. Press the button again to withdraw it. The page of the project opens afterwards.
 line-up-member-remove-withdrawn = { $name } stays in the line-up.
 line-up-member-removed = { $name } was removed from the line-up.
+line-up-member-link = The link to the project stops working then.
+project-link-title = Link to the project
+asked-title = Asked ({ $count })
+asked-no-reminder = Asked members receive no reminder.
+asked-invite-again = Invite again
+asked-declines = { $count ->
+        [one] declines { $count } gathering
+       *[other] declines { $count } gatherings
+    }
+asked-invited-again = { $name } invited again.
+asked-state-inactive = asked, inactive
+asked-no-declines = No declines yet.
+asked-add = Add to the line-up
+asked-add-consequence = Added by hand, { $firstName } stands at every gathering.
+asked-added = { $name } is in the line-up now.
+asked-stop = Stop asking
+asked-stop-consequence = The link to the project stops working then.
+asked-stop-undo = Withdraw stop asking
+asked-stop-pending = { $name } will no longer be asked shortly. Press the button again to withdraw it. The page of the project opens afterwards.
+asked-stop-paused = { $name } stays asked while the time stands still. Press the button again to withdraw it. The page of the project opens afterwards.
+asked-stop-withdrawn = { $name } stays asked.
+asked-stopped = { $name } is no longer asked.
 line-up-removed = is removed
 line-up-removed-lapsing = { $count ->
         [one] is removed, one acceptance lapses

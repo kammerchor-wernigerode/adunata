@@ -1,0 +1,64 @@
+import { Link } from '@tanstack/react-router'
+import { ChevronDownIcon, TriangleAlert } from 'lucide-react'
+import { useListAsked, useListLineUp, useListProjectGatherings } from '@/api/generated/api'
+import { Button } from '@/components/ui/button'
+import { Collapsible, CollapsibleContent, CollapsibleTrigger } from '@/components/ui/collapsible'
+import { useTranslate } from '@/l10n/translate'
+import { dataOf, failedToLoad } from '@/lib/dataOf'
+import { takesResponses } from './takesResponses'
+
+/** The section "Asked" of the page of a project: the asked members behind a trigger with their count, open at first while the line-up is empty. Open, it says that asked members receive no reminder, offers "Invite again" while a gathering of the project takes responses and lists the asked members with their declines, an inactive state and a failed mail. Renders nothing without an asked member. */
+export function ProjectAsked({ projectId }: { projectId: number }) {
+  const translate = useTranslate()
+  const asked = useListAsked(projectId)
+  const lineUp = useListLineUp(projectId)
+  const projectGatherings = useListProjectGatherings(projectId)
+  if (failedToLoad(asked) || failedToLoad(lineUp)) return null
+  const members = dataOf(asked.data)
+  const lineUpList = dataOf(lineUp.data)
+  const gatherings = failedToLoad(projectGatherings) ? undefined : dataOf(projectGatherings.data)
+  if (!members || !lineUpList || members.length === 0) return null
+  const ticked = members.filter((member) => member.active).map((member) => String(member.memberId))
+
+  return (
+    <Collapsible asChild defaultOpen={lineUpList.length === 0}>
+      <section aria-labelledby="asked-heading" className="flex flex-col gap-4">
+        <h2 id="asked-heading">
+          <CollapsibleTrigger asChild>
+            <Button variant="outline" className="group h-auto min-h-11 w-full justify-start px-3 py-2 text-left font-heading font-(--font-weight-title) whitespace-normal wrap-anywhere aria-expanded:bg-card">
+              {translate('asked-title', { count: members.length })}
+              <ChevronDownIcon aria-hidden className="transition-transform group-data-[state=open]:rotate-180" />
+            </Button>
+          </CollapsibleTrigger>
+        </h2>
+        <CollapsibleContent className="flex flex-col gap-4">
+          <p className="text-muted-foreground">{translate('asked-no-reminder')}</p>
+          {gatherings && takesResponses(gatherings) && (
+            <Button asChild variant="outline" className="h-auto min-h-11 w-fit max-w-full py-2 whitespace-normal">
+              <Link to="/projects/$projectId/invite" params={{ projectId: String(projectId) }} state={{ invite: { ticked, search: '', view: 'selected' } }}>
+                {translate('asked-invite-again')}
+              </Link>
+            </Button>
+          )}
+          <ul>
+            {members.map((member) => (
+              <li key={member.memberId} className="min-w-0 wrap-anywhere">
+                <Link to="/projects/$projectId/members/$memberId" params={{ projectId: String(projectId), memberId: String(member.memberId) }} className="font-medium">
+                  {member.firstName} {member.lastName}
+                </Link>
+                {member.declineCount > 0 && <span className="text-sm text-muted-foreground"> {translate('asked-declines', { count: member.declineCount })}</span>}
+                {!member.active && <span className="text-muted-foreground"> {translate('member-inactive')}</span>}
+                {member.mail === 'failed' && (
+                  <span className="ml-2 inline-flex items-center gap-2">
+                    <TriangleAlert data-slot="sign" aria-hidden="true" className="size-5 shrink-0 text-warning" />
+                    {translate('invitation-mail-failed')}
+                  </span>
+                )}
+              </li>
+            ))}
+          </ul>
+        </CollapsibleContent>
+      </section>
+    </Collapsible>
+  )
+}
