@@ -1734,7 +1734,7 @@ mod integration {
     }
 
     async fn first_day(pool: &PgPool) -> String {
-        let day: time::Date = sqlx::query_scalar("SELECT first_day FROM gatherings")
+        let day: Date = sqlx::query_scalar("SELECT first_day FROM gatherings")
             .fetch_one(pool)
             .await
             .unwrap();
@@ -1836,7 +1836,7 @@ mod integration {
         let database = fresh_database().await;
         let pool = database.pool();
         let secret = invited(&pool, 10, 12).await;
-        let before: time::Date = sqlx::query_scalar("SELECT first_day - 1 FROM gatherings")
+        let before: Date = sqlx::query_scalar("SELECT first_day - 1 FROM gatherings")
             .fetch_one(&pool)
             .await
             .unwrap();
@@ -1996,7 +1996,7 @@ mod integration {
             .fetch_one(pool)
             .await
             .unwrap();
-        let cookie = crate::access::testing::session_cookie(pool, organizer).await;
+        let cookie = session_cookie(pool, organizer).await;
         let id = invitation_id(pool).await;
         send(
             api::testing::state(pool.clone()),
@@ -2195,7 +2195,7 @@ mod integration {
             .fetch_one(pool)
             .await
             .unwrap();
-        let cookie = crate::access::testing::session_cookie(pool, organizer).await;
+        let cookie = session_cookie(pool, organizer).await;
         let gathering_id: i64 = sqlx::query_scalar("SELECT id FROM gatherings")
             .fetch_one(pool)
             .await
@@ -2225,7 +2225,7 @@ mod integration {
                 .fetch_one(pool)
                 .await
                 .unwrap();
-            let cookie = crate::access::testing::session_cookie(pool, organizer).await;
+            let cookie = session_cookie(pool, organizer).await;
             request = request.header(header::COOKIE, cookie);
         }
         let response = api::router(api::testing::state(pool.clone()))
@@ -2404,7 +2404,7 @@ mod integration {
             ),
             (json!("accepted"), json!("need"), json!(1), json!("member"))
         );
-        assert!(anna["changedAt"].as_str().unwrap().len() == 16, "{anna}");
+        assert_eq!(anna["changedAt"].as_str().unwrap().len(), 16, "{anna}");
     }
 
     #[tokio::test]
@@ -2802,7 +2802,7 @@ mod integration {
             .fetch_one(&pool)
             .await
             .unwrap();
-        let cookie = crate::access::testing::session_cookie(&pool, organizer).await;
+        let cookie = session_cookie(&pool, organizer).await;
         let gathering_id: i64 = sqlx::query_scalar("SELECT id FROM gatherings")
             .fetch_one(&pool)
             .await
@@ -3064,8 +3064,8 @@ mod integration {
     async fn ended_sessions_and_used_links_are_gone() {
         let database = fresh_database().await;
         let pool = database.pool();
-        let (organizer, _) = crate::access::testing::signed_in_organizer(&pool).await;
-        crate::access::testing::session_cookie(&pool, organizer).await;
+        let (organizer, _) = signed_in_organizer(&pool).await;
+        session_cookie(&pool, organizer).await;
         sqlx::query("UPDATE sessions SET expires_at = now() - interval '1 second' WHERE id = (SELECT min(id) FROM sessions)").execute(&pool).await.unwrap();
         for (expires, used) in [
             ("now() + interval '1 hour'", "NULL"),

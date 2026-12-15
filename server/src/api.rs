@@ -141,7 +141,7 @@ mod integration {
     /// Calls every operation of the document without a session and returns those that do not answer with status 401 and are not public.
     async fn unprotected(operations: OpenApiRouter<AppState>) -> Vec<String> {
         let (router, document) = operations.split_for_parts();
-        let pool = sqlx::PgPool::connect_lazy("postgres://localhost").unwrap();
+        let pool = PgPool::connect_lazy("postgres://localhost").unwrap();
         let app = router.with_state(testing::state(pool));
         let mut found = Vec::new();
         for (path, item) in &document.paths.paths {

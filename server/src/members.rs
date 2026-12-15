@@ -851,7 +851,7 @@ mod integration {
         let member = instance.add(&ada()).await;
         let id = member["id"].as_i64().unwrap();
         let project = project(&instance.pool).await;
-        let gathering = crate::invitations::testing::gathering(&instance.pool, "Probe", 3, 4).await;
+        let gathering = invitations::testing::gathering(&instance.pool, "Probe", 3, 4).await;
         sqlx::query("INSERT INTO gathering_projects (gathering_id, project_id) VALUES ($1, $2)")
             .bind(gathering)
             .bind(project)
@@ -1197,8 +1197,7 @@ mod integration {
             .await
             .unwrap();
 
-        let gathering =
-            crate::invitations::testing::gathering(pool, "Rehearsal weekend", 10, 12).await;
+        let gathering = invitations::testing::gathering(pool, "Rehearsal weekend", 10, 12).await;
         sqlx::query("INSERT INTO invitations (gathering_id, member_id, secret_hash, notified) VALUES ($1, $2, '\\x02', true)")
             .bind(gathering)
             .bind(id)
