@@ -98,7 +98,8 @@ export const CreateGatheringBody = zod.object({
   "firstDay": zod.iso.date(),
   "lastDay": zod.iso.date(),
   "responseDeadlineDays": zod.int().min(createGatheringBodyResponseDeadlineDaysMin).nullish().describe('Days before the first day at which responses close. Null or absent means no deadline.'),
-  "projectIds": zod.array(zod.int()).optional().describe('The projects the gathering lies in. Absent means none.')
+  "projectIds": zod.array(zod.int()).optional().describe('The projects the gathering lies in. Absent means none.'),
+  "joinConfirmation": zod.string().nullish().describe('The confirmation of a check of the join, which a save that lets a gathering with invited members join a project carries. Its presence selects the locks of a join.')
 }).describe('What an organizer enters for a gathering.')
 
 export const CreateGatheringResponse = zod.object({
@@ -166,7 +167,8 @@ export const ChangeGatheringBody = zod.object({
   "firstDay": zod.iso.date(),
   "lastDay": zod.iso.date(),
   "responseDeadlineDays": zod.int().min(changeGatheringBodyResponseDeadlineDaysMin).nullish().describe('Days before the first day at which responses close. Null or absent means no deadline.'),
-  "projectIds": zod.array(zod.int()).optional().describe('The projects the gathering lies in. Absent means none.')
+  "projectIds": zod.array(zod.int()).optional().describe('The projects the gathering lies in. Absent means none.'),
+  "joinConfirmation": zod.string().nullish().describe('The confirmation of a check of the join, which a save that lets a gathering with invited members join a project carries. Its presence selects the locks of a join.')
 }).describe('What an organizer enters for a gathering.')
 
 export const ChangeGatheringResponse = zod.object({
@@ -230,6 +232,33 @@ export const inviteResponseCountMin = 0;
 export const InviteResponse = zod.object({
   "count": zod.int().min(inviteResponseCountMin)
 }).describe('How many members the action reached. Each route that answers with it says which members it counts, such as the members invited, notified or placed from a line-up.')
+
+
+export const CheckJoinParams = zod.object({
+  "id": zod.int().describe('Id of the gathering')
+})
+
+export const CheckJoinBody = zod.object({
+  "projectIds": zod.array(zod.int()).optional()
+}).describe('The projects a gathering would lie in after a save, as the form ticks them.')
+
+export const CheckJoinResponse = zod.object({
+  "invitedCount": zod.int().describe('The members who stand at the gathering.'),
+  "projects": zod.array(zod.object({
+  "id": zod.int(),
+  "name": zod.string(),
+  "entering": zod.int().describe('Invited members who enter the line-up because they accepted or accepted tentatively.'),
+  "asked": zod.int().describe('Invited members who leave the gathering and become asked in the project.'),
+  "declined": zod.int().describe('Those of the asked members who declined.'),
+  "neverAnswered": zod.int().describe('Those of the asked members who never answered.'),
+  "fromLineUp": zod.int().describe('Active members of the line-up who come to the gathering, not notified yet.')
+}).describe('What a join does for one project the gathering does not lie in yet.')).describe('The projects the gathering does not lie in yet, in ascending order of their ids.'),
+  "leaving": zod.array(zod.object({
+  "firstName": zod.string(),
+  "lastName": zod.string()
+}).describe('A member who leaves the gathering through a join.')).describe('The members who leave the gathering, by last name and then first name.'),
+  "confirmation": zod.string().describe('Stands for exactly this outcome. A save carries it as `joinConfirmation`.')
+}).describe('The outcome of a join as it stands now. Invited members whom a line-up of a project of the gathering after the save holds are left as they are and counted nowhere but in `invitedCount`.')
 
 
 export const ListLineUpAtParams = zod.object({
@@ -638,7 +667,8 @@ export const ProjectPageResponse = zod.object({
   "pending": zod.int()
 }).describe('Who comes. Only a member of the line-up sees it, and not once the gathering has ended or when it is cancelled.'),zod.null()]).optional(),
   "calendar": zod.boolean().describe('Whether the page offers the calendar file of the gathering.')
-}).describe('A gathering on the page behind a link to a project, as its member sees it.')).describe('The gatherings the link opens, by first day.')
+}).describe('A gathering on the page behind a link to a project, as its member sees it.')).describe('The gatherings the link opens, by first day.'),
+  "movedGathering": zod.string().nullish().describe('The title of the gathering whose old link opened the page, while that gathering lies in the project.')
 }).describe('The page of a project as the member of a link to it sees it.')
 
 

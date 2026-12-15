@@ -13,6 +13,7 @@ import { Section } from '@/components/Section'
 import { Alert } from '@/components/ui/alert'
 import { Button } from '@/components/ui/button'
 import { useArrivalNotice } from '@/hooks/useArrivalNotice'
+import { formatSpan } from '@/l10n/dates'
 import { joinPlaces } from '@/l10n/places'
 import { useLocale, useTranslate } from '@/l10n/translate'
 import { dataOf } from '@/lib/dataOf'
@@ -38,6 +39,7 @@ export function InvitationActions({ gathering }: { gathering: Gathering }) {
   const lineUpSaved = useArrivalNotice('lineUpSaved')
   const takenOff = useArrivalNotice('takenOff')
   const gatheringLineUpSaved = useArrivalNotice('gatheringLineUpSaved')
+  const savedGathering = useArrivalNotice('savedGathering')
   const list = dataOf(invitations.data)
   const memberList = dataOf(members.data)
   const projects = inProject ? gathering.projects : undefined
@@ -53,6 +55,11 @@ export function InvitationActions({ gathering }: { gathering: Gathering }) {
       <h2 id="invitations-heading" tabIndex={-1} className="mb-3">
         {translate(heading)}
       </h2>
+      {savedGathering && (
+        <Alert variant="success" tabIndex={-1} data-arrival-focus className="mb-4">
+          {translate('gathering-saved', { title: savedGathering.title, span: formatSpan(savedGathering.firstDay, savedGathering.lastDay, locale) })}
+        </Alert>
+      )}
       {invitedCount !== undefined && (
         <Alert variant="success" tabIndex={-1} data-arrival-focus className="mb-4">
           {translate('invitations-sent', { count: invitedCount })}

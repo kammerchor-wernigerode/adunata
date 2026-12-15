@@ -24,4 +24,9 @@ export interface GatheringInput {
   responseDeadlineDays?: number | null;
   /** The projects the gathering lies in. Absent means none. */
   projectIds?: number[];
+  /**
+     * The confirmation of a check of the join, which a save that lets a gathering with invited members join a project carries. Its presence selects the locks of a join.
+     * @nullable
+     */
+  joinConfirmation?: string | null;
 }

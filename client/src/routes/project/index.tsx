@@ -1,17 +1,18 @@
 import { createFileRoute } from '@tanstack/react-router'
 import { ContactSentence } from '@/components/ContactSentence'
+import { Frame } from '@/components/Frame'
 import { InvalidLink } from '@/components/InvalidLink'
 import { PageTitle } from '@/components/PageTitle'
 import { ProjectDescription } from '@/components/ProjectDescription'
 import { Section } from '@/components/Section'
 import { Alert } from '@/components/ui/alert'
 import { useFragmentSecret } from '@/hooks/useFragmentSecret'
+import { useProjectPage } from '@/hooks/useProjectPage'
 import { formatSpan } from '@/l10n/dates'
 import { useLocale, useTranslate } from '@/l10n/translate'
 import { dataOf } from '@/lib/dataOf'
 import { PastGatherings } from './-components/PastGatherings'
 import { ProjectCard } from './-components/ProjectCard'
-import { useProjectPage } from './-projectLink'
 
 export const Route = createFileRoute('/project/')({ staticData: { width: 'reading' }, component: ProjectLinkPage })
 
@@ -27,7 +28,7 @@ function ProjectLinkPage() {
   const data = dataOf(page.data)
   if (!data) return null
   const refetchFailed = page.isError
-  const { name, description, firstName, inLineUp, gatherings } = data
+  const { name, description, firstName, inLineUp, gatherings, movedGathering } = data
   const current = gatherings.filter((gathering) => gathering.state !== 'ended')
   const past = gatherings.filter((gathering) => gathering.state === 'ended')
   const answerable = current.filter((gathering) => gathering.state !== 'cancelled')
@@ -39,7 +40,13 @@ function ProjectLinkPage() {
     <>
       <Section>
         <PageTitle title={name} subtitle={subtitle} />
-        <div role="status" />
+        <div role="status">
+          {movedGathering && (
+            <Frame className="mt-3">
+              <p>{translate('project-moved-gathering', { title: movedGathering, name })}</p>
+            </Frame>
+          )}
+        </div>
         <div role="alert" className="mt-3 empty:mt-0">
           {refetchFailed && <Alert variant="error">{translate('error-unexpected')}</Alert>}
         </div>

@@ -313,6 +313,61 @@
         }
       }
     },
+    "/api/gatherings/{id}/join-check": {
+      "post": {
+        "operationId": "check_join",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "description": "Id of the gathering",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int64"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/JoinCheckInput"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "The outcome of the join as it stands now. Nothing is stored.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/JoinCheck"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "No valid organizer session"
+          },
+          "404": {
+            "description": "No such gathering"
+          },
+          "422": {
+            "description": "The gathering is cancelled or has ended, or a project is gone",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ValidationErrors"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/gatherings/{id}/line-up": {
       "get": {
         "operationId": "list_line_up_at",
@@ -2024,7 +2079,7 @@
           "comma",
           "duplicate",
           "tooMany",
-          "invited",
+          "changed",
           "deleted",
           "inProject",
           "takenOut",
@@ -2207,6 +2262,13 @@
               "format": "int64"
             },
             "description": "The projects the gathering lies in. Absent means none."
+          },
+          "joinConfirmation": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "The confirmation of a check of the join, which a save that lets a gathering with invited members join a project carries. Its presence selects the locks of a join."
           }
         }
       },
@@ -2548,6 +2610,117 @@
               "type": "string"
             },
             "description": "The names of the projects the gathering lies in, by name ignoring case."
+          }
+        }
+      },
+      "JoinCheck": {
+        "type": "object",
+        "description": "The outcome of a join as it stands now. Invited members whom a line-up of a project of the gathering after the save holds are left as they are and counted nowhere but in `invitedCount`.",
+        "required": [
+          "invitedCount",
+          "projects",
+          "leaving",
+          "confirmation"
+        ],
+        "properties": {
+          "invitedCount": {
+            "type": "integer",
+            "format": "int64",
+            "description": "The members who stand at the gathering."
+          },
+          "projects": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/JoinedProject"
+            },
+            "description": "The projects the gathering does not lie in yet, in ascending order of their ids."
+          },
+          "leaving": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/LeavingMember"
+            },
+            "description": "The members who leave the gathering, by last name and then first name."
+          },
+          "confirmation": {
+            "type": "string",
+            "description": "Stands for exactly this outcome. A save carries it as `joinConfirmation`."
+          }
+        }
+      },
+      "JoinCheckInput": {
+        "type": "object",
+        "description": "The projects a gathering would lie in after a save, as the form ticks them.",
+        "properties": {
+          "projectIds": {
+            "type": "array",
+            "items": {
+              "type": "integer",
+              "format": "int64"
+            }
+          }
+        }
+      },
+      "JoinedProject": {
+        "type": "object",
+        "description": "What a join does for one project the gathering does not lie in yet.",
+        "required": [
+          "id",
+          "name",
+          "entering",
+          "asked",
+          "declined",
+          "neverAnswered",
+          "fromLineUp"
+        ],
+        "properties": {
+          "id": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "name": {
+            "type": "string"
+          },
+          "entering": {
+            "type": "integer",
+            "format": "int64",
+            "description": "Invited members who enter the line-up because they accepted or accepted tentatively."
+          },
+          "asked": {
+            "type": "integer",
+            "format": "int64",
+            "description": "Invited members who leave the gathering and become asked in the project."
+          },
+          "declined": {
+            "type": "integer",
+            "format": "int64",
+            "description": "Those of the asked members who declined."
+          },
+          "neverAnswered": {
+            "type": "integer",
+            "format": "int64",
+            "description": "Those of the asked members who never answered."
+          },
+          "fromLineUp": {
+            "type": "integer",
+            "format": "int64",
+            "description": "Active members of the line-up who come to the gathering, not notified yet."
+          }
+        }
+      },
+      "LeavingMember": {
+        "type": "object",
+        "description": "A member who leaves the gathering through a join.",
+        "required": [
+          "firstName",
+          "lastName"
+        ],
+        "properties": {
+          "firstName": {
+            "type": "string"
+          },
+          "lastName": {
+            "type": "string"
           }
         }
       },
@@ -3281,6 +3454,13 @@
               "$ref": "#/components/schemas/ProjectPageGathering"
             },
             "description": "The gatherings the link opens, by first day."
+          },
+          "movedGathering": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "The title of the gathering whose old link opened the page, while that gathering lies in the project."
           }
         }
       },

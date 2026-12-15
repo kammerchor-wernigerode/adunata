@@ -5,14 +5,18 @@ import { useEffect, useId, useLayoutEffect, useRef, useState, type BaseSynthetic
 import { Controller, useForm, useWatch, type FieldPath } from 'react-hook-form'
 import {
   changeGathering,
+  checkJoin,
   createGathering,
   getGetGatheringQueryKey,
+  type changeGatheringResponse,
+  type checkJoinResponse,
+  type createGatheringResponse,
   getListGatheringsQueryKey,
   getListProjectsQueryKey,
   getListProjectsQueryOptions,
   useListProjects,
 } from '@/api/generated/api'
-import type { Gathering, GatheringInput, Project, FieldError as ServerFieldError } from '@/api/generated/model'
+import type { Gathering, GatheringInput, JoinCheck, Project, FieldError as ServerFieldError, ValidationErrors } from '@/api/generated/model'
 import { DatePicker } from '@/components/DatePicker'
 import { DayStrip } from '@/components/DayStrip'
 import { Section } from '@/components/Section'
@@ -26,20 +30,28 @@ import { Textarea } from '@/components/ui/textarea'
 import { formatDay, formatSpan } from '@/l10n/dates'
 import { useLocale, useTranslate } from '@/l10n/translate'
 import { dataOf, failedToLoad, statusOf } from '@/lib/dataOf'
-import { finished } from '@/lib/succeeded'
+import { finished, orFallback } from '@/lib/succeeded'
+import { JoinCheckStep } from './JoinCheckStep'
 import { PlacesField, type PlacesFieldHandle } from './PlacesField'
 import { ProjectsField } from './ProjectsField'
 import { ProjectsPreview } from './ProjectsPreview'
 import { message } from './fieldMessage'
 import { deadlineDays, deadlineProblem, lastDayToAnswer, type DeadlineUnit } from './deadline'
 
-/** The error type of `projectIds` when the server refuses a join, whose text already says why the gathering can only leave its projects. */
-const joinRefusal = 'join'
-
 const fields = ['projectIds', 'title', 'places', 'description', 'firstDay', 'lastDay', 'responseDeadlineDays'] as const
 
-/** The form that creates a gathering or, given one, changes it. Opened from the page of a project, it starts with that project ticked and returns there. */
-export function GatheringForm({ gathering, project }: { gathering?: Gathering; project?: number }) {
+/** The open step "Check the change" with the values of the form it saves. */
+type Step = { values: GatheringInput; check: JoinCheck; error: string; pending: boolean }
+
+type Props = {
+  gathering?: Gathering
+  project?: number
+  /** Called when the step "Check the change" opens or closes, so the page hides its title while the step stands in its place. */
+  onStepChange?: (open: boolean) => void
+}
+
+/** The form that creates a gathering or, given one, changes it. Opened from the page of a project, it starts with that project ticked and returns there. A gathering with invited members that joins a project passes the step "Check the change" first. */
+export function GatheringForm({ gathering, project, onStepChange }: Props) {
   const id = useId()
   const translate = useTranslate()
   const navigate = useNavigate()
@@ -47,6 +59,7 @@ export function GatheringForm({ gathering, project }: { gathering?: Gathering; p
   const { locale } = useLocale()
   const [refusal, setRefusal] = useState('')
   const [saved, setSaved] = useState<Gathering>()
+  const [step, setStep] = useState<Step>()
   const places = useRef<PlacesFieldHandle>(null)
   const focusAfterSave = useRef<string>(undefined)
   const projectsQuery = useListProjects()
@@ -91,10 +104,15 @@ export function GatheringForm({ gathering, project }: { gathering?: Gathering; p
   }, [saved, isSubmitting, form])
 
   useEffect(() => {
-    if (isSubmitting || !focusAfterSave.current) return
+    if (isSubmitting || step || !focusAfterSave.current) return
     document.getElementById(focusAfterSave.current)?.focus()
     focusAfterSave.current = undefined
-  }, [isSubmitting])
+  }, [isSubmitting, step])
+
+  function showStep(next: Step | undefined) {
+    setStep(next)
+    onStepChange?.(next !== undefined)
+  }
 
   function saveOrRefuse(addAnother: boolean) {
     return async (values: GatheringInput) => {
@@ -143,7 +161,70 @@ export function GatheringForm({ gathering, project }: { gathering?: Gathering; p
   async function save(values: GatheringInput, addAnother: boolean) {
     setRefusal('')
     setSaved(undefined)
+    if (gathering?.invited && joins(values)) return openStep(values)
     const result = gathering ? await changeGathering(gathering.id, values) : await createGathering(values)
+    if (result.status === 422 && refusedAsChanged(result.data)) return openStep(values, translate('join-check-changed', { title: values.title }))
+    await settle(result, values, addAnother, false)
+  }
+
+  /** Whether the ticks add a project the gathering does not lie in yet. */
+  function joins(values: GatheringInput) {
+    return (values.projectIds ?? []).some((projectId) => !(gathering?.projectIds ?? []).includes(projectId))
+  }
+
+  /** Checks the join and opens the step "Check the change" with the given error, or saves at once when it changes nothing for any member. */
+  async function openStep(values: GatheringInput, error = '') {
+    if (!gathering) return
+    const result = await checkJoin(gathering.id, { projectIds: values.projectIds ?? [] })
+    if (result.status !== 200) return refuse(result, values)
+    const check = result.data
+    const changesNobody = check.projects.every((joined) => joined.entering === 0 && joined.asked === 0 && joined.fromLineUp === 0)
+    if (!changesNobody) return showStep({ values, check, error, pending: false })
+    const answer = await changeGathering(gathering.id, { ...values, joinConfirmation: check.confirmation })
+    if (answer.status === 422 && refusedAsChanged(answer.data)) return checkAgain(values)
+    await settle(answer, values, false, false)
+  }
+
+  /** Saves the change confirmed in the step. Once the server took the save, nothing that follows reopens the step, so a second click never saves without the join. */
+  async function saveFromStep() {
+    if (!gathering || !step) return
+    const { values, check } = step
+    showStep({ ...step, error: '', pending: true })
+    const result = await orFallback<changeGatheringResponse | undefined>(() => changeGathering(gathering.id, { ...values, joinConfirmation: check.confirmation }), undefined)
+    if (result?.status === 200) return settle(result, values, false, true)
+    const done = await finished(async () => {
+      if (result?.status === 422 && refusedAsChanged(result.data)) return checkAgain(values)
+      if (result?.status === 401 || result?.status === 422) {
+        if (result.status === 422) showStep(undefined)
+        return settle(result, values, false, true)
+      }
+      showStep({ ...step, error: translate('error-unexpected'), pending: false })
+    })
+    if (!done) showStep({ ...step, error: translate('error-unexpected'), pending: false })
+  }
+
+  /** Loads the check again after the outcome changed, and names the change in the open step. */
+  async function checkAgain(values: GatheringInput) {
+    if (!gathering) return
+    const result = await checkJoin(gathering.id, { projectIds: values.projectIds ?? [] })
+    if (result.status === 200) return showStep({ values, check: result.data, error: translate('join-check-changed', { title: values.title }), pending: false })
+    showStep(undefined)
+    await refuse(result, values)
+  }
+
+  function backToForm() {
+    focusAfterSave.current = `${id}-save`
+    showStep(undefined)
+  }
+
+  /** Acts on a refused check of the join as on a refused "Save". */
+  async function refuse(result: checkJoinResponse, values: GatheringInput) {
+    if (result.status === 401) return navigate({ to: '/sign-in' })
+    if (result.status !== 422) return setRefusal(translate('error-unexpected'))
+    refuseFields(values, result.data.errors)
+  }
+
+  async function settle(result: changeGatheringResponse | createGatheringResponse, values: GatheringInput, addAnother: boolean, fromStep: boolean) {
     if (result.status === 200 || result.status === 201) {
       await queryClient.invalidateQueries({ queryKey: getListGatheringsQueryKey() })
       await queryClient.invalidateQueries({ queryKey: getGetGatheringQueryKey(result.data.id) })
@@ -152,14 +233,20 @@ export function GatheringForm({ gathering, project }: { gathering?: Gathering; p
       await queryClient.invalidateQueries({ predicate: ({ queryKey }) => String(queryKey[0]).startsWith(`/api/gatherings/${result.data.id}/`) })
       if (addAnother) return startNext(result.data)
       const { title, firstDay, lastDay, invitationCount } = result.data
-      if (returnTo !== undefined && result.data.projectIds.includes(returnTo)) return navigate({ to: '/projects/$projectId', params: { projectId: String(returnTo) }, state: { savedGathering: { title, firstDay, lastDay, invitationCount } } })
-      return navigate({ to: '/gatherings/$gatheringId', params: { gatheringId: String(result.data.id) } })
+      const savedGathering = { title, firstDay, lastDay, invitationCount }
+      if (returnTo !== undefined && result.data.projectIds.includes(returnTo)) return navigate({ to: '/projects/$projectId', params: { projectId: String(returnTo) }, state: { savedGathering } })
+      return navigate({ to: '/gatherings/$gatheringId', params: { gatheringId: String(result.data.id) }, state: fromStep ? { savedGathering } : undefined })
     }
     if (result.status === 401) return navigate({ to: '/sign-in' })
     if (result.status !== 422) return setRefusal(translate('error-unexpected'))
-    const projectErrors = result.data.errors.filter((error) => error.field === 'projectIds')
+    refuseFields(values, result.data.errors)
+  }
+
+  /** Names each refused value at its field, or above the buttons when no field holds it, and moves the focus to the first refused field. */
+  function refuseFields(values: GatheringInput, refused: ServerFieldError[]) {
+    const projectErrors = refused.filter((error) => error.field === 'projectIds')
     if (projectErrors.length > 0) refuseProjects(values.projectIds ?? [], projectErrors)
-    for (const error of result.data.errors) {
+    for (const error of refused) {
       if (error.field === 'projectIds') continue
       if ((fields as readonly string[]).includes(error.field)) {
         form.setError(error.field as FieldPath<GatheringInput>, { type: 'server', message: message(translate, error) })
@@ -167,23 +254,22 @@ export function GatheringForm({ gathering, project }: { gathering?: Gathering; p
         setRefusal(message(translate, error))
       }
     }
-    const first = fields.find((name) => result.data.errors.some((error) => error.field === name))
+    const first = fields.find((name) => refused.some((error) => error.field === name))
     if (first) focusAfterSave.current = first === 'projectIds' ? `${id}-projectIds-error` : `${id}-${first}`
   }
 
   /** Removes the ticks the server refused, names why at the field and keeps every other value. */
   function refuseProjects(ticked: number[], refused: ServerFieldError[]) {
     const deleted = refused.filter((error) => error.code === 'deleted').map((error) => Number(error.conflict))
-    const joinRefused = refused.some((error) => error.code === 'invited' || error.code === 'cancelled')
+    const joinRefused = refused.some((error) => error.code === 'cancelled')
     const kept = ticked.filter((projectId) => !deleted.includes(projectId) && (!joinRefused || (gathering?.projectIds ?? []).includes(projectId)))
     form.setValue('projectIds', kept)
     const texts = refused.map((error) => {
-      if (error.code === 'invited') return translate('error-projects-invited')
       if (error.code === 'cancelled') return translate('error-projects-cancelled')
       if (error.code === 'deleted') return translate('error-project-deleted', { name: [...(projects ?? []), ...cachedProjects(), ...(settledOrigin?.firstList ?? [])].find((candidate) => String(candidate.id) === error.conflict)?.name ?? '' })
       return message(translate, error)
     })
-    form.setError('projectIds', { type: joinRefused ? joinRefusal : 'server', message: texts.join(' ') })
+    form.setError('projectIds', { type: 'server', message: texts.join(' ') })
     setSettledOrigin((current) => (current?.project !== undefined && deleted.includes(current.project) ? { ...current, project: undefined } : current))
     if (deleted.length > 0) {
       void queryClient.invalidateQueries({ queryKey: getListProjectsQueryKey() })
@@ -351,77 +437,94 @@ export function GatheringForm({ gathering, project }: { gathering?: Gathering; p
   }
 
   return (
-    <Section>
-      <form noValidate onSubmit={submit(false)}>
-        <fieldset disabled={isSubmitting} className="contents">
-          <FieldGroup>
-            <div role="status" className={saved ? undefined : 'sr-only'}>
-              {saved && <Alert variant="success">{savedLine(saved)}</Alert>}
-            </div>
-            {((projects?.length ?? 0) > 0 || errors.projectIds !== undefined) && (
+    <>
+      <Section hidden={step !== undefined}>
+        <form noValidate onSubmit={submit(false)}>
+          <fieldset disabled={isSubmitting} className="contents">
+            <FieldGroup>
+              <div role="status" className={saved ? undefined : 'sr-only'}>
+                {saved && <Alert variant="success">{savedLine(saved)}</Alert>}
+              </div>
+              {((projects?.length ?? 0) > 0 || errors.projectIds !== undefined) && (
+                <Controller
+                  control={form.control}
+                  name="projectIds"
+                  render={({ field: { value, onChange } }) => (
+                    <ProjectsField
+                      id={`${id}-projectIds`}
+                      projects={projects ?? []}
+                      gathering={gathering}
+                      origin={origin}
+                      value={value ?? []}
+                      onChange={(projectIds) => {
+                        setTickChanged(true)
+                        onChange(projectIds)
+                      }}
+                      error={errors.projectIds?.message}
+                      preview={<ProjectsPreview ticked={value ?? []} projects={projects ?? []} gathering={gathering} lastDay={chosenLastDay} today={today} announce={tickChanged} />}
+                    />
+                  )}
+                />
+              )}
+              {field('title', translate('gathering-title'), <Input autoComplete="off" {...control('title')} />)}
               <Controller
                 control={form.control}
-                name="projectIds"
+                name="places"
                 render={({ field: { value, onChange } }) => (
-                  <ProjectsField
-                    id={`${id}-projectIds`}
-                    projects={projects ?? []}
-                    gathering={gathering}
-                    origin={origin}
-                    value={value ?? []}
-                    onChange={(projectIds) => {
-                      setTickChanged(true)
-                      onChange(projectIds)
-                    }}
-                    error={errors.projectIds?.message}
-                    joinRefused={errors.projectIds?.type === joinRefusal}
-                    preview={<ProjectsPreview ticked={value ?? []} projects={projects ?? []} gathering={gathering} lastDay={chosenLastDay} today={today} announce={tickChanged} />}
-                  />
+                  <PlacesField ref={places} id={`${id}-places`} value={value} onChange={onChange} error={errors.places?.message} />
                 )}
               />
-            )}
-            {field('title', translate('gathering-title'), <Input autoComplete="off" {...control('title')} />)}
-            <Controller
-              control={form.control}
-              name="places"
-              render={({ field: { value, onChange } }) => (
-                <PlacesField ref={places} id={`${id}-places`} value={value} onChange={onChange} error={errors.places?.message} />
+              {field(
+                'description',
+                translate('gathering-description'),
+                <Textarea rows={4} {...control('description')} />,
               )}
-            />
-            {field(
-              'description',
-              translate('gathering-description'),
-              <Textarea rows={4} {...control('description')} />,
-            )}
-            <div className="grid gap-4 @field/field-group:grid-cols-2">
-              {field('firstDay', translate('gathering-first-day'), day('firstDay'))}
-              {field('lastDay', translate('gathering-last-day'), day('lastDay'))}
-            </div>
-            {chosenFirstDay && chosenLastDay && chosenLastDay >= chosenFirstDay && <DayStrip firstDay={chosenFirstDay} lastDay={chosenLastDay} />}
-            {deadline()}
-            <div className="flex flex-wrap gap-3">
-              <Button type="submit" disabled={isSubmitting}>
-                {translate('gathering-save')}
-              </Button>
-              {!gathering && (
-                <Button type="button" variant="outline" disabled={isSubmitting} onClick={submit(true)}>
-                  {translate('gathering-save-next')}
+              <div className="grid gap-4 @field/field-group:grid-cols-2">
+                {field('firstDay', translate('gathering-first-day'), day('firstDay'))}
+                {field('lastDay', translate('gathering-last-day'), day('lastDay'))}
+              </div>
+              {chosenFirstDay && chosenLastDay && chosenLastDay >= chosenFirstDay && <DayStrip firstDay={chosenFirstDay} lastDay={chosenLastDay} />}
+              {deadline()}
+              <div className="flex flex-wrap gap-3">
+                <Button id={`${id}-save`} type="submit" disabled={isSubmitting}>
+                  {translate('gathering-save')}
                 </Button>
-              )}
-              <Button
-                type="button"
-                variant="outline"
-                onClick={() => (returnTo ? navigate({ to: '/projects/$projectId', params: { projectId: String(returnTo) } }) : navigate({ to: '/gatherings' }))}
-              >
-                {translate('member-cancel')}
-              </Button>
-            </div>
-            <div role="alert">{refusal && <Alert variant="error">{refusal}</Alert>}</div>
-          </FieldGroup>
-        </fieldset>
-      </form>
-    </Section>
+                {!gathering && (
+                  <Button type="button" variant="outline" disabled={isSubmitting} onClick={submit(true)}>
+                    {translate('gathering-save-next')}
+                  </Button>
+                )}
+                <Button
+                  type="button"
+                  variant="outline"
+                  onClick={() => (returnTo ? navigate({ to: '/projects/$projectId', params: { projectId: String(returnTo) } }) : navigate({ to: '/gatherings' }))}
+                >
+                  {translate('member-cancel')}
+                </Button>
+              </div>
+              <div role="alert">{refusal && <Alert variant="error">{refusal}</Alert>}</div>
+            </FieldGroup>
+          </fieldset>
+        </form>
+      </Section>
+      {step && gathering && (
+        <JoinCheckStep
+          title={step.values.title}
+          check={step.check}
+          order={(projects ?? []).map((candidate) => candidate.id)}
+          error={step.error}
+          pending={step.pending}
+          onSave={() => void saveFromStep()}
+          onBack={backToForm}
+        />
+      )}
+    </>
   )
+}
+
+/** Whether the server refused the ticks because the outcome of the join changed since it was checked. */
+function refusedAsChanged({ errors }: ValidationErrors) {
+  return errors.some((error) => error.field === 'projectIds' && error.code === 'changed')
 }
 
 /** The project of origin as the first usable list settles it once: kept when the list holds it, dropped when not. Keeps that list, so a project a later list drops still has its name. Undefined while no list has loaded. */
