@@ -1,7 +1,7 @@
 ## ADDED Requirements
 
 ### Requirement: History of the member list
-A change of the chips of the group "Sections", in German "Register", SHALL add no entry to the history of the browser. Turning chips on and off on the member list at `/members` SHALL NOT make a later click on "Members", in German "Mitglieder", in the header add an entry to the history that the same click without the chips would not add. Back or Forward between two entries of the member list SHALL load the members again.
+A change of the chips of the group "Sections", in German "Register", SHALL add no entry to the history of the browser. Turning chips on and off on the member list at `/members` SHALL NOT make a later click on "Members", in German "Mitglieder", in the header add an entry to the history that the same click without the chips would not add. "Members" in the header and Back or Forward between two entries of the member list SHALL load the members again, also right after a chip.
 
 #### Scenario: Chip on and off, then Members
 - **WHEN** an organizer opens the member list from the gathering list, turns the chip "Alto" on and off again and chooses "Members", in German "Mitglieder", in the header
@@ -10,6 +10,10 @@ A change of the chips of the group "Sections", in German "Register", SHALL add n
 #### Scenario: Back and Forward within the member list
 - **WHEN** the history holds the entries `/members?sections=3` and `/members` of the member list one after another and the organizer presses "Back" and then "Forward"
 - **THEN** Adunata sends a new request `GET /api/members` after each press
+
+#### Scenario: Chip off during the session check, then Members
+- **WHEN** an organizer on `/members?sections=3` turns the chip "Alto" off while the request for the session has not answered yet and chooses "Members", in German "Mitglieder", in the header before it answers
+- **THEN** Adunata sends a new request `GET /api/members` and the address is `/members`
 
 ### Requirement: Chip chosen right before leaving the member list
 A chip of the group "Sections", in German "Register", that the organizer chose right before choosing another page in the header SHALL stay on while that page loads, also while the check of the session of the organizer pages has not answered yet. "Back" to the member list SHALL show the chip on again.

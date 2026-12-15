@@ -8,7 +8,7 @@ A chip of the group "Sections", in German "Register", marks the history entry of
 - A chip still loads nothing. "Members" in the header and Back or Forward within the member list still load the members again.
 - A chip chosen right before choosing another page in the header stays chosen while that page loads, also while the session check is pending. The builder reproduces this first and changes nothing if it does not occur.
 - A failed reload of the members sends one request `GET /api/members`, not two. The builder reproduces this first and changes nothing if it does not occur.
-- The tests that count requests wait until no query fetches any more. Two new tests cover the history and Back and Forward within the list.
+- The tests that count requests wait until no query fetches any more. New tests cover the history, Back and Forward within the list and a click on "Members" that supersedes a chip during the session check.
 
 ## Capabilities
 
