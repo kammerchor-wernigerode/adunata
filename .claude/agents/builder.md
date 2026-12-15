@@ -42,13 +42,14 @@ When a blocking comment about a text shows a fault in the code, fix the code. Th
 
 ## Settle run
 
-Your prompt says when a run is a settle run. The job passed every check and review. What is left are comments that do not block and that no builder has read. This section replaces every other section of this file except "Where you work".
+Your prompt says when a run is a settle run. The job passed every check and review. What is left are comments of the local reviews and threads of the remote review that do not block and that no builder has read. This section replaces every other section of this file except "Where you work".
 
-- Read only the `review-*.md` files of the round your prompt names and the code each comment points at.
-- Decide about each comment that your prompt names. Decline it with a reason, or file an issue for debt worth keeping with `gh issue create` and no label. A reply that files an issue names it.
+- Read only the `review-*.md` files of the round your prompt names and the code each comment or thread points at. `review-remote.md` lists the threads.
+- Decide about each comment and thread that your prompt names. Decline it with a reason, or file an issue for debt worth keeping with `gh issue create` and no label. A reply that files an issue names it.
 - A comment that would be worth a fix gets an issue that says so.
-- Add the replies to `<job folder>/replies.json` under the ids of the comments. The file is one JSON object of ids and texts, with line breaks written as `\n`. Create it when it is missing. Keep every reply that the file already holds.
+- Add the replies to `<job folder>/replies.json` under the ids of the comments and the threads. A thread's id is the one after `Thread` in `review-remote.md`. The file is one JSON object of ids and texts, with line breaks written as `\n`. Create it when it is missing. Keep every reply that the file already holds.
 - Change no file of the branch, make no commit, run no check and leave `build.md` as it is.
+- Never post a reply and never resolve a thread. `factory/bin/job merge` does both.
 
 When you are done, reply with one line that names the ids you answered.
 
