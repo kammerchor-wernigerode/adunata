@@ -780,8 +780,23 @@ export const ListAskedParams = zod.object({
   "id": zod.int().describe('Id of the project')
 })
 
-export const ListAskedResponseItem = zod.int()
+export const ListAskedResponseItem = zod.object({
+  "memberId": zod.int(),
+  "firstName": zod.string(),
+  "lastName": zod.string(),
+  "active": zod.boolean(),
+  "declineCount": zod.int().describe('The number of gatherings that still lie in the project and that the member declined as an asked member.'),
+  "mail": zod.union([zod.enum(['waiting', 'sent', 'failed']).describe('Where the newest mail of the project to the member stands, if any.'),zod.null()]).optional()
+}).describe('A member asked for a project, as the page of the project lists the member.')
 export const ListAskedResponse = zod.array(ListAskedResponseItem)
+
+
+export const StopAskingParams = zod.object({
+  "id": zod.int().describe('Id of the project'),
+  "memberId": zod.int().describe('Id of the member')
+})
+
+export const StopAskingResponse = zod.void()
 
 
 export const ListProjectGatheringsParams = zod.object({
@@ -924,6 +939,11 @@ export const GetLineUpEntryResponse = zod.object({
   "firstName": zod.string(),
   "lastName": zod.string(),
   "active": zod.boolean(),
+  "asked": zod.boolean(),
+  "link": zod.union([zod.object({
+  "active": zod.boolean().describe('Whether the link works. Revoking, stopping to ask and taking out of the line-up clear it until the next mail of the project.'),
+  "mail": zod.union([zod.enum(['waiting', 'sent', 'failed']).describe('Where the newest mail of the project to the member stands, if any.'),zod.null()]).optional()
+}).describe('The link of a member to a project as organizers see it.'),zod.null()]).optional(),
   "gatherings": zod.array(zod.object({
   "id": zod.int(),
   "title": zod.string(),
@@ -936,8 +956,23 @@ export const GetLineUpEntryResponse = zod.object({
   "notified": zod.boolean(),
   "takenOut": zod.boolean(),
   "keptBy": zod.array(zod.string()).describe('The names of the other projects of the gathering whose line-up holds the member, by name.')
-}).describe('A gathering of a project as one member of its line-up stands there or is taken out.'))
-}).describe('One member of the line-up of a project with the gatherings of the project at which the member stands or is taken out.')
+}).describe('A gathering of a project as one member of its line-up stands there or is taken out.')),
+  "declines": zod.array(zod.object({
+  "gatheringId": zod.int(),
+  "title": zod.string(),
+  "firstDay": zod.iso.date(),
+  "lastDay": zod.iso.date(),
+  "comment": zod.string().nullish()
+}).describe('A gathering that an asked member declined, as organizers see it.'))
+}).describe('One member of the line-up of a project, or one member asked for it, with the link of the member to the project. A member of the line-up has the gatherings of the project at which the member stands or is taken out, an asked member the stored declines at gatherings that still lie in the project.')
+
+
+export const RevokeLinkParams = zod.object({
+  "id": zod.int().describe('Id of the project'),
+  "memberId": zod.int().describe('Id of the member')
+})
+
+export const RevokeLinkResponse = zod.void()
 
 
 export const ListSectionsResponseItem = zod.object({

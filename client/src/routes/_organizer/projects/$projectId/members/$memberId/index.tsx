@@ -1,10 +1,17 @@
+import { useQueryClient } from '@tanstack/react-query'
 import { createFileRoute, Navigate, redirect } from '@tanstack/react-router'
-import { getGetLineUpEntryQueryOptions, useGetLineUpEntry, useGetProject } from '@/api/generated/api'
+import { useEffect, useRef, useState } from 'react'
+import { getGetLineUpEntryQueryOptions, useGetLineUpEntry, useGetProject, useListProjectGatherings } from '@/api/generated/api'
 import { PageTitle } from '@/components/PageTitle'
+import { Alert } from '@/components/ui/alert'
 import { useTranslate } from '@/l10n/translate'
 import { dataOf, statusOf } from '@/lib/dataOf'
 import { loadProject } from '../../../-components/loadProject'
+import { takesResponses } from '../../../-components/takesResponses'
+import { AskedDeclines } from './-components/AskedDeclines'
+import { AskedLineUp } from './-components/AskedLineUp'
 import { MemberGatherings } from './-components/MemberGatherings'
+import { ProjectLinkSection } from './-components/ProjectLinkSection'
 import { RemoveFromLineUp } from './-components/RemoveFromLineUp'
 
 export const Route = createFileRoute('/_organizer/projects/$projectId/members/$memberId/')({
@@ -17,27 +24,52 @@ export const Route = createFileRoute('/_organizer/projects/$projectId/members/$m
   component: MemberInProjectPage,
 })
 
-/** One member of the line-up of a project: the gatherings of the project at which the member stands or is taken out, and taking the member out of the line-up. */
+/** One member of the line-up or one asked member of a project: the gatherings of the project at which the member stands or is taken out, or the declines of an asked member, the link to the project and what the line-up of the member can change. */
 function MemberInProjectPage() {
   const translate = useTranslate()
+  const queryClient = useQueryClient()
   const { projectId, memberId } = Route.useParams()
   const projectQuery = useGetProject(Number(projectId))
   const entryQuery = useGetLineUpEntry(Number(projectId), Number(memberId))
+  const gatheringsQuery = useListProjectGatherings(Number(projectId))
+  const [notice, setNotice] = useState('')
+  const noticeRef = useRef<HTMLDivElement>(null)
+
+  useEffect(() => {
+    if (notice) noticeRef.current?.focus()
+  }, [notice])
+
   if (statusOf(projectQuery.data) === 404) return <Navigate to="/gatherings" />
   if (statusOf(entryQuery.data) === 404) return <Navigate to="/projects/$projectId" params={{ projectId }} />
   const project = dataOf(projectQuery.data)
   const entry = dataOf(entryQuery.data)
   if (!project || !entry) return null
   const name = `${entry.firstName} ${entry.lastName}`
+  const gatherings = dataOf(gatheringsQuery.data)
+  const open = gatherings !== undefined && takesResponses(gatherings)
+  const subtitle = entry.asked ? (entry.active ? 'invite-asked' : 'asked-state-inactive') : entry.active ? 'line-up-in' : 'line-up-member-inactive'
+
+  async function done(next?: string) {
+    setNotice('')
+    await queryClient.invalidateQueries({ predicate: ({ queryKey }) => /^\/api\/(projects|gatherings)(\/|$)/.test(String(queryKey[0])) })
+    setNotice(next ?? '')
+  }
 
   return (
     <>
-      <PageTitle
-        title={translate('line-up-member-title', { name, project: project.name })}
-        subtitle={translate(entry.active ? 'line-up-in' : 'line-up-member-inactive')}
-      />
-      <MemberGatherings gatherings={entry.gatherings} />
-      <RemoveFromLineUp key={`${project.id}-${entry.memberId}`} projectId={project.id} entry={entry} />
+      <PageTitle title={translate('line-up-member-title', { name, project: project.name })} subtitle={translate(subtitle)} />
+      {notice && (
+        <Alert ref={noticeRef} variant="success" tabIndex={-1}>
+          {notice}
+        </Alert>
+      )}
+      {entry.asked ? <AskedDeclines declines={entry.declines} /> : <MemberGatherings gatherings={entry.gatherings} />}
+      <ProjectLinkSection projectId={project.id} entry={entry} open={open} onDone={done} />
+      {entry.asked ? (
+        <AskedLineUp key={`${project.id}-${entry.memberId}`} projectId={project.id} entry={entry} onDone={done} />
+      ) : (
+        <RemoveFromLineUp key={`${project.id}-${entry.memberId}`} projectId={project.id} entry={entry} />
+      )}
     </>
   )
 }

@@ -48,6 +48,8 @@ declare module '@tanstack/react-router' {
     lineUpSaved?: { joined: number; removed: number }
     /** The name of a member just taken out of the line-up of a project, which the page of the project names in its alert. */
     lineUpRemoved?: string
+    /** The name of a member the project just stopped asking, which the page of the project names in its alert. */
+    askedStopped?: string
     /** The name of a member just taken off a gathering, which the overview of the gathering names in its alert. */
     takenOff?: string
     /** The number of members just taken off a gathering and taken back there, which the overview of the gathering names in its alert. */

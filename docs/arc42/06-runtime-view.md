@@ -71,7 +71,7 @@ sequenceDiagram
 
 ## Inviting members to a project
 
-An organizer chooses active members on the selection of a project and asks them for the whole project. Each member gets one mail with a new link to the project, which names the open gatherings of the project.
+An organizer chooses active members on the selection of a project and asks them for the whole project. Each member gets one mail with a new link to the project, which names the open gatherings of the project. A member who is asked already gets the mail "Invite again", and the new link replaces the old one. The same route invites one asked member again from the page of the member.
 
 ```mermaid
 sequenceDiagram
@@ -87,11 +87,11 @@ sequenceDiagram
   project_links->>projects: locks the project
   project_links->>gatherings: locks the gatherings of the project that have not ended and reads them
   project_links->>project_links: refuses when none takes responses
-  loop each chosen active member neither asked nor in the line-up
+  loop each chosen active member not in the line-up
     project_links->>invitations: leaves out the gatherings where an organizer took the member off by hand
     project_links->>project_links: stores the hash of a new secret, asks the member and records the named gatherings
     project_links->>invitations: marks the invitations at the named gatherings notified
-    project_links->>mail: adds the mail of the project with the link and one calendar file
+    project_links->>mail: adds the first mail of the project or the mail "Invite again", with the link and one calendar file
   end
   project_links-->>Client: 201 with the number of invited members
 ```
@@ -99,7 +99,7 @@ sequenceDiagram
 |Step|Building block|What happens|
 |-|-|-|
 |Lock|`projects`, `gatherings`|The route locks the project before its gatherings, in the order of every writer of a line-up, so a join through the link, a save of the line-up and a second press wait until the commit.|
-|Check|`project_links`|The route refuses or skips members under the lock, as the capability `projects` states, and creates nothing when it refuses.|
+|Check|`project_links`|The route refuses or skips members under the lock, as the capability `projects` states, and creates nothing when it refuses. Without chosen members it asks every active member neither asked nor in the line-up, so no asked member gets a mail again without being chosen.|
 |Ask|`project_links`, `invitations`, `mail`|One transaction asks each member, records the gatherings the mail names and queues the mail. An invitation that the member has at a named gathering already turns notified. The capability `projects` states the rules.|
 |Join|`invitations`, `project_links`|When the member later stands at a gathering through any line-up, by joining it, by turning active again or because the gathering joins a project, `invitations` places the member and asks `project_links` which of the invitations it created or let stand again lie at a gathering that a mail of any project named to the member. It marks those notified. Placing already skips cancelled and ended gatherings, and an invitation that an organizer took back by hand is no such invitation.|
 
@@ -153,6 +153,7 @@ sequenceDiagram
   participant projects
   participant gatherings
   participant invitations
+  participant project_links
   participant responses
   participant mail
   Organizer->>Client: clears ticks on the page "Edit line-up" and saves
@@ -164,6 +165,7 @@ sequenceDiagram
   invitations->>invitations: marks each invitation unless another line-up of the gathering holds the member
   invitations->>responses: deletes the responses of the marked invitations
   invitations->>mail: drops the waiting mail of the marked invitations at gatherings that are not cancelled
+  projects->>project_links: ends the link and the asked state of the removed members
   projects->>projects: adds the active members to the line-up
   projects->>invitations: places the added members at the open gatherings among the locked ones
   projects-->>Client: 201 with the number of members placed and of members taken out
@@ -180,7 +182,7 @@ sequenceDiagram
 |Step|Building block|What happens|
 |-|-|-|
 |Lock|`projects`, `gatherings`, `invitations`|Both routes lock projects before gatherings and gatherings before invitations, in the order of every writer of a line-up. Saving a line-up deletes its rows before it takes members out, so the check for another line-up sees the line-ups as they end up. A change at one gathering waits for a change of one of its line-ups.|
-|Take out|`invitations`|One function takes the members who leave a line-up out at the gatherings that `projects` locked and leaves them where another line-up of the gathering holds them.|
+|Take out|`invitations`, `project_links`|One function takes the members who leave a line-up out at the gatherings that `projects` locked and leaves them where another line-up of the gathering holds them. In the same transaction `project_links` ends the link of each removed member to the project and the asked state, so the old link fails even after the member is added again.|
 |Take off and back|`invitations`|Taking off marks the invitation as taken off by hand, a mark that placing never clears. Taking back clears the mark and the link.|
 |Lapse|`responses`, `mail`|The responses of the invitations taken out are deleted, so a taken out invitation never holds one. The mail about them that waits in the outbox is dropped, except at a cancelled gathering, whose waiting mail tells of the cancellation.|
 

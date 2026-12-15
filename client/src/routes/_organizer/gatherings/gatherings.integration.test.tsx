@@ -13,6 +13,7 @@ import {
   getLegalLinksMockHandler,
   getListProjectsMockHandler,
   getListGatheringsMockHandler,
+  getListAskedMockHandler,
   getListInvitationsMockHandler,
   getListLineUpMockHandler,
   getListMembersMockHandler,
@@ -945,6 +946,7 @@ describe('gathering list by project', () => {
       getGetProjectMockHandler(oratorio),
       getListProjectGatheringsMockHandler({ upcoming: [], pastAndCancelled: [] }),
       getListLineUpMockHandler([]),
+      getListAskedMockHandler([]),
       getListSectionsMockHandler([]),
     )
     const { router } = renderApp('/gatherings')

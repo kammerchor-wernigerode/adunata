@@ -45,7 +45,7 @@ export const Route = createFileRoute('/_organizer/projects/$projectId/invite/')(
 
 const emptyChoice: Choice = { ticked: [], search: '', view: 'all' }
 
-/** The choice of members to ask for a project in the steps "Choice" and "Check". Members of the line-up and asked members have no check box. Each step has its own entry in the history, which also keeps the ticks, the search and the view. */
+/** The choice of members to ask for a project in the steps "Choice" and "Check". Members of the line-up have no check box. Asked members keep one, and only a tick by hand or "Invite again" ticks them. Each step has its own entry in the history, which also keeps the ticks, the search and the view. */
 function InvitePage() {
   const translate = useTranslate()
   const { locale } = useLocale()
@@ -87,11 +87,8 @@ function InvitePage() {
   const projectList = failedToLoad(projects) ? [] : (dataOf(projects.data) ?? [])
   const ready = upcoming && lineUpList && askedList && memberList && sectionList && gatheringList
 
-  const labels = new Map([
-    ...(askedList ?? []).map((memberId) => [String(memberId), translate('invite-asked')] as const),
-    ...(lineUpList ?? []).map((member) => [String(member.memberId), translate('invite-in-line-up')] as const),
-  ])
-  const askedIds = new Set(askedList?.map(String))
+  const labels = new Map((lineUpList ?? []).map((member) => [String(member.memberId), translate('invite-in-line-up')] as const))
+  const askedIds = new Set(askedList?.map((member) => String(member.memberId)))
   const active = activeMembers(memberList ?? [])
   const eligible = active.filter((member) => !labels.has(String(member.id)))
   const chosen = eligible.filter((member) => choice.ticked.includes(String(member.id)))
@@ -132,19 +129,30 @@ function InvitePage() {
     void navigate({ search: {}, state: (previous) => ({ ...previous, invite: choice, checkFromChoice: undefined }) })
   }
 
-  function skipped(memberIds: number[]) {
-    const count = active.filter((member) => askedIds.has(String(member.id)) && memberIds.includes(member.id)).length
+  function skipped(memberIds: number[], ticked: string[]) {
+    const count = active.filter((member) => askedIds.has(String(member.id)) && memberIds.includes(member.id) && !ticked.includes(String(member.id))).length
     return count > 0 ? translate('project-invite-skipped', { count }) : ''
+  }
+
+  function checkCount(name: string, gatheringCount: number) {
+    const reinvited = chosen.filter((member) => askedIds.has(String(member.id))).length
+    return [
+      translate('project-invite-check-count', { count: chosen.length, name }),
+      translate('project-invite-check-gatherings', { count: gatheringCount }),
+      reinvited > 0 && translate('project-invite-check-asked', { count: reinvited }),
+    ]
+      .filter(Boolean)
+      .join(' ')
   }
 
   function send() {
     return submit(async () => {
       const result = await inviteToProject(id, { memberIds: chosen.map((member) => member.id) })
       if (result.status !== 201) return false
-      await navigate({ to: '/projects/$projectId', params: { projectId }, state: { invited: result.data.count } })
+      await navigate({ to: '/projects/$projectId', params: { projectId }, state: { invited: result.data.count }, replace: true })
       await Promise.all([
         ...[getListAskedQueryKey(id), getListLineUpQueryKey(id), getListProjectGatheringsQueryKey(id)].map((queryKey) => queryClient.invalidateQueries({ queryKey, refetchType: 'all' })),
-        queryClient.invalidateQueries({ predicate: ({ queryKey }) => /^\/api\/gatherings(\/|$)/.test(String(queryKey[0])) }),
+        queryClient.invalidateQueries({ predicate: ({ queryKey }) => /^\/api\/gatherings(\/|$)/.test(String(queryKey[0])) || String(queryKey[0]).startsWith(`/api/projects/${id}/line-up/`) }),
       ])
       return true
     })
@@ -174,6 +182,7 @@ function InvitePage() {
           }
           active={active}
           labels={labels}
+          reinvitable={askedIds}
           skipped={skipped}
           sectionNames={new Map(sectionList.map((section) => [section.id, section.name]))}
           projects={projectList.filter((other) => other.activeLineUpCount > 0 && other.id !== id)}
@@ -185,7 +194,7 @@ function InvitePage() {
       )}
       {ready && shown === 'check' && (
         <CheckStep
-          count={`${translate('project-invite-check-count', { count: chosen.length, name: data.name })} ${translate('project-invite-check-gatherings', { count: upcoming.length })}`}
+          count={checkCount(data.name, upcoming.length)}
           details={
             <ul className="divide-y divide-border border-y border-border">
               {upcoming.map(({ gathering }) => (
