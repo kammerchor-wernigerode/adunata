@@ -85,7 +85,7 @@ export function NotifyMembers({
         {rows.length > shownNames ? (
           <Collapsible>
             <CollapsibleTrigger asChild>
-              <Button variant="link" className="h-auto min-h-11 p-0 whitespace-normal">
+              <Button variant="outline" className="h-auto min-h-11 py-2 whitespace-normal aria-expanded:bg-card">
                 {translate('notify-show-names')}
               </Button>
             </CollapsibleTrigger>

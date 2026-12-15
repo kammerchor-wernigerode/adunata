@@ -113,7 +113,7 @@ export function ProjectCard({ gathering, inLineUp, secret }: { gathering: Projec
     return (
       <Collapsible className="mt-3">
         <CollapsibleTrigger asChild>
-          <Button variant="ghost" className="group h-auto min-h-11 px-0 py-2 text-left whitespace-normal hover:bg-transparent aria-expanded:bg-transparent">
+          <Button variant="outline" className="group h-auto min-h-11 py-2 text-left whitespace-normal aria-expanded:bg-card">
             {translate('attendees-heading')}
             <ChevronDownIcon aria-hidden className="transition-transform group-data-[state=open]:rotate-180" />
           </Button>
@@ -130,7 +130,7 @@ export function ProjectCard({ gathering, inLineUp, secret }: { gathering: Projec
     if (!inLineUp || (response?.status === 'declined' && !editing)) {
       return (
         <>
-          <h3 className="font-heading text-base font-[650]">{translate('response-deadline-passed-title')}</h3>
+          <h3 className="font-heading text-base font-(--font-weight-title)">{translate('response-deadline-passed-title')}</h3>
           <p className="mt-1">{closedDay}</p>
           {response && <div className="mt-2">{yours(response)}</div>}
         </>
@@ -162,7 +162,7 @@ export function ProjectCard({ gathering, inLineUp, secret }: { gathering: Projec
   function begun() {
     return (
       <>
-        <h3 className="font-heading text-base font-[650]">{translate('invitation-closed-begun-title')}</h3>
+        <h3 className="font-heading text-base font-(--font-weight-title)">{translate('invitation-closed-begun-title')}</h3>
         <p className="mt-1">{translate('invitation-closed-begun')}</p>
         {response && <p className="mt-2">{translate('response-yours', { answer: ownAnswer(translate, response) })}</p>}
       </>

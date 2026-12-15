@@ -17,7 +17,7 @@ import type { Member, MemberChange, Section } from '@/api/generated/model'
 import { sessionQueryOptions } from '@/hooks/useOrganizer'
 import { createBundle, formatMessage } from '@/l10n/bundle'
 import type { Translate } from '@/l10n/translate'
-import { renderApp, silenceProvokedErrors, violations } from '@/testing/app'
+import { renderApp, silenceProvokedErrors, violations, withdrawWarning } from '@/testing/app'
 import { setupApiServer } from '@/testing/server'
 import { wideContainers } from '@/testing/wideContainers'
 
@@ -410,16 +410,12 @@ describe('member form', () => {
       expect(options).toEqual(['No section', 'Soprano', 'Alto', 'Tenor', 'Bass'])
       const language = screen.getByLabelText('Language of mail')
       expect(language.compareDocumentPosition(select) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
-      expect(document.getElementById(select.getAttribute('aria-describedby') ?? '')?.textContent).toBe('Only organizers see the section.')
+      expect(select.hasAttribute('aria-describedby')).toBe(false)
       expect(await violations(container)).toEqual([])
       await userEvent.selectOptions(select, 'Alto')
       await userEvent.click(screen.getByRole('button', { name: 'Save' }))
       expect((await body).sectionId).toBe(12)
-      expect([deutsch('member-section'), deutsch('member-section-none'), deutsch('member-section-hint')]).toEqual([
-        'Register',
-        'Kein Register',
-        'Nur Organisatoren sehen das Register.',
-      ])
+      expect([deutsch('member-section'), deutsch('member-section-none')]).toEqual(['Register', 'Kein Register'])
     })
 
     it('removes the section', async () => {
@@ -469,7 +465,7 @@ describe('member form', () => {
       server.use(getListSectionsMockHandler(voices.filter((section) => section.name !== 'Alto')))
       await userEvent.click(screen.getByRole('button', { name: 'Save' }))
       await waitFor(() => expect(select.getAttribute('aria-invalid')).toBe('true'))
-      expect(document.getElementById(select.getAttribute('aria-describedby')?.split(' ')[1] ?? '')?.textContent).toBe(
+      expect(document.getElementById(select.getAttribute('aria-describedby') ?? '')?.textContent).toBe(
         'This section no longer exists. Choose another one.',
       )
       await waitFor(() => expect(within(select).queryByRole('option', { name: 'Alto' })).toBeNull())
@@ -535,6 +531,19 @@ describe('member form', () => {
       expect(await violations(container)).toEqual([])
     })
 
+    it('says while the time stands that nothing happens', async () => {
+      signedIn()
+      deleting()
+      renderApp('/members/2')
+      const user = await pressDelete()
+      await user.click(screen.getByRole('button', { name: 'Pause the time' }))
+      expect(withdrawWarning()).toBe('Clara Schumann is not deleted while the time stands still. Press the button again to withdraw it. The member list opens afterwards.')
+      await user.click(screen.getByRole('button', { name: 'Let the time run' }))
+      expect(withdrawWarning()).toBe('Clara Schumann will be deleted shortly. Press the button again to withdraw it. The member list opens afterwards.')
+      expect(deutsch('member-delete-paused', { name: 'Anna Bergmann' })).toBe(
+        'Anna Bergmann wird nicht gelöscht, solange die Zeit steht. Drücke den Knopf noch einmal, um das zu widerrufen. Danach geht es zur Mitgliederliste.',
+      )
+    })
     it('withdraws the deletion', async () => {
       signedIn()
       const requests = deleting()

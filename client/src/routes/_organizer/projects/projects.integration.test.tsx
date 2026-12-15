@@ -22,7 +22,7 @@ import {
 import type { Gathering, LineUpMember, Member, Project, ProjectGathering, ProjectGatherings, Section } from '@/api/generated/model'
 import { createBundle, formatMessage } from '@/l10n/bundle'
 import type { Translate } from '@/l10n/translate'
-import { renderApp, violations } from '@/testing/app'
+import { renderApp, violations, withdrawWarning } from '@/testing/app'
 import { forgetLineUpOpenInMemory } from './-components/lineUpStorage'
 import { setupApiServer } from '@/testing/server'
 
@@ -444,7 +444,7 @@ describe('form of a project', () => {
     expect(deutsch('project-edit-title', { name: 'Weihnachtsoratorium' })).toBe('Weihnachtsoratorium bearbeiten')
   })
 
-  it('sends an unknown project to the gathering list', async () => {
+  it('sends the form of an unknown project to the gathering list', async () => {
     signedIn()
     const { router } = renderApp('/projects/5/edit')
     await waitFor(() => expect(router.state.location.pathname).toBe('/gatherings'))
@@ -519,6 +519,18 @@ describe('deletion of a project', () => {
     )
   })
 
+  it('says while the time stands that nothing happens', async () => {
+    signedIn()
+    renderApp('/projects/7/edit')
+    const user = await pressDelete()
+    await user.click(screen.getByRole('button', { name: 'Pause the time' }))
+    expect(withdrawWarning()).toBe('Weihnachtsoratorium is not deleted while the time stands still. Press the button again to withdraw it. The list of gatherings opens afterwards.')
+    await user.click(screen.getByRole('button', { name: 'Let the time run' }))
+    expect(withdrawWarning()).toBe('Weihnachtsoratorium will be deleted shortly. Press the button again to withdraw it. The list of gatherings opens afterwards.')
+    expect(deutsch('project-delete-paused', { name: 'Weihnachtsoratorium' })).toBe(
+      'Weihnachtsoratorium wird nicht gelöscht, solange die Zeit steht. Drücke den Knopf noch einmal, um das zu widerrufen. Danach geht es zur Liste der Treffen.',
+    )
+  })
   it('deletes after ten seconds and confirms it on the gathering list', async () => {
     const requests = signedIn()
     const { router } = renderApp('/projects/7/edit')
@@ -568,7 +580,8 @@ describe('page of a project', () => {
     signedIn()
     const { container } = renderApp('/projects/7')
     expect(await screen.findByRole('heading', { level: 1, name: 'Weihnachtsoratorium' })).toBeTruthy()
-    expect(screen.getByText('No gatherings yet').className).toContain('text-muted-foreground')
+    expect(await screen.findByText('No gatherings yet. Create one or tick this project in the form of an existing gathering.')).toBeTruthy()
+    expect(screen.getByRole('main').textContent.split('No gatherings yet')).toHaveLength(2)
     expect(screen.getByRole('link', { name: 'Edit project' }).getAttribute('data-variant')).toBe('outline')
     expect(screen.queryByRole('button', { name: 'Full description' })).toBeNull()
     expect(screen.getByRole('main').querySelector('[data-variant="success"]')).toBeNull()
@@ -612,7 +625,7 @@ describe('page of a project', () => {
     await waitFor(() => expect(router.state.location.pathname).toBe('/projects/7/edit'))
   })
 
-  it('sends an unknown project to the gathering list', async () => {
+  it('sends the page of an unknown project to the gathering list', async () => {
     signedIn()
     const { router } = renderApp('/projects/5')
     await waitFor(() => expect(router.state.location.pathname).toBe('/gatherings'))

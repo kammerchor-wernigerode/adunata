@@ -1,28 +1,9 @@
 /// <reference lib="dom" />
 import { AxeBuilder } from '@axe-core/playwright'
 import { expect, test, type Page } from './fixtures.ts'
+import { session } from './session.ts'
 
-test.use({ locale: 'en-US' })
-
-function mailpit(): string {
-  const url = process.env.ADUNATA_E2E_MAILPIT_URL
-  if (!url) throw new Error('ADUNATA_E2E_MAILPIT_URL is missing, run the tests with pnpm run e2e')
-  return url
-}
-
-/** The path of the newest sign-in link in Mailpit, waiting until its mail arrives. */
-async function newestSignInLink(): Promise<string> {
-  for (let attempt = 0; attempt < 100; attempt++) {
-    const list = (await (await fetch(`${mailpit()}/api/v1/messages?limit=1`)).json()) as { messages: { ID: string }[] }
-    if (list.messages.length > 0) {
-      const message = (await (await fetch(`${mailpit()}/api/v1/message/${list.messages[0]!.ID}`)).json()) as { Text: string }
-      const found = message.Text.match(/\/sign-in#[0-9a-f]{64}/)
-      if (found) return found[0]
-    }
-    await new Promise((resolve) => setTimeout(resolve, 200))
-  }
-  throw new Error('no sign-in link arrived')
-}
+test.use({ locale: 'en-US', storageState: session })
 
 function isoDay(offset: number): string {
   const day = new Date()
@@ -102,16 +83,6 @@ async function created<T>(response: Promise<{ ok: () => boolean; json: () => Pro
 
 const longName = 'L'.repeat(100)
 
-async function signIn(page: Page): Promise<void> {
-  await page.goto('/sign-in')
-  await page.getByLabel('Mail address').fill('organizer@example.org')
-  await page.getByRole('button', { name: 'Send sign-in link' }).click()
-  await expect(page.getByRole('heading', { level: 1, name: 'Check your inbox' })).toBeFocused()
-  await page.goto(await newestSignInLink())
-  await page.getByRole('button', { name: 'Sign in' }).click()
-  await expect(page.getByRole('heading', { level: 1, name: 'Gatherings' })).toBeVisible()
-}
-
 /** Sets the width of the viewport and the size of the text. */
 async function view(page: Page, width: number, textSize: string): Promise<void> {
   await page.setViewportSize({ width, height: 844 })
@@ -122,13 +93,13 @@ async function view(page: Page, width: number, textSize: string): Promise<void> 
 }
 
 test('line-up of a project with sixty members, its page and the overview of a gathering in it', async ({ page }) => {
-  await signIn(page)
-
+  test.slow()
   const sections = [
     await created<{ id: number }>(page.request.post('/api/sections', { data: { name: 'Soprano' } })),
     await created<{ id: number }>(page.request.post('/api/sections', { data: { name: 'Alto' } })),
     await created<{ id: number }>(page.request.post('/api/sections', { data: { name: 'Tenor' } })),
   ]
+  const bass = await created<{ id: number }>(page.request.post('/api/sections', { data: { name: 'Bass' } }))
   const memberIds: number[] = []
   for (let index = 0; index < 60; index++) {
     const member = await created<{ id: number }>(
@@ -147,6 +118,24 @@ test('line-up of a project with sixty members, its page and the overview of a ga
   const nobody = await created<{ id: number }>(
     page.request.post('/api/gatherings', { data: { title: 'Niemand', places: ['Wernigerode'], firstDay: isoDay(30), lastDay: isoDay(30), projectIds: [other.id] } }),
   )
+
+  const free = await created<{ id: number }>(
+    page.request.post('/api/gatherings', { data: { title: 'Frei', places: ['Wernigerode'], firstDay: isoDay(20), lastDay: isoDay(20), projectIds: [] } }),
+  )
+  await page.goto(`/gatherings/${free.id}/invite`)
+  await page.getByRole('button', { name: /Apply a preselection/ }).click()
+  await expect(page.getByRole('option', { name: /^All active members/ })).toBeVisible()
+  await page.emulateMedia({ forcedColors: 'active' })
+  const separators = await page.locator('[data-slot="command-separator"]').evaluateAll((elements) =>
+    elements.map((element) => {
+      const list = element.closest('[data-slot="command"]')!
+      return { height: Math.round(element.getBoundingClientRect().height), visible: getComputedStyle(element).backgroundColor !== getComputedStyle(list).backgroundColor }
+    }),
+  )
+  await page.emulateMedia({ forcedColors: 'none' })
+  expect(separators.length, 'separators of the preselection').toBeGreaterThan(0)
+  for (const separator of separators) expect(separator, 'separator of the preselection in forced colours').toEqual({ height: 1, visible: true })
+  await page.keyboard.press('Escape')
 
   await page.goto(`/projects/${project.id}`)
   await expect(page.getByRole('heading', { level: 2, name: 'Line-up (59)' })).toBeVisible()
@@ -174,6 +163,7 @@ test('line-up of a project with sixty members, its page and the overview of a ga
   await expect(page.getByRole('heading', { level: 1, name: 'Line-up of Weihnachtsoratorium' })).toBeVisible()
   await page.getByRole('checkbox', { name: /Singer59 / }).check()
   await checkPage(page, 'page "Edit line-up"')
+  expect(await fits(page, 640, ''), 'page "Edit line-up" at 640 px').toBe(true)
   expect(await edgesInForcedColours(page, '[data-slot="checkbox"]'), 'check boxes in forced colours').toBe(true)
   await page.setViewportSize({ width: 390, height: 844 })
   await page.evaluate(() => {
@@ -255,7 +245,6 @@ test('line-up of a project with sixty members, its page and the overview of a ga
 
   await view(page, 1280, '')
 
-  const bass = await created<{ id: number }>(page.request.post('/api/sections', { data: { name: 'Bass' } }))
   const takenIds: number[] = []
   for (let index = 0; index < 3; index++) {
     const member = await created<{ id: number }>(
@@ -328,4 +317,41 @@ test('line-up of a project with sixty members, its page and the overview of a ga
   const lineUpBar = await page.getByRole('button', { name: 'Save' }).evaluate((button) => button.parentElement!.parentElement!.getBoundingClientRect().top)
   const lineUpBox = await page.getByRole('checkbox').last().boundingBox()
   expect(lineUpBox!.y + lineUpBox!.height, 'focused check box above the bar').toBeLessThanOrEqual(lineUpBar)
+})
+
+test('line-up without sections of a project with a long name', async ({ page }) => {
+  const name = 'W'.repeat(100)
+  const memberIds: number[] = []
+  for (let index = 0; index < 5; index++) {
+    const member = await created<{ id: number }>(
+      page.request.post('/api/members', { data: { firstName: `Solo${index}`, lastName: `Voice${index}`, mail: `solo-${index}@example.org`, language: 'en' } }),
+    )
+    memberIds.push(member.id)
+  }
+  const project = await created<{ id: number }>(page.request.post('/api/projects', { data: { name } }))
+  await created(page.request.post(`/api/projects/${project.id}/line-up`, { data: { memberIds } }))
+
+  for (const ensemble of ['without sections', 'with sections'] as const) {
+    await page.unroute('**/api/sections')
+    await page.route('**/api/sections', (route) => route.fulfill({ json: ensemble === 'with sections' ? [{ id: 0, name: 'Solo' }] : [] }))
+    await page.goto(`/projects/${project.id}`)
+    await expect(page.getByRole('heading', { level: 1, name })).toBeVisible()
+    const lineUp = page.getByRole('region', { name: 'Line-up (5)' })
+    await expect(lineUp).toBeVisible()
+    await expect(lineUp.getByRole('heading', { level: 3 }), `groups in an ensemble ${ensemble}`).toHaveCount(ensemble === 'without sections' ? 0 : 1)
+    for (const [width, textSize] of [
+      [320, ''],
+      [390, '200%'],
+    ] as const) {
+      const at = `at ${width} px with text at ${textSize || '100%'} in an ensemble ${ensemble}`
+      await view(page, width, textSize)
+      expect(await wholeInside(page, name), `name of the project ${at}`).toBe(true)
+      for (let index = 0; index < 5; index++) {
+        expect(await wholeInside(page, `Solo${index} Voice${index}`), `name of a member ${at}`).toBe(true)
+      }
+      expect(await page.evaluate(() => document.documentElement.scrollWidth <= document.documentElement.clientWidth), `page ${at}`).toBe(true)
+    }
+    await view(page, 1280, '')
+    await checkPage(page, `page of a project with a long name and a line-up without sections in an ensemble ${ensemble}`)
+  }
 })

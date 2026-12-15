@@ -1,6 +1,6 @@
 import { type QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { createMemoryHistory, type RouterHistory, RouterProvider } from '@tanstack/react-router'
-import { render } from '@testing-library/react'
+import { render, screen } from '@testing-library/react'
 import axe from 'axe-core'
 import { onTestFinished, vi } from 'vitest'
 import { EnglishLocalization } from '@/l10n/testing'
@@ -66,4 +66,9 @@ export async function violations(container: HTMLElement): Promise<string[]> {
   return results.violations.map(
     (violation) => `${violation.id}: ${violation.help} at ${violation.nodes.map((node) => node.target.join(' ')).join(', ')}`,
   )
+}
+
+/** The text of the warning alert of the withdraw period. */
+export function withdrawWarning() {
+  return screen.getAllByRole('status').find((region) => region.querySelector('[data-variant="warning"]'))?.textContent
 }

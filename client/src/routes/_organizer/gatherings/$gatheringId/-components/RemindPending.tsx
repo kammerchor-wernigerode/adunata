@@ -49,7 +49,9 @@ export function RemindPending({
       }}
     >
       <DialogTrigger asChild>
-        <Button variant="outline">{translate('overview-remind', { count })}</Button>
+        <Button variant="outline" className="h-auto min-h-11 max-w-full py-2 whitespace-normal">
+          {translate('overview-remind', { count })}
+        </Button>
       </DialogTrigger>
       <DialogContent showCloseButton={false}>
         <DialogHeader>

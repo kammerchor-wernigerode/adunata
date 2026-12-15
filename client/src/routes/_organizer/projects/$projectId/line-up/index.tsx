@@ -37,7 +37,7 @@ type View = 'all' | 'lineUp'
 const announcePause = 500
 
 export const Route = createFileRoute('/_organizer/projects/$projectId/line-up/')({
-  staticData: { width: 'reading' },
+  staticData: { width: 'listing' },
   remountDeps: ({ params }) => params.projectId,
   validateSearch: (search: Record<string, unknown>): LineUpSearch => {
     const gathering = Number(search.gathering)
@@ -140,7 +140,7 @@ function LineUpPage() {
     <>
       <div className="flex flex-col gap-1">
         <PageTitle title={translate('line-up-page-title', { name: project.name })} />
-        {gathering !== undefined && <p className="text-muted-foreground">{translate('line-up-whole-project', { count: gatherings.upcoming.length })}</p>}
+        {gathering !== undefined && <p className="max-w-reading text-muted-foreground">{translate('line-up-whole-project', { count: gatherings.upcoming.length })}</p>}
       </div>
       <Section className="flex flex-col gap-5">
         <FieldSet ref={fields} className="min-w-0 gap-3">
