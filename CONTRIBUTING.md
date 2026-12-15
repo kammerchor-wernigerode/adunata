@@ -71,7 +71,7 @@ pnpm run e2e
 
 Before the tests, Playwright builds the client and runs `cargo build --release` in `server/`. With `ADUNATA_E2E_SERVER` set to a binary, it starts that binary instead. It starts PostgreSQL and Mailpit from `compose.yaml` as a fresh Compose project `adunata-e2e-<hash>` on free ports, then the server with only the settings of the tests. No settings file and no variable of your shell reach the server. After the tests it removes the project with its volume. The development services and their data stay untouched.
 
-Every test imports `test` and `expect` from [`client/e2e/fixtures.ts`](client/e2e/fixtures.ts), never from `@playwright/test`. Its `test` fails once a page of the browser context logs a violation of the Content Security Policy, so a new test checks the policy without code of its own.
+Every test imports `test` and `expect` from [`client/e2e/fixtures.ts`](client/e2e/fixtures.ts), never from `@playwright/test`. Its `test` fails once a page of the browser context reports a violation of the Content Security Policy, so a new test checks the policy without code of its own.
 
 The server writes its output to `client/test-results/server.log`, and the services write theirs to `client/test-results/services.log`.
 
