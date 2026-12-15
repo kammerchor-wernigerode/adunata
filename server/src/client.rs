@@ -163,6 +163,7 @@ mod integration {
             .await
             .unwrap();
         assert!(body.is_empty());
+        assert_eq!(get("/").await.status(), StatusCode::OK);
     }
 
     #[tokio::test]
