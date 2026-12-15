@@ -15,7 +15,7 @@ type Props = {
   announce: boolean
 }
 
-/** Below the check boxes of the field "Projects", what saving does to the members of the gathering: how many members of the ticked line-ups stand at it, or that everyone stays when it leaves a project. Left out when nothing changes. */
+/** Below the check boxes of the field "Projects", what saving does to the members of the gathering: how many members of the ticked line-ups stand at it, or that everyone stays when it leaves a project and joins none. A tick that also joins a project shows no such sentence, because the step "Check the change" speaks for it. Left out when nothing changes. */
 export function ProjectsPreview({ ticked, projects, gathering, lastDay, today, announce }: Props) {
   const translate = useTranslate()
   const { locale } = useLocale()
