@@ -153,6 +153,7 @@ gatherings-projects-count = { $count ->
         [one] { $count } Projekt
        *[other] { $count } Projekte
     }
+gatherings-deleted = { $name } ist gelöscht.
 gathering-new-title = Treffen anlegen
 gathering-edit-title = { $title } bearbeiten
 gathering-edit = Treffen bearbeiten
@@ -286,6 +287,14 @@ invitation-revoked = Link von { $name } widerrufen.
 gathering-cancel = Treffen absagen
 gathering-cancel-confirm = { $title } absagen und alle Eingeladenen per Mail informieren?
 gathering-cancel-yes = Treffen absagen
+gathering-delete = Treffen löschen
+gathering-delete-mails = { $count ->
+        [one] Ein Mitglied bekommt die Mail zur Absage.
+       *[other] { $count } Mitglieder bekommen die Mail zur Absage.
+    }
+gathering-delete-responses = Alle Rückmeldungen gehen verloren.
+gathering-delete-pending = { $title } wird gleich gelöscht. Drücke den Knopf noch einmal, um das zu widerrufen. Danach geht es zur Liste der Treffen.
+gathering-delete-paused = { $title } wird nicht gelöscht, solange die Zeit steht. Drücke den Knopf noch einmal, um das zu widerrufen. Danach geht es zur Liste der Treffen.
 
 day-strip-length = { $count ->
         [one] ein Tag
@@ -693,7 +702,6 @@ projects-create = Projekt anlegen
 project-create-title = Projekt anlegen
 project-edit-title = { $name } bearbeiten
 project-saved = { $name } ist gespeichert.
-project-deleted = { $name } ist gelöscht.
 project-delete = Projekt löschen
 project-delete-pending = { $name } wird gleich gelöscht. Drücke den Knopf noch einmal, um das zu widerrufen. Danach geht es zur Liste der Treffen.
 project-delete-paused = { $name } wird nicht gelöscht, solange die Zeit steht. Drücke den Knopf noch einmal, um das zu widerrufen. Danach geht es zur Liste der Treffen.

@@ -223,6 +223,16 @@ export const getChangeGatheringMockHandler = (overrideResponse?: Gathering | ((i
   }, options)
 }
 
+export const getDeleteGatheringMockHandler = (overrideResponse?: void | ((info: Parameters<HttpResponseResolver<{ id: string }>>[0]) => Promise<void> | void), options?: RequestHandlerOptions) => {
+  return http.delete<{ id: string }>('*/api/gatherings/:id', async (info: Parameters<HttpResponseResolver<{ id: string }>>[0]) => {
+  if (typeof overrideResponse === 'function') {await overrideResponse(info); }
+
+    return new HttpResponse(null,
+      { status: 204
+      })
+  }, options)
+}
+
 export const getCancelMockHandler = (overrideResponse?: void | ((info: Parameters<HttpResponseResolver<{ id: string }>>[0]) => Promise<void> | void), options?: RequestHandlerOptions) => {
   return http.post<{ id: string }>('*/api/gatherings/:id/cancellation', async (info: Parameters<HttpResponseResolver<{ id: string }>>[0]) => {
   if (typeof overrideResponse === 'function') {await overrideResponse(info); }
@@ -775,6 +785,7 @@ export const getAdunataMock = () => [
   getCreateGatheringMockHandler(),
   getGetGatheringMockHandler(),
   getChangeGatheringMockHandler(),
+  getDeleteGatheringMockHandler(),
   getCancelMockHandler(),
   getListInvitationsMockHandler(),
   getInviteMockHandler(),

@@ -260,7 +260,7 @@ pub struct GatheringList {
 pub fn router() -> OpenApiRouter<AppState> {
     OpenApiRouter::new()
         .routes(routes!(list_gatherings, create_gathering))
-        .routes(routes!(get_gathering, change_gathering))
+        .routes(routes!(get_gathering, change_gathering, delete_gathering))
         .routes(routes!(check_join))
 }
 
@@ -794,6 +794,48 @@ async fn change(
         .ok_or(sqlx::Error::RowNotFound)?;
     transaction.commit().await?;
     Ok(Json(gathering).into_response())
+}
+
+#[utoipa::path(
+    delete,
+    path = "/api/gatherings/{id}",
+    params(("id" = i64, Path, description = "Id of the gathering")),
+    responses(
+        (status = 204, description = "Gathering deleted with everything that refers to it. A gathering neither cancelled nor ended queues the cancellation mail for every notified member first"),
+        (status = 401, description = "No valid organizer session"),
+        (status = 404, description = "No such gathering"),
+    )
+)]
+async fn delete_gathering(
+    _: Organizer,
+    State(state): State<AppState>,
+    Path(id): Path<i64>,
+) -> Response {
+    match delete(&state, id).await {
+        Ok(true) => StatusCode::NO_CONTENT.into_response(),
+        Ok(false) => StatusCode::NOT_FOUND.into_response(),
+        Err(_) => StatusCode::INTERNAL_SERVER_ERROR.into_response(),
+    }
+}
+
+/// Deletes a gathering under the lock of its row. An open gathering is cancelled first and its cancellation mails are queued before the row goes, so a deletion of a member that holds its row never waits on an invitation this transaction holds. The foreign keys take the invitations, their responses and mail and every other row that names the gathering along. Returns whether the gathering existed.
+async fn delete(state: &AppState, id: i64) -> Result<bool, sqlx::Error> {
+    let today = state.time_zone.today();
+    let mut transaction = state.pool.begin().await?;
+    if find_for_update(&mut transaction, id, today)
+        .await?
+        .is_none()
+    {
+        return Ok(false);
+    }
+    invitations::cancel_before_deletion(&mut transaction, id, today, &state.mail_instance())
+        .await?;
+    sqlx::query("DELETE FROM gatherings WHERE id = $1")
+        .bind(id)
+        .execute(&mut *transaction)
+        .await?;
+    transaction.commit().await?;
+    Ok(true)
 }
 
 fn changed() -> Response {
@@ -1811,6 +1853,362 @@ mod tests {
             let pool = database.pool();
             let (status, _) = send(&pool, "", "GET", "/api/gatherings", &Value::Null).await;
             assert_eq!(status, StatusCode::UNAUTHORIZED);
+        }
+
+        /// Stores an invitation of a new member with the given first name to the gathering, notified or not and taken out or not, with the hash of the first name as the secret of its personal link, and returns the ids of the member and the invitation.
+        async fn invitation(
+            pool: &sqlx::PgPool,
+            gathering_id: i64,
+            first_name: &str,
+            notified: bool,
+            taken_out: Option<&str>,
+        ) -> (i64, i64) {
+            let member_id = crate::invitations::testing::member(pool, first_name, "en").await;
+            let invitation_id = sqlx::query_scalar(
+                "INSERT INTO invitations (gathering_id, member_id, notified, taken_out, secret_hash) VALUES ($1, $2, $3, $4, $5) RETURNING id",
+            )
+            .bind(gathering_id)
+            .bind(member_id)
+            .bind(notified)
+            .bind(taken_out)
+            .bind(crate::secret::hash(first_name))
+            .fetch_one(pool)
+            .await
+            .unwrap();
+            (member_id, invitation_id)
+        }
+
+        async fn delete_gathering(pool: &sqlx::PgPool, cookie: &str, id: i64) -> StatusCode {
+            send(
+                pool,
+                cookie,
+                "DELETE",
+                &format!("/api/gatherings/{id}"),
+                &Value::Null,
+            )
+            .await
+            .0
+        }
+
+        /// The member, the invitation, the subject and the calendar file of each mail in the outbox, in the order they were queued.
+        async fn outbox(
+            pool: &sqlx::PgPool,
+        ) -> Vec<(Option<i64>, Option<i64>, String, Option<String>)> {
+            sqlx::query_as(
+                "SELECT member_id, invitation_id, subject, calendar FROM mail_outbox ORDER BY id",
+            )
+            .fetch_all(pool)
+            .await
+            .unwrap()
+        }
+
+        async fn count(pool: &sqlx::PgPool, query: &str) -> i64 {
+            sqlx::query_scalar(sqlx::AssertSqlSafe(query.to_owned()))
+                .fetch_one(pool)
+                .await
+                .unwrap()
+        }
+
+        /// Puts the gathering in a new project, with the member in its line-up and asked there, a stored decline, a record of a project mail and an old link that name the gathering.
+        async fn in_a_project(pool: &sqlx::PgPool, gathering_id: i64, member_id: i64) {
+            let project: i64 =
+                sqlx::query_scalar("INSERT INTO projects (name) VALUES ('Passion') RETURNING id")
+                    .fetch_one(pool)
+                    .await
+                    .unwrap();
+            for query in [
+                "INSERT INTO gathering_projects (gathering_id, project_id) VALUES ($2, $1)",
+                "INSERT INTO line_ups (project_id, member_id) VALUES ($1, $3)",
+                "INSERT INTO project_links (project_id, member_id, asked) VALUES ($1, $3, true)",
+                "INSERT INTO asked_declines (project_id, gathering_id, member_id) VALUES ($1, $2, $3)",
+                "INSERT INTO project_mail_gatherings (project_id, gathering_id, member_id) VALUES ($1, $2, $3)",
+                "INSERT INTO project_link_old_links (project_id, gathering_id, member_id, secret_hash, link_hash) VALUES ($1, $2, $3, 'old', 'link')",
+            ] {
+                sqlx::query(query)
+                    .bind(project)
+                    .bind(gathering_id)
+                    .bind(member_id)
+                    .execute(pool)
+                    .await
+                    .unwrap();
+            }
+        }
+
+        async fn uid_of(pool: &sqlx::PgPool, id: i64) -> String {
+            let mut connection = pool.acquire().await.unwrap();
+            let (gathering, revision) = find_with_revision(&mut connection, id, today())
+                .await
+                .unwrap()
+                .unwrap();
+            crate::calendar::file(&gathering, &revision)
+                .lines()
+                .find(|line| line.starts_with("UID:"))
+                .unwrap()
+                .to_owned()
+        }
+
+        #[tokio::test]
+        async fn delete_an_open_gathering() {
+            let database = fresh_database().await;
+            let pool = database.pool();
+            let (_, cookie) = signed_in_organizer(&pool).await;
+            let weekend =
+                crate::invitations::testing::gathering(&pool, "Probenwochenende", 10, 12).await;
+            let (anna, anna_invitation) = invitation(&pool, weekend, "Anna", true, None).await;
+            let (clara, _) = invitation(&pool, weekend, "Clara", true, None).await;
+            let (lena, lena_invitation) = invitation(&pool, weekend, "Lena", false, None).await;
+            invitation(&pool, weekend, "Paul", true, Some("gathering")).await;
+            sqlx::query("INSERT INTO responses (invitation_id, status, changed_by) VALUES ($1, 'accepted', 'member')")
+                .bind(anna_invitation)
+                .execute(&pool)
+                .await
+                .unwrap();
+            in_a_project(&pool, weekend, lena).await;
+            sqlx::query("INSERT INTO mail_outbox (recipient, member_id, invitation_id, subject, text_body, html_body) VALUES ('Lena@example.org', $1, $2, 'Invitation', '', '')")
+                .bind(lena)
+                .bind(lena_invitation)
+                .execute(&pool)
+                .await
+                .unwrap();
+            let before = outbox(&pool).await.len();
+            let uid = uid_of(&pool, weekend).await;
+
+            assert_eq!(
+                delete_gathering(&pool, &cookie, weekend).await,
+                StatusCode::NO_CONTENT
+            );
+
+            let path = format!("/api/gatherings/{weekend}");
+            let (status, _) = send(&pool, &cookie, "GET", &path, &Value::Null).await;
+            assert_eq!(status, StatusCode::NOT_FOUND);
+            for table in [
+                "invitations",
+                "responses",
+                "gathering_projects",
+                "asked_declines",
+                "project_mail_gatherings",
+                "project_link_old_links",
+            ] {
+                assert_eq!(
+                    count(&pool, &format!("SELECT count(*) FROM {table}")).await,
+                    0,
+                    "{table}"
+                );
+            }
+            assert_eq!(
+                count(&pool, "SELECT count(*) FROM projects").await,
+                1,
+                "the project stays"
+            );
+            let span = crate::localization::localizer().date_span(
+                "en",
+                api::testing::day(10),
+                api::testing::day(12),
+            );
+            let mails = outbox(&pool).await;
+            assert_eq!(before, 1, "only the invitation mail of Lena waited");
+            let members: Vec<_> = mails
+                .iter()
+                .map(|(member, invitation, subject, _)| (*member, *invitation, subject.clone()))
+                .collect();
+            let subject = format!("Cancelled: Probenwochenende, {span}");
+            assert_eq!(
+                members,
+                vec![
+                    (Some(anna), None, subject.clone()),
+                    (Some(clara), None, subject)
+                ],
+                "the waiting invitation mail goes, the notified members get the cancellation"
+            );
+            for (_, _, _, calendar) in &mails {
+                let calendar = calendar.as_deref().unwrap();
+                for line in ["STATUS:CANCELLED", "SEQUENCE:1", uid.as_str()] {
+                    assert!(calendar.contains(line), "{line} in {calendar}");
+                }
+            }
+        }
+
+        #[tokio::test]
+        async fn mail_survives_the_deletion_and_is_sent() {
+            let database = fresh_database().await;
+            let pool = database.pool();
+            let (_, cookie) = signed_in_organizer(&pool).await;
+            let weekend =
+                crate::invitations::testing::gathering(&pool, "Probenwochenende", 10, 12).await;
+            let (anna, _) = invitation(&pool, weekend, "Anna", true, None).await;
+            assert_eq!(
+                delete_gathering(&pool, &cookie, weekend).await,
+                StatusCode::NO_CONTENT
+            );
+            let port = crate::configuration::test_setting("ADNT_SMTP_PORT")
+                .and_then(|value| value.parse().ok())
+                .expect("ADNT_SMTP_PORT must name the port of the test Mailpit");
+            let delivery = crate::mail::Delivery {
+                transport: crate::mail::transport(&crate::configuration::Smtp {
+                    host: "127.0.0.1".to_owned(),
+                    port,
+                    encryption: crate::configuration::Encryption::None,
+                    username: None,
+                    password: None,
+                })
+                .unwrap(),
+                sender: "Adunata <adunata@example.org>".parse().unwrap(),
+                max_attempts: 3,
+                confine_to: None,
+            };
+            crate::mail::deliver_due(&pool, &delivery).await.unwrap();
+            let sent: Vec<(Option<i64>, bool)> =
+                sqlx::query_as("SELECT member_id, sent_at IS NOT NULL FROM mail_outbox")
+                    .fetch_all(&pool)
+                    .await
+                    .unwrap();
+            assert_eq!(sent, vec![(Some(anna), true)]);
+        }
+
+        #[tokio::test]
+        async fn waiting_cancellation_mail_of_a_cancelled_gathering_goes() {
+            let database = fresh_database().await;
+            let pool = database.pool();
+            let (_, cookie) = signed_in_organizer(&pool).await;
+            let weekend =
+                crate::invitations::testing::gathering(&pool, "Probenwochenende", 10, 12).await;
+            invitation(&pool, weekend, "Anna", true, None).await;
+            let path = format!("/api/gatherings/{weekend}/cancellation");
+            let (status, _) = send(&pool, &cookie, "POST", &path, &Value::Null).await;
+            assert_eq!(status, StatusCode::NO_CONTENT);
+            assert_eq!(outbox(&pool).await.len(), 1);
+            assert_eq!(
+                delete_gathering(&pool, &cookie, weekend).await,
+                StatusCode::NO_CONTENT
+            );
+            assert_eq!(outbox(&pool).await, vec![]);
+        }
+
+        #[tokio::test]
+        async fn no_mail_for_an_ended_gathering() {
+            let database = fresh_database().await;
+            let pool = database.pool();
+            let (_, cookie) = signed_in_organizer(&pool).await;
+            let past = crate::invitations::testing::gathering(&pool, "Herbstcamp", -10, -8).await;
+            invitation(&pool, past, "Anna", true, None).await;
+            assert_eq!(
+                delete_gathering(&pool, &cookie, past).await,
+                StatusCode::NO_CONTENT
+            );
+            assert_eq!(outbox(&pool).await, vec![]);
+            assert_eq!(count(&pool, "SELECT count(*) FROM gatherings").await, 0);
+        }
+
+        #[tokio::test]
+        async fn delete_without_a_session_or_an_unknown_gathering() {
+            let database = fresh_database().await;
+            let pool = database.pool();
+            let (_, cookie) = signed_in_organizer(&pool).await;
+            let weekend =
+                crate::invitations::testing::gathering(&pool, "Probenwochenende", 10, 12).await;
+            assert_eq!(
+                delete_gathering(&pool, "", weekend).await,
+                StatusCode::UNAUTHORIZED
+            );
+            assert_eq!(count(&pool, "SELECT count(*) FROM gatherings").await, 1);
+            assert_eq!(
+                delete_gathering(&pool, &cookie, weekend + 1).await,
+                StatusCode::NOT_FOUND
+            );
+            assert_eq!(outbox(&pool).await, vec![]);
+        }
+
+        #[tokio::test]
+        async fn personal_link_of_a_deleted_gathering_is_invalid() {
+            let database = fresh_database().await;
+            let pool = database.pool();
+            let (_, cookie) = signed_in_organizer(&pool).await;
+            let weekend =
+                crate::invitations::testing::gathering(&pool, "Probenwochenende", 10, 12).await;
+            invitation(&pool, weekend, "Anna", true, None).await;
+            let page = || async {
+                let request = Request::get("/api/invitation")
+                    .header(header::AUTHORIZATION, "Bearer Anna")
+                    .body(Body::empty())
+                    .unwrap();
+                api::router(api::testing::state(pool.clone()))
+                    .oneshot(request)
+                    .await
+                    .unwrap()
+                    .status()
+            };
+            assert_eq!(page().await, StatusCode::OK);
+            assert_eq!(
+                delete_gathering(&pool, &cookie, weekend).await,
+                StatusCode::NO_CONTENT
+            );
+            assert_eq!(page().await, StatusCode::NOT_FOUND);
+        }
+
+        /// Returns once a request of the test database waits for a lock, so that a test releases the lock only after the request is blocked.
+        async fn until_a_request_waits(pool: &sqlx::PgPool) {
+            for _ in 0..500 {
+                let waiting: i64 = sqlx::query_scalar("SELECT count(*) FROM pg_stat_activity WHERE datname = current_database() AND wait_event_type = 'Lock'")
+                    .fetch_one(pool)
+                    .await
+                    .unwrap();
+                if waiting > 0 {
+                    return;
+                }
+                tokio::time::sleep(std::time::Duration::from_millis(10)).await;
+            }
+            panic!("no request waits for a lock");
+        }
+
+        #[tokio::test]
+        async fn deletion_waits_for_the_lock_of_the_gathering() {
+            let database = fresh_database().await;
+            let pool = database.pool();
+            let (_, cookie) = signed_in_organizer(&pool).await;
+            let weekend =
+                crate::invitations::testing::gathering(&pool, "Probenwochenende", 10, 12).await;
+            let mut holder = pool.begin().await.unwrap();
+            sqlx::query("SELECT 1 FROM gatherings WHERE id = $1 FOR UPDATE")
+                .bind(weekend)
+                .execute(&mut *holder)
+                .await
+                .unwrap();
+            let deletion = tokio::spawn({
+                let pool = pool.clone();
+                let cookie = cookie.clone();
+                async move { delete_gathering(&pool, &cookie, weekend).await }
+            });
+            until_a_request_waits(&pool).await;
+            assert!(!deletion.is_finished(), "the deletion waits for the lock");
+            holder.commit().await.unwrap();
+            assert_eq!(deletion.await.unwrap(), StatusCode::NO_CONTENT);
+        }
+
+        #[tokio::test]
+        async fn change_after_a_deletion() {
+            let database = fresh_database().await;
+            let pool = database.pool();
+            let (_, cookie) = signed_in_organizer(&pool).await;
+            let id =
+                crate::invitations::testing::gathering(&pool, "Probenwochenende", 10, 12).await;
+            let mut deletion = pool.begin().await.unwrap();
+            find_for_update(&mut deletion, id, today()).await.unwrap();
+            let change = tokio::spawn({
+                let pool = pool.clone();
+                async move {
+                    let path = format!("/api/gatherings/{id}");
+                    send(&pool, &cookie, "PUT", &path, &weekend(10, 13)).await.0
+                }
+            });
+            until_a_request_waits(&pool).await;
+            assert!(!change.is_finished(), "the change waits for the deletion");
+            sqlx::query("DELETE FROM gatherings WHERE id = $1")
+                .bind(id)
+                .execute(&mut *deletion)
+                .await
+                .unwrap();
+            deletion.commit().await.unwrap();
+            assert_eq!(change.await.unwrap(), StatusCode::NOT_FOUND);
         }
     }
 }

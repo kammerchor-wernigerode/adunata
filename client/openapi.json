@@ -185,6 +185,32 @@
             }
           }
         }
+      },
+      "delete": {
+        "operationId": "delete_gathering",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "description": "Id of the gathering",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int64"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Gathering deleted with everything that refers to it. A gathering neither cancelled nor ended queues the cancellation mail for every notified member first"
+          },
+          "401": {
+            "description": "No valid organizer session"
+          },
+          "404": {
+            "description": "No such gathering"
+          }
+        }
       }
     },
     "/api/gatherings/{id}/cancellation": {

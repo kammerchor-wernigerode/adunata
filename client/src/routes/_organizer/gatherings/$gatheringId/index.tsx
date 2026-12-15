@@ -1,5 +1,6 @@
-import { createFileRoute, Link } from '@tanstack/react-router'
-import { useGetGathering } from '@/api/generated/api'
+import { useQueryClient } from '@tanstack/react-query'
+import { createFileRoute, Link, useNavigate } from '@tanstack/react-router'
+import { getGetGatheringQueryKey, getListGatheringsQueryKey, getListProjectsQueryKey, useGetGathering } from '@/api/generated/api'
 import { DayStrip } from '@/components/DayStrip'
 import { PageTitle } from '@/components/PageTitle'
 import { Button } from '@/components/ui/button'
@@ -7,6 +8,7 @@ import { formatDay } from '@/l10n/dates'
 import { joinPlaces } from '@/l10n/places'
 import { useLocale, useTranslate } from '@/l10n/translate'
 import { dataOf } from '@/lib/dataOf'
+import { DeleteGathering } from './-components/DeleteGathering'
 import { InvitationActions } from './-components/InvitationActions'
 import { Overview } from './-components/Overview'
 import { PartOfProjects } from './-components/PartOfProjects'
@@ -19,6 +21,8 @@ function GatheringPage() {
   const { locale } = useLocale()
   const { gatheringId } = Route.useParams()
   const gathering = useGetGathering(Number(gatheringId))
+  const queryClient = useQueryClient()
+  const navigate = useNavigate()
   const data = dataOf(gathering.data)
   if (!data) return null
   const { title, firstDay, lastDay, places, description, cancelled, ended, lastDayToAnswer, deadlinePassed } = data
@@ -57,6 +61,17 @@ function GatheringPage() {
       </div>
       <Overview gathering={data} />
       <InvitationActions gathering={data} />
+      <DeleteGathering
+        key={data.id}
+        gathering={data}
+        onDeleted={async () => {
+          const path = getGetGatheringQueryKey(data.id)[0]
+          await queryClient.invalidateQueries({ queryKey: getListGatheringsQueryKey() })
+          await queryClient.invalidateQueries({ predicate: ({ queryKey }) => String(queryKey[0]).startsWith(getListProjectsQueryKey()[0]) })
+          await navigate({ to: '/gatherings', state: { deleted: title } })
+          queryClient.removeQueries({ predicate: ({ queryKey }) => String(queryKey[0]) === path || String(queryKey[0]).startsWith(`${path}/`) })
+        }}
+      />
     </>
   )
 }

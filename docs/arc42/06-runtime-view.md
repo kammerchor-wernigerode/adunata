@@ -303,6 +303,36 @@ sequenceDiagram
 |Write|`project_links`, `invitations`, `projects`|The members who leave the gathering become asked and lose their invitations, and a decline moves to the project with its comment. The others enter the line-up or stay as they are. The capability `projects` states who counts where and which project keeps the old link.|
 |Arrive|Client, `responses`, `project_links`|An old link to the gathering answers 404 on `GET /api/invitation`. The response page then asks `GET /api/project` with the same secret and on 200 replaces its address with `/project#secret`, whose page names the gathering that moved. On a 404 it shows the invalid link, and when the request fails the page shows the error of the route. The [personal links](08-cross-cutting-concepts.md#personal-links) concept says how long the old link works.|
 
+## Deleting a gathering
+
+An organizer deletes a gathering from its overview. The client sends the request once the period ends in which the organizer may withdraw the deletion, as the capability `user-interface` states. The members who were told of an open gathering learn that it is cancelled.
+
+```mermaid
+sequenceDiagram
+  actor Organizer
+  participant Client
+  participant gatherings
+  participant invitations
+  participant mail
+  participant Mailserver as Mail server
+  Organizer->>Client: deletes the gathering and lets the withdraw period pass
+  Client->>gatherings: DELETE /api/gatherings/{id}
+  gatherings->>gatherings: locks the gathering
+  gatherings->>invitations: cancels an open gathering
+  invitations->>mail: adds a cancellation mail without invitation for each notified member still at the gathering
+  gatherings->>gatherings: deletes the gathering, which deletes every row that refers to it
+  gatherings-->>Client: 204
+  Client->>Client: opens the gathering list with the notice of the deletion
+  mail->>Mailserver: delivers each mail, then clears its content
+```
+
+|Step|Building block|What happens|
+|-|-|-|
+|Lock|`gatherings`|The deletion locks the row of the gathering like every change of it. A change that waits behind the deletion answers 404 once the deletion commits.|
+|Cancel|`invitations`|An open gathering becomes cancelled and its calendar sequence rises, so each cancellation mail carries a calendar file that removes the event. A gathering that is cancelled or ended already gets no new mail. The mails refer to the member and to no invitation, so they outlive the deletion. They go in before the deletion, because a member deleted at the same time would otherwise lock the rows in the opposite order.|
+|Delete|`gatherings`|One transaction deletes the gathering. Foreign keys delete its invitations, responses, the old links of project links that name it and the mails that refer to an invitation, such as a waiting invitation or a waiting cancellation of a gathering cancelled before. Projects stay. A personal link of the gathering then opens the page of an invalid link.|
+|Deliver|`mail`|The cancellation mails go out like any other mail of the outbox.|
+
 ## Start-up
 
 The operator or the service manager runs `adunata serve`. The order matters, because each step fails before the next one causes an effect. The [installation guide](../operating/installation.md#commands) lists the exit statuses, see [ADR 0019](../decisions/0019-exit-statuses-from-sysexits-for-a-failed-start.md).
