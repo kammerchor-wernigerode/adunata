@@ -47,7 +47,7 @@ erDiagram
 |`project_links`|`project_links`|One row per project and member with the hash of the link to the project and whether the member is asked.|
 |`asked_declines`|`project_links`|One row per decline of an asked member at a gathering of the project, with its comment.|
 |`project_mail_gatherings`|`project_links`|One row per project, member and gathering that a mail of the project named to the member.|
-|`project_link_old_links`|`project_links`|One row per project, member and gathering that joined the project while the member was invited there, with the hash of the member's old link to the gathering and the hash of the link to the project it follows.|
+|`project_link_old_links`|`project_links`|One row per member who left a gathering with an active link to it because the gathering joined the project and the member became asked there, with the hash of the member's old link to the gathering and the hash of the link to the project it follows.|
 
 Every relation in the diagram is a foreign key. All but the one from sections to members delete the dependent rows with their parent. A mail names a member, an invitation and a project only when it has one, so a sign-in mail names neither an invitation nor a project. Deleting a member or a gathering removes everything that refers to it. Deleting a section is the one exception, because it leaves its members without a section instead of deleting them. No module has to know which other modules store data about it. The database also holds the rules that must never break, such as the allowed values of a status, as constraints.
 

@@ -284,7 +284,7 @@ sequenceDiagram
   gatherings->>gatherings: locks this gathering and the unended gatherings of the projects in id order
   gatherings->>invitations: locks the invitations of the gathering
   gatherings->>gatherings: checks the values and the confirmation, writes the projects and the fields
-  loop each member who declined or never answered
+  loop each member who leaves the gathering
     gatherings->>project_links: makes the member asked and keeps the old link for the earliest project
     gatherings->>project_links: stores a decline with its comment
   end
@@ -300,7 +300,7 @@ sequenceDiagram
 |-|-|-|
 |Check|`gatherings`|One function computes the outcome from the stored state for the check and for the save, so both agree. The confirmation is a hash of that outcome with the members behind each count. When every count is 0, the client saves at once without the step.|
 |Lock|`gatherings`, `projects`, `invitations`|A save with a confirmation locks the projects first, then the gatherings by id and then the invitations of the gathering, in the order every writer of a line-up keeps. An answer through a link waits on its invitation until the join commits. A save without a confirmation that turns out to join a gathering with invited members is refused with `changed` before it writes anything.|
-|Write|`project_links`, `invitations`, `projects`|A member who declined or never answered becomes asked and loses the invitation, and a decline moves to the project with its comment. A member who accepted or answered Maybe enters the line-up. The capability `projects` states who counts where and which project keeps the old link.|
+|Write|`project_links`, `invitations`, `projects`|The members who leave the gathering become asked and lose their invitations, and a decline moves to the project with its comment. The others enter the line-up or stay as they are. The capability `projects` states who counts where and which project keeps the old link.|
 |Arrive|Client, `responses`, `project_links`|An old link to the gathering answers 404 on `GET /api/invitation`. The response page then asks `GET /api/project` with the same secret and on 200 replaces its address with `/project#secret`, whose page names the gathering that moved. On a 404 it shows the invalid link, and when the request fails the page shows the error of the route. The [personal links](08-cross-cutting-concepts.md#personal-links) concept says how long the old link works.|
 
 ## Start-up
