@@ -99,7 +99,7 @@ pub async fn delete_of_gatherings_ended_before(
         .map(|_| ())
 }
 
-/// Deletes the given invitations with their responses and records of mail, after dropping the mail about them that waits in the outbox. Their links stop working.
+/// Deletes the given invitations with their responses and records of mail, after dropping the mail about them that waits in the outbox. Their links stop opening the invitations.
 pub async fn delete(connection: &mut PgConnection, ids: &[i64]) -> Result<(), sqlx::Error> {
     mail::drop_waiting(connection, ids).await?;
     sqlx::query("DELETE FROM invitations WHERE id = ANY($1)")
