@@ -2,7 +2,7 @@
 
 ## Data model
 
-Each table has one module that writes it. Six modules also read tables of other modules in a join. `mail` reads `members`. `invitations` reads `members`, `responses`, `mail_outbox`, `gathering_projects`, `line_ups` and `projects`. `responses` reads `gatherings`, `invitations` and `members`. `gatherings` reads `projects`, `invitations` and `responses`. `projects` reads `gatherings`, `gathering_projects`, `invitations`, `members` and `responses`. `project_links` reads `line_ups`, `gathering_projects` and `gatherings`. No decision covers this yet, see [risks and technical debt](11-risks-and-technical-debt.md).
+Each table has one module that writes it. Six modules also read tables of other modules in a join. `mail` reads `members`. `invitations` reads `members`, `responses`, `mail_outbox`, `gathering_projects`, `line_ups` and `projects`. `responses` reads `gatherings`, `invitations` and `members`. `gatherings` reads `projects`, `invitations`, `responses`, `members` and `line_ups`. `projects` reads `gatherings`, `gathering_projects`, `invitations`, `members` and `responses`. `project_links` reads `line_ups`, `gathering_projects` and `gatherings`. No decision covers this yet, see [risks and technical debt](11-risks-and-technical-debt.md).
 
 The diagram shows the tables and how their rows depend on each other.
 
@@ -26,6 +26,8 @@ erDiagram
   gatherings ||--o{ asked_declines : declined_in
   project_links ||--o{ project_mail_gatherings : named_by_mail
   gatherings ||--o{ project_mail_gatherings : named_in
+  project_links ||--o{ project_link_old_links : reached_by
+  gatherings ||--o{ project_link_old_links : moved_from
   projects |o--o{ mail_outbox : announced_by
 ```
 
@@ -45,6 +47,7 @@ erDiagram
 |`project_links`|`project_links`|One row per project and member with the hash of the link to the project and whether the member is asked.|
 |`asked_declines`|`project_links`|One row per decline of an asked member at a gathering of the project, with its comment.|
 |`project_mail_gatherings`|`project_links`|One row per project, member and gathering that a mail of the project named to the member.|
+|`project_link_old_links`|`project_links`|One row per project, member and gathering that joined the project while the member was invited there, with the hash of the member's old link to the gathering and the hash of the link to the project it follows.|
 
 Every relation in the diagram is a foreign key. All but the one from sections to members delete the dependent rows with their parent. A mail names a member, an invitation and a project only when it has one, so a sign-in mail names neither an invitation nor a project. Deleting a member or a gathering removes everything that refers to it. Deleting a section is the one exception, because it leaves its members without a section instead of deleting them. No module has to know which other modules store data about it. The database also holds the rules that must never break, such as the allowed values of a status, as constraints.
 
@@ -88,7 +91,7 @@ Invitation links, links to projects and sign-in links follow one rule, see [ADR 
 
 The module `invitations` resolves the secret of an invitation through the extractor `PersonalLink`, which the routes of `responses` take as an argument. An unknown or revoked secret fails with status 404 and reveals no gathering or member. Resending and reminding both store the hash of a new secret in place of the old one. An invitation that is not notified yet has no secret and no link. Its first mail, which notifying, resending or the action to invite sends, gives it one. A mail of a project that names its gathering and an answer through a link to a project also give it one, the hash of a secret that no mail carries, so the invitation counts as notified with an active link until a resend replaces it. A notified invitation whose link an organizer revoked keeps it revoked. The link of a member taken out at a gathering still resolves, so its page says that nothing more is to do there, without a form. Taking the member back clears the hash, so the old link then fails like a replaced one.
 
-The module `project_links` resolves the secret of a link to a project through the extractor `ProjectLink`, which the routes of `responses` behind such a link take as an argument. A secret of one kind fails with status 404 on the routes of the other. The first mail of a project to a member creates the link, and each later mail of the project replaces it. The link fails alike once it is revoked or replaced, once its member is neither asked nor in the line-up and once the last day of the last gathering of the project has passed. Deleting the project deletes its links.
+The module `project_links` resolves the secret of a link to a project through the extractor `ProjectLink`, which the routes of `responses` behind such a link take as an argument. A secret of one kind fails with status 404 on the routes of the other, with one exception. When a gathering with invited members joins a project, a member who declined or never answered becomes asked and loses the invitation, and the old link to the gathering then opens the page of the project. The old link follows the link to the project. It works only while that link has the hash it had at the join, so a newer mail of the project or a revocation stops it too. The first mail of a project to a member creates the link, and each later mail of the project replaces it. The link fails alike once it is revoked or replaced, once its member is neither asked nor in the line-up and once the last day of the last gathering of the project has passed. Deleting the project deletes its links.
 
 ## Retention of personal data
 

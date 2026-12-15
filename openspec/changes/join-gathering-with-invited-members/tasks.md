@@ -32,4 +32,4 @@
 
 ## 5. Documentation
 
-- [ ] 5.1 Update `docs/arc42/05-building-block-view.md`, `06-runtime-view.md` and `08-cross-cutting-concepts.md` as the section Documentation of design.md lists; verify that every link in them resolves.
+- [x] 5.1 Update `docs/arc42/05-building-block-view.md`, `06-runtime-view.md` and `08-cross-cutting-concepts.md` as the section Documentation of design.md lists; verify that every link in them resolves.
