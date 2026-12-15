@@ -29,7 +29,7 @@ Alternatives: a new route `PUT /api/sections/{id}/members` would split name and 
 
 ### One transaction for name and members
 
-`insert` and `rename` in `sections.rs` open a transaction, write the name and then call a new public function of `members`, say `members::assign_section(connection, section_id, member_ids, removed_member_ids)`, before the commit. The function runs two updates. The first sets `section_id` to the section for the ids of `validation::only_in(member_ids, removed_member_ids)`. The second sets `section_id` to `NULL` for the ids of `validation::only_in(removed_member_ids, member_ids)` only where `section_id` still is this section. An update by id skips an unknown or deleted id without error. A unique violation of the name rolls the transaction back before any member changes, and the existing retry in `add_section` and `change_section` runs the whole write again. Writing through `members` keeps the rule that each module owns its table and uses only what the other marks `pub`. `rename` and `insert` take a transaction instead of the pool, and the 404 of `rename` returns before the member update.
+`insert` and `rename` in `sections.rs` open a transaction, write the name and then call a new public function of `members`, say `members::assign_section(connection, section_id, member_ids, removed_member_ids)`, before the commit. The function first locks the rows of the members of both lists in the order of their ids, so two saves that touch the same members wait for each other instead of deadlocking. Then it runs two updates. The first sets `section_id` to the section for the ids of `validation::only_in(member_ids, removed_member_ids)`. The second sets `section_id` to `NULL` for the ids of `validation::only_in(removed_member_ids, member_ids)` only where `section_id` still is this section. An update by id skips an unknown or deleted id without error. A unique violation of the name rolls the transaction back before any member changes, and the existing retry in `add_section` and `change_section` runs the whole write again. Writing through `members` keeps the rule that each module owns its table and uses only what the other marks `pub`. `rename` and `insert` take a transaction instead of the pool, and the 404 of `rename` returns before the member update.
 
 ### Client: reuse parts, new private row
 
@@ -37,9 +37,9 @@ Alternatives: a new route `PUT /api/sections/{id}/members` would split name and 
 
 The ticks are local state as on "Edit line-up", a map from member id to tick that holds only differences to the stored section. From it the form derives the two lists of ids for the save, the texts of the rows, the status line and whether unsaved changes exist. "Selected" uses the set of ticked members taken when the search or "Show" changes, so a row stays in place after its checkbox changes. "No section" filters on the stored section, so it also stays stable. The member list stays in the order of `GET /api/members`, which sorts by last name and first name.
 
-The search field stands inside the `<form>`. The list catches Enter in the search field with `preventDefault`, so the browser does not submit the form.
+The search field stands inside the `<form>`. The list catches Enter in the search field with `preventDefault`, so the browser does not submit the form. Every other button inside the form that does not save has `type="button"`, the button "Try again" of the shared `LoadFailed` included.
 
-`/settings/sections/new` loads the members in its loader like `$sectionId` does, with `prefetchQuery`, so a failed load shows `LoadFailed` in place of the list instead of failing the route. "Save" then sends empty lists.
+`/settings/sections/new` loads the members and the sections, whose names the rows show, in its loader like `$sectionId` does, with `prefetchQuery`, so a failed load of either shows `LoadFailed` in place of the list instead of failing the route. "Save" then sends empty lists.
 
 `done` refreshes the query of `GET /api/members` after every save, not only after a deletion, before it opens the list. The counts there then show the saved state at once.
 
@@ -47,7 +47,7 @@ The search field stands inside the `<form>`. The list catches Enter in the searc
 
 ### Texts
 
-New keys in both catalogs cover the legend, the hint, the three row ends, the three chips, the parts of the status line with their plural forms, the empty text and its button. "Show" and "All" reuse `members-filter` and `members-filter-all`, and "Inactive" reuses `member-inactive`. The status line takes its English parts from the issue and the plural forms from the prototype of the section form: "{n} of {total} selected", "one member moves from another section" or "{n} move from other sections", "one member loses its section" or "{n} lose their section".
+New keys in both catalogs cover the legend, the hint, the three row ends, the chips "No section" and "Selected", the parts of the status line with their plural forms, the empty text and its button. "Show" and "All" reuse `members-filter` and `members-filter-all`, and "Inactive" reuses `member-inactive`. The status line takes its English parts from the issue and the plural forms from the prototype of the section form: "{n} of {total} selected", "one member moves from another section" or "{n} move from other sections", "one member loses its section" or "{n} lose their section".
 
 ### Architecture
 
