@@ -16,6 +16,7 @@ use crate::localization;
 use crate::projects;
 use crate::validation::{
     ErrorCode, FieldError, field_error, invalid, is_foreign_key_violation, is_unique_violation,
+    only_in,
 };
 
 const MAX_NAME_LENGTH: usize = 100;
@@ -369,6 +370,35 @@ async fn place_in_line_ups(
     invitations::place_line_ups(connection, &gathering_ids, Some(&[member_id]), today)
         .await
         .map(|_| ())
+}
+
+/// Puts the given members into the section and takes the removed members out of it where they still are in it. An id in both lists, an unknown id and a deleted member change nothing. Locks the rows of the members first, in the order of their ids, so two saves of the same members wait for each other instead of deadlocking.
+pub async fn assign_section(
+    connection: &mut PgConnection,
+    section_id: i64,
+    member_ids: &[i64],
+    removed_member_ids: &[i64],
+) -> Result<(), sqlx::Error> {
+    let joining = only_in(member_ids, removed_member_ids);
+    let leaving = only_in(removed_member_ids, member_ids);
+    sqlx::query(
+        "SELECT id FROM members WHERE id = ANY($1) OR id = ANY($2) ORDER BY id FOR NO KEY UPDATE",
+    )
+    .bind(&joining)
+    .bind(&leaving)
+    .execute(&mut *connection)
+    .await?;
+    sqlx::query("UPDATE members SET section_id = $1 WHERE id = ANY($2)")
+        .bind(section_id)
+        .bind(&joining)
+        .execute(&mut *connection)
+        .await?;
+    sqlx::query("UPDATE members SET section_id = NULL WHERE section_id = $1 AND id = ANY($2)")
+        .bind(section_id)
+        .bind(&leaving)
+        .execute(connection)
+        .await?;
+    Ok(())
 }
 
 /// The active members, the only ones that new invitations reach.
