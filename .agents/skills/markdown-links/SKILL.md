@@ -30,7 +30,7 @@ A file to check that Git tracks but that is missing on disk gets a line of its o
 
 Anchors follow GitHub. The script lowercases the heading and drops every character other than a letter, a digit, `_`, `-` or a space. Each space becomes `-`. The second heading with the same anchor gets `-1`, the third `-2`. A fragment matches without regard to case. Setext headings and explicit anchors such as `<a id="name"></a>` count too.
 
-It skips links with a scheme such as `https:` or `mailto:`, so it never reaches the network. It also skips fenced code, code spans and HTML comments, so an example of a broken link belongs in a code block.
+It skips links with a scheme such as `https:` or `mailto:`, so it never reaches the network. It also skips fenced code, code spans and HTML comments, so an example of a broken link belongs in a fenced block. It reads a subset of CommonMark, and the design of the change `check-markdown-links` lists the forms it misreads. A link in an indented code block is checked, and a link in HTML is not.
 
 ## Repairing a broken link
 
