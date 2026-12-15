@@ -513,7 +513,7 @@ impl Outcome {
         project_ids: &[i64],
         joining: &[i64],
     ) -> Result<Self, sqlx::Error> {
-        let invited: Vec<InvitedMember> = sqlx::query_as("SELECT invitations.id AS invitation_id, invitations.member_id, invitations.secret_hash, responses.status, responses.comment, members.first_name, members.last_name, EXISTS (SELECT 1 FROM line_ups WHERE line_ups.member_id = invitations.member_id AND line_ups.project_id = ANY($2)) AS held FROM invitations JOIN members ON members.id = invitations.member_id LEFT JOIN responses ON responses.invitation_id = invitations.id WHERE invitations.gathering_id = $1 AND invitations.taken_out IS NULL ORDER BY members.last_name, members.first_name, invitations.member_id")
+        let invited: Vec<InvitedMember> = sqlx::query_as("SELECT invitations.id AS invitation_id, invitations.member_id, invitations.secret_hash, responses.status, responses.comment, members.first_name, members.last_name, EXISTS (SELECT 1 FROM line_ups WHERE line_ups.member_id = invitations.member_id AND line_ups.project_id = ANY($2)) AS held FROM invitations JOIN members ON members.id = invitations.member_id LEFT JOIN responses ON responses.invitation_id = invitations.id WHERE invitations.gathering_id = $1 AND invitations.taken_out IS NULL ORDER BY lower(members.last_name), lower(members.first_name), invitations.member_id")
             .bind(id)
             .bind(project_ids)
             .fetch_all(&mut *connection)
