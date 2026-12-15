@@ -26,7 +26,7 @@ SCHEMA_DERIVES = re.compile(r"\b(ToSchema|IntoParams|Parser|Subcommand|Args|Valu
 RUST_ITEM = re.compile(r"^\s*(pub(\([^)]*\))?\s+)?(struct|enum)\s")
 REGEX_FOLLOWS = set("(,=:[!&|?{;+-*%>~^")
 REGEX_KEYWORDS = {"return", "typeof", "case", "do", "else", "in", "of", "new", "delete", "void", "throw", "yield", "await"}
-HEREDOC = re.compile(r"(?<!<)<<(?!<)(-?)\s*\\?(['\"]?)([A-Za-z_]\w*)\2")
+HEREDOC = re.compile(r"(?<!<)<<(?!<)(-?)\s*\\?(?:(['\"])([^'\"\n]+)\2|([A-Za-z_][\w-]*))")
 RUST_STRING = re.compile(r'"(\\.|[^"\\])*"')
 EXTENSIONS = {".rs": "c", ".ts": "c", ".tsx": "c", ".js": "c", ".mjs": "c", ".py": "py", ".sh": "sh", ".nix": "nix"}
 
@@ -199,7 +199,7 @@ def hash_comments(text, nix):
                 break
             elif not nix and content[:i].count("((") <= content[:i].count("))") and HEREDOC.match(content, i):
                 operator = HEREDOC.match(content, i)
-                heredoc = (operator.group(1) == "-", operator.group(3))
+                heredoc = (operator.group(1) == "-", operator.group(3) or operator.group(4))
             i += 1
     return found
 

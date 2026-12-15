@@ -127,7 +127,7 @@ class Comments(unittest.TestCase):
         self.assertEqual(lines("a.nix", 'url = "${concat [ "a" ]}#fragment";\n'), [])
 
     def test_more_heredoc_forms(self):
-        self.assertEqual(lines("a.sh", "cat <<\\EOF\n# data\nEOF\ncat <<EOF\n  EOF\n# data\nEOF\n(( a )); cat <<-EOF\n\t# data\n\tEOF\n# counted\n"), [11])
+        self.assertEqual(lines("a.sh", "cat <<\\EOF\n# data\nEOF\ncat <<EOF\n  EOF\n# data\nEOF\n(( a )); cat <<-EOF\n\t# data\n\tEOF\ncat <<'END-OF'\n# data\nEND-OF\n# counted\n"), [14])
 
     def test_bracket_in_attribute_string(self):
         self.assertEqual(lines("a.rs", '/// In the OpenAPI document.\n#[derive(ToSchema)]\n#[schema(example = "[")]\npub struct A;\n'), [])
