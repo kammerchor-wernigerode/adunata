@@ -58,7 +58,7 @@ Alternative: put the handler in `invitations.rs` beside `cancel`. Two routers wo
 
 ### Counts on the client
 
-`DeleteGathering` gets the gathering and the rows of `useOverview`, which `InvitationActions` already loads. The section renders once the rows are known. The number of mails is the count of rows with `notified` when the gathering is neither cancelled nor ended, and 0 otherwise. A response exists when a row has a `status` other than `pending`. Stored declines of asked members are no response here, because they belong to no invitation and the overview does not show them. The counts come from the same rows as the overview, as the redesign asks of every count of the page. A count that changes between rendering and deleting is accepted, the server decides the recipients under the lock.
+`DeleteGathering` gets the gathering and reads the rows of `useOverview` itself, from the query that `InvitationActions` already loads. The section renders once the rows are known. The number of mails is the count of rows with `notified` when the gathering is neither cancelled nor ended, and 0 otherwise. A response exists when a row has a `status` other than `pending`. Stored declines of asked members are no response here, because they belong to no invitation and the overview does not show them. The counts come from the same rows as the overview, as the redesign asks of every count of the page. A count that changes between rendering and deleting is accepted, the server decides the recipients under the lock.
 
 ### Texts
 
