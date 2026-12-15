@@ -12,7 +12,7 @@ A job has `round_limit` rounds. `advance` and `await_remote` send it to `needs-h
 
 The review workflow in `.github/workflows/review.yaml` reviews a later push only when its changes add and remove more than 20 lines.
 
-Evidence from the jobs 065 to 074, counted from `factory/jobs/` of the run:
+Evidence from the run of the factory that merged the pull requests #300 to #343, counted from `factory/jobs/` of the run:
 
 |Reviews that blocked only with `todo`|Rounds|
 |-|-|
@@ -20,7 +20,7 @@ Evidence from the jobs 065 to 074, counted from `factory/jobs/` of the run:
 |Followed by a normal round, because a `todo` concerned a code file|6|
 |Followed by a normal round for another reason|2|
 
-The six rounds of the second row are 065 round 2, 066 rounds 4 and 5, 069 rounds 1 and 2 and 072 round 3. In 069 round 2 and 066 round 5 the review found a fault in the sentence that the round before had written.
+The six rounds of the second row are round 2 of #313, rounds 4 and 5 of #300, rounds 1 and 2 of #317 and round 3 of #329. In round 2 of #317 and round 5 of #300 the review found a fault in the sentence that the round before had written.
 
 ## Goals / Non-Goals
 

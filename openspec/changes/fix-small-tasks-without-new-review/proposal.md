@@ -2,13 +2,13 @@
 
 ## Why
 
-The run of the jobs 065 to 074 merged ten pull requests in 42 rounds. After the first build came 32 more rounds. In 19 of them the local review blocked only with comments that carry the label `todo`. None of these 19 reviews found a fault in the behaviour. Of the 44 blocking comments of all local reviews, 34 were such a `todo` about the wording of a spec, a document or a doc comment.
+One run of the factory merged the ten pull requests #300 to #343 in 42 rounds. After the first build came 32 more rounds. In 19 of them the local review blocked only with comments that carry the label `todo`. None of these 19 reviews found a fault in the behaviour. Of the 44 blocking comments of all local reviews, 34 were such a `todo` about the wording of a spec, a document or a doc comment.
 
 The text round handles 11 of these 19 cases well. Every blocking comment concerned a text file, so the next round fixed the texts and the code review did not run again.
 
-It does not handle the other cases. In 6 rounds a `todo` concerned a doc comment or a comment in a code file, for example in `members.rs` or `project.e2e.ts`. A code file is no text file, so the next round was a normal round. The code review ran again on a change of a few lines and found the next `todo` in the new sentence. Job 069 needed the rounds 1 to 3 for one doc comment. Job 066 spent the rounds 4 and 5 that way and then stopped for a person, because the review raised its own wording again.
+It does not handle the other cases. In 6 rounds a `todo` concerned a doc comment or a comment in a code file, for example in `members.rs` or `project.e2e.ts`. A code file is no text file, so the next round was a normal round. The code review ran again on a change of a few lines and found the next `todo` in the new sentence. The job of #317 needed the rounds 1 to 3 for one doc comment. The job of #300 spent the rounds 4 and 5 that way and then stopped for a person, because the review raised its own wording again.
 
-Each text round also uses up one of the five rounds of a job, although it runs no code review and costs about 0.50 to 1.00 USD. Job 072 had two text rounds among its five rounds. It reached the limit with one open thread of CodeRabbit and stopped for a person.
+Each text round also uses up one of the five rounds of a job, although it runs no code review and costs about 0.50 to 1.00 USD. The job of #329 had two text rounds among its five rounds. It reached the limit with one open thread of CodeRabbit and stopped for a person.
 
 ## What Changes
 

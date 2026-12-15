@@ -14,4 +14,4 @@
 ## 3. Integration
 
 - [x] 3.1 Run `factory/bin/job self-check` and `factory/checks.sh`.
-- [x] 3.2 Copy the folders of the jobs 065, 066, 067, 069 and 072 from `factory/jobs/` of the main checkout to a folder under `/tmp` and set `FACTORY_JOBS` to it. Never write to `factory/jobs/` of the main checkout. Check that `text_round_follows` is true for 065 round 2, 066 round 4, 069 rounds 1 and 2 and 072 round 3. Check that it is false for 065 round 1 and 067 round 1. Name the result in the pull request.
+- [x] 3.2 Copy the folders of the jobs of the pull requests #313, #300, #302, #317 and #329 from `factory/jobs/` of the main checkout to a folder under `/tmp` and set `FACTORY_JOBS` to it. Never write to `factory/jobs/` of the main checkout. Check that `text_round_follows` is true for round 2 of #313, round 4 of #300, rounds 1 and 2 of #317 and round 3 of #329. Check that it is false for round 1 of #313 and round 1 of #302. Name the result in the pull request.
