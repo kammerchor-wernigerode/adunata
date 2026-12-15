@@ -1,4 +1,4 @@
-import { createFileRoute, Link, type ParsedLocation, useRouterState } from '@tanstack/react-router'
+import { createFileRoute, Link, type ParsedLocation, useRouter, useRouterState } from '@tanstack/react-router'
 import { Check, Copy } from 'lucide-react'
 import { useEffect, useRef, useState } from 'react'
 import { getListMembersQueryKey, getListMembersQueryOptions, getListSectionsQueryOptions, useListMembers, useListSections } from '@/api/generated/api'
@@ -24,17 +24,29 @@ function sectionsInSearch({ sections }: Record<string, unknown>): { sections?: s
   return typeof sections === 'string' || typeof sections === 'number' ? { sections: String(sections) } : {}
 }
 
-/** The address the member list shows: the pending one while it stays on the member list, the shown one while another page loads. */
-function memberListAddress({ location, resolvedLocation }: { location: ParsedLocation; resolvedLocation?: ParsedLocation }): ParsedLocation {
-  return location.pathname === '/members' ? location : (resolvedLocation ?? location)
+/** Where the latest chip navigation stands: chosen until its load starts, loading until the next load starts. Only its own load skips the reload, so a later load, also one that supersedes it, reloads. An object, because the router splits the page into a chunk of its own, which cannot assign a binding it imports. */
+const chipNavigation: { phase?: 'chosen' | 'loading' } = {}
+
+function startLoad() {
+  chipNavigation.phase = chipNavigation.phase === 'chosen' ? 'loading' : undefined
+}
+
+/** The address the member list shows: the pending one while it stays on the member list, the last of those while another page loads. */
+function useMemberListAddress(): ParsedLocation {
+  const location = useRouterState({ select: (state) => state.location })
+  const [lastOnList, setLastOnList] = useState(location)
+  const onList = location.pathname === '/members'
+  if (onList && lastOnList !== location) setLastOnList(location)
+  return onList ? location : lastOnList
 }
 
 export const Route = createFileRoute('/_organizer/members/')({
-  loader: async ({ cause, context: { queryClient } }) => {
-    if (cause === 'stay') await queryClient.invalidateQueries({ queryKey: getListMembersQueryKey() })
-    return Promise.all([queryClient.prefetchQuery(getListMembersQueryOptions()), queryClient.prefetchQuery(getListSectionsQueryOptions())])
+  loader: ({ cause, context: { queryClient } }) => {
+    const sections = queryClient.prefetchQuery(getListSectionsQueryOptions())
+    if (cause === 'stay') return Promise.all([queryClient.invalidateQueries({ queryKey: getListMembersQueryKey() }), sections])
+    return Promise.all([queryClient.prefetchQuery(getListMembersQueryOptions()), sections])
   },
-  shouldReload: ({ cause, location }) => cause === 'stay' && !location.state.sectionChip,
+  shouldReload: ({ cause }) => cause === 'stay' && chipNavigation.phase !== 'loading',
   validateSearch: sectionsInSearch,
   component: MemberListPage,
 })
@@ -65,13 +77,17 @@ function MemberListPage() {
   const [search, setSearch] = useState('')
   const [filter, setFilter] = useState<Filter>('all')
   const count = useRef<HTMLParagraphElement>(null)
-  const deleted = useRouterState({ select: (state) => memberListAddress(state).state.deleted })
+  const address = useMemberListAddress()
+  const deleted = address.state.deleted
+  const router = useRouter()
   const navigate = Route.useNavigate()
-  const sectionsInAddress = useRouterState({ select: (state) => sectionsInSearch(memberListAddress(state).search).sections })
+  const sectionsInAddress = sectionsInSearch(address.search).sections
   const [page, setPage] = useState(1)
   const members = useListMembers()
   const sections = useListSections()
   const { copiedKey, failed: copyFailed, copy } = useCopyToClipboard()
+
+  useEffect(() => router.subscribe('onBeforeLoad', startLoad), [router])
 
   const failed = failedToLoad(members) || failedToLoad(sections)
   const list = failed ? undefined : dataOf(members.data)
@@ -118,12 +134,9 @@ function MemberListPage() {
   }
 
   function changeSections(next: SectionFilter[]) {
-    void navigate({
-      search: next.length > 0 ? { sections: next.join(',') } : {},
-      replace: true,
-      state: (previous) => ({ ...previous, sectionChip: true }),
-      resetScroll: false,
-    })
+    const chosenSearch = next.length > 0 ? { sections: next.join(',') } : {}
+    chipNavigation.phase = 'chosen'
+    void navigate({ search: chosenSearch, replace: true, state: true, resetScroll: false })
     setPage(1)
   }
 
