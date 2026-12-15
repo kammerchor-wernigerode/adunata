@@ -289,6 +289,14 @@ invitation-revoked = Link of { $name } revoked.
 gathering-cancel = Cancel gathering
 gathering-cancel-confirm = Cancel { $title } and inform every invited member by mail?
 gathering-cancel-yes = Cancel gathering
+gathering-delete = Delete gathering
+gathering-delete-mails = { $count ->
+        [one] One member gets the cancellation mail.
+       *[other] { $count } members get the cancellation mail.
+    }
+gathering-delete-responses = All responses are lost.
+gathering-delete-pending = { $title } will be deleted shortly. Press the button again to withdraw it. The list of gatherings opens afterwards.
+gathering-delete-paused = { $title } is not deleted while the time stands still. Press the button again to withdraw it. The list of gatherings opens afterwards.
 
 day-strip-length = { $count ->
         [one] one day
@@ -696,7 +704,7 @@ projects-create = Create project
 project-create-title = Create project
 project-edit-title = Edit { $name }
 project-saved = { $name } was saved.
-project-deleted = { $name } was deleted.
+gatherings-deleted = { $name } was deleted.
 project-delete = Delete project
 project-delete-pending = { $name } will be deleted shortly. Press the button again to withdraw it. The list of gatherings opens afterwards.
 project-delete-paused = { $name } is not deleted while the time stands still. Press the button again to withdraw it. The list of gatherings opens afterwards.

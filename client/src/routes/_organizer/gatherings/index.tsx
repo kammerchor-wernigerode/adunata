@@ -49,7 +49,7 @@ function GatheringListPage() {
       />
       {deleted && (
         <Alert variant="success" tabIndex={-1} data-arrival-focus>
-          {translate('project-deleted', { name: deleted })}
+          {translate('gatherings-deleted', { name: deleted })}
         </Alert>
       )}
       {failed && <LoadFailed retry={gatherings.refetch} />}

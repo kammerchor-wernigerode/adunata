@@ -543,7 +543,7 @@ describe('deletion of a project', () => {
     const alert = await screen.findByText('Weihnachtsoratorium was deleted.')
     await waitFor(() => expect(alert.closest('[data-slot="alert"]')).toBe(document.activeElement))
     expect(router.state.location.href).toBe('/gatherings')
-    expect(deutsch('project-deleted', { name: 'Weihnachtsoratorium' })).toBe('Weihnachtsoratorium ist gelöscht.')
+    expect(deutsch('gatherings-deleted', { name: 'Weihnachtsoratorium' })).toBe('Weihnachtsoratorium ist gelöscht.')
     vi.useRealTimers()
     await act(() => router.navigate({ to: '/projects/new' }))
     await screen.findByRole('heading', { level: 1, name: 'Create project' })
