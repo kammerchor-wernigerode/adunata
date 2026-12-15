@@ -356,6 +356,67 @@ test('line-up without sections of a project with a long name', async ({ page }) 
   }
 })
 
+/** How far the left and the right edge of the bar at the bottom of a section stand from those of its section, in px, and whether the page scrolls only vertically, at a width of the viewport. */
+async function barBeside(page: Page, width: number) {
+  await view(page, width, '')
+  return page.getByRole('button', { name: 'Save' }).evaluate((save) => {
+    const bar = save.parentElement!.parentElement!.getBoundingClientRect()
+    const section = save.closest('section')!.getBoundingClientRect()
+    return {
+      offsets: Math.max(Math.abs(bar.left - section.left), Math.abs(bar.right - section.right)) <= 1,
+      fits: document.documentElement.scrollWidth <= document.documentElement.clientWidth,
+    }
+  })
+}
+
+test('bar at the bottom of a section lines up with its section on a phone and on a desktop', async ({ page }) => {
+  const project = await created<{ id: number }>(page.request.post('/api/projects', { data: { name: 'Bar check' } }))
+  const section = await created<{ id: number }>(page.request.post('/api/sections', { data: { name: 'Bar check' } }))
+  for (const [name, path] of [
+    ['line-up of a project', `/projects/${project.id}/line-up`],
+    ['form of a section', `/settings/sections/${section.id}`],
+  ] as const) {
+    await page.goto(path)
+    for (const width of [390, 1280]) {
+      expect(await barBeside(page, width), `bar of the ${name} at ${width} px`).toEqual({ offsets: true, fits: true })
+    }
+  }
+})
+
+/** The widths of the grid of the summary of the overview, its gap and its columns, in px, at a width of the viewport. */
+async function summaryColumns(page: Page, width: number) {
+  await view(page, width, '')
+  return page.getByRole('region', { name: 'Responses' }).evaluate((summary) => {
+    const style = getComputedStyle(summary)
+    const grid = summary.clientWidth - parseFloat(style.paddingLeft) - parseFloat(style.paddingRight)
+    return { grid, gap: parseFloat(style.columnGap), columns: style.gridTemplateColumns.split(' ').map(parseFloat) }
+  })
+}
+
+test('side column of the overview summary takes at most 40 % of the grid', async ({ page }) => {
+  const gathering = await created<{ id: number }>(
+    page.request.post('/api/gatherings', { data: { title: 'Spaltenprobe', places: ['Wernigerode'], firstDay: isoDay(15), lastDay: isoDay(16), projectIds: [] } }),
+  )
+  const member = await created<{ id: number }>(
+    page.request.post('/api/members', { data: { firstName: 'Spalte', lastName: 'Probe', mail: 'column-check@example.org', language: 'en' } }),
+  )
+  await created(page.request.post(`/api/gatherings/${gathering.id}/invitations`, { data: { memberIds: [member.id] } }))
+  await page.goto(`/gatherings/${gathering.id}`)
+  await expect(page.getByRole('region', { name: 'Responses' })).toBeVisible()
+  const rem = 16
+  for (const width of [704, 768]) {
+    const { grid, gap, columns } = await summaryColumns(page, width)
+    expect(columns, `two columns at ${width} px`).toHaveLength(2)
+    const [left, side] = columns as [number, number]
+    const formerLeft = ((grid - gap) * 1.4) / 2.4
+    expect(side, `side column at ${width} px`).toBeLessThanOrEqual(grid * 0.4 + 0.5)
+    expect(Math.abs(left - formerLeft), `left column at ${width} px against the former ratio`).toBeLessThanOrEqual(rem)
+  }
+  const { grid, columns } = await summaryColumns(page, 1280)
+  expect(columns).toHaveLength(2)
+  expect(columns[1], 'side column at 1280 px').toBeLessThanOrEqual(Math.min(grid * 0.4 + 0.5, 26 * rem))
+})
+
 test('check before a gathering with an invited member joins a project with a long name', async ({ page }) => {
   const name = `J${'o'.repeat(99)}`
   const member = await created<{ id: number }>(

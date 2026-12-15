@@ -1,5 +1,6 @@
 /// <reference lib="dom" />
 import { expect, test, type Page } from './fixtures.ts'
+import { checkTriggerSpanningCard } from './foldTrigger.ts'
 
 test.use({ locale: 'en-US' })
 
@@ -72,25 +73,14 @@ test('sub-heading "Past" under "Without project" takes the sans serif at 600', a
   expect(heading.family).not.toBe(body.family)
 })
 
-test('year of past gatherings has the edge of a control, also in forced colours', async ({ page }) => {
+test('year of past gatherings shares the edges of its card and takes the type of a heading', async ({ page }) => {
   await openGatheringList(page)
   const year = page.getByRole('button', { name: /^2025/ })
   await expect(year).toBeVisible()
-  for (const forcedColors of ['none', 'active'] as const) {
-    for (const colorScheme of ['light', 'dark'] as const) {
-      await page.emulateMedia({ forcedColors, colorScheme })
-      const edge = await year.evaluate((button) => {
-        const style = getComputedStyle(button)
-        const heading = getComputedStyle(document.querySelector('h2')!)
-        return {
-          width: style.borderTopWidth,
-          style: style.borderTopStyle,
-          visible: style.borderTopColor !== style.backgroundColor,
-          weight: style.fontWeight,
-          family: style.fontFamily === heading.fontFamily,
-        }
-      })
-      expect(edge, `edge and type of the year in ${colorScheme} mode with forced colours ${forcedColors}`).toEqual({ width: '1px', style: 'solid', visible: true, weight: '650', family: true })
-    }
-  }
+  const type = await year.evaluate((button) => ({
+    weight: getComputedStyle(button).fontWeight,
+    family: getComputedStyle(button).fontFamily === getComputedStyle(document.querySelector('h2')!).fontFamily,
+  }))
+  expect(type).toEqual({ weight: '650', family: true })
+  await checkTriggerSpanningCard(page, year, 'year of past gatherings')
 })
