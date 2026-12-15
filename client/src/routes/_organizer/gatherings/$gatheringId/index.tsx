@@ -62,6 +62,7 @@ function GatheringPage() {
       <Overview gathering={data} />
       <InvitationActions gathering={data} />
       <DeleteGathering
+        key={data.id}
         gathering={data}
         onDeleted={async () => {
           const path = getGetGatheringQueryKey(data.id)[0]

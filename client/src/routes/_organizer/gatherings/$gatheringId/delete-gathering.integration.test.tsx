@@ -64,7 +64,7 @@ function row(invitationId: number, status: OverviewRow['status'], notified = tru
 const emptyTotals = { accepted: 0, tentative: 0, declined: 0, pending: 0, bedsNeeded: 0, bedsOffered: 0, cars: 0, freeSeats: 0, rides: 0 }
 
 /** Serves the overview of the gathering with the given rows and records each request to delete it. */
-function organizerPage(gathering: Gathering = weekend, rows: OverviewRow[] = [row(1, 'pending')], at: string | ReturnType<typeof createMemoryHistory> = '/gatherings/5') {
+function organizerPage(gathering: Parameters<typeof getGetGatheringMockHandler>[0] = weekend, rows: OverviewRow[] = [row(1, 'pending')], at: string | ReturnType<typeof createMemoryHistory> = '/gatherings/5') {
   const deletions: string[] = []
   server.use(
     getLegalLinksMockHandler({}),
@@ -141,6 +141,18 @@ describe('section to delete a gathering', () => {
     await act(() => vi.advanceTimersByTimeAsync(10000))
     await waitFor(() => expect(router.state.location.pathname).toBe('/gatherings'))
     expect(await screen.findByText('Probenwochenende was deleted.')).toBeTruthy()
+  })
+
+  it('withdraws when the organizer moves to another gathering', async () => {
+    const history = createMemoryHistory({ initialEntries: ['/gatherings/6'] })
+    const { deletions, router } = organizerPage(({ params }) => ({ ...weekend, id: Number(params.id) }), [row(1, 'pending')], history)
+    await screen.findByRole('button', { name: 'Delete gathering' })
+    await act(() => router.navigate({ to: '/gatherings/$gatheringId', params: { gatheringId: '5' } }))
+    await pressDelete()
+    act(() => router.history.back())
+    await waitFor(() => expect(router.state.location.pathname).toBe('/gatherings/6'))
+    await act(() => vi.advanceTimersByTimeAsync(15000))
+    expect(deletions).toEqual([])
   })
 
   it('withdraws', async () => {
