@@ -593,7 +593,7 @@ impl Outcome {
             leaving: self
                 .invited
                 .iter()
-                .filter(|member| member.becomes_asked())
+                .filter(|member| !self.projects.is_empty() && member.becomes_asked())
                 .map(|member| LeavingMember {
                     first_name: member.first_name.clone(),
                     last_name: member.last_name.clone(),

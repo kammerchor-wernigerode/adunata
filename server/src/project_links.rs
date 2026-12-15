@@ -3183,6 +3183,18 @@ mod integration {
     }
 
     #[tokio::test]
+    async fn check_without_a_joining_project_names_nobody_who_leaves() {
+        let instance = instance().await;
+        let advent = gathering(&instance.pool, "Adventssingen", 5, 6).await;
+        let clara = instance.member("Clara").await;
+        instance.invitation_link(advent, clara).await;
+        let check = instance.check(advent, &[]).await;
+        assert_eq!(check.status, StatusCode::OK);
+        assert_eq!(check.json["projects"], json!([]));
+        assert_eq!(check.json["leaving"], json!([]));
+    }
+
+    #[tokio::test]
     async fn response_changed_after_the_check() {
         let instance = instance().await;
         let project = instance.project("Weihnachtsoratorium").await;
