@@ -84,7 +84,7 @@ export function JoinCheckStep({ title, check, order, error, pending, onSave, onB
             </div>
           ) : (
             <div key={project.id} className="flex min-w-0 flex-col gap-3">
-              <h3 className="font-sans font-semibold wrap-anywhere">{project.name}</h3>
+              <h3 className="wrap-anywhere">{project.name}</h3>
               {block(project)}
             </div>
           ),
