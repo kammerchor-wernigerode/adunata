@@ -77,3 +77,53 @@ test('form of a section with a long name and 22 members scrolls only vertically'
     expect(fits, `${width} px with text at ${fontSize}`).toBe(true)
   }
 })
+
+test('list "Members" wraps a long name and its section inside the row', async ({ page }) => {
+  const long = { ...organizer, id: 200, firstName: 'Ida', lastName: 'L'.repeat(100), mail: 'ida@example.org', organizer: false, sectionId: 2 }
+  await serve(page)
+  await page.route('**/api/members', (route) => route.fulfill({ json: [...members, long] }))
+  await page.goto('/settings/sections/1')
+  const row = page.locator('li').filter({ has: page.getByRole('checkbox', { name: /^Ida L/ }) })
+  await expect(row).toBeVisible()
+  for (const [width, fontSize] of sizes) {
+    await resize(page, width, fontSize)
+    const layout = await row.evaluate((item) => {
+      const inside = (element: Element) => {
+        const [box, rowBox] = [element.getBoundingClientRect(), item.getBoundingClientRect()]
+        return box.left >= rowBox.left && box.right <= rowBox.right && box.top >= rowBox.top && box.bottom <= rowBox.bottom
+      }
+      const name = [...item.querySelectorAll('span')].find((span) => span.textContent === `Ida ${'L'.repeat(100)}`)!
+      const end = [...item.querySelectorAll('span')].find((span) => span.textContent?.startsWith('in 2 '))!
+      return { fits: document.documentElement.scrollWidth <= document.documentElement.clientWidth, name: inside(name), end: inside(end) }
+    })
+    expect(layout, `${width} px with text at ${fontSize}`).toEqual({ fits: true, name: true, end: true })
+  }
+})
+
+test('bar of the form of a section sticks while the list scrolls', async ({ page }) => {
+  const many = Array.from({ length: 100 }, (_, index) => ({ ...organizer, id: 300 + index, lastName: `Many ${index}`, mail: `many${index}@example.org`, organizer: false }))
+  await serve(page)
+  await page.route('**/api/members', (route) => route.fulfill({ json: many }))
+  await page.setViewportSize({ width: 1280, height: 720 })
+  await page.goto('/settings/sections/1')
+  await page.getByRole('checkbox', { name: /^Ada Many 50/ }).scrollIntoViewIfNeeded()
+  const bar = await page.getByRole('button', { name: 'Save' }).evaluate((save) => {
+    const cancel = [...save.parentElement!.querySelectorAll('button')].find((button) => button.textContent === 'Cancel')!
+    const visible = (element: Element) => {
+      const box = element.getBoundingClientRect()
+      return box.top >= 0 && box.bottom <= window.innerHeight
+    }
+    const edge = save.parentElement!.parentElement!
+    return { save: visible(save), cancel: visible(cancel), atBottom: Math.round(edge.getBoundingClientRect().bottom) === window.innerHeight, edge: getComputedStyle(edge).borderTopWidth !== '0px' }
+  })
+  expect(bar).toEqual({ save: true, cancel: true, atBottom: true, edge: true })
+  await page.getByRole('checkbox', { name: /^Ada Many 98/ }).focus()
+  await page.keyboard.press('Tab')
+  const last = page.getByRole('checkbox', { name: /^Ada Many 99/ })
+  await expect(last).toBeFocused()
+  const above = await last.evaluate((checkbox) => {
+    const bar = document.querySelector('form [role="alert"]')!.parentElement!
+    return checkbox.getBoundingClientRect().bottom <= bar.getBoundingClientRect().top
+  })
+  expect(above).toBe(true)
+})
