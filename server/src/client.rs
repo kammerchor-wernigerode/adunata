@@ -155,9 +155,13 @@ mod integration {
             "default-src 'self'; frame-ancestors 'none'"
         );
         assert!(
+            logs.records().iter().any(|entry| {
+                entry["level"] == "ERROR"
+                    && entry["fields"]["message"]
+                        == "nonce of the entry page could not be generated"
+            }),
+            "{}",
             logs.text()
-                .contains("nonce of the entry page could not be generated"),
-            "the failure must be logged"
         );
         let body = axum::body::to_bytes(response.into_body(), usize::MAX)
             .await

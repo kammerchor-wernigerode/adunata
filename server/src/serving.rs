@@ -33,7 +33,7 @@ pub fn without_caching(app: Router) -> Router {
     app.layer(map_response(no_store))
 }
 
-/// A nonce for style elements that only the random generator of the operating system can create, so it never adds a directive to the policy. A nonce serves one response. Only the entry page attaches one. The type is `Clone` because the extensions of a response require it, and [`StyleNonce::generate`] is public because the entry page lives in another module.
+/// A nonce for style elements that only the random generator of the operating system can create, so a route cannot put a value of its own into the policy. A nonce serves one response. Only the entry page attaches one. The type is `Clone` because the extensions of a response require it, and [`StyleNonce::generate`] is public because the entry page lives in another module.
 #[derive(Clone)]
 pub struct StyleNonce(String);
 
@@ -119,15 +119,14 @@ mod tests {
         assert!(nonce_from(Err(getrandom::Error::UNEXPECTED)).is_none());
         let cause = getrandom::Error::UNEXPECTED.to_string();
         assert!(
+            logs.records().iter().any(|entry| {
+                entry["level"] == "ERROR"
+                    && entry["fields"]["message"]
+                        == "random generator failed to create a style nonce"
+                    && entry["fields"]["error"] == cause.as_str()
+            }),
+            "{}",
             logs.text()
-                .lines()
-                .map(|line| serde_json::from_str::<serde_json::Value>(line).unwrap())
-                .any(|entry| {
-                    entry["level"] == "ERROR"
-                        && entry["fields"]["message"]
-                            == "random generator failed to create a style nonce"
-                        && entry["fields"]["error"] == cause.as_str()
-                })
         );
     }
 
