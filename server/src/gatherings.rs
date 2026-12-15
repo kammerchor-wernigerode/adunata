@@ -542,6 +542,11 @@ impl Outcome {
         Ok(Self { invited, projects })
     }
 
+    /// Whether the join makes the member asked. Without a joining project nobody becomes asked.
+    fn asks(&self, member: &InvitedMember) -> bool {
+        !self.projects.is_empty() && member.becomes_asked()
+    }
+
     fn ids(&self, select: impl Fn(&InvitedMember) -> bool) -> Vec<i64> {
         let mut ids: Vec<i64> = self
             .invited
@@ -557,8 +562,8 @@ impl Outcome {
         confirmation(
             &self.ids(|_| true),
             &self.ids(InvitedMember::enters),
-            &self.ids(|member| member.becomes_asked() && member.declined()),
-            &self.ids(|member| member.becomes_asked() && !member.declined()),
+            &self.ids(|member| self.asks(member) && member.declined()),
+            &self.ids(|member| self.asks(member) && !member.declined()),
             &self
                 .projects
                 .iter()
@@ -573,8 +578,8 @@ impl Outcome {
                 .unwrap_or(i64::MAX)
         };
         let entering = count(&InvitedMember::enters);
-        let declined = count(&|member| member.becomes_asked() && member.declined());
-        let never_answered = count(&|member| member.becomes_asked() && !member.declined());
+        let declined = count(&|member| self.asks(member) && member.declined());
+        let never_answered = count(&|member| self.asks(member) && !member.declined());
         JoinCheck {
             invited_count: count(&|_| true),
             projects: self
@@ -593,7 +598,7 @@ impl Outcome {
             leaving: self
                 .invited
                 .iter()
-                .filter(|member| !self.projects.is_empty() && member.becomes_asked())
+                .filter(|member| self.asks(member))
                 .map(|member| LeavingMember {
                     first_name: member.first_name.clone(),
                     last_name: member.last_name.clone(),
@@ -618,7 +623,7 @@ impl Outcome {
         let asked: Vec<&InvitedMember> = self
             .invited
             .iter()
-            .filter(|member| member.becomes_asked())
+            .filter(|member| self.asks(member))
             .collect();
         for &project_id in &joining {
             for member in &asked {
