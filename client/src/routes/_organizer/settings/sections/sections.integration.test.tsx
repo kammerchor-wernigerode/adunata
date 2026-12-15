@@ -895,6 +895,17 @@ describe('saving the members of a section', () => {
     await waitFor(() => expect(counts()).toEqual(['No member', '4 members', 'No member', 'No member']))
   })
 
+  it('marks the cached projects and gatherings as stale after a save', async () => {
+    const { router, queryClient } = await openAlto()
+    queryClient.setQueryData(['/api/projects/5'], {})
+    queryClient.setQueryData(['/api/gatherings/7'], {})
+    await userEvent.click(checkbox('Ben Tenor'))
+    await userEvent.click(screen.getByRole('button', { name: 'Save' }))
+    await waitFor(() => expect(router.state.location.pathname).toBe('/settings/sections'))
+    expect(queryClient.getQueryState(['/api/projects/5'])?.isInvalidated).toBe(true)
+    expect(queryClient.getQueryState(['/api/gatherings/7'])?.isInvalidated).toBe(true)
+  })
+
   it('adds a new section with its ticked members', async () => {
     const requests = signedIn(choir(), roster())
     const { router } = renderApp('/settings/sections/new')
