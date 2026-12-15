@@ -818,15 +818,32 @@ mod integration {
         assert_eq!(instance.active_organizers().await, 1);
     }
 
+    async fn project(pool: &PgPool) -> i64 {
+        sqlx::query_scalar("INSERT INTO projects (name) VALUES ('Passion') RETURNING id")
+            .fetch_one(pool)
+            .await
+            .unwrap()
+    }
+
+    /// An open transaction that holds the project and has put the members in its line-up, so it holds a key-share lock on each of them.
+    async fn writer_of_line_up(
+        pool: &PgPool,
+        project: i64,
+        members: &[i64],
+    ) -> sqlx::Transaction<'static, sqlx::Postgres> {
+        let mut writer = pool.begin().await.unwrap();
+        assert!(projects::lock(&mut writer, project).await.unwrap());
+        projects::join_line_up(&mut writer, project, members, api::testing::day(0))
+            .await
+            .unwrap();
+        writer
+    }
+
     /// A member of the line-up of a project with one upcoming gathering at which the member has no invitation yet, as after an activation that placed nothing.
     async fn member_missing_from_a_gathering(instance: &Instance) -> (Value, i64) {
         let member = instance.add(&ada()).await;
         let id = member["id"].as_i64().unwrap();
-        let project: i64 =
-            sqlx::query_scalar("INSERT INTO projects (name) VALUES ('Passion') RETURNING id")
-                .fetch_one(&instance.pool)
-                .await
-                .unwrap();
+        let project = project(&instance.pool).await;
         let gathering = crate::invitations::testing::gathering(&instance.pool, "Probe", 3, 4).await;
         sqlx::query("INSERT INTO gathering_projects (gathering_id, project_id) VALUES ($1, $2)")
             .bind(gathering)
@@ -974,16 +991,8 @@ mod integration {
         let id = member["id"].as_i64().unwrap();
         let organizer = instance.organizer("clara").await;
         let organizer_id = organizer["id"].as_i64().unwrap();
-        let project: i64 =
-            sqlx::query_scalar("INSERT INTO projects (name) VALUES ('Passion') RETURNING id")
-                .fetch_one(&instance.pool)
-                .await
-                .unwrap();
-        let mut writer = instance.pool.begin().await.unwrap();
-        assert!(projects::lock(&mut writer, project).await.unwrap());
-        projects::join_line_up(&mut writer, project, &[id], api::testing::day(0))
-            .await
-            .unwrap();
+        let project = project(&instance.pool).await;
+        let mut writer = writer_of_line_up(&instance.pool, project, &[id]).await;
         let deleting = tokio::spawn({
             let pool = instance.pool.clone();
             async move { delete_guarded(&pool, id).await }
@@ -1018,16 +1027,8 @@ mod integration {
         let instance = instance().await;
         let second = instance.organizer("clara").await;
         let second_id = second["id"].as_i64().unwrap();
-        let project: i64 =
-            sqlx::query_scalar("INSERT INTO projects (name) VALUES ('Passion') RETURNING id")
-                .fetch_one(&instance.pool)
-                .await
-                .unwrap();
-        let mut writer = instance.pool.begin().await.unwrap();
-        assert!(projects::lock(&mut writer, project).await.unwrap());
-        projects::join_line_up(&mut writer, project, &[second_id], api::testing::day(0))
-            .await
-            .unwrap();
+        let project = project(&instance.pool).await;
+        let writer = writer_of_line_up(&instance.pool, project, &[second_id, instance.root]).await;
         let outcome = tokio::time::timeout(
             std::time::Duration::from_secs(5),
             change_guarded(
@@ -1038,12 +1039,9 @@ mod integration {
             ),
         )
         .await
-        .expect("the revocation must not wait for a writer that references the organizer")
+        .expect("the revocation must not wait for a writer that references the organizers")
         .unwrap();
         assert!(matches!(outcome, Outcome::Done(_)));
-        projects::join_line_up(&mut writer, project, &[instance.root], api::testing::day(0))
-            .await
-            .unwrap();
         writer.commit().await.unwrap();
         assert_eq!(instance.active_organizers().await, 1);
         let line_up: Vec<i64> = sqlx::query_scalar(
