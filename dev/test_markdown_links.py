@@ -1,3 +1,4 @@
+import os
 import subprocess
 import sys
 import tempfile
@@ -6,6 +7,25 @@ from pathlib import Path
 
 SCRIPT = Path(__file__).with_name("markdown_links.py")
 
+
+def isolated(root):
+    """An environment in which Git sees no repository above `root`."""
+    env = {name: value for name, value in os.environ.items() if name not in ("GIT_DIR", "GIT_WORK_TREE", "GIT_INDEX_FILE")}
+    env["GIT_CEILING_DIRECTORIES"] = os.pathsep.join({str(Path(root).parent), str(Path(root).resolve().parent)})
+    return env
+
+
+def run(command, root, cwd=None):
+    return subprocess.run(command, cwd=cwd or root, env=isolated(root), capture_output=True, text=True)
+
+
+def script(root, *args, cwd=None):
+    return run([sys.executable, str(SCRIPT), *args], root, cwd)
+
+
+def git(root, *args):
+    run(["git", *args], root).check_returncode()
+
 TARGET = """# Workflow `review`
 
 ## Same
@@ -13,6 +33,12 @@ TARGET = """# Workflow `review`
 ## D2: `Option<StyleNonce>`
 ## A &amp; B
 ## The _main_ thing
+## /factory run <n>
+
+Sub
+---
+
+<a id="Explicit"></a>
 """
 
 SOURCE = """[ok](target.md#workflow-review) [ok](target.md#same-1) [ok](/docs/target.md) [ok](#local)
@@ -43,6 +69,12 @@ SOURCE = """[ok](target.md#workflow-review) [ok](target.md#same-1) [ok](/docs/ta
 A --> B
 ```
 [title in parentheses](untitled.md (title))
+[ok](target.md#factory-run-) [ok](target.md#sub) [ok](target.md#explicit)
+[Note]: remember to run it
+> ```md
+> [quoted](missing.md)
+> ```
+```code``` opens no fence, so [late](late.md) is checked
 """
 
 
@@ -54,12 +86,8 @@ class MarkdownLinksTest(unittest.TestCase):
             (docs / "target.md").write_text(TARGET)
             (docs / "source.md").write_text(SOURCE)
             (docs / "paren_(1).md").write_text("")
-            result = subprocess.run(
-                [sys.executable, str(SCRIPT), "docs/source.md", "docs/target.md"],
-                cwd=root,
-                capture_output=True,
-                text=True,
-            )
+            (docs / "bad.md").write_bytes(b"\xff")
+            result = script(root, "docs/source.md", "docs/target.md", "docs/bad.md")
         self.assertEqual(result.returncode, 1)
         self.assertEqual(result.stdout, "")
         self.assertEqual(
@@ -71,6 +99,8 @@ class MarkdownLinksTest(unittest.TestCase):
                 "docs/source.md:14: gone.md: file not found",
                 "docs/source.md:23: after.md: file not found",
                 "docs/source.md:28: untitled.md: file not found",
+                "docs/source.md:34: late.md: file not found",
+                "docs/bad.md: cannot read",
             ],
         )
 
@@ -78,10 +108,12 @@ class MarkdownLinksTest(unittest.TestCase):
         with tempfile.TemporaryDirectory() as root:
             Path(root, "a.md").write_text("# A\n\n[b](b.md#b)\n")
             Path(root, "b.md").write_text("# B\n\n[a](a.md#a)\n")
-            result = subprocess.run(
-                [sys.executable, str(SCRIPT), "a.md", "b.md"], cwd=root, capture_output=True, text=True
-            )
+            result = script(root, "a.md", "b.md")
+            outside_git = script(root)
         self.assertEqual((result.returncode, result.stdout, result.stderr), (0, "", ""))
+        self.assertEqual(
+            (outside_git.returncode, outside_git.stderr), (1, "not a Git repository, name the files to check\n")
+        )
 
     def test_reports_link_to_untracked_file_in_git_repository(self):
         with tempfile.TemporaryDirectory() as root:
@@ -89,13 +121,11 @@ class MarkdownLinksTest(unittest.TestCase):
             Path(root, "b.md").write_text("# B\n")
             Path(root, "gone.md").write_text("# Gone\n")
             Path(root, "new.md").write_text("# New\n\n[new](#new)\n")
-            subprocess.run(["git", "init", "--quiet"], cwd=root, check=True)
-            subprocess.run(["git", "add", "a.md", "gone.md"], cwd=root, check=True)
+            git(root, "init", "--quiet")
+            git(root, "add", "a.md", "gone.md")
             Path(root, "gone.md").unlink()
-            result = subprocess.run([sys.executable, str(SCRIPT)], cwd=root, capture_output=True, text=True)
-            untracked = subprocess.run(
-                [sys.executable, str(SCRIPT), "new.md"], cwd=root, capture_output=True, text=True
-            )
+            result = script(root)
+            untracked = script(root, "new.md")
         self.assertEqual(
             (result.returncode, result.stderr.splitlines()),
             (1, ["a.md:1: b.md: file not found", "a.md:2: gone.md: file not found", "gone.md: file not found"]),
@@ -107,11 +137,9 @@ class MarkdownLinksTest(unittest.TestCase):
             Path(root, "docs").mkdir()
             Path(root, "a.md").write_text("# A\n")
             Path(root, "docs", "b.md").write_text("[a](../a.md) [root](/a.md#a)\n")
-            subprocess.run(["git", "init", "--quiet"], cwd=root, check=True)
-            subprocess.run(["git", "add", "."], cwd=root, check=True)
-            result = subprocess.run(
-                [sys.executable, str(SCRIPT), "b.md"], cwd=Path(root, "docs"), capture_output=True, text=True
-            )
+            git(root, "init", "--quiet")
+            git(root, "add", ".")
+            result = script(root, "b.md", cwd=Path(root, "docs"))
         self.assertEqual((result.returncode, result.stderr), (0, ""))
 
 

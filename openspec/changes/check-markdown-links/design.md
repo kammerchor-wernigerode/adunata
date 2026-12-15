@@ -25,17 +25,17 @@ The factory already runs Python 3 in `factory/bin/`. A script with only the stan
 
 ### What counts as a link
 
-The script reads inline links, images and reference definitions. A footnote such as `[^1]: Text` is no reference definition. It skips fenced code, code spans and HTML comments, because examples of broken links live there. A fence may be indented, as in a list item. It closes only on a line with nothing but the fence characters. The script removes comments only after fences and code spans, so `<!--` inside code opens no comment. A target may hold one level of balanced parentheses, as in `notes_(1).md`. It skips a target with a scheme such as `https:` and a target that starts with `//`. A target that starts with `/` resolves from the root of the repository, as GitHub resolves it. A target outside the repository is broken.
+The script reads inline links, images and reference definitions. A reference definition ends after its target and an optional title, so prose such as `[Note]: remember it` is none. A footnote such as `[^1]: Text` is none either. It skips fenced code, code spans and HTML comments, because examples of broken links live there. A fence may be indented, as in a list item, and may sit in a block quote. A backtick fence has no backtick in the rest of its line, so a line that starts with a code span opens no fence. A fence closes only on a line with nothing but the fence characters. The script removes comments only after fences and code spans, so `<!--` inside code opens no comment. A target may hold one level of balanced parentheses, as in `notes_(1).md`. It skips a target with a scheme such as `https:` and a target that starts with `//`. A target that starts with `/` resolves from the root of the repository, as GitHub resolves it. A target outside the repository is broken.
 
 ### Anchors follow GitHub
 
-A fragment that points into a Markdown file must match a heading of that file. The script derives the anchor of a heading from its text. It reduces links to their text, removes tags and decodes entities such as `&amp;`. It removes emphasis with underscores. Of a code span it keeps only the characters that an anchor can hold. It lowercases the text and drops every character other than letters, digits, `_`, `-` and spaces. Each space becomes `-`. The text of a code span counts. A fragment matches without regard to case, as GitHub finds it. Duplicate anchors get `-1`, `-2` and so on. The script does not check a fragment that points into another kind of file, such as `#L10` of a source file.
+A fragment that points into a Markdown file must match a heading of that file or an explicit anchor such as `<a id="name"></a>`. ATX and setext headings count. Front matter holds no heading. The script derives the anchor of a heading from its text. It reduces links to their text, removes tags and decodes entities such as `&amp;`. It removes emphasis with underscores. Of a code span it keeps only the characters that an anchor can hold. It lowercases the text and drops every character other than letters, digits, `_`, `-` and spaces. It keeps a space that a removed tag leaves at the end, as GitHub does for `/factory run <n>`. Each space becomes `-`. The text of a code span counts. A fragment matches without regard to case, as GitHub finds it. Duplicate anchors get `-1`, `-2` and so on. The script does not check a fragment that points into another kind of file, such as `#L10` of a source file.
 
 ### Which files the script reads
 
 Without arguments the script checks the files that `git ls-files` lists. A folder outside Git, such as `node_modules/`, `.worktrees/` or `factory/jobs/`, never counts. The Nix sandbox has no `.git`, so the flake check passes the files that `find` lists in the source of the flake, which holds only tracked files.
 
-A target must exist on disk. Inside a Git repository Git must also track it. A link to an ignored file such as `CLAUDE.local.md` then fails locally as it fails in Nix. A file to check that Git tracks but that is gone from disk, as after an archive that is not staged yet, gets a line `file: file not found`. Inside a Git repository the root is the top folder of the repository, so the script runs from any folder of the checkout. Outside a Git repository, as in the Nix sandbox, the root is the current folder.
+A target must exist on disk. Inside a Git repository Git must also track it. A link to an ignored file such as `CLAUDE.local.md` then fails locally as it fails in Nix. A file to check that Git tracks but that is gone from disk, as after an archive that is not staged yet, gets a line `file: file not found`. Inside a Git repository the root is the top folder of the repository, so the script runs from any folder of the checkout. Outside a Git repository, as in the Nix sandbox, the root is the current folder. A run without arguments outside Git then reports that it needs file names. A file that cannot be read gets a line `file: cannot read`. The script then goes on with the other files.
 
 ### The archive step
 
@@ -47,10 +47,10 @@ No decision of this change is architecturally significant. No operator and no ru
 
 ### Architecture documentation
 
-No section in `docs/arc42/` changes. `CONTRIBUTING.md` lists the check. `AGENTS.md` and `docs/maintenance/ci.md` say where it runs.
+In section 8 of `docs/arc42/` only the target of one link changes, from a main spec that does not exist yet to the delta spec of `join-gathering-with-invited-members`. No concept changes. `CONTRIBUTING.md` lists the check. `AGENTS.md` and `docs/maintenance/ci.md` say where it runs.
 
 ## Risks / Trade-offs
 
-- The regular expressions miss rare Markdown forms, such as a setext heading, nested parentheses in a link target or emphasis that spans several words with underscores inside. Such a form can pass a broken link or fail a good one. None of the files uses them today.
+- The regular expressions miss rare Markdown forms, such as a setext heading of several lines, nested parentheses in a link target or emphasis that spans several words with underscores inside. Such a form can pass a broken link or fail a good one. None of the files uses them today.
 - A pull request that changes only documentation or OpenSpec artifacts gets no link check in CI. The gate and `factory/checks.sh` before each push cover it.
 - A link to a main spec that only an unarchived change creates must point to the delta spec until the archive. After the archive the script reports the link. Whoever archives points it to the main spec.
