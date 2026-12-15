@@ -1237,16 +1237,16 @@ def open_pr_threads(job):
     return {t["id"]: t for t in fetch_threads(job) if not t["isResolved"]}
 
 
-def post_builder_replies(job, remote, skip_gone=False):
+def post_builder_replies(job, remote, open_threads=None):
     """Post the replies of the builder on the threads that the review-remote.md `remote` lists. A refused post raises,
-    so that `job publish` can run again. A listed thread that the PR lacks is refused, or skipped together with a
-    resolved one when `skip_gone`. A reply to a comment of a local review stays in replies.json."""
+    so that `job publish` can run again. A listed thread that the PR lacks is refused, unless `open_threads` holds
+    the threads to post on. A reply to a comment of a local review stays in replies.json."""
     replies = builder_replies(job) if job["pr"] and remote else {}
     if not replies:
         return
     listed = set(remote_thread_ids(remote))
-    if skip_gone:
-        threads = open_pr_threads(job)
+    if open_threads is not None:
+        threads = open_threads
     else:
         threads = {t["id"]: t for t in fetch_threads(job)}
         missing = [i for i, r in replies.items() if r and i in listed and i not in threads]
@@ -1257,14 +1257,13 @@ def post_builder_replies(job, remote, skip_gone=False):
            "-f", f"id={thread_id}", "-f", f"body={reply}")
 
 
-def resolve_remote_threads(job, remote, skip_gone=False):
-    """Resolve every thread that the review-remote.md `remote` lists, or only those the PR holds unresolved when
-    `skip_gone`. A review round without a blocking comment or a settle run came before, so each one is fixed,
-    answered or not worth holding up the job."""
+def resolve_remote_threads(job, remote, open_threads=None):
+    """Resolve every thread that the review-remote.md `remote` lists, or only those in `open_threads` when given.
+    A review round without a blocking comment or a settle run came before, so each one is fixed, answered or not
+    worth holding up the job."""
     listed = remote_thread_ids(remote) if remote else []
-    if skip_gone and listed:
-        still_open = open_pr_threads(job)
-        listed = [i for i in listed if i in still_open]
+    if open_threads is not None:
+        listed = [i for i in listed if i in open_threads]
     for thread_id in listed:
         gh("api", "graphql", "-f", "query=mutation($id: ID!) { resolveReviewThread(input: {threadId: $id}) "
            "{ thread { isResolved } } }", "-f", f"id={thread_id}")
@@ -1584,16 +1583,17 @@ def cmd_merge(job):
     require(remote.exists(), f"round-{job['round']}/review-remote.md is missing; run factory/bin/job publish {job_id}")
     verified = header(remote)["COMMIT"]
     git(job, "fetch", "origin", BASE)
+    if job["stage"] == "approve" and not settled_before_merge(job, verified):
+        return
+    if remote_thread_ids(remote):
+        try:
+            open_threads = open_pr_threads(job)
+            post_builder_replies(job, remote, open_threads)
+            resolve_remote_threads(job, remote, open_threads)
+        except Refused as e:
+            return give_up(job_id, job["stage"], f"Posting the replies or resolving the review threads failed:\n\n```\n{e}\n```",
+                           push_unpushed=False, rnd=job["round"])
     if job["stage"] == "approve":
-        if not settled_before_merge(job, verified):
-            return
-        if remote_thread_ids(remote):
-            try:
-                post_builder_replies(job, remote, skip_gone=True)
-                resolve_remote_threads(job, remote, skip_gone=True)
-            except Refused as e:
-                return give_up(job_id, "approve", f"Posting the replies or resolving the review threads failed:\n\n```\n{e}\n```",
-                               push_unpushed=False, rnd=job["round"])
         matching = paths_for_a_human(job, verified)
         if matching:
             why = ("A person merges the pull request once the change to deploy, CI, operation or the instructions of agents is right. "
@@ -2612,6 +2612,13 @@ def check_settle_threads_before_merge(job_changing, merged):
         assert merge_refusal(load(job["id"])) is None and load(job["id"])["stage"] == "merged"
         assert [c for c in calls if c != "fetch"] == [("reply", "PRRT_a"), ("reply", "PRRT_b"),
                                                       ("resolve", "PRRT_a"), ("resolve", "PRRT_b")], calls
+
+        calls.clear()
+        job = job_changing("server/src/main.rs", threads=["PRRT_a"])
+        write_replies(job, {"PRRT_a": "Declined."})
+        save(advance(job, "merging"))
+        assert merge_refusal(load(job["id"])) is None and load(job["id"])["stage"] == "merged"
+        assert [c for c in calls if c != "fetch"] == [("reply", "PRRT_a"), ("resolve", "PRRT_a")], calls
 
         calls.clear()
         job = job_changing(".github/workflows/ci.yaml", threads=["PRRT_a"])
