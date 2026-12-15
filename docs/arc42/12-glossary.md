@@ -27,7 +27,7 @@
 |Outbox|The table in which Adunata stores each mail before a background task sends it.|
 |First organizer|The organizer whom the operator names in the configuration, so that someone can sign in to a new instance.|
 |Reminder|The mail that an organizer sends to every member of a gathering who has not answered. It carries a new personal link.|
-|Cancellation|The act of an organizer that marks a gathering as cancelled and informs every invited member by mail. A cancelled gathering stays visible to organizers.|
+|Cancellation|The act of an organizer that marks a gathering as cancelled and informs every invited member by mail. A cancelled gathering stays visible to organizers until one of them deletes it.|
 |Revocation|The act of an organizer that makes a personal link invalid without sending a new one.|
 |Deadline for responses|The optional number of days before the first day of a gathering after which a member can only decline.|
 |Beds|Whether a member who comes needs beds, offers beds or needs none, with their number.|
