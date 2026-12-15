@@ -30,7 +30,7 @@ declare module '@tanstack/react-router' {
   interface HistoryState {
     /** Whether a chip of the member list wrote this address, which then loads nothing. */
     sectionChip?: boolean
-    /** The name of a member, section or project just deleted, which the list it returns to names in its alert. */
+    /** The name of a member, section or project or the title of a gathering just deleted, which the list it returns to names in its alert. */
     deleted?: string
     /** The number of members of a section just deleted, who now have no section, which the list of sections names in its alert. */
     deletedMembers?: number

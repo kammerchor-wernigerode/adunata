@@ -1,0 +1,63 @@
+import { useId } from 'react'
+import { deleteGathering, useOverview } from '@/api/generated/api'
+import type { Gathering } from '@/api/generated/model'
+import { Section } from '@/components/Section'
+import { Alert } from '@/components/ui/alert'
+import { WithdrawButtons } from '@/components/WithdrawButtons'
+import { useSubmission } from '@/hooks/useSubmission'
+import { useWithdrawPeriod } from '@/hooks/useWithdrawPeriod'
+import { useTranslate } from '@/l10n/translate'
+import { dataOf } from '@/lib/dataOf'
+
+function noCountdownToReport() {}
+
+/** Deletes a gathering after a period in which the same button withdraws the deletion. Leaving the page within the period withdraws it too. Its sentence of consequence counts the members who get the cancellation mail and says that responses are lost, both from the rows of the overview. It renders once those rows are known. */
+export function DeleteGathering({ gathering, onDeleted }: { gathering: Gathering; onDeleted: () => Promise<void> }) {
+  const id = useId()
+  const translate = useTranslate()
+  const { pending, failed, submit } = useSubmission()
+  const period = useWithdrawPeriod(remove, noCountdownToReport)
+  const { counting, paused, withdrawn, stop } = period
+  const rows = dataOf(useOverview(gathering.id).data)?.rows
+  if (!rows) return null
+  const open = !gathering.cancelled && !gathering.ended
+  const mails = open ? rows.filter((row) => row.notified).length : 0
+  const responded = rows.some((row) => row.status !== 'pending')
+  const consequence = [
+    mails > 0 ? translate('gathering-delete-mails', { count: mails }) : '',
+    mails > 0 || responded ? translate('gathering-delete-responses') : '',
+  ]
+    .filter(Boolean)
+    .join(' ')
+
+  function remove() {
+    return submit(async () => {
+      const result = await deleteGathering(gathering.id)
+      if (result.status !== 204 && result.status !== 404) return false
+      await onDeleted()
+      return true
+    }).finally(stop)
+  }
+
+  return (
+    <Section aria-labelledby={`${id}-heading`}>
+      <h2 id={`${id}-heading`} className="font-heading text-lg">
+        {translate('gathering-delete')}
+      </h2>
+      {consequence && <p className="mt-1">{consequence}</p>}
+      <WithdrawButtons period={period} label={translate('gathering-delete')} undoLabel={translate('member-delete-undo')} disabled={pending} />
+      <div role="status" className="mt-2 empty:hidden">
+        {counting ? (
+          <Alert variant="warning">
+            {[translate(paused ? 'gathering-delete-paused' : 'gathering-delete-pending', { title: gathering.title }), consequence].filter(Boolean).join(' ')}
+          </Alert>
+        ) : (
+          withdrawn && <p>{translate('member-delete-withdrawn', { name: gathering.title })}</p>
+        )}
+      </div>
+      <div role="alert" className="mt-2 empty:hidden">
+        {failed && <Alert variant="error">{translate('error-unexpected')}</Alert>}
+      </div>
+    </Section>
+  )
+}
