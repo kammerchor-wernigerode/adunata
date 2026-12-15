@@ -23,6 +23,10 @@ The page of a project SHALL show the section "Asked" directly after the section 
 - **WHEN** an organizer opens the section "Asked" of a project with a gathering that takes responses, whose only asked member is inactive
 - **THEN** the section shows the sentence and the name and no button "Invite again"
 
+#### Scenario: Asked members fail to load
+- **WHEN** the server answers the list of asked members with status 500 and then, after "Try again", with the asked member Mia Zander
+- **THEN** the section first shows "Something went wrong. Try again." with the button "Try again" and then the name "Mia Zander"
+
 ### Requirement: Names in the section "Asked"
 The section "Asked" SHALL list the asked members as one `ul` without groups, alphabetical by last name, then first name. Each `li` SHALL hold the name as a link to the page of the member in the project and, in muted text after it, what the member said, such as "declines 1 gathering", in German "sagt 1 Treffen ab", or "declines {count} gatherings", in German "sagt {count} Treffen ab", counting the stored declines of the member for this project at gatherings that still lie in it. Without a stored decline that text SHALL be missing. An inactive asked member SHALL show `member-inactive` after it, as an inactive member of the line-up does. When the newest mail of the project to the member failed, the `li` SHALL show the sign `TriangleAlert` in `text-warning` and `invitation-mail-failed` as `MailNotice.tsx` shows a failed mail.
 
@@ -37,6 +41,10 @@ The section "Asked" SHALL list the asked members as one `ul` without groups, alp
 #### Scenario: Sixty asked members
 - **WHEN** the project has 60 asked members in several sections
 - **THEN** the section shows one `ul` with 60 entries and no `h3`
+
+#### Scenario: Decline at a gathering that left the project
+- **WHEN** the asked member Mia Zander declined "Probe" and "Probe" then leaves the project
+- **THEN** the entry of Mia shows no text about declines and the section "Gatherings" of her page reads "No declines yet."
 
 ### Requirement: Size of the section "Asked"
 A name of 100 characters in the section "Asked" SHALL break inside its row through `min-w-0` and `wrap-anywhere` and never be cut. At 320 px and at 390 px with text at 200 %, folded and open, with 0, 1, 18 and 60 asked members, the page of the project SHALL scroll only vertically.
@@ -150,7 +158,7 @@ For an asked member the section "Gatherings" of the page of the member SHALL lis
 - **THEN** the section "Gatherings" reads "No declines yet."
 
 ### Requirement: Section "Line-up" for an asked member
-For an asked member the section "Line-up", in German "Mitwirkung", SHALL hold "Add to the line-up", in German "Von Hand eintragen", with the sentence "Added by hand, {firstName} stands at every gathering.", in German "Von Hand eingetragen steht {firstName} an jedem Treffen.", and "Stop asking", in German "Nicht mehr anfragen", with the variant `outline` and the sentence "The link to the project stops working then.", in German "Der Link zum Projekt gilt danach nicht mehr." "Add to the line-up" SHALL add the member to the line-up as "Saving the line-up" does, without a mail, keeping the link, turning each stored decline at a gathering that is neither past nor cancelled into the response No and notifying the member at each gathering a mail of the project named. The page SHALL then stay, show the view of a member of the line-up and the notice "{name} is in the line-up now.", in German "{name} wirkt jetzt mit.", as an `Alert` of the kind success that takes the focus. For an inactive asked member "Add to the line-up" and its sentence SHALL be missing. A failed action SHALL show `error-unexpected` in a region with `role="alert"`. When the server adds nobody, such as a member who became inactive meanwhile, the action counts as failed.
+For an asked member the section "Line-up", in German "Mitwirkung", SHALL hold "Add to the line-up", in German "Von Hand eintragen", with the sentence "Added by hand, {firstName} stands at every gathering.", in German "Von Hand eingetragen steht {firstName} an jedem Treffen.", and "Stop asking", in German "Nicht mehr anfragen", with the variant `outline` and the sentence "The link to the project stops working then.", in German "Der Link zum Projekt gilt danach nicht mehr." "Add to the line-up" SHALL add the member to the line-up as "Saving the line-up" does, without a mail, keeping the link, turning each stored decline at a gathering that is neither past nor cancelled into the response No and notifying the member at each gathering a mail of the project named. The page SHALL then stay, show the view of a member of the line-up and the notice "{name} is in the line-up now.", in German "{name} wirkt jetzt mit.", as an `Alert` of the kind success that takes the focus. For an inactive asked member "Add to the line-up" and its sentence SHALL be missing. A failed action SHALL show `error-unexpected` in a region with `role="alert"`. When the member does not stand in the line-up afterwards, such as a member who became inactive meanwhile, the action counts as failed.
 
 #### Scenario: Add an asked member by hand
 - **WHEN** an organizer presses "Add to the line-up" on the page of the asked member Mia Zander, who declined "Probe" and whose mail of the project named "Probe" and "Konzert"
@@ -159,6 +167,10 @@ For an asked member the section "Line-up", in German "Mitwirkung", SHALL hold "A
 #### Scenario: Inactive asked member
 - **WHEN** an organizer opens the page of an inactive asked member
 - **THEN** the section "Line-up" offers "Stop asking" and no "Add to the line-up"
+
+#### Scenario: Member turned inactive meanwhile
+- **WHEN** an organizer presses "Add to the line-up" on the page of Mia Zander, who turned inactive after the page opened
+- **THEN** the page shows "Something went wrong. Try again." in its region with `role="alert"` and no notice "Mia Zander is in the line-up now."
 
 ### Requirement: Withdraw period of "Stop asking"
 "Stop asking" SHALL never ask. It SHALL turn into "Withdraw stop asking", in German "Nicht mehr anfragen widerrufen", with the seconds left for ten seconds behind `aria-hidden`, keep the variant `outline` and the focus, and offer "Pause the time", as "Withdraw instead of confirm" of `user-interface` describes. While the period runs a region with `role="status"` SHALL read "{name} will no longer be asked shortly. Press the button again to withdraw it. The page of the project opens afterwards.", in German "{name} ist gleich nicht mehr angefragt. Drücke den Knopf noch einmal, um das zu widerrufen. Danach geht es zur Seite des Projekts." While the time stands its first sentence SHALL read "{name} stays asked while the time stands still.", in German "{name} bleibt angefragt, solange die Zeit steht.", and the other sentences SHALL stay. A withdrawal SHALL read "{name} stays asked.", in German "{name} bleibt angefragt."
@@ -189,6 +201,10 @@ When the period ends, Adunata SHALL end the asked state of the member, make the 
 #### Scenario: Stop asking fails
 - **WHEN** the server answers "Stop asking" with status 500
 - **THEN** the page stays, shows "Something went wrong. Try again." in its region with `role="alert"` and Mia stays asked
+
+#### Scenario: Member joined the line-up meanwhile
+- **WHEN** Mia joins the line-up through her link while the period of "Stop asking" runs, so the server answers with status 404
+- **THEN** the page shows the view of a member of the line-up with "Remove from the line-up" and "in the line-up" below the heading
 
 ### Requirement: Routes of the link of one member
 `POST /api/projects/{id}/members/{memberId}/revocation` SHALL revoke the link of a member who is asked or in the line-up and has a link to the project, and SHALL answer 204. `DELETE /api/projects/{id}/asked/{memberId}` SHALL stop asking an asked member and SHALL answer 204. Both SHALL need an organizer session and SHALL answer 401 without one. Both SHALL answer 404 and change nothing for an unknown project and for a member they do not apply to. Neither SHALL send a mail.

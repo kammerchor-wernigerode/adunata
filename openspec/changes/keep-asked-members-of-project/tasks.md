@@ -5,6 +5,7 @@
 - [x] 1.3 Add `DELETE /api/projects/{id}/asked/{memberId}` to `project_links`, which locks the project, sets `asked = false`, clears the hash and deletes the rows of `asked_declines` of this project and member, with 204, 401 and 404
 - [x] 1.4 Widen `GET /api/projects/{id}/asked` to `AskedMember` with names, `active`, `declineCount` and the `MailState` of the newest mail of the project, sorted by last name, first name and id
 - [x] 1.5 Widen `GET /api/projects/{id}/line-up/{memberId}` to also answer for an asked member, with `asked`, `link` and `declines` read through public functions of `project_links`, and 404 for a member who is neither
+- [x] 1.6 Count and list only the stored declines at gatherings that still lie in the project, in `GET /api/projects/{id}/asked` and in the widened entry
 
 ## 2. Server: "Invite again"
 
@@ -20,6 +21,7 @@
 - [x] 3.4 "Revoke link" and "Stop asking" queue no mail and make the link answer 404, "Stop asking" deletes the declines and keeps the record of named gatherings, and both routes answer 401 and 404
 - [x] 3.5 Taking out alone and through a save of the line-up ends the asked state and the link, also after the member is added again
 - [x] 3.6 The widened list of asked members and the widened entry, and the session tests in `api.rs` for the new routes
+- [x] 3.7 A decline at a gathering that left the project is neither counted nor listed
 
 ## 4. Client
 
@@ -30,12 +32,15 @@
 - [x] 4.5 Let the page of one member serve an asked member with its line below the heading, the declines in the section "Gatherings", `ProjectLinkSection.tsx` and `AskedLineUp.tsx` with "Add to the line-up" and "Stop asking"
 - [x] 4.6 Show "{name} is no longer asked." on the page of the project through `useArrivalNotice('askedStopped')`
 - [x] 4.7 Add the client keys of design.md to both catalogs
+- [x] 4.8 Hide "Invite again" in `ProjectAsked.tsx` without an active asked member and show `LoadFailed` with "Try again" when the asked members fail to load
+- [x] 4.9 Read the entry after a 201 of "Add to the line-up" and name success only when the member stands in the line-up, and read the member again after a failed "Stop asking"
+- [x] 4.10 Invalidate the entries under `/api/projects/{id}/line-up/` after a send of the selection
 
 ## 5. Client tests
 
-- [x] 5.1 Integration tests of the section "Asked" with 0, 1, 18 and 60 asked members, folded and open, order, declines, failed mail and missing button
+- [x] 5.1 Integration tests of the section "Asked" with 0, 1, 18 and 60 asked members, folded and open, order, declines, failed mail and missing button without a gathering that takes responses and without an active asked member, and a failed load with "Try again"
 - [x] 5.2 Integration tests of the selection: no shortcut ticks an asked member, "Invite again" ticks every active asked member and shows only them, the labels and the sentence of the step "Check"
-- [x] 5.3 Integration tests of the page of one member: asked, inactive asked, in the line-up with and without a link, the sentence of consequence with an active link, "Invite again" with its notice and a count of 0, "Revoke link", "Add to the line-up" and "Stop asking" with withdrawal, pause, outcome and failure
+- [x] 5.3 Integration tests of the page of one member: asked, inactive asked, in the line-up with and without a link, the sentence of consequence with an active link, "Invite again" with its notice and a count of 0, "Revoke link", "Add to the line-up" and "Stop asking" with withdrawal, pause, outcome and failure, an addition that leaves the member asked and the reading of the member after a failed "Stop asking"
 - [x] 5.4 End-to-end checks in `client/e2e/project.e2e.ts` that the page of a project scrolls only vertically with the section "Asked" folded and open, 60 asked members and a name of 100 characters, at 320 px and at 390 px with text at 200 %
 
 ## 6. Documentation
