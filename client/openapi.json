@@ -1907,7 +1907,7 @@
           "declineCount": {
             "type": "integer",
             "format": "int64",
-            "description": "The number of gatherings of the project the member declined as an asked member."
+            "description": "The number of gatherings that still lie in the project and that the member declined as an asked member."
           },
           "mail": {
             "oneOf": [

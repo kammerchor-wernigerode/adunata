@@ -785,7 +785,7 @@ export const ListAskedResponseItem = zod.object({
   "firstName": zod.string(),
   "lastName": zod.string(),
   "active": zod.boolean(),
-  "declineCount": zod.int().describe('The number of gatherings of the project the member declined as an asked member.'),
+  "declineCount": zod.int().describe('The number of gatherings that still lie in the project and that the member declined as an asked member.'),
   "mail": zod.union([zod.enum(['waiting', 'sent', 'failed']).describe('Where the newest mail of the project to the member stands, if any.'),zod.null()]).optional()
 }).describe('A member asked for a project, as the page of the project lists the member.')
 export const ListAskedResponse = zod.array(ListAskedResponseItem)

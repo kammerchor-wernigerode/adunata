@@ -14,7 +14,7 @@ export interface AskedMember {
   firstName: string;
   lastName: string;
   active: boolean;
-  /** The number of gatherings of the project the member declined as an asked member. */
+  /** The number of gatherings that still lie in the project and that the member declined as an asked member. */
   declineCount: number;
   mail?: MailState | null;
 }

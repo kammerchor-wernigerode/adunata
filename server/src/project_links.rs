@@ -225,13 +225,13 @@ pub struct AskedDecline {
     pub comment: Option<String>,
 }
 
-/// The stored declines of a member asked for a project with the title and days of each gathering, by first day.
+/// The stored declines of a member asked for a project at gatherings that still lie in it, with the title and days of each gathering, by first day.
 pub async fn declines_with_gatherings(
     connection: &mut PgConnection,
     project_id: i64,
     member_id: i64,
 ) -> Result<Vec<AskedDecline>, sqlx::Error> {
-    sqlx::query_as("SELECT gatherings.id AS gathering_id, gatherings.title, gatherings.first_day, gatherings.last_day, asked_declines.comment FROM asked_declines JOIN gatherings ON gatherings.id = asked_declines.gathering_id WHERE asked_declines.project_id = $1 AND asked_declines.member_id = $2 ORDER BY gatherings.first_day, gatherings.id")
+    sqlx::query_as("SELECT gatherings.id AS gathering_id, gatherings.title, gatherings.first_day, gatherings.last_day, asked_declines.comment FROM asked_declines JOIN gatherings ON gatherings.id = asked_declines.gathering_id JOIN gathering_projects ON gathering_projects.gathering_id = asked_declines.gathering_id AND gathering_projects.project_id = asked_declines.project_id WHERE asked_declines.project_id = $1 AND asked_declines.member_id = $2 ORDER BY gatherings.first_day, gatherings.id")
         .bind(project_id)
         .bind(member_id)
         .fetch_all(connection)
@@ -335,7 +335,7 @@ pub struct AskedMember {
     pub first_name: String,
     pub last_name: String,
     pub active: bool,
-    /// The number of gatherings of the project the member declined as an asked member.
+    /// The number of gatherings that still lie in the project and that the member declined as an asked member.
     pub decline_count: i64,
     /// Where the newest mail of the project to the member stands, if any.
     pub mail: Option<MailState>,
@@ -373,7 +373,7 @@ async fn asked_members(state: &AppState, id: i64) -> Result<Option<Vec<AskedMemb
         return Ok(None);
     }
     let query = format!(
-        "SELECT members.id AS member_id, members.first_name, members.last_name, members.active, (SELECT count(*) FROM asked_declines WHERE asked_declines.project_id = $1 AND asked_declines.member_id = members.id) AS decline_count, {NEWEST_MAIL} AS mail FROM project_links JOIN members ON members.id = project_links.member_id WHERE project_links.project_id = $1 AND project_links.asked ORDER BY lower(members.last_name), lower(members.first_name), members.id"
+        "SELECT members.id AS member_id, members.first_name, members.last_name, members.active, (SELECT count(*) FROM asked_declines JOIN gathering_projects ON gathering_projects.gathering_id = asked_declines.gathering_id AND gathering_projects.project_id = asked_declines.project_id WHERE asked_declines.project_id = $1 AND asked_declines.member_id = members.id) AS decline_count, {NEWEST_MAIL} AS mail FROM project_links JOIN members ON members.id = project_links.member_id WHERE project_links.project_id = $1 AND project_links.asked ORDER BY lower(members.last_name), lower(members.first_name), members.id"
     );
     let members = sqlx::query_as(sqlx::AssertSqlSafe(query))
         .bind(id)
@@ -2929,6 +2929,39 @@ mod integration {
         assert_eq!(declines[0]["title"], json!("Stimmprobe"));
         assert_eq!(declines[0]["comment"], json!("Urlaub"));
         assert!(declines[0]["firstDay"].is_string() && declines[0]["lastDay"].is_string());
+    }
+
+    #[tokio::test]
+    async fn decline_at_a_gathering_that_left_the_project_is_not_shown() {
+        let instance = instance().await;
+        let project = instance.project("Passion").await;
+        let probe = instance.gathering_in(project, 5, 6).await;
+        instance.gathering_in(project, 9, 10).await;
+        let mia = instance.member("Mia").await;
+        instance.invite(project, &[mia]).await;
+        let secret = instance.outbox().await[0].secret();
+        instance.answer(&secret, probe, &no("Urlaub")).await;
+        sqlx::query("DELETE FROM gathering_projects WHERE gathering_id = $1")
+            .bind(probe)
+            .execute(&instance.pool)
+            .await
+            .unwrap();
+        let asked = instance
+            .as_organizer(
+                "GET",
+                &format!("/api/projects/{project}/asked"),
+                &Value::Null,
+            )
+            .await;
+        assert_eq!(asked.json[0]["declineCount"], json!(0));
+        let entry = instance
+            .as_organizer(
+                "GET",
+                &format!("/api/projects/{project}/line-up/{mia}"),
+                &Value::Null,
+            )
+            .await;
+        assert_eq!(entry.json["declines"], json!([]));
     }
 
     #[tokio::test]
