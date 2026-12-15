@@ -1,6 +1,6 @@
 ## 1. Nonce of `serving`
 
-- [x] 1.1 Let `StyleNonce::generate` in `server/src/serving.rs` return `Option<StyleNonce>` and log the `getrandom::Error` at level error when `secret::try_generate` fails, through a private helper as design D2 describes. Add a unit test in `serving.rs` that feeds the helper `Err(getrandom::Error::UNEXPECTED)`, gets `None` and finds the error in `crate::test_logs::captured_logs()`. Adapt the existing tests that call `StyleNonce::generate().unwrap()`. Verify with `cargo test` in `server/`.
+- [x] 1.1 Let `StyleNonce::generate` in `server/src/serving.rs` return `Option<StyleNonce>` and log the `getrandom::Error` at level error when `secret::try_generate` fails, through a private helper as design D2 describes. Add a unit test in `serving.rs` that feeds the helper `Err(getrandom::Error::UNEXPECTED)`, gets `None` and finds the error in one parsed record of `crate::test_logs::captured_logs()`. Add the helper `CapturedLogs::records` to `server/src/test_logs.rs`, which parses the captured JSON lines into records for such assertions. Adapt the existing tests that call `StyleNonce::generate().unwrap()`. Verify with `cargo test` in `server/`.
 - [x] 1.2 Rewrite the doc comment of `StyleNonce` so that it says a nonce serves one response, that only the entry page attaches one and why the type keeps `Clone` and its `pub` constructor, as design D3 describes. Keep the tuple field private.
 
 ## 2. Entry page

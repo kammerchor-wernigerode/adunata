@@ -20,6 +20,6 @@ None.
 
 ## Impact
 
-- Server: `server/src/serving.rs` (`StyleNonce` and its tests) and `server/src/client.rs` (entry page and its tests).
+- Server: `server/src/serving.rs` (`StyleNonce` and its tests) `server/src/client.rs` (entry page and its tests) and `server/src/test_logs.rs` (the helper `CapturedLogs::records` for assertions on parsed log records).
 - Documentation: the section Security headers of `docs/arc42/08-cross-cutting-concepts.md`. The section Validation and error handling of that file and the rows of `serving`, `client` and `secret` in `docs/arc42/05-building-block-view.md` were checked and stay unchanged.
 - No other header or directive of the policy changes, and the other callers of `secret::generate` keep their behaviour.
