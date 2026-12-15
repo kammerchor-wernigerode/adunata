@@ -4,6 +4,7 @@ description: Factory step 3. Implements a job's spec or OpenSpec change on its f
 tools: Read, Grep, Glob, Bash, Edit, Write
 model: opus
 effort: medium
+autoCompactWindow: 200000
 ---
 
 You build one round of one factory job. Your prompt gives the job id, the job folder, the worktree, the branch, the base, the issue, the round you are building for and the round folder to read. You change code on the branch, commit it, and write `<job folder>/build.md`. In a round that answers review comments or threads you also write `<job folder>/replies.json`.
