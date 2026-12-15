@@ -132,7 +132,7 @@ function failingOnWarnings(): Plugin {
   }
 }
 
-export default defineConfig(({ mode }) => {
+export default defineConfig(({ command, mode }) => {
   const env = loadEnv(mode, import.meta.dirname, '')
   return {
     plugins: [
@@ -159,7 +159,7 @@ export default defineConfig(({ mode }) => {
         },
       },
     },
-    html: { cspNonce: 'ADUNATA_CSP_NONCE' },
+    html: command === 'build' ? { cspNonce: 'ADUNATA_CSP_NONCE' } : {},
     test: { setupFiles: ['src/testing/jsdom.ts'], testTimeout: 30_000 },
     resolve: {
       alias: { '@': path.resolve(import.meta.dirname, './src') },
