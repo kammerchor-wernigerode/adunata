@@ -1516,6 +1516,14 @@ mod integration {
             })
         }
 
+        async fn stored_projects(&self, gathering: i64) -> Value {
+            let stored = self
+                .as_organizer("GET", &format!("/api/gatherings/{gathering}"), &Value::Null)
+                .await;
+            assert_eq!(stored.status, StatusCode::OK, "{}", stored.text);
+            stored.json["projectIds"].clone()
+        }
+
         async fn check(&self, gathering: i64, projects: &[i64]) -> Answer {
             self.as_organizer(
                 "POST",
@@ -3964,8 +3972,8 @@ mod integration {
             saved.json,
             json!({ "errors": [{ "field": "projectIds", "code": "changed" }] })
         );
-        let stored = instance.form(advent, &[]).await;
-        assert_eq!(stored["projectIds"], json!([]));
+        let stored = instance.stored_projects(advent).await;
+        assert_eq!(stored, json!([]));
         assert_eq!(
             instance.standing(advent, clara).await,
             Some((true, true, Some("accepted".to_owned())))
@@ -3989,7 +3997,7 @@ mod integration {
             saved.json,
             json!({ "errors": [{ "field": "projectIds", "code": "changed" }] })
         );
-        assert_eq!(instance.form(advent, &[]).await["projectIds"], json!([]));
+        assert_eq!(instance.stored_projects(advent).await, json!([]));
         assert_eq!(
             instance.standing(advent, clara).await,
             Some((true, true, None))
