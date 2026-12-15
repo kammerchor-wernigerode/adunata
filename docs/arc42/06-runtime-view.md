@@ -161,11 +161,11 @@ sequenceDiagram
   projects->>projects: locks the project
   projects->>gatherings: locks the gatherings of the project that have not ended
   projects->>projects: deletes the removed members from the line-up
-  projects->>project_links: ends the link and the asked state of the removed members
   projects->>invitations: takes the removed members out at the locked gatherings
   invitations->>invitations: marks each invitation unless another line-up of the gathering holds the member
   invitations->>responses: deletes the responses of the marked invitations
   invitations->>mail: drops the waiting mail of the marked invitations at gatherings that are not cancelled
+  projects->>project_links: ends the link and the asked state of the removed members
   projects->>projects: adds the active members to the line-up
   projects->>invitations: places the added members at the open gatherings among the locked ones
   projects-->>Client: 201 with the number of members placed and of members taken out
