@@ -24,6 +24,8 @@ It counts `//`, `///`, `//!`, `/* */` and `/** */` in Rust, TypeScript and JavaS
 - Rust `///` that is input to the program. On an item that derives `ToSchema` or `IntoParams`, on a `#[utoipa::path]` handler and on their fields and variants, `///` becomes a description in the OpenAPI document. On an item that derives `Parser`, `Subcommand`, `Args` or `ValueEnum` of clap, it becomes the text of `--help`.
 - Python docstrings of a script that prints `__doc__` as its usage, such as `factory/bin/job` and `factory/bin/gate`. The check counts them, but the review keeps them.
 
+The script reads code with a small scanner of its own, not with the parsers of the languages. It misses a comment inside `${}` of a template literal and counts `//` in the text of a JSX element. Write neither.
+
 The check ignores the Rust `///` of the third item, but the review does not. A tautology there is still a tautology. Deleting it changes the OpenAPI document or `--help`, which step 5 handles.
 
 ## Steps
