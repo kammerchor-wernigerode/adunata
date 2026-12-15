@@ -770,9 +770,14 @@ def open_before_merge(job):
 
 def name_open_comments(job):
     """Name each comment and thread without a reply in one comment on the PR of a job that was merged on GitHub.
+    A thread that the PR holds resolved counts as answered, because a push of a later round resolved it.
     A failure is printed and skipped, so that `job queue` goes on with the next job."""
     try:
+        threads = {t["id"] for t in round_threads(job)}
         unanswered = open_before_merge(job)
+        if any(i in threads for i in unanswered):
+            unresolved = open_pr_threads(job)
+            unanswered = [i for i in unanswered if i not in threads or i in unresolved]
         if unanswered:
             comment("pr", job["pr"], open_comments_text(job, unanswered))
     except Exception as e:
@@ -1101,6 +1106,7 @@ def advance(job, stage, push_unpushed=True, why=None):
         label("issue", job["issue"], remove=LABELS["needs_human"])
 
     if stage == "needs-human":
+        job["settle_refusals"] = 0
         if why:
             escalate(job, why)
         body = f"### Factory: needs a human\n\n{(d / 'decision.md').read_text().split(chr(10), 1)[1].strip()}"
@@ -2723,6 +2729,7 @@ def check_settle_before_merge(job_changing, git_in, merged):
         merge_refusal(load(job["id"]))
     assert merge_refusal(load(job["id"])) is None and load(job["id"])["stage"] == "needs-human" and not merged
     assert "stay without a reply after 2 settle runs: r1-code-1" in (job_dir(job["id"]) / "decision.md").read_text()
+    assert load(job["id"])["settle_refusals"] == 0
 
     for spoil in (lambda job: write_replies(job, {"r1-code-1": "Filed.", "r7-code-1": "No."}),
                   lambda job: git_in("commit", "-q", "--allow-empty", "-m", "Settle by commit")):
@@ -2940,8 +2947,12 @@ def check_merge_approved_by_person(job_changing, git_in, merged, base):
 def check_merge_on_github(job_changing):
     """Assert that a job merged on GitHub names its comments and threads without a reply in one comment on the PR,
     and that no failure stops the move to merged, given the helpers of check_merge_by_paths."""
-    global pr_state, comment
-    previous, posted = (pr_state, comment), []
+    global pr_state, comment, gh
+    previous, posted, resolved = (pr_state, comment, gh), [], {"PRRT_a": False}
+
+    def fake_gh(*args):
+        nodes = [{"id": i, "isResolved": r, "comments": {"nodes": []}} for i, r in resolved.items()]
+        return json.dumps([{"data": {"repository": {"pullRequest": {"reviewThreads": {"nodes": nodes}}}}}])
     suggestion = {"path": "a.rs", "line": 3, "label": "suggestion", "decorations": [], "subject": "Name the unit.",
                   "discussion": None, "reraises": None}
 
@@ -2956,7 +2967,7 @@ def check_merge_on_github(job_changing):
         assert job["stage"] == "merged"
         return job
 
-    pr_state, comment = lambda job: "MERGED", lambda kind, number, body: posted.append(body)
+    pr_state, comment, gh = lambda job: "MERGED", lambda kind, number, body: posted.append(body), fake_gh
     try:
         job = merged_on_github()
         assert len(posted) == 1 and "- `r1-code-1` suggestion: Name the unit. (`a.rs:3`)" in posted[0], posted
@@ -2965,6 +2976,10 @@ def check_merge_on_github(job_changing):
         with contextlib.redirect_stdout(io.StringIO()) as out:
             cmd_summary([job["id"]])
         assert "001-demo: merged with 2 comments or threads without a reply: r1-code-1, PRRT_a" in out.getvalue()
+
+        resolved["PRRT_a"] = True
+        merged_on_github()
+        assert len(posted) == 1 and "r1-code-1" in posted[0] and "PRRT_a" not in posted[0], posted
 
         merged_on_github(**{"replies.json": json.dumps({"r1-code-1": "Filed as #9.", "PRRT_a": "Declined."})})
         assert not posted
@@ -2978,7 +2993,7 @@ def check_merge_on_github(job_changing):
         comment = refusing
         merged_on_github()
     finally:
-        pr_state, comment = previous
+        pr_state, comment, gh = previous
 
 
 def main(argv):
