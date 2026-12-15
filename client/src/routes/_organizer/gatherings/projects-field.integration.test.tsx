@@ -234,7 +234,7 @@ describe('field of the projects', () => {
 
   it('treats a project missing from the first list as unknown when a later list holds it', async () => {
     signedIn([project(1, 'Passion')])
-    server.use(getListInvitationsMockHandler([]), getListMembersMockHandler([]))
+    server.use(getListInvitationsMockHandler([]), getListMembersMockHandler([]), http.get('*/api/gatherings/:id/overview', () => HttpResponse.error()))
     const sent = answering((body) => HttpResponse.json({ ...rehearsal, title: body.title, projectIds: body.projectIds ?? [], id: 20 }, { status: 201 }))
     const { queryClient, router } = renderApp('/gatherings/new?project=7')
     await screen.findByRole('checkbox', { name: 'Passion' })
@@ -250,7 +250,7 @@ describe('field of the projects', () => {
 
   it('opens the gathering after the project it was opened from was deleted meanwhile', async () => {
     signedIn([project(1, 'Passion'), project(7, 'Sommer')])
-    server.use(getListInvitationsMockHandler([]), getListMembersMockHandler([]))
+    server.use(getListInvitationsMockHandler([]), getListMembersMockHandler([]), http.get('*/api/gatherings/:id/overview', () => HttpResponse.error()))
     const sent = answering((body) => {
       if (body.projectIds?.includes(7)) return HttpResponse.json({ errors: [{ field: 'projectIds', code: 'deleted', conflict: '7' }] }, { status: 422 })
       return HttpResponse.json({ ...rehearsal, title: body.title, projectIds: body.projectIds ?? [], id: 20 }, { status: 201 })
@@ -468,7 +468,7 @@ describe('field of the projects', () => {
 
   it('opens the gathering after the tick of the project it was opened from was removed', async () => {
     signedIn([project(1, 'Passion'), project(7, 'Sommer')])
-    server.use(getListInvitationsMockHandler([]), getListMembersMockHandler([]))
+    server.use(getListInvitationsMockHandler([]), getListMembersMockHandler([]), http.get('*/api/gatherings/:id/overview', () => HttpResponse.error()))
     const sent = storing()
     const { router } = renderApp('/gatherings/new?project=7')
     await userEvent.click(await screen.findByRole('checkbox', { name: 'Sommer', checked: true }))
@@ -480,7 +480,7 @@ describe('field of the projects', () => {
 
   it('opens the gathering when the server stored it outside the project it was opened from', async () => {
     signedIn([project(1, 'Passion'), project(7, 'Sommer')])
-    server.use(getListInvitationsMockHandler([]), getListMembersMockHandler([]))
+    server.use(getListInvitationsMockHandler([]), getListMembersMockHandler([]), http.get('*/api/gatherings/:id/overview', () => HttpResponse.error()))
     const sent = answering((body) => HttpResponse.json({ ...rehearsal, title: body.title, projectIds: [], id: 20 }, { status: 201 }))
     const { router } = renderApp('/gatherings/new?project=7')
     await userEvent.type(await screen.findByLabelText('Title'), 'Probe')
