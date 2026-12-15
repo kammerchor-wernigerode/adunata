@@ -71,7 +71,7 @@ pnpm run e2e
 
 Before the tests, Playwright builds the client and runs `cargo build --release` in `server/`. With `ADUNATA_E2E_SERVER` set to a binary, it starts that binary instead. It starts PostgreSQL and Mailpit from `compose.yaml` as a fresh Compose project `adunata-e2e-<hash>` on free ports, then the server with only the settings of the tests. No settings file and no variable of your shell reach the server. After the tests it removes the project with its volume. The development services and their data stay untouched.
 
-Every test imports `test` and `expect` from [`client/e2e/fixtures.ts`](client/e2e/fixtures.ts), never from `@playwright/test`. Its `test` fails once a page of the browser context logs a violation of the Content Security Policy, so a new test checks the policy without code of its own.
+Every test imports `test` and `expect` from [`client/e2e/fixtures.ts`](client/e2e/fixtures.ts), never from `@playwright/test`. Its `test` fails once a page of the browser context reports a violation of the Content Security Policy, so a new test checks the policy without code of its own. It listens on the `document` of each page and frame, so a violation inside a worker goes unnoticed.
 
 All files share one server and one Mailpit. [`client/e2e/session.setup.ts`](client/e2e/session.setup.ts) runs first. The other files then run in parallel, except `overlays.e2e.ts`, which waits until they are done. A test that acts as the organizer without testing the sign-in uses the session that the setup file stores. A test reads only new mail to an address it owns through [`client/e2e/mailpit.ts`](client/e2e/mailpit.ts) and checks only data it created, because other files add members, sections and mail at the same time.
 

@@ -5,6 +5,8 @@ use axum::response::Response;
 use tokio::net::TcpListener;
 use tokio::sync::oneshot;
 
+use crate::secret;
+
 /// Serves requests until `stop` fires. Requests in progress then finish while new connections are refused.
 pub async fn serve_until(
     listener: TcpListener,
@@ -21,7 +23,7 @@ pub async fn serve_until(
     .await
 }
 
-/// Adds the headers that keep pages out of foreign frames and their addresses out of referrers to every response. A `Content-Security-Policy` that a response sets itself stays.
+/// Adds the headers that keep pages out of foreign frames and their addresses out of referrers to every response. The `Content-Security-Policy` replaces any policy a route set. It admits the style elements of a [`StyleNonce`] that the response carries as an extension.
 pub fn with_security_headers(app: Router) -> Router {
     app.layer(map_response(security_headers))
 }
@@ -31,26 +33,40 @@ pub fn without_caching(app: Router) -> Router {
     app.layer(map_response(no_store))
 }
 
+/// A nonce for style elements that only the random generator of the operating system can create, so it never adds a directive to the policy.
+#[derive(Clone)]
+pub struct StyleNonce(String);
+
+impl StyleNonce {
+    /// Creates a nonce of 256 random bits, written as 64 hexadecimal characters.
+    pub fn generate() -> Result<StyleNonce, getrandom::Error> {
+        secret::try_generate().map(StyleNonce)
+    }
+
+    pub fn as_str(&self) -> &str {
+        &self.0
+    }
+}
+
 /// The Content Security Policy of a response. With a nonce it also admits the style elements carrying it.
-pub fn content_security_policy(nonce: Option<&str>) -> String {
+fn content_security_policy(nonce: Option<&StyleNonce>) -> String {
     let styles = nonce
-        .map(|nonce| format!("style-src 'self' 'nonce-{nonce}'; "))
+        .map(|nonce| format!("style-src 'self' 'nonce-{}'; ", nonce.as_str()))
         .unwrap_or_default();
     format!("default-src 'self'; {styles}frame-ancestors 'none'")
 }
 
 async fn security_headers(mut response: Response) -> Response {
+    let policy = content_security_policy(response.extensions().get::<StyleNonce>());
     let headers = response.headers_mut();
     headers.insert(
         header::REFERRER_POLICY,
         HeaderValue::from_static("no-referrer"),
     );
-    headers
-        .entry(header::CONTENT_SECURITY_POLICY)
-        .or_insert_with(|| {
-            HeaderValue::from_str(&content_security_policy(None))
-                .expect("the policy must be a valid header value")
-        });
+    headers.insert(
+        header::CONTENT_SECURITY_POLICY,
+        HeaderValue::from_str(&policy).expect("the policy must be a valid header value"),
+    );
     headers.insert(
         header::X_CONTENT_TYPE_OPTIONS,
         HeaderValue::from_static("nosniff"),
@@ -85,6 +101,25 @@ async fn wait_for_termination() {
 }
 
 #[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn policy_admits_styles_of_a_generated_nonce() {
+        let nonce = StyleNonce::generate().unwrap();
+        assert_eq!(nonce.as_str().len(), 64);
+        assert!(nonce.as_str().chars().all(|c| c.is_ascii_hexdigit()));
+        assert_eq!(
+            content_security_policy(Some(&nonce)),
+            format!(
+                "default-src 'self'; style-src 'self' 'nonce-{}'; frame-ancestors 'none'",
+                nonce.as_str()
+            )
+        );
+    }
+}
+
+#[cfg(test)]
 mod integration {
     use std::time::Duration;
 
@@ -114,15 +149,42 @@ mod integration {
         );
     }
 
+    fn route_with_policy(own: &'static str) -> Router {
+        Router::new().route(
+            "/",
+            get(move || async move { ([(header::CONTENT_SECURITY_POLICY, own)], "page") }),
+        )
+    }
+
     #[tokio::test]
-    async fn response_with_policy_keeps_it() {
-        let own = content_security_policy(Some("abc"));
-        let header_value = own.clone();
+    async fn route_with_weaker_policy_gets_the_default() {
+        assert_eq!(
+            policy(route_with_policy("default-src *")).await,
+            "default-src 'self'; frame-ancestors 'none'"
+        );
+    }
+
+    #[tokio::test]
+    async fn route_that_writes_a_nonce_into_its_policy_gets_the_default() {
+        let own = "default-src 'self'; style-src 'self' 'nonce-abc'; frame-ancestors 'none'";
+        assert_eq!(
+            policy(route_with_policy(own)).await,
+            "default-src 'self'; frame-ancestors 'none'"
+        );
+    }
+
+    #[tokio::test]
+    async fn response_with_style_nonce_gets_the_policy_with_it() {
+        let nonce = StyleNonce::generate().unwrap();
+        let expected = format!(
+            "default-src 'self'; style-src 'self' 'nonce-{}'; frame-ancestors 'none'",
+            nonce.as_str()
+        );
         let app = Router::new().route(
             "/",
-            get(|| async move { ([(header::CONTENT_SECURITY_POLICY, header_value)], "page") }),
+            get(move || async move { (axum::Extension(nonce), "page") }),
         );
-        assert_eq!(policy(app).await, own.as_str());
+        assert_eq!(policy(app).await, expected.as_str());
     }
 
     #[tokio::test]

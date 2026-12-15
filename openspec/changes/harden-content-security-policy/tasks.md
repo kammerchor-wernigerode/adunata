@@ -1,0 +1,16 @@
+## 1. Policy only from the layer
+
+- [x] 1.1 Add `secret::try_generate` and `serving::StyleNonce` as design D2 and D3 describe, and make `content_security_policy` private with an argument `Option<&StyleNonce>`. Verify with `grep -rn "content_security_policy" server/src` that only `serving.rs` uses it, and with a unit test in `serving.rs` that the policy for a generated `StyleNonce` holds its 64 hexadecimal characters.
+- [x] 1.2 Let `security_headers` always insert the policy and build it from a `StyleNonce` in the extensions of the response, as design D1 describes. Replace the test `response_with_policy_keeps_it` with tests for the scenarios "Route with a weaker policy of its own" and "Route that writes a nonce into its own policy", and add one where a response with a `StyleNonce` extension gets the policy with that nonce. Verify with `cargo test` in `server/`.
+- [x] 1.3 Let the entry page in `server/src/client.rs` hand its `StyleNonce` to the layer as an extension and answer a failed generation with status 500, as design D3 describes. Restate its tests so that they read the policy through `serving::with_security_headers(router())`, and add a test that the rendering function answers `Err(getrandom::Error::UNEXPECTED)` with status 500 and an empty body. Verify with `cargo test` in `server/`, including `entry_page_carries_security_headers` in `server/src/main.rs`, and with `grep -n "secret::" server/src/client.rs` printing nothing.
+- [x] 1.4 Update the doc comment of `with_security_headers`, the sections Security headers and Validation and error handling of `docs/arc42/08-cross-cutting-concepts.md` and the rows of `serving`, `client` and `secret` in `docs/arc42/05-building-block-view.md`, as the section Architecture documentation of design.md describes. Verify that `grep -n "keeps a" docs/arc42/08-cross-cutting-concepts.md` finds no sentence that the layer keeps a policy of a response.
+
+## 2. Browser tests and lint rule
+
+- [x] 2.1 Let `client/e2e/fixtures.ts` collect violations through `securitypolicyviolation`, as design D4 describes, and add the test that proves the listener with a page that breaks a policy. Verify with `pnpm run e2e` in `client/` that every test passes and with `grep -n "console" client/e2e/fixtures.ts` printing nothing.
+- [x] 2.2 Extend `no-restricted-imports` in `client/.oxlintrc.json` as design D5 describes. Verify that `pnpm run lint` in `client/` fails for a temporary file `client/e2e/probe.e2e.ts` that imports `test` from `playwright/test`, again for `@playwright/test/reporter`, and passes once the file is removed.
+- [x] 2.3 Restate the description of the fixture in the section on end-to-end tests of `CONTRIBUTING.md` and the row End to end of the testing concept in `docs/arc42/08-cross-cutting-concepts.md`, so that a test fails once a page reports a violation rather than once the browser logs one. Verify that `grep -n "logs a violation" CONTRIBUTING.md docs/arc42/08-cross-cutting-concepts.md` prints nothing.
+
+## 3. Development server
+
+- [x] 3.1 Set `html.cspNonce` in `client/vite.config.ts` only for the build, as design D6 describes. Verify that `client/dist/index.html` after `pnpm run build` still holds `<meta property="csp-nonce" nonce="ADUNATA_CSP_NONCE">` and that the HTML that `pnpm exec vite` serves at `/` holds no `ADUNATA_CSP_NONCE`.

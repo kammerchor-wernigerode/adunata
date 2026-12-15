@@ -7,9 +7,14 @@ const SECRET_BYTES: usize = 32;
 
 /// Creates a random secret of 256 bits from the generator of the operating system, written as 64 hexadecimal characters.
 pub fn generate() -> String {
+    try_generate().expect("the operating system must provide random numbers")
+}
+
+/// Creates a secret like [`generate`], but returns the error when the generator of the operating system fails.
+pub fn try_generate() -> Result<String, getrandom::Error> {
     let mut bytes = [0; SECRET_BYTES];
-    getrandom::fill(&mut bytes).expect("the operating system must provide random numbers");
-    hex(&bytes)
+    getrandom::fill(&mut bytes)?;
+    Ok(hex(&bytes))
 }
 
 /// The SHA-256 hash of a secret, which is all that Adunata stores of it.
