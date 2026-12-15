@@ -8,7 +8,7 @@ Each notified invitation SHALL have its own link that identifies it through a ra
 - **THEN** Adunata shows the response form for that invitation without asking for a sign-in
 
 #### Scenario: Guessed link
-- **WHEN** someone opens a link with a secret that matches no invitation
+- **WHEN** someone opens a link with a secret that matches neither an invitation nor a link to a project
 - **THEN** Adunata shows a page that says the link is invalid and reveals no gathering or member
 
 #### Scenario: Link of a member who became asked
