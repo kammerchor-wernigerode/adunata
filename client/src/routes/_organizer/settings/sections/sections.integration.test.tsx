@@ -44,19 +44,38 @@ function signedIn(initial: Section[] = choir(), initialMembers: Member[] = [{ ..
   let sections = [...initial]
   const members = initialMembers.map((member) => ({ ...member }))
   const requests: string[] = []
+  type Change = { name: string; memberIds?: number[]; removedMemberIds?: number[] }
+  function assign(sectionId: number, { memberIds = [], removedMemberIds = [] }: Change) {
+    for (const member of members) {
+      if (memberIds.includes(member.id) && !removedMemberIds.includes(member.id)) member.sectionId = sectionId
+      else if (removedMemberIds.includes(member.id) && !memberIds.includes(member.id) && member.sectionId === sectionId) member.sectionId = null
+    }
+  }
   server.use(
     getLegalLinksMockHandler({}),
     getCurrentSessionMockHandler(ada),
     http.get('*/api/members', () => HttpResponse.json(members)),
     http.get('*/api/sections', () => HttpResponse.json(sections)),
     http.post('*/api/sections', async ({ request }) => {
-      const { name } = (await request.json()) as { name: string }
+      const change = (await request.json()) as Change
+      const name = change.name
       const taken = sections.find((section) => section.name.toLowerCase() === name.trim().toLowerCase())
       if (taken) return HttpResponse.json({ errors: [{ field: 'name', code: 'taken', conflict: taken.name }] }, { status: 422 })
       const added = { id: 99, name: name.trim() }
       sections = [...sections, added]
-      requests.push('add')
+      assign(added.id, change)
+      requests.push(`add ${JSON.stringify(change)}`)
       return HttpResponse.json(added, { status: 201 })
+    }),
+    http.put('*/api/sections/:id', async ({ params, request }) => {
+      const change = (await request.json()) as Change
+      const id = Number(params.id)
+      const taken = sections.find((section) => section.id !== id && section.name.toLowerCase() === change.name.trim().toLowerCase())
+      if (taken) return HttpResponse.json({ errors: [{ field: 'name', code: 'taken', conflict: taken.name }] }, { status: 422 })
+      sections = sections.map((section) => (section.id === id ? { id, name: change.name.trim() } : section))
+      assign(id, change)
+      requests.push(`change ${JSON.stringify(change)}`)
+      return HttpResponse.json({ id, name: change.name.trim() })
     }),
     http.post('*/api/sections/:id/move', async ({ params, request }) => {
       const { direction } = (await request.json()) as { direction: 'up' | 'down' }
@@ -344,8 +363,9 @@ describe('deletion of a section', () => {
     signedIn()
     server.use(http.get('*/api/members', () => new HttpResponse(null, { status: 500 })))
     renderApp('/settings/sections/2')
-    expect(await screen.findByRole('button', { name: 'Try again' })).toBeTruthy()
-    expect(screen.getByRole('button', { name: 'Delete section' }).matches(':disabled')).toBe(true)
+    const deletion = (await screen.findByRole('heading', { level: 2, name: 'Delete section' })).closest('section')!
+    expect(await within(deletion).findByRole('button', { name: 'Try again' })).toBeTruthy()
+    expect(within(deletion).getByRole('button', { name: 'Delete section' }).matches(':disabled')).toBe(true)
   })
 
   it('names the former members in the alert and in the line below the list', async () => {
@@ -532,6 +552,18 @@ describe('deletion of a section', () => {
     expect(deutsch('sections-deleted', { name: 'Alto', count: 0 })).toBe('Alto ist gelöscht.')
   })
 
+  it('marks the cached projects and gatherings as stale after a deletion', async () => {
+    signedIn()
+    const { router, queryClient } = renderApp('/settings/sections/2')
+    queryClient.setQueryData(['/api/projects/5'], {})
+    queryClient.setQueryData(['/api/gatherings/7'], {})
+    await pressDelete()
+    await act(() => vi.advanceTimersByTimeAsync(10000))
+    await waitFor(() => expect(router.state.location.pathname).toBe('/settings/sections'))
+    expect(queryClient.getQueryState(['/api/projects/5'])?.isInvalidated).toBe(true)
+    expect(queryClient.getQueryState(['/api/gatherings/7'])?.isInvalidated).toBe(true)
+  })
+
   it('offers no withdrawal once the deletion is sent', async () => {
     signedIn()
     const pending: (() => void)[] = []
@@ -555,9 +587,9 @@ describe('deletion of a section', () => {
 
   it('stops the time and lets it run on from the rest', async () => {
     const requests = signedIn()
-    const { container } = renderApp('/settings/sections/2')
+    renderApp('/settings/sections/2')
     const user = await pressDelete()
-    const announcement = container.querySelector('section [role="status"].sr-only')!
+    const announcement = screen.getByRole('heading', { level: 2, name: 'Delete section' }).closest('section')!.querySelector('[role="status"].sr-only')!
     await act(() => vi.advanceTimersByTimeAsync(3000))
     const pause = screen.getByRole('button', { name: 'Pause the time' })
     pause.focus()
@@ -625,5 +657,370 @@ describe('deletion of a section', () => {
     await act(() => router.navigate({ to: '/settings/sections' }))
     await act(() => vi.advanceTimersByTimeAsync(15000))
     expect(requests).toEqual([])
+  })
+})
+
+function rosterMember(id: number, firstName: string, lastName: string, sectionId: number | null, active = true): Member {
+  return {
+    ...ada,
+    id,
+    firstName,
+    lastName,
+    mail: `${firstName.toLowerCase()}@example.org`,
+    organizer: false,
+    active,
+    sectionId,
+  }
+}
+
+/** Three members of Alto, two of Tenor and two without a section, the inactive Dora among them, in the order of the server. */
+function roster(): Member[] {
+  return [
+    rosterMember(10, 'Anna', 'Alt', 2),
+    rosterMember(11, 'Berta', 'Alt', 2),
+    rosterMember(12, 'Clara', 'Alt', 2),
+    rosterMember(20, 'Dora', 'Frei', null, false),
+    rosterMember(21, 'Emil', 'Frei', null),
+    rosterMember(30, 'Ben', 'Tenor', 3),
+    rosterMember(31, 'Tim', 'Tenor', 3),
+  ]
+}
+
+function membersField(): HTMLElement {
+  return screen.getByRole('group', { name: 'Members' })
+}
+
+function rowNames(): string[] {
+  return within(membersField())
+    .getAllByRole('listitem')
+    .map((row) => row.querySelector('label span span')!.textContent)
+}
+
+function checkbox(name: string): HTMLElement {
+  return within(membersField()).getByRole('checkbox', { name: new RegExp(`^${name}`) })
+}
+
+function rowEnd(name: string): string {
+  const row = checkbox(name).closest('li')!
+  return row.querySelector('label > span:last-child:not(:first-child)')?.textContent ?? ''
+}
+
+function statusLine(): string {
+  return within(membersField()).getByText(/selected/, { selector: 'p:not([role])' }).textContent
+}
+
+async function openAlto() {
+  const requests = signedIn(choir(), roster())
+  const app = renderApp('/settings/sections/2')
+  await screen.findByRole('group', { name: 'Members' })
+  return { requests, ...app }
+}
+
+describe('list "Members" of a section', () => {
+  afterEach(() => {
+    vi.useRealTimers()
+  })
+
+  it('names every member with the members of the section ticked', async () => {
+    const { container } = await openAlto()
+    expect(within(membersField()).getByText('A member is in one section at most. Whoever gets a tick here leaves the section they had. Whoever loses the tick has no section.')).toBeTruthy()
+    expect(rowNames()).toEqual(['Anna Alt', 'Berta Alt', 'Clara Alt', 'Dora Frei', 'Emil Frei', 'Ben Tenor', 'Tim Tenor'])
+    const ticked = within(membersField())
+      .getAllByRole('checkbox')
+      .filter((box) => box.getAttribute('aria-checked') === 'true')
+    expect(ticked.map((box) => box.id)).toEqual(['section-member-10', 'section-member-11', 'section-member-12'])
+    expect(screen.getByLabelText('Name').compareDocumentPosition(membersField()) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
+    expect(statusLine()).toBe('3 of 7 selected')
+    expect(await violations(container)).toEqual([])
+    expect(deutsch('section-members')).toBe('Mitglieder')
+    expect(deutsch('section-members-hint')).toBe(
+      'Ein Mitglied steht in höchstens einem Register. Wer hier ein Häkchen bekommt, verlässt sein bisheriges Register. Wer das Häkchen verliert, steht ohne Register da.',
+    )
+  })
+
+  it('starts a new section without a tick', async () => {
+    signedIn(choir(), roster())
+    renderApp('/settings/sections/new')
+    await screen.findByRole('group', { name: 'Members' })
+    expect(rowNames()).toHaveLength(7)
+    expect(within(membersField()).getAllByRole('checkbox').every((box) => box.getAttribute('aria-checked') === 'false')).toBe(true)
+    expect(statusLine()).toBe('0 of 7 selected')
+  })
+
+  it('shows no list while no member exists', async () => {
+    signedIn(choir(), [])
+    renderApp('/settings/sections/2')
+    await screen.findByRole('heading', { level: 1, name: 'Edit Alto' })
+    await screen.findByText('Alto has no member.', { exact: false })
+    expect(screen.queryByRole('group', { name: 'Members' })).toBeNull()
+  })
+
+  it('says at the end of a row what a save does', async () => {
+    await openAlto()
+    expect(rowEnd('Ben Tenor')).toBe('in Tenor')
+    await userEvent.click(screen.getByText('Ben Tenor'))
+    expect(checkbox('Ben Tenor').getAttribute('aria-checked')).toBe('true')
+    expect(rowEnd('Ben Tenor')).toBe('moves from Tenor')
+    expect(rowEnd('Anna Alt')).toBe('')
+    await userEvent.click(checkbox('Anna Alt'))
+    expect(rowEnd('Anna Alt')).toBe('loses the section')
+    const dora = checkbox('Dora Frei').closest('li')!
+    expect(within(dora).getByText('Inactive')).toBeTruthy()
+    expect(rowEnd('Dora Frei')).toBe('')
+    expect(checkbox('Dora Frei').closest('li')!.querySelector('label')!.className).toContain('min-h-11')
+    expect(deutsch('section-member-in', { section: 'Tenor' })).toBe('in Tenor')
+    expect(deutsch('section-member-moves', { section: 'Tenor' })).toBe('wechselt von Tenor')
+    expect(deutsch('section-member-loses')).toBe('verliert das Register')
+  })
+
+  it('filters by name, by no section and by the ticked members', async () => {
+    await openAlto()
+    await userEvent.type(within(membersField()).getByRole('searchbox'), 'tenor')
+    expect(rowNames()).toEqual(['Ben Tenor', 'Tim Tenor'])
+    await userEvent.click(checkbox('Ben Tenor'))
+    await userEvent.clear(within(membersField()).getByRole('searchbox'))
+    await userEvent.click(screen.getByRole('radio', { name: 'No section' }))
+    expect(rowNames()).toEqual(['Dora Frei', 'Emil Frei'])
+    await userEvent.click(screen.getByRole('radio', { name: 'Selected' }))
+    expect(rowNames()).toEqual(['Anna Alt', 'Berta Alt', 'Clara Alt', 'Ben Tenor'])
+    expect(screen.getByRole('radio', { name: 'All' })).toBeTruthy()
+    expect(deutsch('members-filter')).toBe('Anzeigen')
+    expect(deutsch('section-members-no-section')).toBe('Ohne Register')
+    expect(deutsch('section-members-selected')).toBe('Ausgewählte')
+  })
+
+  it('never saves on Enter in the search field', async () => {
+    const { requests, router } = await openAlto()
+    await userEvent.type(within(membersField()).getByRole('searchbox'), 'Anna{Enter}')
+    await new Promise((resolve) => setTimeout(resolve, 50))
+    expect(requests).toEqual([])
+    expect(router.state.location.pathname).toBe('/settings/sections/2')
+    expect(rowNames()).toEqual(['Anna Alt'])
+  })
+
+  it('keeps a row in place with the focus on its checkbox', async () => {
+    await openAlto()
+    await userEvent.click(screen.getByRole('radio', { name: 'Selected' }))
+    await userEvent.click(checkbox('Anna Alt'))
+    expect(rowNames()).toEqual(['Anna Alt', 'Berta Alt', 'Clara Alt'])
+    expect(document.activeElement).toBe(checkbox('Anna Alt'))
+    await userEvent.click(screen.getByRole('radio', { name: 'No section' }))
+    await userEvent.click(checkbox('Dora Frei'))
+    expect(rowNames()).toEqual(['Dora Frei', 'Emil Frei'])
+    expect(document.activeElement).toBe(checkbox('Dora Frei'))
+  })
+
+  it('sums up moves and losses in the status line', async () => {
+    await openAlto()
+    await userEvent.click(checkbox('Ben Tenor'))
+    await userEvent.click(checkbox('Tim Tenor'))
+    await userEvent.click(checkbox('Anna Alt'))
+    expect(statusLine()).toBe('4 of 7 selected, 2 move from other sections, one member loses its section')
+    await userEvent.click(checkbox('Tim Tenor'))
+    await userEvent.click(checkbox('Berta Alt'))
+    await userEvent.click(checkbox('Clara Alt'))
+    expect(statusLine()).toBe('1 of 7 selected, one member moves from another section, 3 lose their section')
+    expect(
+      [
+        deutsch('section-members-status', { selected: 25, total: 97 }),
+        deutsch('section-members-status-moving', { count: 2 }),
+        deutsch('section-members-status-losing', { count: 1 }),
+      ].join(', '),
+    ).toBe('25 von 97 ausgewählt, 2 wechseln aus anderen Registern, ein Mitglied verliert sein Register')
+    expect(
+      [
+        deutsch('section-members-status', { selected: 22, total: 97 }),
+        deutsch('section-members-status-moving', { count: 1 }),
+        deutsch('section-members-status-losing', { count: 3 }),
+      ].join(', '),
+    ).toBe('22 von 97 ausgewählt, ein Mitglied wechselt aus einem anderen Register, 3 verlieren ihr Register')
+  })
+
+  it('speaks the status line once it rests for 500 ms', async () => {
+    await openAlto()
+    vi.useFakeTimers({ shouldAdvanceTime: true })
+    const user = userEvent.setup({ advanceTimers: vi.advanceTimersByTime })
+    const region = within(membersField()).getByRole('status')
+    expect(region.textContent).toBe('3 of 7 selected')
+    await user.click(checkbox('Ben Tenor'))
+    await user.click(checkbox('Tim Tenor'))
+    await user.click(checkbox('Emil Frei'))
+    expect(region.textContent).toBe('3 of 7 selected')
+    await act(() => vi.advanceTimersByTimeAsync(500))
+    expect(region.textContent).toBe('6 of 7 selected, 2 move from other sections')
+  })
+
+  it('offers to reset search and filter when no row is left', async () => {
+    await openAlto()
+    await userEvent.click(screen.getByRole('radio', { name: 'No section' }))
+    await userEvent.type(within(membersField()).getByRole('searchbox'), 'Anna')
+    expect(within(membersField()).queryAllByRole('listitem')).toEqual([])
+    expect(within(membersField()).getByText('No member matches the search “Anna” and the filter.')).toBeTruthy()
+    await userEvent.click(screen.getByRole('button', { name: 'Reset search and filter' }))
+    const search = within(membersField()).getByRole('searchbox')
+    expect((search as HTMLInputElement).value).toBe('')
+    expect(screen.getByRole('radio', { name: 'All' }).getAttribute('aria-checked')).toBe('true')
+    expect(rowNames()).toHaveLength(7)
+    expect(document.activeElement).toBe(search)
+    expect(deutsch('members-empty-both', { term: 'Anna' })).toBe('Kein Mitglied passt auf die Suche „Anna“ und den Filter.')
+    expect(deutsch('section-members-reset')).toBe('Suche und Filter zurücksetzen')
+  })
+
+  it('names the search term or the filter that leaves no row', async () => {
+    signedIn(choir(), roster())
+    renderApp('/settings/sections/new')
+    await screen.findByRole('group', { name: 'Members' })
+    await userEvent.type(within(membersField()).getByRole('searchbox'), 'xyz')
+    expect(within(membersField()).getByText('No member matches the search “xyz”.')).toBeTruthy()
+    await userEvent.clear(within(membersField()).getByRole('searchbox'))
+    await userEvent.click(screen.getByRole('radio', { name: 'Selected' }))
+    expect(within(membersField()).getByText('No member matches the filter.')).toBeTruthy()
+  })
+})
+
+describe('saving the members of a section', () => {
+  afterEach(() => {
+    vi.useRealTimers()
+  })
+
+  it('puts the buttons and the alert region into the bar', async () => {
+    await openAlto()
+    const bar = screen.getByRole('button', { name: 'Save' }).parentElement!.parentElement!
+    expect(bar.className).toContain('sticky')
+    expect(bar.className).toContain('border-t')
+    expect(within(bar).getByRole('button', { name: 'Cancel' })).toBeTruthy()
+    expect(bar.firstElementChild?.getAttribute('role')).toBe('alert')
+    expect(within(membersField()).getByRole('searchbox').closest('[data-slot=section]')).toBeNull()
+    expect(screen.getByRole('radio', { name: 'All' }).closest('[data-slot=section]')).toBeNull()
+    expect(checkbox('Anna Alt').closest('[data-slot=section]')).toBe(bar.parentElement)
+  })
+
+  it('saves the ticks with the name and shows the saved counts', async () => {
+    const { requests, router } = await openAlto()
+    await userEvent.click(checkbox('Ben Tenor'))
+    await userEvent.click(checkbox('Tim Tenor'))
+    await userEvent.click(checkbox('Anna Alt'))
+    await userEvent.click(screen.getByRole('button', { name: 'Save' }))
+    await waitFor(() => expect(router.state.location.pathname).toBe('/settings/sections'))
+    expect(await screen.findByText('Alto was saved.')).toBeTruthy()
+    expect(requests).toEqual(['change {"name":"Alto","memberIds":[30,31],"removedMemberIds":[10]}'])
+    await waitFor(() => expect(counts()).toEqual(['No member', '4 members', 'No member', 'No member']))
+  })
+
+  it('marks the cached projects and gatherings as stale after a save', async () => {
+    const { router, queryClient } = await openAlto()
+    queryClient.setQueryData(['/api/projects/5'], {})
+    queryClient.setQueryData(['/api/gatherings/7'], {})
+    await userEvent.click(checkbox('Ben Tenor'))
+    await userEvent.click(screen.getByRole('button', { name: 'Save' }))
+    await waitFor(() => expect(router.state.location.pathname).toBe('/settings/sections'))
+    expect(queryClient.getQueryState(['/api/projects/5'])?.isInvalidated).toBe(true)
+    expect(queryClient.getQueryState(['/api/gatherings/7'])?.isInvalidated).toBe(true)
+  })
+
+  it('adds a new section with its ticked members', async () => {
+    const requests = signedIn(choir(), roster())
+    const { router } = renderApp('/settings/sections/new')
+    await screen.findByRole('group', { name: 'Members' })
+    await userEvent.type(screen.getByLabelText('Name'), 'Mezzo')
+    await userEvent.click(checkbox('Emil Frei'))
+    await userEvent.click(checkbox('Ben Tenor'))
+    await userEvent.click(screen.getByRole('button', { name: 'Save' }))
+    await waitFor(() => expect(router.state.location.pathname).toBe('/settings/sections'))
+    expect(await screen.findByText('Mezzo was saved.')).toBeTruthy()
+    expect(requests).toEqual(['add {"name":"Mezzo","memberIds":[21,30],"removedMemberIds":[]}'])
+    await waitFor(() => expect(counts()).toEqual(['No member', '3 members', 'One member', 'No member', '2 members']))
+  })
+
+  it('keeps the ticks when the name is taken', async () => {
+    const { requests } = await openAlto()
+    await userEvent.click(checkbox('Ben Tenor'))
+    await userEvent.clear(screen.getByLabelText('Name'))
+    await userEvent.type(screen.getByLabelText('Name'), 'tenor')
+    await userEvent.click(screen.getByRole('button', { name: 'Save' }))
+    await waitFor(() => expect(screen.getByLabelText('Name').getAttribute('aria-invalid')).toBe('true'))
+    expect(checkbox('Ben Tenor').getAttribute('aria-checked')).toBe('true')
+    expect(rowEnd('Ben Tenor')).toBe('moves from Tenor')
+    expect(requests).toEqual([])
+  })
+
+  it('shows the alert in place of the list and saves only the name when the members fail to load', async () => {
+    const requests = signedIn(choir(), roster())
+    server.use(http.get('*/api/members', () => new HttpResponse(null, { status: 500 })))
+    const { router } = renderApp('/settings/sections/new')
+    expect(await screen.findByRole('button', { name: 'Try again' })).toBeTruthy()
+    expect(screen.queryByRole('group', { name: 'Members' })).toBeNull()
+    await userEvent.type(screen.getByLabelText('Name'), 'Mezzo')
+    await userEvent.click(screen.getByRole('button', { name: 'Save' }))
+    await waitFor(() => expect(router.state.location.pathname).toBe('/settings/sections'))
+    expect(requests).toEqual(['add {"name":"Mezzo","memberIds":[],"removedMemberIds":[]}'])
+    expect(deutsch('error-retry')).toBe('Erneut versuchen')
+  })
+
+  it('saves only the name and keeps the ticks while the members fail to load again', async () => {
+    const { requests, queryClient } = await openAlto()
+    await userEvent.click(checkbox('Ben Tenor'))
+    server.use(http.get('*/api/members', () => new HttpResponse(null, { status: 500 })))
+    await act(() => queryClient.refetchQueries({ queryKey: ['/api/members'] }))
+    await waitFor(() => expect(screen.queryByRole('group', { name: 'Members' })).toBeNull())
+    await userEvent.click(screen.getByRole('button', { name: 'Save' }))
+    await waitFor(() => expect(requests).toEqual(['change {"name":"Alto","memberIds":[],"removedMemberIds":[]}']))
+  })
+
+  it('brings the ticks back once the members load again', async () => {
+    signedIn(choir(), roster())
+    const { queryClient } = renderApp('/settings/sections/2')
+    await screen.findByRole('group', { name: 'Members' })
+    await userEvent.click(checkbox('Ben Tenor'))
+    server.use(http.get('*/api/members', () => new HttpResponse(null, { status: 500 })))
+    await act(() => queryClient.refetchQueries({ queryKey: ['/api/members'] }))
+    await waitFor(() => expect(screen.queryByRole('group', { name: 'Members' })).toBeNull())
+    server.use(http.get('*/api/members', () => HttpResponse.json(roster())))
+    await act(() => queryClient.refetchQueries({ queryKey: ['/api/members'] }))
+    expect((await screen.findByRole('checkbox', { name: /^Ben Tenor/ })).getAttribute('aria-checked')).toBe('true')
+  })
+
+  it('warns that unsaved ticks are lost by the deletion', async () => {
+    await openAlto()
+    await userEvent.click(checkbox('Emil Frei'))
+    const user = await pressDelete()
+    expect(withdrawWarning()).toBe(
+      'Alto will be deleted shortly. Press the button again to withdraw it. The list of sections opens afterwards. The deletion cannot be withdrawn then. Your changes to the members are lost then.',
+    )
+    await user.click(screen.getByRole('button', { name: 'Pause the time' }))
+    expect(withdrawWarning()).toBe(
+      'Alto is not deleted while the time stands still. Press the button again to withdraw it. The list of sections opens afterwards. The deletion cannot be withdrawn then. Your changes to the members are lost then.',
+    )
+    expect(deutsch('section-delete-unsaved')).toBe('Deine Änderungen an den Mitgliedern gehen dabei verloren.')
+  })
+
+  it('stops warning about ticks once the list no longer shows them', async () => {
+    const { queryClient } = await openAlto()
+    await userEvent.click(checkbox('Ben Tenor'))
+    await pressDelete()
+    expect(withdrawWarning()).toContain('Your changes to the members are lost then.')
+    server.use(http.get('*/api/members', () => new HttpResponse(null, { status: 500 })))
+    await act(() => queryClient.refetchQueries({ queryKey: ['/api/members'] }))
+    await waitFor(() => expect(screen.queryByRole('group', { name: 'Members' })).toBeNull())
+    expect(withdrawWarning()).not.toContain('Your changes to the members are lost then.')
+  })
+
+  it('does not warn about a tick that another organizer saved meanwhile', async () => {
+    const { queryClient } = await openAlto()
+    await userEvent.click(checkbox('Emil Frei'))
+    const meanwhile = roster()
+    meanwhile.find((member) => member.id === 21)!.sectionId = 2
+    server.use(http.get('*/api/members', () => HttpResponse.json(meanwhile)))
+    await act(() => queryClient.refetchQueries({ queryKey: ['/api/members'] }))
+    await pressDelete()
+    expect(withdrawWarning()).not.toContain('Your changes to the members are lost then.')
+  })
+
+  it('does not warn about ticks that are back as stored', async () => {
+    await openAlto()
+    await userEvent.click(checkbox('Emil Frei'))
+    await userEvent.click(checkbox('Emil Frei'))
+    await pressDelete()
+    expect(withdrawWarning()).not.toContain('Your changes to the members are lost then.')
   })
 })

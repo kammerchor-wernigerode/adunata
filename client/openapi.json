@@ -1601,7 +1601,7 @@
         },
         "responses": {
           "201": {
-            "description": "Section added as the last one",
+            "description": "Section added as the last one, with the given members moved into it. A member in both lists, an unknown id and a deleted member change nothing",
             "content": {
               "application/json": {
                 "schema": {
@@ -1653,7 +1653,7 @@
         },
         "responses": {
           "200": {
-            "description": "Section renamed",
+            "description": "Section renamed, with the given members moved into it and the removed members taken out of it where they still are in it. A member in both lists, an unknown id and a deleted member change nothing",
             "content": {
               "application/json": {
                 "schema": {
@@ -3486,13 +3486,27 @@
       },
       "SectionChange": {
         "type": "object",
-        "description": "What an organizer enters for a section.",
+        "description": "What an organizer enters for a section, with the members to put into it and those to take out of it.",
         "required": [
           "name"
         ],
         "properties": {
           "name": {
             "type": "string"
+          },
+          "memberIds": {
+            "type": "array",
+            "items": {
+              "type": "integer",
+              "format": "int64"
+            }
+          },
+          "removedMemberIds": {
+            "type": "array",
+            "items": {
+              "type": "integer",
+              "format": "int64"
+            }
           }
         }
       },

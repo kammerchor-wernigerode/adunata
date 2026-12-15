@@ -11,7 +11,7 @@ export function LoadFailed({ retry }: { retry: () => Promise<unknown> }) {
     <Alert variant="error">
       <p>{translate('error-unexpected')}</p>
       <AlertAction>
-        <Button variant="outline" disabled={pending} onClick={() => submit(async () => {
+        <Button type="button" variant="outline" disabled={pending} onClick={() => submit(async () => {
           await retry()
           return true
         })}>

@@ -6,8 +6,10 @@
  */
 
 /**
- * What an organizer enters for a section.
+ * What an organizer enters for a section, with the members to put into it and those to take out of it.
  */
 export interface SectionChange {
   name: string;
+  memberIds?: number[];
+  removedMemberIds?: number[];
 }

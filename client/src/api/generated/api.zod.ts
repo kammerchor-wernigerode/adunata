@@ -978,8 +978,10 @@ export const ListSectionsResponse = zod.array(ListSectionsResponseItem)
 
 
 export const AddSectionBody = zod.object({
-  "name": zod.string()
-}).describe('What an organizer enters for a section.')
+  "name": zod.string(),
+  "memberIds": zod.array(zod.int()).optional(),
+  "removedMemberIds": zod.array(zod.int()).optional()
+}).describe('What an organizer enters for a section, with the members to put into it and those to take out of it.')
 
 export const AddSectionResponse = zod.object({
   "id": zod.int(),
@@ -992,8 +994,10 @@ export const ChangeSectionParams = zod.object({
 })
 
 export const ChangeSectionBody = zod.object({
-  "name": zod.string()
-}).describe('What an organizer enters for a section.')
+  "name": zod.string(),
+  "memberIds": zod.array(zod.int()).optional(),
+  "removedMemberIds": zod.array(zod.int()).optional()
+}).describe('What an organizer enters for a section, with the members to put into it and those to take out of it.')
 
 export const ChangeSectionResponse = zod.object({
   "id": zod.int(),
