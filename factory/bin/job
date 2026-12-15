@@ -224,6 +224,7 @@ COMMENT_LABELS = {"praise", "nitpick", "suggestion", "issue", "todo", "question"
                   "typo", "polish", "quibble"}
 NEVER_BLOCKING = {"praise", "nitpick", "thought", "note", "quibble"}
 BLOCKING_LABELS = {"todo", "chore", "typo"}
+SMALL_TASK_LINES = 20
 COMMENT_LINE = re.compile(r"([\w-]+)(?:\s*\(([^)]*)\))?:\s*(\S.*)")
 
 
@@ -398,6 +399,25 @@ def changed_paths(job):
     return git(job, "diff", "--name-only", job["review_since"], "HEAD").stdout.split()
 
 
+def code_lines_changed(job):
+    """The lines added and removed since `review_since` outside text files. A binary file counts as more than
+    SMALL_TASK_LINES."""
+    stat = git(job, "diff", "--numstat", "--no-renames", "-z", job["review_since"], "HEAD").stdout
+    total = 0
+    for entry in filter(None, stat.split("\0")):
+        added, removed, path = entry.split("\t", 2)
+        if not is_text_file(path):
+            total += SMALL_TASK_LINES + 1 if added == "-" else int(added) + int(removed)
+    return total
+
+
+def code_left_unreviewed(job):
+    """True when the code review of this round skipped the call although code outside text files changed, so the
+    next review starts from the commit that the last call saw."""
+    path = round_dir(job) / "comments-code.json"
+    return path.exists() and json.loads(path.read_text()).get("unreviewed_lines", 0) > 0
+
+
 def matching_paths(paths, patterns):
     """The paths that match one of the fnmatch `patterns`, where `*` also matches `/`. No I/O."""
     return [p for p in paths if any(fnmatch.fnmatch(p, pattern) for pattern in patterns)]
@@ -416,10 +436,11 @@ def is_text_file(path):
                                  or (path.endswith(".md") and not path.startswith((".claude/", ".agents/"))))
 
 
-def is_text_round(blocking_paths, openspec_changes, checks_failed, feedback):
-    """True when the next round only fixes texts: something blocks, every blocking comment or thread concerns a
-    text file, reviewer-openspec raised nothing, no counted check failed and no feedback waits. No I/O."""
-    return (bool(blocking_paths) and all(map(is_text_file, blocking_paths))
+def is_text_round(blocking, openspec_changes, checks_failed, feedback):
+    """True when the next round only fixes texts and small tasks: something blocks, every blocking comment, thread
+    or remark of `blocking`, a list of (path, label), concerns a text file or carries a label of BLOCKING_LABELS,
+    reviewer-openspec raised nothing, no counted check failed and no feedback waits. No I/O."""
+    return (bool(blocking) and all(is_text_file(path) or label in BLOCKING_LABELS for path, label in blocking)
             and not (openspec_changes or checks_failed or feedback))
 
 
@@ -428,17 +449,17 @@ def text_round_follows(job, rnd, after_remote, feedback=None):
     rd = round_dir(job, rnd)
     if after_remote:
         text = (rd / "review-remote.md").read_text()
-        paths = [t["path"] for t in remote_threads(text) if thread_blocks(t["text"])]
-        paths += [r["path"] for r in remote_remarks(text)]
+        blocking = [(t["path"], thread_label(t["text"])) for t in remote_threads(text) if thread_blocks(t["text"])]
+        blocking += [(r["path"], None) for r in remote_remarks(text)]
         counted = re.search(r"^- \d+ checks finished, (\d+) failed", text, re.M)
         checks_failed = counted is None or int(counted.group(1)) > 0
     else:
         earlier = earlier_items(rd)
-        paths = [c["path"] for f in sorted(rd.glob("comments-*.json"))
-                 for c in json.loads(f.read_text())["comments"] if holds_up(c, earlier)]
+        blocking = [(c["path"], c["label"]) for f in sorted(rd.glob("comments-*.json"))
+                    for c in json.loads(f.read_text())["comments"] if holds_up(c, earlier)]
         checks_failed = False
     openspec_changes = first_line(rd / "review-openspec.md") == "VERDICT: CHANGES"
-    return is_text_round(paths, openspec_changes, checks_failed, feedback)
+    return is_text_round(blocking, openspec_changes, checks_failed, feedback)
 
 
 def round_label(job):
@@ -686,6 +707,12 @@ def thread_blocks(text):
     return parsed is None or bool(comment_problems(parsed)) or blocks(parsed)
 
 
+def thread_label(text):
+    """The label of the first comment of a thread, or None when it has no valid label. No I/O."""
+    parsed = parse_comment(text)
+    return None if parsed is None or comment_problems(parsed) else parsed["label"]
+
+
 def newest_comment_round(job):
     """The newest earlier round with a comments-*.json, or None."""
     for n in range(job["round"] - 1, 0, -1):
@@ -774,7 +801,9 @@ def check_reviews_done(job):
 
 def next_round(job, feedback=None, text_round=False):
     """Start the next round. `feedback` names the feedback-<k>.md that the round answers. A text round only
-    fixes texts."""
+    fixes texts and small tasks. A text round after a normal round raises `round_limit` by one."""
+    if text_round and not job.get("text_round"):
+        job["round_limit"] += 1
     job["round"] += 1
     round_dir(job).mkdir(exist_ok=True)
     job["gate"] = None
@@ -985,7 +1014,8 @@ def advance(job, stage, push_unpushed=True, why=None):
             elif last:
                 escalate(job, f"Review rounds exhausted. Outstanding CHANGES in round-{job['round']}/ "
                               f"from: {', '.join(changes)}.")
-        job["reviewed_head"] = reviewed
+        if not code_left_unreviewed(job):
+            job["reviewed_head"] = reviewed
         if stage == "build":
             next_round(job, text_round=text_round_follows(job, job["round"], after_remote=False))
 
@@ -1523,9 +1553,11 @@ def record_review_cost(job, cost):
 def cmd_review(job):
     """Review the changes since `review_since` with the skill code-review and write round-N/comments-code.json.
 
-    A text round that changed text files only gives an empty list without a call. An empty range gives one
-    too, unless an earlier comment blocks: the review then judges the replies of the builder. An invalid answer
-    starts Claude once more.
+    A text round gives an empty list without a call while the lines added and removed outside text files since
+    `review_since` stay at most SMALL_TASK_LINES and the round changed the file of every earlier blocking comment
+    about code. Such a list keeps that count as `unreviewed_lines`. An empty range gives an empty list too, unless
+    an earlier comment blocks: the review then judges the replies of the builder. An invalid answer starts Claude
+    once more.
     """
     require(job["stage"] == "review", f"{job['id']} is in {job['stage']}, not review")
     since, rnd = job.get("review_since"), job["round"]
@@ -1533,13 +1565,16 @@ def cmd_review(job):
     out, head = round_dir(job) / "comments-code.json", local_head(job)
     out.unlink(missing_ok=True)
     (round_dir(job) / "review-code.md").unlink(missing_ok=True)
-    if job.get("text_round") and (paths := changed_paths(job)) and all(map(is_text_file, paths)):
-        out.write_text(json.dumps({"commit": head, "cost_usd": 0.0, "comments": []}, indent=2) + "\n")
-        print(f"{job['id']}: text round that changed text files only, no comments")
-        return
     earlier = round_dir(job) / "earlier-comments.json"
-    open_points = any(i["blocking"] for i in json.loads(earlier.read_text())) if earlier.exists() else False
-    if not open_points and git(job, "diff", "--quiet", since, "HEAD", check=False).returncode == 0:
+    earlier_blocking = [i for i in json.loads(earlier.read_text()) if i["blocking"]] if earlier.exists() else []
+    if (job.get("text_round") and (paths := changed_paths(job))
+            and all(is_text_file(i["path"]) or i["path"] in paths for i in earlier_blocking)
+            and (lines := code_lines_changed(job)) <= SMALL_TASK_LINES):
+        out.write_text(json.dumps({"commit": head, "cost_usd": 0.0, "comments": [], "unreviewed_lines": lines},
+                                  indent=2) + "\n")
+        print(f"{job['id']}: text round with {lines} unreviewed lines outside text files, no comments")
+        return
+    if not earlier_blocking and git(job, "diff", "--quiet", since, "HEAD", check=False).returncode == 0:
         out.write_text(json.dumps({"commit": head, "cost_usd": 0.0, "comments": []}, indent=2) + "\n")
         print(f"{job['id']}: nothing changed since {since[:7]}, no comments")
         return
@@ -2046,14 +2081,21 @@ def check_text_rounds():
         assert is_text_file(path), path
     for path in ("server/src/main.rs", ".claude/agents/builder.md", ".agents/skills/factory/SKILL.md", None):
         assert not is_text_file(path), path
-    texts = ["docs/arc42/05-building-block-view.md", "openspec/changes/x/tasks.md"]
+    texts = [("docs/arc42/05-building-block-view.md", "issue"), ("openspec/changes/x/tasks.md", None)]
     assert is_text_round(texts, False, False, None)
-    assert not is_text_round(texts + ["server/src/main.rs"], False, False, None)
-    assert not is_text_round(texts + [None], False, False, None)
+    assert is_text_round(texts + [("server/src/main.rs", "todo")], False, False, None)
+    assert is_text_round([("server/src/main.rs", "chore"), ("client/a.tsx", "typo")], False, False, None)
+    assert not is_text_round(texts + [("server/src/main.rs", "issue")], False, False, None)
+    assert not is_text_round(texts + [("server/src/main.rs", None)], False, False, None)
+    assert not is_text_round(texts + [(None, None)], False, False, None)
     assert not is_text_round([], False, False, None)
     assert not is_text_round(texts, True, False, None)
     assert not is_text_round(texts, False, True, None)
     assert not is_text_round(texts, False, False, "feedback-1.md")
+    assert not is_text_round([("server/src/main.rs", "todo")], True, False, None)
+    assert thread_label("todo (blocking, documentation): Name the flag.\n\nIt is missing.") == "todo"
+    assert thread_label("**Potential issue**\n\nRename it.") is None
+    assert thread_label("praise (blocking): Nice.\n\nYes.") is None
     assert round_label({"round": 2}) == "round 2"
     assert round_label({"round": 2, "text_round": True}) == "round 2, text only"
 
@@ -2061,8 +2103,9 @@ def check_text_rounds():
     previous_jobs = JOBS
     todo = {"path": "docs/guide.md", "line": 3, "label": "todo", "decorations": [], "subject": "Name the flag.",
             "discussion": "The guide leaves it out.", "reraises": None}
+    issue = {**todo, "label": "issue", "decorations": ["blocking"]}
     remote = ("VERDICT: CHANGES\nCOMMIT: b\n\n## Summary\n- 8 checks finished, {failed} failed\n\n## Review threads\n\n"
-              "### {path}:7\n\nThread `PRRT_a`, comment `1`, https://x\n\n> todo: Name the flag.\n\n"
+              "### {path}:7\n\nThread `PRRT_a`, comment `1`, https://x\n\n> {first}\n\n"
               "### a.rs:9\n\nThread `PRRT_b`, comment `2`, https://y\n\n> suggestion: Rename it.\n\n## Review remarks\nNone.\n")
     try:
         with tempfile.TemporaryDirectory(dir="/tmp") as tmp:
@@ -2074,20 +2117,36 @@ def check_text_rounds():
                 {"commit": "a", "comments": [todo, {**todo, "path": "a.rs", "label": "suggestion"}]}))
             assert text_round_follows(job, 1, after_remote=False)
             (rd / "comments-ui.json").write_text(json.dumps({"commit": "a", "comments": [{**todo, "path": "client/a.tsx"}]}))
+            assert text_round_follows(job, 1, after_remote=False)
+            (rd / "comments-ui.json").write_text(json.dumps({"commit": "a", "comments": [{**issue, "path": "client/a.tsx"}]}))
             assert not text_round_follows(job, 1, after_remote=False)
+            (rd / "comments-ui.json").write_text(json.dumps({"commit": "a", "comments": [{**issue, "path": "docs/a.md"}]}))
+            assert text_round_follows(job, 1, after_remote=False)
             (rd / "comments-ui.json").unlink()
             (rd / "review-openspec.md").write_text("VERDICT: CHANGES\n")
             assert not text_round_follows(job, 1, after_remote=False)
             (rd / "review-openspec.md").write_text("VERDICT: PASS\n")
-            (rd / "review-remote.md").write_text(remote.format(failed=0, path="openspec/changes/x/tasks.md"))
+            todo_thread = "todo: Name the flag."
+            (rd / "review-remote.md").write_text(remote.format(failed=0, path="openspec/changes/x/tasks.md", first=todo_thread))
             assert text_round_follows(job, 1, after_remote=True)
             assert not text_round_follows(job, 1, after_remote=True, feedback="feedback-1.md")
-            (rd / "review-remote.md").write_text(remote.format(failed=1, path="openspec/changes/x/tasks.md"))
+            (rd / "review-remote.md").write_text(remote.format(failed=1, path="openspec/changes/x/tasks.md", first=todo_thread))
             assert not text_round_follows(job, 1, after_remote=True)
-            (rd / "review-remote.md").write_text(remote.format(failed=0, path="server/src/main.rs"))
+            (rd / "review-remote.md").write_text(remote.format(failed=0, path="server/src/main.rs", first=todo_thread))
+            assert text_round_follows(job, 1, after_remote=True)
+            (rd / "review-remote.md").write_text(remote.format(failed=0, path="server/src/main.rs", first="Rename the flag."))
+            assert not text_round_follows(job, 1, after_remote=True)
+            (rd / "review-remote.md").write_text(remote.format(failed=0, path="docs/guide.md", first="Rename the flag."))
+            assert text_round_follows(job, 1, after_remote=True)
+            (rd / "review-remote.md").write_text(remote.format(failed=0, path="server/src/main.rs",
+                                                               first="issue (blocking): Wrong.\n>\n> It fails."))
             assert not text_round_follows(job, 1, after_remote=True)
             (rd / "review-remote.md").write_text("VERDICT: CHANGES\n")
             assert not text_round_follows(job, 1, after_remote=True)
+
+            job = {"id": "001-demo", "round": 1, "round_limit": 5}
+            limits = [(next_round(job, text_round=t), job["round_limit"])[1] for t in (True, True, False, False, True)]
+            assert limits == [6, 6, 6, 6, 7], limits
     finally:
         JOBS = previous_jobs
 
@@ -2097,7 +2156,7 @@ def check_review_of_text_round():
     `ask_claude` is replaced, so no check calls Claude."""
     global JOBS
     previous_jobs, previous_ask, calls = JOBS, ask_claude, []
-    blocking = [{"id": "r1-code-1", "blocking": True, "reply": None}]
+    blocking = [{"id": "r1-code-1", "path": "docs/guide.md", "blocking": True, "reply": None}]
     globals().update(ask_claude=lambda job, prompt: calls.append(prompt) or ([], 0.0))
     try:
         with tempfile.TemporaryDirectory(dir="/tmp") as tmp, contextlib.redirect_stdout(io.StringIO()):
@@ -2105,10 +2164,10 @@ def check_review_of_text_round():
             worktree.mkdir()
             job = {"id": "001-demo", "stage": "review", "round": 2, "worktree": str(worktree)}
 
-            def commit(name):
+            def commit(name, lines=1):
                 path = worktree / name
                 path.parent.mkdir(parents=True, exist_ok=True)
-                path.write_text(name)
+                path.write_text("".join(f"{name} {n}\n" for n in range(lines)))
                 git(job, "add", name)
                 git(job, "-c", "user.name=t", "-c", "user.email=t@localhost", "commit", "-q", "--no-verify", "-m", f"Add {name}")
                 return local_head(job)
@@ -2127,10 +2186,32 @@ def check_review_of_text_round():
                 written = json.loads((round_dir(job) / "comments-code.json").read_text())
                 return bool(calls), written["cost_usd"], written["comments"]
 
+
+
             commit("docs/guide.md")
             assert review(True) == (False, 0.0, [])
+            assert not code_left_unreviewed(job)
             assert review(False)[0]
             commit("server/src/main.rs")
+            assert review(False)[0]
+            assert review(True) == (False, 0.0, [])
+            commit("server/src/main.rs", lines=SMALL_TASK_LINES)
+            assert review(True) == (False, 0.0, [])
+            assert code_left_unreviewed(job)
+            (round_dir(job) / "earlier-comments.json").write_text(json.dumps(
+                blocking + [{**blocking[0], "id": "r1-code-2", "path": "server/src/main.rs"}]))
+            assert review(True) == (False, 0.0, [])
+            (round_dir(job) / "earlier-comments.json").write_text(json.dumps(
+                blocking + [{**blocking[0], "id": "r1-code-2", "path": "server/src/lib.rs"}]))
+            assert review(True)[0]
+            assert not code_left_unreviewed(job)
+            (round_dir(job) / "earlier-comments.json").write_text(json.dumps(blocking))
+            commit("server/src/main.rs", lines=SMALL_TASK_LINES + 1)
+            assert review(True)[0]
+            commit("server/src/main.rs")
+            (worktree / "server/logo.png").write_bytes(b"\0\1")
+            git(job, "add", "server/logo.png")
+            git(job, "-c", "user.name=t", "-c", "user.email=t@localhost", "commit", "-q", "--no-verify", "-m", "Add logo")
             assert review(True)[0]
     finally:
         JOBS = previous_jobs
@@ -2225,6 +2306,23 @@ def check_end_of_review(fake_job, refused):
         else:
             assert job["round"] == (3 if stage == "build" else 2)
             assert job.get("text_round") is (False if stage == "build" else None)
+
+    todo = {**reraised, "path": "client/a.tsx", "label": "todo", "decorations": [], "reraises": None}
+    for limit, stage in ((3, "build"), (2, "needs-human")):
+        job = fake_job("review", 2, reviews={"code": "pending", "ui": "pending"}, pr=None, branch="factory/001-demo",
+                       worktree=str(REPO / ".worktrees" / "001-demo"), reviewed_head="old", round_limit=limit,
+                       agents={"reviewers": {"code": "sonnet", "ui": "sonnet"}})
+        (round_dir(job) / "checks.md").write_text("GATE: PASS\nCOMMIT: abc\n")
+        (round_dir(job) / "comments-code.json").write_text(
+            json.dumps({"commit": "abc", "comments": [], "unreviewed_lines": 3}))
+        (round_dir(job) / "comments-ui.json").write_text(json.dumps({"commit": "abc", "comments": [todo]}))
+        (round_dir(job) / "earlier-comments.json").write_text("[]")
+        job = sync(job)
+        assert refused(advance, dict(job), "needs-human" if stage == "build" else "build")
+        advance(job, stage)
+        assert job["reviewed_head"] == "old"
+        if stage == "build":
+            assert (job["round"], job["text_round"], job["round_limit"]) == (3, True, 4)
 
 
 def check_feedback_during_remote():
