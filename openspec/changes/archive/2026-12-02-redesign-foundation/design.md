@@ -149,7 +149,7 @@ Alternative considered: each module wraps its own mail. Two modules would repeat
 
 Alternative considered: a template engine. The frame is one string with four slots, and every new dependency needs a reason that this does not give.
 
-Not architecturally significant. The outbox, the two parts of a mail and the escaping of entered values stay as [ADR 0006](../../../docs/decisions/0006-outbox-for-mail.md) and the mail concept describe them.
+Not architecturally significant. The outbox, the two parts of a mail and the escaping of entered values stay as [ADR 0006](../../../../docs/decisions/0006-outbox-for-mail.md) and the mail concept describe them.
 
 ### Texts
 
@@ -197,16 +197,16 @@ Not architecturally significant. It is tooling of the factory.
 
 ### No decision record
 
-No decision above affects the structure, a quality attribute, a dependency, an interface or a construction technique of Adunata. The change keeps every library of [ADR 0008](../../../docs/decisions/0008-client-libraries.md). It drafts no record.
+No decision above affects the structure, a quality attribute, a dependency, an interface or a construction technique of Adunata. The change keeps every library of [ADR 0008](../../../../docs/decisions/0008-client-libraries.md). It drafts no record.
 
 ## Affected arc42 sections
 
 |Section|Change|
 |-|-|
-|[Cross-cutting concepts, User interface](../../../docs/arc42/08-cross-cutting-concepts.md#user-interface)|The introduction links to the capability `user-interface` for the values. The token rule reads "the semantic tokens of `client/src/index.css`" and adds that the selected surface derives from the primary token. The focus rule keeps 3:1. The `rem` rule names mail as the exception. Three rules are new. Alert colours appear only on alerts, signs and invalid fields. Every page has one of two named widths. Layout follows the width of the container and not of the screen.|
-|[Cross-cutting concepts, Mail delivery](../../../docs/arc42/08-cross-cutting-concepts.md#mail-delivery)|A new sentence says that the module `mail` puts every HTML part into one frame with the language of the recipient when the mail enters the outbox.|
-|[Quality requirements, Localization](../../../docs/arc42/10-quality-requirements.md#localization)|The scenario "Plural forms" quotes the new texts for one bed and links to `bundle.integration.test.ts`, where the test of the client lives.|
-|[Glossary](../../../docs/arc42/12-glossary.md)|It gains the terms day strip, presence bar, reading width and listing width.|
+|[Cross-cutting concepts, User interface](../../../../docs/arc42/08-cross-cutting-concepts.md#user-interface)|The introduction links to the capability `user-interface` for the values. The token rule reads "the semantic tokens of `client/src/index.css`" and adds that the selected surface derives from the primary token. The focus rule keeps 3:1. The `rem` rule names mail as the exception. Three rules are new. Alert colours appear only on alerts, signs and invalid fields. Every page has one of two named widths. Layout follows the width of the container and not of the screen.|
+|[Cross-cutting concepts, Mail delivery](../../../../docs/arc42/08-cross-cutting-concepts.md#mail-delivery)|A new sentence says that the module `mail` puts every HTML part into one frame with the language of the recipient when the mail enters the outbox.|
+|[Quality requirements, Localization](../../../../docs/arc42/10-quality-requirements.md#localization)|The scenario "Plural forms" quotes the new texts for one bed and links to `bundle.integration.test.ts`, where the test of the client lives.|
+|[Glossary](../../../../docs/arc42/12-glossary.md)|It gains the terms day strip, presence bar, reading width and listing width.|
 
 Sections 3, 5, 6, 7 and 9 do not change. No building block, interface, scenario of cooperation or way of running Adunata changes.
 

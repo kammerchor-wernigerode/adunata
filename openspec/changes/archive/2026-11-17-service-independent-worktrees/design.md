@@ -192,8 +192,8 @@ Alternatives considered:
 The change is almost entirely about the development environment, which the README documents. Only the rule that a debug build of the server reads files touches the architecture, because section 08 names the sources of the configuration.
 
 - `docs/arc42/08-cross-cutting-concepts.md`, section Configuration: a debug build also reads `.env.local` and `.env` in its working directory below the configuration file. A release build never reads them. 
-- [ADR 0009](../../../docs/decisions/0009-optional-worktree-tooling.md) describes the shared database server, which goes away. Its status becomes `Deprecated` with a link to the README section on parallel worktrees. Section 09 shows the new status.
-- [ADR 0005](../../../docs/decisions/0005-nix-flake-as-build-definition.md) says that contributors without Nix get a Compose file in the same versions as the development shell. After this change the shell has no services, and everyone uses the Compose file. The record stays accepted, because its decision, one flake for every build, still holds.
+- [ADR 0009](../../../../docs/decisions/0009-optional-worktree-tooling.md) describes the shared database server, which goes away. Its status becomes `Deprecated` with a link to the README section on parallel worktrees. Section 09 shows the new status.
+- [ADR 0005](../../../../docs/decisions/0005-nix-flake-as-build-definition.md) says that contributors without Nix get a Compose file in the same versions as the development shell. After this change the shell has no services, and everyone uses the Compose file. The record stays accepted, because its decision, one flake for every build, still holds.
 - No new decision record. Neither the services per worktree nor the settings files change the structure, the deployment or the quality goals of Adunata.
 
 ## Risks / Trade-offs

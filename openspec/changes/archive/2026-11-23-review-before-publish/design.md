@@ -36,7 +36,7 @@ See proposal.md for the motivation. This section names only the code that shapes
 
 ## Decisions
 
-No decision below is architecturally significant as [ADR 0001](../../../docs/decisions/0001-record-architecture-decisions.md) defines it. The factory is development tooling. Development tooling is never architecture in this project. An operator and a running instance notice none of these decisions. This change drafts no decision record. It affects no section of `docs/arc42/`. The testing concept in section 8 describes the flake targets and the jobs of CI, which stay as they are. It names the factory in a list of paths, but it does not describe the factory's flow.
+No decision below is architecturally significant as [ADR 0001](../../../../docs/decisions/0001-record-architecture-decisions.md) defines it. The factory is development tooling. Development tooling is never architecture in this project. An operator and a running instance notice none of these decisions. This change drafts no decision record. It affects no section of `docs/arc42/`. The testing concept in section 8 describes the flake targets and the jobs of CI, which stay as they are. It names the factory in a list of paths, but it does not describe the factory's flow.
 
 ### 1. Stages and transitions
 

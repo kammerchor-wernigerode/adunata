@@ -52,7 +52,7 @@ This decision is not architecturally significant, because it only arranges code 
 
 ### Default first organizer
 
-In development mode `prepare_organizers` uses `configuration.first_organizer` or, if it is unset, the member `organizer@example.org` named Ada Lovelace. `access` owns the default as a public function `development_organizer()`, because `access` owns the first organizer. `ensure_first_organizer` stays unchanged and creates the member only when no active organizer exists. The address and name match the example in the [configuration reference](../../../docs/operating/configuration.md) and in the end-to-end tests. `example.org` is a reserved domain, so no real person receives mail.
+In development mode `prepare_organizers` uses `configuration.first_organizer` or, if it is unset, the member `organizer@example.org` named Ada Lovelace. `access` owns the default as a public function `development_organizer()`, because `access` owns the first organizer. `ensure_first_organizer` stays unchanged and creates the member only when no active organizer exists. The address and name match the example in the [configuration reference](../../../../docs/operating/configuration.md) and in the end-to-end tests. `example.org` is a reserved domain, so no real person receives mail.
 
 Creating or reactivating the default organizer on every start, like `grant-organizer` does, would change the roles of a database that someone set up on purpose.
 
@@ -108,7 +108,7 @@ Section 6 stays as it is, because the sign-in flow keeps its steps.
 
 ## Draft decision record
 
-The draft supersedes no record. It makes exceptions to [ADR 0010](../../../docs/decisions/0010-sign-in-by-mail-link.md) and [ADR 0011](../../../docs/decisions/0011-personal-links-in-the-url-fragment.md) without changing them.
+The draft supersedes no record. It makes exceptions to [ADR 0010](../../../../docs/decisions/0010-sign-in-by-mail-link.md) and [ADR 0011](../../../../docs/decisions/0011-personal-links-in-the-url-fragment.md) without changing them.
 
 ```markdown
 # ADR 0018: Development mode on localhost
