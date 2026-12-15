@@ -36,11 +36,11 @@
 - [x] 5.1 Integration tests of the section "Asked" with 0, 1, 18 and 60 asked members, folded and open, order, declines, failed mail and missing button
 - [x] 5.2 Integration tests of the selection: no shortcut ticks an asked member, "Invite again" ticks every active asked member and shows only them, the labels and the sentence of the step "Check"
 - [x] 5.3 Integration tests of the page of one member: asked, inactive asked, in the line-up with and without a link, the sentence of consequence with an active link, "Invite again" with its notice and a count of 0, "Revoke link", "Add to the line-up" and "Stop asking" with withdrawal, pause, outcome and failure
-- [ ] 5.4 End-to-end checks in `client/e2e/project.e2e.ts` that the page of a project scrolls only vertically with the section "Asked" folded and open, 60 asked members and a name of 100 characters, at 320 px and at 390 px with text at 200 %
+- [x] 5.4 End-to-end checks in `client/e2e/project.e2e.ts` that the page of a project scrolls only vertically with the section "Asked" folded and open, 60 asked members and a name of 100 characters, at 320 px and at 390 px with text at 200 %
 
 ## 6. Documentation
 
-- [ ] 6.1 Update the rows of `project_links` and `projects` in `docs/arc42/05-building-block-view.md`
-- [ ] 6.2 Update "Inviting members to a project" in `docs/arc42/06-runtime-view.md` for "Invite again" and for taking out that ends the link
-- [ ] 6.3 Update "Personal links" and the reads across modules in `docs/arc42/08-cross-cutting-concepts.md`
-- [ ] 6.4 Update "Asked member" and "Link to a project" in `docs/arc42/12-glossary.md`
+- [x] 6.1 Update the rows of `project_links` and `projects` in `docs/arc42/05-building-block-view.md`
+- [x] 6.2 Update "Inviting members to a project" in `docs/arc42/06-runtime-view.md` for "Invite again" and for taking out that ends the link
+- [x] 6.3 Update "Personal links" and the reads across modules in `docs/arc42/08-cross-cutting-concepts.md`
+- [x] 6.4 Update "Asked member" and "Link to a project" in `docs/arc42/12-glossary.md`
