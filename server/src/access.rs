@@ -963,7 +963,7 @@ mod tests {
                 let id = organizer(pool).await;
                 (
                     api::testing::state(pool.clone()),
-                    crate::access::testing::session_cookie(pool, id).await,
+                    testing::session_cookie(pool, id).await,
                 )
             }
 

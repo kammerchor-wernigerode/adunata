@@ -64,7 +64,7 @@ impl FromRequestParts<AppState> for PersonalLink {
 async fn resolve(
     connection: &mut PgConnection,
     secret: &str,
-    today: time::Date,
+    today: Date,
 ) -> Result<Option<PersonalLink>, sqlx::Error> {
     let found: Option<(i64, i64, i64, bool)> = sqlx::query_as(
         "SELECT id, gathering_id, member_id, taken_out IS NOT NULL FROM invitations WHERE secret_hash = $1",
@@ -90,7 +90,7 @@ async fn resolve(
 /// Deletes the invitations of every gathering whose last day lies before the given date, together with their responses through the foreign key. The gatherings stay.
 pub async fn delete_of_gatherings_ended_before(
     connection: &mut PgConnection,
-    date: time::Date,
+    date: Date,
 ) -> Result<(), sqlx::Error> {
     sqlx::query("DELETE FROM invitations USING gatherings WHERE gatherings.id = invitations.gathering_id AND gatherings.last_day < $1")
         .bind(date)
@@ -113,7 +113,7 @@ pub async fn delete(connection: &mut PgConnection, ids: &[i64]) -> Result<(), sq
 pub async fn gathering_of(
     connection: &mut PgConnection,
     invitation_id: i64,
-    today: time::Date,
+    today: Date,
 ) -> Result<Option<Gathering>, sqlx::Error> {
     let gathering_id: Option<i64> = sqlx::query_scalar(
         "SELECT gathering_id FROM invitations WHERE id = $1 AND taken_out IS NULL",
@@ -319,7 +319,7 @@ pub async fn place_line_ups(
     connection: &mut PgConnection,
     gathering_ids: &[i64],
     member_ids: Option<&[i64]>,
-    today: time::Date,
+    today: Date,
 ) -> Result<Vec<i64>, sqlx::Error> {
     let placed: Vec<(i64, i64)> = sqlx::query_as(
         "INSERT INTO invitations (gathering_id, member_id, notified) SELECT DISTINCT gathering_projects.gathering_id, line_ups.member_id, false FROM gathering_projects JOIN gatherings ON gatherings.id = gathering_projects.gathering_id JOIN line_ups ON line_ups.project_id = gathering_projects.project_id JOIN members ON members.id = line_ups.member_id WHERE gathering_projects.gathering_id = ANY($1) AND gatherings.cancelled_at IS NULL AND gatherings.last_day >= $2 AND members.active AND ($3::bigint[] IS NULL OR line_ups.member_id = ANY($3)) ORDER BY 1, 2 ON CONFLICT (gathering_id, member_id) DO UPDATE SET taken_out = NULL, notified = false, secret_hash = NULL WHERE invitations.taken_out = 'line_up' RETURNING gathering_id, member_id",
@@ -349,7 +349,7 @@ pub async fn take_out_of_line_up(
     connection: &mut PgConnection,
     project_id: i64,
     member_ids: &[i64],
-    today: time::Date,
+    today: Date,
 ) -> Result<(), sqlx::Error> {
     let query = format!(
         "UPDATE invitations SET taken_out = 'line_up' FROM gatherings WHERE gatherings.id = invitations.gathering_id AND gatherings.last_day >= $3 AND invitations.gathering_id IN (SELECT gathering_id FROM gathering_projects WHERE project_id = $1) AND invitations.member_id = ANY($2) AND invitations.taken_out IS NULL AND NOT {IN_LINE_UP} RETURNING invitations.id, gatherings.cancelled_at IS NOT NULL"
@@ -415,7 +415,7 @@ async fn lapse(connection: &mut PgConnection, invitation_ids: &[i64]) -> Result<
 pub async fn lapsing_acceptances(
     connection: &mut PgConnection,
     project_id: i64,
-    today: time::Date,
+    today: Date,
 ) -> Result<Vec<(i64, i64)>, sqlx::Error> {
     sqlx::query_as("SELECT invitations.member_id, count(*) FROM invitations JOIN gatherings ON gatherings.id = invitations.gathering_id JOIN responses ON responses.invitation_id = invitations.id WHERE gatherings.last_day >= $2 AND gatherings.cancelled_at IS NULL AND invitations.gathering_id IN (SELECT gathering_id FROM gathering_projects WHERE project_id = $1) AND invitations.taken_out IS NULL AND responses.status IN ('accepted', 'tentative') AND NOT EXISTS (SELECT 1 FROM gathering_projects JOIN line_ups ON line_ups.project_id = gathering_projects.project_id WHERE gathering_projects.gathering_id = invitations.gathering_id AND gathering_projects.project_id <> $1 AND line_ups.member_id = invitations.member_id) GROUP BY invitations.member_id")
         .bind(project_id)
@@ -429,7 +429,7 @@ pub async fn gatherings_of_member(
     connection: &mut PgConnection,
     project_id: i64,
     member_id: i64,
-    today: time::Date,
+    today: Date,
 ) -> Result<Vec<MemberGathering>, sqlx::Error> {
     sqlx::query_as("SELECT gatherings.id, gatherings.title, gatherings.first_day, gatherings.last_day, gatherings.cancelled_at IS NOT NULL AS cancelled, gatherings.last_day < $3 AS ended, invitations.id AS invitation_id, COALESCE(responses.status, 'pending') AS status, invitations.notified, invitations.taken_out IS NOT NULL AS taken_out, ARRAY(SELECT projects.name FROM gathering_projects JOIN projects ON projects.id = gathering_projects.project_id JOIN line_ups ON line_ups.project_id = projects.id WHERE gathering_projects.gathering_id = gatherings.id AND projects.id <> $1 AND line_ups.member_id = $2 ORDER BY lower(projects.name), projects.id) AS kept_by FROM invitations JOIN gatherings ON gatherings.id = invitations.gathering_id LEFT JOIN responses ON responses.invitation_id = invitations.id WHERE invitations.member_id = $2 AND invitations.gathering_id IN (SELECT gathering_id FROM gathering_projects WHERE project_id = $1) ORDER BY gatherings.first_day, gatherings.id")
         .bind(project_id)
@@ -491,7 +491,7 @@ async fn list_line_up_at(
         (status = 200, description = "Members taken off the gathering, their responses deleted, and members taken back, not notified yet, without any mail. Ids of invitations that do not fit and ids in both lists are ignored", body = GatheringLineUpChanged),
         (status = 401, description = "No valid organizer session"),
         (status = 404, description = "No such gathering"),
-        (status = 422, description = "The gathering is cancelled or has ended", body = crate::validation::ValidationErrors),
+        (status = 422, description = "The gathering is cancelled or has ended", body = validation::ValidationErrors),
     )
 )]
 async fn change_line_up_at(
@@ -543,7 +543,7 @@ async fn change_line_up(
         (status = 201, description = "A link created and the invitation mail queued for every active member who was not notified yet", body = Invited),
         (status = 401, description = "No valid organizer session"),
         (status = 404, description = "No such gathering"),
-        (status = 422, description = "The gathering is cancelled or has ended", body = crate::validation::ValidationErrors),
+        (status = 422, description = "The gathering is cancelled or has ended", body = validation::ValidationErrors),
     )
 )]
 async fn notify(_: Organizer, State(state): State<AppState>, Path(id): Path<i64>) -> Response {
@@ -600,7 +600,7 @@ async fn notify_members(
         (status = 204, description = "Gathering cancelled and a mail queued for every notified member"),
         (status = 401, description = "No valid organizer session"),
         (status = 404, description = "No such gathering"),
-        (status = 422, description = "The gathering is cancelled already or has ended", body = crate::validation::ValidationErrors),
+        (status = 422, description = "The gathering is cancelled already or has ended", body = validation::ValidationErrors),
     )
 )]
 async fn cancel(_: Organizer, State(state): State<AppState>, Path(id): Path<i64>) -> Response {
@@ -639,7 +639,7 @@ async fn cancel_gathering(state: &AppState, id: i64) -> Result<Outcome<()>, sqlx
 pub async fn cancel_before_deletion(
     connection: &mut PgConnection,
     id: i64,
-    today: time::Date,
+    today: Date,
     instance: &mail::Instance,
 ) -> Result<(), sqlx::Error> {
     let Some(gathering) = gatherings::cancel(connection, id, today).await? else {
@@ -659,7 +659,7 @@ enum Belonging {
 async fn queue_cancellation_mails(
     connection: &mut PgConnection,
     gathering: &Gathering,
-    today: time::Date,
+    today: Date,
     instance: &mail::Instance,
     belonging: Belonging,
 ) -> Result<(), sqlx::Error> {
@@ -687,7 +687,7 @@ async fn queue_cancellation_mails(
 async fn calendar_file(
     connection: &mut PgConnection,
     id: i64,
-    today: time::Date,
+    today: Date,
 ) -> Result<String, sqlx::Error> {
     let (gathering, revision) = gatherings::find_with_revision(connection, id, today)
         .await?
@@ -851,7 +851,7 @@ fn day_strip(gathering: &Gathering, language: &str, strip: Strip) -> String {
 }
 
 /// One day in the strip: the short weekday above the day of the month, each struck through on its own when the gathering is cancelled.
-fn day_cell(day: time::Date, language: &str, strip: Strip) -> String {
+fn day_cell(day: Date, language: &str, strip: Strip) -> String {
     let localizer = localization::localizer();
     let mut args = FluentArgs::new();
     args.set("day", day.day());
@@ -913,7 +913,7 @@ pub async fn of_gathering(
         (status = 204, description = "New link created, the old one revoked and the mail queued"),
         (status = 401, description = "No valid organizer session"),
         (status = 404, description = "No such invitation, or its member is taken out at the gathering"),
-        (status = 422, description = "The gathering is cancelled or has ended", body = crate::validation::ValidationErrors),
+        (status = 422, description = "The gathering is cancelled or has ended", body = validation::ValidationErrors),
     )
 )]
 async fn resend(_: Organizer, State(state): State<AppState>, Path(id): Path<i64>) -> Response {
@@ -1009,7 +1009,7 @@ async fn rotate_and_enqueue(
         (status = 201, description = "A new link created and a reminder queued for every pending member with an active link", body = Invited),
         (status = 401, description = "No valid organizer session"),
         (status = 404, description = "No such gathering"),
-        (status = 422, description = "The gathering is cancelled, has ended or has begun, or its deadline for responses has passed", body = crate::validation::ValidationErrors),
+        (status = 422, description = "The gathering is cancelled, has ended or has begun, or its deadline for responses has passed", body = validation::ValidationErrors),
     )
 )]
 async fn remind(_: Organizer, State(state): State<AppState>, Path(id): Path<i64>) -> Response {
@@ -1098,7 +1098,7 @@ async fn revoke(_: Organizer, State(state): State<AppState>, Path(id): Path<i64>
         (status = 201, description = "Members invited and their mail queued", body = Invited),
         (status = 401, description = "No valid organizer session"),
         (status = 404, description = "No such gathering"),
-        (status = 422, description = "The gathering is cancelled, has ended or lies in a project", body = crate::validation::ValidationErrors),
+        (status = 422, description = "The gathering is cancelled, has ended or lies in a project", body = validation::ValidationErrors),
     )
 )]
 async fn invite(
@@ -1334,10 +1334,10 @@ fn calendar_sentence(situation: Situation) -> &'static str {
 /// The state of an invitation or reminder mail that its preheader, request, button and calendar sentence follow, with the last day to answer where the request names it.
 #[derive(Clone, Copy)]
 enum Situation {
-    Reminder(Option<time::Date>),
+    Reminder(Option<Date>),
     Begun,
-    DeadlinePassed(time::Date),
-    Open(Option<time::Date>),
+    DeadlinePassed(Date),
+    Open(Option<Date>),
 }
 
 /// A deadline too far back to represent counts as passed without a last day to answer, so the invitation then asks as if it had none.
@@ -1438,8 +1438,8 @@ pub mod testing {
             "INSERT INTO gatherings (title, places, first_day, last_day) VALUES ($1, ARRAY['Drübeck Abbey'], $2, $3) RETURNING id",
         )
         .bind(title)
-        .bind(crate::api::testing::day(first))
-        .bind(crate::api::testing::day(last))
+        .bind(api::testing::day(first))
+        .bind(api::testing::day(last))
         .fetch_one(pool)
         .await
         .unwrap()
@@ -1652,7 +1652,7 @@ mod tests {
         )
     }
 
-    fn lasting(mut gathering: Gathering, first: time::Date, last: time::Date) -> Gathering {
+    fn lasting(mut gathering: Gathering, first: Date, last: Date) -> Gathering {
         gathering.first_day = first;
         gathering.last_day = last;
         gathering
@@ -4022,7 +4022,7 @@ mod tests {
             put_gathering(&pool, &cookie, voice_test, project).await;
             set_active(&pool, clara, false).await;
             let mut connection = pool.acquire().await.unwrap();
-            crate::members::grant_organizer(
+            members::grant_organizer(
                 &mut connection,
                 "Clara@example.org",
                 "Clara",

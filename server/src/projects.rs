@@ -223,7 +223,7 @@ async fn list_line_up(
 
 /// Locks the projects whose line-up holds the member, in the order of their ids, and returns their ids.
 pub async fn lock_of_line_up_member(
-    connection: &mut sqlx::PgConnection,
+    connection: &mut PgConnection,
     member_id: i64,
 ) -> Result<Vec<i64>, sqlx::Error> {
     sqlx::query_scalar("SELECT id FROM projects WHERE id IN (SELECT project_id FROM line_ups WHERE member_id = $1) ORDER BY id FOR UPDATE")
@@ -573,7 +573,7 @@ async fn find(pool: &PgPool, id: i64, today: Date) -> Result<Option<Project>, sq
     responses(
         (status = 201, description = "Project created", body = Project),
         (status = 401, description = "No valid organizer session"),
-        (status = 422, description = "Project invalid", body = crate::validation::ValidationErrors),
+        (status = 422, description = "Project invalid", body = validation::ValidationErrors),
     )
 )]
 async fn create_project(
@@ -630,7 +630,7 @@ async fn get_project(_: Organizer, State(state): State<AppState>, Path(id): Path
         (status = 200, description = "Project changed", body = Project),
         (status = 401, description = "No valid organizer session"),
         (status = 404, description = "No such project"),
-        (status = 422, description = "Project invalid", body = crate::validation::ValidationErrors),
+        (status = 422, description = "Project invalid", body = validation::ValidationErrors),
     )
 )]
 async fn change_project(
@@ -1116,7 +1116,7 @@ mod integration {
 
     /// Invites a new member to the gathering and stores an acceptance.
     async fn invite_and_accept(pool: &PgPool, gathering: i64) {
-        let member = crate::invitations::testing::member(pool, "Clara", "de").await;
+        let member = invitations::testing::member(pool, "Clara", "de").await;
         let invitation: i64 = sqlx::query_scalar(
             "INSERT INTO invitations (gathering_id, member_id, notified) VALUES ($1, $2, true) RETURNING id",
         )
@@ -1228,7 +1228,7 @@ mod integration {
         assert_eq!(names(&read["projects"]), order);
         let (_, list) = instance.send("GET", "/api/gatherings", &Value::Null).await;
         assert_eq!(names(&list["upcoming"][0]["gathering"]["projects"]), order);
-        let member = crate::invitations::testing::member(&instance.pool, "Clara", "en").await;
+        let member = invitations::testing::member(&instance.pool, "Clara", "en").await;
         instance.add(ids[0], &[member]).await;
         let (status, _) = instance
             .send(
@@ -1267,7 +1267,7 @@ mod integration {
     async fn join_with_invitations_without_confirmation() {
         let instance = instance().await;
         let project = instance.create("Weihnachtsoratorium").await;
-        let gathering = crate::invitations::testing::gathering(&instance.pool, "Probe", 3, 4).await;
+        let gathering = invitations::testing::gathering(&instance.pool, "Probe", 3, 4).await;
         invite_and_accept(&instance.pool, gathering).await;
         let path = format!("/api/gatherings/{gathering}");
         let (status, body) = instance
@@ -1284,8 +1284,8 @@ mod integration {
     async fn join_waits_for_an_invitation_in_progress() {
         let instance = instance().await;
         let project = instance.create("Weihnachtsoratorium").await;
-        let gathering = crate::invitations::testing::gathering(&instance.pool, "Probe", 3, 4).await;
-        let member = crate::invitations::testing::member(&instance.pool, "Clara", "de").await;
+        let gathering = invitations::testing::gathering(&instance.pool, "Probe", 3, 4).await;
+        let member = invitations::testing::member(&instance.pool, "Clara", "de").await;
         let mut inviting = instance.pool.begin().await.unwrap();
         sqlx::query("SELECT 1 FROM gatherings WHERE id = $1 FOR UPDATE")
             .bind(gathering)
@@ -1304,7 +1304,7 @@ mod integration {
             let pool = instance.pool.clone();
             let cookie = instance.cookie.clone();
             async move {
-                crate::invitations::testing::send(
+                invitations::testing::send(
                     api::testing::state(pool),
                     &cookie,
                     "PUT",
@@ -1325,7 +1325,7 @@ mod integration {
     async fn join_refused_for_cancelled_and_ended() {
         let instance = instance().await;
         let project = instance.create("Weihnachtsoratorium").await;
-        let cancelled = crate::invitations::testing::gathering(&instance.pool, "Probe", 3, 4).await;
+        let cancelled = invitations::testing::gathering(&instance.pool, "Probe", 3, 4).await;
         sqlx::query("UPDATE gatherings SET cancelled_at = now() WHERE id = $1")
             .bind(cancelled)
             .execute(&instance.pool)
@@ -1340,7 +1340,7 @@ mod integration {
             .await;
         assert_eq!(status, StatusCode::UNPROCESSABLE_ENTITY);
         assert_eq!(body, refused("cancelled"));
-        let ended = crate::invitations::testing::gathering(&instance.pool, "Probe", -3, -1).await;
+        let ended = invitations::testing::gathering(&instance.pool, "Probe", -3, -1).await;
         let (status, body) = instance
             .send(
                 "PUT",
@@ -1359,7 +1359,7 @@ mod integration {
     async fn leave_with_invitations() {
         let instance = instance().await;
         let project = instance.create("Weihnachtsoratorium").await;
-        let gathering = crate::invitations::testing::gathering(&instance.pool, "Probe", 3, 4).await;
+        let gathering = invitations::testing::gathering(&instance.pool, "Probe", 3, 4).await;
         join(&instance.pool, gathering, project).await;
         invite_and_accept(&instance.pool, gathering).await;
         let path = format!("/api/gatherings/{gathering}");
@@ -1403,7 +1403,7 @@ mod integration {
     async fn deleting_keeps_the_gatherings() {
         let instance = instance().await;
         let project = instance.create("Weihnachtsoratorium").await;
-        let gathering = crate::invitations::testing::gathering(&instance.pool, "Probe", 3, 4).await;
+        let gathering = invitations::testing::gathering(&instance.pool, "Probe", 3, 4).await;
         join(&instance.pool, gathering, project).await;
         invite_and_accept(&instance.pool, gathering).await;
         let (status, _) = instance
@@ -1439,8 +1439,7 @@ mod integration {
             (later, 12, 13, false),
             (past, -9, -8, false),
         ] {
-            let gathering =
-                crate::invitations::testing::gathering(pool, "Probe", first, last).await;
+            let gathering = invitations::testing::gathering(pool, "Probe", first, last).await;
             if cancelled {
                 sqlx::query("UPDATE gatherings SET cancelled_at = now() WHERE id = $1")
                     .bind(gathering)
@@ -1535,7 +1534,7 @@ mod integration {
         }
 
         async fn member(&self, first_name: &str) -> i64 {
-            crate::invitations::testing::member(&self.pool, first_name, "de").await
+            invitations::testing::member(&self.pool, first_name, "de").await
         }
 
         async fn inactive(&self, first_name: &str) -> i64 {
@@ -1554,8 +1553,7 @@ mod integration {
         }
 
         async fn gathering_in(&self, project: i64, first: i32, last: i32) -> i64 {
-            let gathering =
-                crate::invitations::testing::gathering(&self.pool, "Probe", first, last).await;
+            let gathering = invitations::testing::gathering(&self.pool, "Probe", first, last).await;
             join(&self.pool, gathering, project).await;
             gathering
         }
@@ -1852,7 +1850,7 @@ mod integration {
         let project = instance.create("Weihnachtsoratorium").await;
         let clara = instance.member("Clara").await;
         instance.add(project, &[clara]).await;
-        let gathering = crate::invitations::testing::gathering(&instance.pool, "Probe", 3, 4).await;
+        let gathering = invitations::testing::gathering(&instance.pool, "Probe", 3, 4).await;
         let (status, joined) = instance
             .send(
                 "PUT",
