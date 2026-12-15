@@ -2,7 +2,7 @@
 
 ## 1. Repair links
 
-- [x] 1.1 Repair the links of archived changes that still have the depth of `openspec/changes/<name>/`. Point the link of `docs/arc42/08-cross-cutting-concepts.md` to the delta spec of `add-projects`.
+- [x] 1.1 Repair the links of archived changes that still have the depth of `openspec/changes/<name>/`. Point the link of `docs/arc42/08-cross-cutting-concepts.md` to the delta spec of `join-gathering-with-invited-members`, which states who leaves and when an old link exists.
 
 ## 2. Script and checks
 
