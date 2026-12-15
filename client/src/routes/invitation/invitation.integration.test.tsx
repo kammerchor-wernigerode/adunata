@@ -174,6 +174,16 @@ describe('response page', () => {
     expect(router.state.location.pathname).toBe('/invitation')
   })
 
+  it('says the page is not loading when the project behind an unknown link fails to load', async () => {
+    openLink(
+      () => new HttpResponse(null, { status: 404 }),
+      undefined,
+      () => new HttpResponse(null, { status: 500 }),
+    )
+    await screen.findByRole('heading', { level: 1, name: 'The page is not loading right now' })
+    expect(screen.queryByRole('heading', { name: 'This link is not valid' })).toBeNull()
+  })
+
   it('names the contact address on the page of a link without a secret', async () => {
     server.use(getLegalLinksMockHandler({ contactMail: 'orga@example.org' }), http.get('*/api/session', () => new HttpResponse(null, { status: 401 })))
     renderApp('/invitation')
