@@ -56,10 +56,6 @@ NOT_SLUG = re.compile(r"[^\w\- ]")
 UNDERSCORE_EMPHASIS = re.compile(r"(?<!\w)_+(\S(?:.*?\S)?)_+(?!\w)")
 
 
-def blank_keeping_lines(match):
-    return "\n" * match.group(0).count("\n")
-
-
 def quote_depth(line):
     return QUOTE_PREFIX.match(line).group(0).count(">")
 
@@ -80,41 +76,46 @@ def closes(line, fence):
     return rest.startswith(marker) and rest == rest[0] * len(rest)
 
 
-def leaves_quote(line, fence):
-    return quote_depth(line) < fence[1]
-
-
-def opens_comment(line, later_lines):
-    """Whether `line` leaves a comment open that a later line closes."""
-    start = line.rfind("<!--")
-    return start >= 0 and "-->" not in line[start:] and any("-->" in later for later in later_lines)
+def visible(prose, closes_later, depth):
+    """The part of `prose` before any comment it opens, and the quote depth of that comment."""
+    prose = COMMENT.sub("", prose)
+    start = prose.find("<!--")
+    if start >= 0 and closes_later:
+        return prose[:start], depth
+    return prose, None
 
 
 def prose_lines(text, code_span=""):
     """Lines of the file with fenced code and comments blanked out and code spans replaced."""
+    source = text.split("\n")
+    last_close = max((index for index, line in enumerate(source) if "-->" in line), default=-1)
     lines = []
     fence = None
-    in_comment = False
-    source = text.split("\n")
+    comment = None
     for index, line in enumerate(source):
-        if fence and leaves_quote(line, fence):
+        depth = quote_depth(line)
+        if fence and depth < fence[1]:
             fence = None
+        if comment is not None and depth < comment:
+            comment = None
         if fence:
             if closes(line, fence):
                 fence = None
             lines.append("")
-        elif in_comment:
+        elif comment is not None:
             end = line.find("-->")
-            in_comment = end < 0 or opens_comment(line[end + 3 :], source[index + 1 :])
-            lines.append(line)
+            if end < 0:
+                lines.append("")
+                continue
+            prose, comment = visible(CODE_SPAN.sub(code_span, line[end + 3 :]), index < last_close, depth)
+            lines.append(prose)
         elif opens(line):
             fence = opens(line)
             lines.append("")
         else:
-            prose = CODE_SPAN.sub(code_span, line)
-            in_comment = opens_comment(prose, source[index + 1 :])
+            prose, comment = visible(CODE_SPAN.sub(code_span, line), index < last_close, depth)
             lines.append(prose)
-    return COMMENT.sub(blank_keeping_lines, "\n".join(lines)).split("\n")
+    return lines
 
 
 def code_text(span):

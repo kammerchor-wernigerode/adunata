@@ -91,6 +91,19 @@ A --> B
 > ```md
 > [quoted](missing.md)
 [after quote](quote.md)
+> <!--
+[after quoted comment](quoted-comment.md)
+-->
+> > ```
+> [after deep fence](deep.md)
+> ```
+> > ```
+> [inside quoted fence](missing.md)
+> ```
+<!-- a --> <!-- b
+[hidden](missing.md)
+--> <!-- never closed
+[after reopened comment](reopened.md)
 <!-- never closed
 ```
 [fenced after open comment](missing.md)
@@ -122,6 +135,9 @@ class MarkdownLinksTest(unittest.TestCase):
                 "docs/source.md:34: late.md: file not found",
                 "docs/source.md:39: comment.md: file not found",
                 "docs/source.md:46: quote.md: file not found",
+                "docs/source.md:48: quoted-comment.md: file not found",
+                "docs/source.md:51: deep.md: file not found",
+                "docs/source.md:59: reopened.md: file not found",
                 "docs/bad.md: cannot read",
             ],
         )
