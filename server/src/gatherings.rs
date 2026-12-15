@@ -825,7 +825,14 @@ async fn join_check(
 ) -> Result<Response, sqlx::Error> {
     let today = state.time_zone.today();
     let mut transaction = state.pool.begin().await?;
-    let deleted = deleted_projects(&mut transaction, project_ids).await?;
+    sqlx::query("SET TRANSACTION ISOLATION LEVEL REPEATABLE READ, READ ONLY")
+        .execute(&mut *transaction)
+        .await?;
+    let existing: Vec<i64> = sqlx::query_scalar("SELECT id FROM projects WHERE id = ANY($1)")
+        .bind(project_ids)
+        .fetch_all(&mut *transaction)
+        .await?;
+    let deleted = deleted_errors(project_ids, &existing);
     let Some(stored) = find(&mut transaction, id, today).await? else {
         return Ok(StatusCode::NOT_FOUND.into_response());
     };
