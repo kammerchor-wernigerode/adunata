@@ -797,6 +797,16 @@ describe('preview below the field of the projects', () => {
     expect(announced()).toBe('')
   })
 
+  it('says nothing about members who stay when the gathering leaves one project and joins another', async () => {
+    signedIn([oratorio, passion], { ...rehearsal, projectIds: [2], invited: true, invitationCount: 25 })
+    withLineUps({ 1: members(100, 3) })
+    renderApp('/gatherings/1/edit')
+    await tick('Passion')
+    await waitFor(() => expect(previewText()).toBe('All 25 stay at this gathering.'))
+    await tick('Weihnachtsoratorium')
+    await waitFor(() => expect(preview()).toBeNull())
+  })
+
   it('counts the line-up of a project the gathering already lies in, as saving places it', async () => {
     signedIn([oratorio, passion], { ...rehearsal, projectIds: [1] })
     withLineUps({ 1: members(100, 3), 2: members(200, 2) })
