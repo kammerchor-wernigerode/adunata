@@ -903,6 +903,8 @@ describe('staffing of the overview', () => {
     expect(trigger.getAttribute('aria-expanded')).toBe('false')
     expect(trigger.getAttribute('data-variant')).toBe('outline')
     expect(trigger.textContent).toBe('Staffing13 sections')
+    expect(screen.getByRole('region', { name: 'Staffing' }).contains(trigger)).toBe(true)
+    expect(screen.queryByRole('region', { name: /sections/ })).toBeNull()
     expect(within(staffing()).queryAllByRole('listitem')).toHaveLength(0)
     expect(localStorage.getItem('adunata.staffing-open')).toBeNull()
     expect(deutsch('staffing-sections', { count: 13 })).toBe('13 Register')
