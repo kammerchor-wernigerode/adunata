@@ -2,14 +2,14 @@
 
 ## 1. Lock of the overview during the period
 
-- [ ] 1.1 Keep the id of the gathering whose deletion runs in `GatheringPage`, pass `onCountdown` to `DeleteGathering` and wrap `Overview` and `InvitationActions` in a `fieldset` disabled while locked, as design decision 1 describes, and verify with a client test in `delete-gathering.integration.test.tsx` that "Cancel gathering", the notify and remind buttons, "Resend", "Take back", search, filters, sort and grouping are disabled during the period and while the time stands
-- [ ] 1.2 Disable the confirming button of an open question of `CancelGathering` while locked through that `fieldset`, and verify with a client test that pressing it during the period sends no request to cancel and that only `DELETE /api/gatherings/{id}` goes out after ten seconds
-- [ ] 1.3 Verify with client tests that the lock ends after "Withdraw deletion" and after a deletion answered with status 500, and that another gathering opened during the period is not locked
+- [x] 1.1 Keep the id of the gathering whose deletion runs in `GatheringPage`, pass `onCountdown` to `DeleteGathering` and wrap `Overview` and `InvitationActions` in a `fieldset` disabled while locked, as design decision 1 describes, and verify with a client test in `delete-gathering.integration.test.tsx` that "Cancel gathering", the notify and remind buttons, "Resend", "Take back", search, filters, sort and grouping are disabled during the period and while the time stands
+- [x] 1.2 Disable the confirming button of an open question of `CancelGathering` while locked through that `fieldset`, and verify with a client test that pressing it during the period sends no request to cancel and that only `DELETE /api/gatherings/{id}` goes out after ten seconds
+- [x] 1.3 Verify with client tests that the lock ends after "Withdraw deletion" and after a deletion answered with status 500, and that another gathering opened during the period is not locked
 
 ## 2. Warning that outlives the rows
 
-- [ ] 2.1 Let `DeleteGathering` keep its section during a period when the rows of `useOverview` go, with the sentence of consequence frozen at the start, and verify with a client test that removes the overview data from the query cache during the period that the warning with its frozen sentence and "Withdraw deletion" stay and that withdrawing sends no request
-- [ ] 2.2 Verify with a client test that a 401 on the reload of the gathering during the period removes the page and that no request to delete goes out after 15 seconds
+- [x] 2.1 Let `DeleteGathering` keep its section during a period when the rows of `useOverview` go, with the sentence of consequence frozen at the start, and verify with a client test that removes the overview data from the query cache during the period that the warning with its frozen sentence and "Withdraw deletion" stay and that withdrawing sends no request
+- [x] 2.2 Verify with a client test that a 401 on the reload of the gathering during the period removes the page and that no request to delete goes out after 15 seconds
 
 ## 3. "Back" after a deletion
 
