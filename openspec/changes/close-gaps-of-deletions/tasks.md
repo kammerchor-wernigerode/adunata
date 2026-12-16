@@ -22,4 +22,4 @@
 
 ## 5. Documentation
 
-- [ ] 5.1 Complete the step "Delete" of "Deleting a gathering" in `docs/arc42/06-runtime-view.md` with the place in projects, the stored declines and the record of the mails of projects, replace the list in the retention concept of `docs/arc42/08-cross-cutting-concepts.md` with a link to it, and verify that `python3 dev/markdown_links.py` prints nothing
+- [x] 5.1 Complete the step "Delete" of "Deleting a gathering" in `docs/arc42/06-runtime-view.md` with the place in projects, the stored declines and the record of the mails of projects, replace the list in the retention concept of `docs/arc42/08-cross-cutting-concepts.md` with a link to it, and verify that `python3 dev/markdown_links.py` prints nothing
