@@ -32,14 +32,16 @@ export function AskedLineUp({ projectId, entry, onDone }: AskedLineUpProps) {
   const { counting, paused, withdrawn } = period
 
   async function add() {
-    let notice: string | undefined
+    const outcome: { ran: boolean; notice?: string } = { ran: false }
     await submit(async () => {
+      outcome.ran = true
       const done = (await changeLineUp(projectId, { memberIds: [entry.memberId] })).status === 201 && (await joined())
-      if (done) notice = translate('asked-added', { name })
+      if (done) outcome.notice = translate('asked-added', { name })
       return done
     })
+    if (!outcome.ran) return
     setReading(true)
-    await onDone(notice)
+    await onDone(outcome.notice)
     setReading(false)
   }
 
