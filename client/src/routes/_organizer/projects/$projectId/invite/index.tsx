@@ -164,7 +164,8 @@ function InvitePage() {
 
   async function clearChoiceBehind() {
     await new Promise<void>((resolve) => {
-      const unsubscribe = router.history.subscribe(() => {
+      const unsubscribe = router.history.subscribe(({ action }) => {
+        if (action.type !== 'BACK') return
         unsubscribe()
         resolve()
       })
