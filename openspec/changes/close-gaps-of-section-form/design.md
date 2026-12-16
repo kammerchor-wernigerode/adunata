@@ -43,14 +43,14 @@ Alternatives considered:
 
 ### Look of the bar outside a card
 
-The bar keeps its look. It continues the card above it with the card surface, the edge on top that sets it apart and the rounded bottom, and it runs from edge to edge where the card does. The card above it loses its bottom edge, its bottom padding and its rounded bottom while the bar follows it, so card and bar read as one card. The gap of the form between its children does not stand between the card and the bar. The bar is the sticky element itself, as a child of the form, so it sticks to the bottom of the window while the list scrolls.
+The bar keeps its look. It continues the card above it with the card surface, the edge on top that sets it apart and the rounded bottom, and it runs from edge to edge where the card does. The card above it loses its bottom edge and its rounded bottom while the bar follows it, so card and bar read as one card. Its bottom padding takes the gap that stood before the bar inside the card, 1.25rem below the rows and 1rem below the field "Name", so the space above the bar stays as it is. The gap of the form between its children does not stand between the card and the bar. The bar is the sticky element itself, as a child of the form, so it sticks to the bottom of the window while the list scrolls.
 
 `ActionBar` stays the component that draws the bar and keeps the observer of the scroll padding. It must get a way to stand outside a `Section`, such as a `className` that the form passes, because its styles assume a padded `Section` as its parent. Used as it is outside one, it breaks the form in three ways:
 - At a wide page `-mx-5` lets it overhang the card above it.
 - `-mb-5` pulls the alert of a failed load and the card "Delete section" up into it.
 - It draws only an edge on top, so the side and bottom edges and the rounded corners of the card go missing.
 
-Outside the `Section` the bar therefore brings its own side and bottom edges, its rounded bottom and the edge-to-edge classes of a `Section` from `edgeToEdgeClasses`, and none of the negative margins. Its look on the other three pages stays unchanged.
+Outside the `Section` the bar therefore brings its own side and bottom edges, its rounded bottom and edge-to-edge classes of its own in `edgeToEdgeClasses`, and none of the negative margins of a bar inside a `Section`. It cannot take the classes of a `Section`, because their band of 0.5rem after a section would open a gap below the card of the field "Name". Its look on the other three pages stays unchanged.
 
 ### Tests
 
