@@ -212,6 +212,13 @@ test.describe('page of a project for organizers', () => {
     await checkTriggerSpanningCard(page, page.getByRole('button', { name: 'Past and cancelled (1)' }), 'trigger "Past and cancelled (1)"')
   })
 
+  test('trigger "More upcoming gatherings" shares the edges of its card', async ({ page }) => {
+    const name = `Johannespassion ${randomBytes(6).toString('hex')}`
+    project({ name, gatherings: 5 })
+    await page.goto(`/projects/${sql(`SELECT id FROM projects WHERE name = '${name}'`)}`)
+    await checkTriggerSpanningCard(page, page.getByRole('button', { name: 'More upcoming gatherings (2)' }), 'trigger "More upcoming gatherings (2)"')
+  })
+
   test('section "Asked" with 60 asked members and a name of 100 characters, open and folded', async ({ page }) => {
     await page.goto(`/projects/${askedProject(60)}`)
     const trigger = page.getByRole('button', { name: 'Asked (60)' })

@@ -17,9 +17,9 @@ export function PastGatherings({ gatherings }: { gatherings: ProjectPageGatherin
   return (
     <Collapsible asChild>
       <Section padded={false} className="overflow-hidden">
-        <h2>
+        <h2 className="rounded-[inherit]">
           <CollapsibleTrigger asChild>
-            <Button variant="outline" className={cn('group h-auto min-h-11 w-full justify-start rounded-none border-y-0 px-4 py-3 text-left font-heading text-base font-(--font-weight-title) whitespace-normal aria-expanded:bg-card', edgeToEdgeClasses[width].foldTriggerSides)}>
+            <Button variant="outline" className={cn('group h-auto min-h-11 w-full justify-start rounded-[inherit] border-y-0 px-4 py-3 focus-visible:-outline-offset-4 text-left font-heading text-base font-(--font-weight-title) whitespace-normal aria-expanded:bg-card', edgeToEdgeClasses[width].foldTriggerSides)}>
               {translate('project-link-past', { count: gatherings.length })}
               <ChevronDownIcon aria-hidden className="transition-transform group-data-[state=open]:rotate-180" />
             </Button>
