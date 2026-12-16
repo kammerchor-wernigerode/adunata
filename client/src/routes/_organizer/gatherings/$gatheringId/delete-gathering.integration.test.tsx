@@ -373,7 +373,7 @@ describe('overview while a gathering is deleted', () => {
 })
 
 describe('section while the rows of the overview go', () => {
-  it('keeps the warning with the sentence it started with, withdraws without a request and starts again', async () => {
+  it('keeps the warning with the last sentence it knew, withdraws without a request and starts again', async () => {
     const { deletions, queryClient } = organizerPage(weekend, twelve)
     const user = await pressDelete()
     server.use(http.get('*/api/gatherings/5/overview', () => new Promise(() => {})))
@@ -386,6 +386,15 @@ describe('section while the rows of the overview go', () => {
     expect(screen.getByText('Probenwochenende stays.')).toBeTruthy()
     await user.click(screen.getByRole('button', { name: 'Delete gathering' }))
     expect(warning()).toBe(`Probenwochenende will be deleted shortly. Press the button again to withdraw it. The list of gatherings opens afterwards. ${twelveMails}`)
+  })
+
+  it('follows the rows that return during the period, as after a cancellation', async () => {
+    const { queryClient } = organizerPage(weekend, twelve)
+    await pressDelete()
+    expect(warning()).toContain(twelveMails)
+    server.use(getGetGatheringMockHandler({ ...weekend, cancelled: true }))
+    await act(() => queryClient.refetchQueries({ queryKey: ['/api/gatherings/5'] }))
+    await waitFor(() => expect(warning()).toBe('Probenwochenende will be deleted shortly. Press the button again to withdraw it. The list of gatherings opens afterwards.'))
   })
 
   it('shows the error when the deletion fails without the rows', async () => {
