@@ -1390,6 +1390,7 @@ describe('section filter of the member list', () => {
     await screen.findByRole('link', { name: 'Anna Alt' })
     await settled({ router, queryClient })
     expect(requests.members).toBe(1)
+    const entries = router.history.length
     await openMoreFilters()
     let answer!: () => void
     const answered = new Promise<void>((resolve) => {
@@ -1415,6 +1416,44 @@ describe('section filter of the member list', () => {
     await settled({ router, queryClient })
     expect(requests.members).toBe(2)
     expect(router.state.location.href).toBe('/members')
+    expect(pressed()).toEqual([])
+    expect(router.history.length).toBe(entries)
+  })
+
+  it('loads the members again on a chip that supersedes "Members" in the header during the session check', async () => {
+    signedIn(sectioned, sectionList)
+    const requests = counted(sectioned, sectionList)
+    const { router, queryClient } = renderApp('/members')
+    await screen.findByRole('link', { name: 'Anna Alt' })
+    await settled({ router, queryClient })
+    expect(requests.members).toBe(1)
+    await openMoreFilters()
+    let answer!: () => void
+    const answered = new Promise<void>((resolve) => {
+      answer = resolve
+    })
+    let asked = false
+    server.use(
+      getCurrentSessionMockHandler(async () => {
+        asked = true
+        await answered
+        return ada
+      }),
+    )
+    await queryClient.invalidateQueries({ queryKey: sessionQueryOptions().queryKey, refetchType: 'none' })
+    const entries = router.history.length
+    try {
+      await chooseInHeader('Members')
+      await waitFor(() => expect(asked).toBe(true))
+      await userEvent.click(chip('Alto 3'))
+    } finally {
+      answer()
+    }
+    await settled({ router, queryClient })
+    expect(requests.members).toBe(2)
+    expect(pressed()).toEqual(['Alto 3'])
+    expect(router.state.location.search).toEqual({ sections: '3' })
+    expect(router.history.length).toBe(entries)
   })
 
   it('loads the members again on Back and Forward within the member list', async () => {
