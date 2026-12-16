@@ -4867,6 +4867,48 @@ mod integration {
     }
 
     #[tokio::test]
+    async fn reminder_carries_the_name_of_the_ensemble() {
+        let instance = instance().await;
+        let project = instance.project("Passion").await;
+        instance.gathering_in(project, 5, 6).await;
+        let ben = instance.member("Ben").await;
+        instance.add(project, &[ben]).await;
+        let state = api::AppState {
+            ensemble_name: Some("Kammerchor".to_owned()),
+            ..api::testing::state(instance.pool.clone())
+        };
+        let response = api::router(state)
+            .oneshot(
+                Request::builder()
+                    .method("POST")
+                    .uri(format!("/api/projects/{project}/reminders"))
+                    .header(header::COOKIE, &instance.cookie)
+                    .header(header::CONTENT_TYPE, "application/json")
+                    .body(Body::from("{}"))
+                    .unwrap(),
+            )
+            .await
+            .unwrap();
+        assert_eq!(response.status(), StatusCode::CREATED);
+        let outbox = instance.outbox().await;
+        let mail = &outbox[0];
+        assert!(
+            mail.text_body.starts_with("Kammerchor\n\nPassion\n"),
+            "{}",
+            mail.text_body
+        );
+        assert!(!mail.text_body.contains("Sag uns zu Probe"));
+        let preheader = mail.html_body.find("Sag uns zu Probe").unwrap();
+        let ensemble = mail.html_body.find("Kammerchor").unwrap();
+        let heading = mail.html_body.find("<h1").unwrap();
+        assert!(
+            preheader < ensemble && ensemble < heading,
+            "{}",
+            mail.html_body
+        );
+    }
+
+    #[tokio::test]
     async fn reminder_replaces_a_revoked_link_and_creates_a_missing_one() {
         let instance = instance().await;
         let project = instance.project("Passion").await;
