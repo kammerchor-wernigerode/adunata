@@ -60,6 +60,7 @@ Outside the `Section` the bar therefore brings its own side and bottom edges, it
 - The new test for a withdrawn deletion scopes "Try again" with `within` to the section "Delete section", because the form shows a second "Try again" in place of the list.
 - The two tests for stale queries seed and check `getGetProjectQueryKey(5)`, `getListLineUpQueryKey(5)`, `getGetGatheringQueryKey(7)` and `getOverviewQueryKey(7)`.
 - The end-to-end tests for the sticky bar and for the band between the cards keep their claims. Where they find the card of the rows or the bar through the old tree, they find them through the new one. The band to the card "Delete section" now runs from the bottom of the bar, because the bar no longer lies inside the card of the rows.
+- The end-to-end test "bar at the bottom of a section lines up with its section on a phone and on a desktop" in `client/e2e/line-up.e2e.ts` also opens the form of a section. Its helper `barBeside` compares the bar with the enclosing `section`, and with the last card of the form where the bar has none.
 - A new end-to-end test proves the scenarios "Bar joins the card of the rows" and "Bar joins the card of the field "Name"" at 1280 px and 320 px by comparing the boxes of card and bar.
 
 ### Architecture
@@ -69,4 +70,4 @@ No section of `docs/arc42/` changes, because the change moves a bar within one f
 ## Risks / Trade-offs
 
 - [The card above the bar and the bar drift apart at a narrow width or at 200 % text] → The end-to-end tests at 320 px and 390 px with 200 % text and the band of 0.5 rem to the section "Delete section" stay green, and the builder compares the form before and after in light and dark.
-- [A change of `ActionBar` changes the other pages] → Any change stays opt-in, and the existing tests of the pages "Edit line-up" and of the invitation stay green.
+- [A change of `ActionBar` changes the other pages] → Any change stays opt-in, and the existing tests of the pages "Edit line-up" and of the invitation stay green. Only `barBeside` changes, in how it finds the card of the form of a section.

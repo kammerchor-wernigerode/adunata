@@ -22,6 +22,6 @@ None.
 
 ## Impact
 
-- `client/src/routes/_organizer/settings/sections/-components/SectionForm.tsx` and `MembersField.tsx`, possibly `client/src/components/ActionBar.tsx` without a change of its look on the other pages.
-- `client/src/routes/_organizer/settings/sections/sections.integration.test.tsx` and `client/e2e/sections.e2e.ts`.
+- `client/src/routes/_organizer/settings/sections/-components/SectionForm.tsx` and `MembersField.tsx`, `client/src/components/ActionBar.tsx` and `client/src/hooks/usePageWidth.ts` without a change of the look of the bar on the other pages.
+- `client/src/routes/_organizer/settings/sections/sections.integration.test.tsx`, `client/e2e/sections.e2e.ts` and the helper `barBeside` in `client/e2e/line-up.e2e.ts`, which also measures the bar of the form of a section.
 - No change of the server, the API, the texts or the layout of the list of members.
