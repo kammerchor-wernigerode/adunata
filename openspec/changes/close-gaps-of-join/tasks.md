@@ -19,6 +19,8 @@
 - [x] 4.1 In `change` in `server/src/gatherings.rs`, when the save carries a confirmation and joins a project, compare the members that `invitations::place_line_ups` returns with the union of the members of the line-ups who come in the outcome, and return `changed` before the commit when they differ. Update the doc comments of `change` and of `JoinedProject::from_line_up`, which must no longer say "not notified yet".
 - [x] 4.2 Add server tests in `server/src/project_links.rs` for "Member deactivated after the check", "Member deactivated during the save" with the pause the design describes, which fails without task 4.1, "Confirmation on a gathering without invited members", "Inactive member who accepted", "Inactive member who never answered" and "Member notified by an earlier mail of the project", and verify `cargo test` passes.
 
+- [x] 4.3 Add the required `lastDay` to `JoinCheckInput` and let `Outcome::read` count no member of a line-up who comes while the last day of the check or the form lies before today. Send `lastDay` from `GatheringForm.tsx`, regenerate the API and add a server test for "Check with a last day before today". Let the confirmation include the project of the old link only when a member becomes asked.
+
 ## 5. Invitation page and page of a project
 
 - [x] 5.1 In `client/src/routes/invitation/index.tsx` throw `moved.error` only when `moved.isError && !moved.data`. In `invitation.integration.test.tsx` call `silenceProvokedErrors` in "says the page is not loading when the project behind an unknown link fails to load" and add a test for "Failed refetch over an unknown link". Verify the file passes without a logged error.

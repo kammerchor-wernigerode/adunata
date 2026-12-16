@@ -113,7 +113,7 @@ An invited member whom no line-up holds, as the line-ups stand before the join, 
 - **THEN** Jakob is asked for Weihnachtsoratorium, has no invitation at "Adventssingen" and the check before the save counted him among the members who never answered and not among the members of the line-up who come
 
 ### Requirement: Checking a join
-The route `POST /api/gatherings/{id}/join-check` SHALL need an organizer session, SHALL take the ids of the projects as the form ticks them and the first day as the form holds it and SHALL answer the outcome that "Outcome of a check" describes without storing anything. It SHALL answer with status 401 without a session, 404 for an unknown gathering and 422 with the codes of "Joining and leaving projects" and "Refusal of a deleted project" of `gatherings` for a cancelled or ended gathering or a deleted project.
+The route `POST /api/gatherings/{id}/join-check` SHALL need an organizer session, SHALL take the ids of the projects as the form ticks them and the first and last day as the form holds them and SHALL answer the outcome that "Outcome of a check" describes without storing anything. It SHALL answer with status 401 without a session, 404 for an unknown gathering and 422 with the codes of "Joining and leaving projects" and "Refusal of a deleted project" of `gatherings` for a cancelled or ended gathering or a deleted project.
 
 #### Scenario: Check without a session
 - **WHEN** a request without a session cookie checks a join
@@ -127,8 +127,12 @@ The route `POST /api/gatherings/{id}/join-check` SHALL need an organizer session
 - **WHEN** an organizer moves the first day of "Adventssingen" in the form and checks its join
 - **THEN** the outcome follows the first day of the form, and the stored first day of "Adventssingen" is unchanged
 
+#### Scenario: Check with a last day before today
+- **WHEN** "Adventssingen" has begun, an organizer moves its last day in the form to yesterday, ticks Weihnachtsoratorium with 3 active members, checks its join and saves with the confirmation of the check
+- **THEN** the outcome counts 0 members of the line-up who come, and the save lets "Adventssingen" lie in Weihnachtsoratorium without placing any of the 3
+
 ### Requirement: Outcome of a check
-The outcome SHALL hold the number of invited members, then for each ticked project the gathering does not lie in yet its name, the number of members who enter its line-up, the number of members who become asked split into those who declined and those who never answered, the number of members of its line-up who come to the gathering, and whether the old links of the members who become asked lead to it, as "Old link with two projects" describes with the first day of the check. When at least one project joins, exactly one joining project SHALL be the project of the old link.
+The outcome SHALL hold the number of invited members, then for each ticked project the gathering does not lie in yet its name, the number of members who enter its line-up, the number of members who become asked split into those who declined and those who never answered, the number of members of its line-up who come to the gathering, which is 0 while the last day of the check lies before today, and whether the old links of the members who become asked lead to it, as "Old link with two projects" describes with the first day of the check. When at least one project joins, exactly one joining project SHALL be the project of the old link.
 
 #### Scenario: Outcome before the save
 - **WHEN** an organizer checks the join of "Adventssingen" with its 27 invited members to Weihnachtsoratorium as in "Join with responses"
