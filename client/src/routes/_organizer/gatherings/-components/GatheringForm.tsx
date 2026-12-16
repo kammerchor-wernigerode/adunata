@@ -219,7 +219,7 @@ export function GatheringForm({ gathering, project, onStepChange }: Props) {
     const done = await finished(async () => {
       if (result?.status === 422 && refusedAsChanged(result.data)) return checkAgain(values)
       if (result?.status === 401 || result?.status === 422) {
-        if (result.status === 422) showStep(undefined)
+        showStep(result.status === 422 ? undefined : { ...step, pending: false })
         return settle(result, values, false, true)
       }
       showStep({ ...step, error: translate('error-unexpected'), pending: false })
@@ -280,8 +280,9 @@ export function GatheringForm({ gathering, project, onStepChange }: Props) {
 
   function showStoredOnReturn(stored: Gathering) {
     showStep(undefined)
-    if (gathering) setSaved(stored)
-    else startNext(stored)
+    if (!gathering) return startNext(stored)
+    form.reset({ title: stored.title, places: stored.places, description: stored.description ?? '', firstDay: stored.firstDay, lastDay: stored.lastDay, projectIds: stored.projectIds })
+    setSaved(stored)
   }
 
   /** Names each refused value at its field, or above the buttons when no field holds it, and moves the focus to the first refused field. */
