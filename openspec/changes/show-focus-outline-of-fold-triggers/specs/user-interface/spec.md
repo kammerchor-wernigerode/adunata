@@ -61,12 +61,12 @@ While its page is at least as wide as a list needs for columns, the summary of t
 - **THEN** it states neither the share nor a width as a number, and the share is a variable defined in the `@theme` block of `client/src/index.css`
 
 ### Requirement: Action bar follows its section
-A bar at the bottom of a section, or right after the card it ends, SHALL run from edge to edge of the screen exactly when its section or that card does. The width below which a section runs from edge to edge SHALL be stated once per page width, and the section, the bar and the fold triggers that form the head of a card, `Section`, `ActionBar`, `YearBox`, `MoreGatherings` and `PastGatherings`, SHALL take it from there.
+A bar at the bottom of a section, or right after the card it ends, SHALL run from edge to edge of the screen exactly when its section or that card does. The width below which a section runs from edge to edge SHALL be stated once per page width, and the section and the bar, `Section` and `ActionBar`, SHALL take it from there.
 
 #### Scenario: Bar on a phone and on a desktop
 - **WHEN** someone opens a page with a bar at the bottom of its section, such as the line-up of a project on the listing width, or a page with a bar after the card it ends, such as the form of a section on the reading width, at 390 px, at 600 px and at 1280 px
 - **THEN** the left and the right edge of the bar each stand within 1 px of those of its section, or of the card it ends, and the page scrolls only vertically
 
 #### Scenario: One breakpoint per page width
-- **WHEN** someone reads `client/src/components/Section.tsx`, `client/src/components/ActionBar.tsx`, `YearBox.tsx`, `MoreGatherings.tsx` and `PastGatherings.tsx`
-- **THEN** none of them names the container variant `@max-reading/page` or `@max-columns/page`, each takes its classes per page width from `client/src/hooks/usePageWidth.ts`, and a unit test fails when a class of the reading width in that file uses a variant other than `@max-reading/page:` or a class of the listing width a variant other than `@max-columns/page:`
+- **WHEN** someone reads `client/src/components/Section.tsx` and `client/src/components/ActionBar.tsx`
+- **THEN** neither names the container variant `@max-reading/page` or `@max-columns/page`, each takes its classes per page width from `client/src/hooks/usePageWidth.ts`, and a unit test fails when a class of the reading width in that file uses a variant other than `@max-reading/page:` or a class of the listing width a variant other than `@max-columns/page:`
