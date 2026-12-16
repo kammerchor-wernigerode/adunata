@@ -69,7 +69,7 @@ function GatheringPage() {
       <DeleteGathering
         key={data.id}
         gathering={data}
-        onCountdown={(running) => setDeletingId((current) => (running ? data.id : current === data.id ? undefined : current))}
+        onCountdown={(running) => setDeletingId(running ? data.id : undefined)}
         onDeleted={async () => {
           const path = getGetGatheringQueryKey(data.id)[0]
           await queryClient.invalidateQueries({ queryKey: getListGatheringsQueryKey() })
