@@ -2647,6 +2647,22 @@ mod integration {
     }
 
     #[tokio::test]
+    async fn nul_in_the_comment_of_a_decline() {
+        let instance = instance().await;
+        let project = instance.project("Weihnachtsoratorium").await;
+        let probe = instance.gathering_in(project, 5, 6).await;
+        let clara = instance.member("Clara").await;
+        let asked = create(&instance.pool, project, clara).await;
+        let refused = instance.answer(&asked, probe, &no("Ur\u{0}laub")).await;
+        assert_eq!(refused.status, StatusCode::UNPROCESSABLE_ENTITY);
+        assert_eq!(
+            refused.json,
+            json!({ "errors": [{ "field": "comment", "code": "invalid" }] })
+        );
+        assert_eq!(instance.declines().await, 0);
+    }
+
+    #[tokio::test]
     async fn gathering_the_link_does_not_open() {
         let instance = instance().await;
         let project = instance.project("Weihnachtsoratorium").await;

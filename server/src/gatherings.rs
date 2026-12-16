@@ -17,7 +17,7 @@ use crate::invitations;
 use crate::project_links;
 use crate::projects::{self, Project};
 use crate::secret;
-use crate::validation::{ErrorCode, FieldError, field_error, invalid};
+use crate::validation::{ErrorCode, FieldError, field_error, holds_control_character, invalid};
 
 time::serde::format_description!(iso_date, Date, "[year]-[month]-[day]");
 
@@ -1053,21 +1053,24 @@ fn bind<'q, O>(
 fn validate(input: &GatheringInput, today: Date, stored: Option<&Gathering>) -> Vec<FieldError> {
     let stored_first_day = stored.map(|gathering| gathering.first_day);
     let mut errors = Vec::new();
-    let title_length = input.title.trim().chars().count();
+    let title = input.title.trim();
+    let title_length = title.chars().count();
     if title_length == 0 {
         errors.push(field_error("title", ErrorCode::Required));
     } else if title_length > MAX_TITLE_LENGTH {
         errors.push(field_error("title", ErrorCode::TooLong));
+    } else if holds_control_character(title, false) {
+        errors.push(field_error("title", ErrorCode::Invalid));
     }
     if let Some(code) = places_error(&input.places) {
         errors.push(field_error("places", code));
     }
-    if input
-        .description
-        .as_deref()
-        .is_some_and(|description| description.trim().chars().count() > MAX_DESCRIPTION_LENGTH)
-    {
-        errors.push(field_error("description", ErrorCode::TooLong));
+    if let Some(description) = input.description.as_deref().map(str::trim) {
+        if description.chars().count() > MAX_DESCRIPTION_LENGTH {
+            errors.push(field_error("description", ErrorCode::TooLong));
+        } else if holds_control_character(description, true) {
+            errors.push(field_error("description", ErrorCode::Invalid));
+        }
     }
     if input.first_day < today && Some(input.first_day) != stored_first_day {
         errors.push(field_error("firstDay", ErrorCode::FirstDayInPast));
@@ -1096,6 +1099,12 @@ fn places_error(places: &[String]) -> Option<ErrorCode> {
         .any(|place| place.chars().count() > MAX_PLACE_LENGTH)
     {
         return Some(ErrorCode::TooLong);
+    }
+    if trimmed
+        .iter()
+        .any(|place| holds_control_character(place, false))
+    {
+        return Some(ErrorCode::Invalid);
     }
     if trimmed.iter().any(|place| place.contains(',')) {
         return Some(ErrorCode::Comma);
@@ -1302,6 +1311,23 @@ mod tests {
             places_error_of(&["Köln", "köln"]),
             places(ErrorCode::Duplicate)
         );
+    }
+
+    #[test]
+    fn refuses_place_with_a_control_character_before_comma_and_duplicate() {
+        assert_eq!(
+            places_error_of(&["Köln", "Düssel\u{7f}dorf"]),
+            places(ErrorCode::Invalid)
+        );
+        assert_eq!(
+            places_error_of(&["Köln, Dom\u{0}"]),
+            places(ErrorCode::Invalid)
+        );
+        assert_eq!(
+            places_error_of(&["Köln\u{0}", "köln\u{0}"]),
+            places(ErrorCode::Invalid)
+        );
+        assert_eq!(places_error_of(&["Köln\n"]), vec![]);
     }
 
     #[test]
@@ -1521,6 +1547,58 @@ mod tests {
                 refused,
                 json!({ "errors": [{ "field": "places", "code": "required" }] })
             );
+        }
+
+        #[tokio::test]
+        async fn refuses_control_characters() {
+            let database = fresh_database().await;
+            let pool = database.pool();
+            let (_, cookie) = signed_in_organizer(&pool).await;
+            for (field, value, refused_at) in [
+                ("title", json!("Probe\u{0}wochenende"), "title"),
+                ("places", json!(["Köln", "Düssel\u{7f}dorf"]), "places"),
+                ("description", json!("Ein\u{0}singen"), "description"),
+                ("description", json!("Ein\u{1b}singen"), "description"),
+            ] {
+                let mut body = weekend(10, 12);
+                body[field] = value;
+                let (status, refused) =
+                    send(&pool, &cookie, "POST", "/api/gatherings", &body).await;
+                assert_eq!(status, StatusCode::UNPROCESSABLE_ENTITY);
+                assert_eq!(
+                    refused,
+                    json!({ "errors": [{ "field": refused_at, "code": "invalid" }] })
+                );
+            }
+            let (_, list) = send(&pool, &cookie, "GET", "/api/gatherings", &Value::Null).await;
+            assert_eq!(list["upcoming"], json!([]));
+            let (_, created) =
+                send(&pool, &cookie, "POST", "/api/gatherings", &weekend(10, 12)).await;
+            let path = format!("/api/gatherings/{}", created["id"]);
+            let mut change = weekend(10, 12);
+            change["title"] = json!("Probe\nKonzert");
+            let (status, refused) = send(&pool, &cookie, "PUT", &path, &change).await;
+            assert_eq!(status, StatusCode::UNPROCESSABLE_ENTITY);
+            assert_eq!(
+                refused,
+                json!({ "errors": [{ "field": "title", "code": "invalid" }] })
+            );
+            let (_, kept) = send(&pool, &cookie, "GET", &path, &Value::Null).await;
+            assert_eq!(kept["title"], "Rehearsal weekend");
+        }
+
+        #[tokio::test]
+        async fn keeps_line_breaks_and_tabs_in_the_description() {
+            let database = fresh_database().await;
+            let pool = database.pool();
+            let (_, cookie) = signed_in_organizer(&pool).await;
+            let mut body = weekend(10, 12);
+            body["places"] = json!(["Köln\n"]);
+            body["description"] = json!("Ablauf:\r\n\tEinsingen");
+            let (status, created) = send(&pool, &cookie, "POST", "/api/gatherings", &body).await;
+            assert_eq!(status, StatusCode::CREATED);
+            assert_eq!(created["places"], json!(["Köln"]));
+            assert_eq!(created["description"], "Ablauf:\r\n\tEinsingen");
         }
 
         #[tokio::test]

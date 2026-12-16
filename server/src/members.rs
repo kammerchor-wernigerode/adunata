@@ -15,8 +15,8 @@ use crate::invitations;
 use crate::localization;
 use crate::projects;
 use crate::validation::{
-    ErrorCode, FieldError, field_error, invalid, is_foreign_key_violation, is_unique_violation,
-    only_in,
+    ErrorCode, FieldError, field_error, holds_control_character, invalid, is_foreign_key_violation,
+    is_unique_violation, only_in,
 };
 
 const MAX_NAME_LENGTH: usize = 100;
@@ -488,11 +488,14 @@ fn validate(member: &MemberChange) -> Vec<FieldError> {
         ("firstName", &member.first_name),
         ("lastName", &member.last_name),
     ] {
-        let length = value.trim().chars().count();
+        let value = value.trim();
+        let length = value.chars().count();
         if length == 0 {
             errors.push(field_error(field, ErrorCode::Required));
         } else if length > MAX_NAME_LENGTH {
             errors.push(field_error(field, ErrorCode::TooLong));
+        } else if holds_control_character(value, false) {
+            errors.push(field_error(field, ErrorCode::Invalid));
         }
     }
     let mail = member.mail.trim();
@@ -736,6 +739,58 @@ mod integration {
                 { "field": "language", "code": "invalid" },
             ] })
         );
+    }
+
+    #[tokio::test]
+    async fn control_characters_in_the_names() {
+        let instance = instance().await;
+        let mut anna = ada();
+        anna["firstName"] = json!("An\u{0}na");
+        let (status, body) = instance.send("POST", "/api/members", &anna).await;
+        assert_eq!(status, StatusCode::UNPROCESSABLE_ENTITY);
+        assert_eq!(
+            body,
+            json!({ "errors": [{ "field": "firstName", "code": "invalid" }] })
+        );
+        let mut stored = instance.add(&ada()).await;
+        stored["lastName"] = json!("Mül\u{1b}ler");
+        let (status, body) = instance.change(&stored).await;
+        assert_eq!(status, StatusCode::UNPROCESSABLE_ENTITY);
+        assert_eq!(
+            body,
+            json!({ "errors": [{ "field": "lastName", "code": "invalid" }] })
+        );
+        let (_, list) = instance.send("GET", "/api/members", &Value::Null).await;
+        let last_names: Vec<&str> = list
+            .as_array()
+            .unwrap()
+            .iter()
+            .map(|member| member["lastName"].as_str().unwrap())
+            .collect();
+        assert_eq!(last_names, ["Lovelace", "Organizer"]);
+    }
+
+    #[tokio::test]
+    async fn trimmed_line_break_in_a_name_is_allowed() {
+        let instance = instance().await;
+        let mut member = ada();
+        member["lastName"] = json!("Müller\n");
+        let added = instance.add(&member).await;
+        assert_eq!(added["lastName"], "Müller");
+    }
+
+    #[tokio::test]
+    async fn nul_in_the_mail_address() {
+        let instance = instance().await;
+        let mut member = ada();
+        member["mail"] = json!("an\u{0}na@example.org");
+        let (status, body) = instance.send("POST", "/api/members", &member).await;
+        assert_eq!(status, StatusCode::UNPROCESSABLE_ENTITY);
+        assert_eq!(
+            body,
+            json!({ "errors": [{ "field": "mail", "code": "invalid" }] })
+        );
+        assert_eq!(instance.active_mail_addresses().await.len(), 1);
     }
 
     #[tokio::test]

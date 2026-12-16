@@ -16,6 +16,10 @@ describe('fieldMessage', () => {
     expect(message(translate, { field: 'title', code: 'invalid' })).toBe('error-invalid')
   })
 
+  it('gives the general text for refused places', () => {
+    expect(message(translate, { field: 'places', code: 'invalid' })).toBe('error-invalid')
+  })
+
   it('looks up the places per code', () => {
     expect(message(translate, { field: 'places', code: 'comma' })).toBe('error-places-comma')
   })

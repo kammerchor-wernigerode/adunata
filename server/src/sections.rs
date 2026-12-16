@@ -11,7 +11,9 @@ use utoipa_axum::routes;
 use crate::access::Organizer;
 use crate::api::AppState;
 use crate::members;
-use crate::validation::{ErrorCode, FieldError, field_error, invalid, is_unique_violation};
+use crate::validation::{
+    ErrorCode, FieldError, field_error, holds_control_character, invalid, is_unique_violation,
+};
 
 const MAX_NAME_LENGTH: usize = 100;
 const COLUMNS: &str = "id, name";
@@ -324,11 +326,14 @@ async fn rejected(pool: &PgPool, name: &str, error: &sqlx::Error) -> Option<Resp
 }
 
 fn validate(section: &SectionChange) -> Vec<FieldError> {
-    let length = section.name.trim().chars().count();
+    let name = section.name.trim();
+    let length = name.chars().count();
     if length == 0 {
         vec![field_error("name", ErrorCode::Required)]
     } else if length > MAX_NAME_LENGTH {
         vec![field_error("name", ErrorCode::TooLong)]
+    } else if holds_control_character(name, false) {
+        vec![field_error("name", ErrorCode::Invalid)]
     } else {
         Vec::new()
     }
@@ -702,6 +707,31 @@ mod integration {
             );
         }
         instance.add(&format!(" {} ", "x".repeat(100))).await;
+    }
+
+    #[tokio::test]
+    async fn control_characters_in_the_name() {
+        let instance = instance().await;
+        let invalid = json!({ "errors": [{ "field": "name", "code": "invalid" }] });
+        let (status, body) = instance
+            .send("POST", "/api/sections", &json!({ "name": "Al\u{0}t" }))
+            .await;
+        assert_eq!(status, StatusCode::UNPROCESSABLE_ENTITY);
+        assert_eq!(body, invalid);
+        assert_eq!(instance.names().await, Vec::<String>::new());
+        let id = instance.add("Alt").await;
+        let (status, body) = instance.change(id, &json!({ "name": "Alt\nTenor" })).await;
+        assert_eq!(status, StatusCode::UNPROCESSABLE_ENTITY);
+        assert_eq!(body, invalid);
+        assert_eq!(instance.names().await, ["Alt"]);
+    }
+
+    #[tokio::test]
+    async fn trimmed_line_break_and_format_character_are_allowed() {
+        let instance = instance().await;
+        instance.add("Sopran\n").await;
+        instance.add("A\u{200d}lt").await;
+        assert_eq!(instance.names().await, ["Sopran", "A\u{200d}lt"]);
     }
 
     #[tokio::test]

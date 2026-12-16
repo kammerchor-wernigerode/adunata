@@ -21,7 +21,7 @@ use crate::localization;
 use crate::project_links::{self, Decline, ProjectLink};
 use crate::projects;
 use crate::sections::{self, Section};
-use crate::validation::{ErrorCode, FieldError, field_error, invalid};
+use crate::validation::{ErrorCode, FieldError, field_error, holds_control_character, invalid};
 
 time::serde::format_description!(iso_date, Date, "[year]-[month]-[day]");
 time::serde::format_description!(
@@ -168,12 +168,12 @@ impl ResponseValues {
                 _ => {}
             }
         }
-        if self
-            .comment
-            .as_deref()
-            .is_some_and(|comment| comment.trim().chars().count() > MAX_COMMENT_LENGTH)
-        {
-            errors.push(field_error("comment", ErrorCode::TooLong));
+        if let Some(comment) = self.comment.as_deref().map(str::trim) {
+            if comment.chars().count() > MAX_COMMENT_LENGTH {
+                errors.push(field_error("comment", ErrorCode::TooLong));
+            } else if holds_control_character(comment, true) {
+                errors.push(field_error("comment", ErrorCode::Invalid));
+            }
         }
         errors
     }
@@ -1952,6 +1952,43 @@ mod integration {
     }
 
     #[tokio::test]
+    async fn nul_in_the_comment() {
+        let database = fresh_database().await;
+        let pool = database.pool();
+        let secret = invited(&pool, 10, 12).await;
+        let errors = rejected(
+            &pool,
+            &secret,
+            json!({ "status": "declined", "comment": "Ur\u{0}laub" }),
+        )
+        .await;
+        assert_eq!(
+            errors,
+            json!({ "errors": [{ "field": "comment", "code": "invalid" }] })
+        );
+        let stored: i64 = sqlx::query_scalar("SELECT count(*) FROM responses")
+            .fetch_one(&pool)
+            .await
+            .unwrap();
+        assert_eq!(stored, 0);
+    }
+
+    #[tokio::test]
+    async fn comment_keeps_line_breaks_and_tabs() {
+        let database = fresh_database().await;
+        let pool = database.pool();
+        let secret = invited(&pool, 10, 12).await;
+        let (status, _) = answer(
+            &pool,
+            &secret,
+            &json!({ "status": "declined", "comment": "Urlaub\r\n\tbis Sonntag" }),
+        )
+        .await;
+        assert_eq!(status, StatusCode::OK);
+        assert_eq!(row(&pool).await["comment"], "Urlaub\r\n\tbis Sonntag");
+    }
+
+    #[tokio::test]
     async fn coming_without_beds() {
         let database = fresh_database().await;
         let pool = database.pool();
@@ -2060,6 +2097,27 @@ mod integration {
             (stored["status"].clone(), stored["changedBy"].clone()),
             (json!("accepted"), json!("organizer"))
         );
+    }
+
+    #[tokio::test]
+    async fn nul_in_a_comment_entered_by_an_organizer() {
+        let database = fresh_database().await;
+        let pool = database.pool();
+        invited(&pool, 10, 12).await;
+        let (status, _) =
+            answer_as_organizer(&pool, &json!({ "status": "declined", "comment": "Urlaub" })).await;
+        assert_eq!(status, StatusCode::OK);
+        let (status, errors) = answer_as_organizer(
+            &pool,
+            &json!({ "status": "declined", "comment": "Ur\u{0}laub" }),
+        )
+        .await;
+        assert_eq!(status, StatusCode::UNPROCESSABLE_ENTITY);
+        assert_eq!(
+            errors,
+            json!({ "errors": [{ "field": "comment", "code": "invalid" }] })
+        );
+        assert_eq!(row(&pool).await["comment"], "Urlaub");
     }
 
     #[tokio::test]
