@@ -400,6 +400,17 @@ describe('member form', () => {
     expect(queryClient.getQueryState(['/api/projects/7/line-up'])?.isInvalidated).toBe(true)
   })
 
+  it('keeps the form in the history after a save', async () => {
+    signedIn()
+    const body = saved()
+    const { router } = renderApp(createMemoryHistory({ initialEntries: ['/members', '/members/2'], initialIndex: 1 }))
+    await userEvent.click(await screen.findByRole('button', { name: 'Save' }))
+    await body
+    await waitFor(() => expect(router.state.location.pathname).toBe('/members'))
+    await act(async () => router.history.back())
+    await waitFor(() => expect(router.state.location.pathname).toBe('/members/2'))
+  })
+
   describe('section', () => {
     it('offers the sections in their order after the language', async () => {
       signedIn(undefined, voices)
@@ -573,6 +584,35 @@ describe('member form', () => {
       expect(alert.closest('[role="status"], [role="alert"]')).toBeNull()
       expect(router.state.location.href).toBe('/members')
       expect(deutsch('members-deleted', { name: 'Anna Bergmann' })).toBe('Anna Bergmann ist gelöscht.')
+    })
+
+    it('leaves the form out of the history, so "Back" opens the member list before it', async () => {
+      signedIn()
+      deleting()
+      server.use(getListGatheringsMockHandler({ upcoming: [], past: [], projects: [] }))
+      const { router } = renderApp(createMemoryHistory({ initialEntries: ['/gatherings', '/members', '/members/2'], initialIndex: 2 }))
+      await pressDelete()
+      await act(() => vi.advanceTimersByTimeAsync(10000))
+      await screen.findByText('Clara Schumann was deleted.')
+      act(() => router.history.back())
+      await waitFor(() => expect(router.state.location.state.deleted).toBeUndefined())
+      expect(router.state.location.pathname).toBe('/members')
+      expect(screen.queryByRole('heading', { level: 1, name: 'Edit Clara Schumann' })).toBeNull()
+      act(() => router.history.back())
+      await waitFor(() => expect(router.state.location.pathname).toBe('/gatherings'))
+    })
+
+    it('wraps a name of 100 characters in the sentence of consequence, the warning and the withdrawn message', async () => {
+      const lastName = 'L'.repeat(100)
+      signedIn([johannes, ada, { ...clara, lastName }])
+      deleting()
+      renderApp('/members/2')
+      const name = `Clara ${lastName}`
+      expect((await screen.findByText(`This also removes all invitations, responses and waiting mail of ${name}.`)).className).toContain('wrap-anywhere')
+      const user = await pressDelete()
+      expect(screen.getByText(new RegExp(`^${name} will be deleted shortly`)).closest('[data-slot="alert"]')!.className).toContain('wrap-anywhere')
+      await user.click(screen.getByRole('button', { name: 'Withdraw deletion' }))
+      expect(screen.getByText(`${name} stays.`).className).toContain('wrap-anywhere')
     })
 
     it('sends nothing when the organizer leaves the page', async () => {

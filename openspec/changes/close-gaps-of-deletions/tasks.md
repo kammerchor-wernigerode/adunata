@@ -13,12 +13,12 @@
 
 ## 3. "Back" after a deletion
 
-- [ ] 3.1 Navigate with `replace: true` after the deletion of a gathering in `$gatheringId/index.tsx` and of a project in `ProjectForm.tsx`, and verify with client tests that "Back" from the gathering list opens the page before, without the error page, and that "Back" after deleting a project from its page and form shows the gathering list
-- [ ] 3.2 Navigate with `replace: true` only after a deletion in `done` of `MemberForm.tsx` and `SectionForm.tsx`, and verify with client tests in `members.integration.test.tsx` and `sections.integration.test.tsx` that "Back" after a deletion skips the form while "Back" after a save still opens it, and adapt the tests of `sections.integration.test.tsx` that count the entries of the history after a deletion
+- [x] 3.1 Navigate with `replace: true` after the deletion of a gathering in `$gatheringId/index.tsx` and of a project in `ProjectForm.tsx`, and verify with client tests that "Back" from the gathering list opens the page before, without the error page, and that "Back" after deleting a project from its page and form shows the gathering list
+- [x] 3.2 Navigate with `replace: true` only after a deletion in `done` of `MemberForm.tsx` and `SectionForm.tsx`, and verify with client tests in `members.integration.test.tsx` and `sections.integration.test.tsx` that "Back" after a deletion skips the form while "Back" after a save still opens it, and adapt the tests of `sections.integration.test.tsx` that count the entries of the history after a deletion
 
 ## 4. Long words
 
-- [ ] 4.1 Add `wrap-anywhere` to the warning and the withdrawn message of `DeleteGathering`, `DeleteProject`, `DeleteMember` and `DeleteSection` and to the sentence of consequence of `DeleteMember`, and verify with one client test per deletion with a title or name of 100 characters without spaces that each of those elements carries the class
+- [x] 4.1 Add `wrap-anywhere` to the warning and the withdrawn message of `DeleteGathering`, `DeleteProject`, `DeleteMember` and `DeleteSection` and to the sentence of consequence of `DeleteMember`, and verify with one client test per deletion with a title or name of 100 characters without spaces that each of those elements carries the class
 
 ## 5. Documentation
 

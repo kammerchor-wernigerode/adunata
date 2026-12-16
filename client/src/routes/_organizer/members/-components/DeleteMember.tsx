@@ -46,13 +46,13 @@ export function DeleteMember({
       <h2 id="delete-member-heading" className="font-heading text-lg">
         {translate('member-delete')}
       </h2>
-      <p className="mt-2">{translate('member-delete-consequence', { name })}</p>
+      <p className="mt-2 wrap-anywhere">{translate('member-delete-consequence', { name })}</p>
       <WithdrawButtons period={period} label={translate('member-delete')} undoLabel={translate('member-delete-undo')} disabled={pending || (locked && !counting)} />
       <div role="status" className="mt-2 empty:hidden">
         {counting ? (
-          <Alert variant="warning">{translate(paused ? 'member-delete-paused' : 'member-delete-pending', { name })}</Alert>
+          <Alert variant="warning" className="wrap-anywhere">{translate(paused ? 'member-delete-paused' : 'member-delete-pending', { name })}</Alert>
         ) : (
-          withdrawn && <p>{translate('member-delete-withdrawn', { name })}</p>
+          withdrawn && <p className="wrap-anywhere">{translate('member-delete-withdrawn', { name })}</p>
         )}
       </div>
       <div role="alert" className="mt-2 empty:hidden">
