@@ -600,8 +600,17 @@ describe('deletion of a project', () => {
     await pressDelete()
     await act(() => vi.advanceTimersByTimeAsync(10000))
     await screen.findByText('Weihnachtsoratorium was deleted.')
+    const requested: string[] = []
+    server.use(
+      http.get('*/api/projects/:id', ({ params }) => {
+        requested.push(String(params.id))
+        return new HttpResponse(null, { status: 404 })
+      }),
+    )
     act(() => router.history.back())
-    await waitFor(() => expect(router.state.location.pathname).toBe('/gatherings'))
+    await waitFor(() => expect(requested).toEqual(['7']))
+    await waitFor(() => expect(router.state.location.state.deleted).toBeUndefined())
+    expect(router.state.location.pathname).toBe('/gatherings')
     expect(await screen.findByRole('heading', { level: 1, name: 'Gatherings' })).toBeTruthy()
     expect(screen.queryByRole('heading', { level: 1, name: 'Edit Weihnachtsoratorium' })).toBeNull()
     expect(screen.queryByText('Something went wrong. Try again.')).toBeNull()
