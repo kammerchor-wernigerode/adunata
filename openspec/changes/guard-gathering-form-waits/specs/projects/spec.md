@@ -98,6 +98,10 @@ An answer that arrives while the form of a gathering is left SHALL still show in
 - **WHEN** an organizer chooses "Save and add to the project" in the step, chooses "Gatherings" in the header while the save has not answered yet, the save answers 500 and the organizer goes back before the list of gatherings opened
 - **THEN** the step shows "Something went wrong. Try again." and "Save and add to the project" is enabled
 
+#### Scenario: Back after the step opened while away
+- **WHEN** an organizer ticks Weihnachtsoratorium in the form of a gathering with invited members and chooses "Save", chooses "Gatherings" in the header while the check of the join has not answered yet, the check answers with members who enter and the organizer goes back before the list of gatherings opened
+- **THEN** the step "Check the change" is open, "Save and add to the project" is enabled and no `PUT /api/gatherings/{id}` went out
+
 #### Scenario: Back after the step was refused as changed while away
 - **WHEN** the server refuses the save from the step with `changed` while the organizer chose "Gatherings" in the header, and the organizer goes back before the list of gatherings opened
 - **THEN** no further check of the join went out, the step is closed and "Save" of the form is enabled

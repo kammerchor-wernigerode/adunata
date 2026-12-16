@@ -51,8 +51,8 @@ The guard sits right before each request and each navigation, never in front of 
 - `submit` and `saveFromStep` return at once for a press while the next page loads. `submit` does so before it clears the alert or commits typed place text, so the press changes nothing.
 - `ticksToSend` sends no save after the refetch of the list.
 - `openStep` and `checkAgain` show the answered check in the step, but `openStep` sends no PUT for a check that changes nobody. A refusal with `changed` that arrives while the form is left sends no new check and closes the step, so the form is usable again.
-- `settle` runs its invalidations for a save the server took, so the lists of gatherings and projects are not stale. For a left form it then closes the step and names the stored gathering instead of opening a page. A new gathering also clears its days as after "Save & add another", so a press on return never stores it again. A changed gathering keeps its values.
-- A 401 opens the sign-in page only while the form is not left. A refusal or a failure shows as usual, also in the open step.
+- `settle` runs its invalidations for a save the server took, so the lists of gatherings and projects are not stale. For a left form it then closes the step and names the stored gathering instead of opening a page. A new gathering also clears its days as after "Save & add another", so a press on return never stores it again. A changed gathering shows the values the server stored, as "Form while it saves" of `user-interface` asks after a save that keeps the form open.
+- A 401 opens the sign-in page only while the form is not left, and the step it answered becomes usable again. A refusal or a failure shows as usual, also in the open step.
 
 An `AbortController` was the other candidate. It would also abort a request already sent, but a save the server took should still refresh the caches, and aborting a write leaves its outcome unknown. The ref follows the precedent in two components and needs no plumbing into the generated client.
 
