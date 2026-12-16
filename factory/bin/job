@@ -18,7 +18,7 @@ Usage:
   job merge <job>                approve → merge the PR that publish verified, or needs-human when the branch
                                  changes a path of config.json `human_paths` or conflicts with the base.
                                  Refuses with `settle first` while a comment or thread has no reply, also an earlier
-                                 one after a review without a call, then posts the replies and resolves the threads.
+                                 comment after a review without a call, then posts the replies and resolves the threads.
   job merge <job> --approved     needs-human with a PR → merge the head of the PR once a person said so, without
                                  the check of `human_paths`. Refuses while a check of `ci.wait_for` has not passed
                                  and leaves the job in needs-human on any refusal
@@ -729,7 +729,7 @@ def newest_comment_round(job):
 
 def earlier_comments(job, replies=None):
     """The comments of the newest earlier review, the threads and remarks of the newest remote CHANGES and, after a
-    review without a call, its earlier comments that do not block, once each. Replies come from replies.json, or from
+    review without a call, its earlier comments of local reviews that do not block. Replies come from replies.json, or from
     `replies`. A comment that raises a settled one again and an earlier item keep the reply on record."""
     replies, items = builder_replies(job) if replies is None else replies, []
     n = newest_comment_round(job)
@@ -1758,7 +1758,7 @@ def unpassed_checks(checks, wait_for):
 
 def settled_before_merge(job, verified):
     """True when open_before_merge names nothing, but, for a job in needs-human, a thread that the PR holds resolved.
-    Otherwise refuse with `settle first`, which names earlier-comments.json for an earlier item, or stop the merge
+    Otherwise refuse with `settle first`, which names earlier-comments.json for an earlier comment, or stop the merge
     once SETTLE_RUNS refusals passed, when HEAD left the verified commit or when replies.json is invalid. An uncommitted change never reaches the merge, which takes the
     verified head."""
     job_id = job["id"]
@@ -2864,6 +2864,12 @@ def check_settle_after_skipped_reviews(job_changing, git_in):
             assert str(e) == ("001-demo: settle first, 1 comments or threads have no reply: r2-code-3. "
                               "Earlier comments are in round-4/earlier-comments.json"), e
         assert "- `r2-code-3` question: Why a loop? (`a.rs:3`)" in open_comments_text(load(job["id"]), ["r2-code-3"])
+        earlier = round_dir(job, 4) / "earlier-comments.json"
+        kept = earlier.read_text()
+        earlier.write_text(json.dumps(json.loads(kept) + [
+            {"id": "PRRT_old", "path": "a.rs", "line": 7, "text": "suggestion: Name it.", "blocking": False, "reply": None}]))
+        assert open_before_merge(load(job["id"])) == ["r2-code-3"]
+        earlier.write_text(kept)
         called = round_dir(job, 4) / "comments-code.json"
         skipped = called.read_text()
         called.write_text(json.dumps({"commit": verified, "comments": []}))

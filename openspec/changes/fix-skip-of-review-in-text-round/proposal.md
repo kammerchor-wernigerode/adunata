@@ -11,7 +11,7 @@ In a text round `job review` may skip the call of the code review. It then write
 
 ## What Changes
 
-- After a review without a call, the check before the merge also asks for a reply to each earlier comment and thread that does not block.
+- After a review without a call, the check before the merge also asks for a reply to each earlier comment of a local review that does not block. It asks for the threads of the newest remote review as today.
 - `job review` skips the call only when the round changed the file of every blocking comment, also of one about a text.
 - A thread or remark of a remote review no longer counts for the skip once a code review that made a call ran in a later round.
 - The earlier comments of the round after a review without a call hold the comments that do not block from the round before.

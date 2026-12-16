@@ -30,7 +30,7 @@ In the other skipped rounds every earlier item that does not block had a reply.
 
 **Goals:**
 
-- After a review without a call, no comment or thread that does not block reaches the merge without a reply.
+- After a review without a call, no comment of a local review that does not block reaches the merge without a reply. The threads of the newest remote review stay covered as today.
 - A text round that leaves the file of a blocking item unchanged gets a review.
 - A comment that an earlier round settled stays settled after a review without a call.
 - A thread that a review already judged forces no further review.
