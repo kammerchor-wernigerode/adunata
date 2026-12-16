@@ -10,4 +10,6 @@
  */
 export interface JoinCheckInput {
   projectIds?: number[];
+  /** The first day as the form holds it, which decides the project of the old link. */
+  firstDay: string;
 }

@@ -15,7 +15,7 @@ import {
   getListProjectsMockHandler,
   getOverviewMockHandler,
 } from '@/api/generated/api.msw'
-import type { Gathering, GatheringInput, JoinCheck, JoinedProject, Project } from '@/api/generated/model'
+import type { Gathering, GatheringInput, JoinCheck, JoinCheckInput, JoinedProject, Project } from '@/api/generated/model'
 import { createBundle, formatMessage } from '@/l10n/bundle'
 import type { Translate } from '@/l10n/translate'
 import { renderApp, violations } from '@/testing/app'
@@ -63,7 +63,7 @@ const leaving = [
 ].map(([firstName, lastName]) => ({ firstName: firstName!, lastName: lastName! }))
 
 function joined(changes: Partial<JoinedProject> = {}): JoinedProject {
-  return { id: 1, name: 'Weihnachtsoratorium', entering: 18, asked: 9, declined: 4, neverAnswered: 5, fromLineUp: 7, ...changes }
+  return { id: 1, name: 'Weihnachtsoratorium', entering: 18, asked: 9, declined: 4, neverAnswered: 5, fromLineUp: 7, oldLink: true, ...changes }
 }
 
 const withResponses: JoinCheck = { invitedCount: 27, projects: [joined()], leaving, confirmation: 'first' }
@@ -78,12 +78,12 @@ function signedIn(projects: Project[] = [oratorio, passion], gathering: Gatherin
   )
 }
 
-/** Answers each check of the join with the next of the given answers, the last one again once they run out, and returns the ticks each check sent. */
+/** Answers each check of the join with the next of the given answers, the last one again once they run out, and returns what each check sent. */
 function checking(...answers: (() => Response)[]) {
-  const sent: number[][] = []
+  const sent: JoinCheckInput[] = []
   server.use(
     http.post('*/api/gatherings/:id/join-check', async ({ request }) => {
-      sent.push(((await request.json()) as { projectIds: number[] }).projectIds)
+      sent.push((await request.json()) as JoinCheckInput)
       return answers[Math.min(sent.length, answers.length) - 1]!()
     }),
   )
@@ -215,7 +215,7 @@ describe('step "Check the change"', () => {
 
   it('shows a block per project in the order of the field and the names once', async () => {
     signedIn()
-    const passionJoined = joined({ id: 2, name: 'Passion', entering: 18, fromLineUp: 2, declined: 1, neverAnswered: 8 })
+    const passionJoined = joined({ id: 2, name: 'Passion', entering: 18, fromLineUp: 2, declined: 1, neverAnswered: 8, oldLink: false })
     checking(checked({ ...withResponses, projects: [passionJoined, joined()] }))
     renderApp('/gatherings/1/edit')
     await join('Passion', 'Weihnachtsoratorium')
@@ -228,10 +228,27 @@ describe('step "Check the change"', () => {
       '7 members of the line-up of Weihnachtsoratorium come to Adventssingen.',
       'Adventssingen joins Passion. For its 27 invited members this then holds:',
       '18 take part in Passion, because they accepted or accepted tentatively.',
-      '9 no longer stand at Adventssingen and are asked in Passion. One of them declined, 8 never answered. Their link to Adventssingen then leads to the project.',
+      '9 no longer stand at Adventssingen and are asked in Passion. One of them declined, 8 never answered.',
       '2 members of the line-up of Passion come to Adventssingen.',
       'Marie Dietrich, Ole Engel, Jakob Frank, Ben Klose, Mia Krüger, Leon Lange, Pia Otto, Samuel Pohl, Svenja Roth',
       'This cannot be taken back. If you take the gathering out later, the 9 do not come back.',
+    ])
+  })
+
+  it('ends only the paragraph under the project of the old link with the link sentence', async () => {
+    signedIn()
+    const clara = joined({ entering: 0, asked: 1, declined: 1, neverAnswered: 0, fromLineUp: 0 })
+    checking(checked({ invitedCount: 1, projects: [clara, { ...clara, id: 2, name: 'Passion', oldLink: false }], leaving: [{ firstName: 'Clara', lastName: 'Zeller' }], confirmation: 'two' }))
+    renderApp('/gatherings/1/edit')
+    await join('Weihnachtsoratorium', 'Passion')
+    await screen.findByRole('heading', { level: 1, name: 'Check the change' })
+    expect(paragraphs()).toEqual([
+      'Adventssingen joins Weihnachtsoratorium. For its one invited member this then holds:',
+      'One member no longer stands at Adventssingen and is asked in Weihnachtsoratorium. They declined. Their link to Adventssingen then leads to the project.',
+      'Adventssingen joins Passion. For its one invited member this then holds:',
+      'One member no longer stands at Adventssingen and is asked in Passion. They declined.',
+      'Clara Zeller',
+      'This cannot be taken back. If you take the gathering out later, the one member does not come back.',
     ])
   })
 
@@ -255,7 +272,8 @@ describe('step "Check the change"', () => {
     await join('Weihnachtsoratorium')
     await screen.findByRole('heading', { level: 1, name: 'Check the change' })
     expect(sent.map((body) => body.joinConfirmation)).toEqual(['nothing'])
-    expect(checks).toEqual([[1], [1]])
+    const sentCheck = { projectIds: [1], firstDay: '2027-12-06' }
+    expect(checks).toEqual([sentCheck, sentCheck])
     expect(within(step()).getByRole('alert').textContent).toBe('Something changed at Adventssingen in the meantime. Check the change again.')
   })
 
@@ -267,7 +285,7 @@ describe('step "Check the change"', () => {
     await join('Weihnachtsoratorium')
     await screen.findByRole('heading', { level: 1, name: 'Check the change' })
     expect(sent.map((body) => body.joinConfirmation ?? null)).toEqual([null])
-    expect(checks).toEqual([[1]])
+    expect(checks).toEqual([{ projectIds: [1], firstDay: '2027-12-06' }])
     expect(within(step()).getByRole('alert').textContent).toBe('Something changed at Adventssingen in the meantime. Check the change again.')
   })
 

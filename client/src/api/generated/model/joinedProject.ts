@@ -19,6 +19,8 @@ export interface JoinedProject {
   declined: number;
   /** Those of the asked members who never answered. */
   neverAnswered: number;
-  /** Active members of the line-up who come to the gathering, not notified yet. */
+  /** Active members of the line-up who come to the gathering. */
   fromLineUp: number;
+  /** Whether the old links of the members who become asked lead to this project. True for exactly one joining project. */
+  oldLink: boolean;
 }

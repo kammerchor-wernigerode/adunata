@@ -2710,6 +2710,9 @@
       "JoinCheckInput": {
         "type": "object",
         "description": "The projects a gathering would lie in after a save, as the form ticks them.",
+        "required": [
+          "firstDay"
+        ],
         "properties": {
           "projectIds": {
             "type": "array",
@@ -2717,6 +2720,11 @@
               "type": "integer",
               "format": "int64"
             }
+          },
+          "firstDay": {
+            "type": "string",
+            "format": "date",
+            "description": "The first day as the form holds it, which decides the project of the old link."
           }
         }
       },
@@ -2730,7 +2738,8 @@
           "asked",
           "declined",
           "neverAnswered",
-          "fromLineUp"
+          "fromLineUp",
+          "oldLink"
         ],
         "properties": {
           "id": {
@@ -2763,7 +2772,11 @@
           "fromLineUp": {
             "type": "integer",
             "format": "int64",
-            "description": "Active members of the line-up who come to the gathering, not notified yet."
+            "description": "Active members of the line-up who come to the gathering."
+          },
+          "oldLink": {
+            "type": "boolean",
+            "description": "Whether the old links of the members who become asked lead to this project. True for exactly one joining project."
           }
         }
       },

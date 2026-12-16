@@ -246,7 +246,8 @@ export const CheckJoinParams = zod.object({
 })
 
 export const CheckJoinBody = zod.object({
-  "projectIds": zod.array(zod.int()).optional()
+  "projectIds": zod.array(zod.int()).optional(),
+  "firstDay": zod.iso.date().describe('The first day as the form holds it, which decides the project of the old link.')
 }).describe('The projects a gathering would lie in after a save, as the form ticks them.')
 
 export const CheckJoinResponse = zod.object({
@@ -258,7 +259,8 @@ export const CheckJoinResponse = zod.object({
   "asked": zod.int().describe('Invited members who leave the gathering and become asked in the project.'),
   "declined": zod.int().describe('Those of the asked members who declined.'),
   "neverAnswered": zod.int().describe('Those of the asked members who never answered.'),
-  "fromLineUp": zod.int().describe('Active members of the line-up who come to the gathering, not notified yet.')
+  "fromLineUp": zod.int().describe('Active members of the line-up who come to the gathering.'),
+  "oldLink": zod.boolean().describe('Whether the old links of the members who become asked lead to this project. True for exactly one joining project.')
 }).describe('What a join does for one project the gathering does not lie in yet.')).describe('The projects the gathering does not lie in yet, in ascending order of their ids.'),
   "leaving": zod.array(zod.object({
   "firstName": zod.string(),
