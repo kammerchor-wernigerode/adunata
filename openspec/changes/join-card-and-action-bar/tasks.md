@@ -2,10 +2,10 @@
 
 ## 1. Join in one place
 
-- [ ] 1.1 Add the boolean prop `endedByBar` to `Section` in `client/src/components/Section.tsx`, which drops the bottom edge and the rounded bottom corners, and name it in its doc comment. Verify that `pnpm run lint` and `pnpm run build` in `client/` pass.
-- [ ] 1.2 Remove `-mt-4` from the detached bar in `client/src/components/ActionBar.tsx`, add `data-slot="action-bar"` to its outer element and rewrite its doc comment for the detached bar as design.md describes. Verify that `ActionBar.tsx` holds no negative top margin.
-- [ ] 1.3 In `SectionForm.tsx` derive `showsMembers`, pass `endedByBar={!showsMembers}` to the card "Name" with `pb-4` kept, render `MembersField` when `showsMembers` holds and group the card "Name" and `MembersField` in a column with a gap of 1rem, after which the bar follows without a gap. Verify with `rg -n 'rounded-b-none|border-b-0' client/src/routes/_organizer/settings/sections/-components/` that `SectionForm.tsx` holds neither.
-- [ ] 1.4 In `MembersField.tsx` replace `rounded-b-none border-b-0` on the card of the rows by `endedByBar` and keep `pb-5!`. Verify with the same search that `MembersField.tsx` holds neither class.
+- [x] 1.1 Add the boolean prop `endedByBar` to `Section` in `client/src/components/Section.tsx`, which drops the bottom edge and the rounded bottom corners, and name it in its doc comment. Verify that `pnpm run lint` and `pnpm run build` in `client/` pass.
+- [x] 1.2 Remove `-mt-4` from the detached bar in `client/src/components/ActionBar.tsx`, add `data-slot="action-bar"` to its outer element and rewrite its doc comment for the detached bar as design.md describes. Verify that `ActionBar.tsx` holds no negative top margin.
+- [x] 1.3 In `SectionForm.tsx` derive `showsMembers`, pass `endedByBar={!showsMembers}` to the card "Name" with `pb-4` kept, render `MembersField` when `showsMembers` holds and group the card "Name" and `MembersField` in a column with a gap of 1rem, after which the bar follows without a gap. Verify with `rg -n 'rounded-b-none|border-b-0' client/src/routes/_organizer/settings/sections/-components/` that `SectionForm.tsx` holds neither.
+- [x] 1.4 In `MembersField.tsx` replace `rounded-b-none border-b-0` on the card of the rows by `endedByBar` and keep `pb-5!`. Verify with the same search that `MembersField.tsx` holds neither class.
 
 ## 2. Browser tests of the join
 

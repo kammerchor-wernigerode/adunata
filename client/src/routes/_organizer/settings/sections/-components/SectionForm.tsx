@@ -52,6 +52,7 @@ export function SectionForm({ section, onDeleted }: { section?: EnsembleSection;
   const members = failed ? undefined : dataOf(membersQuery.data)
   const sections = failed ? undefined : dataOf(sectionsQuery.data)
   const listed = members && sections && members.length > 0 ? members : []
+  const showsMembers = listed.length > 0
   const changed = listed.filter((member) => member.id in ticks && ticks[member.id] !== (section !== undefined && member.sectionId === section.id))
 
   useEffect(() => {
@@ -98,30 +99,34 @@ export function SectionForm({ section, onDeleted }: { section?: EnsembleSection;
     <>
       <form noValidate data-slot={failed ? undefined : 'sections'} className="flex flex-col gap-4" onSubmit={(event) => form.handleSubmit(saveOrRefuse)(event)}>
         <fieldset disabled={isSubmitting || deleting} className="contents">
-          <Section className={cn(listed.length === 0 && 'rounded-b-none border-b-0 pb-4')}>
-            <FieldGroup>
-              <Field data-invalid={errors.name ? true : undefined}>
-                <FieldLabel htmlFor={`${id}-name`}>{translate('section-name')}</FieldLabel>
-                <Input
-                  id={`${id}-name`}
-                  autoComplete="off"
-                  aria-invalid={errors.name ? true : undefined}
-                  aria-describedby={errors.name ? `${id}-name-error` : undefined}
-                  {...form.register('name')}
-                />
-                <FieldError id={`${id}-name-error`} errors={errors.name ? [{ message: errors.name.message }] : []} />
-              </Field>
-            </FieldGroup>
-          </Section>
-          {sections && listed.length > 0 && <MembersField sectionId={section?.id} members={listed} sections={sections} ticks={ticks} onTicksChange={setTicks} />}
-          <ActionBar detached alert={refusal && <Alert variant="error">{refusal}</Alert>}>
-            <Button type="submit" className="h-auto min-h-11 py-2 whitespace-normal" disabled={isSubmitting}>
-              {translate('member-save')}
-            </Button>
-            <Button type="button" variant="outline" className="h-auto min-h-11 py-2 whitespace-normal" onClick={() => navigate({ to: '/settings/sections' })}>
-              {translate('member-cancel')}
-            </Button>
-          </ActionBar>
+          <div className="flex flex-col">
+            <div className="flex flex-col gap-4">
+              <Section endedByBar={!showsMembers} className={cn(!showsMembers && 'pb-4')}>
+                <FieldGroup>
+                  <Field data-invalid={errors.name ? true : undefined}>
+                    <FieldLabel htmlFor={`${id}-name`}>{translate('section-name')}</FieldLabel>
+                    <Input
+                      id={`${id}-name`}
+                      autoComplete="off"
+                      aria-invalid={errors.name ? true : undefined}
+                      aria-describedby={errors.name ? `${id}-name-error` : undefined}
+                      {...form.register('name')}
+                    />
+                    <FieldError id={`${id}-name-error`} errors={errors.name ? [{ message: errors.name.message }] : []} />
+                  </Field>
+                </FieldGroup>
+              </Section>
+              {sections && showsMembers && <MembersField sectionId={section?.id} members={listed} sections={sections} ticks={ticks} onTicksChange={setTicks} />}
+            </div>
+            <ActionBar detached alert={refusal && <Alert variant="error">{refusal}</Alert>}>
+              <Button type="submit" className="h-auto min-h-11 py-2 whitespace-normal" disabled={isSubmitting}>
+                {translate('member-save')}
+              </Button>
+              <Button type="button" variant="outline" className="h-auto min-h-11 py-2 whitespace-normal" onClick={() => navigate({ to: '/settings/sections' })}>
+                {translate('member-cancel')}
+              </Button>
+            </ActionBar>
+          </div>
           {failed && <LoadFailed retry={() => Promise.all([failedToLoad(membersQuery) && membersQuery.refetch(), failedToLoad(sectionsQuery) && sectionsQuery.refetch()])} />}
         </fieldset>
       </form>

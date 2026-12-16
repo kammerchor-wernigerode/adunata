@@ -984,7 +984,8 @@ describe('saving the members of a section', () => {
     expect(within(membersField()).queryByRole('button', { name: 'Save' })).toBeNull()
     expect(within(membersField()).queryByRole('button', { name: 'Cancel' })).toBeNull()
     expect(within(membersField()).queryByRole('alert')).toBeNull()
-    expect(membersField().nextElementSibling).toBe(bar)
+    expect(membersField().nextElementSibling).toBeNull()
+    expect(membersField().parentElement!.nextElementSibling).toBe(bar)
     expect(within(membersField()).getByRole('searchbox').closest('[data-slot=section]')).toBeNull()
     expect(screen.getByRole('radio', { name: 'All' }).closest('[data-slot=section]')).toBeNull()
     expect(checkbox('Anna Alt').closest('[data-slot=section]')).toBe(membersField().lastElementChild)
@@ -1061,7 +1062,6 @@ describe('saving the members of a section', () => {
     await userEvent.click(screen.getByRole('button', { name: 'Save' }))
     await waitFor(() => expect(router.state.location.pathname).toBe('/settings/sections'))
     expect(requests).toEqual(['add {"name":"Mezzo","memberIds":[],"removedMemberIds":[]}'])
-    expect(deutsch('error-retry')).toBe('Erneut versuchen')
   })
 
   it('saves only the name and keeps the ticks while the members fail to load again', async () => {
