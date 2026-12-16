@@ -139,6 +139,7 @@ function lineUp(count: number, sectionOf: (index: number) => number | null = () 
     active: !inactive.includes(index),
     counts: { accepted: 0, tentative: 0, declined: 0, pending: 0, notified: 0 },
     lapsingAcceptances: 0,
+    remindable: false,
   }))
 }
 
@@ -981,8 +982,8 @@ describe('line-up of a project', () => {
   })
   it('opens the page of a member from a name', async () => {
     signedIn()
-    withLineUp([{ memberId: 2, firstName: 'Clara', lastName: 'Grün', sectionId: null, active: true, counts: { accepted: 0, tentative: 0, declined: 0, pending: 0, notified: 0 }, lapsingAcceptances: 0 }])
-    server.use(getGetLineUpEntryMockHandler({ memberId: 2, firstName: 'Clara', lastName: 'Grün', active: true, asked: false, link: null, gatherings: [], declines: [] }))
+    withLineUp([{ memberId: 2, firstName: 'Clara', lastName: 'Grün', sectionId: null, active: true, counts: { accepted: 0, tentative: 0, declined: 0, pending: 0, notified: 0 }, lapsingAcceptances: 0, remindable: false }])
+    server.use(getGetLineUpEntryMockHandler({ memberId: 2, firstName: 'Clara', lastName: 'Grün', active: true, asked: false, link: null, gatherings: [], declines: [], remindable: false }))
     const { router } = renderApp('/projects/7')
     const name = await screen.findByRole('link', { name: 'Clara Grün' })
     expect(name.getAttribute('href')).toBe('/projects/7/members/2')

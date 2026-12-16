@@ -87,6 +87,18 @@ project-mail-again-subject = { $count ->
     }
 project-mail-again-preheader = Wir fragen noch einmal, ob du mitwirkst.
 project-mail-again-request = wir fragen dich noch einmal, ob du bei { $name } mitwirkst. Sag uns zu jedem Treffen unten, ob du kommst.
+project-mail-reminder-subject = { $count ->
+        [one] Deine Treffen in { $name }: eines offen
+       *[other] Deine Treffen in { $name }: { $count } offen
+    }
+project-mail-reminder-preheader = Sag uns zu { $titles }, ob du kommst.
+project-mail-reminder-titles-two = { $first } und { $second }
+project-mail-reminder-titles-more = { $first } und { $others } weiteren Treffen
+project-mail-reminder-line = { $count ->
+        [one] ein offenes Treffen
+       *[other] { $count } offene Treffen
+    }
+project-mail-reminder-request = du wirkst bei { $name } mit. Sag uns zu den Treffen unten, ob du kommst.
 project-mail-deadline = Antworten bis einschließlich { $day }
 project-mail-deadline-passed = Die Frist ist abgelaufen.
 project-mail-begun = Das Treffen hat begonnen.

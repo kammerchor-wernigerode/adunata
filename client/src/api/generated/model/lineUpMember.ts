@@ -17,4 +17,6 @@ export interface LineUpMember {
   counts: ResponseCounts;
   /** The accepted and tentative responses that lapse when the member leaves the line-up: those at gatherings of the project that are neither cancelled nor ended and lie in no other project whose line-up holds the member. Leaving also deletes the responses at a cancelled gathering, which lapsed with the cancellation already. */
   lapsingAcceptances: number;
+  /** Whether the member receives the reminder of the project: the member is active and has no response at one or more gatherings of the project that take responses, without being taken out there. */
+  remindable: boolean;
 }

@@ -150,6 +150,9 @@ pub struct LineUpMember {
     /// The accepted and tentative responses that lapse when the member leaves the line-up: those at gatherings of the project that are neither cancelled nor ended and lie in no other project whose line-up holds the member. Leaving also deletes the responses at a cancelled gathering, which lapsed with the cancellation already.
     #[sqlx(default)]
     pub lapsing_acceptances: i64,
+    /// Whether the member receives the reminder of the project: the member is active and has no response at one or more gatherings of the project that take responses, without being taken out there.
+    #[sqlx(default)]
+    pub remindable: bool,
 }
 
 /// How many members saving the line-up of a project placed and took out.
@@ -182,6 +185,8 @@ pub struct LineUpEntry {
     pub link: Option<ProjectLinkState>,
     pub gatherings: Vec<MemberGathering>,
     pub declines: Vec<AskedDecline>,
+    /// Whether the member receives the reminder of the project, as in the line-up.
+    pub remindable: bool,
 }
 
 pub fn router() -> OpenApiRouter<AppState> {
@@ -253,12 +258,16 @@ async fn line_up(
         .fetch_all(&mut *transaction)
         .await?;
     let lapsing = invitations::lapsing_acceptances(&mut transaction, id, today).await?;
+    let recipients = project_links::reminder_recipients(&mut transaction, id, today).await?;
     transaction.commit().await?;
     for member in &mut members {
         member.lapsing_acceptances = lapsing
             .iter()
             .find(|(member_id, _)| *member_id == member.member_id)
             .map_or(0, |(_, count)| *count);
+        member.remindable = recipients
+            .iter()
+            .any(|(member_id, _)| *member_id == member.member_id);
     }
     Ok(Some(members))
 }
@@ -308,6 +317,11 @@ async fn line_up_entry(
         return Ok(None);
     };
     let link = project_links::link_state(&mut transaction, id, member_id).await?;
+    let remindable =
+        project_links::reminder_recipients(&mut transaction, id, state.time_zone.today())
+            .await?
+            .iter()
+            .any(|(recipient, _)| *recipient == member_id);
     let (gatherings, declines) = if asked {
         (
             Vec::new(),
@@ -335,6 +349,7 @@ async fn line_up_entry(
         link,
         gatherings,
         declines,
+        remindable,
     }))
 }
 
@@ -1693,7 +1708,7 @@ mod integration {
             .await;
         assert_eq!(
             members[0],
-            json!({ "memberId": ben, "firstName": "Ben", "lastName": "Tester", "sectionId": null, "active": true, "counts": { "accepted": 0, "tentative": 0, "declined": 0, "pending": 0, "notified": 0 }, "lapsingAcceptances": 0 })
+            json!({ "memberId": ben, "firstName": "Ben", "lastName": "Tester", "sectionId": null, "active": true, "counts": { "accepted": 0, "tentative": 0, "declined": 0, "pending": 0, "notified": 0 }, "lapsingAcceptances": 0, "remindable": false })
         );
         assert_eq!(instance.mails().await, 0);
     }

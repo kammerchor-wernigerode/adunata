@@ -87,6 +87,18 @@ project-mail-again-subject = { $count ->
     }
 project-mail-again-preheader = We are asking once more whether you take part.
 project-mail-again-request = we are asking once more whether you take part in { $name }. Tell us for each gathering below whether you come.
+project-mail-reminder-subject = { $count ->
+        [one] Your gatherings in { $name }: one open
+       *[other] Your gatherings in { $name }: { $count } open
+    }
+project-mail-reminder-preheader = Tell us whether you come to { $titles }.
+project-mail-reminder-titles-two = { $first } and { $second }
+project-mail-reminder-titles-more = { $first } and { $others } more gatherings
+project-mail-reminder-line = { $count ->
+        [one] one open gathering
+       *[other] { $count } open gatherings
+    }
+project-mail-reminder-request = you are in the line-up of { $name }. Tell us for the gatherings below whether you come.
 project-mail-deadline = Answers until the end of { $day }
 project-mail-deadline-passed = The deadline has passed.
 project-mail-begun = The gathering has begun.
