@@ -4,7 +4,7 @@ import { cn } from '@/lib/utils'
 
 type SectionProps = ComponentProps<'section'> & { padded?: boolean }
 
-/** A block of a page on the surface colour. It is a card while the page is at least as wide as its reading width, or as wide as a list needs for columns on a listing page. Below that it runs from edge to edge of the screen, and a band of 0.5rem separates it from the section before it or from an element marked `data-slot="sections"` that ends with a section, such as a form of several cards. A list that brings its own rows leaves out the padding. */
+/** A block of a page on the surface colour. It is a card while the page is at least as wide as its reading width, or as wide as a list needs for columns on a listing page. Below that it runs from edge to edge of the screen, and a band of 0.5rem separates it from the section before it or from an element marked `data-slot="sections"` that ends with a card, such as a form of several cards. A list that brings its own rows leaves out the padding. */
 export function Section({ padded = true, className, ...props }: SectionProps) {
   const classes = edgeToEdgeClasses[usePageWidth()]
   return (

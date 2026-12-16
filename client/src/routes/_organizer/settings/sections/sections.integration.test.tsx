@@ -5,6 +5,7 @@ import { act, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { http, HttpResponse } from 'msw'
 import { afterEach, describe, expect, it, vi } from 'vitest'
+import { getListMembersQueryKey } from '@/api/generated/api'
 import { getCurrentSessionMockHandler, getLegalLinksMockHandler } from '@/api/generated/api.msw'
 import type { Member, Section } from '@/api/generated/model'
 import { createBundle, formatMessage } from '@/l10n/bundle'
@@ -883,16 +884,34 @@ describe('saving the members of a section', () => {
     vi.useRealTimers()
   })
 
-  it('puts the buttons and the alert region into the bar', async () => {
+  it('puts the buttons and the alert region into the bar after the group "Members"', async () => {
     await openAlto()
     const bar = screen.getByRole('button', { name: 'Save' }).parentElement!.parentElement!
     expect(bar.className).toContain('sticky')
     expect(bar.className).toContain('border-t')
     expect(within(bar).getByRole('button', { name: 'Cancel' })).toBeTruthy()
     expect(bar.firstElementChild?.getAttribute('role')).toBe('alert')
+    expect(within(membersField()).queryByRole('button', { name: 'Save' })).toBeNull()
+    expect(within(membersField()).queryByRole('button', { name: 'Cancel' })).toBeNull()
+    expect(within(membersField()).queryByRole('alert')).toBeNull()
+    expect(membersField().nextElementSibling).toBe(bar)
     expect(within(membersField()).getByRole('searchbox').closest('[data-slot=section]')).toBeNull()
     expect(screen.getByRole('radio', { name: 'All' }).closest('[data-slot=section]')).toBeNull()
-    expect(checkbox('Anna Alt').closest('[data-slot=section]')).toBe(bar.parentElement)
+    expect(checkbox('Anna Alt').closest('[data-slot=section]')).toBe(membersField().lastElementChild)
+  })
+
+  it('keeps the focus on "Save" while the list "Members" disappears and appears', async () => {
+    const { queryClient } = await openAlto()
+    const save = screen.getByRole('button', { name: 'Save' })
+    save.focus()
+    server.use(http.get('*/api/members', () => new HttpResponse(null, { status: 500 })))
+    await act(() => queryClient.refetchQueries({ queryKey: getListMembersQueryKey() }))
+    await waitFor(() => expect(screen.queryByRole('group', { name: 'Members' })).toBeNull())
+    expect(document.activeElement).toBe(save)
+    server.use(http.get('*/api/members', () => HttpResponse.json(roster())))
+    await act(() => queryClient.refetchQueries({ queryKey: getListMembersQueryKey() }))
+    await screen.findByRole('group', { name: 'Members' })
+    expect(document.activeElement).toBe(save)
   })
 
   it('saves the ticks with the name and shows the saved counts', async () => {
