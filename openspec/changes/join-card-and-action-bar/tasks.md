@@ -15,5 +15,5 @@
 
 ## 3. Integration tests of the sections
 
-- [ ] 3.1 In `client/src/routes/_organizer/settings/sections/sections.integration.test.tsx` let the test "opens the list once with the alert while the members answer late after the deletion" build its expected ids from `membersOf(2, 22)` and assert that each of them has no section in the cache, without the id range `2000` to `3000` and without `Array(22).fill(null)`. Verify that `pnpm run test:integration sections` in `client/` passes.
-- [ ] 3.2 In the test "disables the deletion when it is withdrawn while the members fail to load" assert `expect(deutsch('error-retry')).toBe('Erneut versuchen')`. Verify that `pnpm run test:integration sections` in `client/` passes.
+- [x] 3.1 In `client/src/routes/_organizer/settings/sections/sections.integration.test.tsx` let the test "opens the list once with the alert while the members answer late after the deletion" build its expected ids from `membersOf(2, 22)` and assert that each of them has no section in the cache, without the id range `2000` to `3000` and without `Array(22).fill(null)`. Verify that `pnpm run test:integration sections` in `client/` passes.
+- [x] 3.2 In the test "disables the deletion when it is withdrawn while the members fail to load" assert `expect(deutsch('error-retry')).toBe('Erneut versuchen')`. Verify that `pnpm run test:integration sections` in `client/` passes.

@@ -467,6 +467,7 @@ describe('deletion of a section', () => {
     expect(within(deletion).getByRole('button', { name: 'Delete section' }).matches(':disabled')).toBe(true)
     expect(requests).toEqual([])
     expect(deutsch('member-delete-undo')).toBe('Löschen widerrufen')
+    expect(deutsch('error-retry')).toBe('Erneut versuchen')
   })
 
   it('opens the list once with the alert while the members answer late after the deletion', async () => {
@@ -497,7 +498,8 @@ describe('deletion of a section', () => {
     for (const answer of late) answer()
     await waitFor(() => {
       const cached = queryClient.getQueryData<{ data: Member[] }>(getListMembersQueryKey())?.data ?? []
-      expect(cached.filter((member) => member.id >= 2000 && member.id < 3000).map((member) => member.sectionId)).toEqual(Array(22).fill(null))
+      const sectionOf = new Map(cached.map((member) => [member.id, member.sectionId]))
+      expect(membersOf(2, 22).map((member) => sectionOf.get(member.id))).toEqual(membersOf(2, 22).map(() => null))
     })
     expect(router.state.location.pathname).toBe('/settings/sections/2')
     expect(screen.getByText(/^Alto has 22 members\./)).toBeTruthy()
@@ -1062,6 +1064,7 @@ describe('saving the members of a section', () => {
     await userEvent.click(screen.getByRole('button', { name: 'Save' }))
     await waitFor(() => expect(router.state.location.pathname).toBe('/settings/sections'))
     expect(requests).toEqual(['add {"name":"Mezzo","memberIds":[],"removedMemberIds":[]}'])
+    expect(deutsch('error-retry')).toBe('Erneut versuchen')
   })
 
   it('saves only the name and keeps the ticks while the members fail to load again', async () => {
