@@ -1,5 +1,6 @@
 /// <reference lib="dom" />
 import { AxeBuilder } from '@axe-core/playwright'
+import { chosenChips, expectFill, pageColour, tokenColour, unchosenChips } from './fill.ts'
 import { expect, test, type Page } from './fixtures.ts'
 import { session } from './session.ts'
 
@@ -451,4 +452,47 @@ test('check before a gathering with an invited member joins a project with a lon
   }
   await view(page, 1280, '')
   await checkPage(page, 'step "Check the change"')
+})
+
+test('controls of the overview take the page colour and those of "Edit line-up" keep the card colour', async ({ page }) => {
+  const section = await created<{ id: number }>(page.request.post('/api/sections', { data: { name: 'Fill check' } }))
+  const member = await created<{ id: number }>(
+    page.request.post('/api/members', { data: { firstName: 'Fill', lastName: 'Check', mail: 'fill-check@example.org', language: 'en', sectionId: section.id } }),
+  )
+  const project = await created<{ id: number }>(page.request.post('/api/projects', { data: { name: 'Fill check' } }))
+  const gathering = await created<{ id: number }>(
+    page.request.post('/api/gatherings', { data: { title: 'Füllprobe', places: ['Wernigerode'], firstDay: isoDay(25), lastDay: isoDay(25), projectIds: [project.id] } }),
+  )
+  await created(page.request.post(`/api/projects/${project.id}/line-up`, { data: { memberIds: [member.id] } }))
+
+  await page.setViewportSize({ width: 390, height: 844 })
+  await page.goto(`/gatherings/${gathering.id}`)
+  const moreFilters = page.getByRole('button', { name: /^More filters/ })
+  await moreFilters.click()
+  await expect(page.getByRole('toolbar', { name: 'Sections' })).toBeVisible()
+  await page.mouse.move(0, 0)
+  const chips = page.locator('main').locator('[data-slot="radio-group-chip"], [data-slot="toggle-group-item"]')
+  for (const colorScheme of ['light', 'dark'] as const) {
+    await page.emulateMedia({ colorScheme })
+    const background = await pageColour(page)
+    await expectFill(page.getByRole('searchbox', { name: 'Search name' }), background, `search field of the overview in ${colorScheme} mode`)
+    await expectFill(moreFilters, background, `expanded trigger "More filters" in ${colorScheme} mode`)
+    await expectFill(chips.and(page.locator(unchosenChips)), background, `chip of the overview not chosen in ${colorScheme} mode`)
+    await expectFill(chips.and(page.locator(chosenChips)), await tokenColour(page, '--selected'), `chosen chip of the overview in ${colorScheme} mode`)
+    for (const select of ['Sort by', 'Group by']) {
+      await expectFill(page.getByLabel(select), background, `select "${select}" in ${colorScheme} mode`)
+    }
+  }
+
+  await page.goto(`/projects/${project.id}/line-up`)
+  await expect(page.getByRole('heading', { level: 1, name: 'Line-up of Fill check' })).toBeVisible()
+  await page.mouse.move(0, 0)
+  for (const colorScheme of ['light', 'dark'] as const) {
+    await page.emulateMedia({ colorScheme })
+    const card = await tokenColour(page, '--card')
+    expect(card, `card differs from the page in ${colorScheme} mode`).not.toBe(await pageColour(page))
+    await expectFill(page.getByRole('searchbox', { name: 'Search members by name' }), card, `search field of "Edit line-up" in ${colorScheme} mode`)
+    await expectFill(page.locator('main').locator(`[data-slot="radio-group-chip"]:is(${unchosenChips})`), card, `chip of "Edit line-up" not chosen in ${colorScheme} mode`)
+  }
+  await page.emulateMedia({ colorScheme: 'light' })
 })

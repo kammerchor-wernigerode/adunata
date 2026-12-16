@@ -13,7 +13,7 @@ import { countMembers, type SectionFilter } from '@/lib/sectionFilter'
 const wide = 48
 
 /** Lets a chip with a long label wrap inside the group instead of widening the page. */
-const wrappingChip = 'max-w-full text-left wrap-anywhere'
+const wrappingChip = 'max-w-full bg-background text-left wrap-anywhere'
 
 type SectionFiltersProps = {
   members: Member[]
@@ -43,7 +43,7 @@ export function SectionFilters({ members, sections, chosen, onChange }: SectionF
       <Collapsible open={open || expanded} onOpenChange={setExpanded} className="flex flex-col gap-2">
         {!open && (
           <CollapsibleTrigger asChild>
-            <Button variant="outline" className="group h-auto self-start min-h-11 py-2 text-left whitespace-normal aria-expanded:bg-card">
+            <Button variant="outline" className="group h-auto self-start min-h-11 py-2 text-left whitespace-normal bg-background aria-expanded:bg-background">
               {translate('overview-filter-more')}
               {anyChosen && ` ${translate('overview-filter-active', { count: chosen.length })}`}
               <ChevronDownIcon aria-hidden className="transition-transform group-data-[state=open]:rotate-180" />

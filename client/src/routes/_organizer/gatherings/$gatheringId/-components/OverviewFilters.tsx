@@ -13,6 +13,8 @@ import { bedTests, carTests, inSection, statuses, type BedFilter, type CarFilter
 /** The width in rem from which the groups of sections, beds and cars stand open. */
 const wide = 48
 
+const chipOnPage = 'bg-background'
+
 type OverviewFiltersProps = {
   rows: OverviewRow[]
   sections: Section[]
@@ -48,9 +50,9 @@ export function OverviewFilters({ rows, sections, criteria, onChange, expanded, 
           onValueChange={(value) => onChange({ ...criteria, status: value as StatusFilter })}
           aria-labelledby={`${id}-status`}
         >
-          <RadioGroupChip value="all">{translate('overview-filter-all', { count: rows.length })}</RadioGroupChip>
+          <RadioGroupChip value="all" className={chipOnPage}>{translate('overview-filter-all', { count: rows.length })}</RadioGroupChip>
           {statuses.map((status) => (
-            <RadioGroupChip key={status} value={status}>
+            <RadioGroupChip key={status} value={status} className={chipOnPage}>
               {translate(`overview-filter-${status}`)} {count((row) => row.status === status)}
             </RadioGroupChip>
           ))}
@@ -59,7 +61,7 @@ export function OverviewFilters({ rows, sections, criteria, onChange, expanded, 
       <Collapsible open={open || expanded} onOpenChange={onExpandedChange} className="flex flex-col gap-2">
         {!open && (
           <CollapsibleTrigger asChild>
-            <Button variant="outline" className="group h-auto min-h-11 self-start py-2 text-left whitespace-normal aria-expanded:bg-card">
+            <Button variant="outline" className="group h-auto min-h-11 self-start py-2 text-left whitespace-normal bg-background aria-expanded:bg-background">
               {translate('overview-filter-more')}
               {active > 0 && ` ${translate('overview-filter-active', { count: active })}`}
               <ChevronDownIcon aria-hidden className="transition-transform group-data-[state=open]:rotate-180" />
@@ -79,12 +81,12 @@ export function OverviewFilters({ rows, sections, criteria, onChange, expanded, 
                 aria-labelledby={`${id}-sections`}
               >
                 {sections.map((section) => (
-                  <ToggleGroupItem key={section.id} value={String(section.id)}>
+                  <ToggleGroupItem key={section.id} value={String(section.id)} className={chipOnPage}>
                     {section.name} {count((row) => inSection(row, `${section.id}`))}
                   </ToggleGroupItem>
                 ))}
                 {withoutSection > 0 && (
-                  <ToggleGroupItem value="none">
+                  <ToggleGroupItem value="none" className={chipOnPage}>
                     {translate('overview-filter-no-section')} {withoutSection}
                   </ToggleGroupItem>
                 )}
@@ -101,10 +103,10 @@ export function OverviewFilters({ rows, sections, criteria, onChange, expanded, 
               onValueChange={(beds) => onChange({ ...criteria, beds: beds as BedFilter[] })}
               aria-labelledby={`${id}-beds`}
             >
-              <ToggleGroupItem ref={needChip} value="need">
+              <ToggleGroupItem ref={needChip} value="need" className={chipOnPage}>
                 {translate('overview-filter-need')} {count(bedTests.need)}
               </ToggleGroupItem>
-              <ToggleGroupItem value="offer">
+              <ToggleGroupItem value="offer" className={chipOnPage}>
                 {translate('overview-filter-offer')} {count(bedTests.offer)}
               </ToggleGroupItem>
             </ToggleGroup>
@@ -119,13 +121,13 @@ export function OverviewFilters({ rows, sections, criteria, onChange, expanded, 
               onValueChange={(cars) => onChange({ ...criteria, cars: cars as CarFilter[] })}
               aria-labelledby={`${id}-cars`}
             >
-              <ToggleGroupItem value="car">
+              <ToggleGroupItem value="car" className={chipOnPage}>
                 {translate('overview-filter-car')} {count(carTests.car)}
               </ToggleGroupItem>
-              <ToggleGroupItem value="no-car">
+              <ToggleGroupItem value="no-car" className={chipOnPage}>
                 {translate('overview-filter-no-car')} {count(carTests['no-car'])}
               </ToggleGroupItem>
-              <ToggleGroupItem value="ride">
+              <ToggleGroupItem value="ride" className={chipOnPage}>
                 {translate('overview-filter-ride')} {count(carTests.ride)}
               </ToggleGroupItem>
             </ToggleGroup>
