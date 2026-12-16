@@ -123,7 +123,7 @@ The form SHALL have the reading width, the heading "Add section", in German "Reg
 - **THEN** the list of sections opens and no section was added
 
 ### Requirement: Bar of the form of a section
-"Save" and "Cancel" SHALL stand in a bar at the lower edge of the form, set apart by an edge, which sticks to the bottom of the window while the list scrolls, as "Bar of the page "Edit line-up"" of the projects describes. The bar SHALL hold the region with `role="alert"` of the form above the buttons. The bar SHALL lie outside the group "Members", in German "Mitglieder", so that a screen reader does not announce "Save", "Cancel" or the error of the form as part of that group. When the list "Members" appears or disappears, the bar SHALL stay the same element, and a focus on "Save" or "Cancel" SHALL stay on that button.
+"Save" and "Cancel" SHALL stand in a bar at the lower edge of the form, set apart by an edge, which sticks to the bottom of the window while the list scrolls, as "Bar of the page "Edit line-up"" of the projects describes. The bar SHALL hold the region with `role="alert"` of the form above the buttons.
 
 #### Scenario: Bar sticks while the list scrolls
 - **WHEN** an organizer opens the form of a section at 1280 by 720 px while 100 members exist and scrolls to the middle of the list
@@ -132,6 +132,9 @@ The form SHALL have the reading width, the heading "Add section", in German "Reg
 #### Scenario: Focused checkbox above the bar
 - **WHEN** an organizer moves the focus with Tab to the checkbox of the last row of the list
 - **THEN** the checkbox stands fully above the bar
+
+### Requirement: Bar of the form of a section outside the group "Members"
+The bar SHALL lie outside the group "Members", in German "Mitglieder", so that a screen reader does not announce "Save", "Cancel" or the error of the form as part of that group. When the list "Members" appears or disappears, the bar SHALL stay the same element, and a focus on "Save" or "Cancel" SHALL stay on that button.
 
 #### Scenario: Bar outside the group "Members"
 - **WHEN** an organizer opens the form of Alto while members exist
@@ -146,7 +149,7 @@ The form SHALL have the reading width, the heading "Add section", in German "Reg
 - **THEN** the focus is still on the same button "Save"
 
 ### Requirement: Cards of the form of a section
-The field "Name" SHALL stand in a card of its own. The legend, the hint, the search, the choice "Show" and the status line of the list "Members" SHALL stand on the page colour below it, and the rows in a card below them that ends with the bar. While the form shows no list, the bar SHALL end the card of the field "Name". The bar SHALL end a card by its look while it lies outside the group "Members" as "Bar of the form of a section" asks. The card SHALL have no bottom edge of its own, the edge on top of the bar SHALL be the only line between them, no gap SHALL stand between them and the bar SHALL be as wide as the card.
+The field "Name" SHALL stand in a card of its own. The legend, the hint, the search, the choice "Show" and the status line of the list "Members" SHALL stand on the page colour below it, and the rows in a card below them that ends with the bar. While the form shows no list, the bar SHALL end the card of the field "Name".
 
 #### Scenario: Cards of the form
 - **WHEN** an organizer opens the form of a section while members exist
@@ -155,6 +158,9 @@ The field "Name" SHALL stand in a card of its own. The legend, the hint, the sea
 #### Scenario: Form without a list
 - **WHEN** an organizer opens the form of a section while the form shows no list
 - **THEN** the bar ends the card of the field "Name"
+
+### Requirement: Bar that ends a card of the form of a section
+The bar SHALL end a card by its look while it lies outside the group "Members" as "Bar of the form of a section outside the group "Members"" asks. The card SHALL have no bottom edge of its own, the edge on top of the bar SHALL be the only line between them, no gap SHALL stand between them and the bar SHALL be as wide as the card.
 
 #### Scenario: Bar joins the card of the rows
 - **WHEN** an organizer opens the form of Alto while members exist, at 1280 px and at 320 px wide, with the list scrolled to its end

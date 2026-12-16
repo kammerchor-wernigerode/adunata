@@ -127,22 +127,25 @@ Motion SHALL only answer an action of the person, such as opening a menu or expa
 - **THEN** the menu appears without an animation
 
 ### Requirement: Edges and corners
-An edge SHALL be 1 px wide. A control SHALL have an edge in the colour for controls, and a separator or a card an edge in the separator colour. A button that opens and closes content, such as the trigger of a fold, SHALL have the edge of a control, unless it forms the head of its card. A separator SHALL stay visible while the operating system forces its own colours. Two edges SHALL be wider: a field with an error has 2 px, and a chosen option has 3 px while the operating system forces its own colours.
-
-#### Scenario: Chosen option under forced colours
-- **WHEN** the operating system forces its own colours and an option is chosen
-- **THEN** the option has an edge of 3 px in the highlight colour of the system and the other options have 1 px
+An edge SHALL be 1 px wide. A control SHALL have an edge in the colour for controls, and a separator or a card an edge in the separator colour. A button that opens and closes content, such as the trigger of a fold, SHALL have the edge of a control, unless it forms the head of its card.
 
 #### Scenario: Trigger of a fold
 - **WHEN** someone reads every `CollapsibleTrigger` in `client/src/routes/` and opens a page with one of them, such as the year of past gatherings in the gathering list, in the light and in the dark colour scheme and while the operating system forces its own colours
 - **THEN** no button inside a `CollapsibleTrigger` has the variant `ghost`, and the trigger shows an edge of 1 px in the colour for controls, or in the colour of the system while it forces its own colours, or for a trigger that forms the head of its card the edge of the card on that side and, on a side where the card has none, its own edge in the separator colour
+
+### Requirement: Edges under forced colours and wider edges
+A separator SHALL stay visible while the operating system forces its own colours. Two edges SHALL be wider: a field with an error has 2 px, and a chosen option has 3 px while the operating system forces its own colours.
+
+#### Scenario: Chosen option under forced colours
+- **WHEN** the operating system forces its own colours and an option is chosen
+- **THEN** the option has an edge of 3 px in the highlight colour of the system and the other options have 1 px
 
 #### Scenario: Separator of the preselection under forced colours
 - **WHEN** the operating system forces its own colours and the choice of members to invite shows its preselection with projects and with sections
 - **THEN** each separator between the groups of the preselection is visible as a line of 1 px
 
 ### Requirement: Trigger that forms the head of a card
-A trigger of a fold that forms the head of its card, namely a year of past gatherings or past projects in the gathering list, "More upcoming gatherings ({count})" and "Past and cancelled ({count})" on the page of a project and "Past ({count})" on the personal page of a project, SHALL share each edge the card draws instead of the edge of a control, so that exactly one line of 1 px bounds it on each side, and SHALL draw its own edge in the separator colour on a side where the card has none, so that all four lines have one colour.
+A trigger of a fold that forms the head of its card SHALL share each edge the card draws instead of the edge of a control, so that exactly one line of 1 px bounds it on each side, and SHALL draw its own edge in the separator colour on a side where the card has none, so that all four lines have one colour.
 
 #### Scenario: Trigger that spans its card on a wide screen
 - **WHEN** an organizer opens the gathering list with a past year, the page of a project with five upcoming gatherings and the page of a project with past gatherings, and a member opens the personal link of a project with past gatherings, each at 1280 px, in the light and in the dark colour scheme, folded and open
@@ -159,6 +162,13 @@ A trigger of a fold that forms the head of its card, namely a year of past gathe
 #### Scenario: Trigger that spans its card under forced colours
 - **WHEN** the operating system forces its own colours and the same pages open at 1280 px, at 600 px and at 390 px
 - **THEN** each of the four triggers is bounded on every side by a visible line of 1 px
+
+### Requirement: Triggers that form the head of their card
+The triggers of a fold that form the head of their card SHALL be a year of past gatherings or past projects in the gathering list, "More upcoming gatherings ({count})" and "Past and cancelled ({count})" on the page of a project and "Past ({count})" on the personal page of a project.
+
+#### Scenario: Which triggers form the head of their card
+- **WHEN** someone opens the gathering list with a past year, the page of a project with more upcoming gatherings and past gatherings and the personal page of a project with past gatherings
+- **THEN** the trigger of the year, of "More upcoming gatherings ({count})", of "Past and cancelled ({count})" and of "Past ({count})" each forms the head of its card
 
 ### Requirement: Corner radius of controls and cards
 A control SHALL have a corner radius of 0.5rem, a card exactly 0.75rem, and a chip or a tag a fully rounded end. An entry of the places field SHALL have a corner radius of 0.4rem instead. The preview below the field "Projects" of the form of a gathering SHALL have an edge in the text colour and the corner radius of a control.

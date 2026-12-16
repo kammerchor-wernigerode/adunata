@@ -354,8 +354,8 @@ A failed load of the gatherings SHALL show the failure of a load with a way to t
 - **WHEN** an organizer opens `/gatherings/new?project=7`, enters the title "Probe" and presses "Save" while `GET /api/projects` has not answered yet, and the list then arrives without the project with the id 7
 - **THEN** the form sends one `POST /api/gatherings` whose `projectIds` are `[]` and opens the page of the stored gathering
 
-### Requirement: Save while the list of projects loads or fails
-While the list of projects loads, "Save" and "Save & add another" SHALL wait for it and then send the project of origin ticked. When no usable list of projects came, because its load failed, paused offline or was cancelled, they SHALL send nothing, SHALL show "Something went wrong. Try again.", in German "Etwas ist schiefgegangen. Versuch es noch einmal.", in the alert region below the buttons, SHALL keep every value and SHALL load the list again. The focus SHALL then lie on the pressed button, and a failure that repeats SHALL show anew, as "Focus after a failed save of a gathering" and "Alert region cleared by each press" of `gatherings` describe.
+### Requirement: Save while the list of projects loads
+While the list of projects loads, "Save" and "Save & add another" SHALL wait for it and then send the project of origin ticked.
 
 #### Scenario: Save before the list of projects has loaded
 - **WHEN** an organizer opens the form from the page of the project Sommer, enters the title "Probe" and presses "Save" while `GET /api/projects` has not answered yet, and the list then arrives holding Sommer
@@ -364,6 +364,9 @@ While the list of projects loads, "Save" and "Save & add another" SHALL wait for
 #### Scenario: Save and add another before the list of projects has loaded
 - **WHEN** the organizer presses "Save & add another" instead while `GET /api/projects` has not answered yet, and the list then arrives holding Sommer
 - **THEN** the form sends one `POST /api/gatherings` whose `projectIds` hold the id of Sommer and stays open with Sommer ticked
+
+### Requirement: Save without a usable list of projects
+When no usable list of projects came, because its load failed, paused offline or was cancelled, "Save" and "Save & add another" SHALL send nothing, SHALL show "Something went wrong. Try again.", in German "Etwas ist schiefgegangen. Versuch es noch einmal.", in the alert region below the buttons, SHALL keep every value and SHALL load the list again.
 
 #### Scenario: Save after the list of projects failed to load
 - **WHEN** an organizer opens the form from the page of the project Sommer, `GET /api/projects` fails, and the organizer enters the title "Probe" and presses "Save"
@@ -380,6 +383,9 @@ While the list of projects loads, "Save" and "Save & add another" SHALL wait for
 #### Scenario: Save again after the list of projects loads
 - **WHEN** the organizer of the scenario "Save after the list of projects failed to load" presses "Save" again once `GET /api/projects` answers with a list holding Sommer
 - **THEN** the form sends one `POST /api/gatherings` whose `projectIds` hold the id of Sommer and opens the page of Sommer
+
+### Requirement: Focus after a save without a usable list of projects
+After a save without a usable list of projects the focus SHALL lie on the pressed button, and a failure that repeats SHALL show anew, as "Focus after a failed save of a gathering" and "Alert region cleared by each press" of `gatherings` describe.
 
 #### Scenario: List of projects fails twice in a row
 - **WHEN** the organizer of the scenario "Save after the list of projects failed to load" presses "Save" again after the list failed to load again
@@ -586,11 +592,14 @@ Below the section "Gatherings" the page of a project SHALL show the section "Lin
 - **THEN** the section shows no line about inactive members
 
 ### Requirement: Actions of the section "Line-up"
-After its heading and the line about inactive members the section "Line-up" SHALL show its actions. First SHALL stand "Invite members", in German "Mitglieder einladen", with the primary variant as "Action "Invite members" in the section "Line-up"" describes. Then SHALL stand "Remind line-up ({count})" with the variant `outline` while the project has a recipient of the reminder, as "Action "Remind line-up" in the section "Line-up"" describes. Then SHALL stand "Edit line-up", in German "Mitwirkende bearbeiten", with the variant `outline`, which opens the page "Edit line-up".
+After its heading and the line about inactive members the section "Line-up" SHALL show its actions. First SHALL stand "Invite members", in German "Mitglieder einladen", with the primary variant as "Action "Invite members" in the section "Line-up"" describes. Last SHALL stand "Edit line-up", in German "Mitwirkende bearbeiten", with the variant `outline`, which opens the page "Edit line-up".
 
 #### Scenario: Order of the actions
 - **WHEN** an organizer opens the page of a project without a recipient of the reminder
 - **THEN** the section "Line-up" offers "Invite members" with the primary variant and then "Edit line-up" with the variant `outline`, which opens the page "Edit line-up"
+
+### Requirement: Place of "Remind line-up" among the actions of the section "Line-up"
+While the project has a recipient of the reminder, "Remind line-up ({count})" SHALL stand between "Invite members" and "Edit line-up" with the variant `outline`, as "Action "Remind line-up" in the section "Line-up"" describes.
 
 #### Scenario: Order with a recipient of the reminder
 - **WHEN** an organizer opens the page of a project with 3 recipients of the reminder
@@ -2138,15 +2147,18 @@ An asked member SHALL receive no reminder for being asked, neither of a gatherin
 - **THEN** the outbox of mails holds no mail to Mia
 
 ### Requirement: Section "Link to the project" on the page of one member
-For every member who is asked or in the line-up the page of the member SHALL show the section "Link to the project", in German "Link zum Projekt", with a heading `h2`. While the link is active the section SHALL offer `invitation-revoke`. For an active asked member, while a gathering of the project takes responses, it SHALL offer "Invite again", in German "Erneut einladen", before it. For a member of the line-up who is a recipient of the reminder of the project it SHALL offer "Resend" before it, as ""Resend" for one member of the line-up" describes. A failed action SHALL show `error-unexpected` as an `Alert` of the kind error in a region with `role="alert"`.
-
-#### Scenario: Asked member with a sent mail
-- **WHEN** an organizer opens the page of the asked member Mia, whose link is active and whose newest mail of the project was sent
-- **THEN** the section "Link to the project" reads "link works, mail sent" and offers "Invite again" and "Revoke link"
+For every member who is asked or in the line-up the page of the member SHALL show the section "Link to the project", in German "Link zum Projekt", with a heading `h2`. While the link is active the section SHALL offer `invitation-revoke`. A failed action SHALL show `error-unexpected` as an `Alert` of the kind error in a region with `role="alert"`.
 
 #### Scenario: Member of the line-up who joined through the link
 - **WHEN** an organizer opens the page of Clara, who joined the line-up by answering Yes through her link, whose mail of the project was sent and who has answered every gathering that takes responses
 - **THEN** the section reads "link works, mail sent" and offers "Revoke link" and neither "Invite again" nor "Resend"
+
+### Requirement: Actions before "Revoke link" in the section "Link to the project"
+For an active asked member, while a gathering of the project takes responses, the section "Link to the project" SHALL offer "Invite again", in German "Erneut einladen", before `invitation-revoke`. For a member of the line-up who is a recipient of the reminder of the project it SHALL offer "Resend" before it, as ""Resend" for one member of the line-up" describes.
+
+#### Scenario: Asked member with a sent mail
+- **WHEN** an organizer opens the page of the asked member Mia, whose link is active and whose newest mail of the project was sent
+- **THEN** the section "Link to the project" reads "link works, mail sent" and offers "Invite again" and "Revoke link"
 
 #### Scenario: Member of the line-up with an open gathering
 - **WHEN** an organizer opens the page of Clara, whose link is active and who has no response at a gathering that takes responses
@@ -2377,15 +2389,7 @@ When a gathering that joined a project with invited members leaves it later, eve
 - **THEN** every member who stood at "Adventssingen" before still stands there, the line-up of Weihnachtsoratorium is unchanged, Clara has no invitation at "Adventssingen" and is still asked for Weihnachtsoratorium
 
 ### Requirement: Checking a join
-The route `POST /api/gatherings/{id}/join-check` SHALL need an organizer session, SHALL take the ids of the projects as the form ticks them and the first and last day as the form holds them and SHALL answer the outcome that "Outcome of a check" describes without storing anything. It SHALL answer with status 401 without a session, 404 for an unknown gathering and 422 with the codes of "Joining and leaving projects" and "Refusal of a deleted project" of `gatherings` for a cancelled or ended gathering or a deleted project.
-
-#### Scenario: Check without a session
-- **WHEN** a request without a session cookie checks a join
-- **THEN** Adunata answers with status 401
-
-#### Scenario: Check for a deleted project
-- **WHEN** an organizer checks a join to a project that was deleted meanwhile
-- **THEN** Adunata answers with status 422 and the code `deleted` at `projectIds` with the id of that project as `conflict`
+The route `POST /api/gatherings/{id}/join-check` SHALL need an organizer session, SHALL take the ids of the projects as the form ticks them and the first and last day as the form holds them and SHALL answer the outcome that "Outcome of a check" and "Project of the old link in the outcome of a check" describe without storing anything.
 
 #### Scenario: Check with a changed first day
 - **WHEN** an organizer moves the first day of "Adventssingen" in the form and checks its join
@@ -2395,8 +2399,19 @@ The route `POST /api/gatherings/{id}/join-check` SHALL need an organizer session
 - **WHEN** "Adventssingen" has begun, an organizer moves its last day in the form to yesterday, ticks Weihnachtsoratorium with 3 active members, checks its join and saves with the confirmation of the check
 - **THEN** the outcome counts 0 members of the line-up who come, and the save lets "Adventssingen" lie in Weihnachtsoratorium without placing any of the 3
 
+### Requirement: Refusals of a check of a join
+The route `POST /api/gatherings/{id}/join-check` SHALL answer with status 401 without a session, 404 for an unknown gathering and 422 with the codes of "Joining and leaving projects" and "Refusal of a deleted project" of `gatherings` for a cancelled or ended gathering or a deleted project.
+
+#### Scenario: Check without a session
+- **WHEN** a request without a session cookie checks a join
+- **THEN** Adunata answers with status 401
+
+#### Scenario: Check for a deleted project
+- **WHEN** an organizer checks a join to a project that was deleted meanwhile
+- **THEN** Adunata answers with status 422 and the code `deleted` at `projectIds` with the id of that project as `conflict`
+
 ### Requirement: Outcome of a check
-The outcome SHALL hold the number of invited members, then for each ticked project the gathering does not lie in yet its name, the number of members who enter its line-up, the number of members who become asked split into those who declined and those who never answered, the number of members of its line-up who come to the gathering, which is 0 while the last day of the check lies before today, and whether the old links of the members who become asked lead to it, as "Old link with two projects" describes with the first day of the check. When at least one project joins, exactly one joining project SHALL be the project of the old link.
+The outcome SHALL hold the number of invited members, then for each ticked project the gathering does not lie in yet its name, the number of members who enter its line-up, the number of members who become asked split into those who declined and those who never answered and the number of members of its line-up who come to the gathering, which is 0 while the last day of the check lies before today.
 
 #### Scenario: Outcome before the save
 - **WHEN** an organizer checks the join of "Adventssingen" with its 27 invited members to Weihnachtsoratorium as in "Join with responses"
@@ -2405,6 +2420,9 @@ The outcome SHALL hold the number of invited members, then for each ticked proje
 #### Scenario: Members who stay are not counted
 - **WHEN** "Adventssingen" lies in Passion, 10 of its 27 invited members stand there only through the line-up of Passion, and an organizer checks the join to Weihnachtsoratorium
 - **THEN** none of the 10 is counted among those who enter the line-up or become asked and none of them is named
+
+### Requirement: Project of the old link in the outcome of a check
+For each ticked project the gathering does not lie in yet the outcome SHALL also hold whether the old links of the members who become asked lead to it, as "Old link with two projects" describes with the first day of the check. When at least one project joins, exactly one joining project SHALL be the project of the old link.
 
 #### Scenario: Project of the old link
 - **WHEN** Weihnachtsoratorium has a gathering on 1 November, Passion has none before "Adventssingen" on 6 December, and an organizer checks the join of "Adventssingen" to both
@@ -2422,11 +2440,7 @@ The outcome SHALL then hold the first and last names of every member who leaves 
 - **THEN** the answer holds the first and last names of the 9 members who leave the gathering, sorted by last name and then first name, and an opaque confirmation
 
 ### Requirement: Confirming the join
-A save that joins a project for a gathering at which members stand SHALL carry the confirmation of a check. The server SHALL compute the outcome again under the locks of the save and SHALL store the join only when the confirmation stands for that outcome and the members the save places at the gathering from the line-ups are exactly the members of the line-ups who come in that outcome. The old links SHALL lead to the project of the old link of that outcome. Otherwise it SHALL answer with status 422 and the code `changed` at `projectIds` and store nothing. The save of the form and the join SHALL happen in one transaction.
-
-#### Scenario: Response changed after the check
-- **WHEN** an organizer checked the join of "Adventssingen" and Clara then changes her response from No to Yes before the organizer saves
-- **THEN** the save answers with status 422 and the code `changed` at `projectIds` and "Adventssingen" does not lie in the project
+A save that joins a project for a gathering at which members stand SHALL carry the confirmation of a check. The save of the form and the join SHALL happen in one transaction.
 
 #### Scenario: Member invited after the form opened
 - **WHEN** an organizer opens the form of a gathering without invited members, another organizer invites a member, and the first organizer ticks a project and saves without a confirmation
@@ -2435,6 +2449,13 @@ A save that joins a project for a gathering at which members stand SHALL carry t
 #### Scenario: Unchanged outcome
 - **WHEN** an organizer checked the join of "Adventssingen", changed its title in the form and saves with the confirmation while nothing else changed
 - **THEN** "Adventssingen" has the new title and lies in the project in the same transaction
+
+### Requirement: Confirmation checked under the locks of the save
+The server SHALL compute the outcome again under the locks of the save and SHALL store the join only when the confirmation stands for that outcome and the members the save places at the gathering from the line-ups are exactly the members of the line-ups who come in that outcome. The old links SHALL lead to the project of the old link of that outcome. Otherwise it SHALL answer with status 422 and the code `changed` at `projectIds` and store nothing.
+
+#### Scenario: Response changed after the check
+- **WHEN** an organizer checked the join of "Adventssingen" and Clara then changes her response from No to Yes before the organizer saves
+- **THEN** the save answers with status 422 and the code `changed` at `projectIds` and "Adventssingen" does not lie in the project
 
 #### Scenario: Project of the old link without an asked member
 - **WHEN** every invited member accepted "Adventssingen", an organizer checked its join to Weihnachtsoratorium and Passion, and another organizer then moves a gathering of Weihnachtsoratorium so that the project of the old link changes before the save
