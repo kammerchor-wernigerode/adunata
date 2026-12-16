@@ -260,7 +260,7 @@ export const CheckJoinResponse = zod.object({
   "asked": zod.int().describe('Invited members who leave the gathering and become asked in the project.'),
   "declined": zod.int().describe('Those of the asked members who declined.'),
   "neverAnswered": zod.int().describe('Those of the asked members who never answered.'),
-  "fromLineUp": zod.int().describe('Active members of the line-up who come to the gathering.'),
+  "fromLineUp": zod.int().describe('Active members of the line-up who come to the gathering. 0 while the last day of the check lies before today.'),
   "oldLink": zod.boolean().describe('Whether the old links of the members who become asked lead to this project. True for exactly one joining project.')
 }).describe('What a join does for one project the gathering does not lie in yet.')).describe('The projects the gathering does not lie in yet, in ascending order of their ids.'),
   "leaving": zod.array(zod.object({

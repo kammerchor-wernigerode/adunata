@@ -203,7 +203,7 @@ pub struct JoinedProject {
     pub declined: i64,
     /// Those of the asked members who never answered.
     pub never_answered: i64,
-    /// Active members of the line-up who come to the gathering.
+    /// Active members of the line-up who come to the gathering. 0 while the last day of the check lies before today.
     pub from_line_up: i64,
     /// Whether the old links of the members who become asked lead to this project. True for exactly one joining project.
     pub old_link: bool,
@@ -685,7 +685,7 @@ impl Outcome {
     }
 }
 
-/// The hex SHA-256 of a canonical form of the outcome of a join, which stands for exactly the members behind each count and the project of the old link. Each list of members is in ascending order, and the projects are in ascending order of their ids.
+/// The hex SHA-256 of a canonical form of the outcome of a join, which stands for exactly the members behind each count and, when a member becomes asked, the project of the old link. Each list of members is in ascending order, and the projects are in ascending order of their ids.
 fn confirmation(
     invited: &[i64],
     entering: &[i64],

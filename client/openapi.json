@@ -2778,7 +2778,7 @@
           "fromLineUp": {
             "type": "integer",
             "format": "int64",
-            "description": "Active members of the line-up who come to the gathering."
+            "description": "Active members of the line-up who come to the gathering. 0 while the last day of the check lies before today."
           },
           "oldLink": {
             "type": "boolean",
