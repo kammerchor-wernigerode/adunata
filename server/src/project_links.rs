@@ -4732,6 +4732,36 @@ mod integration {
     }
 
     #[tokio::test]
+    async fn project_of_the_old_link_counts_only_with_an_asked_member() {
+        let instance = instance().await;
+        let oratorio = instance.project("Weihnachtsoratorium").await;
+        let passion = instance.project("Passion").await;
+        instance.titled_in(oratorio, "Probe", 10, 11).await;
+        let advent = gathering(&instance.pool, "Adventssingen", 20, 21).await;
+        let clara = instance.member("Clara").await;
+        let secret = instance.invitation_link(advent, clara).await;
+        instance.respond(&secret, &yes()).await;
+        let confirmations = |first: i32| {
+            let instance = &instance;
+            async move {
+                let check = instance
+                    .check_on(
+                        advent,
+                        &[oratorio, passion],
+                        api::testing::day(first),
+                        api::testing::day(first + 1),
+                    )
+                    .await;
+                assert_eq!(check.status, StatusCode::OK, "{}", check.text);
+                check.json["confirmation"].clone()
+            }
+        };
+        assert_eq!(confirmations(20).await, confirmations(3).await);
+        instance.respond(&secret, &no("")).await;
+        assert_ne!(confirmations(20).await, confirmations(3).await);
+    }
+
+    #[tokio::test]
     async fn check_follows_the_first_day_of_the_form() {
         let instance = instance().await;
         let oratorio = instance.project("Weihnachtsoratorium").await;
