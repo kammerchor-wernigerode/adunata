@@ -1079,6 +1079,148 @@ describe('action "Invite members" of a project', () => {
   })
 })
 
+function recipients(count: number): LineUpMember[] {
+  return lineUp(count).map((member) => Object.assign(member, { remindable: true }))
+}
+
+function remindCalls(members: LineUpMember[], status = 201) {
+  const calls: unknown[] = []
+  server.use(
+    http.get('*/api/projects/7/line-up', () => HttpResponse.json(calls.length > 0 && status === 201 ? members.map((member) => ({ ...member, remindable: false })) : members)),
+    http.post('*/api/projects/7/reminders', async ({ request }) => {
+      calls.push(await request.json())
+      return status === 201 ? HttpResponse.json({ count: members.filter((member) => member.remindable).length }, { status }) : new HttpResponse(null, { status })
+    }),
+  )
+  return calls
+}
+
+async function openReminder(name: string) {
+  await userEvent.click(await screen.findByRole('button', { name }))
+  return screen.findByRole('dialog', { name: 'Remind the line-up?' })
+}
+
+describe('action "Remind line-up" of a project', () => {
+  it('stands between "Invite members" and "Edit line-up" with its count', async () => {
+    signedIn([spanned(1)])
+    withGatherings({ upcoming: [entry(20)], pastAndCancelled: [] })
+    withLineUp([...recipients(11), ...lineUp(2).map((member) => Object.assign(member, { memberId: member.memberId + 50 }))])
+    const { container } = renderApp('/projects/7')
+    const section = (await screen.findByRole('heading', { level: 2, name: 'Line-up (13)' })).closest('section')!
+    const remind = await within(section).findByRole('button', { name: 'Remind line-up (11)' })
+    expect(remind.getAttribute('data-variant')).toBe('outline')
+    expect([...section.querySelectorAll('a, button')].slice(0, 3).map((control) => control.textContent)).toEqual(['Invite members', 'Remind line-up (11)', 'Edit line-up'])
+    expect(await violations(container)).toEqual([])
+    expect(deutsch('line-up-remind', { count: 11 })).toBe('Mitwirkende erinnern (11)')
+  })
+
+  it('is missing without a recipient', async () => {
+    signedIn([spanned(1)])
+    withGatherings({ upcoming: [entry(20)], pastAndCancelled: [] })
+    withLineUp(lineUp(3))
+    renderApp('/projects/7')
+    const section = (await screen.findByRole('heading', { level: 2, name: 'Line-up (3)' })).closest('section')!
+    await within(section).findByRole('link', { name: 'Edit line-up' })
+    expect(within(section).queryByRole('button', { name: /Remind line-up/ })).toBeNull()
+  })
+
+  it('names one recipient and starts on "Back", so that Enter sends nothing', async () => {
+    signedIn([spanned(1)])
+    const calls = remindCalls([{ ...recipients(1)[0]!, firstName: 'Ben', lastName: 'Adler' }])
+    renderApp('/projects/7')
+    const dialog = await openReminder('Remind line-up (1)')
+    expect(within(dialog).getByText('One member of the line-up receives a new link to the project. Their old link stops working then.')).toBeTruthy()
+    expect(within(dialog).getByText('Ben Adler')).toBeTruthy()
+    expect(within(dialog).getByRole('button', { name: 'Send reminders' })).toBeTruthy()
+    await waitFor(() => expect(document.activeElement).toBe(within(dialog).getByRole('button', { name: 'Back' })))
+    await userEvent.keyboard('{Enter}')
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull())
+    expect(calls).toEqual([])
+    expect(deutsch('line-up-remind-title')).toBe('Mitwirkende erinnern?')
+    expect(deutsch('line-up-remind-text', { count: 1 })).toBe('Ein Mitwirkender bekommt einen neuen Link zum Projekt. Sein alter Link funktioniert dann nicht mehr.')
+    expect(deutsch('line-up-remind-text', { count: 11 })).toBe('11 Mitwirkende bekommen einen neuen Link zum Projekt. Ihr alter Link funktioniert dann nicht mehr.')
+  })
+
+  it('counts eleven recipients in its text', async () => {
+    signedIn([spanned(1)])
+    remindCalls(recipients(11))
+    renderApp('/projects/7')
+    const dialog = await openReminder('Remind line-up (11)')
+    expect(within(dialog).getByText('11 members of the line-up receive a new link to the project. Their old link stops working then.')).toBeTruthy()
+  })
+
+  it('closes with Escape and returns the focus to its button', async () => {
+    signedIn([spanned(1)])
+    const calls = remindCalls(recipients(2))
+    renderApp('/projects/7')
+    const trigger = await screen.findByRole('button', { name: 'Remind line-up (2)' })
+    await userEvent.click(trigger)
+    await screen.findByRole('dialog')
+    await userEvent.keyboard('{Escape}')
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull())
+    await waitFor(() => expect(document.activeElement).toBe(trigger))
+    expect(calls).toEqual([])
+  })
+
+  it('names twelve recipients as text and puts thirteen behind "Show names"', async () => {
+    signedIn([spanned(1)])
+    remindCalls(recipients(12))
+    renderApp('/projects/7')
+    const twelve = await openReminder('Remind line-up (12)')
+    expect(within(twelve).getByText(/^First0 Last00, .*, and First11 Last11$/)).toBeTruthy()
+    expect(within(twelve).queryByRole('button', { name: 'Show names' })).toBeNull()
+    cleanup()
+    remindCalls(recipients(13))
+    renderApp('/projects/7')
+    const thirteen = await openReminder('Remind line-up (13)')
+    expect(within(thirteen).queryByText(/First12 Last12/)).toBeNull()
+    await userEvent.click(within(thirteen).getByRole('button', { name: 'Show names' }))
+    expect(within(thirteen).getByText(/^First0 Last00, .*, and First12 Last12$/)).toBeTruthy()
+  })
+
+  it('keeps the dialog open with an error when the server fails', async () => {
+    signedIn([spanned(1)])
+    remindCalls(recipients(2), 500)
+    renderApp('/projects/7')
+    const dialog = await openReminder('Remind line-up (2)')
+    await userEvent.click(within(dialog).getByRole('button', { name: 'Send reminders' }))
+    const alert = await within(dialog).findByRole('alert')
+    await waitFor(() => expect(alert.textContent).toBe('Something went wrong. Try again.'))
+    expect(screen.getByRole('dialog')).toBeTruthy()
+  })
+
+  it('puts the focus on the notice once the server accepts and drops the button', async () => {
+    signedIn([spanned(1)])
+    const calls = remindCalls(recipients(11))
+    renderApp('/projects/7')
+    const dialog = await openReminder('Remind line-up (11)')
+    await userEvent.click(within(dialog).getByRole('button', { name: 'Send reminders' }))
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull())
+    expect(calls).toEqual([{}])
+    const notice = await screen.findByText('11 reminders sent.')
+    await waitFor(() => expect(document.activeElement).toBe(notice.closest('[data-slot="alert"]')))
+    expect(notice.closest('[data-slot="alert"]')!.hasAttribute('data-arrival-focus')).toBe(true)
+    expect(screen.queryByRole('button', { name: /Remind line-up/ })).toBeNull()
+  })
+
+  it('counts the same recipients on the button, in the dialog and in the notice', async () => {
+    signedIn([spanned(1)])
+    server.use(getListAskedMockHandler(askedMembers(1, () => ({ firstName: 'Mia', lastName: 'Zander' }))))
+    const [ben, clara, dora] = lineUp(3)
+    const calls = remindCalls([
+      { ...ben!, firstName: 'Ben', lastName: 'Adler', remindable: true, counts: standing(0, 0, 0, 1) },
+      { ...clara!, firstName: 'Clara', lastName: 'Grün', remindable: true, counts: standing(0, 0, 0, 1) },
+      { ...dora!, firstName: 'Dora', lastName: 'Weiss', active: false, counts: standing(0, 0, 0, 1) },
+    ])
+    renderApp('/projects/7')
+    const dialog = await openReminder('Remind line-up (2)')
+    expect(within(dialog).getByText('Ben Adler and Clara Grün')).toBeTruthy()
+    await userEvent.click(within(dialog).getByRole('button', { name: 'Send reminders' }))
+    expect(await screen.findByText('2 reminders sent.')).toBeTruthy()
+    expect(calls).toHaveLength(1)
+  })
+})
+
 /** `count` asked members, numbered by last name, as the server lists them. */
 function askedMembers(count: number, changes: (index: number) => Partial<AskedMember> = () => ({})): AskedMember[] {
   return Array.from({ length: count }, (_, index) => ({

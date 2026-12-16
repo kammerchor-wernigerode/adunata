@@ -614,3 +614,95 @@ describe('page of an asked member in a project', () => {
     expect(screen.getByRole('heading', { level: 1, name: 'Mia Zander in Weihnachtsoratorium' }).nextElementSibling!.textContent).toBe('in the line-up')
   })
 })
+
+function serveRemindable(initial: LineUpEntry, count = 1) {
+  let entry = initial
+  const requests: unknown[] = []
+  serve(initial)
+  server.use(
+    http.get('*/api/projects/7/line-up/2', () => HttpResponse.json(entry)),
+    http.post('*/api/projects/7/reminders', async ({ request }) => {
+      requests.push(await request.json())
+      if (count > 0) entry = { ...entry, link: { active: true, mail: 'waiting' }, remindable: false }
+      return HttpResponse.json({ count }, { status: 201 })
+    }),
+  )
+  return requests
+}
+
+const remindable: LineUpEntry = { ...clara, link: { active: true, mail: 'sent' }, remindable: true }
+
+describe('action "Resend" of a member of the line-up', () => {
+  it('offers "Resend" before "Revoke link" with its sentence before the buttons', async () => {
+    serveRemindable(remindable)
+    const { container } = renderApp('/projects/7/members/2')
+    await screen.findByRole('heading', { level: 2, name: 'Link to the project' })
+    const sentence = within(linkSection()).getByText('Resend sends the reminder of the project.')
+    const buttons = within(linkSection()).getAllByRole('button')
+    expect(buttons.map((button) => button.textContent)).toEqual(['Resend', 'Revoke link'])
+    expect(buttons[0]!.getAttribute('data-variant')).toBe('outline')
+    expect(sentence.compareDocumentPosition(buttons[0]!) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
+    expect(await violations(container)).toEqual([])
+    expect(deutsch('invitation-resend')).toBe('Neu senden')
+    expect(deutsch('project-link-resend-hint')).toBe('Neu senden schickt die Erinnerung zum Projekt.')
+    expect(deutsch('project-link-reminded', { name: 'Clara Grün' })).toBe('Erinnerung an Clara Grün gesendet.')
+  })
+
+  it('sends the reminder to the member alone and names it in a focused notice', async () => {
+    const requests = serveRemindable(remindable)
+    renderApp('/projects/7/members/2')
+    await userEvent.click(await within(await screen.findByRole('region', { name: 'Link to the project' })).findByRole('button', { name: 'Resend' }))
+    const notice = await screen.findByText('Reminder sent to Clara Grün.')
+    expect(requests).toEqual([{ memberIds: [2] }])
+    await waitFor(() => expect(document.activeElement).toBe(notice.closest('[data-slot="alert"]')))
+    expect(notice.closest('[data-slot="alert"]')!.getAttribute('data-variant')).toBe('success')
+    await waitFor(() => expect(linkSection().textContent).toContain('link works, mail waits'))
+    expect(within(linkSection()).queryByRole('button', { name: 'Resend' })).toBeNull()
+  })
+
+  it('names a failure when the server reminds nobody and reads the member again', async () => {
+    const requests = serveRemindable(remindable, 0)
+    let reads = 0
+    server.use(
+      http.get('*/api/projects/7/line-up/2', () => {
+        reads += 1
+        return HttpResponse.json(reads > 1 ? { ...remindable, remindable: false } : remindable)
+      }),
+    )
+    renderApp('/projects/7/members/2')
+    await userEvent.click(await within(await screen.findByRole('region', { name: 'Link to the project' })).findByRole('button', { name: 'Resend' }))
+    const error = await screen.findByText('Something went wrong. Try again.')
+    expect(error.closest('[role="alert"]')).toBeTruthy()
+    expect(requests).toHaveLength(1)
+    await waitFor(() => expect(within(linkSection()).queryByRole('button', { name: 'Resend' })).toBeNull())
+    expect(screen.queryByText('Reminder sent to Clara Grün.')).toBeNull()
+  })
+
+  it('offers "Resend" and no "Revoke link" to a member added by hand with an open gathering', async () => {
+    serveRemindable({ ...clara, remindable: true })
+    renderApp('/projects/7/members/2')
+    await screen.findByRole('heading', { level: 2, name: 'Link to the project' })
+    expect(linkSection().textContent).toContain('not notified yet')
+    expect(within(linkSection()).getAllByRole('button').map((button) => button.textContent)).toEqual(['Resend'])
+  })
+
+  it.each([
+    ['an inactive member', { ...remindable, active: false, remindable: false }],
+    ['a member without an open gathering', { ...remindable, remindable: false }],
+  ])('offers neither "Resend" nor its sentence to %s', async (_, entry) => {
+    serveRemindable(entry)
+    renderApp('/projects/7/members/2')
+    await screen.findByRole('heading', { level: 2, name: 'Link to the project' })
+    expect(within(linkSection()).queryByRole('button', { name: 'Resend' })).toBeNull()
+    expect(linkSection().textContent).not.toContain('Resend sends the reminder of the project.')
+  })
+
+  it('offers neither "Resend" nor its sentence to an asked member', async () => {
+    serveAsked()
+    renderApp('/projects/7/members/4')
+    await screen.findByRole('heading', { level: 2, name: 'Link to the project' })
+    await within(linkSection()).findByRole('button', { name: 'Invite again' })
+    expect(within(linkSection()).queryByRole('button', { name: 'Resend' })).toBeNull()
+    expect(linkSection().textContent).not.toContain('Resend sends the reminder of the project.')
+  })
+})

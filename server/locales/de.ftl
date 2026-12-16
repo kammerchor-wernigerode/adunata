@@ -746,6 +746,12 @@ line-up-inactive = { $count ->
        *[other] davon { $count } inaktiv
     }
 line-up-edit = Mitwirkende bearbeiten
+line-up-remind = Mitwirkende erinnern ({ $count })
+line-up-remind-title = Mitwirkende erinnern?
+line-up-remind-text = { $count ->
+        [one] Ein Mitwirkender bekommt einen neuen Link zum Projekt. Sein alter Link funktioniert dann nicht mehr.
+       *[other] { $count } Mitwirkende bekommen einen neuen Link zum Projekt. Ihr alter Link funktioniert dann nicht mehr.
+    }
 line-up-group = { $name } ({ $count })
 line-up-no-section = Ohne Register ({ $count })
 line-up-group-trigger = { $name }, { $count } Mitwirkende
@@ -803,6 +809,8 @@ line-up-member-remove-withdrawn = { $name } wirkt weiter mit.
 line-up-member-removed = { $name } ist aus den Mitwirkenden genommen.
 line-up-member-link = Der Link zum Projekt gilt danach nicht mehr.
 project-link-title = Link zum Projekt
+project-link-resend-hint = Neu senden schickt die Erinnerung zum Projekt.
+project-link-reminded = Erinnerung an { $name } gesendet.
 asked-title = Angefragt ({ $count })
 asked-no-reminder = Angefragte bekommen keine Erinnerung.
 asked-invite-again = Erneut einladen
