@@ -39,6 +39,7 @@ In the other skipped rounds every earlier item that does not block had a reply.
 
 - A comment of a round whose review made a call and that a later review with a call follows. The check before the merge covers the last review that made a call, as it does today.
 - A judgment whether the change to the file of a blocking item fixes it. The lines outside text files reach the next review through `unreviewed_lines` as today.
+- A thread of a remote review that a newer remote review replaced. The check before the merge covers the threads of the newest remote review, as it does today.
 - The reviewers `ui` and `openspec`. They run in a text round as before. The rules below read their earlier comments like those of the code review.
 - Jobs that are merged today and the lines that `job summary` prints for them.
 
@@ -74,7 +75,7 @@ Not architecturally significant, for the same reason.
 
 ### Earlier comments pass a review without a call
 
-When the code review of `newest_comment_round` made no call, `earlier_comments` also returns the items of `earlier-comments.json` of that round that do not block, each with the reply that the file records. It skips an id that it already lists, so a thread of the newest remote review appears once, with the reply of `replies.json`.
+When the code review of `newest_comment_round` made no call, `earlier_comments` also returns the comments of local reviews in `earlier-comments.json` of that round that do not block, each with the reply that the file records. It returns no thread or remark of a remote review from that file. The threads of the newest remote review are in the list as today, and the check before the merge asks for their replies as today.
 
 Each later round takes those items from the round before it in the same way, so they pass several reviews without a call in a row. A review that makes a call ends that. Its round is then the newest with comments. The next round reads only its list, as today.
 
@@ -86,7 +87,7 @@ Not architecturally significant, for the same reason.
 
 ### The check before the merge reaches back past a review without a call
 
-When the code review of the round made no call, `open_before_merge` also names each item of `earlier-comments.json` of the round that does not block, is no praise and has a reply neither in that file nor in `replies.json`. It names each id once.
+When the code review of the round made no call, `open_before_merge` also names each comment of a local review in `earlier-comments.json` of the round that does not block, is no praise and has a reply neither in that file nor in `replies.json`. It names no thread from that file, so a thread that the pull request holds resolved never holds up a job that a person approved.
 
 `settled_before_merge` then refuses with `settle first` as for a comment of the round. The refusal ends with `. Earlier comments are in round-<N>/earlier-comments.json` when it names such an id. The orchestrator adds `Read round-<N>/earlier-comments.json too.` to the prompt of the settle run, as it does for the threads of an earlier round. The settle run writes the replies into `replies.json`.
 
@@ -119,5 +120,5 @@ The docstrings of `cmd_review`, `earlier_comments` and `open_before_merge` name 
 - A builder that forgets one reply in a text round causes a settle run before the merge. → The settle run changes no file and costs less than a review. The instruction names the rule.
 - A builder that fixes a blocking comment about a text in another file causes one review that the old rule skipped. → That review costs about one dollar and judges the fix.
 - A comment that the builder fixed now has a reply, so it is settled. A later review that raises it again because the fix is incomplete does not block. → That is the rule for every settled comment today. The reviewer raises a new comment with `blocking` when it finds a defect that the earlier comment did not name.
-- The skip reads the files changed since `review_since`. After a skipped review with lines outside text files that range reaches back past the round before. A file that the round before changed then counts as changed, also for a blocking thread that the remote review of that round raised. → The case needs a builder that ignores a blocking thread. The limit of `SMALL_TASK_LINES` bounds the range.
+- The skip reads the files changed since `review_since`. After a skipped review with lines outside text files that range reaches back past the round before. A file that the round before changed then counts as changed, also for a blocking thread that the remote review of that round raised. → The case needs a builder that leaves the file of that thread unchanged, with or without a reply. No review then judges the reply. The limit of `SMALL_TASK_LINES` bounds the lines outside text files of that range.
 - A thread that a later review judged no longer forces a review, also when a later text round leaves its file unchanged. → The limit of `SMALL_TASK_LINES` and `unreviewed_lines` still bound what merges without a review.

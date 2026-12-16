@@ -748,9 +748,8 @@ def earlier_comments(job, replies=None):
     for r in remote_remarks(remote.read_text()) if remote else []:
         items.append({**r, "blocking": True, "reply": replies.get(r["id"])})
     if n and code_review_skipped(round_dir(job, n)):
-        listed = {i["id"] for i in items}
         items += [{**i, "reply": i["reply"] or replies.get(i["id"])} for i in earlier_of_n
-                  if not i["blocking"] and i["id"] not in listed and COMMENT_ID.fullmatch(i["id"])]
+                  if not i["blocking"] and COMMENT_ID.fullmatch(i["id"])]
     return items
 
 
@@ -768,14 +767,13 @@ def round_threads(job):
 
 
 def open_before_merge(job, replies=None):
-    """The ids without a reply in replies.json, or `replies`, but a praise, once each: the comments of this round, the threads
-    of the newest remote review and, after a review without a call, the earlier items that do not block."""
+    """The ids without a reply in replies.json, or `replies`, but a praise: the comments of this round, the threads of
+    the newest remote review and, after a review without a call, the earlier comments of local reviews that do not block."""
     replies = builder_replies(job) if replies is None else replies
     earlier = earlier_items(round_dir(job))
-    passed = [i for i in earlier if not i["blocking"] and not i["reply"]] if code_review_skipped(round_dir(job)) else []
-    ids = (open_comment_ids(round_comments(job), earlier, replies)
-           + unanswered_ids(round_threads(job), replies) + unanswered_ids(passed, replies))
-    return list(dict.fromkeys(ids))
+    passed = [i for i in earlier if not i["blocking"] and not i["reply"] and COMMENT_ID.fullmatch(i["id"])]
+    return (open_comment_ids(round_comments(job), earlier, replies) + unanswered_ids(round_threads(job), replies)
+            + unanswered_ids(passed if code_review_skipped(round_dir(job)) else [], replies))
 
 
 def unresolved_only(job, unanswered):
