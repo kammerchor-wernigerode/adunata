@@ -165,6 +165,10 @@ A save that joins a project for a gathering at which members stand SHALL carry t
 - **WHEN** an organizer checked the join of "Adventssingen", changed its title in the form and saves with the confirmation while nothing else changed
 - **THEN** "Adventssingen" has the new title and lies in the project in the same transaction
 
+#### Scenario: Project of the old link without an asked member
+- **WHEN** every invited member accepted "Adventssingen", an organizer checked its join to Weihnachtsoratorium and Passion, and another organizer then moves a gathering of Weihnachtsoratorium so that the project of the old link changes before the save
+- **THEN** the save with the confirmation of the check lets "Adventssingen" lie in both projects, because no old link moves
+
 #### Scenario: Member deactivated after the check
 - **WHEN** an organizer checked the join of "Adventssingen" to Weihnachtsoratorium, whose line-up brings 7 active members, and another organizer then deactivates one of the 7 before the save
 - **THEN** the save answers with status 422 and the code `changed` at `projectIds`, "Adventssingen" does not lie in Weihnachtsoratorium and nobody of the line-up stands at "Adventssingen"
