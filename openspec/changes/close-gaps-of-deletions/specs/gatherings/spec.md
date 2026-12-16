@@ -27,8 +27,12 @@ While the withdraw period of "Delete gathering" runs, whether the time runs or s
 - **WHEN** an organizer presses "Delete gathering" on the overview of one gathering and opens another gathering within ten seconds
 - **THEN** no request to delete goes out and "Cancel gathering" and the other actions of the other gathering are enabled
 
+#### Scenario: Failure of an earlier visit during a new period
+- **WHEN** the request to delete a gathering is still under way, the organizer opens another gathering, returns, presses "Delete gathering" again, and the earlier request then fails
+- **THEN** "Cancel gathering" stays disabled until the new period ends
+
 ### Requirement: Warning while the rows of the overview are gone
-While the withdraw period of "Delete gathering" runs, the section SHALL keep its warning and its withdraw button also when the rows of the overview are no longer known. The sentence of consequence SHALL then stay as it read when the period started. When the page cannot show the gathering at all, the deletion SHALL be withdrawn, so no deletion goes out without a visible way to withdraw it.
+While the withdraw period of "Delete gathering" runs, the section SHALL keep its warning and its withdraw button also when the rows of the overview are no longer known. The sentence of consequence SHALL follow the rows while they are known and SHALL stay as it last read while they are gone. When the page cannot show the gathering at all, the deletion SHALL be withdrawn, so no deletion goes out without a visible way to withdraw it.
 
 #### Scenario: Rows go during the period
 - **WHEN** an organizer presses "Delete gathering" on an open gathering "Probenwochenende" with 12 notified invitations and the data of the overview is removed from the client within the ten seconds
@@ -37,6 +41,10 @@ While the withdraw period of "Delete gathering" runs, the section SHALL keep its
 #### Scenario: Gathering goes during the period
 - **WHEN** an organizer presses "Delete gathering" and the gathering itself answers 401 on a new load within the ten seconds, so the page no longer shows it
 - **THEN** no request to delete goes out, also after 15 seconds
+
+#### Scenario: Rows change during the period
+- **WHEN** an organizer presses "Delete gathering" on an open gathering "Probenwochenende" with 12 notified invitations and the gathering is cancelled within the ten seconds
+- **THEN** the warning reads "Probenwochenende will be deleted shortly. Press the button again to withdraw it. The list of gatherings opens afterwards." without the sentence about the cancellation mail
 
 ### Requirement: Section after the period while the rows of the overview are gone
 Once the rows of the overview were known, the section "Delete gathering" SHALL stay after the withdraw period also when the rows are no longer known. It SHALL keep the last sentence of consequence it knew, so a withdrawal and a failed deletion stay visible, and a new period SHALL start with that sentence.
