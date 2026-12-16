@@ -1,7 +1,7 @@
 ## ADDED Requirements
 
 ### Requirement: Overview locked while a gathering is deleted
-While the withdraw period of "Delete gathering" runs, whether the time runs or stands, and while its request is under way, every button, field and select of the overview of the gathering outside the section "Delete gathering" SHALL be disabled. The lock SHALL end when the deletion is withdrawn or fails. It SHALL hold only for the gathering whose period runs. Links that leave the page SHALL stay, because leaving withdraws the deletion.
+While the withdraw period of "Delete gathering" runs, whether the time runs or stands, and while its request is under way on the open page, every button, field and select of the overview of the gathering outside the section "Delete gathering" SHALL be disabled. The lock SHALL end when the deletion is withdrawn or fails. It SHALL hold only for the gathering whose period runs. Links that leave the page SHALL stay, because leaving withdraws the deletion.
 
 #### Scenario: Actions disabled during the period
 - **WHEN** an organizer presses "Delete gathering" on the overview of an open gathering with a notified invitation, a not notified invitation, a pending member to remind, a row with a failed mail and a member taken out
@@ -27,9 +27,13 @@ While the withdraw period of "Delete gathering" runs, whether the time runs or s
 - **WHEN** an organizer presses "Delete gathering" on the overview of one gathering and opens another gathering within ten seconds
 - **THEN** no request to delete goes out and "Cancel gathering" and the other actions of the other gathering are enabled
 
+#### Scenario: Return while the request is under way
+- **WHEN** the request to delete a gathering is still under way and the organizer opens another gathering and returns
+- **THEN** "Cancel gathering" is enabled, because the lock belonged to the page that was left
+
 #### Scenario: Failure of an earlier visit during a new period
-- **WHEN** the request to delete a gathering is still under way, the organizer opens another gathering, returns, presses "Delete gathering" again, and the earlier request then fails
-- **THEN** "Cancel gathering" stays disabled until the new period ends
+- **WHEN** after that return the organizer presses "Delete gathering" again and the earlier request then fails
+- **THEN** "Cancel gathering" stays disabled
 
 ### Requirement: Warning while the rows of the overview are gone
 While the withdraw period of "Delete gathering" runs, the section SHALL keep its warning and its withdraw button also when the rows of the overview are no longer known. The sentence of consequence SHALL follow the rows while they are known and SHALL stay as it last read while they are gone. When the page cannot show the gathering at all, the deletion SHALL be withdrawn, so no deletion goes out without a visible way to withdraw it.

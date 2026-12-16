@@ -5,7 +5,7 @@
 - [x] 1.1 Keep the id of the gathering whose deletion runs in `GatheringPage`, pass `onCountdown` to `DeleteGathering` and wrap `Overview` and `InvitationActions` in a `fieldset` disabled while locked, as design decision 1 describes, and verify with a client test in `delete-gathering.integration.test.tsx` that "Cancel gathering", the notify and remind buttons, "Resend", "Take back", search, filters, sort and grouping are disabled during the period and while the time stands
 - [x] 1.2 Disable the confirming button of an open question of `CancelGathering` while locked through that `fieldset`, and verify with a client test that pressing it during the period sends no request to cancel and that only `DELETE /api/gatherings/{id}` goes out after ten seconds
 - [x] 1.3 Verify with client tests that the lock ends after "Withdraw deletion" and after a deletion answered with status 500, and that another gathering opened during the period is not locked
-- [x] 1.4 Let `stop` of `useWithdrawPeriod` report nothing after unmount, and verify with a client test that a failed request of an earlier visit leaves the lock of a new period on the same gathering
+- [x] 1.4 Let `DeleteGathering` report no end of the countdown after unmount, and verify with a client test that a return while the request is under way finds the overview unlocked and that a failed request of the earlier visit leaves the lock of a new period on the same gathering
 - [x] 1.5 Mark the `fieldset` with `data-slot="sections"`, and verify with an end-to-end test in `withdraw.e2e.ts` that the band above "Delete gathering" is 0.5rem at 320 px and at 390 px with text at 200 %, and 1rem at 1280 px
 
 ## 2. Warning that outlives the rows
