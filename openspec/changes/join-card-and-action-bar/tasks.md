@@ -6,6 +6,7 @@
 - [x] 1.2 Remove `-mt-4` from the detached bar in `client/src/components/ActionBar.tsx`, add `data-slot="action-bar"` to its outer element and rewrite its doc comment for the detached bar as design.md describes. Verify that `ActionBar.tsx` holds no negative top margin.
 - [x] 1.3 In `SectionForm.tsx` derive `showsMembers`, pass `endedByBar={!showsMembers}` to the card "Name" with `pb-4` kept, render `MembersField` when `showsMembers` holds and group the card "Name" and `MembersField` in a column with a gap of 1rem, after which the bar follows without a gap. Verify with `rg -n 'rounded-b-none|border-b-0' client/src/routes/_organizer/settings/sections/-components/` that `SectionForm.tsx` holds neither.
 - [x] 1.4 In `MembersField.tsx` replace `rounded-b-none border-b-0` on the card of the rows by `endedByBar` and keep `pb-5!`. Verify with the same search that `MembersField.tsx` holds neither class.
+- [x] 1.5 In `sections.integration.test.tsx` let the test "puts the buttons and the alert region into the bar after the group "Members"" expect the bar right after the group that holds `MembersField`. Verify that `pnpm run test:integration sections` in `client/` passes.
 
 ## 2. Browser tests of the join
 

@@ -12,7 +12,7 @@
 - **THEN** the checkbox stands fully above the bar
 
 #### Scenario: Fields clear of the bar in a short window
-- **WHEN** an organizer opens the form of a section with 22 members at 1280 by 480 px with text at 200 %, where the bar sticks over the lower part of the form on load, and moves the focus to the field "Name", the search, each option of "Show" and the checkbox of the first and of the last row
+- **WHEN** an organizer opens the form of a section with 22 members at 1280 by 480 px with text at 200 %, where the sticky bar covers part of the form on load, and moves the focus to the field "Name", the search, each option of "Show" and the checkbox of the first and of the last row
 - **THEN** each of them stands fully above the top of the bar once it has the focus, and the page scrolls only vertically
 
 ### Requirement: Bar that ends a card of the form of a section

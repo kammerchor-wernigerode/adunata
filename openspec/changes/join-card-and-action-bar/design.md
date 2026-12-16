@@ -36,7 +36,7 @@ The card "Name" ends with `pb-4` and the card of the rows with `pb-5!`, so they 
 
 ### The form sets no gap before the bar
 
-`ActionBar` loses `-mt-4`. `SectionForm` groups the card "Name" and `MembersField` in a flex column with the gap of 1rem, and that group and the bar stand in a column without a gap. `LoadFailed` keeps its gap of 1rem after the bar, and the form keeps `data-slot="sections"` on the same element, so the band of 0.5rem and the gap of 1rem before the section "Delete section" stay as they are. The doc comment of `ActionBar` says that a detached bar stands right after the card it ends, that its parent puts no gap before it, and that it brings the side and bottom edges of a card. It drops the sentence about the gap of 1rem it cancels, and its sentence about running from edge to edge names the card it ends for a detached bar.
+`ActionBar` loses `-mt-4`. `SectionForm` groups the card "Name" and `MembersField` in a flex column with the gap of 1rem, and that group and the bar stand in a column without a gap. The bar then follows the group, not the `FieldSet` of `MembersField` itself, and still lies outside the group "Members". The integration test that checks the bar after the group "Members" follows the new markup. `LoadFailed` keeps its gap of 1rem after the bar, and the form keeps `data-slot="sections"` on the same element, so the band of 0.5rem and the gap of 1rem before the section "Delete section" stay as they are. The doc comment of `ActionBar` says that a detached bar stands right after the card it ends, that its parent puts no gap before it, and that it brings the side and bottom edges of a card. It drops the sentence about the gap of 1rem it cancels, and its sentence about running from edge to edge names the card it ends for a detached bar.
 
 Alternative: a margin on the bar computed from a CSS variable of the gap. It keeps the knowledge of the gap in the bar, only under another name.
 
@@ -50,13 +50,15 @@ Alternative: a margin on the bar computed from a CSS variable of the gap. It kee
 
 ### Short window at 1280 by 480 px with text at 200 %
 
-The bar sticks only on a page of at least 14rem, which at 200 % is 448 px. At 1280 px with text at 200 % the bar sticks and takes a large share of a window 480 px high, and the layout has no sticky header. The test focuses each field the scenario names and checks that its bottom stands at or above the top of the bar. If the test fails on the refactored layout, the builder fixes the cause in `ActionBar` or the form without changing what an organizer sees at the other sizes the specs name, and does not weaken the test.
+The bar sticks only on a page of at least 14rem, which at 200 % is 448 px. At 1280 px with text at 200 % the bar sticks and takes a large share of a window 480 px high, and the layout has no sticky header. On load the bar cannot rise above the top of its parent, so it covers the card "Name" and reaches below the window until the page scrolls. The test focuses each field the scenario names and checks that its bottom stands at or above the top of the bar. If the test fails on the refactored layout, the builder fixes the cause in `ActionBar` or the form without changing what an organizer sees at the other sizes the specs name, and does not weaken the test.
 
 ### Architectural significance
 
 None of these decisions is architecturally significant, because an operator or a running instance notices none of them. The change drafts no decision record and changes no arc42 section, because the architecture documentation holds no concept of cards and bars.
 
 ## Risks / Trade-offs
+
+- [A window shorter than the form and the bar together] → On load the sticky bar stops at the top of its parent. With `-mt-4` it could rise 1rem above the form, so in such a window it now starts 1rem lower, level with the top of the card "Name". It still reaches below the window until the page scrolls, as before. Every size the specs name looks the same.
 
 - [`Section` and `ActionBar` serve every page] → Only the section form sets `endedByBar` or `detached`, and the existing browser tests of the line-ups and the invite flow keep passing.
 - [Grouping the cards in a new element could change the band before the section "Delete section"] → The test "form of a section with a long name and 22 members scrolls only vertically" already checks the band of 0.5rem and 1rem and must keep passing unchanged.
