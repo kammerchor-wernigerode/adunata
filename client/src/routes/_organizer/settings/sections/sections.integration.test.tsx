@@ -1,12 +1,13 @@
 // @vitest-environment jsdom
 import { readFileSync } from 'node:fs'
 import path from 'node:path'
+import { createMemoryHistory } from '@tanstack/react-router'
 import { act, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { http, HttpResponse } from 'msw'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { getGetGatheringQueryKey, getGetProjectQueryKey, getListLineUpQueryKey, getListMembersQueryKey, getOverviewQueryKey } from '@/api/generated/api'
-import { getCurrentSessionMockHandler, getLegalLinksMockHandler } from '@/api/generated/api.msw'
+import { getCurrentSessionMockHandler, getLegalLinksMockHandler, getListGatheringsMockHandler } from '@/api/generated/api.msw'
 import type { Member, Section } from '@/api/generated/model'
 import { createBundle, formatMessage } from '@/l10n/bundle'
 import type { Translate } from '@/l10n/translate'
@@ -326,6 +327,15 @@ describe('form of a section', () => {
     expect(requests).toEqual([])
   })
 
+  it('keeps the form in the history after a save', async () => {
+    signedIn()
+    const { router } = renderApp(createMemoryHistory({ initialEntries: ['/settings/sections', '/settings/sections/2'], initialIndex: 1 }))
+    await userEvent.click(await screen.findByRole('button', { name: 'Save' }))
+    await waitFor(() => expect(router.state.location.pathname).toBe('/settings/sections'))
+    await act(async () => router.history.back())
+    await waitFor(() => expect(router.state.location.pathname).toBe('/settings/sections/2'))
+  })
+
   it('names the section in the heading of its form', async () => {
     signedIn()
     renderApp('/settings/sections/2')
@@ -337,6 +347,33 @@ describe('form of a section', () => {
 describe('deletion of a section', () => {
   afterEach(() => {
     vi.useRealTimers()
+  })
+
+  it('leaves the form out of the history, so "Back" opens the list of sections before it', async () => {
+    signedIn()
+    server.use(getListGatheringsMockHandler({ upcoming: [], past: [], projects: [] }))
+    const { router } = renderApp(createMemoryHistory({ initialEntries: ['/gatherings', '/settings/sections', '/settings/sections/2'], initialIndex: 2 }))
+    await screen.findByText(/^Alto has no member/)
+    await pressDelete()
+    await act(() => vi.advanceTimersByTimeAsync(10000))
+    await screen.findByText(/^Alto was deleted/)
+    act(() => router.history.back())
+    await waitFor(() => expect(router.state.location.state.deleted).toBeUndefined())
+    expect(router.state.location.pathname).toBe('/settings/sections')
+    expect(screen.queryByRole('heading', { level: 1, name: 'Edit Alto' })).toBeNull()
+    act(() => router.history.back())
+    await waitFor(() => expect(router.state.location.pathname).toBe('/gatherings'))
+  })
+
+  it('wraps a name of 100 characters in the warning and the withdrawn message', async () => {
+    const name = 'A'.repeat(100)
+    signedIn([{ id: 2, name }])
+    renderApp('/settings/sections/2')
+    await screen.findByText(new RegExp(`^${name} has`))
+    const user = await pressDelete()
+    expect(screen.getByText(new RegExp(`^${name} will be deleted shortly`)).closest('[data-slot="alert"]')!.className).toContain('wrap-anywhere')
+    await user.click(screen.getByRole('button', { name: 'Withdraw deletion' }))
+    expect(screen.getByText(`${name} stays.`).className).toContain('wrap-anywhere')
   })
 
   it('names the members of the section below the heading', async () => {
@@ -389,6 +426,7 @@ describe('deletion of a section', () => {
     const { router, queryClient } = renderApp('/settings/sections/2')
     await screen.findByText(/^Alto has 22 members/)
     const entries = router.history.length
+    const replaced = vi.spyOn(router.history, 'replace')
     await pressDelete()
     server.use(http.get('*/api/members', () => new HttpResponse(null, { status: 500 })))
     await act(() => queryClient.refetchQueries({ queryKey: ['/api/members'] }))
@@ -397,7 +435,8 @@ describe('deletion of a section', () => {
     await waitFor(() => expect(router.state.location.pathname).toBe('/settings/sections'))
     expect(requests).toEqual(['delete'])
     expect(await screen.findByText('Alto was deleted. 22 members now have no section.')).toBeTruthy()
-    expect(router.history.length).toBe(entries + 1)
+    expect(router.history.length).toBe(entries)
+    expect(replaced).toHaveBeenCalledTimes(1)
   })
 
   it('disables the deletion when it is withdrawn while the members fail to load', async () => {
@@ -422,6 +461,7 @@ describe('deletion of a section', () => {
     const { router, queryClient } = renderApp('/settings/sections/2')
     await screen.findByText(/^Alto has 22 members/)
     const entries = router.history.length
+    const replaced = vi.spyOn(router.history, 'replace')
     await pressDelete()
     const late: (() => void)[] = []
     const lateSections: (() => void)[] = []
@@ -454,7 +494,8 @@ describe('deletion of a section', () => {
     await waitFor(() => expect(router.state.location.pathname).toBe('/settings/sections'))
     expect(router.state.location.state.deleted).toBe('Alto')
     expect(await screen.findByText('Alto was deleted. 22 members now have no section.')).toBeTruthy()
-    expect(router.history.length).toBe(entries + 1)
+    expect(router.history.length).toBe(entries)
+    expect(replaced).toHaveBeenCalledTimes(1)
   })
 
   it('opens the list once with the alert while the sections load again before the late members answer', async () => {
@@ -462,6 +503,7 @@ describe('deletion of a section', () => {
     const { router, queryClient } = renderApp('/settings/sections/2')
     await screen.findByText(/^Alto has 22 members/)
     const entries = router.history.length
+    const replaced = vi.spyOn(router.history, 'replace')
     await pressDelete()
     const late: (() => void)[] = []
     let answering = false
@@ -480,7 +522,8 @@ describe('deletion of a section', () => {
     for (const answer of late) answer()
     await waitFor(() => expect(router.state.location.pathname).toBe('/settings/sections'))
     expect(await screen.findByText('Alto was deleted. 22 members now have no section.')).toBeTruthy()
-    expect(router.history.length).toBe(entries + 1)
+    expect(router.history.length).toBe(entries)
+    expect(replaced).toHaveBeenCalledTimes(1)
   })
 
   it('opens the list once with the alert when the members fail to load after the deletion', async () => {
@@ -488,6 +531,7 @@ describe('deletion of a section', () => {
     const { router } = renderApp('/settings/sections/2')
     await screen.findByText(/^Alto has 22 members/)
     const entries = router.history.length
+    const replaced = vi.spyOn(router.history, 'replace')
     await pressDelete()
     const late: (() => void)[] = []
     let failed = false
@@ -510,7 +554,8 @@ describe('deletion of a section', () => {
     for (const answer of late) answer()
     await waitFor(() => expect(router.state.location.pathname).toBe('/settings/sections'))
     expect(await screen.findByText('Alto was deleted. 22 members now have no section.')).toBeTruthy()
-    expect(router.history.length).toBe(entries + 1)
+    expect(router.history.length).toBe(entries)
+    expect(replaced).toHaveBeenCalledTimes(1)
   })
 
   it('names the members the form knew when the section is already gone', async () => {

@@ -1,8 +1,13 @@
 /// <reference lib="dom" />
-import { expect, test, type Locator } from './fixtures.ts'
+import { expect, test, type Locator, type Page } from './fixtures.ts'
 import { session } from './session.ts'
 
 test.use({ locale: 'en-US', storageState: session })
+
+const sizes = [
+  [320, '100%'],
+  [390, '200%'],
+] as const
 
 /** The background of a check box and the colour of its check mark, or null without a check mark. */
 function look(box: Locator) {
@@ -63,4 +68,43 @@ test('form of a member during the withdraw period keeps "Active" checked and the
   expect(lines, 'number with the last word of the wrapped label at 390 px with text at 200 %').toEqual({ wraps: true, word: 'deletion', sameLine: true, after: true })
   await page.getByRole('button', { name: 'Withdraw deletion' }).click()
   await expect(page.getByText('Withdraw Period stays.')).toBeVisible()
+})
+
+async function bandAndFitOfGathering(page: Page, width: number, fontSize: string) {
+  await page.setViewportSize({ width, height: 844 })
+  await page.evaluate((size) => {
+    document.documentElement.style.fontSize = size
+  }, fontSize)
+  await page.evaluate(() => document.fonts.ready)
+  return page.getByRole('region', { name: 'Delete gathering' }).evaluate((deletion) => {
+    const above = deletion.previousElementSibling!.lastElementChild!.getBoundingClientRect()
+    const rem = parseFloat(getComputedStyle(document.documentElement).fontSize)
+    return { fits: document.documentElement.scrollWidth <= document.documentElement.clientWidth, band: (deletion.getBoundingClientRect().top - above.bottom) / rem }
+  })
+}
+
+test('page of a gathering with a title of 100 characters keeps the band above "Delete gathering" and wraps the title while it is deleted', async ({ page }) => {
+  const title = 'T'.repeat(100)
+  const day = new Date(Date.now() + 20 * 86_400_000).toISOString().slice(0, 10)
+  const answer = await page.request.post('/api/gatherings', { data: { title, places: ['Wernigerode'], firstDay: day, lastDay: day, projectIds: [] } })
+  expect(answer.ok()).toBe(true)
+  const { id } = (await answer.json()) as { id: number }
+  await page.goto(`/gatherings/${id}`)
+  await expect(page.getByRole('button', { name: 'Delete gathering' })).toBeVisible()
+  for (const [width, fontSize] of sizes) {
+    expect((await bandAndFitOfGathering(page, width, fontSize)).band, `band at ${width} px with text at ${fontSize}`).toBeCloseTo(0.5, 2)
+  }
+  expect((await bandAndFitOfGathering(page, 1280, '100%')).band, 'gap at 1280 px').toBeCloseTo(1, 2)
+
+  await page.getByRole('button', { name: 'Delete gathering' }).click()
+  await page.getByRole('button', { name: 'Pause the time' }).click()
+  await expect(page.getByText(new RegExp(`^${title} `))).toBeVisible()
+  for (const [width, fontSize] of sizes) {
+    expect((await bandAndFitOfGathering(page, width, fontSize)).fits, `warning at ${width} px with text at ${fontSize}`).toBe(true)
+  }
+  await page.getByRole('button', { name: 'Withdraw deletion' }).click()
+  await expect(page.getByText(`${title} stays.`)).toBeVisible()
+  for (const [width, fontSize] of sizes) {
+    expect((await bandAndFitOfGathering(page, width, fontSize)).fits, `withdrawn message at ${width} px with text at ${fontSize}`).toBe(true)
+  }
 })

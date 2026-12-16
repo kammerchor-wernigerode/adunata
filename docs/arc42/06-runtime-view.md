@@ -331,7 +331,7 @@ sequenceDiagram
 |-|-|-|
 |Lock|`gatherings`|The deletion locks the row of the gathering like every change of it. A change that waits behind the deletion answers 404 once the deletion commits.|
 |Cancel|`invitations`|An open gathering becomes cancelled and its calendar sequence rises, so each cancellation mail carries a calendar file that removes the event. A gathering that is cancelled or ended already gets no new mail. The mails refer to the member and to no invitation, so they outlive the deletion. They go in before the deletion, because a member deleted at the same time would otherwise lock the rows in the opposite order.|
-|Delete|`gatherings`|One transaction deletes the gathering. Foreign keys delete its invitations, responses, the old links of project links that name it and the mails that refer to an invitation, such as a waiting invitation or a waiting cancellation of a gathering cancelled before. Projects stay. A personal link of the gathering then opens the page of an invalid link.|
+|Delete|`gatherings`|One transaction deletes the gathering. Foreign keys delete its invitations, their responses, its place in projects, the stored declines of asked members, the record of project mails that named it, the old links of project links that name it and the mails that refer to an invitation, such as a waiting invitation or a waiting cancellation of a gathering cancelled before. Projects stay. A personal link of the gathering then opens the page of an invalid link.|
 |Deliver|`mail`|The cancellation mails go out like any other mail of the outbox.|
 
 ## Deleting a section

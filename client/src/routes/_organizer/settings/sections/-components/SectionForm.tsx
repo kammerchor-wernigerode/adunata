@@ -64,7 +64,7 @@ export function SectionForm({ section, onDeleted }: { section?: EnsembleSection;
       queryClient.invalidateQueries({ queryKey: getListSectionsQueryKey() }),
       queryClient.invalidateQueries({ predicate: ({ queryKey }) => /^\/api\/(projects|gatherings)(\/|$)/.test(String(queryKey[0])) }),
     ])
-    await navigate({ to: '/settings/sections', state })
+    await navigate({ to: '/settings/sections', state, replace: 'deleted' in state })
   }
 
   function tickedIds(on: boolean) {

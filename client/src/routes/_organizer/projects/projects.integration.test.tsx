@@ -573,6 +573,58 @@ describe('deletion of a project', () => {
     expect(alert.closest('[role="alert"]')).toBeTruthy()
     expect(router.state.location.pathname).toBe('/projects/7/edit')
   })
+  it('leaves the form out of the history, so "Back" opens the gathering list it came from', async () => {
+    signedIn()
+    const { router } = renderApp(createMemoryHistory({ initialEntries: ['/gatherings', '/projects/7/edit'], initialIndex: 1 }))
+    await pressDelete()
+    await act(() => vi.advanceTimersByTimeAsync(10000))
+    await screen.findByText('Weihnachtsoratorium was deleted.')
+    const requested: string[] = []
+    server.use(
+      http.get('*/api/projects/:id', ({ params }) => {
+        requested.push(String(params.id))
+        return new HttpResponse(null, { status: 404 })
+      }),
+    )
+    act(() => router.history.back())
+    await waitFor(() => expect(router.state.location.state.deleted).toBeUndefined())
+    expect(router.state.location.pathname).toBe('/gatherings')
+    expect(await screen.findByRole('heading', { level: 1, name: 'Gatherings' })).toBeTruthy()
+    expect(requested).toEqual([])
+    expect(screen.queryByText('Something went wrong. Try again.')).toBeNull()
+  })
+
+  it('opens the gathering list when "Back" reaches the page of the deleted project', async () => {
+    signedIn()
+    const { router } = renderApp(createMemoryHistory({ initialEntries: ['/gatherings', '/projects/7', '/projects/7/edit'], initialIndex: 2 }))
+    await pressDelete()
+    await act(() => vi.advanceTimersByTimeAsync(10000))
+    await screen.findByText('Weihnachtsoratorium was deleted.')
+    const requested: string[] = []
+    server.use(
+      http.get('*/api/projects/:id', ({ params }) => {
+        requested.push(String(params.id))
+        return new HttpResponse(null, { status: 404 })
+      }),
+    )
+    act(() => router.history.back())
+    await waitFor(() => expect(requested).toEqual(['7']))
+    await waitFor(() => expect(router.state.location.state.deleted).toBeUndefined())
+    expect(router.state.location.pathname).toBe('/gatherings')
+    expect(await screen.findByRole('heading', { level: 1, name: 'Gatherings' })).toBeTruthy()
+    expect(screen.queryByRole('heading', { level: 1, name: 'Edit Weihnachtsoratorium' })).toBeNull()
+    expect(screen.queryByText('Something went wrong. Try again.')).toBeNull()
+  })
+
+  it('wraps a name of 100 characters in the warning and the withdrawn message', async () => {
+    const name = 'N'.repeat(100)
+    signedIn([{ ...oratorio, name }])
+    renderApp('/projects/7/edit')
+    const user = await pressDelete()
+    expect(screen.getByText(new RegExp(`^${name} will be deleted shortly`)).closest('[data-slot="alert"]')!.className).toContain('wrap-anywhere')
+    await user.click(screen.getByRole('button', { name: 'Withdraw deletion' }))
+    expect(screen.getByText(`${name} stays.`).className).toContain('wrap-anywhere')
+  })
 })
 
 describe('page of a project', () => {
