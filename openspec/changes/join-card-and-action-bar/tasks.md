@@ -9,9 +9,9 @@
 
 ## 2. Browser tests of the join
 
-- [ ] 2.1 In `client/e2e/sections.e2e.ts` find the bar through `[data-slot=action-bar]` in every test, including the walk from "Save" over two `parentElement` to the edge of the bar. Verify that `rg -n 'role="alert"|parentElement!\.parentElement' client/e2e/sections.e2e.ts` prints nothing.
-- [ ] 2.2 Extend `barJoin` and the test of the join so that, at 1280 px and at 320 px and for the card of the rows and the card "Name", it also asserts a bottom left radius of 0 px of the card, a top edge and a bottom edge of 1 px of the bar, and a bottom left radius of the bar equal to the top left radius of the card at 1280 px and 0 px at 320 px. Verify that `pnpm run e2e sections` in `client/` passes.
-- [ ] 2.3 Add a browser test for the scenario "Fields clear of the bar in a short window" at 1280 by 480 px with text at 200 % and 22 members. It checks after load that the bar sticks over the form, then focuses the field "Name", the search, each option of "Show" and the checkbox of the first and the last row, and asserts for each that its bottom stands at or above the top of the bar and that the page scrolls only vertically. Verify that `pnpm run e2e sections` in `client/` passes.
+- [x] 2.1 In `client/e2e/sections.e2e.ts` find the bar through `[data-slot=action-bar]` in every test, including the walk from "Save" over two `parentElement` to the edge of the bar. Verify that `rg -n 'role="alert"|parentElement!\.parentElement' client/e2e/sections.e2e.ts` prints nothing.
+- [x] 2.2 Extend `barJoin` and the test of the join so that, at 1280 px and at 320 px and for the card of the rows and the card "Name", it also asserts a bottom left radius of 0 px of the card, a top edge and a bottom edge of 1 px of the bar, and a bottom left radius of the bar equal to the top left radius of the card at 1280 px and 0 px at 320 px. Verify that `pnpm run e2e sections` in `client/` passes.
+- [x] 2.3 Add a browser test for the scenario "Fields clear of the bar in a short window" at 1280 by 480 px with text at 200 % and 22 members. It checks after load that the bar sticks over the form, then focuses the field "Name", the search, each option of "Show" and the checkbox of the first and the last row, and asserts for each that its bottom stands at or above the top of the bar and that the page scrolls only vertically. Verify that `pnpm run e2e sections` in `client/` passes.
 
 ## 3. Integration tests of the sections
 
