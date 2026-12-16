@@ -11,7 +11,7 @@ A keyboard user sees no focus on the fold triggers that form the head of a card,
 - The unit test of the classes per page width asserts the breakpoint that belongs to each page width.
 - The test of the side column of the overview summary checks a left column of at least 21rem at 704 px and 23rem at 768 px instead of the former ratio.
 - Two assertions on the folded staffing that are true by construction go.
-- The requirement "Action bar follows its section" names `Section` and `ActionBar` as the blocks that take the breakpoint from one place.
+- The requirement "Action bar follows its section" names `Section`, `ActionBar` and the three fold triggers that form the head of a card as the blocks that take the breakpoint from one place.
 
 ## Capabilities
 

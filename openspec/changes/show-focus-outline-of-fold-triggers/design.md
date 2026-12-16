@@ -43,7 +43,7 @@ The comment on the issue asks for one frame colour and leaves the way open. `fol
 - The test of the side column states its target, a left column of at least 21rem at 704 px and at least 23rem at 768 px. The scenario of the requirement uses the same numbers.
 - The two assertions on the staffing region check the name in the open narrow state and in the wide state, or they go. They go: `staffing()` finds the region by its exact name "Staffing", so every test that calls it, folded, open narrow and wide, already asserts the name.
 - A test with five upcoming gatherings runs `checkTriggerSpanningCard` on "More upcoming gatherings". With five upcoming gatherings the page shows three and the trigger reads "More upcoming gatherings (2)".
-- The requirement "Action bar follows its section" names the components it holds for, `ActionBar` and `Section`. The other components keep their classes. Its scenario "One breakpoint per page width" therefore reads only `Section.tsx` and `ActionBar.tsx`.
+- The requirement "Action bar follows its section" names the components it holds for, `ActionBar` and `Section`. The other components keep their classes. The three fold triggers `YearBox`, `MoreGatherings` and `PastGatherings` take `foldTriggerSides` from `usePageWidth.ts` and already hold, so the requirement names them too and its scenario "One breakpoint per page width" keeps reading their files. The six components the issue lists stay outside it.
 
 ### How the browser check reaches the focus
 
@@ -55,7 +55,7 @@ None of the decisions is architecturally significant. The outline and the frame 
 
 ### Architecture documentation
 
-The row on the focus indicator in `docs/arc42/08-cross-cutting-concepts.md` states only its contrast, which stays. No arc42 section changes.
+The row on the focus indicator in `docs/arc42/08-cross-cutting-concepts.md` states only its contrast, which stays. The same row asks for a contrast of 3:1 on the boundary of a control. A trigger that forms the head of its card has no boundary of a control. It shares the edges of its card in the separator colour, and at 1280 px it did so before this change. Its text and its place as the head of the card identify it, and WCAG 2.2 asks for no boundary on such a control. Below the breakpoint its sides now take the same colour. "Edges and corners", as this change words it, holds this exception, so no arc42 section changes.
 
 ## Risks / Trade-offs
 
