@@ -349,6 +349,27 @@ describe('overview while a gathering is deleted', () => {
     await act(() => vi.advanceTimersByTimeAsync(15000))
     expect(deletions).toEqual([])
   })
+
+  it('keeps the lock of a new period when the deletion of an earlier visit fails', async () => {
+    const history = createMemoryHistory({ initialEntries: ['/gatherings/6', '/gatherings/5'], initialIndex: 1 })
+    const { router } = organizerPage(({ params }) => ({ ...weekend, id: Number(params.id) }), [row(1, 'pending')], history)
+    let failFirst: (() => void) | undefined
+    server.use(
+      http.delete('*/api/gatherings/:id', () => new Promise<Response>((resolve) => (failFirst = () => resolve(new HttpResponse(null, { status: 500 })))), { once: true }),
+    )
+    const user = await pressDelete()
+    await act(() => vi.advanceTimersByTimeAsync(10000))
+    await waitFor(() => expect(failFirst).toBeDefined())
+    act(() => router.history.back())
+    await waitFor(() => expect(router.state.location.pathname).toBe('/gatherings/6'))
+    act(() => router.history.forward())
+    await waitFor(() => expect(router.state.location.pathname).toBe('/gatherings/5'))
+    await user.click(await screen.findByRole('button', { name: 'Delete gathering' }))
+    expect(screen.getByRole('button', { name: 'Cancel gathering' }).matches(':disabled')).toBe(true)
+    await act(async () => failFirst!())
+    await act(() => vi.advanceTimersByTimeAsync(100))
+    expect(screen.getByRole('button', { name: 'Cancel gathering' }).matches(':disabled')).toBe(true)
+  })
 })
 
 describe('section while the rows of the overview go', () => {
