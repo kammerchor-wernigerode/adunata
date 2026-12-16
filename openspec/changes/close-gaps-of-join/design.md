@@ -45,7 +45,7 @@ Per the issue, the page throws `moved.error` only when `moved.isError && !moved.
 Per the issue, the test of the page of a project asserts the classes `border` and `border-foreground` of `Frame` around the notice after an old link. Not significant.
 
 ### Documentation
-In `docs/arc42/06-runtime-view.md` the section "Joining a gathering with invited members" changes. The check sends the first day with the `projectIds`, the outcome names the project of the old link, and the save refuses with `changed` when the line-ups place other members than confirmed. In `docs/arc42/05-building-block-view.md` the row of `gatherings` gains the dependency `secret`, and the row of `secret` names the function for the hexadecimal SHA-256 of a text. No other arc42 section changes. No decision of this change is architecturally significant, so it drafts no record.
+In `docs/arc42/06-runtime-view.md` the section "Joining a gathering with invited members" changes. The check sends the first and last day with the `projectIds`, the outcome names the project of the old link, the confirmation holds that project only when a member becomes asked, and the save refuses with `changed` when the line-ups place other members than confirmed. In `docs/arc42/05-building-block-view.md` the row of `gatherings` gains the dependency `secret`, and the row of `secret` names the function for the hexadecimal SHA-256 of a text. No other arc42 section changes. No decision of this change is architecturally significant, so it drafts no record.
 
 ## Risks / Trade-offs
 
