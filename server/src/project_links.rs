@@ -2484,6 +2484,32 @@ mod integration {
     }
 
     #[tokio::test]
+    async fn line_up_tells_that_an_expired_link_stopped_working() {
+        let instance = instance().await;
+        let project = instance.project("Weihnachtsoratorium").await;
+        let probe = instance.gathering_in(project, 30, 31).await;
+        let eva = instance.member("Eva").await;
+        instance.add(project, &[eva]).await;
+        create(&instance.pool, project, eva).await;
+        instance
+            .execute(
+                "UPDATE gatherings SET first_day = CURRENT_DATE - 2, last_day = CURRENT_DATE - 1 WHERE id = $1",
+                probe,
+            )
+            .await;
+        let line_up = instance
+            .as_organizer(
+                "GET",
+                &format!("/api/projects/{project}/line-up"),
+                &Value::Null,
+            )
+            .await;
+        assert_eq!(line_up.status, StatusCode::OK, "{}", line_up.text);
+        assert_eq!(line_up.json[0]["linkActive"], json!(false));
+        assert_eq!(instance.link_state(project, eva).await, json!("expired"));
+    }
+
+    #[tokio::test]
     async fn revoked_link_and_deleted_project_keep_the_links_to_gatherings() {
         let instance = instance().await;
         let project = instance.project("Weihnachtsoratorium").await;
