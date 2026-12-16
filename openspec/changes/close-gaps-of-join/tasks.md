@@ -1,7 +1,7 @@
 ## 1. Texts of the step and the preview
 
-- [ ] 1.1 In `server/locales/en.ftl` and `server/locales/de.ftl` set `join-check-from-line-up` and `projects-preview-join` to the texts of "Text of the members of the line-up who come" and "Preview of joining below the field "Projects"" in the delta spec, keeping `$cut` in `join-check-from-line-up`. Verify that `grep -n "not notified yet\|noch nicht benachrichtigt" server/locales/*.ftl` no longer lists either key.
-- [ ] 1.2 Update the assertions of these texts in `client/src/routes/_organizer/gatherings/join-check.integration.test.tsx` and `client/src/routes/_organizer/gatherings/projects-field.integration.test.tsx`, in English and German, and verify both test files pass.
+- [x] 1.1 In `server/locales/en.ftl` and `server/locales/de.ftl` set `join-check-from-line-up` and `projects-preview-join` to the texts of "Text of the members of the line-up who come" and "Preview of joining below the field "Projects"" in the delta spec, keeping `$cut` in `join-check-from-line-up`. Verify that `grep -n "not notified yet\|noch nicht benachrichtigt" server/locales/*.ftl` no longer lists either key.
+- [x] 1.2 Update the assertions of these texts in `client/src/routes/_organizer/gatherings/join-check.integration.test.tsx` and `client/src/routes/_organizer/gatherings/projects-field.integration.test.tsx`, in English and German, and verify both test files pass.
 
 ## 2. Hash in `secret`
 

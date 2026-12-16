@@ -899,8 +899,8 @@ notify-cancelled-nobody = Niemand hat eine Absage bekommen.
 projects-field = Projekte
 projects-more = Weitere Projekte ({ $count })
 projects-preview-join = { $count ->
-        [one] Einer der Mitwirkenden von { $names } steht nach dem Speichern an diesem Treffen, noch nicht benachrichtigt.
-       *[other] { $count } Mitwirkende von { $names } stehen nach dem Speichern an diesem Treffen, noch nicht benachrichtigt.
+        [one] Einer der Mitwirkenden von { $names } steht nach dem Speichern an diesem Treffen.
+       *[other] { $count } Mitwirkende von { $names } stehen nach dem Speichern an diesem Treffen.
     }
 projects-preview-join-both = { $count ->
         [one] Einer der Mitwirkenden von { $names } steht nach dem Speichern an diesem Treffen und wirkt in beiden mit.
@@ -959,8 +959,8 @@ join-check-link = { $count ->
        *[other] Ihr Link zu { $title } führt dann zum Projekt.
     }
 join-check-from-line-up = { $count ->
-        [one] Einer der Mitwirkenden von { $name }{ $cut } kommt an { $title }, noch nicht benachrichtigt.
-       *[other] { $count } Mitwirkende von { $name }{ $cut } kommen an { $title }, noch nicht benachrichtigt.
+        [one] Einer der Mitwirkenden von { $name }{ $cut } kommt an { $title }.
+       *[other] { $count } Mitwirkende von { $name }{ $cut } kommen an { $title }.
     }
 join-check-closing = { $count ->
         [0] Das lässt sich nicht zurücknehmen.

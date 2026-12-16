@@ -157,7 +157,7 @@ describe('step "Check the change"', () => {
       '18 take part in Weihnachtsoratorium, because they accepted or accepted tentatively.',
       '9 no longer stand at Adventssingen and are asked in Weihnachtsoratorium. 4 of them declined, 5 never answered. Their link to Adventssingen then leads to the project.',
       'Marie Dietrich, Ole Engel, Jakob Frank, Ben Klose, Mia Krüger, Leon Lange, Pia Otto, Samuel Pohl, Svenja Roth',
-      '7 members of the line-up of Weihnachtsoratorium come to Adventssingen, not notified yet.',
+      '7 members of the line-up of Weihnachtsoratorium come to Adventssingen.',
       'This cannot be taken back. If you take the gathering out later, the 9 do not come back.',
     ])
     expect(bold()).toEqual(['18', '9', '7 members of the line-up of Weihnachtsoratorium'])
@@ -192,7 +192,7 @@ describe('step "Check the change"', () => {
     expect(paragraphs()).toEqual([
       'Adventssingen joins Weihnachtsoratorium. For its 3 invited members this then holds:',
       '3 take part in Weihnachtsoratorium, because they accepted or accepted tentatively.',
-      'One member of the line-up of Weihnachtsoratorium comes to Adventssingen, not notified yet.',
+      'One member of the line-up of Weihnachtsoratorium comes to Adventssingen.',
       'This cannot be taken back.',
     ])
     expect(bold()).toEqual(['3', 'One member of the line-up of Weihnachtsoratorium'])
@@ -225,11 +225,11 @@ describe('step "Check the change"', () => {
       'Adventssingen joins Weihnachtsoratorium. For its 27 invited members this then holds:',
       '18 take part in Weihnachtsoratorium, because they accepted or accepted tentatively.',
       '9 no longer stand at Adventssingen and are asked in Weihnachtsoratorium. 4 of them declined, 5 never answered. Their link to Adventssingen then leads to the project.',
-      '7 members of the line-up of Weihnachtsoratorium come to Adventssingen, not notified yet.',
+      '7 members of the line-up of Weihnachtsoratorium come to Adventssingen.',
       'Adventssingen joins Passion. For its 27 invited members this then holds:',
       '18 take part in Passion, because they accepted or accepted tentatively.',
       '9 no longer stand at Adventssingen and are asked in Passion. One of them declined, 8 never answered. Their link to Adventssingen then leads to the project.',
-      '2 members of the line-up of Passion come to Adventssingen, not notified yet.',
+      '2 members of the line-up of Passion come to Adventssingen.',
       'Marie Dietrich, Ole Engel, Jakob Frank, Ben Klose, Mia Krüger, Leon Lange, Pia Otto, Samuel Pohl, Svenja Roth',
       'This cannot be taken back. If you take the gathering out later, the 9 do not come back.',
     ])
@@ -305,8 +305,8 @@ describe('step "Check the change"', () => {
     expect(deutsch('join-check-opening', { count: 1, title, name })).toBe('Adventssingen kommt in Weihnachtsoratorium. Für das eine eingeladene Mitglied gilt dann:')
     expect(deutsch('join-check-entering', { count: 18, cut: '', name })).toBe('18 wirken in Weihnachtsoratorium mit, denn sie haben zugesagt oder vorläufig zugesagt.')
     expect(deutsch('join-check-entering', { count: 1, cut: '', name })).toBe('Ein Mitglied wirkt in Weihnachtsoratorium mit, denn es hat zugesagt oder vorläufig zugesagt.')
-    expect(deutsch('join-check-from-line-up', { count: 7, cut: '', title, name })).toBe('7 Mitwirkende von Weihnachtsoratorium kommen an Adventssingen, noch nicht benachrichtigt.')
-    expect(deutsch('join-check-from-line-up', { count: 1, cut: '', title, name })).toBe('Einer der Mitwirkenden von Weihnachtsoratorium kommt an Adventssingen, noch nicht benachrichtigt.')
+    expect(deutsch('join-check-from-line-up', { count: 7, cut: '', title, name })).toBe('7 Mitwirkende von Weihnachtsoratorium kommen an Adventssingen.')
+    expect(deutsch('join-check-from-line-up', { count: 1, cut: '', title, name })).toBe('Einer der Mitwirkenden von Weihnachtsoratorium kommt an Adventssingen.')
     expect(deutsch('join-check-asked', { count: 9, cut: '', title, name })).toBe('9 stehen nicht mehr an Adventssingen und sind in Weihnachtsoratorium angefragt.')
     expect(deutsch('join-check-asked', { count: 1, cut: '', title, name })).toBe('Ein Mitglied steht nicht mehr an Adventssingen und ist in Weihnachtsoratorium angefragt.')
     expect(deutsch('join-check-split', { declined: 4, neverAnswered: 5 })).toBe('4 davon haben abgesagt, 5 nie geantwortet.')
