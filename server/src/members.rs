@@ -402,6 +402,17 @@ pub async fn assign_section(
     Ok(())
 }
 
+pub async fn lock_in_section(
+    connection: &mut PgConnection,
+    section_id: i64,
+) -> Result<(), sqlx::Error> {
+    sqlx::query("SELECT id FROM members WHERE section_id = $1 ORDER BY id FOR NO KEY UPDATE")
+        .bind(section_id)
+        .execute(connection)
+        .await?;
+    Ok(())
+}
+
 /// The active members, the only ones that new invitations reach.
 pub async fn active_members(connection: &mut PgConnection) -> Result<Vec<Member>, sqlx::Error> {
     let query = format!("SELECT {COLUMNS} FROM members WHERE active ORDER BY id");
