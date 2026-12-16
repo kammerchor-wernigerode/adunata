@@ -62,7 +62,7 @@ function GatheringPage() {
         )}
         {description && <p className="max-w-reading whitespace-pre-line">{description}</p>}
       </div>
-      <fieldset disabled={deletingId === data.id} className="contents">
+      <fieldset disabled={deletingId === data.id} data-slot="sections" className="contents">
         <Overview gathering={data} />
         <InvitationActions gathering={data} />
       </fieldset>
