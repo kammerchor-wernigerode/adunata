@@ -46,7 +46,7 @@ While the withdraw period of "Delete gathering" runs, the section SHALL keep its
 - **WHEN** an organizer presses "Delete gathering" and the gathering itself answers 401 on a new load within the ten seconds, so the page no longer shows it
 - **THEN** no request to delete goes out, also after 15 seconds
 
-#### Scenario: Rows change during the period
+#### Scenario: Gathering cancelled during the period
 - **WHEN** an organizer presses "Delete gathering" on an open gathering "Probenwochenende" with 12 notified invitations and the gathering is cancelled within the ten seconds
 - **THEN** the warning reads "Probenwochenende will be deleted shortly. Press the button again to withdraw it. The list of gatherings opens afterwards." without the sentence about the cancellation mail
 
