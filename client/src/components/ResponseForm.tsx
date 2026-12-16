@@ -88,7 +88,7 @@ function message(translate: Translate, error: ServerFieldError, oneDay: boolean)
     case 'beforeArrival':
       return translate(orderMessage(oneDay))
     case 'invalid':
-      return translate('response-error-time')
+      return translate(error.field === 'comment' ? 'error-invalid' : 'response-error-time')
     case 'begun':
       return translate('response-error-begun')
     case 'deadlinePassed':

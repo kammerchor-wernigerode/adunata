@@ -319,6 +319,19 @@ describe('form of a section', () => {
     expect(deutsch('error-section-taken', { conflict: 'Alto' })).toBe('Ein Register mit dem Namen Alto gibt es schon. Wähle einen anderen Namen.')
   })
 
+  it('says that a refused name is not valid', async () => {
+    signedIn()
+    server.use(http.post('*/api/sections', () => HttpResponse.json({ errors: [{ field: 'name', code: 'invalid' }] }, { status: 422 })))
+    renderApp('/settings/sections/new')
+    await userEvent.type(await screen.findByLabelText('Name'), 'Mezzo')
+    await userEvent.click(screen.getByRole('button', { name: 'Save' }))
+    const field = screen.getByLabelText('Name')
+    await waitFor(() => expect(field.getAttribute('aria-invalid')).toBe('true'))
+    await waitFor(() => expect(document.activeElement).toBe(field))
+    expect(screen.getByText('This value is not valid.')).toBeTruthy()
+    expect(deutsch('error-invalid')).toBe('Dieser Wert ist ungültig.')
+  })
+
   it('returns to the list on cancel without adding a section', async () => {
     const requests = signedIn()
     const { router } = renderApp('/settings/sections/new')

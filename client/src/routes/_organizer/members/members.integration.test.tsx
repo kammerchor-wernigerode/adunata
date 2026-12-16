@@ -385,6 +385,17 @@ describe('member form', () => {
     expect(deutsch('error-mail-invalid')).toBe('Diese Mailadresse ist unvollständig. Gib eine Adresse wie name@example.org ein.')
   })
 
+  it('says that a refused first name is not valid', async () => {
+    signedIn()
+    server.use(http.put('*/api/members/2', () => HttpResponse.json({ errors: [{ field: 'firstName', code: 'invalid' }] }, { status: 422 })))
+    renderApp('/members/2')
+    await userEvent.click(await screen.findByRole('button', { name: 'Save' }))
+    const firstName = screen.getByLabelText('First name')
+    await waitFor(() => expect(firstName.getAttribute('aria-invalid')).toBe('true'))
+    expect(document.getElementById(firstName.getAttribute('aria-describedby') ?? '')?.textContent).toBe('This value is not valid.')
+    expect(deutsch('error-invalid')).toBe('Dieser Wert ist ungültig.')
+  })
+
   it('refreshes projects and gatherings after a save, because activating a member places the member at gatherings', async () => {
     signedIn()
     const body = saved()

@@ -481,6 +481,29 @@ describe('response page', () => {
     expect(await violations(container)).toEqual([])
   })
 
+  it('marks the comment when the server refuses it as invalid', async () => {
+    openLink(() => HttpResponse.json(page))
+    server.use(http.put('*/api/invitation/response', () => HttpResponse.json({ errors: [{ field: 'comment', code: 'invalid' }] }, { status: 422 })))
+    await userEvent.click(await screen.findByRole('radio', { name: 'No' }))
+    await userEvent.type(screen.getByLabelText('Comment (optional)'), 'Urlaub')
+    await userEvent.click(screen.getByRole('button', { name: 'Save response' }))
+    const comment = screen.getByLabelText('Comment (optional)')
+    await waitFor(() => expect(comment.getAttribute('aria-invalid')).toBe('true'))
+    expect(document.getElementById(comment.getAttribute('aria-describedby') ?? '')?.textContent).toBe('This value is not valid.')
+    expect(deutsch('error-invalid')).toBe('Dieser Wert ist ungültig.')
+  })
+
+  it('keeps the message about the time when the server refuses the arrival', async () => {
+    openLink(() => HttpResponse.json(page))
+    server.use(http.put('*/api/invitation/response', () => HttpResponse.json({ errors: [{ field: 'arrival', code: 'invalid' }] }, { status: 422 })))
+    await accept()
+    await userEvent.click(screen.getByRole('radio', { name: /Only part of the time/ }))
+    await userEvent.click(screen.getByRole('radio', { name: 'Neither' }))
+    await userEvent.click(screen.getByRole('radio', { name: 'No car' }))
+    await userEvent.click(screen.getByRole('button', { name: 'Save response' }))
+    expect(await screen.findByText('Choose a time within the days of the gathering in steps of 30 minutes.')).toBeTruthy()
+  })
+
   it('frees the save button when saving fails unexpectedly', async () => {
     openLink(() => HttpResponse.json(page))
     server.use(http.put('*/api/invitation/response', () => new HttpResponse('not json', { status: 422 })))
