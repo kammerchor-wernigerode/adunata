@@ -1465,8 +1465,12 @@ describe('section filter of the member list', () => {
     await settled({ router, queryClient })
     const entries = router.history.length
     await narrow()
+    let loads = 0
+    const unsubscribe = router.subscribe('onBeforeLoad', () => loads++)
     await userEvent.click(screen.getByRole('button', { name: 'Reset search and filters' }))
     await settled({ router, queryClient })
+    unsubscribe()
+    expect(loads).toBe(0)
     expect(requests.members).toBe(1)
     expect(router.history.length).toBe(entries)
     expect(screen.getByLabelText<HTMLInputElement>('Search by name or mail address').value).toBe('')
