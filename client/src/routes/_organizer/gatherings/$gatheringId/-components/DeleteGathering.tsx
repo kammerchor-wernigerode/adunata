@@ -9,7 +9,7 @@ import { useWithdrawPeriod } from '@/hooks/useWithdrawPeriod'
 import { useTranslate } from '@/l10n/translate'
 import { dataOf } from '@/lib/dataOf'
 
-/** Deletes a gathering after a period in which the same button withdraws the deletion. Leaving the page within the period withdraws it too. Its sentence of consequence counts the members who get the cancellation mail and says that responses are lost, both from the rows of the overview. It renders once those rows are known and stays with the sentence it started with while a period runs without them. */
+/** Deletes a gathering after a period in which the same button withdraws the deletion. Leaving the page within the period withdraws it too. Its sentence of consequence counts the members who get the cancellation mail and says that responses are lost, both from the rows of the overview. It renders once those rows are known and stays with the sentence it started with while a period runs. Without them it keeps the last sentence it knew, so it can still say that the deletion was withdrawn or failed and can start it again. */
 export function DeleteGathering({
   gathering,
   onCountdown,
@@ -24,13 +24,16 @@ export function DeleteGathering({
   const { pending, failed, submit } = useSubmission()
   const rows = dataOf(useOverview(gathering.id).data)?.rows
   const liveConsequence = rows && consequenceOf(rows)
+  const [lastConsequence, setLastConsequence] = useState(liveConsequence)
+  if (liveConsequence !== undefined && liveConsequence !== lastConsequence) setLastConsequence(liveConsequence)
+  const knownConsequence = liveConsequence ?? lastConsequence
   const [consequenceAtStart, setConsequenceAtStart] = useState<string>()
   const period = useWithdrawPeriod(remove, (running) => {
-    setConsequenceAtStart(running ? liveConsequence : undefined)
+    setConsequenceAtStart(running ? knownConsequence : undefined)
     onCountdown(running)
   })
   const { counting, paused, withdrawn, stop } = period
-  const consequence = consequenceAtStart ?? liveConsequence
+  const consequence = consequenceAtStart ?? knownConsequence
   if (consequence === undefined) return null
 
   function consequenceOf(known: OverviewRow[]) {

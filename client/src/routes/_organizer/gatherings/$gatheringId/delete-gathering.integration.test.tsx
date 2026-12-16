@@ -295,7 +295,7 @@ describe('overview while a gathering is deleted', () => {
     const { deletions } = organizerPage()
     const cancellations: string[] = []
     server.use(
-      http.post('*/api/gatherings/:id/cancel', ({ params }) => {
+      http.post('*/api/gatherings/:id/cancellation', ({ params }) => {
         cancellations.push(String(params.id))
         return new HttpResponse(null, { status: 204 })
       }),
@@ -352,7 +352,7 @@ describe('overview while a gathering is deleted', () => {
 })
 
 describe('section while the rows of the overview go', () => {
-  it('keeps the warning with the sentence it started with and withdraws without a request', async () => {
+  it('keeps the warning with the sentence it started with, withdraws without a request and starts again', async () => {
     const { deletions, queryClient } = organizerPage(weekend, twelve)
     const user = await pressDelete()
     server.use(http.get('*/api/gatherings/5/overview', () => new Promise(() => {})))
@@ -362,7 +362,20 @@ describe('section while the rows of the overview go', () => {
     await user.click(screen.getByRole('button', { name: 'Withdraw deletion' }))
     await act(() => vi.advanceTimersByTimeAsync(15000))
     expect(deletions).toEqual([])
-    expect(screen.queryByText('Probenwochenende stays.')).toBeNull()
+    expect(screen.getByText('Probenwochenende stays.')).toBeTruthy()
+    await user.click(screen.getByRole('button', { name: 'Delete gathering' }))
+    expect(warning()).toBe(`Probenwochenende will be deleted shortly. Press the button again to withdraw it. The list of gatherings opens afterwards. ${twelveMails}`)
+  })
+
+  it('shows the error when the deletion fails without the rows', async () => {
+    const { queryClient } = organizerPage(weekend, twelve)
+    server.use(http.delete('*/api/gatherings/:id', () => new HttpResponse(null, { status: 500 })))
+    await pressDelete()
+    server.use(http.get('*/api/gatherings/5/overview', () => new Promise(() => {})))
+    act(() => void queryClient.resetQueries({ queryKey: ['/api/gatherings/5/overview'] }))
+    await waitFor(() => expect(screen.queryByRole('searchbox', { name: 'Search name' })).toBeNull())
+    await act(() => vi.advanceTimersByTimeAsync(10000))
+    expect(await screen.findByText('Something went wrong. Try again.')).toBeTruthy()
   })
 
   it('withdraws when the gathering itself answers 401', async () => {
