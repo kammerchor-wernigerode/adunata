@@ -651,12 +651,15 @@ pub async fn reminder_recipients(
     }
     open.sort_by_key(|(gathering, _)| (gathering.first_day, gathering.id));
     let open_ids: Vec<i64> = open.iter().map(|(gathering, _)| gathering.id).collect();
-    let unanswered: Vec<(i64, i64)> = sqlx::query_as("SELECT invitations.member_id, invitations.gathering_id FROM invitations JOIN line_ups ON line_ups.project_id = $1 AND line_ups.member_id = invitations.member_id JOIN members ON members.id = invitations.member_id WHERE invitations.gathering_id = ANY($2) AND invitations.taken_out IS NULL AND members.active AND NOT EXISTS (SELECT 1 FROM responses WHERE responses.invitation_id = invitations.id) ORDER BY 1, 2")
+    let unanswered: HashSet<(i64, i64)> = sqlx::query_as("SELECT invitations.member_id, invitations.gathering_id FROM invitations JOIN line_ups ON line_ups.project_id = $1 AND line_ups.member_id = invitations.member_id JOIN members ON members.id = invitations.member_id WHERE invitations.gathering_id = ANY($2) AND invitations.taken_out IS NULL AND members.active AND NOT EXISTS (SELECT 1 FROM responses WHERE responses.invitation_id = invitations.id)")
         .bind(project_id)
         .bind(&open_ids)
         .fetch_all(&mut *connection)
-        .await?;
+        .await?
+        .into_iter()
+        .collect();
     let mut member_ids: Vec<i64> = unanswered.iter().map(|(member_id, _)| *member_id).collect();
+    member_ids.sort_unstable();
     member_ids.dedup();
     Ok(member_ids
         .into_iter()
@@ -779,7 +782,9 @@ fn project_mail(
     args.set("firstName", member.first_name.clone());
     args.set("name", name.to_owned());
     args.set("count", gatherings.len());
-    args.set("titles", titles(language, gatherings));
+    if kind == MailKind::Reminder {
+        args.set("titles", titles(language, gatherings));
+    }
     let message = |id: &str| localizer.message(language, id, &args);
     let prefix = match kind {
         MailKind::First => "project-mail",
@@ -801,13 +806,14 @@ fn project_mail(
     } else {
         ""
     };
-    let before_link = |key: &str| {
-        let reply = message(&format!("{key}{suffix}"));
-        match kind {
-            MailKind::First => message("project-mail-join"),
-            MailKind::Again => format!("{} {reply}", message("project-mail-join")),
-            MailKind::Reminder => reply,
-        }
+    let before_link = |key: &str| match kind {
+        MailKind::First => message("project-mail-join"),
+        MailKind::Again => format!(
+            "{} {}",
+            message("project-mail-join"),
+            message(&format!("{key}{suffix}"))
+        ),
+        MailKind::Reminder => message(&format!("{key}{suffix}")),
     };
     let join_text = before_link("reminder-mail-reply-link");
     let join_html = before_link("reminder-mail-reply-button");
