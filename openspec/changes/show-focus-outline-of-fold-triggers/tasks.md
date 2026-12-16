@@ -1,7 +1,7 @@
 ## 1. Classes per page width
 
-- [ ] 1.1 Change the test in `client/src/hooks/usePageWidth.test.ts` so that it asserts every variant of the `reading` entry of `edgeToEdgeClasses` is `@max-reading/page:` and every variant of the `listing` entry is `@max-columns/page:`, and verify that it fails when the two variants are swapped in `usePageWidth.ts` and passes again after the swap is undone
-- [ ] 1.2 Add `border-border` to both `foldTriggerSides` entries in `client/src/hooks/usePageWidth.ts`, so the side edges of the three triggers take the separator colour, and verify with `pnpm run test` in `client/`
+- [x] 1.1 Change the test in `client/src/hooks/usePageWidth.test.ts` so that it asserts every variant of the `reading` entry of `edgeToEdgeClasses` is `@max-reading/page:` and every variant of the `listing` entry is `@max-columns/page:`, and verify that it fails when the two variants are swapped in `usePageWidth.ts` and passes again after the swap is undone
+- [x] 1.2 Add `border-border` to both `foldTriggerSides` entries in `client/src/hooks/usePageWidth.ts`, so the side edges of the three triggers take the separator colour, and verify with `pnpm run test` in `client/`
 
 ## 2. Focus outline of the fold triggers
 
