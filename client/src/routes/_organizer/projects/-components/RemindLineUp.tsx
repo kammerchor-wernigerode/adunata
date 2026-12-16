@@ -55,6 +55,7 @@ export function RemindLineUp({
     <Dialog
       open={open}
       onOpenChange={(next) => {
+        if (next) sent.current = false
         setOpen(next)
         reset()
       }}

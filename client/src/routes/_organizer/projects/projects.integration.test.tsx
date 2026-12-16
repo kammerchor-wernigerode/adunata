@@ -1193,14 +1193,43 @@ describe('action "Remind line-up" of a project', () => {
     signedIn([spanned(1)])
     const calls = remindCalls(recipients(11))
     renderApp('/projects/7')
+    const trigger = await screen.findByRole('button', { name: 'Remind line-up (11)' })
     const dialog = await openReminder('Remind line-up (11)')
+    const refocus = vi.spyOn(trigger, 'focus')
     await userEvent.click(within(dialog).getByRole('button', { name: 'Send reminders' }))
     await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull())
     expect(calls).toEqual([{}])
     const notice = await screen.findByText('11 reminders sent.')
     await waitFor(() => expect(document.activeElement).toBe(notice.closest('[data-slot="alert"]')))
     expect(notice.closest('[data-slot="alert"]')!.hasAttribute('data-arrival-focus')).toBe(true)
+    expect(refocus).not.toHaveBeenCalled()
     expect(screen.getByRole('button', { name: 'Remind line-up (11)' })).toBeTruthy()
+  })
+
+  it('returns the focus to its button on a later cancel after a send that ended behind a closed dialog', async () => {
+    signedIn([spanned(1)])
+    const members = recipients(2)
+    const pending: (() => void)[] = []
+    server.use(
+      http.get('*/api/projects/7/line-up', () => HttpResponse.json(members)),
+      http.post('*/api/projects/7/reminders', async () => {
+        await new Promise<void>((resolve) => pending.push(resolve))
+        return HttpResponse.json({ count: 2 }, { status: 201 })
+      }),
+    )
+    renderApp('/projects/7')
+    const trigger = await screen.findByRole('button', { name: 'Remind line-up (2)' })
+    const first = await openReminder('Remind line-up (2)')
+    await userEvent.click(within(first).getByRole('button', { name: 'Send reminders' }))
+    await waitFor(() => expect(pending).toHaveLength(1))
+    await userEvent.keyboard('{Escape}')
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull())
+    pending[0]!()
+    await screen.findByText('2 reminders sent.')
+    const second = await openReminder('Remind line-up (2)')
+    await userEvent.click(within(second).getByRole('button', { name: 'Back' }))
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull())
+    await waitFor(() => expect(document.activeElement).toBe(trigger))
   })
 
   it('counts the same recipients on the button, in the dialog and in the notice', async () => {
