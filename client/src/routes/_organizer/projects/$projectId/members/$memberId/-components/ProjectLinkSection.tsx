@@ -1,4 +1,4 @@
-import { inviteToProject, revokeLink } from '@/api/generated/api'
+import { inviteToProject, remindLineUp, revokeLink } from '@/api/generated/api'
 import type { LineUpEntry } from '@/api/generated/model'
 import { Section } from '@/components/Section'
 import { Alert } from '@/components/ui/alert'
@@ -15,7 +15,7 @@ type ProjectLinkSectionProps = {
   onDone: (notice?: string) => Promise<unknown>
 }
 
-/** The section "Link to the project" of the page of one member: the state of the link and the newest mail of the project, "Invite again" for an active asked member and "Revoke link" while the link works. */
+/** The section "Link to the project" of the page of one member: the state of the link and the newest mail of the project, "Invite again" for an active asked member, "Resend" for a member of the line-up who would receive the reminder of the project and "Revoke link" while the link works. */
 export function ProjectLinkSection({ projectId, entry, open, onDone }: ProjectLinkSectionProps) {
   const translate = useTranslate()
   const { pending, failed, submit } = useSubmission()
@@ -40,6 +40,13 @@ export function ProjectLinkSection({ projectId, entry, open, onDone }: ProjectLi
     }, translate('asked-invited-again', { name }))
   }
 
+  function resend() {
+    return act(async () => {
+      const result = await remindLineUp(projectId, { memberIds: [entry.memberId] })
+      return result.status === 201 && result.data.count > 0
+    }, translate('project-link-reminded', { name }))
+  }
+
   function revoke() {
     return act(async () => (await revokeLink(projectId, entry.memberId)).status === 204, translate('invitation-revoked', { name }))
   }
@@ -50,10 +57,16 @@ export function ProjectLinkSection({ projectId, entry, open, onDone }: ProjectLi
         {translate('project-link-title')}
       </h2>
       <p className="mb-3 text-sm text-muted-foreground">{state}</p>
+      {entry.remindable && <p className="mb-3">{translate('project-link-resend-hint')}</p>}
       <div className="flex flex-wrap gap-3 empty:hidden">
         {entry.asked && entry.active && open && (
           <Button variant="outline" disabled={pending} onClick={() => void inviteAgain()}>
             {translate('asked-invite-again')}
+          </Button>
+        )}
+        {entry.remindable && (
+          <Button variant="outline" disabled={pending} onClick={() => void resend()}>
+            {translate('invitation-resend')}
           </Button>
         )}
         {link?.active && (

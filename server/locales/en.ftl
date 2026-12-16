@@ -87,6 +87,18 @@ project-mail-again-subject = { $count ->
     }
 project-mail-again-preheader = We are asking once more whether you take part.
 project-mail-again-request = we are asking once more whether you take part in { $name }. Tell us for each gathering below whether you come.
+project-mail-reminder-subject = { $count ->
+        [one] Your gatherings in { $name }: one open
+       *[other] Your gatherings in { $name }: { $count } open
+    }
+project-mail-reminder-preheader = Tell us whether you come to { $titles }.
+project-mail-reminder-titles-two = { $first } and { $second }
+project-mail-reminder-titles-more = { $first } and { $others } more gatherings
+project-mail-reminder-line = { $count ->
+        [one] one open gathering
+       *[other] { $count } open gatherings
+    }
+project-mail-reminder-request = you are in the line-up of { $name }. Tell us for the gatherings below whether you come.
 project-mail-deadline = Answers until the end of { $day }
 project-mail-deadline-passed = The deadline has passed.
 project-mail-begun = The gathering has begun.
@@ -737,6 +749,12 @@ line-up-inactive = { $count ->
        *[other] { $count } of them inactive
     }
 line-up-edit = Edit line-up
+line-up-remind = Remind line-up ({ $count })
+line-up-remind-title = Remind the line-up?
+line-up-remind-text = { $count ->
+        [one] One member of the line-up receives a new link to the project. Their old link stops working then.
+       *[other] { $count } members of the line-up receive a new link to the project. Their old link stops working then.
+    }
 line-up-group = { $name } ({ $count })
 line-up-no-section = No section ({ $count })
 line-up-group-trigger = { $name }, { $count } in the line-up
@@ -794,6 +812,8 @@ line-up-member-remove-withdrawn = { $name } stays in the line-up.
 line-up-member-removed = { $name } was removed from the line-up.
 line-up-member-link = The link to the project stops working then.
 project-link-title = Link to the project
+project-link-resend-hint = Resend sends the reminder of the project.
+project-link-reminded = Reminder sent to { $name }.
 asked-title = Asked ({ $count })
 asked-no-reminder = Asked members receive no reminder.
 asked-invite-again = Invite again

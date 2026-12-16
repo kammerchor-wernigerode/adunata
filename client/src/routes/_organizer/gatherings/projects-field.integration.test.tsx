@@ -604,6 +604,7 @@ function members(first: number, count: number, inactive = 0): LineUpMember[] {
     active: index < count - inactive,
     counts: { accepted: 0, tentative: 0, declined: 0, pending: 0, notified: 0 },
     lapsingAcceptances: 0,
+    remindable: false,
   }))
 }
 

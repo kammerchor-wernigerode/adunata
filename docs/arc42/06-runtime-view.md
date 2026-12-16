@@ -71,7 +71,7 @@ sequenceDiagram
 
 ## Inviting members to a project
 
-An organizer chooses active members on the selection of a project and asks them for the whole project. Each member gets one mail with a new link to the project, which names the open gatherings of the project. A member who is asked already gets the mail "Invite again", and the new link replaces the old one. The same route invites one asked member again from the page of the member.
+An organizer chooses active members on the selection of a project and asks them for the whole project. Each member gets one mail with a new link to the project, which names the open gatherings of the project. A member who is asked already gets the mail "Invite again", and the new link replaces the old one. The same route invites one asked member again from the page of the member. "Remind line-up" and "Resend" send the reminder of the project to the active members of the line-up who have no response at a gathering of the project that takes responses. The reminder gives each of them a new link to the project as [personal links](08-cross-cutting-concepts.md#personal-links) describe.
 
 ```mermaid
 sequenceDiagram

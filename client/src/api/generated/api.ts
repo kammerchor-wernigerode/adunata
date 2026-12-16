@@ -5048,6 +5048,106 @@ const {mutation: mutationOptions, fetch: fetchOptions} = options ?
       return useMutation(getRevokeLinkMutationOptions(options), queryClient);
     }
 
+export type remindLineUpResponse201 = {
+  data: Invited
+  status: 201
+}
+
+export type remindLineUpResponse401 = {
+  data: void
+  status: 401
+}
+
+export type remindLineUpResponse404 = {
+  data: void
+  status: 404
+}
+
+export type remindLineUpResponseSuccess = (remindLineUpResponse201) & {
+  headers: Headers;
+};
+export type remindLineUpResponseError = (remindLineUpResponse401 | remindLineUpResponse404) & {
+  headers: Headers;
+};
+
+export type remindLineUpResponse = (remindLineUpResponseSuccess | remindLineUpResponseError)
+
+export const getRemindLineUpUrl = (id: number,) => {
+
+
+
+
+  return `/api/projects/${id}/reminders`
+}
+
+export const remindLineUp = async (id: number,
+    invitationRequest: InvitationRequest, options?: RequestInit): Promise<remindLineUpResponse> => {
+
+  const res = await fetch(getRemindLineUpUrl(id),
+  {
+    ...options,
+    method: 'POST',
+    headers: getHeaders({ 'Content-Type': 'application/json' }, options?.headers),
+    body: JSON.stringify(invitationRequest)
+  }
+)
+
+
+  const body = [204, 205, 304].includes(res.status) ? null : await res.text();
+
+  const data: remindLineUpResponse['data'] = body ? JSON.parse(body) : {}
+  return { data, status: res.status, headers: res.headers } as remindLineUpResponse
+}
+
+
+
+
+
+export const getRemindLineUpMutationKey = () => ['remindLineUp'] as const;
+
+export const getRemindLineUpMutationOptions = <TError = void,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof remindLineUp>>, TError,RemindLineUpMutationVariables, TContext>, fetch?: RequestInit}
+): UseMutationOptions<Awaited<ReturnType<typeof remindLineUp>>, TError,RemindLineUpMutationVariables, TContext> => {
+
+const mutationKey = getRemindLineUpMutationKey();
+const {mutation: mutationOptions, fetch: fetchOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, fetch: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof remindLineUp>>, RemindLineUpMutationVariables> = (props) => {
+          const {id,data} = props ?? {};
+
+          return  remindLineUp(id,data,fetchOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type RemindLineUpMutationResult = NonNullable<Awaited<ReturnType<typeof remindLineUp>>>
+    export type RemindLineUpMutationBody = InvitationRequest
+    export type RemindLineUpMutationError = void
+    export type RemindLineUpMutationVariables = {id: number;data: InvitationRequest}
+
+    export const useRemindLineUp = <TError = void,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof remindLineUp>>, TError,RemindLineUpMutationVariables, TContext>, fetch?: RequestInit}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof remindLineUp>>,
+        TError,
+        RemindLineUpMutationVariables,
+        TContext
+      > => {
+      return useMutation(getRemindLineUpMutationOptions(options), queryClient);
+    }
+
 export type listSectionsResponse200 = {
   data: Section[]
   status: 200

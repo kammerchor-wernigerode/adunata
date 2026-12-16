@@ -361,6 +361,7 @@ pub fn router() -> OpenApiRouter<AppState> {
         .routes(routes!(invite_to_project))
         .routes(routes!(revoke_link))
         .routes(routes!(stop_asking))
+        .routes(routes!(remind_line_up))
 }
 
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, ToSchema, sqlx::FromRow)]
@@ -630,14 +631,142 @@ async fn invite_members(
     Ok(Outcome::Invited(count))
 }
 
-/// Which mail of a project asks a member: the first one, or "Invite again" to a member who is asked already.
+pub async fn reminder_recipients(
+    connection: &mut PgConnection,
+    project_id: i64,
+    today: Date,
+) -> Result<Vec<(i64, Vec<(Gathering, Revision)>)>, sqlx::Error> {
+    let unended: Vec<i64> = sqlx::query_scalar("SELECT gatherings.id FROM gatherings JOIN gathering_projects ON gathering_projects.gathering_id = gatherings.id WHERE gathering_projects.project_id = $1 AND gatherings.last_day >= $2 ORDER BY gatherings.id")
+        .bind(project_id)
+        .bind(today)
+        .fetch_all(&mut *connection)
+        .await?;
+    let mut open = Vec::new();
+    for id in unended {
+        if let Some(found) = gatherings::find_with_revision(connection, id, today).await?
+            && takes_responses(&found.0)
+        {
+            open.push(found);
+        }
+    }
+    open.sort_by_key(|(gathering, _)| (gathering.first_day, gathering.id));
+    let open_ids: Vec<i64> = open.iter().map(|(gathering, _)| gathering.id).collect();
+    let unanswered: HashSet<(i64, i64)> = sqlx::query_as("SELECT invitations.member_id, invitations.gathering_id FROM invitations JOIN line_ups ON line_ups.project_id = $1 AND line_ups.member_id = invitations.member_id JOIN members ON members.id = invitations.member_id WHERE invitations.gathering_id = ANY($2) AND invitations.taken_out IS NULL AND members.active AND NOT EXISTS (SELECT 1 FROM responses WHERE responses.invitation_id = invitations.id)")
+        .bind(project_id)
+        .bind(&open_ids)
+        .fetch_all(&mut *connection)
+        .await?
+        .into_iter()
+        .collect();
+    let mut member_ids: Vec<i64> = unanswered.iter().map(|(member_id, _)| *member_id).collect();
+    member_ids.sort_unstable();
+    member_ids.dedup();
+    Ok(member_ids
+        .into_iter()
+        .map(|member_id| {
+            let named = open
+                .iter()
+                .filter(|(gathering, _)| unanswered.contains(&(member_id, gathering.id)))
+                .cloned()
+                .collect();
+            (member_id, named)
+        })
+        .collect())
+}
+
+async fn renew_link(
+    connection: &mut PgConnection,
+    project_id: i64,
+    member_id: i64,
+) -> Result<String, sqlx::Error> {
+    let secret = secret::generate();
+    sqlx::query("INSERT INTO project_links (project_id, member_id, secret_hash, asked) VALUES ($1, $2, $3, false) ON CONFLICT (project_id, member_id) DO UPDATE SET secret_hash = EXCLUDED.secret_hash")
+        .bind(project_id)
+        .bind(member_id)
+        .bind(secret::hash(&secret))
+        .execute(connection)
+        .await?;
+    Ok(secret)
+}
+
+#[utoipa::path(
+    post,
+    path = "/api/projects/{id}/reminders",
+    params(("id" = i64, Path, description = "Id of the project")),
+    request_body = InvitationRequest,
+    responses(
+        (status = 201, description = "The reminder of the project queued for each active member of the line-up who has no response at one or more gatherings of the project that take responses, with a new link to the project in place of an old one. With `memberIds` only those members among them. The answer counts the queued reminders and is 0 with nobody to remind", body = Invited),
+        (status = 401, description = "No valid organizer session"),
+        (status = 404, description = "No such project"),
+    )
+)]
+async fn remind_line_up(
+    _: Organizer,
+    State(state): State<AppState>,
+    Path(id): Path<i64>,
+    Json(request): Json<InvitationRequest>,
+) -> Response {
+    match remind_members(&state, id, request.member_ids.as_deref()).await {
+        Ok(Some(count)) => (StatusCode::CREATED, Json(Invited { count })).into_response(),
+        Ok(None) => StatusCode::NOT_FOUND.into_response(),
+        Err(_) => StatusCode::INTERNAL_SERVER_ERROR.into_response(),
+    }
+}
+
+async fn remind_members(
+    state: &AppState,
+    project_id: i64,
+    chosen: Option<&[i64]>,
+) -> Result<Option<usize>, sqlx::Error> {
+    let today = state.time_zone.today();
+    let mut transaction = state.pool.begin().await?;
+    if !projects::lock(&mut transaction, project_id).await? {
+        return Ok(None);
+    }
+    let Some((name, _)) = projects::name_and_description(&mut transaction, project_id).await?
+    else {
+        return Ok(None);
+    };
+    gatherings::lock_unended_in_projects(&mut transaction, &[project_id], today).await?;
+    let instance = state.mail_instance();
+    let mut count = 0;
+    for (member_id, named) in reminder_recipients(&mut transaction, project_id, today).await? {
+        if chosen.is_some_and(|ids| !ids.contains(&member_id)) {
+            continue;
+        }
+        let Some(member) = members::find(&mut transaction, member_id).await? else {
+            continue;
+        };
+        let gathering_ids: Vec<i64> = named.iter().map(|(gathering, _)| gathering.id).collect();
+        let secret = renew_link(&mut transaction, project_id, member_id).await?;
+        record_named(&mut transaction, project_id, member_id, &gathering_ids).await?;
+        invitations::notified_by_project_mail(&mut transaction, member_id, &gathering_ids).await?;
+        let link = state.public_url.link(&format!("/project#{secret}"));
+        let mail = project_mail(
+            &member,
+            project_id,
+            &name,
+            &named,
+            &link,
+            &instance,
+            MailKind::Reminder,
+        );
+        mail::enqueue(&mut transaction, &mail).await?;
+        count += 1;
+    }
+    transaction.commit().await?;
+    Ok(Some(count))
+}
+
+/// Which mail of a project goes to a member: the first one, "Invite again" to a member who is asked already, or the reminder of the project to a member of the line-up.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 enum MailKind {
     First,
     Again,
+    Reminder,
 }
 
-/// The mail that asks a member to take part in a project, naming the given gatherings in their order with a calendar file of all of them. Its span runs from the earliest first day to the latest last day of the gatherings. The mail "Invite again" has its own subject, preheader and request and appends the reply sentence of the reminder after the sentence about joining, in its ensemble variant when the instance has an ensemble name.
+/// The mail of a project to a member, naming the given gatherings in their order with a calendar file of all of them. Its span runs from the earliest first day to the latest last day of the gatherings. The mail "Invite again" has its own subject, preheader and request and appends the reply sentence of the reminder after the sentence about joining, in its ensemble variant when the instance has an ensemble name. The reminder of the project counts its gatherings in place of the span, names their titles in its preheader and has the reply sentence alone before the button.
 fn project_mail(
     member: &Member,
     project_id: i64,
@@ -653,42 +782,41 @@ fn project_mail(
     args.set("firstName", member.first_name.clone());
     args.set("name", name.to_owned());
     args.set("count", gatherings.len());
+    if kind == MailKind::Reminder {
+        args.set("titles", titles(language, gatherings));
+    }
     let message = |id: &str| localizer.message(language, id, &args);
-    let (Some(first_day), Some(last_day)) = (
-        gatherings
-            .iter()
-            .map(|(gathering, _)| gathering.first_day)
-            .min(),
-        gatherings
-            .iter()
-            .map(|(gathering, _)| gathering.last_day)
-            .max(),
-    ) else {
-        unreachable!("a mail of a project names at least one gathering");
-    };
-    let span = format!(
-        "{}, {}",
-        localizer.date_span(language, first_day, last_day),
-        message("gatherings-count")
-    );
-    let greeting = message("invitation-mail-greeting");
     let prefix = match kind {
         MailKind::First => "project-mail",
         MailKind::Again => "project-mail-again",
+        MailKind::Reminder => "project-mail-reminder",
     };
+    let span = match kind {
+        MailKind::Reminder => message("project-mail-reminder-line"),
+        MailKind::First | MailKind::Again => format!(
+            "{}, {}",
+            date_span(language, gatherings),
+            message("gatherings-count")
+        ),
+    };
+    let greeting = message("invitation-mail-greeting");
     let request = message(&format!("{prefix}-request"));
     let suffix = if instance.ensemble_name.is_some() {
         "-ensemble"
     } else {
         ""
     };
-    let reply = |key: &str| match kind {
-        MailKind::First => String::new(),
-        MailKind::Again => format!(" {}", message(&format!("{key}{suffix}"))),
+    let before_link = |key: &str| match kind {
+        MailKind::First => message("project-mail-join"),
+        MailKind::Again => format!(
+            "{} {}",
+            message("project-mail-join"),
+            message(&format!("{key}{suffix}"))
+        ),
+        MailKind::Reminder => message(&format!("{key}{suffix}")),
     };
-    let join = message("project-mail-join");
-    let join_text = format!("{join}{}", reply("reminder-mail-reply-link"));
-    let join_html = format!("{join}{}", reply("reminder-mail-reply-button"));
+    let join_text = before_link("reminder-mail-reply-link");
+    let join_html = before_link("reminder-mail-reply-button");
     let personal = message("invitation-mail-personal");
     let attached = message("project-mail-calendar");
     let mut text = format!(
@@ -743,6 +871,41 @@ fn project_mail(
         language: member.language.clone(),
         calendar: Some(calendar::file_of_all(gatherings)),
         ensemble_name: instance.ensemble_name.clone(),
+    }
+}
+
+fn date_span(language: &str, gatherings: &[(Gathering, Revision)]) -> String {
+    let (Some(first_day), Some(last_day)) = (
+        gatherings
+            .iter()
+            .map(|(gathering, _)| gathering.first_day)
+            .min(),
+        gatherings
+            .iter()
+            .map(|(gathering, _)| gathering.last_day)
+            .max(),
+    ) else {
+        unreachable!("a mail of a project names at least one gathering");
+    };
+    localization::localizer().date_span(language, first_day, last_day)
+}
+
+fn titles(language: &str, gatherings: &[(Gathering, Revision)]) -> String {
+    let localizer = localization::localizer();
+    let mut args = FluentArgs::new();
+    match gatherings {
+        [(only, _)] => only.title.clone(),
+        [(first, _), (second, _)] => {
+            args.set("first", first.title.clone());
+            args.set("second", second.title.clone());
+            localizer.message(language, "project-mail-reminder-titles-two", &args)
+        }
+        [(first, _), others @ ..] => {
+            args.set("first", first.title.clone());
+            args.set("others", others.len());
+            localizer.message(language, "project-mail-reminder-titles-more", &args)
+        }
+        [] => String::new(),
     }
 }
 
@@ -1180,6 +1343,189 @@ mod tests {
         assert!(mail.text.contains("\n---\n"));
         assert!(!mail.text.contains(&mail.preheader));
     }
+
+    fn reminder_of(
+        language: &str,
+        gatherings: &[(Gathering, Revision)],
+        ensemble_name: Option<&str>,
+    ) -> Mail {
+        project_mail(
+            &mehmet(language),
+            1,
+            "Weihnachtsoratorium 2027",
+            gatherings,
+            "https://adunata.example.org/project#secret",
+            &mail::Instance {
+                ensemble_name: ensemble_name.map(str::to_owned),
+                ..mail::Instance::default()
+            },
+            MailKind::Reminder,
+        )
+    }
+
+    fn three_gatherings() -> Vec<(Gathering, Revision)> {
+        let mut gatherings = oratorio();
+        gatherings.push(gathering(
+            3,
+            "Konzert",
+            "St. Sylvestri",
+            (date!(2027 - 12 - 18), date!(2027 - 12 - 18)),
+        ));
+        gatherings
+    }
+
+    #[test]
+    fn reminder_subjects_and_preheaders() {
+        let all = three_gatherings();
+        for (language, count, subject, preheader) in [
+            (
+                "en",
+                1,
+                "Your gatherings in Weihnachtsoratorium 2027: one open",
+                "Tell us whether you come to Probenwochenende Frühjahr.",
+            ),
+            (
+                "en",
+                2,
+                "Your gatherings in Weihnachtsoratorium 2027: 2 open",
+                "Tell us whether you come to Probenwochenende Frühjahr and Generalprobe.",
+            ),
+            (
+                "en",
+                3,
+                "Your gatherings in Weihnachtsoratorium 2027: 3 open",
+                "Tell us whether you come to Probenwochenende Frühjahr and 2 more gatherings.",
+            ),
+            (
+                "de",
+                1,
+                "Deine Treffen in Weihnachtsoratorium 2027: eines offen",
+                "Sag uns zu Probenwochenende Frühjahr, ob du kommst.",
+            ),
+            (
+                "de",
+                2,
+                "Deine Treffen in Weihnachtsoratorium 2027: 2 offen",
+                "Sag uns zu Probenwochenende Frühjahr und Generalprobe, ob du kommst.",
+            ),
+            (
+                "de",
+                3,
+                "Deine Treffen in Weihnachtsoratorium 2027: 3 offen",
+                "Sag uns zu Probenwochenende Frühjahr und 2 weiteren Treffen, ob du kommst.",
+            ),
+        ] {
+            let mail = reminder_of(language, &all[..count], None);
+            assert_eq!(mail.subject, subject);
+            assert_eq!(mail.preheader, preheader);
+            assert!(!mail.text.contains(preheader), "{}", mail.text);
+        }
+    }
+
+    #[test]
+    fn reminder_english_plain_text_with_one_gathering() {
+        let mail = reminder_of("en", &oratorio()[1..], None);
+        let lines = [
+            "Weihnachtsoratorium 2027",
+            "one open gathering",
+            "",
+            "Hello Mehmet,",
+            "",
+            "you are in the line-up of Weihnachtsoratorium 2027. Tell us for the gatherings below whether you come.",
+            "",
+            "Answer through the link. A reply to this mail does not reach Adunata.",
+            "",
+            "https://adunata.example.org/project#secret",
+            "",
+            "This link is personal. Please do not forward this mail, because it works without a password.",
+            "",
+            "---",
+            "",
+            "St. Sylvestri, December 2027",
+            "Generalprobe",
+            "Friday, December 17, 2027",
+            "Answers until the end of December 1, 2027",
+            "",
+            "The attached file adds the gathering to your calendar. That does not answer the invitation yet.",
+            "",
+        ];
+        assert_eq!(mail.text, lines.join("\n"));
+        assert!(
+            mail.html
+                .contains("Answer with the button. A reply to this mail does not reach Adunata.")
+        );
+        assert_eq!(mail.calendar, Some(calendar::file_of_all(&oratorio()[1..])));
+    }
+
+    #[test]
+    fn reminder_html_with_the_name_of_the_ensemble() {
+        let mail = reminder_of("en", &oratorio(), Some("Kammerchor"));
+        let parts = [
+            "<h1",
+            "Weihnachtsoratorium 2027</h1>",
+            "2 open gatherings",
+            "Hello Mehmet,",
+            "you are in the line-up of Weihnachtsoratorium 2027. Tell us for the gatherings below whether you come.",
+            "Answer with the button. A reply to this mail does not arrive.",
+            "href=\"https://adunata.example.org/project#secret\"",
+            "Answer now",
+            "This link is personal.",
+            "<hr style=\"margin: 24px 0 16px;\">",
+            "font-size: 18px; line-height: 24px;\"><strong style=\"font-weight: 600;\">Probenwochenende Frühjahr</strong>",
+            "font-size: 18px; line-height: 24px;\"><strong style=\"font-weight: 600;\">Generalprobe</strong>",
+            "The attached file adds the gatherings to your calendar. That does not answer the invitation yet.",
+        ];
+        let mut from = 0;
+        for part in parts {
+            let found = mail.html[from..]
+                .find(part)
+                .unwrap_or_else(|| panic!("{part} after {from} in {}", mail.html));
+            from += found + part.len();
+        }
+        assert_eq!(mail.html.matches("<h1").count(), 1);
+        assert!(
+            mail.text
+                .contains("Answer through the link. A reply to this mail does not arrive.\n")
+        );
+    }
+
+    #[test]
+    fn reminder_leaves_out_description_span_and_earlier_asking() {
+        for language in ["en", "de"] {
+            for ensemble_name in [None, Some("Kammerchor")] {
+                let mail = reminder_of(language, &oratorio(), ensemble_name);
+                for absent in [
+                    "Bitte Noten",
+                    "tentative",
+                    "Tentative",
+                    "vorläufig",
+                    "again",
+                    "noch einmal",
+                    "no answer",
+                    "keine Antwort",
+                    "join the line-up",
+                    "wirkst du mit.",
+                ] {
+                    assert!(!mail.html.contains(absent), "{absent} in {}", mail.html);
+                    assert!(!mail.text.contains(absent), "{absent} in {}", mail.text);
+                }
+            }
+        }
+    }
+
+    #[test]
+    fn reminder_german_texts() {
+        let one = reminder_of("de", &oratorio()[1..], Some("Kammerchor"));
+        for expected in [
+            "Weihnachtsoratorium 2027\nein offenes Treffen\n\nHallo Mehmet,\n\ndu wirkst bei Weihnachtsoratorium 2027 mit. Sag uns zu den Treffen unten, ob du kommst.\n\nAntworte über den Link. Eine Antwort auf diese Mail kommt nicht an.\n\nhttps://adunata.example.org/project#secret\n",
+            "St. Sylvestri, Dezember 2027\nGeneralprobe\nFreitag, 17. Dezember 2027\nAntworten bis einschließlich 1. Dezember 2027\n",
+        ] {
+            assert!(one.text.contains(expected), "{expected} in {}", one.text);
+        }
+        assert_eq!(one.ensemble_name.as_deref(), Some("Kammerchor"));
+        let two = reminder_of("de", &oratorio(), None);
+        assert!(two.text.contains("\n2 offene Treffen\n"), "{}", two.text);
+    }
 }
 
 #[cfg(test)]
@@ -1556,6 +1902,43 @@ mod integration {
                 .fetch_one(&self.pool)
                 .await
                 .unwrap()
+        }
+
+        async fn remind(&self, project: i64, body: &Value) -> Answer {
+            self.as_organizer("POST", &format!("/api/projects/{project}/reminders"), body)
+                .await
+        }
+
+        async fn take_out(&self, gathering: i64, member: i64) {
+            sqlx::query("UPDATE invitations SET taken_out = 'gathering' WHERE gathering_id = $1 AND member_id = $2")
+                .bind(gathering)
+                .bind(member)
+                .execute(&self.pool)
+                .await
+                .unwrap();
+        }
+
+        async fn remindable(&self, project: i64) -> Vec<(i64, bool)> {
+            let line_up = self
+                .as_organizer(
+                    "GET",
+                    &format!("/api/projects/{project}/line-up"),
+                    &Value::Null,
+                )
+                .await;
+            assert_eq!(line_up.status, StatusCode::OK, "{}", line_up.text);
+            line_up
+                .json
+                .as_array()
+                .unwrap()
+                .iter()
+                .map(|member| {
+                    (
+                        member["memberId"].as_i64().unwrap(),
+                        member["remindable"].as_bool().unwrap(),
+                    )
+                })
+                .collect()
         }
 
         async fn set_deadline(&self, gathering: i64, days: i32) {
@@ -4295,5 +4678,413 @@ mod integration {
         let joined = instance.join_from_step(advent, &[oratorio, passion]).await;
         assert_eq!(joined.status, StatusCode::OK, "{}", joined.text);
         assert_eq!(instance.page(&secret).await.json["name"], "passion");
+    }
+
+    #[tokio::test]
+    async fn reminder_goes_to_members_of_the_line_up_without_a_response() {
+        let instance = instance().await;
+        let project = instance.project("Passion").await;
+        let probe = instance.gathering_in(project, 5, 6).await;
+        let anna = instance.member("Anna").await;
+        let ben = instance.member("Ben").await;
+        let clara = instance.member("Clara").await;
+        let dora = instance.member("Dora").await;
+        let emil = instance.member("Emil").await;
+        let mia = instance.member("Mia").await;
+        instance.add(project, &[anna, ben, clara, dora, emil]).await;
+        let anna_secret = create(&instance.pool, project, anna).await;
+        assert_eq!(
+            instance.answer(&anna_secret, probe, &yes()).await.status,
+            StatusCode::OK
+        );
+        create(&instance.pool, project, clara).await;
+        revoke(&instance.pool, project, clara).await;
+        instance
+            .execute("UPDATE members SET active = false WHERE id = $1", dora)
+            .await;
+        instance.take_out(probe, emil).await;
+        instance.invite(project, &[mia]).await;
+        assert_eq!(
+            instance.standing(probe, ben).await,
+            Some((false, false, None))
+        );
+        let mut expected = vec![
+            (anna, false),
+            (ben, true),
+            (clara, true),
+            (dora, false),
+            (emil, false),
+        ];
+        expected.sort_unstable();
+        let mut flags = instance.remindable(project).await;
+        flags.sort_unstable();
+        assert_eq!(flags, expected);
+        let before = instance.outbox().await.len();
+        let reminded = instance.remind(project, &json!({})).await;
+        assert_eq!(reminded.status, StatusCode::CREATED, "{}", reminded.text);
+        assert_eq!(reminded.json, json!({ "count": 2 }));
+        let outbox = instance.outbox().await;
+        let mut to: Vec<i64> = outbox[before..]
+            .iter()
+            .map(|queued| queued.member_id)
+            .collect();
+        to.sort_unstable();
+        assert_eq!(to, vec![ben, clara]);
+        for queued in &outbox[before..] {
+            assert_eq!(queued.subject, "Deine Treffen in Passion: eines offen");
+            assert_eq!(queued.project_id, Some(project));
+        }
+        assert!(instance.asked(project, mia).await);
+        for member in [ben, clara] {
+            assert!(!instance.asked(project, member).await);
+        }
+    }
+
+    #[tokio::test]
+    async fn gatherings_that_take_no_responses_remind_nobody() {
+        let instance = instance().await;
+        let project = instance.project("Passion").await;
+        let cancelled = instance.gathering_in(project, 5, 6).await;
+        let begun = instance.gathering_in(project, 7, 8).await;
+        let closed = instance.gathering_in(project, 9, 10).await;
+        let answered = instance.gathering_in(project, 11, 12).await;
+        let ben = instance.member("Ben").await;
+        instance.add(project, &[ben]).await;
+        let secret = create(&instance.pool, project, ben).await;
+        assert_eq!(
+            instance.answer(&secret, answered, &maybe()).await.status,
+            StatusCode::OK
+        );
+        instance
+            .execute(
+                "UPDATE gatherings SET cancelled_at = now() WHERE id = $1",
+                cancelled,
+            )
+            .await;
+        instance
+            .execute(
+                "UPDATE gatherings SET first_day = CURRENT_DATE - 1 WHERE id = $1",
+                begun,
+            )
+            .await;
+        instance.set_deadline(closed, 20).await;
+        assert_eq!(instance.remindable(project).await, vec![(ben, false)]);
+        let reminded = instance.remind(project, &json!({})).await;
+        assert_eq!(reminded.status, StatusCode::CREATED, "{}", reminded.text);
+        assert_eq!(reminded.json, json!({ "count": 0 }));
+        assert_eq!(instance.mails().await, 0);
+        assert_eq!(instance.page(&secret).await.status, StatusCode::OK);
+    }
+
+    #[tokio::test]
+    async fn reminder_to_one_member() {
+        let instance = instance().await;
+        let project = instance.project("Passion").await;
+        instance.gathering_in(project, 5, 6).await;
+        let ben = instance.member("Ben").await;
+        let clara = instance.member("Clara").await;
+        instance.add(project, &[ben, clara]).await;
+        let reminded = instance
+            .remind(project, &json!({ "memberIds": [ben] }))
+            .await;
+        assert_eq!(reminded.status, StatusCode::CREATED, "{}", reminded.text);
+        assert_eq!(reminded.json, json!({ "count": 1 }));
+        let outbox = instance.outbox().await;
+        assert_eq!(outbox.len(), 1);
+        assert_eq!(outbox[0].member_id, ben);
+    }
+
+    #[tokio::test]
+    async fn reminder_to_chosen_members_who_are_no_recipients_reminds_nobody() {
+        let instance = instance().await;
+        let project = instance.project("Passion").await;
+        let probe = instance.gathering_in(project, 5, 6).await;
+        let anna = instance.member("Anna").await;
+        let dora = instance.member("Dora").await;
+        let emil = instance.member("Emil").await;
+        let ben = instance.member("Ben").await;
+        let mia = instance.member("Mia").await;
+        let paul = instance.member("Paul").await;
+        instance.add(project, &[anna, ben, dora, emil]).await;
+        let anna_secret = create(&instance.pool, project, anna).await;
+        assert_eq!(
+            instance.answer(&anna_secret, probe, &yes()).await.status,
+            StatusCode::OK
+        );
+        instance
+            .execute("UPDATE members SET active = false WHERE id = $1", dora)
+            .await;
+        instance.take_out(probe, emil).await;
+        instance.invite(project, &[mia]).await;
+        let before = instance.mails().await;
+        for chosen in [vec![anna, dora, emil, mia, paul], vec![]] {
+            let reminded = instance
+                .remind(project, &json!({ "memberIds": chosen }))
+                .await;
+            assert_eq!(reminded.status, StatusCode::CREATED, "{}", reminded.text);
+            assert_eq!(reminded.json, json!({ "count": 0 }));
+        }
+        assert_eq!(instance.mails().await, before);
+        assert_eq!(
+            instance.remind(project, &json!({})).await.json,
+            json!({ "count": 1 })
+        );
+        assert_eq!(instance.mails().await, before + 1);
+        assert_eq!(instance.outbox().await.last().unwrap().member_id, ben);
+    }
+
+    #[tokio::test]
+    async fn reminded_member_stays_a_recipient_until_answering() {
+        let instance = instance().await;
+        let project = instance.project("Passion").await;
+        let probe = instance.gathering_in(project, 5, 6).await;
+        let ben = instance.member("Ben").await;
+        instance.add(project, &[ben]).await;
+        assert_eq!(
+            instance.remind(project, &json!({})).await.json,
+            json!({ "count": 1 })
+        );
+        let first = instance.outbox().await.last().unwrap().secret();
+        assert_eq!(instance.remindable(project).await, vec![(ben, true)]);
+        assert_eq!(
+            instance.remind(project, &json!({})).await.json,
+            json!({ "count": 1 })
+        );
+        let outbox = instance.outbox().await;
+        assert_eq!(outbox.len(), 2);
+        let second = outbox[1].secret();
+        assert_eq!(instance.page(&first).await.status, StatusCode::NOT_FOUND);
+        assert_eq!(instance.page(&second).await.status, StatusCode::OK);
+        assert_eq!(
+            instance.answer(&second, probe, &yes()).await.status,
+            StatusCode::OK
+        );
+        assert_eq!(instance.remindable(project).await, vec![(ben, false)]);
+        assert_eq!(
+            instance.remind(project, &json!({})).await.json,
+            json!({ "count": 0 })
+        );
+    }
+
+    #[tokio::test]
+    async fn reminder_without_a_session_or_project() {
+        let instance = instance().await;
+        let project = instance.project("Passion").await;
+        instance.gathering_in(project, 5, 6).await;
+        let ben = instance.member("Ben").await;
+        instance.add(project, &[ben]).await;
+        let anonymous = instance
+            .request(
+                Request::builder()
+                    .method("POST")
+                    .uri(format!("/api/projects/{project}/reminders"))
+                    .header(header::CONTENT_TYPE, "application/json")
+                    .body(Body::from("{}"))
+                    .unwrap(),
+            )
+            .await;
+        assert_eq!(anonymous.status, StatusCode::UNAUTHORIZED);
+        assert_eq!(instance.mails().await, 0);
+        assert_eq!(
+            instance.remind(project + 1, &json!({})).await.status,
+            StatusCode::NOT_FOUND
+        );
+    }
+
+    #[tokio::test]
+    async fn reminder_names_only_open_gatherings_and_notifies_them() {
+        let instance = instance().await;
+        let project = instance.project("Passion").await;
+        let probe = instance.titled_in(project, "Probe", 5, 6).await;
+        let konzert = instance.titled_in(project, "Konzert", 9, 10).await;
+        let stimmprobe = instance.titled_in(project, "Stimmprobe", 12, 13).await;
+        let ben = instance.member("Ben").await;
+        instance.add(project, &[ben]).await;
+        let secret = create(&instance.pool, project, ben).await;
+        assert_eq!(
+            instance.answer(&secret, konzert, &yes()).await.status,
+            StatusCode::OK
+        );
+        instance
+            .execute(
+                "UPDATE gatherings SET cancelled_at = now() WHERE id = $1",
+                stimmprobe,
+            )
+            .await;
+        assert_eq!(
+            instance.standing(probe, ben).await,
+            Some((false, false, None))
+        );
+        let reminded = instance.remind(project, &json!({})).await;
+        assert_eq!(reminded.json, json!({ "count": 1 }));
+        let outbox = instance.outbox().await;
+        let mail = &outbox[0];
+        assert!(mail.text_body.contains("\nProbe\n"), "{}", mail.text_body);
+        assert!(!mail.text_body.contains("Konzert"));
+        assert!(!mail.text_body.contains("Stimmprobe"));
+        let calendar = mail.calendar.as_deref().unwrap();
+        assert_eq!(calendar.matches("BEGIN:VEVENT").count(), 1);
+        let mut connection = instance.pool.acquire().await.unwrap();
+        let (gathering, revision) =
+            crate::gatherings::find_with_revision(&mut connection, probe, api::testing::day(0))
+                .await
+                .unwrap()
+                .unwrap();
+        let uid = crate::calendar::file(&gathering, &revision)
+            .lines()
+            .find(|line| line.starts_with("UID:"))
+            .unwrap()
+            .to_owned();
+        assert!(calendar.contains(&uid), "{calendar}");
+        assert_eq!(
+            instance.standing(probe, ben).await,
+            Some((true, true, None))
+        );
+        assert_eq!(instance.page(&secret).await.status, StatusCode::NOT_FOUND);
+        assert_eq!(instance.page(&mail.secret()).await.status, StatusCode::OK);
+    }
+
+    #[tokio::test]
+    async fn reminder_carries_the_name_of_the_ensemble() {
+        let instance = instance().await;
+        let project = instance.project("Passion").await;
+        instance.gathering_in(project, 5, 6).await;
+        let ben = instance.member("Ben").await;
+        instance.add(project, &[ben]).await;
+        let state = api::AppState {
+            ensemble_name: Some("Kammerchor".to_owned()),
+            ..api::testing::state(instance.pool.clone())
+        };
+        let response = api::router(state)
+            .oneshot(
+                Request::builder()
+                    .method("POST")
+                    .uri(format!("/api/projects/{project}/reminders"))
+                    .header(header::COOKIE, &instance.cookie)
+                    .header(header::CONTENT_TYPE, "application/json")
+                    .body(Body::from("{}"))
+                    .unwrap(),
+            )
+            .await
+            .unwrap();
+        assert_eq!(response.status(), StatusCode::CREATED);
+        let outbox = instance.outbox().await;
+        let mail = &outbox[0];
+        assert!(
+            mail.text_body.starts_with("Kammerchor\n\nPassion\n"),
+            "{}",
+            mail.text_body
+        );
+        assert!(!mail.text_body.contains("Sag uns zu Probe"));
+        let preheader = mail.html_body.find("Sag uns zu Probe").unwrap();
+        let ensemble = mail.html_body.find("Kammerchor").unwrap();
+        let heading = mail.html_body.find("<h1").unwrap();
+        assert!(
+            preheader < ensemble && ensemble < heading,
+            "{}",
+            mail.html_body
+        );
+    }
+
+    #[tokio::test]
+    async fn reminder_replaces_a_revoked_link_and_creates_a_missing_one() {
+        let instance = instance().await;
+        let project = instance.project("Passion").await;
+        instance.gathering_in(project, 5, 6).await;
+        let ben = instance.member("Ben").await;
+        let clara = instance.member("Clara").await;
+        instance.add(project, &[ben, clara]).await;
+        let revoked = create(&instance.pool, project, clara).await;
+        revoke(&instance.pool, project, clara).await;
+        assert!(!instance.has_link_row(project, ben).await);
+        let reminded = instance.remind(project, &json!({})).await;
+        assert_eq!(reminded.json, json!({ "count": 2 }));
+        for queued in instance.outbox().await {
+            assert_eq!(instance.page(&queued.secret()).await.status, StatusCode::OK);
+        }
+        assert_eq!(instance.page(&revoked).await.status, StatusCode::NOT_FOUND);
+        assert_eq!(instance.line_up(project).await, vec![ben, clara]);
+        for member in [ben, clara] {
+            assert!(!instance.asked(project, member).await);
+            let entry = instance
+                .as_organizer(
+                    "GET",
+                    &format!("/api/projects/{project}/line-up/{member}"),
+                    &Value::Null,
+                )
+                .await;
+            assert_eq!(entry.json["link"]["active"], json!(true), "{}", entry.text);
+            assert_eq!(
+                entry.json["link"]["mail"],
+                json!("waiting"),
+                "{}",
+                entry.text
+            );
+        }
+        let asked = instance
+            .as_organizer(
+                "GET",
+                &format!("/api/projects/{project}/asked"),
+                &Value::Null,
+            )
+            .await;
+        assert_eq!(asked.status, StatusCode::OK, "{}", asked.text);
+        assert!(
+            !asked.text.contains(&format!("\"id\":{ben}")),
+            "{}",
+            asked.text
+        );
+        assert!(
+            !asked.text.contains(&format!("\"id\":{clara}")),
+            "{}",
+            asked.text
+        );
+    }
+
+    #[tokio::test]
+    async fn reminder_ends_the_old_link_to_a_gathering() {
+        let instance = instance().await;
+        let project = instance.project("Weihnachtsoratorium").await;
+        let probe = instance.titled_in(project, "Probe", 9, 10).await;
+        instance.titled_in(project, "Konzert", 12, 13).await;
+        let advent = gathering(&instance.pool, "Adventssingen", 5, 6).await;
+        let clara = instance.member("Clara").await;
+        let secret = instance.invitation_link(advent, clara).await;
+        instance.respond(&secret, &no("")).await;
+        let joined = instance.join_from_step(advent, &[project]).await;
+        assert_eq!(joined.status, StatusCode::OK, "{}", joined.text);
+        assert_eq!(
+            instance.answer(&secret, probe, &yes()).await.status,
+            StatusCode::OK
+        );
+        assert_eq!(instance.line_up(project).await, vec![clara]);
+        assert_eq!(instance.page(&secret).await.status, StatusCode::OK);
+        let reminded = instance.remind(project, &json!({})).await;
+        assert_eq!(reminded.json, json!({ "count": 1 }));
+        let mailed = instance.outbox().await.last().unwrap().secret();
+        assert_eq!(instance.page(&secret).await.status, StatusCode::NOT_FOUND);
+        assert_eq!(instance.page(&mailed).await.status, StatusCode::OK);
+    }
+
+    #[tokio::test]
+    async fn entry_carries_whether_the_member_is_remindable() {
+        let instance = instance().await;
+        let project = instance.project("Passion").await;
+        instance.gathering_in(project, 5, 6).await;
+        let ben = instance.member("Ben").await;
+        let mia = instance.member("Mia").await;
+        instance.add(project, &[ben]).await;
+        instance.invite(project, &[mia]).await;
+        for (member, remindable) in [(ben, true), (mia, false)] {
+            let entry = instance
+                .as_organizer(
+                    "GET",
+                    &format!("/api/projects/{project}/line-up/{member}"),
+                    &Value::Null,
+                )
+                .await;
+            assert_eq!(entry.status, StatusCode::OK, "{}", entry.text);
+            assert_eq!(entry.json["remindable"], json!(remindable));
+        }
     }
 }

@@ -201,7 +201,7 @@ pub async fn taken_off_at(
         .await
 }
 
-/// Which members to invite. Without ids Adunata invites every active member who is not invited yet.
+/// Which members the action reaches. Without ids it reaches every member the route picks, such as every active member who is not invited yet or every recipient of the reminder of a project.
 #[derive(Clone, Debug, Default, Deserialize, ToSchema)]
 #[serde(rename_all = "camelCase")]
 pub struct InvitationRequest {
