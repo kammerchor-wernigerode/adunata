@@ -19,7 +19,7 @@ export function ProjectAsked({ projectId }: { projectId: number }) {
   const [chosen, setChosen] = useState<boolean>()
   const lineUpFailed = failedToLoad(lineUp)
   const lineUpList = lineUpFailed ? undefined : dataOf(lineUp.data)
-  if (chosen === undefined && lineUpList?.length === 0) setChosen(true)
+  if (chosen === undefined && lineUpList?.length === 0 && !lineUp.isFetching) setChosen(true)
   if (failedToLoad(asked)) {
     if (!lineUpList || failedToLoad(sections)) return null
     return (
