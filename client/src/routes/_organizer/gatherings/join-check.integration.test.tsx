@@ -272,7 +272,7 @@ describe('step "Check the change"', () => {
     await join('Weihnachtsoratorium')
     await screen.findByRole('heading', { level: 1, name: 'Check the change' })
     expect(sent.map((body) => body.joinConfirmation)).toEqual(['nothing'])
-    const sentCheck = { projectIds: [1], firstDay: '2027-12-06' }
+    const sentCheck = { projectIds: [1], firstDay: '2027-12-06', lastDay: '2027-12-07' }
     expect(checks).toEqual([sentCheck, sentCheck])
     expect(within(step()).getByRole('alert').textContent).toBe('Something changed at Adventssingen in the meantime. Check the change again.')
   })
@@ -285,7 +285,7 @@ describe('step "Check the change"', () => {
     await join('Weihnachtsoratorium')
     await screen.findByRole('heading', { level: 1, name: 'Check the change' })
     expect(sent.map((body) => body.joinConfirmation ?? null)).toEqual([null])
-    expect(checks).toEqual([{ projectIds: [1], firstDay: '2027-12-06' }])
+    expect(checks).toEqual([{ projectIds: [1], firstDay: '2027-12-06', lastDay: '2027-12-07' }])
     expect(within(step()).getByRole('alert').textContent).toBe('Something changed at Adventssingen in the meantime. Check the change again.')
   })
 

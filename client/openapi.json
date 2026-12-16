@@ -2709,9 +2709,10 @@
       },
       "JoinCheckInput": {
         "type": "object",
-        "description": "The projects a gathering would lie in after a save, as the form ticks them.",
+        "description": "The projects a gathering would lie in after a save and its first and last day, as the form holds them.",
         "required": [
-          "firstDay"
+          "firstDay",
+          "lastDay"
         ],
         "properties": {
           "projectIds": {
@@ -2725,6 +2726,11 @@
             "type": "string",
             "format": "date",
             "description": "The first day as the form holds it, which decides the project of the old link."
+          },
+          "lastDay": {
+            "type": "string",
+            "format": "date",
+            "description": "The last day as the form holds it. Before today no member of a line-up comes."
           }
         }
       },

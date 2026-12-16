@@ -247,8 +247,9 @@ export const CheckJoinParams = zod.object({
 
 export const CheckJoinBody = zod.object({
   "projectIds": zod.array(zod.int()).optional(),
-  "firstDay": zod.iso.date().describe('The first day as the form holds it, which decides the project of the old link.')
-}).describe('The projects a gathering would lie in after a save, as the form ticks them.')
+  "firstDay": zod.iso.date().describe('The first day as the form holds it, which decides the project of the old link.'),
+  "lastDay": zod.iso.date().describe('The last day as the form holds it. Before today no member of a line-up comes.')
+}).describe('The projects a gathering would lie in after a save and its first and last day, as the form holds them.')
 
 export const CheckJoinResponse = zod.object({
   "invitedCount": zod.int().describe('The members who stand at the gathering.'),

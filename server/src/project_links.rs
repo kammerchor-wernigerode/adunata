@@ -1862,18 +1862,16 @@ mod integration {
         }
 
         async fn check(&self, gathering: i64, projects: &[i64]) -> Answer {
-            let first_day: Option<time::Date> =
-                sqlx::query_scalar("SELECT first_day FROM gatherings WHERE id = $1")
+            let days: Option<(time::Date, time::Date)> =
+                sqlx::query_as("SELECT first_day, last_day FROM gatherings WHERE id = $1")
                     .bind(gathering)
                     .fetch_optional(&self.pool)
                     .await
                     .unwrap();
-            self.check_on(
-                gathering,
-                projects,
-                first_day.unwrap_or(api::testing::day(0)),
-            )
-            .await
+            let (first_day, last_day) =
+                days.unwrap_or((api::testing::day(0), api::testing::day(0)));
+            self.check_on(gathering, projects, first_day, last_day)
+                .await
         }
 
         async fn check_on(
@@ -1881,11 +1879,12 @@ mod integration {
             gathering: i64,
             projects: &[i64],
             first_day: time::Date,
+            last_day: time::Date,
         ) -> Answer {
             self.as_organizer(
                 "POST",
                 &format!("/api/gatherings/{gathering}/join-check"),
-                &json!({ "projectIds": projects, "firstDay": first_day.to_string() }),
+                &json!({ "projectIds": projects, "firstDay": first_day.to_string(), "lastDay": last_day.to_string() }),
             )
             .await
         }
@@ -4334,7 +4333,7 @@ mod integration {
                     .uri(format!("/api/gatherings/{advent}/join-check"))
                     .header(header::CONTENT_TYPE, "application/json")
                     .body(Body::from(
-                        json!({ "projectIds": [project], "firstDay": api::testing::day(5).to_string() })
+                        json!({ "projectIds": [project], "firstDay": api::testing::day(5).to_string(), "lastDay": api::testing::day(6).to_string() })
                             .to_string(),
                     ))
                     .unwrap(),
@@ -4740,7 +4739,12 @@ mod integration {
         instance.titled_in(oratorio, "Probe", 10, 11).await;
         let advent = gathering(&instance.pool, "Adventssingen", 20, 21).await;
         let check = instance
-            .check_on(advent, &[oratorio, passion], api::testing::day(3))
+            .check_on(
+                advent,
+                &[oratorio, passion],
+                api::testing::day(3),
+                api::testing::day(4),
+            )
             .await;
         assert_eq!(check.status, StatusCode::OK, "{}", check.text);
         assert_eq!(
@@ -4763,11 +4767,13 @@ mod integration {
         let clara = instance.member("Clara").await;
         let secret = instance.invitation_link(advent, clara).await;
         instance.respond(&secret, &no("")).await;
-        let moved = api::testing::day(3);
-        let check = instance.check_on(advent, &[oratorio, passion], moved).await;
+        let (moved, last) = (api::testing::day(3), api::testing::day(4));
+        let check = instance
+            .check_on(advent, &[oratorio, passion], moved, last)
+            .await;
         let mut form = instance.form(advent, &[oratorio, passion]).await;
         form["firstDay"] = json!(moved.to_string());
-        form["lastDay"] = json!(api::testing::day(4).to_string());
+        form["lastDay"] = json!(last.to_string());
         form["joinConfirmation"] = check.json["confirmation"].clone();
         let saved = instance
             .as_organizer("PUT", &format!("/api/gatherings/{advent}"), &form)
@@ -4802,6 +4808,36 @@ mod integration {
             json!({ "errors": [{ "field": "projectIds", "code": "changed" }] })
         );
         assert_eq!(instance.stored_projects(advent).await, json!([]));
+        assert_eq!(instance.standing(advent, lena).await, None);
+    }
+
+    #[tokio::test]
+    async fn join_with_a_last_day_before_today() {
+        let instance = instance().await;
+        let project = instance.project("Weihnachtsoratorium").await;
+        let advent = gathering(&instance.pool, "Adventssingen", 1, 1).await;
+        let lena = instance.member("Lena").await;
+        instance.add(project, &[lena]).await;
+        let clara = instance.member("Clara").await;
+        instance.invitation_link(advent, clara).await;
+        instance
+            .execute(
+                "UPDATE gatherings SET first_day = CURRENT_DATE - 3 WHERE id = $1",
+                advent,
+            )
+            .await;
+        let (first, last) = (api::testing::day(-3), api::testing::day(-2));
+        let check = instance.check_on(advent, &[project], first, last).await;
+        assert_eq!(check.status, StatusCode::OK, "{}", check.text);
+        assert_eq!(check.json["projects"][0]["fromLineUp"], 0);
+        let mut form = instance.form(advent, &[project]).await;
+        form["lastDay"] = json!(last.to_string());
+        form["joinConfirmation"] = check.json["confirmation"].clone();
+        let saved = instance
+            .as_organizer("PUT", &format!("/api/gatherings/{advent}"), &form)
+            .await;
+        assert_eq!(saved.status, StatusCode::OK, "{}", saved.text);
+        assert_eq!(instance.stored_projects(advent).await, json!([project]));
         assert_eq!(instance.standing(advent, lena).await, None);
     }
 
