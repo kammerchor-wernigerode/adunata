@@ -27,4 +27,4 @@
 
 ## 6. Documentation
 
-- [ ] 6.1 Update the row of `project_links` in `docs/arc42/05-building-block-view.md` with the reminder of a project and its route, and the entry "Reminder" in `docs/arc42/12-glossary.md` with the reminder of a project. Verify that `python3 dev/markdown_links.py` prints nothing.
+- [x] 6.1 Update the row of `project_links` in `docs/arc42/05-building-block-view.md` with the reminder of a project and its route, and the entry "Reminder" in `docs/arc42/12-glossary.md` with the reminder of a project. Verify that `python3 dev/markdown_links.py` prints nothing.
