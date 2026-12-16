@@ -17,7 +17,7 @@ import type { Member, MemberChange, Section } from '@/api/generated/model'
 import { sessionQueryOptions } from '@/hooks/useOrganizer'
 import { createBundle, formatMessage } from '@/l10n/bundle'
 import type { Translate } from '@/l10n/translate'
-import { renderApp, silenceProvokedErrors, violations, withdrawWarning } from '@/testing/app'
+import { renderApp, violations, withdrawWarning } from '@/testing/app'
 import { setupApiServer } from '@/testing/server'
 import { wideContainers } from '@/testing/wideContainers'
 
@@ -257,7 +257,6 @@ describe('member list', () => {
   })
 
   it('names a failed load of the list instead of showing an empty list', async () => {
-    silenceProvokedErrors('The API answered with status 500')
     server.use(getLegalLinksMockHandler({}), getCurrentSessionMockHandler(ada), getListSectionsMockHandler([]), http.get('*/api/members', () => new HttpResponse(null, { status: 500 })))
     renderApp('/members')
     const alert = (await screen.findByText('Something went wrong. Try again.')).closest('[data-slot="alert"]')!
@@ -268,7 +267,6 @@ describe('member list', () => {
   })
 
   it('names a failed load of the sections and retries it', async () => {
-    silenceProvokedErrors('The API answered with status 500')
     signedIn([{ ...clara, sectionId: 12 }])
     server.use(http.get('*/api/sections', () => new HttpResponse(null, { status: 500 })))
     renderApp('/members')
@@ -1502,7 +1500,6 @@ describe('section filter of the member list', () => {
     ['an error status', () => new HttpResponse(null, { status: 500 })],
     ['no answer', () => HttpResponse.error()],
   ])('loads the members once when the reload on "Members" in the header gets %s', async (_answer, failure) => {
-    silenceProvokedErrors('The API answered with status 500')
     signedIn(sectioned, sectionList)
     const requests = failingReload(failure)
     const app = renderApp('/members')
