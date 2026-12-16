@@ -29,12 +29,14 @@ export function AskedLineUp({ projectId, entry, onDone }: AskedLineUpProps) {
   })
   const { counting, paused, withdrawn } = period
 
-  function add() {
-    return submit(async () => {
+  async function add() {
+    let notice: string | undefined
+    await submit(async () => {
       const done = (await changeLineUp(projectId, { memberIds: [entry.memberId] })).status === 201 && (await joined())
-      await onDone(done ? translate('asked-added', { name }) : undefined)
+      if (done) notice = translate('asked-added', { name })
       return done
     })
+    await onDone(notice)
   }
 
   /** Whether the member stands in the line-up now, because saving the line-up skips a member who became inactive meanwhile. */

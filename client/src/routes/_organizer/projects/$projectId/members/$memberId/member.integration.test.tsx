@@ -577,6 +577,36 @@ describe('page of an asked member in a project', () => {
     expect(screen.queryByText('Mia Zander is in the line-up now.')).toBeNull()
   })
 
+  it.each([
+    ['answers 500', () => new HttpResponse(null, { status: 500 })],
+    ['throws', () => HttpResponse.error()],
+  ])('reads the member again when the check after adding %s', async (_, firstRead) => {
+    const requests = serveAsked()
+    renderApp('/projects/7/members/4')
+    await screen.findByRole('button', { name: 'Add to the line-up' })
+    let reads = 0
+    let release!: () => void
+    const errorSeen = new Promise<void>((resolve) => {
+      release = resolve
+    })
+    server.use(
+      http.get('*/api/projects/7/line-up/4', async () => {
+        reads += 1
+        if (reads === 1) return firstRead()
+        await errorSeen
+        return HttpResponse.json({ ...mia, asked: false, declines: [], gatherings: [gathering(6, 'Probe', { status: 'declined' })] })
+      }),
+    )
+    await userEvent.click(screen.getByRole('button', { name: 'Add to the line-up' }))
+    const error = await screen.findByText('Something went wrong. Try again.')
+    expect(error.closest('[role="alert"]')).toBeTruthy()
+    release()
+    await waitFor(() => expect(screen.getByRole('heading', { level: 1, name: 'Mia Zander in Weihnachtsoratorium' }).nextElementSibling!.textContent).toBe('in the line-up'))
+    expect(screen.getByRole('button', { name: 'Remove from the line-up' })).toBeTruthy()
+    expect(screen.queryByText('Mia Zander is in the line-up now.')).toBeNull()
+    expect(requests).toEqual(['line-up {"memberIds":[4]}'])
+  })
+
   it('offers to withdraw "Stop asking", pauses and withdraws it', async () => {
     const requests = serveAsked()
     const { container } = renderApp('/projects/7/members/4')

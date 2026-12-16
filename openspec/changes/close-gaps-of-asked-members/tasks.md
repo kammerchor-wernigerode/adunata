@@ -17,7 +17,7 @@
 
 - [x] 3.1 `ProjectLinkSection.tsx`: show `invitation-link-active`, `invitation-link-revoked` or `invitation-link-expired` from `link.state` and offer "Revoke link" only for `active`
 - [x] 3.2 `RemoveFromLineUp.tsx`: show "The link to the project stops working then." only for the state `active`
-- [ ] 3.3 `AskedLineUp.tsx`: call `onDone` after the POST and the check on every path, also when the check fails or throws, with the notice only when both succeeded
+- [x] 3.3 `AskedLineUp.tsx`: call `onDone` after the POST and the check on every path, also when the check fails or throws, with the notice only when both succeeded
 - [x] 3.4 Tests in `member.integration.test.tsx`: "link expired, mail sent" without "Revoke link" or "Invite again" for an expired link, "link revoked" for a revoked link of a past project, the sentence about the link left out for an expired link, and "Add to the line-up" whose check answers 500 and whose check throws, each followed by the view of a member of the line-up without a reload
 
 ## 4. Page "Edit line-up"
