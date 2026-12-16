@@ -2,8 +2,8 @@
 
 ## 1. Guard of a left form
 
-- [x] 1.1 Add a guard to `GatheringForm.tsx` that tells whether the form was left, on unmount or once a navigation to another path starts, and return at once when it is set after the refetch in `ticksToSend`, after `checkJoin` and `changeGathering` in `openStep`, after `changeGathering` in `saveFromStep` and after `checkJoin` in `checkAgain`
-- [x] 1.2 Let `settle` run its invalidations for a save the server took and return before `startNext`, `navigate` or any state change when the form was left, and return before navigating or setting state for every other answer
+- [x] 1.1 Add a guard `wasLeft()` to `GatheringForm.tsx` that compares `router.latestLocation.pathname` with the path the form stored, and call it right before the save after the refetch in `ticksToSend`, before the PUT in `openStep`, before the check in `checkAgain` and before each navigation
+- [x] 1.2 Let `settle` run its invalidations for a save the server took and, for a left form, close the step and name the stored gathering instead of navigating, with the days of a new gathering cleared as after "Save & add another". Let every other answer that arrives while the form is left show in the form or the step as usual, and open the sign-in page only while the form is not left
 - [x] 1.3 Record the requests of the new tests when `fetch` is called, for example with `server.events.on('request:start')`, assert only after the released answer has settled, and run each new test of a left form and of the focus against the code without the fix first, where it must fail
 - [x] 1.4 In `projects-field.integration.test.tsx`, add a test that opens `/gatherings/new?project=7`, types "Probe", presses "Save" while the list is held back, chooses "Gatherings" in the header, releases the list with project 7 while a `QueryObserver` of the list stays subscribed and expects no `POST /api/gatherings` and the address `/gatherings`
 - [x] 1.5 In `join-check.integration.test.tsx`, add a test that leaves through "Gatherings" while the check of the join is held back, releases a check that changes nobody and expects no PUT and the address `/gatherings`
@@ -11,12 +11,14 @@
 - [x] 1.7 Add a test that leaves through "Gatherings" while `POST /api/gatherings` is held back, answers it with 201 and expects the address `/gatherings`
 - [x] 1.8 Derive the guard from `router.latestLocation` and the path of the form instead of a flag that `onBeforeNavigate` sets, so a navigation that goes back before the next page opened leaves the form usable, and return at once from a press of "Save", "Save & add another" and "Save and add to the project" while the form is left
 - [x] 1.9 In `gatherings.integration.test.tsx`, add a test that leaves through "Gatherings" while the list of gatherings is held back, goes back, presses "Save & add another" and expects the saved line, and one that presses "Save" while the list is held back and expects no `POST /api/gatherings`
+- [x] 1.10 In `gatherings.integration.test.tsx`, add a test for "Save" and for "Save & add another" that leaves while `POST /api/gatherings` is held back, answers it with 201, goes back before the list of gatherings opens and expects the saved line, cleared days, an enabled "Save" and exactly one POST
+- [x] 1.11 In `join-check.integration.test.tsx`, add tests that go back after the step saved, failed with 500 or was refused with `changed` while the form was left, and expect a closed step with an enabled "Save", a usable step and a usable form, and one that presses "Save and add to the project" while the next page loads and expects no PUT
+- [x] 1.12 Add `recordRequests` to `client/src/testing/server.ts` and `pressWithFocusOnBody` to `client/src/testing/app.tsx` for the tests above
 
-## 2. "Cancel" during the wait for the list
+## 2. Buttons during the wait for the list
 
-- [x] 2.1 Let the disabled `fieldset` wrap only the fields, keep the row of buttons and the alert region after it in the same `FieldGroup`, and keep `disabled={isSubmitting}` on "Save" and "Save & add another"
-- [x] 2.2 Track the wait for the list in `ticksToSend` and disable "Cancel" while `isSubmitting` holds and the form does not wait for the list
-- [x] 2.3 Add a test that presses "Save" while the list is held back, checks that "Cancel" is enabled and every other button disabled, presses "Cancel", releases the list while a `QueryObserver` of the list stays subscribed and expects `/projects/7` and no `POST /api/gatherings`
+- [x] 2.1 Keep the disabled `fieldset` around every field and button, so "Cancel" stays disabled while a save waits for the list of projects
+- [x] 2.2 Add a test that presses "Save" while the list is held back and expects every button of the form disabled
 
 ## 3. Failure after a 200 from the step
 

@@ -50,40 +50,6 @@ While the list of projects loads, "Save" and "Save & add another" SHALL wait for
 - **WHEN** the organizer of the scenario "Save after the list of projects failed to load" presses "Save" again after the list failed to load again
 - **THEN** the form sends no `POST /api/gatherings`, and the alert region shows "Something went wrong. Try again." as a new element that replaced the alert of the first press
 
-### Requirement: Session ending while a save waits for the list of projects
-When the session ended while "Save" and "Save & add another" wait, they SHALL send nothing and the sign-in page SHALL open. While a save waits for the list, every button and field of the form except "Cancel" SHALL stay disabled, as during any save. "Cancel" SHALL stay enabled during this wait and SHALL be disabled, as every other button, once the form sends the save.
-
-#### Scenario: Session ends while the save waits for the list of projects
-- **WHEN** an organizer presses "Save" in a form opened from the page of the project Sommer while `GET /api/projects` has not answered yet, and it then answers 401
-- **THEN** the form sends no `POST /api/gatherings` and the sign-in page opens
-
-#### Scenario: Buttons disabled while the save waits for the list of projects
-- **WHEN** an organizer presses "Save" in a form opened from the page of the project Sommer while `GET /api/projects` has not answered yet
-- **THEN** every button of the form except "Cancel" stays disabled until the save ends, as during any save, and "Cancel" stays enabled until the list arrives
-
-### Requirement: Cancel in the form of a gathering from a project
-"Cancel" in a form opened from the page of a project SHALL open the page of the project, also while the list of projects loads, while a save waits for it and after it failed to load. Once the server refused the project of origin as deleted or the first list of projects does not hold it, "Cancel" SHALL open the list of gatherings.
-
-#### Scenario: Cancel returns to the project
-- **WHEN** an organizer presses "Cancel" in a form opened from the page of a project
-- **THEN** the page of the project opens
-
-#### Scenario: Cancel while the list of projects fails
-- **WHEN** `GET /api/projects` failed and the organizer presses "Cancel" in a form opened from the page of the project with the id 7
-- **THEN** the address `/projects/7` opens
-
-#### Scenario: Cancel while a save waits for the list of projects
-- **WHEN** an organizer opens `/gatherings/new?project=7`, enters the title "Probe", presses "Save" while `GET /api/projects` has not answered yet, presses "Cancel", and the list then arrives holding the project with the id 7
-- **THEN** the address `/projects/7` opens, the form sends no `POST /api/gatherings` and the address stays `/projects/7`
-
-#### Scenario: Cancel after the project of origin was deleted
-- **WHEN** an organizer opens the form from the page of the project Sommer, the server answers "Save" that Sommer no longer exists and the organizer presses "Cancel"
-- **THEN** the list of gatherings opens
-
-#### Scenario: Cancel when the first list of projects lacks the project of origin
-- **WHEN** an organizer opens the form from the page of the project with the id 7, the first list of projects does not hold it and the organizer presses "Cancel"
-- **THEN** the list of gatherings opens
-
 ## ADDED Requirements
 
 ### Requirement: Form of a gathering left during a wait
@@ -116,6 +82,25 @@ A form of a gathering that the organizer left while it waits SHALL send no save 
 #### Scenario: Left while the step "Check the change" loads the check again
 - **WHEN** the server refuses the save from the step with `changed`, the organizer chooses "Gatherings" in the header while the new check has not answered yet, and the check then answers
 - **THEN** no `PUT /api/gatherings/{id}` and no further check of the join goes out and the address stays `/gatherings`
+
+### Requirement: Return to a form left during a wait
+An answer that arrives while the form of a gathering is left SHALL still show in the form and in the step "Check the change". An organizer who comes back before the next page opened SHALL find a stored gathering named as saved and SHALL never store it twice.
+
+#### Scenario: Back after a save stored while away
+- **WHEN** an organizer presses "Save" in the form of a new gathering, chooses "Gatherings" in the header while `POST /api/gatherings` has not answered yet, the server answers 201 and the organizer goes back before the list of gatherings opened
+- **THEN** the form names the gathering as saved, its days are empty, "Save" is enabled and exactly one `POST /api/gatherings` went out
+
+#### Scenario: Back after the step saved while away
+- **WHEN** an organizer chooses "Save and add to the project" in the step, chooses "Gatherings" in the header while the save has not answered yet, the save answers 200 and the organizer goes back before the list of gatherings opened
+- **THEN** the step is closed, the form names the gathering as saved and "Save" is enabled
+
+#### Scenario: Back after the step failed while away
+- **WHEN** an organizer chooses "Save and add to the project" in the step, chooses "Gatherings" in the header while the save has not answered yet, the save answers 500 and the organizer goes back before the list of gatherings opened
+- **THEN** the step shows "Something went wrong. Try again." and "Save and add to the project" is enabled
+
+#### Scenario: Back after the step was refused as changed while away
+- **WHEN** the server refuses the save from the step with `changed` while the organizer chose "Gatherings" in the header, and the organizer goes back before the list of gatherings opened
+- **THEN** no further check of the join went out, the step is closed and "Save" of the form is enabled
 
 ### Requirement: Failure after the save from the step "Check the change"
 When the server took the save from the step "Check the change" with 200 and a later part of that save fails, the step SHALL close and the form SHALL show "Something went wrong. Try again." in its alert region with every value and the focus on "Save". The step SHALL never open again with an enabled "Save and add to the project" for that save, and the form SHALL send exactly one `PUT /api/gatherings/{id}`.
