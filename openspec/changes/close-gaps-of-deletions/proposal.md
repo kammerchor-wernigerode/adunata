@@ -28,7 +28,7 @@ None.
 
 ## Impact
 
-- Client: the page of a gathering in `client/src/routes/_organizer/gatherings/$gatheringId/index.tsx` and its components `DeleteGathering`, `Overview` and `InvitationActions`, the components `DeleteProject`, `DeleteMember` and `DeleteSection`, and the navigation after a deletion in `ProjectForm`, `MemberForm`, `SectionForm` and the page of a gathering.
+- Client: the page of a gathering in `client/src/routes/_organizer/gatherings/$gatheringId/index.tsx` and its component `DeleteGathering`, the components `DeleteProject`, `DeleteMember` and `DeleteSection`, and the navigation after a deletion in `ProjectForm`, `MemberForm`, `SectionForm` and the page of a gathering.
 - Client tests in the integration tests of those routes.
 - Documentation: `docs/arc42/06-runtime-view.md` and `docs/arc42/08-cross-cutting-concepts.md`.
 - No change to the server, the API or the texts in `server/locales/`.
