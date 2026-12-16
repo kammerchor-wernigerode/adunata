@@ -11,6 +11,7 @@ import { useTranslate } from '@/l10n/translate'
 import { dataOf, failedToLoad } from '@/lib/dataOf'
 import { LineUpNames } from './LineUpNames'
 import { readLineUpOpen, storeLineUpOpen } from './lineUpStorage'
+import { RemindLineUp } from './RemindLineUp'
 import { takesResponses } from './takesResponses'
 
 /** The width in rem from which two groups of 14 rem with their gap stand side by side. Below it the groups stand below each other. */
@@ -30,8 +31,8 @@ function groupBySection(members: LineUpMember[], sections: Section[]): Group[] {
   ].filter((group) => group.members.length > 0)
 }
 
-/** The section "Line-up" of the page of a project: the count with the inactive members among it, the ways to invite members and to edit the line-up and the members in groups by section. Inviting stays disabled with its reason while no gathering of the project takes responses. In a narrow container a large line-up folds each group and remembers the choice on the device. */
-export function ProjectLineUp({ projectId }: { projectId: number }) {
+/** The section "Line-up" of the page of a project: the count with the inactive members among it, the ways to invite members, to remind the members of the line-up who left a gathering unanswered and to edit the line-up and the members in groups by section. Inviting stays disabled with its reason while no gathering of the project takes responses. In a narrow container a large line-up folds each group and remembers the choice on the device. */
+export function ProjectLineUp({ projectId, onReminded }: { projectId: number; onReminded: (message: string) => Promise<void> }) {
   const translate = useTranslate()
   const lineUp = useListLineUp(projectId)
   const sections = useListSections()
@@ -44,6 +45,7 @@ export function ProjectLineUp({ projectId }: { projectId: number }) {
   const members = failed ? undefined : dataOf(lineUp.data)
   const sectionList = failed ? undefined : dataOf(sections.data)
   const inactive = members?.filter((member) => !member.active).length ?? 0
+  const recipients = members?.filter((member) => member.remindable) ?? []
   const folds = width < wide && (members?.length ?? 0) >= foldFrom
 
   function choose(key: string, open: boolean) {
@@ -105,6 +107,7 @@ export function ProjectLineUp({ projectId }: { projectId: number }) {
               </Link>
             </Button>
           )}
+          {recipients.length > 0 && <RemindLineUp projectId={projectId} recipients={recipients} onReminded={onReminded} />}
           <Button asChild variant="outline" className="h-auto min-h-11 max-w-full py-2 whitespace-normal">
             <Link to="/projects/$projectId/line-up" params={{ projectId: String(projectId) }}>
               {translate('line-up-edit')}

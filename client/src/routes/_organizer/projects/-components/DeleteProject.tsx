@@ -50,9 +50,9 @@ export function DeleteProject({
       <WithdrawButtons period={period} label={translate('project-delete')} undoLabel={translate('member-delete-undo')} disabled={pending || (locked && !counting)} />
       <div role="status" className="mt-2 empty:hidden">
         {counting ? (
-          <Alert variant="warning">{translate(paused ? 'project-delete-paused' : 'project-delete-pending', { name: project.name })}</Alert>
+          <Alert variant="warning" className="wrap-anywhere">{translate(paused ? 'project-delete-paused' : 'project-delete-pending', { name: project.name })}</Alert>
         ) : (
-          withdrawn && <p>{translate('member-delete-withdrawn', { name: project.name })}</p>
+          withdrawn && <p className="wrap-anywhere">{translate('member-delete-withdrawn', { name: project.name })}</p>
         )}
       </div>
       <div role="alert" className="mt-2 empty:hidden">

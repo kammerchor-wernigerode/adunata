@@ -9,11 +9,15 @@ import { afterEach, describe, expect, it, vi } from 'vitest'
 import {
   getCurrentSessionMockHandler,
   getGetGatheringMockHandler,
+  getGetProjectMockHandler,
+  getListAskedMockHandler,
   getLegalLinksMockHandler,
   getListGatheringsMockHandler,
   getListInvitationsMockHandler,
   getListLineUpAtMockHandler,
+  getListLineUpMockHandler,
   getListMembersMockHandler,
+  getListProjectGatheringsMockHandler,
   getListSectionsMockHandler,
   getOverviewMockHandler,
 } from '@/api/generated/api.msw'
@@ -98,6 +102,23 @@ function warning(): string {
 
 function section(): HTMLElement {
   return screen.getByRole('heading', { level: 2, name: 'Delete gathering' }).closest('section')!
+}
+
+function controls(): HTMLElement[] {
+  return [...document.querySelectorAll<HTMLElement>('button, input, select')].filter((control) => !section().contains(control) && control.closest('main'))
+}
+
+function lockedStates(): boolean[] {
+  const named = ['Cancel gathering', 'Notify one member', 'Remind one member', 'Resend mail to Member3 Tester', 'Take back Ben Adler', 'More filters'].map((name) =>
+    screen.getByRole('button', { name }),
+  )
+  const fields = [
+    screen.getByRole('radio', { name: 'All 3' }),
+    screen.getByRole('searchbox', { name: 'Search name' }),
+    screen.getByRole('combobox', { name: 'Sort by' }),
+    screen.getByRole('combobox', { name: 'Group by' }),
+  ]
+  return [...named, ...fields, ...controls()].map((control) => control.matches(':disabled'))
 }
 
 const twelve = Array.from({ length: 12 }, (_, index) => row(index + 1, 'pending'))
@@ -241,5 +262,200 @@ describe('warning while a gathering is deleted', () => {
     organizerPage(weekend, [row(1, 'pending', false)])
     await pressDelete()
     expect(warning()).toBe('Probenwochenende will be deleted shortly. Press the button again to withdraw it. The list of gatherings opens afterwards.')
+  })
+})
+
+describe('overview while a gathering is deleted', () => {
+  const inProject: Gathering = { ...weekend, projectIds: [7], projects: [{ id: 7, name: 'Weihnachtsoratorium' }] }
+  const busyRows = [row(1, 'pending'), row(2, 'pending', false), { ...row(3, 'accepted'), mail: 'failed' as const }]
+
+  function busyPage() {
+    const page = organizerPage(inProject, busyRows)
+    server.use(
+      getListLineUpAtMockHandler([
+        { invitationId: 42, memberId: 42, firstName: 'Ben', lastName: 'Adler', sectionId: null, active: true, status: 'pending', notified: false, takenOut: true },
+      ]),
+    )
+    return page
+  }
+
+  it('disables every control outside the section while the time runs and while it stands', async () => {
+    busyPage()
+    await screen.findByRole('button', { name: 'Take back Ben Adler' })
+    await screen.findByRole('button', { name: 'Resend mail to Member3 Tester' })
+    expect(lockedStates().every((disabled) => !disabled)).toBe(true)
+    const user = await pressDelete()
+    expect(lockedStates().every(Boolean)).toBe(true)
+    expect(screen.getByRole('link', { name: 'Member1 Tester' }).matches(':disabled')).toBe(false)
+    await user.click(screen.getByRole('button', { name: 'Pause the time' }))
+    expect(lockedStates().every(Boolean)).toBe(true)
+  })
+
+  it('disables the open question of the cancellation, so only the deletion goes out', async () => {
+    const { deletions } = organizerPage()
+    const cancellations: string[] = []
+    server.use(
+      http.post('*/api/gatherings/:id/cancellation', ({ params }) => {
+        cancellations.push(String(params.id))
+        return new HttpResponse(null, { status: 204 })
+      }),
+    )
+    const user = await pressDelete()
+    await user.click(screen.getByRole('button', { name: 'Withdraw deletion' }))
+    await user.click(screen.getByRole('button', { name: 'Cancel gathering' }))
+    await user.click(screen.getByRole('button', { name: 'Delete gathering' }))
+    const confirm = screen.getByRole('button', { name: 'Cancel gathering' })
+    expect(confirm.matches(':disabled')).toBe(true)
+    await user.click(confirm)
+    await act(() => vi.advanceTimersByTimeAsync(10000))
+    await waitFor(() => expect(deletions).toEqual(['5']))
+    expect(cancellations).toEqual([])
+  })
+
+  it('ends the lock with a withdrawal', async () => {
+    busyPage()
+    await screen.findByRole('button', { name: 'Take back Ben Adler' })
+    await screen.findByRole('button', { name: 'Resend mail to Member3 Tester' })
+    const user = await pressDelete()
+    await user.click(screen.getByRole('button', { name: 'Withdraw deletion' }))
+    expect(lockedStates().every((disabled) => !disabled)).toBe(true)
+  })
+
+  it('ends the lock when the deletion fails', async () => {
+    busyPage()
+    server.use(http.delete('*/api/gatherings/:id', () => new HttpResponse(null, { status: 500 })))
+    await screen.findByRole('button', { name: 'Take back Ben Adler' })
+    await screen.findByRole('button', { name: 'Resend mail to Member3 Tester' })
+    await pressDelete()
+    await act(() => vi.advanceTimersByTimeAsync(10000))
+    expect(await screen.findByText('Something went wrong. Try again.')).toBeTruthy()
+    expect(lockedStates().every((disabled) => !disabled)).toBe(true)
+  })
+
+  it('does not lock another gathering, nor the first one again', async () => {
+    const history = createMemoryHistory({ initialEntries: ['/gatherings/6'] })
+    const { deletions, router } = organizerPage(({ params }) => ({ ...weekend, id: Number(params.id) }), [row(1, 'pending')], history)
+    await screen.findByRole('button', { name: 'Delete gathering' })
+    await act(() => router.navigate({ to: '/gatherings/$gatheringId', params: { gatheringId: '5' } }))
+    await pressDelete()
+    expect(screen.getByRole('button', { name: 'Cancel gathering' }).matches(':disabled')).toBe(true)
+    act(() => router.history.back())
+    await waitFor(() => expect(router.state.location.pathname).toBe('/gatherings/6'))
+    await waitFor(() => expect(screen.getByRole('button', { name: 'Cancel gathering' }).matches(':disabled')).toBe(false))
+    expect(controls().some((control) => control.matches(':disabled'))).toBe(false)
+    act(() => router.history.forward())
+    await waitFor(() => expect(router.state.location.pathname).toBe('/gatherings/5'))
+    await waitFor(() => expect(screen.getByRole('button', { name: 'Cancel gathering' }).matches(':disabled')).toBe(false))
+    await act(() => vi.advanceTimersByTimeAsync(15000))
+    expect(deletions).toEqual([])
+  })
+
+  it('keeps the lock of a new period when the deletion of an earlier visit fails', async () => {
+    const history = createMemoryHistory({ initialEntries: ['/gatherings/6', '/gatherings/5'], initialIndex: 1 })
+    const { router } = organizerPage(({ params }) => ({ ...weekend, id: Number(params.id) }), [row(1, 'pending')], history)
+    let failFirst: (() => void) | undefined
+    server.use(
+      http.delete('*/api/gatherings/:id', () => new Promise<Response>((resolve) => (failFirst = () => resolve(new HttpResponse(null, { status: 500 })))), { once: true }),
+    )
+    const user = await pressDelete()
+    await act(() => vi.advanceTimersByTimeAsync(10000))
+    await waitFor(() => expect(failFirst).toBeDefined())
+    act(() => router.history.back())
+    await waitFor(() => expect(router.state.location.pathname).toBe('/gatherings/6'))
+    act(() => router.history.forward())
+    await waitFor(() => expect(router.state.location.pathname).toBe('/gatherings/5'))
+    await waitFor(() => expect(screen.getByRole('button', { name: 'Cancel gathering' }).matches(':disabled')).toBe(false))
+    await user.click(screen.getByRole('button', { name: 'Delete gathering' }))
+    expect(screen.getByRole('button', { name: 'Cancel gathering' }).matches(':disabled')).toBe(true)
+    await act(async () => failFirst!())
+    await act(() => vi.advanceTimersByTimeAsync(100))
+    expect(screen.getByRole('button', { name: 'Cancel gathering' }).matches(':disabled')).toBe(true)
+  })
+})
+
+describe('section while the rows of the overview go', () => {
+  it('keeps the warning with the last sentence it knew, withdraws without a request and starts again', async () => {
+    const { deletions, queryClient } = organizerPage(weekend, twelve)
+    const user = await pressDelete()
+    server.use(http.get('*/api/gatherings/5/overview', () => new Promise(() => {})))
+    act(() => void queryClient.resetQueries({ queryKey: ['/api/gatherings/5/overview'] }))
+    await waitFor(() => expect(screen.queryByRole('searchbox', { name: 'Search name' })).toBeNull())
+    expect(warning()).toBe(`Probenwochenende will be deleted shortly. Press the button again to withdraw it. The list of gatherings opens afterwards. ${twelveMails}`)
+    await user.click(screen.getByRole('button', { name: 'Withdraw deletion' }))
+    await act(() => vi.advanceTimersByTimeAsync(15000))
+    expect(deletions).toEqual([])
+    expect(screen.getByText('Probenwochenende stays.')).toBeTruthy()
+    await user.click(screen.getByRole('button', { name: 'Delete gathering' }))
+    expect(warning()).toBe(`Probenwochenende will be deleted shortly. Press the button again to withdraw it. The list of gatherings opens afterwards. ${twelveMails}`)
+  })
+
+  it('follows the rows that return during the period, as after a cancellation', async () => {
+    const { queryClient } = organizerPage(weekend, twelve)
+    await pressDelete()
+    expect(warning()).toContain(twelveMails)
+    server.use(getGetGatheringMockHandler({ ...weekend, cancelled: true }))
+    await act(() => queryClient.refetchQueries({ queryKey: ['/api/gatherings/5'] }))
+    await waitFor(() => expect(warning()).toBe('Probenwochenende will be deleted shortly. Press the button again to withdraw it. The list of gatherings opens afterwards.'))
+  })
+
+  it('shows the error when the deletion fails without the rows', async () => {
+    const { queryClient } = organizerPage(weekend, twelve)
+    server.use(http.delete('*/api/gatherings/:id', () => new HttpResponse(null, { status: 500 })))
+    await pressDelete()
+    server.use(http.get('*/api/gatherings/5/overview', () => new Promise(() => {})))
+    act(() => void queryClient.resetQueries({ queryKey: ['/api/gatherings/5/overview'] }))
+    await waitFor(() => expect(screen.queryByRole('searchbox', { name: 'Search name' })).toBeNull())
+    await act(() => vi.advanceTimersByTimeAsync(10000))
+    expect(await screen.findByText('Something went wrong. Try again.')).toBeTruthy()
+  })
+
+  it('withdraws when the gathering itself answers 401', async () => {
+    const { deletions, queryClient } = organizerPage()
+    await pressDelete()
+    server.use(http.get('*/api/gatherings/5', () => new HttpResponse(null, { status: 401 })))
+    await act(() => queryClient.refetchQueries({ queryKey: ['/api/gatherings/5'] }))
+    await waitFor(() => expect(screen.queryByRole('heading', { level: 2, name: 'Delete gathering' })).toBeNull())
+    await act(() => vi.advanceTimersByTimeAsync(15000))
+    expect(deletions).toEqual([])
+  })
+})
+
+describe('history after deleting a gathering', () => {
+  it('leads back to the page before the overview without requesting the deleted gathering', async () => {
+    const history = createMemoryHistory({ initialEntries: ['/projects/7', '/gatherings/5'], initialIndex: 1 })
+    const { router } = organizerPage(weekend, [row(1, 'pending')], history)
+    server.use(
+      getGetProjectMockHandler({ id: 7, name: 'Weihnachtsoratorium', gatheringCount: 1, past: false, activeLineUpCount: 0 }),
+      getListProjectGatheringsMockHandler({ upcoming: [], pastAndCancelled: [] }),
+      getListLineUpMockHandler([]),
+      getListAskedMockHandler([]),
+    )
+    const requested: string[] = []
+    await pressDelete()
+    await act(() => vi.advanceTimersByTimeAsync(10000))
+    await waitFor(() => expect(router.state.location.pathname).toBe('/gatherings'))
+    server.use(
+      http.get('*/api/gatherings/5', () => {
+        requested.push('/api/gatherings/5')
+        return new HttpResponse(null, { status: 404 })
+      }),
+    )
+    act(() => router.history.back())
+    expect(await screen.findByRole('heading', { level: 1, name: 'Weihnachtsoratorium' })).toBeTruthy()
+    expect(router.state.location.pathname).toBe('/projects/7')
+    expect(requested).toEqual([])
+    expect(screen.queryByText('Something went wrong. Try again.')).toBeNull()
+  })
+})
+
+describe('long title in the texts of deleting a gathering', () => {
+  it('wraps a title of 100 characters in the warning and the withdrawn message', async () => {
+    const title = 'T'.repeat(100)
+    organizerPage({ ...weekend, title })
+    const user = await pressDelete()
+    const alert = screen.getByText(new RegExp(`^${title} will be deleted shortly`)).closest('[data-slot="alert"]')!
+    expect(alert.className).toContain('wrap-anywhere')
+    await user.click(screen.getByRole('button', { name: 'Withdraw deletion' }))
+    expect(screen.getByText(`${title} stays.`).className).toContain('wrap-anywhere')
   })
 })

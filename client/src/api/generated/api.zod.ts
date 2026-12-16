@@ -230,7 +230,7 @@ export const InviteParams = zod.object({
 
 export const InviteBody = zod.object({
   "memberIds": zod.array(zod.int()).nullish()
-}).describe('Which members to invite. Without ids Adunata invites every active member who is not invited yet.')
+}).describe('Which members the action reaches. Without ids it reaches every member the route picks, such as every active member who is not invited yet or every recipient of the reminder of a project.')
 
 export const inviteResponseCountMin = 0;
 
@@ -246,8 +246,10 @@ export const CheckJoinParams = zod.object({
 })
 
 export const CheckJoinBody = zod.object({
-  "projectIds": zod.array(zod.int()).optional()
-}).describe('The projects a gathering would lie in after a save, as the form ticks them.')
+  "projectIds": zod.array(zod.int()).optional(),
+  "firstDay": zod.iso.date().describe('The first day as the form holds it, which decides the project of the old link.'),
+  "lastDay": zod.iso.date().describe('The last day as the form holds it. Before today no member of a line-up comes.')
+}).describe('The projects a gathering would lie in after a save and its first and last day, as the form holds them.')
 
 export const CheckJoinResponse = zod.object({
   "invitedCount": zod.int().describe('The members who stand at the gathering.'),
@@ -258,7 +260,8 @@ export const CheckJoinResponse = zod.object({
   "asked": zod.int().describe('Invited members who leave the gathering and become asked in the project.'),
   "declined": zod.int().describe('Those of the asked members who declined.'),
   "neverAnswered": zod.int().describe('Those of the asked members who never answered.'),
-  "fromLineUp": zod.int().describe('Active members of the line-up who come to the gathering, not notified yet.')
+  "fromLineUp": zod.int().describe('Active members of the line-up who come to the gathering. 0 while the last day of the check lies before today.'),
+  "oldLink": zod.boolean().describe('Whether the old links of the members who become asked lead to this project. True for exactly one joining project.')
 }).describe('What a join does for one project the gathering does not lie in yet.')).describe('The projects the gathering does not lie in yet, in ascending order of their ids.'),
   "leaving": zod.array(zod.object({
   "firstName": zod.string(),
@@ -912,7 +915,7 @@ export const InviteToProjectParams = zod.object({
 
 export const InviteToProjectBody = zod.object({
   "memberIds": zod.array(zod.int()).nullish()
-}).describe('Which members to invite. Without ids Adunata invites every active member who is not invited yet.')
+}).describe('Which members the action reaches. Without ids it reaches every member the route picks, such as every active member who is not invited yet or every recipient of the reminder of a project.')
 
 export const inviteToProjectResponseCountMin = 0;
 
@@ -940,7 +943,8 @@ export const ListLineUpResponseItem = zod.object({
   "pending": zod.int(),
   "notified": zod.int().describe('The invitations whose member received a mail about the gathering, the ones a cancellation reaches.')
 }).describe('The answers of the member at the gatherings of the project that are neither cancelled nor ended and where the member stands.'),
-  "lapsingAcceptances": zod.int().describe('The accepted and tentative responses that lapse when the member leaves the line-up: those at gatherings of the project that are neither cancelled nor ended and lie in no other project whose line-up holds the member. Leaving also deletes the responses at a cancelled gathering, which lapsed with the cancellation already.')
+  "lapsingAcceptances": zod.int().describe('The accepted and tentative responses that lapse when the member leaves the line-up: those at gatherings of the project that are neither cancelled nor ended and lie in no other project whose line-up holds the member. Leaving also deletes the responses at a cancelled gathering, which lapsed with the cancellation already.'),
+  "remindable": zod.boolean().describe('Whether the member receives the reminder of the project: the member is active and has no response at one or more gatherings of the project that take responses, without being taken out there.')
 })
 export const ListLineUpResponse = zod.array(ListLineUpResponseItem)
 
@@ -1000,7 +1004,8 @@ export const GetLineUpEntryResponse = zod.object({
   "firstDay": zod.iso.date(),
   "lastDay": zod.iso.date(),
   "comment": zod.string().nullish()
-}))
+})),
+  "remindable": zod.boolean().describe('Whether the member receives the reminder of the project, as in the line-up.')
 }).describe('One member of the line-up of a project, or one member asked for it, with the link of the member to the project. A member of the line-up has the gatherings of the project at which the member stands or is taken out, an asked member the stored declines at gatherings that still lie in the project.')
 
 
@@ -1010,6 +1015,23 @@ export const RevokeLinkParams = zod.object({
 })
 
 export const RevokeLinkResponse = zod.void()
+
+
+export const RemindLineUpParams = zod.object({
+  "id": zod.int().describe('Id of the project')
+})
+
+export const RemindLineUpBody = zod.object({
+  "memberIds": zod.array(zod.int()).nullish()
+}).describe('Which members the action reaches. Without ids it reaches every member the route picks, such as every active member who is not invited yet or every recipient of the reminder of a project.')
+
+export const remindLineUpResponseCountMin = 0;
+
+
+
+export const RemindLineUpResponse = zod.object({
+  "count": zod.int().min(remindLineUpResponseCountMin)
+}).describe('How many members the action reached. Each route that answers with it says which members it counts, such as the members invited, notified or placed from a line-up.')
 
 
 export const ListSectionsResponseItem = zod.object({

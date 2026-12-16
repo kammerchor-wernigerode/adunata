@@ -160,7 +160,7 @@ export function ProjectForm({ project }: { project?: Project }) {
           onCountdown={setDeleting}
           onDeleted={() => {
             forget(project)
-            return navigate({ to: '/gatherings', state: { deleted: project.name } })
+            return navigate({ to: '/gatherings', state: { deleted: project.name }, replace: true })
           }}
         />
       )}

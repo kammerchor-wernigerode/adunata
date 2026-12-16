@@ -139,6 +139,7 @@ function lineUp(count: number, sectionOf: (index: number) => number | null = () 
     active: !inactive.includes(index),
     counts: { accepted: 0, tentative: 0, declined: 0, pending: 0, notified: 0 },
     lapsingAcceptances: 0,
+    remindable: false,
   }))
 }
 
@@ -572,6 +573,58 @@ describe('deletion of a project', () => {
     expect(alert.closest('[role="alert"]')).toBeTruthy()
     expect(router.state.location.pathname).toBe('/projects/7/edit')
   })
+  it('leaves the form out of the history, so "Back" opens the gathering list it came from', async () => {
+    signedIn()
+    const { router } = renderApp(createMemoryHistory({ initialEntries: ['/gatherings', '/projects/7/edit'], initialIndex: 1 }))
+    await pressDelete()
+    await act(() => vi.advanceTimersByTimeAsync(10000))
+    await screen.findByText('Weihnachtsoratorium was deleted.')
+    const requested: string[] = []
+    server.use(
+      http.get('*/api/projects/:id', ({ params }) => {
+        requested.push(String(params.id))
+        return new HttpResponse(null, { status: 404 })
+      }),
+    )
+    act(() => router.history.back())
+    await waitFor(() => expect(router.state.location.state.deleted).toBeUndefined())
+    expect(router.state.location.pathname).toBe('/gatherings')
+    expect(await screen.findByRole('heading', { level: 1, name: 'Gatherings' })).toBeTruthy()
+    expect(requested).toEqual([])
+    expect(screen.queryByText('Something went wrong. Try again.')).toBeNull()
+  })
+
+  it('opens the gathering list when "Back" reaches the page of the deleted project', async () => {
+    signedIn()
+    const { router } = renderApp(createMemoryHistory({ initialEntries: ['/gatherings', '/projects/7', '/projects/7/edit'], initialIndex: 2 }))
+    await pressDelete()
+    await act(() => vi.advanceTimersByTimeAsync(10000))
+    await screen.findByText('Weihnachtsoratorium was deleted.')
+    const requested: string[] = []
+    server.use(
+      http.get('*/api/projects/:id', ({ params }) => {
+        requested.push(String(params.id))
+        return new HttpResponse(null, { status: 404 })
+      }),
+    )
+    act(() => router.history.back())
+    await waitFor(() => expect(requested).toEqual(['7']))
+    await waitFor(() => expect(router.state.location.state.deleted).toBeUndefined())
+    expect(router.state.location.pathname).toBe('/gatherings')
+    expect(await screen.findByRole('heading', { level: 1, name: 'Gatherings' })).toBeTruthy()
+    expect(screen.queryByRole('heading', { level: 1, name: 'Edit Weihnachtsoratorium' })).toBeNull()
+    expect(screen.queryByText('Something went wrong. Try again.')).toBeNull()
+  })
+
+  it('wraps a name of 100 characters in the warning and the withdrawn message', async () => {
+    const name = 'N'.repeat(100)
+    signedIn([{ ...oratorio, name }])
+    renderApp('/projects/7/edit')
+    const user = await pressDelete()
+    expect(screen.getByText(new RegExp(`^${name} will be deleted shortly`)).closest('[data-slot="alert"]')!.className).toContain('wrap-anywhere')
+    await user.click(screen.getByRole('button', { name: 'Withdraw deletion' }))
+    expect(screen.getByText(`${name} stays.`).className).toContain('wrap-anywhere')
+  })
 })
 
 describe('page of a project', () => {
@@ -981,8 +1034,8 @@ describe('line-up of a project', () => {
   })
   it('opens the page of a member from a name', async () => {
     signedIn()
-    withLineUp([{ memberId: 2, firstName: 'Clara', lastName: 'Grün', sectionId: null, active: true, counts: { accepted: 0, tentative: 0, declined: 0, pending: 0, notified: 0 }, lapsingAcceptances: 0 }])
-    server.use(getGetLineUpEntryMockHandler({ memberId: 2, firstName: 'Clara', lastName: 'Grün', active: true, asked: false, link: null, gatherings: [], declines: [] }))
+    withLineUp([{ memberId: 2, firstName: 'Clara', lastName: 'Grün', sectionId: null, active: true, counts: { accepted: 0, tentative: 0, declined: 0, pending: 0, notified: 0 }, lapsingAcceptances: 0, remindable: false }])
+    server.use(getGetLineUpEntryMockHandler({ memberId: 2, firstName: 'Clara', lastName: 'Grün', active: true, asked: false, link: null, gatherings: [], declines: [], remindable: false }))
     const { router } = renderApp('/projects/7')
     const name = await screen.findByRole('link', { name: 'Clara Grün' })
     expect(name.getAttribute('href')).toBe('/projects/7/members/2')
@@ -1016,7 +1069,7 @@ describe('line-up of a project', () => {
     withLineUp(lineUp(3))
     server.use(http.post('*/api/gatherings', () => HttpResponse.json({ ...rehearsal, invited: true, invitationCount: 3 }, { status: 201 })))
     const { router } = renderApp('/gatherings/new?project=7')
-    expect(await screen.findByText('3 members of the line-up of Weihnachtsoratorium stand at this gathering after saving, not notified yet.')).toBeTruthy()
+    expect(await screen.findByText('3 members of the line-up of Weihnachtsoratorium stand at this gathering after saving.')).toBeTruthy()
     await userEvent.type(await screen.findByLabelText('Title'), 'Probe')
     await userEvent.click(screen.getByRole('button', { name: 'Save' }))
     await waitFor(() => expect(router.state.location.pathname).toBe('/projects/7'))
@@ -1075,6 +1128,177 @@ describe('action "Invite members" of a project', () => {
     expect(within(section).queryByRole('link', { name: 'Invite members' })).toBeNull()
     expect(await violations(container)).toEqual([])
     expect(deutsch('project-invite-disabled')).toBe('Lege zuerst ein kommendes Treffen an.')
+  })
+})
+
+function recipients(count: number): LineUpMember[] {
+  return lineUp(count).map((member) => Object.assign(member, { remindable: true }))
+}
+
+function remindCalls(members: LineUpMember[], status = 201) {
+  const calls: unknown[] = []
+  server.use(
+    http.get('*/api/projects/7/line-up', () => HttpResponse.json(members)),
+    http.post('*/api/projects/7/reminders', async ({ request }) => {
+      calls.push(await request.json())
+      return status === 201 ? HttpResponse.json({ count: members.filter((member) => member.remindable).length }, { status }) : new HttpResponse(null, { status })
+    }),
+  )
+  return calls
+}
+
+async function openReminder(name: string) {
+  await userEvent.click(await screen.findByRole('button', { name }))
+  return screen.findByRole('dialog', { name: 'Remind the line-up?' })
+}
+
+describe('action "Remind line-up" of a project', () => {
+  it('stands between "Invite members" and "Edit line-up" with its count', async () => {
+    signedIn([spanned(1)])
+    withGatherings({ upcoming: [entry(20)], pastAndCancelled: [] })
+    withLineUp([...recipients(11), ...lineUp(2).map((member) => Object.assign(member, { memberId: member.memberId + 50 }))])
+    const { container } = renderApp('/projects/7')
+    const section = (await screen.findByRole('heading', { level: 2, name: 'Line-up (13)' })).closest('section')!
+    const remind = await within(section).findByRole('button', { name: 'Remind line-up (11)' })
+    expect(remind.getAttribute('data-variant')).toBe('outline')
+    expect([...section.querySelectorAll('a, button')].slice(0, 3).map((control) => control.textContent)).toEqual(['Invite members', 'Remind line-up (11)', 'Edit line-up'])
+    expect(await violations(container)).toEqual([])
+    expect(deutsch('line-up-remind', { count: 11 })).toBe('Mitwirkende erinnern (11)')
+  })
+
+  it('is missing without a recipient', async () => {
+    signedIn([spanned(1)])
+    withGatherings({ upcoming: [entry(20)], pastAndCancelled: [] })
+    withLineUp(lineUp(3))
+    renderApp('/projects/7')
+    const section = (await screen.findByRole('heading', { level: 2, name: 'Line-up (3)' })).closest('section')!
+    await within(section).findByRole('link', { name: 'Edit line-up' })
+    expect(within(section).queryByRole('button', { name: /Remind line-up/ })).toBeNull()
+  })
+
+  it('names one recipient and starts on "Back", so that Enter sends nothing', async () => {
+    signedIn([spanned(1)])
+    const calls = remindCalls([{ ...recipients(1)[0]!, firstName: 'Ben', lastName: 'Adler' }])
+    renderApp('/projects/7')
+    const dialog = await openReminder('Remind line-up (1)')
+    expect(within(dialog).getByText('One member of the line-up receives a new link to the project. Their old link stops working then.')).toBeTruthy()
+    expect(within(dialog).getByText('Ben Adler')).toBeTruthy()
+    expect(within(dialog).getByRole('button', { name: 'Send reminders' })).toBeTruthy()
+    await waitFor(() => expect(document.activeElement).toBe(within(dialog).getByRole('button', { name: 'Back' })))
+    await userEvent.keyboard('{Enter}')
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull())
+    expect(calls).toEqual([])
+    expect(deutsch('line-up-remind-title')).toBe('Mitwirkende erinnern?')
+    expect(deutsch('line-up-remind-text', { count: 1 })).toBe('Ein Mitwirkender bekommt einen neuen Link zum Projekt. Sein alter Link funktioniert dann nicht mehr.')
+    expect(deutsch('line-up-remind-text', { count: 11 })).toBe('11 Mitwirkende bekommen einen neuen Link zum Projekt. Ihr alter Link funktioniert dann nicht mehr.')
+  })
+
+  it('counts eleven recipients in its text', async () => {
+    signedIn([spanned(1)])
+    remindCalls(recipients(11))
+    renderApp('/projects/7')
+    const dialog = await openReminder('Remind line-up (11)')
+    expect(within(dialog).getByText('11 members of the line-up receive a new link to the project. Their old link stops working then.')).toBeTruthy()
+  })
+
+  it('closes with Escape and returns the focus to its button', async () => {
+    signedIn([spanned(1)])
+    const calls = remindCalls(recipients(2))
+    renderApp('/projects/7')
+    const trigger = await screen.findByRole('button', { name: 'Remind line-up (2)' })
+    await userEvent.click(trigger)
+    await screen.findByRole('dialog')
+    await userEvent.keyboard('{Escape}')
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull())
+    await waitFor(() => expect(document.activeElement).toBe(trigger))
+    expect(calls).toEqual([])
+  })
+
+  it('names twelve recipients as text and puts thirteen behind "Show names"', async () => {
+    signedIn([spanned(1)])
+    remindCalls(recipients(12))
+    renderApp('/projects/7')
+    const twelve = await openReminder('Remind line-up (12)')
+    expect(within(twelve).getByText(/^First0 Last00, .*, and First11 Last11$/)).toBeTruthy()
+    expect(within(twelve).queryByRole('button', { name: 'Show names' })).toBeNull()
+    cleanup()
+    remindCalls(recipients(13))
+    renderApp('/projects/7')
+    const thirteen = await openReminder('Remind line-up (13)')
+    expect(within(thirteen).queryByText(/First12 Last12/)).toBeNull()
+    await userEvent.click(within(thirteen).getByRole('button', { name: 'Show names' }))
+    expect(within(thirteen).getByText(/^First0 Last00, .*, and First12 Last12$/)).toBeTruthy()
+  })
+
+  it('keeps the dialog open with an error when the server fails', async () => {
+    signedIn([spanned(1)])
+    remindCalls(recipients(2), 500)
+    renderApp('/projects/7')
+    const dialog = await openReminder('Remind line-up (2)')
+    await userEvent.click(within(dialog).getByRole('button', { name: 'Send reminders' }))
+    const alert = await within(dialog).findByRole('alert')
+    await waitFor(() => expect(alert.textContent).toBe('Something went wrong. Try again.'))
+    expect(screen.getByRole('dialog')).toBeTruthy()
+  })
+
+  it('puts the focus on the notice once the server accepts and keeps the button for members still without a response', async () => {
+    signedIn([spanned(1)])
+    const calls = remindCalls(recipients(11))
+    renderApp('/projects/7')
+    const trigger = await screen.findByRole('button', { name: 'Remind line-up (11)' })
+    const dialog = await openReminder('Remind line-up (11)')
+    const refocus = vi.spyOn(trigger, 'focus')
+    await userEvent.click(within(dialog).getByRole('button', { name: 'Send reminders' }))
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull())
+    expect(calls).toEqual([{}])
+    const notice = await screen.findByText('11 reminders sent.')
+    await waitFor(() => expect(document.activeElement).toBe(notice.closest('[data-slot="alert"]')))
+    expect(notice.closest('[data-slot="alert"]')!.hasAttribute('data-arrival-focus')).toBe(true)
+    expect(refocus).not.toHaveBeenCalled()
+    expect(screen.getByRole('button', { name: 'Remind line-up (11)' })).toBeTruthy()
+  })
+
+  it('returns the focus to its button on a later cancel after a send that ended behind a closed dialog', async () => {
+    signedIn([spanned(1)])
+    const members = recipients(2)
+    const pending: (() => void)[] = []
+    server.use(
+      http.get('*/api/projects/7/line-up', () => HttpResponse.json(members)),
+      http.post('*/api/projects/7/reminders', async () => {
+        await new Promise<void>((resolve) => pending.push(resolve))
+        return HttpResponse.json({ count: 2 }, { status: 201 })
+      }),
+    )
+    renderApp('/projects/7')
+    const trigger = await screen.findByRole('button', { name: 'Remind line-up (2)' })
+    const first = await openReminder('Remind line-up (2)')
+    await userEvent.click(within(first).getByRole('button', { name: 'Send reminders' }))
+    await waitFor(() => expect(pending).toHaveLength(1))
+    await userEvent.keyboard('{Escape}')
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull())
+    pending[0]!()
+    await screen.findByText('2 reminders sent.')
+    const second = await openReminder('Remind line-up (2)')
+    await userEvent.click(within(second).getByRole('button', { name: 'Back' }))
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull())
+    await waitFor(() => expect(document.activeElement).toBe(trigger))
+  })
+
+  it('counts the same recipients on the button, in the dialog and in the notice', async () => {
+    signedIn([spanned(1)])
+    server.use(getListAskedMockHandler(askedMembers(1, () => ({ firstName: 'Mia', lastName: 'Zander' }))))
+    const [ben, clara, dora] = lineUp(3)
+    const calls = remindCalls([
+      { ...ben!, firstName: 'Ben', lastName: 'Adler', remindable: true, counts: standing(0, 0, 0, 1) },
+      { ...clara!, firstName: 'Clara', lastName: 'Grün', remindable: true, counts: standing(0, 0, 0, 1) },
+      { ...dora!, firstName: 'Dora', lastName: 'Weiss', active: false, counts: standing(0, 0, 0, 1) },
+    ])
+    renderApp('/projects/7')
+    const dialog = await openReminder('Remind line-up (2)')
+    expect(within(dialog).getByText('Ben Adler and Clara Grün')).toBeTruthy()
+    await userEvent.click(within(dialog).getByRole('button', { name: 'Send reminders' }))
+    expect(await screen.findByText('2 reminders sent.')).toBeTruthy()
+    expect(calls).toHaveLength(1)
   })
 })
 

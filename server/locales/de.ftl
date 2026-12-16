@@ -87,6 +87,18 @@ project-mail-again-subject = { $count ->
     }
 project-mail-again-preheader = Wir fragen noch einmal, ob du mitwirkst.
 project-mail-again-request = wir fragen dich noch einmal, ob du bei { $name } mitwirkst. Sag uns zu jedem Treffen unten, ob du kommst.
+project-mail-reminder-subject = { $count ->
+        [one] Deine Treffen in { $name }: eines offen
+       *[other] Deine Treffen in { $name }: { $count } offen
+    }
+project-mail-reminder-preheader = Sag uns zu { $titles }, ob du kommst.
+project-mail-reminder-titles-two = { $first } und { $second }
+project-mail-reminder-titles-more = { $first } und { $others } weiteren Treffen
+project-mail-reminder-line = { $count ->
+        [one] ein offenes Treffen
+       *[other] { $count } offene Treffen
+    }
+project-mail-reminder-request = du wirkst bei { $name } mit. Sag uns zu den Treffen unten, ob du kommst.
 project-mail-deadline = Antworten bis einschließlich { $day }
 project-mail-deadline-passed = Die Frist ist abgelaufen.
 project-mail-begun = Das Treffen hat begonnen.
@@ -734,6 +746,12 @@ line-up-inactive = { $count ->
        *[other] davon { $count } inaktiv
     }
 line-up-edit = Mitwirkende bearbeiten
+line-up-remind = Mitwirkende erinnern ({ $count })
+line-up-remind-title = Mitwirkende erinnern?
+line-up-remind-text = { $count ->
+        [one] Ein Mitwirkender bekommt einen neuen Link zum Projekt. Sein alter Link funktioniert dann nicht mehr.
+       *[other] { $count } Mitwirkende bekommen einen neuen Link zum Projekt. Ihr alter Link funktioniert dann nicht mehr.
+    }
 line-up-group = { $name } ({ $count })
 line-up-no-section = Ohne Register ({ $count })
 line-up-group-trigger = { $name }, { $count } Mitwirkende
@@ -791,6 +809,8 @@ line-up-member-remove-withdrawn = { $name } wirkt weiter mit.
 line-up-member-removed = { $name } ist aus den Mitwirkenden genommen.
 line-up-member-link = Der Link zum Projekt gilt danach nicht mehr.
 project-link-title = Link zum Projekt
+project-link-resend-hint = Neu senden schickt die Erinnerung zum Projekt.
+project-link-reminded = Erinnerung an { $name } gesendet.
 asked-title = Angefragt ({ $count })
 asked-no-reminder = Angefragte bekommen keine Erinnerung.
 asked-invite-again = Erneut einladen
@@ -879,8 +899,8 @@ notify-cancelled-nobody = Niemand hat eine Absage bekommen.
 projects-field = Projekte
 projects-more = Weitere Projekte ({ $count })
 projects-preview-join = { $count ->
-        [one] Einer der Mitwirkenden von { $names } steht nach dem Speichern an diesem Treffen, noch nicht benachrichtigt.
-       *[other] { $count } Mitwirkende von { $names } stehen nach dem Speichern an diesem Treffen, noch nicht benachrichtigt.
+        [one] Einer der Mitwirkenden von { $names } steht nach dem Speichern an diesem Treffen.
+       *[other] { $count } Mitwirkende von { $names } stehen nach dem Speichern an diesem Treffen.
     }
 projects-preview-join-both = { $count ->
         [one] Einer der Mitwirkenden von { $names } steht nach dem Speichern an diesem Treffen und wirkt in beiden mit.
@@ -939,8 +959,8 @@ join-check-link = { $count ->
        *[other] Ihr Link zu { $title } führt dann zum Projekt.
     }
 join-check-from-line-up = { $count ->
-        [one] Einer der Mitwirkenden von { $name }{ $cut } kommt an { $title }, noch nicht benachrichtigt.
-       *[other] { $count } Mitwirkende von { $name }{ $cut } kommen an { $title }, noch nicht benachrichtigt.
+        [one] Einer der Mitwirkenden von { $name }{ $cut } kommt an { $title }.
+       *[other] { $count } Mitwirkende von { $name }{ $cut } kommen an { $title }.
     }
 join-check-closing = { $count ->
         [0] Das lässt sich nicht zurücknehmen.

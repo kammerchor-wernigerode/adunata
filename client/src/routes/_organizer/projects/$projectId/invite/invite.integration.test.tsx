@@ -62,7 +62,7 @@ function project(id: number, name: string, activeLineUpCount: number): Project {
 }
 
 function inLineUp(person: Member): LineUpMember {
-  return { memberId: person.id, firstName: person.firstName, lastName: person.lastName, sectionId: null, active: person.active, counts, lapsingAcceptances: 0 }
+  return { memberId: person.id, firstName: person.firstName, lastName: person.lastName, sectionId: null, active: person.active, counts, lapsingAcceptances: 0, remindable: false }
 }
 
 type Setup = { name?: string; upcoming?: ProjectGathering[]; lineUp?: Member[]; asked?: Member[]; projects?: Project[]; invitees?: Member[] }

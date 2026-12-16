@@ -5,7 +5,7 @@ import { createMemoryHistory } from '@tanstack/react-router'
 import { act, fireEvent, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { http, HttpResponse } from 'msw'
-import { afterEach, describe, expect, it, vi } from 'vitest'
+import { afterEach, describe, expect, it, onTestFinished, vi } from 'vitest'
 import {
   getCurrentSessionMockHandler,
   getLegalLinksMockHandler,
@@ -17,7 +17,7 @@ import type { Member, MemberChange, Section } from '@/api/generated/model'
 import { sessionQueryOptions } from '@/hooks/useOrganizer'
 import { createBundle, formatMessage } from '@/l10n/bundle'
 import type { Translate } from '@/l10n/translate'
-import { renderApp, silenceProvokedErrors, violations, withdrawWarning } from '@/testing/app'
+import { renderApp, violations, withdrawWarning } from '@/testing/app'
 import { setupApiServer } from '@/testing/server'
 import { wideContainers } from '@/testing/wideContainers'
 
@@ -257,7 +257,6 @@ describe('member list', () => {
   })
 
   it('names a failed load of the list instead of showing an empty list', async () => {
-    silenceProvokedErrors('The API answered with status 500')
     server.use(getLegalLinksMockHandler({}), getCurrentSessionMockHandler(ada), getListSectionsMockHandler([]), http.get('*/api/members', () => new HttpResponse(null, { status: 500 })))
     renderApp('/members')
     const alert = (await screen.findByText('Something went wrong. Try again.')).closest('[data-slot="alert"]')!
@@ -268,7 +267,6 @@ describe('member list', () => {
   })
 
   it('names a failed load of the sections and retries it', async () => {
-    silenceProvokedErrors('The API answered with status 500')
     signedIn([{ ...clara, sectionId: 12 }])
     server.use(http.get('*/api/sections', () => new HttpResponse(null, { status: 500 })))
     renderApp('/members')
@@ -398,6 +396,17 @@ describe('member form', () => {
     await waitFor(() => expect(router.state.location.pathname).toBe('/members'))
     expect(queryClient.getQueryState(['/api/gatherings/5/overview'])?.isInvalidated).toBe(true)
     expect(queryClient.getQueryState(['/api/projects/7/line-up'])?.isInvalidated).toBe(true)
+  })
+
+  it('keeps the form in the history after a save', async () => {
+    signedIn()
+    const body = saved()
+    const { router } = renderApp(createMemoryHistory({ initialEntries: ['/members', '/members/2'], initialIndex: 1 }))
+    await userEvent.click(await screen.findByRole('button', { name: 'Save' }))
+    await body
+    await waitFor(() => expect(router.state.location.pathname).toBe('/members'))
+    await act(async () => router.history.back())
+    await waitFor(() => expect(router.state.location.pathname).toBe('/members/2'))
   })
 
   describe('section', () => {
@@ -573,6 +582,35 @@ describe('member form', () => {
       expect(alert.closest('[role="status"], [role="alert"]')).toBeNull()
       expect(router.state.location.href).toBe('/members')
       expect(deutsch('members-deleted', { name: 'Anna Bergmann' })).toBe('Anna Bergmann ist gelöscht.')
+    })
+
+    it('leaves the form out of the history, so "Back" opens the member list before it', async () => {
+      signedIn()
+      deleting()
+      server.use(getListGatheringsMockHandler({ upcoming: [], past: [], projects: [] }))
+      const { router } = renderApp(createMemoryHistory({ initialEntries: ['/gatherings', '/members', '/members/2'], initialIndex: 2 }))
+      await pressDelete()
+      await act(() => vi.advanceTimersByTimeAsync(10000))
+      await screen.findByText('Clara Schumann was deleted.')
+      act(() => router.history.back())
+      await waitFor(() => expect(router.state.location.state.deleted).toBeUndefined())
+      expect(router.state.location.pathname).toBe('/members')
+      expect(screen.queryByRole('heading', { level: 1, name: 'Edit Clara Schumann' })).toBeNull()
+      act(() => router.history.back())
+      await waitFor(() => expect(router.state.location.pathname).toBe('/gatherings'))
+    })
+
+    it('wraps a name of 100 characters in the sentence of consequence, the warning and the withdrawn message', async () => {
+      const lastName = 'L'.repeat(100)
+      signedIn([johannes, ada, { ...clara, lastName }])
+      deleting()
+      renderApp('/members/2')
+      const name = `Clara ${lastName}`
+      expect((await screen.findByText(`This also removes all invitations, responses and waiting mail of ${name}.`)).className).toContain('wrap-anywhere')
+      const user = await pressDelete()
+      expect(screen.getByText(new RegExp(`^${name} will be deleted shortly`)).closest('[data-slot="alert"]')!.className).toContain('wrap-anywhere')
+      await user.click(screen.getByRole('button', { name: 'Withdraw deletion' }))
+      expect(screen.getByText(`${name} stays.`).className).toContain('wrap-anywhere')
     })
 
     it('sends nothing when the organizer leaves the page', async () => {
@@ -1390,6 +1428,7 @@ describe('section filter of the member list', () => {
     await screen.findByRole('link', { name: 'Anna Alt' })
     await settled({ router, queryClient })
     expect(requests.members).toBe(1)
+    const entries = router.history.length
     await openMoreFilters()
     let answer!: () => void
     const answered = new Promise<void>((resolve) => {
@@ -1415,6 +1454,113 @@ describe('section filter of the member list', () => {
     await settled({ router, queryClient })
     expect(requests.members).toBe(2)
     expect(router.state.location.href).toBe('/members')
+    expect(pressed()).toEqual([])
+    expect(router.history.length).toBe(entries)
+  })
+
+  it('loads the members again on a chip that supersedes "Members" in the header during the session check', async () => {
+    signedIn(sectioned, sectionList)
+    const requests = counted(sectioned, sectionList)
+    const { router, queryClient } = renderApp('/members')
+    await screen.findByRole('link', { name: 'Anna Alt' })
+    await settled({ router, queryClient })
+    expect(requests.members).toBe(1)
+    await openMoreFilters()
+    let answer!: () => void
+    const answered = new Promise<void>((resolve) => {
+      answer = resolve
+    })
+    let asked = false
+    server.use(
+      getCurrentSessionMockHandler(async () => {
+        asked = true
+        await answered
+        return ada
+      }),
+    )
+    await queryClient.invalidateQueries({ queryKey: sessionQueryOptions().queryKey, refetchType: 'none' })
+    const entries = router.history.length
+    try {
+      await chooseInHeader('Members')
+      await waitFor(() => expect(asked).toBe(true))
+      await userEvent.click(chip('Alto 3'))
+    } finally {
+      answer()
+    }
+    await settled({ router, queryClient })
+    expect(requests.members).toBe(2)
+    expect(pressed()).toEqual(['Alto 3'])
+    expect(router.state.location.search).toEqual({ sections: '3' })
+    expect(router.history.length).toBe(entries)
+  })
+
+  it.each([
+    ['a search that matches nothing', async () => userEvent.type(screen.getByLabelText('Search by name or mail address'), 'xyz')],
+    ['"Show" that leaves nothing', async () => userEvent.click(screen.getByRole('radio', { name: 'Inactive' }))],
+  ])('resets %s without a chip on and loads nothing', async (_setting, leaveNothing) => {
+    signedIn([ada, clara], sectionList)
+    const requests = counted([ada, clara], sectionList)
+    const { router, queryClient } = renderApp('/members')
+    await screen.findByRole('link', { name: 'Ada Lovelace' })
+    await settled({ router, queryClient })
+    const entries = router.history.length
+    await leaveNothing()
+    let loads = 0
+    onTestFinished(router.subscribe('onBeforeLoad', () => loads++))
+    await userEvent.click(screen.getByRole('button', { name: 'Reset search and filters' }))
+    await settled({ router, queryClient })
+    expect(loads).toBe(0)
+    expect(requests.members).toBe(1)
+    expect(router.history.length).toBe(entries)
+    expect(screen.getByLabelText<HTMLInputElement>('Search by name or mail address').value).toBe('')
+    expect(screen.getByRole('radio', { name: 'All' }).getAttribute('aria-checked')).toBe('true')
+    await chooseInHeader('Members')
+    await waitFor(() => expect(requests.members).toBe(2))
+    await settled({ router, queryClient })
+    expect(requests.members).toBe(2)
+  })
+
+  it('resets a chip of the address that names no chip on the page', async () => {
+    signedIn(sectioned, sectionList)
+    const { router, queryClient } = renderApp('/members?sections=999')
+    await screen.findByRole('link', { name: 'Anna Alt' })
+    await settled({ router, queryClient })
+    const entries = router.history.length
+    await userEvent.type(screen.getByLabelText('Search by name or mail address'), 'xyz')
+    await userEvent.click(screen.getByRole('button', { name: 'Reset search and filters' }))
+    await waitFor(() => expect(router.state.location.href).toBe('/members'))
+    expect(router.history.length).toBe(entries)
+  })
+
+  it('loads the members once on a chip chosen while the reload of "Members" in the header is under way', async () => {
+    signedIn(sectioned, sectionList)
+    let requests = 0
+    let answer!: () => void
+    const answered = new Promise<void>((resolve) => {
+      answer = resolve
+    })
+    server.use(
+      http.get('*/api/members', async () => {
+        requests++
+        if (requests === 2) await answered
+        return HttpResponse.json(sectioned)
+      }),
+    )
+    const { router, queryClient } = renderApp('/members')
+    await screen.findByRole('link', { name: 'Anna Alt' })
+    await settled({ router, queryClient })
+    await openMoreFilters()
+    try {
+      await chooseInHeader('Members')
+      await waitFor(() => expect(requests).toBe(2))
+      await userEvent.click(chip('Alto 3'))
+    } finally {
+      answer()
+    }
+    await settled({ router, queryClient })
+    expect(requests).toBe(2)
+    expect(pressed()).toEqual(['Alto 3'])
+    expect(router.state.location.search).toEqual({ sections: '3' })
   })
 
   it('loads the members again on Back and Forward within the member list', async () => {
@@ -1440,7 +1586,6 @@ describe('section filter of the member list', () => {
     ['an error status', () => new HttpResponse(null, { status: 500 })],
     ['no answer', () => HttpResponse.error()],
   ])('loads the members once when the reload on "Members" in the header gets %s', async (_answer, failure) => {
-    silenceProvokedErrors('The API answered with status 500')
     signedIn(sectioned, sectionList)
     const requests = failingReload(failure)
     const app = renderApp('/members')

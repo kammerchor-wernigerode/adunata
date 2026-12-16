@@ -59,7 +59,7 @@ export function JoinCheckStep({ title, check, order, error, pending, onSave, onB
     return (
       <p className="wrap-anywhere">
         <strong className="font-semibold">{before}</strong>
-        {`${after} ${split} ${translate('join-check-link', { count, title })}`}
+        {`${after} ${split}${project.oldLink ? ` ${translate('join-check-link', { count, title })}` : ''}`}
       </p>
     )
   }

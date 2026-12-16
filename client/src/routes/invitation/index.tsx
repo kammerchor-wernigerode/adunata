@@ -40,7 +40,7 @@ function ResponsePage() {
   const view = chosen?.secret === secret ? chosen.view : null
 
   if (moved.data?.status === 200) return <Navigate to="/project" hash={secret} replace />
-  if (moved.isError) throw moved.error
+  if (moved.isError && !moved.data) throw moved.error
   if (page.data?.status === 404 && moved.isPending) return null
   if (secret === '' || page.data?.status === 404) return <InvalidLink text={translate('invitation-invalid')} />
   if (page.isError) throw page.error

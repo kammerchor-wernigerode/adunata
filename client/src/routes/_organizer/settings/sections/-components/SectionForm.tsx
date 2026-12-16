@@ -15,6 +15,7 @@ import type { Translate } from '@/l10n/translate'
 import { useTranslate } from '@/l10n/translate'
 import { dataOf, failedToLoad } from '@/lib/dataOf'
 import { finished } from '@/lib/succeeded'
+import { cn } from '@/lib/utils'
 import { DeleteSection } from './DeleteSection'
 import { MembersField, type Ticks } from './MembersField'
 
@@ -63,7 +64,7 @@ export function SectionForm({ section, onDeleted }: { section?: EnsembleSection;
       queryClient.invalidateQueries({ queryKey: getListSectionsQueryKey() }),
       queryClient.invalidateQueries({ predicate: ({ queryKey }) => /^\/api\/(projects|gatherings)(\/|$)/.test(String(queryKey[0])) }),
     ])
-    await navigate({ to: '/settings/sections', state })
+    await navigate({ to: '/settings/sections', state, replace: 'deleted' in state })
   }
 
   function tickedIds(on: boolean) {
@@ -91,22 +92,11 @@ export function SectionForm({ section, onDeleted }: { section?: EnsembleSection;
     setRefusal(translate('error-unexpected'))
   }
 
-  const bar = (
-    <ActionBar alert={refusal && <Alert variant="error">{refusal}</Alert>}>
-      <Button type="submit" className="h-auto min-h-11 py-2 whitespace-normal" disabled={isSubmitting}>
-        {translate('member-save')}
-      </Button>
-      <Button type="button" variant="outline" className="h-auto min-h-11 py-2 whitespace-normal" onClick={() => navigate({ to: '/settings/sections' })}>
-        {translate('member-cancel')}
-      </Button>
-    </ActionBar>
-  )
-
   return (
     <>
       <form noValidate data-slot={failed ? undefined : 'sections'} className="flex flex-col gap-4" onSubmit={(event) => form.handleSubmit(saveOrRefuse)(event)}>
         <fieldset disabled={isSubmitting || deleting} className="contents">
-          <Section>
+          <Section className={cn(listed.length === 0 && 'rounded-b-none border-b-0 pb-4')}>
             <FieldGroup>
               <Field data-invalid={errors.name ? true : undefined}>
                 <FieldLabel htmlFor={`${id}-name`}>{translate('section-name')}</FieldLabel>
@@ -119,11 +109,18 @@ export function SectionForm({ section, onDeleted }: { section?: EnsembleSection;
                 />
                 <FieldError id={`${id}-name-error`} errors={errors.name ? [{ message: errors.name.message }] : []} />
               </Field>
-              {listed.length === 0 && bar}
             </FieldGroup>
           </Section>
+          {sections && listed.length > 0 && <MembersField sectionId={section?.id} members={listed} sections={sections} ticks={ticks} onTicksChange={setTicks} />}
+          <ActionBar detached alert={refusal && <Alert variant="error">{refusal}</Alert>}>
+            <Button type="submit" className="h-auto min-h-11 py-2 whitespace-normal" disabled={isSubmitting}>
+              {translate('member-save')}
+            </Button>
+            <Button type="button" variant="outline" className="h-auto min-h-11 py-2 whitespace-normal" onClick={() => navigate({ to: '/settings/sections' })}>
+              {translate('member-cancel')}
+            </Button>
+          </ActionBar>
           {failed && <LoadFailed retry={() => Promise.all([failedToLoad(membersQuery) && membersQuery.refetch(), failedToLoad(sectionsQuery) && sectionsQuery.refetch()])} />}
-          {sections && listed.length > 0 && <MembersField sectionId={section?.id} members={listed} sections={sections} ticks={ticks} onTicksChange={setTicks} bar={bar} />}
         </fieldset>
       </form>
       {section && (

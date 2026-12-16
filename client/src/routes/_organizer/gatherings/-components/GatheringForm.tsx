@@ -201,7 +201,7 @@ export function GatheringForm({ gathering, project, onStepChange }: Props) {
   /** Checks the join and opens the step "Check the change" with the given error, or saves at once when it changes nothing for any member. */
   async function openStep(values: GatheringInput, error = '') {
     if (!gathering || wasLeft()) return
-    const result = await checkJoin(gathering.id, { projectIds: values.projectIds ?? [] })
+    const result = await checkJoin(gathering.id, { projectIds: values.projectIds ?? [], firstDay: values.firstDay, lastDay: values.lastDay })
     if (wasLeft()) return
     if (result.status !== 200) return refuse(result, values)
     const check = result.data
@@ -243,7 +243,7 @@ export function GatheringForm({ gathering, project, onStepChange }: Props) {
   /** Loads the check again after the outcome changed, and names the change in the open step. */
   async function checkAgain(values: GatheringInput) {
     if (!gathering || wasLeft()) return
-    const result = await checkJoin(gathering.id, { projectIds: values.projectIds ?? [] })
+    const result = await checkJoin(gathering.id, { projectIds: values.projectIds ?? [], firstDay: values.firstDay, lastDay: values.lastDay })
     if (wasLeft()) return
     if (result.status === 200) return showStep({ values, check: result.data, error: translate('join-check-changed', { title: values.title }), pending: false })
     showStep(undefined)

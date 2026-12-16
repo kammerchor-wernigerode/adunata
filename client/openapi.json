@@ -1666,6 +1666,51 @@
         }
       }
     },
+    "/api/projects/{id}/reminders": {
+      "post": {
+        "operationId": "remind_line_up",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "description": "Id of the project",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int64"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/InvitationRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "description": "The reminder of the project queued for each active member of the line-up who has no response at one or more gatherings of the project that take responses, with a new link to the project in place of an old one. With `memberIds` only those members among them. The answer counts the queued reminders and is 0 with nobody to remind",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Invited"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "No valid organizer session"
+          },
+          "404": {
+            "description": "No such project"
+          }
+        }
+      }
+    },
     "/api/sections": {
       "get": {
         "operationId": "list_sections",
@@ -2539,7 +2584,7 @@
       },
       "InvitationRequest": {
         "type": "object",
-        "description": "Which members to invite. Without ids Adunata invites every active member who is not invited yet.",
+        "description": "Which members the action reaches. Without ids it reaches every member the route picks, such as every active member who is not invited yet or every recipient of the reminder of a project.",
         "properties": {
           "memberIds": {
             "type": [
@@ -2664,7 +2709,11 @@
       },
       "JoinCheckInput": {
         "type": "object",
-        "description": "The projects a gathering would lie in after a save, as the form ticks them.",
+        "description": "The projects a gathering would lie in after a save and its first and last day, as the form holds them.",
+        "required": [
+          "firstDay",
+          "lastDay"
+        ],
         "properties": {
           "projectIds": {
             "type": "array",
@@ -2672,6 +2721,16 @@
               "type": "integer",
               "format": "int64"
             }
+          },
+          "firstDay": {
+            "type": "string",
+            "format": "date",
+            "description": "The first day as the form holds it, which decides the project of the old link."
+          },
+          "lastDay": {
+            "type": "string",
+            "format": "date",
+            "description": "The last day as the form holds it. Before today no member of a line-up comes."
           }
         }
       },
@@ -2685,7 +2744,8 @@
           "asked",
           "declined",
           "neverAnswered",
-          "fromLineUp"
+          "fromLineUp",
+          "oldLink"
         ],
         "properties": {
           "id": {
@@ -2718,7 +2778,11 @@
           "fromLineUp": {
             "type": "integer",
             "format": "int64",
-            "description": "Active members of the line-up who come to the gathering, not notified yet."
+            "description": "Active members of the line-up who come to the gathering. 0 while the last day of the check lies before today."
+          },
+          "oldLink": {
+            "type": "boolean",
+            "description": "Whether the old links of the members who become asked lead to this project. True for exactly one joining project."
           }
         }
       },
@@ -2798,7 +2862,8 @@
           "active",
           "asked",
           "gatherings",
-          "declines"
+          "declines",
+          "remindable"
         ],
         "properties": {
           "memberId": {
@@ -2838,6 +2903,10 @@
             "items": {
               "$ref": "#/components/schemas/AskedDecline"
             }
+          },
+          "remindable": {
+            "type": "boolean",
+            "description": "Whether the member receives the reminder of the project, as in the line-up."
           }
         }
       },
@@ -2849,7 +2918,8 @@
           "lastName",
           "active",
           "counts",
-          "lapsingAcceptances"
+          "lapsingAcceptances",
+          "remindable"
         ],
         "properties": {
           "memberId": {
@@ -2880,6 +2950,10 @@
             "type": "integer",
             "format": "int64",
             "description": "The accepted and tentative responses that lapse when the member leaves the line-up: those at gatherings of the project that are neither cancelled nor ended and lie in no other project whose line-up holds the member. Leaving also deletes the responses at a cancelled gathering, which lapsed with the cancellation already."
+          },
+          "remindable": {
+            "type": "boolean",
+            "description": "Whether the member receives the reminder of the project: the member is active and has no response at one or more gatherings of the project that take responses, without being taken out there."
           }
         }
       },

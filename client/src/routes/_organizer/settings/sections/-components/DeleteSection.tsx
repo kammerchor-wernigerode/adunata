@@ -73,12 +73,12 @@ export function DeleteSection({
       />
       <div role="status" className="mt-2 empty:hidden">
         {counting ? (
-          <Alert variant="warning">
+          <Alert variant="warning" className="wrap-anywhere">
             {translate(paused ? 'section-delete-paused' : 'section-delete-pending', { name: section.name })}
             {unsaved && ` ${translate('section-delete-unsaved')}`}
           </Alert>
         ) : (
-          withdrawn && <p>{translate('member-delete-withdrawn', { name: section.name })}</p>
+          withdrawn && <p className="wrap-anywhere">{translate('member-delete-withdrawn', { name: section.name })}</p>
         )}
       </div>
       <div role="alert" className="mt-2 empty:hidden">

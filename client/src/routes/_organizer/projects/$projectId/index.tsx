@@ -1,4 +1,6 @@
+import { useQueryClient } from '@tanstack/react-query'
 import { createFileRoute, Link, Navigate } from '@tanstack/react-router'
+import { useEffect, useRef, useState } from 'react'
 import { useGetProject } from '@/api/generated/api'
 import type { Project } from '@/api/generated/model'
 import { PageTitle } from '@/components/PageTitle'
@@ -32,6 +34,14 @@ function ProjectPage() {
   const askedStopped = useArrivalNotice('askedStopped')
   const invited = useArrivalNotice('invited')
   const query = useGetProject(Number(projectId))
+  const queryClient = useQueryClient()
+  const [reminded, setReminded] = useState('')
+  const noticeRef = useRef<HTMLDivElement>(null)
+
+  useEffect(() => {
+    if (reminded) noticeRef.current?.focus()
+  }, [reminded])
+
   if (statusOf(query.data) === 404) return <Navigate to="/gatherings" />
   const project = dataOf(query.data)
   if (!project) return null
@@ -46,6 +56,12 @@ function ProjectPage() {
     return invitationCount > 0 ? `${first} ${translate('line-up-gathering-saved', { count: invitationCount })}` : first
   }
 
+  async function remind(message: string) {
+    setReminded('')
+    await queryClient.invalidateQueries({ predicate: ({ queryKey }) => /^\/api\/(projects|gatherings)(\/|$)/.test(String(queryKey[0])) })
+    setReminded(message)
+  }
+
   const notice = saved
     ? translate('project-saved', { name: saved })
     : savedGathering
@@ -57,6 +73,7 @@ function ProjectPage() {
           : askedStopped
             ? translate('asked-stopped', { name: askedStopped })
             : invited !== undefined && translate('invitations-sent', { count: invited })
+  const shown = reminded || notice
 
   return (
     <>
@@ -71,14 +88,14 @@ function ProjectPage() {
           </Button>
         }
       />
-      {notice && (
-        <Alert variant="success" tabIndex={-1} data-arrival-focus>
-          {notice}
+      {shown && (
+        <Alert ref={noticeRef} variant="success" tabIndex={-1} data-arrival-focus>
+          {shown}
         </Alert>
       )}
       {project.description && <ProjectDescription key={project.description} description={project.description} />}
       <ProjectGatherings projectId={project.id} />
-      <ProjectLineUp projectId={project.id} />
+      <ProjectLineUp projectId={project.id} onReminded={remind} />
       <ProjectAsked projectId={project.id} />
     </>
   )

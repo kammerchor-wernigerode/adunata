@@ -71,7 +71,7 @@ sequenceDiagram
 
 ## Inviting members to a project
 
-An organizer chooses active members on the selection of a project and asks them for the whole project. Each member gets one mail with a new link to the project, which names the open gatherings of the project. A member who is asked already gets the mail "Invite again", and the new link replaces the old one. The same route invites one asked member again from the page of the member.
+An organizer chooses active members on the selection of a project and asks them for the whole project. Each member gets one mail with a new link to the project, which names the open gatherings of the project. A member who is asked already gets the mail "Invite again", and the new link replaces the old one. The same route invites one asked member again from the page of the member. "Remind line-up" and "Resend" send the reminder of the project to the active members of the line-up who have no response at a gathering of the project that takes responses. The reminder gives each of them a new link to the project as [personal links](08-cross-cutting-concepts.md#personal-links) describe.
 
 ```mermaid
 sequenceDiagram
@@ -276,8 +276,8 @@ sequenceDiagram
   participant invitations
   participant projects
   Organizer->>Client: ticks a project and chooses "Save"
-  Client->>gatherings: POST /api/gatherings/{id}/join-check with the projectIds
-  gatherings-->>Client: counts per project, members who leave and the confirmation
+  Client->>gatherings: POST /api/gatherings/{id}/join-check with the projectIds and the first and last day of the form
+  gatherings-->>Client: counts per project, the project of the old link, members who leave and the confirmation
   Organizer->>Client: chooses "Save and add to the project"
   Client->>gatherings: PUT /api/gatherings/{id} with the joinConfirmation
   gatherings->>projects: locks the named projects in id order
@@ -285,21 +285,22 @@ sequenceDiagram
   gatherings->>invitations: locks the invitations of the gathering
   gatherings->>gatherings: checks the values and the confirmation, writes the projects and the fields
   loop each member who leaves the gathering
-    gatherings->>project_links: makes the member asked and keeps the old link for the earliest project
+    gatherings->>project_links: makes the member asked and keeps the old link for the project of the old link
     gatherings->>project_links: stores a decline with its comment
   end
   gatherings->>invitations: deletes the invitations of those members
   gatherings->>projects: joins the members who accepted to each new line-up
   projects->>invitations: places them at the locked gatherings
   gatherings->>invitations: places the line-ups at the gathering
+  gatherings->>gatherings: compares the placed members with the confirmed outcome
   gatherings-->>Client: 200 with the saved gathering
   Client->>Client: opens the overview with the notice of the save
 ```
 
 |Step|Building block|What happens|
 |-|-|-|
-|Check|`gatherings`|One function computes the outcome from the stored state for the check and for the save, so both agree. The confirmation is a hash of that outcome with the members behind each count. When every count is 0, the client saves at once without the step.|
-|Lock|`gatherings`, `projects`, `invitations`|A save with a confirmation locks the projects first, then the gatherings by id and then the invitations of the gathering, in the order every writer of a line-up keeps. An answer through a link waits on its invitation until the join commits. A save without a confirmation that turns out to join a gathering with invited members is refused with `changed` before it writes anything.|
+|Check|`gatherings`|One function computes the outcome from the stored state and the days of the form for the check and for the save, so both agree. The first day the form holds decides the project of the old link. While the last day the form holds lies before today, no member of a line-up comes. The confirmation is a hash of that outcome with the members behind each count and, when a member becomes asked, the project of the old link. When every count is 0, the client saves at once without the step.|
+|Lock|`gatherings`, `projects`, `invitations`|A save with a confirmation locks the projects first, then the gatherings by id and then the invitations of the gathering, in the order every writer of a line-up keeps. An answer through a link waits on its invitation until the join commits. A save without a confirmation that turns out to join a gathering with invited members is refused with `changed` before it writes anything. A save whose line-ups place other members at the gathering than the confirmed outcome names is refused with `changed` before the commit.|
 |Write|`project_links`, `invitations`, `projects`|The members who leave the gathering become asked and lose their invitations, and a decline moves to the project with its comment. The others enter the line-up or stay as they are. The capability `projects` states who counts where and which project keeps the old link.|
 |Arrive|Client, `responses`, `project_links`|An old link to the gathering answers 404 on `GET /api/invitation`. The response page then asks `GET /api/project` with the same secret and on 200 replaces its address with `/project#secret`, whose page names the gathering that moved. On a 404 it shows the invalid link, and when the request fails the page shows the error of the route. The [personal links](08-cross-cutting-concepts.md#personal-links) concept says how long the old link works.|
 
@@ -330,8 +331,31 @@ sequenceDiagram
 |-|-|-|
 |Lock|`gatherings`|The deletion locks the row of the gathering like every change of it. A change that waits behind the deletion answers 404 once the deletion commits.|
 |Cancel|`invitations`|An open gathering becomes cancelled and its calendar sequence rises, so each cancellation mail carries a calendar file that removes the event. A gathering that is cancelled or ended already gets no new mail. The mails refer to the member and to no invitation, so they outlive the deletion. They go in before the deletion, because a member deleted at the same time would otherwise lock the rows in the opposite order.|
-|Delete|`gatherings`|One transaction deletes the gathering. Foreign keys delete its invitations, responses, the old links of project links that name it and the mails that refer to an invitation, such as a waiting invitation or a waiting cancellation of a gathering cancelled before. Projects stay. A personal link of the gathering then opens the page of an invalid link.|
+|Delete|`gatherings`|One transaction deletes the gathering. Foreign keys delete its invitations, their responses, its place in projects, the stored declines of asked members, the record of project mails that named it, the old links of project links that name it and the mails that refer to an invitation, such as a waiting invitation or a waiting cancellation of a gathering cancelled before. Projects stay. A personal link of the gathering then opens the page of an invalid link.|
 |Deliver|`mail`|The cancellation mails go out like any other mail of the outbox.|
+
+## Deleting a section
+
+An organizer deletes a section from its form. The client sends the request once the withdraw period ends, as the capability `ensemble-sections` states. The members of the section then have no section. A save of another section may tick some of these members at the same time.
+
+```mermaid
+sequenceDiagram
+  actor Organizer
+  participant Client
+  participant sections
+  participant members
+  Organizer->>Client: deletes the section and lets the withdraw period pass
+  Client->>sections: DELETE /api/sections/{id}
+  sections->>sections: locks the order of the sections and the section
+  sections->>members: locks the members of the section in the order of their ids
+  sections->>sections: deletes the section, which leaves its members without a section
+  sections-->>Client: 204
+```
+
+|Step|Building block|What happens|
+|-|-|-|
+|Lock|`sections`, `members`|The deletion locks the row of the section first and then its members in the order of their ids. A save of a section takes the same order, because it writes the name of the section before it locks the members it changes. So a deletion and a save that share members wait for each other and never deadlock. A deletion of a section that no longer exists answers 404.|
+|Delete|`sections`|One transaction deletes the section. The foreign key sets the section of its members to none, and the other sections keep their order.|
 
 ## Start-up
 
