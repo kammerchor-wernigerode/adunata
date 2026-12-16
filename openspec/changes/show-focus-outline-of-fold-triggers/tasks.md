@@ -17,4 +17,4 @@
 
 ## 4. Integration
 
-- [ ] 4.1 Run `factory/checks.sh` and the browser tests of `client/e2e/` and verify that both pass
+- [x] 4.1 Run `factory/checks.sh` and the browser tests of `client/e2e/` and verify that both pass
