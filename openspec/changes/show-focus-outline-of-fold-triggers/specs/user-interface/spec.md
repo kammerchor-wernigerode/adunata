@@ -69,4 +69,4 @@ A bar at the bottom of a section, or right after the card it ends, SHALL run fro
 
 #### Scenario: One breakpoint per page width
 - **WHEN** someone reads `client/src/components/Section.tsx` and `client/src/components/ActionBar.tsx`
-- **THEN** neither names the container variant `@max-reading/page` or `@max-columns/page`, each takes its classes per page width from `client/src/hooks/usePageWidth.ts`, and a unit test fails when a class of the reading width in that file uses a variant other than `@max-reading/page:` or a class of the listing width a variant other than `@max-columns/page:`
+- **THEN** neither names the container variant `@max-reading/page` or `@max-columns/page`, each takes its classes per page width from `client/src/hooks/usePageWidth.ts`, and a unit test fails when a class of the reading width in that file uses a variant of the form `@max-<name>/page:` other than `@max-reading/page:` or a class of the listing width one other than `@max-columns/page:`

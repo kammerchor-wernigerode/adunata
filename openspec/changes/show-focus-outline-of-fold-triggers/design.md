@@ -6,7 +6,7 @@ Each trigger takes `foldTriggerSides` from `edgeToEdgeClasses` in `client/src/ho
 
 The breakpoints are the container widths `--container-reading` (34rem) and `--container-columns` (44rem) of `@container/page` in `client/src/components/RootLayout.tsx`. At a viewport of 600 px a reading page shows cards and a listing page runs its sections from edge to edge.
 
-`openspec/changes/close-gaps-of-section-form` is merged and not archived. Its version of "Action bar follows its section" is the base of the delta here.
+`openspec/changes/close-gaps-of-section-form` is merged and not archived. Its version of "Action bar follows its section" is the base of the delta here. Both changes modify that requirement in full, so `close-gaps-of-section-form` must be archived before this change. Archived after it, its delta would restore the older text of the requirement.
 
 ## Goals / Non-Goals
 
@@ -43,7 +43,7 @@ The comment on the issue asks for one frame colour and leaves the way open. `fol
 - The test of the side column states its target, a left column of at least 21rem at 704 px and at least 23rem at 768 px. The scenario of the requirement uses the same numbers.
 - The two assertions on the staffing region check the name in the open narrow state and in the wide state, or they go. They go: `staffing()` finds the region by its exact name "Staffing", so every test that calls it, folded, open narrow and wide, already asserts the name.
 - A test with five upcoming gatherings runs `checkTriggerSpanningCard` on "More upcoming gatherings". With five upcoming gatherings the page shows three and the trigger reads "More upcoming gatherings (2)".
-- The requirement "Action bar follows its section" names the components it holds for, `ActionBar` and `Section`. The other components keep their classes. Its scenario "One breakpoint per page width" therefore reads only `Section.tsx` and `ActionBar.tsx`. The three fold triggers `YearBox`, `MoreGatherings` and `PastGatherings` leave the scenario as well, because the issue names only these two components. They still take `foldTriggerSides` from `usePageWidth.ts`, and the unit test of that file checks the breakpoint of `foldTriggerSides` with every other class of a page width. A variant that one of them writes into its own classes is caught by no scenario, as with the six components the issue lists.
+- The requirement "Action bar follows its section" names the components it holds for, `ActionBar` and `Section`. The components of the Non-Goals keep their classes. Its scenario "One breakpoint per page width" therefore reads only `Section.tsx` and `ActionBar.tsx`. The three components with a fold trigger, `YearBox`, `MoreGatherings` and `PastGatherings`, are the third consumer of `edgeToEdgeClasses`, because their four triggers take `foldTriggerSides` from it. They leave the scenario too, because the issue names only `Section` and `ActionBar`. The unit test of `usePageWidth.ts` checks the breakpoint of `foldTriggerSides` with every other class of a page width. A variant that one of the three writes into the side edges of its trigger fails the scenarios of "Trigger that forms the head of a card", which count exactly one line per side at 600 px and at 390 px. Only a variant on a class unrelated to the side edges, such as padding, goes unchecked, as with the six components of the Non-Goals.
 
 ### How the browser check reaches the focus
 
