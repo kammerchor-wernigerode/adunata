@@ -333,6 +333,29 @@ sequenceDiagram
 |Delete|`gatherings`|One transaction deletes the gathering. Foreign keys delete its invitations, responses, the old links of project links that name it and the mails that refer to an invitation, such as a waiting invitation or a waiting cancellation of a gathering cancelled before. Projects stay. A personal link of the gathering then opens the page of an invalid link.|
 |Deliver|`mail`|The cancellation mails go out like any other mail of the outbox.|
 
+## Deleting a section
+
+An organizer deletes a section from its form. The client sends the request once the withdraw period ends, as the capability `ensemble-sections` states. The members of the section then have no section. A save of another section may tick some of these members at the same time.
+
+```mermaid
+sequenceDiagram
+  actor Organizer
+  participant Client
+  participant sections
+  participant members
+  Organizer->>Client: deletes the section and lets the withdraw period pass
+  Client->>sections: DELETE /api/sections/{id}
+  sections->>sections: locks the order of the sections and the section
+  sections->>members: locks the members of the section in the order of their ids
+  sections->>sections: deletes the section, which leaves its members without a section
+  sections-->>Client: 204
+```
+
+|Step|Building block|What happens|
+|-|-|-|
+|Lock|`sections`, `members`|The deletion locks the row of the section first and then its members in the order of their ids. A save of a section takes the same order, because it writes the name of the section before it locks the members it changes. So a deletion and a save that share members wait for each other and never deadlock. A deletion of a section that no longer exists answers 404.|
+|Delete|`sections`|One transaction deletes the section. The foreign key sets the section of its members to none, and the other sections keep their order.|
+
 ## Start-up
 
 The operator or the service manager runs `adunata serve`. The order matters, because each step fails before the next one causes an effect. The [installation guide](../operating/installation.md#commands) lists the exit statuses, see [ADR 0019](../decisions/0019-exit-statuses-from-sysexits-for-a-failed-start.md).
