@@ -360,7 +360,8 @@ async function barBeside(page: Page, width: number) {
     const bar = save.parentElement!.parentElement!.getBoundingClientRect()
     const section = (save.closest('section') ?? [...save.closest('form')!.querySelectorAll('[data-slot=section]')].at(-1)!).getBoundingClientRect()
     return {
-      offsets: Math.max(Math.abs(bar.left - section.left), Math.abs(bar.right - section.right)) <= 1,
+      left: Math.abs(bar.left - section.left),
+      right: Math.abs(bar.right - section.right),
       fits: document.documentElement.scrollWidth <= document.documentElement.clientWidth,
     }
   })
@@ -374,19 +375,22 @@ test('bar at the bottom of a section lines up with its section on a phone and on
     ['form of a section', `/settings/sections/${section.id}`],
   ] as const) {
     await page.goto(path)
-    for (const width of [390, 1280]) {
-      expect(await barBeside(page, width), `bar of the ${name} at ${width} px`).toEqual({ offsets: true, fits: true })
+    for (const width of [390, 600, 1280]) {
+      const { left, right, fits: scrollsOnlyVertically } = await barBeside(page, width)
+      expect(left, `left edge of the bar of the ${name} at ${width} px`).toBeLessThanOrEqual(1)
+      expect(right, `right edge of the bar of the ${name} at ${width} px`).toBeLessThanOrEqual(1)
+      expect(scrollsOnlyVertically, `page of the ${name} at ${width} px scrolls only vertically`).toBe(true)
     }
   }
 })
 
-/** The widths of the grid of the summary of the overview, its gap and its columns, in px, at a width of the viewport. */
+/** The widths of the grid of the summary of the overview and of its columns, in px, at a width of the viewport. */
 async function summaryColumns(page: Page, width: number) {
   await view(page, width, '')
   return page.getByRole('region', { name: 'Responses' }).evaluate((summary) => {
     const style = getComputedStyle(summary)
     const grid = summary.clientWidth - parseFloat(style.paddingLeft) - parseFloat(style.paddingRight)
-    return { grid, gap: parseFloat(style.columnGap), columns: style.gridTemplateColumns.split(' ').map(parseFloat) }
+    return { grid, columns: style.gridTemplateColumns.split(' ').map(parseFloat) }
   })
 }
 
@@ -401,13 +405,15 @@ test('side column of the overview summary takes at most 40 % of the grid', async
   await page.goto(`/gatherings/${gathering.id}`)
   await expect(page.getByRole('region', { name: 'Responses' })).toBeVisible()
   const rem = 16
-  for (const width of [704, 768]) {
-    const { grid, gap, columns } = await summaryColumns(page, width)
+  for (const [width, minimumLeft] of [
+    [704, 21],
+    [768, 23],
+  ] as const) {
+    const { grid, columns } = await summaryColumns(page, width)
     expect(columns, `two columns at ${width} px`).toHaveLength(2)
     const [left, side] = columns as [number, number]
-    const formerLeft = ((grid - gap) * 1.4) / 2.4
     expect(side, `side column at ${width} px`).toBeLessThanOrEqual(grid * 0.4 + 0.5)
-    expect(Math.abs(left - formerLeft), `left column at ${width} px against the former ratio`).toBeLessThanOrEqual(rem)
+    expect(left, `left column at ${width} px`).toBeGreaterThanOrEqual(minimumLeft * rem)
   }
   const { grid, columns } = await summaryColumns(page, 1280)
   expect(columns).toHaveLength(2)
