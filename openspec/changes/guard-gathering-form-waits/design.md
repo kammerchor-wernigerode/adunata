@@ -101,7 +101,7 @@ Not architecturally significant, for the same reason as the focus in the form.
 - A guard that misses one continuation still saves for a left form. Mitigation: the tests release the held answer after the organizer left and assert no save, one per wait.
 - Moving the buttons out of the `fieldset` could change the spacing of the form. Mitigation: the `fieldset` stays `display: contents` inside the same `FieldGroup`, so the flex gaps stay as they are.
 - A test that asserts no request can pass without the guard when it asserts before the unguarded continuation would have sent. Mitigation: each test records requests when `fetch` is called, waits past the point where the released answer has settled, and is first run against the code without the guard, where it must fail.
-- jsdom may keep `document.activeElement` on a button that became disabled, where a browser moves the focus to the body. A focus test could then pass without the fix. Mitigation: the same red first rule. If jsdom keeps the focus, the test holds back the answer and moves the focus to the body while the form is disabled, as a browser does.
+- jsdom may keep `document.activeElement` on a button that became disabled, where a browser moves the focus to the body. A focus test could then pass without the fix. Mitigation: the same red first rule. jsdom keeps the focus there, so each focus test presses the button with the focus on the body, where a browser leaves it once the button is disabled. Some failures come without any wait, so there is no held answer during which a test could move the focus.
 - The header link can only rely on the subscription to the router. A navigation that the router does not announce would slip past it. No such navigation exists in the organizer pages.
 
 ## arc42
