@@ -491,26 +491,19 @@ describe('field of the projects', () => {
     expect(router.state.location.pathname).toBe('/gatherings')
   })
 
-  it('cancels to the project while the save waits for the list of projects', async () => {
+  it('keeps every button disabled while the save waits for the list of projects', async () => {
     signedIn([project(1, 'Passion'), project(7, 'Sommer')])
     failingProjectPage()
     const pending = heldBackProjects()
     storing()
-    const requests = recordRequests(server)
-    const { queryClient, router } = renderApp('/gatherings/new?project=7')
-    observeProjects(queryClient)
+    const { router } = renderApp('/gatherings/new?project=7')
     await userEvent.type(await screen.findByLabelText('Title'), 'Probe')
     await waitFor(() => expect(pending).toHaveLength(1))
     await userEvent.click(save())
     await waitFor(() => expect(save().disabled).toBe(true))
-    const cancel = screen.getByRole<HTMLButtonElement>('button', { name: 'Cancel' })
-    for (const button of save().closest('form')!.querySelectorAll('button')) expect(button.matches(':disabled')).toBe(button !== cancel)
-    await userEvent.click(cancel)
-    await waitFor(() => expect(router.state.location.pathname).toBe('/projects/7'))
+    for (const button of save().closest('form')!.querySelectorAll('button')) expect(button.matches(':disabled')).toBe(true)
     pending[0]!([project(1, 'Passion'), project(7, 'Sommer')])
-    await projectsSettled(queryClient)
-    expect(requests).not.toContain('POST /api/gatherings')
-    expect(router.state.location.pathname).toBe('/projects/7')
+    await waitFor(() => expect(router.state.location.pathname).toBe('/projects/7'))
   })
 
   it('saves in no project when the awaited list lacks the project it was opened from', async () => {

@@ -21,7 +21,7 @@ import {
   getListSectionsMockHandler,
   getOverviewMockHandler,
 } from '@/api/generated/api.msw'
-import type { Gathering, ListedGathering, Project, ResponseCounts } from '@/api/generated/model'
+import type { Gathering, GatheringInput, ListedGathering, Project, ResponseCounts } from '@/api/generated/model'
 import { createBundle, formatMessage } from '@/l10n/bundle'
 import type { Translate } from '@/l10n/translate'
 import { pressWithFocusOnBody, renderApp, silenceProvokedErrors, violations } from '@/testing/app'
@@ -516,6 +516,40 @@ describe('gathering form', () => {
     await userEvent.click(screen.getByRole('button', { name: 'Save & add another' }))
     await screen.findByRole('link', { name: 'Rehearsal weekend' })
     expect(router.state.location.pathname).toBe('/gatherings/new')
+  })
+
+  it.each(['Save', 'Save & add another'])('names a gathering that "%s" stored while the organizer was away once they come back', async (name) => {
+    signedIn()
+    const saves: (() => void)[] = []
+    const lists: (() => void)[] = []
+    server.use(
+      http.post('*/api/gatherings', async ({ request }) => {
+        const input = (await request.json()) as GatheringInput
+        await new Promise<void>((resolve) => saves.push(resolve))
+        return HttpResponse.json({ ...march, ...input, id: 20 }, { status: 201 })
+      }),
+      http.get('*/api/gatherings', async () => {
+        await new Promise<void>((resolve) => lists.push(resolve))
+        return HttpResponse.json({ upcoming: [], past: [], projects: [] })
+      }),
+    )
+    const requests = recordRequests(server)
+    const { router } = renderApp('/gatherings/new')
+    await fillNew()
+    await userEvent.click(screen.getByRole('button', { name }))
+    await waitFor(() => expect(saves).toHaveLength(1))
+    await userEvent.click(within(screen.getByRole('navigation', { name: 'Main navigation' })).getByRole('link', { name: 'Gatherings' }))
+    await waitFor(() => expect(lists.length).toBeGreaterThan(0))
+    for (const answer of saves) answer()
+    await screen.findByRole('link', { name: 'Rehearsal weekend' })
+    act(() => router.history.back())
+    await waitFor(() => expect(router.state.status).toBe('idle'))
+    for (const answer of lists) answer()
+    expect(router.state.location.pathname).toBe('/gatherings/new')
+    expect(screen.getByRole('link', { name: 'Rehearsal weekend' })).toBeTruthy()
+    expect(screen.getByLabelText('First day').textContent).not.toMatch(/2027/)
+    expect(screen.getByRole<HTMLButtonElement>('button', { name: 'Save' }).disabled).toBe(false)
+    expect(requests.filter((request) => request === 'POST /api/gatherings')).toHaveLength(1)
   })
 
   it('sends nothing when the organizer presses "Save" while the next page loads', async () => {
