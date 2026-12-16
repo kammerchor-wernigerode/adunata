@@ -4802,9 +4802,10 @@ mod integration {
         let anna = instance.member("Anna").await;
         let dora = instance.member("Dora").await;
         let emil = instance.member("Emil").await;
+        let ben = instance.member("Ben").await;
         let mia = instance.member("Mia").await;
         let paul = instance.member("Paul").await;
-        instance.add(project, &[anna, dora, emil]).await;
+        instance.add(project, &[anna, ben, dora, emil]).await;
         let anna_secret = create(&instance.pool, project, anna).await;
         assert_eq!(
             instance.answer(&anna_secret, probe, &yes()).await.status,
@@ -4824,13 +4825,19 @@ mod integration {
             assert_eq!(reminded.json, json!({ "count": 0 }));
         }
         assert_eq!(instance.mails().await, before);
+        assert_eq!(
+            instance.remind(project, &json!({})).await.json,
+            json!({ "count": 1 })
+        );
+        assert_eq!(instance.mails().await, before + 1);
+        assert_eq!(instance.outbox().await.last().unwrap().member_id, ben);
     }
 
     #[tokio::test]
     async fn reminded_member_stays_a_recipient_until_answering() {
         let instance = instance().await;
         let project = instance.project("Passion").await;
-        instance.gathering_in(project, 5, 6).await;
+        let probe = instance.gathering_in(project, 5, 6).await;
         let ben = instance.member("Ben").await;
         instance.add(project, &[ben]).await;
         assert_eq!(
@@ -4848,6 +4855,15 @@ mod integration {
         let second = outbox[1].secret();
         assert_eq!(instance.page(&first).await.status, StatusCode::NOT_FOUND);
         assert_eq!(instance.page(&second).await.status, StatusCode::OK);
+        assert_eq!(
+            instance.answer(&second, probe, &yes()).await.status,
+            StatusCode::OK
+        );
+        assert_eq!(instance.remindable(project).await, vec![(ben, false)]);
+        assert_eq!(
+            instance.remind(project, &json!({})).await.json,
+            json!({ "count": 0 })
+        );
     }
 
     #[tokio::test]
