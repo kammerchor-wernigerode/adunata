@@ -147,7 +147,7 @@ After sending, the dialog SHALL close and the page of the project SHALL show `re
 
 #### Scenario: Notice takes the focus
 - **WHEN** an organizer sends the reminder to 11 recipients
-- **THEN** the dialog closes, "11 reminders sent." stands below the head of the page and holds the focus, and the button "Remind line-up" is missing
+- **THEN** the dialog closes, "11 reminders sent." stands below the head of the page and holds the focus, and the button still reads "Remind line-up (11)", because the 11 members still have no response
 
 ### Requirement: "Resend" for one member of the line-up
 While an active member of the line-up is a recipient of the reminder of the project, the section "Link to the project" of the page of the member SHALL offer `invitation-resend`, "Resend", in German "Neu senden", with the variant `outline` before "Revoke link", and SHALL show the sentence "Resend sends the reminder of the project.", in German "Neu senden schickt die Erinnerung zum Projekt.", before the buttons. An asked member, an inactive member and a member without an open gathering SHALL see neither the button nor the sentence.

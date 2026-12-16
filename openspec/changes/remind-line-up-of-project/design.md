@@ -90,4 +90,5 @@ No decision above needs a record in `docs/decisions/`, so the change drafts none
 - [Mail and new links for many members at once cannot be undone] → The dialog confirms with names and the first focus on "Back". The route reminds only the recipients of the rule.
 - [A member answers while the dialog is open, so the notice counts fewer than the button] → The notice shows the count of the server, and the section refetches the line-up.
 - [A reminder replaces a link that a member is about to use] → The same holds for the reminder of a gathering and for "Invite again". The dialog says that the old link stops working.
+- [A reminded member stays a recipient until they answer, so a second send mails them again and ends the link of the first reminder] → The rule of the issue has no pause after a reminder. The button keeps its count after sending, and the dialog says that the old link stops working.
 - [A long send holds the lock of the project] → The send queues mail into the outbox only and delivers nothing in the transaction, as `invite_members` does.
