@@ -4795,6 +4795,62 @@ mod integration {
     }
 
     #[tokio::test]
+    async fn reminder_to_chosen_members_who_are_no_recipients_reminds_nobody() {
+        let instance = instance().await;
+        let project = instance.project("Passion").await;
+        let probe = instance.gathering_in(project, 5, 6).await;
+        let anna = instance.member("Anna").await;
+        let dora = instance.member("Dora").await;
+        let emil = instance.member("Emil").await;
+        let mia = instance.member("Mia").await;
+        let paul = instance.member("Paul").await;
+        instance.add(project, &[anna, dora, emil]).await;
+        let anna_secret = create(&instance.pool, project, anna).await;
+        assert_eq!(
+            instance.answer(&anna_secret, probe, &yes()).await.status,
+            StatusCode::OK
+        );
+        instance
+            .execute("UPDATE members SET active = false WHERE id = $1", dora)
+            .await;
+        instance.take_out(probe, emil).await;
+        instance.invite(project, &[mia]).await;
+        let before = instance.mails().await;
+        for chosen in [vec![anna, dora, emil, mia, paul], vec![]] {
+            let reminded = instance
+                .remind(project, &json!({ "memberIds": chosen }))
+                .await;
+            assert_eq!(reminded.status, StatusCode::CREATED, "{}", reminded.text);
+            assert_eq!(reminded.json, json!({ "count": 0 }));
+        }
+        assert_eq!(instance.mails().await, before);
+    }
+
+    #[tokio::test]
+    async fn reminded_member_stays_a_recipient_until_answering() {
+        let instance = instance().await;
+        let project = instance.project("Passion").await;
+        instance.gathering_in(project, 5, 6).await;
+        let ben = instance.member("Ben").await;
+        instance.add(project, &[ben]).await;
+        assert_eq!(
+            instance.remind(project, &json!({})).await.json,
+            json!({ "count": 1 })
+        );
+        let first = instance.outbox().await.last().unwrap().secret();
+        assert_eq!(instance.remindable(project).await, vec![(ben, true)]);
+        assert_eq!(
+            instance.remind(project, &json!({})).await.json,
+            json!({ "count": 1 })
+        );
+        let outbox = instance.outbox().await;
+        assert_eq!(outbox.len(), 2);
+        let second = outbox[1].secret();
+        assert_eq!(instance.page(&first).await.status, StatusCode::NOT_FOUND);
+        assert_eq!(instance.page(&second).await.status, StatusCode::OK);
+    }
+
+    #[tokio::test]
     async fn reminder_without_a_session_or_project() {
         let instance = instance().await;
         let project = instance.project("Passion").await;
