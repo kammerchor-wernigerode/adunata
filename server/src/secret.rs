@@ -21,6 +21,10 @@ pub fn hash(secret: &str) -> Vec<u8> {
     Sha256::digest(secret.as_bytes()).to_vec()
 }
 
+pub fn hex_sha256(text: &str) -> String {
+    hex(&hash(text))
+}
+
 /// The secret that a client sends as `Authorization: Bearer <secret>`. Personal links carry it in the fragment, which never reaches the server on its own.
 pub fn from_authorization(headers: &HeaderMap) -> Option<&str> {
     headers
@@ -62,5 +66,13 @@ mod tests {
             "ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad"
         );
         assert_eq!(hash("abc"), hash("abc"));
+    }
+
+    #[test]
+    fn hex_sha256_writes_the_hash_in_hexadecimal() {
+        assert_eq!(
+            hex_sha256("abc"),
+            "ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad"
+        );
     }
 }

@@ -905,8 +905,8 @@ notify-cancelled-nobody = Nobody was told of the cancellation.
 projects-field = Projects
 projects-more = More projects ({ $count })
 projects-preview-join = { $count ->
-        [one] One member of the line-up of { $names } stands at this gathering after saving, not notified yet.
-       *[other] { $count } members of the line-up of { $names } stand at this gathering after saving, not notified yet.
+        [one] One member of the line-up of { $names } stands at this gathering after saving.
+       *[other] { $count } members of the line-up of { $names } stand at this gathering after saving.
     }
 projects-preview-join-both = { $count ->
         [one] One member of the line-up of { $names } stands at this gathering after saving and is in both.
@@ -956,8 +956,8 @@ join-check-all-declined = They declined.
 join-check-none-answered = They never answered.
 join-check-link = Their link to { $title } then leads to the project.
 join-check-from-line-up = { $count ->
-        [one] One member of the line-up of { $name }{ $cut } comes to { $title }, not notified yet.
-       *[other] { $count } members of the line-up of { $name }{ $cut } come to { $title }, not notified yet.
+        [one] One member of the line-up of { $name }{ $cut } comes to { $title }.
+       *[other] { $count } members of the line-up of { $name }{ $cut } come to { $title }.
     }
 join-check-closing = { $count ->
         [0] This cannot be taken back.

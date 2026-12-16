@@ -2709,7 +2709,11 @@
       },
       "JoinCheckInput": {
         "type": "object",
-        "description": "The projects a gathering would lie in after a save, as the form ticks them.",
+        "description": "The projects a gathering would lie in after a save and its first and last day, as the form holds them.",
+        "required": [
+          "firstDay",
+          "lastDay"
+        ],
         "properties": {
           "projectIds": {
             "type": "array",
@@ -2717,6 +2721,16 @@
               "type": "integer",
               "format": "int64"
             }
+          },
+          "firstDay": {
+            "type": "string",
+            "format": "date",
+            "description": "The first day as the form holds it, which decides the project of the old link."
+          },
+          "lastDay": {
+            "type": "string",
+            "format": "date",
+            "description": "The last day as the form holds it. Before today no member of a line-up comes."
           }
         }
       },
@@ -2730,7 +2744,8 @@
           "asked",
           "declined",
           "neverAnswered",
-          "fromLineUp"
+          "fromLineUp",
+          "oldLink"
         ],
         "properties": {
           "id": {
@@ -2763,7 +2778,11 @@
           "fromLineUp": {
             "type": "integer",
             "format": "int64",
-            "description": "Active members of the line-up who come to the gathering, not notified yet."
+            "description": "Active members of the line-up who come to the gathering. 0 while the last day of the check lies before today."
+          },
+          "oldLink": {
+            "type": "boolean",
+            "description": "Whether the old links of the members who become asked lead to this project. True for exactly one joining project."
           }
         }
       },

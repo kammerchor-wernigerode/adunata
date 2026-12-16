@@ -7,11 +7,12 @@ import type { QueryClient } from '@tanstack/react-query'
 import { http, HttpResponse } from 'msw'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { getLegalLinksMockHandler } from '@/api/generated/api.msw'
+import { projectQueryKey } from '@/hooks/useProjectPage'
 import type { InvitationPage, ProjectPage, ProjectPageGathering, ResponseValues } from '@/api/generated/model'
 import { createBundle, formatMessage } from '@/l10n/bundle'
 import { joinPlaces } from '@/l10n/places'
 import type { Translate } from '@/l10n/translate'
-import { renderApp, violations } from '@/testing/app'
+import { renderApp, silenceProvokedErrors, violations } from '@/testing/app'
 import { setupApiServer } from '@/testing/server'
 
 const server = setupApiServer()
@@ -175,6 +176,7 @@ describe('response page', () => {
   })
 
   it('says the page is not loading when the project behind an unknown link fails to load', async () => {
+    silenceProvokedErrors('The API answered with status 500')
     openLink(
       () => new HttpResponse(null, { status: 404 }),
       undefined,
@@ -182,6 +184,21 @@ describe('response page', () => {
     )
     await screen.findByRole('heading', { level: 1, name: 'The page is not loading right now' })
     expect(screen.queryByRole('heading', { name: 'This link is not valid' })).toBeNull()
+  })
+
+  it('stays on an invalid link when a later request for the project behind it fails', async () => {
+    let projectRequests = 0
+    const { queryClient } = openLink(
+      () => new HttpResponse(null, { status: 404 }),
+      undefined,
+      () => new HttpResponse(null, { status: ++projectRequests === 1 ? 404 : 500 }),
+    )
+    await screen.findByRole('heading', { level: 1, name: 'This link is not valid' })
+    await act(() => queryClient.refetchQueries({ queryKey: projectQueryKey(secret) }))
+    await waitFor(() => expect(queryClient.getQueryState(projectQueryKey(secret))?.status).toBe('error'))
+    expect(projectRequests).toBe(2)
+    expect(screen.getByRole('heading', { level: 1, name: 'This link is not valid' })).toBeTruthy()
+    expect(screen.queryByRole('heading', { name: 'The page is not loading right now' })).toBeNull()
   })
 
   it('names the contact address on the page of a link without a secret', async () => {

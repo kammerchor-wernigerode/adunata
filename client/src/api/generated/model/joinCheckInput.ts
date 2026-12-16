@@ -6,8 +6,12 @@
  */
 
 /**
- * The projects a gathering would lie in after a save, as the form ticks them.
+ * The projects a gathering would lie in after a save and its first and last day, as the form holds them.
  */
 export interface JoinCheckInput {
   projectIds?: number[];
+  /** The first day as the form holds it, which decides the project of the old link. */
+  firstDay: string;
+  /** The last day as the form holds it. Before today no member of a line-up comes. */
+  lastDay: string;
 }
