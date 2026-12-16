@@ -1,4 +1,5 @@
 /// <reference lib="dom" />
+import { chosenChips, expectFill, pageColour, tokenColour, unchosenChips } from './fill.ts'
 import { expect, test, type Page } from './fixtures.ts'
 import { checkTriggerSpanningCard } from './foldTrigger.ts'
 
@@ -83,4 +84,15 @@ test('year of past gatherings shares the edges of its card and takes the type of
   }))
   expect(type).toEqual({ weight: '650', family: true })
   await checkTriggerSpanningCard(page, year, 'year of past gatherings')
+})
+
+test('order chips of the gathering list take the page colour', async ({ page }) => {
+  await openGatheringList(page)
+  await page.mouse.move(0, 0)
+  const order = page.getByRole('radiogroup', { name: 'Order' })
+  for (const colorScheme of ['light', 'dark'] as const) {
+    await page.emulateMedia({ colorScheme })
+    await expectFill(order.locator(unchosenChips), await pageColour(page), `order chip not chosen in ${colorScheme} mode`)
+    await expectFill(order.locator(chosenChips), await tokenColour(page, '--selected'), `chosen order chip in ${colorScheme} mode`)
+  }
 })

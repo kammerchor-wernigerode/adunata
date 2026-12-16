@@ -1,4 +1,5 @@
 /// <reference lib="dom" />
+import { chosenChips, expectFill, pageColour, tokenColour, unchosenChips } from './fill.ts'
 import { expect, test, type Page } from './fixtures.ts'
 
 test.use({ locale: 'en-US' })
@@ -72,4 +73,40 @@ test('label of the group "Sections" stays beside the first line of wrapped chips
   expect(box.x + box.width, 'label left of the chips').toBeLessThanOrEqual(first.x)
   expect(box.y, 'label on the first line').toBeGreaterThanOrEqual(first.y)
   expect(box.y + box.height, 'label on the first line').toBeLessThanOrEqual(first.y + first.height)
+})
+
+test('controls of the member list take the page colour and keep their edges in forced colours', async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 })
+  await openMemberList(page)
+  const moreFilters = page.getByRole('button', { name: /^More filters/ })
+  await moreFilters.click()
+  await page.getByRole('toolbar', { name: 'Sections' }).getByRole('button').first().click()
+  await page.mouse.move(0, 0)
+  const search = page.getByRole('searchbox', { name: 'Search by name or mail address' })
+  const chips = page.locator('main').locator('[data-slot="radio-group-chip"], [data-slot="toggle-group-item"]')
+  for (const colorScheme of ['light', 'dark'] as const) {
+    await page.emulateMedia({ colorScheme })
+    const background = await pageColour(page)
+    await expectFill(search, background, `search field in ${colorScheme} mode`)
+    await expectFill(moreFilters, background, `expanded trigger "More filters" in ${colorScheme} mode`)
+    await expectFill(chips.and(page.locator(unchosenChips)), background, `chip not chosen in ${colorScheme} mode`)
+    await expectFill(chips.and(page.locator(chosenChips)), await tokenColour(page, '--selected'), `chosen chip in ${colorScheme} mode`)
+  }
+  await page.emulateMedia({ colorScheme: 'light', forcedColors: 'active' })
+  for (const control of [search, moreFilters, ...(await chips.and(page.locator(unchosenChips)).all())]) {
+    await expect(control).toHaveCSS('border-top-width', '1px')
+  }
+  const highlight = await page.evaluate(() => {
+    const probe = document.createElement('div')
+    probe.style.color = 'Highlight'
+    document.body.append(probe)
+    const colour = getComputedStyle(probe).color
+    probe.remove()
+    return colour
+  })
+  for (const chosen of await chips.and(page.locator(chosenChips)).all()) {
+    await expect(chosen).toHaveCSS('border-top-width', '3px')
+    await expect(chosen).toHaveCSS('border-top-color', highlight)
+  }
+  await page.emulateMedia({ forcedColors: 'none' })
 })

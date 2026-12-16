@@ -8,7 +8,7 @@ export function GatheringOrder({ order, onChange }: { order: Order; onChange: (o
   return (
     <RadioGroup variant="chip" value={order} onValueChange={(value) => onChange(value as Order)} aria-label={translate('gatherings-order')}>
       {(['project', 'date'] as const).map((option) => (
-        <RadioGroupChip key={option} value={option}>
+        <RadioGroupChip key={option} value={option} className="bg-background">
           {translate(`gatherings-order-${option}`)}
         </RadioGroupChip>
       ))}
