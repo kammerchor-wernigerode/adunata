@@ -11,7 +11,7 @@ test.use({ locale: 'en-US' })
 
 const root = path.resolve(import.meta.dirname, '../..')
 
-/** Runs SQL in the database of the test stack and returns what it prints. The tests write the links themselves, because the e2e stack sends no mail and the tests need fixed secrets and inactive members. */
+/** Runs SQL in the database of the test stack and returns what it prints. The tests write the links themselves, because the invite route invites active members only and the tests need inactive members and fixed secrets. */
 function sql(statement: string): string {
   const composeProject = process.env.ADUNATA_E2E_COMPOSE_PROJECT
   if (!composeProject) throw new Error('ADUNATA_E2E_COMPOSE_PROJECT is missing, run the tests with pnpm run e2e')
@@ -60,12 +60,16 @@ function addPastGathering(name: string): string {
 
 const longLastName = 'L'.repeat(100)
 
-/** Stores a project without gatherings and with an empty line-up, and `count` inactive asked members, the first with a last name of 100 characters. Returns the id of the project. */
+/** Stores a project with two upcoming gatherings and an empty line-up, and `count` asked members. The first holds the longest row: it is active, has a last name of 100 characters, declines both gatherings and has a failed mail of the project. The others are inactive. Returns the id of the project. */
 function askedProject(count: number): string {
   const tag = randomBytes(6).toString('hex')
   return sql(`WITH project AS (INSERT INTO projects (name) VALUES ('Asked ${tag}') RETURNING id),
-    member AS (INSERT INTO members (first_name, last_name, mail, language, active) SELECT 'Asked', CASE WHEN n = 1 THEN '${longLastName}' ELSE 'Member ' || n END, 'asked-' || n || '-${tag}@example.org', 'en', false FROM generate_series(1, ${count}) AS n RETURNING id),
-    link AS (INSERT INTO project_links (project_id, member_id, asked) SELECT project.id, member.id, true FROM project, member)
+    gathering AS (INSERT INTO gatherings (title, places, first_day, last_day) VALUES ('Probe 1', ARRAY['Kloster Drübeck'], CURRENT_DATE + 10, CURRENT_DATE + 10), ('Probe 2', ARRAY['Kloster Drübeck'], CURRENT_DATE + 20, CURRENT_DATE + 20) RETURNING id),
+    joined AS (INSERT INTO gathering_projects (gathering_id, project_id) SELECT gathering.id, project.id FROM gathering, project),
+    member AS (INSERT INTO members (first_name, last_name, mail, language, active) SELECT 'Asked', CASE WHEN n = 1 THEN '${longLastName}' ELSE 'Member ' || n END, 'asked-' || n || '-${tag}@example.org', 'en', n = 1 FROM generate_series(1, ${count}) AS n RETURNING id, active),
+    link AS (INSERT INTO project_links (project_id, member_id, asked) SELECT project.id, member.id, true FROM project, member),
+    declined AS (INSERT INTO asked_declines (project_id, member_id, gathering_id) SELECT project.id, member.id, gathering.id FROM project, member, gathering WHERE member.active),
+    mailed AS (INSERT INTO mail_outbox (project_id, member_id, failed_at) SELECT project.id, member.id, now() FROM project, member WHERE member.active)
     SELECT id FROM project`)
 }
 
@@ -219,23 +223,34 @@ test.describe('page of a project for organizers', () => {
     await checkTriggerSpanningCard(page, page.getByRole('button', { name: 'More upcoming gatherings (2)' }), 'trigger "More upcoming gatherings (2)"')
   })
 
-  test('section "Asked" with 60 asked members and a name of 100 characters, open and folded', async ({ page }) => {
-    await page.goto(`/projects/${askedProject(60)}`)
-    const trigger = page.getByRole('button', { name: 'Asked (60)' })
-    await expect(trigger).toHaveAttribute('aria-expanded', 'true')
-    await expect(page.getByRole('link', { name: `Asked ${longLastName}` })).toBeVisible()
-    await checkPage(page, 'page with the section "Asked" open')
-    await page.setViewportSize({ width: 390, height: 844 })
-    await page.evaluate(() => {
-      document.documentElement.style.fontSize = '200%'
-    })
-    expect(await wholeInside(page, longLastName), 'last name of 100 characters at 390 px with text at 200 %').toBe(true)
-    await page.evaluate(() => {
-      document.documentElement.style.fontSize = ''
-    })
-    await page.setViewportSize({ width: 1280, height: 800 })
-    await trigger.click()
-    await expect(trigger).toHaveAttribute('aria-expanded', 'false')
-    await checkPage(page, 'page with the section "Asked" folded')
+  test('section "Asked" with 0, 1, 18 and 60 asked members, open and folded', async ({ page }) => {
+    for (const count of [0, 1, 18, 60]) {
+      await page.goto(`/projects/${askedProject(count)}`)
+      await expect(page.getByRole('heading', { level: 2, name: 'Line-up (0)' })).toBeVisible()
+      if (count === 0) {
+        await expect(page.getByRole('button', { name: /^Asked/ })).toHaveCount(0)
+        await checkPage(page, 'page without asked members')
+        continue
+      }
+      const trigger = page.getByRole('button', { name: `Asked (${count})` })
+      await expect(trigger).toHaveAttribute('aria-expanded', 'true')
+      const longest = page.getByRole('listitem').filter({ has: page.getByRole('link', { name: `Asked ${longLastName}` }) })
+      await expect(longest).toContainText('declines 2 gatherings')
+      await expect(longest).toContainText('mail failed')
+      await expect(page.getByRole('link', { name: 'Invite again' })).toBeVisible()
+      await checkPage(page, `page with ${count} asked members open`)
+      await page.setViewportSize({ width: 390, height: 844 })
+      await page.evaluate(() => {
+        document.documentElement.style.fontSize = '200%'
+      })
+      expect(await wholeInside(page, longLastName), `last name of 100 characters at 390 px with text at 200 % with ${count} asked members`).toBe(true)
+      await page.evaluate(() => {
+        document.documentElement.style.fontSize = ''
+      })
+      await page.setViewportSize({ width: 1280, height: 800 })
+      await trigger.click()
+      await expect(trigger).toHaveAttribute('aria-expanded', 'false')
+      await checkPage(page, `page with ${count} asked members folded`)
+    }
   })
 })
