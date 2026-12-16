@@ -44,7 +44,7 @@ None of these decisions is architecturally significant, so no decision record is
 
 ## arc42
 
-- `docs/arc42/08-cross-cutting-concepts.md`, section "Validation and error handling": add that text fields refuse control characters through the shared check of the module `validation`, fields of several lines except line breaks and tabs, with the code `invalid`.
+- `docs/arc42/08-cross-cutting-concepts.md`, section "Validation and error handling": add that text fields of the HTTP API refuse control characters through the shared check of the module `validation`, fields of several lines except line breaks and tabs, with the code `invalid`.
 
 ## Risks / Trade-offs
 

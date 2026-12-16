@@ -129,7 +129,7 @@ A middleware on `/api` rejects every request with a method other than `GET` or `
 
 The server checks every value again, whatever the client checked before. A handler answers a rejected value with status 422 and a list of field errors from the module `validation`. Each error names the field and a code, never a text. The client turns the code into a message from the catalog and shows it at the field, so the text of an error lives in the catalog like every other text.
 
-Text fields refuse control characters through one shared check of the module `validation`, with the code `invalid`. A field of one line, such as a name or a title, allows none. A field of several lines, such as a description or a comment, allows only line breaks and tabs. A new text field uses the same check.
+Text fields of the HTTP API refuse control characters through one shared check of the module `validation`, with the code `invalid`. A field of one line, such as a name or a title, allows none. A field of several lines, such as a description or a comment, allows only line breaks and tabs. A new text field of the API uses the same check. The name of the ensemble comes from the configuration and refuses control characters through a rule of its own.
 
 Other failures answer with a status and no field errors. A missing session ends in status 401, a request from another origin in 403, an unknown or revoked link in 404 and a failure of the database or of the random generator for the nonce of the entry page in 500. The client sends a visitor whose session ended to the sign-in page.
 
