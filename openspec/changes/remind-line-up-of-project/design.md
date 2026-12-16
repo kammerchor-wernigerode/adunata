@@ -48,7 +48,7 @@ This is not architecturally significant, because a new route of the organizer AP
 
 ### A new link without asking
 
-`ask` sets `asked = true`, and the section "Asked" lists members by that flag, so the reminder must not use it. A new `pub` function upserts the row of `project_links` with the hash of a new secret and leaves `asked` as it is, false for a new row. A row whose link was revoked or ended gets a working secret again. Old links to a gathering in `project_link_old_links` stop working on their own, because their `link_hash` no longer matches.
+`ask` sets `asked = true`, and the section "Asked" lists members by that flag, so the reminder must not use it. A new private function of `project_links` upserts the row of `project_links` with the hash of a new secret and leaves `asked` as it is, false for a new row. A row whose link was revoked or ended gets a working secret again. Old links to a gathering in `project_link_old_links` stop working on their own, because their `link_hash` no longer matches.
 
 This is not architecturally significant, because the link to a project keeps its form, storage and lifetime.
 

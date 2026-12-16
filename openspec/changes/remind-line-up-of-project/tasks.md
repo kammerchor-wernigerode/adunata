@@ -3,7 +3,7 @@
 ## 1. Rule and link on the server
 
 - [x] 1.1 Add a `pub` function to `server/src/project_links.rs` that returns the recipients of the reminder of a project with their open gatherings, as "Recipients of the reminder of a project" and design.md describe. Verify with a database test in `project_links.rs` for the scenario "Who counts" and for "Gatherings that take responses" (cancelled, begun, deadline passed, taken out, tentative counts as answered).
-- [x] 1.2 Add a `pub` function that upserts the link of a member to a project with a new secret and leaves `asked` unchanged. Verify with a test that a member of the line-up without a row gets a working link, a revoked link works again, the old link answers 404 and the member is not listed by `GET /api/projects/{id}/asked`.
+- [x] 1.2 Add a private function to `project_links` that upserts the link of a member to a project with a new secret and leaves `asked` unchanged. Verify with a test that a member of the line-up without a row gets a working link, a revoked link works again, the old link answers 404 and the member is not listed by `GET /api/projects/{id}/asked`.
 
 ## 2. Mail of the reminder
 
