@@ -1,4 +1,4 @@
-import { type Dispatch, type KeyboardEvent, type ReactNode, type SetStateAction, useRef, useState } from 'react'
+import { type Dispatch, type KeyboardEvent, type SetStateAction, useRef, useState } from 'react'
 import type { Section as EnsembleSection, Member } from '@/api/generated/model'
 import { SearchField } from '@/components/SearchField'
 import { Section } from '@/components/Section'
@@ -23,7 +23,6 @@ type MembersFieldProps = {
   sections: EnsembleSection[]
   ticks: Ticks
   onTicksChange: Dispatch<SetStateAction<Ticks>>
-  bar: ReactNode
 }
 
 const announcePause = 500
@@ -39,8 +38,8 @@ function emptyMessage(translate: Translate, search: string, view: View): string 
   return translate('members-empty-filter')
 }
 
-/** The list "Members" of the form of a section, where a tick puts a member into the section. Its controls stand on the page colour and its rows in a card that ends with `bar`. A row stays in place when its tick changes, because only a change of the search or of "Show" decides again which rows stand. */
-export function MembersField({ sectionId, members, sections, ticks, onTicksChange, bar }: MembersFieldProps) {
+/** The list "Members" of the form of a section, where a tick puts a member into the section. Its controls stand on the page colour and its rows in a card that the bar of the form ends. A row stays in place when its tick changes, because only a change of the search or of "Show" decides again which rows stand. */
+export function MembersField({ sectionId, members, sections, ticks, onTicksChange }: MembersFieldProps) {
   const translate = useTranslate()
   const [search, setSearch] = useState('')
   const [view, setView] = useState<View>('all')
@@ -110,7 +109,7 @@ export function MembersField({ sectionId, members, sections, ticks, onTicksChang
       <p role="status" className="sr-only">
         {announced}
       </p>
-      <Section className="flex flex-col gap-5">
+      <Section className="flex flex-col gap-5 rounded-b-none border-b-0 pb-5!">
         {rows.length === 0 ? (
           <div className="flex flex-col items-start gap-3">
             <p className="max-w-full min-w-0 wrap-anywhere">{emptyMessage(translate, search, view)}</p>
@@ -132,7 +131,6 @@ export function MembersField({ sectionId, members, sections, ticks, onTicksChang
             ))}
           </ul>
         )}
-        {bar}
       </Section>
     </FieldSet>
   )

@@ -5,6 +5,7 @@ import { act, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { http, HttpResponse } from 'msw'
 import { afterEach, describe, expect, it, vi } from 'vitest'
+import { getGetGatheringQueryKey, getGetProjectQueryKey, getListLineUpQueryKey, getListMembersQueryKey, getOverviewQueryKey } from '@/api/generated/api'
 import { getCurrentSessionMockHandler, getLegalLinksMockHandler } from '@/api/generated/api.msw'
 import type { Member, Section } from '@/api/generated/model'
 import { createBundle, formatMessage } from '@/l10n/bundle'
@@ -96,6 +97,8 @@ function signedIn(initial: Section[] = choir(), initialMembers: Member[] = [{ ..
   )
   return requests
 }
+
+const projectAndGatheringKeys = [getGetProjectQueryKey(5), getListLineUpQueryKey(5), getGetGatheringQueryKey(7), getOverviewQueryKey(7)]
 
 function counts(): string[] {
   return [...screen.getByRole('main').querySelectorAll('ul > li')].map((row) => row.querySelector('a + span')!.textContent)
@@ -397,25 +400,57 @@ describe('deletion of a section', () => {
     expect(router.history.length).toBe(entries + 1)
   })
 
+  it('disables the deletion when it is withdrawn while the members fail to load', async () => {
+    const requests = signedIn(choir(), [...membersOf(1, 3), ...membersOf(2, 22)])
+    const { queryClient } = renderApp('/settings/sections/2')
+    await screen.findByText(/^Alto has 22 members/)
+    const user = await pressDelete()
+    server.use(http.get('*/api/members', () => new HttpResponse(null, { status: 500 })))
+    await act(() => queryClient.refetchQueries({ queryKey: getListMembersQueryKey() }))
+    await user.click(screen.getByRole('button', { name: 'Withdraw deletion' }))
+    await act(() => vi.advanceTimersByTimeAsync(15000))
+    const deletion = screen.getByRole('heading', { level: 2, name: 'Delete section' }).closest('section')!
+    expect(within(deletion).getByRole('button', { name: 'Try again' })).toBeTruthy()
+    expect(within(deletion).queryByText(/^Alto has/)).toBeNull()
+    expect(within(deletion).getByRole('button', { name: 'Delete section' }).matches(':disabled')).toBe(true)
+    expect(requests).toEqual([])
+    expect(deutsch('member-delete-undo')).toBe('Löschen widerrufen')
+  })
+
   it('opens the list once with the alert while the members answer late after the deletion', async () => {
     signedIn(choir(), [...membersOf(1, 3), ...membersOf(2, 22)])
-    const { router } = renderApp('/settings/sections/2')
+    const { router, queryClient } = renderApp('/settings/sections/2')
     await screen.findByText(/^Alto has 22 members/)
     const entries = router.history.length
     await pressDelete()
     const late: (() => void)[] = []
+    const lateSections: (() => void)[] = []
     let answering = false
+    let sectionsAnswering = false
     server.use(
       http.get('*/api/members', async () => {
         if (!answering) await new Promise<void>((resolve) => late.push(resolve))
       }),
+      http.get('*/api/sections', async () => {
+        if (!sectionsAnswering) await new Promise<void>((resolve) => lateSections.push(resolve))
+      }),
     )
     await act(() => vi.advanceTimersByTimeAsync(10000))
     await waitFor(() => expect(late.length).toBeGreaterThan(0))
+    await waitFor(() => expect(lateSections.length).toBeGreaterThan(0))
     await act(() => vi.advanceTimersByTimeAsync(500))
     expect(screen.queryByText('Alto has no member.')).toBeNull()
     answering = true
     for (const answer of late) answer()
+    await waitFor(() => {
+      const cached = queryClient.getQueryData<{ data: Member[] }>(getListMembersQueryKey())?.data ?? []
+      expect(cached.filter((member) => member.id >= 2000 && member.id < 3000).map((member) => member.sectionId)).toEqual(Array(22).fill(null))
+    })
+    expect(router.state.location.pathname).toBe('/settings/sections/2')
+    expect(screen.getByText(/^Alto has 22 members\./)).toBeTruthy()
+    expect(screen.queryByText('Alto has no member.')).toBeNull()
+    sectionsAnswering = true
+    for (const answer of lateSections) answer()
     await waitFor(() => expect(router.state.location.pathname).toBe('/settings/sections'))
     expect(router.state.location.state.deleted).toBe('Alto')
     expect(await screen.findByText('Alto was deleted. 22 members now have no section.')).toBeTruthy()
@@ -555,13 +590,11 @@ describe('deletion of a section', () => {
   it('marks the cached projects and gatherings as stale after a deletion', async () => {
     signedIn()
     const { router, queryClient } = renderApp('/settings/sections/2')
-    queryClient.setQueryData(['/api/projects/5'], {})
-    queryClient.setQueryData(['/api/gatherings/7'], {})
+    for (const queryKey of projectAndGatheringKeys) queryClient.setQueryData(queryKey, {})
     await pressDelete()
     await act(() => vi.advanceTimersByTimeAsync(10000))
     await waitFor(() => expect(router.state.location.pathname).toBe('/settings/sections'))
-    expect(queryClient.getQueryState(['/api/projects/5'])?.isInvalidated).toBe(true)
-    expect(queryClient.getQueryState(['/api/gatherings/7'])?.isInvalidated).toBe(true)
+    expect(projectAndGatheringKeys.map((queryKey) => queryClient.getQueryState(queryKey)?.isInvalidated)).toEqual([true, true, true, true])
   })
 
   it('offers no withdrawal once the deletion is sent', async () => {
@@ -883,16 +916,34 @@ describe('saving the members of a section', () => {
     vi.useRealTimers()
   })
 
-  it('puts the buttons and the alert region into the bar', async () => {
+  it('puts the buttons and the alert region into the bar after the group "Members"', async () => {
     await openAlto()
     const bar = screen.getByRole('button', { name: 'Save' }).parentElement!.parentElement!
     expect(bar.className).toContain('sticky')
     expect(bar.className).toContain('border-t')
     expect(within(bar).getByRole('button', { name: 'Cancel' })).toBeTruthy()
     expect(bar.firstElementChild?.getAttribute('role')).toBe('alert')
+    expect(within(membersField()).queryByRole('button', { name: 'Save' })).toBeNull()
+    expect(within(membersField()).queryByRole('button', { name: 'Cancel' })).toBeNull()
+    expect(within(membersField()).queryByRole('alert')).toBeNull()
+    expect(membersField().nextElementSibling).toBe(bar)
     expect(within(membersField()).getByRole('searchbox').closest('[data-slot=section]')).toBeNull()
     expect(screen.getByRole('radio', { name: 'All' }).closest('[data-slot=section]')).toBeNull()
-    expect(checkbox('Anna Alt').closest('[data-slot=section]')).toBe(bar.parentElement)
+    expect(checkbox('Anna Alt').closest('[data-slot=section]')).toBe(membersField().lastElementChild)
+  })
+
+  it('keeps the focus on "Save" while the list "Members" disappears and appears', async () => {
+    const { queryClient } = await openAlto()
+    const save = screen.getByRole('button', { name: 'Save' })
+    save.focus()
+    server.use(http.get('*/api/members', () => new HttpResponse(null, { status: 500 })))
+    await act(() => queryClient.refetchQueries({ queryKey: getListMembersQueryKey() }))
+    await waitFor(() => expect(screen.queryByRole('group', { name: 'Members' })).toBeNull())
+    expect(document.activeElement).toBe(save)
+    server.use(http.get('*/api/members', () => HttpResponse.json(roster())))
+    await act(() => queryClient.refetchQueries({ queryKey: getListMembersQueryKey() }))
+    await screen.findByRole('group', { name: 'Members' })
+    expect(document.activeElement).toBe(save)
   })
 
   it('saves the ticks with the name and shows the saved counts', async () => {
@@ -909,13 +960,11 @@ describe('saving the members of a section', () => {
 
   it('marks the cached projects and gatherings as stale after a save', async () => {
     const { router, queryClient } = await openAlto()
-    queryClient.setQueryData(['/api/projects/5'], {})
-    queryClient.setQueryData(['/api/gatherings/7'], {})
+    for (const queryKey of projectAndGatheringKeys) queryClient.setQueryData(queryKey, {})
     await userEvent.click(checkbox('Ben Tenor'))
     await userEvent.click(screen.getByRole('button', { name: 'Save' }))
     await waitFor(() => expect(router.state.location.pathname).toBe('/settings/sections'))
-    expect(queryClient.getQueryState(['/api/projects/5'])?.isInvalidated).toBe(true)
-    expect(queryClient.getQueryState(['/api/gatherings/7'])?.isInvalidated).toBe(true)
+    expect(projectAndGatheringKeys.map((queryKey) => queryClient.getQueryState(queryKey)?.isInvalidated)).toEqual([true, true, true, true])
   })
 
   it('adds a new section with its ticked members', async () => {

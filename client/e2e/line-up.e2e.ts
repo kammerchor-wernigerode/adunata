@@ -353,12 +353,12 @@ test('line-up without sections of a project with a long name', async ({ page }) 
   }
 })
 
-/** How far the left and the right edge of the bar at the bottom of a section stand from those of its section, in px, and whether the page scrolls only vertically, at a width of the viewport. */
+/** How far the left and the right edge of the bar at the bottom of a section stand from those of its section, or of the last card of the form that the bar follows, in px, and whether the page scrolls only vertically, at a width of the viewport. */
 async function barBeside(page: Page, width: number) {
   await view(page, width, '')
   return page.getByRole('button', { name: 'Save' }).evaluate((save) => {
     const bar = save.parentElement!.parentElement!.getBoundingClientRect()
-    const section = save.closest('section')!.getBoundingClientRect()
+    const section = (save.closest('section') ?? [...save.closest('form')!.querySelectorAll('[data-slot=section]')].at(-1)!).getBoundingClientRect()
     return {
       offsets: Math.max(Math.abs(bar.left - section.left), Math.abs(bar.right - section.right)) <= 1,
       fits: document.documentElement.scrollWidth <= document.documentElement.clientWidth,
