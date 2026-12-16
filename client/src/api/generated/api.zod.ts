@@ -230,7 +230,7 @@ export const InviteParams = zod.object({
 
 export const InviteBody = zod.object({
   "memberIds": zod.array(zod.int()).nullish()
-}).describe('Which members to invite. Without ids Adunata invites every active member who is not invited yet.')
+}).describe('Which members the action reaches. Without ids it reaches every member the route picks, such as every active member who is not invited yet or every recipient of the reminder of a project.')
 
 export const inviteResponseCountMin = 0;
 
@@ -912,7 +912,7 @@ export const InviteToProjectParams = zod.object({
 
 export const InviteToProjectBody = zod.object({
   "memberIds": zod.array(zod.int()).nullish()
-}).describe('Which members to invite. Without ids Adunata invites every active member who is not invited yet.')
+}).describe('Which members the action reaches. Without ids it reaches every member the route picks, such as every active member who is not invited yet or every recipient of the reminder of a project.')
 
 export const inviteToProjectResponseCountMin = 0;
 
@@ -1020,7 +1020,7 @@ export const RemindLineUpParams = zod.object({
 
 export const RemindLineUpBody = zod.object({
   "memberIds": zod.array(zod.int()).nullish()
-}).describe('Which members to invite. Without ids Adunata invites every active member who is not invited yet.')
+}).describe('Which members the action reaches. Without ids it reaches every member the route picks, such as every active member who is not invited yet or every recipient of the reminder of a project.')
 
 export const remindLineUpResponseCountMin = 0;
 
