@@ -20,7 +20,7 @@ See proposal.md for the problem. The relevant code today:
 
 ### 1. The state of the period lives in the page of the gathering
 
-The page keeps the id of the gathering whose deletion runs, set and cleared through `onCountdown` of `DeleteGathering`. The page is locked when that id equals the id of the shown gathering. Because the id is compared, a period left behind on gathering A never locks gathering B, although the unmount of `DeleteGathering` reports nothing. The page passes the lock as a prop `locked` to `Overview` and `InvitationActions`, which hand it to `CancelGathering`, `NotifyMembers`, `RemindPending`, `MailNotice` and `TakenOutList`, and use it for search, filters, sort and grouping. This follows `locked` and `onCountdown` of the other three deletions. A context or a store was rejected, because one page and one prop chain are enough.
+The page keeps the id of the gathering whose deletion runs, set and cleared through `onCountdown` of `DeleteGathering`. The page is locked when that id equals the id of the shown gathering. Because the id is compared, a period left behind on gathering A never locks gathering B, although the unmount of `DeleteGathering` reports nothing. The page drops the id as soon as it shows another gathering or none, so a return to A finds A unlocked. The page wraps `Overview` and `InvitationActions` in a `fieldset` with the class `contents` that is disabled while locked. This follows the forms of the other three deletions, which disable their `fieldset` through `onCountdown`. A disabled `fieldset` disables every button, field and select inside it, including the open question of `CancelGathering` and controls added later, and leaves links alone. A prop `locked` handed down to each component was rejected, because it misses every control that a later change adds. A context or a store was rejected, because one page is enough.
 
 The lock covers every button, field and select outside the section "Delete gathering", including the confirming button of an open question of `CancelGathering`. Links that leave the page (the names of the rows, "Edit gathering", invite, line-up and download) stay enabled, because leaving withdraws the deletion and a disabled link is no shadcn control. This settles the case of the issue where a cancellation during the period took the cancellation mails away.
 
@@ -51,6 +51,6 @@ No decision is architecturally significant, so the change drafts no record in `d
 
 ## Risks / Trade-offs
 
-- [The lock misses a control added later to the overview] → the test of the lock asserts the disabled state of each named control, and the requirement names the rule for any control outside the section.
+- [The lock misses a control added later to the overview] → the `fieldset` disables any control inside it, and the test of the lock asserts the disabled state of each named control and of every button, field and select outside the section.
 - [A frozen sentence of consequence may be stale when rows change during the period] → the period lasts ten seconds, and the server decides the mails at the deletion anyway.
 - [The page of a deleted project remains in the history] → its loader already redirects without the error page, and a test covers it.

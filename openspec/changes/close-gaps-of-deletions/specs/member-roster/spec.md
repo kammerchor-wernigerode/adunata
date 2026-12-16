@@ -5,7 +5,7 @@ After the deletion of a member the member list SHALL take the place of the form 
 
 #### Scenario: Back after the deletion
 - **WHEN** an organizer opens the gathering list, then the member list, then the form of Anna Bergmann, deletes her and goes back in the browser from the member list that opens
-- **THEN** the gathering list opens and the form of Anna Bergmann does not
+- **THEN** the member list the organizer came from opens, the form of Anna Bergmann does not, and going back once more opens the gathering list
 
 ### Requirement: Long name in the texts of deleting a member
 The sentence of consequence, the warning of the withdraw period and the message after a withdrawal of the deletion of a member SHALL wrap a name without spaces inside the page.

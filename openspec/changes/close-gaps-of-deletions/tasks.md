@@ -2,8 +2,8 @@
 
 ## 1. Lock of the overview during the period
 
-- [ ] 1.1 Keep the id of the gathering whose deletion runs in `GatheringPage`, pass `onCountdown` to `DeleteGathering` and a `locked` prop to `Overview` and `InvitationActions` as design decision 1 describes, and verify with a client test in `delete-gathering.integration.test.tsx` that "Cancel gathering", the notify and remind buttons, "Resend", "Take back", search, filters, sort and grouping are disabled during the period and while the time stands
-- [ ] 1.2 Disable the confirming button of an open question of `CancelGathering` while locked, and verify with a client test that pressing it during the period sends no request to cancel and that only `DELETE /api/gatherings/{id}` goes out after ten seconds
+- [ ] 1.1 Keep the id of the gathering whose deletion runs in `GatheringPage`, pass `onCountdown` to `DeleteGathering` and wrap `Overview` and `InvitationActions` in a `fieldset` disabled while locked, as design decision 1 describes, and verify with a client test in `delete-gathering.integration.test.tsx` that "Cancel gathering", the notify and remind buttons, "Resend", "Take back", search, filters, sort and grouping are disabled during the period and while the time stands
+- [ ] 1.2 Disable the confirming button of an open question of `CancelGathering` while locked through that `fieldset`, and verify with a client test that pressing it during the period sends no request to cancel and that only `DELETE /api/gatherings/{id}` goes out after ten seconds
 - [ ] 1.3 Verify with client tests that the lock ends after "Withdraw deletion" and after a deletion answered with status 500, and that another gathering opened during the period is not locked
 
 ## 2. Warning that outlives the rows
@@ -14,7 +14,7 @@
 ## 3. "Back" after a deletion
 
 - [ ] 3.1 Navigate with `replace: true` after the deletion of a gathering in `$gatheringId/index.tsx` and of a project in `ProjectForm.tsx`, and verify with client tests that "Back" from the gathering list opens the page before, without the error page, and that "Back" after deleting a project from its page and form shows the gathering list
-- [ ] 3.2 Navigate with `replace: true` only after a deletion in `done` of `MemberForm.tsx` and `SectionForm.tsx`, and verify with client tests in `members.integration.test.tsx` and `sections.integration.test.tsx` that "Back" after a deletion skips the form while "Back" after a save still opens it
+- [ ] 3.2 Navigate with `replace: true` only after a deletion in `done` of `MemberForm.tsx` and `SectionForm.tsx`, and verify with client tests in `members.integration.test.tsx` and `sections.integration.test.tsx` that "Back" after a deletion skips the form while "Back" after a save still opens it, and adapt the tests of `sections.integration.test.tsx` that count the entries of the history after a deletion
 
 ## 4. Long words
 

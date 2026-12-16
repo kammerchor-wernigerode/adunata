@@ -5,7 +5,7 @@ After the deletion of a section the list of sections SHALL take the place of the
 
 #### Scenario: Back after the deletion
 - **WHEN** an organizer opens the gathering list, then the list of sections, then the form of Alt, deletes the section and goes back in the browser from the list of sections that opens
-- **THEN** the gathering list opens and the form of Alt does not
+- **THEN** the list of sections the organizer came from opens, the form of Alt does not, and going back once more opens the gathering list
 
 ### Requirement: Long name in the texts of deleting a section
 The warning of the withdraw period and the message after a withdrawal of the deletion of a section SHALL wrap a name without spaces inside the page, as its sentence of consequence does.
