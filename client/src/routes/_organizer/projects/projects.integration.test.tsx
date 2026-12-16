@@ -1453,6 +1453,30 @@ describe('section "Asked" of a project', () => {
     expect((await askedTrigger(1)).getAttribute('aria-expanded')).toBe('true')
   })
 
+  it('shows one alert in the section "Line-up" while the asked members and the sections fail', async () => {
+    signedIn()
+    server.use(http.get('*/api/projects/7/asked', () => new HttpResponse(null, { status: 500 })), http.get('*/api/sections', () => new HttpResponse(null, { status: 500 })))
+    renderApp('/projects/7')
+    const error = await screen.findByText('Something went wrong. Try again.')
+    await waitFor(() => expect(screen.getAllByText('Something went wrong. Try again.')).toHaveLength(1))
+    expect(screen.getAllByRole('button', { name: 'Try again' })).toHaveLength(1)
+    expect(error.closest('section')!.getAttribute('aria-labelledby')).toBe('line-up-heading')
+    expect(screen.queryByRole('heading', { name: /^Asked/ })).toBeNull()
+  })
+
+  it('keeps the asked members open when the line-up gains a member', async () => {
+    signedIn()
+    let members: LineUpMember[] = []
+    server.use(getListAskedMockHandler(askedMembers(1)), http.get('*/api/projects/7/line-up', () => HttpResponse.json(members)))
+    const { queryClient } = renderApp('/projects/7')
+    const trigger = await askedTrigger(1)
+    await waitFor(() => expect(trigger.getAttribute('aria-expanded')).toBe('true'))
+    members = lineUp(1)
+    await act(() => queryClient.refetchQueries({ queryKey: ['/api/projects/7/line-up'] }))
+    await screen.findByRole('heading', { level: 2, name: 'Line-up (1)' })
+    expect(trigger.getAttribute('aria-expanded')).toBe('true')
+  })
+
   it('keeps the asked members folded when only the line-up fails to load', async () => {
     signedIn()
     withGatherings({ upcoming: [entry(20)], pastAndCancelled: [] })

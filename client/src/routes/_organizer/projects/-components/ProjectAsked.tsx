@@ -1,7 +1,7 @@
 import { Link } from '@tanstack/react-router'
 import { ChevronDownIcon, TriangleAlert } from 'lucide-react'
 import { useState } from 'react'
-import { useListAsked, useListLineUp, useListProjectGatherings } from '@/api/generated/api'
+import { useListAsked, useListLineUp, useListProjectGatherings, useListSections } from '@/api/generated/api'
 import { LoadFailed } from '@/components/LoadFailed'
 import { Button } from '@/components/ui/button'
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from '@/components/ui/collapsible'
@@ -9,17 +9,19 @@ import { useTranslate } from '@/l10n/translate'
 import { dataOf, failedToLoad } from '@/lib/dataOf'
 import { takesResponses } from './takesResponses'
 
-/** The section "Asked" of the page of a project: the asked members behind a trigger with their count, open once the line-up has loaded empty and folded while the line-up has a member or cannot load, until the organizer opens or folds it by hand. Open, it says that asked members receive no reminder, offers "Invite again" while an asked member is active and a gathering of the project takes responses and lists the asked members with their declines, an inactive state and a failed mail. Renders nothing without an asked member, the heading with an error and a retry when the asked members cannot load and nothing when the line-up cannot load either. */
+/** The section "Asked" of the page of a project: the asked members behind a trigger with their count, open once the line-up has loaded empty and from then on, folded while the line-up has a member or cannot load, until the organizer opens or folds it by hand. Open, it says that asked members receive no reminder, offers "Invite again" while an asked member is active and a gathering of the project takes responses and lists the asked members with their declines, an inactive state and a failed mail. Renders nothing without an asked member, the heading with an error and a retry when the asked members cannot load and nothing while the section "Line-up" shows its error, because the line-up or the sections cannot load. */
 export function ProjectAsked({ projectId }: { projectId: number }) {
   const translate = useTranslate()
   const asked = useListAsked(projectId)
   const lineUp = useListLineUp(projectId)
+  const sections = useListSections()
   const projectGatherings = useListProjectGatherings(projectId)
   const [chosen, setChosen] = useState<boolean>()
   const lineUpFailed = failedToLoad(lineUp)
   const lineUpList = lineUpFailed ? undefined : dataOf(lineUp.data)
+  if (chosen === undefined && lineUpList?.length === 0) setChosen(true)
   if (failedToLoad(asked)) {
-    if (!lineUpList) return null
+    if (!lineUpList || failedToLoad(sections)) return null
     return (
       <section aria-labelledby="asked-heading" className="flex flex-col gap-4">
         <h2 id="asked-heading">{translate('asked-heading')}</h2>
@@ -33,7 +35,7 @@ export function ProjectAsked({ projectId }: { projectId: number }) {
   const ticked = members.filter((member) => member.active).map((member) => String(member.memberId))
 
   return (
-    <Collapsible asChild open={chosen ?? lineUpList?.length === 0} onOpenChange={setChosen}>
+    <Collapsible asChild open={chosen ?? false} onOpenChange={setChosen}>
       <section aria-labelledby="asked-heading" className="flex flex-col gap-4">
         <h2 id="asked-heading">
           <CollapsibleTrigger asChild>
