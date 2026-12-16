@@ -17,8 +17,8 @@ Usage:
                                  CI and the reviews and write review-remote.md
   job merge <job>                approve → merge the PR that publish verified, or needs-human when the branch
                                  changes a path of config.json `human_paths` or conflicts with the base.
-                                 Refuses with `settle first` while a comment or a thread of the round has no
-                                 reply, then posts the replies on the threads and resolves them.
+                                 Refuses with `settle first` while a comment or thread has no reply, also an earlier
+                                 one after a review without a call, then posts the replies and resolves the threads.
   job merge <job> --approved     needs-human with a PR → merge the head of the PR once a person said so, without
                                  the check of `human_paths`. Refuses while a check of `ci.wait_for` has not passed
                                  and leaves the job in needs-human on any refusal
@@ -279,7 +279,7 @@ def open_comment_ids(comments, earlier, replies):
             if c.get("label") != "praise" and not replies.get(cid) and c.get("reraises") not in settled]
 
 
-def open_thread_ids(threads, replies):
+def unanswered_ids(threads, replies):
     """The ids of the threads, or other items with an id and a text, that `replies` does not answer, but a praise. No I/O."""
     return [t["id"] for t in threads
             if (parse_comment(t["text"]) or {}).get("label") != "praise" and not replies.get(t["id"])]
@@ -399,7 +399,7 @@ def reviewers(job):
 
 
 def changed_paths(job):
-    return git(job, "diff", "--name-only", "--no-renames", job["review_since"], "HEAD").stdout.split()
+    return git(job, "diff", "--name-only", job["review_since"], "HEAD").stdout.split()
 
 
 def code_lines_changed(job):
@@ -421,16 +421,16 @@ def code_left_unreviewed(job):
     return path.exists() and json.loads(path.read_text()).get("unreviewed_lines", 0) > 0
 
 
-def code_review_called(rd):
-    """None without comments-code.json, else False when the key `unreviewed_lines` marks a list without a call."""
+def code_review_skipped(rd):
+    """True when comments-code.json of the round carries the key `unreviewed_lines`, the mark of a list without a call."""
     path = rd / "comments-code.json"
-    return "unreviewed_lines" not in json.loads(path.read_text()) if path.exists() else None
+    return path.exists() and "unreviewed_lines" in json.loads(path.read_text())
 
 
 def blocking_items_that_count(job, earlier):
     """The blocking items of `earlier` but a thread or remark of the newest remote review that a later call judged."""
     remote = newest_remote(job)
-    judged = remote and any(code_review_called(round_dir(job, n))
+    judged = remote and any((round_dir(job, n) / "comments-code.json").exists() and not code_review_skipped(round_dir(job, n))
                             for n in range(int(remote.parent.name.split("-")[1]) + 1, job["round"]))
     text = remote.read_text() if judged else ""
     judged_ids = {i["id"] for i in remote_threads(text) + remote_remarks(text)}
@@ -747,7 +747,7 @@ def earlier_comments(job, replies=None):
         items.append({**t, "blocking": thread_blocks(t["text"]), "reply": replies.get(t["id"])})
     for r in remote_remarks(remote.read_text()) if remote else []:
         items.append({**r, "blocking": True, "reply": replies.get(r["id"])})
-    if n and code_review_called(round_dir(job, n)) is False:
+    if n and code_review_skipped(round_dir(job, n)):
         listed = {i["id"] for i in items}
         items += [{**i, "reply": i["reply"] or replies.get(i["id"])} for i in earlier_of_n
                   if not i["blocking"] and i["id"] not in listed and COMMENT_ID.fullmatch(i["id"])]
@@ -772,9 +772,9 @@ def open_before_merge(job, replies=None):
     of the newest remote review and, after a review without a call, the earlier items that do not block."""
     replies = builder_replies(job) if replies is None else replies
     earlier = earlier_items(round_dir(job))
-    passed = [i for i in earlier if not i["blocking"] and not i["reply"]] if code_review_called(round_dir(job)) is False else []
+    passed = [i for i in earlier if not i["blocking"] and not i["reply"]] if code_review_skipped(round_dir(job)) else []
     ids = (open_comment_ids(round_comments(job), earlier, replies)
-           + open_thread_ids(round_threads(job), replies) + open_thread_ids(passed, replies))
+           + unanswered_ids(round_threads(job), replies) + unanswered_ids(passed, replies))
     return list(dict.fromkeys(ids))
 
 
@@ -2051,7 +2051,7 @@ def self_check():
     assert open_comment_ids(comments, earlier, {"r2-code-2": "Filed as #9.", "r2-code-1": ""}) == ["r2-code-1", "r2-code-4"]
     threads = [{"id": "PRRT_a", "text": "suggestion: Name it."}, {"id": "PRRT_b", "text": "question: Why?"},
                {"id": "PRRT_c", "text": "Unlabeled."}, {"id": "PRRT_d", "text": "praise: Clear."}]
-    assert open_thread_ids(threads, {"PRRT_a": "Filed as #9.", "PRRT_c": ""}) == ["PRRT_b", "PRRT_c"]
+    assert unanswered_ids(threads, {"PRRT_a": "Filed as #9.", "PRRT_c": ""}) == ["PRRT_b", "PRRT_c"]
     check_feedback_during_remote()
     check_merge_by_paths()
     assert parse_replies('{"PRRT_a": " Fixed.\\n```\\n## note\\n```\\n", "PRRT_b": ""}') == {"PRRT_a": "Fixed.\n```\n## note\n```", "PRRT_b": ""}
@@ -2310,7 +2310,7 @@ def check_review_of_text_round():
                 save(saved)
                 cmd_review(saved)
                 written = json.loads((round_dir(job) / "comments-code.json").read_text())
-                assert code_review_called(round_dir(job)) is bool(calls)
+                assert code_review_skipped(round_dir(job)) is not bool(calls)
                 return bool(calls), written["cost_usd"], written["comments"]
 
 
@@ -2852,7 +2852,7 @@ def check_settle_after_skipped_reviews(job_changing, git_in):
         for rnd in (3, 4):
             (round_dir(job, rnd) / "earlier-comments.json").write_text(json.dumps(earlier_comments(at(rnd))))
             cmd_review(at(rnd, stage="review", review_since=base, text_round=True))
-            assert code_review_called(round_dir(job, rnd)) is False
+            assert code_review_skipped(round_dir(job, rnd))
         items = earlier_items(round_dir(job, 4))
         assert [(i["id"], i["blocking"], bool(i["reply"])) for i in items] == [
             ("PRRT_a", False, True), ("r2-code-2", False, True), ("r2-code-3", False, False), ("r2-code-4", False, False)]
@@ -2865,6 +2865,7 @@ def check_settle_after_skipped_reviews(job_changing, git_in):
         except Refused as e:
             assert str(e) == ("001-demo: settle first, 1 comments or threads have no reply: r2-code-3. "
                               "Earlier comments are in round-4/earlier-comments.json"), e
+        assert "- `r2-code-3` question: Why a loop? (`a.rs:3`)" in open_comments_text(load(job["id"]), ["r2-code-3"])
         called = round_dir(job, 4) / "comments-code.json"
         skipped = called.read_text()
         called.write_text(json.dumps({"commit": verified, "comments": []}))

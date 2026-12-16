@@ -118,4 +118,6 @@ The docstrings of `cmd_review`, `earlier_comments` and `open_before_merge` name 
 
 - A builder that forgets one reply in a text round causes a settle run before the merge. → The settle run changes no file and costs less than a review. The instruction names the rule.
 - A builder that fixes a blocking comment about a text in another file causes one review that the old rule skipped. → That review costs about one dollar and judges the fix.
+- A comment that the builder fixed now has a reply, so it is settled. A later review that raises it again because the fix is incomplete does not block. → That is the rule for every settled comment today. The reviewer raises a new comment with `blocking` when it finds a defect that the earlier comment did not name.
+- The skip reads the files changed since `review_since`. After a skipped review with lines outside text files that range reaches back past the round before. A file that the round before changed then counts as changed, also for a blocking thread that the remote review of that round raised. → The case needs a builder that ignores a blocking thread. The limit of `SMALL_TASK_LINES` bounds the range.
 - A thread that a later review judged no longer forces a review, also when a later text round leaves its file unchanged. → The limit of `SMALL_TASK_LINES` and `unreviewed_lines` still bound what merges without a review.
