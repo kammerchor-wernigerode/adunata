@@ -1086,7 +1086,7 @@ function recipients(count: number): LineUpMember[] {
 function remindCalls(members: LineUpMember[], status = 201) {
   const calls: unknown[] = []
   server.use(
-    http.get('*/api/projects/7/line-up', () => HttpResponse.json(calls.length > 0 && status === 201 ? members.map((member) => ({ ...member, remindable: false })) : members)),
+    http.get('*/api/projects/7/line-up', () => HttpResponse.json(members)),
     http.post('*/api/projects/7/reminders', async ({ request }) => {
       calls.push(await request.json())
       return status === 201 ? HttpResponse.json({ count: members.filter((member) => member.remindable).length }, { status }) : new HttpResponse(null, { status })
@@ -1189,7 +1189,7 @@ describe('action "Remind line-up" of a project', () => {
     expect(screen.getByRole('dialog')).toBeTruthy()
   })
 
-  it('puts the focus on the notice once the server accepts and drops the button', async () => {
+  it('puts the focus on the notice once the server accepts and keeps the button for members still without a response', async () => {
     signedIn([spanned(1)])
     const calls = remindCalls(recipients(11))
     renderApp('/projects/7')
@@ -1200,7 +1200,7 @@ describe('action "Remind line-up" of a project', () => {
     const notice = await screen.findByText('11 reminders sent.')
     await waitFor(() => expect(document.activeElement).toBe(notice.closest('[data-slot="alert"]')))
     expect(notice.closest('[data-slot="alert"]')!.hasAttribute('data-arrival-focus')).toBe(true)
-    expect(screen.queryByRole('button', { name: /Remind line-up/ })).toBeNull()
+    expect(screen.getByRole('button', { name: 'Remind line-up (11)' })).toBeTruthy()
   })
 
   it('counts the same recipients on the button, in the dialog and in the notice', async () => {

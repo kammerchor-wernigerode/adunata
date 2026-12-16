@@ -623,7 +623,7 @@ function serveRemindable(initial: LineUpEntry, count = 1) {
     http.get('*/api/projects/7/line-up/2', () => HttpResponse.json(entry)),
     http.post('*/api/projects/7/reminders', async ({ request }) => {
       requests.push(await request.json())
-      if (count > 0) entry = { ...entry, link: { active: true, mail: 'waiting' }, remindable: false }
+      if (count > 0) entry = { ...entry, link: { active: true, mail: 'waiting' } }
       return HttpResponse.json({ count }, { status: 201 })
     }),
   )
@@ -657,7 +657,7 @@ describe('action "Resend" of a member of the line-up', () => {
     await waitFor(() => expect(document.activeElement).toBe(notice.closest('[data-slot="alert"]')))
     expect(notice.closest('[data-slot="alert"]')!.getAttribute('data-variant')).toBe('success')
     await waitFor(() => expect(linkSection().textContent).toContain('link works, mail waits'))
-    expect(within(linkSection()).queryByRole('button', { name: 'Resend' })).toBeNull()
+    expect(within(linkSection()).getByRole('button', { name: 'Resend' })).toBeTruthy()
   })
 
   it('names a failure when the server reminds nobody and reads the member again', async () => {

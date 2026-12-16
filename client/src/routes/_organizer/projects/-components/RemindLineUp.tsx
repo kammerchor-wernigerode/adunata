@@ -33,6 +33,7 @@ export function RemindLineUp({
   const { locale } = useLocale()
   const [open, setOpen] = useState(false)
   const back = useRef<HTMLButtonElement>(null)
+  const sent = useRef(false)
   const { pending, failed, submit, reset } = useSubmission()
   const names = joinPlaces(
     recipients.map((member) => `${member.firstName} ${member.lastName}`),
@@ -43,6 +44,7 @@ export function RemindLineUp({
     return submit(async () => {
       const result = await remindLineUp(projectId, {})
       if (result.status !== 201) return false
+      sent.current = true
       setOpen(false)
       await onReminded(translate('reminders-sent', { count: result.data.count }))
       return true
@@ -75,6 +77,10 @@ export function RemindLineUp({
         onOpenAutoFocus={(event) => {
           event.preventDefault()
           back.current?.focus()
+        }}
+        onCloseAutoFocus={(event) => {
+          if (sent.current) event.preventDefault()
+          sent.current = false
         }}
       >
         <DialogHeader>
