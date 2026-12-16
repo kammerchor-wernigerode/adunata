@@ -2,12 +2,12 @@
 
 ## 1. State of the link on the server
 
-- [ ] 1.1 In `server/src/project_links.rs` put the rule whether a row of `project_links` works (secret set and the last day of the last gathering of the project, counting cancelled gatherings, not before today) in one SQL expression and use it in `resolve`, keeping the membership condition there
-- [ ] 1.2 Replace `active: bool` of `ProjectLinkState` with `state`, an enum serialized as `active`, `revoked` or `expired`, and let `link_state` take today's date and report it through the rule of 1.1, with `revoked` for a link without a secret
-- [ ] 1.3 Pass `state.time_zone.today()` to `link_state` in `line_up_entry` of `server/src/projects.rs` and update the doc comments of the route and the fields
-- [ ] 1.4 Add `link_active: bool` to `LineUpMember` and fill it in `line_up` from the rule of 1.1, as `remindable` is filled
-- [ ] 1.5 Server tests in `project_links.rs` or `projects.rs`: the state is `expired` the day after the last day, `active` on the last day, `active` with a cancelled last gathering that ends tomorrow, `active` without a gathering, `revoked` for a revoked link in a past project, and `linkActive` of `GET /api/projects/{id}/line-up` for a working, a revoked and a missing link
-- [ ] 1.6 Regenerate `client/openapi.json` and the code in `client/src/api/generated` as `CONTRIBUTING.md` describes
+- [x] 1.1 In `server/src/project_links.rs` put the rule whether a row of `project_links` works (secret set and the last day of the last gathering of the project, counting cancelled gatherings, not before today) in one SQL expression and use it in `resolve`, keeping the membership condition there
+- [x] 1.2 Replace `active: bool` of `ProjectLinkState` with `state`, an enum serialized as `active`, `revoked` or `expired`, and let `link_state` take today's date and report it through the rule of 1.1, with `revoked` for a link without a secret
+- [x] 1.3 Pass `state.time_zone.today()` to `link_state` in `line_up_entry` of `server/src/projects.rs` and update the doc comments of the route and the fields
+- [x] 1.4 Add `link_active: bool` to `LineUpMember` and fill it in `line_up` from the rule of 1.1, as `remindable` is filled
+- [x] 1.5 Server tests in `project_links.rs` or `projects.rs`: the state is `expired` the day after the last day, `active` on the last day, `active` with a cancelled last gathering that ends tomorrow, `active` without a gathering, `revoked` for a revoked link in a past project, and `linkActive` of `GET /api/projects/{id}/line-up` for a working, a revoked and a missing link
+- [x] 1.6 Regenerate `client/openapi.json` and the code in `client/src/api/generated` as `CONTRIBUTING.md` describes
 
 ## 2. Texts
 
@@ -15,15 +15,15 @@
 
 ## 3. Page of one member
 
-- [ ] 3.1 `ProjectLinkSection.tsx`: show `invitation-link-active`, `invitation-link-revoked` or `invitation-link-expired` from `link.state` and offer "Revoke link" only for `active`
-- [ ] 3.2 `RemoveFromLineUp.tsx`: show "The link to the project stops working then." only for the state `active`
+- [x] 3.1 `ProjectLinkSection.tsx`: show `invitation-link-active`, `invitation-link-revoked` or `invitation-link-expired` from `link.state` and offer "Revoke link" only for `active`
+- [x] 3.2 `RemoveFromLineUp.tsx`: show "The link to the project stops working then." only for the state `active`
 - [ ] 3.3 `AskedLineUp.tsx`: call `onDone` after the POST and the check on every path, also when the check fails or throws, with the notice only when both succeeded
-- [ ] 3.4 Tests in `member.integration.test.tsx`: "link expired, mail sent" without "Revoke link" or "Invite again" for an expired link, "link revoked" for a revoked link of a past project, the sentence about the link left out for an expired link, and "Add to the line-up" whose check answers 500 and whose check throws, each followed by the view of a member of the line-up without a reload
+- [x] 3.4 Tests in `member.integration.test.tsx`: "link expired, mail sent" without "Revoke link" or "Invite again" for an expired link, "link revoked" for a revoked link of a past project, the sentence about the link left out for an expired link, and "Add to the line-up" whose check answers 500 and whose check throws, each followed by the view of a member of the line-up without a reload
 
 ## 4. Page "Edit line-up"
 
-- [ ] 4.1 `projects/$projectId/line-up/index.tsx`: add the part `line-up-status-links` at the end of the status line, counting the members ticked for removal with `linkActive`, left out with 0
-- [ ] 4.2 Tests in `line-up.integration.test.tsx`: the scenarios of "Ending links in the status line of the page "Edit line-up"", including the region with `role="status"`
+- [x] 4.1 `projects/$projectId/line-up/index.tsx`: add the part `line-up-status-links` at the end of the status line, counting the members ticked for removal with `linkActive`, left out with 0
+- [x] 4.2 Tests in `line-up.integration.test.tsx`: the scenarios of "Ending links in the status line of the page "Edit line-up"", including the region with `role="status"`
 
 ## 5. Selection of members for a project
 

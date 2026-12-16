@@ -87,11 +87,13 @@ function LineUpPage() {
   const joining = listed.filter((member) => !inLineUp.has(member.id) && chosen[member.id] === true).map((member) => member.id)
   const removing = [...inLineUp.values()].filter((member) => chosen[member.memberId] === false)
   const lapsing = removing.reduce((sum, member) => sum + member.lapsingAcceptances, 0)
+  const endingLinks = removing.filter((member) => member.linkActive).length
   const statusLine = [
     translate('line-up-status', { members: inLineUp.size, total: listed.length }),
     ...(joining.length > 0 ? [translate('line-up-status-joining', { count: joining.length })] : []),
     ...(removing.length > 0 ? [translate('line-up-status-removing', { count: removing.length })] : []),
     ...(lapsing > 0 ? [translate('line-up-status-lapsing', { count: lapsing })] : []),
+    ...(endingLinks > 0 ? [translate('line-up-status-links', { count: endingLinks })] : []),
   ].join(', ')
   const announced = usePausedValue(statusLine, announcePause)
   if (gone) return <Navigate to="/gatherings" />

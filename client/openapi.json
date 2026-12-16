@@ -2919,7 +2919,8 @@
           "active",
           "counts",
           "lapsingAcceptances",
-          "remindable"
+          "remindable",
+          "linkActive"
         ],
         "properties": {
           "memberId": {
@@ -2954,6 +2955,10 @@
           "remindable": {
             "type": "boolean",
             "description": "Whether the member receives the reminder of the project: the member is active and has no response at one or more gatherings of the project that take responses, without being taken out there."
+          },
+          "linkActive": {
+            "type": "boolean",
+            "description": "Whether the link of the member to the project works now."
           }
         }
       },
@@ -3477,12 +3482,11 @@
       "ProjectLinkState": {
         "type": "object",
         "required": [
-          "active"
+          "state"
         ],
         "properties": {
-          "active": {
-            "type": "boolean",
-            "description": "Whether the link works. Revoking, stopping to ask and taking out of the line-up clear it until the next mail of the project."
+          "state": {
+            "$ref": "#/components/schemas/ProjectLinkStatus"
           },
           "mail": {
             "oneOf": [
@@ -3496,6 +3500,15 @@
             ]
           }
         }
+      },
+      "ProjectLinkStatus": {
+        "type": "string",
+        "description": "Whether a link to a project works.",
+        "enum": [
+          "active",
+          "revoked",
+          "expired"
+        ]
       },
       "ProjectPage": {
         "type": "object",

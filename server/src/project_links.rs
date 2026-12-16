@@ -80,7 +80,7 @@ struct Found {
     member_id: i64,
     asked: bool,
     in_line_up: bool,
-    last_day: Option<Date>,
+    works: bool,
     old_gathering_id: Option<i64>,
 }
 
@@ -89,15 +89,15 @@ async fn resolve(
     secret_hash: Vec<u8>,
     today: Date,
 ) -> Result<Option<ProjectLink>, sqlx::Error> {
-    let found: Option<Found> = sqlx::query_as(
-        "WITH found AS (SELECT project_id, member_id, NULL::bigint AS old_gathering_id FROM project_links WHERE secret_hash = $1 UNION ALL SELECT old.project_id, old.member_id, old.gathering_id FROM project_link_old_links old JOIN project_links ON project_links.project_id = old.project_id AND project_links.member_id = old.member_id AND project_links.secret_hash = old.link_hash WHERE old.secret_hash = $1) SELECT project_links.project_id, project_links.member_id, project_links.asked, EXISTS (SELECT 1 FROM line_ups WHERE line_ups.project_id = project_links.project_id AND line_ups.member_id = project_links.member_id) AS in_line_up, (SELECT max(gatherings.last_day) FROM gathering_projects JOIN gatherings ON gatherings.id = gathering_projects.gathering_id WHERE gathering_projects.project_id = project_links.project_id) AS last_day, found.old_gathering_id FROM found JOIN project_links ON project_links.project_id = found.project_id AND project_links.member_id = found.member_id",
-    )
-    .bind(&secret_hash)
-    .fetch_optional(&mut *connection)
-    .await?;
-    let Some(found) = found.filter(|found| {
-        (found.asked || found.in_line_up) && found.last_day.is_none_or(|day| day >= today)
-    }) else {
+    let query = format!(
+        "WITH found AS (SELECT project_id, member_id, NULL::bigint AS old_gathering_id FROM project_links WHERE secret_hash = $1 UNION ALL SELECT old.project_id, old.member_id, old.gathering_id FROM project_link_old_links old JOIN project_links ON project_links.project_id = old.project_id AND project_links.member_id = old.member_id AND project_links.secret_hash = old.link_hash WHERE old.secret_hash = $1) SELECT project_links.project_id, project_links.member_id, project_links.asked, EXISTS (SELECT 1 FROM line_ups WHERE line_ups.project_id = project_links.project_id AND line_ups.member_id = project_links.member_id) AS in_line_up, {LINK_WORKS} AS works, found.old_gathering_id FROM found JOIN project_links ON project_links.project_id = found.project_id AND project_links.member_id = found.member_id"
+    );
+    let found: Option<Found> = sqlx::query_as(sqlx::AssertSqlSafe(query))
+        .bind(&secret_hash)
+        .bind(today)
+        .fetch_optional(&mut *connection)
+        .await?;
+    let Some(found) = found.filter(|found| (found.asked || found.in_line_up) && found.works) else {
         return Ok(None);
     };
     Ok(members::find(connection, found.member_id)
@@ -183,30 +183,60 @@ pub async fn end_links(
         .map(|_| ())
 }
 
+/// Whether a link to a project works.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize, ToSchema, sqlx::Type)]
+#[serde(rename_all = "camelCase")]
+#[sqlx(type_name = "text", rename_all = "lowercase")]
+pub enum ProjectLinkStatus {
+    /// The link opens the project.
+    Active,
+    /// Revoking, stopping to ask and taking out of the line-up ended the link until the next mail of the project.
+    Revoked,
+    /// The last day of the last gathering of the project, cancelled or not, has passed. A project without a gathering never expires a link.
+    Expired,
+}
+
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, ToSchema, sqlx::FromRow)]
 #[serde(rename_all = "camelCase")]
 pub struct ProjectLinkState {
-    /// Whether the link works. Revoking, stopping to ask and taking out of the line-up clear it until the next mail of the project.
-    pub active: bool,
+    pub state: ProjectLinkStatus,
     /// Where the newest mail of the project to the member stands, if any.
     pub mail: Option<MailState>,
 }
 
-/// The state of the link of a member to a project, or `None` when the member never had one.
+/// The state of the link of a member to a project on the given date, or `None` when the member never had one.
 pub async fn link_state(
     connection: &mut PgConnection,
     project_id: i64,
     member_id: i64,
+    today: Date,
 ) -> Result<Option<ProjectLinkState>, sqlx::Error> {
     let query = format!(
-        "SELECT secret_hash IS NOT NULL AS active, {NEWEST_MAIL} AS mail FROM project_links WHERE project_id = $1 AND member_id = $2"
+        "SELECT CASE WHEN secret_hash IS NULL THEN 'revoked' WHEN {LINK_WORKS} THEN 'active' ELSE 'expired' END AS state, {NEWEST_MAIL} AS mail FROM project_links WHERE project_id = $1 AND member_id = $3"
     );
     sqlx::query_as(sqlx::AssertSqlSafe(query))
         .bind(project_id)
+        .bind(today)
         .bind(member_id)
         .fetch_optional(connection)
         .await
 }
+
+pub async fn working_links(
+    connection: &mut PgConnection,
+    project_id: i64,
+    today: Date,
+) -> Result<Vec<i64>, sqlx::Error> {
+    let query =
+        format!("SELECT member_id FROM project_links WHERE project_id = $1 AND {LINK_WORKS}");
+    sqlx::query_scalar(sqlx::AssertSqlSafe(query))
+        .bind(project_id)
+        .bind(today)
+        .fetch_all(connection)
+        .await
+}
+
+const LINK_WORKS: &str = "(project_links.secret_hash IS NOT NULL AND COALESCE((SELECT max(gatherings.last_day) FROM gathering_projects JOIN gatherings ON gatherings.id = gathering_projects.gathering_id WHERE gathering_projects.project_id = project_links.project_id) >= $2, true))";
 
 /// The state of the newest mail of the project `$1` to the member of the row of `project_links`.
 const NEWEST_MAIL: &str = "(SELECT CASE WHEN sent_at IS NOT NULL THEN 'sent' WHEN failed_at IS NOT NULL THEN 'failed' ELSE 'waiting' END FROM mail_outbox WHERE mail_outbox.project_id = $1 AND mail_outbox.member_id = project_links.member_id ORDER BY mail_outbox.id DESC LIMIT 1)";
@@ -1747,6 +1777,17 @@ mod integration {
             .unwrap()
         }
 
+        async fn link_state(&self, project: i64, member: i64) -> Value {
+            let entry = self
+                .as_organizer(
+                    "GET",
+                    &format!("/api/projects/{project}/line-up/{member}"),
+                    &Value::Null,
+                )
+                .await;
+            entry.json["link"]["state"].clone()
+        }
+
         async fn line_up(&self, project: i64) -> Vec<i64> {
             sqlx::query_scalar(
                 "SELECT member_id FROM line_ups WHERE project_id = $1 ORDER BY member_id",
@@ -2360,6 +2401,86 @@ mod integration {
         );
         instance.gathering_in(project, 30, 31).await;
         assert_eq!(instance.page(&secret).await.status, StatusCode::OK);
+    }
+
+    #[tokio::test]
+    async fn state_of_the_link_follows_the_rule_that_refuses_it() {
+        let instance = instance().await;
+        let project = instance.project("Weihnachtsoratorium").await;
+        let mia = instance.member("Mia").await;
+        let secret = create(&instance.pool, project, mia).await;
+        assert_eq!(instance.link_state(project, mia).await, json!("active"));
+        let last = instance.gathering_in(project, -1, 0).await;
+        assert_eq!(instance.link_state(project, mia).await, json!("active"));
+        assert_eq!(instance.page(&secret).await.status, StatusCode::OK);
+        instance
+            .execute(
+                "UPDATE gatherings SET first_day = CURRENT_DATE - 2, last_day = CURRENT_DATE - 1 WHERE id = $1",
+                last,
+            )
+            .await;
+        assert_eq!(instance.link_state(project, mia).await, json!("expired"));
+        assert_eq!(instance.page(&secret).await.status, StatusCode::NOT_FOUND);
+        let cancelled = instance.gathering_in(project, 0, 1).await;
+        instance
+            .execute(
+                "UPDATE gatherings SET cancelled_at = now() WHERE id = $1",
+                cancelled,
+            )
+            .await;
+        instance
+            .execute(
+                "UPDATE gatherings SET first_day = CURRENT_DATE - 8, last_day = CURRENT_DATE - 7 WHERE id = $1",
+                last,
+            )
+            .await;
+        assert_eq!(instance.link_state(project, mia).await, json!("active"));
+        assert_eq!(instance.page(&secret).await.status, StatusCode::OK);
+        instance
+            .execute(
+                "UPDATE gatherings SET first_day = CURRENT_DATE - 2, last_day = CURRENT_DATE - 1 WHERE id = $1",
+                cancelled,
+            )
+            .await;
+        revoke(&instance.pool, project, mia).await;
+        assert_eq!(instance.link_state(project, mia).await, json!("revoked"));
+    }
+
+    #[tokio::test]
+    async fn line_up_tells_whose_link_works() {
+        let instance = instance().await;
+        let project = instance.project("Weihnachtsoratorium").await;
+        instance.gathering_in(project, 30, 31).await;
+        let ben = instance.member("Ben").await;
+        let clara = instance.member("Clara").await;
+        let dora = instance.member("Dora").await;
+        instance.add(project, &[ben, clara, dora]).await;
+        create(&instance.pool, project, ben).await;
+        revoke(&instance.pool, project, ben).await;
+        create(&instance.pool, project, clara).await;
+        let line_up = instance
+            .as_organizer(
+                "GET",
+                &format!("/api/projects/{project}/line-up"),
+                &Value::Null,
+            )
+            .await;
+        assert_eq!(line_up.status, StatusCode::OK, "{}", line_up.text);
+        let flags: Vec<(Value, Value)> = line_up
+            .json
+            .as_array()
+            .unwrap()
+            .iter()
+            .map(|member| (member["firstName"].clone(), member["linkActive"].clone()))
+            .collect();
+        assert_eq!(
+            flags,
+            vec![
+                (json!("Ben"), json!(false)),
+                (json!("Clara"), json!(true)),
+                (json!("Dora"), json!(false)),
+            ]
+        );
     }
 
     #[tokio::test]
@@ -3459,7 +3580,7 @@ mod integration {
         assert_eq!(entry.json["active"], json!(true));
         assert_eq!(
             entry.json["link"],
-            json!({ "active": true, "mail": "waiting" })
+            json!({ "state": "active", "mail": "waiting" })
         );
         assert_eq!(entry.json["gatherings"], json!([]));
         let declines = entry.json["declines"].as_array().unwrap();
@@ -3480,6 +3601,22 @@ mod integration {
         instance.invite(project, &[mia]).await;
         let secret = instance.outbox().await[0].secret();
         instance.answer(&secret, probe, &no("Urlaub")).await;
+        let asked = instance
+            .as_organizer(
+                "GET",
+                &format!("/api/projects/{project}/asked"),
+                &Value::Null,
+            )
+            .await;
+        assert_eq!(asked.json[0]["declineCount"], json!(1));
+        let entry = instance
+            .as_organizer(
+                "GET",
+                &format!("/api/projects/{project}/line-up/{mia}"),
+                &Value::Null,
+            )
+            .await;
+        assert_eq!(entry.json["declines"].as_array().unwrap().len(), 1);
         sqlx::query("DELETE FROM gathering_projects WHERE gathering_id = $1")
             .bind(probe)
             .execute(&instance.pool)
@@ -5329,7 +5466,12 @@ mod integration {
                     &Value::Null,
                 )
                 .await;
-            assert_eq!(entry.json["link"]["active"], json!(true), "{}", entry.text);
+            assert_eq!(
+                entry.json["link"]["state"],
+                json!("active"),
+                "{}",
+                entry.text
+            );
             assert_eq!(
                 entry.json["link"]["mail"],
                 json!("waiting"),

@@ -19,4 +19,6 @@ export interface LineUpMember {
   lapsingAcceptances: number;
   /** Whether the member receives the reminder of the project: the member is active and has no response at one or more gatherings of the project that take responses, without being taken out there. */
   remindable: boolean;
+  /** Whether the link of the member to the project works now. */
+  linkActive: boolean;
 }

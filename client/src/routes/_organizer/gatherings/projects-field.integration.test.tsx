@@ -709,6 +709,7 @@ function members(first: number, count: number, inactive = 0): LineUpMember[] {
     counts: { accepted: 0, tentative: 0, declined: 0, pending: 0, notified: 0 },
     lapsingAcceptances: 0,
     remindable: false,
+    linkActive: false,
   }))
 }
 

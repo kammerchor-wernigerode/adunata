@@ -41,7 +41,7 @@ const erik: Member = { ...ada, id: 5, firstName: 'Erik', lastName: 'Berg', organ
 const hannah: Member = { ...ada, id: 6, firstName: 'Hannah', lastName: 'Grünewald', organizer: false, sectionId: 1 }
 
 function inLineUp(member: Member): LineUpMember {
-  return { memberId: member.id, firstName: member.firstName, lastName: member.lastName, sectionId: member.sectionId ?? null, active: member.active, counts: { accepted: 0, tentative: 0, declined: 0, pending: 0, notified: 0 }, lapsingAcceptances: 0, remindable: false }
+  return { memberId: member.id, firstName: member.firstName, lastName: member.lastName, sectionId: member.sectionId ?? null, active: member.active, counts: { accepted: 0, tentative: 0, declined: 0, pending: 0, notified: 0 }, lapsingAcceptances: 0, remindable: false, linkActive: false }
 }
 
 const oratorio: Project = { id: 7, name: 'Weihnachtsoratorium', description: null, firstDay: '2027-03-12', lastDay: '2027-04-02', gatheringCount: 4, past: false, activeLineUpCount: 0 }
@@ -71,8 +71,10 @@ function upcoming(count: number): ProjectGathering[] {
   }))
 }
 
+type Options = { gatherings?: number; claraLapsing?: number; links?: number[] }
+
 /** Serves the page "Edit line-up" of Weihnachtsoratorium, the page of the project and the overview of the gathering it may return to, and records each saved line-up. */
-function serve({ gatherings = 3, claraLapsing = 0 }: { gatherings?: number; claraLapsing?: number } = {}) {
+function serve({ gatherings = 3, claraLapsing = 0, links = [] }: Options = {}) {
   const saved: unknown[] = []
   server.use(
     getLegalLinksMockHandler({}),
@@ -81,7 +83,7 @@ function serve({ gatherings = 3, claraLapsing = 0 }: { gatherings?: number; clar
     getListMembersMockHandler([ada, clara, ben, dora, erik, hannah]),
     getListSectionsMockHandler([{ id: 1, name: 'Alto' }]),
     getListAskedMockHandler([]),
-    getListLineUpMockHandler([inLineUp(erik), { ...inLineUp(clara), lapsingAcceptances: claraLapsing }]),
+    getListLineUpMockHandler([{ ...inLineUp(erik), linkActive: links.includes(erik.id) }, { ...inLineUp(clara), lapsingAcceptances: claraLapsing, linkActive: links.includes(clara.id) }]),
     getListProjectGatheringsMockHandler({ upcoming: upcoming(gatherings), pastAndCancelled: [{ ...upcoming(1)[0]!, gathering: { ...weekend, id: 9, ended: true } }] }),
     getGetGatheringMockHandler(weekend),
     getListInvitationsMockHandler([]),
@@ -98,7 +100,7 @@ function serve({ gatherings = 3, claraLapsing = 0 }: { gatherings?: number; clar
   return saved
 }
 
-function lineUpPage(at: string, options: { gatherings?: number; claraLapsing?: number } = {}) {
+function lineUpPage(at: string, options: Options = {}) {
   const saved = serve(options)
   return { saved, ...renderApp(at) }
 }
@@ -160,6 +162,29 @@ describe('page "Edit line-up"', () => {
     await userEvent.click(await screen.findByRole('checkbox', { name: /Clara/ }))
     expect(screen.getByRole('checkbox', { name: /Clara/ }).closest('li')!.textContent).toBe('Clara SchumannAltois removed, one acceptance lapses')
     expect(statusLine().textContent).toBe('2 of 5 in the line-up, one is removed, one acceptance lapses')
+  })
+
+  it('names the links to the project that stop working at the end of the status line', async () => {
+    lineUpPage('/projects/7/line-up', { claraLapsing: 3, links: [clara.id, erik.id] })
+    await userEvent.click(await screen.findByRole('checkbox', { name: /Clara/ }))
+    await userEvent.click(screen.getByRole('checkbox', { name: /Erik/ }))
+    expect(statusLine().textContent).toBe('2 of 5 in the line-up, 2 are removed, 3 acceptances lapse, 2 links to the project stop working')
+    expect(deutsch('line-up-status-links', { count: 2 })).toBe('2 Links zum Projekt gelten nicht mehr')
+    expect(deutsch('line-up-status-links', { count: 1 })).toBe('ein Link zum Projekt gilt nicht mehr')
+  })
+
+  it('names one link to the project that stops working and announces it', async () => {
+    lineUpPage('/projects/7/line-up', { links: [clara.id] })
+    await userEvent.click(await screen.findByRole('checkbox', { name: /Clara/ }))
+    expect(statusLine().textContent).toBe('2 of 5 in the line-up, one is removed, one link to the project stops working')
+    const region = screen.getAllByRole('status').find((status) => status.textContent.includes('in the line-up'))!
+    await waitFor(() => expect(region.textContent).toBe('2 of 5 in the line-up, one is removed, one link to the project stops working'))
+  })
+
+  it('counts no link to the project that does not work', async () => {
+    lineUpPage('/projects/7/line-up', { links: [erik.id] })
+    await userEvent.click(await screen.findByRole('checkbox', { name: /Clara/ }))
+    expect(statusLine().textContent).toBe('2 of 5 in the line-up, one is removed')
   })
 
   it('saves joins and removals in one step and names both in the notice', async () => {

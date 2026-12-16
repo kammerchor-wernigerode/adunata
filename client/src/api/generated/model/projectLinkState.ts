@@ -5,9 +5,9 @@
  * OpenAPI spec version: 0.0.0
  */
 import type { MailState } from './mailState';
+import type { ProjectLinkStatus } from './projectLinkStatus';
 
 export interface ProjectLinkState {
-  /** Whether the link works. Revoking, stopping to ask and taking out of the line-up clear it until the next mail of the project. */
-  active: boolean;
+  state: ProjectLinkStatus;
   mail?: MailState | null;
 }

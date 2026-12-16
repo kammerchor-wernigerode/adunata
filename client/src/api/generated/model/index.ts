@@ -55,6 +55,7 @@ export * from './projectChange';
 export * from './projectGathering';
 export * from './projectGatherings';
 export * from './projectLinkState';
+export * from './projectLinkStatus';
 export * from './projectPage';
 export * from './projectPageGathering';
 export * from './responseCounts';

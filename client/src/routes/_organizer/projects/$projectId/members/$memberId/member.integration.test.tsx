@@ -331,7 +331,7 @@ const mia: LineUpEntry = {
   lastName: 'Zander',
   active: true,
   asked: true,
-  link: { active: true, mail: 'sent' },
+  link: { state: 'active', mail: 'sent' },
   remindable: false,
   declines: [
     { gatheringId: 6, title: 'Probe', firstDay: '2027-03-12', lastDay: '2027-03-14', comment: 'Bin im Urlaub' },
@@ -351,12 +351,12 @@ function serveAsked(initial: LineUpEntry = mia, open = true) {
     getListProjectGatheringsMockHandler({ upcoming: [{ gathering: { ...probe, deadlinePassed: !open }, counts, otherProjects: [] }], pastAndCancelled: [] }),
     http.post('*/api/projects/7/invitations', async ({ request }) => {
       requests.push(`invite ${JSON.stringify(await request.json())}`)
-      entry = { ...entry, link: { active: true, mail: 'waiting' } }
+      entry = { ...entry, link: { state: 'active', mail: 'waiting' } }
       return HttpResponse.json({ count: 1 }, { status: 201 })
     }),
     http.post('*/api/projects/7/members/4/revocation', () => {
       requests.push('revoke')
-      entry = { ...entry, link: { active: false, mail: entry.link?.mail ?? null } }
+      entry = { ...entry, link: { state: 'revoked', mail: entry.link?.mail ?? null } }
       return new HttpResponse(null, { status: 204 })
     }),
     http.post('*/api/projects/7/line-up', async ({ request }) => {
@@ -438,11 +438,28 @@ describe('page of an asked member in a project', () => {
   })
 
   it('offers "Invite again" and no "Revoke link" for a revoked link', async () => {
-    serveAsked({ ...mia, link: { active: false, mail: 'failed' } })
+    serveAsked({ ...mia, link: { state: 'revoked', mail: 'failed' } })
     renderApp('/projects/7/members/4')
     await screen.findByRole('heading', { level: 2, name: 'Link to the project' })
     expect(linkSection().textContent).toContain('link revoked, mail failed')
     expect(await within(linkSection()).findByRole('button', { name: 'Invite again' })).toBeTruthy()
+    expect(within(linkSection()).queryByRole('button', { name: 'Revoke link' })).toBeNull()
+  })
+
+  it('shows an expired link without "Revoke link" or "Invite again"', async () => {
+    serveAsked({ ...mia, link: { state: 'expired', mail: 'sent' } }, false)
+    renderApp('/projects/7/members/4')
+    await screen.findByRole('heading', { level: 2, name: 'Link to the project' })
+    expect(linkSection().textContent).toContain('link expired, mail sent')
+    await waitFor(() => expect(within(linkSection()).queryByRole('button')).toBeNull())
+    expect(deutsch('invitation-link-expired')).toBe('Link abgelaufen')
+  })
+
+  it('keeps a revoked link of a past project revoked', async () => {
+    serveAsked({ ...mia, link: { state: 'revoked', mail: 'sent' } }, false)
+    renderApp('/projects/7/members/4')
+    await screen.findByRole('heading', { level: 2, name: 'Link to the project' })
+    expect(linkSection().textContent).toContain('link revoked, mail sent')
     expect(within(linkSection()).queryByRole('button', { name: 'Revoke link' })).toBeNull()
   })
 
@@ -455,7 +472,7 @@ describe('page of an asked member in a project', () => {
   })
 
   it('shows the link of a member of the line-up who joined through it', async () => {
-    serve({ ...clara, link: { active: true, mail: 'sent' } })
+    serve({ ...clara, link: { state: 'active', mail: 'sent' } })
     renderApp('/projects/7/members/2')
     await screen.findByRole('heading', { level: 2, name: 'Link to the project' })
     expect(linkSection().textContent).toContain('link works, mail sent')
@@ -463,6 +480,15 @@ describe('page of an asked member in a project', () => {
     expect(within(linkSection()).queryByRole('button', { name: 'Invite again' })).toBeNull()
     expect(consequence().textContent).toBe('Clara Grün then stands at no upcoming gathering of the project. One acceptance lapses. The link to the project stops working then.')
     expect(deutsch('line-up-member-link')).toBe('Der Link zum Projekt gilt danach nicht mehr.')
+  })
+
+  it('leaves out the sentence about the link for an expired link of a member of the line-up', async () => {
+    serve({ ...clara, link: { state: 'expired', mail: 'failed' } })
+    renderApp('/projects/7/members/2')
+    await screen.findByRole('heading', { level: 2, name: 'Link to the project' })
+    expect(linkSection().textContent).toContain('link expired, mail failed')
+    expect(within(linkSection()).queryByRole('button', { name: 'Revoke link' })).toBeNull()
+    expect(consequence().textContent).not.toContain('The link to the project stops working then.')
   })
 
   it('names a member of the line-up without a link as not notified', async () => {
@@ -623,14 +649,14 @@ function serveRemindable(initial: LineUpEntry, count = 1) {
     http.get('*/api/projects/7/line-up/2', () => HttpResponse.json(entry)),
     http.post('*/api/projects/7/reminders', async ({ request }) => {
       requests.push(await request.json())
-      if (count > 0) entry = { ...entry, link: { active: true, mail: 'waiting' } }
+      if (count > 0) entry = { ...entry, link: { state: 'active', mail: 'waiting' } }
       return HttpResponse.json({ count }, { status: 201 })
     }),
   )
   return requests
 }
 
-const remindable: LineUpEntry = { ...clara, link: { active: true, mail: 'sent' }, remindable: true }
+const remindable: LineUpEntry = { ...clara, link: { state: 'active', mail: 'sent' }, remindable: true }
 
 describe('action "Resend" of a member of the line-up', () => {
   it('offers "Resend" before "Revoke link" with its sentence before the buttons', async () => {
