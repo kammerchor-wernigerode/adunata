@@ -11,9 +11,9 @@
 
 ## 3. Other tests of the layout
 
-- [ ] 3.1 Let `barBeside` in `client/e2e/line-up.e2e.ts` return the distance of the left and of the right edge in px, assert each at most 1 px, and run the test of the bar at 390 px, 600 px and 1280 px on the line-up of a project and the form of a section, and verify that it passes
-- [ ] 3.2 Replace the comparison with the ratio `1.4/2.4` in the test "side column of the overview summary takes at most 40 % of the grid" with a left column of at least 21rem at 704 px and at least 23rem at 768 px, and verify that it passes
-- [ ] 3.3 Remove the assertions `screen.getByRole('region', { name: 'Staffing' }).contains(trigger)` and `screen.queryByRole('region', { name: /sections/ })` from the folded staffing test in `client/src/routes/_organizer/gatherings/$gatheringId/overview.integration.test.tsx`, and verify that the test still passes
+- [x] 3.1 Let `barBeside` in `client/e2e/line-up.e2e.ts` return the distance of the left and of the right edge in px, assert each at most 1 px, and run the test of the bar at 390 px, 600 px and 1280 px on the line-up of a project and the form of a section, and verify that it passes
+- [x] 3.2 Replace the comparison with the ratio `1.4/2.4` in the test "side column of the overview summary takes at most 40 % of the grid" with a left column of at least 21rem at 704 px and at least 23rem at 768 px, and verify that it passes
+- [x] 3.3 Remove the assertions `screen.getByRole('region', { name: 'Staffing' }).contains(trigger)` and `screen.queryByRole('region', { name: /sections/ })` from the folded staffing test in `client/src/routes/_organizer/gatherings/$gatheringId/overview.integration.test.tsx`, and verify that the test still passes
 
 ## 4. Integration
 
