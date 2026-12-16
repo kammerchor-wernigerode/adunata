@@ -121,7 +121,7 @@ While the project has a recipient of the reminder, the section "Line-up" SHALL o
 - **THEN** the section "Line-up" shows no button "Remind line-up"
 
 ### Requirement: Dialog "Remind the line-up?"
-"Remind line-up" SHALL open a `Dialog` with a focus trap, closing on Escape and returning the focus to the button, as the dialog "Notify members?" of the overview of a gathering does. On opening, the focus SHALL rest on "Back", so Enter sends nothing. The title SHALL read "Remind the line-up?", in German "Mitwirkende erinnern?". The buttons SHALL be `overview-remind-back` and `overview-remind-send`. When sending fails the dialog SHALL stay open and show `error-unexpected` in its region with `role="alert"`.
+"Remind line-up" SHALL open a `Dialog` with a focus trap, closing on Escape and, when it closes without sending, returning the focus to the button, as the dialog "Notify members?" of the overview of a gathering does. On opening, the focus SHALL rest on "Back", so Enter sends nothing. The title SHALL read "Remind the line-up?", in German "Mitwirkende erinnern?". The buttons SHALL be `overview-remind-back` and `overview-remind-send`. When sending fails the dialog SHALL stay open and show `error-unexpected` in its region with `role="alert"`.
 
 #### Scenario: One recipient
 - **WHEN** an organizer presses "Remind line-up (1)" with the recipient Ben Adler
@@ -143,11 +143,11 @@ The text SHALL read "{count} members of the line-up receive a new link to the pr
 - **THEN** with 12 the names stand as text joined by commas and "and", and with 13 the dialog shows the button "Show names", which reveals the 13 names
 
 ### Requirement: Notice after reminding the line-up
-After sending, the dialog SHALL close and the page of the project SHALL show `reminders-sent`, such as "11 reminders sent.", in German "11 Erinnerungen gesendet.", as an `Alert` of the kind success with `data-arrival-focus` at the place of "Notice on the page of a project", which SHALL take the focus, because the button can be gone. The section "Line-up" SHALL then show the recipients as they are after sending.
+After sending, the dialog SHALL close and the page of the project SHALL show `reminders-sent`, such as "11 reminders sent.", in German "11 Erinnerungen gesendet.", as an `Alert` of the kind success with `data-arrival-focus` at the place of "Notice on the page of a project", which SHALL take the focus. After a successful send the dialog SHALL NOT return the focus to its button, so that the notice keeps it. The section "Line-up" SHALL then show the recipients as they are after sending.
 
 #### Scenario: Notice takes the focus
 - **WHEN** an organizer sends the reminder to 11 recipients
-- **THEN** the dialog closes, "11 reminders sent." stands below the head of the page and holds the focus, and the button still reads "Remind line-up (11)", because the 11 members still have no response
+- **THEN** the dialog closes without returning the focus to its button, "11 reminders sent." stands below the head of the page and holds the focus, and the button still reads "Remind line-up (11)", because the 11 members still have no response
 
 ### Requirement: "Resend" for one member of the line-up
 While an active member of the line-up is a recipient of the reminder of the project, the section "Link to the project" of the page of the member SHALL offer `invitation-resend`, "Resend", in German "Neu senden", with the variant `outline` before "Revoke link", and SHALL show the sentence "Resend sends the reminder of the project.", in German "Neu senden schickt die Erinnerung zum Projekt.", before the buttons. An asked member, an inactive member and a member without an open gathering SHALL see neither the button nor the sentence.
