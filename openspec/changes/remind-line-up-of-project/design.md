@@ -72,7 +72,7 @@ This is not architecturally significant, because the delivered mail follows the 
 
 ### Client
 
-A new component `RemindLineUp.tsx` in `client/src/routes/_organizer/projects/-components/` follows `NotifyMembers.tsx`, with a `Dialog` with `onOpenAutoFocus` on "Back", names joined with `joinPlaces`, "Show names" through `notify-show-names` from 13 names on, `error-unexpected` in a region with `role="alert"`, `useSubmission`. It takes the recipients from the members of the line-up with `remindable`, so it needs no extra request. `ProjectLineUp.tsx` places it between "Invite members" and "Edit line-up", as the redesign of the page orders them. After sending, the page of the project refetches the queries of the project and shows `reminders-sent` in its notice slot with `data-arrival-focus` and focuses it itself, because no route change happens. After a successful send the dialog skips its return of focus to the button, which still stands for members without a response, so the notice keeps the focus. A close during a running send returns the focus to the button and lets the send finish, and the notice then takes the focus. `ProjectLinkSection.tsx` gets "Resend" before "Revoke link" and its sentence while `entry.remindable` is true and the member is not asked, and uses its `act` helper for notice and error.
+A new component `RemindLineUp.tsx` in `client/src/routes/_organizer/projects/-components/` follows `NotifyMembers.tsx`, with a `Dialog` with `onOpenAutoFocus` on "Back", names joined with `joinPlaces`, "Show names" through `notify-show-names` from 13 names on, `error-unexpected` in a region with `role="alert"`, `useSubmission`. It takes the recipients from the members of the line-up with `remindable`, so it needs no extra request. `ProjectLineUp.tsx` places it between "Invite members" and "Edit line-up", as the redesign of the page orders them. After sending, the page of the project refetches the queries of the project and shows `reminders-sent` in its notice slot with `data-arrival-focus` and focuses it itself, because no route change happens. After a successful send the dialog skips its return of focus to the button, which still stands for members without a response, so the notice keeps the focus. A close with Escape, "Back" or a click outside during a running send returns the focus to the button and lets the send finish, and the notice then takes the focus. `ProjectLinkSection.tsx` gets "Resend" before "Revoke link" and its sentence while `entry.remindable` is true and the member is not asked, and uses its `act` helper for notice and error.
 
 This is not architecturally significant, because pages of the organizer are behaviour of the feature.
 
@@ -84,6 +84,8 @@ No decision above needs a record in `docs/decisions/`, so the change drafts none
 
 - `docs/arc42/05-building-block-view.md`: the row of `project_links` names the reminder of a project among its responsibilities and its route among its interface.
 - `docs/arc42/12-glossary.md`: the entry "Reminder" names the reminder of a project next to the reminder of a gathering.
+- `docs/arc42/06-runtime-view.md`: the section "Inviting members to a project" names "Remind line-up" and "Resend", which send the reminder of the project with a new link, and links to the rule of the link in section 08.
+- `docs/arc42/08-cross-cutting-concepts.md`: the section "Personal links" names the reminder of a project as a writer of the link, which creates a missing link and gives a member with a revoked link a new one, unlike the reminder of a gathering.
 
 ## Risks / Trade-offs
 
