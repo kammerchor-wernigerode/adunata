@@ -28,7 +28,7 @@ Not architecturally significant, because it is the behaviour of one page of the 
 
 ### 2. The warning freezes its consequence and outlives the rows
 
-`DeleteGathering` keeps rendering while the period runs even when the rows go. It freezes the sentence of consequence when the period starts, as `DeleteSection` freezes its member count, and shows the frozen sentence in the warning while the rows are unknown. Before a period starts it still renders only once the rows are known. When the gathering itself goes, `GatheringPage` returns `null`, `DeleteGathering` unmounts and its hook withdraws the period. So no deletion goes out without a visible way to withdraw it. Not architecturally significant, for the same reason as decision 1.
+`DeleteGathering` keeps rendering while the period runs even when the rows go. It freezes the sentence of consequence when the period starts, as `DeleteSection` freezes its member count, and shows the frozen sentence in the warning while the rows are unknown. Before the rows were ever known it renders nothing. Once known, it keeps the last sentence it knew while they are gone, so after the period it still shows a withdrawal or a failure and a new period starts with that sentence. When the gathering itself goes, `GatheringPage` returns `null`, `DeleteGathering` unmounts and its hook withdraws the period. So no deletion goes out without a visible way to withdraw it. Not architecturally significant, for the same reason as decision 1.
 
 ### 3. "Back" after a deletion replaces the page in the history
 
