@@ -5,7 +5,6 @@ use axum::extract::{Path, State};
 use axum::http::StatusCode;
 use axum::response::{IntoResponse, Response};
 use serde::{Deserialize, Serialize};
-use sha2::{Digest, Sha256};
 use sqlx::{FromRow, PgConnection};
 use time::{Date, Duration, OffsetDateTime};
 use utoipa::ToSchema;
@@ -17,6 +16,7 @@ use crate::api::AppState;
 use crate::invitations;
 use crate::project_links;
 use crate::projects::{self, Project};
+use crate::secret;
 use crate::validation::{ErrorCode, FieldError, field_error, invalid};
 
 time::serde::format_description!(iso_date, Date, "[year]-[month]-[day]");
@@ -173,12 +173,20 @@ pub struct GatheringInput {
     pub join_confirmation: Option<String>,
 }
 
-/// The projects a gathering would lie in after a save, as the form ticks them.
+/// The projects a gathering would lie in after a save and its first and last day, as the form holds them.
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, ToSchema)]
 #[serde(rename_all = "camelCase")]
 pub struct JoinCheckInput {
     #[serde(default)]
     pub project_ids: Vec<i64>,
+    /// The first day as the form holds it, which decides the project of the old link.
+    #[serde(with = "iso_date")]
+    #[schema(value_type = String, format = Date)]
+    pub first_day: Date,
+    /// The last day as the form holds it. Before today no member of a line-up comes.
+    #[serde(with = "iso_date")]
+    #[schema(value_type = String, format = Date)]
+    pub last_day: Date,
 }
 
 /// What a join does for one project the gathering does not lie in yet.
@@ -195,8 +203,10 @@ pub struct JoinedProject {
     pub declined: i64,
     /// Those of the asked members who never answered.
     pub never_answered: i64,
-    /// Active members of the line-up who come to the gathering, not notified yet.
+    /// Active members of the line-up who come to the gathering. 0 while the last day of the check lies before today.
     pub from_line_up: i64,
+    /// Whether the old links of the members who become asked lead to this project. True for exactly one joining project.
+    pub old_link: bool,
 }
 
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, ToSchema)]
@@ -499,6 +509,7 @@ struct Outcome {
     invited: Vec<InvitedMember>,
     /// The projects the gathering joins with their names and the members of their line-ups who come, in ascending order of their ids.
     projects: Vec<(i64, String, Vec<i64>)>,
+    old_link: Option<i64>,
 }
 
 impl Outcome {
@@ -507,6 +518,8 @@ impl Outcome {
         id: i64,
         project_ids: &[i64],
         joining: &[i64],
+        (first_day, last_day): (Date, Date),
+        today: Date,
     ) -> Result<Self, sqlx::Error> {
         let invited: Vec<InvitedMember> = sqlx::query_as("SELECT invitations.id AS invitation_id, invitations.member_id, invitations.secret_hash, responses.status, responses.comment, members.first_name, members.last_name, EXISTS (SELECT 1 FROM line_ups WHERE line_ups.member_id = invitations.member_id AND line_ups.project_id = ANY($2)) AS held FROM invitations JOIN members ON members.id = invitations.member_id LEFT JOIN responses ON responses.invitation_id = invitations.id WHERE invitations.gathering_id = $1 AND invitations.taken_out IS NULL ORDER BY lower(members.last_name), lower(members.first_name), invitations.member_id")
             .bind(id)
@@ -518,10 +531,17 @@ impl Outcome {
                 .bind(joining)
                 .fetch_all(&mut *connection)
                 .await?;
-        let coming: Vec<(i64, i64)> = sqlx::query_as("SELECT line_ups.project_id, line_ups.member_id FROM line_ups JOIN members ON members.id = line_ups.member_id LEFT JOIN invitations ON invitations.gathering_id = $1 AND invitations.member_id = line_ups.member_id WHERE line_ups.project_id = ANY($2) AND members.active AND (invitations.id IS NULL OR invitations.taken_out = 'line_up') ORDER BY 1, 2")
+        let coming: Vec<(i64, i64)> = sqlx::query_as("SELECT line_ups.project_id, line_ups.member_id FROM line_ups JOIN members ON members.id = line_ups.member_id LEFT JOIN invitations ON invitations.gathering_id = $1 AND invitations.member_id = line_ups.member_id WHERE line_ups.project_id = ANY($2) AND $3 >= $4 AND members.active AND (invitations.id IS NULL OR invitations.taken_out = 'line_up') ORDER BY 1, 2")
             .bind(id)
             .bind(joining)
-            .fetch_all(connection)
+            .bind(last_day)
+            .bind(today)
+            .fetch_all(&mut *connection)
+            .await?;
+        let old_link: Option<i64> = sqlx::query_scalar("SELECT projects.id FROM projects LEFT JOIN gathering_projects ON gathering_projects.project_id = projects.id LEFT JOIN gatherings ON gatherings.id = gathering_projects.gathering_id WHERE projects.id = ANY($1) GROUP BY projects.id ORDER BY LEAST(min(gatherings.first_day), $2), lower(projects.name), projects.id LIMIT 1")
+            .bind(joining)
+            .bind(first_day)
+            .fetch_optional(connection)
             .await?;
         let projects = names
             .into_iter()
@@ -534,7 +554,11 @@ impl Outcome {
                 (project_id, name, members)
             })
             .collect();
-        Ok(Self { invited, projects })
+        Ok(Self {
+            invited,
+            projects,
+            old_link,
+        })
     }
 
     /// Whether the join makes the member asked. Without a joining project nobody becomes asked.
@@ -553,6 +577,17 @@ impl Outcome {
         ids
     }
 
+    fn coming_from_line_ups(&self) -> Vec<i64> {
+        let mut members: Vec<i64> = self
+            .projects
+            .iter()
+            .flat_map(|(_, _, coming)| coming.iter().copied())
+            .collect();
+        members.sort_unstable();
+        members.dedup();
+        members
+    }
+
     fn confirmation(&self) -> String {
         confirmation(
             &self.ids(|_| true),
@@ -564,6 +599,8 @@ impl Outcome {
                 .iter()
                 .map(|(id, _, coming)| (*id, coming.clone()))
                 .collect::<Vec<_>>(),
+            self.old_link
+                .filter(|_| self.invited.iter().any(|member| self.asks(member))),
         )
     }
 
@@ -588,6 +625,7 @@ impl Outcome {
                     declined,
                     never_answered,
                     from_line_up: i64::try_from(coming.len()).unwrap_or(i64::MAX),
+                    old_link: self.old_link == Some(*id),
                 })
                 .collect(),
             leaving: self
@@ -603,7 +641,7 @@ impl Outcome {
         }
     }
 
-    /// Lets the members who declined or never answered become asked in each joined project and leave the gathering, with the old link for the earliest project and each decline stored for each project, then puts the members who accepted in each line-up. The caller holds the locks of `lock_for_join` and has written the projects of the gathering.
+    /// Lets the members who declined or never answered become asked in each joined project and leave the gathering, with the old link for the project of the old link and each decline stored for each project, then puts the members who accepted in each line-up. The caller holds the locks of `lock_for_join` and has written the projects of the gathering.
     async fn store(
         &self,
         connection: &mut PgConnection,
@@ -611,10 +649,6 @@ impl Outcome {
         today: Date,
     ) -> Result<(), sqlx::Error> {
         let joining: Vec<i64> = self.projects.iter().map(|(id, _, _)| *id).collect();
-        let earliest: Option<i64> = sqlx::query_scalar("SELECT projects.id FROM projects JOIN gathering_projects ON gathering_projects.project_id = projects.id JOIN gatherings ON gatherings.id = gathering_projects.gathering_id WHERE projects.id = ANY($1) GROUP BY projects.id ORDER BY min(gatherings.first_day), lower(projects.name), projects.id LIMIT 1")
-            .bind(&joining)
-            .fetch_optional(&mut *connection)
-            .await?;
         let asked: Vec<&InvitedMember> = self
             .invited
             .iter()
@@ -625,7 +659,7 @@ impl Outcome {
                 let old_link = member
                     .secret_hash
                     .as_deref()
-                    .filter(|_| earliest == Some(project_id))
+                    .filter(|_| self.old_link == Some(project_id))
                     .map(|secret_hash| (id, secret_hash));
                 project_links::ask_through_join(connection, project_id, member.member_id, old_link)
                     .await?;
@@ -651,13 +685,14 @@ impl Outcome {
     }
 }
 
-/// The hex SHA-256 of a canonical form of the outcome of a join, which stands for exactly the members behind each count. Each list of members is in ascending order, and the projects are in ascending order of their ids.
+/// The hex SHA-256 of a canonical form of the outcome of a join, which stands for exactly the members behind each count and, when a member becomes asked, the project of the old link. Each list of members is in ascending order, and the projects are in ascending order of their ids.
 fn confirmation(
     invited: &[i64],
     entering: &[i64],
     declined: &[i64],
     never_answered: &[i64],
     from_line_up: &[(i64, Vec<i64>)],
+    old_link: Option<i64>,
 ) -> String {
     let list = |ids: &[i64]| ids.iter().map(i64::to_string).collect::<Vec<_>>().join(",");
     let mut canonical = format!(
@@ -675,12 +710,10 @@ fn confirmation(
         )
         .expect("writing to a string cannot fail");
     }
-    Sha256::digest(canonical.as_bytes())
-        .iter()
-        .fold(String::new(), |mut hex, byte| {
-            write!(hex, "{byte:02x}").expect("writing to a string cannot fail");
-            hex
-        })
+    if let Some(project_id) = old_link {
+        writeln!(canonical, "old link {project_id}").expect("writing to a string cannot fail");
+    }
+    secret::hex_sha256(&canonical)
 }
 
 #[utoipa::path(
@@ -731,7 +764,7 @@ async fn change_gathering(
         .unwrap_or_else(|_| StatusCode::INTERNAL_SERVER_ERROR.into_response())
 }
 
-/// Changes a gathering under the lock of its row, so neither the stored first day nor its invitations can change between validation and update. It locks the named projects before the gathering, in the order of every writer of a line-up. A save with a confirmation of a join takes the locks of `lock_for_join` and joins the invited members as the outcome under these locks says, when the confirmation stands for it. Any other save that would join a gathering with invited members is refused with `changed`.
+/// Changes a gathering under the lock of its row, so neither the stored first day nor its invitations can change between validation and update. It locks the named projects before the gathering, in the order of every writer of a line-up. A save with a confirmation of a join takes the locks of `lock_for_join` and joins the invited members as the outcome under these locks says, when the confirmation stands for it and the line-ups place exactly the members of the line-ups who come in that outcome. Any other save that would join a gathering with invited members is refused with `changed`.
 async fn change(
     state: &AppState,
     id: i64,
@@ -767,7 +800,15 @@ async fn change(
         None if stored.invited => return Ok(changed()),
         None => None,
         Some(confirmation) => {
-            let outcome = Outcome::read(&mut transaction, id, &input.project_ids, &joining).await?;
+            let outcome = Outcome::read(
+                &mut transaction,
+                id,
+                &input.project_ids,
+                &joining,
+                (input.first_day, input.last_day),
+                today,
+            )
+            .await?;
             if outcome.confirmation() != *confirmation {
                 return Ok(changed());
             }
@@ -780,10 +821,13 @@ async fn change(
         .bind(id)
         .fetch_one(&mut *transaction)
         .await?;
-    if let Some(outcome) = outcome {
+    if let Some(outcome) = &outcome {
         outcome.store(&mut transaction, id, today).await?;
     }
-    invitations::place_line_ups(&mut transaction, &[id], None, today).await?;
+    let placed = invitations::place_line_ups(&mut transaction, &[id], None, today).await?;
+    if outcome.is_some_and(|outcome| outcome.coming_from_line_ups() != placed) {
+        return Ok(changed());
+    }
     let gathering = find(&mut transaction, id, today)
         .await?
         .ok_or(sqlx::Error::RowNotFound)?;
@@ -855,15 +899,21 @@ async fn check_join(
     Path(id): Path<i64>,
     Json(input): Json<JoinCheckInput>,
 ) -> Response {
-    join_check(&state, id, &input.project_ids)
-        .await
-        .unwrap_or_else(|_| StatusCode::INTERNAL_SERVER_ERROR.into_response())
+    join_check(
+        &state,
+        id,
+        &input.project_ids,
+        (input.first_day, input.last_day),
+    )
+    .await
+    .unwrap_or_else(|_| StatusCode::INTERNAL_SERVER_ERROR.into_response())
 }
 
 async fn join_check(
     state: &AppState,
     id: i64,
     project_ids: &[i64],
+    days: (Date, Date),
 ) -> Result<Response, sqlx::Error> {
     let today = state.time_zone.today();
     let mut transaction = state.pool.begin().await?;
@@ -887,7 +937,7 @@ async fn join_check(
         return Ok(invalid(errors));
     }
     let joining = joining(project_ids, &stored);
-    let outcome = Outcome::read(&mut transaction, id, project_ids, &joining).await?;
+    let outcome = Outcome::read(&mut transaction, id, project_ids, &joining, days, today).await?;
     transaction.rollback().await?;
     Ok(Json(outcome.check()).into_response())
 }
@@ -1130,21 +1180,22 @@ mod tests {
 
     #[test]
     fn equal_outcomes_have_equal_confirmations() {
-        let one = confirmation(&[1, 2, 3], &[1], &[2], &[3], &[(7, vec![4])]);
-        let other = confirmation(&[1, 2, 3], &[1], &[2], &[3], &[(7, vec![4])]);
+        let one = confirmation(&[1, 2, 3], &[1], &[2], &[3], &[(7, vec![4])], Some(7));
+        let other = confirmation(&[1, 2, 3], &[1], &[2], &[3], &[(7, vec![4])], Some(7));
         assert_eq!(one, other);
         assert_eq!(one.len(), 64);
     }
 
     #[test]
     fn outcomes_with_equal_counts_and_other_members_differ() {
-        let one = confirmation(&[1, 2, 3], &[1], &[2], &[3], &[(7, vec![4])]);
+        let one = confirmation(&[1, 2, 3], &[1], &[2], &[3], &[(7, vec![4])], Some(7));
         for other in [
-            confirmation(&[1, 2, 3], &[2], &[1], &[3], &[(7, vec![4])]),
-            confirmation(&[1, 2, 3], &[1], &[3], &[2], &[(7, vec![4])]),
-            confirmation(&[1, 2, 3], &[1], &[2], &[3], &[(7, vec![5])]),
-            confirmation(&[1, 2, 3], &[1], &[2], &[3], &[(8, vec![4])]),
-            confirmation(&[1, 2, 6], &[1], &[2], &[3], &[(7, vec![4])]),
+            confirmation(&[1, 2, 3], &[2], &[1], &[3], &[(7, vec![4])], Some(7)),
+            confirmation(&[1, 2, 3], &[1], &[3], &[2], &[(7, vec![4])], Some(7)),
+            confirmation(&[1, 2, 3], &[1], &[2], &[3], &[(7, vec![5])], Some(7)),
+            confirmation(&[1, 2, 3], &[1], &[2], &[3], &[(8, vec![4])], Some(7)),
+            confirmation(&[1, 2, 6], &[1], &[2], &[3], &[(7, vec![4])], Some(7)),
+            confirmation(&[1, 2, 3], &[1], &[2], &[3], &[(7, vec![4])], Some(8)),
         ] {
             assert_ne!(one, other);
         }
