@@ -45,4 +45,4 @@
 - [x] 7.1 `decline_at_a_gathering_that_left_the_project_is_not_shown` in `server/src/project_links.rs` first asserts one decline while the gathering lies in the project
 - [x] 7.2 `client/e2e/project.e2e.ts`: run the size check of the section "Asked" with 0, 1, 18 and 60 asked members, where with 1, 18 and 60 one asked member is active and has a last name of 100 characters, 2 stored declines and a failed newest mail of the project
 - [x] 7.3 Rewrite the doc comment of `sql` in `client/e2e/project.e2e.ts` to say that the invite route invites active members only and the tests need inactive members and fixed secrets, without adding a comment line
-- [ ] 7.4 Update the paragraph on links to projects under "Personal links" in `docs/arc42/08-cross-cutting-concepts.md`: the state an organizer sees, works, revoked or expired, follows the rule that refuses the link
+- [x] 7.4 Update the paragraph on links to projects under "Personal links" in `docs/arc42/08-cross-cutting-concepts.md`: the state an organizer sees, works, revoked or expired, follows the rule that refuses the link
