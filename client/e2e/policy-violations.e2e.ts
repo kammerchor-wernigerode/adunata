@@ -124,6 +124,6 @@ test('the fixture reports violations before a crashed page', async ({ context, p
 
   await rejectsWithViolations(checkPolicyViolations(context, policyViolations))
   await violating.close()
-  await expect(checkPolicyViolations(context, policyViolations)).rejects.toThrow()
+  await expect(checkPolicyViolations(context, policyViolations)).rejects.toThrow(/crash/i)
   await page.close()
 })

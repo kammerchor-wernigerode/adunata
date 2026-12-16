@@ -28,7 +28,7 @@ const withinLimit = async <T>(frame: Frame, work: Promise<T>): Promise<T> => {
   }
 }
 
-/** Waits for a round trip through a message channel in the frame, so that a queued violation reaches Node, and returns the violations the frame could not report. */
+/** Waits for a round trip through a message channel in the frame, which gives a violation queued before it the chance to reach Node, and returns the violations the frame could not report. */
 const settle = async (frame: Frame): Promise<Violation[]> => {
   try {
     return await withinLimit(
@@ -58,8 +58,8 @@ export const checkPolicyViolations = async (context: BrowserContext, violations:
   const results = await Promise.allSettled(frames.map(settle))
   const unreported = results.flatMap((result) => (result.status === 'fulfilled' ? result.value : []))
   expect([...violations, ...unreported], 'violations of the Content Security Policy').toEqual([])
-  const failure = results.find((result) => result.status === 'rejected')
-  if (failure) throw failure.reason
+  const failures = results.flatMap((result): unknown[] => (result.status === 'rejected' ? [result.reason] : []))
+  if (failures.length > 0) throw new AggregateError(failures, `the policy check could not read every frame: ${failures.join('; ')}`)
 }
 
 /** The test of Playwright, which fails once a page of its browser context reports a violation of the Content Security Policy. */
