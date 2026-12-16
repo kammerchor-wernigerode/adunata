@@ -412,10 +412,11 @@ describe('field of the projects', () => {
     try {
       void queryClient.resetQueries({ queryKey: getListProjectsQueryKey() })
       await waitFor(() => expect(queryClient.getQueryState(getListProjectsQueryKey())).toMatchObject({ status: 'pending', fetchStatus: 'paused' }))
-      await userEvent.click(save())
+      await pressWithFocusOnBody(save())
       expect(await screen.findByText('Something went wrong. Try again.')).toBeTruthy()
       await waitFor(() => expect(save().disabled).toBe(false))
       expect(sent).toEqual([])
+      expect(document.activeElement).toBe(save())
       expect(screen.getByLabelText<HTMLInputElement>('Title').value).toBe('Probe')
       expect(router.state.location.pathname).toBe('/gatherings/new')
     } finally {

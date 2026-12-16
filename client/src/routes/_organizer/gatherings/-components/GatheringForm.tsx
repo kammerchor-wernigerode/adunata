@@ -64,7 +64,7 @@ export function GatheringForm({ gathering, project, onStepChange }: Props) {
   const places = useRef<PlacesFieldHandle>(null)
   const focusAfterSave = useRef<string>(undefined)
   const pressed = useRef(`${id}-save`)
-  const left = useRef(false)
+  const formPath = useRef('')
   const [waitingForList, setWaitingForList] = useState(false)
   const projectsQuery = useListProjects()
   const projects = failedToLoad(projectsQuery) ? undefined : dataOf(projectsQuery.data)
@@ -104,13 +104,9 @@ export function GatheringForm({ gathering, project, onStepChange }: Props) {
   }, [origin, form])
 
   useEffect(() => {
-    left.current = false
-    const unsubscribe = router.subscribe('onBeforeNavigate', ({ pathChanged }) => {
-      if (pathChanged) left.current = true
-    })
+    formPath.current = router.latestLocation.pathname
     return () => {
-      left.current = true
-      unsubscribe()
+      formPath.current = ''
     }
   }, [router])
 
@@ -131,6 +127,7 @@ export function GatheringForm({ gathering, project, onStepChange }: Props) {
 
   function saveOrRefuse(addAnother: boolean) {
     return async (values: GatheringInput) => {
+      if (wasLeft()) return
       const responseDeadlineDays = deadlineDays(deadlineAmount, deadlineUnit)
       const problem = deadlineProblem(responseDeadlineDays, values.firstDay, today, gathering?.lastDayToAnswer)
       if (problem || responseDeadlineDays === undefined) {
@@ -166,14 +163,12 @@ export function GatheringForm({ gathering, project, onStepChange }: Props) {
   }
 
   function wasLeft() {
-    return left.current
+    return router.latestLocation.pathname !== formPath.current
   }
 
   async function awaitList() {
     setWaitingForList(true)
-    const list = await projectsQuery.refetch({ cancelRefetch: false })
-    setWaitingForList(false)
-    return list
+    return projectsQuery.refetch({ cancelRefetch: false }).finally(() => setWaitingForList(false))
   }
 
   function refuseUnexpectedly() {
@@ -219,7 +214,7 @@ export function GatheringForm({ gathering, project, onStepChange }: Props) {
 
   /** Saves the change confirmed in the step. Once the server took the save, nothing that follows reopens the step, so a second click never saves without the join. */
   async function saveFromStep() {
-    if (!gathering || !step) return
+    if (!gathering || !step || wasLeft()) return
     const { values, check } = step
     showStep({ ...step, error: '', pending: true })
     const result = await orFallback<changeGatheringResponse | undefined>(() => changeGathering(gathering.id, { ...values, joinConfirmation: check.confirmation }), undefined)

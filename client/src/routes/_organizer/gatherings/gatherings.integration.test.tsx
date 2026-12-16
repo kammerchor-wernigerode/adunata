@@ -492,6 +492,53 @@ describe('gathering form', () => {
     expect(requests.filter((request) => request.startsWith('GET /api/gatherings/'))).toEqual([])
   })
 
+  it('names the saved gathering when the organizer came back before the next page opened', async () => {
+    signedIn()
+    storing()
+    const lists: (() => void)[] = []
+    server.use(
+      http.get(
+        '*/api/gatherings',
+        async () => {
+          await new Promise<void>((resolve) => lists.push(resolve))
+          return HttpResponse.json({ upcoming: [], past: [], projects: [] })
+        },
+        { once: true },
+      ),
+    )
+    const { router } = renderApp('/gatherings/new')
+    await fillNew()
+    await userEvent.click(within(screen.getByRole('navigation', { name: 'Main navigation' })).getByRole('link', { name: 'Gatherings' }))
+    await waitFor(() => expect(lists).toHaveLength(1))
+    act(() => router.history.back())
+    await waitFor(() => expect(router.state.status).toBe('idle'))
+    for (const answer of lists) answer()
+    await userEvent.click(screen.getByRole('button', { name: 'Save & add another' }))
+    await screen.findByRole('link', { name: 'Rehearsal weekend' })
+    expect(router.state.location.pathname).toBe('/gatherings/new')
+  })
+
+  it('sends nothing when the organizer presses "Save" while the next page loads', async () => {
+    signedIn()
+    const lists: (() => void)[] = []
+    server.use(
+      http.get('*/api/gatherings', async () => {
+        await new Promise<void>((resolve) => lists.push(resolve))
+        return HttpResponse.json({ upcoming: [], past: [], projects: [] })
+      }),
+    )
+    const requests = recordRequests(server)
+    const { router } = renderApp('/gatherings/new')
+    await fillNew()
+    await userEvent.click(within(screen.getByRole('navigation', { name: 'Main navigation' })).getByRole('link', { name: 'Gatherings' }))
+    await waitFor(() => expect(lists).toHaveLength(1))
+    await userEvent.click(screen.getByRole('button', { name: 'Save' }))
+    for (const answer of lists) answer()
+    await screen.findByRole('heading', { level: 2, name: 'Upcoming' })
+    expect(router.state.location.pathname).toBe('/gatherings')
+    expect(requests).not.toContain('POST /api/gatherings')
+  })
+
   it('shows no day strip until both days are chosen', async () => {
     signedIn()
     renderApp('/gatherings/new')
