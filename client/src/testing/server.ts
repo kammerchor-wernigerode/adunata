@@ -1,7 +1,7 @@
 import { cleanup } from '@testing-library/react'
 import type { RequestHandler } from 'msw'
-import { setupServer } from 'msw/node'
-import { afterAll, afterEach, beforeAll } from 'vitest'
+import { setupServer, type SetupServer } from 'msw/node'
+import { afterAll, afterEach, beforeAll, onTestFinished } from 'vitest'
 import { cancelRenderedQueries } from './app'
 
 const unhandledRequests: string[] = []
@@ -46,4 +46,14 @@ export function setupApiServer(...handlers: RequestHandler[]) {
     }
   })
   return server
+}
+
+export function recordRequests(server: SetupServer) {
+  const requests: string[] = []
+  const record = ({ request }: { request: Request }) => {
+    requests.push(`${request.method} ${new URL(request.url).pathname}`)
+  }
+  server.events.on('request:start', record)
+  onTestFinished(() => server.events.removeListener('request:start', record))
+  return requests
 }

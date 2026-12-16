@@ -1,10 +1,10 @@
 // @vitest-environment jsdom
 import { readFileSync } from 'node:fs'
 import path from 'node:path'
-import { screen, waitFor, within } from '@testing-library/react'
+import { act, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { http, HttpResponse } from 'msw'
-import { describe, expect, it } from 'vitest'
+import { describe, expect, it, vi } from 'vitest'
 import {
   getCurrentSessionMockHandler,
   getGetGatheringMockHandler,
@@ -18,8 +18,8 @@ import {
 import type { Gathering, GatheringInput, JoinCheck, JoinedProject, Project } from '@/api/generated/model'
 import { createBundle, formatMessage } from '@/l10n/bundle'
 import type { Translate } from '@/l10n/translate'
-import { renderApp, violations } from '@/testing/app'
-import { setupApiServer } from '@/testing/server'
+import { pressWithFocusOnBody, renderApp, violations } from '@/testing/app'
+import { recordRequests, setupApiServer } from '@/testing/server'
 
 const server = setupApiServer()
 
@@ -127,6 +127,30 @@ function changed() {
 async function join(...names: string[]) {
   for (const name of names) await userEvent.click(await screen.findByRole('checkbox', { name }))
   await userEvent.click(screen.getByRole('button', { name: 'Save' }))
+}
+
+function heldBack(method: 'get' | 'post' | 'put', route: string, answer: () => Response) {
+  const pending: (() => void)[] = []
+  server.use(
+    http[method](route, async () => {
+      await new Promise<void>((resolve) => pending.push(resolve))
+      return answer()
+    }),
+  )
+  return pending
+}
+
+function gatheringsHeldBack() {
+  return heldBack('get', '*/api/gatherings', () => HttpResponse.json({ upcoming: [], past: [], projects: [] }))
+}
+
+async function leaveForGatherings() {
+  await userEvent.click(within(screen.getByRole('navigation', { name: 'Main navigation' })).getByRole('link', { name: 'Gatherings' }))
+}
+
+async function settledAfter(release: (() => void)[]) {
+  for (const answer of release) answer()
+  await act(() => new Promise((resolve) => setTimeout(resolve, 50)))
 }
 
 function step() {
@@ -368,12 +392,28 @@ describe('saving from the step "Check the change"', () => {
     answering(() => new HttpResponse(null, { status: 500 }))
     renderApp('/gatherings/1/edit')
     await join('Weihnachtsoratorium')
-    await userEvent.click(await screen.findByRole('button', { name: 'Save and add to the project' }))
+    await pressWithFocusOnBody(await screen.findByRole('button', { name: 'Save and add to the project' }))
     const alert = await within(step()).findByText('Something went wrong. Try again.')
     expect(alert.closest('[data-slot="alert"]')!.getAttribute('data-variant')).toBe('error')
     expect(alert.closest('[role="alert"]')).toBeTruthy()
     expect(paragraphs()[1]).toBe('18 take part in Weihnachtsoratorium, because they accepted or accepted tentatively.')
     expect(screen.getByRole<HTMLButtonElement>('button', { name: 'Save and add to the project' }).disabled).toBe(false)
+    expect(document.activeElement).toBe(screen.getByRole('button', { name: 'Save and add to the project' }))
+  })
+
+  it('closes the step and names the failure when a step after the save throws', async () => {
+    signedIn()
+    checking(checked(withResponses))
+    const sent = storing()
+    const { queryClient } = renderApp('/gatherings/1/edit')
+    await join('Weihnachtsoratorium')
+    const save = await screen.findByRole('button', { name: 'Save and add to the project' })
+    vi.spyOn(queryClient, 'invalidateQueries').mockRejectedValueOnce(new Error('invalidation failed'))
+    await userEvent.click(save)
+    expect(await screen.findByText('Something went wrong. Try again.')).toBeTruthy()
+    expect(screen.queryByRole('heading', { level: 1, name: 'Check the change' })).toBeNull()
+    await waitFor(() => expect(document.activeElement).toBe(screen.getByRole('button', { name: 'Save' })))
+    expect(sent).toHaveLength(1)
   })
 
   it('names a save that reached no server in the step', async () => {
@@ -414,5 +454,69 @@ describe('saving from the step "Check the change"', () => {
     await waitFor(() => expect(document.activeElement).toBe(text.closest('[data-slot="field-error"]')))
     expect(screen.queryByRole('heading', { level: 1, name: 'Check the change' })).toBeNull()
     expect(screen.getByRole('heading', { level: 1, name: 'Edit Adventssingen' })).toBeTruthy()
+  })
+
+  it('sends nothing when the organizer leaves while the step opens', async () => {
+    signedIn()
+    const checks = heldBack('post', '*/api/gatherings/:id/join-check', checked({ invitedCount: 4, projects: [joined({ entering: 0, asked: 0, declined: 0, neverAnswered: 0, fromLineUp: 0 })], leaving: [], confirmation: 'nothing' }))
+    const gatherings = gatheringsHeldBack()
+    storing()
+    const requests = recordRequests(server)
+    const { router } = renderApp('/gatherings/1/edit')
+    await join('Weihnachtsoratorium')
+    await waitFor(() => expect(checks).toHaveLength(1))
+    await leaveForGatherings()
+    await waitFor(() => expect(gatherings).toHaveLength(1))
+    await settledAfter(checks)
+    await settledAfter(gatherings)
+    await screen.findByRole('heading', { level: 1, name: 'Gatherings' })
+    expect(requests.filter((request) => request.startsWith('PUT'))).toEqual([])
+    expect(router.state.location.pathname).toBe('/gatherings')
+  })
+
+  it('opens no page when the organizer leaves while the step saves', async () => {
+    signedIn()
+    checking(checked(withResponses))
+    const saves = heldBack('put', '*/api/gatherings/:id', () => HttpResponse.json({ ...advent, projectIds: [1] }))
+    const gatherings = gatheringsHeldBack()
+    const { router } = renderApp('/gatherings/1/edit')
+    await join('Weihnachtsoratorium')
+    await userEvent.click(await screen.findByRole('button', { name: 'Save and add to the project' }))
+    await waitFor(() => expect(saves).toHaveLength(1))
+    await leaveForGatherings()
+    await waitFor(() => expect(gatherings).toHaveLength(1))
+    await settledAfter(saves)
+    await settledAfter(gatherings)
+    await screen.findByRole('heading', { level: 1, name: 'Gatherings' })
+    expect(router.state.location.pathname).toBe('/gatherings')
+  })
+
+  it('sends nothing when the organizer leaves while the step loads the check again', async () => {
+    signedIn()
+    const checks: (() => void)[] = []
+    let checkCount = 0
+    server.use(
+      http.post('*/api/gatherings/:id/join-check', async () => {
+        checkCount += 1
+        if (checkCount > 1) await new Promise<void>((resolve) => checks.push(resolve))
+        return HttpResponse.json(withResponses)
+      }),
+    )
+    answering(changed)
+    const gatherings = gatheringsHeldBack()
+    const requests = recordRequests(server)
+    const { router } = renderApp('/gatherings/1/edit')
+    await join('Weihnachtsoratorium')
+    await userEvent.click(await screen.findByRole('button', { name: 'Save and add to the project' }))
+    await waitFor(() => expect(checks).toHaveLength(1))
+    await leaveForGatherings()
+    await waitFor(() => expect(gatherings).toHaveLength(1))
+    const before = requests.length
+    await settledAfter(checks)
+    expect(screen.queryByText('Something changed at Adventssingen in the meantime. Check the change again.')).toBeNull()
+    await settledAfter(gatherings)
+    await screen.findByRole('heading', { level: 1, name: 'Gatherings' })
+    expect(requests.slice(before).filter((request) => !request.startsWith('GET'))).toEqual([])
+    expect(router.state.location.pathname).toBe('/gatherings')
   })
 })

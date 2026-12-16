@@ -24,8 +24,8 @@ import {
 import type { Gathering, ListedGathering, Project, ResponseCounts } from '@/api/generated/model'
 import { createBundle, formatMessage } from '@/l10n/bundle'
 import type { Translate } from '@/l10n/translate'
-import { renderApp, silenceProvokedErrors, violations } from '@/testing/app'
-import { setupApiServer } from '@/testing/server'
+import { pressWithFocusOnBody, renderApp, silenceProvokedErrors, violations } from '@/testing/app'
+import { recordRequests, setupApiServer } from '@/testing/server'
 
 const server = setupApiServer()
 
@@ -433,6 +433,63 @@ describe('gathering form', () => {
     await userEvent.click(save)
     const alert = await within(region).findByText('Something went wrong. Try again.')
     expect(alert.closest('[data-slot="alert"]')?.getAttribute('data-variant')).toBe('error')
+  })
+
+  it.each(['Save', 'Save & add another'])('returns the focus to "%s" after a failed save', async (name) => {
+    signedIn()
+    server.use(http.post('*/api/gatherings', () => new HttpResponse(null, { status: 500 })))
+    renderApp('/gatherings/new')
+    await fillNew()
+    const pressed = screen.getByRole<HTMLButtonElement>('button', { name })
+    await pressWithFocusOnBody(pressed)
+    expect(await screen.findByText('Something went wrong. Try again.')).toBeTruthy()
+    await waitFor(() => expect(pressed.disabled).toBe(false))
+    expect(document.activeElement).toBe(pressed)
+  })
+
+  it('shows a new alert when a save fails a second time', async () => {
+    signedIn()
+    server.use(http.post('*/api/gatherings', () => new HttpResponse(null, { status: 500 })))
+    renderApp('/gatherings/new')
+    await fillNew()
+    const save = screen.getByRole<HTMLButtonElement>('button', { name: 'Save' })
+    await userEvent.click(save)
+    const first = (await screen.findByText('Something went wrong. Try again.')).closest('[data-slot="alert"]')
+    await waitFor(() => expect(save.disabled).toBe(false))
+    await userEvent.click(save)
+    await waitFor(() => expect(save.disabled).toBe(false))
+    const second = screen.getByText('Something went wrong. Try again.').closest('[data-slot="alert"]')
+    expect(second).not.toBeNull()
+    expect(second).not.toBe(first)
+  })
+
+  it('opens no page when the organizer leaves while the save is on its way', async () => {
+    signedIn()
+    const saves: (() => void)[] = []
+    const lists: (() => void)[] = []
+    server.use(
+      http.post('*/api/gatherings', async () => {
+        await new Promise<void>((resolve) => saves.push(resolve))
+        return HttpResponse.json({ ...march, id: 20 }, { status: 201 })
+      }),
+      http.get('*/api/gatherings', async () => {
+        await new Promise<void>((resolve) => lists.push(resolve))
+        return HttpResponse.json({ upcoming: [], past: [], projects: [] })
+      }),
+    )
+    const requests = recordRequests(server)
+    const { router } = renderApp('/gatherings/new')
+    await fillNew()
+    await userEvent.click(screen.getByRole('button', { name: 'Save' }))
+    await waitFor(() => expect(saves).toHaveLength(1))
+    await userEvent.click(within(screen.getByRole('navigation', { name: 'Main navigation' })).getByRole('link', { name: 'Gatherings' }))
+    await waitFor(() => expect(lists).toHaveLength(1))
+    for (const answer of saves) answer()
+    await act(() => new Promise((resolve) => setTimeout(resolve, 50)))
+    for (const answer of lists) answer()
+    await screen.findByRole('heading', { level: 2, name: 'Upcoming' })
+    expect(router.state.location.pathname).toBe('/gatherings')
+    expect(requests.filter((request) => request.startsWith('GET /api/gatherings/'))).toEqual([])
   })
 
   it('shows no day strip until both days are chosen', async () => {
