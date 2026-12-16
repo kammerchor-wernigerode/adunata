@@ -3,16 +3,16 @@ import { readFileSync } from 'node:fs'
 import path from 'node:path'
 import { act, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
-import { onlineManager } from '@tanstack/react-query'
+import { onlineManager, QueryObserver, type QueryClient } from '@tanstack/react-query'
 import { http, HttpResponse } from 'msw'
-import { describe, expect, it } from 'vitest'
-import { getListLineUpQueryKey, getListProjectsQueryKey } from '@/api/generated/api'
+import { describe, expect, it, onTestFinished } from 'vitest'
+import { getListLineUpQueryKey, getListProjectsQueryKey, getListProjectsQueryOptions } from '@/api/generated/api'
 import { getCurrentSessionMockHandler, getGetGatheringMockHandler, getLegalLinksMockHandler, getListGatheringsMockHandler, getListInvitationsMockHandler, getListLineUpMockHandler, getListMembersMockHandler, getListProjectsMockHandler } from '@/api/generated/api.msw'
 import type { Gathering, GatheringInput, LineUpMember, Project } from '@/api/generated/model'
 import { createBundle, formatMessage } from '@/l10n/bundle'
 import type { Translate } from '@/l10n/translate'
-import { renderApp, violations } from '@/testing/app'
-import { setupApiServer } from '@/testing/server'
+import { pressWithFocusOnBody, renderApp, violations } from '@/testing/app'
+import { recordRequests, setupApiServer } from '@/testing/server'
 
 const server = setupApiServer()
 
@@ -85,6 +85,30 @@ function heldBackProjects() {
     http.get('*/api/projects', async () => HttpResponse.json(await new Promise<Project[]>((resolve) => pending.push(resolve))), { once: true }),
   )
   return pending
+}
+
+function heldBackGatherings() {
+  const pending: (() => void)[] = []
+  server.use(
+    http.get('*/api/gatherings', async () => {
+      await new Promise<void>((resolve) => pending.push(resolve))
+      return HttpResponse.json({ upcoming: [], past: [], projects: [] })
+    }),
+  )
+  return pending
+}
+
+function observeProjects(queryClient: QueryClient) {
+  onTestFinished(new QueryObserver(queryClient, getListProjectsQueryOptions()).subscribe(() => {}))
+}
+
+async function projectsSettled(queryClient: QueryClient) {
+  await waitFor(() => expect(queryClient.getQueryState(getListProjectsQueryKey())).toMatchObject({ fetchStatus: 'idle' }))
+  await act(() => new Promise((resolve) => setTimeout(resolve, 50)))
+}
+
+function save() {
+  return screen.getByRole<HTMLButtonElement>('button', { name: 'Save' })
 }
 
 function field() {
@@ -344,9 +368,11 @@ describe('field of the projects', () => {
     await waitFor(() => expect(queryClient.getQueryState(getListProjectsQueryKey())).toMatchObject({ status: 'error', fetchStatus: 'idle' }))
     const pending: ((projects: Project[]) => void)[] = []
     server.use(http.get('*/api/projects', async () => HttpResponse.json(await new Promise<Project[]>((resolve) => pending.push(resolve))), { once: true }))
-    await userEvent.click(screen.getByRole('button', { name: 'Save' }))
+    await pressWithFocusOnBody(save())
     expect(await screen.findByText('Something went wrong. Try again.')).toBeTruthy()
+    await waitFor(() => expect(save().disabled).toBe(false))
     expect(sent).toEqual([])
+    expect(document.activeElement).toBe(save())
     expect(screen.getByLabelText<HTMLInputElement>('Title').value).toBe('Probe')
     expect(router.state.location.pathname).toBe('/gatherings/new')
     await waitFor(() => expect(pending).toHaveLength(1))
@@ -365,9 +391,12 @@ describe('field of the projects', () => {
     const { queryClient, router } = renderApp('/gatherings/new?project=7')
     await userEvent.type(await screen.findByLabelText('Title'), 'Probe')
     await waitFor(() => expect(queryClient.getQueryState(getListProjectsQueryKey())).toMatchObject({ status: 'error', fetchStatus: 'idle' }))
-    await userEvent.click(screen.getByRole('button', { name: 'Save & add another' }))
+    const next = screen.getByRole<HTMLButtonElement>('button', { name: 'Save & add another' })
+    await pressWithFocusOnBody(next)
     expect(await screen.findByText('Something went wrong. Try again.')).toBeTruthy()
+    await waitFor(() => expect(next.disabled).toBe(false))
     expect(sent).toEqual([])
+    expect(document.activeElement).toBe(next)
     expect(screen.getByLabelText<HTMLInputElement>('Title').value).toBe('Probe')
     expect(router.state.location.pathname).toBe('/gatherings/new')
   })
@@ -376,16 +405,20 @@ describe('field of the projects', () => {
     signedIn([])
     server.use(http.get('*/api/projects', () => HttpResponse.error()))
     const sent = storing()
-    const { queryClient } = renderApp('/gatherings/new?project=7')
+    const { queryClient, router } = renderApp('/gatherings/new?project=7')
     await userEvent.type(await screen.findByLabelText('Title'), 'Probe')
     await waitFor(() => expect(queryClient.getQueryState(getListProjectsQueryKey())).toMatchObject({ status: 'error', fetchStatus: 'idle' }))
     onlineManager.setOnline(false)
     try {
       void queryClient.resetQueries({ queryKey: getListProjectsQueryKey() })
       await waitFor(() => expect(queryClient.getQueryState(getListProjectsQueryKey())).toMatchObject({ status: 'pending', fetchStatus: 'paused' }))
-      await userEvent.click(screen.getByRole('button', { name: 'Save' }))
+      await pressWithFocusOnBody(save())
       expect(await screen.findByText('Something went wrong. Try again.')).toBeTruthy()
+      await waitFor(() => expect(save().disabled).toBe(false))
       expect(sent).toEqual([])
+      expect(document.activeElement).toBe(save())
+      expect(screen.getByLabelText<HTMLInputElement>('Title').value).toBe('Probe')
+      expect(router.state.location.pathname).toBe('/gatherings/new')
     } finally {
       onlineManager.setOnline(true)
     }
@@ -415,6 +448,77 @@ describe('field of the projects', () => {
     pending[0]!()
     await waitFor(() => expect(router.state.location.pathname).toBe('/sign-in'))
     expect(sent).toEqual([])
+  })
+
+  it('shows a new alert when the list of projects fails twice in a row', async () => {
+    signedIn([])
+    server.use(http.get('*/api/projects', () => HttpResponse.error()))
+    const sent = storing()
+    const { queryClient } = renderApp('/gatherings/new?project=7')
+    await userEvent.type(await screen.findByLabelText('Title'), 'Probe')
+    await waitFor(() => expect(queryClient.getQueryState(getListProjectsQueryKey())).toMatchObject({ status: 'error', fetchStatus: 'idle' }))
+    await userEvent.click(save())
+    const first = (await screen.findByText('Something went wrong. Try again.')).closest('[data-slot="alert"]')
+    await waitFor(() => expect(save().disabled).toBe(false))
+    await waitFor(() => expect(queryClient.getQueryState(getListProjectsQueryKey())).toMatchObject({ status: 'error', fetchStatus: 'idle' }))
+    await userEvent.click(save())
+    await waitFor(() => expect(save().disabled).toBe(false))
+    const second = screen.getByText('Something went wrong. Try again.').closest('[data-slot="alert"]')
+    expect(second).not.toBeNull()
+    expect(second).not.toBe(first)
+    expect(sent).toEqual([])
+  })
+
+  it('sends nothing when the organizer leaves while the save waits for the list of projects', async () => {
+    signedIn([project(1, 'Passion'), project(7, 'Sommer')])
+    const pending = heldBackProjects()
+    const gatherings = heldBackGatherings()
+    storing()
+    const requests = recordRequests(server)
+    const { queryClient, router } = renderApp('/gatherings/new?project=7')
+    observeProjects(queryClient)
+    await userEvent.type(await screen.findByLabelText('Title'), 'Probe')
+    await waitFor(() => expect(pending).toHaveLength(1))
+    await userEvent.click(save())
+    await waitFor(() => expect(save().disabled).toBe(true))
+    await userEvent.click(within(screen.getByRole('navigation', { name: 'Main navigation' })).getByRole('link', { name: 'Gatherings' }))
+    await waitFor(() => expect(gatherings).toHaveLength(1))
+    pending[0]!([project(1, 'Passion'), project(7, 'Sommer')])
+    await projectsSettled(queryClient)
+    for (const answer of gatherings) answer()
+    await screen.findByRole('heading', { level: 1, name: 'Gatherings' })
+    expect(requests).not.toContain('POST /api/gatherings')
+    expect(router.state.location.pathname).toBe('/gatherings')
+  })
+
+  it('keeps every button disabled while the save waits for the list of projects', async () => {
+    signedIn([project(1, 'Passion'), project(7, 'Sommer')])
+    failingProjectPage()
+    const pending = heldBackProjects()
+    storing()
+    const { router } = renderApp('/gatherings/new?project=7')
+    await userEvent.type(await screen.findByLabelText('Title'), 'Probe')
+    await waitFor(() => expect(pending).toHaveLength(1))
+    await userEvent.click(save())
+    await waitFor(() => expect(save().disabled).toBe(true))
+    for (const button of save().closest('form')!.querySelectorAll('button')) expect(button.matches(':disabled')).toBe(true)
+    pending[0]!([project(1, 'Passion'), project(7, 'Sommer')])
+    await waitFor(() => expect(router.state.location.pathname).toBe('/projects/7'))
+  })
+
+  it('saves in no project when the awaited list lacks the project it was opened from', async () => {
+    signedIn([project(1, 'Passion')])
+    server.use(getListInvitationsMockHandler([]), getListMembersMockHandler([]), http.get('*/api/gatherings/:id/overview', () => HttpResponse.error()))
+    const pending = heldBackProjects()
+    const sent = storing()
+    const { router } = renderApp('/gatherings/new?project=7')
+    await userEvent.type(await screen.findByLabelText('Title'), 'Probe')
+    await waitFor(() => expect(pending).toHaveLength(1))
+    await userEvent.click(save())
+    await waitFor(() => expect(save().disabled).toBe(true))
+    pending[0]!([project(1, 'Passion')])
+    await waitFor(() => expect(router.state.location.pathname).toBe('/gatherings/20'))
+    expect(sent.map(({ projectIds }) => projectIds)).toEqual([[]])
   })
 
   it('cancels to the list of gatherings when the first list of projects lacks the project it was opened from', async () => {

@@ -1,5 +1,5 @@
 import { useQueryClient } from '@tanstack/react-query'
-import { Link, useNavigate } from '@tanstack/react-router'
+import { Link, useNavigate, useRouter } from '@tanstack/react-router'
 import { addDays, differenceInCalendarDays, format, parseISO } from 'date-fns'
 import { useEffect, useId, useLayoutEffect, useRef, useState, type BaseSyntheticEvent, type ReactNode } from 'react'
 import { Controller, useForm, useWatch, type FieldPath } from 'react-hook-form'
@@ -55,6 +55,7 @@ export function GatheringForm({ gathering, project, onStepChange }: Props) {
   const id = useId()
   const translate = useTranslate()
   const navigate = useNavigate()
+  const router = useRouter()
   const queryClient = useQueryClient()
   const { locale } = useLocale()
   const [refusal, setRefusal] = useState('')
@@ -62,6 +63,8 @@ export function GatheringForm({ gathering, project, onStepChange }: Props) {
   const [step, setStep] = useState<Step>()
   const places = useRef<PlacesFieldHandle>(null)
   const focusAfterSave = useRef<string>(undefined)
+  const pressed = useRef(`${id}-save`)
+  const formPath = useRef('')
   const projectsQuery = useListProjects()
   const projects = failedToLoad(projectsQuery) ? undefined : dataOf(projectsQuery.data)
   const [settledOrigin, setSettledOrigin] = useState(() => originIn(projects, project))
@@ -100,6 +103,13 @@ export function GatheringForm({ gathering, project, onStepChange }: Props) {
   }, [origin, form])
 
   useEffect(() => {
+    formPath.current = router.latestLocation.pathname
+    return () => {
+      formPath.current = ''
+    }
+  }, [router])
+
+  useEffect(() => {
     if (saved && !isSubmitting) form.setFocus('title')
   }, [saved, isSubmitting, form])
 
@@ -126,7 +136,7 @@ export function GatheringForm({ gathering, project, onStepChange }: Props) {
         focusAfterSave.current = `${id}-responseDeadlineDays`
         return
       }
-      if (!(await finished(() => saveWithTicks(values, responseDeadlineDays, addAnother)))) setRefusal(translate('error-unexpected'))
+      if (!(await finished(() => saveWithTicks(values, responseDeadlineDays, addAnother)))) refuseUnexpectedly()
     }
   }
 
@@ -135,14 +145,14 @@ export function GatheringForm({ gathering, project, onStepChange }: Props) {
     if (projectIds !== undefined) await save({ ...values, projectIds, responseDeadlineDays }, addAnother)
   }
 
-  /** The ticks to save. A new gathering from a project waits for a list of projects that still loads and adds the project of origin when that list holds it. Undefined when the session ended or when no usable list came, which names the failure and loads the list again. */
+  /** The ticks to save. A new gathering from a project waits for a list of projects that still loads and adds the project of origin when that list holds it. Undefined when the form was left, when the session ended or when no usable list came, which names the failure and loads the list again. */
   async function ticksToSend(ticked: number[]) {
     if (gathering || project === undefined || settledOrigin !== undefined) return ticked
     const list = projectsQuery.isFetching ? await projectsQuery.refetch({ cancelRefetch: false }) : projectsQuery
-    if (statusOf(list.data) === 401) return undefined
+    if (wasLeft() || statusOf(list.data) === 401) return undefined
     const loaded = failedToLoad(list) ? undefined : dataOf(list.data)
     if (loaded === undefined) {
-      setRefusal(translate('error-unexpected'))
+      refuseUnexpectedly()
       void projectsQuery.refetch()
       return undefined
     }
@@ -150,8 +160,20 @@ export function GatheringForm({ gathering, project, onStepChange }: Props) {
     return !holdsOrigin || ticked.includes(project) ? ticked : [...ticked, project]
   }
 
+  function wasLeft() {
+    return router.latestLocation.pathname !== formPath.current
+  }
+
+  function refuseUnexpectedly() {
+    setRefusal(translate('error-unexpected'))
+    focusAfterSave.current = focusAfterSave.current ?? pressed.current
+  }
+
   function submit(addAnother: boolean) {
     return (event?: BaseSyntheticEvent) => {
+      if (wasLeft()) return event?.preventDefault()
+      pressed.current = addAnother ? `${id}-save-next` : `${id}-save`
+      setRefusal('')
       form.clearErrors('responseDeadlineDays')
       places.current?.commit()
       return form.handleSubmit(saveOrRefuse(addAnother))(event)
@@ -159,7 +181,6 @@ export function GatheringForm({ gathering, project, onStepChange }: Props) {
   }
 
   async function save(values: GatheringInput, addAnother: boolean) {
-    setRefusal('')
     setSaved(undefined)
     if (gathering?.invited && joins(values)) return openStep(values)
     const result = gathering ? await changeGathering(gathering.id, values) : await createGathering(values)
@@ -173,12 +194,13 @@ export function GatheringForm({ gathering, project, onStepChange }: Props) {
 
   /** Checks the join and opens the step "Check the change" with the given error, or saves at once when it changes nothing for any member. */
   async function openStep(values: GatheringInput, error = '') {
-    if (!gathering) return
+    if (!gathering || wasLeft()) return
     const result = await checkJoin(gathering.id, { projectIds: values.projectIds ?? [], firstDay: values.firstDay, lastDay: values.lastDay })
     if (result.status !== 200) return refuse(result, values)
     const check = result.data
     const changesNobody = check.projects.every((joined) => joined.entering === 0 && joined.asked === 0 && joined.fromLineUp === 0)
     if (!changesNobody) return showStep({ values, check, error, pending: false })
+    if (wasLeft()) return
     const answer = await changeGathering(gathering.id, { ...values, joinConfirmation: check.confirmation })
     if (answer.status === 422 && refusedAsChanged(answer.data)) return checkAgain(values)
     await settle(answer, values, false, false)
@@ -186,15 +208,18 @@ export function GatheringForm({ gathering, project, onStepChange }: Props) {
 
   /** Saves the change confirmed in the step. Once the server took the save, nothing that follows reopens the step, so a second click never saves without the join. */
   async function saveFromStep() {
-    if (!gathering || !step) return
+    if (!gathering || !step || wasLeft()) return
     const { values, check } = step
     showStep({ ...step, error: '', pending: true })
     const result = await orFallback<changeGatheringResponse | undefined>(() => changeGathering(gathering.id, { ...values, joinConfirmation: check.confirmation }), undefined)
-    if (result?.status === 200) return settle(result, values, false, true)
+    if (result?.status === 200) {
+      if (!(await finished(() => settle(result, values, false, true)))) failAfterSave()
+      return
+    }
     const done = await finished(async () => {
       if (result?.status === 422 && refusedAsChanged(result.data)) return checkAgain(values)
       if (result?.status === 401 || result?.status === 422) {
-        if (result.status === 422) showStep(undefined)
+        showStep(result.status === 422 ? undefined : { ...step, pending: false })
         return settle(result, values, false, true)
       }
       showStep({ ...step, error: translate('error-unexpected'), pending: false })
@@ -202,9 +227,16 @@ export function GatheringForm({ gathering, project, onStepChange }: Props) {
     if (!done) showStep({ ...step, error: translate('error-unexpected'), pending: false })
   }
 
+  function failAfterSave() {
+    showStep(undefined)
+    setRefusal(translate('error-unexpected'))
+    focusAfterSave.current = `${id}-save`
+  }
+
   /** Loads the check again after the outcome changed, and names the change in the open step. */
   async function checkAgain(values: GatheringInput) {
     if (!gathering) return
+    if (wasLeft()) return showStep(undefined)
     const result = await checkJoin(gathering.id, { projectIds: values.projectIds ?? [], firstDay: values.firstDay, lastDay: values.lastDay })
     if (result.status === 200) return showStep({ values, check: result.data, error: translate('join-check-changed', { title: values.title }), pending: false })
     showStep(undefined)
@@ -218,8 +250,8 @@ export function GatheringForm({ gathering, project, onStepChange }: Props) {
 
   /** Acts on a refused check of the join as on a refused "Save". */
   async function refuse(result: checkJoinResponse, values: GatheringInput) {
-    if (result.status === 401) return navigate({ to: '/sign-in' })
-    if (result.status !== 422) return setRefusal(translate('error-unexpected'))
+    if (result.status === 401) return signIn()
+    if (result.status !== 422) return refuseUnexpectedly()
     refuseFields(values, result.data.errors)
   }
 
@@ -230,15 +262,27 @@ export function GatheringForm({ gathering, project, onStepChange }: Props) {
       await queryClient.invalidateQueries({ queryKey: getListProjectsQueryKey() })
       await queryClient.invalidateQueries({ predicate: ({ queryKey }) => String(queryKey[0]).startsWith('/api/projects/') })
       await queryClient.invalidateQueries({ predicate: ({ queryKey }) => String(queryKey[0]).startsWith(`/api/gatherings/${result.data.id}/`) })
+      if (wasLeft()) return showStoredOnReturn(result.data)
       if (addAnother) return startNext(result.data)
       const { title, firstDay, lastDay, invitationCount } = result.data
       const savedGathering = { title, firstDay, lastDay, invitationCount }
       if (returnTo !== undefined && result.data.projectIds.includes(returnTo)) return navigate({ to: '/projects/$projectId', params: { projectId: String(returnTo) }, state: { savedGathering } })
       return navigate({ to: '/gatherings/$gatheringId', params: { gatheringId: String(result.data.id) }, state: fromStep ? { savedGathering } : undefined })
     }
-    if (result.status === 401) return navigate({ to: '/sign-in' })
-    if (result.status !== 422) return setRefusal(translate('error-unexpected'))
+    if (result.status === 401) return signIn()
+    if (result.status !== 422) return refuseUnexpectedly()
     refuseFields(values, result.data.errors)
+  }
+
+  async function signIn() {
+    if (!wasLeft()) await navigate({ to: '/sign-in' })
+  }
+
+  function showStoredOnReturn(stored: Gathering) {
+    showStep(undefined)
+    if (!gathering) return startNext(stored)
+    form.reset({ title: stored.title, places: stored.places, description: stored.description ?? '', firstDay: stored.firstDay, lastDay: stored.lastDay, projectIds: stored.projectIds })
+    setSaved(stored)
   }
 
   /** Names each refused value at its field, or above the buttons when no field holds it, and moves the focus to the first refused field. */
@@ -489,7 +533,7 @@ export function GatheringForm({ gathering, project, onStepChange }: Props) {
                   {translate('gathering-save')}
                 </Button>
                 {!gathering && (
-                  <Button type="button" variant="outline" disabled={isSubmitting} onClick={submit(true)}>
+                  <Button id={`${id}-save-next`} type="button" variant="outline" disabled={isSubmitting} onClick={submit(true)}>
                     {translate('gathering-save-next')}
                   </Button>
                 )}
