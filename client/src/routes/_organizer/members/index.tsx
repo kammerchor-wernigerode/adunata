@@ -1,4 +1,4 @@
-import { createFileRoute, Link, type ParsedLocation, useRouter, useRouterState } from '@tanstack/react-router'
+import { createFileRoute, Link, type ParsedLocation, type RouterEvents, useRouter, useRouterState } from '@tanstack/react-router'
 import { Check, Copy } from 'lucide-react'
 import { useEffect, useRef, useState } from 'react'
 import { getListMembersQueryKey, getListMembersQueryOptions, getListSectionsQueryOptions, useListMembers, useListSections } from '@/api/generated/api'
@@ -24,11 +24,32 @@ function sectionsInSearch({ sections }: Record<string, unknown>): { sections?: s
   return typeof sections === 'string' || typeof sections === 'number' ? { sections: String(sections) } : {}
 }
 
-/** Where the latest chip navigation stands: chosen until its load starts, loading until the next load starts. Only its own load skips the reload, so a later load, also one that supersedes it, reloads. An object, because the router splits the page into a chunk of its own, which cannot assign a binding it imports. */
-const chipNavigation: { phase?: 'chosen' | 'loading' } = {}
+/** The chip navigation chosen until its load starts, and the load the page heard start until it resolves, another load supersedes it or the page unmounts. A chip load skips the reload unless it supersedes a load of the member list that reloads. An object, because the router splits the page into a chunk of its own, which cannot assign a binding it imports. */
+const chipNavigation: { chosen?: boolean; load?: { event: RouterEvents['onBeforeLoad']; skips: boolean } } = {}
 
-function startLoad() {
-  chipNavigation.phase = chipNavigation.phase === 'chosen' ? 'loading' : undefined
+function startLoad(event: RouterEvents['onBeforeLoad']) {
+  const superseded = chipNavigation.load
+  if (superseded?.event === event) return
+  const supersedesReload = superseded !== undefined && !superseded.skips && superseded.event.toLocation.pathname === '/members'
+  chipNavigation.load = { event, skips: chipNavigation.chosen === true && !supersedesReload }
+  chipNavigation.chosen = undefined
+}
+
+function endLoad() {
+  chipNavigation.load = undefined
+}
+
+function dropChipNavigation() {
+  chipNavigation.chosen = undefined
+  chipNavigation.load = undefined
+}
+
+function sameAddress(one: ParsedLocation, other: ParsedLocation): boolean {
+  return (
+    one.pathname === other.pathname &&
+    sectionsInSearch(one.search).sections === sectionsInSearch(other.search).sections &&
+    one.state.deleted === other.state.deleted
+  )
 }
 
 /** The address the member list shows: the pending one while it stays on the member list, the last of those while another page loads. */
@@ -36,7 +57,7 @@ function useMemberListAddress(): ParsedLocation {
   const location = useRouterState({ select: (state) => state.location })
   const [lastOnList, setLastOnList] = useState(location)
   const onList = location.pathname === '/members'
-  if (onList && lastOnList !== location) setLastOnList(location)
+  if (onList && !sameAddress(lastOnList, location)) setLastOnList(location)
   return onList ? location : lastOnList
 }
 
@@ -46,7 +67,7 @@ export const Route = createFileRoute('/_organizer/members/')({
     if (cause === 'stay') return Promise.all([queryClient.invalidateQueries({ queryKey: getListMembersQueryKey() }), sections])
     return Promise.all([queryClient.prefetchQuery(getListMembersQueryOptions()), sections])
   },
-  shouldReload: ({ cause }) => cause === 'stay' && chipNavigation.phase !== 'loading',
+  shouldReload: ({ cause }) => cause === 'stay' && !chipNavigation.load?.skips,
   validateSearch: sectionsInSearch,
   component: MemberListPage,
 })
@@ -87,7 +108,15 @@ function MemberListPage() {
   const sections = useListSections()
   const { copiedKey, failed: copyFailed, copy } = useCopyToClipboard()
 
-  useEffect(() => router.subscribe('onBeforeLoad', startLoad), [router])
+  useEffect(() => {
+    const unsubscribeStart = router.subscribe('onBeforeLoad', startLoad)
+    const unsubscribeEnd = router.subscribe('onResolved', endLoad)
+    return () => {
+      unsubscribeStart()
+      unsubscribeEnd()
+      dropChipNavigation()
+    }
+  }, [router])
 
   const failed = failedToLoad(members) || failedToLoad(sections)
   const list = failed ? undefined : dataOf(members.data)
@@ -135,7 +164,7 @@ function MemberListPage() {
 
   function changeSections(next: SectionFilter[]) {
     const chosenSearch = next.length > 0 ? { sections: next.join(',') } : {}
-    chipNavigation.phase = 'chosen'
+    chipNavigation.chosen = true
     void navigate({ search: chosenSearch, replace: true, state: true, resetScroll: false })
     setPage(1)
   }
@@ -143,7 +172,8 @@ function MemberListPage() {
   function reset() {
     setSearch('')
     setFilter('all')
-    changeSections([])
+    setPage(1)
+    if (sectionsInAddress !== undefined) changeSections([])
   }
 
   function retry() {
