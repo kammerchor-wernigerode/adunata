@@ -84,7 +84,7 @@ A form of a gathering that the organizer left while it waits SHALL send no save 
 - **THEN** no `PUT /api/gatherings/{id}` and no further check of the join goes out and the address stays `/gatherings`
 
 ### Requirement: Return to a form left during a wait
-An answer that arrives while the form of a gathering is left SHALL still show in the form and in the step "Check the change". An organizer who comes back before the next page opened SHALL find a stored gathering named as saved and SHALL never store it twice.
+An answer that arrives while the form of a gathering is left SHALL still show in the form and in the step "Check the change". An organizer who comes back before the next page opened SHALL find a stored gathering named as saved and SHALL never store it twice. An answer that stores nothing SHALL leave the form usable without a saved line.
 
 #### Scenario: Back after a save stored while away
 - **WHEN** an organizer presses "Save" in the form of a new gathering, chooses "Gatherings" in the header while `POST /api/gatherings` has not answered yet, the server answers 201 and the organizer goes back before the list of gatherings opened
@@ -105,6 +105,10 @@ An answer that arrives while the form of a gathering is left SHALL still show in
 #### Scenario: Back after the step was refused as changed while away
 - **WHEN** the server refuses the save from the step with `changed` while the organizer chose "Gatherings" in the header, and the organizer goes back before the list of gatherings opened
 - **THEN** no further check of the join went out, the step is closed and "Save" of the form is enabled
+
+#### Scenario: Back after the session ended while away
+- **WHEN** an organizer chooses "Save and add to the project" in the step, chooses "Gatherings" in the header while the save has not answered yet, the save answers 401 and the organizer goes back before the list of gatherings opened
+- **THEN** the sign-in page did not open and "Save and add to the project" is enabled
 
 ### Requirement: Failure after the save from the step "Check the change"
 When the server took the save from the step "Check the change" with 200 and a later part of that save fails, the step SHALL close and the form SHALL show "Something went wrong. Try again." in its alert region with every value and the focus on "Save". The step SHALL never open again with an enabled "Save and add to the project" for that save, and the form SHALL send exactly one `PUT /api/gatherings/{id}`.
