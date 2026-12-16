@@ -220,6 +220,19 @@ describe('errors of the field of the places', () => {
     expect(await violations(container)).toEqual([])
   })
 
+  it('marks the places with the error edge when the server refuses them as invalid', async () => {
+    server.use(
+      getGetGatheringMockHandler(twoPlaces),
+      http.put('*/api/gatherings/1', () => HttpResponse.json({ errors: [{ field: 'places', code: 'invalid' }] }, { status: 422 })),
+    )
+    renderApp('/gatherings/1/edit')
+    await screen.findByRole('textbox', { name: 'Places' })
+    await userEvent.click(screen.getByRole('button', { name: 'Save' }))
+    expect(await screen.findByText('This value is not valid.')).toBeTruthy()
+    expect(input().getAttribute('aria-invalid')).toBe('true')
+    expect(input().closest('[class*="has-aria-invalid:border-destructive"]')).toBeTruthy()
+  })
+
   it('keeps a stored place with a comma and tells how to split it', async () => {
     server.use(
       getGetGatheringMockHandler({ ...twoPlaces, places: ['Music academy, Springfield'] }),

@@ -332,6 +332,18 @@ describe('form of a project', () => {
     expect(deutsch('error-project-taken', { conflict: 'Weihnachtsoratorium' })).toBe('Ein Projekt mit dem Namen Weihnachtsoratorium gibt es schon. Wähle einen anderen Namen.')
   })
 
+  it('says that a refused name is not valid', async () => {
+    signedIn()
+    server.use(http.post('*/api/projects', () => HttpResponse.json({ errors: [{ field: 'name', code: 'invalid' }] }, { status: 422 })))
+    renderApp('/projects/new')
+    await userEvent.type(await screen.findByLabelText('Name'), 'Passion')
+    await save()
+    const field = screen.getByLabelText('Name')
+    await waitFor(() => expect(field.getAttribute('aria-invalid')).toBe('true'))
+    expect(screen.getByText('This value is not valid.')).toBeTruthy()
+    expect(deutsch('error-invalid')).toBe('Dieser Wert ist ungültig.')
+  })
+
   it('counts a description that is too long', async () => {
     signedIn()
     server.use(http.post('*/api/projects', () => HttpResponse.json({ errors: [{ field: 'description', code: 'tooLong' }] }, { status: 422 })))

@@ -15,6 +15,7 @@ export function memberErrorMessage(translate: Translate, error: ServerFieldError
       if (error.field === 'mail') return translate('error-mail-invalid')
       if (error.field === 'organizer') return translate('error-organizer-inactive')
       if (error.field === 'sectionId') return translate('error-section-gone')
+      if (error.field === 'firstName' || error.field === 'lastName') return translate('error-invalid')
       return translate('error-unexpected')
     default:
       return translate('error-unexpected')

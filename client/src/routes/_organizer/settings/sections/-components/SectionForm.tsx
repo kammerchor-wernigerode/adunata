@@ -27,6 +27,8 @@ function nameErrorMessage(translate: Translate, error: ServerFieldError): string
       return translate('error-field-too-long')
     case 'taken':
       return translate('error-section-taken', { conflict: error.conflict ?? '' })
+    case 'invalid':
+      return translate('error-invalid')
     default:
       return translate('error-unexpected')
   }

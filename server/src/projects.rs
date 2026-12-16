@@ -16,7 +16,9 @@ use crate::gatherings::{self, Gathering, RESPONSE_COUNTS, ResponseCounts};
 use crate::invitations::{self, MemberGathering};
 use crate::project_links::{self, AskedDecline, ProjectLinkState};
 use crate::responses;
-use crate::validation::{self, ErrorCode, FieldError, field_error, invalid, is_unique_violation};
+use crate::validation::{
+    self, ErrorCode, FieldError, field_error, holds_control_character, invalid, is_unique_violation,
+};
 
 time::serde::format_description!(iso_date, Date, "[year]-[month]-[day]");
 
@@ -754,19 +756,20 @@ async fn rejected(pool: &PgPool, name: &str, error: &sqlx::Error) -> Option<Resp
 
 fn validate(project: &ProjectChange) -> Vec<FieldError> {
     let mut errors = Vec::new();
-    let length = project.name.trim().chars().count();
+    let name = project.name.trim();
+    let length = name.chars().count();
     if length == 0 {
         errors.push(field_error("name", ErrorCode::Required));
     } else if length > MAX_NAME_LENGTH {
         errors.push(field_error("name", ErrorCode::TooLong));
-    } else if project.name.contains('\0') {
+    } else if holds_control_character(name, false) {
         errors.push(field_error("name", ErrorCode::Invalid));
     }
     match stored_description(project) {
         Some(description) if description.chars().count() > MAX_DESCRIPTION_LENGTH => {
             errors.push(field_error("description", ErrorCode::TooLong));
         }
-        Some(description) if description.contains('\0') => {
+        Some(description) if holds_control_character(description, true) => {
             errors.push(field_error("description", ErrorCode::Invalid));
         }
         _ => {}
@@ -1089,7 +1092,17 @@ mod integration {
             ),
             (json!({ "name": "Pas\u{0}sion" }), "name", "invalid"),
             (
+                json!({ "name": "Weihnachts\noratorium" }),
+                "name",
+                "invalid",
+            ),
+            (
                 json!({ "name": "Passion", "description": "a\u{0}b" }),
+                "description",
+                "invalid",
+            ),
+            (
+                json!({ "name": "Passion", "description": "a\u{7}b" }),
                 "description",
                 "invalid",
             ),
@@ -1101,6 +1114,8 @@ mod integration {
                 json!({ "errors": [{ "field": field, "code": code }] })
             );
         }
+        let (_, list) = instance.send("GET", "/api/projects", &Value::Null).await;
+        assert_eq!(list, json!([]));
         let (status, created) = instance
             .send(
                 "POST",
@@ -1110,6 +1125,21 @@ mod integration {
             .await;
         assert_eq!(status, StatusCode::CREATED);
         assert_eq!(created["name"], "x".repeat(100));
+    }
+
+    #[tokio::test]
+    async fn trimmed_line_break_and_line_breaks_in_the_description() {
+        let instance = instance().await;
+        let (status, created) = instance
+            .send(
+                "POST",
+                "/api/projects",
+                &json!({ "name": "Passion\n", "description": "Proben\r\n\tdienstags" }),
+            )
+            .await;
+        assert_eq!(status, StatusCode::CREATED);
+        assert_eq!(created["name"], "Passion");
+        assert_eq!(created["description"], "Proben\r\n\tdienstags");
     }
     fn day(offset: i32) -> String {
         api::testing::day(offset).to_string()

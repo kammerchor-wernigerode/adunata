@@ -197,7 +197,7 @@ function MemberListPage() {
         }
       />
       <div className="flex flex-col gap-3">
-        <SearchField label={translate('members-search')} value={search} onChange={changeSearch} />
+        <SearchField label={translate('members-search')} value={search} onChange={changeSearch} className="*:data-[slot=input]:bg-background" />
         <RadioGroup
           variant="chip"
           value={filter}
@@ -205,7 +205,7 @@ function MemberListPage() {
           aria-label={translate('members-filter')}
         >
           {(['all', 'active', 'inactive'] as const).map((option) => (
-            <RadioGroupChip key={option} value={option}>
+            <RadioGroupChip key={option} value={option} className="bg-background">
               {translate(`members-filter-${option}`)}
             </RadioGroupChip>
           ))}

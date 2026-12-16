@@ -57,6 +57,12 @@ pub fn only_in(ids: &[i64], other: &[i64]) -> Vec<i64> {
         .collect()
 }
 
+pub fn holds_control_character(text: &str, several_lines: bool) -> bool {
+    text.chars().any(|character| {
+        character.is_control() && !(several_lines && matches!(character, '\n' | '\r' | '\t'))
+    })
+}
+
 pub fn field_error(field: &str, code: ErrorCode) -> FieldError {
     FieldError {
         field: field.to_owned(),
@@ -87,12 +93,32 @@ pub fn is_foreign_key_violation(error: &sqlx::Error) -> bool {
 
 #[cfg(test)]
 mod tests {
-    use super::only_in;
+    use super::{holds_control_character, only_in};
 
     #[test]
     fn only_in_leaves_out_what_the_other_list_names() {
         assert_eq!(only_in(&[1, 2, 3], &[2, 4]), vec![1, 3]);
         assert_eq!(only_in(&[2], &[2]), Vec::<i64>::new());
         assert_eq!(only_in(&[1, 1], &[]), vec![1, 1]);
+    }
+
+    #[test]
+    fn one_line_refuses_every_control_character() {
+        for text in ["a\0b", "a\u{1b}b", "a\u{7f}b", "a\u{85}b", "a\nb"] {
+            assert!(holds_control_character(text, false), "{text:?}");
+        }
+    }
+
+    #[test]
+    fn several_lines_allow_line_breaks_and_tabs_only() {
+        assert!(!holds_control_character("a\r\n\tb", true));
+        assert!(holds_control_character("a\0b", true));
+        assert!(holds_control_character("a\u{7}b", true));
+    }
+
+    #[test]
+    fn format_characters_stay_allowed() {
+        assert!(!holds_control_character("a\u{200d}b", false));
+        assert!(!holds_control_character("a\u{200d}b", true));
     }
 }
