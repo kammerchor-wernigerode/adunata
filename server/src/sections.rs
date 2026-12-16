@@ -256,6 +256,14 @@ async fn insert(pool: &PgPool, section: &SectionChange) -> Result<Section, sqlx:
 async fn delete(pool: &PgPool, id: i64) -> Result<bool, sqlx::Error> {
     let mut transaction = pool.begin().await?;
     lock_order(&mut transaction).await?;
+    let found = sqlx::query("SELECT id FROM sections WHERE id = $1 FOR UPDATE")
+        .bind(id)
+        .fetch_optional(&mut *transaction)
+        .await?;
+    if found.is_none() {
+        return Ok(false);
+    }
+    members::lock_in_section(&mut transaction, id).await?;
     let deleted = sqlx::query("DELETE FROM sections WHERE id = $1")
         .bind(id)
         .execute(&mut *transaction)
@@ -328,6 +336,8 @@ fn validate(section: &SectionChange) -> Vec<FieldError> {
 
 #[cfg(test)]
 mod integration {
+    use std::sync::Arc;
+
     use axum::body::{Body, to_bytes};
     use axum::http::{Request, header};
     use serde_json::{Value, json};
@@ -782,6 +792,91 @@ mod integration {
             .await
             .unwrap();
         assert_eq!(responses, 1);
+    }
+
+    async fn until_requests_wait(pool: &PgPool, count: i64) {
+        for _ in 0..500 {
+            let waiting: i64 = sqlx::query_scalar("SELECT count(*) FROM pg_stat_activity WHERE datname = current_database() AND wait_event_type = 'Lock'")
+                .fetch_one(pool)
+                .await
+                .unwrap();
+            if waiting >= count {
+                return;
+            }
+            tokio::time::sleep(std::time::Duration::from_millis(10)).await;
+        }
+        panic!("fewer than {count} requests wait for a lock");
+    }
+
+    #[tokio::test]
+    async fn delete_while_another_section_takes_its_members() {
+        let instance = Arc::new(instance().await);
+        let tenor = instance.add("Tenor").await;
+        let alto = instance.add("Alto").await;
+        let anna = instance.member("Anna", None).await;
+        let ben = instance.member("Ben", Some(tenor)).await;
+        let (status, _) = instance
+            .change(tenor, &json!({ "name": "Tenor", "memberIds": [anna] }))
+            .await;
+        assert_eq!(status, StatusCode::OK);
+
+        let mut holder = instance.pool.begin().await.unwrap();
+        sqlx::query("SELECT id FROM members WHERE id = $1 FOR NO KEY UPDATE")
+            .bind(anna)
+            .execute(&mut *holder)
+            .await
+            .unwrap();
+        let save = tokio::spawn({
+            let instance = instance.clone();
+            async move {
+                instance
+                    .change(alto, &json!({ "name": "Alto", "memberIds": [anna, ben] }))
+                    .await
+            }
+        });
+        until_requests_wait(&instance.pool, 1).await;
+        let deletion = tokio::spawn({
+            let instance = instance.clone();
+            async move {
+                instance
+                    .send("DELETE", &format!("/api/sections/{tenor}"), &Value::Null)
+                    .await
+            }
+        });
+        until_requests_wait(&instance.pool, 2).await;
+        holder.commit().await.unwrap();
+
+        assert_eq!(save.await.unwrap().0, StatusCode::OK);
+        assert_eq!(deletion.await.unwrap().0, StatusCode::NO_CONTENT);
+        assert_eq!(instance.names().await, ["Alto"]);
+        for member in [anna, ben] {
+            assert_eq!(instance.section_of(member).await, json!(alto));
+        }
+    }
+
+    #[tokio::test]
+    async fn failed_change_of_members_keeps_name_and_members() {
+        let instance = instance().await;
+        let alto = instance.add("Alto").await;
+        let anna = instance.member("Anna", Some(alto)).await;
+        let ben = instance.member("Ben", None).await;
+        sqlx::raw_sql(
+            "CREATE FUNCTION refuse_leaving() RETURNS trigger LANGUAGE plpgsql AS $$ BEGIN RAISE EXCEPTION 'refused'; END $$; CREATE TRIGGER refuse_leaving BEFORE UPDATE ON members FOR EACH ROW WHEN (OLD.section_id IS NOT NULL AND NEW.section_id IS NULL) EXECUTE FUNCTION refuse_leaving();",
+        )
+        .execute(&instance.pool)
+        .await
+        .unwrap();
+
+        let (status, _) = instance
+            .change(
+                alto,
+                &json!({ "name": "Alto 1", "memberIds": [ben], "removedMemberIds": [anna] }),
+            )
+            .await;
+        assert_eq!(status, StatusCode::INTERNAL_SERVER_ERROR);
+        assert_eq!(instance.names().await, ["Alto"]);
+        assert_eq!(instance.section_of(anna).await, json!(alto));
+        assert_eq!(instance.section_of(ben).await, Value::Null);
     }
 
     #[tokio::test]
