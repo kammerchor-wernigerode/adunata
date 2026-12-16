@@ -38,6 +38,17 @@ While the withdraw period of "Delete gathering" runs, the section SHALL keep its
 - **WHEN** an organizer presses "Delete gathering" and the gathering itself answers 401 on a new load within the ten seconds, so the page no longer shows it
 - **THEN** no request to delete goes out, also after 15 seconds
 
+### Requirement: Section after the period while the rows of the overview are gone
+Once the rows of the overview were known, the section "Delete gathering" SHALL stay after the withdraw period also when the rows are no longer known. It SHALL keep the last sentence of consequence it knew, so a withdrawal and a failed deletion stay visible, and a new period SHALL start with that sentence.
+
+#### Scenario: Withdrawal while the rows are gone
+- **WHEN** an organizer presses "Delete gathering" on an open gathering "Probenwochenende" with 12 notified invitations, the data of the overview is removed from the client, and the organizer presses "Withdraw deletion" within ten seconds
+- **THEN** no request to delete goes out, the status region reads "Probenwochenende stays.", and pressing "Delete gathering" again shows the warning with "12 members get the cancellation mail. All responses are lost."
+
+#### Scenario: Failure while the rows are gone
+- **WHEN** an organizer presses "Delete gathering", the data of the overview is removed from the client within the ten seconds, and the server answers the deletion with status 500
+- **THEN** the section shows the text of `error-unexpected`
+
 ### Requirement: Back after deleting a gathering
 After the deletion of a gathering the gathering list SHALL take the place of the overview in the history of the browser, so "Back" leads to the page before the overview and never requests the deleted gathering.
 

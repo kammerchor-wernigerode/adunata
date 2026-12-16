@@ -9,7 +9,8 @@
 ## 2. Warning that outlives the rows
 
 - [x] 2.1 Let `DeleteGathering` keep its section during a period when the rows of `useOverview` go, with the sentence of consequence frozen at the start, and verify with a client test that removes the overview data from the query cache during the period that the warning with its frozen sentence and "Withdraw deletion" stay and that withdrawing sends no request
-- [x] 2.2 Verify with a client test that a 401 on the reload of the gathering during the period removes the page and that no request to delete goes out after 15 seconds
+- [x] 2.2 Keep the last sentence of consequence `DeleteGathering` knew after the period while the rows are gone, and verify with client tests that remove the overview data during the period that "Withdraw deletion" then shows "Probenwochenende stays." and a new press shows the warning again, and that a deletion answered with status 500 shows the text of `error-unexpected`
+- [x] 2.3 Verify with a client test that a 401 on the reload of the gathering during the period removes the page and that no request to delete goes out after 15 seconds
 
 ## 3. "Back" after a deletion
 

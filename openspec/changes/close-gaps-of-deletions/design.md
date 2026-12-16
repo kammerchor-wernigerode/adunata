@@ -52,5 +52,5 @@ No decision is architecturally significant, so the change drafts no record in `d
 ## Risks / Trade-offs
 
 - [The lock misses a control added later to the overview] → the `fieldset` disables any control inside it, and the test of the lock asserts the disabled state of each named control and of every button, field and select outside the section.
-- [A frozen sentence of consequence may be stale when rows change during the period] → the period lasts ten seconds, and the server decides the mails at the deletion anyway.
+- [The frozen or last known sentence of consequence may be stale, during the period or while the rows stay gone after it, for example when the gathering was cancelled meanwhile] → the sentence only informs, and the server decides the mails at the deletion anyway. The sentence follows the gathering again once the rows return.
 - [The page of a deleted project remains in the history] → its loader already redirects without the error page, and a test covers it.

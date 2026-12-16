@@ -7,7 +7,7 @@ Organizers delete a gathering, a project, a member or a section after a withdraw
 ## What Changes
 
 - While the withdraw period of "Delete gathering" runs, every other control of the overview of the gathering that acts on the page is disabled. The lock ends when the deletion is withdrawn or fails and holds only for the gathering whose period runs.
-- During the period the section "Delete gathering" keeps its warning and its withdraw button, also when the rows of the overview go. When the page cannot show them, the deletion is withdrawn.
+- During the period the section "Delete gathering" keeps its warning and its withdraw button, also when the rows of the overview go. After the period it still shows a withdrawal or a failure without the rows. When the page cannot show the gathering, the deletion is withdrawn.
 - After the deletion of a gathering, a project, a member or a section, the list that opens replaces the page of the deletion in the history, so "Back" leads past it.
 - The warning and the withdrawn message of each of the four deletions wrap a long word. So does the sentence of consequence of a member, which names the member.
 - The runtime view holds the full list of what the deletion of a gathering removes, and the retention concept links to it instead of repeating it.
@@ -20,7 +20,7 @@ None.
 
 ### Modified Capabilities
 
-- `gatherings`: lock of the overview during the withdraw period, the warning that stays while the rows go and "Back" after a deletion.
+- `gatherings`: lock of the overview during the withdraw period, the warning and the outcome that stay while the rows go and "Back" after a deletion.
 - `projects`: "Back" after the deletion of a project.
 - `member-roster`: "Back" after the deletion of a member.
 - `ensemble-sections`: "Back" after the deletion of a section.
