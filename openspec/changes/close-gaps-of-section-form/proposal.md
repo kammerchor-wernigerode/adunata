@@ -19,6 +19,7 @@ None.
 ### Modified Capabilities
 
 - `ensemble-sections`: the bar of the form of a section lies outside the group "Members" and keeps the focus, the cards of the form name where the bar stands, the single opening after a deletion excludes a flash of the old member text, and the failed load of the members text covers a withdrawn deletion.
+- `user-interface`: the requirement "Action bar follows its section" also covers a bar that stands right after the card it ends, as the bar of the form of a section now does.
 
 ## Impact
 
