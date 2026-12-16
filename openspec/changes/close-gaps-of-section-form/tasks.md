@@ -8,9 +8,9 @@
 
 ## 2. Tests of the deletion
 
-- [ ] 2.1 Make the test "opens the list once with the alert while the members answer late after the deletion" hold back `GET /api/sections` too, release the members first, prove in the gap that the cached `GET /api/members` holds Alto's former members with `sectionId` `null`, then assert that the form says "Alto has 22 members." and not "Alto has no member.", then release the sections and keep the existing assertions. Verify: the test passes.
-- [ ] 2.2 Add an integration test that presses "Delete section" on the form of Alto with 22 members, lets `GET /api/members` fail during the withdraw period, presses "Withdraw deletion" and expects, within the section "Delete section", the button "Try again" and the disabled button "Delete section", with no request to delete. Verify: the test passes.
+- [x] 2.1 Make the test "opens the list once with the alert while the members answer late after the deletion" hold back `GET /api/sections` too, release the members first, prove in the gap that the cached `GET /api/members` holds Alto's former members with `sectionId` `null`, then assert that the form says "Alto has 22 members." and not "Alto has no member.", then release the sections and keep the existing assertions. Verify: the test passes.
+- [x] 2.2 Add an integration test that presses "Delete section" on the form of Alto with 22 members, lets `GET /api/members` fail during the withdraw period, presses "Withdraw deletion" and expects, within the section "Delete section", the button "Try again" and the disabled button "Delete section", with no request to delete. Verify: the test passes.
 
 ## 3. Tests of stale queries
 
-- [ ] 3.1 Seed and check the queries in "marks the cached projects and gatherings as stale after a save" and "marks the cached projects and gatherings as stale after a deletion" with `getGetProjectQueryKey(5)`, `getListLineUpQueryKey(5)`, `getGetGatheringQueryKey(7)` and `getOverviewQueryKey(7)` from `@/api/generated/api` instead of literals. Verify: both tests pass and no literal `'/api/projects/` or `'/api/gatherings/` key remains in them.
+- [x] 3.1 Seed and check the queries in "marks the cached projects and gatherings as stale after a save" and "marks the cached projects and gatherings as stale after a deletion" with `getGetProjectQueryKey(5)`, `getListLineUpQueryKey(5)`, `getGetGatheringQueryKey(7)` and `getOverviewQueryKey(7)` from `@/api/generated/api` instead of literals. Verify: both tests pass and no literal `'/api/projects/` or `'/api/gatherings/` key remains in them.
