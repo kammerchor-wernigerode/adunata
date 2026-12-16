@@ -114,10 +114,10 @@ function fontLicenses(): Plugin {
 function recordingWarnings(logger: Logger, warnings: string[]): void {
   for (const level of ['warn', 'warnOnce', 'error'] as const) {
     const log = logger[level]
-    logger[level] = (message, options) => {
-      const warning = stripVTControlCharacters(message)
+    logger[level] = (message: unknown, options) => {
+      const warning = stripVTControlCharacters(String(message))
       if (!warnings.includes(warning)) warnings.push(warning)
-      log(message, options)
+      log(message as string, options)
     }
   }
 }
