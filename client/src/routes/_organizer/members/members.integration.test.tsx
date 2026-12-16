@@ -1456,6 +1456,29 @@ describe('section filter of the member list', () => {
     expect(router.history.length).toBe(entries)
   })
 
+  it.each([
+    ['a search that matches nothing', [ada, clara], async () => userEvent.type(screen.getByLabelText('Search by name or mail address'), 'xyz')],
+    ['"Show" that leaves nothing', [ada, clara], async () => userEvent.click(screen.getByRole('radio', { name: 'Inactive' }))],
+  ])('resets %s without a chip on and loads nothing', async (_setting, members, narrow) => {
+    signedIn(members, sectionList)
+    const requests = counted(members, sectionList)
+    const { router, queryClient } = renderApp('/members')
+    await screen.findByRole('link', { name: 'Ada Lovelace' })
+    await settled({ router, queryClient })
+    const entries = router.history.length
+    await narrow()
+    await userEvent.click(screen.getByRole('button', { name: 'Reset search and filters' }))
+    await settled({ router, queryClient })
+    expect(requests.members).toBe(1)
+    expect(router.history.length).toBe(entries)
+    expect(screen.getByLabelText<HTMLInputElement>('Search by name or mail address').value).toBe('')
+    expect(screen.getByRole('radio', { name: 'All' }).getAttribute('aria-checked')).toBe('true')
+    await chooseInHeader('Members')
+    await waitFor(() => expect(requests.members).toBe(2))
+    await settled({ router, queryClient })
+    expect(requests.members).toBe(2)
+  })
+
   it('loads the members again on Back and Forward within the member list', async () => {
     signedIn(sectioned, sectionList)
     const requests = counted(sectioned, sectionList)

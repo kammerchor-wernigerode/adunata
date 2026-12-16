@@ -164,7 +164,8 @@ function MemberListPage() {
   function reset() {
     setSearch('')
     setFilter('all')
-    changeSections([])
+    setPage(1)
+    if (chosen.length > 0) changeSections([])
   }
 
   function retry() {
