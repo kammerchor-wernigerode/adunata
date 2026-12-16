@@ -813,6 +813,7 @@ project-link-title = Link zum Projekt
 project-link-resend-hint = Neu senden schickt die Erinnerung zum Projekt.
 project-link-reminded = Erinnerung an { $name } gesendet.
 asked-title = Angefragt ({ $count })
+asked-heading = Angefragt
 asked-no-reminder = Angefragte bekommen keine Erinnerung.
 asked-invite-again = Erneut einladen
 asked-declines = sagt { $count } Treffen ab

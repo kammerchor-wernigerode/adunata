@@ -1414,26 +1414,86 @@ describe('section "Asked" of a project', () => {
     server.use(getListAskedMockHandler(askedMembers(1, () => ({ active: false }))))
     renderApp('/projects/7')
     const section = (await askedTrigger(1)).closest('section')!
+    await screen.findByText('Probe 20')
     await waitFor(() => expect(within(section).getByText('Asked0 Member00')).toBeTruthy())
     expect(within(section).queryByRole('link', { name: 'Invite again' })).toBeNull()
   })
 
-  it('names a failed load of the asked members and loads them again', async () => {
+  it('names a failed load of the asked members under the heading "Asked" and loads them again', async () => {
     signedIn()
     let failing = true
     server.use(http.get('*/api/projects/7/asked', () => (failing ? new HttpResponse(null, { status: 500 }) : HttpResponse.json(askedMembers(1)))))
     renderApp('/projects/7')
-    const retry = await screen.findByRole('button', { name: 'Try again' })
+    const heading = await screen.findByRole('heading', { level: 2, name: 'Asked' })
+    const section = heading.closest('section')!
+    expect(heading.compareDocumentPosition(within(section).getByText('Something went wrong. Try again.')) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
     failing = false
-    await userEvent.click(retry)
+    await userEvent.click(within(section).getByRole('button', { name: 'Try again' }))
     expect(await askedTrigger(1)).toBeTruthy()
+    expect(await screen.findByText('Asked0 Member00')).toBeTruthy()
+    expect(deutsch('asked-heading')).toBe('Angefragt')
+  })
+
+  it('shows one alert in the section "Line-up" while the asked members and the line-up fail and loads both again', async () => {
+    signedIn()
+    let failing = true
+    server.use(
+      http.get('*/api/projects/7/asked', () => (failing ? new HttpResponse(null, { status: 500 }) : HttpResponse.json(askedMembers(1)))),
+      http.get('*/api/projects/7/line-up', () => (failing ? new HttpResponse(null, { status: 500 }) : HttpResponse.json([]))),
+    )
+    renderApp('/projects/7')
+    const error = await screen.findByText('Something went wrong. Try again.')
+    await waitFor(() => expect(screen.getAllByText('Something went wrong. Try again.')).toHaveLength(1))
+    expect(screen.getAllByRole('button', { name: 'Try again' })).toHaveLength(1)
+    expect(error.closest('section')!.getAttribute('aria-labelledby')).toBe('line-up-heading')
+    expect(screen.queryByRole('heading', { name: /^Asked/ })).toBeNull()
+    failing = false
+    await userEvent.click(screen.getByRole('button', { name: 'Try again' }))
+    expect(await screen.findByRole('heading', { level: 2, name: 'Line-up (0)' })).toBeTruthy()
+    expect((await askedTrigger(1)).getAttribute('aria-expanded')).toBe('true')
   })
 
   it('keeps the asked members folded when only the line-up fails to load', async () => {
     signedIn()
+    withGatherings({ upcoming: [entry(20)], pastAndCancelled: [] })
     server.use(getListAskedMockHandler(askedMembers(18)), http.get('*/api/projects/7/line-up', () => new HttpResponse(null, { status: 500 })))
     renderApp('/projects/7')
-    expect((await askedTrigger(18)).getAttribute('aria-expanded')).toBe('false')
+    const trigger = await askedTrigger(18)
+    expect(trigger.getAttribute('aria-expanded')).toBe('false')
+    await userEvent.click(trigger)
+    const section = trigger.closest('section')!
+    expect(within(section).getAllByRole('listitem')).toHaveLength(18)
+    expect(within(section).getByText('Asked17 Member17')).toBeTruthy()
+    expect(await within(section).findByRole('link', { name: 'Invite again' })).toBeTruthy()
+  })
+
+  it('opens the asked members once "Try again" brings an empty line-up', async () => {
+    signedIn()
+    let failing = true
+    server.use(getListAskedMockHandler(askedMembers(1)), http.get('*/api/projects/7/line-up', () => (failing ? new HttpResponse(null, { status: 500 }) : HttpResponse.json([]))))
+    renderApp('/projects/7')
+    const trigger = await askedTrigger(1)
+    expect(trigger.getAttribute('aria-expanded')).toBe('false')
+    failing = false
+    await userEvent.click(screen.getByRole('button', { name: 'Try again' }))
+    await screen.findByRole('heading', { level: 2, name: 'Line-up (0)' })
+    expect(trigger.getAttribute('aria-expanded')).toBe('true')
+  })
+
+  it('keeps the choice by hand when "Try again" brings an empty line-up', async () => {
+    signedIn()
+    let failing = true
+    server.use(getListAskedMockHandler(askedMembers(1)), http.get('*/api/projects/7/line-up', () => (failing ? new HttpResponse(null, { status: 500 }) : HttpResponse.json([]))))
+    renderApp('/projects/7')
+    const trigger = await askedTrigger(1)
+    await userEvent.click(trigger)
+    expect(trigger.getAttribute('aria-expanded')).toBe('true')
+    await userEvent.click(trigger)
+    expect(trigger.getAttribute('aria-expanded')).toBe('false')
+    failing = false
+    await userEvent.click(screen.getByRole('button', { name: 'Try again' }))
+    await screen.findByRole('heading', { level: 2, name: 'Line-up (0)' })
+    expect(trigger.getAttribute('aria-expanded')).toBe('false')
   })
 
   it('wraps a name of 100 characters inside its row', async () => {

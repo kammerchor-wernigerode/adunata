@@ -11,7 +11,7 @@
 
 ## 2. Texts
 
-- [ ] 2.1 Add `invitation-link-expired` ("link expired", in German "Link abgelaufen"), `line-up-status-links` with `[one]` and `[other]` forms ("one link to the project stops working" / "{ $count } links to the project stop working", in German "ein Link zum Projekt gilt nicht mehr" / "{ $count } Links zum Projekt gelten nicht mehr") and `asked-heading` ("Asked", in German "Angefragt") to `server/locales/en.ftl` and `server/locales/de.ftl`
+- [x] 2.1 Add `invitation-link-expired` ("link expired", in German "Link abgelaufen"), `line-up-status-links` with `[one]` and `[other]` forms ("one link to the project stops working" / "{ $count } links to the project stop working", in German "ein Link zum Projekt gilt nicht mehr" / "{ $count } Links zum Projekt gelten nicht mehr") and `asked-heading` ("Asked", in German "Angefragt") to `server/locales/en.ftl` and `server/locales/de.ftl`
 
 ## 3. Page of one member
 
@@ -33,12 +33,12 @@
 
 ## 6. Section "Asked" on the page of a project
 
-- [ ] 6.1 `ProjectAsked.tsx`: control `open`, follow "line-up loaded empty" until the organizer presses the trigger and keep the organizer's choice afterwards
-- [ ] 6.2 `ProjectAsked.tsx`: while the asked members fail and the line-up loads, show the section with the `h2` `asked-heading` and `LoadFailed` below it. While both fail, render nothing
-- [ ] 6.3 `ProjectLineUp.tsx`: let "Try again" also refetch the asked members when they failed
-- [ ] 6.4 Tests in `projects.integration.test.tsx`: the section opens after "Try again" brings an empty line-up, a choice by hand stays, the alert of the asked members stands under the heading "Asked" in the section, and with both lists failing the page shows one "Try again" that loads both
-- [ ] 6.5 "offers no "Invite again" while every asked member is inactive" waits for the gatherings of the project before its negative assertion
-- [ ] 6.6 "keeps the asked members folded when only the line-up fails to load" opens the section and finds the 18 names and "Invite again"
+- [x] 6.1 `ProjectAsked.tsx`: control `open`, follow "line-up loaded empty" until the organizer presses the trigger and keep the organizer's choice afterwards
+- [x] 6.2 `ProjectAsked.tsx`: while the asked members fail and the line-up loads, show the section with the `h2` `asked-heading` and `LoadFailed` below it. While both fail, render nothing
+- [x] 6.3 `ProjectLineUp.tsx`: let "Try again" also refetch the asked members when they failed
+- [x] 6.4 Tests in `projects.integration.test.tsx`: the section opens after "Try again" brings an empty line-up, a choice by hand stays, the alert of the asked members stands under the heading "Asked" in the section, and with both lists failing the page shows one "Try again" that loads both
+- [x] 6.5 "offers no "Invite again" while every asked member is inactive" waits for the gatherings of the project before its negative assertion
+- [x] 6.6 "keeps the asked members folded when only the line-up fails to load" opens the section and finds the 18 names and "Invite again"
 
 ## 7. Remaining tests and documentation
 

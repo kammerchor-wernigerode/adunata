@@ -816,6 +816,7 @@ project-link-title = Link to the project
 project-link-resend-hint = Resend sends the reminder of the project.
 project-link-reminded = Reminder sent to { $name }.
 asked-title = Asked ({ $count })
+asked-heading = Asked
 asked-no-reminder = Asked members receive no reminder.
 asked-invite-again = Invite again
 asked-declines = { $count ->
