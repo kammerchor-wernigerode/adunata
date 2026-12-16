@@ -600,6 +600,8 @@ describe('page of an asked member in a project', () => {
     await userEvent.click(screen.getByRole('button', { name: 'Add to the line-up' }))
     const error = await screen.findByText('Something went wrong. Try again.')
     expect(error.closest('[role="alert"]')).toBeTruthy()
+    expect(screen.getByRole<HTMLButtonElement>('button', { name: 'Add to the line-up' }).disabled).toBe(true)
+    expect(screen.getByRole<HTMLButtonElement>('button', { name: 'Stop asking' }).disabled).toBe(true)
     release()
     await waitFor(() => expect(screen.getByRole('heading', { level: 1, name: 'Mia Zander in Weihnachtsoratorium' }).nextElementSibling!.textContent).toBe('in the line-up'))
     expect(screen.getByRole('button', { name: 'Remove from the line-up' })).toBeTruthy()
