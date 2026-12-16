@@ -173,7 +173,7 @@ function MemberListPage() {
     setSearch('')
     setFilter('all')
     setPage(1)
-    if (chosen.length > 0) changeSections([])
+    if (sectionsInAddress !== undefined) changeSections([])
   }
 
   function retry() {

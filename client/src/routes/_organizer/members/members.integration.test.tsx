@@ -1481,6 +1481,18 @@ describe('section filter of the member list', () => {
     expect(requests.members).toBe(2)
   })
 
+  it('resets a chip of the address that names no chip on the page', async () => {
+    signedIn(sectioned, sectionList)
+    const { router, queryClient } = renderApp('/members?sections=999')
+    await screen.findByRole('link', { name: 'Anna Alt' })
+    await settled({ router, queryClient })
+    const entries = router.history.length
+    await userEvent.type(screen.getByLabelText('Search by name or mail address'), 'xyz')
+    await userEvent.click(screen.getByRole('button', { name: 'Reset search and filters' }))
+    await waitFor(() => expect(router.state.location.href).toBe('/members'))
+    expect(router.history.length).toBe(entries)
+  })
+
   it('loads the members again on Back and Forward within the member list', async () => {
     signedIn(sectioned, sectionList)
     const requests = counted(sectioned, sectionList)
