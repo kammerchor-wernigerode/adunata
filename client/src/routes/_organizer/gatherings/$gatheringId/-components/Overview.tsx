@@ -105,7 +105,7 @@ export function Overview({ gathering }: { gathering: Gathering }) {
         onMissingBeds={showMissingBeds}
       />
       {sections.length > 0 && <Staffing rows={rows} sections={sections} criteria={criteria} onFilter={filterFromStaffing} />}
-      <SearchField label={translate('overview-search')} value={criteria.term} onChange={(term) => setCriteria({ ...criteria, term })} />
+      <SearchField label={translate('overview-search')} value={criteria.term} onChange={(term) => setCriteria({ ...criteria, term })} className="*:data-[slot=input]:bg-background" />
       <OverviewFilters
         rows={rows}
         sections={sections}
@@ -119,14 +119,14 @@ export function Overview({ gathering }: { gathering: Gathering }) {
         <Label htmlFor={`${id}-sort`}>
           {translate('overview-sort')}
         </Label>
-        <NativeSelect id={`${id}-sort`} value={sort} onChange={(event) => setSort(event.target.value as Sort)}>
+        <NativeSelect id={`${id}-sort`} className="*:data-[slot=native-select]:bg-background" value={sort} onChange={(event) => setSort(event.target.value as Sort)}>
           <NativeSelectOption value="name">{translate('overview-sort-name')}</NativeSelectOption>
           <NativeSelectOption value="arrival">{translate('overview-sort-arrival')}</NativeSelectOption>
         </NativeSelect>
         <Label htmlFor={`${id}-group`}>
           {translate('overview-group-by')}
         </Label>
-        <NativeSelect id={`${id}-group`} value={grouping} onChange={(event) => setGrouping(event.target.value as Grouping)}>
+        <NativeSelect id={`${id}-group`} className="*:data-[slot=native-select]:bg-background" value={grouping} onChange={(event) => setGrouping(event.target.value as Grouping)}>
           <NativeSelectOption value="status">{translate('overview-group-status')}</NativeSelectOption>
           {sections.length > 0 && <NativeSelectOption value="section">{translate('overview-group-section')}</NativeSelectOption>}
           <NativeSelectOption value="none">{translate('overview-group-none')}</NativeSelectOption>
