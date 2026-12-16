@@ -121,11 +121,15 @@ While the project has a recipient of the reminder, the section "Line-up" SHALL o
 - **THEN** the section "Line-up" shows no button "Remind line-up"
 
 ### Requirement: Dialog "Remind the line-up?"
-"Remind line-up" SHALL open a `Dialog` with a focus trap, closing on Escape and, when it closes without sending, returning the focus to the button, as the dialog "Notify members?" of the overview of a gathering does. On opening, the focus SHALL rest on "Back", so Enter sends nothing. The title SHALL read "Remind the line-up?", in German "Mitwirkende erinnern?". The buttons SHALL be `overview-remind-back` and `overview-remind-send`. When sending fails the dialog SHALL stay open and show `error-unexpected` in its region with `role="alert"`.
+"Remind line-up" SHALL open a `Dialog` with a focus trap, closing on Escape and, when it closes without a successful send, returning the focus to the button. Closing it with Escape or "Back" while the send is still running SHALL return the focus to the button and SHALL NOT stop the send, so the notice appears and takes the focus once the send succeeds. On opening, the focus SHALL rest on "Back", so Enter sends nothing. The title SHALL read "Remind the line-up?", in German "Mitwirkende erinnern?". The buttons SHALL be `overview-remind-back` and `overview-remind-send`. When sending fails the dialog SHALL stay open and show `error-unexpected` in its region with `role="alert"`.
 
 #### Scenario: One recipient
 - **WHEN** an organizer presses "Remind line-up (1)" with the recipient Ben Adler
 - **THEN** the dialog shows "Remind the line-up?", "One member of the line-up receives a new link to the project. Their old link stops working then.", "Ben Adler", and "Back" holds the focus
+
+#### Scenario: Closing during the send
+- **WHEN** an organizer presses "Send reminders" and then Escape before the server answers
+- **THEN** the dialog closes and the focus returns to "Remind line-up", and once the server answers with status 201 the notice appears and holds the focus
 
 #### Scenario: Failed send
 - **WHEN** the server answers the reminder with status 500
