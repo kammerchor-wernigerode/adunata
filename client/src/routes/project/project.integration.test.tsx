@@ -185,6 +185,8 @@ describe('page of a project', () => {
     expect(notice.tagName).toBe('P')
     expect(notice.closest('[role="status"]')).toBeTruthy()
     expect(notice.closest('[role="alert"]')).toBeNull()
+    expect(notice.parentElement?.classList).toContain('border')
+    expect(notice.parentElement?.classList).toContain('border-foreground')
     expect(deutsch('project-moved-gathering', { title: 'Adventssingen', name: 'Weihnachtsoratorium' })).toBe('Adventssingen gehört jetzt zu Weihnachtsoratorium.')
   })
 
