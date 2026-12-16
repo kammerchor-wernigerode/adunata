@@ -34,7 +34,7 @@ A recipient SHALL count whether or not the invitation is notified, whether the l
 - **THEN** Adunata answers with status 401 and queues no mail
 
 ### Requirement: The reminder of a project replaces the link
-Each reminder of a project SHALL store the hash of a new secret of the link of its member to the project in place of the old one, in the transaction that queues the mail. A member of the line-up without a link SHALL get one. The old link and every old link to a gathering that became a link of the member to the project SHALL stop working, and a revoked link SHALL be replaced by a working one. The reminder SHALL never make a member asked. It SHALL be no mail of the project in the sense of "Asking a member of a project", "Mail kind of a member invited to a project" and "Gatherings a mail of the project names", also where it is the first mail of the project to its member.
+Each reminder of a project SHALL store the hash of a new secret of the link of its member to the project in place of the old one, in the transaction that queues the mail. A member of the line-up without a link SHALL get one. The old link and every old link to a gathering that became a link of the member to the project SHALL stop working, and a revoked link SHALL be replaced by a working one.
 
 #### Scenario: Old link stops working
 - **WHEN** Clara holds a working link to the project and an organizer reminds the line-up
@@ -43,6 +43,9 @@ Each reminder of a project SHALL store the hash of a new secret of the link of i
 #### Scenario: Revoked link works again
 - **WHEN** the link of Clara to the project was revoked and an organizer reminds the line-up
 - **THEN** the link in the reminder opens the project and the section "Link to the project" of her page reads "link works, mail waiting" or "link works, mail sent"
+
+### Requirement: The reminder of a project asks nobody
+The reminder SHALL never make a member asked. It SHALL be no mail of the project in the sense of "Asking a member of a project", "Mail kind of a member invited to a project" and "Gatherings a mail of the project names", also where it is the first mail of the project to its member.
 
 #### Scenario: Member added by hand
 - **WHEN** Ben was added to the line-up by hand, never had a link to the project and an organizer reminds the line-up
@@ -88,11 +91,21 @@ Below the name of the project the reminder SHALL show in muted text the line "{c
 - **THEN** the line below the name of the project reads "one open gathering", in German "ein offenes Treffen"
 
 ### Requirement: HTML part of the reminder of a project
-The HTML part SHALL show top down the hidden preheader, the frame with the name of the ensemble above the card, the name of the project as the only `h1`, the line below it, the greeting, the request, the sentence before the button, the button `invitation-mail-button` with the new link to the project, `invitation-mail-personal` in muted text, the rule, the rows of the named gatherings, the calendar sentence of a project in muted text and the footer, with rows and spacing as in the mail of a project. The sentence before the button SHALL be `reminder-mail-reply-button`, or `reminder-mail-reply-button-ensemble` when the operator set the name of the ensemble.
+The HTML part SHALL show top down the hidden preheader, the frame with the name of the ensemble above the card, the name of the project as the only `h1`, the line below it, the greeting, the request, the sentence before the button and the button `invitation-mail-button` with the new link to the project, with spacing as in the mail of a project.
 
 #### Scenario: Order of the HTML part with the name of the ensemble
 - **WHEN** Adunata sends the reminder of Weihnachtsoratorium 2027 naming two gatherings to the English-speaking member Mehmet on an instance with the name of the ensemble
-- **THEN** the HTML part holds, in this order, the hidden preheader, the name of the ensemble, "Weihnachtsoratorium 2027" in the only `h1`, "2 open gatherings", "Hello Mehmet,", "you are in the line-up of Weihnachtsoratorium 2027. Tell us for the gatherings below whether you come.", "Answer with the button. A reply to this mail does not arrive.", the button "Answer now" with `/project#<secret>`, the personal note, an `hr`, the two gatherings by first day with their titles in 18 px inside a `strong` and "The attached file adds the gatherings to your calendar. That does not answer the invitation yet."
+- **THEN** the HTML part holds, in this order, the hidden preheader, the name of the ensemble, "Weihnachtsoratorium 2027" in the only `h1`, "2 open gatherings", "Hello Mehmet,", "you are in the line-up of Weihnachtsoratorium 2027. Tell us for the gatherings below whether you come.", "Answer with the button. A reply to this mail does not arrive." and the button "Answer now" with `/project#<secret>`
+
+### Requirement: HTML part of the reminder of a project below the button
+Below the button the HTML part SHALL show `invitation-mail-personal` in muted text, the rule, the rows of the named gatherings, the calendar sentence of a project in muted text and the footer, with rows and spacing as in the mail of a project.
+
+#### Scenario: Order below the button
+- **WHEN** Adunata sends the reminder of Weihnachtsoratorium 2027 naming two gatherings
+- **THEN** the button is followed, in this order, by the personal note, an `hr`, the two gatherings by first day with their titles in 18 px inside a `strong` and "The attached file adds the gatherings to your calendar. That does not answer the invitation yet."
+
+### Requirement: Sentence before the button of the reminder of a project
+The sentence before the button SHALL be `reminder-mail-reply-button`, or `reminder-mail-reply-button-ensemble` when the operator set the name of the ensemble.
 
 #### Scenario: Without the name of the ensemble
 - **WHEN** Adunata sends the reminder on an instance without the name of the ensemble
@@ -121,26 +134,32 @@ While the project has a recipient of the reminder, the section "Line-up" SHALL o
 - **THEN** the section "Line-up" shows no button "Remind line-up"
 
 ### Requirement: Dialog "Remind the line-up?"
-"Remind line-up" SHALL open a `Dialog` with a focus trap, closing on Escape and, when it closes without a successful send, returning the focus to the button. Closing it with Escape, "Back" or a click outside it while the send is still running SHALL return the focus to the button and SHALL NOT stop the send, so the notice appears and takes the focus once the send succeeds. While the send is running the button SHALL stay `aria-disabled` and open no dialog. On opening, the focus SHALL rest on "Back", so Enter sends nothing. The title SHALL read "Remind the line-up?", in German "Mitwirkende erinnern?". The buttons SHALL be `overview-remind-back` and `overview-remind-send`. When sending fails the dialog SHALL stay open and show `error-unexpected` in its region with `role="alert"`.
+"Remind line-up" SHALL open a `Dialog` with a focus trap, closing on Escape and, when it closes without a successful send, returning the focus to the button. On opening, the focus SHALL rest on "Back", so Enter sends nothing. The title SHALL read "Remind the line-up?", in German "Mitwirkende erinnern?". The buttons SHALL be `overview-remind-back` and `overview-remind-send`. When sending fails the dialog SHALL stay open and show `error-unexpected` in its region with `role="alert"`.
 
 #### Scenario: One recipient
 - **WHEN** an organizer presses "Remind line-up (1)" with the recipient Ben Adler
 - **THEN** the dialog shows "Remind the line-up?", "One member of the line-up receives a new link to the project. Their old link stops working then.", "Ben Adler", and "Back" holds the focus
 
-#### Scenario: Closing during the send
-- **WHEN** an organizer presses "Send reminders" and then Escape before the server answers
-- **THEN** the dialog closes and the focus returns to "Remind line-up", and once the server answers with status 201 the notice appears and holds the focus
-
 #### Scenario: Failed send
 - **WHEN** the server answers the reminder with status 500
 - **THEN** the dialog stays open and shows "Something went wrong. Try again." in its region with `role="alert"`
 
+### Requirement: Closing the dialog "Remind the line-up?" during the send
+Closing the dialog with Escape, "Back" or a click outside it while the send is still running SHALL return the focus to the button and SHALL NOT stop the send, so the notice appears and takes the focus once the send succeeds. While the send is running the button SHALL stay `aria-disabled` and open no dialog.
+
+#### Scenario: Closing during the send
+- **WHEN** an organizer presses "Send reminders" and then Escape before the server answers
+- **THEN** the dialog closes and the focus returns to "Remind line-up", and once the server answers with status 201 the notice appears and holds the focus
+
 ### Requirement: Text and names of the dialog "Remind the line-up?"
-The text SHALL read "{count} members of the line-up receive a new link to the project. Their old link stops working then.", in German "{count} Mitwirkende bekommen einen neuen Link zum Projekt. Ihr alter Link funktioniert dann nicht mehr.", and with one recipient "One member of the line-up receives a new link to the project. Their old link stops working then.", in German "Ein Mitwirkender bekommt einen neuen Link zum Projekt. Sein alter Link funktioniert dann nicht mehr.". Below it the dialog SHALL name up to twelve recipients as text, joined by commas and "and", in German "und", and with more SHALL show them behind the button "Show names", in German "Namen zeigen".
+The text SHALL read "{count} members of the line-up receive a new link to the project. Their old link stops working then.", in German "{count} Mitwirkende bekommen einen neuen Link zum Projekt. Ihr alter Link funktioniert dann nicht mehr.", and with one recipient "One member of the line-up receives a new link to the project. Their old link stops working then.", in German "Ein Mitwirkender bekommt einen neuen Link zum Projekt. Sein alter Link funktioniert dann nicht mehr.".
 
 #### Scenario: Eleven recipients
 - **WHEN** the dialog opens with 11 recipients
 - **THEN** its text reads "11 members of the line-up receive a new link to the project. Their old link stops working then."
+
+### Requirement: Names in the dialog "Remind the line-up?"
+Below its text the dialog SHALL name up to twelve recipients as text, joined by commas and "and", in German "und", and with more SHALL show them behind the button "Show names", in German "Namen zeigen".
 
 #### Scenario: Twelve and thirteen recipients
 - **WHEN** the dialog opens with 12 recipients, and another time with 13
@@ -154,7 +173,14 @@ After sending, the dialog SHALL close and the page of the project SHALL show `re
 - **THEN** the dialog closes without returning the focus to its button, "11 reminders sent." stands below the head of the page and holds the focus, and the button still reads "Remind line-up (11)", because the 11 members still have no response
 
 ### Requirement: "Resend" for one member of the line-up
-While an active member of the line-up is a recipient of the reminder of the project, the section "Link to the project" of the page of the member SHALL offer `invitation-resend`, "Resend", in German "Neu senden", with the variant `outline` before "Revoke link", and SHALL show the sentence "Resend sends the reminder of the project.", in German "Neu senden schickt die Erinnerung zum Projekt.", before the buttons. An asked member, an inactive member and a member without an open gathering SHALL see neither the button nor the sentence.
+While an active member of the line-up is a recipient of the reminder of the project, the section "Link to the project" of the page of the member SHALL offer `invitation-resend`, "Resend", in German "Neu senden", with the variant `outline` before "Revoke link", and SHALL show the sentence "Resend sends the reminder of the project.", in German "Neu senden schickt die Erinnerung zum Projekt.", before the buttons.
+
+#### Scenario: Recipient of the reminder
+- **WHEN** an organizer opens the page of an active member of the line-up who is a recipient of the reminder of the project
+- **THEN** the section "Link to the project" shows "Resend sends the reminder of the project." and "Resend" before "Revoke link"
+
+### Requirement: Members without "Resend"
+For an asked member, an inactive member and a member without an open gathering the section "Link to the project" SHALL show neither `invitation-resend` nor its sentence.
 
 #### Scenario: Inactive member
 - **WHEN** an organizer opens the page of an inactive member of the line-up who has no response at a gathering that takes responses
