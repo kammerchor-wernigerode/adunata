@@ -40,7 +40,7 @@ While the list of projects loads, "Save" and "Save & add another" SHALL wait for
 
 #### Scenario: Save while the list of projects waits for the network
 - **WHEN** an organizer opens the form from the page of the project Sommer, the load of the list of projects is paused because the browser is offline, and the organizer presses "Save"
-- **THEN** the form sends no `POST /api/gatherings` and shows "Something went wrong. Try again."
+- **THEN** the form sends no `POST /api/gatherings`, shows "Something went wrong. Try again." and "Save" has the focus once it is enabled again
 
 #### Scenario: Save again after the list of projects loads
 - **WHEN** the organizer of the scenario "Save after the list of projects failed to load" presses "Save" again once `GET /api/projects` answers with a list holding Sommer
@@ -87,11 +87,19 @@ When the session ended while "Save" and "Save & add another" wait, they SHALL se
 ## ADDED Requirements
 
 ### Requirement: Form of a gathering left during a wait
-A form of a gathering that the organizer left while it waits SHALL send no save and no check of the join and SHALL open no page. Leaving starts with the navigation away from the form, also while the next page still loads. This SHALL hold for the wait of "Save" and "Save & add another" for the list of projects, for a save the form already sent, and for each wait of the step "Check the change": when it opens, when it saves and when it loads the check again.
+A form of a gathering that the organizer left while it waits SHALL send no save and no check of the join and SHALL open no page. Leaving starts with the navigation away from the form, also while the next page still loads. A navigation that goes back to the form before the next page opened SHALL not count as leaving. A press of a save button while the next page loads SHALL send nothing. This SHALL hold for every wait of the form and of the step "Check the change".
 
 #### Scenario: Left while the save waits for the list of projects
 - **WHEN** an organizer opens `/gatherings/new?project=7`, enters the title "Probe", presses "Save" while `GET /api/projects` has not answered yet, chooses "Gatherings" in the header, and the list then arrives holding the project with the id 7
 - **THEN** no `POST /api/gatherings` goes out and the address stays `/gatherings`
+
+#### Scenario: Save pressed while the next page loads
+- **WHEN** an organizer fills in the form of a new gathering, chooses "Gatherings" in the header and presses "Save" while the list of gatherings has not answered yet
+- **THEN** no `POST /api/gatherings` goes out and the address becomes `/gatherings`
+
+#### Scenario: Back before the next page opened
+- **WHEN** an organizer fills in the form of a new gathering, chooses "Gatherings" in the header, goes back while the list of gatherings has not answered yet and then presses "Save & add another"
+- **THEN** the form saves the gathering and names it as saved
 
 #### Scenario: Left while a save is on its way
 - **WHEN** an organizer presses "Save" in the form of a new gathering, chooses "Gatherings" in the header while `POST /api/gatherings` has not answered yet, and the server then answers 201
