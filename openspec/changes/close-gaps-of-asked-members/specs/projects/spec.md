@@ -123,7 +123,7 @@ A preselection SHALL never tick a member who is asked or in the line-up. When it
 - **THEN** neither Ben nor Mia is ticked and the status line contains "2 asked members stay unticked."
 
 ### Requirement: Open and folded section "Asked" on the page of a project
-The section SHALL be open when the page opens while the line-up is empty and folded when the page opens while the line-up has a member. While the line-up fails to load the section SHALL stay folded. Once the line-up has loaded empty, also after a failed first load and "Try again", the section SHALL open, unless the organizer opened or folded it by hand before. Open, it SHALL show the sentence "Asked members receive no reminder.", in German "Angefragte bekommen keine Erinnerung.", then the button "Invite again", in German "Erneut einladen", with the variant `outline`, then the list of asked members.
+The section SHALL be open when the page opens while the line-up is empty and folded when the page opens while the line-up has a member. While the line-up fails to load the section SHALL stay folded. Once the line-up has loaded empty, also after a failed first load and "Try again", the section SHALL open, unless the organizer opened or folded it by hand before. Once open this way, it SHALL stay open when the line-up gains a member later. Open, it SHALL show the sentence "Asked members receive no reminder.", in German "Angefragte bekommen keine Erinnerung.", then the button "Invite again", in German "Erneut einladen", with the variant `outline`, then the list of asked members.
 
 #### Scenario: Folded beside a line-up
 - **WHEN** an organizer opens the page of a project whose line-up holds 5 members and which has 18 asked members
@@ -145,8 +145,12 @@ The section SHALL be open when the page opens while the line-up is empty and fol
 - **WHEN** the line-up fails to load, the organizer opens the section "Asked" by hand and folds it again, and "Try again" then brings an empty line-up
 - **THEN** the trigger keeps `aria-expanded="false"`
 
+#### Scenario: Stays open when the line-up gains a member
+- **WHEN** the section "Asked" is open because the line-up loaded empty, and the line-up loads again with one member
+- **THEN** the trigger keeps `aria-expanded="true"`
+
 ### Requirement: Error of the section "Asked" on the page of a project
-When the asked members cannot load while the line-up loads, the page SHALL show the section "Asked" with the heading `h2` "Asked", in German "Angefragt", without a count and without a trigger, and below it `error-unexpected` with a button "Try again" that loads them again, as the section "Line-up" shows its error. When the asked members and the line-up both cannot load, the page SHALL show one alert with one "Try again" in the section "Line-up", SHALL leave the section "Asked" out, and "Try again" SHALL load the line-up and the asked members again.
+When the asked members cannot load while the line-up and the sections load, the page SHALL show the section "Asked" with the heading `h2` "Asked", in German "Angefragt", without a count and without a trigger, and below it `error-unexpected` with a button "Try again" that loads them again, as the section "Line-up" shows its error. When the asked members cannot load while the section "Line-up" shows its error, because the line-up or the sections cannot load, the page SHALL show one alert with one "Try again" in the section "Line-up", SHALL leave the section "Asked" out, and "Try again" SHALL load the failed lists and the asked members again.
 
 #### Scenario: Asked members fail to load
 - **WHEN** the server answers the list of asked members with status 500 and then, after "Try again", with the asked member Mia Zander
@@ -155,6 +159,10 @@ When the asked members cannot load while the line-up loads, the page SHALL show 
 #### Scenario: Asked members and line-up fail to load
 - **WHEN** the server answers the list of asked members and the line-up with status 500 and then, after "Try again", with one asked member and an empty line-up
 - **THEN** the page first shows exactly one "Something went wrong. Try again." and one button "Try again", both in the section "Line-up", and no heading "Asked", and then the empty line-up and the open trigger "Asked (1)"
+
+#### Scenario: Asked members and sections fail to load
+- **WHEN** the line-up loads and the server answers the list of asked members and the sections with status 500
+- **THEN** the page shows exactly one "Something went wrong. Try again." and one button "Try again", both in the section "Line-up", and no heading "Asked"
 
 ### Requirement: Missing or failed "Add to the line-up"
 For an inactive asked member "Add to the line-up" and its sentence SHALL be missing. A failed action SHALL show `error-unexpected` in a region with `role="alert"`. When the member does not stand in the line-up afterwards, such as a member who became inactive meanwhile, the action counts as failed. After the action the page SHALL read the member again on every path, also when the check whether the member stands in the line-up fails or throws, so the page shows the view the member has then.

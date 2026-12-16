@@ -17,7 +17,7 @@
 
 - [x] 3.1 `ProjectLinkSection.tsx`: show `invitation-link-active`, `invitation-link-revoked` or `invitation-link-expired` from `link.state` and offer "Revoke link" only for `active`
 - [x] 3.2 `RemoveFromLineUp.tsx`: show "The link to the project stops working then." only for the state `active`
-- [x] 3.3 `AskedLineUp.tsx`: call `onDone` after the POST and the check on every path, also when the check fails or throws, with the notice only when both succeeded
+- [x] 3.3 `AskedLineUp.tsx`: call `onDone` after the POST and the check on every path, also when the check fails or throws, with the notice only when both succeeded, and keep both buttons disabled until the read ends
 - [x] 3.4 Tests in `member.integration.test.tsx`: "link expired, mail sent" without "Revoke link" or "Invite again" for an expired link, "link revoked" for a revoked link of a past project, the sentence about the link left out for an expired link, and "Add to the line-up" whose check answers 500 and whose check throws, each followed by the view of a member of the line-up without a reload
 
 ## 4. Page "Edit line-up"
@@ -33,10 +33,10 @@
 
 ## 6. Section "Asked" on the page of a project
 
-- [x] 6.1 `ProjectAsked.tsx`: control `open`, follow "line-up loaded empty" until the organizer presses the trigger and keep the organizer's choice afterwards
-- [x] 6.2 `ProjectAsked.tsx`: while the asked members fail and the line-up loads, show the section with the `h2` `asked-heading` and `LoadFailed` below it. While both fail, render nothing
+- [x] 6.1 `ProjectAsked.tsx`: control `open`, open once the line-up has loaded empty and stay open afterwards, and keep the organizer's choice by trigger
+- [x] 6.2 `ProjectAsked.tsx`: while the asked members fail and the line-up loads, show the section with the `h2` `asked-heading` and `LoadFailed` below it. While the section "Line-up" shows its error, because the line-up or the sections fail, render nothing
 - [x] 6.3 `ProjectLineUp.tsx`: let "Try again" also refetch the asked members when they failed
-- [x] 6.4 Tests in `projects.integration.test.tsx`: the section opens after "Try again" brings an empty line-up, a choice by hand stays, the alert of the asked members stands under the heading "Asked" in the section, and with both lists failing the page shows one "Try again" that loads both
+- [x] 6.4 Tests in `projects.integration.test.tsx`: the section opens after "Try again" brings an empty line-up, a choice by hand stays, the alert of the asked members stands under the heading "Asked" in the section, with both lists failing the page shows one "Try again" that loads both, with the asked members and the sections failing it shows one alert, and an open section stays open when the line-up gains a member
 - [x] 6.5 "offers no "Invite again" while every asked member is inactive" waits for the gatherings of the project before its negative assertion
 - [x] 6.6 "keeps the asked members folded when only the line-up fails to load" opens the section and finds the 18 names and "Invite again"
 
