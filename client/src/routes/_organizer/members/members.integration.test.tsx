@@ -5,7 +5,7 @@ import { createMemoryHistory } from '@tanstack/react-router'
 import { act, fireEvent, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { http, HttpResponse } from 'msw'
-import { afterEach, describe, expect, it, vi } from 'vitest'
+import { afterEach, describe, expect, it, onTestFinished, vi } from 'vitest'
 import {
   getCurrentSessionMockHandler,
   getLegalLinksMockHandler,
@@ -1455,21 +1455,20 @@ describe('section filter of the member list', () => {
   })
 
   it.each([
-    ['a search that matches nothing', [ada, clara], async () => userEvent.type(screen.getByLabelText('Search by name or mail address'), 'xyz')],
-    ['"Show" that leaves nothing', [ada, clara], async () => userEvent.click(screen.getByRole('radio', { name: 'Inactive' }))],
-  ])('resets %s without a chip on and loads nothing', async (_setting, members, narrow) => {
-    signedIn(members, sectionList)
-    const requests = counted(members, sectionList)
+    ['a search that matches nothing', async () => userEvent.type(screen.getByLabelText('Search by name or mail address'), 'xyz')],
+    ['"Show" that leaves nothing', async () => userEvent.click(screen.getByRole('radio', { name: 'Inactive' }))],
+  ])('resets %s without a chip on and loads nothing', async (_setting, leaveNothing) => {
+    signedIn([ada, clara], sectionList)
+    const requests = counted([ada, clara], sectionList)
     const { router, queryClient } = renderApp('/members')
     await screen.findByRole('link', { name: 'Ada Lovelace' })
     await settled({ router, queryClient })
     const entries = router.history.length
-    await narrow()
+    await leaveNothing()
     let loads = 0
-    const unsubscribe = router.subscribe('onBeforeLoad', () => loads++)
+    onTestFinished(router.subscribe('onBeforeLoad', () => loads++))
     await userEvent.click(screen.getByRole('button', { name: 'Reset search and filters' }))
     await settled({ router, queryClient })
-    unsubscribe()
     expect(loads).toBe(0)
     expect(requests.members).toBe(1)
     expect(router.history.length).toBe(entries)
@@ -1491,6 +1490,37 @@ describe('section filter of the member list', () => {
     await userEvent.click(screen.getByRole('button', { name: 'Reset search and filters' }))
     await waitFor(() => expect(router.state.location.href).toBe('/members'))
     expect(router.history.length).toBe(entries)
+  })
+
+  it('loads the members once on a chip chosen while the reload of "Members" in the header is under way', async () => {
+    signedIn(sectioned, sectionList)
+    let requests = 0
+    let answer!: () => void
+    const answered = new Promise<void>((resolve) => {
+      answer = resolve
+    })
+    server.use(
+      http.get('*/api/members', async () => {
+        requests++
+        if (requests === 2) await answered
+        return HttpResponse.json(sectioned)
+      }),
+    )
+    const { router, queryClient } = renderApp('/members')
+    await screen.findByRole('link', { name: 'Anna Alt' })
+    await settled({ router, queryClient })
+    await openMoreFilters()
+    try {
+      await chooseInHeader('Members')
+      await waitFor(() => expect(requests).toBe(2))
+      await userEvent.click(chip('Alto 3'))
+    } finally {
+      answer()
+    }
+    await settled({ router, queryClient })
+    expect(requests).toBe(2)
+    expect(pressed()).toEqual(['Alto 3'])
+    expect(router.state.location.search).toEqual({ sections: '3' })
   })
 
   it('loads the members again on Back and Forward within the member list', async () => {
