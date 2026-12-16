@@ -27,9 +27,9 @@
 
 ## 5. Selection of members for a project
 
-- [ ] 5.1 `projects/$projectId/invite/index.tsx`: after a successful send clear the ticks of the history entry of the step "Choice" before opening the page of the project
-- [ ] 5.2 `components/invite/ChoiceStep.tsx` and the invite page: count the skipped asked members in `ChoiceStep` from a ref of the latest set of asked members, beside `latestEligible`, and turn the prop `skipped` into the text for a count
-- [ ] 5.3 Tests in `invite.integration.test.tsx`: "Back after a send" and "Back after "Invite again"" show no ticks, the skipped count when the asked members load again during a preselection, and a test that opens the page of a member, sends the invitation, opens the page of the member again and expects a fresh `GET /api/projects/{id}/line-up/{memberId}`, once for an asked member and once for a first invitation whose cached entry was a 404
+- [x] 5.1 `projects/$projectId/invite/index.tsx`: after a successful send clear the ticks of the history entry of the step "Choice" before opening the page of the project
+- [x] 5.2 `components/invite/ChoiceStep.tsx` and the invite page: count the skipped asked members in `ChoiceStep` from a ref of the latest set of asked members, beside `latestEligible`, and turn the prop `skipped` into the text for a count
+- [x] 5.3 Tests in `invite.integration.test.tsx`: "Back after a send" and "Back after "Invite again"" show no ticks, the skipped count when the asked members load again during a preselection, and a test that opens the page of a member, sends the invitation, opens the page of the member again and expects a fresh `GET /api/projects/{id}/line-up/{memberId}`, once for an asked member and once for a first invitation whose cached entry was a 404
 
 ## 6. Section "Asked" on the page of a project
 
@@ -42,7 +42,7 @@
 
 ## 7. Remaining tests and documentation
 
-- [ ] 7.1 `decline_at_a_gathering_that_left_the_project_is_not_shown` in `server/src/project_links.rs` first asserts one decline while the gathering lies in the project
+- [x] 7.1 `decline_at_a_gathering_that_left_the_project_is_not_shown` in `server/src/project_links.rs` first asserts one decline while the gathering lies in the project
 - [ ] 7.2 `client/e2e/project.e2e.ts`: run the size check of the section "Asked" with 0, 1, 18 and 60 asked members, where with 1, 18 and 60 one asked member is active and has a last name of 100 characters, 2 stored declines and a failed newest mail of the project
 - [ ] 7.3 Rewrite the doc comment of `sql` in `client/e2e/project.e2e.ts` to say that the invite route invites active members only and the tests need inactive members and fixed secrets, without adding a comment line
 - [ ] 7.4 Update the paragraph on links to projects under "Personal links" in `docs/arc42/08-cross-cutting-concepts.md`: the state an organizer sees, works, revoked or expired, follows the rule that refuses the link
