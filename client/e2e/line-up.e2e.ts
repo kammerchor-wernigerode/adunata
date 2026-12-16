@@ -215,7 +215,7 @@ test('line-up of a project with sixty members, its page and the overview of a ga
   await page.setViewportSize({ width: 1280, height: 800 })
   await page.goto(`/gatherings/new?project=${other.id}`)
   const preview = page.locator('[data-slot="projects-preview"]')
-  await expect(preview).toHaveText(`One member of the line-up of P${'a'.repeat(99)} stands at this gathering after saving, not notified yet.`)
+  await expect(preview).toHaveText(`One member of the line-up of P${'a'.repeat(99)} stands at this gathering after saving.`)
   for (const [width, textSize] of [
     [320, ''],
     [390, '200%'],
