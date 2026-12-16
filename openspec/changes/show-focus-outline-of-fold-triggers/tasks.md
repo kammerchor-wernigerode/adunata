@@ -5,9 +5,9 @@
 
 ## 2. Focus outline of the fold triggers
 
-- [ ] 2.1 Give the triggers of `YearBox.tsx`, `MoreGatherings.tsx` and `PastGatherings.tsx` the outline offset `-4px` while they have keyboard focus and the corner radius of their card on the corners they share with it, as design.md describes, and verify in a browser at 390 px and 1280 px that Tab onto the year of past gatherings shows the whole outline
-- [ ] 2.2 Extend `checkTriggerSpanningCard` in `client/e2e/foldTrigger.ts` to run at 1280 px, 600 px and 390 px, to assert outside forced colours that the four lines have the colour of the card's top edge, and to reach the trigger with the keyboard and assert the scenario "Focus on a trigger that forms the head of a card" in light and dark, and verify that the three existing callers in `gathering-list.e2e.ts` and `project.e2e.ts` pass
-- [ ] 2.3 Add a test to the organizer part of `client/e2e/project.e2e.ts` that opens the page of a project with five upcoming gatherings and runs `checkTriggerSpanningCard` on "More upcoming gatherings (2)", and verify that it passes
+- [x] 2.1 Give the triggers of `YearBox.tsx`, `MoreGatherings.tsx` and `PastGatherings.tsx` the outline offset `-4px` while they have keyboard focus and the corner radius of their card on the corners they share with it, as design.md describes, and verify in a browser at 390 px and 1280 px that Tab onto the year of past gatherings shows the whole outline
+- [x] 2.2 Extend `checkTriggerSpanningCard` in `client/e2e/foldTrigger.ts` to run at 1280 px, 600 px and 390 px, to assert outside forced colours that the four lines have the colour of the card's top edge, and to reach the trigger with the keyboard and assert the scenario "Focus on a trigger that forms the head of a card" in light and dark, and verify that the three existing callers in `gathering-list.e2e.ts` and `project.e2e.ts` pass
+- [x] 2.3 Add a test to the organizer part of `client/e2e/project.e2e.ts` that opens the page of a project with five upcoming gatherings and runs `checkTriggerSpanningCard` on "More upcoming gatherings (2)", and verify that it passes
 
 ## 3. Other tests of the layout
 
