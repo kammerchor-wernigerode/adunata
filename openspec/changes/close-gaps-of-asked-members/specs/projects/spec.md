@@ -183,6 +183,10 @@ For an inactive asked member "Add to the line-up" and its sentence SHALL be miss
 - **WHEN** the first read of the member after the save fails with a network error and the next read returns Mia in the line-up
 - **THEN** the page shows "Something went wrong. Try again." and then the view of a member of the line-up, without a reload
 
+#### Scenario: Buttons disabled while the member is read again
+- **WHEN** an organizer presses "Add to the line-up" on the page of Mia Zander and the read of the member after the action has not ended yet
+- **THEN** "Add to the line-up" and "Stop asking" are disabled
+
 ### Requirement: Size of the section "Asked"
 A name of 100 characters in the section "Asked" SHALL break inside its row through `min-w-0` and `wrap-anywhere` and never be cut. At 320 px and at 390 px with text at 200 %, folded and open, with 0, 1, 18 and 60 asked members, the page of the project SHALL scroll only vertically. With 1, 18 and 60 asked members one row SHALL hold the longest content, an active asked member with a last name of 100 characters, stored declines and a failed newest mail of the project.
 

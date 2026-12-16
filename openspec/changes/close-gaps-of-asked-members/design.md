@@ -32,7 +32,7 @@ Decisions taken from the issue, kept as the issue states them:
 2. The status line of the page "Edit line-up" gains "{count} links to the project stop working", in German "{count} Links zum Projekt gelten nicht mehr", with the singular "one link to the project stops working", in German "ein Link zum Projekt gilt nicht mehr", and leaves the part out with 0.
 3. After a send, "Back" from the page of the project shows the choice without the ticks of the members just invited.
 4. The section "Asked" opens once the line-up has loaded empty, also after a failed first load.
-5. A failed load of the asked members shows its alert inside the section "Asked" with the heading. When the asked members and the line-up both fail, the page shows one alert.
+5. A failed load of the asked members shows its alert inside the section "Asked" with the heading. When the asked members fail while the section "Line-up" shows its error, because the line-up or the sections fail, the page shows one alert.
 6. After "Add to the line-up" the page reads the member again on every path, also when the check after the POST fails.
 7. The notice about skipped asked members counts against the same list as the ticks.
 8. The requirement of the section "Asked" gains the rule that it stays folded when the line-up fails to load, with a scenario.
