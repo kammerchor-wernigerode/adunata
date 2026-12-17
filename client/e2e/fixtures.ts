@@ -16,10 +16,16 @@ const isGoneDocument = (frame: Frame, error: unknown) =>
   frame.page().isClosed() ||
   (error instanceof Error && error.message.includes('Execution context was destroyed'))
 
-const withinLimit = async <T>(frame: Frame, work: Promise<T>): Promise<T> => {
+const describeReason = (reason: unknown) => {
+  if (reason instanceof Error) return reason.message
+  if (typeof reason === 'object' && reason !== null) return JSON.stringify(reason)
+  return String(reason)
+}
+
+const withinLimit = async <T>(work: Promise<T>): Promise<T> => {
   let timer: ReturnType<typeof setTimeout> | undefined
   const limit = new Promise<never>((_resolve, reject) => {
-    timer = setTimeout(() => reject(new Error(`frame ${frame.url()} did not settle within ${settleLimitMs} ms`)), settleLimitMs)
+    timer = setTimeout(() => reject(new Error(`did not settle within ${settleLimitMs} ms`)), settleLimitMs)
   })
   try {
     return await Promise.race([work, limit])
@@ -32,7 +38,6 @@ const withinLimit = async <T>(frame: Frame, work: Promise<T>): Promise<T> => {
 const settle = async (frame: Frame): Promise<Violation[]> => {
   try {
     return await withinLimit(
-      frame,
       frame.evaluate(
         (store) =>
           new Promise<Violation[]>((resolve) => {
@@ -49,7 +54,7 @@ const settle = async (frame: Frame): Promise<Violation[]> => {
     )
   } catch (error) {
     if (isGoneDocument(frame, error)) return []
-    throw error
+    throw new Error(`frame ${frame.url()} could not be read: ${describeReason(error)}`, { cause: error })
   }
 }
 
@@ -58,8 +63,11 @@ export const checkPolicyViolations = async (context: BrowserContext, violations:
   const results = await Promise.allSettled(frames.map(settle))
   const unreported = results.flatMap((result) => (result.status === 'fulfilled' ? result.value : []))
   expect([...violations, ...unreported], 'violations of the Content Security Policy').toEqual([])
-  const failures = results.flatMap((result): unknown[] => (result.status === 'rejected' ? [result.reason] : []))
-  if (failures.length > 0) throw new AggregateError(failures, `the policy check could not read every frame: ${failures.join('; ')}`)
+  const failures = results.flatMap((result): Error[] => (result.status === 'rejected' ? [result.reason as Error] : []))
+  if (failures.length > 0) {
+    const messages = failures.map((failure) => failure.message).join('; ')
+    throw new AggregateError(failures, `the policy check could not read every frame: ${messages}`)
+  }
 }
 
 /** The test of Playwright, which fails once a page of its browser context reports a violation of the Content Security Policy. */
