@@ -9,8 +9,8 @@
 
 ## 2. Workflow
 
-- [ ] 2.1 Change the step `Pull request context` of `.github/workflows/review.yaml` and the prompt of the step `Claude` as the section "The workflow counts its earlier reviews" describes. Keep the rule for a pull request of the factory and the output `reviewed`. Add the notice and the fallback of the prompt.
-- [ ] 2.2 Run the changed loop by hand against the runs of #437 with read-only calls of `gh api`. Its pushes had four reviews, so the loop must report the newest reviewed commit and the level `medium`. Run it against a pull request with one review and check for `high`. Name the result in the pull request without local paths.
+- [x] 2.1 Change the step `Pull request context` of `.github/workflows/review.yaml` and the prompt of the step `Claude` as the section "The workflow counts its earlier reviews" describes. Keep the rule for a pull request of the factory and the output `reviewed`. Add the notice and the fallback of the prompt.
+- [x] 2.2 Run the changed loop by hand against the runs of #437 with read-only calls of `gh api`. Its pushes had four reviews, so the loop must report the newest reviewed commit and the level `medium`. Run it against a pull request with one review and check for `high`. Name the result in the pull request without local paths.
 
 ## 3. Texts
 
