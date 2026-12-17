@@ -60,9 +60,9 @@ A fault is a wrong behaviour of the running Adunata. One of these holds for it.
 
 - A person who uses or operates Adunata can see it. Examples are a wrong text, a wrong state, a wrong answer of the API, a broken layout, lost input or a control that stays disabled.
 - It lets someone read or change what they must not. It may also lose or expose data. Examples are a missing check of a permission, a secret in a log or in a link and data that outlives its retention.
-- It blocks a person who uses a keyboard, a screen reader or another assistive technology. A broken rule of contrast counts too.
+- It blocks a person who uses a keyboard, a screen reader or another assistive technology. A contrast that breaks a rule of the capability `user-interface` counts too.
 
-No fault is a test that could pass while the behaviour breaks, a missing test, a text of a spec or of the documentation, a name, the structure of code, a tool for build and test and code that fails only on a value that no code of Adunata passes to it. A value that arrives through the API, a link, a setting or a file counts as sent, whoever sends it.
+No fault is a test that could pass while the behaviour breaks, a missing test, a text of a spec or of the documentation, a name, the structure of code, a tool for build and test and code that fails only on a value that no code of Adunata passes to it. The descriptions in the API document are documentation, while a wrong answer of the API is a fault. A contrast that meets every rule of the capability `user-interface` is no fault, even when it looks weak. A value that arrives through the API, a link, a setting or a file counts as sent, whoever sends it.
 
 The alternative lets the builder judge what is worth keeping. That is the rule of today and it keeps nearly everything.
 
