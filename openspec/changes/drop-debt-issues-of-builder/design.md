@@ -71,22 +71,22 @@ The alternative lets the builder judge what is worth keeping. That is the rule o
 Points 5 and 6 offer the same answers to a comment and a thread that does not block and is no praise.
 
 - Fix it. The builder fixes one that holds and shows a fault in behaviour that the change added or changed, whatever the size of the fix. It fixes any other one that holds only when the fix is small and adds no new mechanism. That covers a fault outside the change too, so a missing check of a permission next to the change needs no public issue.
-- Keep it in the issue of the round, when it holds and shows a fault in behaviour that the change neither added nor changed. Such a fault goes there when its fix is not small. The next section describes that issue.
+- Keep it in the issue of the round, when it holds and shows a fault in behaviour that the change neither added nor changed. Such a fault goes there whenever the round does not fix it. The next section describes that issue.
 - Decline it with a reason in `replies.json`. A reason may say that the comment holds and that the change does not need it.
 
-The words "file an issue for debt worth keeping" go. A thread that blocks keeps the rule of today. So does a remark of a remote review outside a thread, because `factory/bin/job` counts every remark as blocking. The builder fixes what holds and answers the rest. A reply to a remark that it fixed would send the job to a person once a review raises the remark again.
+The words "file an issue for debt worth keeping" go. The rule of the section "Build" against extras names such a fix as no extra. A thread that blocks keeps the rule of today. So does a remark of a remote review outside a thread, because `factory/bin/job` counts every remark as blocking. The builder fixes what holds and answers the rest. A reply to a remark that it fixed would send the job to a person once a review raises the remark again.
 
 The alternative keeps the issue for a large fix. A fault in the behaviour that the change adds belongs to the pull request of that change, whatever its size.
 
 ### The issue of a round that builds holds faults outside the change
 
-A builder that builds a round files at most one issue, with `gh issue create` and no label. It holds only faults in behaviour that the change neither added nor changed and whose fix is not small. Fixing such a fault would take the pull request beyond its issue. A round without such a fault files no issue. The builder names the issue in the Log of build.md and in each reply that refers to it.
+A builder that builds a round files at most one issue, with `gh issue create` and no label. It holds each fault in behaviour that the change neither added nor changed, that a comment or thread shows and that the round does not fix. It holds nothing else. A text round fixes no such fault, so each of them goes there. Fixing such a fault would take the pull request beyond its issue. A round without such a fault files no issue. The builder names the issue in the Log of build.md and in each reply that refers to it.
 
 The alternative lets the builder fix every fault. The pull request then grows beyond its issue and its spec.
 
 ### A text round fixes such a fault too
 
-The last sentence of the section "Text round" covers a blocking comment that shows a fault in the behaviour. It then covers every comment and thread that holds and shows a fault in behaviour that the change added or changed. The builder fixes the code. The size of the fix decides whether the code review runs, as today. Every other comment about code gets a reply with the reason and no change to the code. A reply names an issue only for a fault outside the change.
+The last sentence of the section "Text round" covers a blocking comment that shows a fault in the behaviour. It then covers every comment and thread that holds and shows a fault in behaviour that the change added or changed. The builder fixes the code. The size of the fix decides whether the code review runs, as today. Every other comment about code gets a reply with the reason and no change to the code. A fault outside the change that a comment or thread shows without blocking gets no fix in a text round, whatever the size of the fix. It goes into the issue of the round and its reply names that issue.
 
 The prompt of a text round in `SKILL.md` follows. It no longer says "never change code for any other comment about code" without the exception for such a fault. It asks for a reply that names the fix or the issue of a fault outside the change.
 
@@ -117,7 +117,7 @@ Both issues have the same form. Each point names its file and what goes wrong fo
 - A builder fixes more in a round, so a round can grow and the code review can run where it was skipped before.
 - A text round fixes a fault in code. When the fix stays at most 20 lines outside text files, the code review is skipped and the gate is its only check. Today that holds only for a fault that a blocking comment shows.
 - A builder uses the issue of a round that builds for a fault of its own change. The rule names the test, which is whether the change added or changed the behaviour.
-- A comment about a test that holds gets a reply and no fix. That is intended. The weak test stays until a later change or a person notices it.
+- A comment about a test that holds gets a fix only when the fix is small and adds no new mechanism. Otherwise it gets a reply. That is intended. The weak test stays until a later change or a person notices it.
 
 ## Migration Plan
 

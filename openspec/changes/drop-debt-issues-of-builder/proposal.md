@@ -14,7 +14,7 @@ For work done by hand `AGENTS.md` already says that a remark that does not block
 
 - One term replaces "debt worth keeping". It is a fault of Adunata, as the design defines it.
 - A builder that builds a round fixes a comment or thread that holds and shows a fault in behaviour that the change added or changed. That holds also when it does not block and also in a text round.
-- A builder that builds a round files at most one issue. It holds only faults in behaviour that the change neither added nor changed and whose fix is not small.
+- A builder that builds a round files at most one issue. It holds only faults in behaviour that the change neither added nor changed and that the round does not fix.
 - A settle run files at most one issue. It holds only faults and comments that block and hold.
 - Every other comment and thread gets a small fix or a reply with the reason. A remark of a remote review outside a thread keeps the rule of today.
 
