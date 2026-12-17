@@ -68,19 +68,19 @@ The alternative lets the builder judge what is worth keeping. That is the rule o
 
 ### A round that builds fixes the faults of its change
 
-Points 5 and 6 offer the same answers to a comment, a thread and a remark of a remote review that does not block and is no praise.
+Points 5 and 6 offer the same answers to a comment and a thread that does not block and is no praise.
 
-- Fix it. The builder fixes one that holds and shows a fault in behaviour that the change added or changed, whatever the size of the fix. It fixes one that holds and shows no fault only when the fix is small and adds no new mechanism.
-- Keep it in the issue of the round, when it holds and shows a fault in behaviour that the change neither added nor changed. Such a fault always goes there and gets no fix. The next section describes that issue.
+- Fix it. The builder fixes one that holds and shows a fault in behaviour that the change added or changed, whatever the size of the fix. It fixes any other one that holds only when the fix is small and adds no new mechanism. That covers a fault outside the change too, so a missing check of a permission next to the change needs no public issue.
+- Keep it in the issue of the round, when it holds and shows a fault in behaviour that the change neither added nor changed. Such a fault goes there when its fix is not small. The next section describes that issue.
 - Decline it with a reason in `replies.json`. A reason may say that the comment holds and that the change does not need it.
 
-The words "file an issue for debt worth keeping" go. A thread or remark that blocks keeps the rule of today.
+The words "file an issue for debt worth keeping" go. A thread that blocks keeps the rule of today. So does a remark of a remote review outside a thread, because `factory/bin/job` counts every remark as blocking. The builder fixes what holds and answers the rest. A reply to a remark that it fixed would send the job to a person once a review raises the remark again.
 
 The alternative keeps the issue for a large fix. A fault in the behaviour that the change adds belongs to the pull request of that change, whatever its size.
 
 ### The issue of a round that builds holds faults outside the change
 
-A builder that builds a round files at most one issue, with `gh issue create` and no label. It holds only faults in behaviour that the change neither added nor changed. Fixing such a fault would take the pull request beyond its issue. A round without such a fault files no issue. The builder names the issue in the Log of build.md and in each reply that refers to it.
+A builder that builds a round files at most one issue, with `gh issue create` and no label. It holds only faults in behaviour that the change neither added nor changed and whose fix is not small. Fixing such a fault would take the pull request beyond its issue. A round without such a fault files no issue. The builder names the issue in the Log of build.md and in each reply that refers to it.
 
 The alternative lets the builder fix every fault. The pull request then grows beyond its issue and its spec.
 
