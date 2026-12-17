@@ -22,7 +22,7 @@
     "ui": { "ui": "haiku" },
     "security": {}
   },
-  "review": { "level": "xhigh", "max_turns": 100, "timeout_minutes": 30 },
+  "review": { "levels": ["xhigh", "high", "medium"], "max_turns": 100, "timeout_minutes": 30 },
   "protected_paths": [
     "factory/*",
     ".claude/agents/*",

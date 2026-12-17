@@ -427,6 +427,15 @@ def code_review_skipped(rd):
     return path.exists() and "unreviewed_lines" in json.loads(path.read_text())
 
 
+def review_level(levels, earlier_calls):
+    return levels[min(earlier_calls, len(levels) - 1)]
+
+
+def earlier_review_calls(job):
+    return sum(1 for n in range(1, job["round"])
+               if (round_dir(job, n) / "comments-code.json").exists() and not code_review_skipped(round_dir(job, n)))
+
+
 def blocking_items_that_count(job, earlier):
     """The blocking items of `earlier` but a thread or remark of the newest remote review that a later call judged."""
     remote = newest_remote(job)
@@ -1620,9 +1629,9 @@ def cmd_review(job):
 
     A text round gives an empty list without a call while the lines added and removed outside text files since
     `review_since` stay at most SMALL_TASK_LINES and the round changed the file of each blocking_items_that_count.
-    An empty range gives one too, unless such an item blocks: the review then judges the replies of the builder.
-    A list without a call keeps the count of those lines, 0 for an empty range, as `unreviewed_lines`.
-    An invalid answer starts Claude once more.
+    An empty range gives one too, unless such an item blocks: the review then judges the replies of the builder. A list
+    without a call keeps the count of those lines, 0 for an empty range, as `unreviewed_lines`. A call records its
+    `level` of review_level, the first for the whole branch or after feedback. An invalid answer starts Claude again.
     """
     require(job["stage"] == "review", f"{job['id']} is in {job['stage']}, not review")
     since, rnd = job.get("review_since"), job["round"]
@@ -1645,7 +1654,9 @@ def cmd_review(job):
         return
     whole = since == git(job, "merge-base", f"origin/{BASE}", "HEAD").stdout.strip()
     scope = "They are the whole branch." if whole else "They are the changes since the last review."
-    prompt = REVIEW_PROMPT.format(since=since, scope=scope, level=CONFIG["review"]["level"], round_folder=round_dir(job))
+    levels = CONFIG["review"]["levels"]
+    level = levels[0] if whole or job.get("feedback") else review_level(levels, earlier_review_calls(job))
+    prompt = REVIEW_PROMPT.format(since=since, scope=scope, level=level, round_folder=round_dir(job))
     unlock(job["id"])
     total = 0.0
     for _ in range(2):
@@ -1656,7 +1667,8 @@ def cmd_review(job):
             break
     reload_unless_moved(job["id"], "review", rnd)
     require(comments is not None, f"the code review gave no valid list of comments twice (${total:.2f})")
-    out.write_text(json.dumps({"commit": head, "cost_usd": round(total, 2), "comments": comments}, indent=2) + "\n")
+    out.write_text(json.dumps({"commit": head, "level": level, "cost_usd": round(total, 2), "comments": comments},
+                              indent=2) + "\n")
     blocking = sum(1 for c in comments if holds_up(c, earlier_items(round_dir(job))))
     print(f"{job['id']}: {len(comments)} comments, {blocking} blocking, ${total:.2f}")
 
@@ -2017,6 +2029,10 @@ def self_check():
     check_earlier_comments()
     check_text_rounds()
     check_review_of_text_round()
+    check_review_levels()
+    levels = ["xhigh", "high", "medium"]
+    assert [review_level(levels, n) for n in (0, 1, 2, 5)] == ["xhigh", "high", "medium", "medium"]
+    assert [review_level(["high"], n) for n in (0, 1, 5)] == ["high"] * 3
     assert parse_review_answer('{"result": "```json\\n[]\\n```", "total_cost_usd": 2.5}') == ([], 2.5, [])
     assert parse_review_answer('{"result": "No findings."}') [:2] == (None, 0.0)
     assert parse_review_answer('{"result": "Here they are:\\n```json\\n[]\\n```", "total_cost_usd": 1}') == ([], 1, [])
@@ -2275,6 +2291,54 @@ def check_text_rounds():
         JOBS = previous_jobs
 
 
+def commit_file(job, name, lines=1):
+    path = Path(job["worktree"]) / name
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_text("".join(f"{name} {n}\n" for n in range(lines)))
+    git(job, "add", name)
+    git(job, "-c", "user.name=t", "-c", "user.email=t@localhost", "commit", "-q", "--no-verify", "-m", f"Add {name}")
+    return local_head(job)
+
+
+def check_review_levels():
+    global JOBS
+    previous_jobs, previous_ask, prompts = JOBS, ask_claude, []
+    globals().update(ask_claude=lambda job, prompt: prompts.append(prompt) or ([], 0.0))
+    try:
+        with tempfile.TemporaryDirectory(dir="/tmp") as tmp, contextlib.redirect_stdout(io.StringIO()):
+            JOBS, worktree = Path(tmp) / "jobs", Path(tmp) / "worktree"
+            worktree.mkdir()
+            job = {"id": "001-demo", "stage": "review", "round": 3, "worktree": str(worktree)}
+            git(job, "init", "-q", "-b", BASE)
+            base = commit_file(job, "README.md")
+            git(job, "update-ref", f"refs/remotes/origin/{BASE}", base)
+            reviewed = commit_file(job, "server/src/main.rs")
+            commit_file(job, "server/src/lib.rs")
+            for n, unreviewed in ((1, {}), (2, {"unreviewed_lines": 0})):
+                round_dir(job, n).mkdir(parents=True)
+                (round_dir(job, n) / "comments-code.json").write_text(json.dumps({"comments": [], **unreviewed}))
+            round_dir(job).mkdir()
+            (round_dir(job) / "earlier-comments.json").write_text("[]")
+
+            def level(since=reviewed, **fields):
+                prompts.clear()
+                saved = {**job, "review_since": since, **fields}
+                save(saved)
+                cmd_review(saved)
+                written = json.loads((round_dir(job) / "comments-code.json").read_text())["level"]
+                assert f"args `{written} " in prompts[0], prompts[0]
+                return written
+
+            assert level() == "high"
+            (round_dir(job, 2) / "comments-code.json").write_text(json.dumps({"comments": []}))
+            assert level() == "medium"
+            assert level(since=base) == "xhigh"
+            assert level(feedback="feedback-1.md") == "xhigh"
+    finally:
+        JOBS = previous_jobs
+        globals().update(ask_claude=previous_ask)
+
+
 def check_review_of_text_round():
     """Assert when `job review` of a text round calls Claude, on a repository and a job in folders under /tmp.
     `ask_claude` is replaced, so no check calls Claude."""
@@ -2289,12 +2353,7 @@ def check_review_of_text_round():
             job = {"id": "001-demo", "stage": "review", "round": 2, "worktree": str(worktree)}
 
             def commit(name, lines=1):
-                path = worktree / name
-                path.parent.mkdir(parents=True, exist_ok=True)
-                path.write_text("".join(f"{name} {n}\n" for n in range(lines)))
-                git(job, "add", name)
-                git(job, "-c", "user.name=t", "-c", "user.email=t@localhost", "commit", "-q", "--no-verify", "-m", f"Add {name}")
-                return local_head(job)
+                return commit_file(job, name, lines)
 
             git(job, "init", "-q", "-b", BASE)
             base = commit("README.md")
@@ -2309,6 +2368,7 @@ def check_review_of_text_round():
                 cmd_review(saved)
                 written = json.loads((round_dir(job) / "comments-code.json").read_text())
                 assert code_review_skipped(round_dir(job)) is not bool(calls)
+                assert ("level" in written) is bool(calls)
                 return bool(calls), written["cost_usd"], written["comments"]
 
 

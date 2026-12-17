@@ -2,10 +2,10 @@
 
 ## 1. Factory
 
-- [ ] 1.1 Replace `review.level` in `factory/config.json` by `review.levels` and add `review_level` to `factory/bin/job`, as the section "The level follows the number of earlier reviews with a call" of design.md describes. Assert in `self_check` the levels for zero, one, two and five earlier calls and for a list with one entry.
-- [ ] 1.2 Let `cmd_review` count the earlier reviews with a call and pass the level to the prompt. Assert in `self_check` that a round after one review with a call and one review without a call gets `high`, that a review of the whole branch after two calls gets `xhigh` and that a round with `job["feedback"]` set gets `xhigh`.
-- [ ] 1.3 Write the key `level` as the section "A review records its level" describes. Assert in `self_check` that a review with a call writes it and that both reviews without a call write none.
-- [ ] 1.4 Update the docstring of `cmd_review`. Search `factory/` for every other use of `review.level` or of the word `xhigh` and bring it in line.
+- [x] 1.1 Replace `review.level` in `factory/config.json` by `review.levels` and add `review_level` to `factory/bin/job`, as the section "The level follows the number of earlier reviews with a call" of design.md describes. Assert in `self_check` the levels for zero, one, two and five earlier calls and for a list with one entry.
+- [x] 1.2 Let `cmd_review` count the earlier reviews with a call and pass the level to the prompt. Assert in `self_check` that a round after one review with a call and one review without a call gets `high`, that a review of the whole branch after two calls gets `xhigh` and that a round with `job["feedback"]` set gets `xhigh`.
+- [x] 1.3 Write the key `level` as the section "A review records its level" describes. Assert in `self_check` that a review with a call writes it and that both reviews without a call write none.
+- [x] 1.4 Update the docstring of `cmd_review`. Search `factory/` for every other use of `review.level` or of the word `xhigh` and bring it in line.
 
 ## 2. Workflow
 
