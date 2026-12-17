@@ -129,8 +129,7 @@ function InvitePage() {
     void navigate({ search: {}, state: (previous) => ({ ...previous, invite: choice, checkFromChoice: undefined }) })
   }
 
-  function skipped(memberIds: number[], ticked: string[]) {
-    const count = active.filter((member) => askedIds.has(String(member.id)) && memberIds.includes(member.id) && !ticked.includes(String(member.id))).length
+  function skipped(count: number) {
     return count > 0 ? translate('project-invite-skipped', { count }) : ''
   }
 
@@ -149,13 +148,30 @@ function InvitePage() {
     return submit(async () => {
       const result = await inviteToProject(id, { memberIds: chosen.map((member) => member.id) })
       if (result.status !== 201) return false
-      await navigate({ to: '/projects/$projectId', params: { projectId }, state: { invited: result.data.count }, replace: true })
+      if (checkFromChoice) {
+        await clearChoiceBehind()
+        await navigate({ to: '/projects/$projectId', params: { projectId }, state: { invited: result.data.count } })
+      } else {
+        await navigate({ to: '/projects/$projectId', params: { projectId }, state: { invited: result.data.count }, replace: true })
+      }
       await Promise.all([
         ...[getListAskedQueryKey(id), getListLineUpQueryKey(id), getListProjectGatheringsQueryKey(id)].map((queryKey) => queryClient.invalidateQueries({ queryKey, refetchType: 'all' })),
         queryClient.invalidateQueries({ predicate: ({ queryKey }) => /^\/api\/gatherings(\/|$)/.test(String(queryKey[0])) || String(queryKey[0]).startsWith(`/api/projects/${id}/line-up/`) }),
       ])
       return true
     })
+  }
+
+  async function clearChoiceBehind() {
+    await new Promise<void>((resolve) => {
+      const unsubscribe = router.history.subscribe(({ action }) => {
+        if (action.type === 'PUSH' || action.type === 'REPLACE') return
+        unsubscribe()
+        resolve()
+      })
+      router.history.back()
+    })
+    await navigate({ search: {}, state: { invite: emptyChoice }, replace: true })
   }
 
   function retry() {

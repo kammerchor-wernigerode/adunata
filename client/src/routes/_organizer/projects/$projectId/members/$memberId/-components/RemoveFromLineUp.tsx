@@ -28,7 +28,7 @@ export function RemoveFromLineUp({ projectId, entry }: { projectId: number; entr
   const consequence = [
     translate('line-up-member-consequence', { name }),
     ...(lapsing > 0 ? [translate('line-up-member-lapse', { count: lapsing })] : []),
-    ...(entry.link?.active ? [translate('line-up-member-link')] : []),
+    ...(entry.link?.state === 'active' ? [translate('line-up-member-link')] : []),
     ...kept.map((gathering) => translate('line-up-member-stays', { name, title: gathering.title, others: joinPlaces(gathering.keptBy, locale) })),
   ].join(' ')
 

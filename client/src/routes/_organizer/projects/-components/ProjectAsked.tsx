@@ -1,6 +1,7 @@
 import { Link } from '@tanstack/react-router'
 import { ChevronDownIcon, TriangleAlert } from 'lucide-react'
-import { useListAsked, useListLineUp, useListProjectGatherings } from '@/api/generated/api'
+import { useState } from 'react'
+import { useListAsked, useListLineUp, useListProjectGatherings, useListSections } from '@/api/generated/api'
 import { LoadFailed } from '@/components/LoadFailed'
 import { Button } from '@/components/ui/button'
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from '@/components/ui/collapsible'
@@ -8,22 +9,33 @@ import { useTranslate } from '@/l10n/translate'
 import { dataOf, failedToLoad } from '@/lib/dataOf'
 import { takesResponses } from './takesResponses'
 
-/** The section "Asked" of the page of a project: the asked members behind a trigger with their count, open at first while the line-up is empty and folded when the line-up cannot load. Open, it says that asked members receive no reminder, offers "Invite again" while an asked member is active and a gathering of the project takes responses and lists the asked members with their declines, an inactive state and a failed mail. Renders nothing without an asked member, and an error with a retry when the asked members cannot load. */
+/** The section "Asked" of the page of a project: the asked members behind a trigger with their count. Folded until the line-up has loaded empty, then open until the organizer folds it, and a choice by hand wins. Open, it says that asked members receive no reminder, offers "Invite again" while an asked member is active and a gathering of the project takes responses and lists the asked members with their declines, an inactive state and a failed mail. Renders nothing without an asked member, the heading with an error and a retry when the asked members cannot load. When the asked members cannot load while the section "Line-up" shows its error, because the line-up or the sections cannot load, renders nothing. */
 export function ProjectAsked({ projectId }: { projectId: number }) {
   const translate = useTranslate()
   const asked = useListAsked(projectId)
   const lineUp = useListLineUp(projectId)
+  const sections = useListSections()
   const projectGatherings = useListProjectGatherings(projectId)
-  if (failedToLoad(asked)) return <LoadFailed retry={() => asked.refetch()} />
-  const members = dataOf(asked.data)
+  const [chosen, setChosen] = useState<boolean>()
   const lineUpFailed = failedToLoad(lineUp)
   const lineUpList = lineUpFailed ? undefined : dataOf(lineUp.data)
+  if (chosen === undefined && lineUpList?.length === 0 && !lineUp.isFetching) setChosen(true)
+  if (failedToLoad(asked)) {
+    if (!lineUpList || failedToLoad(sections)) return null
+    return (
+      <section aria-labelledby="asked-heading" className="flex flex-col gap-4">
+        <h2 id="asked-heading">{translate('asked-heading')}</h2>
+        <LoadFailed retry={() => asked.refetch()} />
+      </section>
+    )
+  }
+  const members = dataOf(asked.data)
   const gatherings = failedToLoad(projectGatherings) ? undefined : dataOf(projectGatherings.data)
   if (!members || !(lineUpList || lineUpFailed) || members.length === 0) return null
   const ticked = members.filter((member) => member.active).map((member) => String(member.memberId))
 
   return (
-    <Collapsible asChild defaultOpen={lineUpList?.length === 0}>
+    <Collapsible asChild open={chosen ?? false} onOpenChange={setChosen}>
       <section aria-labelledby="asked-heading" className="flex flex-col gap-4">
         <h2 id="asked-heading">
           <CollapsibleTrigger asChild>

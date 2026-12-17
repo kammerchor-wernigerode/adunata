@@ -1,7 +1,7 @@
 import { Link } from '@tanstack/react-router'
 import { ChevronDownIcon } from 'lucide-react'
 import { useState } from 'react'
-import { useListLineUp, useListProjectGatherings, useListSections } from '@/api/generated/api'
+import { useListAsked, useListLineUp, useListProjectGatherings, useListSections } from '@/api/generated/api'
 import type { LineUpMember, Section } from '@/api/generated/model'
 import { LoadFailed } from '@/components/LoadFailed'
 import { Button } from '@/components/ui/button'
@@ -31,10 +31,11 @@ function groupBySection(members: LineUpMember[], sections: Section[]): Group[] {
   ].filter((group) => group.members.length > 0)
 }
 
-/** The section "Line-up" of the page of a project: the count with the inactive members among it, the ways to invite members, to remind the members of the line-up who left a gathering unanswered and to edit the line-up and the members in groups by section. Inviting stays disabled with its reason while no gathering of the project takes responses. In a narrow container a large line-up folds each group and remembers the choice on the device. */
+/** The section "Line-up" of the page of a project: the count with the inactive members among it, the ways to invite members, to remind the members of the line-up who left a gathering unanswered and to edit the line-up and the members in groups by section. Inviting stays disabled with its reason while no gathering of the project takes responses. Its "Try again" also loads the asked members again when they failed. In a narrow container a large line-up folds each group and remembers the choice on the device. */
 export function ProjectLineUp({ projectId, onReminded }: { projectId: number; onReminded: (message: string) => Promise<void> }) {
   const translate = useTranslate()
   const lineUp = useListLineUp(projectId)
+  const asked = useListAsked(projectId)
   const sections = useListSections()
   const projectGatherings = useListProjectGatherings(projectId)
   const gatherings = failedToLoad(projectGatherings) ? undefined : dataOf(projectGatherings.data)
@@ -123,7 +124,7 @@ export function ProjectLineUp({ projectId, onReminded }: { projectId: number; on
       {failed && (
         <LoadFailed
           retry={async () => {
-            await Promise.all([lineUp.refetch(), sections.refetch()])
+            await Promise.all([lineUp.refetch(), sections.refetch(), failedToLoad(asked) && asked.refetch()])
           }}
         />
       )}
