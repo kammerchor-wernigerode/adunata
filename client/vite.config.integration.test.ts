@@ -131,7 +131,7 @@ function slowTransform(milliseconds: number): Plugin {
   }
 }
 
-/** Builds no code of the app, so that the link stage stays far below the slow transform, as rolldown's note demands. */
+/** Builds no code of the app, so that the link stage stays far below the slow transform, as rolldown's note demands, and every test of the gate stays independent of the code of the app. */
 function emptyApp(): Plugin {
   const entry = normalizePath(path.resolve(import.meta.dirname, 'src/main.tsx'))
   let replaced = false
@@ -161,8 +161,37 @@ function nonStringWarning(text: string): Plugin {
   }
 }
 
-async function flattened(options: PluginOption[]): Promise<{ name: string }[]> {
-  const plugins: { name: string }[] = []
+function repeatedWarning(level: 'warn' | 'warnOnce' | 'error', text: string): Plugin {
+  let logger: Logger
+  return {
+    name: 'repeated-warning',
+    configResolved(config) {
+      logger = config.logger
+    },
+    buildStart() {
+      logger[level](text)
+      logger[level](text)
+    },
+  }
+}
+
+function objectWarnings(text: string, prototypelessText: string): Plugin {
+  let logger: Logger
+  return {
+    name: 'object-warnings',
+    configResolved(config) {
+      logger = config.logger
+    },
+    buildStart() {
+      const prototypeless = Object.assign(Object.create(null) as object, { message: prototypelessText })
+      logger.warn({ message: text } as unknown as string)
+      logger.warn(prototypeless as unknown as string)
+    },
+  }
+}
+
+async function flattened(options: PluginOption[]): Promise<Plugin[]> {
+  const plugins: Plugin[] = []
   for (const option of options) {
     const plugin = await option
     if (Array.isArray(plugin)) plugins.push(...(await flattened(plugin)))
@@ -191,7 +220,7 @@ describe('client build', () => {
   it('fails on a warning logged while Vite resolves the config', async () => {
     const logs: Log[] = []
     const failure = await failureOf(buildWith([emptyApp(), earlyWarning('early warning 1a2b')], logs))
-    expect(listedWarnings(failure)).toEqual([])
+    expect(listedWarnings(failure)).toEqual(['The warning was logged before the gate started to record warnings.'])
     expect(logs.filter((log) => log.level === 'warn').map((log) => log.message)).toEqual(['early warning 1a2b'])
   }, buildTimeout)
 
@@ -203,6 +232,19 @@ describe('client build', () => {
   it('fails on a warning that is no string and names it', async () => {
     const failure = await failureOf(buildWith([emptyApp(), nonStringWarning('non-string warning 3c7d')]))
     expect(listedWarnings(failure)).toEqual([expect.stringContaining('non-string warning 3c7d')])
+  }, buildTimeout)
+
+  it.each(['warn', 'warnOnce', 'error'] as const)('names a repeated message of %s once', async (level) => {
+    const text = `repeated ${level} 8a4f`
+    const failure = await failureOf(buildWith([emptyApp(), repeatedWarning(level, text)]))
+    expect(listedWarnings(failure)).toEqual([expect.stringContaining(text)])
+  }, buildTimeout)
+
+  it('fails on a warning that is an object and names it', async () => {
+    const failure = await failureOf(buildWith([emptyApp(), objectWarnings('object warning 6d1e', 'prototypeless warning 2f9a')]))
+    const listed = listedWarnings(failure)
+    expect(listed).toEqual([expect.stringContaining('object warning 6d1e'), expect.stringContaining('prototypeless warning 2f9a')])
+    expect(listed.join('\n')).not.toContain('[object Object]')
   }, buildTimeout)
 
   it('reports the error of a failed build next to a warning', async () => {
@@ -226,7 +268,8 @@ describe('client build', () => {
 
   it('keeps the gate as its last plugin', async () => {
     const resolved = clientConfig({ command: 'build', mode: 'production', isSsrBuild: false, isPreview: false })
-    const last = (await flattened(resolved.plugins ?? [])).at(-1)
-    expect(last).toMatchObject({ name: 'failing-on-warnings', enforce: 'post' })
+    const plugins = await flattened(resolved.plugins ?? [])
+    expect(plugins.at(-1)).toMatchObject({ name: 'failing-on-warnings', apply: 'build', enforce: 'post' })
+    expect(plugins.filter((plugin) => plugin.name === 'failing-on-warnings')).toHaveLength(1)
   })
 })
