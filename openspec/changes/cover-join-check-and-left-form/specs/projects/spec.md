@@ -1,7 +1,7 @@
 ## MODIFIED Requirements
 
 ### Requirement: Save without a usable list of projects
-When no usable list of projects came, because its load failed, paused offline or was cancelled, "Save" and "Save & add another" SHALL send nothing, SHALL show "Something went wrong. Try again.", in German "Etwas ist schiefgegangen. Versuch es noch einmal.", in the alert region below the buttons, SHALL keep every value and SHALL load the list again. When the organizer left the form before the list came, "Save" and "Save & add another" SHALL send nothing, and the form SHALL show no alert and SHALL not load the list again until the organizer comes back to the form. "Form of a gathering left during a wait" says when the form counts as left.
+When no usable list of projects came, because its load failed, paused offline or was cancelled, "Save" and "Save & add another" SHALL send nothing, SHALL show "Something went wrong. Try again.", in German "Etwas ist schiefgegangen. Versuch es noch einmal.", in the alert region below the buttons, SHALL keep every value and SHALL load the list again. When the organizer left the form before the list came, the form SHALL show no alert, neither while it is left nor after the organizer comes back, and SHALL not load the list again until the organizer comes back to the form. This failed list is the one answer that "Return to a form left during a wait" does not show on return. "Form of a gathering left during a wait" says when the form counts as left and that it sends nothing then.
 
 #### Scenario: Save after the list of projects failed to load
 - **WHEN** an organizer opens the form from the page of the project Sommer, `GET /api/projects` fails, and the organizer enters the title "Probe" and presses "Save"
