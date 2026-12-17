@@ -1454,10 +1454,8 @@ describe('section "Asked" of a project', () => {
       http.get('*/api/projects/7/line-up', () => (failing ? new HttpResponse(null, { status: 500 }) : HttpResponse.json([]))),
     )
     renderApp('/projects/7')
-    const error = await screen.findByText('Something went wrong. Try again.')
-    await waitFor(() => expect(screen.getAllByText('Something went wrong. Try again.')).toHaveLength(1))
+    await waitFor(() => expect(screen.getByText('Something went wrong. Try again.').closest('section')!.getAttribute('aria-labelledby')).toBe('line-up-heading'))
     expect(screen.getAllByRole('button', { name: 'Try again' })).toHaveLength(1)
-    expect(error.closest('section')!.getAttribute('aria-labelledby')).toBe('line-up-heading')
     expect(screen.queryByRole('heading', { name: /^Asked/ })).toBeNull()
     failing = false
     await userEvent.click(screen.getByRole('button', { name: 'Try again' }))
@@ -1469,10 +1467,8 @@ describe('section "Asked" of a project', () => {
     signedIn()
     server.use(http.get('*/api/projects/7/asked', () => new HttpResponse(null, { status: 500 })), http.get('*/api/sections', () => new HttpResponse(null, { status: 500 })))
     renderApp('/projects/7')
-    const error = await screen.findByText('Something went wrong. Try again.')
-    await waitFor(() => expect(screen.getAllByText('Something went wrong. Try again.')).toHaveLength(1))
+    await waitFor(() => expect(screen.getByText('Something went wrong. Try again.').closest('section')!.getAttribute('aria-labelledby')).toBe('line-up-heading'))
     expect(screen.getAllByRole('button', { name: 'Try again' })).toHaveLength(1)
-    expect(error.closest('section')!.getAttribute('aria-labelledby')).toBe('line-up-heading')
     expect(screen.queryByRole('heading', { name: /^Asked/ })).toBeNull()
   })
 
