@@ -17,7 +17,7 @@ function widthInRem(element: HTMLElement): number {
   return element.getBoundingClientRect().width / Number.parseFloat(getComputedStyle(document.documentElement).fontSize)
 }
 
-/** A ref callback and the width of its element in rem. The ref callback measures the element before the first paint, and its observer measures again whenever the element or the root font size changes. 0 while no element is attached or for an element without width. */
+/** A ref callback and the width of its element in rem. The ref callback measures the element before the first paint, and its observer measures again whenever the element or the root font size changes. 0 until the first element is measured or for an element without width. Keeps its last value after the element detaches. */
 export function useWidthInRem(): [(element: HTMLElement | null) => (() => void) | undefined, number] {
   const [width, setWidth] = useState(0)
   const measure = useCallback((element: HTMLElement | null) => {
