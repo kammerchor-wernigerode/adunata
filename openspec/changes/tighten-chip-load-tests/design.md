@@ -21,7 +21,9 @@ The tests live in `client/src/routes/_organizer/members/members.integration.test
 
 ## Decisions
 
-Decisions of the issue. Decisions 1 to 4, 6 and 7 are kept as they are. Decision 5 narrows decision 5 of the issue, which kept the whole cleanup of the effect without a test, because the unsubscription of `startLoad` became load-bearing once the check of a repeated event went:
+Decisions 1 to 4, 6 and 7 are the decisions of the issue as it states them. The issue's decision 5 kept the whole cleanup of the effect without a test. Decision 5 below keeps only `dropChipNavigation` without a test. Without the check of a repeated event, `startLoad` depends on its unsubscription in the cleanup, so that unsubscription gets a test.
+
+Decisions of the issue:
 
 1. The test of the chip chosen during the reload waits until the router is idle before the click. It holds the reload until after the chip is chosen and counts the runs of the loader. Its title says what it asserts.
 2. The test of the reset counts the requests and asserts that the members load once, that the search field is empty and that the list shows every member.
@@ -40,7 +42,7 @@ Decisions of this design:
 12. **What "without them" means.** For the check in `startLoad`, without it means the line `if (superseded?.event === event) return` deleted. For `sameAddress`, without it means each of its three clauses deleted in turn, and the call replaced by the identity comparison `lastOnList !== location` it replaced. A check or a clause that keeps every test green under its mutation and has no path through the page that a test can reach goes, with the smallest edit to `index.tsx`. The commit that removes one says why no case needs it.
 13. **No new helper without need.** New tests reuse the helpers above. A new helper gets a doc comment like its neighbours and no inline comment, as `dev/comments.py` checks.
 14. **One listener per load.** Without the check of a repeated event, `startLoad` relies on hearing each load once. The router builds a new event per load and calls each subscription once, and the page subscribes once per mount and unsubscribes in the cleanup. If `startLoad` heard a chip load twice, the second call would record it as reloading, and the chip would send a request. A test leaves the member list for "Gatherings", comes back, chooses a chip and expects no further request, so it fails when the cleanup no longer unsubscribes `startLoad`. That path stands in for the second mount of `StrictMode` in development, which the tests do not render.
-15. **Only a load of the member list is superseded.** A test chooses a chip while the gatherings load after "Gatherings" in the header and expects no further request. It fails without the clause `superseded.event.toLocation.pathname === '/members'` of `startLoad`.
+15. **Only a load of the member list is superseded.** A test chooses a chip while the gatherings load after "Gatherings" in the header. It expects no further request, the chip "Alto 3" on, the member list unchanged and no list of gatherings, as the scenario "Chip while another page loads" says. It fails without the clause `superseded.event.toLocation.pathname === '/members'` of `startLoad`.
 16. **A render more per load.** `useMemberListAddress` stores the location by identity. The router builds a new location on every load, also on a reload of the same address, so the page renders once more per load before it commits. The output does not change, and no test can tell the two comparisons apart. This extra render is the accepted price for dropping `sameAddress`, as decision 12 asks.
 
 None of these decisions is architecturally significant as ADR 0001 defines it, because tests and a scenario of the spec change nothing an operator or a running instance notices. No arc42 section is affected, since the change adds no concept and no building block, so the change drafts no decision record and no arc42 update.

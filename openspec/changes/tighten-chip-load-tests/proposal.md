@@ -12,6 +12,7 @@ The member list marks a chip of the group "Sections" as loading and bounds that 
 - The check of a repeated event in `startLoad` and the comparison `sameAddress` each get a test that fails without them, or go where no case through the page needs them.
 - New tests choose a chip while another page loads and after the organizer left the member list and came back. Each fails without the guard it covers: the clause of `startLoad` that only a load of `/members` can be superseded, and the unsubscription of `startLoad` when the page unmounts.
 - The capability `member-roster` gains a scenario for "Reset search and filters" on an address that names a section the page does not have.
+- Two tests of the project page wait until the only alert sits in the section "Line-up" before they read its section.
 - What an organizer sees does not change.
 
 ## Capabilities
@@ -28,5 +29,5 @@ None.
 
 - `client/src/routes/_organizer/members/members.integration.test.tsx`: tests tightened and added.
 - `client/src/routes/_organizer/members/index.tsx`: changes only where a guard serves no case and goes.
-- `client/src/routes/_organizer/projects/projects.integration.test.tsx`: two tests wait for the alert in "Line-up" before they read its section, a race that failed CI on this branch.
+- `client/src/routes/_organizer/projects/projects.integration.test.tsx`: two tests wait for the alert in "Line-up" before they read its section. The members asked can fail before the sections, so for a moment the one alert sits in "Asked".
 - No API, dependency, documentation or operator change.
