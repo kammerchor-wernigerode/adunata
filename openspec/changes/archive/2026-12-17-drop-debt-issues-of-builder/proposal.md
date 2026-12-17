@@ -4,9 +4,9 @@
 
 A builder may answer a review comment that does not block with an issue. The issue costs the builder nothing, so it is the usual answer to a comment that holds. A person later labels such an issue `factory` and a job builds it. The reviews of that job leave new comments that become new issues.
 
-The run that merged #414 to #432 shows it. Nine jobs filed thirteen issues, #416 to #435, with about 53 points. About six of those points name a fault that a user or an operator of Adunata notices. The others ask for stricter tests, other texts or code that survives an input no caller sends. At least six of the nine jobs already built an issue that earlier reviews had left. Each job leaves more than one issue, so the number of open issues never falls.
+The run that merged #414 to #432 shows it. Nine jobs filed thirteen issues, #416 to #435, with about 53 points. About six of those points name a fault that a user or an operator notices. The rest ask for stricter tests, other texts or code for inputs no caller sends. At least six of the nine jobs already built an issue left by earlier reviews. Each job leaves more than one issue, so open issues never decline.
 
-Eight of the thirteen issues come from a round in which the builder was free to change the code. Five come from a settle run, which changes no file.
+Eight of the thirteen issues come from a round that let the builder change the code. Five come from a settle run, which changes no file.
 
 For work done by hand `AGENTS.md` already says that a remark that does not block gets a small fix or a short reply with the reason and no issue.
 
