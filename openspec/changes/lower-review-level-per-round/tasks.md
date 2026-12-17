@@ -14,8 +14,8 @@
 
 ## 3. Texts
 
-- [ ] 3.1 Update `docs/maintenance/ci.md`, `.agents/skills/factory/SKILL.md` and `factory/NOTICE.md` as the section "The texts follow" describes. Search `AGENTS.md`, `CONTRIBUTING.md` and `docs/` for another text that names the level of a review.
+- [x] 3.1 Update `docs/maintenance/ci.md`, `.agents/skills/factory/SKILL.md` and `factory/NOTICE.md` as the section "The texts follow" describes. Search `AGENTS.md`, `CONTRIBUTING.md` and `docs/` for another text that names the level of a review.
 
 ## 4. Integration
 
-- [ ] 4.1 Review the whole branch with the review command of the agent, because the check `Review` cannot run on this pull request. Run `factory/bin/job self-check`, `python3 dev/comments.py`, `python3 dev/markdown_links.py` and `factory/checks.sh`.
+- [x] 4.1 Review the whole branch with the review command of the agent, because the check `Review` cannot run on this pull request. Run `factory/bin/job self-check`, `python3 dev/comments.py`, `python3 dev/markdown_links.py` and `factory/checks.sh`.
