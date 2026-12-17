@@ -857,7 +857,7 @@ async fn delete_gathering(
     }
 }
 
-/// Deletes a gathering under the lock of its row. An open gathering is cancelled first and its cancellation mails are queued before the row goes, so a deletion of a member that holds its row never waits on an invitation this transaction holds. The foreign keys take the invitations, their responses, the mail that still names an invitation and every other row that names the gathering along. Returns whether the gathering existed.
+/// Deletes a gathering under the lock of its row. An open gathering is cancelled first and its cancellation mails are queued before the row goes, so a deletion of a member that holds its row never waits on an invitation this transaction holds. At a gathering cancelled earlier, the invitations are locked before their waiting mails, in the order a deletion of a member takes them. The foreign keys take the invitations, their responses, the mail that still names an invitation and every other row that names the gathering along. Returns whether the gathering existed.
 async fn delete(state: &AppState, id: i64) -> Result<bool, sqlx::Error> {
     let today = state.time_zone.today();
     let mut transaction = state.pool.begin().await?;

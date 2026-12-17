@@ -632,20 +632,25 @@ async fn cancel_gathering(state: &AppState, id: i64) -> Result<Outcome<()>, sqlx
     Ok(Outcome::Done(()))
 }
 
-/// Cancels a gathering that is about to be deleted, unless it is cancelled already or has ended, and queues the cancellation mail for every member a cancellation would reach. Each mail belongs to its member alone, so it stays in the outbox once the gathering and its invitations are gone. At a gathering cancelled earlier, the cancellation mails that still wait come loose from their invitations the same way. Only the waiting mails queued at `cancelled_at`, in the transaction that cancelled the gathering, come loose. A waiting mail queued later, such as a reminder, stays with its invitation and goes with the cascade. The caller holds the lock of the gathering and deletes it in the same transaction.
+/// Cancels a gathering that is about to be deleted, unless it is cancelled already or has ended, and queues the cancellation mail for every member a cancellation would reach. Each mail belongs to its member alone, so it stays in the outbox once the gathering and its invitations are gone. At a gathering cancelled earlier, the cancellation mails that still wait come loose from their invitations the same way. Only the waiting mails queued at `cancelled_at`, in the transaction that cancelled the gathering, come loose. A waiting mail queued later, such as a reminder, stays with its invitation and goes with the cascade. The invitations are locked before their mails, in the order a deletion of a member takes them, so the two deletions never wait on each other in a circle. The caller holds the lock of the gathering and deletes it in the same transaction.
 pub async fn cancel_before_deletion(
     connection: &mut PgConnection,
     id: i64,
     today: Date,
     instance: &mail::Instance,
 ) -> Result<(), sqlx::Error> {
-    let (invitation_ids, cancelled_at): (Vec<i64>, Option<time::OffsetDateTime>) = sqlx::query_as(
-        "SELECT ARRAY(SELECT id FROM invitations WHERE gathering_id = $1), cancelled_at FROM gatherings WHERE id = $1",
-    )
-    .bind(id)
-    .fetch_one(&mut *connection)
-    .await?;
+    let cancelled_at: Option<time::OffsetDateTime> =
+        sqlx::query_scalar("SELECT cancelled_at FROM gatherings WHERE id = $1")
+            .bind(id)
+            .fetch_one(&mut *connection)
+            .await?;
     if let Some(cancelled_at) = cancelled_at {
+        let invitation_ids: Vec<i64> = sqlx::query_scalar(
+            "SELECT id FROM invitations WHERE gathering_id = $1 ORDER BY id FOR UPDATE",
+        )
+        .bind(id)
+        .fetch_all(&mut *connection)
+        .await?;
         mail::detach_waiting_queued_at(connection, &invitation_ids, cancelled_at).await?;
     }
     let Some(gathering) = gatherings::cancel(connection, id, today).await? else {
