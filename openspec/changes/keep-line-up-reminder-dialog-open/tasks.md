@@ -12,5 +12,5 @@
 
 ## 3. Architecture documentation
 
-- [ ] 3.1 Update the section "Personal links" of `docs/arc42/08-cross-cutting-concepts.md` as design.md describes, following the skill `arc42`. Verify that the section says "reminding a gathering" where it means that, lists the reminder of a project among the writers that notify an invitation and names "Invite again" and the reminder of a project for a member whose link was revoked.
-- [ ] 3.2 Update the section "Inviting members to a project" of `docs/arc42/06-runtime-view.md` as design.md describes. Verify that it links to the projects specification for the recipients, states no recipient rule of its own, says that "Resend" mails one member and has a step row for the reminder of a project, and that `python3 dev/markdown_links.py` prints nothing.
+- [x] 3.1 Update the section "Personal links" of `docs/arc42/08-cross-cutting-concepts.md` as design.md describes, following the skill `arc42`. Verify that the section says "reminding a gathering" where it means that, lists the reminder of a project among the writers that notify an invitation and names "Invite again" and the reminder of a project for a member whose link was revoked.
+- [x] 3.2 Update the section "Inviting members to a project" of `docs/arc42/06-runtime-view.md` as design.md describes. Verify that it links to the projects specification for the recipients, states no recipient rule of its own, says that "Resend" mails one member and has a step row for the reminder of a project, and that `python3 dev/markdown_links.py` prints nothing.
