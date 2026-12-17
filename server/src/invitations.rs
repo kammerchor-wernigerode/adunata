@@ -646,7 +646,7 @@ pub async fn cancel_before_deletion(
     .fetch_one(&mut *connection)
     .await?;
     if let Some(cancelled_at) = cancelled_at {
-        mail::detach_waiting_since(connection, &invitation_ids, cancelled_at).await?;
+        mail::detach_waiting_queued_at(connection, &invitation_ids, cancelled_at).await?;
     }
     let Some(gathering) = gatherings::cancel(connection, id, today).await? else {
         return Ok(());

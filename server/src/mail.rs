@@ -236,14 +236,14 @@ pub async fn drop_waiting(
         .map(|_| ())
 }
 
-pub async fn detach_waiting_since(
+pub async fn detach_waiting_queued_at(
     connection: &mut PgConnection,
     invitation_ids: &[i64],
-    since: OffsetDateTime,
+    queued_at: OffsetDateTime,
 ) -> Result<(), sqlx::Error> {
-    sqlx::query("UPDATE mail_outbox SET invitation_id = NULL WHERE invitation_id = ANY($1) AND created_at >= $2 AND sent_at IS NULL AND failed_at IS NULL")
+    sqlx::query("UPDATE mail_outbox SET invitation_id = NULL WHERE invitation_id = ANY($1) AND created_at = $2 AND sent_at IS NULL AND failed_at IS NULL")
         .bind(invitation_ids)
-        .bind(since)
+        .bind(queued_at)
         .execute(connection)
         .await
         .map(|_| ())
