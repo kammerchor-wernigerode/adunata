@@ -146,6 +146,7 @@ The client builds on the components and libraries of [ADR 0008](../decisions/000
 |The colors for error, warning and success appear only on an alert, on a sign and on the edge of an invalid field.|A color that marks a problem keeps that meaning everywhere.|
 |Every page has one of two named widths, one for reading and filling in and one for lists.|Lines of text stay readable, and lists get room for their columns.|
 |Layout follows the width of its container and never the width of the screen.|Enlarged text and narrow containers get the layout that fits them.|
+|A layout that follows its container shows its final form on the first paint and follows a change of the text size without a resize.|Content does not jump.|
 |The binary serves the fonts with their licenses.|The Content Security Policy allows no other origin, see [security headers](#security-headers).|
 |A state such as a chosen option or a status shows through shape or text and never through color alone.|People who do not see the color still read the state.|
 |Every route sets its page title through the main heading. Focus moves there after a route change.|A screen reader announces the new page.|
