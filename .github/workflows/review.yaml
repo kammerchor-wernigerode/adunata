@@ -116,7 +116,7 @@ jobs:
   review:
     name: Review
     needs: scope
-    if: ${{ !cancelled() && (needs.scope.result == 'failure' || needs.scope.outputs.review == 'true') }}
+    if: ${{ !cancelled() && (needs.scope.outputs.review == 'true' || !contains(fromJSON('["success", "skipped"]'), needs.scope.result)) }}
     runs-on: ubuntu-24.04
     timeout-minutes: 30
     permissions:
@@ -126,9 +126,9 @@ jobs:
       id-token: write
     steps:
       - name: Failed scope
-        if: needs.scope.result == 'failure'
+        if: ${{ !contains(fromJSON('["success", "skipped"]'), needs.scope.result) }}
         run: |
-          echo "::error::The job Review scope failed, so nobody decided whether Claude reviews the changes."
+          echo "::error::The job Review scope did not finish, so nobody decided whether Claude reviews the changes."
           exit 1
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
