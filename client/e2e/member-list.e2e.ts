@@ -55,6 +55,22 @@ test('member list with long names of sections scrolls only vertically', async ({
   }
 })
 
+test('wide member list never paints the disclosure "More filters"', async ({ page }) => {
+  await page.setViewportSize({ width: 1280, height: 844 })
+  await page.addInitScript(() => {
+    const record = window as unknown as { framesWithMoreFilters: number }
+    record.framesWithMoreFilters = 0
+    const check = () => {
+      if ([...document.querySelectorAll('button')].some((button) => button.textContent.startsWith('More filters'))) record.framesWithMoreFilters += 1
+      requestAnimationFrame(check)
+    }
+    requestAnimationFrame(check)
+  })
+  await openMemberList(page)
+  await expect(page.getByRole('toolbar', { name: 'Sections' }).getByRole('button').first()).toBeVisible()
+  expect(await page.evaluate(() => (window as unknown as { framesWithMoreFilters: number }).framesWithMoreFilters)).toBe(0)
+})
+
 test('label of the group "Sections" stays beside the first line of wrapped chips', async ({ page }) => {
   await page.setViewportSize({ width: 1280, height: 844 })
   await openMemberList(page)
