@@ -28,6 +28,6 @@ None.
 - `server/src/project_links.rs`: a read of the members to whom a mail of any project named a gathering.
 - `server/src/mail.rs` and `server/src/gatherings.rs`: the deletion keeps the waiting cancellation mails of its invitations.
 - `server/src/responses.rs`: the overview of a gathering carries the count of members who get the mail on a deletion, as the new field `cancellationMails` of `GET /api/gatherings/{id}/overview`.
-- `client/openapi.json`, `client/src/api/generated/` `DeleteGathering.tsx` and `InvitationActions.tsx` in `client/src/routes/_organizer/gatherings/$gatheringId/-components/`.
+- `client/openapi.json`, `client/src/api/generated/`, `DeleteGathering.tsx` and `InvitationActions.tsx` in `client/src/routes/_organizer/gatherings/$gatheringId/-components/`.
 - `docs/arc42/06-runtime-view.md` and `docs/arc42/12-glossary.md`.
 - No migration and no new dependency.
