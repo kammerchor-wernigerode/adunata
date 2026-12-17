@@ -36,9 +36,9 @@ A notified invitation keeps its cancellation mail on a cancellation as today, so
 
 ### Waiting cancellation mails survive a deletion
 
-Before the deletion removes the row of the gathering, it sets `invitation_id` to null on every mail of the gathering's invitations that still waits and was queued no earlier than the cancellation of the gathering, so the cascade leaves them. The cancellation sets `cancelled_at` with `now()` in the transaction that queues its mails, and `mail_outbox.created_at` defaults to `now()`, so the cancellation mails have `created_at = cancelled_at`. A cancelled gathering takes no invitation, resend or reminder afterwards, so no later mail of its invitations exists. Invitation mails and reminders queued before the cancellation have an earlier `created_at` and still go with the cascade. The `mail` module owns the statement, as it owns `drop_waiting`.
+Before the deletion removes the row of the gathering, it sets `invitation_id` to null on every mail of the gathering's invitations that still waits and was queued at the time of the cancellation, so the cascade leaves them. The cancellation sets `cancelled_at` with `now()` in the transaction that queues its mails, and `mail_outbox.created_at` defaults to `now()`, so the cancellation mails have `created_at = cancelled_at`, and the deletion matches that time exactly. A cancelled gathering takes no invitation, resend or reminder afterwards. Invitation mails and reminders queued before the cancellation still go with the cascade, also one from a transaction that began after the cancelling one but locked the gathering first, because its `created_at` differs from `cancelled_at`. The `mail` module owns the statement, as it owns `drop_waiting`.
 
-Alternatives were a column for the kind of mail, which needs a migration and touches every writer of the outbox, and letting every cancellation mail belong to the member alone, which would change the row of a cancelled gathering on the overview. The comparison with `cancelled_at` needs neither and also covers mails that wait at the upgrade.
+Alternatives were a column for the kind of mail, which needs a migration and touches every writer of the outbox, and letting every cancellation mail belong to the member alone, which would change the row of a cancelled gathering on the overview. The match on `cancelled_at` needs neither and also covers mails that wait at the upgrade.
 
 ### Count in the overview
 
@@ -46,7 +46,7 @@ Alternatives were a column for the kind of mail, which needs a migration and tou
 
 ### Interface texts
 
-`line-up-cancel-confirm` and the texts of the cancellation mail stay. `gathering-delete-mails` already counts members, so no catalog changes.
+`line-up-cancel-confirm` and the texts of the cancellation mail stay. `gathering-delete-mails` already counts members, so no catalog changes. The question before a cancellation names "everyone who has a mail about it" also when the overview counts more cancellation mails than rows, which means that a mail of a project named the gathering to a member without a notified invitation there. This reaches a gathering that left its project while every row is notified, where the question would otherwise name only invited members.
 
 ### Architectural significance
 
@@ -65,4 +65,4 @@ No decision here is architecturally significant. An operator notices no new sett
 
 ## Migration Plan
 
-None. Waiting cancellation mails from before the upgrade follow the same rule, because they satisfy the comparison with `cancelled_at`.
+None. Waiting cancellation mails from before the upgrade follow the same rule, because they share the `created_at` of their cancellation.
