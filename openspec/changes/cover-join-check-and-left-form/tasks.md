@@ -2,8 +2,8 @@
 
 ## 1. Tests of the step "Check the change"
 
-- [ ] 1.1 In `client/src/routes/_organizer/gatherings/join-check.integration.test.tsx` add a test that opens `/gatherings/1/edit`, picks a first day and a last day other than `2027-12-06` and `2027-12-07` with a copy of the helper `pickDay` of `gatherings.integration.test.tsx`, ticks Weihnachtsoratorium and presses "Save". It asserts that the body the check of the join sent carries the picked days in `firstDay` and `lastDay`. Verify that the test fails when `openStep` in `GatheringForm.tsx` sends `gathering.firstDay` and `gathering.lastDay` in place of the form values, then restore the code.
-- [ ] 1.2 In the test "closes the step and names the save when the organizer comes back after the step saved" assert after `router.history.back()` and the release of the list of gatherings that `screen.getByRole('link', { name: 'Adventssingen' })` is in the document. Verify that the test fails when `setSaved(stored)` is removed from `showStoredOnReturn` in `GatheringForm.tsx`, then restore the code.
+- [x] 1.1 In `client/src/routes/_organizer/gatherings/join-check.integration.test.tsx` add a test that opens `/gatherings/1/edit`, picks a first day and a last day other than `2027-12-06` and `2027-12-07` with a copy of the helper `pickDay` of `gatherings.integration.test.tsx`, ticks Weihnachtsoratorium and presses "Save". It asserts that the body the check of the join sent carries the picked days in `firstDay` and `lastDay`. Verify that the test fails when `openStep` in `GatheringForm.tsx` sends `gathering.firstDay` and `gathering.lastDay` in place of the form values, then restore the code.
+- [x] 1.2 In the test "closes the step and names the save when the organizer comes back after the step saved" assert after `router.history.back()` and the release of the list of gatherings that `screen.getByRole('link', { name: 'Adventssingen' })` is in the document. Verify that the test fails when `setSaved(stored)` is removed from `showStoredOnReturn` in `GatheringForm.tsx`, then restore the code.
 
 ## 2. Left form and the list of projects
 

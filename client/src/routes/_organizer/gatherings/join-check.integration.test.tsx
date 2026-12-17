@@ -123,6 +123,13 @@ function changed() {
   return HttpResponse.json({ errors: [{ field: 'projectIds', code: 'changed' }] }, { status: 422 })
 }
 
+async function pickDay(label: string, dayOfMonth: string) {
+  await userEvent.click(screen.getByLabelText(label))
+  const grid = await screen.findByRole('grid', { name: label })
+  await userEvent.click(within(grid).getByText(dayOfMonth))
+  await userEvent.keyboard('{Escape}')
+}
+
 /** Ticks the projects by name and chooses "Save". */
 async function join(...names: string[]) {
   for (const name of names) await userEvent.click(await screen.findByRole('checkbox', { name }))
@@ -311,6 +318,18 @@ describe('step "Check the change"', () => {
     expect(sent.map((body) => body.joinConfirmation ?? null)).toEqual([null])
     expect(checks).toEqual([{ projectIds: [1], firstDay: '2027-12-06', lastDay: '2027-12-07' }])
     expect(within(step()).getByRole('alert').textContent).toBe('Something changed at Adventssingen in the meantime. Check the change again.')
+  })
+
+  it('checks the join with the days of the form', async () => {
+    signedIn()
+    const checks = checking(checked(withResponses))
+    renderApp('/gatherings/1/edit')
+    await screen.findByLabelText('Title')
+    await pickDay('First day', '18')
+    await pickDay('Last day', '20')
+    await join('Weihnachtsoratorium')
+    await screen.findByRole('heading', { level: 1, name: 'Check the change' })
+    expect(checks).toEqual([{ projectIds: [1], firstDay: '2027-12-18', lastDay: '2027-12-20' }])
   })
 
   it('returns to the form with every value and the focus on "Save"', async () => {
@@ -574,6 +593,7 @@ describe('saving from the step "Check the change"', () => {
     for (const answer of gatherings) answer()
     expect(router.state.location.pathname).toBe('/gatherings/1/edit')
     expect(screen.queryByRole('heading', { level: 1, name: 'Check the change' })).toBeNull()
+    expect(screen.getByRole('link', { name: 'Adventssingen' })).toBeTruthy()
     expect(screen.getByRole('checkbox', { name: 'Weihnachtsoratorium' }).getAttribute('aria-checked')).toBe('true')
     expect(screen.getByRole<HTMLButtonElement>('button', { name: 'Save' }).disabled).toBe(false)
     expect(requests.filter((request) => request.startsWith('PUT'))).toHaveLength(1)
