@@ -24,7 +24,7 @@ function sql(statement: string): string {
 }
 
 const lengths = [1, 3, 7, 14]
-/** Stores a project with gatherings of 1, 3, 7 and 14 days in turn, a member with a link to it and, for a member of the line-up, an accepted member of 100 characters at the first gathering. Returns the secret of the link. The members are inactive, because other tests that run at the same time invite every active member. A link keeps working for an inactive member. */
+/** Stores a project with gatherings of 1, 3, 7 and 14 days in turn, a member with a link to it and, for a member of the line-up, an accepted member of 100 characters at the first gathering. Returns the secret of the link. The members are inactive, and a link keeps working for an inactive member. */
 function project({ name, gatherings, inLineUp = false }: { name: string; gatherings: number; inLineUp?: boolean }): string {
   const secret = randomBytes(32).toString('hex')
   const rows = Array.from({ length: gatherings }, (_, index) => {
