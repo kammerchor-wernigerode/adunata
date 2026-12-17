@@ -45,5 +45,5 @@ No section changes. "Validation and error handling" in `docs/arc42/08-cross-cutt
 
 ## Risks / Trade-offs
 
-- [The calendar disables every day before today, so a pick of 18 December 2027 fails from 19 December 2027 on] → Each test that picks days fakes `Date` and sets the clock to 1 November 2027, as `gatherings.integration.test.tsx` does. The calendar opens on the month of the stored first day, December 2027.
+- [The calendar disables every day before today, so a pick of 18 December 2027 fails from 19 December 2027 on] → Each test that picks days renders the form through a helper that first fakes `Date` and sets the clock to 1 November 2027, as `gatherings.integration.test.tsx` fakes it. The form takes today once when it mounts, so the helper sets the clock before the render. The calendar opens on the month of the stored first day, December 2027.
 - [Going back runs the loader of the form, which loads the list again] → The scenario counts `GET /api/projects` only up to the return, so the load of the loader does not count as a reload of the form.
