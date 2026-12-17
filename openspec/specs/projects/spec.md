@@ -366,7 +366,7 @@ While the list of projects loads, "Save" and "Save & add another" SHALL wait for
 - **THEN** the form sends one `POST /api/gatherings` whose `projectIds` hold the id of Sommer and stays open with Sommer ticked
 
 ### Requirement: Save without a usable list of projects
-When no usable list of projects came, because its load failed, paused offline or was cancelled, "Save" and "Save & add another" SHALL send nothing, SHALL show "Something went wrong. Try again.", in German "Etwas ist schiefgegangen. Versuch es noch einmal.", in the alert region below the buttons, SHALL keep every value and SHALL load the list again. When the organizer left the form before the list came, the form SHALL show no alert, neither while it is left nor after the organizer comes back, and SHALL not load the list again until the organizer comes back to the form. This failed list is the one answer that "Return to a form left during a wait" does not show on return. "Form of a gathering left during a wait" says when the form counts as left and that it sends nothing then.
+When no usable list of projects came, because its load failed, paused offline or was cancelled, "Save" and "Save & add another" SHALL send nothing, SHALL show "Something went wrong. Try again.", in German "Etwas ist schiefgegangen. Versuch es noch einmal.", in the alert region below the buttons, SHALL keep every value and SHALL load the list again.
 
 #### Scenario: Save after the list of projects failed to load
 - **WHEN** an organizer opens the form from the page of the project Sommer, `GET /api/projects` fails, and the organizer enters the title "Probe" and presses "Save"
@@ -383,6 +383,9 @@ When no usable list of projects came, because its load failed, paused offline or
 #### Scenario: Save again after the list of projects loads
 - **WHEN** the organizer of the scenario "Save after the list of projects failed to load" presses "Save" again once `GET /api/projects` answers with a list holding Sommer
 - **THEN** the form sends one `POST /api/gatherings` whose `projectIds` hold the id of Sommer and opens the page of Sommer
+
+### Requirement: List of projects fails while the form of a gathering is left
+When the organizer left the form before a usable list of projects came, the form SHALL show no alert, neither while it is left nor after the organizer comes back, and SHALL not load the list again until the organizer comes back to the form. This failed list is the one answer that "Return to a form left during a wait" does not show on return. "Form of a gathering left during a wait" says when the form counts as left and that it sends nothing then.
 
 #### Scenario: List of projects fails while the form is left
 - **WHEN** an organizer opens `/gatherings/new?project=7`, the first `GET /api/projects` fails, the organizer enters the title "Probe", presses "Save" while the next `GET /api/projects` has not answered yet, chooses "Gatherings" in the header while the list of gatherings has not answered yet, `GET /api/projects` then fails and the organizer goes back before the list of gatherings opened
@@ -1727,7 +1730,7 @@ The preselection "Line-up of a project" SHALL not offer the own project.
 - **THEN** the preselection "Line-up of a project" does not offer Weihnachtsoratorium
 
 ### Requirement: Preselection on the selection for a project
-A preselection SHALL never tick a member who is asked or in the line-up. When it skipped asked members, the status line SHALL add after the sentence of the applied members "{skipped} asked members stay unticked.", in German "{skipped} angefragte Mitglieder bleiben ohne Häkchen.", and for one "One asked member stays unticked.", in German "Ein angefragtes Mitglied bleibt ohne Häkchen." The count SHALL use the same list of asked members as the ticks of the preselection, also when the asked members load again while the preselection reads its members.
+A preselection SHALL never tick a member who is asked or in the line-up. When it skipped asked members, the status line SHALL add after the sentence of the applied members "{skipped} asked members stay unticked.", in German "{skipped} angefragte Mitglieder bleiben ohne Häkchen.", and for one "One asked member stays unticked.", in German "Ein angefragtes Mitglied bleibt ohne Häkchen."
 
 #### Scenario: All active members with asked members
 - **WHEN** an organizer applies "All active members (5)" while 1 of the 5 is in the line-up and 2 are asked
@@ -1736,6 +1739,9 @@ A preselection SHALL never tick a member who is asked or in the line-up. When it
 #### Scenario: One asked member
 - **WHEN** an organizer applies the invitees of a gathering, one of whom is asked
 - **THEN** the status line contains "One asked member stays unticked."
+
+### Requirement: Count of asked members that a preselection skips
+The count of skipped asked members in the status line SHALL use the same list of asked members as the ticks of the preselection, also when the asked members load again while the preselection reads its members.
 
 #### Scenario: Asked members load again during a preselection
 - **WHEN** an organizer applies the invitees of a gathering, Ben and Mia, while Mia is asked, and before the invitees arrive the list of asked members loads again with Mia and Ben asked
@@ -1777,7 +1783,7 @@ The names per section, the warning, the button "Send {count} invitations", "Back
 - **THEN** the step offers "Send 2 invitations" and "Back to the choice" and does not hold "These are all active members who are not invited yet."
 
 ### Requirement: Sending the invitation to a project
-After "Send {count} invitations" the page of the project SHALL open with the success alert `invitations-sent`, such as "12 members invited.", in German "12 Mitglieder eingeladen.", which takes the focus through `data-arrival-focus`. When sending fails, the step "Check" SHALL stay with every tick and show the error alert "The invitations were not sent. Try again." in the region of the step. After a send, going back in the history from the page of the project SHALL show the step "Choice" without the ticks of the members just invited, so "Continue" and "Send" cannot mail them again.
+After "Send {count} invitations" the page of the project SHALL open with the success alert `invitations-sent`, such as "12 members invited.", in German "12 Mitglieder eingeladen.", which takes the focus through `data-arrival-focus`. When sending fails, the step "Check" SHALL stay with every tick and show the error alert "The invitations were not sent. Try again." in the region of the step.
 
 #### Scenario: Sent
 - **WHEN** an organizer sends the invitation to 2 chosen members
@@ -1786,6 +1792,9 @@ After "Send {count} invitations" the page of the project SHALL open with the suc
 #### Scenario: Sending fails
 - **WHEN** the server answers the invitation with status 422 or 500
 - **THEN** the step "Check" stays with every tick and shows "The invitations were not sent. Try again."
+
+### Requirement: Back after sending the invitation to a project
+After a send, going back in the history from the page of the project SHALL show the step "Choice" without the ticks of the members just invited, so "Continue" and "Send" cannot mail them again.
 
 #### Scenario: Back after a send
 - **WHEN** an organizer ticks Mia and Ben, presses "Continue", sends the invitation and then goes back in the browser from the page of the project
@@ -2041,7 +2050,7 @@ The page of a project SHALL show the section "Asked" directly after the section 
 - **THEN** the page has no trigger "Asked" and no button "Invite again"
 
 ### Requirement: Open and folded section "Asked" on the page of a project
-The section SHALL be open when the page opens while the line-up is empty and folded when the page opens while the line-up has a member. While the line-up fails to load the section SHALL stay folded. Once the line-up has loaded empty, also after a failed first load and "Try again", the section SHALL open, unless the organizer opened or folded it by hand before. Once open this way, it SHALL stay open when the line-up gains a member later. Open, it SHALL show the sentence "Asked members receive no reminder.", in German "Angefragte bekommen keine Erinnerung.", then the button "Invite again", in German "Erneut einladen", with the variant `outline`, then the list of asked members.
+The section SHALL be open when the page opens while the line-up is empty and folded when the page opens while the line-up has a member. Open, it SHALL show the sentence "Asked members receive no reminder.", in German "Angefragte bekommen keine Erinnerung.", then the button "Invite again", in German "Erneut einladen", with the variant `outline`, then the list of asked members.
 
 #### Scenario: Folded beside a line-up
 - **WHEN** an organizer opens the page of a project whose line-up holds 5 members and which has 18 asked members
@@ -2050,6 +2059,9 @@ The section SHALL be open when the page opens while the line-up is empty and fol
 #### Scenario: Open with an empty line-up
 - **WHEN** an organizer opens the page of a project with an empty line-up and one asked member
 - **THEN** the trigger reads "Asked (1)" with `aria-expanded="true"` and the name of the asked member is visible
+
+### Requirement: Section "Asked" while the line-up of the page of a project loads
+While the line-up fails to load the section "Asked" SHALL stay folded. Once the line-up has loaded empty, also after a failed first load and "Try again", the section SHALL open, unless the organizer opened or folded it by hand before. Once open this way, it SHALL stay open when the line-up gains a member later.
 
 #### Scenario: Folded while the line-up fails to load
 - **WHEN** the server answers the line-up with status 500 and the project has 18 active asked members and a gathering that takes responses
@@ -2079,11 +2091,14 @@ Without a gathering of the project that takes responses, or without an active as
 - **THEN** the section shows the sentence and the name and no button "Invite again"
 
 ### Requirement: Error of the section "Asked" on the page of a project
-When the asked members cannot load while the line-up and the sections load, the page SHALL show the section "Asked" with the heading `h2` "Asked", in German "Angefragt", without a count and without a trigger, and below it `error-unexpected` with a button "Try again" that loads them again, as the section "Line-up" shows its error. When the asked members cannot load while the section "Line-up" shows its error, because the line-up or the sections cannot load, the page SHALL show one alert with one "Try again" in the section "Line-up", SHALL leave the section "Asked" out, and "Try again" SHALL load the failed lists and the asked members again.
+When the asked members cannot load while the line-up and the sections load, the page SHALL show the section "Asked" with the heading `h2` "Asked", in German "Angefragt", without a count and without a trigger, and below it `error-unexpected` with a button "Try again" that loads them again, as the section "Line-up" shows its error.
 
 #### Scenario: Asked members fail to load
 - **WHEN** the server answers the list of asked members with status 500 and then, after "Try again", with the asked member Mia Zander
 - **THEN** the section "Asked" first shows the heading "Asked" and below it "Something went wrong. Try again." with the button "Try again", and then the trigger "Asked (1)" and the name "Mia Zander"
+
+### Requirement: Error of the sections "Asked" and "Line-up" together on the page of a project
+When the asked members cannot load while the section "Line-up" shows its error, because the line-up or the sections cannot load, the page SHALL show one alert with one "Try again" in the section "Line-up", SHALL leave the section "Asked" out, and "Try again" SHALL load the failed lists and the asked members again.
 
 #### Scenario: Asked members and line-up fail to load
 - **WHEN** the server answers the list of asked members and the line-up with status 500 and then, after "Try again", with one asked member and an empty line-up
@@ -2203,7 +2218,7 @@ For every member who is asked or in the line-up the page of the member SHALL sho
 
 #### Scenario: Member of the line-up who joined through the link
 - **WHEN** an organizer opens the page of Clara, who joined the line-up by answering Yes through her link, whose mail of the project was sent and who has answered every gathering that takes responses
-- **THEN** the section reads "link works, mail sent" and offers "Revoke link" and neither "Invite again" nor "Resend"
+- **THEN** the section reads "link works, mail sent", in German "Link gültig, Mail verschickt", and offers "Revoke link" and neither "Invite again" nor "Resend"
 
 #### Scenario: Asked member of a past project
 - **WHEN** an organizer opens the page of the asked member Mia, whose link was never revoked and whose mail of the project was sent, the day after the last day of the last gathering of the project
@@ -2221,7 +2236,7 @@ For an active asked member, while a gathering of the project takes responses, th
 - **THEN** the section offers "Resend" and then "Revoke link"
 
 ### Requirement: State of the link and mail in the section "Link to the project"
-The section "Link to the project" SHALL show the state of the link as `invitation-link-active`, `invitation-link-revoked` or `invitation-link-expired`, "link expired", in German "Link abgelaufen", followed by the state of the newest mail of the project to this member as `invitation-mail-sent`, `invitation-mail-waiting` or `invitation-mail-failed`, joined as the page of one invitation joins them, such as "link works, mail sent", in German "Link gültig, Mail verschickt". A member without a mail of the project SHALL show only the state of the link.
+The section "Link to the project" SHALL show the state of the link as `invitation-link-active`, `invitation-link-revoked` or `invitation-link-expired`, followed by the state of the newest mail of the project to this member as `invitation-mail-sent`, `invitation-mail-waiting` or `invitation-mail-failed`, joined as the page of one invitation joins them. A member without a mail of the project SHALL show only the state of the link.
 
 #### Scenario: Revoked link
 - **WHEN** an organizer opens the page of an asked member whose link was revoked
@@ -2297,7 +2312,7 @@ For an asked member the section "Line-up", in German "Mitwirkung", SHALL hold "A
 - **THEN** Mia is in the line-up and no longer asked, "Probe" holds No, "Konzert" holds a notified invitation without a response, her link still opens the project, the outbox holds no new mail and the page reads "in the line-up" below the heading and "Mia Zander is in the line-up now." with the focus
 
 ### Requirement: Missing or failed "Add to the line-up"
-For an inactive asked member "Add to the line-up" and its sentence SHALL be missing. A failed action SHALL show `error-unexpected` in a region with `role="alert"`. When the member does not stand in the line-up afterwards, such as a member who became inactive meanwhile, the action counts as failed. After the action the page SHALL read the member again on every path, also when the check whether the member stands in the line-up fails or throws, so the page shows the view the member has then. Until that read ends, "Add to the line-up" and "Stop asking" SHALL stay disabled.
+For an inactive asked member "Add to the line-up" and its sentence SHALL be missing. A failed action SHALL show `error-unexpected` in a region with `role="alert"`. When the member does not stand in the line-up afterwards, such as a member who became inactive meanwhile, the action counts as failed.
 
 #### Scenario: Inactive asked member
 - **WHEN** an organizer opens the page of an inactive asked member
@@ -2306,6 +2321,9 @@ For an inactive asked member "Add to the line-up" and its sentence SHALL be miss
 #### Scenario: Member turned inactive meanwhile
 - **WHEN** an organizer presses "Add to the line-up" on the page of Mia Zander, who turned inactive after the page opened
 - **THEN** the page shows "Something went wrong. Try again." in its region with `role="alert"` and no notice "Mia Zander is in the line-up now."
+
+### Requirement: Reading the member again after "Add to the line-up"
+After the action "Add to the line-up" the page SHALL read the member again on every path, also when the check whether the member stands in the line-up fails or throws, so the page shows the view the member has then. Until that read ends, "Add to the line-up" and "Stop asking" SHALL stay disabled.
 
 #### Scenario: Check after the save fails
 - **WHEN** an organizer presses "Add to the line-up" on the page of Mia Zander, the server saves the line-up, answers the first read of the member afterwards with status 500 and the next read with Mia in the line-up

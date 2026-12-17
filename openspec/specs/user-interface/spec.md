@@ -145,7 +145,7 @@ A separator SHALL stay visible while the operating system forces its own colours
 - **THEN** each separator between the groups of the preselection is visible as a line of 1 px
 
 ### Requirement: Trigger that forms the head of a card
-A trigger of a fold that forms the head of its card SHALL share each edge the card draws instead of the edge of a control, so that exactly one line of 1 px bounds it on each side, and SHALL draw its own edge in the separator colour on a side where the card has none, so that all four lines have one colour. Each corner of the trigger that is a corner of its card SHALL have the corner radius of the card. While the fold is open, the bottom corners of the trigger SHALL be straight, so that its background and its focus outline end at the straight top edge of the open content and leave no wedge of card colour.
+A trigger of a fold that forms the head of its card SHALL share each edge the card draws instead of the edge of a control, so that exactly one line of 1 px bounds it on each side, and SHALL draw its own edge in the separator colour on a side where the card has none, so that all four lines have one colour.
 
 #### Scenario: Trigger that spans its card on a wide screen
 - **WHEN** an organizer opens the gathering list with a past year, the page of a project with five upcoming gatherings and the page of a project with past gatherings, and a member opens the personal link of a project with past gatherings, each at 1280 px, in the light and in the dark colour scheme, folded and open
@@ -163,12 +163,15 @@ A trigger of a fold that forms the head of its card SHALL share each edge the ca
 - **WHEN** the operating system forces its own colours and the same pages open at 1280 px, at 600 px and at 390 px
 - **THEN** each of the four triggers is bounded on every side by a visible line of 1 px
 
+### Requirement: Corners of a trigger that forms the head of a card
+Each corner of a trigger that forms the head of its card and that is a corner of its card SHALL have the corner radius of the card. While the fold is open, the bottom corners of the trigger SHALL be straight, so that its background and its focus outline end at the straight top edge of the open content and leave no wedge of card colour.
+
 #### Scenario: Corners of a folded trigger
-- **WHEN** the same pages open at 1280 px, at 600 px and at 390 px with each of the four folds closed
+- **WHEN** the pages of the scenario "Trigger that spans its card on a wide screen" of "Trigger that forms the head of a card" open at 1280 px, at 600 px and at 390 px with each of the four folds closed
 - **THEN** the computed `border-top-left-radius`, `border-top-right-radius`, `border-bottom-left-radius` and `border-bottom-right-radius` of each trigger equal those of its card
 
 #### Scenario: Corners of an open trigger
-- **WHEN** the same pages open at 1280 px, at 600 px and at 390 px with each of the four folds open
+- **WHEN** the pages of the scenario "Trigger that spans its card on a wide screen" of "Trigger that forms the head of a card" open at 1280 px, at 600 px and at 390 px with each of the four folds open
 - **THEN** the computed `border-top-left-radius` and `border-top-right-radius` of each trigger equal those of its card, and its computed `border-bottom-left-radius` and `border-bottom-right-radius` are `0px`
 
 ### Requirement: Triggers that form the head of their card
@@ -208,11 +211,14 @@ A solid line SHALL mean valid. A dashed line SHALL mean cancelled or inactive an
 - **THEN** its edge is solid
 
 ### Requirement: Focus indicator
-A control that has keyboard focus SHALL show an outline of 2 px in the text colour with a gap of 2 px to the control. A control that spans its card, such as a trigger that forms the head of a card, SHALL draw the same outline inside itself instead, with its outer side 2 px inside the edge of the control and its corners following the corners of the control, so that the card shows the whole outline and no element around the control cuts any part of it off. The outline SHALL never share a line with the edge of a chosen option or of a field with an error.
+A control that has keyboard focus SHALL show an outline of 2 px in the text colour with a gap of 2 px to the control. The outline SHALL never share a line with the edge of a chosen option or of a field with an error.
 
 #### Scenario: Focus on a chosen option
 - **WHEN** a chosen option has keyboard focus
 - **THEN** its edge in the primary colour and the outline in the text colour are two separate lines
+
+### Requirement: Focus indicator of a control that spans its card
+A control that spans its card, such as a trigger that forms the head of a card, SHALL draw the outline of "Focus indicator" inside itself instead, with its outer side 2 px inside the edge of the control and its corners following the corners of the control, so that the card shows the whole outline and no element around the control cuts any part of it off.
 
 #### Scenario: Focus on a trigger that forms the head of a card
 - **WHEN** someone moves the keyboard focus with Tab onto the year of past gatherings in the gathering list, onto "More upcoming gatherings (2)" and "Past and cancelled ({count})" on the page of a project and onto "Past ({count})" on the personal page of a project, at 390 px, at 600 px and at 1280 px, in the light and in the dark colour scheme, folded and open
@@ -267,7 +273,7 @@ A block of running text on a page of the listing width SHALL keep to the reading
 - **THEN** neither file states a width as a number in `rem`, and each width they use is a name defined in `client/src/index.css`
 
 ### Requirement: Sections reach the edge on a narrow screen
-A section SHALL run from edge to edge of the screen, without side edges and without rounded corners, while its page is narrower than the reading width on a page of that width, or narrower than a list needs for columns on a page of the listing width. A band in the page colour SHALL separate two such sections. On a wider page a section SHALL be a card. Controls that act on a list, such as search, filters and sorting, SHALL stand on the page colour and be filled with it. The same controls inside a form SHALL keep the surface colour.
+A section SHALL run from edge to edge of the screen, without side edges and without rounded corners, while its page is narrower than the reading width on a page of that width, or narrower than a list needs for columns on a page of the listing width. A band in the page colour SHALL separate two such sections. On a wider page a section SHALL be a card.
 
 #### Scenario: Phone
 - **WHEN** a member opens the response page on a phone 390 px wide
@@ -276,6 +282,9 @@ A section SHALL run from edge to edge of the screen, without side edges and with
 #### Scenario: Reading page between phone and desktop
 - **WHEN** someone opens a page of the reading width on a screen 600 px wide
 - **THEN** each section is a card with four edges
+
+### Requirement: Controls of a list on the page colour
+Controls that act on a list, such as search, filters and sorting, SHALL stand on the page colour and be filled with it. The same controls inside a form SHALL keep the surface colour.
 
 #### Scenario: Controls of the member list
 - **WHEN** an organizer opens the member list in light and in dark colours at 390 px with "More filters", in German "Weitere Filter", expanded

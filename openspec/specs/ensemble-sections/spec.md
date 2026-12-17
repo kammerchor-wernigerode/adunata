@@ -164,7 +164,7 @@ The field "Name" SHALL stand in a card of its own. The legend, the hint, the sea
 - **THEN** the bar ends the card of the field "Name"
 
 ### Requirement: Bar that ends a card of the form of a section
-The bar SHALL end a card by its look while it lies outside the group "Members" as "Bar of the form of a section outside the group "Members"" asks. The card SHALL have no bottom edge and no rounded bottom corners of its own, the edge of 1 px on top of the bar SHALL be the only line between them, no gap SHALL stand between them and the bar SHALL be as wide as the card. The bar SHALL bring the bottom edge and the bottom corners of the card. One place SHALL decide the edges of a card that the bar ends, and the form SHALL not depend on a gap of its parent to close the join.
+The bar SHALL end a card by its look while it lies outside the group "Members" as "Bar of the form of a section outside the group "Members"" asks. The card SHALL have no bottom edge and no rounded bottom corners of its own, the edge of 1 px on top of the bar SHALL be the only line between them, no gap SHALL stand between them and the bar SHALL be as wide as the card. The bar SHALL bring the bottom edge and the bottom corners of the card.
 
 #### Scenario: Bar joins the card of the rows
 - **WHEN** an organizer opens the form of Alto while members exist, at 1280 px and at 320 px wide, with the list scrolled to its end
@@ -175,6 +175,9 @@ The bar SHALL end a card by its look while it lies outside the group "Members" a
 - **WHEN** an organizer opens the form of a section while no member exists, at 1280 px and at 320 px wide
 - **THEN** the top of the bar equals the bottom of the card of the field "Name", the left and right of the bar equal those of the card, the card has a bottom edge of 0 px and a bottom left radius of 0 px, and the bar has a top edge of 1 px and a bottom edge of 1 px
 - **AND** at 1280 px the bottom left radius of the bar equals the top left radius of the card, and at 320 px it is 0 px
+
+### Requirement: One place for the join of a card and its bar
+One place SHALL decide the edges of a card that the bar ends, and the form SHALL not depend on a gap of its parent to close the join.
 
 #### Scenario: One place for the join
 - **WHEN** someone reads `client/src/components/ActionBar.tsx` and the files in `client/src/routes/_organizer/settings/sections/-components/`
