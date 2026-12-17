@@ -3,7 +3,7 @@ import type { ReactNode } from 'react'
 import { Section } from '@/components/Section'
 import { Button } from '@/components/ui/button'
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from '@/components/ui/collapsible'
-import { edgeToEdgeClasses, usePageWidth } from '@/hooks/usePageWidth'
+import { edgeToEdgeClasses, foldTriggerClasses, usePageWidth } from '@/hooks/usePageWidth'
 import { cn } from '@/lib/utils'
 
 type YearBoxProps = {
@@ -21,9 +21,9 @@ export function YearBox({ year, count, heading: Heading, open, onOpenChange, chi
   return (
     <Collapsible open={open} onOpenChange={onOpenChange} asChild>
       <Section padded={false} className="overflow-hidden">
-        <Heading className="rounded-[inherit]">
+        <Heading className={foldTriggerClasses.heading}>
           <CollapsibleTrigger asChild>
-            <Button variant="outline" className={cn('group h-auto w-full justify-start rounded-[inherit] border-y-0 px-4 py-3 focus-visible:-outline-offset-4 font-heading font-(--font-weight-title) aria-expanded:bg-card', edgeToEdgeClasses[width].foldTriggerSides)}>
+            <Button variant="outline" className={cn('group h-auto w-full justify-start border-y-0 px-4 py-3 font-heading font-(--font-weight-title) aria-expanded:bg-card', foldTriggerClasses.trigger, edgeToEdgeClasses[width].foldTriggerSides)}>
               {year}{' '}
               <span className="font-sans text-sm font-normal text-muted-foreground">{count}</span>
               <ChevronDownIcon aria-hidden className="transition-transform group-data-[state=open]:rotate-180" />

@@ -1,3 +1,7 @@
+import { spawn } from 'node:child_process'
+import { once } from 'node:events'
+import path from 'node:path'
+
 import { checkPolicyViolations, expect, policyViolationBinding, test, type Page, type Violation } from './fixtures.ts'
 
 const serveProbe = (target: Pick<Page, 'route'>) =>
@@ -46,6 +50,41 @@ const loadProbeWithoutBinding = async (page: Page, policyViolations: Violation[]
   removeProbeViolations(policyViolations)
   await deleteBinding(page)
   await appendStyle(page)
+}
+
+const serveBlank = (target: Pick<Page, 'route'>, address: string) =>
+  target.route(`**${address}`, (route) =>
+    route.fulfill({ headers: { 'content-type': 'text/html' }, body: '<!doctype html><p>blank</p>' }),
+  )
+
+const blockMainThread = async (page: Page, address: string) => {
+  await serveBlank(page, address)
+  await page.goto(address)
+  page
+    .evaluate(() => {
+      for (;;);
+    })
+    .catch(() => undefined)
+}
+
+const teardownProbe = path.join(import.meta.dirname, 'teardown-probe')
+
+const nestedRunEnvironment = (outputDir: string) => ({
+  ...Object.fromEntries(Object.entries(process.env).filter(([name]) => !/^(TEST_|PW_)/.test(name))),
+  ADUNATA_E2E_PROBE_OUTPUT: outputDir,
+  FORCE_COLOR: '0',
+})
+
+const runTeardownProbe = async (outputDir: string) => {
+  const cli = path.join(import.meta.dirname, '..', 'node_modules', '@playwright', 'test', 'cli.js')
+  const child = spawn(process.execPath, [cli, 'test', '--config', path.join(teardownProbe, 'playwright.config.ts')], {
+    env: nestedRunEnvironment(outputDir),
+  })
+  let output = ''
+  child.stdout.on('data', (chunk: Buffer) => (output += chunk.toString()))
+  child.stderr.on('data', (chunk: Buffer) => (output += chunk.toString()))
+  const [code] = (await once(child, 'close')) as [number | null]
+  return { code, output }
 }
 
 const rejectsWithViolations = (check: Promise<void>) =>
@@ -126,4 +165,36 @@ test('the fixture reports violations before a crashed page', async ({ context, p
   await violating.close()
   await expect(checkPolicyViolations(context, policyViolations)).rejects.toThrow(/crash/i)
   await page.close()
+})
+
+test('the fixture fails a test after it when a page broke the policy', async () => {
+  test.slow()
+  const { code, output } = await runTeardownProbe(test.info().outputPath('teardown-probe'))
+
+  expect(output).toContain('the probe page breaks the policy')
+  expect(output).toContain('violations of the Content Security Policy')
+  expect(code).not.toBe(0)
+})
+
+test('the fixture names a frame that does not settle within the limit', async ({ context, page, policyViolations }) => {
+  await blockMainThread(page, '/policy-blocked')
+
+  await expect(checkPolicyViolations(context, policyViolations)).rejects.toThrow('did not settle')
+  await page.close()
+})
+
+test('the fixture names every frame it could not read', async ({ context, page, policyViolations }) => {
+  const second = await context.newPage()
+  await blockMainThread(page, '/policy-blocked-first')
+  await blockMainThread(second, '/policy-blocked-second')
+
+  const failure: unknown = await checkPolicyViolations(context, policyViolations).catch((error: unknown) => error)
+
+  expect(failure).toBeInstanceOf(AggregateError)
+  const { errors, message } = failure as AggregateError
+  expect(errors).toHaveLength(2)
+  expect(message).toContain('/policy-blocked-first')
+  expect(message).toContain('/policy-blocked-second')
+  await page.close()
+  await second.close()
 })
