@@ -632,7 +632,7 @@ async fn cancel_gathering(state: &AppState, id: i64) -> Result<Outcome<()>, sqlx
     Ok(Outcome::Done(()))
 }
 
-/// Cancels a gathering that is about to be deleted, unless it is cancelled already or has ended, and queues the cancellation mail for every member a cancellation would reach. Each mail belongs to its member alone, so it stays in the outbox once the gathering and its invitations are gone. At a gathering cancelled earlier, the cancellation mails that still wait come loose from their invitations the same way. They were queued in the transaction that set `cancelled_at`, and no mail of the invitations follows them. The caller holds the lock of the gathering and deletes it in the same transaction.
+/// Cancels a gathering that is about to be deleted, unless it is cancelled already or has ended, and queues the cancellation mail for every member a cancellation would reach. Each mail belongs to its member alone, so it stays in the outbox once the gathering and its invitations are gone. At a gathering cancelled earlier, the cancellation mails that still wait come loose from their invitations the same way. Only the waiting mails queued at `cancelled_at`, in the transaction that cancelled the gathering, come loose. A waiting mail queued later, such as a reminder, stays with its invitation and goes with the cascade. The caller holds the lock of the gathering and deletes it in the same transaction.
 pub async fn cancel_before_deletion(
     connection: &mut PgConnection,
     id: i64,
