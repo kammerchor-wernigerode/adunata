@@ -1,7 +1,7 @@
 /// <reference types="vitest/config" />
 import { existsSync, readFileSync } from 'node:fs'
 import path from 'node:path'
-import { stripVTControlCharacters } from 'node:util'
+import { inspect, stripVTControlCharacters } from 'node:util'
 import tailwindcss from '@tailwindcss/vite'
 import { tanstackRouter } from '@tanstack/router-plugin/vite'
 import react from '@vitejs/plugin-react'
@@ -111,11 +111,17 @@ function fontLicenses(): Plugin {
   }
 }
 
+function readable(message: unknown): string {
+  if (typeof message === 'string') return message
+  if (message instanceof Error) return String(message)
+  return inspect(message, { breakLength: Infinity })
+}
+
 function recordingWarnings(logger: Logger, warnings: string[]): void {
   for (const level of ['warn', 'warnOnce', 'error'] as const) {
     const log = logger[level]
     logger[level] = (message: unknown, options) => {
-      const warning = stripVTControlCharacters(String(message))
+      const warning = stripVTControlCharacters(readable(message))
       if (!warnings.includes(warning)) warnings.push(warning)
       log(message as string, options)
     }
@@ -148,7 +154,8 @@ function failingOnWarnings(): Plugin {
       order: 'post',
       handler() {
         if (bundleWritten && logger.hasWarned && !this.meta.watchMode) {
-          this.error(['The build fails, because it logged a warning or an error.', ...warnings].join('\n'))
+          const listed = warnings.length > 0 ? warnings : ['The warning was logged before the gate started to record warnings.']
+          this.error(['The build fails, because it logged a warning or an error.', ...listed].join('\n'))
         }
       },
     },
