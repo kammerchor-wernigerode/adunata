@@ -9,7 +9,7 @@ import { useWithdrawPeriod } from '@/hooks/useWithdrawPeriod'
 import { useTranslate } from '@/l10n/translate'
 import { dataOf } from '@/lib/dataOf'
 
-/** Deletes a gathering after a period in which the same button withdraws the deletion. Leaving the page within the period withdraws it too, and a request that outlives the section reports no end of the countdown, so it cannot unlock a later one. Its sentence of consequence counts the members who get the cancellation mail and says that responses are lost, both from the overview. It renders once the overview is known and follows them, also while a period runs. Without it it keeps the last sentence it knew, so a period keeps its warning and it can still say that the deletion was withdrawn or failed and can start it again. */
+/** Deletes a gathering after a period in which the same button withdraws the deletion. Leaving the page within the period withdraws it too, and a request that outlives the section reports no end of the countdown, so it cannot unlock a later one. Its sentence of consequence counts the members who get the cancellation mail and says that responses are lost, both from the overview. It renders once the overview is known and follows it, also while a period runs. Without it it keeps the last sentence it knew, so a period keeps its warning and it can still say that the deletion was withdrawn or failed and can start it again. */
 export function DeleteGathering({
   gathering,
   onCountdown,
