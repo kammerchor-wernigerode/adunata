@@ -7,7 +7,7 @@
 
 ## 2. Left form and the list of projects
 
-- [ ] 2.1 In `client/src/routes/_organizer/gatherings/projects-field.integration.test.tsx` add a test of the scenario "List of projects fails while the form is left" of `specs/projects/spec.md`, next to "sends nothing when the organizer leaves while the save waits for the list of projects" and with its helpers. It asserts that no `POST /api/gatherings` went out, that `GET /api/projects` went out once, that the form shows no "Something went wrong. Try again." and that the title is still "Probe". Verify with `pnpm exec vitest run projects-field.integration.test` in `client/`.
+- [ ] 2.1 In `client/src/routes/_organizer/gatherings/projects-field.integration.test.tsx` add a test of the scenario "List of projects fails while the form is left" of `specs/projects/spec.md`, next to "sends nothing when the organizer leaves while the save waits for the list of projects" and with its helpers. It asserts that no `POST /api/gatherings` went out, that no `GET /api/projects` went out between the failure and the return, that the form shows no "Something went wrong. Try again." and that the title is still "Probe". Verify with `pnpm exec vitest run projects-field.integration.test` in `client/`.
 
 ## 3. Descriptions of status 422
 

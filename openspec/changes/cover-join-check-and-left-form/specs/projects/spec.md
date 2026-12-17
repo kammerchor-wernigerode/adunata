@@ -20,5 +20,5 @@ When no usable list of projects came, because its load failed, paused offline or
 - **THEN** the form sends one `POST /api/gatherings` whose `projectIds` hold the id of Sommer and opens the page of Sommer
 
 #### Scenario: List of projects fails while the form is left
-- **WHEN** an organizer opens `/gatherings/new?project=7`, enters the title "Probe", presses "Save" while `GET /api/projects` has not answered yet, chooses "Gatherings" in the header while the list of gatherings has not answered yet, `GET /api/projects` then fails and the organizer goes back before the list of gatherings opened
-- **THEN** no `POST /api/gatherings` went out, exactly one `GET /api/projects` went out, the form shows no "Something went wrong. Try again." and "Probe" is still the title
+- **WHEN** an organizer opens `/gatherings/new?project=7`, the first `GET /api/projects` fails, the organizer enters the title "Probe", presses "Save" while the next `GET /api/projects` has not answered yet, chooses "Gatherings" in the header while the list of gatherings has not answered yet, `GET /api/projects` then fails and the organizer goes back before the list of gatherings opened
+- **THEN** no `POST /api/gatherings` went out, no further `GET /api/projects` went out before the organizer went back, the form shows no "Something went wrong. Try again." and "Probe" is still the title
