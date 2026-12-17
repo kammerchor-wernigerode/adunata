@@ -367,7 +367,7 @@ describe('form of a project', () => {
       getListMembersMockHandler([]),
       getListInvitationsMockHandler([]),
       getListLineUpAtMockHandler([]),
-      getOverviewMockHandler({ rows: [], totals: { accepted: 0, tentative: 0, declined: 0, pending: 0, bedsNeeded: 0, bedsOffered: 0, cars: 0, freeSeats: 0, rides: 0 }, sections: [] }),
+      getOverviewMockHandler({ rows: [], totals: { accepted: 0, tentative: 0, declined: 0, pending: 0, bedsNeeded: 0, bedsOffered: 0, cars: 0, freeSeats: 0, rides: 0 }, sections: [], cancellationMails: 0 }),
     )
     const { router } = renderApp('/gatherings/31')
     expect(await screen.findByText((_, element) => element?.tagName === 'P' && element.textContent === 'Part of Weihnachtsoratorium')).toBeTruthy()

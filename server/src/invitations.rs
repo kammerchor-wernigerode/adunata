@@ -594,7 +594,7 @@ async fn notify_members(
     path = "/api/gatherings/{id}/cancellation",
     params(("id" = i64, Path, description = "Id of the gathering")),
     responses(
-        (status = 204, description = "Gathering cancelled and a mail queued for every notified member"),
+        (status = 204, description = "Gathering cancelled and a mail queued for every notified member and every member a mail of a project named it to, unless taken out there"),
         (status = 401, description = "No valid organizer session"),
         (status = 404, description = "No such gathering"),
         (status = 422, description = "The gathering is cancelled already or has ended", body = validation::ValidationErrors),
@@ -609,7 +609,7 @@ async fn cancel(_: Organizer, State(state): State<AppState>, Path(id): Path<i64>
     }
 }
 
-/// Cancels a gathering and queues a mail to every notified member in one transaction. This module owns the action, because it knows the recipients.
+/// Cancels a gathering and queues the cancellation mail for its recipients in one transaction. This module owns the action, because it knows the recipients.
 async fn cancel_gathering(state: &AppState, id: i64) -> Result<Outcome<()>, sqlx::Error> {
     let today = state.time_zone.today();
     let mut transaction = state.pool.begin().await?;
@@ -632,13 +632,27 @@ async fn cancel_gathering(state: &AppState, id: i64) -> Result<Outcome<()>, sqlx
     Ok(Outcome::Done(()))
 }
 
-/// Cancels a gathering that is about to be deleted, unless it is cancelled already or has ended, and queues the cancellation mail for every member a cancellation would reach. Each mail belongs to its member alone, so it stays in the outbox once the gathering and its invitations are gone. The caller holds the lock of the gathering and deletes it in the same transaction.
+/// Cancels a gathering that is about to be deleted, unless it is cancelled already or has ended, and queues the cancellation mail for every member a cancellation would reach. Each mail belongs to its member alone, so it stays in the outbox once the gathering and its invitations are gone. At a gathering cancelled earlier, the cancellation mails that still wait come loose from their invitations the same way. Only the waiting mails queued at `cancelled_at`, in the transaction that cancelled the gathering, come loose. A waiting mail queued later, such as a reminder, stays with its invitation and goes with the cascade. The invitations are locked before their mails, in the order a deletion of a member takes them, so the two deletions never wait on each other in a circle. The caller holds the lock of the gathering and deletes it in the same transaction.
 pub async fn cancel_before_deletion(
     connection: &mut PgConnection,
     id: i64,
     today: Date,
     instance: &mail::Instance,
 ) -> Result<(), sqlx::Error> {
+    let cancelled_at: Option<time::OffsetDateTime> =
+        sqlx::query_scalar("SELECT cancelled_at FROM gatherings WHERE id = $1")
+            .bind(id)
+            .fetch_one(&mut *connection)
+            .await?;
+    if let Some(cancelled_at) = cancelled_at {
+        let invitation_ids: Vec<i64> = sqlx::query_scalar(
+            "SELECT id FROM invitations WHERE gathering_id = $1 ORDER BY id FOR UPDATE",
+        )
+        .bind(id)
+        .fetch_all(&mut *connection)
+        .await?;
+        mail::detach_waiting_queued_at(connection, &invitation_ids, cancelled_at).await?;
+    }
     let Some(gathering) = gatherings::cancel(connection, id, today).await? else {
         return Ok(());
     };
@@ -652,7 +666,21 @@ enum Belonging {
     Member,
 }
 
-/// Queues the cancellation mail of a cancelled gathering, with its calendar file, for every invitation that is notified and not taken out.
+/// The members who get the cancellation mail of the gathering, each once: those with a notified invitation, paired with its id, and those to whom a mail of a project named the gathering, unless taken out there.
+pub async fn cancellation_recipients(
+    connection: &mut PgConnection,
+    gathering_id: i64,
+) -> Result<Vec<(i64, Option<i64>)>, sqlx::Error> {
+    let named = project_links::members_named(connection, gathering_id).await?;
+    sqlx::query_as(
+        "SELECT member_id, id FROM invitations WHERE gathering_id = $1 AND notified AND taken_out IS NULL UNION ALL SELECT named.member_id, NULL FROM unnest($2::bigint[]) AS named (member_id) WHERE NOT EXISTS (SELECT 1 FROM invitations WHERE gathering_id = $1 AND member_id = named.member_id AND (notified OR taken_out IS NOT NULL)) ORDER BY 1",
+    )
+    .bind(gathering_id)
+    .bind(named)
+    .fetch_all(connection)
+    .await
+}
+
 async fn queue_cancellation_mails(
     connection: &mut PgConnection,
     gathering: &Gathering,
@@ -660,16 +688,11 @@ async fn queue_cancellation_mails(
     instance: &mail::Instance,
     belonging: Belonging,
 ) -> Result<(), sqlx::Error> {
-    let invited: Vec<(i64, i64)> = sqlx::query_as(
-        "SELECT id, member_id FROM invitations WHERE gathering_id = $1 AND notified AND taken_out IS NULL ORDER BY id",
-    )
-    .bind(gathering.id)
-    .fetch_all(&mut *connection)
-    .await?;
+    let recipients = cancellation_recipients(connection, gathering.id).await?;
     let calendar = calendar_file(connection, gathering.id, today).await?;
-    for (invitation_id, member_id) in invited {
+    for (member_id, invitation_id) in recipients {
         if let Some(member) = members::find(connection, member_id).await? {
-            let invitation_id = (belonging == Belonging::Invitation).then_some(invitation_id);
+            let invitation_id = invitation_id.filter(|_| belonging == Belonging::Invitation);
             mail::enqueue(
                 connection,
                 &cancellation_mail(&member, gathering, invitation_id, &calendar, instance),
@@ -1423,6 +1446,29 @@ pub mod testing {
         .fetch_one(pool)
         .await
         .unwrap()
+    }
+
+    pub async fn named_by_project_mail(pool: &PgPool, gathering_id: i64, member_id: i64) -> i64 {
+        let project: i64 = sqlx::query_scalar(
+            "INSERT INTO projects (name) VALUES (gen_random_uuid()::text) RETURNING id",
+        )
+        .fetch_one(pool)
+        .await
+        .unwrap();
+        for query in [
+            "INSERT INTO gathering_projects (gathering_id, project_id) VALUES ($2, $1)",
+            "INSERT INTO project_links (project_id, member_id, asked) VALUES ($1, $3, true)",
+            "INSERT INTO project_mail_gatherings (project_id, gathering_id, member_id) VALUES ($1, $2, $3)",
+        ] {
+            sqlx::query(query)
+                .bind(project)
+                .bind(gathering_id)
+                .bind(member_id)
+                .execute(pool)
+                .await
+                .unwrap();
+        }
+        project
     }
 
     /// Stores a gathering whose days lie the given number of days from today and returns the id.
@@ -2619,7 +2665,7 @@ mod tests {
     }
 
     mod integration {
-        use super::testing::{gathering, member, send};
+        use super::testing::{gathering, member, named_by_project_mail, send};
         use super::*;
         use crate::access::testing::signed_in_organizer;
         use crate::api;
@@ -3857,6 +3903,177 @@ mod tests {
                     .await
                     .unwrap();
             assert_eq!(recipients, vec!["Clara@example.org"]);
+        }
+
+        async fn insert_taken_out(pool: &PgPool, gathering_id: i64, member_id: i64, by: &str) {
+            sqlx::query("INSERT INTO invitations (gathering_id, member_id, secret_hash, notified, taken_out) VALUES ($1, $2, gen_random_uuid()::text::bytea, true, $3)")
+                .bind(gathering_id)
+                .bind(member_id)
+                .bind(by)
+                .execute(pool)
+                .await
+                .unwrap();
+        }
+
+        async fn cancel_weekend(pool: &PgPool, cookie: &str, gathering_id: i64) {
+            let (status, _) = send(
+                api::testing::state(pool.clone()),
+                cookie,
+                "POST",
+                &format!("/api/gatherings/{gathering_id}/cancellation"),
+                &Value::Null,
+            )
+            .await;
+            assert_eq!(status, StatusCode::NO_CONTENT);
+        }
+
+        async fn queued(
+            pool: &PgPool,
+        ) -> Vec<(i64, Option<i64>, Option<i64>, String, Option<String>)> {
+            sqlx::query_as(
+                "SELECT member_id, invitation_id, project_id, subject, calendar FROM mail_outbox ORDER BY id",
+            )
+            .fetch_all(pool)
+            .await
+            .unwrap()
+        }
+
+        #[tokio::test]
+        async fn asked_member_gets_the_cancellation() {
+            let database = fresh_database().await;
+            let pool = database.pool();
+            let (_, cookie) = signed_in_organizer(&pool).await;
+            let mia = member(&pool, "Mia", "en").await;
+            let clara = member(&pool, "Clara", "de").await;
+            let weekend = gathering(&pool, "Probenwochenende", 10, 12).await;
+            insert_notified(&pool, weekend, mia).await;
+            named_by_project_mail(&pool, weekend, clara).await;
+            cancel_weekend(&pool, &cookie, weekend).await;
+            let span = localization::localizer().date_span(
+                "de",
+                api::testing::day(10),
+                api::testing::day(12),
+            );
+            let mails = queued(&pool).await;
+            assert_eq!(mails.len(), 2);
+            let (mia_id, mia_invitation, _, _, mia_calendar) = &mails[0];
+            assert_eq!(*mia_id, mia);
+            assert_eq!(
+                *mia_invitation,
+                Some(invitation_of(&pool, weekend, mia).await)
+            );
+            let (clara_id, invitation, project, subject, calendar) = &mails[1];
+            assert_eq!(
+                (*clara_id, *invitation, *project, subject.as_str()),
+                (
+                    clara,
+                    None,
+                    None,
+                    format!("Abgesagt: Probenwochenende, {span}").as_str()
+                )
+            );
+            assert_eq!(calendar, mia_calendar);
+            assert!(calendar.as_deref().unwrap().contains("STATUS:CANCELLED"));
+        }
+
+        #[tokio::test]
+        async fn named_member_with_a_not_notified_invitation_gets_the_cancellation() {
+            let database = fresh_database().await;
+            let pool = database.pool();
+            let (_, cookie) = signed_in_organizer(&pool).await;
+            let clara = member(&pool, "Clara", "en").await;
+            let weekend = gathering(&pool, "Probenwochenende", 10, 12).await;
+            named_by_project_mail(&pool, weekend, clara).await;
+            sqlx::query(
+                "INSERT INTO invitations (gathering_id, member_id, notified) VALUES ($1, $2, false)",
+            )
+            .bind(weekend)
+            .bind(clara)
+            .execute(&pool)
+            .await
+            .unwrap();
+            cancel_weekend(&pool, &cookie, weekend).await;
+            let mails: Vec<_> = queued(&pool)
+                .await
+                .into_iter()
+                .map(|(member, invitation, ..)| (member, invitation))
+                .collect();
+            assert_eq!(mails, vec![(clara, None)]);
+        }
+
+        #[tokio::test]
+        async fn one_cancellation_mail_per_member() {
+            let database = fresh_database().await;
+            let pool = database.pool();
+            let (_, cookie) = signed_in_organizer(&pool).await;
+            let clara = member(&pool, "Clara", "en").await;
+            let mia = member(&pool, "Mia", "en").await;
+            let weekend = gathering(&pool, "Probenwochenende", 10, 12).await;
+            named_by_project_mail(&pool, weekend, clara).await;
+            named_by_project_mail(&pool, weekend, clara).await;
+            named_by_project_mail(&pool, weekend, mia).await;
+            insert_notified(&pool, weekend, mia).await;
+            cancel_weekend(&pool, &cookie, weekend).await;
+            let mails: Vec<_> = queued(&pool)
+                .await
+                .into_iter()
+                .map(|(member, invitation, ..)| (member, invitation))
+                .collect();
+            assert_eq!(
+                mails,
+                vec![
+                    (clara, None),
+                    (mia, Some(invitation_of(&pool, weekend, mia).await))
+                ]
+            );
+        }
+
+        #[tokio::test]
+        async fn taken_out_named_members_get_no_cancellation() {
+            let database = fresh_database().await;
+            let pool = database.pool();
+            let (_, cookie) = signed_in_organizer(&pool).await;
+            let clara = member(&pool, "Clara", "en").await;
+            let johannes = member(&pool, "Johannes", "en").await;
+            let weekend = gathering(&pool, "Probenwochenende", 10, 12).await;
+            named_by_project_mail(&pool, weekend, clara).await;
+            named_by_project_mail(&pool, weekend, johannes).await;
+            insert_taken_out(&pool, weekend, clara, "gathering").await;
+            insert_taken_out(&pool, weekend, johannes, "line_up").await;
+            cancel_weekend(&pool, &cookie, weekend).await;
+            assert_eq!(queued(&pool).await, vec![]);
+        }
+
+        #[tokio::test]
+        async fn inactive_asked_member_gets_the_cancellation() {
+            let database = fresh_database().await;
+            let pool = database.pool();
+            let (_, cookie) = signed_in_organizer(&pool).await;
+            let clara = member(&pool, "Clara", "en").await;
+            let weekend = gathering(&pool, "Probenwochenende", 10, 12).await;
+            named_by_project_mail(&pool, weekend, clara).await;
+            set_active(&pool, clara, false).await;
+            cancel_weekend(&pool, &cookie, weekend).await;
+            assert_eq!(queued(&pool).await.len(), 1);
+            assert_eq!(queued(&pool).await[0].0, clara);
+        }
+
+        #[tokio::test]
+        async fn gathering_left_the_project_after_the_mail() {
+            let database = fresh_database().await;
+            let pool = database.pool();
+            let (_, cookie) = signed_in_organizer(&pool).await;
+            let clara = member(&pool, "Clara", "en").await;
+            let weekend = gathering(&pool, "Probenwochenende", 10, 12).await;
+            named_by_project_mail(&pool, weekend, clara).await;
+            sqlx::query("DELETE FROM gathering_projects WHERE gathering_id = $1")
+                .bind(weekend)
+                .execute(&pool)
+                .await
+                .unwrap();
+            cancel_weekend(&pool, &cookie, weekend).await;
+            assert_eq!(queued(&pool).await.len(), 1);
+            assert_eq!(queued(&pool).await[0].0, clara);
         }
 
         #[tokio::test]
