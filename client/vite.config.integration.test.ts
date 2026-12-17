@@ -1,11 +1,12 @@
 import { mkdtemp, rm } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import path from 'node:path'
+import { inspect } from 'node:util'
 import { build, createLogger, normalizePath, type Logger, type Plugin, type PluginOption } from 'vite'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import clientConfig from './vite.config.ts'
 
-type Log = { level: 'info' | 'warn' | 'error'; message: string }
+type Log = { level: 'info' | 'warn' | 'error'; message: unknown }
 
 function recordingLogger(logs: Log[]): Logger {
   const logger = createLogger('silent')
@@ -36,7 +37,7 @@ function recordingLogger(logs: Log[]): Logger {
 function messages(logs: Log[], ...levels: Log['level'][]): string {
   return logs
     .filter((log) => levels.includes(log.level))
-    .map((log) => log.message)
+    .map((log) => String(log.message))
     .join('\n')
 }
 
@@ -175,7 +176,7 @@ function repeatedWarning(level: 'warn' | 'warnOnce' | 'error', text: string): Pl
   }
 }
 
-function objectWarnings(text: string, prototypelessText: string): Plugin {
+function objectWarnings(level: 'warn' | 'warnOnce' | 'error', objects: object[]): Plugin {
   let logger: Logger
   return {
     name: 'object-warnings',
@@ -183,9 +184,24 @@ function objectWarnings(text: string, prototypelessText: string): Plugin {
       logger = config.logger
     },
     buildStart() {
-      const prototypeless = Object.assign(Object.create(null) as object, { message: prototypelessText })
-      logger.warn({ message: text } as unknown as string)
-      logger.warn(prototypeless as unknown as string)
+      for (const object of objects) logger[level](object as unknown as string)
+    },
+  }
+}
+
+function keptLoggerWarning(keptText: string, text: string): Plugin {
+  let kept: Logger['warn']
+  let logger: Logger
+  return {
+    name: 'kept-logger-warning',
+    enforce: 'pre',
+    configResolved(config) {
+      logger = config.logger
+      kept = config.logger.warn.bind(config.logger)
+    },
+    buildStart() {
+      kept(keptText)
+      logger.warn(text)
     },
   }
 }
@@ -220,7 +236,7 @@ describe('client build', () => {
   it('fails on a warning logged while Vite resolves the config', async () => {
     const logs: Log[] = []
     const failure = await failureOf(buildWith([emptyApp(), earlyWarning('early warning 1a2b')], logs))
-    expect(listedWarnings(failure)).toEqual(['The warning was logged before the gate started to record warnings.'])
+    expect(listedWarnings(failure)).toEqual(['The build logged a warning or an error that the gate did not record.'])
     expect(logs.filter((log) => log.level === 'warn').map((log) => log.message)).toEqual(['early warning 1a2b'])
   }, buildTimeout)
 
@@ -240,11 +256,48 @@ describe('client build', () => {
     expect(listedWarnings(failure)).toEqual([expect.stringContaining(text)])
   }, buildTimeout)
 
-  it('fails on a warning that is an object and names it', async () => {
-    const failure = await failureOf(buildWith([emptyApp(), objectWarnings('object warning 6d1e', 'prototypeless warning 2f9a')]))
+  it.each(['warn', 'warnOnce', 'error'] as const)('fails on a warning of %s that is an object, names it and passes it on', async (level) => {
+    const logs: Log[] = []
+    const object = { message: 'object warning 6d1e' }
+    const prototypeless = Object.assign(Object.create(null) as object, { message: 'prototypeless warning 2f9a' })
+    const failure = await failureOf(buildWith([emptyApp(), objectWarnings(level, [object, prototypeless])], logs))
     const listed = listedWarnings(failure)
     expect(listed).toEqual([expect.stringContaining('object warning 6d1e'), expect.stringContaining('prototypeless warning 2f9a')])
     expect(listed.join('\n')).not.toContain('[object Object]')
+    const passedOn = logs.filter((log) => typeof log.message === 'object').map((log) => log.message)
+    expect(passedOn).toHaveLength(2)
+    expect(passedOn[0]).toBe(object)
+    expect(passedOn[1]).toBe(prototypeless)
+  }, buildTimeout)
+
+  it('fails on a warning that cannot be converted to text and passes it on', async () => {
+    const logs: Log[] = []
+    const unconvertible = {
+      [inspect.custom]() {
+        throw new Error('conversion fails 0e5c')
+      },
+    }
+    const failure = await failureOf(buildWith([emptyApp(), objectWarnings('warn', [unconvertible])], logs))
+    expect(listedWarnings(failure)).toEqual(['(a message that could not be converted to text)'])
+    expect(logs.find((log) => typeof log.message === 'object')?.message).toBe(unconvertible)
+  }, buildTimeout)
+
+  it('names a warning that is an array of seven entries on one line', async () => {
+    const entries = ['a1', 'b2', 'c3', 'd4', 'e5', 'f6', 'g7']
+    const failure = await failureOf(buildWith([emptyApp(), objectWarnings('warn', [entries])]))
+    const listed = listedWarnings(failure)
+    expect(listed).toHaveLength(1)
+    for (const entry of entries) expect(listed[0]).toContain(entry)
+  }, buildTimeout)
+
+  it.each(['', '\u001b[33m\u001b[39m'])('names an empty warning %j as an empty message', async (text) => {
+    const failure = await failureOf(buildWith([emptyApp(), repeatedWarning('warn', text)]))
+    expect(listedWarnings(failure)).toEqual(['(empty message)'])
+  }, buildTimeout)
+
+  it('notes a warning logged through a logger a plugin kept', async () => {
+    const failure = await failureOf(buildWith([emptyApp(), keptLoggerWarning('kept warning 4b8d', 'recorded warning 1c6f')]))
+    expect(listedWarnings(failure)).toEqual([expect.stringContaining('recorded warning 1c6f'), 'The build logged a warning or an error that the gate did not record.'])
   }, buildTimeout)
 
   it('reports the error of a failed build next to a warning', async () => {
