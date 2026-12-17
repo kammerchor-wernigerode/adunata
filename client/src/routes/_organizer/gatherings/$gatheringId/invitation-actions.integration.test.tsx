@@ -296,6 +296,14 @@ describe('gathering in a project', () => {
     expect(screen.getByText('Cancel Rehearsal weekend and inform everyone who has a mail about it by mail?')).toBeTruthy()
   })
 
+  it('asks for everyone who has a mail when a gathering that left its project mails a member without an invitation', async () => {
+    organizerPage([], undefined, { ...inProject, projectIds: [], projects: [] })
+    server.use(getOverviewMockHandler({ rows: [{ ...claraRow, notified: true }], totals, sections: [], cancellationMails: 2 }))
+    await screen.findByRole('link', { name: 'Clara Schumann' })
+    await userEvent.click(screen.getByRole('button', { name: 'Cancel gathering' }))
+    expect(screen.getByText('Cancel Rehearsal weekend and inform everyone who has a mail about it by mail?')).toBeTruthy()
+  })
+
   it('names the saved line-up on arrival from the page "Edit line-up"', async () => {
     const history = createMemoryHistory({ initialEntries: ['/gatherings'] })
     history.push('/gatherings/5', { lineUpSaved: { joined: 2, removed: 0 } })
