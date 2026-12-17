@@ -24,6 +24,7 @@ The later reviews cost 22.74 USD of 187.69 USD and left 106 comments, of which 8
 - The workflow `review` does the same for the reviews of one pull request. A review of the whole pull request runs at `xhigh`. Each run names its level in a notice.
 - `factory/config.json` holds the levels of the factory as a list in place of the one level.
 - A code review of the factory records its level, so a later run can be measured.
+- The check `Review` passes only when Claude reviewed the changes and fails only when a review started and did not finish. In every other case it is skipped.
 
 ## Capabilities
 
@@ -39,8 +40,8 @@ None. The software factory and the workflows are tooling for development and hav
 
 - `factory/bin/job`: `job review` and its self-check.
 - `factory/config.json`: `review.levels` replaces `review.level`.
-- `.github/workflows/review.yaml`: the step `Pull request context` and the prompt.
+- `.github/workflows/review.yaml`: a job `Review scope` that decides whether and at which level the review runs, and the job `Review` that runs it.
 - `docs/maintenance/ci.md`, `factory/NOTICE.md` and `.agents/skills/factory/SKILL.md`: the texts about the level.
 - The change touches paths of `human_paths` and paths the gate protects, so a person or an agent in a session builds it by hand and its pull request waits for a person.
-- The action refuses to review a pull request whose `review.yaml` differs from `main`, so the check `Review` fails on the pull request of this change. `Verdict` is the required check.
+- The action refuses to review a pull request whose `review.yaml` differs from `main`, so the check `Review` fails on the pull request of this change until its last push and is skipped from then on. `Verdict` is the required check.
 - A job in progress needs no migration. Its next review counts the reviews that its rounds already hold.
