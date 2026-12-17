@@ -202,7 +202,7 @@
         ],
         "responses": {
           "204": {
-            "description": "Gathering deleted with everything that refers to it. A gathering neither cancelled nor ended queues the cancellation mail for every notified member first"
+            "description": "Gathering deleted with everything that refers to it. A gathering neither cancelled nor ended queues the cancellation mail first, for every notified member and every member a mail of a project named it to, unless taken out there. A waiting cancellation mail stays and goes out"
           },
           "401": {
             "description": "No valid organizer session"
@@ -230,7 +230,7 @@
         ],
         "responses": {
           "204": {
-            "description": "Gathering cancelled and a mail queued for every notified member"
+            "description": "Gathering cancelled and a mail queued for every notified member and every member a mail of a project named it to, unless taken out there"
           },
           "401": {
             "description": "No valid organizer session"
@@ -3209,7 +3209,8 @@
         "required": [
           "rows",
           "totals",
-          "sections"
+          "sections",
+          "cancellationMails"
         ],
         "properties": {
           "rows": {
@@ -3227,6 +3228,11 @@
               "$ref": "#/components/schemas/Section"
             },
             "description": "Every section of the ensemble in its order."
+          },
+          "cancellationMails": {
+            "type": "integer",
+            "description": "How many members get the cancellation mail when the gathering is deleted now. 0 for a gathering that is cancelled or has ended.",
+            "minimum": 0
           }
         }
       },

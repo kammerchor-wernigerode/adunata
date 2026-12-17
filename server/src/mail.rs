@@ -7,6 +7,7 @@ use lettre::message::{Attachment, Mailbox, MultiPart};
 use lettre::transport::smtp::authentication::Credentials;
 use lettre::{AsyncSmtpTransport, AsyncTransport, Message, Tokio1Executor};
 use sqlx::{PgConnection, PgPool};
+use time::OffsetDateTime;
 
 use fluent_bundle::FluentArgs;
 
@@ -230,6 +231,19 @@ pub async fn drop_waiting(
 ) -> Result<(), sqlx::Error> {
     sqlx::query("DELETE FROM mail_outbox WHERE invitation_id = ANY($1) AND sent_at IS NULL AND failed_at IS NULL")
         .bind(invitation_ids)
+        .execute(connection)
+        .await
+        .map(|_| ())
+}
+
+pub async fn detach_waiting_since(
+    connection: &mut PgConnection,
+    invitation_ids: &[i64],
+    since: OffsetDateTime,
+) -> Result<(), sqlx::Error> {
+    sqlx::query("UPDATE mail_outbox SET invitation_id = NULL WHERE invitation_id = ANY($1) AND created_at >= $2 AND sent_at IS NULL AND failed_at IS NULL")
+        .bind(invitation_ids)
+        .bind(since)
         .execute(connection)
         .await
         .map(|_| ())

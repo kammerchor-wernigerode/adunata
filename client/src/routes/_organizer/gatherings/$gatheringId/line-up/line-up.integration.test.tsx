@@ -72,7 +72,7 @@ function lineUpPage(lineUp: GatheringLineUpMember[] = [ben, clara, dora], gather
     ]),
     getListInvitationsMockHandler([]),
     getListMembersMockHandler([]),
-    getOverviewMockHandler({ rows: [], sections: [], totals: { accepted: 0, tentative: 0, declined: 0, pending: 0, bedsNeeded: 0, bedsOffered: 0, cars: 0, freeSeats: 0, rides: 0 } }),
+    getOverviewMockHandler({ rows: [], sections: [], cancellationMails: 0, totals: { accepted: 0, tentative: 0, declined: 0, pending: 0, bedsNeeded: 0, bedsOffered: 0, cars: 0, freeSeats: 0, rides: 0 } }),
     http.get('*/api/gatherings/5/line-up', () => HttpResponse.json(lineUp)),
     http.post('*/api/gatherings/5/line-up', async ({ request }) => {
       const body = (await request.json()) as { takeOff: number[]; takeBack: number[] }

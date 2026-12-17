@@ -327,6 +327,10 @@ export const OverviewParams = zod.object({
   "id": zod.int().describe('Id of the gathering')
 })
 
+export const overviewResponseCancellationMailsMin = 0;
+
+
+
 export const OverviewResponse = zod.object({
   "rows": zod.array(zod.object({
   "invitationId": zod.int(),
@@ -363,7 +367,8 @@ export const OverviewResponse = zod.object({
   "sections": zod.array(zod.object({
   "id": zod.int(),
   "name": zod.string()
-}).describe('A voice or instrument group of the ensemble.')).describe('Every section of the ensemble in its order.')
+}).describe('A voice or instrument group of the ensemble.')).describe('Every section of the ensemble in its order.'),
+  "cancellationMails": zod.int().min(overviewResponseCancellationMailsMin).describe('How many members get the cancellation mail when the gathering is deleted now. 0 for a gathering that is cancelled or has ended.')
 })
 
 

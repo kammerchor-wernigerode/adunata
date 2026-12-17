@@ -13,4 +13,9 @@ export interface Overview {
   totals: Totals;
   /** Every section of the ensemble in its order. */
   sections: Section[];
+  /**
+     * How many members get the cancellation mail when the gathering is deleted now. 0 for a gathering that is cancelled or has ended.
+     * @minimum 0
+     */
+  cancellationMails: number;
 }

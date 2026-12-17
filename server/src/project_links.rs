@@ -373,6 +373,16 @@ pub async fn named_at(
         .await
 }
 
+pub async fn members_named(
+    connection: &mut PgConnection,
+    gathering_id: i64,
+) -> Result<Vec<i64>, sqlx::Error> {
+    sqlx::query_scalar("SELECT DISTINCT member_id FROM project_mail_gatherings WHERE gathering_id = $1 ORDER BY member_id")
+        .bind(gathering_id)
+        .fetch_all(connection)
+        .await
+}
+
 /// Deletes the record of every gathering whose last day lies before the given date, which mails of projects named.
 pub async fn delete_named_ended_before(
     connection: &mut PgConnection,

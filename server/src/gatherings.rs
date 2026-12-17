@@ -840,7 +840,7 @@ async fn change(
     path = "/api/gatherings/{id}",
     params(("id" = i64, Path, description = "Id of the gathering")),
     responses(
-        (status = 204, description = "Gathering deleted with everything that refers to it. A gathering neither cancelled nor ended queues the cancellation mail for every notified member first"),
+        (status = 204, description = "Gathering deleted with everything that refers to it. A gathering neither cancelled nor ended queues the cancellation mail first, for every notified member and every member a mail of a project named it to, unless taken out there. A waiting cancellation mail stays and goes out"),
         (status = 401, description = "No valid organizer session"),
         (status = 404, description = "No such gathering"),
     )
@@ -857,7 +857,7 @@ async fn delete_gathering(
     }
 }
 
-/// Deletes a gathering under the lock of its row. An open gathering is cancelled first and its cancellation mails are queued before the row goes, so a deletion of a member that holds its row never waits on an invitation this transaction holds. The foreign keys take the invitations, their responses and mail and every other row that names the gathering along. Returns whether the gathering existed.
+/// Deletes a gathering under the lock of its row. An open gathering is cancelled first and its cancellation mails are queued before the row goes, so a deletion of a member that holds its row never waits on an invitation this transaction holds. The foreign keys take the invitations, their responses, the mail that still names an invitation and every other row that names the gathering along. Returns whether the gathering existed.
 async fn delete(state: &AppState, id: i64) -> Result<bool, sqlx::Error> {
     let today = state.time_zone.today();
     let mut transaction = state.pool.begin().await?;
@@ -2075,13 +2075,13 @@ mod tests {
             let (anna, anna_invitation) = invitation(&pool, weekend, "Anna", true, None).await;
             let (clara, _) = invitation(&pool, weekend, "Clara", true, None).await;
             let (lena, lena_invitation) = invitation(&pool, weekend, "Lena", false, None).await;
-            invitation(&pool, weekend, "Paul", true, Some("gathering")).await;
+            let (paul, _) = invitation(&pool, weekend, "Paul", true, Some("gathering")).await;
             sqlx::query("INSERT INTO responses (invitation_id, status, changed_by) VALUES ($1, 'accepted', 'member')")
                 .bind(anna_invitation)
                 .execute(&pool)
                 .await
                 .unwrap();
-            in_a_project(&pool, weekend, lena).await;
+            in_a_project(&pool, weekend, paul).await;
             sqlx::query("INSERT INTO mail_outbox (recipient, member_id, invitation_id, subject, text_body, html_body) VALUES ('Lena@example.org', $1, $2, 'Invitation', '', '')")
                 .bind(lena)
                 .bind(lena_invitation)
@@ -2136,7 +2136,7 @@ mod tests {
                     (Some(anna), None, subject.clone()),
                     (Some(clara), None, subject)
                 ],
-                "the waiting invitation mail goes, the notified members get the cancellation"
+                "the waiting invitation mail goes, the notified members get the cancellation and the taken out member none"
             );
             for (_, _, _, calendar) in &mails {
                 let calendar = calendar.as_deref().unwrap();
@@ -2146,17 +2146,7 @@ mod tests {
             }
         }
 
-        #[tokio::test]
-        async fn mail_survives_the_deletion_and_is_sent() {
-            let database = fresh_database().await;
-            let pool = database.pool();
-            let (_, cookie) = signed_in_organizer(&pool).await;
-            let weekend = invitations::testing::gathering(&pool, "Probenwochenende", 10, 12).await;
-            let (anna, _) = invitation(&pool, weekend, "Anna", true, None).await;
-            assert_eq!(
-                delete_gathering(&pool, &cookie, weekend).await,
-                StatusCode::NO_CONTENT
-            );
+        async fn deliver(pool: &sqlx::PgPool) -> Vec<(Option<i64>, bool)> {
             let port = crate::configuration::test_setting("ADNT_SMTP_PORT")
                 .and_then(|value| value.parse().ok())
                 .expect("ADNT_SMTP_PORT must name the port of the test Mailpit");
@@ -2173,31 +2163,106 @@ mod tests {
                 max_attempts: 3,
                 confine_to: None,
             };
-            crate::mail::deliver_due(&pool, &delivery).await.unwrap();
-            let sent: Vec<(Option<i64>, bool)> =
-                sqlx::query_as("SELECT member_id, sent_at IS NOT NULL FROM mail_outbox")
-                    .fetch_all(&pool)
-                    .await
-                    .unwrap();
-            assert_eq!(sent, vec![(Some(anna), true)]);
+            crate::mail::deliver_due(pool, &delivery).await.unwrap();
+            sqlx::query_as("SELECT member_id, sent_at IS NOT NULL FROM mail_outbox ORDER BY id")
+                .fetch_all(pool)
+                .await
+                .unwrap()
         }
 
         #[tokio::test]
-        async fn waiting_cancellation_mail_of_a_cancelled_gathering_goes() {
+        async fn mail_survives_the_deletion_and_is_sent() {
             let database = fresh_database().await;
             let pool = database.pool();
             let (_, cookie) = signed_in_organizer(&pool).await;
             let weekend = invitations::testing::gathering(&pool, "Probenwochenende", 10, 12).await;
-            invitation(&pool, weekend, "Anna", true, None).await;
-            let path = format!("/api/gatherings/{weekend}/cancellation");
-            let (status, _) = send(&pool, &cookie, "POST", &path, &Value::Null).await;
-            assert_eq!(status, StatusCode::NO_CONTENT);
-            assert_eq!(outbox(&pool).await.len(), 1);
+            let (anna, _) = invitation(&pool, weekend, "Anna", true, None).await;
             assert_eq!(
                 delete_gathering(&pool, &cookie, weekend).await,
                 StatusCode::NO_CONTENT
             );
-            assert_eq!(outbox(&pool).await, vec![]);
+            assert_eq!(deliver(&pool).await, vec![(Some(anna), true)]);
+        }
+
+        #[tokio::test]
+        async fn asked_members_get_the_cancellation_mail() {
+            let database = fresh_database().await;
+            let pool = database.pool();
+            let (_, cookie) = signed_in_organizer(&pool).await;
+            let weekend = invitations::testing::gathering(&pool, "Probenwochenende", 10, 12).await;
+            let (mia, _) = invitation(&pool, weekend, "Mia", true, None).await;
+            let clara = invitations::testing::member(&pool, "Clara", "en").await;
+            invitations::testing::named_by_project_mail(&pool, weekend, clara).await;
+            invitations::testing::named_by_project_mail(&pool, weekend, clara).await;
+            invitations::testing::named_by_project_mail(&pool, weekend, mia).await;
+            assert_eq!(
+                delete_gathering(&pool, &cookie, weekend).await,
+                StatusCode::NO_CONTENT
+            );
+            let mails = outbox(&pool).await;
+            assert_eq!(
+                mails
+                    .iter()
+                    .map(|(member, invitation, ..)| (*member, *invitation))
+                    .collect::<Vec<_>>(),
+                vec![(Some(mia), None), (Some(clara), None)]
+            );
+            for (_, _, _, calendar) in &mails {
+                assert!(calendar.as_deref().unwrap().contains("STATUS:CANCELLED"));
+            }
+        }
+
+        #[tokio::test]
+        async fn waiting_cancellation_mail_of_a_cancelled_gathering_stays() {
+            let database = fresh_database().await;
+            let pool = database.pool();
+            let (_, cookie) = signed_in_organizer(&pool).await;
+            let weekend = invitations::testing::gathering(&pool, "Probenwochenende", 10, 12).await;
+            let (anna, anna_invitation) = invitation(&pool, weekend, "Anna", true, None).await;
+            let clara = invitations::testing::member(&pool, "Clara", "en").await;
+            invitations::testing::named_by_project_mail(&pool, weekend, clara).await;
+            sqlx::query("INSERT INTO mail_outbox (recipient, member_id, invitation_id, subject, text_body, html_body, created_at) VALUES ('Anna@example.org', $1, $2, 'Reminder', '', '', now() - interval '1 hour')")
+                .bind(anna)
+                .bind(anna_invitation)
+                .execute(&pool)
+                .await
+                .unwrap();
+            let path = format!("/api/gatherings/{weekend}/cancellation");
+            let (status, _) = send(&pool, &cookie, "POST", &path, &Value::Null).await;
+            assert_eq!(status, StatusCode::NO_CONTENT);
+            assert_eq!(
+                outbox(&pool).await[1..]
+                    .iter()
+                    .map(|(member, invitation, ..)| (*member, *invitation))
+                    .collect::<Vec<_>>(),
+                vec![(Some(anna), Some(anna_invitation)), (Some(clara), None)]
+            );
+            assert_eq!(
+                delete_gathering(&pool, &cookie, weekend).await,
+                StatusCode::NO_CONTENT
+            );
+            let span = crate::localization::localizer().date_span(
+                "en",
+                api::testing::day(10),
+                api::testing::day(12),
+            );
+            let subject = format!("Cancelled: Probenwochenende, {span}");
+            assert_eq!(
+                outbox(&pool)
+                    .await
+                    .into_iter()
+                    .map(|(member, invitation, subject, _)| (member, invitation, subject))
+                    .collect::<Vec<_>>(),
+                vec![
+                    (Some(anna), None, subject.clone()),
+                    (Some(clara), None, subject)
+                ],
+                "the waiting reminder goes, both cancellation mails stay and the deletion queues none"
+            );
+            assert_eq!(
+                deliver(&pool).await,
+                vec![(Some(anna), true), (Some(clara), true)]
+            );
         }
 
         #[tokio::test]
