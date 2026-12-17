@@ -26,6 +26,11 @@ export const edgeToEdgeClasses: Record<PageWidth, { section: string; sectionPadd
   },
 }
 
+export const foldTriggerClasses = {
+  heading: 'rounded-[inherit]',
+  trigger: 'rounded-[inherit] aria-expanded:rounded-b-none focus-visible:-outline-offset-4',
+}
+
 /** The width that the deepest route of the current page states in its `staticData`, or the listing width. */
 export function usePageWidth(): PageWidth {
   return useMatches({

@@ -4,7 +4,7 @@ import { Section } from '@/components/Section'
 import { Button } from '@/components/ui/button'
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from '@/components/ui/collapsible'
 import { GatheringList } from '@/components/GatheringList'
-import { edgeToEdgeClasses, usePageWidth } from '@/hooks/usePageWidth'
+import { edgeToEdgeClasses, foldTriggerClasses, usePageWidth } from '@/hooks/usePageWidth'
 import { cn } from '@/lib/utils'
 
 /** Gatherings behind a trigger that starts closed and looks like a year of past gatherings. */
@@ -13,9 +13,9 @@ export function MoreGatherings({ label, heading: Heading, gatherings }: { label:
   return (
     <Collapsible asChild>
       <Section padded={false} className="overflow-hidden">
-        <Heading className="rounded-[inherit]">
+        <Heading className={foldTriggerClasses.heading}>
           <CollapsibleTrigger asChild>
-            <Button variant="outline" className={cn('group h-auto min-h-11 w-full justify-start rounded-[inherit] border-y-0 px-4 py-3 focus-visible:-outline-offset-4 text-left font-heading font-(--font-weight-title) whitespace-normal aria-expanded:bg-card', edgeToEdgeClasses[width].foldTriggerSides)}>
+            <Button variant="outline" className={cn('group h-auto min-h-11 w-full justify-start border-y-0 px-4 py-3 text-left font-heading font-(--font-weight-title) whitespace-normal aria-expanded:bg-card', foldTriggerClasses.trigger, edgeToEdgeClasses[width].foldTriggerSides)}>
               {label}
               <ChevronDownIcon aria-hidden className="transition-transform group-data-[state=open]:rotate-180" />
             </Button>
