@@ -29,7 +29,6 @@ const chipNavigation: { chosen?: boolean; load?: { event: RouterEvents['onBefore
 
 function startLoad(event: RouterEvents['onBeforeLoad']) {
   const superseded = chipNavigation.load
-  if (superseded?.event === event) return
   const supersedesReload = superseded !== undefined && !superseded.skips && superseded.event.toLocation.pathname === '/members'
   chipNavigation.load = { event, skips: chipNavigation.chosen === true && !supersedesReload }
   chipNavigation.chosen = undefined
