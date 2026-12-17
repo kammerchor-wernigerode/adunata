@@ -491,6 +491,40 @@ describe('field of the projects', () => {
     expect(router.state.location.pathname).toBe('/gatherings')
   })
 
+  it('shows no alert and loads nothing again when the list of projects fails while the form is left', async () => {
+    signedIn([project(1, 'Passion'), project(7, 'Sommer')])
+    const pending: (() => void)[] = []
+    server.use(
+      http.get('*/api/projects', () => HttpResponse.error(), { once: true }),
+      http.get('*/api/projects', async () => {
+        await new Promise<void>((resolve) => pending.push(resolve))
+        return HttpResponse.error()
+      }),
+    )
+    const gatherings = heldBackGatherings()
+    storing()
+    const requests = recordRequests(server)
+    const { queryClient, router } = renderApp('/gatherings/new?project=7')
+    observeProjects(queryClient)
+    await userEvent.type(await screen.findByLabelText('Title'), 'Probe')
+    await waitFor(() => expect(pending).toHaveLength(1))
+    await userEvent.click(save())
+    await waitFor(() => expect(save().disabled).toBe(true))
+    await userEvent.click(within(screen.getByRole('navigation', { name: 'Main navigation' })).getByRole('link', { name: 'Gatherings' }))
+    await waitFor(() => expect(gatherings).toHaveLength(1))
+    pending[0]!()
+    await projectsSettled(queryClient)
+    expect(requests.filter((request) => request === 'GET /api/projects')).toHaveLength(2)
+    act(() => router.history.back())
+    await waitFor(() => expect(router.state.status).toBe('idle'))
+    for (const answer of gatherings) answer()
+    await act(() => new Promise((resolve) => setTimeout(resolve, 50)))
+    expect(router.state.location.pathname).toBe('/gatherings/new')
+    expect(requests).not.toContain('POST /api/gatherings')
+    expect(screen.queryByText('Something went wrong. Try again.')).toBeNull()
+    expect(screen.getByLabelText<HTMLInputElement>('Title').value).toBe('Probe')
+  })
+
   it('keeps every button disabled while the save waits for the list of projects', async () => {
     signedIn([project(1, 'Passion'), project(7, 'Sommer')])
     failingProjectPage()
