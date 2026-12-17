@@ -4,7 +4,7 @@ import path from 'node:path'
 import { act, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { http, HttpResponse } from 'msw'
-import { describe, expect, it, vi } from 'vitest'
+import { describe, expect, it, onTestFinished, vi } from 'vitest'
 import {
   getCurrentSessionMockHandler,
   getGetGatheringMockHandler,
@@ -121,6 +121,14 @@ function overviewOfTheGathering() {
 
 function changed() {
   return HttpResponse.json({ errors: [{ field: 'projectIds', code: 'changed' }] }, { status: 422 })
+}
+
+function todayBeforeTheDaysPicked() {
+  vi.useFakeTimers({ toFake: ['Date'] })
+  vi.setSystemTime(new Date(2027, 10, 1, 12))
+  onTestFinished(() => {
+    vi.useRealTimers()
+  })
 }
 
 async function pickDay(label: string, dayOfMonth: string) {
@@ -299,11 +307,15 @@ describe('step "Check the change"', () => {
     signedIn()
     const checks = checking(checked({ invitedCount: 4, projects: [joined({ entering: 0, asked: 0, declined: 0, neverAnswered: 0, fromLineUp: 0 })], leaving: [], confirmation: 'nothing' }), checked(withResponses))
     const sent = answering(changed)
+    todayBeforeTheDaysPicked()
     renderApp('/gatherings/1/edit')
+    await screen.findByLabelText('Title')
+    await pickDay('First day', '18')
+    await pickDay('Last day', '20')
     await join('Weihnachtsoratorium')
     await screen.findByRole('heading', { level: 1, name: 'Check the change' })
     expect(sent.map((body) => body.joinConfirmation)).toEqual(['nothing'])
-    const sentCheck = { projectIds: [1], firstDay: '2027-12-06', lastDay: '2027-12-07' }
+    const sentCheck = { projectIds: [1], firstDay: '2027-12-18', lastDay: '2027-12-20' }
     expect(checks).toEqual([sentCheck, sentCheck])
     expect(within(step()).getByRole('alert').textContent).toBe('Something changed at Adventssingen in the meantime. Check the change again.')
   })
@@ -323,6 +335,7 @@ describe('step "Check the change"', () => {
   it('checks the join with the days of the form', async () => {
     signedIn()
     const checks = checking(checked(withResponses))
+    todayBeforeTheDaysPicked()
     renderApp('/gatherings/1/edit')
     await screen.findByLabelText('Title')
     await pickDay('First day', '18')
