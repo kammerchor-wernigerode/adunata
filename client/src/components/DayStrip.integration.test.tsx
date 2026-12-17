@@ -30,6 +30,10 @@ describe('day strip', () => {
     expect(results.violations.map((violation) => violation.id)).toEqual([])
   })
 
+  it('shows one cell per day for a gathering of 3 days in a container without width', () => {
+    expect(strip('2027-07-07').cells).toEqual(['Mon5', 'Tue6', 'Wed7'])
+  })
+
   it('shows one cell per day for a gathering of 7 days', () => {
     const { image, cells } = strip('2027-07-11')
     expect(cells).toEqual(['Mon5', 'Tue6', 'Wed7', 'Thu8', 'Fri9', 'Sat10', 'Sun11'])

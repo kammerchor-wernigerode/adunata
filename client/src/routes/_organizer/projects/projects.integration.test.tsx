@@ -26,6 +26,7 @@ import type { Translate } from '@/l10n/translate'
 import { renderApp, violations, withdrawWarning } from '@/testing/app'
 import { forgetLineUpOpenInMemory } from './-components/lineUpStorage'
 import { setupApiServer } from '@/testing/server'
+import { measuredWidth } from '@/testing/wideContainers'
 
 const server = setupApiServer()
 
@@ -157,6 +158,7 @@ function withLineUp(members: LineUpMember[], sections: Section[] = []) {
 function containersOf(width: number) {
   document.documentElement.style.fontSize = '16px'
   let current = width
+  measuredWidth(() => current)
   const observed = new Set<{ callback: ResizeObserverCallback; target: Element; observer: ResizeObserver }>()
   vi.stubGlobal(
     'ResizeObserver',
@@ -166,7 +168,6 @@ function containersOf(width: number) {
         this.callback = callback
       }
       observe(target: Element) {
-        target.getBoundingClientRect = () => ({ width: current }) as DOMRect
         observed.add({ callback: this.callback, target, observer: this })
         this.callback([{ target } as ResizeObserverEntry], this)
       }
@@ -843,6 +844,7 @@ describe('line-up of a project', () => {
   afterEach(() => {
     vi.useRealTimers()
     vi.unstubAllGlobals()
+    vi.restoreAllMocks()
     document.documentElement.style.fontSize = ''
   })
 

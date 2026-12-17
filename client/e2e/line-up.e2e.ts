@@ -1,16 +1,11 @@
 /// <reference lib="dom" />
 import { AxeBuilder } from '@axe-core/playwright'
+import { created, isoDay } from './data.ts'
 import { chosenChips, expectFill, pageColour, tokenColour, unchosenChips } from './fill.ts'
 import { expect, test, type Page } from './fixtures.ts'
 import { session } from './session.ts'
 
 test.use({ locale: 'en-US', storageState: session })
-
-function isoDay(offset: number): string {
-  const day = new Date()
-  day.setDate(day.getDate() + offset)
-  return `${day.getFullYear()}-${String(day.getMonth() + 1).padStart(2, '0')}-${String(day.getDate()).padStart(2, '0')}`
-}
 
 /** Waits until no finite CSS transition or animation runs any more, so that axe sees the final colors. */
 async function settle(page: Page): Promise<void> {
@@ -72,12 +67,6 @@ async function wholeInside(page: Page, text: string): Promise<boolean> {
       const box = element.getBoundingClientRect()
       return box.left >= 0 && box.right <= document.documentElement.clientWidth && element.scrollWidth <= element.clientWidth + 1
     })
-}
-
-async function created<T>(response: Promise<{ ok: () => boolean; json: () => Promise<unknown> }>): Promise<T> {
-  const answer = await response
-  expect(answer.ok()).toBe(true)
-  return (await answer.json()) as T
 }
 
 const longName = 'L'.repeat(100)
