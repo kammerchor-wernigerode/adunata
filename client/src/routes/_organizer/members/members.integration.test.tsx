@@ -1030,7 +1030,20 @@ describe('section filter of the member list', () => {
     signedIn(sectioned, sectionList)
     renderApp('/members')
     await screen.findByRole('link', { name: 'Anna Alt' })
-    await waitFor(() => expect(screen.queryByRole('button', { name: /^More filters/ })).toBeNull())
+    expect(screen.queryByRole('button', { name: /^More filters/ })).toBeNull()
+    expect(chips()).toHaveLength(4)
+  })
+
+  it('folds into the disclosure when the text grows in the same container and opens again when it shrinks', async () => {
+    const textSize = wideContainers()
+    signedIn(sectioned, sectionList)
+    renderApp('/members')
+    await screen.findByRole('link', { name: 'Anna Alt' })
+    expect(screen.queryByRole('button', { name: /^More filters/ })).toBeNull()
+    textSize('32px')
+    expect(expanded()).toBe(false)
+    textSize('16px')
+    expect(screen.queryByRole('button', { name: /^More filters/ })).toBeNull()
     expect(chips()).toHaveLength(4)
   })
 
