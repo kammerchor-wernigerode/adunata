@@ -777,6 +777,7 @@ describe('staffing of the overview', () => {
   beforeEach(() => localStorage.clear())
   afterEach(() => {
     vi.unstubAllGlobals()
+    vi.restoreAllMocks()
     document.documentElement.style.fontSize = ''
   })
 
