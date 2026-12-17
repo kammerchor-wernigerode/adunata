@@ -470,6 +470,9 @@ pub struct Overview {
     pub totals: Totals,
     /// Every section of the ensemble in its order.
     pub sections: Vec<Section>,
+    /// How many members get the cancellation mail when the gathering is deleted now. 0 for a gathering that is cancelled or has ended.
+    #[serde(rename = "cancellationMails")]
+    pub cancellation_mails: usize,
 }
 
 #[derive(sqlx::FromRow)]
@@ -549,6 +552,13 @@ async fn build_overview(
     .map(|(id, section_id, active)| (id, (section_id, active)))
     .collect();
     let sections = sections::ordered(connection).await?;
+    let cancellation_mails = if gathering.cancelled || gathering.ended {
+        0
+    } else {
+        invitations::cancellation_recipients(connection, gathering_id)
+            .await?
+            .len()
+    };
     let mut totals = Totals::default();
     let rows = invitations
         .into_iter()
@@ -596,6 +606,7 @@ async fn build_overview(
         rows,
         totals,
         sections,
+        cancellation_mails,
     }))
 }
 
@@ -2286,6 +2297,57 @@ mod integration {
             disposition,
             String::from_utf8(bytes.to_vec()).unwrap(),
         )
+    }
+
+    #[tokio::test]
+    async fn overview_counts_the_cancellation_mails_of_a_deletion() {
+        let database = fresh_database().await;
+        let pool = database.pool();
+        let (_, cookie) = signed_in_organizer(&pool).await;
+        let open = gathering(&pool, "Probenwochenende", 10, 12).await;
+        let cancelled = gathering(&pool, "Konzert", 20, 20).await;
+        let ended = gathering(&pool, "Herbstcamp", -10, -8).await;
+        let mut notified = Vec::new();
+        for index in 0..10 {
+            notified.push(member(&pool, &format!("Member{index}"), "en").await);
+        }
+        let asked = [
+            member(&pool, "Clara", "en").await,
+            member(&pool, "Mia", "en").await,
+        ];
+        for gathering_id in [open, cancelled, ended] {
+            sqlx::query("INSERT INTO invitations (gathering_id, member_id, secret_hash, notified) SELECT $1, member_id, gen_random_uuid()::text::bytea, true FROM unnest($2::bigint[]) AS member_id")
+                .bind(gathering_id)
+                .bind(&notified)
+                .execute(&pool)
+                .await
+                .unwrap();
+            for member_id in asked.into_iter().chain([notified[0]]) {
+                crate::invitations::testing::named_by_project_mail(&pool, gathering_id, member_id)
+                    .await;
+            }
+        }
+        sqlx::query("UPDATE gatherings SET cancelled_at = now() WHERE id = $1")
+            .bind(cancelled)
+            .execute(&pool)
+            .await
+            .unwrap();
+        for (gathering_id, mails) in [(open, 12), (cancelled, 0), (ended, 0)] {
+            let (status, overview) = send(
+                api::testing::state(pool.clone()),
+                &cookie,
+                "GET",
+                &format!("/api/gatherings/{gathering_id}/overview"),
+                &Value::Null,
+            )
+            .await;
+            assert_eq!(status, StatusCode::OK);
+            assert_eq!(
+                overview["cancellationMails"],
+                json!(mails),
+                "{gathering_id}"
+            );
+        }
     }
 
     #[tokio::test]

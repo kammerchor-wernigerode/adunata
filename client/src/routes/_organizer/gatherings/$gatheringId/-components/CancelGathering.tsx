@@ -6,7 +6,7 @@ import { Button } from '@/components/ui/button'
 import { useSubmission } from '@/hooks/useSubmission'
 import { useTranslate } from '@/l10n/translate'
 
-/** Asks before it cancels a gathering. The question says that only members with a mail about the gathering hear of it when the gathering lies in a project or `mailNotCertain` holds, which means that an invitation is not notified yet or that the invitations are not known yet. The question keeps the wording it opened with, so the organizer confirms what they read. */
+/** Asks before it cancels a gathering. The question says that only members with a mail about the gathering hear of it when the gathering lies in a project or `mailNotCertain` holds, which means that an invitation is not notified yet, that a mail of a project named the gathering to a member without a notified invitation or that the invitations are not known yet. The question keeps the wording it opened with, so the organizer confirms what they read. */
 export function CancelGathering({ gathering, mailNotCertain, onCancelled }: { gathering: Gathering; mailNotCertain: boolean; onCancelled: () => Promise<void> }) {
   const translate = useTranslate()
   const [question, setQuestion] = useState<'line-up-cancel-confirm' | 'gathering-cancel-confirm' | undefined>(undefined)

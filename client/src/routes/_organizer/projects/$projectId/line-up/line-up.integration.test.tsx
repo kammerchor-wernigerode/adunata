@@ -90,7 +90,7 @@ function serve({ gatherings = 3, claraLapsing = 0, links = [] }: Options = {}) {
     getListLineUpAtMockHandler([]),
     getListProjectsMockHandler([oratorio]),
     getListGatheringsMockHandler({ upcoming: [], past: [], projects: [] }),
-    getOverviewMockHandler({ rows: [], totals: { accepted: 0, tentative: 0, declined: 0, pending: 0, bedsNeeded: 0, bedsOffered: 0, cars: 0, freeSeats: 0, rides: 0 }, sections: [] }),
+    getOverviewMockHandler({ rows: [], totals: { accepted: 0, tentative: 0, declined: 0, pending: 0, bedsNeeded: 0, bedsOffered: 0, cars: 0, freeSeats: 0, rides: 0 }, sections: [], cancellationMails: 0 }),
     http.post('*/api/projects/7/line-up', async ({ request }) => {
       const body = (await request.json()) as { removedMemberIds?: number[] }
       saved.push(body)

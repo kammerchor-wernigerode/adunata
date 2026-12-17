@@ -67,8 +67,13 @@ function row(invitationId: number, status: OverviewRow['status'], notified = tru
 
 const emptyTotals = { accepted: 0, tentative: 0, declined: 0, pending: 0, bedsNeeded: 0, bedsOffered: 0, cars: 0, freeSeats: 0, rides: 0 }
 
-/** Serves the overview of the gathering with the given rows and records each request to delete it. */
-function organizerPage(gathering: Parameters<typeof getGetGatheringMockHandler>[0] = weekend, rows: OverviewRow[] = [row(1, 'pending')], at: string | ReturnType<typeof createMemoryHistory> = '/gatherings/5') {
+/** Serves the overview of the gathering with the given rows and records each request to delete it. Unless given, the number of cancellation mails is that of the notified rows. */
+function organizerPage(
+  gathering: Parameters<typeof getGetGatheringMockHandler>[0] = weekend,
+  rows: OverviewRow[] = [row(1, 'pending')],
+  at: string | ReturnType<typeof createMemoryHistory> = '/gatherings/5',
+  cancellationMails = rows.filter((known) => known.notified).length,
+) {
   const deletions: string[] = []
   server.use(
     getLegalLinksMockHandler({}),
@@ -78,7 +83,7 @@ function organizerPage(gathering: Parameters<typeof getGetGatheringMockHandler>[
     getListInvitationsMockHandler([]),
     getListLineUpAtMockHandler([]),
     getListSectionsMockHandler([]),
-    getOverviewMockHandler({ rows, totals: emptyTotals, sections: [] }),
+    getOverviewMockHandler({ rows, totals: emptyTotals, sections: [], cancellationMails }),
     getListGatheringsMockHandler({ upcoming: [], past: [], projects: [] }),
     http.delete('*/api/gatherings/:id', ({ params }) => {
       deletions.push(String(params.id))
@@ -217,6 +222,16 @@ describe('sentence of consequence of a deletion', () => {
     expect(deutsch('gathering-delete-mails', { count: 12 })).toBe('12 Mitglieder bekommen die Mail zur Absage.')
     expect(deutsch('gathering-delete-mails', { count: 1 })).toBe('Ein Mitglied bekommt die Mail zur Absage.')
     expect(deutsch('gathering-delete-responses')).toBe('Alle Rückmeldungen gehen verloren.')
+  })
+
+  it('counts the asked members the overview names', async () => {
+    const ten = Array.from({ length: 10 }, (_, index) => row(index + 1, 'pending'))
+    const { unmount } = organizerPage(weekend, ten, '/gatherings/5', 12)
+    expect(await screen.findByText(twelveMails)).toBeTruthy()
+    unmount()
+    organizerPage(weekend, ten, '/gatherings/5', 0)
+    await screen.findByRole('button', { name: 'Delete gathering' })
+    expect(section().querySelector('p')).toBeNull()
   })
 
   it('names only the lost responses of a cancelled or ended gathering', async () => {

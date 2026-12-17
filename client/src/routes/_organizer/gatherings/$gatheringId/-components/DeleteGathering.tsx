@@ -1,6 +1,6 @@
 import { useEffect, useId, useRef, useState } from 'react'
 import { deleteGathering, useOverview } from '@/api/generated/api'
-import type { Gathering, OverviewRow } from '@/api/generated/model'
+import type { Gathering, Overview } from '@/api/generated/model'
 import { Section } from '@/components/Section'
 import { Alert } from '@/components/ui/alert'
 import { WithdrawButtons } from '@/components/WithdrawButtons'
@@ -9,7 +9,7 @@ import { useWithdrawPeriod } from '@/hooks/useWithdrawPeriod'
 import { useTranslate } from '@/l10n/translate'
 import { dataOf } from '@/lib/dataOf'
 
-/** Deletes a gathering after a period in which the same button withdraws the deletion. Leaving the page within the period withdraws it too, and a request that outlives the section reports no end of the countdown, so it cannot unlock a later one. Its sentence of consequence counts the members who get the cancellation mail and says that responses are lost, both from the rows of the overview. It renders once those rows are known and follows them, also while a period runs. Without them it keeps the last sentence it knew, so a period keeps its warning and it can still say that the deletion was withdrawn or failed and can start it again. */
+/** Deletes a gathering after a period in which the same button withdraws the deletion. Leaving the page within the period withdraws it too, and a request that outlives the section reports no end of the countdown, so it cannot unlock a later one. Its sentence of consequence counts the members who get the cancellation mail and says that responses are lost, both from the overview. It renders once the overview is known and follows it, also while a period runs. Without it it keeps the last sentence it knew, so a period keeps its warning and it can still say that the deletion was withdrawn or failed and can start it again. */
 export function DeleteGathering({
   gathering,
   onCountdown,
@@ -22,8 +22,8 @@ export function DeleteGathering({
   const id = useId()
   const translate = useTranslate()
   const { pending, failed, submit } = useSubmission()
-  const rows = dataOf(useOverview(gathering.id).data)?.rows
-  const liveConsequence = rows && consequenceOf(rows)
+  const overview = dataOf(useOverview(gathering.id).data)
+  const liveConsequence = overview && consequenceOf(overview)
   const [lastConsequence, setLastConsequence] = useState(liveConsequence)
   if (liveConsequence !== undefined && liveConsequence !== lastConsequence) setLastConsequence(liveConsequence)
   const mounted = useRef(true)
@@ -40,10 +40,10 @@ export function DeleteGathering({
   const consequence = liveConsequence ?? lastConsequence
   if (consequence === undefined) return null
 
-  function consequenceOf(known: OverviewRow[]) {
+  function consequenceOf({ cancellationMails, rows }: Overview) {
     const open = !gathering.cancelled && !gathering.ended
-    const mails = open ? known.filter((row) => row.notified).length : 0
-    const responded = known.some((row) => row.status !== 'pending')
+    const mails = open ? cancellationMails : 0
+    const responded = rows.some((row) => row.status !== 'pending')
     return [mails > 0 ? translate('gathering-delete-mails', { count: mails }) : '', mails > 0 || responded ? translate('gathering-delete-responses') : '']
       .filter(Boolean)
       .join(' ')

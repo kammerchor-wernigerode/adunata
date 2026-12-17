@@ -95,7 +95,7 @@ function totalsOf(shown: OverviewRow[]): Totals {
 }
 
 function overviewOf(shown: OverviewRow[]): Overview {
-  return { rows: shown, totals: totalsOf(shown), sections: [] }
+  return { rows: shown, totals: totalsOf(shown), sections: [], cancellationMails: 0 }
 }
 
 const overview = overviewOf(rows)

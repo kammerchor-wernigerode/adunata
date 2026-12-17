@@ -44,7 +44,8 @@ export function InvitationActions({ gathering }: { gathering: Gathering }) {
   const memberList = dataOf(members.data)
   const projects = inProject ? gathering.projects : undefined
   const overview = useOverview(gathering.id)
-  const rows = dataOf(overview.data)?.rows
+  const overviewData = dataOf(overview.data)
+  const rows = overviewData?.rows
   const nobody = open && rows?.length === 0
   const invitedIds = new Set(list?.map((invitation) => invitation.memberId))
   const candidates = memberList?.filter((member) => member.active && !invitedIds.has(member.id))
@@ -120,7 +121,7 @@ export function InvitationActions({ gathering }: { gathering: Gathering }) {
       {open && (
         <CancelGathering
           gathering={gathering}
-          mailNotCertain={rows === undefined || rows.some((row) => !row.notified)}
+          mailNotCertain={overviewData === undefined || overviewData.rows.some((row) => !row.notified) || overviewData.cancellationMails > overviewData.rows.length}
           onCancelled={async () => {
             await queryClient.invalidateQueries({ queryKey: getGetGatheringQueryKey(gathering.id) })
             await queryClient.invalidateQueries({ queryKey: getListGatheringsQueryKey() })

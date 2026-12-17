@@ -58,7 +58,7 @@ function organizerPage(invitations: Invitation[] = [adaInvited], history?: Route
     getListLineUpAtMockHandler([]),
     getListSectionsMockHandler([]),
     getListInvitationsMockHandler(invitations),
-    getOverviewMockHandler({ rows: [], totals: { accepted: 0, tentative: 0, declined: 0, pending: 0, bedsNeeded: 0, bedsOffered: 0, cars: 0, freeSeats: 0, rides: 0 }, sections: [] }),
+    getOverviewMockHandler({ rows: [], totals: { accepted: 0, tentative: 0, declined: 0, pending: 0, bedsNeeded: 0, bedsOffered: 0, cars: 0, freeSeats: 0, rides: 0 }, sections: [], cancellationMails: 0 }),
   )
   return renderApp(history ?? '/gatherings/5')
 }
@@ -216,7 +216,7 @@ describe('gathering in a project', () => {
 
   function projectPage(gathering: Gathering = inProject, rows: OverviewRow[] = [claraRow], history?: RouterHistory) {
     const rendered = organizerPage([], history, gathering)
-    server.use(getOverviewMockHandler({ rows, totals: { ...totals, pending: rows.length }, sections: [] }))
+    server.use(getOverviewMockHandler({ rows, totals: { ...totals, pending: rows.length }, sections: [], cancellationMails: 0 }))
     return rendered
   }
 
@@ -291,6 +291,14 @@ describe('gathering in a project', () => {
 
   it('asks for everyone who has a mail when a gathering that left its project keeps a member not notified', async () => {
     projectPage({ ...inProject, projectIds: [], projects: [] })
+    await screen.findByRole('link', { name: 'Clara Schumann' })
+    await userEvent.click(screen.getByRole('button', { name: 'Cancel gathering' }))
+    expect(screen.getByText('Cancel Rehearsal weekend and inform everyone who has a mail about it by mail?')).toBeTruthy()
+  })
+
+  it('asks for everyone who has a mail when a gathering that left its project mails a member without an invitation', async () => {
+    organizerPage([], undefined, { ...inProject, projectIds: [], projects: [] })
+    server.use(getOverviewMockHandler({ rows: [{ ...claraRow, notified: true }], totals, sections: [], cancellationMails: 2 }))
     await screen.findByRole('link', { name: 'Clara Schumann' })
     await userEvent.click(screen.getByRole('button', { name: 'Cancel gathering' }))
     expect(screen.getByText('Cancel Rehearsal weekend and inform everyone who has a mail about it by mail?')).toBeTruthy()
@@ -402,7 +410,7 @@ describe('gathering in a project', () => {
     withTakenOut([takenOut(42, 'Ben', 'Adler'), takenOut(43, 'Clara', 'Grün', 1)])
     server.use(
       http.post('*/api/gatherings/5/line-up', () => {
-        server.use(getOverviewMockHandler({ rows: [claraRow], totals: { ...totals, pending: 1 }, sections: [] }), http.get('*/api/gatherings/5/line-up', () => HttpResponse.json([takenOut(42, 'Ben', 'Adler')])))
+        server.use(getOverviewMockHandler({ rows: [claraRow], totals: { ...totals, pending: 1 }, sections: [], cancellationMails: 0 }), http.get('*/api/gatherings/5/line-up', () => HttpResponse.json([takenOut(42, 'Ben', 'Adler')])))
         return HttpResponse.json({ takenOff: 0, takenBack: 1 })
       }),
     )
