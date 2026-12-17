@@ -55,6 +55,7 @@ export function RemindLineUp({
     <Dialog
       open={open}
       onOpenChange={(next) => {
+        if (!next && pending) return
         if (next) sent.current = false
         setOpen(next)
         reset()
@@ -107,7 +108,7 @@ export function RemindLineUp({
         </div>
         <DialogFooter>
           <DialogClose asChild>
-            <Button ref={back} variant="outline">
+            <Button ref={back} variant="outline" disabled={pending}>
               {translate('overview-remind-back')}
             </Button>
           </DialogClose>
