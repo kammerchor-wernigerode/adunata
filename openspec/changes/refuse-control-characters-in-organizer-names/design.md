@@ -26,8 +26,8 @@ None of these decisions is architecturally significant as ADR 0001 defines it. A
 ### arc42
 
 - In `docs/arc42/08-cross-cutting-concepts.md`, the section "Validation and error handling" names the name of the ensemble as the only setting from the configuration that refuses control characters. It also names the names of the first organizer, which use the shared check.
-- In `docs/arc42/05-building-block-view.md`, the row of the module `configuration` lists only `localization` among the modules it uses. It also lists `validation`.
+- In `docs/arc42/05-building-block-view.md`, the row of the module `configuration` lists only `localization` among the modules it uses. It also lists `validation`. The row of `validation` names the shared check for control characters among its responsibilities and its interface, so the dependency has a stated reason.
 
 ## Risks / Trade-offs
 
-- [An instance that already runs with such a name no longer starts after the update] → The message names the setting, and `docs/operating/configuration.md` names the rule. The fix is to edit the setting. The stored member stays as it is.
+- [An instance that already runs with such a name no longer starts after the update] → The message names the setting, and `docs/operating/configuration.md` names the rule. The fix is to edit the setting. The stored member stays as it is. The check runs at every start while the mail address is set, also once an organizer exists, because the configuration cannot know whether one exists. `docs/operating/installation.md` says so in its section on the first organizer.

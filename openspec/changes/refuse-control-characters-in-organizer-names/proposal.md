@@ -23,5 +23,5 @@ None.
 
 - `server/src/configuration.rs`: the loader of the first organizer and its tests.
 - `server/src/projects.rs`: one more test through PUT.
-- `docs/operating/configuration.md` and the section on validation in `docs/arc42/08-cross-cutting-concepts.md`.
+- `docs/operating/configuration.md`, the section on the first organizer in `docs/operating/installation.md`, the section on validation in `docs/arc42/08-cross-cutting-concepts.md` and the rows of `configuration` and `validation` in `docs/arc42/05-building-block-view.md`.
 - An instance whose configuration already holds such a name no longer starts until the operator fixes the setting. The stored member is not touched.
