@@ -359,7 +359,8 @@ async function barBeside(page: Page, width: number) {
   await view(page, width, '')
   return page.getByRole('button', { name: 'Save' }).evaluate((save) => {
     const bar = save.parentElement!.parentElement!.getBoundingClientRect()
-    const section = (save.closest('section') ?? [...save.closest('form')!.querySelectorAll('[data-slot=section]')].at(-1)!).getBoundingClientRect()
+    const form = save.closest('form')
+    const section = (form ? [...form.querySelectorAll('[data-slot=section]')].at(-1)! : save.closest('[data-slot=section]')!).getBoundingClientRect()
     return {
       left: Math.abs(bar.left - section.left),
       right: Math.abs(bar.right - section.right),
@@ -368,7 +369,7 @@ async function barBeside(page: Page, width: number) {
   })
 }
 
-test('bar at the bottom of a section lines up with its section on a phone and on a desktop', async ({ page }) => {
+test('bar at the bottom of a section lines up with its section at 390 px, 600 px and 1280 px', async ({ page }) => {
   const project = await created<{ id: number }>(page.request.post('/api/projects', { data: { name: 'Bar check' } }))
   const section = await created<{ id: number }>(page.request.post('/api/sections', { data: { name: 'Bar check' } }))
   for (const [name, path] of [
@@ -385,17 +386,17 @@ test('bar at the bottom of a section lines up with its section on a phone and on
   }
 })
 
-/** The widths of the grid of the summary of the overview and of its columns, in px, at a width of the viewport. */
+/** The widths of the grid of the summary of the overview, of its columns and of the gap between them, in px, at a width of the viewport. */
 async function summaryColumns(page: Page, width: number) {
   await view(page, width, '')
   return page.getByRole('region', { name: 'Responses' }).evaluate((summary) => {
     const style = getComputedStyle(summary)
     const grid = summary.clientWidth - parseFloat(style.paddingLeft) - parseFloat(style.paddingRight)
-    return { grid, columns: style.gridTemplateColumns.split(' ').map(parseFloat) }
+    return { grid, columns: style.gridTemplateColumns.split(' ').map(parseFloat), gap: parseFloat(style.columnGap) }
   })
 }
 
-test('side column of the overview summary takes at most 40 % of the grid', async ({ page }) => {
+test('overview summary splits its grid into a side column of 12rem to 40 % and a left column of at least its minimum width', async ({ page }) => {
   const gathering = await created<{ id: number }>(
     page.request.post('/api/gatherings', { data: { title: 'Spaltenprobe', places: ['Wernigerode'], firstDay: isoDay(15), lastDay: isoDay(16), projectIds: [] } }),
   )
@@ -410,15 +411,20 @@ test('side column of the overview summary takes at most 40 % of the grid', async
     [704, 21],
     [768, 23],
   ] as const) {
-    const { grid, columns } = await summaryColumns(page, width)
+    const { grid, columns, gap } = await summaryColumns(page, width)
     expect(columns, `two columns at ${width} px`).toHaveLength(2)
     const [left, side] = columns as [number, number]
     expect(side, `side column at ${width} px`).toBeLessThanOrEqual(grid * 0.4 + 0.5)
+    expect(side, `side column at ${width} px`).toBeGreaterThanOrEqual(12 * rem)
+    expect(Math.abs(left + gap + side - grid), `columns and gap fill the grid at ${width} px`).toBeLessThanOrEqual(1)
     expect(left, `left column at ${width} px`).toBeGreaterThanOrEqual(minimumLeft * rem)
   }
-  const { grid, columns } = await summaryColumns(page, 1280)
+  const { grid, columns, gap } = await summaryColumns(page, 1280)
   expect(columns).toHaveLength(2)
-  expect(columns[1], 'side column at 1280 px').toBeLessThanOrEqual(Math.min(grid * 0.4 + 0.5, 26 * rem))
+  const [left, side] = columns as [number, number]
+  expect(side, 'side column at 1280 px').toBeLessThanOrEqual(Math.min(grid * 0.4 + 0.5, 26 * rem))
+  expect(side, 'side column at 1280 px').toBeGreaterThanOrEqual(12 * rem)
+  expect(Math.abs(left + gap + side - grid), 'columns and gap fill the grid at 1280 px').toBeLessThanOrEqual(1)
 })
 
 test('check before a gathering with an invited member joins a project with a long name', async ({ page }) => {
