@@ -29,7 +29,6 @@ const chipNavigation: { chosen?: boolean; load?: { event: RouterEvents['onBefore
 
 function startLoad(event: RouterEvents['onBeforeLoad']) {
   const superseded = chipNavigation.load
-  if (superseded?.event === event) return
   const supersedesReload = superseded !== undefined && !superseded.skips && superseded.event.toLocation.pathname === '/members'
   chipNavigation.load = { event, skips: chipNavigation.chosen === true && !supersedesReload }
   chipNavigation.chosen = undefined
@@ -44,20 +43,12 @@ function dropChipNavigation() {
   chipNavigation.load = undefined
 }
 
-function sameAddress(one: ParsedLocation, other: ParsedLocation): boolean {
-  return (
-    one.pathname === other.pathname &&
-    sectionsInSearch(one.search).sections === sectionsInSearch(other.search).sections &&
-    one.state.deleted === other.state.deleted
-  )
-}
-
 /** The address the member list shows: the pending one while it stays on the member list, the last of those while another page loads. */
 function useMemberListAddress(): ParsedLocation {
   const location = useRouterState({ select: (state) => state.location })
   const [lastOnList, setLastOnList] = useState(location)
   const onList = location.pathname === '/members'
-  if (onList && !sameAddress(lastOnList, location)) setLastOnList(location)
+  if (onList && lastOnList !== location) setLastOnList(location)
   return onList ? location : lastOnList
 }
 

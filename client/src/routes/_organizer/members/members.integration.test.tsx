@@ -6,6 +6,7 @@ import { act, fireEvent, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { http, HttpResponse } from 'msw'
 import { afterEach, describe, expect, it, onTestFinished, vi } from 'vitest'
+import { getListMembersQueryKey } from '@/api/generated/api'
 import {
   getCurrentSessionMockHandler,
   getLegalLinksMockHandler,
@@ -1533,6 +1534,7 @@ describe('section filter of the member list', () => {
 
   it('resets a chip of the address that names no chip on the page', async () => {
     signedIn(sectioned, sectionList)
+    const requests = counted(sectioned, sectionList)
     const { router, queryClient } = renderApp('/members?sections=999')
     await screen.findByRole('link', { name: 'Anna Alt' })
     await settled({ router, queryClient })
@@ -1540,10 +1542,14 @@ describe('section filter of the member list', () => {
     await userEvent.type(screen.getByLabelText('Search by name or mail address'), 'xyz')
     await userEvent.click(screen.getByRole('button', { name: 'Reset search and filters' }))
     await waitFor(() => expect(router.state.location.href).toBe('/members'))
+    await settled({ router, queryClient })
+    expect(requests.members).toBe(1)
+    expect(screen.getByLabelText<HTMLInputElement>('Search by name or mail address').value).toBe('')
+    expect(names()).toEqual(['Anna Alt', 'Berta Alt', 'Hanna Alt', 'Bruno Bass', 'Bodo Bass', 'Nora Ohne'])
     expect(router.history.length).toBe(entries)
   })
 
-  it('loads the members once on a chip chosen while the reload of "Members" in the header is under way', async () => {
+  it('skips the reload on a chip chosen after the reload of "Members" in the header resolved and before its request answered', async () => {
     signedIn(sectioned, sectionList)
     let requests = 0
     let answer!: () => void
@@ -1561,17 +1567,85 @@ describe('section filter of the member list', () => {
     await screen.findByRole('link', { name: 'Anna Alt' })
     await settled({ router, queryClient })
     await openMoreFilters()
+    const invalidations = vi.spyOn(queryClient, 'invalidateQueries')
     try {
       await chooseInHeader('Members')
       await waitFor(() => expect(requests).toBe(2))
+      await waitFor(() => expect(router.state.status).toBe('idle'))
       await userEvent.click(chip('Alto 3'))
+      await waitFor(() => {
+        expect(router.state.status).toBe('idle')
+        expect(router.state.resolvedLocation?.search).toEqual({ sections: '3' })
+        expect(router.state.matches.at(-1)?.isFetching).toBe(false)
+      })
+      expect(requests).toBe(2)
     } finally {
       answer()
     }
     await settled({ router, queryClient })
     expect(requests).toBe(2)
+    expect(invalidations.mock.calls.filter(([filters]) => filters?.queryKey?.[0] === getListMembersQueryKey()[0])).toHaveLength(1)
     expect(pressed()).toEqual(['Alto 3'])
     expect(router.state.location.search).toEqual({ sections: '3' })
+  })
+
+  it('loads nothing on chips after the reload of "Members" in the header settled', async () => {
+    signedIn(sectioned, sectionList)
+    const requests = counted(sectioned, sectionList)
+    const { router, queryClient } = renderApp('/members')
+    await screen.findByRole('link', { name: 'Anna Alt' })
+    await settled({ router, queryClient })
+    await chooseInHeader('Members')
+    await settled({ router, queryClient })
+    await openMoreFilters()
+    await userEvent.click(chip('Alto 3'))
+    await waitFor(() => expect(router.state.location.search).toEqual({ sections: '3' }))
+    await userEvent.click(chip('Bass 2'))
+    await waitFor(() => expect(router.state.location.search).toEqual({ sections: '3,5' }))
+    await settled({ router, queryClient })
+    expect(requests.members).toBe(2)
+  })
+
+  it('loads nothing on a chip chosen while another page loads', async () => {
+    signedIn(sectioned, sectionList)
+    const requests = counted(sectioned, sectionList)
+    const gatherings = holdGatherings()
+    const { router, queryClient } = renderApp('/members')
+    await screen.findByRole('link', { name: 'Anna Alt' })
+    await settled({ router, queryClient })
+    await openMoreFilters()
+    try {
+      await chooseInHeader('Gatherings')
+      await gatherings.requested
+      await userEvent.click(chip('Alto 3'))
+      await waitFor(() => expect(router.state.location.search).toEqual({ sections: '3' }))
+    } finally {
+      gatherings.release()
+    }
+    await settled({ router, queryClient })
+    expect(requests.members).toBe(1)
+    expect(screen.getByRole('link', { name: 'Anna Alt' })).toBeTruthy()
+    expect(pressed()).toEqual(['Alto 3'])
+    expect(screen.queryByRole('heading', { level: 1, name: 'Gatherings' })).toBeNull()
+  })
+
+  it('loads nothing on a chip after leaving the member list and coming back', async () => {
+    signedIn(sectioned, sectionList)
+    const requests = counted(sectioned, sectionList)
+    server.use(getListGatheringsMockHandler(() => ({ upcoming: [], past: [], projects: [] })))
+    const { router, queryClient } = renderApp('/members')
+    await screen.findByRole('link', { name: 'Anna Alt' })
+    await chooseInHeader('Gatherings')
+    expect(await screen.findByRole('heading', { level: 1, name: 'Gatherings' })).toBeTruthy()
+    await chooseInHeader('Members')
+    await screen.findByRole('link', { name: 'Anna Alt' })
+    await settled({ router, queryClient })
+    const before = requests.members
+    await openMoreFilters()
+    await userEvent.click(chip('Alto 3'))
+    await waitFor(() => expect(router.state.location.search).toEqual({ sections: '3' }))
+    await settled({ router, queryClient })
+    expect(requests.members).toBe(before)
   })
 
   it('loads the members again on Back and Forward within the member list', async () => {
