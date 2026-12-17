@@ -496,10 +496,14 @@ describe('field of the projects', () => {
     const pending: (() => void)[] = []
     server.use(
       http.get('*/api/projects', () => HttpResponse.error(), { once: true }),
-      http.get('*/api/projects', async () => {
-        await new Promise<void>((resolve) => pending.push(resolve))
-        return HttpResponse.error()
-      }),
+      http.get(
+        '*/api/projects',
+        async () => {
+          await new Promise<void>((resolve) => pending.push(resolve))
+          return HttpResponse.error()
+        },
+        { once: true },
+      ),
     )
     const gatherings = heldBackGatherings()
     storing()
