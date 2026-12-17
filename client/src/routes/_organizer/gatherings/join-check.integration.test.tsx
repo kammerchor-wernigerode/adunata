@@ -123,12 +123,13 @@ function changed() {
   return HttpResponse.json({ errors: [{ field: 'projectIds', code: 'changed' }] }, { status: 422 })
 }
 
-function todayBeforeTheDaysPicked() {
+function renderEditFormOnTheFirstOfNovember() {
   vi.useFakeTimers({ toFake: ['Date'] })
   vi.setSystemTime(new Date(2027, 10, 1, 12))
   onTestFinished(() => {
     vi.useRealTimers()
   })
+  return renderApp('/gatherings/1/edit')
 }
 
 async function pickDay(label: string, dayOfMonth: string) {
@@ -303,12 +304,11 @@ describe('step "Check the change"', () => {
     expect(screen.queryByRole('heading', { level: 1, name: 'Check the change' })).toBeNull()
   })
 
-  it('opens the step with the new numbers when the outcome changed before the save without the step', async () => {
+  it('opens the step with the new numbers and checks the days of the form again when the outcome changed before the save without the step', async () => {
     signedIn()
     const checks = checking(checked({ invitedCount: 4, projects: [joined({ entering: 0, asked: 0, declined: 0, neverAnswered: 0, fromLineUp: 0 })], leaving: [], confirmation: 'nothing' }), checked(withResponses))
     const sent = answering(changed)
-    todayBeforeTheDaysPicked()
-    renderApp('/gatherings/1/edit')
+    renderEditFormOnTheFirstOfNovember()
     await screen.findByLabelText('Title')
     await pickDay('First day', '18')
     await pickDay('Last day', '20')
@@ -335,8 +335,7 @@ describe('step "Check the change"', () => {
   it('checks the join with the days of the form', async () => {
     signedIn()
     const checks = checking(checked(withResponses))
-    todayBeforeTheDaysPicked()
-    renderApp('/gatherings/1/edit')
+    renderEditFormOnTheFirstOfNovember()
     await screen.findByLabelText('Title')
     await pickDay('First day', '18')
     await pickDay('Last day', '20')
