@@ -50,7 +50,7 @@ Alternative: a margin on the bar computed from a CSS variable of the gap. It kee
 
 ### Short window at 1280 by 480 px with text at 200 %
 
-The bar sticks only on a page of at least 14rem, which at 200 % is 448 px. At 1280 px with text at 200 % the bar sticks and takes a large share of a window 480 px high, and the layout has no sticky header. On load the bar cannot rise above the top of its parent, so it covers the card "Name" and reaches below the window until the page scrolls. The test focuses each field the scenario names and checks that its bottom stands at or above the top of the bar. If the test fails on the refactored layout, the builder fixes the cause in `ActionBar` or the form without changing what an organizer sees at the other sizes the specs name, and does not weaken the test.
+The bar sticks only on a page of at least 14rem, which at 200 % is 448 px. At 1280 px with text at 200 % the bar sticks and takes a large share of a window 480 px high, and the layout has no sticky header. On load the bar cannot rise above the top of its parent, so it covers the card "Name" and reaches below the window until the page scrolls. The test focuses each field the scenario names and checks that its bottom stands at or above the top of the bar. The test passes on the built layout, because the bar writes its height into `scroll-padding-bottom`, so the browser scrolls each focused field above it.
 
 ### Architectural significance
 
@@ -59,6 +59,5 @@ None of these decisions is architecturally significant, because an operator or a
 ## Risks / Trade-offs
 
 - [A window shorter than the form and the bar together] → On load the sticky bar stops at the top of its parent. With `-mt-4` it could rise 1rem above the form, so in such a window it now starts 1rem lower, level with the top of the card "Name". It still reaches below the window until the page scrolls, as before. Every size the specs name looks the same.
-
 - [`Section` and `ActionBar` serve every page] → Only the section form sets `endedByBar` or `detached`, and the existing browser tests of the line-ups and the invite flow keep passing.
 - [Grouping the cards in a new element could change the band before the section "Delete section"] → The test "form of a section with a long name and 22 members scrolls only vertically" already checks the band of 0.5rem and 1rem and must keep passing unchanged.
