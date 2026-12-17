@@ -2,13 +2,13 @@
 
 `YearBox.tsx` in `client/src/routes/_organizer/gatherings/-components/`, `MoreGatherings.tsx` in `client/src/routes/_organizer/projects/-components/` and `PastGatherings.tsx` in `client/src/routes/project/-components/` each render a `Section` with `overflow-hidden`, a heading with `rounded-[inherit]` and a `CollapsibleTrigger` around an outline `Button` with `rounded-[inherit]`, `focus-visible:-outline-offset-4` and `edgeToEdgeClasses[width].foldTriggerSides`. The button inherits all four corners of the card, also while the fold is open and the content below starts with a straight `border-t`.
 
-`checkTriggerSpanningCard` in `client/e2e/foldTrigger.ts` serves the e2e tests in `gathering-list.e2e.ts` and `project.e2e.ts`. `client/e2e/line-up.e2e.ts` holds `barBeside`, `summaryColumns` and the two layout tests named in the issue. `client/src/hooks/usePageWidth.test.ts` checks the breakpoints of `edgeToEdgeClasses`, whose column grid comes from `--container-overview-side` and `--overview-side-share` in `client/src/index.css`.
+`checkTriggerSpanningCard` in `client/e2e/foldTrigger.ts` serves the e2e tests in `gathering-list.e2e.ts` and `project.e2e.ts`. `client/e2e/line-up.e2e.ts` holds `barBeside`, `summaryColumns` and the two layout tests named in issue #377. `summaryColumns` measures the column grid of `OverviewSummary.tsx`, which comes from `--container-overview-side` and `--overview-side-share` in `client/src/index.css`. `client/src/hooks/usePageWidth.test.ts` checks the breakpoints of `edgeToEdgeClasses`.
 
 ## Goals / Non-Goals
 
 **Goals:**
 - Straight bottom corners on an open trigger that forms the head of its card, with one home for the classes of such a trigger.
-- Tests that fail on the faults the issue lists.
+- Tests that fail on the faults issue #377 lists.
 
 **Non-Goals:**
 - A folded trigger, which keeps every corner of its card.
@@ -17,7 +17,7 @@
 
 ## Decisions
 
-### Issue decisions kept as stated
+### Decisions of issue #377 kept as stated
 - An open fold trigger has straight bottom corners. Hover background and focus outline end at the top edge of the open content with no wedge.
 - The classes of a fold trigger and of its heading live once, next to `foldTriggerSides` in `client/src/hooks/usePageWidth.ts`. The three components use them.
 - `foldTrigger.ts` checks the bottom corners of an open trigger. It compares each edge of the focus outline with the clip box of every ancestor whose `overflow` is not `visible`. It asserts the line count per side by name.
@@ -27,16 +27,16 @@
 - The test of `usePageWidth` runs over every key of `edgeToEdgeClasses` and matches every container variant.
 
 ### One export for the fold trigger classes, independent of the page width
-`usePageWidth.ts` exports `foldTriggerClasses` with two whole literal strings. `heading` is `rounded-[inherit]` and `trigger` is `rounded-[inherit] aria-expanded:rounded-b-none focus-visible:-outline-offset-4`. The export carries no comment, because `dev/comments.py` counts a doc comment and its baseline for the file is a path for a person. The three components pass `foldTriggerClasses.trigger` and `foldTriggerClasses.heading` and drop their own copies of these classes. `aria-expanded` is the attribute the trigger already carries and that `aria-expanded:bg-card` already uses. Alternative: a new key per page width inside `edgeToEdgeClasses`. Rejected, because the classes do not depend on the width and the test of `edgeToEdgeClasses` requires every value there to follow the breakpoint. Only the classes the issue names move, because the triggers differ in the rest.
+`usePageWidth.ts` exports `foldTriggerClasses` with two whole literal strings. `heading` is `rounded-[inherit]` and `trigger` is `rounded-[inherit] aria-expanded:rounded-b-none focus-visible:-outline-offset-4`. The export carries no comment, because `dev/comments.py` counts a doc comment and its baseline for the file is a path for a person. The three components pass `foldTriggerClasses.trigger` and `foldTriggerClasses.heading` and drop their own copies of these classes. `aria-expanded` is the attribute the trigger already carries and that `aria-expanded:bg-card` already uses. Alternative: a new key per page width inside `edgeToEdgeClasses`. Rejected, because the classes do not depend on the width and the test of `edgeToEdgeClasses` requires every value there to follow the breakpoint. Only the classes issue #377 names move, because the triggers differ in the rest.
 
 ### Outline check against every clipping ancestor
-`foldTrigger.ts` computes the outer rectangle of the outline from the trigger's box and its computed `outline-offset` plus `outline-width`. It walks from the trigger's parent up to the document element and, for each element whose computed `overflow-x` or `overflow-y` is not `visible`, takes its padding box, which is its border box minus its border widths. The card is checked the same way whether it clips or not. The result names each failing edge with the element it leaves, so the message says which side and which ancestor. Alternative: keep the single boolean `inside`. Rejected, because it follows from the offset and the width alone and misses an ancestor that clips.
+`foldTrigger.ts` computes the outer rectangle of the outline from the trigger's box and its computed `outline-offset` plus `outline-width`. It walks from the trigger's parent up to the document element and, for each element whose computed `overflow-x` or `overflow-y` is not `visible`, takes its padding box, which is its border box minus its border widths. The card is checked the same way whether it clips or not. The result names each failing edge with the element it leaves, so the message says which side and which ancestor. The check compares rectangles. It does not test the rounded clip of an `overflow-hidden` card at its corners, where the outline follows the corners of the trigger and so the corners of the card. Alternative: keep the single boolean `inside`. Rejected, because it follows from the offset and the width alone and misses an ancestor that clips.
 
 ### Corners compared per state
 A folded trigger compares all four computed radii with its card. An open trigger compares the top two with its card and expects `0px` on the bottom two. The line count is asserted as `{ left: 1, right: 1, top: 1, bottom: 1 }`.
 
 ### Lower bound of the side column is 12rem
-The issue gives no number. The test asserts `left + gap + side` equals the grid width within 1 px, with `gap` read from the computed `column-gap`, and that the side column is at least 12rem at 704 px, at 768 px and at 1280 px. At those widths the side column is about 15rem or more, so 12rem rules out a collapsed column without pinning the 40 % share. The requirement "Side column of the overview summary" stays as it is, because "the left column SHALL take the rest" already covers the sum. Alternative: a bound equal to 40 % of the grid. Rejected, because it would turn "at most" into "exactly".
+Issue #377 gives no number. The test asserts `left + gap + side` equals the grid width within 1 px, with `gap` read from the computed `column-gap`, and that the side column is at least 12rem at 704 px, at 768 px and at 1280 px. At those widths the side column is about 15rem or more, so 12rem rules out a collapsed column without pinning the 40 % share. The requirement "Side column of the overview summary" stays as it is, because "the left column SHALL take the rest" already covers the sum. Alternative: a bound equal to 40 % of the grid. Rejected, because it would turn "at most" into "exactly".
 
 ### `barBeside` resolves the card of a form first
 `barBeside` takes the last `[data-slot=section]` inside `save.closest('form')` when the bar sits in a form, and otherwise `save.closest('[data-slot=section]')`. The line-up of a project has no form and the form of a section has one, so both cases keep their card. A `<section>` landmark around the page cannot match, because neither branch looks at the element name. Alternative: the caller passes the card. Rejected, because the two callers would need a locator each for something the page structure already states.

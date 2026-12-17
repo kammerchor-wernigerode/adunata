@@ -1,6 +1,6 @@
 ## Why
 
-An open fold trigger that forms the head of its card keeps the radius of the card on its bottom corners. At 1280 px its hover background and its focus outline curve into the straight top edge of the open content and leave a wedge of card colour at both bottom corners. The layout tests around these triggers pass on faults they should catch, so the wedge and similar faults went unnoticed.
+[Issue #377](https://github.com/kammerchor-wernigerode/adunata/issues/377) states the problem and the decisions this change keeps. An open fold trigger that forms the head of its card keeps the radius of the card on its bottom corners. At 1280 px its hover background and its focus outline curve into the straight top edge of the open content and leave a wedge of card colour at both bottom corners. The layout tests around these triggers pass on faults they should catch, so the wedge and similar faults went unnoticed.
 
 ## What Changes
 
