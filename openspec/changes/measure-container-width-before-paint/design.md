@@ -72,7 +72,7 @@ No decision here is architecturally significant as ADR 0001 defines it, so the c
 - Width 0 keeps its meaning: nothing an operator or an instance shows changes.
 - Fakes and tests: tests are not architecture.
 
-In `docs/arc42/`, section 8 "Cross-cutting concepts", table of the section "User interface", gains a rule that a layout which follows its container shows its final form on the first paint and follows a change of the text size. No other section changes.
+In `docs/arc42/`, section 8 "Cross-cutting concepts", table of the section "User interface", gains a rule that every layout which follows its container gets the width from the hook `useWidthInRem`, which measures before the first paint and again when the container or the root font size changes. The requirements stay in the capability `user-interface`, which the section already links. No other section changes.
 
 ## Risks / Trade-offs
 

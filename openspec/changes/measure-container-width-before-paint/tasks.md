@@ -16,5 +16,5 @@
 
 ## 3. Documentation
 
-- [x] 3.1 Add a rule to the table of the section "User interface" in `docs/arc42/08-cross-cutting-concepts.md`. It says that a layout which follows its container shows its final form on the first paint and follows a change of the text size, and gives as reason that content does not jump. Verify that `python3 dev/markdown_links.py` prints nothing
+- [x] 3.1 Add a rule to the table of the section "User interface" in `docs/arc42/08-cross-cutting-concepts.md`. It says that every layout which follows its container gets the width from the hook `useWidthInRem`, which measures before the first paint and again when the container or the root font size changes, and gives as reason that content does not jump. It repeats no requirement of the capability `user-interface`. Verify that `python3 dev/markdown_links.py` prints nothing
 - [x] 3.2 Update the doc comment of `useWidthInRem` so that it no longer says the width is 0 until the browser has measured it
