@@ -519,6 +519,8 @@ describe('field of the projects', () => {
     pending[0]!()
     await projectsSettled(queryClient)
     expect(requests.filter((request) => request === 'GET /api/projects')).toHaveLength(2)
+    expect(screen.queryByText('Something went wrong. Try again.')).toBeNull()
+    expect(screen.getByLabelText<HTMLInputElement>('Title').value).toBe('Probe')
     act(() => router.history.back())
     await waitFor(() => expect(router.state.status).toBe('idle'))
     for (const answer of gatherings) answer()
