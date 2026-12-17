@@ -24,9 +24,9 @@ async function serve(page: Page): Promise<void> {
   await page.route('**/api/sections', (route) => route.fulfill({ json: sections }))
 }
 
-/** Sets a width of the viewport and a size of the text and waits for the fonts of the client. */
-async function resize(page: Page, width: number, fontSize: string): Promise<void> {
-  await page.setViewportSize({ width, height: 844 })
+/** Sets a width and a height of the viewport and a size of the text and waits for the fonts of the client. */
+async function resize(page: Page, width: number, fontSize: string, height = 844): Promise<void> {
+  await page.setViewportSize({ width, height })
   await page.evaluate((size) => {
     document.documentElement.style.fontSize = size
   }, fontSize)
@@ -75,7 +75,7 @@ test('form of a section with a long name and 22 members scrolls only vertically'
     await resize(page, width, fontSize)
     const layout = await page.evaluate(() => {
       window.scrollTo(0, document.documentElement.scrollHeight)
-      const bar = document.querySelector('form [role="alert"]')!.parentElement!.getBoundingClientRect()
+      const bar = document.querySelector('[data-slot=action-bar]')!.getBoundingClientRect()
       const deletion = [...document.querySelectorAll('main [data-slot=section]')].at(-1)!.getBoundingClientRect()
       const rem = parseFloat(getComputedStyle(document.documentElement).fontSize)
       return { fits: document.documentElement.scrollWidth <= document.documentElement.clientWidth, band: (deletion.top - bar.bottom) / rem }
@@ -86,7 +86,7 @@ test('form of a section with a long name and 22 members scrolls only vertically'
   await resize(page, 1280, '100%')
   const wideBand = await page.evaluate(() => {
     window.scrollTo(0, document.documentElement.scrollHeight)
-    const bar = document.querySelector('form [role="alert"]')!.parentElement!.getBoundingClientRect()
+    const bar = document.querySelector('[data-slot=action-bar]')!.getBoundingClientRect()
     const deletion = [...document.querySelectorAll('main [data-slot=section]')].at(-1)!.getBoundingClientRect()
     return (deletion.top - bar.bottom) / parseFloat(getComputedStyle(document.documentElement).fontSize)
   })
@@ -140,7 +140,7 @@ test('bar of the form of a section sticks while the list scrolls', async ({ page
       const box = element.getBoundingClientRect()
       return box.top >= 0 && box.bottom <= window.innerHeight
     }
-    const edge = save.parentElement!.parentElement!
+    const edge = save.closest('[data-slot=action-bar]')!
     return { save: visible(save), cancel: visible(cancel), atBottom: Math.round(edge.getBoundingClientRect().bottom) === window.innerHeight, edge: getComputedStyle(edge).borderTopWidth !== '0px' }
   })
   expect(buttons).toEqual({ save: true, cancel: true, atBottom: true, edge: true })
@@ -149,19 +149,67 @@ test('bar of the form of a section sticks while the list scrolls', async ({ page
   const last = page.getByRole('checkbox', { name: /^Ada Many 99/ })
   await expect(last).toBeFocused()
   const above = await last.evaluate((checkbox) => {
-    const bar = document.querySelector('form [role="alert"]')!.parentElement!
+    const bar = document.querySelector('[data-slot=action-bar]')!
     return checkbox.getBoundingClientRect().bottom <= bar.getBoundingClientRect().top
   })
   expect(above).toBe(true)
 })
 
+test('fields of the form of a section scroll clear of the bar in a short window with text at 200 %', async ({ page }) => {
+  await serve(page)
+  await page.setViewportSize({ width: 1280, height: 480 })
+  await page.goto('/settings/sections/1')
+  await expect(page.getByText(/has 22 members/)).toBeVisible()
+  await resize(page, 1280, '200%', 480)
+  const sticks = await page.evaluate(() => {
+    const bar = document.querySelector('[data-slot=action-bar]')!
+    const rows = document.querySelector('form fieldset fieldset > [data-slot=section]')!
+    return getComputedStyle(bar).position === 'sticky' && bar.getBoundingClientRect().top < rows.getBoundingClientRect().bottom
+  })
+  expect(sticks).toBe(true)
+  const group = page.getByRole('group', { name: 'Members' })
+  const options = group.getByRole('radio')
+  await expect(options).toHaveCount(3)
+  const checkboxes = group.getByRole('checkbox')
+  await expect(checkboxes).toHaveCount(members.length)
+  const fields = [page.getByRole('textbox', { name: 'Name' }), group.getByRole('searchbox'), ...(await options.all()), checkboxes.first(), checkboxes.last()]
+  for (const field of fields) {
+    await field.focus()
+    await expect(field).toBeFocused()
+    const layout = await field.evaluate((element) => ({
+      clear: element.getBoundingClientRect().bottom <= document.querySelector('[data-slot=action-bar]')!.getBoundingClientRect().top,
+      fits: document.documentElement.scrollWidth <= document.documentElement.clientWidth,
+    }))
+    expect(layout, await field.evaluate((element) => element.outerHTML.slice(0, 80))).toEqual({ clear: true, fits: true })
+  }
+})
+
 async function barJoin(page: Page, card: string) {
   return page.evaluate((selector) => {
-    const bar = document.querySelector('form [role="alert"]')!.parentElement!.getBoundingClientRect()
+    const bar = document.querySelector('[data-slot=action-bar]')!
     const above = document.querySelector(selector)!
+    const barBox = bar.getBoundingClientRect()
     const box = above.getBoundingClientRect()
-    return { top: bar.top - box.bottom, left: bar.left - box.left, right: bar.right - box.right, edge: getComputedStyle(above).borderBottomWidth }
+    const barStyle = getComputedStyle(bar)
+    const cardStyle = getComputedStyle(above)
+    return {
+      top: barBox.top - box.bottom,
+      left: barBox.left - box.left,
+      right: barBox.right - box.right,
+      edge: cardStyle.borderBottomWidth,
+      cardRadius: cardStyle.borderBottomLeftRadius,
+      barTop: barStyle.borderTopWidth,
+      barBottom: barStyle.borderBottomWidth,
+      barRadius: barStyle.borderBottomLeftRadius,
+      cardTopRadius: cardStyle.borderTopLeftRadius,
+    }
   }, card)
+}
+
+function joined(width: number, cardTopRadius: string) {
+  const round = width === 1280
+  expect(cardTopRadius === '0px', `square top of the card at ${width} px`).toBe(!round)
+  return { top: 0, left: 0, right: 0, edge: '0px', cardRadius: '0px', barTop: '1px', barBottom: '1px', barRadius: round ? cardTopRadius : '0px', cardTopRadius }
 }
 
 test('bar of the form of a section joins the card of the rows and the card of the field "Name"', async ({ page }) => {
@@ -171,13 +219,15 @@ test('bar of the form of a section joins the card of the rows and the card of th
   for (const width of [1280, 320]) {
     await resize(page, width, '100%')
     await page.evaluate(() => window.scrollTo(0, document.documentElement.scrollHeight))
-    expect(await barJoin(page, 'form fieldset fieldset > [data-slot=section]'), `rows at ${width} px`).toEqual({ top: 0, left: 0, right: 0, edge: '0px' })
+    const join = await barJoin(page, 'form fieldset fieldset > [data-slot=section]')
+    expect(join, `rows at ${width} px`).toEqual(joined(width, join.cardTopRadius))
   }
   await page.route('**/api/members', (route) => route.fulfill({ json: [] }))
   await page.goto('/settings/sections/1')
   await expect(page.getByText('has no member.', { exact: false })).toBeVisible()
   for (const width of [1280, 320]) {
     await resize(page, width, '100%')
-    expect(await barJoin(page, 'form [data-slot=section]'), `name at ${width} px`).toEqual({ top: 0, left: 0, right: 0, edge: '0px' })
+    const join = await barJoin(page, 'form [data-slot=section]')
+    expect(join, `name at ${width} px`).toEqual(joined(width, join.cardTopRadius))
   }
 })
