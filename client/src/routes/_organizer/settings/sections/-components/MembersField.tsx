@@ -109,7 +109,7 @@ export function MembersField({ sectionId, members, sections, ticks, onTicksChang
       <p role="status" className="sr-only">
         {announced}
       </p>
-      <Section className="flex flex-col gap-5 rounded-b-none border-b-0 pb-5!">
+      <Section endedByBar className="flex flex-col gap-5 pb-5!">
         {rows.length === 0 ? (
           <div className="flex flex-col items-start gap-3">
             <p className="max-w-full min-w-0 wrap-anywhere">{emptyMessage(translate, search, view)}</p>
