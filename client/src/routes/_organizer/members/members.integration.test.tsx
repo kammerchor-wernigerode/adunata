@@ -1624,6 +1624,9 @@ describe('section filter of the member list', () => {
     }
     await settled({ router, queryClient })
     expect(requests.members).toBe(1)
+    expect(screen.getByRole('link', { name: 'Anna Alt' })).toBeTruthy()
+    expect(pressed()).toEqual(['Alto 3'])
+    expect(screen.queryByRole('heading', { level: 1, name: 'Gatherings' })).toBeNull()
   })
 
   it('loads nothing on a chip after leaving the member list and coming back', async () => {
