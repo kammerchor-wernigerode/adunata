@@ -17,7 +17,7 @@ The tests live in `client/src/routes/_organizer/members/members.integration.test
 **Non-Goals:**
 - A change of what an organizer sees.
 - The colour of the filter controls, which #257 changes.
-- A test of the cleanup in the effect.
+- A test of `dropChipNavigation` in the cleanup of the effect.
 
 ## Decisions
 
@@ -39,10 +39,14 @@ Decisions of this design:
 11. **Settled reload, then chips.** The test of decision 3 uses `counted`, `chooseInHeader('Members')`, `settled`, `openMoreFilters` and `chip`. It expects 2 requests for the members after the two chips have settled. With `endLoad` a no-op the load of the reload stays recorded, the first chip supersedes it and reloads, and the test fails.
 12. **What "without them" means.** For the check in `startLoad`, without it means the line `if (superseded?.event === event) return` deleted. For `sameAddress`, without it means each of its three clauses deleted in turn, and the call replaced by the identity comparison `lastOnList !== location` it replaced. A check or a clause that keeps every test green under its mutation and has no path through the page that a test can reach goes, with the smallest edit to `index.tsx`. The commit that removes one says why no case needs it.
 13. **No new helper without need.** New tests reuse the helpers above. A new helper gets a doc comment like its neighbours and no inline comment, as `dev/comments.py` checks.
+14. **One listener per load.** Without the check of a repeated event, `startLoad` relies on hearing each load once. The router builds a new event per load and calls each subscription once, and the page subscribes once per mount and unsubscribes in the cleanup. If `startLoad` heard a chip load twice, the second call would record it as reloading, and the chip would send a request. A test leaves the member list for "Gatherings", comes back, chooses a chip and expects no further request, so it fails when the cleanup no longer unsubscribes `startLoad`. That path stands in for the second mount of `StrictMode` in development, which the tests do not render.
+15. **Only a load of the member list is superseded.** A test chooses a chip while the gatherings load after "Gatherings" in the header and expects no further request. It fails without the clause `superseded.event.toLocation.pathname === '/members'` of `startLoad`.
+16. **A render more per load.** `useMemberListAddress` stores the location by identity. The router builds a new location on every load, also on a reload of the same address, so the page renders once more per load before it commits. The output does not change, and no test can tell the two comparisons apart. This extra render is the accepted price for dropping `sameAddress`, as decision 12 asks.
 
 None of these decisions is architecturally significant as ADR 0001 defines it, because tests and a scenario of the spec change nothing an operator or a running instance notices. No arc42 section is affected, since the change adds no concept and no building block, so the change drafts no decision record and no arc42 update.
 
 ## Risks / Trade-offs
 
 - [The router changes when it resolves a reload in a later version] → The test of decision 1 then fails loudly at the idle wait instead of flaking, which points at the cause.
+- [A later edit subscribes `startLoad` twice for one page] → The test of decision 14 fails, because the chip then sends a request.
 - [Removing a guard changes behaviour in a path no test reaches] → A guard goes only when its mutation keeps every test green and no path through the page reaches it, as decision 12 says.

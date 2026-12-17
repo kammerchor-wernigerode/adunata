@@ -34,3 +34,30 @@ Adunata SHALL show organizers the members sorted by last name, with a filter for
 #### Scenario: Failure while loading
 - **WHEN** the request for the member list fails
 - **THEN** the page shows an alert of the kind error in place of the list
+
+### Requirement: Reload of the member list from the navigation
+Choosing "Members", in German "Mitglieder", in the header while the member list is open SHALL load the members again and show the answer. A change of the chips of the group "Sections", in German "Register", SHALL load nothing, because the page filters the members it already holds.
+
+#### Scenario: Members on the open member list
+- **WHEN** an organizer on `/members` chooses "Members", in German "Mitglieder", in the header after a member was added elsewhere
+- **THEN** Adunata sends a new request `GET /api/members` and the list shows the added member
+
+#### Scenario: Members on a filtered member list
+- **WHEN** an organizer on `/members?sections=3` chooses "Members", in German "Mitglieder", in the header
+- **THEN** the address is `/members`, no chip is on and Adunata sends a new request `GET /api/members`
+
+#### Scenario: Chip loads nothing
+- **WHEN** an organizer turns the chip "Alto" on and off again
+- **THEN** Adunata sends no request `GET /api/members` and no request `GET /api/sections`
+
+#### Scenario: Chip after Members
+- **WHEN** an organizer on `/members` chooses "Members", in German "Mitglieder", in the header, the new list shows and the organizer turns on the chip "Alto" and then the chip "Bass"
+- **THEN** Adunata sends no request `GET /api/members` after the one of "Members"
+
+#### Scenario: Chip while Members still loads
+- **WHEN** an organizer on `/members` chooses "Members", in German "Mitglieder", in the header and turns on the chip "Alto" before the request `GET /api/members` of "Members" answers
+- **THEN** Adunata sends no further request `GET /api/members`, the chip "Alto" is on and the address is `/members?sections=3`
+
+#### Scenario: Chip while another page loads
+- **WHEN** an organizer on `/members` chooses "Gatherings", in German "Treffen", in the header and turns on the chip "Alto" before the gathering list shows
+- **THEN** Adunata sends no request `GET /api/members`

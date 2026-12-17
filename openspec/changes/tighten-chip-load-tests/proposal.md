@@ -10,6 +10,7 @@ The member list marks a chip of the group "Sections" as loading and bounds that 
 - The test of the reset on `/members?sections=999` also counts the requests and checks the search field and the list.
 - A new test reloads through "Members" in the header, lets the reload settle, toggles two chips and expects no further request.
 - The check of a repeated event in `startLoad` and the comparison `sameAddress` each get a test that fails without them, or go where no case through the page needs them.
+- New tests choose a chip while another page loads and after the organizer left the member list and came back. Each fails without the guard it covers: the clause of `startLoad` that only a load of `/members` can be superseded, and the unsubscription of `startLoad` when the page unmounts.
 - The capability `member-roster` gains a scenario for "Reset search and filters" on an address that names a section the page does not have.
 - What an organizer sees does not change.
 
@@ -21,7 +22,7 @@ None.
 
 ### Modified Capabilities
 
-- `member-roster`: the requirement "Member list" gains the scenario "Reset with a section the page does not have".
+- `member-roster`: the requirement "Member list" gains the scenario "Reset with a section the page does not have". The requirement "Reload of the member list from the navigation" gains scenarios for a chip after "Members" in the header and for a chip while another page loads.
 
 ## Impact
 
