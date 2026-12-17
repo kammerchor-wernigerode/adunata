@@ -6,7 +6,7 @@ The member list marks a chip of the group "Sections" as loading and bounds that 
 
 ## What Changes
 
-- The test of a chip chosen while the reload of "Members" in the header runs waits until the router is idle, holds the request of the reload until after the chip and counts the calls of `invalidateQueries` for the members, one per run of the loader. Its title says what it asserts.
+- The test of a chip chosen while the reload of "Members" in the header runs waits until the router is idle, holds the request of the reload until after the chip and counts the calls of `invalidateQueries` for the members, one per run of the loader. It also waits until the member list is no longer fetching, which tells a skipped chip load from one that shares the running loader. Its title says what it asserts.
 - The test of the reset on `/members?sections=999` also counts the requests and checks the search field and the list.
 - A new test reloads through "Members" in the header, lets the reload settle, toggles two chips and expects no further request.
 - The check of a repeated event in `startLoad` and the comparison `sameAddress` each get a test that fails without them, or go where no case through the page needs them.
@@ -28,4 +28,5 @@ None.
 
 - `client/src/routes/_organizer/members/members.integration.test.tsx`: tests tightened and added.
 - `client/src/routes/_organizer/members/index.tsx`: changes only where a guard serves no case and goes.
+- `client/src/routes/_organizer/projects/projects.integration.test.tsx`: two tests wait for the alert in "Line-up" before they read its section, a race that failed CI on this branch.
 - No API, dependency, documentation or operator change.

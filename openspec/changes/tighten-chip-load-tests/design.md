@@ -21,7 +21,7 @@ The tests live in `client/src/routes/_organizer/members/members.integration.test
 
 ## Decisions
 
-Decisions of the issue, kept as they are:
+Decisions of the issue. Decisions 1 to 4, 6 and 7 are kept as they are. Decision 5 narrows decision 5 of the issue, which kept the whole cleanup of the effect without a test, because the unsubscription of `startLoad` became load-bearing once the check of a repeated event went:
 
 1. The test of the chip chosen during the reload waits until the router is idle before the click. It holds the reload until after the chip is chosen and counts the runs of the loader. Its title says what it asserts.
 2. The test of the reset counts the requests and asserts that the members load once, that the search field is empty and that the list shows every member.
