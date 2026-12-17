@@ -2082,6 +2082,11 @@ mod tests {
                 .await
                 .unwrap();
             in_a_project(&pool, weekend, paul).await;
+            sqlx::query("INSERT INTO line_ups (project_id, member_id) SELECT id, $1 FROM projects")
+                .bind(lena)
+                .execute(&pool)
+                .await
+                .unwrap();
             sqlx::query("INSERT INTO mail_outbox (recipient, member_id, invitation_id, subject, text_body, html_body) VALUES ('Lena@example.org', $1, $2, 'Invitation', '', '')")
                 .bind(lena)
                 .bind(lena_invitation)
@@ -2136,7 +2141,7 @@ mod tests {
                     (Some(anna), None, subject.clone()),
                     (Some(clara), None, subject)
                 ],
-                "the waiting invitation mail goes, the notified members get the cancellation and the taken out member none"
+                "the waiting invitation mail goes, the notified members get the cancellation, Lena in the line-up alone and the taken out Paul none"
             );
             for (_, _, _, calendar) in &mails {
                 let calendar = calendar.as_deref().unwrap();
