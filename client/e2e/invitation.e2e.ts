@@ -1,5 +1,6 @@
 /// <reference lib="dom" />
 import { AxeBuilder } from '@axe-core/playwright'
+import { isoDay } from './data.ts'
 import { expect, test, type Locator, type Page } from './fixtures.ts'
 import { linkInNewMail, mailsTo } from './mailpit.ts'
 
@@ -11,12 +12,6 @@ const organizer = 'organizer@example.org'
 /** Whether a member belongs to this test. Tests that run at the same time add members of their own. */
 function ownMember(member: Member): boolean {
   return member.mail === organizer || member.mail === 'grace@example.org' || /^singer\d+@example\.org$/.test(member.mail)
-}
-
-function isoDay(offset: number): string {
-  const day = new Date()
-  day.setDate(day.getDate() + offset)
-  return `${day.getFullYear()}-${String(day.getMonth() + 1).padStart(2, '0')}-${String(day.getDate()).padStart(2, '0')}`
 }
 
 /** Opens the calendar of a day field, turns to the month of an ISO day and picks it. */
