@@ -2,7 +2,7 @@ import { type ReactNode, useEffect, useRef } from 'react'
 import { edgeToEdgeClasses, usePageWidth } from '@/hooks/usePageWidth'
 import { cn } from '@/lib/utils'
 
-/** The bar at the bottom of the card of the choice with its alert region above the buttons. It sticks to the bottom of the window on a card of at least 14rem, and the scroll padding follows its height, so it never covers the focused control. It runs from edge to edge where its `Section` does, or for a `detached` bar where the card it ends does. A `detached` bar stands right after a `Section` `endedByBar` instead of inside it, its parent puts no gap before it, and it brings the side and bottom edges of that card. */
+/** The bar at the bottom of the card of the choice with its alert region above the buttons. It sticks to the bottom of the window on a card of at least 14rem, and the scroll padding follows its height, so it never covers the focused control. It runs from edge to edge where its `Section` does, or for a `detached` bar where the card it ends does. A `detached` bar stands after the element that holds the `Section` `endedByBar` it ends, never inside that card or the group around it, so that it shows right below the card. Its parent puts no gap before it, nothing stands between that card and the bar, and the bar brings the side and bottom edges of that card. */
 export function ActionBar({ alert, detached = false, children }: { alert: ReactNode; detached?: boolean; children: ReactNode }) {
   const bar = useRef<HTMLDivElement>(null)
   const classes = edgeToEdgeClasses[usePageWidth()]
