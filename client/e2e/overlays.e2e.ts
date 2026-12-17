@@ -1,20 +1,9 @@
 /// <reference lib="dom" />
+import { created, isoDay } from './data.ts'
 import { expect, test, type Page } from './fixtures.ts'
 import { session } from './session.ts'
 
 test.use({ locale: 'en-US', storageState: session })
-
-function isoDay(offset: number): string {
-  const day = new Date()
-  day.setDate(day.getDate() + offset)
-  return `${day.getFullYear()}-${String(day.getMonth() + 1).padStart(2, '0')}-${String(day.getDate()).padStart(2, '0')}`
-}
-
-async function created<T>(response: Promise<{ ok: () => boolean; json: () => Promise<unknown> }>): Promise<T> {
-  const answer = await response
-  expect(answer.ok()).toBe(true)
-  return (await answer.json()) as T
-}
 
 /** Stores a gathering in a project with one member who is notified and pending and one who is not notified yet, so that its overview offers both dialogs. */
 async function gatheringWithBothDialogs(page: Page): Promise<number> {

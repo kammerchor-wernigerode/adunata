@@ -1,4 +1,5 @@
 /// <reference lib="dom" />
+import { isoDay } from './data.ts'
 import { expect, test, type Locator, type Page } from './fixtures.ts'
 import { session } from './session.ts'
 
@@ -85,7 +86,7 @@ async function bandAndFitOfGathering(page: Page, width: number, fontSize: string
 
 test('page of a gathering with a title of 100 characters keeps the band above "Delete gathering" and wraps the title while it is deleted', async ({ page }) => {
   const title = 'T'.repeat(100)
-  const day = new Date(Date.now() + 20 * 86_400_000).toISOString().slice(0, 10)
+  const day = isoDay(20)
   const answer = await page.request.post('/api/gatherings', { data: { title, places: ['Wernigerode'], firstDay: day, lastDay: day, projectIds: [] } })
   expect(answer.ok()).toBe(true)
   const { id } = (await answer.json()) as { id: number }
