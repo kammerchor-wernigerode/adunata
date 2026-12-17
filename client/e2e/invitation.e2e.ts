@@ -113,17 +113,24 @@ async function alertColourLeaks(page: Page): Promise<string[]> {
   })
 }
 
-/** Invites every active member not invited yet from the overview of a gathering through the choice and its check. */
-async function inviteEveryone(page: Page): Promise<void> {
+/** Invites the active members of this test not invited yet from the overview of a gathering, ticked by name, through the choice and its check. */
+async function inviteOwnMembers(page: Page): Promise<void> {
+  const own = ((await (await page.request.get('/api/members')).json()) as Member[]).filter((member) => member.active && ownMember(member))
   await page.getByRole('link', { name: /^Invite (more )?members$/ }).click()
-  await page.getByRole('button', { name: /Apply a preselection/ }).click()
-  await page.getByRole('option', { name: /^All active members/ }).click()
+  await expect(page.getByRole('button', { name: 'Continue' })).toBeVisible()
+  let ticked = 0
+  for (const member of own) {
+    const box = page.getByRole('checkbox', { name: new RegExp(`^${member.firstName} ${member.lastName}\\b`) })
+    if ((await box.count()) === 0) continue
+    await box.check()
+    ticked++
+  }
   await page.getByRole('button', { name: 'Continue' }).click()
   await page.getByRole('button', { name: /^Send/ }).click()
-  await expect(page.getByText(/members? invited\.$/)).toBeVisible()
+  await expect(page.getByText(ticked === 1 ? 'One member invited.' : `${ticked} members invited.`)).toBeVisible()
 }
 
-/** Creates a gathering from one day to another, counted from today, and invites every active member. Returns the mails to the organizer before the invitation, so that the link of the new one can be told apart. */
+/** Creates a gathering from one day to another, counted from today, and invites the active members of this test. Returns the mails to the organizer before the invitation, so that the link of the new one can be told apart. */
 async function createAndInvite(page: Page, title: string, firstDay: number, lastDay: number): Promise<Set<string>> {
   await page.goto('/gatherings/new')
   await page.getByLabel('Title').fill(title)
@@ -133,7 +140,7 @@ async function createAndInvite(page: Page, title: string, firstDay: number, last
   await page.getByRole('button', { name: 'Save', exact: true }).click()
   await expect(page.getByRole('heading', { level: 1, name: title })).toBeVisible()
   const before = await mailsTo(organizer)
-  await inviteEveryone(page)
+  await inviteOwnMembers(page)
   return before
 }
 
