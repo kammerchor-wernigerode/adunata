@@ -80,13 +80,13 @@ The alternative keeps the issue for a large fix. A fault in the behaviour that t
 
 ### The issue of a round that builds holds faults outside the change
 
-A builder that builds a round files at most one issue, with `gh issue create` and no label. It holds each fault in behaviour that the change neither added nor changed, that a comment or thread shows and that the round does not fix. It holds nothing else. A text round fixes no such fault, so each of them goes there. Fixing such a fault would take the pull request beyond its issue. A round without such a fault files no issue. The builder names the issue in the Log of build.md and in each reply that refers to it.
+A builder that builds a round files at most one issue, with `gh issue create` and no label. It holds each fault in behaviour that the change neither added nor changed, that a comment or thread shows and that the round does not fix. It holds nothing else. A text round fixes no such fault that a comment or thread shows without blocking, so each of them goes there. Fixing such a fault would take the pull request beyond its issue. A round without such a fault files no issue. The builder names the issue in the Log of build.md and in each reply that refers to it.
 
 The alternative lets the builder fix every fault. The pull request then grows beyond its issue and its spec.
 
 ### A text round fixes such a fault too
 
-The last sentence of the section "Text round" covers a blocking comment that shows a fault in the behaviour. It then covers every comment and thread that holds and shows a fault in behaviour that the change added or changed. The builder fixes the code. The size of the fix decides whether the code review runs, as today. Every other comment about code gets a reply with the reason and no change to the code. A fault outside the change that a comment or thread shows without blocking gets no fix in a text round, whatever the size of the fix. It goes into the issue of the round and its reply names that issue.
+The last paragraph of the section "Text round" covers a blocking comment that shows a fault in the behaviour. It then covers every comment and thread that holds and shows a fault in behaviour that the change added or changed. The builder fixes the code. The size of the fix decides whether the code review runs, as today. Every other comment about code gets a reply with the reason and no change to the code. A fault outside the change that a comment or thread shows without blocking gets no fix in a text round, whatever the size of the fix. It goes into the issue of the round and its reply names that issue.
 
 The prompt of a text round in `SKILL.md` follows. It no longer says "never change code for any other comment about code" without the exception for such a fault. It asks for a reply that names the fix or the issue of a fault outside the change.
 
