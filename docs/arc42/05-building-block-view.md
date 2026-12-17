@@ -128,7 +128,7 @@ Every module with routes takes the shared state of the server, such as the conne
 |`localization`|Technical|Holds one catalog per language and formats messages.|Functions that format messages and date ranges as well as the catalog route.|none|
 |`calendar`|Technical|Writes the calendar file of a gathering without I/O.|A function that turns a gathering into the text of the file.|`gatherings`|
 |`secret`|Technical|Creates the secret of a link and its hash and the random bits of the nonce of the entry page.|Functions that create a secret, one that reports a failure of the random generator instead of panicking, one that hashes a given secret and one that writes the SHA-256 of a text in hexadecimal.|none|
-|`validation`|Technical|Describes rejected fields the same way for every module and leaves out of one list of a request the ids that another list names.|The types of a field error, the response that carries them and a function that leaves out the ids that another list of the request names.|none|
+|`validation`|Technical|Describes rejected fields the same way for every module, decides whether a text holds a control character and leaves out of one list of a request the ids that another list names.|The types of a field error, the response that carries them, the shared check for control characters and a function that leaves out the ids that another list of the request names.|none|
 |`health`|Technical|Reports whether the instance can serve requests.|The health route and the readiness check behind the command `healthcheck`.|none|
 |`legal`|Technical|Exposes the addresses of the privacy notice and the imprint, the contact mail address and the name of the ensemble.|The route for the legal links.|none|
 
