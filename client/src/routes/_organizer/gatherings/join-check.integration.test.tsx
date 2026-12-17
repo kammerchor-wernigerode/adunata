@@ -4,7 +4,7 @@ import path from 'node:path'
 import { act, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { http, HttpResponse } from 'msw'
-import { describe, expect, it, vi } from 'vitest'
+import { describe, expect, it, onTestFinished, vi } from 'vitest'
 import {
   getCurrentSessionMockHandler,
   getGetGatheringMockHandler,
@@ -121,6 +121,22 @@ function overviewOfTheGathering() {
 
 function changed() {
   return HttpResponse.json({ errors: [{ field: 'projectIds', code: 'changed' }] }, { status: 422 })
+}
+
+function renderEditFormOnTheFirstOfNovember() {
+  vi.useFakeTimers({ toFake: ['Date'] })
+  vi.setSystemTime(new Date(2027, 10, 1, 12))
+  onTestFinished(() => {
+    vi.useRealTimers()
+  })
+  return renderApp('/gatherings/1/edit')
+}
+
+async function pickDay(label: string, dayOfMonth: string) {
+  await userEvent.click(screen.getByLabelText(label))
+  const grid = await screen.findByRole('grid', { name: label })
+  await userEvent.click(within(grid).getByText(dayOfMonth))
+  await userEvent.keyboard('{Escape}')
 }
 
 /** Ticks the projects by name and chooses "Save". */
@@ -288,15 +304,18 @@ describe('step "Check the change"', () => {
     expect(screen.queryByRole('heading', { level: 1, name: 'Check the change' })).toBeNull()
   })
 
-  it('opens the step with the new numbers when the outcome changed before the save without the step', async () => {
+  it('opens the step with the new numbers and checks the days of the form again when the outcome changed before the save without the step', async () => {
     signedIn()
     const checks = checking(checked({ invitedCount: 4, projects: [joined({ entering: 0, asked: 0, declined: 0, neverAnswered: 0, fromLineUp: 0 })], leaving: [], confirmation: 'nothing' }), checked(withResponses))
     const sent = answering(changed)
-    renderApp('/gatherings/1/edit')
+    renderEditFormOnTheFirstOfNovember()
+    await screen.findByLabelText('Title')
+    await pickDay('First day', '18')
+    await pickDay('Last day', '20')
     await join('Weihnachtsoratorium')
     await screen.findByRole('heading', { level: 1, name: 'Check the change' })
     expect(sent.map((body) => body.joinConfirmation)).toEqual(['nothing'])
-    const sentCheck = { projectIds: [1], firstDay: '2027-12-06', lastDay: '2027-12-07' }
+    const sentCheck = { projectIds: [1], firstDay: '2027-12-18', lastDay: '2027-12-20' }
     expect(checks).toEqual([sentCheck, sentCheck])
     expect(within(step()).getByRole('alert').textContent).toBe('Something changed at Adventssingen in the meantime. Check the change again.')
   })
@@ -311,6 +330,18 @@ describe('step "Check the change"', () => {
     expect(sent.map((body) => body.joinConfirmation ?? null)).toEqual([null])
     expect(checks).toEqual([{ projectIds: [1], firstDay: '2027-12-06', lastDay: '2027-12-07' }])
     expect(within(step()).getByRole('alert').textContent).toBe('Something changed at Adventssingen in the meantime. Check the change again.')
+  })
+
+  it('checks the join with the days of the form', async () => {
+    signedIn()
+    const checks = checking(checked(withResponses))
+    renderEditFormOnTheFirstOfNovember()
+    await screen.findByLabelText('Title')
+    await pickDay('First day', '18')
+    await pickDay('Last day', '20')
+    await join('Weihnachtsoratorium')
+    await screen.findByRole('heading', { level: 1, name: 'Check the change' })
+    expect(checks).toEqual([{ projectIds: [1], firstDay: '2027-12-18', lastDay: '2027-12-20' }])
   })
 
   it('returns to the form with every value and the focus on "Save"', async () => {
@@ -574,6 +605,7 @@ describe('saving from the step "Check the change"', () => {
     for (const answer of gatherings) answer()
     expect(router.state.location.pathname).toBe('/gatherings/1/edit')
     expect(screen.queryByRole('heading', { level: 1, name: 'Check the change' })).toBeNull()
+    expect(screen.getByRole('link', { name: 'Adventssingen' })).toBeTruthy()
     expect(screen.getByRole('checkbox', { name: 'Weihnachtsoratorium' }).getAttribute('aria-checked')).toBe('true')
     expect(screen.getByRole<HTMLButtonElement>('button', { name: 'Save' }).disabled).toBe(false)
     expect(requests.filter((request) => request.startsWith('PUT'))).toHaveLength(1)

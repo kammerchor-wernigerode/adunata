@@ -344,7 +344,7 @@ pub async fn list_in_project(
     responses(
         (status = 201, description = "Gathering created", body = Gathering),
         (status = 401, description = "No valid organizer session"),
-        (status = 422, description = "Gathering invalid or a project gone", body = crate::validation::ValidationErrors),
+        (status = 422, description = "Gathering invalid or a project gone, answered with `ValidationErrors`. A body without a required field or with a value of the wrong type gets a plain text answer instead", body = crate::validation::ValidationErrors),
     )
 )]
 async fn create_gathering(
@@ -750,7 +750,7 @@ async fn get_gathering(
         (status = 200, description = "Gathering changed", body = Gathering),
         (status = 401, description = "No valid organizer session"),
         (status = 404, description = "No such gathering"),
-        (status = 422, description = "Change invalid, a join refused, a project gone or the gathering has ended", body = crate::validation::ValidationErrors),
+        (status = 422, description = "Change invalid, a join refused, a project gone or the gathering has ended, answered with `ValidationErrors`. A body without a required field or with a value of the wrong type gets a plain text answer instead", body = crate::validation::ValidationErrors),
     )
 )]
 async fn change_gathering(
