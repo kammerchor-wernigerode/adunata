@@ -292,6 +292,7 @@ project-invite-check-asked = { $count ->
     }
 invitation-link-active = link works
 invitation-link-revoked = link revoked
+invitation-link-expired = link expired
 invitation-mail-waiting = mail waits
 invitation-mail-sent = mail sent
 invitation-mail-failed = mail failed
@@ -815,6 +816,7 @@ project-link-title = Link to the project
 project-link-resend-hint = Resend sends the reminder of the project.
 project-link-reminded = Reminder sent to { $name }.
 asked-title = Asked ({ $count })
+asked-heading = Asked
 asked-no-reminder = Asked members receive no reminder.
 asked-invite-again = Invite again
 asked-declines = { $count ->
@@ -846,6 +848,10 @@ line-up-status-removing = { $count ->
 line-up-status-lapsing = { $count ->
         [one] one acceptance lapses
        *[other] { $count } acceptances lapse
+    }
+line-up-status-links = { $count ->
+        [one] one link to the project stops working
+       *[other] { $count } links to the project stop working
     }
 line-up-saved-removed = { $count ->
         [one] One was removed.

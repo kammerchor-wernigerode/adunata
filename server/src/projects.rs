@@ -155,6 +155,9 @@ pub struct LineUpMember {
     /// Whether the member receives the reminder of the project: the member is active and has no response at one or more gatherings of the project that take responses, without being taken out there.
     #[sqlx(default)]
     pub remindable: bool,
+    /// Whether the link of the member to the project works now.
+    #[sqlx(default)]
+    pub link_active: bool,
 }
 
 /// How many members saving the line-up of a project placed and took out.
@@ -261,6 +264,7 @@ async fn line_up(
         .await?;
     let lapsing = invitations::lapsing_acceptances(&mut transaction, id, today).await?;
     let recipients = project_links::reminder_recipients(&mut transaction, id, today).await?;
+    let working_links = project_links::working_links(&mut transaction, id, today).await?;
     transaction.commit().await?;
     for member in &mut members {
         member.lapsing_acceptances = lapsing
@@ -270,6 +274,7 @@ async fn line_up(
         member.remindable = recipients
             .iter()
             .any(|(member_id, _)| *member_id == member.member_id);
+        member.link_active = working_links.contains(&member.member_id);
     }
     Ok(Some(members))
 }
@@ -318,7 +323,8 @@ async fn line_up_entry(
         transaction.rollback().await?;
         return Ok(None);
     };
-    let link = project_links::link_state(&mut transaction, id, member_id).await?;
+    let link =
+        project_links::link_state(&mut transaction, id, member_id, state.time_zone.today()).await?;
     let remindable =
         project_links::reminder_recipients(&mut transaction, id, state.time_zone.today())
             .await?
@@ -1738,7 +1744,7 @@ mod integration {
             .await;
         assert_eq!(
             members[0],
-            json!({ "memberId": ben, "firstName": "Ben", "lastName": "Tester", "sectionId": null, "active": true, "counts": { "accepted": 0, "tentative": 0, "declined": 0, "pending": 0, "notified": 0 }, "lapsingAcceptances": 0, "remindable": false })
+            json!({ "memberId": ben, "firstName": "Ben", "lastName": "Tester", "sectionId": null, "active": true, "counts": { "accepted": 0, "tentative": 0, "declined": 0, "pending": 0, "notified": 0 }, "lapsingAcceptances": 0, "remindable": false, "linkActive": false })
         );
         assert_eq!(instance.mails().await, 0);
     }

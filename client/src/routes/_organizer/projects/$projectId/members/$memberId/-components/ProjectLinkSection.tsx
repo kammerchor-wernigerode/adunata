@@ -22,7 +22,7 @@ export function ProjectLinkSection({ projectId, entry, open, onDone }: ProjectLi
   const name = `${entry.firstName} ${entry.lastName}`
   const { link } = entry
   const state = link
-    ? [translate(link.active ? 'invitation-link-active' : 'invitation-link-revoked'), link.mail && translate(`invitation-mail-${link.mail}`)].filter(Boolean).join(', ')
+    ? [translate(`invitation-link-${link.state}`), link.mail && translate(`invitation-mail-${link.mail}`)].filter(Boolean).join(', ')
     : translate('notify-not-notified')
 
   function act(action: () => Promise<boolean>, notice: string) {
@@ -69,7 +69,7 @@ export function ProjectLinkSection({ projectId, entry, open, onDone }: ProjectLi
             {translate('invitation-resend')}
           </Button>
         )}
-        {link?.active && (
+        {link?.state === 'active' && (
           <Button variant="outline" disabled={pending} onClick={() => void revoke()}>
             {translate('invitation-revoke')}
           </Button>

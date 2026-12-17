@@ -289,6 +289,7 @@ project-invite-check-asked = { $count ->
     }
 invitation-link-active = Link gültig
 invitation-link-revoked = Link widerrufen
+invitation-link-expired = Link abgelaufen
 invitation-mail-waiting = Mail wartet
 invitation-mail-sent = Mail verschickt
 invitation-mail-failed = Mail gescheitert
@@ -812,6 +813,7 @@ project-link-title = Link zum Projekt
 project-link-resend-hint = Neu senden schickt die Erinnerung zum Projekt.
 project-link-reminded = Erinnerung an { $name } gesendet.
 asked-title = Angefragt ({ $count })
+asked-heading = Angefragt
 asked-no-reminder = Angefragte bekommen keine Erinnerung.
 asked-invite-again = Erneut einladen
 asked-declines = sagt { $count } Treffen ab
@@ -840,6 +842,10 @@ line-up-status-removing = { $count ->
 line-up-status-lapsing = { $count ->
         [one] eine Zusage verfällt
        *[other] { $count } Zusagen verfallen
+    }
+line-up-status-links = { $count ->
+        [one] ein Link zum Projekt gilt nicht mehr
+       *[other] { $count } Links zum Projekt gelten nicht mehr
     }
 line-up-saved-removed = { $count ->
         [one] Einer ist herausgenommen.

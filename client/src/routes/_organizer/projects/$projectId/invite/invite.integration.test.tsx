@@ -62,7 +62,7 @@ function project(id: number, name: string, activeLineUpCount: number): Project {
 }
 
 function inLineUp(person: Member): LineUpMember {
-  return { memberId: person.id, firstName: person.firstName, lastName: person.lastName, sectionId: null, active: person.active, counts, lapsingAcceptances: 0, remindable: false }
+  return { memberId: person.id, firstName: person.firstName, lastName: person.lastName, sectionId: null, active: person.active, counts, lapsingAcceptances: 0, remindable: false, linkActive: false }
 }
 
 type Setup = { name?: string; upcoming?: ProjectGathering[]; lineUp?: Member[]; asked?: Member[]; projects?: Project[]; invitees?: Member[] }
@@ -301,5 +301,89 @@ describe('selection of members for a project', () => {
     expect(screen.getByRole('radio', { name: 'Selected' }).getAttribute('aria-checked')).toBe('true')
     expect(screen.getAllByRole('checkbox').map((checkbox) => checkbox.closest('li')!.textContent)).toEqual(['Ben Adlerinvited again', 'Lea Vogelinvited again'])
     expect(statusLine().textContent).toBe('2 of 5 active members selected')
+  })
+
+  it('shows the choice without ticks when going back after a send', async () => {
+    const sent = recordInvite()
+    const { router } = openChoice()
+    await userEvent.click(await screen.findByRole('checkbox', { name: /Mia Lorenz/ }))
+    await userEvent.click(box(/Ben Adler/))
+    await continueToCheck()
+    await userEvent.click(screen.getByRole('button', { name: 'Send 2 invitations' }))
+    await screen.findByText('2 members invited.')
+    expect(router.state.location.pathname).toBe('/projects/7')
+    router.history.back()
+    await screen.findByRole('heading', { level: 1, name: 'Invite members' })
+    await waitFor(() => expect(screen.getAllByRole('checkbox')).toHaveLength(4))
+    expect(screen.getAllByRole('checkbox').filter((checkbox) => checkbox.getAttribute('aria-checked') === 'true')).toEqual([])
+    expect(sent).toEqual([{ memberIds: [2, 4] }])
+  })
+
+  it('shows the choice without ticks when going back after a send from "Invite again"', async () => {
+    recordInvite()
+    const { router } = openChoice({ asked: [ben, lea] })
+    await screen.findByRole('heading', { level: 1, name: 'Invite members' })
+    await router.navigate({ to: '/projects/$projectId', params: { projectId: '7' } })
+    await userEvent.click(await screen.findByRole('button', { name: 'Asked (2)' }))
+    await userEvent.click(screen.getByRole('link', { name: 'Invite again' }))
+    await continueToCheck()
+    await userEvent.click(screen.getByRole('button', { name: 'Send 2 invitations' }))
+    await screen.findByText('2 members invited.')
+    router.history.back()
+    await screen.findByRole('heading', { level: 1, name: 'Invite members' })
+    await waitFor(() => expect(statusLine().textContent).toBe('0 of 5 active members selected'))
+  })
+
+  it('counts the skipped asked members against the asked members that loaded last', async () => {
+    let release!: () => void
+    const arrived = new Promise<void>((resolve) => {
+      release = resolve
+    })
+    const { queryClient } = openChoice({ asked: [mia], invitees: [ben, mia] })
+    server.use(
+      http.get('*/api/gatherings/40/invitations', async () => {
+        await arrived
+        return HttpResponse.json([ben, mia].map((invitee) => ({ id: 400 + invitee.id, memberId: invitee.id, firstName: invitee.firstName, lastName: invitee.lastName, linkActive: true, notified: true, mail: 'sent' })))
+      }),
+    )
+    await applyPreselection(/Stimmprobe/)
+    server.use(http.get('*/api/projects/7/asked', () => HttpResponse.json([mia, ben].map((person) => ({ memberId: person.id, firstName: person.firstName, lastName: person.lastName, active: true, declineCount: 0, mail: 'sent' })))))
+    await queryClient.invalidateQueries({ queryKey: ['/api/projects/7/asked'] })
+    await waitFor(() => expect((screen.getByText('Ben Adler').closest('li')!).textContent).toContain('asked'))
+    release()
+    await waitFor(() => expect(statusLine().textContent).toContain('2 asked members stay unticked.'))
+    expect(box(/Ben Adler/).getAttribute('aria-checked')).toBe('false')
+    expect(box(/Mia Lorenz/).getAttribute('aria-checked')).toBe('false')
+  })
+
+  it.each([
+    ['an asked member', ben, true],
+    ['a first invitation whose cached entry was a 404', mia, false],
+  ])('reads the page of %s again after a send', async (_, person, askedBefore) => {
+    recordInvite()
+    const { router } = openChoice({ asked: askedBefore ? [person] : [] })
+    let reads = 0
+    let invited = askedBefore
+    server.use(
+      http.post('*/api/projects/7/invitations', () => {
+        invited = true
+        return HttpResponse.json({ count: 1 }, { status: 201 })
+      }),
+      http.get(`*/api/projects/7/line-up/${person.id}`, () => {
+        reads += 1
+        if (!invited) return new HttpResponse(null, { status: 404 })
+        return HttpResponse.json({ memberId: person.id, firstName: person.firstName, lastName: person.lastName, active: true, asked: true, link: { state: 'active', mail: 'waiting' }, gatherings: [], declines: [], remindable: false })
+      }),
+    )
+    await router.navigate({ to: '/projects/$projectId/members/$memberId', params: { projectId: '7', memberId: String(person.id) } })
+    await waitFor(() => expect(reads).toBe(1))
+    await router.navigate({ to: '/projects/$projectId/invite', params: { projectId: '7' } })
+    await userEvent.click(await screen.findByRole('checkbox', { name: new RegExp(person.firstName) }))
+    await continueToCheck()
+    await userEvent.click(screen.getByRole('button', { name: 'Send invitation' }))
+    await screen.findByText('One member invited.')
+    await router.navigate({ to: '/projects/$projectId/members/$memberId', params: { projectId: '7', memberId: String(person.id) } })
+    expect(await screen.findByRole('heading', { level: 1, name: `${person.firstName} ${person.lastName} in Weihnachtsoratorium` })).toBeTruthy()
+    expect(reads).toBe(2)
   })
 })

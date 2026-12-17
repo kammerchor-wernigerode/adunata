@@ -944,7 +944,8 @@ export const ListLineUpResponseItem = zod.object({
   "notified": zod.int().describe('The invitations whose member received a mail about the gathering, the ones a cancellation reaches.')
 }).describe('The answers of the member at the gatherings of the project that are neither cancelled nor ended and where the member stands.'),
   "lapsingAcceptances": zod.int().describe('The accepted and tentative responses that lapse when the member leaves the line-up: those at gatherings of the project that are neither cancelled nor ended and lie in no other project whose line-up holds the member. Leaving also deletes the responses at a cancelled gathering, which lapsed with the cancellation already.'),
-  "remindable": zod.boolean().describe('Whether the member receives the reminder of the project: the member is active and has no response at one or more gatherings of the project that take responses, without being taken out there.')
+  "remindable": zod.boolean().describe('Whether the member receives the reminder of the project: the member is active and has no response at one or more gatherings of the project that take responses, without being taken out there.'),
+  "linkActive": zod.boolean().describe('Whether the link of the member to the project works now.')
 })
 export const ListLineUpResponse = zod.array(ListLineUpResponseItem)
 
@@ -982,7 +983,7 @@ export const GetLineUpEntryResponse = zod.object({
   "active": zod.boolean(),
   "asked": zod.boolean(),
   "link": zod.union([zod.object({
-  "active": zod.boolean().describe('Whether the link works. Revoking, stopping to ask and taking out of the line-up clear it until the next mail of the project.'),
+  "state": zod.enum(['active', 'revoked', 'expired']).describe('Whether a link to a project works.'),
   "mail": zod.union([zod.enum(['waiting', 'sent', 'failed']).describe('Where the newest mail of the project to the member stands, if any.'),zod.null()]).optional()
 }),zod.null()]).optional(),
   "gatherings": zod.array(zod.object({

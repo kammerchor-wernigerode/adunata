@@ -1,5 +1,6 @@
 import { useQueryClient } from '@tanstack/react-query'
 import { useNavigate } from '@tanstack/react-router'
+import { useState } from 'react'
 import { changeLineUp, getLineUpEntry, stopAsking } from '@/api/generated/api'
 import type { LineUpEntry } from '@/api/generated/model'
 import { Section } from '@/components/Section'
@@ -24,17 +25,24 @@ export function AskedLineUp({ projectId, entry, onDone }: AskedLineUpProps) {
   const navigate = useNavigate()
   const name = `${entry.firstName} ${entry.lastName}`
   const { pending, failed, submit, reset } = useSubmission()
+  const [reading, setReading] = useState(false)
   const period = useWithdrawPeriod(stop, (running) => {
     if (running) reset()
   })
   const { counting, paused, withdrawn } = period
 
-  function add() {
-    return submit(async () => {
+  async function add() {
+    const outcome: { ran: boolean; notice?: string } = { ran: false }
+    await submit(async () => {
+      outcome.ran = true
       const done = (await changeLineUp(projectId, { memberIds: [entry.memberId] })).status === 201 && (await joined())
-      await onDone(done ? translate('asked-added', { name }) : undefined)
+      if (done) outcome.notice = translate('asked-added', { name })
       return done
     })
+    if (!outcome.ran) return
+    setReading(true)
+    await onDone(outcome.notice)
+    setReading(false)
   }
 
   /** Whether the member stands in the line-up now, because saving the line-up skips a member who became inactive meanwhile. */
@@ -62,13 +70,13 @@ export function AskedLineUp({ projectId, entry, onDone }: AskedLineUpProps) {
       {entry.active && (
         <>
           <p className="mt-2 max-w-reading wrap-anywhere">{translate('asked-add-consequence', { firstName: entry.firstName })}</p>
-          <Button className="mt-3" disabled={pending || counting} onClick={() => void add()}>
+          <Button className="mt-3" disabled={pending || reading || counting} onClick={() => void add()}>
             {translate('asked-add')}
           </Button>
         </>
       )}
       <p className="mt-4 max-w-reading wrap-anywhere">{translate('asked-stop-consequence')}</p>
-      <WithdrawButtons period={period} label={translate('asked-stop')} undoLabel={translate('asked-stop-undo')} disabled={pending} />
+      <WithdrawButtons period={period} label={translate('asked-stop')} undoLabel={translate('asked-stop-undo')} disabled={pending || reading} />
       <div role="status" className="mt-2 max-w-reading empty:hidden">
         {counting ? (
           <Alert variant="warning" className="wrap-anywhere">
