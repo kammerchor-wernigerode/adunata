@@ -24,7 +24,7 @@ None.
 
 ## Impact
 
-- `client/src/routes/_organizer/gatherings/join-check.integration.test.tsx`: one new test, and two existing tests get new assertions.
+- `client/src/routes/_organizer/gatherings/join-check.integration.test.tsx`: one new test, one new assertion in the test of the return, and the test of the save refused as changed picks the days and expects them in both checks.
 - `client/src/routes/_organizer/gatherings/projects-field.integration.test.tsx`: one new test for a list that fails while the form is left.
 - `server/src/gatherings.rs`: two description texts of the OpenAPI document.
 - `client/openapi.json`, regenerated. The code Orval generates from it stays the same.
