@@ -2,7 +2,7 @@
 import { readFileSync } from 'node:fs'
 import path from 'node:path'
 import { createMemoryHistory } from '@tanstack/react-router'
-import { act, cleanup, screen, waitFor, within } from '@testing-library/react'
+import { act, cleanup, fireEvent, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { http, HttpResponse } from 'msw'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
@@ -1162,6 +1162,23 @@ function remindCalls(members: LineUpMember[], status = 201) {
   return calls
 }
 
+function heldReminder(members: LineUpMember[]) {
+  const answers: ((response: Response) => void)[] = []
+  server.use(
+    http.get('*/api/projects/7/line-up', () => HttpResponse.json(members)),
+    http.post('*/api/projects/7/reminders', () => new Promise<Response>((resolve) => answers.push(resolve))),
+  )
+  return answers
+}
+
+async function clickOutsideDialog() {
+  const overlay = document.querySelector('[data-slot="dialog-overlay"]')!
+  await act(async () => {
+    fireEvent.pointerDown(overlay)
+    fireEvent.click(overlay)
+  })
+}
+
 async function openReminder(name: string) {
   await userEvent.click(await screen.findByRole('button', { name }))
   return screen.findByRole('dialog', { name: 'Remind the line-up?' })
@@ -1216,16 +1233,23 @@ describe('action "Remind line-up" of a project', () => {
     expect(within(dialog).getByText('11 members of the line-up receive a new link to the project. Their old link stops working then.')).toBeTruthy()
   })
 
-  it('closes with Escape and returns the focus to its button', async () => {
+  it('closes with Escape, "Back" and a click outside and returns the focus to its button', async () => {
     signedIn([spanned(1)])
     const calls = remindCalls(recipients(2))
     renderApp('/projects/7')
     const trigger = await screen.findByRole('button', { name: 'Remind line-up (2)' })
-    await userEvent.click(trigger)
-    await screen.findByRole('dialog')
-    await userEvent.keyboard('{Escape}')
-    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull())
-    await waitFor(() => expect(document.activeElement).toBe(trigger))
+    const closings = [
+      () => userEvent.keyboard('{Escape}'),
+      () => userEvent.click(within(screen.getByRole('dialog')).getByRole('button', { name: 'Back' })),
+      clickOutsideDialog,
+    ]
+    for (const close of closings) {
+      await userEvent.click(trigger)
+      await screen.findByRole('dialog')
+      await close()
+      await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull())
+      await waitFor(() => expect(document.activeElement).toBe(trigger))
+    }
     expect(calls).toEqual([])
   })
 
@@ -1273,46 +1297,81 @@ describe('action "Remind line-up" of a project', () => {
     expect(screen.getByRole('button', { name: 'Remind line-up (11)' })).toBeTruthy()
   })
 
-  it('returns the focus to its button on a later cancel after a send that ended behind a closed dialog', async () => {
+  it('stays open on Escape during the send and closes once the server accepts', async () => {
     signedIn([spanned(1)])
-    const members = recipients(2)
-    const pending: (() => void)[] = []
-    server.use(
-      http.get('*/api/projects/7/line-up', () => HttpResponse.json(members)),
-      http.post('*/api/projects/7/reminders', async () => {
-        await new Promise<void>((resolve) => pending.push(resolve))
-        return HttpResponse.json({ count: 2 }, { status: 201 })
-      }),
-    )
+    const answer = heldReminder(recipients(2))
+    renderApp('/projects/7')
+    const dialog = await openReminder('Remind line-up (2)')
+    await userEvent.click(within(dialog).getByRole('button', { name: 'Send reminders' }))
+    await waitFor(() => expect(answer).toHaveLength(1))
+    await userEvent.keyboard('{Escape}')
+    expect(screen.getByRole('dialog')).toBe(dialog)
+    answer[0]!(HttpResponse.json({ count: 2 }, { status: 201 }))
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull())
+    const notice = await screen.findByText('2 reminders sent.')
+    await waitFor(() => expect(document.activeElement).toBe(notice.closest('[data-slot="alert"]')))
+  })
+
+  it('disables "Back", "Send reminders" and its button during the send and stays open on "Back" and a click outside', async () => {
+    signedIn([spanned(1)])
+    const answer = heldReminder(recipients(2))
     renderApp('/projects/7')
     const trigger = await screen.findByRole('button', { name: 'Remind line-up (2)' })
-    const first = await openReminder('Remind line-up (2)')
-    await userEvent.click(within(first).getByRole('button', { name: 'Send reminders' }))
-    await waitFor(() => expect(pending).toHaveLength(1))
-    await userEvent.keyboard('{Escape}')
-    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull())
-    pending[0]!()
+    const dialog = await openReminder('Remind line-up (2)')
+    await userEvent.click(within(dialog).getByRole('button', { name: 'Send reminders' }))
+    await waitFor(() => expect(answer).toHaveLength(1))
+    const back = within(dialog).getByRole<HTMLButtonElement>('button', { name: 'Back' })
+    expect(back.disabled).toBe(true)
+    expect(within(dialog).getByRole<HTMLButtonElement>('button', { name: 'Send reminders' }).disabled).toBe(true)
+    expect(trigger.getAttribute('aria-disabled')).toBe('true')
+    await userEvent.click(back, { pointerEventsCheck: 0 })
+    await clickOutsideDialog()
+    expect(screen.getByRole('dialog')).toBe(dialog)
+    answer[0]!(HttpResponse.json({ count: 2 }, { status: 201 }))
     await screen.findByText('2 reminders sent.')
-    const second = await openReminder('Remind line-up (2)')
-    await userEvent.click(within(second).getByRole('button', { name: 'Back' }))
+  })
+
+  it('shows a failed send after Escape during the send and closes on "Back" then', async () => {
+    signedIn([spanned(1)])
+    const answer = heldReminder(recipients(2))
+    renderApp('/projects/7')
+    const trigger = await screen.findByRole('button', { name: 'Remind line-up (2)' })
+    const dialog = await openReminder('Remind line-up (2)')
+    await userEvent.click(within(dialog).getByRole('button', { name: 'Send reminders' }))
+    await waitFor(() => expect(answer).toHaveLength(1))
+    await userEvent.keyboard('{Escape}')
+    answer[0]!(new HttpResponse(null, { status: 500 }))
+    const alert = await within(dialog).findByRole('alert')
+    await waitFor(() => expect(alert.textContent).toBe('Something went wrong. Try again.'))
+    expect(screen.getByRole('dialog')).toBe(dialog)
+    await userEvent.click(within(dialog).getByRole('button', { name: 'Back' }))
     await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull())
     await waitFor(() => expect(document.activeElement).toBe(trigger))
   })
 
-  it('counts the same recipients on the button, in the dialog and in the notice', async () => {
+  it('counts the recipients of the line-up on the button and in the dialog and the answer of the server in the notice', async () => {
     signedIn([spanned(1)])
     server.use(getListAskedMockHandler(askedMembers(1, () => ({ firstName: 'Mia', lastName: 'Zander' }))))
     const [ben, clara, dora] = lineUp(3)
-    const calls = remindCalls([
-      { ...ben!, firstName: 'Ben', lastName: 'Adler', remindable: true, counts: standing(0, 0, 0, 1) },
-      { ...clara!, firstName: 'Clara', lastName: 'Grün', remindable: true, counts: standing(0, 0, 0, 1) },
-      { ...dora!, firstName: 'Dora', lastName: 'Weiss', active: false, counts: standing(0, 0, 0, 1) },
-    ])
+    const calls: unknown[] = []
+    server.use(
+      http.get('*/api/projects/7/line-up', () =>
+        HttpResponse.json([
+          { ...ben!, firstName: 'Ben', lastName: 'Adler', remindable: true, counts: standing(0, 0, 0, 1) },
+          { ...clara!, firstName: 'Clara', lastName: 'Grün', remindable: true, counts: standing(0, 0, 0, 1) },
+          { ...dora!, firstName: 'Dora', lastName: 'Weiss', active: false, counts: standing(0, 0, 0, 1) },
+        ]),
+      ),
+      http.post('*/api/projects/7/reminders', async ({ request }) => {
+        calls.push(await request.json())
+        return HttpResponse.json({ count: 3 }, { status: 201 })
+      }),
+    )
     renderApp('/projects/7')
     const dialog = await openReminder('Remind line-up (2)')
     expect(within(dialog).getByText('Ben Adler and Clara Grün')).toBeTruthy()
     await userEvent.click(within(dialog).getByRole('button', { name: 'Send reminders' }))
-    expect(await screen.findByText('2 reminders sent.')).toBeTruthy()
+    expect(await screen.findByText('3 reminders sent.')).toBeTruthy()
     expect(calls).toHaveLength(1)
   })
 })
