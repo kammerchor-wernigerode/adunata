@@ -777,6 +777,7 @@ describe('staffing of the overview', () => {
   beforeEach(() => localStorage.clear())
   afterEach(() => {
     vi.unstubAllGlobals()
+    vi.restoreAllMocks()
     document.documentElement.style.fontSize = ''
   })
 
@@ -929,7 +930,8 @@ describe('staffing of the overview', () => {
     wideContainers()
     organizerPage(weekend, { ...overviewOf(allSectioned), sections: many })
     await rowOf('Anna Becker')
-    await waitFor(() => expect(within(staffing()).queryByRole('button', { name: /^Staffing/ })).toBeNull())
+    expect(within(staffing()).queryByRole('button', { name: /^Staffing/ })).toBeNull()
+    expect(screen.queryByRole('button', { name: /^More filters/ })).toBeNull()
     expect(staffing().querySelector('[data-slot=collapsible]')!.getAttribute('data-state')).toBe('open')
     expect(within(staffing()).getByRole('heading', { name: 'Staffing' })).toBeTruthy()
     expect(within(staffing()).getAllByRole('listitem')).toHaveLength(13)
