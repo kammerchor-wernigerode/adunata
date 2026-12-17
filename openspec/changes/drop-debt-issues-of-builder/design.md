@@ -70,8 +70,8 @@ The alternative lets the builder judge what is worth keeping. That is the rule o
 
 Points 5 and 6 offer the same answers to a comment, a thread and a remark of a remote review that does not block and is no praise.
 
-- Fix it. The builder fixes one that holds and shows a fault in behaviour that the change added or changed, whatever the size of the fix. It fixes another one that holds only when the fix is small and adds no new mechanism.
-- Keep it in the issue of the round, when it holds and shows a fault in behaviour that the change neither added nor changed. The next section describes that issue.
+- Fix it. The builder fixes one that holds and shows a fault in behaviour that the change added or changed, whatever the size of the fix. It fixes one that holds and shows no fault only when the fix is small and adds no new mechanism.
+- Keep it in the issue of the round, when it holds and shows a fault in behaviour that the change neither added nor changed. Such a fault always goes there and gets no fix. The next section describes that issue.
 - Decline it with a reason in `replies.json`. A reason may say that the comment holds and that the change does not need it.
 
 The words "file an issue for debt worth keeping" go. A thread or remark that blocks keeps the rule of today.
@@ -99,7 +99,7 @@ The settle run files at most one issue, as today. It holds two kinds of points.
 - A comment or thread that holds and shows a fault, in the change or outside it.
 - A comment that blocks and holds. Such a comment reaches a settle run only after the approval of a person, so it must not vanish.
 
-Every other comment and thread gets a reply with the reason. A settle run without such a point files no issue.
+Each point kept gets a reply that names the issue. Every other comment and thread gets a reply with the reason. A settle run without such a point files no issue.
 
 The alternative sends the job back for another round when a settle run finds a fault. That needs a new move in `factory/bin/job` and one more round with its reviews. Two issues in a run of nine jobs do not pay for it.
 
@@ -109,7 +109,7 @@ Both issues have the same form. Each point names its file and what goes wrong fo
 
 ### The other texts follow
 
-`factory/NOTICE.md` says that the script merges "once each comment of the last local review has a reply or an issue". The check asks for a reply, so the words "or an issue" go. The file also says "The settle run files at most one issue, which collects every comment worth keeping". It then says what the issue holds. `AGENTS.md` says that a reply "may name an issue". That stays true and the file stays as it is.
+`factory/NOTICE.md` says that the script merges "once each comment of the last local review has a reply or an issue". The check asks for a reply, so the words "or an issue" go. The file also says "The settle run files at most one issue, which collects every comment worth keeping". It then says what the issue holds. `AGENTS.md` says that a reply "may name an issue". That stays true. Its rule for a remark that does not block allows only a small fix and no issue. It gets one sentence that sends a builder of the factory to `builder.md`. The description of a text round in `factory/NOTICE.md`, two docstrings of `factory/bin/job` and a tooltip of the dashboard say that a text round fixes only texts and small tasks. Each then names the fault of the change too.
 
 ## Risks / Trade-offs
 

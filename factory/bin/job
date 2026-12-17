@@ -456,7 +456,7 @@ def is_text_file(path):
 
 
 def is_text_round(blocking, openspec_changes, checks_failed, feedback):
-    """True when the next round only fixes texts and small tasks: something blocks, every blocking comment, thread
+    """True when the next round is a text round: something blocks, every blocking comment, thread
     or remark of `blocking`, a list of (path, label), concerns a text file or carries a label of BLOCKING_LABELS,
     reviewer-openspec raised nothing, no counted check failed and no feedback waits. No I/O."""
     return (bool(blocking) and all(is_text_file(path) or label in BLOCKING_LABELS for path, label in blocking)
@@ -871,7 +871,7 @@ def check_reviews_done(job):
 
 def next_round(job, feedback=None, text_round=False):
     """Start the next round. `feedback` names the feedback-<k>.md that the round answers. A text round only
-    fixes texts and small tasks. A text round after a normal round raises `round_limit` by one."""
+    fixes texts, small tasks and faults of the change. A text round after a normal round raises `round_limit` by one."""
     if text_round and not job.get("text_round"):
         job["round_limit"] += 1
     job["round"] += 1

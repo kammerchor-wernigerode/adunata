@@ -33,6 +33,7 @@ None. The software factory is tooling for development and has no capability in `
 - `.claude/agents/builder.md`: the section "Where you work", points 5 and 6 of its reading list and the sections "Replies", "Text round" and "Settle run".
 - `.agents/skills/factory/SKILL.md`: the prompt of a text round.
 - `factory/NOTICE.md`: the sentences about the reply or issue before a merge and about the issue of a settle run.
-- `factory/bin/job` keeps its behaviour. `AGENTS.md` stays as it is.
+- `AGENTS.md`: one sentence that sends a builder of the factory to its role for a remark that does not block.
+- `factory/bin/job` keeps its behaviour. Two docstrings and a tooltip of `factory/dashboard.html` follow the new text round.
 - The change touches paths of `human_paths` and paths the gate protects, so a person or an agent in a session builds it by hand and its pull request waits for a person.
 - A job in progress needs no migration. The open issues stay as they are.

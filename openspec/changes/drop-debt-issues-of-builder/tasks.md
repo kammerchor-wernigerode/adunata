@@ -12,7 +12,8 @@
 
 - [x] 2.1 Reword the prompt of a text round in `.agents/skills/factory/SKILL.md` as the section "A text round fixes such a fault too" describes.
 - [x] 2.2 Reword both sentences of `factory/NOTICE.md` that the section "The other texts follow" names.
-- [x] 2.3 Search the rest of `.agents/skills/factory/SKILL.md`, the other files in `.claude/agents/`, the usage text and the docstrings of `factory/bin/job` and `docs/` for a text that lets a builder file an issue, says what the issue holds or contradicts the new rules. Bring each in line. Change no behaviour of `factory/bin/job` and leave `AGENTS.md` as it is.
+- [x] 2.3 Search the rest of `.agents/skills/factory/SKILL.md`, the other files in `.claude/agents/`, the usage text and the docstrings of `factory/bin/job` and `docs/` for a text that lets a builder file an issue, says what the issue holds or contradicts the new rules. Bring each in line. Change no behaviour of `factory/bin/job`.
+- [x] 2.4 Add the sentence about a builder of the factory to the rule of `AGENTS.md` for a remark that does not block. Reword the texts about a text round that the section "The other texts follow" names.
 
 ## 3. Integration
 
