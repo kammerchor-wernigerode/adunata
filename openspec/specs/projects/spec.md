@@ -384,6 +384,13 @@ When no usable list of projects came, because its load failed, paused offline or
 - **WHEN** the organizer of the scenario "Save after the list of projects failed to load" presses "Save" again once `GET /api/projects` answers with a list holding Sommer
 - **THEN** the form sends one `POST /api/gatherings` whose `projectIds` hold the id of Sommer and opens the page of Sommer
 
+### Requirement: List of projects fails while the form of a gathering is left
+When the organizer left the form before a usable list of projects came, the form SHALL show no alert, neither while it is left nor after the organizer comes back, and SHALL not load the list again until the organizer comes back to the form. This failed list is the one answer that "Return to a form left during a wait" does not show on return. "Form of a gathering left during a wait" says when the form counts as left and that it sends nothing then.
+
+#### Scenario: List of projects fails while the form is left
+- **WHEN** an organizer opens `/gatherings/new?project=7`, the first `GET /api/projects` fails, the organizer enters the title "Probe", presses "Save" while the next `GET /api/projects` has not answered yet, chooses "Gatherings" in the header while the list of gatherings has not answered yet, `GET /api/projects` then fails and the organizer goes back before the list of gatherings opened
+- **THEN** no `POST /api/gatherings` went out, no further `GET /api/projects` went out before the organizer went back, and both while the form is left after `GET /api/projects` failed and after the organizer went back the form shows no "Something went wrong. Try again." and "Probe" is still the title
+
 ### Requirement: Focus after a save without a usable list of projects
 After a save without a usable list of projects the focus SHALL lie on the pressed button, and a failure that repeats SHALL show anew, as "Focus after a failed save of a gathering" and "Alert region cleared by each press" of `gatherings` describe.
 
@@ -1591,11 +1598,15 @@ The sentence SHALL read "{name} then stands at no upcoming gathering of the proj
 - **THEN** the section reads only "Clara Grün then stands at no upcoming gathering of the project."
 
 ### Requirement: Sentence about the link on the page of one member
-While the member has an active link to the project, "The link to the project stops working then.", in German "Der Link zum Projekt gilt danach nicht mehr.", SHALL follow the sentences about acceptances and come before the sentences of "Gathering in a second project on the page of one member".
+While the state of the member's link to the project is `active`, "The link to the project stops working then.", in German "Der Link zum Projekt gilt danach nicht mehr.", SHALL follow the sentences about acceptances and come before the sentences of "Gathering in a second project on the page of one member". A revoked or expired link SHALL leave the sentence out.
 
 #### Scenario: Member with an active link
 - **WHEN** Clara joined the line-up through her link to the project, which still works, and one acceptance would lapse
 - **THEN** the section reads "Clara Grün then stands at no upcoming gathering of the project. One acceptance lapses. The link to the project stops working then."
+
+#### Scenario: Member with an expired link
+- **WHEN** Clara joined the line-up through her link to the project, which was never revoked, and the last gathering of the project ended yesterday
+- **THEN** the section "Line-up" reads "Clara Grün then stands at no upcoming gathering of the project." without "The link to the project stops working then."
 
 ### Requirement: Gathering in a second project on the page of one member
 For each gathering of the project that is neither cancelled nor ended and also lies in another project whose line-up holds the member, the sentence of consequence SHALL go on with "{name} stays at {title}, because {name} is also in the line-up of {other}.", in German "{name} bleibt an {title}, denn {name} wirkt auch in {other} mit.", with several projects joined as places are joined. The acceptance there SHALL not count as lapsing.
@@ -1729,6 +1740,13 @@ A preselection SHALL never tick a member who is asked or in the line-up. When it
 - **WHEN** an organizer applies the invitees of a gathering, one of whom is asked
 - **THEN** the status line contains "One asked member stays unticked."
 
+### Requirement: Count of asked members that a preselection skips
+The count of skipped asked members in the status line SHALL use the same list of asked members as the ticks of the preselection, also when the asked members load again while the preselection reads its members.
+
+#### Scenario: Asked members load again during a preselection
+- **WHEN** an organizer applies the invitees of a gathering, Ben and Mia, while Mia is asked, and before the invitees arrive the list of asked members loads again with Mia and Ben asked
+- **THEN** neither Ben nor Mia is ticked and the status line contains "2 asked members stay unticked."
+
 ### Requirement: Step "Check" of the selection for a project
 The step "Check the invitation", in German "Einladung prüfen", SHALL read "{count} members receive an invitation to {name}. The mail names these {gatherings} gatherings.", in German "{count} Mitglieder bekommen eine Einladung zu {name}. Die Mail nennt diese {gatherings} Treffen.", and for one member "One member receives an invitation to {name}. The mail names these {gatherings} gatherings.", in German "Ein Mitglied bekommt eine Einladung zu {name}. Die Mail nennt diese {gatherings} Treffen."
 
@@ -1774,6 +1792,17 @@ After "Send {count} invitations" the page of the project SHALL open with the suc
 #### Scenario: Sending fails
 - **WHEN** the server answers the invitation with status 422 or 500
 - **THEN** the step "Check" stays with every tick and shows "The invitations were not sent. Try again."
+
+### Requirement: Back after sending the invitation to a project
+After a send, going back in the history from the page of the project SHALL show the step "Choice" without the ticks of the members just invited, so "Continue" and "Send" cannot mail them again.
+
+#### Scenario: Back after a send
+- **WHEN** an organizer ticks Mia and Ben, presses "Continue", sends the invitation and then goes back in the browser from the page of the project
+- **THEN** the step "Choice" opens with neither Mia nor Ben ticked and the outbox holds one mail of the project to each of them, not two
+
+#### Scenario: Back after "Invite again"
+- **WHEN** an organizer presses "Invite again" in the section "Asked", sends the invitation to the two active asked members and then goes back in the browser from the page of the project
+- **THEN** the step "Choice" opens with no member ticked
 
 ### Requirement: Route that invites members to a project
 `POST /api/projects/{id}/invitations` SHALL take `memberIds` and invite the chosen members in one transaction. It SHALL skip a member who is inactive or in the line-up, and a member for whom the mail would name no gathering. For each other chosen member it SHALL store the hash of a new secret of the link to the project in place of an old one, record each gathering the mail names for the member and queue one mail.
@@ -2031,6 +2060,25 @@ The section SHALL be open when the page opens while the line-up is empty and fol
 - **WHEN** an organizer opens the page of a project with an empty line-up and one asked member
 - **THEN** the trigger reads "Asked (1)" with `aria-expanded="true"` and the name of the asked member is visible
 
+### Requirement: Section "Asked" while the line-up of the page of a project loads
+While the line-up fails to load the section "Asked" SHALL stay folded. Once the line-up has loaded empty, also after a failed first load and "Try again", the section SHALL open, unless the organizer opened or folded it by hand before. Once open this way, it SHALL stay open when the line-up gains a member later.
+
+#### Scenario: Folded while the line-up fails to load
+- **WHEN** the server answers the line-up with status 500 and the project has 18 active asked members and a gathering that takes responses
+- **THEN** the trigger "Asked (18)" has `aria-expanded="false"`, and pressing it shows the 18 names and the button "Invite again"
+
+#### Scenario: Opens after "Try again" brings an empty line-up
+- **WHEN** the server first answers the line-up with status 500 and, after "Try again" in the section "Line-up", with an empty line-up, and the project has one asked member
+- **THEN** the trigger "Asked (1)" first has `aria-expanded="false"` and then `aria-expanded="true"` with the name of the asked member visible
+
+#### Scenario: Choice by hand stays
+- **WHEN** the line-up fails to load, the organizer opens the section "Asked" by hand and folds it again, and "Try again" then brings an empty line-up
+- **THEN** the trigger keeps `aria-expanded="false"`
+
+#### Scenario: Stays open when the line-up gains a member
+- **WHEN** the section "Asked" is open because the line-up loaded empty, and the line-up loads again with one member
+- **THEN** the trigger keeps `aria-expanded="true"`
+
 ### Requirement: Button "Invite again" in the section "Asked"
 Without a gathering of the project that takes responses, or without an active asked member, the button "Invite again" SHALL be missing.
 
@@ -2043,11 +2091,22 @@ Without a gathering of the project that takes responses, or without an active as
 - **THEN** the section shows the sentence and the name and no button "Invite again"
 
 ### Requirement: Error of the section "Asked" on the page of a project
-When the asked members cannot load, the section SHALL show `error-unexpected` with a button "Try again" that loads them again, as the section "Line-up" does.
+When the asked members cannot load while the line-up and the sections load, the page SHALL show the section "Asked" with the heading `h2` "Asked", in German "Angefragt", without a count and without a trigger, and below it `error-unexpected` with a button "Try again" that loads them again, as the section "Line-up" shows its error.
 
 #### Scenario: Asked members fail to load
 - **WHEN** the server answers the list of asked members with status 500 and then, after "Try again", with the asked member Mia Zander
-- **THEN** the section first shows "Something went wrong. Try again." with the button "Try again" and then the name "Mia Zander"
+- **THEN** the section "Asked" first shows the heading "Asked" and below it "Something went wrong. Try again." with the button "Try again", and then the trigger "Asked (1)" and the name "Mia Zander"
+
+### Requirement: Error of the sections "Asked" and "Line-up" together on the page of a project
+When the asked members cannot load while the section "Line-up" shows its error, because the line-up or the sections cannot load, the page SHALL show one alert with one "Try again" in the section "Line-up", SHALL leave the section "Asked" out, and "Try again" SHALL load the failed lists and the asked members again.
+
+#### Scenario: Asked members and line-up fail to load
+- **WHEN** the server answers the list of asked members and the line-up with status 500 and then, after "Try again", with one asked member and an empty line-up
+- **THEN** the page first shows exactly one "Something went wrong. Try again." and one button "Try again", both in the section "Line-up", and no heading "Asked", and then the empty line-up and the open trigger "Asked (1)"
+
+#### Scenario: Asked members and sections fail to load
+- **WHEN** the line-up loads and the server answers the list of asked members and the sections with status 500
+- **THEN** the page shows exactly one "Something went wrong. Try again." and one button "Try again", both in the section "Line-up", and no heading "Asked"
 
 ### Requirement: Names in the section "Asked"
 The section "Asked" SHALL list the asked members as one `ul` without groups, alphabetical by last name, then first name. Each `li` SHALL hold the name as a link to the page of the member in the project and, in muted text after it, what the member said, such as "declines 1 gathering", in German "sagt 1 Treffen ab", or "declines {count} gatherings", in German "sagt {count} Treffen ab", counting the stored declines of the member for this project at gatherings that still lie in it.
@@ -2072,7 +2131,7 @@ Without a stored decline that text SHALL be missing. An inactive asked member SH
 - **THEN** the entry of Mia shows no text about declines and the section "Gatherings" of her page reads "No declines yet."
 
 ### Requirement: Size of the section "Asked"
-A name of 100 characters in the section "Asked" SHALL break inside its row through `min-w-0` and `wrap-anywhere` and never be cut. At 320 px and at 390 px with text at 200 %, folded and open, with 0, 1, 18 and 60 asked members, the page of the project SHALL scroll only vertically.
+A name of 100 characters in the section "Asked" SHALL break inside its row through `min-w-0` and `wrap-anywhere` and never be cut. At 320 px and at 390 px with text at 200 %, folded and open, with 0, 1, 18 and 60 asked members, the page of the project SHALL scroll only vertically. With 1, 18 and 60 asked members one row SHALL hold the longest content, an active asked member with a last name of 100 characters, stored declines and a failed newest mail of the project.
 
 #### Scenario: Long name at enlarged text
 - **WHEN** the section "Asked" is open with an asked member whose last name has 100 characters without spaces at 390 px with text at 200 %
@@ -2081,6 +2140,14 @@ A name of 100 characters in the section "Asked" SHALL break inside its row throu
 #### Scenario: Sixty asked members on a narrow screen
 - **WHEN** an organizer opens the page of a project with 60 asked members at 320 px, first with the section "Asked" folded and then open
 - **THEN** in both states the page has no horizontal scrollbar
+
+#### Scenario: One and eighteen asked members with the longest row
+- **WHEN** an organizer opens the page of a project with 1 and then with 18 asked members, one of them active with a last name of 100 characters, 2 stored declines and a failed newest mail of the project, at 320 px and at 390 px with text at 200 %, folded and open
+- **THEN** the row shows the whole name, "declines 2 gatherings" and "mail failed", and the page has no horizontal scrollbar in any of these states
+
+#### Scenario: No asked member
+- **WHEN** an organizer opens the page of a project without an asked member at 320 px and at 390 px with text at 200 %
+- **THEN** the page has no trigger "Asked" and no horizontal scrollbar
 
 ### Requirement: "Invite again" from the section "Asked"
 "Invite again" in the section "Asked" SHALL open the selection of members for the project with every active asked member ticked, no other member ticked and the view "Selected", so the list shows only them.
@@ -2147,11 +2214,15 @@ An asked member SHALL receive no reminder for being asked, neither of a gatherin
 - **THEN** the outbox of mails holds no mail to Mia
 
 ### Requirement: Section "Link to the project" on the page of one member
-For every member who is asked or in the line-up the page of the member SHALL show the section "Link to the project", in German "Link zum Projekt", with a heading `h2`. While the link is active the section SHALL offer `invitation-revoke`. A failed action SHALL show `error-unexpected` as an `Alert` of the kind error in a region with `role="alert"`.
+For every member who is asked or in the line-up the page of the member SHALL show the section "Link to the project", in German "Link zum Projekt", with a heading `h2`. While the state of the link is `active` the section SHALL offer `invitation-revoke`. A revoked or expired link SHALL offer no `invitation-revoke`. A failed action SHALL show `error-unexpected` as an `Alert` of the kind error in a region with `role="alert"`.
 
 #### Scenario: Member of the line-up who joined through the link
 - **WHEN** an organizer opens the page of Clara, who joined the line-up by answering Yes through her link, whose mail of the project was sent and who has answered every gathering that takes responses
-- **THEN** the section reads "link works, mail sent" and offers "Revoke link" and neither "Invite again" nor "Resend"
+- **THEN** the section reads "link works, mail sent", in German "Link gültig, Mail verschickt", and offers "Revoke link" and neither "Invite again" nor "Resend"
+
+#### Scenario: Asked member of a past project
+- **WHEN** an organizer opens the page of the asked member Mia, whose link was never revoked and whose mail of the project was sent, the day after the last day of the last gathering of the project
+- **THEN** the section reads "link expired, mail sent" and offers neither "Revoke link" nor "Invite again" nor "Resend"
 
 ### Requirement: Actions before "Revoke link" in the section "Link to the project"
 For an active asked member, while a gathering of the project takes responses, the section "Link to the project" SHALL offer "Invite again", in German "Erneut einladen", before `invitation-revoke`. For a member of the line-up who is a recipient of the reminder of the project it SHALL offer "Resend" before it, as ""Resend" for one member of the line-up" describes.
@@ -2165,11 +2236,19 @@ For an active asked member, while a gathering of the project takes responses, th
 - **THEN** the section offers "Resend" and then "Revoke link"
 
 ### Requirement: State of the link and mail in the section "Link to the project"
-The section "Link to the project" SHALL show the state of the link as `invitation-link-active` or `invitation-link-revoked`, followed by the state of the newest mail of the project to this member as `invitation-mail-sent`, `invitation-mail-waiting` or `invitation-mail-failed`, joined as the page of one invitation joins them, such as "link works, mail sent", in German "Link gültig, Mail verschickt". A member without a mail of the project SHALL show only the state of the link.
+The section "Link to the project" SHALL show the state of the link as `invitation-link-active`, `invitation-link-revoked` or `invitation-link-expired`, followed by the state of the newest mail of the project to this member as `invitation-mail-sent`, `invitation-mail-waiting` or `invitation-mail-failed`, joined as the page of one invitation joins them. A member without a mail of the project SHALL show only the state of the link.
 
 #### Scenario: Revoked link
 - **WHEN** an organizer opens the page of an asked member whose link was revoked
 - **THEN** the section reads "link revoked" followed by the state of the newest mail and offers "Invite again" and no "Revoke link"
+
+#### Scenario: Expired link
+- **WHEN** an organizer opens the page of a member of the line-up whose link was never revoked and whose newest mail of the project failed, the day after the last day of the last gathering of the project
+- **THEN** the section reads "link expired, mail failed", in German "Link abgelaufen, Mail gescheitert"
+
+#### Scenario: Revoked link of a past project
+- **WHEN** an organizer opens the page of an asked member whose link was revoked, the day after the last day of the last gathering of the project
+- **THEN** the section reads "link revoked" followed by the state of the newest mail
 
 ### Requirement: Member of the line-up without a link to the project in the section "Link to the project"
 A member of the line-up who never had a link to the project SHALL show `notify-not-notified`, "not notified yet", in German "noch nicht benachrichtigt", in place of the state of the link, as the page of an invitation that is not notified does.
@@ -2242,6 +2321,21 @@ For an inactive asked member "Add to the line-up" and its sentence SHALL be miss
 #### Scenario: Member turned inactive meanwhile
 - **WHEN** an organizer presses "Add to the line-up" on the page of Mia Zander, who turned inactive after the page opened
 - **THEN** the page shows "Something went wrong. Try again." in its region with `role="alert"` and no notice "Mia Zander is in the line-up now."
+
+### Requirement: Reading the member again after "Add to the line-up"
+After the action "Add to the line-up" the page SHALL read the member again on every path, also when the check whether the member stands in the line-up fails or throws, so the page shows the view the member has then. Until that read ends, "Add to the line-up" and "Stop asking" SHALL stay disabled.
+
+#### Scenario: Check after the save fails
+- **WHEN** an organizer presses "Add to the line-up" on the page of Mia Zander, the server saves the line-up, answers the first read of the member afterwards with status 500 and the next read with Mia in the line-up
+- **THEN** the page shows "Something went wrong. Try again." in its region with `role="alert"` and then "in the line-up" below the heading and the section "Line-up" of a member of the line-up, without a reload
+
+#### Scenario: Check after the save throws
+- **WHEN** the first read of the member after the save fails with a network error and the next read returns Mia in the line-up
+- **THEN** the page shows "Something went wrong. Try again." and then the view of a member of the line-up, without a reload
+
+#### Scenario: Buttons disabled while the member is read again
+- **WHEN** an organizer presses "Add to the line-up" on the page of Mia Zander and the read of the member after the action has not ended yet
+- **THEN** "Add to the line-up" and "Stop asking" are disabled
 
 ### Requirement: Withdraw period of "Stop asking"
 "Stop asking" SHALL never ask. It SHALL turn into "Withdraw stop asking", in German "Nicht mehr anfragen widerrufen", with the seconds left for ten seconds behind `aria-hidden`, keep the variant `outline` and the focus, and offer "Pause the time", as "Withdraw instead of confirm" and "Pause button of the withdraw period" of `user-interface` describe.
@@ -3038,3 +3132,82 @@ When a save from the step ends and the step stays open with an error in its regi
 #### Scenario: Focus after a failed save from the step
 - **WHEN** the server answers the save from the step with status 500
 - **THEN** the step stays open, its region with `role="alert"` shows "Something went wrong. Try again." and "Save and add to the project" is enabled and has the focus
+
+### Requirement: State of the link in the reads of the line-up
+The member of `GET /api/projects/{id}/line-up/{memberId}` SHALL carry the state of the link to the project as `link.state` with the value `active`, `revoked` or `expired`, and `link` SHALL be null for a member who never had a link. A link without a secret SHALL be `revoked`. A link with a secret SHALL be `expired` when it fails by "Expiry of a link to a project" at the moment of the read, and `active` otherwise.
+
+#### Scenario: Link of a past project
+- **WHEN** an organizer reads `GET /api/projects/{id}/line-up/{memberId}` for an asked member with a link that was never revoked, the day after the last day of the last gathering of the project
+- **THEN** the member carries `"state": "expired"` in `link` and the link opens the page of an invalid link
+
+#### Scenario: Last day today
+- **WHEN** the last day of the last gathering of the project is today
+- **THEN** the member carries `"state": "active"` and the link opens the page of the project
+
+#### Scenario: Cancelled last gathering
+- **WHEN** the last gathering of the project by last day is cancelled and ends tomorrow, while every other gathering ended last week
+- **THEN** the member carries `"state": "active"`
+
+#### Scenario: Project without a gathering
+- **WHEN** the project has no gathering and the member has a link that was never revoked
+- **THEN** the member carries `"state": "active"`
+
+#### Scenario: Revoked link of a past project
+- **WHEN** the link of the member was revoked and the last gathering of the project ended yesterday
+- **THEN** the member carries `"state": "revoked"`
+
+### Requirement: Working link in the read of the line-up
+Each member of `GET /api/projects/{id}/line-up` SHALL carry `linkActive`, which SHALL be true exactly when the state of the member's link is `active`.
+
+#### Scenario: Flag of the line-up
+- **WHEN** an organizer reads `GET /api/projects/{id}/line-up` while Clara has a working link, Ben a revoked link, Dora no link, and the project has a gathering that ends next month
+- **THEN** Clara carries `"linkActive": true` and Ben and Dora carry `"linkActive": false`
+
+### Requirement: Ending links in the status line of the page "Edit line-up"
+While members whose link to the project is `active` are ticked for removal, the status line SHALL end with "{count} links to the project stop working", in German "{count} Links zum Projekt gelten nicht mehr", or "one link to the project stops working", in German "ein Link zum Projekt gilt nicht mehr". Without such a member the part SHALL be left out.
+
+#### Scenario: Removals with links and acceptances
+- **WHEN** an organizer clears the ticks of three members of the line-up who hold 4 acceptances at gatherings of the project that are neither cancelled nor ended, and two of them have a working link to the project
+- **THEN** the status line reads "25 of 58 in the line-up, 3 are removed, 4 acceptances lapse, 2 links to the project stop working"
+
+#### Scenario: One link
+- **WHEN** an organizer clears the tick of one member of the line-up without acceptances whose link to the project works
+- **THEN** the status line reads "25 of 58 in the line-up, one is removed, one link to the project stops working"
+
+#### Scenario: Revoked link does not count
+- **WHEN** an organizer clears the tick of one member of the line-up without acceptances whose link to the project was revoked
+- **THEN** the status line reads "25 of 58 in the line-up, one is removed"
+
+#### Scenario: Announcement
+- **WHEN** an organizer clears the tick of one member of the line-up whose link works and waits 500 ms
+- **THEN** the region with `role="status"` speaks the line ending with "one link to the project stops working"
+
+### Requirement: Control characters in the name of a project
+Adunata SHALL refuse a project whose name, after trimming, holds a control character, which is every character of the Unicode category Cc (U+0000 to U+001F, U+007F and U+0080 to U+009F). It SHALL answer with status 422 and the code `invalid` at the field `name` and store nothing. The codes `required` and `tooLong` SHALL take precedence. The form SHALL show "This value is not valid.", in German "Dieser Wert ist ungültig.", at the field.
+
+#### Scenario: Line break inside the name
+- **WHEN** an organizer saves the project "Weihnachts" followed by a line feed and "oratorium"
+- **THEN** Adunata answers with status 422 and the code `invalid` at the field `name` and stores nothing
+
+#### Scenario: NUL in the name
+- **WHEN** an organizer saves a project whose name holds U+0000
+- **THEN** Adunata answers with status 422 and the code `invalid` at the field `name`
+
+#### Scenario: Line break at the end is trimmed
+- **WHEN** an organizer saves the project "Passion" followed by a line feed
+- **THEN** Adunata stores the project with the name "Passion"
+
+#### Scenario: Message at the field
+- **WHEN** the server refuses the name of a project with the code `invalid`
+- **THEN** the field "Name" has `aria-invalid="true"` and shows "This value is not valid.", in German "Dieser Wert ist ungültig."
+
+### Requirement: Control characters in the description of a project
+Adunata SHALL refuse a project whose description, after trimming, holds a control character other than line feed U+000A, carriage return U+000D and tab U+0009. It SHALL answer with status 422 and the code `invalid` at the field `description` and store nothing. The code `tooLong` SHALL take precedence. Stored descriptions SHALL stay as they are.
+
+#### Scenario: Line breaks and tabs are kept
+- **WHEN** an organizer saves a project whose description holds a carriage return, a line feed and a tab between words
+- **THEN** Adunata stores the description with them
+
+#### Scenario: Control character other than a line break
+- **WHEN** an organizer saves a project whose description holds U+0007 between two words
+- **THEN** Adunata answers with status 422 and the code `invalid` at the field `description`

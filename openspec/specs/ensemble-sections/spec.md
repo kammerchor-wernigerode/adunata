@@ -133,6 +133,10 @@ The form SHALL have the reading width, the heading "Add section", in German "Reg
 - **WHEN** an organizer moves the focus with Tab to the checkbox of the last row of the list
 - **THEN** the checkbox stands fully above the bar
 
+#### Scenario: Fields clear of the bar in a short window
+- **WHEN** an organizer opens the form of a section with 22 members at 1280 by 480 px with text at 200 %, where the sticky bar covers part of the form on load, and moves the focus to the field "Name", the search, each option of "Show" and the checkbox of the first and of the last row
+- **THEN** each of them stands fully above the top of the bar once it has the focus, and the page scrolls only vertically
+
 ### Requirement: Bar of the form of a section outside the group "Members"
 The bar SHALL lie outside the group "Members", in German "Mitglieder", so that a screen reader does not announce "Save", "Cancel" or the error of the form as part of that group. When the list "Members" appears or disappears, the bar SHALL stay the same element, and a focus on "Save" or "Cancel" SHALL stay on that button.
 
@@ -160,15 +164,24 @@ The field "Name" SHALL stand in a card of its own. The legend, the hint, the sea
 - **THEN** the bar ends the card of the field "Name"
 
 ### Requirement: Bar that ends a card of the form of a section
-The bar SHALL end a card by its look while it lies outside the group "Members" as "Bar of the form of a section outside the group "Members"" asks. The card SHALL have no bottom edge of its own, the edge on top of the bar SHALL be the only line between them, no gap SHALL stand between them and the bar SHALL be as wide as the card.
+The bar SHALL end a card by its look while it lies outside the group "Members" as "Bar of the form of a section outside the group "Members"" asks. The card SHALL have no bottom edge and no rounded bottom corners of its own, the edge of 1 px on top of the bar SHALL be the only line between them, no gap SHALL stand between them and the bar SHALL be as wide as the card. The bar SHALL bring the bottom edge and the bottom corners of the card.
 
 #### Scenario: Bar joins the card of the rows
 - **WHEN** an organizer opens the form of Alto while members exist, at 1280 px and at 320 px wide, with the list scrolled to its end
-- **THEN** the top of the bar equals the bottom of the card of the rows, the left and right of the bar equal those of the card, and the card has a bottom edge of 0 px
+- **THEN** the top of the bar equals the bottom of the card of the rows, the left and right of the bar equal those of the card, the card has a bottom edge of 0 px and a bottom left radius of 0 px, and the bar has a top edge of 1 px and a bottom edge of 1 px
+- **AND** at 1280 px the bottom left radius of the bar equals the top left radius of the card, and at 320 px it is 0 px
 
 #### Scenario: Bar joins the card of the field "Name"
 - **WHEN** an organizer opens the form of a section while no member exists, at 1280 px and at 320 px wide
-- **THEN** the top of the bar equals the bottom of the card of the field "Name", the left and right of the bar equal those of the card, and the card has a bottom edge of 0 px
+- **THEN** the top of the bar equals the bottom of the card of the field "Name", the left and right of the bar equal those of the card, the card has a bottom edge of 0 px and a bottom left radius of 0 px, and the bar has a top edge of 1 px and a bottom edge of 1 px
+- **AND** at 1280 px the bottom left radius of the bar equals the top left radius of the card, and at 320 px it is 0 px
+
+### Requirement: One place for the join of a card and its bar
+One place SHALL decide the edges of a card that the bar ends, and the form SHALL not depend on a gap of its parent to close the join.
+
+#### Scenario: One place for the join
+- **WHEN** someone reads `client/src/components/ActionBar.tsx` and the files in `client/src/routes/_organizer/settings/sections/-components/`
+- **THEN** `ActionBar.tsx` holds no negative top margin, and neither `SectionForm.tsx` nor `MembersField.tsx` holds `rounded-b-none` or `border-b-0`, because both cards take their bottom edges from a variant of `Section`
 
 ### Requirement: Taken name of a section
 A name that another section has SHALL be refused at the field, which gets the focus and says "A section named Alt already exists. Choose another name.", in German "Ein Register mit dem Namen Alt gibt es schon. Wähle einen anderen Namen.", where Alt is the stored name.
@@ -513,3 +526,29 @@ The warning of the withdraw period and the message after a withdrawal of the del
 #### Scenario: Name of 100 characters
 - **WHEN** an organizer presses "Delete section" on the form of a section whose name has 100 characters without spaces, shown at 390 px with text at 200 %, and then "Withdraw deletion"
 - **THEN** the warning and then the message "<name> stays." show the whole name inside the page, each carries the class `wrap-anywhere`, and the page scrolls only vertically
+
+### Requirement: Control characters in the name of a section
+Adunata SHALL refuse a section whose name, after trimming, holds a control character, which is every character of the Unicode category Cc (U+0000 to U+001F, U+007F and U+0080 to U+009F). It SHALL answer with status 422 and the code `invalid` at the field `name` and store nothing. The codes `required` and `tooLong` SHALL take precedence. Stored names SHALL stay as they are.
+
+#### Scenario: NUL in the name
+- **WHEN** an organizer saves a section named "Al" followed by U+0000 and "t"
+- **THEN** Adunata answers with status 422 and `{"errors":[{"field":"name","code":"invalid"}]}` and stores no section
+
+#### Scenario: Line break inside the name
+- **WHEN** an organizer renames a section to "Alt" followed by a line feed and "Tenor"
+- **THEN** Adunata answers with status 422 and the code `invalid` at the field `name` and keeps the old name
+
+#### Scenario: Line break at the end is trimmed
+- **WHEN** an organizer saves a section named "Alt" followed by a line feed
+- **THEN** Adunata stores the section with the name "Alt"
+
+#### Scenario: Format character stays allowed
+- **WHEN** an organizer saves a section whose name holds a zero width joiner U+200D
+- **THEN** Adunata stores the section
+
+### Requirement: Message for an invalid name of a section
+When the server refuses the name of a section with the code `invalid`, the form SHALL show "This value is not valid.", in German "Dieser Wert ist ungültig.", at the field "Name", which gets `aria-invalid="true"` and the focus.
+
+#### Scenario: Invalid name
+- **WHEN** an organizer saves a section and the server refuses the name with the code `invalid`
+- **THEN** the field "Name" has `aria-invalid="true"`, has the focus and shows "This value is not valid.", in German "Dieser Wert ist ungültig."

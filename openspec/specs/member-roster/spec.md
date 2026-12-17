@@ -129,6 +129,10 @@ Adunata SHALL show organizers the members sorted by last name, with a filter for
 - **WHEN** an organizer chooses "Reset search and filters", in German "Suche und Filter zurücksetzen", while the chip "Tenor 2" is on
 - **THEN** no chip of the group "Sections", in German "Register", is on, the list shows every member and the address of the page is `/members`
 
+#### Scenario: Reset with a section the page does not have
+- **WHEN** an organizer opens `/members?sections=999`, where 999 names no section, searches for "xyz" so that no member matches and chooses "Reset search and filters", in German "Suche und Filter zurücksetzen"
+- **THEN** the address of the page is `/members`, the search field is empty, the list shows every member and Adunata sends no new request `GET /api/members`
+
 #### Scenario: Failure while loading
 - **WHEN** the request for the member list fails
 - **THEN** the page shows an alert of the kind error in place of the list
@@ -410,7 +414,7 @@ While an organizer leaves the member list for another page and that page still l
 - **THEN** the member list still shows the alert
 
 #### Scenario: Other page shown
-- **WHEN** the request for the gatherings answers
+- **WHEN** the request for the gatherings answers and the organizer turned on no chip of the group "Sections", in German "Register", meanwhile
 - **THEN** the gathering list is shown in place of the member list
 
 ### Requirement: Reload of the member list from the navigation
@@ -427,6 +431,22 @@ Choosing "Members", in German "Mitglieder", in the header while the member list 
 #### Scenario: Chip loads nothing
 - **WHEN** an organizer turns the chip "Alto" on and off again
 - **THEN** Adunata sends no request `GET /api/members` and no request `GET /api/sections`
+
+#### Scenario: Chip after Members
+- **WHEN** an organizer on `/members` chooses "Members", in German "Mitglieder", in the header, the new list shows and the organizer turns on the chip "Alto" and then the chip "Bass"
+- **THEN** Adunata sends no request `GET /api/members` after the one of "Members"
+
+#### Scenario: Chip while Members still loads
+- **WHEN** an organizer on `/members` chooses "Members", in German "Mitglieder", in the header and turns on the chip "Alto" before the request `GET /api/members` of "Members" answers
+- **THEN** Adunata sends no further request `GET /api/members`, the chip "Alto" is on and the search parameter `sections` of the address reads `3`
+
+#### Scenario: Chip while another page loads
+- **WHEN** an organizer on `/members` chooses "Gatherings", in German "Treffen", in the header and turns on the chip "Alto" before the gathering list shows
+- **THEN** Adunata sends no request `GET /api/members`, the chip "Alto" is on, the member list stays and the gathering list does not show
+
+#### Scenario: Chip after coming back
+- **WHEN** an organizer on `/members` chooses "Gatherings", in German "Treffen", in the header, the gathering list shows, the organizer comes back through "Members", in German "Mitglieder", and turns on the chip "Alto"
+- **THEN** Adunata sends no request `GET /api/members` after the one that loaded the member list again
 
 ### Requirement: History of the member list
 A change of the chips of the group "Sections", in German "Register", SHALL add no entry to the history of the browser. Turning chips on and off on the member list at `/members` SHALL NOT make a later click on "Members", in German "Mitglieder", in the header add an entry to the history that the same click without the chips would not add. "Members" in the header and Back or Forward between two entries of the member list SHALL load the members again, also right after a chip.
@@ -478,3 +498,32 @@ The sentence of consequence, the warning of the withdraw period and the message 
 #### Scenario: Name of 100 characters
 - **WHEN** an organizer presses "Delete member" on the form of a member whose last name has 100 characters without spaces, shown at 390 px with text at 200 %, and then "Withdraw deletion"
 - **THEN** the sentence of consequence, the warning and then the message "<name> stays." show the whole name inside the page, each carries the class `wrap-anywhere`, and the page scrolls only vertically
+
+### Requirement: Control characters in the names of a member
+Adunata SHALL refuse a member whose first name or last name, after trimming, holds a control character, which is every character of the Unicode category Cc (U+0000 to U+001F, U+007F and U+0080 to U+009F). It SHALL answer with status 422 and the code `invalid` at the field `firstName` or `lastName` and store nothing. The codes `required` and `tooLong` SHALL take precedence. Stored names SHALL stay as they are.
+
+#### Scenario: NUL in the first name
+- **WHEN** an organizer adds a member whose first name is "An" followed by U+0000 and "na"
+- **THEN** Adunata answers with status 422 and the code `invalid` at the field `firstName` and stores no member
+
+#### Scenario: Escape character in the last name
+- **WHEN** an organizer changes a member's last name to "Mül" followed by U+001B and "ler"
+- **THEN** Adunata answers with status 422 and the code `invalid` at the field `lastName` and keeps the old last name
+
+#### Scenario: Line break at the end is trimmed
+- **WHEN** an organizer adds a member whose last name is "Müller" followed by a line feed
+- **THEN** Adunata stores the member with the last name "Müller"
+
+### Requirement: Mail address with a NUL
+Adunata SHALL refuse a mail address of a member that holds U+0000 with status 422 and the code `invalid` at the field `mail`, as its validation of mail addresses already does, and SHALL never answer such a value with status 500.
+
+#### Scenario: NUL in the mail address
+- **WHEN** an organizer adds a member with the mail address "an" followed by U+0000 and "na@example.org"
+- **THEN** Adunata answers with status 422 and the code `invalid` at the field `mail` and stores no member
+
+### Requirement: Message for an invalid name of a member
+When the server refuses the first name or the last name with the code `invalid`, the form of a member SHALL show "This value is not valid.", in German "Dieser Wert ist ungültig.", at that field.
+
+#### Scenario: Invalid first name
+- **WHEN** an organizer saves a member and the server refuses the first name with the code `invalid`
+- **THEN** the field "First name" has `aria-invalid="true"` and shows "This value is not valid.", in German "Dieser Wert ist ungültig."
