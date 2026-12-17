@@ -6,7 +6,7 @@ The member list marks a chip of the group "Sections" as loading and bounds that 
 
 ## What Changes
 
-- The test of a chip chosen while the reload of "Members" in the header runs waits until the router is idle, holds the request of the reload until after the chip and counts the runs of the loader. Its title says what it asserts.
+- The test of a chip chosen while the reload of "Members" in the header runs waits until the router is idle, holds the request of the reload until after the chip and counts the calls of `invalidateQueries` for the members, one per run of the loader. Its title says what it asserts.
 - The test of the reset on `/members?sections=999` also counts the requests and checks the search field and the list.
 - A new test reloads through "Members" in the header, lets the reload settle, toggles two chips and expects no further request.
 - The check of a repeated event in `startLoad` and the comparison `sameAddress` each get a test that fails without them, or go where no case through the page needs them.
@@ -22,7 +22,7 @@ None.
 
 ### Modified Capabilities
 
-- `member-roster`: the requirement "Member list" gains the scenario "Reset with a section the page does not have". The requirement "Reload of the member list from the navigation" gains scenarios for a chip after "Members" in the header and for a chip while another page loads.
+- `member-roster`: the requirement "Member list" gains the scenario "Reset with a section the page does not have". The requirement "Reload of the member list from the navigation" gains four scenarios: a chip after "Members" in the header, a chip while "Members" still loads, a chip while another page loads and a chip after the organizer left the member list and came back. The scenario "Other page shown" of the requirement "Member list while another page loads" applies only when the organizer chose no chip meanwhile.
 
 ## Impact
 

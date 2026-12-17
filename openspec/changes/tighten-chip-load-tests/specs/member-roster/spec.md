@@ -56,8 +56,27 @@ Choosing "Members", in German "Mitglieder", in the header while the member list 
 
 #### Scenario: Chip while Members still loads
 - **WHEN** an organizer on `/members` chooses "Members", in German "Mitglieder", in the header and turns on the chip "Alto" before the request `GET /api/members` of "Members" answers
-- **THEN** Adunata sends no further request `GET /api/members`, the chip "Alto" is on and the address is `/members?sections=3`
+- **THEN** Adunata sends no further request `GET /api/members`, the chip "Alto" is on and the search parameter `sections` of the address reads `3`
 
 #### Scenario: Chip while another page loads
 - **WHEN** an organizer on `/members` chooses "Gatherings", in German "Treffen", in the header and turns on the chip "Alto" before the gathering list shows
-- **THEN** Adunata sends no request `GET /api/members`
+- **THEN** Adunata sends no request `GET /api/members`, the chip "Alto" is on, the member list stays and the gathering list does not show
+
+#### Scenario: Chip after coming back
+- **WHEN** an organizer on `/members` chooses "Gatherings", in German "Treffen", in the header, the gathering list shows, the organizer comes back through "Members", in German "Mitglieder", and turns on the chip "Alto"
+- **THEN** Adunata sends no request `GET /api/members` after the one that loaded the member list again
+
+### Requirement: Member list while another page loads
+While an organizer leaves the member list for another page and that page still loads, the member list SHALL show and announce what it showed before. Its chosen chips of the group "Sections", in German "Register", its page of the paging, its visible count, its status region and the alert after deleting a member SHALL stay as they are until the other page is shown.
+
+#### Scenario: Filtered page while another page loads
+- **WHEN** an organizer on page 2 of the section "Alto" with 30 members chooses "Gatherings", in German "Treffen", in the header and the request for the gatherings has not answered yet
+- **THEN** the chip "Alto 30" is still on, the list still shows members 26 to 30 of Alto, the visible count and the status region of the member count still read "26 to 30 of 30 members", in German "26 bis 30 von 30 Mitgliedern", and the paging still marks page 2
+
+#### Scenario: Alert while another page loads
+- **WHEN** the member list shows "Anna Bergmann was deleted.", in German "Anna Bergmann ist gelöscht.", and the organizer chooses "Gatherings", in German "Treffen", in the header while the request for the gatherings has not answered yet
+- **THEN** the member list still shows the alert
+
+#### Scenario: Other page shown
+- **WHEN** the request for the gatherings answers and the organizer turned on no chip of the group "Sections", in German "Register", meanwhile
+- **THEN** the gathering list is shown in place of the member list
