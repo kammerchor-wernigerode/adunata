@@ -1,0 +1,30 @@
+# Proposal
+
+## Why
+
+The member list marks a chip of the group "Sections" as loading and bounds that mark by its own load. Several guards of that code have no test that fails without them, and one test can fail on a slow runner. A later edit can then break the rule unseen. The spec also covers "Reset search and filters" only for a chip that is on, while the page also resets an address that names a section it does not have.
+
+## What Changes
+
+- The test of a chip chosen while the reload of "Members" in the header runs waits until the router is idle, holds the request of the reload until after the chip and counts the runs of the loader. Its title says what it asserts.
+- The test of the reset on `/members?sections=999` also counts the requests and checks the search field and the list.
+- A new test reloads through "Members" in the header, lets the reload settle, toggles two chips and expects no further request.
+- The check of a repeated event in `startLoad` and the comparison `sameAddress` each get a test that fails without them, or go where no case through the page needs them.
+- The capability `member-roster` gains a scenario for "Reset search and filters" on an address that names a section the page does not have.
+- What an organizer sees does not change.
+
+## Capabilities
+
+### New Capabilities
+
+None.
+
+### Modified Capabilities
+
+- `member-roster`: the requirement "Member list" gains the scenario "Reset with a section the page does not have".
+
+## Impact
+
+- `client/src/routes/_organizer/members/members.integration.test.tsx`: tests tightened and added.
+- `client/src/routes/_organizer/members/index.tsx`: changes only where a guard serves no case and goes.
+- No API, dependency, documentation or operator change.
