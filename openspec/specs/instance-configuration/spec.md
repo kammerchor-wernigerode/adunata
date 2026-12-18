@@ -405,7 +405,7 @@ Adunata SHALL refuse to start with status 78 when the name of the ensemble, afte
 - **THEN** Adunata starts and `GET /api/legal-links` returns the whole name as `ensembleName`
 
 ### Requirement: Control characters in the names of the first organizer
-When the mail address of the first organizer is set, Adunata SHALL refuse to start with status 78 before it touches the database when the first name or the last name of the first organizer, after it trims spaces at both ends, holds a control character, which is every character of the Unicode category Cc, such as a tab or a line break. Its message SHALL name the setting together with every other problem. A name that is empty after trimming SHALL stay reported as required with the mail address.
+When the mail address of the first organizer is set, Adunata SHALL refuse to start with status 78 before it touches the database when the first or the last name of the first organizer, after it trims whitespace at both ends, holds a control character, which is every character of the Unicode category Cc, such as a tab or a line break. Its message SHALL name the setting together with every other problem. A name that is empty after trimming SHALL stay reported as required with the mail address.
 
 #### Scenario: Tab in the first name
 - **WHEN** an operator starts Adunata with `ADNT_BOOTSTRAP_ORGANIZER_MAIL=ada@example.org`, `ADNT_BOOTSTRAP_ORGANIZER_FIRST_NAME` set to "Ada", a tab and "Augusta", `ADNT_BOOTSTRAP_ORGANIZER_LAST_NAME=Lovelace` and without the public base URL

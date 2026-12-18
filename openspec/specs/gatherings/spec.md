@@ -105,7 +105,7 @@ The subject of the mail that informs of a cancellation SHALL name the title and 
 
 #### Scenario: Cancellation mail
 - **WHEN** an organizer cancels a gathering
-- **THEN** Adunata sends every notified member at the gathering a mail in the member's language that names the cancelled gathering, and its subject reads `<prefix>: <title>, <span>` with the span in the member's language, for example `Cancelled: Probenwochenende, March 12–14, 2027`, in German `Abgesagt: Probenwochenende, 12.–14. März 2027`
+- **THEN** Adunata sends every member it informs a mail in the member's language that names the cancelled gathering, and its subject reads `<prefix>: <title>, <span>` with the span in the member's language, for example `Cancelled: Probenwochenende, March 12–14, 2027`, in German `Abgesagt: Probenwochenende, 12.–14. März 2027`
 
 ### Requirement: Cancellation mail content
 The HTML part of the mail SHALL show the head of a mail about a gathering with the heading "Cancelled: ", in German "Abgesagt: ", and the title, a day strip with a dashed edge whose every weekday and every number is struck through on its own, then the greeting, the sentence that the gathering does not take place followed by "There is nothing more for you to do.", in German "Du musst nichts weiter tun.", and the sentence about the calendar file. Its plain text part SHALL carry the same content.
@@ -1107,7 +1107,7 @@ When an organizer deletes a gathering, Adunata SHALL delete every mail about its
 - **WHEN** an invitation mail or a reminder of the gathering still waits in the outbox and an organizer deletes the gathering, whether it is open or was cancelled after the mail was queued
 - **THEN** that mail is no longer in the outbox
 
-#### Scenario: Waiting cancellation mail of a cancelled gathering goes
+#### Scenario: Waiting cancellation mail of a cancelled gathering stays
 - **WHEN** an organizer cancels a gathering, deletes it before the cancellation mail is sent, and the cancellation mail to a notified member and the one to an asked member still wait
 - **THEN** both cancellation mails stay in the outbox with an empty `invitation_id`, the delivery sends both, and the deletion queues no other mail
 
