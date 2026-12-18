@@ -1,6 +1,6 @@
 import { useQueryClient } from '@tanstack/react-query'
 import { useNavigate } from '@tanstack/react-router'
-import { useEffect, useId, useRef, useState } from 'react'
+import { useId, useState, type BaseSyntheticEvent } from 'react'
 import { useForm } from 'react-hook-form'
 import { addSection, changeSection, getListMembersQueryKey, getListSectionsQueryKey, useListMembers, useListSections } from '@/api/generated/api'
 import type { Section as EnsembleSection, FieldError as ServerFieldError, SectionChange } from '@/api/generated/model'
@@ -11,6 +11,7 @@ import { Alert } from '@/components/ui/alert'
 import { Button } from '@/components/ui/button'
 import { Field, FieldError, FieldGroup, FieldLabel } from '@/components/ui/field'
 import { Input } from '@/components/ui/input'
+import { useFocusAfterSave } from '@/hooks/useFocusAfterSave'
 import type { Translate } from '@/l10n/translate'
 import { useTranslate } from '@/l10n/translate'
 import { dataOf, failedToLoad } from '@/lib/dataOf'
@@ -45,7 +46,7 @@ export function SectionForm({ section, onDeleted }: { section?: EnsembleSection;
   const [ticks, setTicks] = useState<Ticks>({})
   const form = useForm<SectionChange>({ defaultValues: { name: section?.name ?? '' } })
   const { errors, isSubmitting } = form.formState
-  const focusAfterSave = useRef(false)
+  const focusAfterSave = useFocusAfterSave(isSubmitting)
   const membersQuery = useListMembers()
   const sectionsQuery = useListSections()
   const failed = failedToLoad(membersQuery) || failedToLoad(sectionsQuery)
@@ -54,12 +55,6 @@ export function SectionForm({ section, onDeleted }: { section?: EnsembleSection;
   const listed = members && sections && members.length > 0 ? members : []
   const showsMembers = listed.length > 0
   const changed = listed.filter((member) => member.id in ticks && ticks[member.id] !== (section !== undefined && member.sectionId === section.id))
-
-  useEffect(() => {
-    if (isSubmitting || !focusAfterSave.current) return
-    form.setFocus('name')
-    focusAfterSave.current = false
-  }, [isSubmitting, form])
 
   async function done(state: { saved: string } | { deleted: string; deletedMembers: number }) {
     await Promise.all([
@@ -74,8 +69,18 @@ export function SectionForm({ section, onDeleted }: { section?: EnsembleSection;
     return changed.filter((member) => ticks[member.id] === on).map((member) => member.id)
   }
 
+  function submit(event: BaseSyntheticEvent) {
+    focusAfterSave.press(`${id}-save`)
+    return form.handleSubmit(saveOrRefuse)(event)
+  }
+
   async function saveOrRefuse(values: SectionChange) {
-    if (!(await finished(() => save(values)))) setRefusal(translate('error-unexpected'))
+    if (!(await finished(() => save(values)))) refuseUnexpectedly()
+  }
+
+  function refuseUnexpectedly() {
+    setRefusal(translate('error-unexpected'))
+    focusAfterSave.focusPressed()
   }
 
   async function save(values: SectionChange) {
@@ -87,17 +92,17 @@ export function SectionForm({ section, onDeleted }: { section?: EnsembleSection;
       const [error] = result.data.errors
       if (error) {
         form.setError('name', { type: 'server', message: nameErrorMessage(translate, error) })
-        focusAfterSave.current = true
+        focusAfterSave.focus(`${id}-name`)
       }
       return
     }
     if (result.status === 401) return navigate({ to: '/sign-in' })
-    setRefusal(translate('error-unexpected'))
+    refuseUnexpectedly()
   }
 
   return (
     <>
-      <form noValidate data-slot={failed ? undefined : 'sections'} className="flex flex-col gap-4" onSubmit={(event) => form.handleSubmit(saveOrRefuse)(event)}>
+      <form noValidate data-slot={failed ? undefined : 'sections'} className="flex flex-col gap-4" onSubmit={submit}>
         <fieldset disabled={isSubmitting || deleting} className="contents">
           <div className="flex flex-col">
             <div className="flex flex-col gap-4">
@@ -119,7 +124,7 @@ export function SectionForm({ section, onDeleted }: { section?: EnsembleSection;
               {sections && showsMembers && <MembersField sectionId={section?.id} members={listed} sections={sections} ticks={ticks} onTicksChange={setTicks} />}
             </div>
             <ActionBar detached alert={refusal && <Alert variant="error">{refusal}</Alert>}>
-              <Button type="submit" className="h-auto min-h-11 py-2 whitespace-normal" disabled={isSubmitting}>
+              <Button id={`${id}-save`} type="submit" className="h-auto min-h-11 py-2 whitespace-normal" disabled={isSubmitting}>
                 {translate('member-save')}
               </Button>
               <Button type="button" variant="outline" className="h-auto min-h-11 py-2 whitespace-normal" onClick={() => navigate({ to: '/settings/sections' })}>
