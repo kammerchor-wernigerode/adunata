@@ -15,7 +15,7 @@ The scenario "Main action" under the requirement "Primary colour" in `openspec/s
 
 ## Decisions
 
-- The scenario "Main action" refers to the requirement "Controls of a list on the page colour" for the colour of the controls of a list and does not repeat their colour. The requirement then stays the one home of that rule, with its exceptions for controls inside a form and for a chosen chip. Stating the page colour in the scenario again would contradict both exceptions, for example on the page "Edit line-up".
+- The scenario "Main action" names search, filters and sorting with the words of the requirement "Controls of a list on the page colour", so both texts name the same controls. It refers to that requirement for their colour and does not repeat it. The requirement then stays the one home of the colour rule, with its exceptions for controls inside a form and for a chosen chip. Stating the page colour in the scenario again would contradict both exceptions, for example on the page "Edit line-up".
 - The scenario keeps the trigger "More filters", in German "Weitere Filter", as its example, because the requirement and its scenarios name it as a control of a list on every page with filters.
 - The requirement "Controls of a list on the page colour" keeps its open list with "such as" and names "Previous" and "Next" as buttons that keep the surface colour. Closing the list to search, filters and sorting would move other controls, such as the select "Group by", out of the requirement and change what it asks of them.
 - The buttons that turn the pages keep the surface colour. Moving them to the page colour would change a page, and no colour of a page changes.
