@@ -26,7 +26,7 @@
 - [x] 5.1 Use the hook in `client/src/components/ResponseForm.tsx` with `busy`, for refused fields and for a failure that only `found.form` holds, and give the save button an id
 - [x] 5.2 Wrap the focus assertions at lines 525, 572, 741 and 871 of `client/src/routes/invitation/invitation.integration.test.tsx` in `waitFor` and verify that they pass
 - [x] 5.3 Add tests to `invitation.integration.test.tsx` for the scenarios "Failed save" and "Failed save of a decline" of `responses`, and to `client/src/routes/_organizer/gatherings/$gatheringId/invitations/$invitationId/invitation.integration.test.tsx` for "Failed save on a member's behalf", pressing with `pressWithFocusOnBody` and waiting for the focus, and verify that they fail without 5.1 and pass with it
-- [ ] 5.4 Let the hook keep a focus that lies outside the form of its target and fall back to the pressed button when the target is missing, add tests to `client/src/routes/project/project.integration.test.tsx` for the scenario "Focus moved on during the save" and for a failed save of a card, add a test to `members.integration.test.tsx` for a refused field that a new member's form does not show, and verify that they fail without the change and pass with it
+- [x] 5.4 Let the hook keep a focus that lies outside the form of its target and fall back to the pressed button when the target is missing, add tests to `client/src/routes/project/project.integration.test.tsx` for the scenario "Focus moved on during the save" and for a failed save of a card, add a test to `members.integration.test.tsx` for a refused field that a new member's form does not show, and verify that they fail without the change and pass with it
 
 ## 6. Documentation
 
