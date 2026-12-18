@@ -361,6 +361,7 @@ describe('member form', () => {
     await userEvent.click(await screen.findByLabelText('Organizer'))
     await userEvent.click(screen.getByRole('button', { name: 'Save' }))
     expect(await screen.findByText('The instance needs at least one active organizer.')).toBeTruthy()
+    await waitFor(() => expect(document.activeElement).toBe(screen.getByRole('checkbox', { name: 'Organizer' })))
     expect(await violations(container)).toEqual([])
   })
 
