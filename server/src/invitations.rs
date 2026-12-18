@@ -338,16 +338,16 @@ pub async fn place_line_ups(
     for (member_id, named_gathering_ids) in named {
         notified_by_project_mail(connection, member_id, &named_gathering_ids).await?;
     }
-    let not_notified = members_of(
-        placed
-            .iter()
-            .filter(|pair| named_pairs.binary_search(*pair).is_err()),
-    );
-    Ok((members_of(placed.iter()), not_notified))
+    let not_notified: Vec<(i64, i64)> = placed
+        .iter()
+        .copied()
+        .filter(|pair| !named_pairs.contains(pair))
+        .collect();
+    Ok((members_of(&placed), members_of(&not_notified)))
 }
 
-fn members_of<'a>(pairs: impl Iterator<Item = &'a (i64, i64)>) -> Vec<i64> {
-    let mut members: Vec<i64> = pairs.map(|(_, member_id)| *member_id).collect();
+fn members_of(pairs: &[(i64, i64)]) -> Vec<i64> {
+    let mut members: Vec<i64> = pairs.iter().map(|(_, member_id)| *member_id).collect();
     members.sort_unstable();
     members.dedup();
     members
