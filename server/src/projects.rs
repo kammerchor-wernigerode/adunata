@@ -28,6 +28,7 @@ const MAX_DESCRIPTION_LENGTH: usize = 2000;
 const SUMMARY: &str = "SELECT projects.id, projects.name, projects.description, projects.created_at, min(gatherings.first_day) AS first_day, max(gatherings.last_day) AS last_day, count(gatherings.id) AS gathering_count, min(gatherings.first_day) FILTER (WHERE gatherings.cancelled_at IS NULL AND gatherings.last_day >= $1) AS next_day, (SELECT count(*) FROM line_ups JOIN members ON members.id = line_ups.member_id WHERE line_ups.project_id = projects.id AND members.active) AS active_line_up_count FROM projects LEFT JOIN gathering_projects ON gathering_projects.project_id = projects.id LEFT JOIN gatherings ON gatherings.id = gathering_projects.gathering_id";
 /// How often a write runs again when the name it collided with is gone by the time the conflict is looked up.
 const ATTEMPTS: usize = 3;
+const LAST_DAY: &str = "(SELECT max(gatherings.last_day) FROM gathering_projects JOIN gatherings ON gatherings.id = gathering_projects.gathering_id WHERE gathering_projects.project_id = projects.id)";
 
 #[derive(sqlx::FromRow)]
 struct Row {
@@ -432,6 +433,23 @@ pub async fn lock(connection: &mut PgConnection, id: i64) -> Result<bool, sqlx::
         .fetch_optional(connection)
         .await
         .map(|found| found.is_some())
+}
+
+pub async fn delete_line_ups_ended_before(
+    connection: &mut PgConnection,
+    date: Date,
+) -> Result<Vec<i64>, sqlx::Error> {
+    let locked: Vec<i64> = sqlx::query_scalar(sqlx::AssertSqlSafe(format!(
+        "SELECT id FROM projects WHERE {LAST_DAY} < $1 ORDER BY id FOR UPDATE"
+    )))
+    .bind(date)
+    .fetch_all(&mut *connection)
+    .await?;
+    sqlx::query_scalar(sqlx::AssertSqlSafe(format!("WITH ended AS (SELECT id FROM projects WHERE id = ANY($2) AND {LAST_DAY} < $1), deleted AS (DELETE FROM line_ups WHERE project_id IN (SELECT id FROM ended)) SELECT id FROM ended ORDER BY id")))
+        .bind(date)
+        .bind(&locked)
+        .fetch_all(connection)
+        .await
 }
 
 /// Puts the given members in the line-up of a project and places them at its open gatherings, without a mail. Ends the asked state of each member who joins, and each stored decline at an open gathering of the project becomes the response No. Each invitation at a gathering that a mail of a project named to the member and that is neither cancelled nor ended is notified. The caller holds the lock of the project. Locks its gatherings that have not ended, cancelled ones included, then writes, in the order of every writer of a line-up. A caller that locked them already loses no time, because the transaction holds those locks. Returns the ids of the members who gained an invitation from the line-up.
@@ -2418,5 +2436,57 @@ mod integration {
             let (status, _) = instance.send("GET", &path, &Value::Null).await;
             assert_eq!(status, StatusCode::NOT_FOUND, "{path}");
         }
+    }
+
+    #[tokio::test]
+    async fn line_ups_of_projects_that_ended_before_a_date_expire() {
+        let instance = instance().await;
+        let clara = crate::invitations::testing::member(&instance.pool, "Clara", "de").await;
+        let mut projects = Vec::new();
+        for (name, gatherings) in [
+            ("Ended", vec![(-10, false)]),
+            ("Without gatherings", vec![]),
+            ("Later gathering", vec![(-10, false), (5, false)]),
+            ("Cancelled later gathering", vec![(-10, false), (-1, true)]),
+        ] {
+            let project = instance.create(name).await;
+            for (last, cancelled) in gatherings {
+                let gathering =
+                    crate::invitations::testing::gathering(&instance.pool, name, last - 1, last)
+                        .await;
+                sqlx::query("UPDATE gatherings SET cancelled_at = CASE WHEN $2 THEN now() END WHERE id = $1")
+                    .bind(gathering)
+                    .bind(cancelled)
+                    .execute(&instance.pool)
+                    .await
+                    .unwrap();
+                sqlx::query(
+                    "INSERT INTO gathering_projects (gathering_id, project_id) VALUES ($1, $2)",
+                )
+                .bind(gathering)
+                .bind(project)
+                .execute(&instance.pool)
+                .await
+                .unwrap();
+            }
+            sqlx::query("INSERT INTO line_ups (project_id, member_id) VALUES ($1, $2)")
+                .bind(project)
+                .bind(clara)
+                .execute(&instance.pool)
+                .await
+                .unwrap();
+            projects.push(project);
+        }
+        let mut connection = instance.pool.acquire().await.unwrap();
+        let expired = delete_line_ups_ended_before(&mut connection, api::testing::day(-5))
+            .await
+            .unwrap();
+        assert_eq!(expired, [projects[0]]);
+        let kept: Vec<i64> =
+            sqlx::query_scalar("SELECT project_id FROM line_ups ORDER BY project_id")
+                .fetch_all(&instance.pool)
+                .await
+                .unwrap();
+        assert_eq!(kept, projects[1..]);
     }
 }

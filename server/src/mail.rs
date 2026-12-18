@@ -236,6 +236,17 @@ pub async fn drop_waiting(
         .map(|_| ())
 }
 
+pub async fn delete_of_projects(
+    connection: &mut PgConnection,
+    project_ids: &[i64],
+) -> Result<(), sqlx::Error> {
+    sqlx::query("DELETE FROM mail_outbox WHERE project_id = ANY($1)")
+        .bind(project_ids)
+        .execute(connection)
+        .await
+        .map(|_| ())
+}
+
 pub async fn detach_waiting_queued_at(
     connection: &mut PgConnection,
     invitation_ids: &[i64],
@@ -789,6 +800,63 @@ mod tests {
                 .await
                 .unwrap();
             assert_eq!(stored, Some(project));
+        }
+
+        #[tokio::test]
+        async fn delete_of_projects_keeps_other_projects_and_invitations() {
+            let database = fresh_database().await;
+            let pool = database.pool();
+            let mut projects = Vec::new();
+            for name in ["Passion", "Requiem"] {
+                let id: i64 =
+                    sqlx::query_scalar("INSERT INTO projects (name) VALUES ($1) RETURNING id")
+                        .bind(name)
+                        .fetch_one(&pool)
+                        .await
+                        .unwrap();
+                projects.push(id);
+            }
+            let mut connection = pool.acquire().await.unwrap();
+            for (project_id, subject) in [
+                (Some(projects[0]), "sent"),
+                (Some(projects[0]), "failed"),
+                (Some(projects[0]), "waiting"),
+                (Some(projects[1]), "other project"),
+                (None, "invitation"),
+            ] {
+                let mail = Mail {
+                    recipient: "clara@example.org".to_owned(),
+                    member_id: None,
+                    invitation_id: None,
+                    project_id,
+                    preheader: String::new(),
+                    subject: subject.to_owned(),
+                    text: String::new(),
+                    html: String::new(),
+                    language: "de".to_owned(),
+                    calendar: None,
+                    ensemble_name: None,
+                };
+                enqueue(&mut connection, &mail).await.unwrap();
+            }
+            let ids: Vec<i64> = sqlx::query_scalar("SELECT id FROM mail_outbox ORDER BY id")
+                .fetch_all(&pool)
+                .await
+                .unwrap();
+            mark_sent(&mut connection, ids[0]).await.unwrap();
+            sqlx::query("UPDATE mail_outbox SET failed_at = now(), recipient = NULL, subject = NULL, text_body = NULL, html_body = NULL WHERE id = $1")
+                .bind(ids[1])
+                .execute(&pool)
+                .await
+                .unwrap();
+            delete_of_projects(&mut connection, &projects[..1])
+                .await
+                .unwrap();
+            let left: Vec<i64> = sqlx::query_scalar("SELECT id FROM mail_outbox ORDER BY id")
+                .fetch_all(&pool)
+                .await
+                .unwrap();
+            assert_eq!(left, ids[3..]);
         }
 
         #[tokio::test]
