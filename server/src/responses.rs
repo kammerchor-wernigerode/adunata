@@ -213,10 +213,10 @@ fn kept_since(period: RetentionPeriod, today: Date) -> Option<Date> {
 async fn expire(pool: &sqlx::PgPool, retention: Retention, today: Date) -> Result<(), sqlx::Error> {
     let mut transaction = pool.begin().await?;
     let responses_kept_since = kept_since(retention.responses, today);
-    if let Some(since) = responses_kept_since {
-        let expired = projects::lock_ended_before(&mut transaction, since).await?;
-        project_links::delete_of_projects(&mut transaction, &expired).await?;
-    }
+    let expired = match responses_kept_since {
+        Some(since) => projects::lock_ended_before(&mut transaction, since).await?,
+        None => Vec::new(),
+    };
     if let Some(since) = kept_since(retention.comments, today) {
         sqlx::query(
             "UPDATE responses SET comment = NULL FROM invitations JOIN gatherings ON gatherings.id = invitations.gathering_id WHERE invitations.id = responses.invitation_id AND responses.comment IS NOT NULL AND gatherings.last_day < $1",
@@ -228,6 +228,7 @@ async fn expire(pool: &sqlx::PgPool, retention: Retention, today: Date) -> Resul
     }
     if let Some(since) = responses_kept_since {
         invitations::delete_of_gatherings_ended_before(&mut transaction, since).await?;
+        project_links::delete_of_projects(&mut transaction, &expired).await?;
         project_links::delete_declines_ended_before(&mut transaction, since).await?;
         project_links::delete_named_ended_before(&mut transaction, since).await?;
         project_links::delete_old_links_ended_before(&mut transaction, since).await?;
