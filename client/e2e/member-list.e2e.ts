@@ -132,6 +132,8 @@ test('paging buttons of the member list keep the colour of a card and an edge', 
   await openMemberList(page, many)
   const paging = page.getByRole('navigation', { name: 'Pages' })
   await paging.getByRole('button', { name: 'Next' }).click()
+  await expect(paging.getByRole('button', { name: 'Next' })).toBeDisabled()
+  await expect(paging.getByRole('button', { name: 'Previous' })).toBeEnabled()
   await page.mouse.move(0, 0)
   const buttons = paging.getByRole('button', { name: /^(Previous|Next)$/ })
   await expect(buttons).toHaveCount(2)
