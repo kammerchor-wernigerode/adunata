@@ -1,4 +1,4 @@
-import { useRef, useState } from 'react'
+import { useRef } from 'react'
 import { remindLineUp } from '@/api/generated/api'
 import type { LineUpMember } from '@/api/generated/model'
 import { Alert } from '@/components/ui/alert'
@@ -14,7 +14,7 @@ import {
   DialogTitle,
   DialogTrigger,
 } from '@/components/ui/dialog'
-import { useSubmission } from '@/hooks/useSubmission'
+import { useDialogSubmission } from '@/hooks/useDialogSubmission'
 import { joinPlaces } from '@/l10n/places'
 import { useLocale, useTranslate } from '@/l10n/translate'
 
@@ -31,10 +31,9 @@ export function RemindLineUp({
 }) {
   const translate = useTranslate()
   const { locale } = useLocale()
-  const [open, setOpen] = useState(false)
   const back = useRef<HTMLButtonElement>(null)
   const sent = useRef(false)
-  const { pending, failed, submit, reset } = useSubmission()
+  const { open, setOpen, onOpenChange, pending, failed, submit } = useDialogSubmission()
   const names = joinPlaces(
     recipients.map((member) => `${member.firstName} ${member.lastName}`),
     locale,
@@ -55,10 +54,8 @@ export function RemindLineUp({
     <Dialog
       open={open}
       onOpenChange={(next) => {
-        if (!next && pending) return
         if (next) sent.current = false
-        setOpen(next)
-        reset()
+        onOpenChange(next)
       }}
     >
       <DialogTrigger asChild>
