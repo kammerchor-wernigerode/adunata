@@ -4,7 +4,7 @@ import path from 'node:path'
 import { screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { http, HttpResponse } from 'msw'
-import { describe, expect, it } from 'vitest'
+import { describe, expect, it, vi } from 'vitest'
 import {
   getCurrentSessionMockHandler,
   getLegalLinksMockHandler,
@@ -19,6 +19,7 @@ import { formatSpan } from '@/l10n/dates'
 import type { Translate } from '@/l10n/translate'
 import { renderApp, violations } from '@/testing/app'
 import { setupApiServer } from '@/testing/server'
+import { forgetSentInMemory } from './-sentInvitations'
 
 const server = setupApiServer()
 
@@ -101,6 +102,31 @@ function recordInvite(status = 201) {
     }),
   )
   return sent
+}
+
+function holdInvite() {
+  let release!: () => void
+  const released = new Promise<void>((resolve) => {
+    release = resolve
+  })
+  server.use(
+    http.post('*/api/projects/7/invitations', async ({ request }) => {
+      const body = (await request.json()) as { memberIds: number[] }
+      await released
+      return HttpResponse.json({ count: body.memberIds.length }, { status: 201 })
+    }),
+  )
+  return release
+}
+
+async function sendFromProject(router: ReturnType<typeof openChoice>['router']) {
+  await screen.findByRole('heading', { level: 1, name: 'Invite members' })
+  await router.navigate({ to: '/projects/$projectId', params: { projectId: '7' } })
+  await router.navigate({ to: '/projects/$projectId/invite', params: { projectId: '7' } })
+  await userEvent.click(await screen.findByRole('checkbox', { name: /Mia Lorenz/ }))
+  await userEvent.click(box(/Ben Adler/))
+  await continueToCheck()
+  await userEvent.click(screen.getByRole('button', { name: 'Send 2 invitations' }))
 }
 
 const box = (name: RegExp) => screen.getByRole('checkbox', { name })
@@ -332,6 +358,146 @@ describe('selection of members for a project', () => {
     router.history.back()
     await screen.findByRole('heading', { level: 1, name: 'Invite members' })
     await waitFor(() => expect(statusLine().textContent).toBe('0 of 5 active members selected'))
+  })
+
+  it('opens the project after a send while "Back" of the browser showed the choice', async () => {
+    const release = holdInvite()
+    const { router } = openChoice()
+    await sendFromProject(router)
+    router.history.back()
+    await screen.findByRole('heading', { level: 1, name: 'Invite members' })
+    release()
+    await screen.findByText('2 members invited.')
+    expect(router.state.location.pathname).toBe('/projects/7')
+    router.history.back()
+    await screen.findByRole('heading', { level: 1, name: 'Invite members' })
+    await waitFor(() => expect(screen.getAllByRole('checkbox')).toHaveLength(4))
+    expect(screen.getAllByRole('checkbox').filter((checkbox) => checkbox.getAttribute('aria-checked') === 'true')).toEqual([])
+    router.history.back()
+    await waitFor(() => expect(router.state.location.pathname).toBe('/projects/7'))
+    expect(router.state.location.state.invited).toBeUndefined()
+  })
+
+  it('opens the project after a send while another page is current and keeps the entries before it', async () => {
+    const release = holdInvite()
+    const { router } = openChoice()
+    await sendFromProject(router)
+    router.history.go(-2)
+    await waitFor(() => expect(router.state.location.pathname).toBe('/projects/7'))
+    const before = router.history.location.state.key
+    release()
+    await waitFor(() => expect(document.activeElement).toBe(screen.getByText('2 members invited.').closest('[data-arrival-focus]')))
+    expect(router.state.location.pathname).toBe('/projects/7')
+    router.history.back()
+    await waitFor(() => expect(router.history.location.state.key).toBe(before))
+    expect(router.state.location.pathname).toBe('/projects/7')
+    await waitFor(() => expect(screen.queryByText('2 members invited.')).toBeNull())
+    router.history.back()
+    await waitFor(() => expect(router.state.location.pathname).toBe('/projects/7/invite'))
+  })
+
+  it('opens the project after a send when going back does not move the history', async () => {
+    recordInvite()
+    const { router } = openChoice()
+    await screen.findByRole('heading', { level: 1, name: 'Invite members' })
+    vi.spyOn(router.history, 'back').mockImplementation(() => {})
+    await userEvent.click(await screen.findByRole('checkbox', { name: /Mia Lorenz/ }))
+    await userEvent.click(box(/Ben Adler/))
+    await continueToCheck()
+    await userEvent.click(screen.getByRole('button', { name: 'Send 2 invitations' }))
+    await screen.findByText('2 members invited.', undefined, { timeout: 3000 })
+    expect(router.state.location.pathname).toBe('/projects/7')
+    expect(screen.queryByText('The invitations were not sent. Try again.')).toBeNull()
+  })
+
+  it('shows the choice without ticks when going back lands after the wait of the send', async () => {
+    recordInvite()
+    const { router } = openChoice()
+    await screen.findByRole('heading', { level: 1, name: 'Invite members' })
+    const back = router.history.back
+    vi.spyOn(router.history, 'back').mockImplementationOnce(() => setTimeout(back, 700))
+    await userEvent.click(await screen.findByRole('checkbox', { name: /Mia Lorenz/ }))
+    await userEvent.click(box(/Ben Adler/))
+    await continueToCheck()
+    await userEvent.click(screen.getByRole('button', { name: 'Send 2 invitations' }))
+    await screen.findByText('2 members invited.', undefined, { timeout: 3000 })
+    await screen.findByRole('heading', { level: 1, name: 'Invite members' }, { timeout: 3000 })
+    await waitFor(() => expect(screen.getAllByRole('checkbox')).toHaveLength(4))
+    expect(screen.getAllByRole('checkbox').filter((checkbox) => checkbox.getAttribute('aria-checked') === 'true')).toEqual([])
+  })
+
+  it('shows the steps without ticks when going back to them after a send that ended on another page', async () => {
+    const release = holdInvite()
+    const { router } = openChoice()
+    await sendFromProject(router)
+    await router.navigate({ to: '/gatherings' })
+    release()
+    await screen.findByText('2 members invited.')
+    router.history.back()
+    await waitFor(() => expect(router.state.location.pathname).toBe('/gatherings'))
+    router.history.back()
+    await screen.findByRole('heading', { level: 1, name: 'Invite members' })
+    await waitFor(() => expect(router.state.location.search).toEqual({}))
+    await waitFor(() => expect(screen.getAllByRole('checkbox')).toHaveLength(4))
+    expect(screen.getAllByRole('checkbox').filter((checkbox) => checkbox.getAttribute('aria-checked') === 'true')).toEqual([])
+    router.history.back()
+    await waitFor(() => expect(router.history.location.state.invite?.ticked).toEqual([]))
+    expect(screen.getAllByRole('checkbox').filter((checkbox) => checkbox.getAttribute('aria-checked') === 'true')).toEqual([])
+  })
+
+  it('shows the steps without ticks when going back to them after a reload that follows a send that ended on another page', async () => {
+    const release = holdInvite()
+    const { router, unmount } = openChoice()
+    await sendFromProject(router)
+    await router.navigate({ to: '/gatherings' })
+    release()
+    await screen.findByText('2 members invited.')
+    unmount()
+    forgetSentInMemory()
+    const reloaded = renderApp(router.history).router
+    await screen.findByRole('heading', { level: 1, name: 'Weihnachtsoratorium' })
+    reloaded.history.back()
+    await waitFor(() => expect(reloaded.state.location.pathname).toBe('/gatherings'))
+    reloaded.history.back()
+    await screen.findByRole('heading', { level: 1, name: 'Invite members' })
+    await waitFor(() => expect(reloaded.state.location.search).toEqual({}))
+    await waitFor(() => expect(screen.getAllByRole('checkbox')).toHaveLength(4))
+    expect(screen.getAllByRole('checkbox').filter((checkbox) => checkbox.getAttribute('aria-checked') === 'true')).toEqual([])
+  })
+
+  it('shows the choice without ticks when going back after a send whose choice changed after "Continue"', async () => {
+    recordInvite()
+    const { router } = openChoice()
+    await userEvent.click(await screen.findByRole('checkbox', { name: /Mia Lorenz/ }))
+    await continueToCheck()
+    await userEvent.click(screen.getByRole('button', { name: 'Back to the choice' }))
+    await screen.findByRole('heading', { level: 1, name: 'Invite members' })
+    await userEvent.click(box(/Ben Adler/))
+    router.history.forward()
+    await screen.findByRole('heading', { level: 1, name: 'Check the invitation' })
+    vi.spyOn(router.history, 'back').mockImplementationOnce(() => {})
+    await userEvent.click(screen.getByRole('button', { name: 'Send invitation' }))
+    await screen.findByText('One member invited.', undefined, { timeout: 3000 })
+    router.history.back()
+    await screen.findByRole('heading', { level: 1, name: 'Invite members' })
+    await waitFor(() => expect(screen.getAllByRole('checkbox')).toHaveLength(4))
+    await waitFor(() => expect(screen.getAllByRole('checkbox').filter((checkbox) => checkbox.getAttribute('aria-checked') === 'true')).toEqual([]))
+  })
+
+  it('keeps an invitation begun after the send when the send ends', async () => {
+    const release = holdInvite()
+    const { router } = openChoice()
+    await sendFromProject(router)
+    router.history.go(-2)
+    await waitFor(() => expect(router.state.location.pathname).toBe('/projects/7'))
+    await router.navigate({ to: '/projects/$projectId/invite', params: { projectId: '7' } })
+    await userEvent.click(await screen.findByRole('checkbox', { name: /Lea Vogel/ }))
+    release()
+    await screen.findByText('2 members invited.')
+    expect(router.state.location.pathname).toBe('/projects/7')
+    router.history.back()
+    await screen.findByRole('heading', { level: 1, name: 'Invite members' })
+    await waitFor(() => expect(box(/Lea Vogel/).getAttribute('aria-checked')).toBe('true'))
   })
 
   it('counts the skipped asked members against the asked members that loaded last', async () => {

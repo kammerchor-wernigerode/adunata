@@ -10,6 +10,7 @@ import { WithdrawButtons } from '@/components/WithdrawButtons'
 import { useSubmission } from '@/hooks/useSubmission'
 import { useWithdrawPeriod } from '@/hooks/useWithdrawPeriod'
 import { useTranslate } from '@/l10n/translate'
+import { finished } from '@/lib/succeeded'
 
 type AskedLineUpProps = {
   projectId: number
@@ -41,7 +42,7 @@ export function AskedLineUp({ projectId, entry, onDone }: AskedLineUpProps) {
     })
     if (!outcome.ran) return
     setReading(true)
-    await onDone(outcome.notice)
+    await finished(() => onDone(outcome.notice))
     setReading(false)
   }
 

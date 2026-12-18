@@ -1,6 +1,6 @@
 import { useQueryClient } from '@tanstack/react-query'
-import { createFileRoute, Link, redirect, useRouter, useRouterState } from '@tanstack/react-router'
-import { useEffect, useRef, useState } from 'react'
+import { createFileRoute, Link, type ParsedLocation, redirect, useRouter, useRouterState } from '@tanstack/react-router'
+import { useEffect, useRef, useState, useSyncExternalStore } from 'react'
 import {
   getListAskedQueryKey,
   getListLineUpQueryKey,
@@ -25,8 +25,10 @@ import { useSubmission } from '@/hooks/useSubmission'
 import { formatSpan } from '@/l10n/dates'
 import { useLocale, useTranslate } from '@/l10n/translate'
 import { dataOf, failedToLoad } from '@/lib/dataOf'
+import { finished } from '@/lib/succeeded'
 import { loadProject } from '../../-components/loadProject'
 import { takesResponses } from '../../-components/takesResponses'
+import { recordSent, subscribeSent, wasSent } from './-sentInvitations'
 
 type InviteSearch = { step?: 'check' }
 
@@ -44,6 +46,10 @@ export const Route = createFileRoute('/_organizer/projects/$projectId/invite/')(
 })
 
 const emptyChoice: Choice = { ticked: [], search: '', view: 'all' }
+const backTimeout = 500
+function flowOf(state: ParsedLocation['state']) {
+  return state.inviteFlow ?? state.key
+}
 
 /** The choice of members to ask for a project in the steps "Choice" and "Check". Members of the line-up have no check box. Asked members keep one, and only a tick by hand or "Invite again" ticks them. Each step has its own entry in the history, which also keeps the ticks, the search and the view. */
 function InvitePage() {
@@ -55,8 +61,11 @@ function InvitePage() {
   const { step } = Route.useSearch()
   const navigate = Route.useNavigate()
   const router = useRouter()
-  const choice = useRouterState({ select: (state) => state.location.state.invite }) ?? emptyChoice
   const checkFromChoice = useRouterState({ select: (state) => state.location.state.checkFromChoice })
+  const flow = useRouterState({ select: (state) => flowOf(state.location.state) })
+  const sent = useSyncExternalStore(subscribeSent, () => flow !== undefined && wasSent(flow))
+  const shownChoice = useRouterState({ select: (state) => state.location.state.invite })
+  const choice = (sent ? undefined : shownChoice) ?? emptyChoice
   const project = useGetProject(id)
   const projectGatherings = useListProjectGatherings(id)
   const lineUp = useListLineUp(id)
@@ -104,19 +113,23 @@ function InvitePage() {
     target?.focus()
   }, [shown, ready])
 
+  useEffect(() => {
+    if (sent) void navigate({ search: {}, state: { invite: emptyChoice }, replace: true })
+  }, [sent, navigate])
+
   if (!data) return null
 
   function change(update: (current: Choice) => Choice) {
     void navigate({
       search: {},
-      state: (previous) => ({ ...previous, invite: update(previous.invite ?? emptyChoice) }),
+      state: (previous) => ({ ...previous, invite: update(previous.invite ?? emptyChoice), inviteFlow: flowOf(previous) }),
       replace: true,
       resetScroll: false,
     })
   }
 
   function toCheck() {
-    void navigate({ search: { step: 'check' }, state: (previous) => ({ ...previous, invite: choice, checkFromChoice: true }) })
+    void navigate({ search: { step: 'check' }, state: (previous) => ({ ...previous, invite: choice, checkFromChoice: true, inviteFlow: flowOf(previous) }) })
   }
 
   function back() {
@@ -145,15 +158,12 @@ function InvitePage() {
   }
 
   function send() {
+    const sending = flowOf(router.history.location.state)
     return submit(async () => {
       const result = await inviteToProject(id, { memberIds: chosen.map((member) => member.id) })
       if (result.status !== 201) return false
-      if (checkFromChoice) {
-        await clearChoiceBehind()
-        await navigate({ to: '/projects/$projectId', params: { projectId }, state: { invited: result.data.count } })
-      } else {
-        await navigate({ to: '/projects/$projectId', params: { projectId }, state: { invited: result.data.count }, replace: true })
-      }
+      await finished(() => openProject(result.data.count, sending))
+      if (sending !== undefined) recordSent(sending)
       await Promise.all([
         ...[getListAskedQueryKey(id), getListLineUpQueryKey(id), getListProjectGatheringsQueryKey(id)].map((queryKey) => queryClient.invalidateQueries({ queryKey, refetchType: 'all' })),
         queryClient.invalidateQueries({ predicate: ({ queryKey }) => /^\/api\/gatherings(\/|$)/.test(String(queryKey[0])) || String(queryKey[0]).startsWith(`/api/projects/${id}/line-up/`) }),
@@ -162,16 +172,35 @@ function InvitePage() {
     })
   }
 
-  async function clearChoiceBehind() {
-    await new Promise<void>((resolve) => {
+  async function openProject(invited: number, sending: string | undefined) {
+    const projectPage = { to: '/projects/$projectId', params: { projectId }, state: { invited } } as const
+    if (currentStep(sending) === 'check' && router.history.location.state.checkFromChoice) await goBack()
+    const current = currentStep(sending)
+    if (current === 'check') return navigate({ ...projectPage, replace: true })
+    if (current === 'choice') await navigate({ search: {}, state: { invite: emptyChoice }, replace: true })
+    await navigate(projectPage)
+  }
+
+  function currentStep(sending: string | undefined) {
+    const { pathname, search, state } = router.parseLocation(router.history.location)
+    if (flowOf(state) !== sending) return undefined
+    if (pathname !== router.buildLocation({ to: '/projects/$projectId/invite', params: { projectId } }).pathname) return undefined
+    return search.step === 'check' ? 'check' : 'choice'
+  }
+
+  function goBack() {
+    return new Promise<void>((resolve) => {
       const unsubscribe = router.history.subscribe(({ action }) => {
-        if (action.type === 'PUSH' || action.type === 'REPLACE') return
-        unsubscribe()
-        resolve()
+        if (action.type !== 'PUSH' && action.type !== 'REPLACE') moved()
       })
+      const timer = setTimeout(moved, backTimeout)
+      function moved() {
+        unsubscribe()
+        clearTimeout(timer)
+        resolve()
+      }
       router.history.back()
     })
-    await navigate({ search: {}, state: { invite: emptyChoice }, replace: true })
   }
 
   function retry() {

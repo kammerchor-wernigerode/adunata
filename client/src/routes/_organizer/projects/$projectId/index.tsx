@@ -39,8 +39,8 @@ function ProjectPage() {
   const noticeRef = useRef<HTMLDivElement>(null)
 
   useEffect(() => {
-    if (reminded) noticeRef.current?.focus()
-  }, [reminded])
+    if (reminded || invited !== undefined) noticeRef.current?.focus()
+  }, [reminded, invited])
 
   if (statusOf(query.data) === 404) return <Navigate to="/gatherings" />
   const project = dataOf(query.data)

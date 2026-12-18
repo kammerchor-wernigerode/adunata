@@ -609,6 +609,16 @@ describe('page of an asked member in a project', () => {
     expect(requests).toEqual(['line-up {"memberIds":[4]}'])
   })
 
+  it('enables the buttons again when the read after adding rejects', async () => {
+    serveAsked()
+    const { queryClient } = renderApp('/projects/7/members/4')
+    await screen.findByRole('button', { name: 'Add to the line-up' })
+    vi.spyOn(queryClient, 'invalidateQueries').mockRejectedValueOnce(new Error('read failed'))
+    await userEvent.click(screen.getByRole('button', { name: 'Add to the line-up' }))
+    await waitFor(() => expect(screen.getByRole<HTMLButtonElement>('button', { name: 'Add to the line-up' }).disabled).toBe(false))
+    expect(screen.getByRole<HTMLButtonElement>('button', { name: 'Stop asking' }).disabled).toBe(false)
+  })
+
   it('offers to withdraw "Stop asking", pauses and withdraws it', async () => {
     const requests = serveAsked()
     const { container } = renderApp('/projects/7/members/4')

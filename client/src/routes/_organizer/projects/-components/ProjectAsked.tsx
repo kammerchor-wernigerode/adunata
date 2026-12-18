@@ -9,7 +9,7 @@ import { useTranslate } from '@/l10n/translate'
 import { dataOf, failedToLoad } from '@/lib/dataOf'
 import { takesResponses } from './takesResponses'
 
-/** The section "Asked" of the page of a project: the asked members behind a trigger with their count. Folded until the line-up has loaded empty, then open until the organizer folds it, and a choice by hand wins. Open, it says that asked members receive no reminder, offers "Invite again" while an asked member is active and a gathering of the project takes responses and lists the asked members with their declines, an inactive state and a failed mail. Renders nothing without an asked member, the heading with an error and a retry when the asked members cannot load. When the asked members cannot load while the section "Line-up" shows its error, because the line-up or the sections cannot load, renders nothing. */
+/** The section "Asked" of the page of a project: the asked members behind a trigger with their count. Folded until the line-up has loaded empty, then open until the organizer folds it, and a choice by hand wins. Open, it says that asked members receive no reminder, offers "Invite again" while an asked member is active and a gathering of the project takes responses and lists the asked members with their declines, an inactive state and a failed mail. Renders nothing without an asked member, the heading with an error and a retry when the asked members cannot load. When the asked members cannot load while the line-up or the sections have no data, because they still load or the section "Line-up" shows their error, renders nothing. */
 export function ProjectAsked({ projectId }: { projectId: number }) {
   const translate = useTranslate()
   const asked = useListAsked(projectId)
@@ -20,8 +20,9 @@ export function ProjectAsked({ projectId }: { projectId: number }) {
   const lineUpFailed = failedToLoad(lineUp)
   const lineUpList = lineUpFailed ? undefined : dataOf(lineUp.data)
   if (chosen === undefined && lineUpList?.length === 0 && !lineUp.isFetching) setChosen(true)
+  const sectionList = failedToLoad(sections) ? undefined : dataOf(sections.data)
   if (failedToLoad(asked)) {
-    if (!lineUpList || failedToLoad(sections)) return null
+    if (!lineUpList || !sectionList) return null
     return (
       <section aria-labelledby="asked-heading" className="flex flex-col gap-4">
         <h2 id="asked-heading">{translate('asked-heading')}</h2>
