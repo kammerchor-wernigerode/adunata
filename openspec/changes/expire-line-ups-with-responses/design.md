@@ -35,11 +35,11 @@ The issue asks that who was asked be gone. A delivered mail of the project still
 Not significant for a record: it applies the same retention to one more table and ADR 0013 on the content of mail stays as it is.
 
 ### Lock the projects first, then decide under the lock
-The step runs first in `expire`, before comments and invitations, so the retention takes the locks in the order of every writer of a line-up. `projects` selects the ids of projects past the period `ORDER BY id FOR UPDATE`. A later statement of the same transaction then deletes `line_ups` only of those locked ids that are still past the period, which sees a join that committed while the run waited. The function returns those ids. Alternative considered: one `DELETE` with the condition in a subquery, which under read committed can miss a gathering joined while the statement waited.
+The step runs first in `expire`, before comments and invitations, so the retention takes the locks in the order of every writer of a line-up. `projects` selects the ids of projects past the period that still hold a line-up, a link or a mail `ORDER BY id FOR UPDATE`, so an old project with nothing left stays unlocked. A later statement of the same transaction then returns only those locked ids that are still past the period, which sees a join that committed while the run waited. The deletions touch only those ids. Alternative considered: one `DELETE` with the condition in a subquery, which under read committed can miss a gathering joined while the statement waited.
 Not significant for a record: an operator notices no difference and the lock order is the existing one.
 
 ### Each module deletes its own rows
-As arc42 08 requires. `projects` gets a function that locks the projects past a date, deletes their line-ups and returns their ids. `project_links` gets a function that deletes the links of given projects, so stored declines, named gatherings and old links go through foreign keys, and asks `mail` to delete the mails of those projects. `mail` gets that function. `responses` calls `projects` and `project_links`, which it depends on already, so no module gains a dependency. The doc comment "The asked members stay." on `delete_declines_ended_before` goes, because it no longer holds in every case.
+As arc42 08 requires. `projects` gets a function that locks the projects past a date and returns their ids, and one that deletes the line-ups of given projects. `project_links` gets a function that asks `mail` to delete the mails of given projects, asks `projects` to delete their line-ups and then deletes their links, so stored declines, named gatherings and old links go through foreign keys. `mail` gets its function. The deletion of a member cascades to its mails, its line-ups and its links in that order, so the retention takes the rows in the same order and the two never wait on each other in a circle. `responses` calls `projects` and `project_links`, which it depends on already, so no module gains a dependency. The doc comment "The asked members stay." on `delete_declines_ended_before` goes, because it no longer holds in every case.
 Not significant for a record: the module boundaries stay as ADR 0007 has them.
 
 ### No mail
@@ -49,12 +49,14 @@ Not significant for a record: nothing changes for a running instance beyond the 
 ## arc42
 
 - `docs/arc42/08-cross-cutting-concepts.md`, "Retention of personal data": names the line-up, the asked members, the links of a project and the mails of the project in the outbox as expiring with the second period once the last gathering of the project is past it, counting cancelled gatherings, keeps a project without a gathering and the project itself, and says that the task locks the projects before their gatherings. The sentence that the asked members stay goes.
-- `docs/arc42/05-building-block-view.md`: the rows of `projects`, `project_links` and `mail` name their new function in the column of the interface.
+- `docs/arc42/05-building-block-view.md`: the rows of `projects`, `project_links` and `mail` name their new functions in the column of the interface.
+- `docs/arc42/12-glossary.md` and `docs/arc42/04-solution-strategy.md`: the retention period also covers the line-up, the asked members and the links of a project.
 
 ## Risks / Trade-offs
 
 - [The deletion cannot be undone] → The scenarios pin the boundary at one day past the period, and tests cover the cancelled gathering, the project without a gathering and `never`.
 - [A gathering joins while the run waits] → The lock and the second statement under it keep that line-up.
+- [A member is deleted while the run deletes the rows of a project] → The run deletes mails, line-ups and links in the order of the cascade of a member.
 - [Deleting a gathering moves the last day back] → Wanted by the issue. The project expires at the next run.
 - [An organizer finds an old project without its line-up] → The page shows the empty state it shows for a new project.
 

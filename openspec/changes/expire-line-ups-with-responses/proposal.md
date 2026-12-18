@@ -25,8 +25,8 @@ None.
 ## Impact
 
 - `server/src/responses.rs`: `expire` runs the new step first, under the lock of the projects it expires.
-- `server/src/projects.rs`: a public function that locks and deletes the line-ups of projects past the period and returns their ids.
-- `server/src/project_links.rs`: a public function that deletes the links of given projects, with their dependent rows through foreign keys, and the record of their mails through `mail`.
+- `server/src/projects.rs`: a public function that locks the projects past the period that still hold something to delete and returns their ids, and one that deletes the line-ups of given projects.
+- `server/src/project_links.rs`: a public function that deletes the record of the mails of given projects through `mail`, their line-ups through `projects` and their links with the dependent rows through foreign keys, in the order the deletion of a member takes them.
 - `server/src/mail.rs`: a public function that deletes the mails of given projects from the outbox.
-- Documentation: `docs/operating/configuration.md`, `docs/arc42/08-cross-cutting-concepts.md` and `docs/arc42/05-building-block-view.md`.
+- Documentation: `docs/operating/configuration.md`, `docs/arc42/08-cross-cutting-concepts.md`, `docs/arc42/05-building-block-view.md`, `docs/arc42/04-solution-strategy.md` and `docs/arc42/12-glossary.md`.
 - No migration, no new setting, no change to the API or the client.
