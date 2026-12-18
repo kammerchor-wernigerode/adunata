@@ -3,7 +3,7 @@ import { readFileSync } from 'node:fs'
 import path from 'node:path'
 import { QueryClientProvider } from '@tanstack/react-query'
 import { createMemoryHistory, RouterProvider } from '@tanstack/react-router'
-import { cleanup, render, screen, waitFor, within } from '@testing-library/react'
+import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { http, HttpResponse } from 'msw'
 import { afterEach, beforeEach, describe, expect, it, onTestFinished, vi } from 'vitest'
@@ -949,6 +949,20 @@ function remindCalls(status = 201) {
   return calls
 }
 
+function heldSend(endpoint: string) {
+  const answers: ((response: Response) => void)[] = []
+  server.use(http.post(`*/api/gatherings/5/${endpoint}`, () => new Promise<Response>((resolve) => answers.push(resolve))))
+  return answers
+}
+
+async function clickOutsideDialog() {
+  const overlay = document.querySelector('[data-slot="dialog-overlay"]')!
+  await act(async () => {
+    fireEvent.pointerDown(overlay)
+    fireEvent.click(overlay)
+  })
+}
+
 describe('remind pending members', () => {
   const pending = { ...base, ...silent, status: 'pending' as const, changedBy: null, changedAt: null }
   const remindRows: OverviewRow[] = [
@@ -1008,6 +1022,57 @@ describe('remind pending members', () => {
     await waitFor(() => expect(alert.textContent).toBe('Something went wrong. Try again.'))
     expect(alert.querySelector('[data-slot="alert"]')!.getAttribute('data-variant')).toBe('error')
     expect(screen.getByRole('dialog')).toBeTruthy()
+  })
+
+  async function sendHeldReminder() {
+    const answer = heldSend('reminders')
+    organizerPage(weekend, remindOverview)
+    const trigger = await screen.findByRole('button', { name: 'Remind 2 members' })
+    await userEvent.click(trigger)
+    const dialog = await screen.findByRole('dialog', { name: 'Remind members?' })
+    await userEvent.click(within(dialog).getByRole('button', { name: 'Send reminders' }))
+    await waitFor(() => expect(answer).toHaveLength(1))
+    return { answer, dialog, trigger }
+  }
+
+  it('stays open on Escape during the send and closes once the server accepts', async () => {
+    const { answer, dialog } = await sendHeldReminder()
+    await userEvent.keyboard('{Escape}')
+    expect(screen.getByRole('dialog')).toBe(dialog)
+    answer[0]!(HttpResponse.json({ count: 2 }, { status: 201 }))
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull())
+    await waitFor(() => expect(within(summary()).getByRole('status').textContent).toBe('2 reminders sent.'))
+  })
+
+  it('disables "Back", "Send reminders" and its button during the send and stays open on "Back"', async () => {
+    const { answer, dialog, trigger } = await sendHeldReminder()
+    const back = within(dialog).getByRole<HTMLButtonElement>('button', { name: 'Back' })
+    expect(back.disabled).toBe(true)
+    expect(within(dialog).getByRole<HTMLButtonElement>('button', { name: 'Send reminders' }).disabled).toBe(true)
+    expect(trigger.getAttribute('aria-disabled')).toBe('true')
+    await userEvent.click(back, { pointerEventsCheck: 0 })
+    expect(screen.getByRole('dialog')).toBe(dialog)
+    answer[0]!(HttpResponse.json({ count: 2 }, { status: 201 }))
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull())
+  })
+
+  it('stays open on a click outside during the send', async () => {
+    const { answer, dialog } = await sendHeldReminder()
+    await clickOutsideDialog()
+    expect(screen.getByRole('dialog')).toBe(dialog)
+    answer[0]!(HttpResponse.json({ count: 2 }, { status: 201 }))
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull())
+  })
+
+  it('shows a failed send after Escape during the send and closes on "Back" then', async () => {
+    const { answer, dialog } = await sendHeldReminder()
+    await userEvent.keyboard('{Escape}')
+    answer[0]!(new HttpResponse(null, { status: 500 }))
+    const alert = await within(dialog).findByRole('alert')
+    await waitFor(() => expect(alert.textContent).toBe('Something went wrong. Try again.'))
+    expect(screen.getByRole('dialog')).toBe(dialog)
+    await userEvent.click(within(dialog).getByRole('button', { name: 'Back' }))
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull())
   })
 
   it('offers no reminder when nobody is pending with an active link', async () => {
@@ -1250,6 +1315,57 @@ describe('notify members', () => {
     const trigger = await screen.findByRole('button', { name: 'Notify 4 members' })
     await waitFor(() => expect(document.activeElement).toBe(trigger))
     expect(trigger.getAttribute('aria-disabled')).toBe('false')
+  })
+
+  async function sendHeldNotification() {
+    const answer = heldSend('notifications')
+    projectPage()
+    const trigger = await screen.findByRole('button', { name: 'Notify 4 members' })
+    await userEvent.click(trigger)
+    const dialog = await screen.findByRole('dialog', { name: 'Notify members?' })
+    await userEvent.click(within(dialog).getByRole('button', { name: 'Notify' }))
+    await waitFor(() => expect(answer).toHaveLength(1))
+    return { answer, dialog, trigger }
+  }
+
+  it('stays open on Escape during the send and closes once the server accepts', async () => {
+    const { answer, dialog } = await sendHeldNotification()
+    await userEvent.keyboard('{Escape}')
+    expect(screen.getByRole('dialog')).toBe(dialog)
+    answer[0]!(HttpResponse.json({ count: 4 }, { status: 201 }))
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull())
+    expect(await within(summary()).findByText('4 members notified.')).toBeTruthy()
+  })
+
+  it('disables "Back" and "Notify" during the send and stays open on "Back"', async () => {
+    const { answer, dialog } = await sendHeldNotification()
+    const back = within(dialog).getByRole<HTMLButtonElement>('button', { name: 'Back' })
+    expect(back.disabled).toBe(true)
+    expect(within(dialog).getByRole<HTMLButtonElement>('button', { name: 'Notify' }).disabled).toBe(true)
+    await userEvent.click(back, { pointerEventsCheck: 0 })
+    expect(screen.getByRole('dialog')).toBe(dialog)
+    answer[0]!(HttpResponse.json({ count: 4 }, { status: 201 }))
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull())
+  })
+
+  it('stays open on a click outside during the send', async () => {
+    const { answer, dialog } = await sendHeldNotification()
+    await clickOutsideDialog()
+    expect(screen.getByRole('dialog')).toBe(dialog)
+    answer[0]!(HttpResponse.json({ count: 4 }, { status: 201 }))
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull())
+  })
+
+  it('shows a failed send after Escape during the send and returns the focus on "Back" then', async () => {
+    const { answer, dialog, trigger } = await sendHeldNotification()
+    await userEvent.keyboard('{Escape}')
+    answer[0]!(new HttpResponse(null, { status: 500 }))
+    const alert = await within(dialog).findByRole('alert')
+    await waitFor(() => expect(alert.textContent).toBe('Something went wrong. Try again.'))
+    expect(screen.getByRole('dialog')).toBe(dialog)
+    await userEvent.click(within(dialog).getByRole('button', { name: 'Back' }))
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull())
+    await waitFor(() => expect(document.activeElement).toBe(trigger))
   })
 
   it('marks a row that is not notified without a warning or a way to resend', async () => {
