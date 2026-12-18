@@ -15,7 +15,7 @@
 |Personal link|A secret link that lets a member answer without an account. A link to a gathering opens one invitation, a link to a project opens the gatherings of a project.|
 |Period of presence|When a member who comes arrives and leaves, as wall-clock times of the instance in steps of 30 minutes within the days of a gathering. Without a stated period the member is present for the whole gathering.|
 |Tentative|The status of a member who will probably come but cannot promise it yet. Tentative attendees count separately from those who accepted.|
-|Retention period|The number of days after the last day of a gathering for which Adunata keeps comments or responses. Operators set each period or keep the data.|
+|Retention period|The number of days after the last day of a gathering for which Adunata keeps comments or responses, and after the last day of the last gathering of a project for which it keeps the line-up, the asked members and the links of the project. Operators set each period or keep the data.|
 |Response|A member's answer to an invitation, with status, period of presence, beds, car and comment.|
 |Project|A collection of gatherings with a name and a description, such as the rehearsals and concerts of a Christmas oratorio. A gathering lies in no, one or several projects. A project spans from the first day of its first gathering to the last day of its last one. A project is never a gathering.|
 |Line-up|The members who take part in a project. A member of the line-up stands at every gathering of the project that is neither past nor cancelled, unless taken out there, which means the member has an invitation there.|

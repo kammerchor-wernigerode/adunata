@@ -279,7 +279,7 @@ pub async fn clear_comments_ended_before(
         .map(|_| ())
 }
 
-/// Deletes the stored declines at every gathering whose last day lies before the given date. The asked members stay.
+/// Deletes the stored declines at every gathering whose last day lies before the given date.
 pub async fn delete_declines_ended_before(
     connection: &mut PgConnection,
     date: Date,
@@ -297,6 +297,19 @@ pub async fn delete_old_links_ended_before(
 ) -> Result<(), sqlx::Error> {
     sqlx::query("DELETE FROM project_link_old_links USING gatherings WHERE gatherings.id = project_link_old_links.gathering_id AND gatherings.last_day < $1")
         .bind(date)
+        .execute(connection)
+        .await
+        .map(|_| ())
+}
+
+pub async fn delete_of_projects(
+    connection: &mut PgConnection,
+    project_ids: &[i64],
+) -> Result<(), sqlx::Error> {
+    mail::delete_of_projects(&mut *connection, project_ids).await?;
+    projects::delete_line_ups(&mut *connection, project_ids).await?;
+    sqlx::query("DELETE FROM project_links WHERE project_id = ANY($1)")
+        .bind(project_ids)
         .execute(connection)
         .await
         .map(|_| ())
@@ -5596,5 +5609,49 @@ mod integration {
             assert_eq!(entry.status, StatusCode::OK, "{}", entry.text);
             assert_eq!(entry.json["remindable"], json!(remindable));
         }
+    }
+
+    #[tokio::test]
+    async fn delete_of_projects_takes_line_ups_and_dependent_rows_and_keeps_other_projects() {
+        let instance = instance().await;
+        let passion = instance.project("Passion").await;
+        let requiem = instance.project("Requiem").await;
+        let probe = gathering(&instance.pool, "Probe", -3, -2).await;
+        let clara = instance.member("Clara").await;
+        for project in [passion, requiem] {
+            create(&instance.pool, project, clara).await;
+            sqlx::query("INSERT INTO line_ups (project_id, member_id) VALUES ($1, $2)")
+                .bind(project)
+                .bind(clara)
+                .execute(&instance.pool)
+                .await
+                .unwrap();
+            for statement in [
+                "INSERT INTO asked_declines (project_id, member_id, gathering_id) VALUES ($1, $2, $3)",
+                "INSERT INTO project_mail_gatherings (project_id, member_id, gathering_id) VALUES ($1, $2, $3)",
+                "INSERT INTO project_link_old_links (project_id, member_id, gathering_id, secret_hash, link_hash) SELECT project_id, member_id, $3, project_id::text::bytea, secret_hash FROM project_links WHERE project_id = $1 AND member_id = $2",
+            ] {
+                sqlx::query(statement)
+                    .bind(project)
+                    .bind(clara)
+                    .bind(probe)
+                    .execute(&instance.pool)
+                    .await
+                    .unwrap();
+            }
+        }
+        sqlx::query("INSERT INTO mail_outbox (recipient, subject, text_body, html_body, member_id, project_id) SELECT 'clara@example.org', 's', 't', 'h', member_id, project_id FROM project_links")
+            .execute(&instance.pool)
+            .await
+            .unwrap();
+        let mut connection = instance.pool.acquire().await.unwrap();
+        super::delete_of_projects(&mut connection, &[passion])
+            .await
+            .unwrap();
+        let left: Vec<(i64, i64, i64, i64)> = sqlx::query_as("SELECT projects.id, (SELECT count(*) FROM project_links WHERE project_id = projects.id), (SELECT count(*) FROM line_ups WHERE project_id = projects.id) + (SELECT count(*) FROM asked_declines WHERE project_id = projects.id) + (SELECT count(*) FROM project_mail_gatherings WHERE project_id = projects.id), (SELECT count(*) FROM project_link_old_links WHERE project_id = projects.id) + (SELECT count(*) FROM mail_outbox WHERE project_id = projects.id) FROM projects ORDER BY id")
+            .fetch_all(&instance.pool)
+            .await
+            .unwrap();
+        assert_eq!(left, [(passion, 0, 0, 0), (requiem, 1, 3, 2)]);
     }
 }

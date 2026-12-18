@@ -187,7 +187,7 @@ fn within(time: PrimitiveDateTime, gathering: &Gathering) -> bool {
     (gathering.first_day..=gathering.last_day).contains(&time.date())
 }
 
-/// Applies the retention periods once per interval: clears comments, deletes the invitations and responses of long past gatherings and lets `access` delete ended sessions and used sign-in links.
+/// Applies the retention periods once per interval: deletes the line-ups, asked members and links of long past projects, clears comments, deletes the invitations and responses of long past gatherings and lets `access` delete ended sessions and used sign-in links.
 pub async fn run_retention(
     pool: sqlx::PgPool,
     retention: Retention,
@@ -212,6 +212,11 @@ fn kept_since(period: RetentionPeriod, today: Date) -> Option<Date> {
 
 async fn expire(pool: &sqlx::PgPool, retention: Retention, today: Date) -> Result<(), sqlx::Error> {
     let mut transaction = pool.begin().await?;
+    let responses_kept_since = kept_since(retention.responses, today);
+    let expired = match responses_kept_since {
+        Some(since) => projects::lock_ended_before(&mut transaction, since).await?,
+        None => Vec::new(),
+    };
     if let Some(since) = kept_since(retention.comments, today) {
         sqlx::query(
             "UPDATE responses SET comment = NULL FROM invitations JOIN gatherings ON gatherings.id = invitations.gathering_id WHERE invitations.id = responses.invitation_id AND responses.comment IS NOT NULL AND gatherings.last_day < $1",
@@ -221,8 +226,9 @@ async fn expire(pool: &sqlx::PgPool, retention: Retention, today: Date) -> Resul
         .await?;
         project_links::clear_comments_ended_before(&mut transaction, since).await?;
     }
-    if let Some(since) = kept_since(retention.responses, today) {
+    if let Some(since) = responses_kept_since {
         invitations::delete_of_gatherings_ended_before(&mut transaction, since).await?;
+        project_links::delete_of_projects(&mut transaction, &expired).await?;
         project_links::delete_declines_ended_before(&mut transaction, since).await?;
         project_links::delete_named_ended_before(&mut transaction, since).await?;
         project_links::delete_old_links_ended_before(&mut transaction, since).await?;
@@ -1655,6 +1661,7 @@ mod integration {
     use crate::configuration::{Retention, RetentionPeriod};
     use crate::database::testing::fresh_database;
     use crate::invitations::testing::{gathering, member, send};
+    use crate::secret;
 
     /// Invites one member to a gathering through the API and returns the secret from the queued mail.
     async fn invited(pool: &PgPool, first: i32, last: i32) -> String {
@@ -3039,8 +3046,11 @@ mod integration {
                 .unwrap();
         let clara = member(&pool, "Clara", "de").await;
         crate::project_links::testing::create(&pool, project, clara).await;
+        let later = gathering(&pool, "Probe", -32, -30).await;
+        join(&pool, later, project).await;
         for (title, days_ago) in [("Herbstcamp", 31), ("Sommercamp", 366)] {
             let ended = gathering(&pool, title, -days_ago - 2, -days_ago).await;
+            join(&pool, ended, project).await;
             sqlx::query("INSERT INTO asked_declines (project_id, member_id, gathering_id, comment) VALUES ($1, $2, $3, 'Urlaub')")
                 .bind(project)
                 .bind(clara)
@@ -3102,6 +3112,196 @@ mod integration {
             .await
             .unwrap();
         assert_eq!(left, vec!["Herbstcamp".to_owned()]);
+    }
+
+    async fn join(pool: &PgPool, gathering: i64, project: i64) {
+        sqlx::query("INSERT INTO gathering_projects (gathering_id, project_id) VALUES ($1, $2)")
+            .bind(gathering)
+            .bind(project)
+            .execute(pool)
+            .await
+            .unwrap();
+    }
+
+    async fn project_with_line_up(pool: &PgPool, gatherings: &[(i32, bool)]) -> (i64, String) {
+        let project: i64 = sqlx::query_scalar(
+            "INSERT INTO projects (name, description) VALUES ('Weihnachtsoratorium', 'Bach') RETURNING id",
+        )
+        .fetch_one(pool)
+        .await
+        .unwrap();
+        for &(days_ago, cancelled) in gatherings {
+            let id = gathering(pool, "Probe", -days_ago - 2, -days_ago).await;
+            sqlx::query(
+                "UPDATE gatherings SET cancelled_at = CASE WHEN $2 THEN now() END WHERE id = $1",
+            )
+            .bind(id)
+            .bind(cancelled)
+            .execute(pool)
+            .await
+            .unwrap();
+            join(pool, id, project).await;
+        }
+        let clara = member(pool, "Clara", "de").await;
+        sqlx::query("INSERT INTO line_ups (project_id, member_id) VALUES ($1, $2)")
+            .bind(project)
+            .bind(clara)
+            .execute(pool)
+            .await
+            .unwrap();
+        let mia = member(pool, "Mia", "de").await;
+        let secret = crate::project_links::testing::create(pool, project, mia).await;
+        (project, secret)
+    }
+
+    async fn line_up_and_asked(pool: &PgPool, project: i64) -> (Vec<String>, Vec<String>) {
+        sqlx::query_as("SELECT ARRAY(SELECT members.first_name FROM line_ups JOIN members ON members.id = line_ups.member_id WHERE line_ups.project_id = $1), ARRAY(SELECT members.first_name FROM project_links JOIN members ON members.id = project_links.member_id WHERE project_links.project_id = $1 AND project_links.asked)")
+            .bind(project)
+            .fetch_one(pool)
+            .await
+            .unwrap()
+    }
+
+    async fn open_project(pool: &PgPool, secret: &str) -> StatusCode {
+        let request = Request::get("/api/project")
+            .header(header::AUTHORIZATION, format!("Bearer {secret}"))
+            .body(Body::empty())
+            .unwrap();
+        api::router(api::testing::state(pool.clone()))
+            .oneshot(request)
+            .await
+            .unwrap()
+            .status()
+    }
+
+    fn kept() -> (Vec<String>, Vec<String>) {
+        (vec!["Clara".to_owned()], vec!["Mia".to_owned()])
+    }
+
+    fn expired() -> (Vec<String>, Vec<String>) {
+        (Vec::new(), Vec::new())
+    }
+
+    async fn run_default_retention(pool: &PgPool) {
+        expire(
+            pool,
+            retention(RetentionPeriod::Days(30), RetentionPeriod::Days(365)),
+            today(),
+        )
+        .await
+        .unwrap();
+    }
+
+    #[tokio::test]
+    async fn line_up_of_a_project_past_the_period_expires() {
+        let database = fresh_database().await;
+        let pool = database.pool();
+        let (project, secret) = project_with_line_up(&pool, &[(366, false)]).await;
+        sqlx::query("INSERT INTO mail_outbox (recipient, member_id, subject, text_body, html_body, project_id, sent_at) SELECT NULL, member_id, NULL, NULL, NULL, project_id, now() FROM project_links WHERE project_id = $1")
+            .bind(project)
+            .execute(&pool)
+            .await
+            .unwrap();
+        run_default_retention(&pool).await;
+        assert_eq!(line_up_and_asked(&pool, project).await, expired());
+        assert_eq!(open_project(&pool, &secret).await, StatusCode::NOT_FOUND);
+        let (name, description, gatherings, links, mails): (String, Option<String>, i64, i64, i64) = sqlx::query_as("SELECT name, description, (SELECT count(*) FROM gathering_projects WHERE project_id = projects.id), (SELECT count(*) FROM project_links), (SELECT count(*) FROM mail_outbox) FROM projects WHERE id = $1")
+            .bind(project)
+            .fetch_one(&pool)
+            .await
+            .unwrap();
+        assert_eq!(
+            (
+                name.as_str(),
+                description.as_deref(),
+                gatherings,
+                links,
+                mails
+            ),
+            ("Weihnachtsoratorium", Some("Bach"), 1, 0, 0)
+        );
+    }
+
+    #[tokio::test]
+    async fn line_up_of_a_project_within_the_period_stays() {
+        let database = fresh_database().await;
+        let pool = database.pool();
+        let (project, _) = project_with_line_up(&pool, &[(365, false)]).await;
+        run_default_retention(&pool).await;
+        assert_eq!(line_up_and_asked(&pool, project).await, kept());
+    }
+
+    #[tokio::test]
+    async fn cancelled_last_gathering_counts_for_the_line_up() {
+        let database = fresh_database().await;
+        let pool = database.pool();
+        let (project, _) = project_with_line_up(&pool, &[(400, false), (300, true)]).await;
+        run_default_retention(&pool).await;
+        assert_eq!(line_up_and_asked(&pool, project).await, kept());
+    }
+
+    #[tokio::test]
+    async fn project_without_a_gathering_keeps_its_line_up() {
+        let database = fresh_database().await;
+        let pool = database.pool();
+        let (project, secret) = project_with_line_up(&pool, &[]).await;
+        sqlx::query("UPDATE projects SET created_at = now() - interval '2 years' WHERE id = $1")
+            .bind(project)
+            .execute(&pool)
+            .await
+            .unwrap();
+        run_default_retention(&pool).await;
+        assert_eq!(line_up_and_asked(&pool, project).await, kept());
+        assert_eq!(open_project(&pool, &secret).await, StatusCode::OK);
+    }
+
+    #[tokio::test]
+    async fn new_gathering_keeps_the_line_up() {
+        let database = fresh_database().await;
+        let pool = database.pool();
+        let (project, _) = project_with_line_up(&pool, &[(400, false), (-30, false)]).await;
+        run_default_retention(&pool).await;
+        assert_eq!(line_up_and_asked(&pool, project).await, kept());
+    }
+
+    #[tokio::test]
+    async fn deleted_gathering_lets_the_line_up_expire_at_the_next_run() {
+        let database = fresh_database().await;
+        let pool = database.pool();
+        let (project, _) = project_with_line_up(&pool, &[(400, false), (100, false)]).await;
+        run_default_retention(&pool).await;
+        assert_eq!(line_up_and_asked(&pool, project).await, kept());
+        sqlx::query("DELETE FROM gatherings WHERE last_day = $1")
+            .bind(api::testing::day(-100))
+            .execute(&pool)
+            .await
+            .unwrap();
+        run_default_retention(&pool).await;
+        assert_eq!(line_up_and_asked(&pool, project).await, expired());
+    }
+
+    #[tokio::test]
+    async fn line_up_stays_when_responses_are_kept() {
+        let database = fresh_database().await;
+        let pool = database.pool();
+        let (project, secret) = project_with_line_up(&pool, &[(730, false)]).await;
+        expire(
+            &pool,
+            retention(RetentionPeriod::Days(30), RetentionPeriod::Never),
+            today(),
+        )
+        .await
+        .unwrap();
+        assert_eq!(line_up_and_asked(&pool, project).await, kept());
+        assert_eq!(link_hashes(&pool, project).await, [secret::hash(&secret)]);
+    }
+
+    async fn link_hashes(pool: &PgPool, project: i64) -> Vec<Vec<u8>> {
+        sqlx::query_scalar("SELECT secret_hash FROM project_links WHERE project_id = $1")
+            .bind(project)
+            .fetch_all(pool)
+            .await
+            .unwrap()
     }
 
     #[tokio::test]
