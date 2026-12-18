@@ -138,8 +138,10 @@ test('paging buttons of the member list keep the colour of a card and an edge', 
   for (const colorScheme of ['light', 'dark'] as const) {
     await page.emulateMedia({ colorScheme })
     await expectFill(buttons, await tokenColour(page, '--card'), `paging button in ${colorScheme} mode`)
-  }
-  for (const button of await buttons.all()) {
-    await expect(button).toHaveCSS('border-top-width', '1px')
+    const edge = await tokenColour(page, '--input')
+    for (const button of await buttons.all()) {
+      await expect(button).toHaveCSS('border-top-width', '1px')
+      await expect(button).toHaveCSS('border-top-color', edge)
+    }
   }
 })
