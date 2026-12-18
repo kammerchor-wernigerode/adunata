@@ -37,8 +37,8 @@ Each setting has a key in a table of the [configuration file](#configuration-fil
 |`contact`|`mail`|`ADNT_CONTACT_MAIL`|no||Contact mail address of the instance. The page of an invalid personal link shows it publicly, so anyone with a link to the instance can read it.|
 |`ensemble`|`name`|`ADNT_ENSEMBLE_NAME`|no||Name of the ensemble, at most 60 characters and without control characters such as a line break. Spaces at both ends are dropped. The header and the browser tab of every page show it in place of "Adunata", and every mail shows it above its content and in the subject of the sign-in mail. It is public.|
 |`bootstrap`|`organizer-mail`|`ADNT_BOOTSTRAP_ORGANIZER_MAIL`|no||Mail address of the first organizer. If the instance has no organizer at start-up, Adunata creates this member with the organizer role.|
-|`bootstrap`|`organizer-first-name`|`ADNT_BOOTSTRAP_ORGANIZER_FIRST_NAME`|with the mail address||First name of the first organizer.|
-|`bootstrap`|`organizer-last-name`|`ADNT_BOOTSTRAP_ORGANIZER_LAST_NAME`|with the mail address||Last name of the first organizer.|
+|`bootstrap`|`organizer-first-name`|`ADNT_BOOTSTRAP_ORGANIZER_FIRST_NAME`|with the mail address||First name of the first organizer, without control characters such as a tab or a line break. Spaces at both ends are dropped.|
+|`bootstrap`|`organizer-last-name`|`ADNT_BOOTSTRAP_ORGANIZER_LAST_NAME`|with the mail address||Last name of the first organizer, without control characters such as a tab or a line break. Spaces at both ends are dropped.|
 
 ## Certificate authorities
 

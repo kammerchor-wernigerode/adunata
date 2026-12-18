@@ -8,6 +8,8 @@ use lettre::message::Mailbox;
 use sqlx::postgres::PgConnectOptions;
 use time::{Date, Month, OffsetDateTime, PrimitiveDateTime, Time};
 
+use crate::validation::holds_control_character;
+
 const DEFAULT_LISTEN_ADDRESS: &str = "127.0.0.1:8080";
 const DEFAULT_SMTP_PORT: &str = "587";
 const DEFAULT_SMTP_ENCRYPTION: &str = "starttls";
@@ -971,13 +973,20 @@ fn load_first_organizer(problems: &mut Vec<Problem>, variable: Source) -> Option
     );
     let mut name = |setting| {
         let name = variable(setting).filter(|name| !name.trim().is_empty());
-        if name.is_none() {
+        let Some(name) = name else {
             problems.push(Problem::RequiredWith {
                 setting,
                 with: FIRST_ORGANIZER_MAIL,
             });
-        }
-        name.map(|name| name.trim().to_owned())
+            return None;
+        };
+        parse(
+            problems,
+            setting,
+            "a name without control characters",
+            Some(name.trim()),
+            |name| (!holds_control_character(name, false)).then(|| name.to_owned()),
+        )
     };
     let first_name = name("ADNT_BOOTSTRAP_ORGANIZER_FIRST_NAME");
     let last_name = name("ADNT_BOOTSTRAP_ORGANIZER_LAST_NAME");
@@ -1591,6 +1600,83 @@ mod tests {
             problems[0].to_string(),
             "ADNT_BOOTSTRAP_ORGANIZER_LAST_NAME is required when ADNT_BOOTSTRAP_ORGANIZER_MAIL is set"
         );
+    }
+
+    #[test]
+    fn first_organizer_names_with_control_characters() {
+        for (setting, first_name, last_name) in [
+            (
+                "ADNT_BOOTSTRAP_ORGANIZER_FIRST_NAME",
+                "Ada\tAugusta",
+                "Lovelace",
+            ),
+            ("ADNT_BOOTSTRAP_ORGANIZER_LAST_NAME", "Ada", "Love\nlace"),
+        ] {
+            let mut variables = required();
+            variables.remove("ADNT_HTTP_PUBLIC_URL");
+            variables.insert(
+                "ADNT_BOOTSTRAP_ORGANIZER_MAIL",
+                "ada@example.org".to_owned(),
+            );
+            variables.insert("ADNT_BOOTSTRAP_ORGANIZER_FIRST_NAME", first_name.to_owned());
+            variables.insert("ADNT_BOOTSTRAP_ORGANIZER_LAST_NAME", last_name.to_owned());
+            let problems = problems(&variables);
+            assert!(
+                problems.contains(&Problem::Malformed {
+                    setting,
+                    expected: "a name without control characters"
+                }),
+                "{problems:?}"
+            );
+            assert!(problems.contains(&Problem::Missing {
+                setting: "ADNT_HTTP_PUBLIC_URL"
+            }));
+        }
+    }
+
+    #[test]
+    fn first_organizer_name_with_trailing_line_break() {
+        let mut variables = required();
+        variables.insert(
+            "ADNT_BOOTSTRAP_ORGANIZER_MAIL",
+            "ada@example.org".to_owned(),
+        );
+        variables.insert("ADNT_BOOTSTRAP_ORGANIZER_FIRST_NAME", "Ada".to_owned());
+        variables.insert(
+            "ADNT_BOOTSTRAP_ORGANIZER_LAST_NAME",
+            "Lovelace\n".to_owned(),
+        );
+        let first_organizer = load(&variables).unwrap().first_organizer.unwrap();
+        assert_eq!(first_organizer.last_name, "Lovelace");
+    }
+
+    #[test]
+    fn first_organizer_last_name_of_spaces() {
+        let mut variables = required();
+        variables.insert(
+            "ADNT_BOOTSTRAP_ORGANIZER_MAIL",
+            "ada@example.org".to_owned(),
+        );
+        variables.insert("ADNT_BOOTSTRAP_ORGANIZER_FIRST_NAME", "Ada".to_owned());
+        variables.insert("ADNT_BOOTSTRAP_ORGANIZER_LAST_NAME", "   ".to_owned());
+        assert_eq!(
+            problems(&variables),
+            vec![Problem::RequiredWith {
+                setting: "ADNT_BOOTSTRAP_ORGANIZER_LAST_NAME",
+                with: "ADNT_BOOTSTRAP_ORGANIZER_MAIL"
+            }]
+        );
+    }
+
+    #[test]
+    fn first_organizer_names_without_mail() {
+        let mut variables = required();
+        variables.insert(
+            "ADNT_BOOTSTRAP_ORGANIZER_FIRST_NAME",
+            "Ada\tAugusta".to_owned(),
+        );
+        let configuration = load(&variables).expect("configuration must be accepted");
+        assert_eq!(configuration.first_organizer, None);
     }
 
     #[test]
