@@ -1,5 +1,6 @@
 /// <reference lib="dom" />
-import { isoDay } from './data.ts'
+import { created, isoDay } from './data.ts'
+import { expectFill, pageColour } from './fill.ts'
 import { expect, test, type Locator, type Page } from './fixtures.ts'
 import { session } from './session.ts'
 
@@ -108,4 +109,28 @@ test('page of a gathering with a title of 100 characters keeps the band above "D
   for (const [width, fontSize] of sizes) {
     expect((await bandAndFitOfGathering(page, width, fontSize)).fits, `withdrawn message at ${width} px with text at ${fontSize}`).toBe(true)
   }
+})
+
+test('trigger "More filters" of a gathering keeps the page colour while its deletion can be withdrawn', async ({ page }) => {
+  const gathering = await created<{ id: number }>(
+    page.request.post('/api/gatherings', { data: { title: 'Pausenprobe', places: ['Wernigerode'], firstDay: isoDay(35), lastDay: isoDay(35), projectIds: [] } }),
+  )
+  const member = await created<{ id: number }>(
+    page.request.post('/api/members', { data: { firstName: 'Paused', lastName: 'Trigger', mail: 'paused-trigger@example.org', language: 'en' } }),
+  )
+  await created(page.request.post(`/api/gatherings/${gathering.id}/invitations`, { data: { memberIds: [member.id] } }))
+  await page.setViewportSize({ width: 390, height: 844 })
+  await page.goto(`/gatherings/${gathering.id}`)
+  const moreFilters = page.getByRole('button', { name: /^More filters/ })
+  await expect(moreFilters).toBeEnabled()
+
+  await page.getByRole('button', { name: 'Delete gathering' }).click()
+  await page.getByRole('button', { name: 'Pause the time' }).click()
+  await expect(moreFilters).toBeDisabled()
+  for (const colorScheme of ['light', 'dark'] as const) {
+    await page.emulateMedia({ colorScheme })
+    await expectFill(moreFilters, await pageColour(page), `disabled trigger "More filters" in ${colorScheme} mode`)
+  }
+  await page.getByRole('button', { name: 'Withdraw deletion' }).click()
+  await expect(page.getByText('Pausenprobe stays.')).toBeVisible()
 })

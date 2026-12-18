@@ -27,4 +27,6 @@ function RadioGroupChip({
   )
 }
 
-export { RadioGroupChip, chipClassName }
+const chipOnPage = "bg-background"
+
+export { RadioGroupChip, chipClassName, chipOnPage }
