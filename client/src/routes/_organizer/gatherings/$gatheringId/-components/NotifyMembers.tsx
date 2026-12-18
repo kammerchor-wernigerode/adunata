@@ -1,4 +1,4 @@
-import { useRef, useState } from 'react'
+import { useRef } from 'react'
 import { notify } from '@/api/generated/api'
 import type { Gathering, OverviewRow } from '@/api/generated/model'
 import { Alert } from '@/components/ui/alert'
@@ -14,7 +14,7 @@ import {
   DialogTitle,
   DialogTrigger,
 } from '@/components/ui/dialog'
-import { useSubmission } from '@/hooks/useSubmission'
+import { useDialogSubmission } from '@/hooks/useDialogSubmission'
 import { joinPlaces } from '@/l10n/places'
 import { useLocale, useTranslate } from '@/l10n/translate'
 
@@ -33,9 +33,8 @@ export function NotifyMembers({
 }) {
   const translate = useTranslate()
   const { locale } = useLocale()
-  const [open, setOpen] = useState(false)
   const back = useRef<HTMLButtonElement>(null)
-  const { pending, failed, submit, reset } = useSubmission()
+  const { open, setOpen, onOpenChange, pending, failed, submit } = useDialogSubmission()
   const names = joinPlaces(
     rows.map((row) => `${row.firstName} ${row.lastName}`),
     locale,
@@ -54,10 +53,7 @@ export function NotifyMembers({
   return (
     <Dialog
       open={open}
-      onOpenChange={(next) => {
-        setOpen(next)
-        reset()
-      }}
+      onOpenChange={onOpenChange}
     >
       <DialogTrigger asChild>
         <Button
@@ -101,7 +97,7 @@ export function NotifyMembers({
         </div>
         <DialogFooter>
           <DialogClose asChild>
-            <Button ref={back} variant="outline">
+            <Button ref={back} variant="outline" disabled={pending}>
               {translate('overview-remind-back')}
             </Button>
           </DialogClose>

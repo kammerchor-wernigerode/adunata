@@ -1,4 +1,3 @@
-import { useState } from 'react'
 import { remind } from '@/api/generated/api'
 import type { Gathering } from '@/api/generated/model'
 import { Alert } from '@/components/ui/alert'
@@ -13,7 +12,7 @@ import {
   DialogTitle,
   DialogTrigger,
 } from '@/components/ui/dialog'
-import { useSubmission } from '@/hooks/useSubmission'
+import { useDialogSubmission } from '@/hooks/useDialogSubmission'
 import { useTranslate } from '@/l10n/translate'
 
 /** Asks for confirmation and then reminds every pending member with an active link. */
@@ -27,8 +26,7 @@ export function RemindPending({
   onReminded: (message: string) => Promise<void>
 }) {
   const translate = useTranslate()
-  const [open, setOpen] = useState(false)
-  const { pending, failed, submit, reset } = useSubmission()
+  const { open, setOpen, onOpenChange, pending, failed, submit } = useDialogSubmission()
 
   function send() {
     return submit(async () => {
@@ -43,13 +41,17 @@ export function RemindPending({
   return (
     <Dialog
       open={open}
-      onOpenChange={(next) => {
-        setOpen(next)
-        reset()
-      }}
+      onOpenChange={onOpenChange}
     >
       <DialogTrigger asChild>
-        <Button variant="outline" className="h-auto min-h-11 max-w-full py-2 whitespace-normal">
+        <Button
+          variant="outline"
+          aria-disabled={pending}
+          onClick={(event) => {
+            if (pending) event.preventDefault()
+          }}
+          className="h-auto min-h-11 max-w-full py-2 whitespace-normal aria-disabled:text-muted-foreground forced-colors:aria-disabled:border-[GrayText] forced-colors:aria-disabled:text-[GrayText]"
+        >
           {translate('overview-remind', { count })}
         </Button>
       </DialogTrigger>
@@ -63,7 +65,9 @@ export function RemindPending({
         </div>
         <DialogFooter>
           <DialogClose asChild>
-            <Button variant="outline">{translate('overview-remind-back')}</Button>
+            <Button variant="outline" disabled={pending}>
+              {translate('overview-remind-back')}
+            </Button>
           </DialogClose>
           <Button disabled={pending} onClick={() => void send()}>
             {translate('overview-remind-send')}
