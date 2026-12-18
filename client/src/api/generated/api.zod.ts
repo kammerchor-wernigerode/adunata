@@ -971,9 +971,9 @@ export const changeLineUpResponseRemovedMin = 0;
 
 
 export const ChangeLineUpResponse = zod.object({
-  "count": zod.int().min(changeLineUpResponseCountMin).describe('The added members who gained an invitation.'),
+  "count": zod.int().min(changeLineUpResponseCountMin).describe('The added members who gained an invitation that is not notified, at one gathering or more.'),
   "removed": zod.int().min(changeLineUpResponseRemovedMin)
-}).describe('How many members saving the line-up of a project placed and took out.')
+}).describe('How many members saving the line-up of a project placed and left not notified at one gathering or more, and how many it took out.')
 
 
 export const GetLineUpEntryParams = zod.object({

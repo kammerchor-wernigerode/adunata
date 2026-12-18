@@ -119,6 +119,7 @@ describe('page of one member in a project', () => {
     const block = screen.getByRole('region', { name: 'Line-up' })
     expect(block.querySelector('p')!.className).toContain('max-w-reading')
     expect(block.querySelector(':scope > [role="status"]:not(.sr-only)')!.className).toContain('max-w-reading')
+    expect(block.querySelector(':scope > [role="alert"]')!.className).toContain('max-w-reading')
   })
 
   it('names an inactive member', async () => {

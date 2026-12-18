@@ -373,7 +373,7 @@ pub async fn record_named(
         .map(|_| ())
 }
 
-/// The given pairs of gathering and member where a mail of a project named the gathering to the member and the gathering still lies in that project. A mail of any project counts, so the outcome does not depend on the order in which a member was mailed and placed.
+/// The given pairs of gathering and member where a mail of a project named the gathering to the member and the gathering still lies in that project. A mail of any project counts, so the outcome does not depend on the order in which a member was mailed and placed. The caller passes only pairs at gatherings that are neither cancelled nor ended, as the insert of `invitations::place_line_ups` guarantees.
 pub async fn named_at(
     connection: &mut PgConnection,
     pairs: &[(i64, i64)],
@@ -1626,6 +1626,7 @@ mod integration {
     use crate::api;
     use crate::database::testing::{FreshDatabase, fresh_database};
     use crate::invitations::testing::{gathering, member};
+    use crate::members;
     use crate::secret;
 
     struct Instance {
@@ -4111,11 +4112,114 @@ mod integration {
         let concert = instance.titled_in(passion, "Konzert", 5, 6).await;
         instance.join(concert, oratorio).await;
         let mia = instance.member("Mia").await;
-        instance.invite(oratorio, &[mia]).await;
+        assert_eq!(
+            instance.invite(oratorio, &[mia]).await.status,
+            StatusCode::CREATED
+        );
         instance.add(passion, &[mia]).await;
         assert_eq!(
             instance.standing(concert, mia).await,
             Some((true, true, None))
+        );
+    }
+
+    #[tokio::test]
+    async fn line_up_save_counts_nobody_whom_a_mail_notified_everywhere() {
+        let instance = instance().await;
+        let project = instance.project("Weihnachtsoratorium").await;
+        let rehearsal = instance.titled_in(project, "Probe", 3, 4).await;
+        let concert = instance.titled_in(project, "Konzert", 5, 6).await;
+        let mia = instance.member("Mia").await;
+        let ben = instance.member("Ben").await;
+        assert_eq!(
+            instance.invite(project, &[mia, ben]).await.status,
+            StatusCode::CREATED
+        );
+        let saved = instance
+            .as_organizer(
+                "POST",
+                &format!("/api/projects/{project}/line-up"),
+                &json!({ "memberIds": [mia, ben] }),
+            )
+            .await;
+        assert_eq!(saved.status, StatusCode::CREATED, "{}", saved.text);
+        assert_eq!(saved.json, json!({ "count": 0, "removed": 0 }));
+        for gathering in [rehearsal, concert] {
+            for member in [mia, ben] {
+                assert_eq!(
+                    instance.standing(gathering, member).await,
+                    Some((true, true, None))
+                );
+            }
+        }
+    }
+
+    #[tokio::test]
+    async fn line_up_save_counts_a_member_whom_a_mail_notified_at_only_some_gatherings() {
+        let instance = instance().await;
+        let project = instance.project("Weihnachtsoratorium").await;
+        let rehearsal = instance.titled_in(project, "Probe", 3, 4).await;
+        let mia = instance.member("Mia").await;
+        let ben = instance.member("Ben").await;
+        assert_eq!(
+            instance.invite(project, &[mia]).await.status,
+            StatusCode::CREATED
+        );
+        let dress_rehearsal = instance.titled_in(project, "Generalprobe", 5, 6).await;
+        let saved = instance
+            .as_organizer(
+                "POST",
+                &format!("/api/projects/{project}/line-up"),
+                &json!({ "memberIds": [mia, ben] }),
+            )
+            .await;
+        assert_eq!(saved.status, StatusCode::CREATED, "{}", saved.text);
+        assert_eq!(saved.json, json!({ "count": 2, "removed": 0 }));
+        assert_eq!(
+            instance.standing(rehearsal, mia).await,
+            Some((true, true, None))
+        );
+        assert_eq!(
+            instance.standing(dress_rehearsal, mia).await,
+            Some((false, false, None))
+        );
+    }
+
+    #[tokio::test]
+    async fn line_up_save_counts_nobody_whose_decline_notified_the_gathering_the_mail_missed() {
+        let instance = instance().await;
+        let project = instance.project("Weihnachtsoratorium").await;
+        let rehearsal = instance.titled_in(project, "Probe", 3, 4).await;
+        let mia = instance.member("Mia").await;
+        assert_eq!(
+            instance.invite(project, &[mia]).await.status,
+            StatusCode::CREATED
+        );
+        let secret = instance.outbox().await[0].secret();
+        let dress_rehearsal = instance.titled_in(project, "Generalprobe", 5, 6).await;
+        assert_eq!(
+            instance
+                .answer(&secret, dress_rehearsal, &no(""))
+                .await
+                .status,
+            StatusCode::OK
+        );
+        let saved = instance
+            .as_organizer(
+                "POST",
+                &format!("/api/projects/{project}/line-up"),
+                &json!({ "memberIds": [mia] }),
+            )
+            .await;
+        assert_eq!(saved.status, StatusCode::CREATED, "{}", saved.text);
+        assert_eq!(saved.json, json!({ "count": 0, "removed": 0 }));
+        assert_eq!(
+            instance.standing(rehearsal, mia).await,
+            Some((true, true, None))
+        );
+        assert_eq!(
+            instance.standing(dress_rehearsal, mia).await,
+            Some((true, true, Some("declined".to_owned())))
         );
     }
 
@@ -4270,11 +4374,54 @@ mod integration {
             StatusCode::OK
         );
         assert_eq!(instance.standing(second, clara).await, None);
+        let mails = instance.mails().await;
         instance.activate(clara).await;
         assert_eq!(
             instance.standing(second, clara).await,
             Some((true, true, None))
         );
+        assert_eq!(instance.mails().await, mails);
+    }
+
+    #[tokio::test]
+    async fn member_activated_as_organizer_is_notified_where_the_mail_named_the_gathering() {
+        let instance = instance().await;
+        let project = instance.project("Weihnachtsoratorium").await;
+        let first = instance.gathering_in(project, 5, 6).await;
+        let second = instance.gathering_in(project, 9, 10).await;
+        let clara = instance.member("Clara").await;
+        instance.invite(project, &[clara]).await;
+        let secret = instance.outbox().await[0].secret();
+        instance
+            .execute("UPDATE members SET active = false WHERE id = $1", clara)
+            .await;
+        assert_eq!(
+            instance.answer(&secret, first, &yes()).await.status,
+            StatusCode::OK
+        );
+        assert_eq!(instance.standing(second, clara).await, None);
+        let mail: String = sqlx::query_scalar("SELECT mail FROM members WHERE id = $1")
+            .bind(clara)
+            .fetch_one(&instance.pool)
+            .await
+            .unwrap();
+        let mails = instance.mails().await;
+        let mut connection = instance.pool.acquire().await.unwrap();
+        members::grant_organizer(
+            &mut connection,
+            &mail,
+            "Clara",
+            "Grün",
+            "de",
+            api::testing::day(0),
+        )
+        .await
+        .unwrap();
+        assert_eq!(
+            instance.standing(second, clara).await,
+            Some((true, true, None))
+        );
+        assert_eq!(instance.mails().await, mails);
     }
 
     #[tokio::test]
