@@ -114,15 +114,22 @@ function fontLicenses(): Plugin {
 function readable(message: unknown): string {
   if (typeof message === 'string') return message
   if (message instanceof Error) return String(message)
-  return inspect(message, { breakLength: Infinity })
+  return inspect(message, { breakLength: Infinity, compact: true })
 }
 
-function recordingWarnings(logger: Logger, warnings: string[]): void {
+function recorded(message: unknown): string {
+  try {
+    return stripVTControlCharacters(readable(message)) || '(empty message)'
+  } catch {
+    return '(a message that could not be converted to text)'
+  }
+}
+
+function recordingWarnings(logger: Logger, record: (message: unknown) => void): void {
   for (const level of ['warn', 'warnOnce', 'error'] as const) {
     const log = logger[level]
     logger[level] = (message: unknown, options) => {
-      const warning = stripVTControlCharacters(readable(message))
-      if (!warnings.includes(warning)) warnings.push(warning)
+      record(message)
       log(message as string, options)
     }
   }
@@ -134,6 +141,7 @@ function recordingWarnings(logger: Logger, warnings: string[]): void {
  */
 function failingOnWarnings(): Plugin {
   const warnings: string[] = []
+  let warnedUnrecorded: boolean | undefined
   let logger: Logger
   let bundleWritten = false
   return {
@@ -142,7 +150,11 @@ function failingOnWarnings(): Plugin {
     enforce: 'post',
     configResolved(config) {
       logger = config.logger
-      recordingWarnings(logger, warnings)
+      recordingWarnings(logger, (message) => {
+        warnedUnrecorded ??= logger.hasWarned
+        const warning = recorded(message)
+        if (!warnings.includes(warning)) warnings.push(warning)
+      })
     },
     writeBundle: {
       order: 'post',
@@ -153,9 +165,10 @@ function failingOnWarnings(): Plugin {
     closeBundle: {
       order: 'post',
       handler() {
+        warnedUnrecorded ??= logger.hasWarned
         if (bundleWritten && logger.hasWarned && !this.meta.watchMode) {
-          const listed = warnings.length > 0 ? warnings : ['The warning was logged before the gate started to record warnings.']
-          this.error(['The build fails, because it logged a warning or an error.', ...listed].join('\n'))
+          const notice = warnedUnrecorded ? ['The build logged a warning or an error that the gate did not record.'] : []
+          this.error(['The build fails, because it logged a warning or an error.', ...warnings, ...notice].join('\n'))
         }
       },
     },
