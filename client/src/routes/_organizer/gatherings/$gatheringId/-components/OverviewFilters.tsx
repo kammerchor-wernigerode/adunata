@@ -4,7 +4,7 @@ import type { OverviewRow, Section } from '@/api/generated/model'
 import { Button } from '@/components/ui/button'
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from '@/components/ui/collapsible'
 import { RadioGroup } from '@/components/ui/radio-group'
-import { RadioGroupChip } from '@/components/ui/radio-group-chip'
+import { chipOnPage, RadioGroupChip } from '@/components/ui/radio-group-chip'
 import { ToggleGroup, ToggleGroupItem } from '@/components/ui/toggle-group'
 import { useWidthInRem } from '@/hooks/useWidthInRem'
 import { useTranslate } from '@/l10n/translate'
@@ -12,8 +12,6 @@ import { bedTests, carTests, inSection, statuses, type BedFilter, type CarFilter
 
 /** The width in rem from which the groups of sections, beds and cars stand open. */
 const wide = 48
-
-const chipOnPage = 'bg-background'
 
 type OverviewFiltersProps = {
   rows: OverviewRow[]

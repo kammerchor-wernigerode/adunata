@@ -3,6 +3,7 @@ import { useId, useState } from 'react'
 import type { Member, Section } from '@/api/generated/model'
 import { Button } from '@/components/ui/button'
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from '@/components/ui/collapsible'
+import { chipOnPage } from '@/components/ui/radio-group-chip'
 import { ToggleGroup, ToggleGroupItem } from '@/components/ui/toggle-group'
 import { useWidthInRem } from '@/hooks/useWidthInRem'
 import { useTranslate } from '@/l10n/translate'
@@ -13,7 +14,7 @@ import { countMembers, type SectionFilter } from '@/lib/sectionFilter'
 const wide = 48
 
 /** Lets a chip with a long label wrap inside the group instead of widening the page. */
-const wrappingChip = 'max-w-full bg-background text-left wrap-anywhere'
+const wrappingChip = 'max-w-full text-left wrap-anywhere'
 
 type SectionFiltersProps = {
   members: Member[]
@@ -62,12 +63,12 @@ export function SectionFilters({ members, sections, chosen, onChange }: SectionF
             aria-labelledby={`${id}-sections`}
           >
             {sections.map((section) => (
-              <ToggleGroupItem key={section.id} value={String(section.id)} className={wrappingChip}>
+              <ToggleGroupItem key={section.id} value={String(section.id)} className={cn(wrappingChip, chipOnPage)}>
                 {section.name} {count(`${section.id}`)}
               </ToggleGroupItem>
             ))}
             {withoutSection > 0 && (
-              <ToggleGroupItem value="none" className={wrappingChip}>
+              <ToggleGroupItem value="none" className={cn(wrappingChip, chipOnPage)}>
                 {translate('overview-filter-no-section')} {withoutSection}
               </ToggleGroupItem>
             )}
