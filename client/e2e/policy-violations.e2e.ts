@@ -1,4 +1,4 @@
-import { spawn } from 'node:child_process'
+import { spawn, type ChildProcess } from 'node:child_process'
 import { once } from 'node:events'
 import path from 'node:path'
 
@@ -75,16 +75,43 @@ const nestedRunEnvironment = (outputDir: string) => ({
   FORCE_COLOR: '0',
 })
 
+const nestedRunDeadlineMs = 60_000
+
+const waitForExitCode = async (child: ChildProcess) => {
+  const deadline = AbortSignal.timeout(nestedRunDeadlineMs)
+  try {
+    const [code] = (await once(child, 'close', { signal: deadline })) as [number | null]
+    return code
+  } catch (error) {
+    if (!deadline.aborted) throw error
+    throw new Error(`the nested run did not finish within ${nestedRunDeadlineMs} ms`, { cause: error })
+  }
+}
+
+const endProcessGroup = (child: ChildProcess) => {
+  if (child.pid === undefined || child.exitCode !== null || child.signalCode !== null) return
+  try {
+    process.kill(-child.pid, 'SIGKILL')
+  } catch {
+    return
+  }
+}
+
 const runTeardownProbe = async (outputDir: string) => {
   const cli = path.join(import.meta.dirname, '..', 'node_modules', '@playwright', 'test', 'cli.js')
   const child = spawn(process.execPath, [cli, 'test', '--config', path.join(teardownProbe, 'playwright.config.ts')], {
     env: nestedRunEnvironment(outputDir),
+    stdio: ['ignore', 'pipe', 'pipe'],
+    detached: true,
   })
   let output = ''
   child.stdout.on('data', (chunk: Buffer) => (output += chunk.toString()))
   child.stderr.on('data', (chunk: Buffer) => (output += chunk.toString()))
-  const [code] = (await once(child, 'close')) as [number | null]
-  return { code, output }
+  try {
+    return { code: await waitForExitCode(child), output }
+  } finally {
+    endProcessGroup(child)
+  }
 }
 
 const rejectsWithViolations = (check: Promise<void>) =>
@@ -173,28 +200,34 @@ test('the fixture fails a test after it when a page broke the policy', async () 
 
   expect(output).toContain('the probe page breaks the policy')
   expect(output).toContain('violations of the Content Security Policy')
-  expect(code).not.toBe(0)
+  expect(code).toBe(1)
 })
 
 test('the fixture names a frame that does not settle within the limit', async ({ context, page, policyViolations }) => {
-  await blockMainThread(page, '/policy-blocked')
+  try {
+    await blockMainThread(page, '/policy-blocked')
 
-  await expect(checkPolicyViolations(context, policyViolations)).rejects.toThrow('did not settle')
-  await page.close()
+    await expect(checkPolicyViolations(context, policyViolations)).rejects.toThrow('did not settle')
+  } finally {
+    await page.close()
+  }
 })
 
 test('the fixture names every frame it could not read', async ({ context, page, policyViolations }) => {
   const second = await context.newPage()
-  await blockMainThread(page, '/policy-blocked-first')
-  await blockMainThread(second, '/policy-blocked-second')
+  try {
+    await blockMainThread(page, '/policy-blocked-first')
+    await blockMainThread(second, '/policy-blocked-second')
 
-  const failure: unknown = await checkPolicyViolations(context, policyViolations).catch((error: unknown) => error)
+    const failure: unknown = await checkPolicyViolations(context, policyViolations).catch((error: unknown) => error)
 
-  expect(failure).toBeInstanceOf(AggregateError)
-  const { errors, message } = failure as AggregateError
-  expect(errors).toHaveLength(2)
-  expect(message).toContain('/policy-blocked-first')
-  expect(message).toContain('/policy-blocked-second')
-  await page.close()
-  await second.close()
+    expect(failure).toBeInstanceOf(AggregateError)
+    const { errors, message } = failure as AggregateError
+    expect(errors).toHaveLength(2)
+    expect(message).toContain('/policy-blocked-first')
+    expect(message).toContain('/policy-blocked-second')
+  } finally {
+    await page.close()
+    await second.close()
+  }
 })

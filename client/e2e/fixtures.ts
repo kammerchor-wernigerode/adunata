@@ -16,11 +16,7 @@ const isGoneDocument = (frame: Frame, error: unknown) =>
   frame.page().isClosed() ||
   (error instanceof Error && error.message.includes('Execution context was destroyed'))
 
-const describeReason = (reason: unknown) => {
-  if (reason instanceof Error) return reason.message
-  if (typeof reason === 'object' && reason !== null) return JSON.stringify(reason)
-  return String(reason)
-}
+const describeReason = (reason: unknown) => (reason instanceof Error ? reason.message : 'a value that is no Error')
 
 const withinLimit = async <T>(work: Promise<T>): Promise<T> => {
   let timer: ReturnType<typeof setTimeout> | undefined
