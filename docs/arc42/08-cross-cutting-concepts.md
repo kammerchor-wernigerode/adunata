@@ -153,7 +153,7 @@ The client builds on the components and libraries of [ADR 0008](../decisions/000
 |A field with an error carries `aria-invalid` and links its message through `aria-describedby`. After a rejected save, focus moves to the first invalid field.|People find the error without sight.|
 |A successful save is announced through an element with `role="status"`.|A screen reader reports the result.|
 |A status region whose text follows typing, such as the count of a search, announces only once typing has paused.|A screen reader does not repeat the text on each key press.|
-|A dialog that sends a request uses the hook `useDialogSubmission`, which keeps it open until the request ends.|The outcome of a send always shows.|
+|A dialog that sends a request uses the hook `useDialogSubmission`. While the send runs, the dialog ignores Escape, a click outside and "Back". It closes itself after a successful send.|A failed send always shows its alert.|
 
 The [testing concept](#testing) says which level of tests checks these rules.
 
