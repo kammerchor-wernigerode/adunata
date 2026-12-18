@@ -2,9 +2,6 @@ import { useQueryClient } from '@tanstack/react-query'
 import { createFileRoute, Link, type ParsedLocation, redirect, useRouter, useRouterState } from '@tanstack/react-router'
 import { useEffect, useRef, useState, useSyncExternalStore } from 'react'
 import {
-  getListAskedQueryKey,
-  getListLineUpQueryKey,
-  getListProjectGatheringsQueryKey,
   getListProjectGatheringsQueryOptions,
   inviteToProject,
   useGetProject,
@@ -164,10 +161,7 @@ function InvitePage() {
       if (result.status !== 201) return false
       await finished(() => openProject(result.data.count, sending))
       if (sending !== undefined) recordSent(sending)
-      await Promise.all([
-        ...[getListAskedQueryKey(id), getListLineUpQueryKey(id), getListProjectGatheringsQueryKey(id)].map((queryKey) => queryClient.invalidateQueries({ queryKey, refetchType: 'all' })),
-        queryClient.invalidateQueries({ predicate: ({ queryKey }) => /^\/api\/gatherings(\/|$)/.test(String(queryKey[0])) || String(queryKey[0]).startsWith(`/api/projects/${id}/line-up/`) }),
-      ])
+      await queryClient.invalidateQueries({ predicate: ({ queryKey }) => /^\/api\/(projects|gatherings)(\/|$)/.test(String(queryKey[0])) })
       return true
     })
   }

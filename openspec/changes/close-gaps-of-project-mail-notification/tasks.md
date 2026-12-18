@@ -9,8 +9,8 @@
 
 ## 2. Invalidation after sending the invitation to a project
 
-- [ ] 2.1 In `client/src/routes/_organizer/projects/$projectId/invite/index.tsx`, replace both invalidation calls after a send with one `invalidateQueries` that uses the predicate `/^\/api\/(projects|gatherings)(\/|$)/` and the default refetch. Drop imports that become unused. Verify with `pnpm run lint` in `client/`.
-- [ ] 2.2 In `invite.integration.test.tsx`, extend the test of a send so that a cached query of another project, such as `['/api/projects/8/line-up/4']`, is invalidated after the send, as the scenario "Line-up of another project after a send" requires, and keep the tests of "Back after sending the invitation to a project" green. Verify with `pnpm test` in `client/`.
+- [x] 2.1 In `client/src/routes/_organizer/projects/$projectId/invite/index.tsx`, replace both invalidation calls after a send with one `invalidateQueries` that uses the predicate `/^\/api\/(projects|gatherings)(\/|$)/` and the default refetch. Drop imports that become unused. Verify with `pnpm run lint` in `client/`.
+- [x] 2.2 In `invite.integration.test.tsx`, extend the test of a send so that a cached query of another project, such as `['/api/projects/8/line-up/4']`, is invalidated after the send, as the scenario "Line-up of another project after a send" requires, and keep the tests of "Back after sending the invitation to a project" green. Verify with `pnpm test` in `client/`.
 
 ## 3. Server tests and small fixes
 

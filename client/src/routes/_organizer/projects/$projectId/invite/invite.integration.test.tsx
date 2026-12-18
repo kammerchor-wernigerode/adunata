@@ -241,10 +241,11 @@ describe('selection of members for a project', () => {
     expect(deutsch('project-invite-check-gatherings', { count: 1 })).toBe('Die Mail nennt dieses Treffen.')
   })
 
-  it('sends the chosen members, opens the project with a focused success alert and refreshes the gatherings', async () => {
+  it('sends the chosen members, opens the project with a focused success alert and refreshes the gatherings and every project', async () => {
     const sent = recordInvite()
     const { router, queryClient } = openChoice()
     queryClient.setQueryData(['/api/gatherings/5/overview'], { status: 200, data: { rows: [] } })
+    queryClient.setQueryData(['/api/projects/8/line-up/4'], { status: 200, data: { gatherings: [] } })
     await userEvent.click(await screen.findByRole('checkbox', { name: /Mia Lorenz/ }))
     await userEvent.click(box(/Lea Vogel/))
     await continueToCheck()
@@ -255,6 +256,7 @@ describe('selection of members for a project', () => {
     await waitFor(() => expect(document.activeElement).toBe(alert.closest('[data-slot="alert"]')))
     expect(alert.closest('[data-slot="alert"]')!.getAttribute('data-variant')).toBe('success')
     await waitFor(() => expect(queryClient.getQueryState(['/api/gatherings/5/overview'])?.isInvalidated).toBe(true))
+    expect(queryClient.getQueryState(['/api/projects/8/line-up/4'])?.isInvalidated).toBe(true)
   })
 
   it.each([500, 422])('keeps the check with every tick when sending answers %i', async (status) => {
