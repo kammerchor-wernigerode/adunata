@@ -60,7 +60,7 @@ export function RemoveFromLineUp({ projectId, entry }: { projectId: number; entr
           withdrawn && <p className="wrap-anywhere">{translate('line-up-member-remove-withdrawn', { name })}</p>
         )}
       </div>
-      <div role="alert" className="mt-2 empty:hidden">
+      <div role="alert" className="mt-2 max-w-reading empty:hidden">
         {failed && <Alert variant="error">{translate('error-unexpected')}</Alert>}
       </div>
     </Section>

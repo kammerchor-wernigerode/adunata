@@ -21,4 +21,4 @@
 
 ## 4. Width of the error of a removal from the line-up
 
-- [ ] 4.1 Give the region with `role="alert"` in `client/src/routes/_organizer/projects/$projectId/members/$memberId/-components/RemoveFromLineUp.tsx` the class `max-w-reading`, and assert it in `member.integration.test.tsx` next to the assertions of the paragraph and the status region. Verify with `pnpm test` in `client/`.
+- [x] 4.1 Give the region with `role="alert"` in `client/src/routes/_organizer/projects/$projectId/members/$memberId/-components/RemoveFromLineUp.tsx` the class `max-w-reading`, and assert it in `member.integration.test.tsx` next to the assertions of the paragraph and the status region. Verify with `pnpm test` in `client/`.
