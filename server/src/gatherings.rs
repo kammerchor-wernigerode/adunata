@@ -824,7 +824,7 @@ async fn change(
     if let Some(outcome) = &outcome {
         outcome.store(&mut transaction, id, today).await?;
     }
-    let placed = invitations::place_line_ups(&mut transaction, &[id], None, today).await?;
+    let (placed, _) = invitations::place_line_ups(&mut transaction, &[id], None, today).await?;
     if outcome.is_some_and(|outcome| outcome.coming_from_line_ups() != placed) {
         return Ok(changed());
     }

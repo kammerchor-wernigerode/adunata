@@ -126,7 +126,7 @@ sequenceDiagram
   invitations->>invitations: stores each invitation as not notified, without a secret
   invitations->>project_links: reads which of the placed invitations a mail of a project named
   invitations->>invitations: marks those invitations notified
-  projects-->>Client: 201 with the number of members placed
+  projects-->>Client: 201 with the number of placed members not notified at one gathering or more
   Organizer->>Client: chooses "Notify members" on the overview and confirms
   Client->>invitations: POST /api/gatherings/{id}/notifications
   invitations->>gatherings: locks the gathering, refuses if cancelled or ended
@@ -169,7 +169,7 @@ sequenceDiagram
   projects->>project_links: ends the link and the asked state of the removed members
   projects->>projects: adds the active members to the line-up
   projects->>invitations: places the added members at the open gatherings among the locked ones
-  projects-->>Client: 201 with the number of members placed and of members taken out
+  projects-->>Client: 201 with the number of placed members not notified at one gathering or more and of members taken out
   Organizer->>Client: clears ticks on the page "Line-up at this gathering" and saves
   Client->>invitations: POST /api/gatherings/{id}/line-up with takeOff and takeBack
   invitations->>projects: locks the projects of the gathering for share

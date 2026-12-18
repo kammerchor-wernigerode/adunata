@@ -4120,6 +4120,68 @@ mod integration {
     }
 
     #[tokio::test]
+    async fn line_up_save_counts_nobody_whom_a_mail_notified_everywhere() {
+        let instance = instance().await;
+        let project = instance.project("Weihnachtsoratorium").await;
+        let rehearsal = instance.titled_in(project, "Probe", 3, 4).await;
+        let concert = instance.titled_in(project, "Konzert", 5, 6).await;
+        let mia = instance.member("Mia").await;
+        let ben = instance.member("Ben").await;
+        assert_eq!(
+            instance.invite(project, &[mia, ben]).await.status,
+            StatusCode::CREATED
+        );
+        let saved = instance
+            .as_organizer(
+                "POST",
+                &format!("/api/projects/{project}/line-up"),
+                &json!({ "memberIds": [mia, ben] }),
+            )
+            .await;
+        assert_eq!(saved.status, StatusCode::CREATED, "{}", saved.text);
+        assert_eq!(saved.json, json!({ "count": 0, "removed": 0 }));
+        for gathering in [rehearsal, concert] {
+            for member in [mia, ben] {
+                assert_eq!(
+                    instance.standing(gathering, member).await,
+                    Some((true, true, None))
+                );
+            }
+        }
+    }
+
+    #[tokio::test]
+    async fn line_up_save_counts_a_member_whom_a_mail_notified_at_only_some_gatherings() {
+        let instance = instance().await;
+        let project = instance.project("Weihnachtsoratorium").await;
+        let rehearsal = instance.titled_in(project, "Probe", 3, 4).await;
+        let mia = instance.member("Mia").await;
+        let ben = instance.member("Ben").await;
+        assert_eq!(
+            instance.invite(project, &[mia]).await.status,
+            StatusCode::CREATED
+        );
+        let dress_rehearsal = instance.titled_in(project, "Generalprobe", 5, 6).await;
+        let saved = instance
+            .as_organizer(
+                "POST",
+                &format!("/api/projects/{project}/line-up"),
+                &json!({ "memberIds": [mia, ben] }),
+            )
+            .await;
+        assert_eq!(saved.status, StatusCode::CREATED, "{}", saved.text);
+        assert_eq!(saved.json, json!({ "count": 2, "removed": 0 }));
+        assert_eq!(
+            instance.standing(rehearsal, mia).await,
+            Some((true, true, None))
+        );
+        assert_eq!(
+            instance.standing(dress_rehearsal, mia).await,
+            Some((false, false, None))
+        );
+    }
+
+    #[tokio::test]
     async fn placing_leaves_an_invitation_taken_back_by_hand_not_notified() {
         let instance = instance().await;
         let passion = instance.project("Passion").await;

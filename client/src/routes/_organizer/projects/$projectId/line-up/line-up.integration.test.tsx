@@ -315,6 +315,17 @@ describe('page "Edit line-up"', () => {
     expect(await screen.findByText('Line-up saved.')).toBeTruthy()
   })
 
+  it('says only that the line-up is saved when a mail notified both members who joined', async () => {
+    const { router } = lineUpPage('/projects/7/line-up')
+    server.use(http.post('*/api/projects/7/line-up', () => HttpResponse.json({ count: 0, removed: 0 }, { status: 201 })))
+    await userEvent.click(await screen.findByRole('checkbox', { name: /Ben Grün/ }))
+    await userEvent.click(screen.getByRole('checkbox', { name: /Hannah/ }))
+    await userEvent.click(screen.getByRole('button', { name: 'Save' }))
+    await waitFor(() => expect(router.state.location.pathname).toBe('/projects/7'))
+    const alert = await screen.findByText('Line-up saved.')
+    await waitFor(() => expect(alert.closest('[data-slot="alert"]')).toBe(document.activeElement))
+  })
+
   it('returns without a notice and without a request without a change', async () => {
     const { saved, router } = lineUpPage('/projects/7/line-up')
     await userEvent.click(await screen.findByRole('checkbox', { name: /Ben Grün/ }))
