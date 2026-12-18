@@ -409,6 +409,41 @@ describe('selection of members for a project', () => {
   })
 
   it('counts the skipped asked members against the asked members that loaded last', async () => {
+  it('shows the choice without ticks when going back lands after the wait of the send', async () => {
+    recordInvite()
+    const { router } = openChoice()
+    await screen.findByRole('heading', { level: 1, name: 'Invite members' })
+    const back = router.history.back
+    vi.spyOn(router.history, 'back').mockImplementationOnce(() => setTimeout(back, 700))
+    await userEvent.click(await screen.findByRole('checkbox', { name: /Mia Lorenz/ }))
+    await userEvent.click(box(/Ben Adler/))
+    await continueToCheck()
+    await userEvent.click(screen.getByRole('button', { name: 'Send 2 invitations' }))
+    await screen.findByText('2 members invited.', undefined, { timeout: 3000 })
+    await screen.findByRole('heading', { level: 1, name: 'Invite members' }, { timeout: 3000 })
+    await waitFor(() => expect(screen.getAllByRole('checkbox')).toHaveLength(4))
+    expect(screen.getAllByRole('checkbox').filter((checkbox) => checkbox.getAttribute('aria-checked') === 'true')).toEqual([])
+  })
+
+  it('shows the steps without ticks when going back to them after a send that ended on another page', async () => {
+    const release = holdInvite()
+    const { router } = openChoice()
+    await sendFromProject(router)
+    await router.navigate({ to: '/gatherings' })
+    release()
+    await screen.findByText('2 members invited.')
+    router.history.back()
+    await waitFor(() => expect(router.state.location.pathname).toBe('/gatherings'))
+    router.history.back()
+    await screen.findByRole('heading', { level: 1, name: 'Invite members' })
+    await waitFor(() => expect(router.state.location.search).toEqual({}))
+    await waitFor(() => expect(screen.getAllByRole('checkbox')).toHaveLength(4))
+    expect(screen.getAllByRole('checkbox').filter((checkbox) => checkbox.getAttribute('aria-checked') === 'true')).toEqual([])
+    router.history.back()
+    await waitFor(() => expect(router.history.location.state.invite?.ticked).toEqual([]))
+    expect(screen.getAllByRole('checkbox').filter((checkbox) => checkbox.getAttribute('aria-checked') === 'true')).toEqual([])
+  })
+
     let release!: () => void
     const arrived = new Promise<void>((resolve) => {
       release = resolve

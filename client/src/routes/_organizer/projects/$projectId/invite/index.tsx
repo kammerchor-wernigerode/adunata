@@ -46,6 +46,7 @@ export const Route = createFileRoute('/_organizer/projects/$projectId/invite/')(
 
 const emptyChoice: Choice = { ticked: [], search: '', view: 'all' }
 const backTimeout = 500
+const sentEntries = new Set<string>()
 
 /** The choice of members to ask for a project in the steps "Choice" and "Check". Members of the line-up have no check box. Asked members keep one, and only a tick by hand or "Invite again" ticks them. Each step has its own entry in the history, which also keeps the ticks, the search and the view. */
 function InvitePage() {
@@ -57,8 +58,11 @@ function InvitePage() {
   const { step } = Route.useSearch()
   const navigate = Route.useNavigate()
   const router = useRouter()
-  const choice = useRouterState({ select: (state) => state.location.state.invite }) ?? emptyChoice
   const checkFromChoice = useRouterState({ select: (state) => state.location.state.checkFromChoice })
+  const entryKey = useRouterState({ select: (state) => state.location.state.key })
+  const sent = entryKey !== undefined && sentEntries.has(entryKey)
+  const shownChoice = useRouterState({ select: (state) => state.location.state.invite })
+  const choice = (sent ? undefined : shownChoice) ?? emptyChoice
   const project = useGetProject(id)
   const projectGatherings = useListProjectGatherings(id)
   const lineUp = useListLineUp(id)
@@ -106,6 +110,12 @@ function InvitePage() {
     target?.focus()
   }, [shown, ready])
 
+  useEffect(() => {
+    if (!sent) return
+    sentEntries.delete(entryKey)
+    void navigate({ search: {}, state: { invite: emptyChoice }, replace: true })
+  }, [sent, entryKey, navigate])
+
   if (!data) return null
 
   function change(update: (current: Choice) => Choice) {
@@ -118,7 +128,7 @@ function InvitePage() {
   }
 
   function toCheck() {
-    void navigate({ search: { step: 'check' }, state: (previous) => ({ ...previous, invite: choice, checkFromChoice: true }) })
+    void navigate({ search: { step: 'check' }, state: (previous) => ({ ...previous, invite: choice, checkFromChoice: true, choiceKey: router.history.location.state.key }) })
   }
 
   function back() {
@@ -147,10 +157,12 @@ function InvitePage() {
   }
 
   function send() {
+    const { key: checkKey, choiceKey } = router.history.location.state
     return submit(async () => {
       const result = await inviteToProject(id, { memberIds: chosen.map((member) => member.id) })
       if (result.status !== 201) return false
       await finished(() => openProject(result.data.count))
+      for (const key of [checkKey, choiceKey]) if (key !== undefined) sentEntries.add(key)
       await Promise.all([
         ...[getListAskedQueryKey(id), getListLineUpQueryKey(id), getListProjectGatheringsQueryKey(id)].map((queryKey) => queryClient.invalidateQueries({ queryKey, refetchType: 'all' })),
         queryClient.invalidateQueries({ predicate: ({ queryKey }) => /^\/api\/gatherings(\/|$)/.test(String(queryKey[0])) || String(queryKey[0]).startsWith(`/api/projects/${id}/line-up/`) }),
