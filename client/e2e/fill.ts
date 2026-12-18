@@ -17,6 +17,7 @@ export async function tokenColour(page: Page, token: string): Promise<string> {
 }
 
 export async function expectFill(controls: Locator, colour: string, what: string): Promise<void> {
+  await expect(controls.first(), `first of ${what}`).toBeVisible()
   const count = await controls.count()
   expect(count, `number of ${what}`).toBeGreaterThan(0)
   for (let index = 0; index < count; index++) {

@@ -12,7 +12,7 @@ import { Alert } from '@/components/ui/alert'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { RadioGroup } from '@/components/ui/radio-group'
-import { RadioGroupChip } from '@/components/ui/radio-group-chip'
+import { chipOnPage, RadioGroupChip } from '@/components/ui/radio-group-chip'
 import { useCopyToClipboard } from '@/hooks/useCopyToClipboard'
 import { useTranslate, type Translate } from '@/l10n/translate'
 import { dataOf, failedToLoad } from '@/lib/dataOf'
@@ -196,7 +196,7 @@ function MemberListPage() {
           aria-label={translate('members-filter')}
         >
           {(['all', 'active', 'inactive'] as const).map((option) => (
-            <RadioGroupChip key={option} value={option} className="bg-background">
+            <RadioGroupChip key={option} value={option} className={chipOnPage}>
               {translate(`members-filter-${option}`)}
             </RadioGroupChip>
           ))}
