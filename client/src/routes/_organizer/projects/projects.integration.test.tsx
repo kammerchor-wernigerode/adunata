@@ -2,6 +2,7 @@
 import { readFileSync } from 'node:fs'
 import path from 'node:path'
 import { createMemoryHistory } from '@tanstack/react-router'
+import type { QueryClient } from '@tanstack/react-query'
 import { act, cleanup, fireEvent, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { http, HttpResponse } from 'msw'
@@ -22,6 +23,7 @@ import {
 } from '@/api/generated/api.msw'
 import type { AskedMember, Gathering, LineUpMember, Member, Project, ProjectGathering, ProjectGatherings, Section } from '@/api/generated/model'
 import { createBundle, formatMessage } from '@/l10n/bundle'
+import { hasFailed } from '@/lib/dataOf'
 import type { Translate } from '@/l10n/translate'
 import { renderApp, violations, withdrawWarning } from '@/testing/app'
 import { forgetLineUpOpenInMemory } from './-components/lineUpStorage'
@@ -1393,6 +1395,15 @@ function askedTrigger(count: number) {
   return screen.findByRole('button', { name: `Asked (${count})` })
 }
 
+async function oneAlertInLineUp(queryClient: QueryClient, keys: string[]) {
+  await waitFor(() => expect(keys.filter((key) => hasFailed(queryClient.getQueryState([key]) ?? { status: 'pending', data: undefined }))).toEqual(keys))
+  await waitFor(() => expect(screen.getAllByText('Something went wrong. Try again.')).toHaveLength(1))
+  expect(screen.getByText('Something went wrong. Try again.').closest('section')?.getAttribute('aria-labelledby')).toBe('line-up-heading')
+  expect(screen.getAllByRole('button', { name: 'Try again' })).toHaveLength(1)
+  expect(screen.queryByRole('heading', { name: /^Asked/ })).toBeNull()
+  return screen.getByText('Something went wrong. Try again.')
+}
+
 describe('section "Asked" of a project', () => {
   it('leaves out the section without an asked member', async () => {
     signedIn()
@@ -1514,10 +1525,8 @@ describe('section "Asked" of a project', () => {
       http.get('*/api/projects/7/asked', () => (failing ? new HttpResponse(null, { status: 500 }) : HttpResponse.json(askedMembers(1)))),
       http.get('*/api/projects/7/line-up', () => (failing ? new HttpResponse(null, { status: 500 }) : HttpResponse.json([]))),
     )
-    renderApp('/projects/7')
-    await waitFor(() => expect(screen.getByText('Something went wrong. Try again.').closest('section')!.getAttribute('aria-labelledby')).toBe('line-up-heading'))
-    expect(screen.getAllByRole('button', { name: 'Try again' })).toHaveLength(1)
-    expect(screen.queryByRole('heading', { name: /^Asked/ })).toBeNull()
+    const { queryClient } = renderApp('/projects/7')
+    expect(await oneAlertInLineUp(queryClient, ['/api/projects/7/asked', '/api/projects/7/line-up'])).toBeTruthy()
     failing = false
     await userEvent.click(screen.getByRole('button', { name: 'Try again' }))
     expect(await screen.findByRole('heading', { level: 2, name: 'Line-up (0)' })).toBeTruthy()
@@ -1527,10 +1536,73 @@ describe('section "Asked" of a project', () => {
   it('shows one alert in the section "Line-up" while the asked members and the sections fail', async () => {
     signedIn()
     server.use(http.get('*/api/projects/7/asked', () => new HttpResponse(null, { status: 500 })), http.get('*/api/sections', () => new HttpResponse(null, { status: 500 })))
-    renderApp('/projects/7')
-    await waitFor(() => expect(screen.getByText('Something went wrong. Try again.').closest('section')!.getAttribute('aria-labelledby')).toBe('line-up-heading'))
-    expect(screen.getAllByRole('button', { name: 'Try again' })).toHaveLength(1)
+    const { queryClient } = renderApp('/projects/7')
+    expect(await oneAlertInLineUp(queryClient, ['/api/projects/7/asked', '/api/sections'])).toBeTruthy()
+  })
+
+  it('shows nothing of the asked members while the sections load and one alert once they fail', async () => {
+    signedIn()
+    let release!: () => void
+    const released = new Promise<void>((resolve) => {
+      release = resolve
+    })
+    server.use(
+      http.get('*/api/projects/7/asked', () => new HttpResponse(null, { status: 500 })),
+      http.get('*/api/sections', async () => {
+        await released
+        return new HttpResponse(null, { status: 500 })
+      }),
+    )
+    const { queryClient } = renderApp('/projects/7')
+    await waitFor(() => expect(hasFailed(queryClient.getQueryState(['/api/projects/7/asked']) ?? { status: 'pending', data: undefined })).toBe(true))
+    await waitFor(() => expect(queryClient.getQueryState(['/api/projects/7/line-up'])?.status).toBe('success'))
+    await act(() => new Promise((resolve) => setTimeout(resolve, 50)))
     expect(screen.queryByRole('heading', { name: /^Asked/ })).toBeNull()
+    expect(screen.queryByText('Something went wrong. Try again.')).toBeNull()
+    release()
+    expect(await oneAlertInLineUp(queryClient, ['/api/projects/7/asked', '/api/sections'])).toBeTruthy()
+  })
+
+  it('shows the line-up and the open asked members after "Try again" once the asked members and the sections failed', async () => {
+    signedIn()
+    let failing = true
+    server.use(
+      http.get('*/api/projects/7/asked', () => (failing ? new HttpResponse(null, { status: 500 }) : HttpResponse.json(askedMembers(1)))),
+      http.get('*/api/sections', () => (failing ? new HttpResponse(null, { status: 500 }) : HttpResponse.json([]))),
+    )
+    const { queryClient } = renderApp('/projects/7')
+    expect(await oneAlertInLineUp(queryClient, ['/api/projects/7/asked', '/api/sections'])).toBeTruthy()
+    failing = false
+    await userEvent.click(screen.getByRole('button', { name: 'Try again' }))
+    await waitFor(async () => expect((await askedTrigger(1)).getAttribute('aria-expanded')).toBe('true'))
+    const section = screen.getByRole('heading', { level: 2, name: 'Line-up (0)' }).closest('section')
+    expect(section && within(section).queryByText('Something went wrong. Try again.')).toBeNull()
+    expect(screen.queryByText('Something went wrong. Try again.')).toBeNull()
+  })
+
+  it('keeps the asked members folded while a cached empty line-up loads again with a member', async () => {
+    signedIn()
+    let release!: () => void
+    const released = new Promise<void>((resolve) => {
+      release = resolve
+    })
+    server.use(
+      getListAskedMockHandler(askedMembers(1)),
+      http.get('*/api/projects/7/line-up', async () => {
+        await released
+        return HttpResponse.json(lineUp(1))
+      }),
+    )
+    const { router, queryClient } = renderApp('/gatherings')
+    await screen.findByRole('heading', { level: 1 })
+    queryClient.setQueryData(['/api/projects/7/line-up'], { status: 200, data: [], headers: new Headers() }, { updatedAt: 0 })
+    await router.navigate({ to: '/projects/$projectId', params: { projectId: '7' } })
+    expect((await askedTrigger(1)).getAttribute('aria-expanded')).toBe('false')
+    await waitFor(() => expect(queryClient.getQueryState(['/api/projects/7/line-up'])?.fetchStatus).toBe('fetching'))
+    expect((await askedTrigger(1)).getAttribute('aria-expanded')).toBe('false')
+    release()
+    await screen.findByRole('heading', { level: 2, name: 'Line-up (1)' })
+    expect((await askedTrigger(1)).getAttribute('aria-expanded')).toBe('false')
   })
 
   it('keeps the asked members open when the line-up gains a member', async () => {
@@ -1543,7 +1615,7 @@ describe('section "Asked" of a project', () => {
     members = lineUp(1)
     await act(() => queryClient.refetchQueries({ queryKey: ['/api/projects/7/line-up'] }))
     await screen.findByRole('heading', { level: 2, name: 'Line-up (1)' })
-    expect(trigger.getAttribute('aria-expanded')).toBe('true')
+    expect((await askedTrigger(1)).getAttribute('aria-expanded')).toBe('true')
   })
 
   it('keeps the asked members folded when only the line-up fails to load', async () => {
