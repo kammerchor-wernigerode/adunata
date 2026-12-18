@@ -315,7 +315,7 @@ describe('page "Edit line-up"', () => {
     expect(await screen.findByText('Line-up saved.')).toBeTruthy()
   })
 
-  it('says only that the line-up is saved when a mail notified both members who joined', async () => {
+  it('focuses the plain notice when two members join and the answer counts none', async () => {
     const { router } = lineUpPage('/projects/7/line-up')
     server.use(http.post('*/api/projects/7/line-up', () => HttpResponse.json({ count: 0, removed: 0 }, { status: 201 })))
     await userEvent.click(await screen.findByRole('checkbox', { name: /Ben Grün/ }))
