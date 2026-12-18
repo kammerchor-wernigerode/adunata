@@ -1,6 +1,5 @@
 import { addDays } from 'date-fns'
 import { useEffect, useId, useRef, useState, type FormEvent, type ReactNode } from 'react'
-import { flushSync } from 'react-dom'
 import type { Beds, FieldError as ServerFieldError, ResponseStatus as Status, ResponseValues } from '@/api/generated/model'
 import { DatePicker } from '@/components/DatePicker'
 import { DayLabels } from '@/components/DayLabels'
@@ -13,6 +12,7 @@ import { Input } from '@/components/ui/input'
 import { RadioGroup } from '@/components/ui/radio-group'
 import { RadioGroupChoice } from '@/components/ui/radio-group-choice'
 import { Textarea } from '@/components/ui/textarea'
+import { useFocusAfterSave } from '@/hooks/useFocusAfterSave'
 import { dayCount, formatDay, formatPeriod, wallClock } from '@/l10n/dates'
 import { useLocale, useTranslate, type Translate } from '@/l10n/translate'
 import { orFallback } from '@/lib/succeeded'
@@ -168,6 +168,7 @@ export function ResponseForm({
   const [errors, setErrors] = useState<Record<string, string>>({})
   const [saved, setSaved] = useState(false)
   const [busy, setBusy] = useState(false)
+  const focusAfterSave = useFocusAfterSave(busy)
   const mounted = useRef(true)
 
   useEffect(() => {
@@ -234,6 +235,7 @@ export function ResponseForm({
 
   async function submit(event: FormEvent) {
     event.preventDefault()
+    focusAfterSave.press(`${id}-save`)
     setSaved(false)
     const found = incomplete()
     if (Object.keys(found).length === 0 && status !== '') {
@@ -269,13 +271,12 @@ export function ResponseForm({
         found.form = translate('error-unexpected')
       }
     }
-    flushSync(() => {
-      setBusy(false)
-      setErrors(found)
-    })
     const first = formFields.find((field) => found[field])
     const timeOnly = oneDay && (first === 'arrival' || first === 'departure')
-    if (first) document.getElementById(`${id}-${focusTarget[first] ?? (timeOnly ? `${first}-time` : first)}`)?.focus()
+    if (first) focusAfterSave.focus(`${id}-${focusTarget[first] ?? (timeOnly ? `${first}-time` : first)}`)
+    else if (found.form) focusAfterSave.focusPressed()
+    setBusy(false)
+    setErrors(found)
   }
 
   function fieldError(field: string, text: string | undefined) {
@@ -540,7 +541,7 @@ export function ResponseForm({
               <div role="status">{saved && saveNotice && <Alert variant="success">{saveNotice}</Alert>}</div>
               {visibility && inCard && <p className="text-sm text-muted-foreground">{visibility}</p>}
               {changeable && <p className="text-sm text-muted-foreground">{changeable}</p>}
-              <Button type="submit" size="lg" className="w-full" disabled={busy}>
+              <Button id={`${id}-save`} type="submit" size="lg" className="w-full" disabled={busy}>
                 {translate(declineOnly ? 'response-save-decline' : 'response-save')}
               </Button>
             </div>

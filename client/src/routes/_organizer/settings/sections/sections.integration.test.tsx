@@ -11,7 +11,7 @@ import { getCurrentSessionMockHandler, getLegalLinksMockHandler, getListGatherin
 import type { Member, Section } from '@/api/generated/model'
 import { createBundle, formatMessage } from '@/l10n/bundle'
 import type { Translate } from '@/l10n/translate'
-import { renderApp, violations, withdrawWarning } from '@/testing/app'
+import { pressWithFocusOnBody, renderApp, violations, withdrawWarning } from '@/testing/app'
 import { setupApiServer } from '@/testing/server'
 
 const server = setupApiServer()
@@ -330,6 +330,18 @@ describe('form of a section', () => {
     await waitFor(() => expect(document.activeElement).toBe(field))
     expect(screen.getByText('This value is not valid.')).toBeTruthy()
     expect(deutsch('error-invalid')).toBe('Dieser Wert ist ungültig.')
+  })
+
+  it('returns the focus to "Save" after a failed save', async () => {
+    signedIn()
+    server.use(http.post('*/api/sections', () => new HttpResponse(null, { status: 500 })))
+    renderApp('/settings/sections/new')
+    await userEvent.type(await screen.findByLabelText('Name'), 'Alto')
+    const save = screen.getByRole<HTMLButtonElement>('button', { name: 'Save' })
+    await pressWithFocusOnBody(save)
+    expect(await screen.findByText('Something went wrong. Try again.')).toBeTruthy()
+    await waitFor(() => expect(save.disabled).toBe(false))
+    await waitFor(() => expect(document.activeElement).toBe(save))
   })
 
   it('returns to the list on cancel without adding a section', async () => {

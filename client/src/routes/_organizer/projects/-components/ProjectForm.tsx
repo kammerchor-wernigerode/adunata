@@ -1,7 +1,7 @@
 import { useQueryClient } from '@tanstack/react-query'
 import { useNavigate } from '@tanstack/react-router'
-import type { ReactElement } from 'react'
-import { useEffect, useId, useRef, useState } from 'react'
+import type { BaseSyntheticEvent, ReactElement } from 'react'
+import { useId, useState } from 'react'
 import { useForm } from 'react-hook-form'
 import { changeProject, createProject, getGetProjectQueryKey, getListGatheringsQueryKey, getListProjectsQueryKey } from '@/api/generated/api'
 import type { Project, ProjectChange, FieldError as ServerFieldError } from '@/api/generated/model'
@@ -11,6 +11,7 @@ import { Button } from '@/components/ui/button'
 import { Field, FieldError, FieldGroup, FieldLabel } from '@/components/ui/field'
 import { Input } from '@/components/ui/input'
 import { Textarea } from '@/components/ui/textarea'
+import { useFocusAfterSave } from '@/hooks/useFocusAfterSave'
 import type { Translate } from '@/l10n/translate'
 import { useTranslate } from '@/l10n/translate'
 import { statusOf } from '@/lib/dataOf'
@@ -57,16 +58,20 @@ export function ProjectForm({ project }: { project?: Project }) {
   const [deleting, setDeleting] = useState(false)
   const form = useForm<Values>({ defaultValues: { name: project?.name ?? '', description: project?.description ?? '' } })
   const { errors, isSubmitting } = form.formState
-  const focusAfterSave = useRef<(typeof fields)[number]>(undefined)
+  const focusAfterSave = useFocusAfterSave(isSubmitting)
 
-  useEffect(() => {
-    if (isSubmitting || !focusAfterSave.current) return
-    form.setFocus(focusAfterSave.current)
-    focusAfterSave.current = undefined
-  }, [isSubmitting, form])
+  function submit(event: BaseSyntheticEvent) {
+    focusAfterSave.press(`${id}-save`)
+    return form.handleSubmit(saveOrRefuse)(event)
+  }
 
   async function saveOrRefuse(values: Values) {
-    if (!(await finished(() => save(values)))) setRefusal(translate('error-unexpected'))
+    if (!(await finished(() => save(values)))) refuseUnexpectedly()
+  }
+
+  function refuseUnexpectedly() {
+    setRefusal(translate('error-unexpected'))
+    focusAfterSave.focusPressed()
   }
 
   async function save(values: Values) {
@@ -80,16 +85,15 @@ export function ProjectForm({ project }: { project?: Project }) {
     if (result.status === 422) {
       for (const error of result.data.errors) {
         const field = fields.find((candidate) => candidate === error.field)
-        if (!field) continue
-        form.setError(field, { type: 'server', message: errorMessage(translate, error, values) })
-        if (!focusAfterSave.current) focusAfterSave.current = field
+        if (field) form.setError(field, { type: 'server', message: errorMessage(translate, error, values) })
       }
-      if (!focusAfterSave.current) setRefusal(translate('error-unexpected'))
-      return
+      const first = fields.find((field) => result.data.errors.some((error) => error.field === field))
+      if (first) return focusAfterSave.focus(`${id}-${first}`)
+      return refuseUnexpectedly()
     }
     if (result.status === 401) return navigate({ to: '/sign-in' })
     if (project && statusOf(result) === 404) return gone(project)
-    setRefusal(translate('error-unexpected'))
+    refuseUnexpectedly()
   }
 
   /** Drops a deleted project and refetches the lists and gatherings that still name it. */
@@ -132,7 +136,7 @@ export function ProjectForm({ project }: { project?: Project }) {
   return (
     <>
       <Section>
-        <form noValidate onSubmit={(event) => form.handleSubmit(saveOrRefuse)(event)}>
+        <form noValidate onSubmit={submit}>
           <fieldset disabled={isSubmitting || deleting} className="contents">
             <FieldGroup>
               <div role="alert" className="empty:hidden">
@@ -141,7 +145,7 @@ export function ProjectForm({ project }: { project?: Project }) {
               {labelled('name', translate('section-name'), <Input autoComplete="off" {...inputProps('name')} />)}
               {labelled('description', translate('gathering-description'), <Textarea rows={6} {...inputProps('description')} />)}
               <div className="flex flex-wrap gap-3">
-                <Button type="submit" disabled={isSubmitting}>
+                <Button id={`${id}-save`} type="submit" disabled={isSubmitting}>
                   {translate('member-save')}
                 </Button>
                 <Button type="button" variant="outline" onClick={() => void cancel()}>

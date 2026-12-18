@@ -16,7 +16,7 @@ import {
 import type { Gathering, GatheringLineUpMember, OverviewRow } from '@/api/generated/model'
 import { createBundle, formatMessage } from '@/l10n/bundle'
 import type { Translate } from '@/l10n/translate'
-import { renderApp, violations, withdrawWarning } from '@/testing/app'
+import { pressWithFocusOnBody, renderApp, violations, withdrawWarning } from '@/testing/app'
 import { setupApiServer } from '@/testing/server'
 
 const server = setupApiServer()
@@ -94,6 +94,18 @@ describe('invitation page for organizers', () => {
     expect(screen.getByRole('button', { name: 'Save response' })).toBeTruthy()
     expect(sent).toEqual({ status: 'declined', arrival: null, departure: null, beds: null, bedCount: null, car: null, freeSeats: null, comment: null })
     expect(await violations(container)).toEqual([])
+  })
+
+  it('returns the focus to "Save response" after a failed save', async () => {
+    server.use(http.put('*/api/invitations/40/response', () => new HttpResponse(null, { status: 500 })))
+    invitationPage()
+    await userEvent.click(await screen.findByRole('radio', { name: 'No' }))
+    const save = screen.getByRole<HTMLButtonElement>('button', { name: 'Save response' })
+    await pressWithFocusOnBody(save)
+    const alert = await screen.findByText('Something went wrong. Try again.')
+    expect(alert.closest('[role="alert"]')).toBeTruthy()
+    await waitFor(() => expect(save.disabled).toBe(false))
+    await waitFor(() => expect(document.activeElement).toBe(save))
   })
 
   it('enters a search for a ride for the member', async () => {

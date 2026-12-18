@@ -361,7 +361,7 @@ describe('gathering form', () => {
     const firstDay = screen.getByLabelText('First day')
     await waitFor(() => expect(firstDay.getAttribute('aria-invalid')).toBe('true'))
     expect(savedLine().textContent).toBe('')
-    expect(document.activeElement).toBe(firstDay)
+    await waitFor(() => expect(document.activeElement).toBe(firstDay))
     expect(screen.getByLabelText<HTMLInputElement>('Title').value).toBe('Rehearsal weekend')
     expect(firstDay.textContent).toBe('Thu, March 18, 2027')
     expect(screen.getByLabelText('Last day').textContent).toBe('Sat, March 20, 2027')
@@ -444,7 +444,7 @@ describe('gathering form', () => {
     await pressWithFocusOnBody(pressed)
     expect(await screen.findByText('Something went wrong. Try again.')).toBeTruthy()
     await waitFor(() => expect(pressed.disabled).toBe(false))
-    expect(document.activeElement).toBe(pressed)
+    await waitFor(() => expect(document.activeElement).toBe(pressed))
   })
 
   it('shows a new alert when a save fails a second time', async () => {
@@ -642,7 +642,7 @@ describe('gathering form', () => {
     await userEvent.click(screen.getByRole('button', { name: 'Save' }))
     const lastDay = screen.getByLabelText('Last day')
     await waitFor(() => expect(lastDay.getAttribute('aria-invalid')).toBe('true'))
-    expect(document.activeElement).toBe(lastDay)
+    await waitFor(() => expect(document.activeElement).toBe(lastDay))
     expect(document.getElementById(lastDay.getAttribute('aria-describedby') ?? '')?.textContent).toBe(
       'The last day cannot lie before the first day.',
     )
@@ -664,7 +664,7 @@ describe('gathering form', () => {
     await userEvent.click(screen.getByRole('button', { name: 'Save' }))
     const firstDay = screen.getByLabelText('First day')
     await waitFor(() => expect(firstDay.getAttribute('aria-invalid')).toBe('true'))
-    expect(document.activeElement).toBe(firstDay)
+    await waitFor(() => expect(document.activeElement).toBe(firstDay))
     expect(document.getElementById(firstDay.getAttribute('aria-describedby') ?? '')?.textContent).toBe(
       'The first day cannot lie in the past.',
     )
@@ -826,7 +826,7 @@ describe('gathering form', () => {
     await userEvent.click(screen.getByRole('button', { name: 'Save' }))
     const amount = screen.getByLabelText('Number of days or weeks')
     await waitFor(() => expect(amount.getAttribute('aria-invalid')).toBe('true'))
-    expect(document.activeElement).toBe(amount)
+    await waitFor(() => expect(document.activeElement).toBe(amount))
     expect(screen.getByText('The last day to answer cannot lie in the past.')).toBeTruthy()
   })
 
@@ -874,7 +874,7 @@ describe('gathering form', () => {
     await userEvent.type(screen.getByLabelText('Number of days or weeks'), amount)
     await userEvent.click(screen.getByRole('button', { name: 'Save' }))
     expect(await screen.findByText(text)).toBeTruthy()
-    expect(document.activeElement).toBe(screen.getByLabelText('Number of days or weeks'))
+    await waitFor(() => expect(document.activeElement).toBe(screen.getByLabelText('Number of days or weeks')))
     expect(requests).toBe(0)
   })
 

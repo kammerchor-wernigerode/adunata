@@ -447,7 +447,7 @@ describe('saving from the step "Check the change"', () => {
     expect(alert.closest('[role="alert"]')).toBeTruthy()
     expect(paragraphs()[1]).toBe('18 take part in Weihnachtsoratorium, because they accepted or accepted tentatively.')
     expect(screen.getByRole<HTMLButtonElement>('button', { name: 'Save and add to the project' }).disabled).toBe(false)
-    expect(document.activeElement).toBe(screen.getByRole('button', { name: 'Save and add to the project' }))
+    await waitFor(() => expect(document.activeElement).toBe(screen.getByRole('button', { name: 'Save and add to the project' })))
   })
 
   it('closes the step and names the failure when a step after the save throws', async () => {
