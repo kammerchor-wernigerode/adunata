@@ -1,0 +1,47 @@
+## Context
+
+See proposal.md for the faults. The code today:
+
+- `AskedLineUp.tsx` calls `setReading(true)`, then `await onDone(...)`, then `setReading(false)`. A rejection of `onDone` skips the last call. `finished()` in `client/src/lib/succeeded.ts` runs an action and reports whether it ended without throwing, and `SectionForm.tsx`, `ProjectForm.tsx` and `MemberForm.tsx` already use it.
+- `ProjectAsked.tsx` returns nothing in its failed branch only when the line-up has no data or the sections have failed. While the sections still load, it shows its alert. `ProjectLineUp.tsx` shows content only once the line-up and the sections have data.
+- The invite page of a project reads `checkFromChoice` through `useRouterState` at render. `send` closes over that value from the moment "Send" was pressed. `clearChoiceBehind` waits for a history event other than `PUSH` or `REPLACE` that may never come, and then replaces the current entry.
+
+## Goals / Non-Goals
+
+**Goals:**
+- Fix the three faults and the tests the issue names, with the smallest change in each of the three files.
+
+**Non-Goals:**
+- The invite page of a gathering. It never goes back after a send, so it has none of these faults.
+- The reminder of the line-up, which #366 builds, and "Revoke link" for an expired link.
+- Any change to the server, the API or the texts.
+
+## Decisions
+
+Each decision of issue #418 stands as written:
+
+- "Add to the line-up" and "Stop asking" are usable again on every path, also when the read after the request fails.
+- The section "Asked" shows nothing while the sections have no data, as the section "Line-up" does. The page never shows two alerts for one failed load.
+- After a successful send the invite page goes back only while the step "Check" is still the current page. It never overwrites an entry outside the invite flow.
+- The cleanup of the history never turns a successful send into a failure, and "Send" never stays disabled after it.
+- Tests cover each decision above, the folded section under refetch and "Try again" after both loads failed.
+- The tests of one alert wait until both failing requests have answered before they count. They read the alert and the trigger after the wait.
+
+Calls this change makes where the issue leaves room:
+
+1. **`finished()` around `onDone` in `AskedLineUp.tsx`.** `add` wraps `onDone` in `finished()` and then calls `setReading(false)`. Neither a `try`/`finally` in the component nor a change of `done` in the page is used, because `finished()` is the helper the codebase already has for this. React Compiler skips a component that holds a `try` with `finally`, as the comment of `orFallback` says.
+2. **"Shows nothing while the sections have no data" covers the failed branch of the section "Asked" only.** Its condition turns from "the sections failed" into "the sections have no data". The collapsible with loaded asked members keeps its current condition, so the folded section beside a failed line-up stays as "Section "Asked" while the line-up of the page of a project loads" describes. The fault the issue names lives only in the error branch. Hiding loaded asked members while the sections fail would remove a working view that no finding asks to remove.
+3. **The invite page decides from the history when the server answers.** `send` reads the current location of the router after `inviteToProject` answers, not the `checkFromChoice` it closed over. Four cases follow, matching the new requirement "History after sending the invitation to a project":
+   - The step "Check" of this invite page is current with `checkFromChoice`: go back, clear the ticks of the step "Choice" and push the page of the project, as today.
+   - The step "Check" is current without `checkFromChoice`: replace it with the page of the project, as today.
+   - The step "Choice" of this invite page is current: replace its state with the empty choice and push the page of the project, so "Back after sending the invitation to a project" still holds.
+   - Any other page is current: push the page of the project with the alert and touch no entry. The organizer still learns that the mails went out.
+4. **The cleanup of the history cannot hang or fail the send.** When going back brings no history event, the page still opens the page of the project with the alert. The builder picks the mechanism, for example checking whether an entry lies behind before going back, or not depending on the event at all. Any error of the cleanup after the `201` leaves the send a success.
+5. **Tests go into the existing integration test files.** `member.integration.test.tsx` gets the rejected read, for example through a spy on `queryClient.invalidateQueries` of `renderApp` that rejects once. `invite.integration.test.tsx` gets the history cases, holding the answer of `POST /api/projects/7/invitations` until the test has moved the history, and a spy on `router.history.back` that does nothing for the case without an event. `projects.integration.test.tsx` gets the alert, refetch and "Try again" cases and the repairs of its existing tests.
+
+No decision is architecturally significant as ADR 0001 defines it. An operator or a running instance notices none of them, because each fixes client behaviour that the specs already describe. No arc42 section changes, because the change adds no concept, building block or runtime flow.
+
+## Risks / Trade-offs
+
+- [Reading the router state after an `await` sees a step the organizer reached by "Back" or "Forward" in between] → The decision covers each current page, and the tests drive the history while the request is held.
+- [A test that counts alerts passes before the second failing request answers] → The tests wait until both failing requests have answered, for example by counting the requests in the handlers, and read the page only after that.
