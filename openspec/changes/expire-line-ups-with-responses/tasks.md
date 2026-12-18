@@ -10,7 +10,7 @@
 - [ ] 2.1 Call the functions of 1.3 and 1.2 at the start of `expire` in `server/src/responses.rs` when the period for whole responses is not `never`, before comments and invitations, and verify with `cargo test` in `server/`
 - [ ] 2.2 Add tests to the tests module of `server/src/responses.rs`, built on `expire`, `retention` and the existing helpers, one for each scenario of "Expiry of the line-up of a project": past the period at 366 days, within it at 365 days, cancelled last gathering, project without a gathering, new gathering, deleted gathering at the next run, `never`, and no new row in `mail_outbox`
 - [ ] 2.3 Adjust `stored_declines_of_asked_members_expire` in `server/src/responses.rs` to the modified scenario, with the gathering in the project and a later gathering of the project that ended 30 days ago, and verify that the member stays asked
-- [ ] 2.4 Add a test in `server/src/project_links.rs` that the link of an asked member of an expired project answers with status 404 after `expire` ran, as the page of an invalid link needs
+- [ ] 2.4 Add a test in the tests of `server/src/responses.rs`, where `expire` is reachable, that the link of an asked member of an expired project answers with status 404 after `expire` ran, as the page of an invalid link needs
 
 ## 3. Documentation
 
