@@ -25,6 +25,7 @@ import { useSubmission } from '@/hooks/useSubmission'
 import { formatSpan } from '@/l10n/dates'
 import { useLocale, useTranslate } from '@/l10n/translate'
 import { dataOf, failedToLoad } from '@/lib/dataOf'
+import { finished } from '@/lib/succeeded'
 import { loadProject } from '../../-components/loadProject'
 import { takesResponses } from '../../-components/takesResponses'
 
@@ -44,6 +45,7 @@ export const Route = createFileRoute('/_organizer/projects/$projectId/invite/')(
 })
 
 const emptyChoice: Choice = { ticked: [], search: '', view: 'all' }
+const backTimeout = 500
 
 /** The choice of members to ask for a project in the steps "Choice" and "Check". Members of the line-up have no check box. Asked members keep one, and only a tick by hand or "Invite again" ticks them. Each step has its own entry in the history, which also keeps the ticks, the search and the view. */
 function InvitePage() {
@@ -148,12 +150,7 @@ function InvitePage() {
     return submit(async () => {
       const result = await inviteToProject(id, { memberIds: chosen.map((member) => member.id) })
       if (result.status !== 201) return false
-      if (checkFromChoice) {
-        await clearChoiceBehind()
-        await navigate({ to: '/projects/$projectId', params: { projectId }, state: { invited: result.data.count } })
-      } else {
-        await navigate({ to: '/projects/$projectId', params: { projectId }, state: { invited: result.data.count }, replace: true })
-      }
+      await finished(() => openProject(result.data.count))
       await Promise.all([
         ...[getListAskedQueryKey(id), getListLineUpQueryKey(id), getListProjectGatheringsQueryKey(id)].map((queryKey) => queryClient.invalidateQueries({ queryKey, refetchType: 'all' })),
         queryClient.invalidateQueries({ predicate: ({ queryKey }) => /^\/api\/gatherings(\/|$)/.test(String(queryKey[0])) || String(queryKey[0]).startsWith(`/api/projects/${id}/line-up/`) }),
@@ -162,16 +159,34 @@ function InvitePage() {
     })
   }
 
-  async function clearChoiceBehind() {
-    await new Promise<void>((resolve) => {
+  async function openProject(invited: number) {
+    const projectPage = { to: '/projects/$projectId', params: { projectId }, state: { invited } } as const
+    if (currentStep() === 'check' && router.history.location.state.checkFromChoice) await goBack()
+    const current = currentStep()
+    if (current === 'check') return navigate({ ...projectPage, replace: true })
+    if (current === 'choice') await navigate({ search: {}, state: { invite: emptyChoice }, replace: true })
+    await navigate(projectPage)
+  }
+
+  function currentStep() {
+    const { pathname, search } = router.parseLocation(router.history.location)
+    if (pathname !== router.buildLocation({ to: '/projects/$projectId/invite', params: { projectId } }).pathname) return undefined
+    return search.step === 'check' ? 'check' : 'choice'
+  }
+
+  function goBack() {
+    return new Promise<void>((resolve) => {
       const unsubscribe = router.history.subscribe(({ action }) => {
-        if (action.type === 'PUSH' || action.type === 'REPLACE') return
-        unsubscribe()
-        resolve()
+        if (action.type !== 'PUSH' && action.type !== 'REPLACE') moved()
       })
+      const timer = setTimeout(moved, backTimeout)
+      function moved() {
+        unsubscribe()
+        clearTimeout(timer)
+        resolve()
+      }
       router.history.back()
     })
-    await navigate({ search: {}, state: { invite: emptyChoice }, replace: true })
   }
 
   function retry() {
