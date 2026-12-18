@@ -385,11 +385,12 @@ describe('selection of members for a project', () => {
     await waitFor(() => expect(router.state.location.pathname).toBe('/projects/7'))
     const before = router.history.location.state.key
     release()
-    await screen.findByText('2 members invited.')
+    await waitFor(() => expect(document.activeElement).toBe(screen.getByText('2 members invited.').closest('[data-arrival-focus]')))
     expect(router.state.location.pathname).toBe('/projects/7')
     router.history.back()
     await waitFor(() => expect(router.history.location.state.key).toBe(before))
     expect(router.state.location.pathname).toBe('/projects/7')
+    await waitFor(() => expect(screen.queryByText('2 members invited.')).toBeNull())
     router.history.back()
     await waitFor(() => expect(router.state.location.pathname).toBe('/projects/7/invite'))
   })
@@ -408,7 +409,6 @@ describe('selection of members for a project', () => {
     expect(screen.queryByText('The invitations were not sent. Try again.')).toBeNull()
   })
 
-  it('counts the skipped asked members against the asked members that loaded last', async () => {
   it('shows the choice without ticks when going back lands after the wait of the send', async () => {
     recordInvite()
     const { router } = openChoice()
@@ -444,6 +444,7 @@ describe('selection of members for a project', () => {
     expect(screen.getAllByRole('checkbox').filter((checkbox) => checkbox.getAttribute('aria-checked') === 'true')).toEqual([])
   })
 
+  it('counts the skipped asked members against the asked members that loaded last', async () => {
     let release!: () => void
     const arrived = new Promise<void>((resolve) => {
       release = resolve
