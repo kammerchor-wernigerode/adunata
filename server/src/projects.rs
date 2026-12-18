@@ -435,21 +435,34 @@ pub async fn lock(connection: &mut PgConnection, id: i64) -> Result<bool, sqlx::
         .map(|found| found.is_some())
 }
 
-pub async fn delete_line_ups_ended_before(
+pub async fn lock_ended_before(
     connection: &mut PgConnection,
     date: Date,
 ) -> Result<Vec<i64>, sqlx::Error> {
     let locked: Vec<i64> = sqlx::query_scalar(sqlx::AssertSqlSafe(format!(
-        "SELECT id FROM projects WHERE {LAST_DAY} < $1 ORDER BY id FOR UPDATE"
+        "SELECT id FROM projects WHERE {LAST_DAY} < $1 AND (EXISTS (SELECT 1 FROM line_ups WHERE project_id = projects.id) OR EXISTS (SELECT 1 FROM project_links WHERE project_id = projects.id) OR EXISTS (SELECT 1 FROM mail_outbox WHERE project_id = projects.id)) ORDER BY id FOR UPDATE"
     )))
     .bind(date)
     .fetch_all(&mut *connection)
     .await?;
-    sqlx::query_scalar(sqlx::AssertSqlSafe(format!("WITH ended AS (SELECT id FROM projects WHERE id = ANY($2) AND {LAST_DAY} < $1), deleted AS (DELETE FROM line_ups WHERE project_id IN (SELECT id FROM ended)) SELECT id FROM ended ORDER BY id")))
-        .bind(date)
-        .bind(&locked)
-        .fetch_all(connection)
+    sqlx::query_scalar(sqlx::AssertSqlSafe(format!(
+        "SELECT id FROM projects WHERE id = ANY($2) AND {LAST_DAY} < $1 ORDER BY id"
+    )))
+    .bind(date)
+    .bind(&locked)
+    .fetch_all(connection)
+    .await
+}
+
+pub async fn delete_line_ups(
+    connection: &mut PgConnection,
+    project_ids: &[i64],
+) -> Result<(), sqlx::Error> {
+    sqlx::query("DELETE FROM line_ups WHERE project_id = ANY($1)")
+        .bind(project_ids)
+        .execute(connection)
         .await
+        .map(|_| ())
 }
 
 /// Puts the given members in the line-up of a project and places them at its open gatherings, without a mail. Ends the asked state of each member who joins, and each stored decline at an open gathering of the project becomes the response No. Each invitation at a gathering that a mail of a project named to the member and that is neither cancelled nor ended is notified. The caller holds the lock of the project. Locks its gatherings that have not ended, cancelled ones included, then writes, in the order of every writer of a line-up. A caller that locked them already loses no time, because the transaction holds those locks. Returns the ids of the members who gained an invitation from the line-up.
@@ -2439,20 +2452,27 @@ mod integration {
     }
 
     #[tokio::test]
-    async fn line_ups_of_projects_that_ended_before_a_date_expire() {
+    async fn projects_that_ended_before_a_date_and_hold_members_are_locked() {
         let instance = instance().await;
         let clara = crate::invitations::testing::member(&instance.pool, "Clara", "de").await;
         let mut projects = Vec::new();
-        for (name, gatherings, with_line_up) in [
-            ("Ended", vec![(-10, false)], true),
-            ("Without gatherings", vec![], true),
-            ("Later gathering", vec![(-10, false), (5, false)], true),
+        for (name, gatherings, line_up, link) in [
+            ("Ended", vec![(-10, false)], true, false),
+            ("Without gatherings", vec![], true, true),
+            (
+                "Later gathering",
+                vec![(-10, false), (5, false)],
+                true,
+                true,
+            ),
             (
                 "Cancelled later gathering",
                 vec![(-10, false), (-1, true)],
                 true,
+                true,
             ),
-            ("Ended without a line-up", vec![(-10, false)], false),
+            ("Ended with only a link", vec![(-10, false)], false, true),
+            ("Ended and empty", vec![(-10, false)], false, false),
         ] {
             let project = instance.create(name).await;
             for (last, cancelled) in gatherings {
@@ -2474,7 +2494,7 @@ mod integration {
                 .await
                 .unwrap();
             }
-            if with_line_up {
+            if line_up {
                 sqlx::query("INSERT INTO line_ups (project_id, member_id) VALUES ($1, $2)")
                     .bind(project)
                     .bind(clara)
@@ -2482,18 +2502,15 @@ mod integration {
                     .await
                     .unwrap();
             }
+            if link {
+                crate::project_links::testing::create(&instance.pool, project, clara).await;
+            }
             projects.push(project);
         }
         let mut connection = instance.pool.acquire().await.unwrap();
-        let expired = delete_line_ups_ended_before(&mut connection, api::testing::day(-5))
+        let ended = lock_ended_before(&mut connection, api::testing::day(-5))
             .await
             .unwrap();
-        assert_eq!(expired, [projects[0], projects[4]]);
-        let kept: Vec<i64> =
-            sqlx::query_scalar("SELECT project_id FROM line_ups ORDER BY project_id")
-                .fetch_all(&instance.pool)
-                .await
-                .unwrap();
-        assert_eq!(kept, projects[1..4]);
+        assert_eq!(ended, [projects[0], projects[4]]);
     }
 }

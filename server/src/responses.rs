@@ -214,7 +214,7 @@ async fn expire(pool: &sqlx::PgPool, retention: Retention, today: Date) -> Resul
     let mut transaction = pool.begin().await?;
     let responses_kept_since = kept_since(retention.responses, today);
     if let Some(since) = responses_kept_since {
-        let expired = projects::delete_line_ups_ended_before(&mut transaction, since).await?;
+        let expired = projects::lock_ended_before(&mut transaction, since).await?;
         project_links::delete_of_projects(&mut transaction, &expired).await?;
     }
     if let Some(since) = kept_since(retention.comments, today) {
