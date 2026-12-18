@@ -17,7 +17,7 @@ The primary colour SHALL be the only colour of controls. It SHALL mark the main 
 
 #### Scenario: Main action
 - **WHEN** a page offers a main action
-- **THEN** exactly one button of the view is filled with the primary colour and every other button has the surface colour and an edge
+- **THEN** exactly one button of the view is filled with the primary colour, every button that acts on a list, such as the trigger "More filters", in German "Weitere Filter", has the page colour and an edge, and every other button has the surface colour and an edge
 
 #### Scenario: Brand colour of an instance
 - **WHEN** the value of the primary role changes
@@ -284,7 +284,7 @@ A section SHALL run from edge to edge of the screen, without side edges and with
 - **THEN** each section is a card with four edges
 
 ### Requirement: Controls of a list on the page colour
-Controls that act on a list, such as search, filters and sorting, SHALL stand on the page colour and be filled with it. The same controls inside a form SHALL keep the surface colour.
+Controls that act on a list, such as search, filters and sorting, SHALL stand on the page colour and be filled with it, also while they are disabled. The same controls inside a form SHALL keep the surface colour.
 
 #### Scenario: Controls of the member list
 - **WHEN** an organizer opens the member list in light and in dark colours at 390 px with "More filters", in German "Weitere Filter", expanded
@@ -294,12 +294,16 @@ Controls that act on a list, such as search, filters and sorting, SHALL stand on
 - **WHEN** an organizer opens the overview of a gathering in light and in dark colours at 390 px with "More filters", in German "Weitere Filter", expanded
 - **THEN** the search field, the status chips, the trigger "More filters", each chip of sections, beds and cars that is not chosen and the selects "Sort by", in German "Sortieren nach", and "Group by", in German "Gruppieren nach", have the computed background colour of the page
 
+#### Scenario: Disabled trigger during a deletion
+- **WHEN** an organizer opens the page of a gathering at 390 px, clicks "Delete gathering", in German "Treffen löschen", and pauses the time of the withdraw period
+- **THEN** the trigger "More filters", in German "Weitere Filter", is disabled and has the computed background colour of the page in light and in dark colours
+
 #### Scenario: Order of the list of gatherings
 - **WHEN** an organizer opens the list of gatherings in light and in dark colours
 - **THEN** the chip "By project" or "By date", in German "Nach Projekt" or "Nach Datum", that is not chosen has the computed background colour of the page and the chosen one shows the selected surface
 
 #### Scenario: Same controls inside a form
-- **WHEN** an organizer opens the page "Edit line-up" of a gathering
+- **WHEN** an organizer opens the page "Edit line-up", in German "Mitwirkende bearbeiten", of a project at `/projects/:id/line-up`
 - **THEN** its search field and its chips that are not chosen have the computed background colour of a card, not of the page
 
 #### Scenario: Edge and forced colours stay
