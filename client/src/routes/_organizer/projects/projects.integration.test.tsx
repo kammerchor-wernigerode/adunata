@@ -25,7 +25,7 @@ import type { AskedMember, Gathering, LineUpMember, Member, Project, ProjectGath
 import { createBundle, formatMessage } from '@/l10n/bundle'
 import { hasFailed } from '@/lib/dataOf'
 import type { Translate } from '@/l10n/translate'
-import { renderApp, violations, withdrawWarning } from '@/testing/app'
+import { pressWithFocusOnBody, renderApp, violations, withdrawWarning } from '@/testing/app'
 import { forgetLineUpOpenInMemory } from './-components/lineUpStorage'
 import { setupApiServer } from '@/testing/server'
 import { measuredWidth } from '@/testing/wideContainers'
@@ -404,6 +404,30 @@ describe('form of a project', () => {
     await save()
     expect(await screen.findByText('Something went wrong. Try again.')).toBeTruthy()
     expect(screen.getByLabelText<HTMLInputElement>('Name').value).toBe('Passion')
+  })
+
+  it('returns the focus to "Save" after a failed save', async () => {
+    signedIn()
+    server.use(http.post('*/api/projects', () => new HttpResponse(null, { status: 500 })))
+    renderApp('/projects/new')
+    await userEvent.type(await screen.findByLabelText('Name'), 'Sommer')
+    const button = screen.getByRole<HTMLButtonElement>('button', { name: 'Save' })
+    await pressWithFocusOnBody(button)
+    expect(await screen.findByText('Something went wrong. Try again.')).toBeTruthy()
+    await waitFor(() => expect(button.disabled).toBe(false))
+    await waitFor(() => expect(document.activeElement).toBe(button))
+  })
+
+  it('returns the focus to "Save" when a refusal names no field of the form', async () => {
+    signedIn()
+    server.use(http.post('*/api/projects', () => HttpResponse.json({ errors: [{ field: 'body', code: 'invalid' }] }, { status: 422 })))
+    renderApp('/projects/new')
+    await userEvent.type(await screen.findByLabelText('Name'), 'Sommer')
+    const button = screen.getByRole<HTMLButtonElement>('button', { name: 'Save' })
+    await pressWithFocusOnBody(button)
+    expect(await screen.findByText('Something went wrong. Try again.')).toBeTruthy()
+    await waitFor(() => expect(button.disabled).toBe(false))
+    await waitFor(() => expect(document.activeElement).toBe(button))
   })
 
   it('sends a save without a session to the sign-in page', async () => {
