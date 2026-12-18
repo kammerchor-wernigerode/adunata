@@ -39,7 +39,7 @@ The step runs first in `expire`, before comments and invitations, so the retenti
 Not significant for a record: an operator notices no difference and the lock order is the existing one.
 
 ### Each module deletes its own rows
-As arc42 08 requires. `projects` gets a function that locks the projects past a date and returns their ids, and one that deletes the line-ups of given projects. `project_links` gets a function that asks `mail` to delete the mails of given projects, asks `projects` to delete their line-ups and then deletes their links, so stored declines, named gatherings and old links go through foreign keys. `mail` gets its function. The deletion of a member cascades to its mails, its line-ups and its links in that order, so the retention takes the rows in the same order and the two never wait on each other in a circle. `responses` calls `projects` and `project_links`, which it depends on already, so no module gains a dependency. The doc comment "The asked members stay." on `delete_declines_ended_before` goes, because it no longer holds in every case.
+As arc42 08 requires. `projects` gets a function that locks the projects past a date and returns their ids, and one that deletes the line-ups of given projects. `project_links` gets a function that asks `mail` to delete the mails of given projects, asks `projects` to delete their line-ups and then deletes their links, so stored declines, named gatherings and old links go through foreign keys. `mail` gets its function. The migrations created the foreign keys from `members` to mails, line-ups and links in that order, and PostgreSQL usually cascades the deletion of a member in that order. The retention takes the rows in the same order, so the two usually do not wait on each other in a circle. PostgreSQL does not guarantee the order of the cascade, and a deadlock fails one of the two transactions. `responses` calls `projects` and `project_links`, which it depends on already, so no module gains a dependency. The doc comment "The asked members stay." on `delete_declines_ended_before` goes, because it no longer holds in every case.
 Not significant for a record: the module boundaries stay as ADR 0007 has them.
 
 ### No mail
@@ -56,7 +56,7 @@ Not significant for a record: nothing changes for a running instance beyond the 
 
 - [The deletion cannot be undone] → The scenarios pin the boundary at one day past the period, and tests cover the cancelled gathering, the project without a gathering and `never`.
 - [A gathering joins while the run waits] → The lock and the second statement under it keep that line-up.
-- [A member is deleted while the run deletes the rows of a project] → The run deletes mails, line-ups and links in the order of the cascade of a member.
+- [A member is deleted while the run deletes the rows of a project] → The run deletes mails, line-ups and links in the order in which the migrations created the foreign keys from `members`, which is the usual order of the cascade of a member. PostgreSQL does not guarantee that order, so a deadlock remains possible and fails one of the two transactions.
 - [Deleting a gathering moves the last day back] → Wanted by the issue. The project expires at the next run.
 - [An organizer finds an old project without its line-up] → The page shows the empty state it shows for a new project.
 
