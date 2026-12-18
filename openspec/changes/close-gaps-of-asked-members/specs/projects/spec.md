@@ -1,7 +1,7 @@
 ## ADDED Requirements
 
 ### Requirement: History after sending the invitation to a project
-When the send succeeds, the invite page SHALL go back in the history only while its step "Check" is still the current page at the moment the server answers. While its step "Choice" is the current page then, it SHALL clear the ticks of that entry and open the page of the project as a new entry. While another page is current, it SHALL open the page of the project as a new entry and change no other entry.
+When the send succeeds, the invite page SHALL go back in the history only while its step "Check" is still the current page at the moment the server answers. While its step "Choice" is the current page then, it SHALL clear the ticks of that entry and open the page of the project as a new entry. While another page is current, also a step of another invitation, it SHALL open the page of the project as a new entry and change no other entry.
 
 #### Scenario: Back of the browser while sending
 - **WHEN** an organizer opens the page of the project, presses "Invite members", ticks Mia and Ben, presses "Continue", presses "Send 2 invitations" and presses "Back" of the browser before the server answers with status 201
@@ -11,12 +11,20 @@ When the send succeeds, the invite page SHALL go back in the history only while 
 - **WHEN** an organizer presses "Send 2 invitations" and, before the server answers with status 201, goes back in the history past the invite page to the page of the project
 - **THEN** the page of the project shows "2 members invited." in a success alert that has the focus and the entries of the history before it are the same as before the send, and going back once shows the page of the project that was open before without the alert
 
+#### Scenario: Another invitation while sending
+- **WHEN** an organizer presses "Send 2 invitations", goes back in the history past the invite page to the page of the project, presses "Invite members" and ticks Lea before the server answers with status 201
+- **THEN** the page of the project opens with "2 members invited.", and going back once shows the step "Choice" with Lea still ticked
+
 ### Requirement: Steps of a sent invitation to a project in the history
 An entry of the steps "Choice" and "Check" of a sent invitation to a project that the history shows again after the send SHALL show the step "Choice" without ticks.
 
 #### Scenario: Back to the steps after a send that ended on another page
 - **WHEN** an organizer presses "Send 2 invitations" from the step "Check" reached through "Continue", opens another page before the server answers with status 201 and then goes back from the page of the project past that other page
 - **THEN** both the entry of the step "Check" and the entry of the step "Choice" show the step "Choice" with neither Mia nor Ben ticked
+
+#### Scenario: Choice changed after "Continue"
+- **WHEN** an organizer ticks Mia, presses "Continue", presses "Back to the choice", ticks Ben, goes forward in the history to the step "Check" and presses "Send invitation", and the going back after the answer with status 201 does nothing
+- **THEN** the page of the project shows "One member invited.", and going back once shows the step "Choice" with neither Mia nor Ben ticked
 
 #### Scenario: Going back lands after the wait
 - **WHEN** an organizer sends the invitation to 2 chosen members from the step "Check" reached through "Continue", the server answers with status 201 and the going back in the history lands only after the page has stopped waiting for it
