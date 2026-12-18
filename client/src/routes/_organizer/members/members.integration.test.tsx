@@ -18,7 +18,7 @@ import type { Member, MemberChange, Section } from '@/api/generated/model'
 import { sessionQueryOptions } from '@/hooks/useOrganizer'
 import { createBundle, formatMessage } from '@/l10n/bundle'
 import type { Translate } from '@/l10n/translate'
-import { renderApp, violations, withdrawWarning } from '@/testing/app'
+import { pressWithFocusOnBody, renderApp, violations, withdrawWarning } from '@/testing/app'
 import { setupApiServer } from '@/testing/server'
 import { wideContainers } from '@/testing/wideContainers'
 
@@ -505,6 +505,34 @@ describe('member form', () => {
     await userEvent.click(save)
     const alert = await within(region as HTMLElement).findByText('Something went wrong. Try again.')
     expect(alert.closest('[data-slot="alert"]')?.getAttribute('data-variant')).toBe('error')
+  })
+
+  it('returns the focus to "Save" after a failed save of a new member', async () => {
+    signedIn()
+    server.use(http.post('*/api/members', () => new HttpResponse(null, { status: 500 })))
+    renderApp('/members/new')
+    await userEvent.type(await screen.findByLabelText('First name'), 'Augusta')
+    await userEvent.type(screen.getByLabelText('Last name'), 'King')
+    await userEvent.type(screen.getByLabelText('Mail address'), 'augusta@example.org')
+    const save = screen.getByRole<HTMLButtonElement>('button', { name: 'Save' })
+    await pressWithFocusOnBody(save)
+    expect(await screen.findByText('Something went wrong. Try again.')).toBeTruthy()
+    await waitFor(() => expect(save.disabled).toBe(false))
+    await waitFor(() => expect(document.activeElement).toBe(save))
+  })
+
+  it('returns the focus to "Save" after a failed save of a change', async () => {
+    signedIn()
+    server.use(http.put('*/api/members/2', () => new HttpResponse(null, { status: 500 })))
+    renderApp('/members/2')
+    const firstName = await screen.findByLabelText('First name')
+    await userEvent.clear(firstName)
+    await userEvent.type(firstName, 'Clementine')
+    const save = screen.getByRole<HTMLButtonElement>('button', { name: 'Save' })
+    await pressWithFocusOnBody(save)
+    expect(await screen.findByText('Something went wrong. Try again.')).toBeTruthy()
+    await waitFor(() => expect(save.disabled).toBe(false))
+    await waitFor(() => expect(document.activeElement).toBe(save))
   })
 
   it('locks every field and button while a save runs', async () => {

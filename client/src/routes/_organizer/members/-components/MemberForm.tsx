@@ -1,6 +1,6 @@
 import { useQueryClient } from '@tanstack/react-query'
 import { useNavigate } from '@tanstack/react-router'
-import { useEffect, useId, useRef, useState, type ComponentProps } from 'react'
+import { useId, useState, type BaseSyntheticEvent, type ComponentProps } from 'react'
 import { Controller, useForm, type FieldPath } from 'react-hook-form'
 import { addMember, changeMember, getListMembersQueryKey, getListSectionsQueryKey, useListSections } from '@/api/generated/api'
 import type { FieldError as ServerFieldError, Member, MemberChange } from '@/api/generated/model'
@@ -11,6 +11,7 @@ import { Checkbox } from '@/components/ui/checkbox'
 import { Field, FieldDescription, FieldError, FieldGroup, FieldLabel } from '@/components/ui/field'
 import { Input } from '@/components/ui/input'
 import { NativeSelect, NativeSelectOption } from '@/components/ui/native-select'
+import { useFocusAfterSave } from '@/hooks/useFocusAfterSave'
 import { useTranslate } from '@/l10n/translate'
 import { dataOf } from '@/lib/dataOf'
 import { finished } from '@/lib/succeeded'
@@ -31,13 +32,7 @@ export function MemberForm({ member }: { member?: Member }) {
     defaultValues: member ?? { firstName: '', lastName: '', mail: '', language: 'de', active: true, organizer: false, sectionId: null },
   })
   const { errors, isSubmitting } = form.formState
-  const focusAfterSave = useRef<FieldPath<MemberChange>>(undefined)
-
-  useEffect(() => {
-    if (isSubmitting || !focusAfterSave.current) return
-    form.setFocus(focusAfterSave.current)
-    focusAfterSave.current = undefined
-  }, [isSubmitting, form])
+  const focusAfterSave = useFocusAfterSave(isSubmitting)
 
   async function done(state?: { deleted: string }) {
     await queryClient.invalidateQueries({ queryKey: getListMembersQueryKey() })
@@ -55,11 +50,22 @@ export function MemberForm({ member }: { member?: Member }) {
     if (serverErrors.some((error) => error.field === 'sectionId'))
       void queryClient.invalidateQueries({ queryKey: getListSectionsQueryKey() })
     const first = fields.find((field) => serverErrors.some((error) => error.field === field))
-    if (first) focusAfterSave.current = first
+    if (first) focusAfterSave.focus(`${id}-${first}`)
+    else focusAfterSave.focusPressed()
+  }
+
+  function refuseUnexpectedly() {
+    setRefusal(translate('error-unexpected'))
+    focusAfterSave.focusPressed()
+  }
+
+  function submit(event: BaseSyntheticEvent) {
+    focusAfterSave.press(`${id}-save`)
+    return form.handleSubmit(saveOrRefuse)(event)
   }
 
   async function saveOrRefuse(values: MemberChange) {
-    if (!(await finished(() => save(values)))) setRefusal(translate('error-unexpected'))
+    if (!(await finished(() => save(values)))) refuseUnexpectedly()
   }
 
   async function save(values: MemberChange) {
@@ -68,7 +74,7 @@ export function MemberForm({ member }: { member?: Member }) {
     if (result.status === 200 || result.status === 201) return done()
     if (result.status === 422) return report(result.data.errors)
     if (result.status === 401) return navigate({ to: '/sign-in' })
-    setRefusal(translate('error-unexpected'))
+    refuseUnexpectedly()
   }
 
   function described(field: FieldPath<MemberChange>) {
@@ -104,7 +110,7 @@ export function MemberForm({ member }: { member?: Member }) {
   return (
     <>
       <Section>
-        <form noValidate onSubmit={(event) => form.handleSubmit(saveOrRefuse)(event)}>
+        <form noValidate onSubmit={submit}>
           <fieldset disabled={isSubmitting || deleting} className="contents">
             <FieldGroup>
               <div className="grid gap-4 @field/field-group:grid-cols-2">
@@ -177,7 +183,7 @@ export function MemberForm({ member }: { member?: Member }) {
                 </>
               )}
               <div className="flex flex-wrap gap-3">
-                <Button type="submit" disabled={isSubmitting}>
+                <Button id={`${id}-save`} type="submit" disabled={isSubmitting}>
                   {translate('member-save')}
                 </Button>
                 <Button type="button" variant="outline" onClick={() => navigate({ to: '/members' })}>
