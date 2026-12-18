@@ -27,6 +27,7 @@ import { Input } from '@/components/ui/input'
 import { RadioGroup } from '@/components/ui/radio-group'
 import { RadioGroupChoice } from '@/components/ui/radio-group-choice'
 import { Textarea } from '@/components/ui/textarea'
+import { useFocusAfterSave } from '@/hooks/useFocusAfterSave'
 import { formatDay, formatSpan } from '@/l10n/dates'
 import { useLocale, useTranslate } from '@/l10n/translate'
 import { dataOf, failedToLoad, statusOf } from '@/lib/dataOf'
@@ -62,8 +63,6 @@ export function GatheringForm({ gathering, project, onStepChange }: Props) {
   const [saved, setSaved] = useState<Gathering>()
   const [step, setStep] = useState<Step>()
   const places = useRef<PlacesFieldHandle>(null)
-  const focusAfterSave = useRef<string>(undefined)
-  const pressed = useRef(`${id}-save`)
   const formPath = useRef('')
   const projectsQuery = useListProjects()
   const projects = failedToLoad(projectsQuery) ? undefined : dataOf(projectsQuery.data)
@@ -87,6 +86,7 @@ export function GatheringForm({ gathering, project, onStepChange }: Props) {
       : { title: '', places: [], description: '', firstDay: '', lastDay: '', projectIds: origin ? [origin] : [] },
   })
   const { errors, isSubmitting } = form.formState
+  const focusAfterSave = useFocusAfterSave(isSubmitting || step !== undefined)
   const chosenFirstDay = useWatch({ control: form.control, name: 'firstDay' })
   const chosenLastDay = useWatch({ control: form.control, name: 'lastDay' })
   const [tickChanged, setTickChanged] = useState(false)
@@ -113,12 +113,6 @@ export function GatheringForm({ gathering, project, onStepChange }: Props) {
     if (saved && !isSubmitting) form.setFocus('title')
   }, [saved, isSubmitting, form])
 
-  useEffect(() => {
-    if (isSubmitting || step || !focusAfterSave.current) return
-    document.getElementById(focusAfterSave.current)?.focus()
-    focusAfterSave.current = undefined
-  }, [isSubmitting, step])
-
   function showStep(next: Step | undefined) {
     setStep(next)
     onStepChange?.(next !== undefined)
@@ -133,7 +127,7 @@ export function GatheringForm({ gathering, project, onStepChange }: Props) {
           type: 'client',
           message: translate(problem === 'deadlineInPast' ? 'error-deadline-in-past' : 'error-deadline-invalid'),
         })
-        focusAfterSave.current = `${id}-responseDeadlineDays`
+        focusAfterSave.focus(`${id}-responseDeadlineDays`)
         return
       }
       if (!(await finished(() => saveWithTicks(values, responseDeadlineDays, addAnother)))) refuseUnexpectedly()
@@ -166,13 +160,13 @@ export function GatheringForm({ gathering, project, onStepChange }: Props) {
 
   function refuseUnexpectedly() {
     setRefusal(translate('error-unexpected'))
-    focusAfterSave.current = focusAfterSave.current ?? pressed.current
+    focusAfterSave.focusPressed()
   }
 
   function submit(addAnother: boolean) {
     return (event?: BaseSyntheticEvent) => {
       if (wasLeft()) return event?.preventDefault()
-      pressed.current = addAnother ? `${id}-save-next` : `${id}-save`
+      focusAfterSave.press(addAnother ? `${id}-save-next` : `${id}-save`)
       setRefusal('')
       form.clearErrors('responseDeadlineDays')
       places.current?.commit()
@@ -230,7 +224,7 @@ export function GatheringForm({ gathering, project, onStepChange }: Props) {
   function failAfterSave() {
     showStep(undefined)
     setRefusal(translate('error-unexpected'))
-    focusAfterSave.current = `${id}-save`
+    focusAfterSave.focus(`${id}-save`)
   }
 
   /** Loads the check again after the outcome changed, and names the change in the open step. */
@@ -244,7 +238,7 @@ export function GatheringForm({ gathering, project, onStepChange }: Props) {
   }
 
   function backToForm() {
-    focusAfterSave.current = `${id}-save`
+    focusAfterSave.focus(`${id}-save`)
     showStep(undefined)
   }
 
@@ -298,7 +292,7 @@ export function GatheringForm({ gathering, project, onStepChange }: Props) {
       }
     }
     const first = fields.find((name) => refused.some((error) => error.field === name))
-    if (first) focusAfterSave.current = first === 'projectIds' ? `${id}-projectIds-error` : `${id}-${first}`
+    if (first) focusAfterSave.focus(first === 'projectIds' ? `${id}-projectIds-error` : `${id}-${first}`)
   }
 
   /** Removes the ticks the server refused, names why at the field and keeps every other value. */
