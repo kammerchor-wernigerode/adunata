@@ -50,7 +50,7 @@ export function RemindPending({
           onClick={(event) => {
             if (pending) event.preventDefault()
           }}
-          className="h-auto min-h-11 max-w-full py-2 whitespace-normal aria-disabled:text-muted-foreground forced-colors:aria-disabled:border-[GrayText] forced-colors:aria-disabled:text-[GrayText]"
+          className="h-auto min-h-11 max-w-full py-2 whitespace-normal aria-disabled:border-input aria-disabled:bg-card aria-disabled:text-muted-foreground forced-colors:aria-disabled:border-[GrayText] forced-colors:aria-disabled:text-[GrayText]"
         >
           {translate('overview-remind', { count })}
         </Button>
