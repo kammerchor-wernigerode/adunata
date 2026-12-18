@@ -1,24 +1,25 @@
 ## Context
 
-The scenario "Main action" under the requirement "Primary colour" in `openspec/specs/user-interface/spec.md` reads "every button that acts on a list ... has the page colour and an edge". The requirement "Controls of a list on the page colour" in the same file names search, filters and sorting. `client/src/components/Paging.tsx` renders "Previous" and "Next" with the button variant `outline`, which has the surface colour and an edge.
+The scenario "Main action" under the requirement "Primary colour" in `openspec/specs/user-interface/spec.md` reads "every button that acts on a list ... has the page colour and an edge". The requirement "Controls of a list on the page colour" in the same file names search, filters and sorting with "such as", and it keeps the surface colour for the same controls inside a form. `client/src/components/Paging.tsx` renders "Previous" and "Next" with the button variant `outline`, which has the surface colour and an edge.
 
 ## Goals / Non-Goals
 
 **Goals:**
-- The scenario and the requirement name the same controls of a list.
-- The paging buttons match the scenario as they are.
+- The scenario and the requirement agree about which controls of a list stand on the page colour.
+- The paging buttons match both texts as they are.
 
 **Non-Goals:**
 - The colour of a chosen chip.
 - Other buttons that stand on the page colour today.
-- Any change of a colour or of client code.
+- Any change of a colour or of code under `client/src`.
 
 ## Decisions
 
-- The scenario names search, filters and sorting, as the requirement "Controls of a list on the page colour" does. This is a decision of the issue. Reusing the words of the requirement keeps one list of those controls in the capability.
-- The buttons that turn the pages keep the surface colour, and the scenario names them as an example of every other button. This is a decision of the issue. Naming them stops a reviewer from counting them as controls of a list. The alternative of moving them to the page colour would change a page, which the issue rules out.
-- No colour of a page changes. This is a decision of the issue.
-- The example "More filters", in German "Weitere Filter", stays as an example of a filter, as intake's scope allows.
+- The scenario "Main action" refers to the requirement "Controls of a list on the page colour" for the colour of the controls of a list and does not repeat their colour. The requirement then stays the one home of that rule, with its exceptions for controls inside a form and for a chosen chip. Stating the page colour in the scenario again would contradict both exceptions, for example on the page "Edit line-up".
+- The scenario keeps the trigger "More filters", in German "Weitere Filter", as its example, because the requirement and its scenarios name it as a control of a list on every page with filters.
+- The requirement "Controls of a list on the page colour" keeps its open list with "such as" and names "Previous" and "Next" as buttons that keep the surface colour. Closing the list to search, filters and sorting would move other controls, such as the select "Group by", out of the requirement and change what it asks of them.
+- The buttons that turn the pages keep the surface colour. Moving them to the page colour would change a page, and no colour of a page changes.
+- A new scenario "Paging buttons on the surface colour" and an end-to-end test on the member list check the colour of the paging buttons, as the requirement checks its other controls.
 - None of these decisions is architecturally significant, because neither an operator nor a running instance notices a change of wording in a spec. The change drafts no decision record.
 
 ## arc42
@@ -27,4 +28,4 @@ No section of `docs/arc42/` changes. None of them repeats the wording of the sce
 
 ## Risks / Trade-offs
 
-- [A reviewer reads "filters" narrowly and misses a filter control such as a chip] → The requirement "Controls of a list on the page colour" and its scenarios list each control by page, and the scenario points to the same set.
+- [A reviewer reads "filters" narrowly and misses a filter control such as a chip] → The scenario "Main action" points to the requirement "Controls of a list on the page colour", whose scenarios list each control by page.

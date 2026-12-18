@@ -1,12 +1,14 @@
 ## Why
 
-The scenario "Main action" of the capability `user-interface` gives the page colour to every button that acts on a list. The requirement "Controls of a list on the page colour" of the same capability names only search, filters and sorting. The buttons "Previous" and "Next" that turn the pages of a list have the surface colour, so a review that follows the scenario reports them as a fault that is none.
+The scenario "Main action" of the capability `user-interface` gives the page colour to every button that acts on a list. The requirement "Controls of a list on the page colour" of the same capability names search, filters and sorting, but its list is open, so the buttons "Previous" and "Next" that turn the pages of a list could count as such controls too. These buttons have the surface colour, so a review that follows either text reports them as a fault that is none.
 
 ## What Changes
 
-- The scenario "Main action" names the controls of a list with the page colour as the requirement "Controls of a list on the page colour" names them: search, filters and sorting.
+- The scenario "Main action" refers to the requirement "Controls of a list on the page colour" for the colour of the controls of a list, instead of giving every button that acts on a list the page colour. The exceptions of that requirement, the same controls inside a form and a chosen chip, then hold for the scenario too.
 - The scenario says that the buttons "Previous" and "Next" that turn the pages of a list have the surface colour and an edge, like every other button.
-- No colour of a page changes and no code changes.
+- The requirement "Controls of a list on the page colour" says that "Previous" and "Next" are no controls of a list in its sense and keep the surface colour and an edge. A new scenario of that requirement checks them on the member list.
+- An end-to-end test checks the colour and the edge of "Previous" and "Next" in light and in dark colours.
+- No colour of a page changes and no code of the client changes.
 
 ## Capabilities
 
@@ -16,9 +18,10 @@ None.
 
 ### Modified Capabilities
 
-- `user-interface`: the scenario "Main action" of the requirement "Primary colour" names search, filters and sorting instead of every button that acts on a list.
+- `user-interface`: the scenario "Main action" of the requirement "Primary colour" refers to the requirement "Controls of a list on the page colour" instead of naming every button that acts on a list. The requirement "Controls of a list on the page colour" names "Previous" and "Next" as buttons that keep the surface colour and gains the scenario "Paging buttons on the surface colour".
 
 ## Impact
 
 - `openspec/specs/user-interface/spec.md` once the change is archived.
-- No code, no interface text and no documentation outside the spec changes. `client/src/components/Paging.tsx` already renders "Previous" and "Next" with the surface colour.
+- `client/e2e/member-list.e2e.ts` gains a test of the paging buttons.
+- No code under `client/src`, no interface text and no documentation outside the spec changes. `client/src/components/Paging.tsx` already renders "Previous" and "Next" with the surface colour.
