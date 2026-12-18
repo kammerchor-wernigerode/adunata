@@ -12,7 +12,7 @@ import type { InvitationPage, ProjectPage, ProjectPageGathering, ResponseValues 
 import { createBundle, formatMessage } from '@/l10n/bundle'
 import { joinPlaces } from '@/l10n/places'
 import type { Translate } from '@/l10n/translate'
-import { renderApp, silenceProvokedErrors, violations } from '@/testing/app'
+import { pressWithFocusOnBody, renderApp, silenceProvokedErrors, violations } from '@/testing/app'
 import { setupApiServer } from '@/testing/server'
 
 const server = setupApiServer()
@@ -513,6 +513,29 @@ describe('response page', () => {
     expect(screen.getByRole('button', { name: 'Save response' }).hasAttribute('disabled')).toBe(false)
   })
 
+  it('returns the focus to "Save response" after a failed save', async () => {
+    openLink(() => HttpResponse.json(page))
+    server.use(http.put('*/api/invitation/response', () => new HttpResponse(null, { status: 500 })))
+    await userEvent.click(await screen.findByRole('radio', { name: 'No' }))
+    const save = screen.getByRole<HTMLButtonElement>('button', { name: 'Save response' })
+    await pressWithFocusOnBody(save)
+    expect((await screen.findByRole('alert')).textContent).toBe('Something went wrong. Try again.')
+    await waitFor(() => expect(save.disabled).toBe(false))
+    await waitFor(() => expect(document.activeElement).toBe(save))
+  })
+
+  it('returns the focus to "Save decline" after a failed save', async () => {
+    const response: ResponseValues = { status: 'accepted', arrival: null, departure: null, beds: 'none', bedCount: null, comment: null }
+    openLink(() => HttpResponse.json({ ...page, state: 'deadlinePassed', gathering: { ...page.gathering, lastDayToAnswer: '2027-03-06' }, response }))
+    server.use(http.put('*/api/invitation/response', () => new HttpResponse(null, { status: 500 })))
+    await userEvent.click(await screen.findByRole('button', { name: 'I decline' }))
+    const save = screen.getByRole<HTMLButtonElement>('button', { name: 'Save decline' })
+    await pressWithFocusOnBody(save)
+    expect((await screen.findByRole('alert')).textContent).toBe('Something went wrong. Try again.')
+    await waitFor(() => expect(save.disabled).toBe(false))
+    await waitFor(() => expect(document.activeElement).toBe(save))
+  })
+
   it('rejects a bed count that is no whole number from 1 to 20', async () => {
     openLink(() => HttpResponse.json(page))
     await accept()
@@ -522,7 +545,7 @@ describe('response page', () => {
     const count = screen.getByLabelText('How many beds?')
     expect(count).toHaveProperty('required', true)
     expect(count.getAttribute('aria-invalid')).toBe('true')
-    expect(document.activeElement).toBe(count)
+    await waitFor(() => expect(document.activeElement).toBe(count))
   })
 
   it('asks about the car without a hint for organizers', async () => {
@@ -569,7 +592,7 @@ describe('response page', () => {
     expect(await screen.findByText('State the free seats, from 0 to 8.')).toBeTruthy()
     const seats = screen.getByLabelText('How many seats are free, not counting you?')
     expect(seats.getAttribute('aria-invalid')).toBe('true')
-    expect(document.activeElement).toBe(seats)
+    await waitFor(() => expect(document.activeElement).toBe(seats))
   })
 
   it('rejects free seats outside 0 to 8 in the form', async () => {
@@ -738,7 +761,7 @@ describe('period on the response page', () => {
     await userEvent.click(screen.getByRole('radio', { name: 'Neither' }))
     await userEvent.click(screen.getByRole('radio', { name: 'No car' }))
     await userEvent.click(screen.getByRole('button', { name: 'Save response' }))
-    expect(document.activeElement).toBe(leave)
+    await waitFor(() => expect(document.activeElement).toBe(leave))
     expect(sent).toBe(false)
   })
 
@@ -868,7 +891,7 @@ describe('review of the period', () => {
     await userEvent.clear(arrive)
     await userEvent.click(screen.getByRole('button', { name: 'Save response' }))
     expect(screen.getByText('State a time.')).toBeTruthy()
-    expect(document.activeElement).toBe(arrive)
+    await waitFor(() => expect(document.activeElement).toBe(arrive))
   })
 })
 
