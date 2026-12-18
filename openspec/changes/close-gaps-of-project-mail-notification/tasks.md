@@ -14,10 +14,10 @@
 
 ## 3. Server tests and small fixes
 
-- [ ] 3.1 In `server/src/project_links.rs`, let `reactivated_member_is_notified_where_the_mail_named_the_gathering` assert that the outbox holds as many mails after `instance.activate` as before. Verify with `cargo test` in `server/`.
-- [ ] 3.2 Add a test in `server/src/project_links.rs` that activates the member of 3.1 through `members::grant_organizer` instead and asserts a notified invitation with an active link at the second gathering and an outbox of unchanged length. Verify with `cargo test` in `server/`.
-- [ ] 3.3 Let `mail_of_another_project_notifies_a_later_invitation` assert status 201 of `instance.invite(oratorio, &[mia])`. Verify with `cargo test` in `server/`.
-- [ ] 3.4 Extend the `///` line of `project_links::named_at` with the precondition that the caller passes only pairs at gatherings that are neither cancelled nor ended, which the insert of `place_line_ups` guarantees, without adding a comment line. Verify with `python3 dev/comments.py`.
+- [x] 3.1 In `server/src/project_links.rs`, let `reactivated_member_is_notified_where_the_mail_named_the_gathering` assert that the outbox holds as many mails after `instance.activate` as before. Verify with `cargo test` in `server/`.
+- [x] 3.2 Add a test in `server/src/project_links.rs` that activates the member of 3.1 through `members::grant_organizer` instead and asserts a notified invitation with an active link at the second gathering and an outbox of unchanged length. Verify with `cargo test` in `server/`.
+- [x] 3.3 Let `mail_of_another_project_notifies_a_later_invitation` assert status 201 of `instance.invite(oratorio, &[mia])`. Verify with `cargo test` in `server/`.
+- [x] 3.4 Extend the `///` line of `project_links::named_at` with the precondition that the caller passes only pairs at gatherings that are neither cancelled nor ended, which the insert of `place_line_ups` guarantees, without adding a comment line. Verify with `python3 dev/comments.py`.
 
 ## 4. Width of the error of a removal from the line-up
 

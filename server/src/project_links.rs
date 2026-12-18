@@ -373,7 +373,7 @@ pub async fn record_named(
         .map(|_| ())
 }
 
-/// The given pairs of gathering and member where a mail of a project named the gathering to the member and the gathering still lies in that project. A mail of any project counts, so the outcome does not depend on the order in which a member was mailed and placed.
+/// The given pairs of gathering and member where a mail of a project named the gathering to the member and the gathering still lies in that project. A mail of any project counts, so the outcome does not depend on the order in which a member was mailed and placed. The caller passes only pairs at gatherings that are neither cancelled nor ended, as the insert of `invitations::place_line_ups` guarantees.
 pub async fn named_at(
     connection: &mut PgConnection,
     pairs: &[(i64, i64)],
@@ -1626,6 +1626,7 @@ mod integration {
     use crate::api;
     use crate::database::testing::{FreshDatabase, fresh_database};
     use crate::invitations::testing::{gathering, member};
+    use crate::members;
     use crate::secret;
 
     struct Instance {
@@ -4111,7 +4112,10 @@ mod integration {
         let concert = instance.titled_in(passion, "Konzert", 5, 6).await;
         instance.join(concert, oratorio).await;
         let mia = instance.member("Mia").await;
-        instance.invite(oratorio, &[mia]).await;
+        assert_eq!(
+            instance.invite(oratorio, &[mia]).await.status,
+            StatusCode::CREATED
+        );
         instance.add(passion, &[mia]).await;
         assert_eq!(
             instance.standing(concert, mia).await,
@@ -4332,11 +4336,54 @@ mod integration {
             StatusCode::OK
         );
         assert_eq!(instance.standing(second, clara).await, None);
+        let mails = instance.mails().await;
         instance.activate(clara).await;
         assert_eq!(
             instance.standing(second, clara).await,
             Some((true, true, None))
         );
+        assert_eq!(instance.mails().await, mails);
+    }
+
+    #[tokio::test]
+    async fn member_activated_as_organizer_is_notified_where_the_mail_named_the_gathering() {
+        let instance = instance().await;
+        let project = instance.project("Weihnachtsoratorium").await;
+        let first = instance.gathering_in(project, 5, 6).await;
+        let second = instance.gathering_in(project, 9, 10).await;
+        let clara = instance.member("Clara").await;
+        instance.invite(project, &[clara]).await;
+        let secret = instance.outbox().await[0].secret();
+        instance
+            .execute("UPDATE members SET active = false WHERE id = $1", clara)
+            .await;
+        assert_eq!(
+            instance.answer(&secret, first, &yes()).await.status,
+            StatusCode::OK
+        );
+        assert_eq!(instance.standing(second, clara).await, None);
+        let mail: String = sqlx::query_scalar("SELECT mail FROM members WHERE id = $1")
+            .bind(clara)
+            .fetch_one(&instance.pool)
+            .await
+            .unwrap();
+        let mails = instance.mails().await;
+        let mut connection = instance.pool.acquire().await.unwrap();
+        members::grant_organizer(
+            &mut connection,
+            &mail,
+            "Clara",
+            "Grün",
+            "de",
+            api::testing::day(0),
+        )
+        .await
+        .unwrap();
+        assert_eq!(
+            instance.standing(second, clara).await,
+            Some((true, true, None))
+        );
+        assert_eq!(instance.mails().await, mails);
     }
 
     #[tokio::test]
