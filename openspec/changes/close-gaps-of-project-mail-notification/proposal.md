@@ -26,5 +26,5 @@ None.
 - Server: `server/src/projects.rs` (`LineUpSaved`, `save_line_up`, `join_line_up`, 201 description), `server/src/invitations.rs` (`place_line_ups`), `server/src/project_links.rs` (`named_at`, tests), a test of `members::grant_organizer`.
 - API: the meaning of `LineUpSaved.count` and the description in `client/openapi.json` and the generated client. The shape of the answer stays.
 - Client: `client/src/routes/_organizer/projects/$projectId/invite/index.tsx`, `client/src/routes/_organizer/projects/$projectId/members/$memberId/-components/RemoveFromLineUp.tsx` and their integration tests.
-- Documentation: `docs/arc42/06-runtime-view.md`, section "Placing a line-up and notifying it".
+- Documentation: `docs/arc42/06-runtime-view.md`, sections "Placing a line-up and notifying it" and "Taking members out".
 - No migration, no change to mail delivery, no new dependency.

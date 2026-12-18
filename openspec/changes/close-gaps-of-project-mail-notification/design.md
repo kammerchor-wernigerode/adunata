@@ -51,7 +51,7 @@ Decided by the issue. The test `reactivated_member_is_notified_where_the_mail_na
 
 ### arc42
 
-`docs/arc42/06-runtime-view.md`, section "Placing a line-up and notifying it": the arrow "201 with the number of members placed" becomes "201 with the number of placed members not notified at one gathering or more". No other section names the count or the invalidation. No decision record is drafted.
+`docs/arc42/06-runtime-view.md`, section "Placing a line-up and notifying it": the arrow "201 with the number of members placed" becomes "201 with the number of placed members not notified at one gathering or more". The section "Taking members out" saves through the same request, so its arrow "201 with the number of members placed and of members taken out" changes the same way. No other section names the count or the invalidation. No decision record is drafted.
 
 ## Risks / Trade-offs
 
