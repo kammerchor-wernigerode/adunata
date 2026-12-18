@@ -5640,14 +5640,18 @@ mod integration {
                     .unwrap();
             }
         }
+        sqlx::query("INSERT INTO mail_outbox (recipient, subject, text_body, html_body, member_id, project_id) SELECT 'clara@example.org', 's', 't', 'h', member_id, project_id FROM project_links")
+            .execute(&instance.pool)
+            .await
+            .unwrap();
         let mut connection = instance.pool.acquire().await.unwrap();
         super::delete_of_projects(&mut connection, &[passion])
             .await
             .unwrap();
-        let left: Vec<(i64, i64, i64, i64)> = sqlx::query_as("SELECT projects.id, (SELECT count(*) FROM project_links WHERE project_id = projects.id), (SELECT count(*) FROM line_ups WHERE project_id = projects.id) + (SELECT count(*) FROM asked_declines WHERE project_id = projects.id) + (SELECT count(*) FROM project_mail_gatherings WHERE project_id = projects.id), (SELECT count(*) FROM project_link_old_links WHERE project_id = projects.id) FROM projects ORDER BY id")
+        let left: Vec<(i64, i64, i64, i64)> = sqlx::query_as("SELECT projects.id, (SELECT count(*) FROM project_links WHERE project_id = projects.id), (SELECT count(*) FROM line_ups WHERE project_id = projects.id) + (SELECT count(*) FROM asked_declines WHERE project_id = projects.id) + (SELECT count(*) FROM project_mail_gatherings WHERE project_id = projects.id), (SELECT count(*) FROM project_link_old_links WHERE project_id = projects.id) + (SELECT count(*) FROM mail_outbox WHERE project_id = projects.id) FROM projects ORDER BY id")
             .fetch_all(&instance.pool)
             .await
             .unwrap();
-        assert_eq!(left, [(passion, 0, 0, 0), (requiem, 1, 3, 1)]);
+        assert_eq!(left, [(passion, 0, 0, 0), (requiem, 1, 3, 2)]);
     }
 }

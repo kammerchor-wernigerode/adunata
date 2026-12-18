@@ -2456,12 +2456,13 @@ mod integration {
         let instance = instance().await;
         let clara = crate::invitations::testing::member(&instance.pool, "Clara", "de").await;
         let mut projects = Vec::new();
-        for (name, gatherings, line_up, link) in [
-            ("Ended", vec![(-10, false)], true, false),
-            ("Without gatherings", vec![], true, true),
+        for (name, gatherings, line_up, link, mail) in [
+            ("Ended", vec![(-10, false)], true, false, false),
+            ("Without gatherings", vec![], true, true, true),
             (
                 "Later gathering",
                 vec![(-10, false), (5, false)],
+                true,
                 true,
                 true,
             ),
@@ -2470,9 +2471,23 @@ mod integration {
                 vec![(-10, false), (-1, true)],
                 true,
                 true,
+                true,
             ),
-            ("Ended with only a link", vec![(-10, false)], false, true),
-            ("Ended and empty", vec![(-10, false)], false, false),
+            (
+                "Ended with only a link",
+                vec![(-10, false)],
+                false,
+                true,
+                false,
+            ),
+            (
+                "Ended with only a mail",
+                vec![(-10, false)],
+                false,
+                false,
+                true,
+            ),
+            ("Ended and empty", vec![(-10, false)], false, false, false),
         ] {
             let project = instance.create(name).await;
             for (last, cancelled) in gatherings {
@@ -2505,12 +2520,20 @@ mod integration {
             if link {
                 crate::project_links::testing::create(&instance.pool, project, clara).await;
             }
+            if mail {
+                sqlx::query("INSERT INTO mail_outbox (recipient, subject, text_body, html_body, member_id, project_id) VALUES ('clara@example.org', 's', 't', 'h', $1, $2)")
+                    .bind(clara)
+                    .bind(project)
+                    .execute(&instance.pool)
+                    .await
+                    .unwrap();
+            }
             projects.push(project);
         }
         let mut connection = instance.pool.acquire().await.unwrap();
         let ended = lock_ended_before(&mut connection, api::testing::day(-5))
             .await
             .unwrap();
-        assert_eq!(ended, [projects[0], projects[4]]);
+        assert_eq!(ended, [projects[0], projects[4], projects[5]]);
     }
 }
