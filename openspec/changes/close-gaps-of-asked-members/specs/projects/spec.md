@@ -22,6 +22,10 @@ An entry of the steps "Choice" and "Check" of a sent invitation to a project tha
 - **WHEN** an organizer presses "Send 2 invitations" from the step "Check" reached through "Continue", opens another page before the server answers with status 201 and then goes back from the page of the project past that other page
 - **THEN** both the entry of the step "Check" and the entry of the step "Choice" show the step "Choice" with neither Mia nor Ben ticked
 
+#### Scenario: Reload after a send that ended on another page
+- **WHEN** an organizer presses "Send 2 invitations" from the step "Check" reached through "Continue", opens another page before the server answers with status 201, reloads the page of the project and then goes back past that other page
+- **THEN** the entry of the step "Check" shows the step "Choice" with neither Mia nor Ben ticked
+
 #### Scenario: Choice changed after "Continue"
 - **WHEN** an organizer ticks Mia, presses "Continue", presses "Back to the choice", ticks Ben, goes forward in the history to the step "Check" and presses "Send invitation", and the going back after the answer with status 201 does nothing
 - **THEN** the page of the project shows "One member invited.", and going back once shows the step "Choice" with neither Mia nor Ben ticked

@@ -24,6 +24,7 @@ None.
 - `client/src/routes/_organizer/projects/$projectId/members/$memberId/-components/AskedLineUp.tsx`
 - `client/src/routes/_organizer/projects/-components/ProjectAsked.tsx`
 - `client/src/routes/_organizer/projects/$projectId/invite/index.tsx`
+- `client/src/routes/_organizer/projects/$projectId/invite/-sentInvitations.ts`, which keeps the ids of sent invitations in the session storage of the tab
 - `client/src/hooks/useArrivalNotice.ts`, so the page of the project shows the alert of a send that ends while that page is already open
 - `client/src/routes/_organizer/projects/$projectId/index.tsx`, which moves the focus to that alert
 - `client/src/router.ts`, whose history state names the invitation an entry of the invite page belongs to
