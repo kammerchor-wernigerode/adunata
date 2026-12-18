@@ -18,3 +18,7 @@ After a save of the response form that ends with "Something went wrong. Try agai
 #### Scenario: Refused field keeps the focus
 - **WHEN** a member chooses "Yes", in German "Ja", fills in the form, presses "Save response" and the server refuses the save with 422 for the field of the free seats
 - **THEN** the field "How many seats are free, not counting you?", in German "Wie viele Plätze sind frei, ohne dich?", has the focus
+
+#### Scenario: Focus moved on during the save
+- **WHEN** a member presses "Save response" on the card of one gathering on the page of a project, moves the focus into the comment of another card while the save runs, and the server answers with status 500
+- **THEN** the first card shows "Something went wrong. Try again." and the focus stays in the comment of the other card

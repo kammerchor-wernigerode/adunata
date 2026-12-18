@@ -36,6 +36,8 @@ The hook takes a flag `busy` that is true while the form must not take the focus
 - name a refused field or another element by its id as the target;
 - point the target at the pressed button after an unexpected failure, unless a target is already set.
 
+When the target is missing from the page, as a field that the form does not show, the hook focuses the pressed button instead. It moves the focus only while the focus lies on the body or inside the form of the target. A person who moved on to another form during the save, such as another card of the page of a project, keeps the focus there.
+
 A refused field therefore wins over the button. A form passes `isSubmitting` as `busy`. The form of a gathering passes `isSubmitting || step !== undefined`, and `ResponseForm` passes its `busy`. Every form gives its save buttons a stable id built from `useId`, as the form of a gathering does. Fields are focused by their id `${id}-${name}`, which every field of the four forms already carries, so `form.setFocus` goes.
 
 Not architecturally significant, for the reason above.
@@ -60,7 +62,7 @@ Not architecturally significant, because tests are development tooling.
 
 ## arc42
 
-`docs/arc42/08-cross-cutting-concepts.md`, section User interface: the row on a field with an error gains that after an unexpected failure of a save the focus returns to the pressed button. No other section changes. The change drafts no decision record.
+`docs/arc42/08-cross-cutting-concepts.md`, section User interface: the row on a field with an error names the hook and gains that after an unexpected failure of a save the focus returns to the pressed button, unless the person moved it out of the form. No other section changes. The change drafts no decision record.
 
 ## Risks / Trade-offs
 
