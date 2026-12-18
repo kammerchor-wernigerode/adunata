@@ -25,9 +25,9 @@ The issue left open whether the field changes its meaning or the answer gains a 
 
 ### Count from the pairs `place_line_ups` placed
 
-`place_line_ups` already holds the placed pairs and the named pairs. It reports, besides every placed member, the placed members with a placed pair that `named_at` did not return, which are the members not notified at one gathering or more. Both lists come back as a plain struct of two `Vec<i64>`, or as a tuple, at the builder's choice. `gatherings.rs` keeps using the list of every placed member. `join_line_up` returns the list of members still not notified, and `save_line_up` answers with its length. The doc comments of `place_line_ups`, `join_line_up`, `save_line_up`, `LineUpSaved` and its field `count` state the new meaning.
+`place_line_ups` already holds the placed pairs. It reports, besides every placed member, the pairs of gathering and member it placed, as a tuple. `gatherings.rs` keeps using the list of every placed member. A stored decline of an asked member, which `join_line_up` hands over after `place_line_ups`, notifies the invitation at its gathering too, also at a gathering that joined the project after the mail. So `join_line_up` asks, after it handed over the declines, which members have an invitation at a placed pair that is still not notified and not taken out, and returns them. `save_line_up` answers with their number. The doc comments of `place_line_ups`, `join_line_up`, `save_line_up`, `LineUpSaved` and its field `count` state the new meaning.
 
-The alternative, a query after the fact for members with a not notified invitation at a gathering of the project, would also count an older not notified invitation that this save did not create, so it was dropped. Not architecturally significant: an internal return value.
+The alternative, a query after the fact for members with a not notified invitation at any gathering of the project, would also count an older not notified invitation that this save did not create, so it was dropped. Not architecturally significant: an internal return value.
 
 ### Invalidation after a send
 
@@ -35,7 +35,7 @@ Decided by the issue: the invite page invalidates the same queries as the save o
 
 ### 201 description
 
-Decided by the issue: two sentences that name who is notified. Its first sentence ends after "not notified yet unless a mail of a project named the gathering to the member." and a new sentence follows: "Each such invitation is notified at once, without a mail." The last sentence about the answer becomes "The answer counts the added members who gained an invitation that is not notified at one gathering or more and the members taken out of the line-up". The string stays on one line. `client/openapi.json` and the generated client follow through the commands of `CONTRIBUTING.md`. Not architecturally significant: the wording of the API document.
+Decided by the issue: two sentences that name who is notified. Its first sentence ends after "not notified yet unless a mail of a project named the gathering to the member." and a new sentence follows: "Each invitation at a gathering that a mail of a project named to the member is notified at once, without a mail." The last sentence about the answer becomes "The answer counts the added members who gained an invitation that is not notified at one gathering or more and the members taken out of the line-up". The string stays on one line. `client/openapi.json` and the generated client follow through the commands of `CONTRIBUTING.md`. Not architecturally significant: the wording of the API document.
 
 ### `named_at` keeps its query and names its precondition
 
