@@ -2443,11 +2443,16 @@ mod integration {
         let instance = instance().await;
         let clara = crate::invitations::testing::member(&instance.pool, "Clara", "de").await;
         let mut projects = Vec::new();
-        for (name, gatherings) in [
-            ("Ended", vec![(-10, false)]),
-            ("Without gatherings", vec![]),
-            ("Later gathering", vec![(-10, false), (5, false)]),
-            ("Cancelled later gathering", vec![(-10, false), (-1, true)]),
+        for (name, gatherings, with_line_up) in [
+            ("Ended", vec![(-10, false)], true),
+            ("Without gatherings", vec![], true),
+            ("Later gathering", vec![(-10, false), (5, false)], true),
+            (
+                "Cancelled later gathering",
+                vec![(-10, false), (-1, true)],
+                true,
+            ),
+            ("Ended without a line-up", vec![(-10, false)], false),
         ] {
             let project = instance.create(name).await;
             for (last, cancelled) in gatherings {
@@ -2469,24 +2474,26 @@ mod integration {
                 .await
                 .unwrap();
             }
-            sqlx::query("INSERT INTO line_ups (project_id, member_id) VALUES ($1, $2)")
-                .bind(project)
-                .bind(clara)
-                .execute(&instance.pool)
-                .await
-                .unwrap();
+            if with_line_up {
+                sqlx::query("INSERT INTO line_ups (project_id, member_id) VALUES ($1, $2)")
+                    .bind(project)
+                    .bind(clara)
+                    .execute(&instance.pool)
+                    .await
+                    .unwrap();
+            }
             projects.push(project);
         }
         let mut connection = instance.pool.acquire().await.unwrap();
         let expired = delete_line_ups_ended_before(&mut connection, api::testing::day(-5))
             .await
             .unwrap();
-        assert_eq!(expired, [projects[0]]);
+        assert_eq!(expired, [projects[0], projects[4]]);
         let kept: Vec<i64> =
             sqlx::query_scalar("SELECT project_id FROM line_ups ORDER BY project_id")
                 .fetch_all(&instance.pool)
                 .await
                 .unwrap();
-        assert_eq!(kept, projects[1..]);
+        assert_eq!(kept, projects[1..4]);
     }
 }
