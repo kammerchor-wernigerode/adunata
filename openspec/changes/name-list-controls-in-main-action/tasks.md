@@ -5,7 +5,7 @@
 
 ## 2. Test
 
-- [ ] 2.1 Add an end-to-end test to `client/e2e/member-list.e2e.ts` that opens the second page of a member list longer than one page and checks that "Previous" and "Next" have the background colour of a card and an edge of 1 px in light and in dark colours
+- [x] 2.1 Add an end-to-end test to `client/e2e/member-list.e2e.ts` that opens the second page of a member list longer than one page and checks that "Previous" and "Next" have the background colour of a card and an edge of 1 px in light and in dark colours
 
 ## Workflow follow-up
 

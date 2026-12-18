@@ -12,10 +12,10 @@ const organizer = { id: 1, firstName: 'Ada', lastName: 'Lovelace', mail: 'organi
 const labels = [...sections.map((section) => `${section.name} 1`), 'No section 1']
 const members = [organizer, ...sections.map((section) => ({ ...organizer, id: 100 + section.id, lastName: `Member ${section.id}`, mail: `m${section.id}@example.org`, organizer: false, sectionId: section.id }))]
 
-/** Serves an organizer's session, the members and 13 sections with long names, so the page needs neither a sign-in link nor stored data. */
-async function openMemberList(page: Page): Promise<void> {
+/** Serves an organizer's session, the given members and 13 sections with long names, so the page needs neither a sign-in link nor stored data. */
+async function openMemberList(page: Page, served = members): Promise<void> {
   await page.route('**/api/session', (route) => route.fulfill({ json: organizer }))
-  await page.route('**/api/members', (route) => route.fulfill({ json: members }))
+  await page.route('**/api/members', (route) => route.fulfill({ json: served }))
   await page.route('**/api/sections', (route) => route.fulfill({ json: sections }))
   await page.goto('/members')
   await expect(page.getByRole('link', { name: 'Ada Lovelace' })).toBeVisible()
@@ -125,4 +125,21 @@ test('controls of the member list take the page colour and keep their edges in f
     await expect(chosen).toHaveCSS('border-top-color', highlight)
   }
   await page.emulateMedia({ forcedColors: 'none' })
+})
+
+test('paging buttons of the member list keep the colour of a card and an edge', async ({ page }) => {
+  const many = [organizer, ...Array.from({ length: 30 }, (_, index) => ({ ...organizer, id: 200 + index, lastName: `Member ${index + 1}`, mail: `p${index + 1}@example.org`, organizer: false }))]
+  await openMemberList(page, many)
+  const paging = page.getByRole('navigation', { name: 'Pages' })
+  await paging.getByRole('button', { name: 'Next' }).click()
+  await page.mouse.move(0, 0)
+  const buttons = paging.getByRole('button', { name: /^(Previous|Next)$/ })
+  await expect(buttons).toHaveCount(2)
+  for (const colorScheme of ['light', 'dark'] as const) {
+    await page.emulateMedia({ colorScheme })
+    await expectFill(buttons, await tokenColour(page, '--card'), `paging button in ${colorScheme} mode`)
+  }
+  for (const button of await buttons.all()) {
+    await expect(button).toHaveCSS('border-top-width', '1px')
+  }
 })
