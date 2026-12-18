@@ -2061,7 +2061,7 @@ The section SHALL be open when the page opens while the line-up is empty and fol
 - **THEN** the trigger reads "Asked (1)" with `aria-expanded="true"` and the name of the asked member is visible
 
 ### Requirement: Section "Asked" while the line-up of the page of a project loads
-While the line-up fails to load the section "Asked" SHALL stay folded. Once the line-up has loaded empty, also after a failed first load and "Try again", the section SHALL open, unless the organizer opened or folded it by hand before. Once open this way, it SHALL stay open when the line-up gains a member later.
+While the line-up fails to load the section "Asked" SHALL stay folded. Once the line-up has loaded empty, also after a failed first load and "Try again", the section SHALL open, unless the organizer opened or folded it by hand before. A line-up held from an earlier load SHALL count only once its new load has answered. Once open this way, it SHALL stay open when the line-up gains a member later.
 
 #### Scenario: Folded while the line-up fails to load
 - **WHEN** the server answers the line-up with status 500 and the project has 18 active asked members and a gathering that takes responses
@@ -2079,6 +2079,10 @@ While the line-up fails to load the section "Asked" SHALL stay folded. Once the 
 - **WHEN** the section "Asked" is open because the line-up loaded empty, and the line-up loads again with one member
 - **THEN** the trigger keeps `aria-expanded="true"`
 
+#### Scenario: Folded while a cached empty line-up loads again
+- **WHEN** an organizer opens the page of a project with one asked member while an empty line-up of the project is held from an earlier load and the line-up loads again, and the server answers that load with one member
+- **THEN** the trigger "Asked (1)" has `aria-expanded="false"` while the load runs and after it
+
 ### Requirement: Button "Invite again" in the section "Asked"
 Without a gathering of the project that takes responses, or without an active asked member, the button "Invite again" SHALL be missing.
 
@@ -2091,14 +2095,18 @@ Without a gathering of the project that takes responses, or without an active as
 - **THEN** the section shows the sentence and the name and no button "Invite again"
 
 ### Requirement: Error of the section "Asked" on the page of a project
-When the asked members cannot load while the line-up and the sections load, the page SHALL show the section "Asked" with the heading `h2` "Asked", in German "Angefragt", without a count and without a trigger, and below it `error-unexpected` with a button "Try again" that loads them again, as the section "Line-up" shows its error.
+When the asked members cannot load once the line-up and the sections have loaded, the page SHALL show the section "Asked" with the heading `h2` "Asked", in German "Angefragt", without a count and without a trigger, and below it `error-unexpected` with a button "Try again" that loads them again, as the section "Line-up" shows its error. While the line-up or the sections have no data, the section "Asked" SHALL show nothing.
 
 #### Scenario: Asked members fail to load
 - **WHEN** the server answers the list of asked members with status 500 and then, after "Try again", with the asked member Mia Zander
 - **THEN** the section "Asked" first shows the heading "Asked" and below it "Something went wrong. Try again." with the button "Try again", and then the trigger "Asked (1)" and the name "Mia Zander"
 
+#### Scenario: Nothing while the sections load
+- **WHEN** the line-up loads, the server answers the list of asked members with status 500 and the sections have not answered yet
+- **THEN** the page shows no heading "Asked" and no "Something went wrong. Try again."
+
 ### Requirement: Error of the sections "Asked" and "Line-up" together on the page of a project
-When the asked members cannot load while the section "Line-up" shows its error, because the line-up or the sections cannot load, the page SHALL show one alert with one "Try again" in the section "Line-up", SHALL leave the section "Asked" out, and "Try again" SHALL load the failed lists and the asked members again.
+When the asked members cannot load while the section "Line-up" shows its error, because the line-up or the sections cannot load, the page SHALL show one alert with one "Try again" in the section "Line-up", SHALL leave the section "Asked" out, and "Try again" SHALL load the failed lists and the asked members again. The page SHALL never show two alerts for one failed load, not even for a moment.
 
 #### Scenario: Asked members and line-up fail to load
 - **WHEN** the server answers the list of asked members and the line-up with status 500 and then, after "Try again", with one asked member and an empty line-up
@@ -2107,6 +2115,14 @@ When the asked members cannot load while the section "Line-up" shows its error, 
 #### Scenario: Asked members and sections fail to load
 - **WHEN** the line-up loads and the server answers the list of asked members and the sections with status 500
 - **THEN** the page shows exactly one "Something went wrong. Try again." and one button "Try again", both in the section "Line-up", and no heading "Asked"
+
+#### Scenario: Sections fail after the asked members
+- **WHEN** the line-up loads, the server answers the list of asked members with status 500 and only then answers the sections with status 500
+- **THEN** at no moment does the page show more than one "Something went wrong. Try again.", and in the end the one alert stands in the section "Line-up"
+
+#### Scenario: "Try again" after the asked members and the sections failed
+- **WHEN** the line-up loads empty, the server answers the list of asked members and the sections with status 500 and then, after "Try again" in the section "Line-up", with one asked member and the sections
+- **THEN** the page shows the section "Line-up" without an alert and the open trigger "Asked (1)"
 
 ### Requirement: Names in the section "Asked"
 The section "Asked" SHALL list the asked members as one `ul` without groups, alphabetical by last name, then first name. Each `li` SHALL hold the name as a link to the page of the member in the project and, in muted text after it, what the member said, such as "declines 1 gathering", in German "sagt 1 Treffen ab", or "declines {count} gatherings", in German "sagt {count} Treffen ab", counting the stored declines of the member for this project at gatherings that still lie in it.
@@ -2323,7 +2339,7 @@ For an inactive asked member "Add to the line-up" and its sentence SHALL be miss
 - **THEN** the page shows "Something went wrong. Try again." in its region with `role="alert"` and no notice "Mia Zander is in the line-up now."
 
 ### Requirement: Reading the member again after "Add to the line-up"
-After the action "Add to the line-up" the page SHALL read the member again on every path, also when the check whether the member stands in the line-up fails or throws, so the page shows the view the member has then. Until that read ends, "Add to the line-up" and "Stop asking" SHALL stay disabled.
+After the action "Add to the line-up" the page SHALL read the member again on every path, also when the check whether the member stands in the line-up fails or throws, so the page shows the view the member has then. Until that read ends, "Add to the line-up" and "Stop asking" SHALL stay disabled. Once it ends, also when it fails or throws, both SHALL be usable again.
 
 #### Scenario: Check after the save fails
 - **WHEN** an organizer presses "Add to the line-up" on the page of Mia Zander, the server saves the line-up, answers the first read of the member afterwards with status 500 and the next read with Mia in the line-up
@@ -2336,6 +2352,10 @@ After the action "Add to the line-up" the page SHALL read the member again on ev
 #### Scenario: Buttons disabled while the member is read again
 - **WHEN** an organizer presses "Add to the line-up" on the page of Mia Zander and the read of the member after the action has not ended yet
 - **THEN** "Add to the line-up" and "Stop asking" are disabled
+
+#### Scenario: Buttons usable after a failed read
+- **WHEN** an organizer presses "Add to the line-up" on the page of Mia Zander and the read of the member after the action rejects
+- **THEN** "Add to the line-up" and "Stop asking" are enabled again without a reload
 
 ### Requirement: Withdraw period of "Stop asking"
 "Stop asking" SHALL never ask. It SHALL turn into "Withdraw stop asking", in German "Nicht mehr anfragen widerrufen", with the seconds left for ten seconds behind `aria-hidden`, keep the variant `outline` and the focus, and offer "Pause the time", as "Withdraw instead of confirm" and "Pause button of the withdraw period" of `user-interface` describe.
@@ -3234,3 +3254,79 @@ Adunata SHALL refuse a project whose description, after trimming, holds a contro
 #### Scenario: Control character other than a line break
 - **WHEN** an organizer saves a project whose description holds U+0007 between two words
 - **THEN** Adunata answers with status 422 and the code `invalid` at the field `description`
+
+### Requirement: History after sending the invitation to a project
+When the send succeeds, the invite page SHALL go back in the history only while its step "Check" is still the current page at the moment the server answers. While its step "Choice" is the current page then, it SHALL clear the ticks of that entry and open the page of the project as a new entry. While another page is current, also a step of another invitation, it SHALL open the page of the project as a new entry and change no other entry.
+
+#### Scenario: Back of the browser while sending
+- **WHEN** an organizer opens the page of the project, presses "Invite members", ticks Mia and Ben, presses "Continue", presses "Send 2 invitations" and presses "Back" of the browser before the server answers with status 201
+- **THEN** the page of the project opens with "2 members invited.", going back once shows the step "Choice" with neither Mia nor Ben ticked, and going back once more shows the page of the project that was open before "Invite members"
+
+#### Scenario: Another page while sending
+- **WHEN** an organizer presses "Send 2 invitations" and, before the server answers with status 201, goes back in the history past the invite page to the page of the project
+- **THEN** the page of the project shows "2 members invited." in a success alert that has the focus and the entries of the history before it are the same as before the send, and going back once shows the page of the project that was open before without the alert
+
+#### Scenario: Another invitation while sending
+- **WHEN** an organizer presses "Send 2 invitations", goes back in the history past the invite page to the page of the project, presses "Invite members" and ticks Lea before the server answers with status 201
+- **THEN** the page of the project opens with "2 members invited.", and going back once shows the step "Choice" with Lea still ticked
+
+### Requirement: Steps of a sent invitation to a project in the history
+An entry of the steps "Choice" and "Check" of a sent invitation to a project that the history shows again after the send SHALL show the step "Choice" without ticks.
+
+#### Scenario: Back to the steps after a send that ended on another page
+- **WHEN** an organizer presses "Send 2 invitations" from the step "Check" reached through "Continue", opens another page before the server answers with status 201 and then goes back from the page of the project past that other page
+- **THEN** both the entry of the step "Check" and the entry of the step "Choice" show the step "Choice" with neither Mia nor Ben ticked
+
+#### Scenario: Reload after a send that ended on another page
+- **WHEN** an organizer presses "Send 2 invitations" from the step "Check" reached through "Continue", opens another page before the server answers with status 201, reloads the page of the project and then goes back past that other page
+- **THEN** the entry of the step "Check" shows the step "Choice" with neither Mia nor Ben ticked
+
+#### Scenario: Choice changed after "Continue"
+- **WHEN** an organizer ticks Mia, presses "Continue", presses "Back to the choice", ticks Ben, goes forward in the history to the step "Check" and presses "Send invitation", and the going back after the answer with status 201 does nothing
+- **THEN** the page of the project shows "One member invited.", and going back once shows the step "Choice" with neither Mia nor Ben ticked
+
+#### Scenario: Going back lands after the wait
+- **WHEN** an organizer sends the invitation to 2 chosen members from the step "Check" reached through "Continue", the server answers with status 201 and the going back in the history lands only after the page has stopped waiting for it
+- **THEN** the page of the project shows "2 members invited.", and the step "Choice" the going back lands on shows neither Mia nor Ben ticked
+
+### Requirement: Outcome of the cleanup after sending the invitation to a project
+The cleanup of the history after a successful send SHALL never turn the send into a failure. When going back to the step "Choice" brings no change of the history, for example with no entry behind, the page of the project SHALL still open with the success alert, and "Send" SHALL never stay disabled after the send.
+
+#### Scenario: Going back brings no change of the history
+- **WHEN** an organizer sends the invitation to 2 chosen members from the step "Check" reached through "Continue", the server answers with status 201 and going back in the history does nothing
+- **THEN** the page of the project opens with "2 members invited." and the page never shows "The invitations were not sent. Try again."
+
+### Requirement: Expiry of the line-up of a project
+Once the last day of the last gathering of a project, counting cancelled gatherings, lies further back than the retention period for whole responses, the retention SHALL delete the line-up of the project, its asked members with their stored declines, every link to the project and the record of every mail of the project. The project SHALL stay with its name, its description and its gatherings. A project without a gathering SHALL keep all of it. Adunata SHALL send no mail.
+
+#### Scenario: Project past the period
+- **WHEN** the operator configured the default periods, the last gathering of Weihnachtsoratorium ended 366 days ago, Clara is in its line-up, Mia is asked with a link to the project and the retention runs
+- **THEN** the line-up of Weihnachtsoratorium and its asked members are empty, Mia's link to the project opens the page of an invalid link, the project keeps its name, its description and its gatherings and the outbox of mails holds no new mail
+
+#### Scenario: Project within the period
+- **WHEN** the operator configured the default periods, the last gathering of Weihnachtsoratorium ended 365 days ago and the retention runs
+- **THEN** Clara stays in its line-up and Mia stays asked
+
+#### Scenario: Cancelled last gathering counts
+- **WHEN** the operator configured the default periods, a gathering of Weihnachtsoratorium ended 400 days ago, its last gathering is cancelled and ended 300 days ago and the retention runs
+- **THEN** Clara stays in its line-up and Mia stays asked
+
+#### Scenario: Project without a gathering
+- **WHEN** the operator configured the default periods, the project Sommer was created two years ago, has no gathering or lost every gathering by deletion, holds Clara in its line-up and Mia as asked and the retention runs
+- **THEN** Clara stays in its line-up and Mia stays asked with her link to the project
+
+#### Scenario: New gathering before the period ends
+- **WHEN** the operator configured the default periods, a gathering of Weihnachtsoratorium ended 400 days ago, an organizer added a gathering that ends next month and the retention runs
+- **THEN** Clara stays in its line-up and Mia stays asked
+
+#### Scenario: Deleted gathering moves the last day back
+- **WHEN** the operator configured the default periods, the gatherings of Weihnachtsoratorium ended 400 and 100 days ago, an organizer deletes the one that ended 100 days ago and the retention runs
+- **THEN** the line-up of Weihnachtsoratorium and its asked members are empty
+
+#### Scenario: Keep everything
+- **WHEN** the operator set the period for whole responses to `never`, the last gathering of Weihnachtsoratorium ended two years ago and the retention runs
+- **THEN** Clara stays in its line-up and Mia stays asked with her link to the project
+
+#### Scenario: Page of a project after its line-up expired
+- **WHEN** an organizer opens the page of Weihnachtsoratorium after the retention deleted its line-up and its asked members
+- **THEN** the page shows the project with its gatherings, the section reads "Line-up (0)" and "Nobody is in the line-up yet.", in German "Noch niemand wirkt mit.", the page has no trigger "Asked" and shows no error
