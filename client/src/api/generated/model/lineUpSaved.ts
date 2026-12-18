@@ -6,7 +6,7 @@
  */
 
 /**
- * How many members saving the line-up of a project placed without a notification and took out.
+ * How many members saving the line-up of a project placed and left not notified at one gathering or more, and how many it took out.
  */
 export interface LineUpSaved {
   /**
