@@ -19,6 +19,7 @@ import { formatSpan } from '@/l10n/dates'
 import type { Translate } from '@/l10n/translate'
 import { renderApp, violations } from '@/testing/app'
 import { setupApiServer } from '@/testing/server'
+import { forgetSentInMemory } from './-sentInvitations'
 
 const server = setupApiServer()
 
@@ -441,6 +442,26 @@ describe('selection of members for a project', () => {
     expect(screen.getAllByRole('checkbox').filter((checkbox) => checkbox.getAttribute('aria-checked') === 'true')).toEqual([])
     router.history.back()
     await waitFor(() => expect(router.history.location.state.invite?.ticked).toEqual([]))
+    expect(screen.getAllByRole('checkbox').filter((checkbox) => checkbox.getAttribute('aria-checked') === 'true')).toEqual([])
+  })
+
+  it('shows the steps without ticks when going back to them after a reload that follows a send that ended on another page', async () => {
+    const release = holdInvite()
+    const { router, unmount } = openChoice()
+    await sendFromProject(router)
+    await router.navigate({ to: '/gatherings' })
+    release()
+    await screen.findByText('2 members invited.')
+    unmount()
+    forgetSentInMemory()
+    const reloaded = renderApp(router.history).router
+    await screen.findByRole('heading', { level: 1, name: 'Weihnachtsoratorium' })
+    reloaded.history.back()
+    await waitFor(() => expect(reloaded.state.location.pathname).toBe('/gatherings'))
+    reloaded.history.back()
+    await screen.findByRole('heading', { level: 1, name: 'Invite members' })
+    await waitFor(() => expect(reloaded.state.location.search).toEqual({}))
+    await waitFor(() => expect(screen.getAllByRole('checkbox')).toHaveLength(4))
     expect(screen.getAllByRole('checkbox').filter((checkbox) => checkbox.getAttribute('aria-checked') === 'true')).toEqual([])
   })
 

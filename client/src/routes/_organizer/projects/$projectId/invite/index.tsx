@@ -28,6 +28,7 @@ import { dataOf, failedToLoad } from '@/lib/dataOf'
 import { finished } from '@/lib/succeeded'
 import { loadProject } from '../../-components/loadProject'
 import { takesResponses } from '../../-components/takesResponses'
+import { recordSent, subscribeSent, wasSent } from './-sentInvitations'
 
 type InviteSearch = { step?: 'check' }
 
@@ -46,21 +47,6 @@ export const Route = createFileRoute('/_organizer/projects/$projectId/invite/')(
 
 const emptyChoice: Choice = { ticked: [], search: '', view: 'all' }
 const backTimeout = 500
-const sentFlows = new Set<string>()
-const sentListeners = new Set<() => void>()
-
-function recordSent(flow: string) {
-  sentFlows.add(flow)
-  for (const listener of sentListeners) listener()
-}
-
-function subscribeSent(listener: () => void) {
-  sentListeners.add(listener)
-  return () => {
-    sentListeners.delete(listener)
-  }
-}
-
 function flowOf(state: ParsedLocation['state']) {
   return state.inviteFlow ?? state.key
 }
@@ -77,7 +63,7 @@ function InvitePage() {
   const router = useRouter()
   const checkFromChoice = useRouterState({ select: (state) => state.location.state.checkFromChoice })
   const flow = useRouterState({ select: (state) => flowOf(state.location.state) })
-  const sent = useSyncExternalStore(subscribeSent, () => flow !== undefined && sentFlows.has(flow))
+  const sent = useSyncExternalStore(subscribeSent, () => flow !== undefined && wasSent(flow))
   const shownChoice = useRouterState({ select: (state) => state.location.state.invite })
   const choice = (sent ? undefined : shownChoice) ?? emptyChoice
   const project = useGetProject(id)
