@@ -66,11 +66,7 @@ An organizer SHALL be able to change every field of a gathering that has not end
 - **THEN** Adunata keeps existing responses and marks each response whose period lies partly or wholly outside the new span
 
 ### Requirement: Cancel gatherings
-An organizer SHALL be able to cancel a gathering that has not ended. A cancelled gathering SHALL stay visible to organizers as cancelled until an organizer deletes it. Adunata SHALL inform by mail every member who has a notified invitation at the gathering and every member to whom a mail of a project named the gathering, also an inactive one, once per member, and no member who is taken out there. A member who is neither notified nor named SHALL get no mail. The subject of that mail SHALL name the title and the span of the gathering, separated by a comma, with the same prefix as the browser tab of a cancelled response page.
-
-#### Scenario: Cancellation mail
-- **WHEN** an organizer cancels a gathering
-- **THEN** Adunata sends every notified member at the gathering a mail in the member's language that names the cancelled gathering, and its subject reads `<prefix>: <title>, <span>` with the span in the member's language, for example `Cancelled: Probenwochenende, March 12–14, 2027`, in German `Abgesagt: Probenwochenende, 12.–14. März 2027`
+An organizer SHALL be able to cancel a gathering that has not ended. A cancelled gathering SHALL stay visible to organizers as cancelled until an organizer deletes it. Adunata SHALL inform by mail every member who has a notified invitation at the gathering and every member to whom a mail of a project named the gathering, also an inactive one, once per member, and no member who is taken out there. A member who is neither notified nor named SHALL get no mail.
 
 #### Scenario: Not notified member gets no cancellation
 - **WHEN** an organizer cancels a gathering with one notified and one not notified invitation, and no mail of a project named the gathering to the member of the second one
@@ -103,6 +99,13 @@ An organizer SHALL be able to cancel a gathering that has not ended. A cancelled
 #### Scenario: Gathering left the project after the mail
 - **WHEN** a mail of the project "Weihnachtsoratorium 2027" named the gathering to Clara, the gathering then left that project and an organizer cancels it
 - **THEN** the outbox holds one new cancellation mail for Clara
+
+### Requirement: Subject of the cancellation mail
+The subject of the mail that informs of a cancellation SHALL name the title and the span of the gathering, separated by a comma, with the same prefix as the browser tab of a cancelled response page.
+
+#### Scenario: Cancellation mail
+- **WHEN** an organizer cancels a gathering
+- **THEN** Adunata sends every notified member at the gathering a mail in the member's language that names the cancelled gathering, and its subject reads `<prefix>: <title>, <span>` with the span in the member's language, for example `Cancelled: Probenwochenende, March 12–14, 2027`, in German `Abgesagt: Probenwochenende, 12.–14. März 2027`
 
 ### Requirement: Cancellation mail content
 The HTML part of the mail SHALL show the head of a mail about a gathering with the heading "Cancelled: ", in German "Abgesagt: ", and the title, a day strip with a dashed edge whose every weekday and every number is struck through on its own, then the greeting, the sentence that the gathering does not take place followed by "There is nothing more for you to do.", in German "Du musst nichts weiter tun.", and the sentence about the calendar file. Its plain text part SHALL carry the same content.
@@ -1075,7 +1078,7 @@ By project, the gathering list SHALL scroll only vertically at 320 px and at 390
 - **THEN** the whole name is visible, the span stands below it and the page has no horizontal scrollbar
 
 ### Requirement: Delete gatherings
-An organizer SHALL be able to delete every gathering, whether it is open, cancelled or has ended, through `DELETE /api/gatherings/{id}`. Adunata SHALL then delete the gathering together with its invitations, their responses, its place in projects, the stored declines of asked members, the records of project mails and old links that name it and every mail about its invitations in the outbox except a cancellation mail that still waits, which SHALL stay and go out. Nothing SHALL restore it. The projects of the gathering SHALL stay.
+An organizer SHALL be able to delete every gathering, whether it is open, cancelled or has ended, through `DELETE /api/gatherings/{id}`. Adunata SHALL then delete the gathering together with its invitations, their responses, its place in projects, the stored declines of asked members, the records of project mails and old links that name it. Nothing SHALL restore it. The projects of the gathering SHALL stay.
 
 #### Scenario: Delete an open gathering
 - **WHEN** an organizer sends `DELETE /api/gatherings/{id}` for an open gathering with invitations, responses and a project
@@ -1084,14 +1087,6 @@ An organizer SHALL be able to delete every gathering, whether it is open, cancel
 #### Scenario: Delete a cancelled or ended gathering
 - **WHEN** an organizer deletes a gathering that is cancelled and then one whose last day lies in the past
 - **THEN** both answers have status 204 and both gatherings are gone
-
-#### Scenario: Waiting mail of the invitations goes
-- **WHEN** an invitation mail or a reminder of the gathering still waits in the outbox and an organizer deletes the gathering, whether it is open or was cancelled after the mail was queued
-- **THEN** that mail is no longer in the outbox
-
-#### Scenario: Waiting cancellation mail of a cancelled gathering goes
-- **WHEN** an organizer cancels a gathering, deletes it before the cancellation mail is sent, and the cancellation mail to a notified member and the one to an asked member still wait
-- **THEN** both cancellation mails stay in the outbox with an empty `invitation_id`, the delivery sends both, and the deletion queues no other mail
 
 #### Scenario: Without a session
 - **WHEN** a request without an organizer session sends `DELETE /api/gatherings/{id}`
@@ -1104,6 +1099,17 @@ An organizer SHALL be able to delete every gathering, whether it is open, cancel
 #### Scenario: Personal link of a deleted gathering
 - **WHEN** a member opens the personal link of an invitation to a deleted gathering
 - **THEN** Adunata shows the page of an invalid link
+
+### Requirement: Outbox after deleting a gathering
+When an organizer deletes a gathering, Adunata SHALL delete every mail about its invitations in the outbox except a cancellation mail that still waits, which SHALL stay and go out.
+
+#### Scenario: Waiting mail of the invitations goes
+- **WHEN** an invitation mail or a reminder of the gathering still waits in the outbox and an organizer deletes the gathering, whether it is open or was cancelled after the mail was queued
+- **THEN** that mail is no longer in the outbox
+
+#### Scenario: Waiting cancellation mail of a cancelled gathering goes
+- **WHEN** an organizer cancels a gathering, deletes it before the cancellation mail is sent, and the cancellation mail to a notified member and the one to an asked member still wait
+- **THEN** both cancellation mails stay in the outbox with an empty `invitation_id`, the delivery sends both, and the deletion queues no other mail
 
 ### Requirement: Mail on deleting an open gathering
 Deleting a gathering that is neither cancelled nor ended SHALL queue the cancellation mail for every member a cancellation of the gathering would reach, with the texts and the calendar file a cancellation of the gathering would send. The calendar file SHALL carry `STATUS:CANCELLED` and a `SEQUENCE` one higher than before. The mail SHALL belong to the member and to no invitation, so it stays in the outbox after the gathering is gone and is delivered.
@@ -1171,7 +1177,7 @@ The overview of a gathering SHALL show a section "Delete gathering", in German "
 - **THEN** the gathering list opens as after a deletion
 
 ### Requirement: Sentence of consequence of a deletion
-Above the button the section SHALL show the consequence of the deletion. When the deletion sends mails, it SHALL name their number and say that all responses are lost. When it sends no mail and a response exists, it SHALL only say that all responses are lost. When it sends no mail and no response exists, there SHALL be no such sentence. The number SHALL count the members who get the cancellation mail on a deletion, asked members included, as the field `cancellationMails` of `GET /api/gatherings/{id}/overview` states it. That field SHALL be 0 for a gathering that is cancelled or ended.
+Above the button the section SHALL show the consequence of the deletion. When the deletion sends mails, it SHALL name their number and say that all responses are lost. When it sends no mail and a response exists, it SHALL only say that all responses are lost. When it sends no mail and no response exists, there SHALL be no such sentence. The number SHALL be the field `cancellationMails` of `GET /api/gatherings/{id}/overview`.
 
 #### Scenario: Open gathering with mails
 - **WHEN** an organizer opens an open gathering with 12 notified invitations
@@ -1181,14 +1187,6 @@ Above the button the section SHALL show the consequence of the deletion. When th
 - **WHEN** an organizer opens an open gathering with one notified invitation
 - **THEN** the section reads "One member gets the cancellation mail. All responses are lost.", in German "Ein Mitglied bekommt die Mail zur Absage. Alle Rückmeldungen gehen verloren."
 
-#### Scenario: Asked members in the count
-- **WHEN** an organizer opens an open gathering with 10 notified invitations, where mails of projects named the gathering to two asked members without an invitation there and to one of the 10 notified members
-- **THEN** `GET /api/gatherings/{id}/overview` answers with `cancellationMails` 12 and the section reads "12 members get the cancellation mail. All responses are lost.", in German "12 Mitglieder bekommen die Mail zur Absage. Alle Rückmeldungen gehen verloren."
-
-#### Scenario: Count of a cancelled or ended gathering
-- **WHEN** an organizer requests the overview of a cancelled gathering and of an ended one, each with notified invitations and members a mail of a project named it to
-- **THEN** both answers carry `cancellationMails` 0
-
 #### Scenario: Cancelled gathering with responses
 - **WHEN** an organizer opens a cancelled or ended gathering where a member accepted, declined or answered maybe
 - **THEN** the section reads "All responses are lost.", in German "Alle Rückmeldungen gehen verloren."
@@ -1196,6 +1194,17 @@ Above the button the section SHALL show the consequence of the deletion. When th
 #### Scenario: Nothing follows
 - **WHEN** an organizer opens a gathering whose overview carries `cancellationMails` 0 and that has no response
 - **THEN** the section shows no sentence between heading and button
+
+### Requirement: Count of cancellation mails
+The field `cancellationMails` of `GET /api/gatherings/{id}/overview` SHALL count the members who get the cancellation mail on a deletion, asked members included. That field SHALL be 0 for a gathering that is cancelled or ended.
+
+#### Scenario: Asked members in the count
+- **WHEN** an organizer opens an open gathering with 10 notified invitations, where mails of projects named the gathering to two asked members without an invitation there and to one of the 10 notified members
+- **THEN** `GET /api/gatherings/{id}/overview` answers with `cancellationMails` 12 and the section reads "12 members get the cancellation mail. All responses are lost.", in German "12 Mitglieder bekommen die Mail zur Absage. Alle Rückmeldungen gehen verloren."
+
+#### Scenario: Count of a cancelled or ended gathering
+- **WHEN** an organizer requests the overview of a cancelled gathering and of an ended one, each with notified invitations and members a mail of a project named it to
+- **THEN** both answers carry `cancellationMails` 0
 
 ### Requirement: Warning while a gathering is deleted
 While the period runs a warning alert with `role="status"` SHALL say that the gathering will be deleted shortly, that pressing the button again withdraws it and that the list of gatherings opens afterwards, followed by the sentence of consequence when there is one. While the time stands, its first sentence SHALL say that the gathering is not deleted while the time stands still.
