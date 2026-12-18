@@ -536,6 +536,29 @@ describe('member form', () => {
     await waitFor(() => expect(document.activeElement).toBe(save))
   })
 
+  it('returns the focus to "Save" when a refusal names no field of the form', async () => {
+    signedIn()
+    server.use(http.put('*/api/members/2', () => HttpResponse.json({ errors: [{ field: 'body', code: 'invalid' }] }, { status: 422 })))
+    renderApp('/members/2')
+    const save = await screen.findByRole<HTMLButtonElement>('button', { name: 'Save' })
+    await pressWithFocusOnBody(save)
+    await waitFor(() => expect(save.disabled).toBe(false))
+    await waitFor(() => expect(document.activeElement).toBe(save))
+  })
+
+  it('returns the focus to "Save" when a new member is refused for a field the form does not show', async () => {
+    signedIn()
+    server.use(http.post('*/api/members', () => HttpResponse.json({ errors: [{ field: 'organizer', code: 'lastOrganizer' }] }, { status: 422 })))
+    renderApp('/members/new')
+    await userEvent.type(await screen.findByLabelText('First name'), 'Augusta')
+    await userEvent.type(screen.getByLabelText('Last name'), 'King')
+    await userEvent.type(screen.getByLabelText('Mail address'), 'augusta@example.org')
+    const save = screen.getByRole<HTMLButtonElement>('button', { name: 'Save' })
+    await pressWithFocusOnBody(save)
+    await waitFor(() => expect(save.disabled).toBe(false))
+    await waitFor(() => expect(document.activeElement).toBe(save))
+  })
+
   it('locks every field and button while a save runs', async () => {
     signedIn()
     const pending: (() => void)[] = []

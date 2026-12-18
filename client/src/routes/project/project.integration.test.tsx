@@ -9,7 +9,7 @@ import { getLegalLinksMockHandler } from '@/api/generated/api.msw'
 import type { ProjectPage, ProjectPageGathering, ResponseValues } from '@/api/generated/model'
 import { createBundle, formatMessage } from '@/l10n/bundle'
 import type { Translate } from '@/l10n/translate'
-import { renderApp, silenceProvokedErrors, violations } from '@/testing/app'
+import { pressWithFocusOnBody, renderApp, silenceProvokedErrors, violations } from '@/testing/app'
 import { setupApiServer } from '@/testing/server'
 
 const server = setupApiServer()
@@ -377,6 +377,42 @@ describe('card of a gathering', () => {
     await waitFor(() => expect(alert.textContent).toBe('Something went wrong. Try again.'))
     expect(within(region).getByRole('radio', { name: 'No' }).getAttribute('aria-checked')).toBe('true')
     expect(within(region).getByLabelText<HTMLTextAreaElement>('Comment (optional)').value).toBe('Bin im Urlaub')
+  })
+
+  it('returns the focus to "Save response" of the card after a failed save', async () => {
+    openLink(() => HttpResponse.json(asked))
+    server.use(http.put('*/api/project/gatherings/:id/response', () => new HttpResponse(null, { status: 500 })))
+    const region = await card('Probe 1')
+    await userEvent.click(within(region).getByRole('radio', { name: 'No' }))
+    const save = within(region).getByRole<HTMLButtonElement>('button', { name: 'Save response' })
+    await pressWithFocusOnBody(save)
+    await waitFor(() => expect(within(region).getByRole('alert').textContent).toBe('Something went wrong. Try again.'))
+    await waitFor(() => expect(save.disabled).toBe(false))
+    await waitFor(() => expect(document.activeElement).toBe(save))
+  })
+
+  it('leaves the focus in another card when a save fails after the member moved on', async () => {
+    const pending: (() => void)[] = []
+    openLink(() => HttpResponse.json(asked))
+    server.use(
+      http.put('*/api/project/gatherings/:id/response', async () => {
+        await new Promise<void>((resolve) => pending.push(resolve))
+        return new HttpResponse(null, { status: 500 })
+      }),
+    )
+    const first = await card('Probe 1')
+    const second = await card('Probe 2')
+    await userEvent.click(within(first).getByRole('radio', { name: 'No' }))
+    await userEvent.click(within(second).getByRole('radio', { name: 'No' }))
+    const save = within(first).getByRole<HTMLButtonElement>('button', { name: 'Save response' })
+    await userEvent.click(save)
+    await waitFor(() => expect(pending).toHaveLength(1))
+    const comment = within(second).getByLabelText('Comment (optional)')
+    await userEvent.click(comment)
+    pending[0]!()
+    await waitFor(() => expect(within(first).getByRole('alert').textContent).toBe('Something went wrong. Try again.'))
+    await waitFor(() => expect(save.disabled).toBe(false))
+    expect(document.activeElement).toBe(comment)
   })
 
   it('keeps the entries of one card when another card saves', async () => {
