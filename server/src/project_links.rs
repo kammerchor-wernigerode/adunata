@@ -4186,6 +4186,44 @@ mod integration {
     }
 
     #[tokio::test]
+    async fn line_up_save_counts_nobody_whose_decline_notified_the_gathering_the_mail_missed() {
+        let instance = instance().await;
+        let project = instance.project("Weihnachtsoratorium").await;
+        let rehearsal = instance.titled_in(project, "Probe", 3, 4).await;
+        let mia = instance.member("Mia").await;
+        assert_eq!(
+            instance.invite(project, &[mia]).await.status,
+            StatusCode::CREATED
+        );
+        let secret = instance.outbox().await[0].secret();
+        let dress_rehearsal = instance.titled_in(project, "Generalprobe", 5, 6).await;
+        assert_eq!(
+            instance
+                .answer(&secret, dress_rehearsal, &no(""))
+                .await
+                .status,
+            StatusCode::OK
+        );
+        let saved = instance
+            .as_organizer(
+                "POST",
+                &format!("/api/projects/{project}/line-up"),
+                &json!({ "memberIds": [mia] }),
+            )
+            .await;
+        assert_eq!(saved.status, StatusCode::CREATED, "{}", saved.text);
+        assert_eq!(saved.json, json!({ "count": 0, "removed": 0 }));
+        assert_eq!(
+            instance.standing(rehearsal, mia).await,
+            Some((true, true, None))
+        );
+        assert_eq!(
+            instance.standing(dress_rehearsal, mia).await,
+            Some((true, true, Some("declined".to_owned())))
+        );
+    }
+
+    #[tokio::test]
     async fn placing_leaves_an_invitation_taken_back_by_hand_not_notified() {
         let instance = instance().await;
         let passion = instance.project("Passion").await;

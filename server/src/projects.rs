@@ -161,7 +161,7 @@ pub struct LineUpMember {
     pub link_active: bool,
 }
 
-/// How many members saving the line-up of a project placed without a notification and took out.
+/// How many members saving the line-up of a project placed and left not notified at one gathering or more, and how many it took out.
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, ToSchema)]
 #[serde(rename_all = "camelCase")]
 pub struct LineUpSaved {
@@ -368,7 +368,7 @@ async fn line_up_entry(
     params(("id" = i64, Path, description = "Id of the project")),
     request_body = LineUpChange,
     responses(
-        (status = 201, description = "Active members added to the line-up and placed at every gathering of the project that is neither cancelled nor ended, not notified yet unless a mail of a project named the gathering to the member. Each such invitation is notified at once, without a mail. Removed members taken out of the line-up and taken out at every gathering of the project that has not ended, unless another line-up of a project of the gathering holds them, with their responses there deleted. A member in both lists is neither added nor taken out. No mail goes out. The answer counts the added members who gained an invitation that is not notified at one gathering or more and the members taken out of the line-up", body = LineUpSaved),
+        (status = 201, description = "Active members added to the line-up and placed at every gathering of the project that is neither cancelled nor ended, not notified yet unless a mail of a project named the gathering to the member. Each invitation at a gathering that a mail of a project named to the member is notified at once, without a mail. Removed members taken out of the line-up and taken out at every gathering of the project that has not ended, unless another line-up of a project of the gathering holds them, with their responses there deleted. A member in both lists is neither added nor taken out. No mail goes out. The answer counts the added members who gained an invitation that is not notified at one gathering or more and the members taken out of the line-up", body = LineUpSaved),
         (status = 401, description = "No valid organizer session"),
         (status = 404, description = "No such project"),
     )
@@ -465,7 +465,7 @@ pub async fn delete_line_ups(
         .map(|_| ())
 }
 
-/// Puts the given members in the line-up of a project and places them at its open gatherings, without a mail. Ends the asked state of each member who joins, and each stored decline at an open gathering of the project becomes the response No. Each invitation at a gathering that a mail of a project named to the member and that is neither cancelled nor ended is notified. The caller holds the lock of the project. Locks its gatherings that have not ended, cancelled ones included, then writes, in the order of every writer of a line-up. A caller that locked them already loses no time, because the transaction holds those locks. Returns the ids of the members who gained an invitation from the line-up that is not notified, at one gathering or more.
+/// Puts the given members in the line-up of a project and places them at its open gatherings, without a mail. Ends the asked state of each member who joins, and each stored decline at an open gathering of the project becomes the response No. Each invitation at a gathering that a mail of a project named to the member and that is neither cancelled nor ended is notified. The caller holds the lock of the project. Locks its gatherings that have not ended, cancelled ones included, then writes, in the order of every writer of a line-up. A caller that locked them already loses no time, because the transaction holds those locks. Returns the ids of the members who gained an invitation from the line-up that is still not notified when the join ends, at one gathering or more.
 pub async fn join_line_up(
     connection: &mut PgConnection,
     id: i64,
@@ -478,7 +478,7 @@ pub async fn join_line_up(
         .bind(member_ids)
         .fetch_all(&mut *connection)
         .await?;
-    let (_, not_notified) =
+    let (_, placed) =
         invitations::place_line_ups(connection, &gathering_ids, Some(&added), today).await?;
     for decline in project_links::leave_asked(connection, id, &added, today).await? {
         if let Some(invitation_id) = invitations::answered_through_project_link(
@@ -491,7 +491,7 @@ pub async fn join_line_up(
             responses::store_handed_over_decline(connection, invitation_id, &decline).await?;
         }
     }
-    Ok(not_notified)
+    invitations::members_not_notified_at(connection, &placed).await
 }
 
 pub async fn name_and_description(
