@@ -40,7 +40,7 @@ declare module '@tanstack/react-router' {
     invite?: { ticked: string[]; search: string; view: 'all' | 'selected' }
     /** Whether the step "Check" of the invitation was opened from the step "Choice", so that going back returns to that entry. */
     checkFromChoice?: boolean
-    choiceKey?: string
+    inviteFlow?: string
     /** The number of members just invited, which the overview of the gathering or the page of the project names in its alert. */
     invited?: number
     /** The number of members just added to a line-up who gained an invitation and the number of members just taken out of it, which the page of the project or the overview of the gathering names in its alert. */

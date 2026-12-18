@@ -444,6 +444,41 @@ describe('selection of members for a project', () => {
     expect(screen.getAllByRole('checkbox').filter((checkbox) => checkbox.getAttribute('aria-checked') === 'true')).toEqual([])
   })
 
+  it('shows the choice without ticks when going back after a send whose choice changed after "Continue"', async () => {
+    recordInvite()
+    const { router } = openChoice()
+    await userEvent.click(await screen.findByRole('checkbox', { name: /Mia Lorenz/ }))
+    await continueToCheck()
+    await userEvent.click(screen.getByRole('button', { name: 'Back to the choice' }))
+    await screen.findByRole('heading', { level: 1, name: 'Invite members' })
+    await userEvent.click(box(/Ben Adler/))
+    router.history.forward()
+    await screen.findByRole('heading', { level: 1, name: 'Check the invitation' })
+    vi.spyOn(router.history, 'back').mockImplementationOnce(() => {})
+    await userEvent.click(screen.getByRole('button', { name: 'Send invitation' }))
+    await screen.findByText('One member invited.', undefined, { timeout: 3000 })
+    router.history.back()
+    await screen.findByRole('heading', { level: 1, name: 'Invite members' })
+    await waitFor(() => expect(screen.getAllByRole('checkbox')).toHaveLength(4))
+    await waitFor(() => expect(screen.getAllByRole('checkbox').filter((checkbox) => checkbox.getAttribute('aria-checked') === 'true')).toEqual([]))
+  })
+
+  it('keeps an invitation begun after the send when the send ends', async () => {
+    const release = holdInvite()
+    const { router } = openChoice()
+    await sendFromProject(router)
+    router.history.go(-2)
+    await waitFor(() => expect(router.state.location.pathname).toBe('/projects/7'))
+    await router.navigate({ to: '/projects/$projectId/invite', params: { projectId: '7' } })
+    await userEvent.click(await screen.findByRole('checkbox', { name: /Lea Vogel/ }))
+    release()
+    await screen.findByText('2 members invited.')
+    expect(router.state.location.pathname).toBe('/projects/7')
+    router.history.back()
+    await screen.findByRole('heading', { level: 1, name: 'Invite members' })
+    await waitFor(() => expect(box(/Lea Vogel/).getAttribute('aria-checked')).toBe('true'))
+  })
+
   it('counts the skipped asked members against the asked members that loaded last', async () => {
     let release!: () => void
     const arrived = new Promise<void>((resolve) => {
