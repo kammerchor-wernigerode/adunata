@@ -12,10 +12,10 @@ const organizer = { id: 1, firstName: 'Ada', lastName: 'Lovelace', mail: 'organi
 const labels = [...sections.map((section) => `${section.name} 1`), 'No section 1']
 const members = [organizer, ...sections.map((section) => ({ ...organizer, id: 100 + section.id, lastName: `Member ${section.id}`, mail: `m${section.id}@example.org`, organizer: false, sectionId: section.id }))]
 
-/** Serves an organizer's session, the members and 13 sections with long names, so the page needs neither a sign-in link nor stored data. */
-async function openMemberList(page: Page): Promise<void> {
+/** Serves an organizer's session, the given members and 13 sections with long names, so the page needs neither a sign-in link nor stored data. */
+async function openMemberList(page: Page, served = members): Promise<void> {
   await page.route('**/api/session', (route) => route.fulfill({ json: organizer }))
-  await page.route('**/api/members', (route) => route.fulfill({ json: members }))
+  await page.route('**/api/members', (route) => route.fulfill({ json: served }))
   await page.route('**/api/sections', (route) => route.fulfill({ json: sections }))
   await page.goto('/members')
   await expect(page.getByRole('link', { name: 'Ada Lovelace' })).toBeVisible()
@@ -125,4 +125,31 @@ test('controls of the member list take the page colour and keep their edges in f
     await expect(chosen).toHaveCSS('border-top-color', highlight)
   }
   await page.emulateMedia({ forcedColors: 'none' })
+})
+
+test('paging buttons of the member list keep the colour of a card and an edge', async ({ page }) => {
+  const many = [organizer, ...Array.from({ length: 30 }, (_, index) => ({ ...organizer, id: 200 + index, lastName: `Member ${index + 1}`, mail: `p${index + 1}@example.org`, organizer: false }))]
+  await openMemberList(page, many)
+  const paging = page.getByRole('navigation', { name: 'Pages' })
+  const previous = paging.getByRole('button', { name: 'Previous' })
+  const next = paging.getByRole('button', { name: 'Next' })
+  await next.click()
+  await expect(next).toBeDisabled()
+  await expect(previous).toBeEnabled()
+  await page.mouse.move(0, 0)
+  const buttons = [
+    { button: previous, state: 'enabled "Previous" on the last page' },
+    { button: next, state: 'disabled "Next" on the last page' },
+  ]
+  for (const colorScheme of ['light', 'dark'] as const) {
+    await page.emulateMedia({ colorScheme })
+    const card = await tokenColour(page, '--card')
+    const edge = await tokenColour(page, '--input')
+    for (const { button, state } of buttons) {
+      const what = `${state} in ${colorScheme} mode`
+      await expectFill(button, card, what)
+      await expect(button, `edge width of ${what}`).toHaveCSS('border-top-width', '1px')
+      await expect(button, `edge colour of ${what}`).toHaveCSS('border-top-color', edge)
+    }
+  }
 })
