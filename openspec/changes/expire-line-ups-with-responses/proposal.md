@@ -24,7 +24,7 @@ None.
 
 ## Impact
 
-- `server/src/responses.rs`: `expire` runs the new step first, under the lock of the projects it expires.
+- `server/src/responses.rs`: `expire` locks the projects it expires first and deletes their rows after the invitations of old gatherings.
 - `server/src/projects.rs`: a public function that locks the projects past the period that still hold something to delete and returns their ids, and one that deletes the line-ups of given projects.
 - `server/src/project_links.rs`: a public function that deletes the record of the mails of given projects through `mail`, their line-ups through `projects` and their links with the dependent rows through foreign keys, in the order the deletion of a member takes them.
 - `server/src/mail.rs`: a public function that deletes the mails of given projects from the outbox.
