@@ -1141,6 +1141,35 @@ mod integration {
         assert_eq!(created["name"], "Passion");
         assert_eq!(created["description"], "Proben\r\n\tdienstags");
     }
+
+    #[tokio::test]
+    async fn change_with_control_characters_in_the_name() {
+        let instance = instance().await;
+        let (_, created) = instance
+            .send(
+                "POST",
+                "/api/projects",
+                &json!({ "name": "Passion", "description": "Bach, BWV 244" }),
+            )
+            .await;
+        let id = created["id"].as_i64().unwrap();
+        let (status, body) = instance
+            .send(
+                "PUT",
+                &format!("/api/projects/{id}"),
+                &json!({ "name": "Weihnachts\noratorium", "description": "Bach, BWV 248" }),
+            )
+            .await;
+        assert_eq!(status, StatusCode::UNPROCESSABLE_ENTITY);
+        assert_eq!(
+            body,
+            json!({ "errors": [{ "field": "name", "code": "invalid" }] })
+        );
+        let (_, stored) = instance
+            .send("GET", &format!("/api/projects/{id}"), &Value::Null)
+            .await;
+        assert_eq!(stored, created);
+    }
     fn day(offset: i32) -> String {
         api::testing::day(offset).to_string()
     }

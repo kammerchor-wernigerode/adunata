@@ -183,7 +183,7 @@ RestartPreventExitStatus=78
 
 ## First organizer
 
-Set `ADNT_BOOTSTRAP_ORGANIZER_MAIL` with both names, as the [configuration reference](configuration.md) describes. On NixOS set `organizerMail`, `organizerFirstName` and `organizerLastName` in `services.adunata.bootstrap`. When Adunata starts and finds no active organizer, it creates this member with the organizer role. The organizer then opens the instance, enters the address and signs in with the link from the mail. Once an organizer exists, Adunata ignores the settings.
+Set `ADNT_BOOTSTRAP_ORGANIZER_MAIL` with both names, as the [configuration reference](configuration.md) describes. On NixOS set `organizerMail`, `organizerFirstName` and `organizerLastName` in `services.adunata.bootstrap`. When Adunata starts and finds no active organizer, it creates this member with the organizer role. The organizer then opens the instance, enters the address and signs in with the link from the mail. Once an organizer exists, Adunata creates no member from the settings. It still checks the names at every start while the mail address is set, so a name with a control character stops the start even then.
 
 ## Commands
 
