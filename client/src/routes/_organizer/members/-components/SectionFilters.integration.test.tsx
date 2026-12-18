@@ -32,4 +32,15 @@ describe('section filters', () => {
     expect(screen.queryByRole('button', { name: /^More filters/ })).toBeNull()
     expect(screen.getByRole('toolbar', { name: 'Sections' })).toBeTruthy()
   })
+
+  it('keep the trigger "More filters" on the page colour while it is disabled', () => {
+    document.documentElement.style.fontSize = '16px'
+    measuredWidth(() => 390)
+    render(
+      <EnglishLocalization>
+        <SectionFilters members={[]} sections={[{ id: 1, name: 'Alto' }]} chosen={[]} onChange={() => {}} />
+      </EnglishLocalization>,
+    )
+    expect(screen.getByRole('button', { name: /^More filters/ }).classList).toContain('disabled:bg-background')
+  })
 })

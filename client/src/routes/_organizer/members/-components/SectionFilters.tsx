@@ -43,7 +43,7 @@ export function SectionFilters({ members, sections, chosen, onChange }: SectionF
       <Collapsible open={open || expanded} onOpenChange={setExpanded} className="flex flex-col gap-2">
         {!open && (
           <CollapsibleTrigger asChild>
-            <Button variant="outline" className="group h-auto self-start min-h-11 py-2 text-left whitespace-normal bg-background aria-expanded:bg-background">
+            <Button variant="outline" className="group h-auto self-start min-h-11 py-2 text-left whitespace-normal bg-background aria-expanded:bg-background disabled:bg-background">
               {translate('overview-filter-more')}
               {anyChosen && ` ${translate('overview-filter-active', { count: chosen.length })}`}
               <ChevronDownIcon aria-hidden className="transition-transform group-data-[state=open]:rotate-180" />
