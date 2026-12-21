@@ -351,9 +351,9 @@ No record. The software factory belongs to the development environment.
 |5 Building block view|Level 1 stays. Level 2 of the server shows the five contexts, the shared kernel and the binary, which is the context map, with the reason for the cut and the rejected alternatives. Level 3 opens only Participation. Each black box names responsibility, interface, place in the source code and open points. The diagram of all modules and the paragraph that explains each cycle are deleted.|
 |6 Runtime view|Three scenarios: one use case, one domain event across contexts with a refusal and one technical error. Every other scenario and the locks named per scenario are deleted.|
 |8 Cross-cutting concepts|One concept per line of decision 7. The data model across all tables and the sentence that no decision covers reads of foreign tables are deleted. Concepts that the target does not touch stay.|
-|9 Architecture decisions|ADR 0028 and ADR 0029 added, ADR 0007 and ADR 0001 superseded.|
+|9 Architecture decisions|ADR 0028 and ADR 0029 added, ADR 0007 superseded and ADR 0001 partly superseded.|
 |10 Quality requirements|The 20 scenarios with a column for the priority, under the headings reliability, maintainability and compatibility. The existing scenario for the API moves under maintainability. Each scenario names its check, or says that the check does not exist yet.|
-|11 Risks and technical debt|The table of the migration from decision 12. The risks below. The risk about reads of foreign tables and the mitigation "checked module boundaries" are deleted.|
+|11 Risks and technical debt|The table of the migration from decision 12. The risks below. The risk about reads of foreign tables stays for the code of today, and the mitigation "checked module boundaries" is deleted.|
 |12 Glossary|The five context names and the terms bounded context, aggregate, entity, value object, domain service, domain event, repository, use case, port and adapter. A column that names the context in which a term holds. "Feature module" and "Technical module" are deleted.|
 
 Section 2 links to ADR 0029 as the convention for records. Sections 3 and 7 do not change.

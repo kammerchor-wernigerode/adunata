@@ -23,6 +23,7 @@ The risks are ordered by priority.
 |Risk|Mitigation|
 |-|-|
 |The documentation describes a target that the code does not follow yet. A reader or a coding agent may take a building block of the target for code that exists.|The table under [State of the migration](#state-of-the-migration) names the state per context.|
+|In the code of today several modules read tables of other modules in SQL, and the compiler checks the boundaries between modules only in Rust code. A change to a table can break a module that does not write it.|Each context gets its own schema as it moves, see [ownership of tables](08-cross-cutting-concepts.md#ownership-of-tables). Until then a change to a table searches every module for the name of the table.|
 |The tests of today secure the migration, and some of them cannot fail.|Issue #345 comes first, before any context moves.|
 |One transaction has to pass through the ports of several contexts while the domain knows no database. Whether Rust allows this without much code is open.|The prototype with Roster answers it before any other context starts. The concept of [transactions](08-cross-cutting-concepts.md#transactions) records the answer.|
 |The server takes no feature work from the start of the migration until the last context follows the target.|Accepted. The migration moves context by context without a pause between them.|

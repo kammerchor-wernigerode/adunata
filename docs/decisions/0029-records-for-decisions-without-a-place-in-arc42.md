@@ -27,7 +27,7 @@ Format, file names, numbering and the rule that a record is never deleted stay a
 
 ## Status
 
-Accepted. Supersedes [ADR 0001](0001-record-architecture-decisions.md).
+Accepted. Supersedes the rule of [ADR 0001](0001-record-architecture-decisions.md) for which decision gets a record.
 
 ## Consequences
 

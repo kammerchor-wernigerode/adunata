@@ -11,7 +11,7 @@ This change derives a target architecture from Gernot Starke, "Effektive Softwar
 - The architecture documentation in `docs/arc42/` describes the target architecture of the server: two new quality goals with their scenarios, five bounded contexts with a context map, the style ports and adapters inside each context and one concept for each cross-cutting topic.
 - A table in the section on risks and technical debt says for each context whether the code already follows the target. It shrinks with every later change and disappears at the end.
 - Text of the documentation that describes the structure of feature modules and technical modules is deleted without a replacement where the target has no such thing.
-- Two new decision records. ADR 0028 supersedes ADR 0007. ADR 0029 supersedes ADR 0001 and places a decision in the section of the architecture documentation that holds its subject.
+- Two new decision records. ADR 0028 supersedes ADR 0007. ADR 0029 supersedes the rule of ADR 0001 for which decision gets a record and places a decision in the section of the architecture documentation that holds its subject.
 - The rule for decisions in `AGENTS.md`, the rules for a design in `openspec/config.yaml` and the skills `delete-comment` and `review-change` follow ADR 0029.
 - The skill `arc42` follows chapter 5 of the book in ten points, such as the place of a decision, the levels of the building block view and the content of a black box.
 - The rules for Rust in `AGENTS.md` get a new wording for traits and for modules, because ports are traits with one production implementation.
@@ -30,7 +30,7 @@ None. The change sets `skip_specs: true`, because no behavior of Adunata changes
 ## Impact
 
 - `docs/arc42/`: sections 1, 2, 4, 5, 6, 8, 9, 10, 11 and 12
-- `docs/decisions/`: two new records, ADR 0001 and ADR 0007 become superseded
+- `docs/decisions/`: two new records, ADR 0007 becomes superseded and ADR 0001 partly superseded
 - `.agents/skills/arc42/SKILL.md`, and one rule each in the skills `delete-comment` and `review-change`
 - `AGENTS.md`: the rules for Rust and the rule for decisions
 - `openspec/config.yaml`: the rules for a design

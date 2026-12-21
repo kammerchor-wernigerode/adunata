@@ -17,7 +17,7 @@ Every task follows the skill `arc42` as task 1.1 leaves it. A task is done when 
 
 - [x] 3.1 Write `docs/decisions/0028-one-process-and-one-database-for-all-contexts.md` from the draft in decision 8, following `docs/decisions/_decision_template.md`. If the number 0028 is taken, use the next free one everywhere. Verify that the record links to ADR 0007.
 - [x] 3.2 Set the status of `docs/decisions/0007-modular-monolith.md` to "Superseded by" with a link to the new record and change nothing else in it. Add the new record to `docs/arc42/09-architecture-decisions.md` and show ADR 0007 as superseded there. Verify that the table lists both.
-- [x] 3.3 Write `docs/decisions/0029-records-for-decisions-without-a-place-in-arc42.md` from decision 9, following `docs/decisions/_decision_template.md`. Set the status of ADR 0001 to "Superseded by" with a link, add the record to `docs/arc42/09-architecture-decisions.md` and link it from the conventions in `docs/arc42/02-architecture-constraints.md`. Verify that the table lists both records.
+- [x] 3.3 Write `docs/decisions/0029-records-for-decisions-without-a-place-in-arc42.md` from decision 9, following `docs/decisions/_decision_template.md`. Keep ADR 0001 accepted and name in its status the rule that ADR 0029 supersedes, add the record to `docs/arc42/09-architecture-decisions.md` and link it from the conventions in `docs/arc42/02-architecture-constraints.md`. Verify that the table lists both records.
 
 ## 4. Structure
 
@@ -33,7 +33,7 @@ Every task follows the skill `arc42` as task 1.1 leaves it. A task is done when 
 ## 6. Scenarios at run time, risks and terms
 
 - [x] 6.1 Reduce `docs/arc42/06-runtime-view.md` to three scenarios of the target: one use case from an HTTP request to the commit, one domain event across two contexts with a refusal, and one technical error with rollback, log entry and identifier. Delete every other scenario. Verify that each participant of a sequence diagram is a building block of section 5 or a ring of the concept "Context".
-- [x] 6.2 Change `docs/arc42/11-risks-and-technical-debt.md`: add the table that says for each of the five contexts, for the shared kernel and for the binary that the code does not follow the target yet, add the risks of design.md, delete the risk about reads of foreign tables and correct the mitigation that names checked module boundaries. Verify that the table has seven rows and that every row says "not started".
+- [x] 6.2 Change `docs/arc42/11-risks-and-technical-debt.md`: add the table that says for each of the five contexts, for the shared kernel and for the binary that the code does not follow the target yet, add the risks of design.md, reword the risk about reads of foreign tables for the code of today and correct the mitigation that names checked module boundaries. Verify that the table has seven rows and that every row says "not started".
 - [x] 6.3 Change `docs/arc42/12-glossary.md`: add the five context names and the terms bounded context, aggregate, entity, value object, domain service, domain event, repository, use case, port and adapter, add a column for the context of a term and delete "Feature module" and "Technical module". Verify with a search that no file under `docs/` or `openspec/specs/` still uses one of the two deleted terms.
 
 ## 7. Check of the whole
