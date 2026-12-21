@@ -11,7 +11,11 @@ dependencies = [
  "fluent-bundle",
  "getrandom 0.4.4",
  "jiff",
+ "kernel",
  "lettre",
+ "roster-adapters",
+ "roster-application",
+ "roster-domain",
  "rust-embed",
  "serde",
  "serde_json",
@@ -28,6 +32,7 @@ dependencies = [
  "utoipa",
  "utoipa-axum",
  "uuid",
+ "web",
 ]
 
 [[package]]
@@ -1008,6 +1013,10 @@ dependencies = [
 ]
 
 [[package]]
+name = "kernel"
+version = "0.0.0"
+
+[[package]]
 name = "lazy_static"
 version = "1.5.1"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -1356,6 +1365,33 @@ dependencies = [
  "libc",
  "untrusted",
  "windows-sys 0.52.0",
+]
+
+[[package]]
+name = "roster-adapters"
+version = "0.0.0"
+dependencies = [
+ "axum",
+ "kernel",
+ "roster-application",
+ "roster-domain",
+ "sqlx",
+ "web",
+]
+
+[[package]]
+name = "roster-application"
+version = "0.0.0"
+dependencies = [
+ "kernel",
+ "roster-domain",
+]
+
+[[package]]
+name = "roster-domain"
+version = "0.0.0"
+dependencies = [
+ "kernel",
 ]
 
 [[package]]
@@ -2407,6 +2443,15 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "3b1f9c3798725016c6ee5f2f57869ec0831e8bbc0ab0310a86e787e97f41389e"
 dependencies = [
  "unicode-ident",
+]
+
+[[package]]
+name = "web"
+version = "0.0.0"
+dependencies = [
+ "axum",
+ "serde",
+ "utoipa",
 ]
 
 [[package]]

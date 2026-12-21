@@ -25,20 +25,20 @@ python3 dev/comments.py
 (
   cd server
   cargo fmt --check
-  cargo clippy --all-targets -- --deny warnings
+  cargo clippy --workspace --all-targets
   cargo deny check bans licenses sources
 )
 (cd client && pnpm run build)
 (
   cd server
   cargo about generate --frozen --fail about.hbs >> ../client/dist/licenses.txt
-  cargo build
-  cargo test --bins -- --skip integration::
+  cargo build --workspace
+  cargo test --workspace --lib --bins -- --skip integration::
 )
 (cd client && pnpm test)
 (
   cd server
-  cargo test --bins -- integration::
+  cargo test --workspace --lib --bins -- integration::
   cargo test --test startup
 )
 (

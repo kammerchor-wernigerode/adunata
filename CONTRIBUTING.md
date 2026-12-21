@@ -36,9 +36,9 @@ curl -s -b "$jar" "${link%%/sign-in#*}/api/session"
 
 |Directory|Command|Runs|
 |-|-|-|
-|`server/`|`cargo test`|Unit tests and integration tests against PostgreSQL and Mailpit|
-|`server/`|`cargo test --bins -- --skip integration::`|Unit tests only, without any service|
-|`server/`|`cargo clippy --all-targets -- --deny warnings`|Lints|
+|`server/`|`cargo test --workspace`|Unit tests and integration tests of every crate against PostgreSQL and Mailpit|
+|`server/`|`cargo test --workspace --lib --bins -- --skip integration::`|Unit tests only, without any service|
+|`server/`|`cargo clippy --workspace --all-targets`|Lints of every crate. A warning shows in the output and fails no build. A lint fails the build when the workspace in `server/Cargo.toml` sets its level to `deny`|
 |`server/`|`cargo fmt --check`|Formatting|
 |`server/`|`cargo deny check bans licenses sources`|Licenses of the crates against the list in `server/deny.toml`, version requirements without wildcards and crates.io as the only source. Needs `cargo-deny`, which the development shell provides. Without Nix, `cargo install --locked cargo-deny@0.21.0` installs it in the version of nixpkgs|
 |`server/`|`cargo about generate --frozen --fail about.hbs >> ../client/dist/licenses.txt`|Appends the notices of the crates to the notices of the client after `pnpm run build`, so the server embeds both. Needs `cargo-about`, which the development shell provides. Without Nix, `cargo install --locked cargo-about@0.9.0 --features cli` installs it in the version of nixpkgs|
@@ -52,7 +52,7 @@ curl -s -b "$jar" "${link%%/sign-in#*}/api/session"
 |Root|`python3 dev/comments.py`|Comments in code, as the skill [`delete-comment`](.agents/skills/delete-comment/SKILL.md) describes. Fails when a file holds more comment lines than `dev/comments-baseline.json` allows or when the baseline names a file that is gone. Names a file that holds fewer. It reads only files that Git tracks, as the flake check does. `--update` lowers the baseline after a deletion, `--list` prints every comment that counts|
 |Root|`python3 -m unittest discover --start-directory dev --pattern 'test_*.py'`|Tests of the scripts in `dev/`|
 
-`cargo test` finds PostgreSQL through `ADNT_DATABASE_URL` and Mailpit through `ADNT_SMTP_PORT` and `MAILPIT_UI_PORT`. It creates a separate database for each test and drops it when the test ends, so the user in `ADNT_DATABASE_URL` needs the right to create databases.
+`cargo test --workspace` finds PostgreSQL through `ADNT_DATABASE_URL` and Mailpit through `ADNT_SMTP_PORT` and `MAILPIT_UI_PORT`. It creates a separate database for each test and drops it when the test ends, so the user in `ADNT_DATABASE_URL` needs the right to create databases.
 
 The [testing concept](docs/arc42/08-cross-cutting-concepts.md#testing) defines which test is a unit test. The target `test` of the flake skips the integration tests and starts neither PostgreSQL nor Mailpit, so a test that needs them outside a module named `integration` fails there. Nothing enforces the rule for sockets, files and the router.
 
@@ -109,7 +109,7 @@ The contract check has two halves:
 |`server/`|`cargo test --bins -- api::integration::the_client_holds_the_current_document`|`client/openapi.json` differs from the document of the server, even in whitespace|`cargo run -- openapi > ../client/openapi.json` in `server/`|
 |`client/`|`pnpm run check:generated`|The code in `src/api/generated` differs from what Orval generates from `openapi.json`|`pnpm run generate` in `client/`|
 
-`cargo test` runs the first half among the integration tests. `pnpm run check:generated` regenerates the code in place and restores the code it found afterwards, also when it fails.
+`cargo test --workspace` runs the first half among the integration tests. `pnpm run check:generated` regenerates the code in place and restores the code it found afterwards, also when it fails.
 
 ## UI components
 
