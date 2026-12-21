@@ -439,7 +439,9 @@ pub mod testing {
     pub async fn mailpit_message(token: &str) -> serde_json::Value {
         let port = setting_port("MAILPIT_UI_PORT");
         let search = mailpit_get(port, &format!("/api/v1/search?query={token}")).await;
-        let id = search["messages"][0]["ID"].as_str().unwrap().to_owned();
+        let id = search["messages"][0]["ID"]
+            .as_str()
+            .unwrap_or_else(|| panic!("Mailpit holds no mail for {token}: {search}"));
         mailpit_get(port, &format!("/api/v1/message/{id}")).await
     }
 
@@ -789,7 +791,9 @@ mod tests {
         async fn mailpit_headers(token: &str) -> serde_json::Value {
             let port = setting_port("MAILPIT_UI_PORT");
             let search = mailpit_get(port, &format!("/api/v1/search?query={token}")).await;
-            let id = search["messages"][0]["ID"].as_str().unwrap().to_owned();
+            let id = search["messages"][0]["ID"]
+                .as_str()
+                .unwrap_or_else(|| panic!("Mailpit holds no mail for {token}: {search}"));
             mailpit_get(port, &format!("/api/v1/message/{id}/headers")).await
         }
 

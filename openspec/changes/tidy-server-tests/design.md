@@ -46,7 +46,7 @@ A test proves the lock only if it fails without it, so the tests ran once withou
 
 ### 4. `delete` answers `true` after the deletion
 
-The check under the lock returns `false` for a missing section. After it the function deletes and returns `Ok(true)` without reading the number of rows. The signature stays, so the handler does not change.
+The check under the lock returns `false` for a missing section. After it the function deletes and returns `Ok(true)` without reading the number of rows. The signature stays, so the handler does not change. The value holds only while the deletion owns the row, and the two tests of decision 3 fail when it no longer does.
 
 ### 5. Members: valid helper and named cases
 

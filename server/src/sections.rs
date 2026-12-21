@@ -920,6 +920,10 @@ mod integration {
         assert_eq!(deletion.await.unwrap().0, StatusCode::NO_CONTENT);
         let (status, refused) = change.await.unwrap();
         assert_eq!(status, StatusCode::UNPROCESSABLE_ENTITY, "{refused}");
+        assert_eq!(
+            refused,
+            json!({ "errors": [{ "field": "sectionId", "code": "invalid" }] })
+        );
         assert_eq!(instance.section_of(ben).await, Value::Null);
     }
 
