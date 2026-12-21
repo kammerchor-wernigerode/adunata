@@ -386,7 +386,6 @@ async fn change_line_up(
     }
 }
 
-/// Takes the removed members out of the line-up and out at the gatherings of the project that have not ended, ends the link of each removed member, then adds the active members among the ids and places them at the open gatherings of the project. Locks the project, then its gatherings that have not ended, then writes, so a gathering that joins the project meanwhile waits and draws the new members itself. Deletes the rows of the line-up before taking members out, so the check for another line-up sees the line-ups as they end up. It reads which members are active only under these locks. An asked member who joins leaves the asked state, and the stored declines become the response No. An id in both lists changes nothing. Returns the number of added members who gained an invitation that is not notified, at one gathering or more, and of members taken out, or `None` without such a project.
 async fn save_line_up(
     state: &AppState,
     id: i64,
@@ -400,6 +399,7 @@ async fn save_line_up(
     Ok(saved)
 }
 
+/// Takes the removed members out of the line-up and out at the gatherings of the project that have not ended, ends the link of each removed member, then adds the active members among the ids and places them at the open gatherings of the project. Locks the project, then its gatherings that have not ended, then writes, so a gathering that joins the project meanwhile waits and draws the new members itself. Deletes the rows of the line-up before taking members out, so the check for another line-up sees the line-ups as they end up. It reads which members are active only under these locks. An asked member who joins leaves the asked state, and the stored declines become the response No. An id in both lists changes nothing. Returns the number of added members who gained an invitation that is not notified, at one gathering or more, and of members taken out, or `None` without such a project.
 async fn write_line_up(
     transaction: &mut PgConnection,
     id: i64,
