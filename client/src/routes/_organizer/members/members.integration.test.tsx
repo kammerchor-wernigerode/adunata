@@ -18,7 +18,7 @@ import type { Member, MemberChange, Section } from '@/api/generated/model'
 import { sessionQueryOptions } from '@/hooks/useOrganizer'
 import { createBundle, formatMessage } from '@/l10n/bundle'
 import type { Translate } from '@/l10n/translate'
-import { pressWithFocusOnBody, renderApp, violations, withdrawWarning } from '@/testing/app'
+import { pressWithFocusOnBody, renderApp, silenceProvokedErrors, violations, withdrawWarning } from '@/testing/app'
 import { setupApiServer } from '@/testing/server'
 import { wideContainers } from '@/testing/wideContainers'
 
@@ -287,6 +287,16 @@ describe('member list', () => {
     await waitFor(() => expect(retry.disabled).toBe(false))
     expect(screen.getByRole('button', { name: 'Try again' })).toBe(retry)
     await waitFor(() => expect(document.activeElement).toBe(retry))
+  })
+
+  it('returns the focus to "Try again" when the list fails to load again without an answer', async () => {
+    silenceProvokedErrors('fetch failed')
+    signedIn([{ ...clara, sectionId: 12 }])
+    server.use(http.get('*/api/sections', () => HttpResponse.error()))
+    renderApp('/members')
+    await pressWithFocusOnBody(await screen.findByRole('button', { name: 'Try again' }))
+    await waitFor(() => expect(document.activeElement).toBe(screen.getByRole('button', { name: 'Try again' })))
+    expect(screen.getByRole<HTMLButtonElement>('button', { name: 'Try again' }).disabled).toBe(false)
   })
 
   it('names the organizer pages in the navigation and marks the current one', async () => {
