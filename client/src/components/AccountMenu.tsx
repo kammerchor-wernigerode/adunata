@@ -64,6 +64,7 @@ export function AccountMenu({ organizer }: AccountMenuProps) {
         </DropdownMenuTrigger>
         <DropdownMenuContent
           container={header}
+          aria-labelledby={triggerId}
           align="end"
           className="w-auto"
           onCloseAutoFocus={(event) => {

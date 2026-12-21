@@ -45,7 +45,7 @@ function signedIn() {
 
 async function openMenu() {
   await userEvent.click(await screen.findByRole('button', { name: 'Account of Ada Lovelace' }))
-  return screen.findByRole('menu')
+  return screen.findByRole('menu', { name: 'Account of Ada Lovelace' })
 }
 
 /** Renders the whole client with the catalogs the server serves, so that switching the language takes effect. */
