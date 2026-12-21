@@ -1,3 +1,8 @@
+mod member;
 mod section;
+mod text;
 
-pub use section::{Direction, SectionId, UnknownSection, swap_partner};
+pub use kernel::MemberId;
+pub use member::{Language, MailAddress, Member, MemberDetails, MemberEvent, PersonName};
+pub use section::{Direction, Section, SectionId, SectionName, UnknownSection, swap_partner};
+pub use text::{Refusal, holds_control_character};

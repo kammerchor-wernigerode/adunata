@@ -1,5 +1,29 @@
+use crate::text::{Refusal, line_of_text};
+
+const MAX_NAME_LENGTH: usize = 100;
+
 #[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Hash)]
 pub struct SectionId(pub i64);
+
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct SectionName(String);
+
+impl SectionName {
+    pub fn new(value: &str) -> Result<Self, Refusal> {
+        line_of_text(value, MAX_NAME_LENGTH).map(Self)
+    }
+
+    #[must_use]
+    pub fn as_str(&self) -> &str {
+        &self.0
+    }
+}
+
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct Section {
+    pub id: SectionId,
+    pub name: SectionName,
+}
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Direction {
@@ -29,6 +53,14 @@ pub fn swap_partner(
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn a_section_name_holds_at_most_100_characters_as_today() {
+        assert!(SectionName::new(&"a".repeat(100)).is_ok());
+        assert_eq!(SectionName::new(&"a".repeat(101)), Err(Refusal::TooLong));
+        assert_eq!(SectionName::new(""), Err(Refusal::Required));
+        assert_eq!(SectionName::new("Alt\u{1b}o"), Err(Refusal::Invalid));
+    }
 
     const ORDER: [SectionId; 3] = [SectionId(7), SectionId(3), SectionId(9)];
 

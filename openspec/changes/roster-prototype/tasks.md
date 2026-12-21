@@ -23,8 +23,8 @@ Every group ends in a state that passes `factory/checks.sh`. A task that changes
 
 ## 4. Domain of Roster
 
-- [ ] 4.1 Add the identifier of a member to `kernel`. Verify that the crate has no dependency.
-- [ ] 4.2 Build the value objects and the aggregates Member and Section of decision 3 in `roster-domain`, with the domain events of a member and the errors of the domain. Verify with unit tests that each value object refuses an empty value, a value that is too long and a control character, that a mail address without the basic shape is refused, that the limits equal those of `members.rs` and `sections.rs` today and that deactivating, deleting and reactivating a member each return their event.
+- [x] 4.1 Add the identifier of a member to `kernel`. Verify that the crate has no dependency.
+- [x] 4.2 Build the value objects and the aggregates Member and Section of decision 3 in `roster-domain`, with the domain events of a member and the errors of the domain. Verify with unit tests that each value object refuses an empty value, a value that is too long and a control character, that a mail address without the basic shape is refused, that the limits equal those of `members.rs` and `sections.rs` today and that deactivating, deleting and reactivating a member each return their event.
 
 ## 5. Application of Roster
 
