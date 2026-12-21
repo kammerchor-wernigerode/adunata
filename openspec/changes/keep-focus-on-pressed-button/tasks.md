@@ -3,7 +3,7 @@
 ## 1. Shared hook
 
 - [x] 1.1 Widen `focusIsFreeFor` in `client/src/hooks/useFocusAfterSave.ts` so the focus is free when nothing has it, when the focused element contains the pressed button or when the same form contains both. Verify: the existing focus tests in `members.integration.test.tsx`, `projects.integration.test.tsx`, `sections.integration.test.tsx`, `gatherings.integration.test.tsx` and the response tests still pass.
-- [x] 1.2 Let `client/src/hooks/useSubmission.ts` call `useFocusAfterSave` with `pending`, take the id of the pressed button as second argument of `submit`, press it and call `focusPressed` after a failure. Pass the id through `useDialogSubmission.ts`. Update the doc comment of `useSubmission`. Verify: `pnpm run lint` and `pnpm run build` pass.
+- [x] 1.2 Let `client/src/hooks/useSubmission.ts` call `useFocusAfterSave` with `pending`, take the id of the pressed button as second argument of `submit` and pass it to `returnTo` of the hook after a failure. Pass the id through `useDialogSubmission.ts`. Update the doc comment of `useSubmission`. Verify: `pnpm run lint` and `pnpm run build` pass.
 
 ## 2. Controls
 
@@ -12,7 +12,7 @@ Each task gives the pressed button an id from `useId`, passes it to `submit` and
 - [x] 2.1 "Send {count} invitations" in `client/src/components/invite/CheckStep.tsx` on both invite pages. Tests in `gatherings/$gatheringId/invite/invite.integration.test.tsx` and `projects/$projectId/invite/invite.integration.test.tsx`.
 - [x] 2.2 "Save" on both line-up pages. Tests in both `line-up.integration.test.tsx`.
 - [x] 2.3 "Send sign-in link" and "Sign in" in `RequestSignIn.tsx` and `ConfirmSignIn.tsx`. Tests in `routes/sign-in/sign-in.integration.test.tsx`.
-- [x] 2.4 "Save and add to the project": remove the focus effect of `JoinCheckStep.tsx` and let `GatheringForm.tsx` press its id with `useFocusAfterSave` and call `focusPressed` after a failed save from the step. Verify: the focus tests in `join-check.integration.test.tsx` still pass.
+- [x] 2.4 "Save and add to the project": remove the focus effect of `JoinCheckStep.tsx` and let `GatheringForm.tsx` call `focus` of `useFocusAfterSave` with its id after a failed save from the step. Verify: the focus tests in `join-check.integration.test.tsx` still pass.
 - [x] 2.5 `CancelGathering.tsx`, `MailNotice.tsx` and `TakenOutList.tsx`. Tests in `$gatheringId/overview.integration.test.tsx` or the existing test file of each.
 - [x] 2.6 "Resend" and "Revoke link" on the page of an invitation. Tests in `invitations/$invitationId/invitation.integration.test.tsx`, including the scenario "Focus moved during the request".
 - [x] 2.7 "Add to the line-up" in `AskedLineUp.tsx` and "Invite again", "Resend" and "Revoke link" in `ProjectLinkSection.tsx`. Tests in `projects/$projectId/members/$memberId/member.integration.test.tsx`.
