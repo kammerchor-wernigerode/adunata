@@ -53,6 +53,17 @@ CI runs the checks up to `integration` on every push to a pull request that chan
 - An approval covers the commit the reviewer saw. A push after it needs a new review, so mention in the pull request what changed and why.
 - Dependabot opens its pull requests ready for review without the local checks above. Such a pull request may fail its checks, for example after an update of `flake.lock`. A maintainer then pushes the fix to its branch.
 
+## Tests
+
+The [testing concept](docs/arc42/08-cross-cutting-concepts.md#testing) says what each level of tests proves. These rules hold at every level.
+
+- Every test needs a reason a reviewer can see in seconds. Valid reasons: a regression of a real bug, a rule with edge cases that is easy to get wrong, or a contract other code relies on. Getters, delegation, framework behavior and wiring are not reasons. Drop a test you are writing if its name does not say what breaks without it, or if its setup hides what it checks. Existing tests stay unless the developer agrees to remove them. Coverage is an anti-goal. A test written to raise it costs maintenance and proves nothing.
+- A change tests more than the happy path. The refusals and the edges are where a later change breaks a rule unnoticed.
+- A bug fix normally comes with at least one regression test that fails without the fix. Without it nobody knows whether the fix works or whether the bug returns.
+- A test that is meant to fail fails on an assertion. A failure by timeout is slow and says nothing about what broke.
+- A test waits for a state and not for a time. It decides its result without a timer, a delay or a timeout, because such a test is slow when it passes and fails under load, and then nobody trusts a red build. Three cases have no other way. A state without a signal is polled through one shared helper. `database::testing::until_requests_wait` does that for a request that waits for a lock in PostgreSQL and `client/e2e/mailpit.ts` for a mail that arrives in Mailpit. A test that proves that a request does not wait sets an upper limit for it. A test that needs a request in flight, such as `stop_during_a_request` in `server/src/serving.rs`, waits a short time for it and sets an upper limit for what follows.
+- The end-to-end tests run with reduced motion, which `client/playwright.config.ts` sets for all of them. So no test waits for an animation or fails in the middle of one. A test of an animation turns motion on for itself.
+
 ## Code style
 
 - Every file follows `.editorconfig`.
