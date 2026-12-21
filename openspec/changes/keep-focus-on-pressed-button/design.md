@@ -47,7 +47,7 @@ Decides the first open question of the issue. A pressed button keeps `disabled` 
 - Significance: not architecturally significant, because neither an operator nor the running instance notices how the client keeps a button from a second press.
 
 ### `useFocusAfterSave` is the one way, and `useSubmission` uses it
-Decides the second open question. `useSubmission` calls `useFocusAfterSave` with `pending` as `busy`. Its `submit` takes the id of the pressed button as a second argument and passes it to `press`. After a failed request it calls `focusPressed`. `useDialogSubmission` passes the id through. The forms keep calling `useFocusAfterSave` as they do. `JoinCheckStep.tsx` drops its own effect, and `GatheringForm.tsx` presses the id of "Save and add to the project" and calls `focusPressed` after a failed save from the step.
+Decides the second open question. `useSubmission` calls `useFocusAfterSave` with `pending` as `busy`. Its `submit` takes the id of the pressed button as a second argument and passes it to `press`. After a failed request it calls `focusPressed`. `useDialogSubmission` passes the id through. The forms keep calling `useFocusAfterSave` as they do. `JoinCheckStep.tsx` drops its own effect, and `GatheringForm.tsx` calls `focus` with the id of "Save and add to the project" after a failed save from the step, because the step has no pressed id of the form. `RequestSignIn.tsx` passes no id when the mail field has the focus, so a submit with Enter keeps the focus in the field.
 - Why: the hook already has the rule, the check that the focus is free and the fallback to the pressed button. A control on `useSubmission` then needs only an id from `useId` on its button.
 - Ids rather than element refs: `useFocusAfterSave` looks up by id. An id still finds the button after the list of `TakenOutList.tsx` or the page of `RouteError.tsx` renders it anew.
 - A call without an id keeps today's behaviour. Each control in the table above passes one.
@@ -59,13 +59,13 @@ Decides the second open question. `useSubmission` calls `useFocusAfterSave` with
 - Significance: not architecturally significant, because it is a detail of the client.
 
 ### Controls whose request reports no failure
-`LoadFailed.tsx` and `RouteError.tsx` return `true` from their action today. Their action returns `false` when the load failed again, in `LoadFailed.tsx` from the result of `retry` and in `RouteError.tsx` when a query still has failed after the invalidation. Neither shows the `failed` state of `useSubmission`, so their texts stay as they are.
+`LoadFailed.tsx` and `RouteError.tsx` return `true` from their action today. `LoadFailed.tsx` returns `false` when a result of `retry` failed to load again, so each `retry` returns its query results. `RouteError.tsx` cannot judge its own retry, because `router.invalidate` turns the failed match pending and the router unmounts the error component and mounts it anew when the load fails again. A flag of the module marks a retry that runs, and a newly mounted `RouteError.tsx` focuses "Try again" while it is set. Neither shows the `failed` state of `useSubmission`, so their texts stay as they are.
 
 ### Menu item
 "Sign out" closes the menu when pressed. `AccountMenu.tsx` passes the id of the trigger of the menu as the pressed button, so the focus lands on the trigger after a failure.
 
 ### Line-up of an asked member
-The region with `role="alert"` in `AskedLineUp.tsx` gets `max-w-reading`, as in `RemoveFromLineUp.tsx`.
+The region with `role="alert"` in `AskedLineUp.tsx` gets `max-w-reading`, as in `RemoveFromLineUp.tsx`. After the request it reads the member again and keeps "Add to the line-up" disabled meanwhile, so the focus of `useSubmission` would find the button disabled. `AskedLineUp.tsx` calls `useFocusAfterSave` itself with `busy` covering the request and the read, and focuses the button once the outcome is no success.
 
 ## arc42
 
@@ -76,5 +76,5 @@ No decision of this change is architecturally significant, so it drafts no recor
 ## Risks / Trade-offs
 
 - [A control forgets to pass its id] → Each control in the table gets an integration test that fails without the id.
-- [A remount loses the pressed id] → The pressed id lives in a ref of the component that owns the request, so a remount drops it. `RouteError.tsx` is the default error component of the router and may mount anew after `router.invalidate`. Its scenario "Retry after a failed load" catches that. The builder then keeps the error component mounted, for example by awaiting the invalidation inside the action as today, rather than adding a second mechanism.
+- [A remount loses the pressed id] → The pressed id lives in a ref of the component that owns the request, so a remount drops it. `RouteError.tsx` is the default error component of the router and may mount anew after `router.invalidate`. Its scenario "Retry after a failed load" catches that. Awaiting the invalidation does not keep it mounted, so it focuses "Try again" on mount while a retry runs, as the section "Controls whose request reports no failure" says.
 - [The focus trap of a dialog parks the focus somewhere else than its content] → The test of each dialog asserts the focus on the send button and fails then.
