@@ -580,7 +580,9 @@ async fn notify_members(
 ) -> Result<Outcome<usize>, sqlx::Error> {
     let mut transaction = state.pool.begin().await?;
     let outcome = notify_waiting(&mut transaction, state, gathering_id).await?;
-    transaction.commit().await?;
+    if matches!(outcome, Outcome::Done(_)) {
+        transaction.commit().await?;
+    }
     Ok(outcome)
 }
 
@@ -1464,10 +1466,18 @@ pub mod testing {
             .unwrap()
     }
 
-    pub async fn notify(connection: &mut sqlx::PgConnection, state: &AppState, gathering_id: i64) {
-        super::notify_waiting(connection, state, gathering_id)
+    pub async fn notify(
+        connection: &mut sqlx::PgConnection,
+        state: &AppState,
+        gathering_id: i64,
+    ) -> usize {
+        match super::notify_waiting(connection, state, gathering_id)
             .await
-            .unwrap();
+            .unwrap()
+        {
+            super::Outcome::Done(count) => count,
+            _ => panic!("the gathering is open"),
+        }
     }
 
     pub async fn send(

@@ -237,7 +237,7 @@ async fn expire(pool: &sqlx::PgPool, retention: Retention, today: Date) -> Resul
     transaction.commit().await
 }
 
-/// Stores a response for an invitation in place of the earlier one, unless the member is taken out at the gathering. A response through a personal link passes the hash of the secret that opened it and stores only while the invitation still carries that hash, so a link that a take back or a new notification replaced stores nothing. Waits for a change of the invitation in progress, so a response never stays behind at a member who was just taken out. Returns whether it stored the response.
+/// Stores a response for an invitation in place of the earlier one, unless the member is taken out at the gathering. A response through a personal link passes the hash of the secret that opened it and stores only while the invitation still carries that hash, so a link that the invitation no longer carries stores nothing. Waits for a change of the invitation in progress, so a response never stays behind at a member who was just taken out. Returns whether it stored the response.
 async fn store(
     connection: &mut PgConnection,
     invitation_id: i64,
@@ -4178,18 +4178,19 @@ mod integration {
     }
 
     #[tokio::test]
-    async fn member_response_waiting_for_a_notification_is_stored() {
+    async fn member_response_waiting_for_a_notification_of_others_is_stored() {
         let database = fresh_database().await;
         let pool = database.pool();
         let secret = invited(&pool, 10, 12).await;
         let (invitation, gathering_id) = in_line_up(&pool).await;
         let (mut holder, declining) = decline_waiting_for(&pool, invitation, &secret).await;
-        notify(
+        let notified = notify(
             &mut holder,
             &api::testing::state(pool.clone()),
             gathering_id,
         )
         .await;
+        assert_eq!(notified, 0);
         holder.commit().await.unwrap();
         assert_eq!(declining.await.unwrap().0, StatusCode::OK);
         assert_eq!(stored_responses(&pool).await, 1);
@@ -4207,12 +4208,13 @@ mod integration {
         let (mut holder, declining) = decline_waiting_for(&pool, invitation, &secret).await;
         assert_eq!(take_off(&mut holder, gathering_id, &[invitation]).await, 1);
         assert_eq!(take_back(&mut holder, gathering_id, &[invitation]).await, 1);
-        notify(
+        let notified = notify(
             &mut holder,
             &api::testing::state(pool.clone()),
             gathering_id,
         )
         .await;
+        assert_eq!(notified, 1);
         holder.commit().await.unwrap();
         assert_eq!(declining.await.unwrap().0, StatusCode::NOT_FOUND);
         let responses: i64 =
@@ -4224,6 +4226,33 @@ mod integration {
         assert_eq!(responses, 0);
         assert_eq!(standing(&pool, invitation).await, (None, true, true));
         assert_eq!(open(&pool, Some(&secret)).await.0, StatusCode::NOT_FOUND);
+    }
+
+    #[tokio::test]
+    async fn member_response_waiting_for_a_resend_or_revocation_is_refused() {
+        for replaced_hash in [Some(secret::hash(&secret::generate())), None] {
+            let database = fresh_database().await;
+            let pool = database.pool();
+            let secret = invited(&pool, 10, 12).await;
+            let invitation: i64 = sqlx::query_scalar("SELECT id FROM invitations")
+                .fetch_one(&pool)
+                .await
+                .unwrap();
+            let (mut holder, declining) = decline_waiting_for(&pool, invitation, &secret).await;
+            sqlx::query("UPDATE invitations SET secret_hash = $2 WHERE id = $1")
+                .bind(invitation)
+                .bind(&replaced_hash)
+                .execute(&mut *holder)
+                .await
+                .unwrap();
+            holder.commit().await.unwrap();
+            assert_eq!(declining.await.unwrap().0, StatusCode::NOT_FOUND);
+            assert_eq!(stored_responses(&pool).await, 0);
+            assert_eq!(
+                standing(&pool, invitation).await,
+                (None, true, replaced_hash.is_some())
+            );
+        }
     }
 
     #[tokio::test]
