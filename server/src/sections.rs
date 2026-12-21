@@ -716,4 +716,87 @@ mod integration {
         transaction.rollback().await.unwrap();
         assert_eq!(instance.names().await, ["Soprano", "Alto", "Tenor", "Bass"]);
     }
+
+    async fn logged_while<F: Future>(future: F) -> (F::Output, Vec<Value>) {
+        use tracing::instrument::WithSubscriber;
+        crate::test_logs::captured_logs();
+        let logs = crate::test_logs::CapturedLogs::default();
+        let writer = logs.clone();
+        let subscriber = tracing_subscriber::fmt()
+            .json()
+            .with_writer(move || writer.clone())
+            .finish();
+        let output = future.with_subscriber(subscriber).await;
+        (output, logs.records())
+    }
+
+    #[tokio::test]
+    async fn a_port_that_fails_in_the_middle_stores_nothing_and_logs_one_identifier() {
+        let instance = instance().await;
+        let anna = instance.member("Anna", None).await;
+        sqlx::raw_sql(
+            "CREATE FUNCTION refuse_joining() RETURNS trigger LANGUAGE plpgsql AS $$ BEGIN RAISE EXCEPTION 'Anna Bergmann may not join'; END $$; CREATE TRIGGER refuse_joining BEFORE UPDATE ON roster.members FOR EACH ROW EXECUTE FUNCTION refuse_joining();",
+        )
+        .execute(&instance.pool)
+        .await
+        .unwrap();
+
+        let request = Request::builder()
+            .method("POST")
+            .uri("/api/sections")
+            .header(header::CONTENT_TYPE, "application/json")
+            .header(header::COOKIE, &instance.cookie)
+            .body(Body::from(
+                json!({ "name": "Alto", "memberIds": [anna] }).to_string(),
+            ))
+            .unwrap();
+        let (response, records) =
+            logged_while(api::router(api::testing::state(instance.pool.clone())).oneshot(request))
+                .await;
+        let response = response.unwrap();
+        assert_eq!(response.status(), StatusCode::INTERNAL_SERVER_ERROR);
+        let body = to_bytes(response.into_body(), usize::MAX).await.unwrap();
+        let body = String::from_utf8(body.to_vec()).unwrap();
+
+        assert_eq!(records.len(), 1, "{records:?}");
+        let fields = &records[0]["fields"];
+        assert_eq!(fields["use_case"], "add a section");
+        assert_eq!(fields["error_id"], json!(body));
+        assert_eq!(body.len(), 16);
+        let entry = records[0].to_string();
+        assert!(
+            !entry.contains("Anna") && !entry.contains("Bergmann"),
+            "{entry}"
+        );
+        assert_eq!(instance.names().await, Vec::<String>::new());
+        assert_eq!(instance.section_of(anna).await, Value::Null);
+    }
+
+    #[tokio::test]
+    async fn an_action_of_roster_writes_one_entry_with_its_use_case() {
+        let instance = instance().await;
+        let ids = instance.choir().await;
+        let ((status, _), records) = logged_while(instance.shift(ids[1], "up")).await;
+        assert_eq!(status, StatusCode::OK);
+        assert_eq!(records.len(), 1, "{records:?}");
+        assert_eq!(records[0]["fields"]["use_case"], "move a section");
+        assert_eq!(records[0]["fields"]["status"], 200);
+    }
+
+    #[tokio::test]
+    async fn a_use_case_that_runs_inside_another_action_writes_no_entry() {
+        let instance = instance().await;
+        let ids = instance.choir().await;
+        let mut transaction = instance.pool.begin().await.unwrap();
+        let (moved, records) = logged_while(move_section_in(
+            &Tables,
+            &mut transaction,
+            &OrganizerProof::issued_by_access(),
+            SectionId(ids[1]),
+            Direction::Up,
+        ))
+        .await;
+        assert!(moved.unwrap().is_some());
+        assert_eq!(records, Vec::<Value>::new());
+    }
 }

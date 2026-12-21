@@ -1,10 +1,16 @@
+use axum::extract::Request;
+use axum::http::StatusCode;
+use axum::middleware::Next;
+use axum::response::{IntoResponse, Response};
 use roster_adapters::Tables;
 use roster_application::{
     Failure, Language, MemberEvent, MemberEvents, MemberId, MemberView, Refused, SupportedLanguages,
 };
 use sqlx::PgConnection;
 
-use crate::{access, invitations, localization, mail, project_links, projects};
+use web::UseCase;
+
+use crate::{access, invitations, localization, mail, project_links, projects, secret};
 
 pub const LAST_ORGANIZER: Refused = Refused("last organizer");
 
@@ -65,6 +71,37 @@ impl MemberEvents<PgConnection> for Receivers {
             }
         }
     }
+}
+
+pub async fn log_action(request: Request, next: Next) -> Response {
+    let mut response = next.run(request).await;
+    let Some(UseCase(use_case)) = response.extensions_mut().remove::<UseCase>() else {
+        return response;
+    };
+    let Some(failure) = response.extensions_mut().remove::<Failure>() else {
+        tracing::info!(
+            use_case,
+            status = response.status().as_u16(),
+            "action finished"
+        );
+        return response;
+    };
+    let error_id = secret::generate()[..16].to_owned();
+    if let Some(database) = failure
+        .cause::<sqlx::Error>()
+        .and_then(sqlx::Error::as_database_error)
+    {
+        tracing::error!(
+            error_id,
+            use_case,
+            code = database.code().as_deref(),
+            constraint = database.constraint(),
+            "action failed in the database"
+        );
+    } else {
+        tracing::error!(error_id, use_case, cause = %failure, "action failed");
+    }
+    (StatusCode::INTERNAL_SERVER_ERROR, error_id).into_response()
 }
 
 fn into_sqlx(failure: &Failure) -> sqlx::Error {

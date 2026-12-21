@@ -9,7 +9,7 @@ use crate::access::SignInLimiter;
 use crate::configuration::{InstanceTimeZone, LegalLinks, Network, PublicUrl};
 use crate::{
     access, gatherings, health, invitations, legal, localization, mail, members, project_links,
-    projects, responses, serving,
+    projects, responses, roster, serving,
 };
 
 #[derive(Clone)]
@@ -54,7 +54,7 @@ fn routes() -> OpenApiRouter<AppState> {
         .merge(gatherings::router())
         .merge(invitations::router())
         .merge(responses::router())
-        .merge(roster_adapters::router())
+        .merge(roster_adapters::router().layer(axum::middleware::from_fn(roster::log_action)))
         .merge(projects::router())
         .merge(project_links::router())
 }

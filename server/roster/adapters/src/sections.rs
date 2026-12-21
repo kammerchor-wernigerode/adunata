@@ -1,15 +1,15 @@
-use axum::Json;
 use axum::extract::{FromRef, Path, State};
 use axum::http::StatusCode;
 use axum::response::{IntoResponse, Response};
+use axum::{Extension, Json};
 use roster_application::{
-    MemberId, SectionId, SectionName, SectionOutcome, SectionRefusal, SectionView,
+    Failure, MemberId, SectionId, SectionName, SectionOutcome, SectionRefusal, SectionView,
 };
 use serde::{Deserialize, Serialize};
 use utoipa::ToSchema;
 use utoipa_axum::router::OpenApiRouter;
 use utoipa_axum::routes;
-use web::{ErrorCode, FieldError, field_error, invalid};
+use web::{ErrorCode, FieldError, UseCase, field_error, invalid};
 
 use crate::{Database, Organizer, OrganizerCheck, Tables, refusal_code};
 
@@ -88,7 +88,23 @@ where
         .routes(routes!(move_section))
 }
 
-fn answer<T>(outcome: SectionOutcome<T>, done: impl FnOnce(T) -> Response) -> Response {
+fn action(use_case: &'static str, response: Response) -> Response {
+    (Extension(UseCase(use_case)), response).into_response()
+}
+
+fn failed(failure: Failure) -> Response {
+    (StatusCode::INTERNAL_SERVER_ERROR, Extension(failure)).into_response()
+}
+
+fn answer<T>(
+    use_case: &'static str,
+    outcome: SectionOutcome<T>,
+    done: impl FnOnce(T) -> Response,
+) -> Response {
+    action(use_case, answered(outcome, done))
+}
+
+fn answered<T>(outcome: SectionOutcome<T>, done: impl FnOnce(T) -> Response) -> Response {
     match outcome {
         Ok(Ok(value)) => done(value),
         Ok(Err(SectionRefusal::NotFound)) => StatusCode::NOT_FOUND.into_response(),
@@ -96,7 +112,7 @@ fn answer<T>(outcome: SectionOutcome<T>, done: impl FnOnce(T) -> Response) -> Re
             conflict: Some(stored),
             ..field_error("name", ErrorCode::Taken)
         }]),
-        Err(_) => StatusCode::INTERNAL_SERVER_ERROR.into_response(),
+        Err(failure) => failed(failure),
     }
 }
 
@@ -109,10 +125,11 @@ fn answer<T>(outcome: SectionOutcome<T>, done: impl FnOnce(T) -> Response) -> Re
     )
 )]
 async fn list_sections(_: Organizer, State(database): State<Database>) -> Response {
-    match roster_application::sections(&database, &Tables).await {
+    let response = match roster_application::sections(&database, &Tables).await {
         Ok(order) => Json(order.into_iter().map(Section::from).collect::<Vec<_>>()).into_response(),
-        Err(_) => StatusCode::INTERNAL_SERVER_ERROR.into_response(),
-    }
+        Err(failure) => failed(failure),
+    };
+    action("list the sections", response)
 }
 
 #[utoipa::path(
@@ -135,6 +152,7 @@ async fn add_section(
         Err(error) => return invalid(vec![error]),
     };
     answer(
+        "add a section",
         roster_application::add_section(&database, &Tables, &organizer, change).await,
         |added| (StatusCode::CREATED, Json(Section::from(added))).into_response(),
     )
@@ -163,6 +181,7 @@ async fn change_section(
         Err(error) => return invalid(vec![error]),
     };
     answer(
+        "change a section",
         roster_application::change_section(&database, &Tables, &organizer, SectionId(id), change)
             .await,
         |changed| Json(Section::from(changed)).into_response(),
@@ -185,6 +204,7 @@ async fn delete_section(
     Path(id): Path<i64>,
 ) -> Response {
     answer(
+        "delete a section",
         roster_application::delete_section(&database, &Tables, &organizer, SectionId(id)).await,
         |()| StatusCode::NO_CONTENT.into_response(),
     )
@@ -207,19 +227,20 @@ async fn move_section(
     Path(id): Path<i64>,
     Json(request): Json<Move>,
 ) -> Response {
-    match roster_application::move_section(
+    let moved = roster_application::move_section(
         &database,
         &Tables,
         &organizer,
         SectionId(id),
         request.direction.into(),
     )
-    .await
-    {
+    .await;
+    let response = match moved {
         Ok(Some(order)) => {
             Json(order.into_iter().map(Section::from).collect::<Vec<_>>()).into_response()
         }
         Ok(None) => StatusCode::NOT_FOUND.into_response(),
-        Err(_) => StatusCode::INTERNAL_SERVER_ERROR.into_response(),
-    }
+        Err(failure) => failed(failure),
+    };
+    action("move a section", response)
 }

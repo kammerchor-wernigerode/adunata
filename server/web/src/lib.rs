@@ -41,6 +41,9 @@ pub struct FieldError {
     pub conflict: Option<String>,
 }
 
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct UseCase(pub &'static str);
+
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, ToSchema)]
 pub struct ValidationErrors {
     pub errors: Vec<FieldError>,

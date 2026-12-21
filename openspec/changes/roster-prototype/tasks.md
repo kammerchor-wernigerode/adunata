@@ -53,8 +53,8 @@ Every group ends in a state that passes `factory/checks.sh`. Groups 6 and 7 shar
 
 ## 8. Technical error and log of an action
 
-- [ ] 8.1 Build the layer of the binary around the routes of Roster and the way an inbound adapter hands it the opaque error and the name of the use case, as decision 13 says. Verify with an integration test that a port which fails in the middle of an action stores nothing, that the log holds one entry with a unique identifier and no personal data and that the answer of status 500 holds only that identifier.
-- [ ] 8.2 Verify with an integration test that a successful action of Roster writes one log entry with the name of its use case and that a use case which a receiver of an event calls inside it writes none.
+- [x] 8.1 Build the layer of the binary around the routes of Roster and the way an inbound adapter hands it the opaque error and the name of the use case, as decision 13 says. Verify with an integration test that a port which fails in the middle of an action stores nothing, that the log holds one entry with a unique identifier and no personal data and that the answer of status 500 holds only that identifier.
+- [x] 8.2 Verify with an integration test that a successful action of Roster writes one log entry with the name of its use case and that a use case which a receiver of an event calls inside it writes none.
 
 ## 9. Structure checks
 
