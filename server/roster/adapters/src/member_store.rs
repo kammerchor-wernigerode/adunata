@@ -50,8 +50,7 @@ async fn member_conflict(
         sqlx::query_scalar("SELECT mail FROM roster.members WHERE lower(mail) = lower($1)")
             .bind(mail.as_str())
             .fetch_optional(connection)
-            .await
-            .map_err(Failure::new)?;
+            .await?;
     Ok(Some(MemberConflict::MailTaken(
         stored.unwrap_or_else(|| mail.as_str().to_owned()),
     )))
@@ -64,7 +63,7 @@ impl MemberRepository<PgConnection> for Tables {
         details: &MemberDetails,
         active: bool,
     ) -> Result<Result<Member, MemberConflict>, Failure> {
-        let mut savepoint = connection.begin().await.map_err(Failure::new)?;
+        let mut savepoint = connection.begin().await?;
         let inserted: Result<Row, sqlx::Error> = sqlx::query_as(
             "INSERT INTO roster.members (first_name, last_name, mail, language, active, section_id) VALUES ($1, $2, $3, $4, $5, $6) RETURNING id, first_name, last_name, mail, language, active, section_id",
         )
@@ -78,11 +77,11 @@ impl MemberRepository<PgConnection> for Tables {
         .await;
         match inserted {
             Ok(row) => {
-                savepoint.commit().await.map_err(Failure::new)?;
+                savepoint.commit().await?;
                 member(row).map(Ok)
             }
             Err(error) => {
-                savepoint.rollback().await.map_err(Failure::new)?;
+                savepoint.rollback().await?;
                 match member_conflict(connection, &details.mail, &error).await? {
                     Some(conflict) => Ok(Err(conflict)),
                     None => Err(Failure::new(error)),
@@ -101,8 +100,7 @@ impl MemberRepository<PgConnection> for Tables {
         )
         .bind(id.0)
         .fetch_optional(connection)
-        .await
-        .map_err(Failure::new)?;
+        .await?;
         row.map(member).transpose()
     }
 
@@ -116,8 +114,7 @@ impl MemberRepository<PgConnection> for Tables {
         )
         .bind(mail.as_str())
         .fetch_optional(connection)
-        .await
-        .map_err(Failure::new)?;
+        .await?;
         row.map(member).transpose()
     }
 
@@ -131,8 +128,7 @@ impl MemberRepository<PgConnection> for Tables {
         )
         .bind(id.0)
         .fetch_optional(connection)
-        .await
-        .map_err(Failure::new)?;
+        .await?;
         row.map(member).transpose()
     }
 
@@ -142,7 +138,7 @@ impl MemberRepository<PgConnection> for Tables {
         member: &Member,
     ) -> Result<Result<(), MemberConflict>, Failure> {
         let details = member.details();
-        let mut savepoint = connection.begin().await.map_err(Failure::new)?;
+        let mut savepoint = connection.begin().await?;
         let updated = sqlx::query(
             "UPDATE roster.members SET first_name = $2, last_name = $3, mail = $4, language = $5, active = $6, section_id = $7 WHERE id = $1",
         )
@@ -157,11 +153,11 @@ impl MemberRepository<PgConnection> for Tables {
         .await;
         match updated {
             Ok(_) => {
-                savepoint.commit().await.map_err(Failure::new)?;
+                savepoint.commit().await?;
                 Ok(Ok(()))
             }
             Err(error) => {
-                savepoint.rollback().await.map_err(Failure::new)?;
+                savepoint.rollback().await?;
                 match member_conflict(connection, &details.mail, &error).await? {
                     Some(conflict) => Ok(Err(conflict)),
                     None => Err(Failure::new(error)),
@@ -194,16 +190,14 @@ impl MemberRepository<PgConnection> for Tables {
         .bind(&joining)
         .bind(&leaving)
         .execute(&mut *connection)
-        .await
-        .map_err(Failure::new)?;
+        .await?;
         sqlx::query(
             "UPDATE roster.members SET section_id = $1 WHERE id = ANY($2) AND section_id IS DISTINCT FROM $1",
         )
         .bind(section.0)
         .bind(&joining)
         .execute(&mut *connection)
-        .await
-        .map_err(Failure::new)?;
+        .await?;
         sqlx::query(
             "UPDATE roster.members SET section_id = NULL WHERE section_id = $1 AND id = ANY($2)",
         )
@@ -237,8 +231,7 @@ impl MemberQueries<PgConnection> for Tables {
             "SELECT id, first_name, last_name, mail, language, active, section_id FROM roster.members ORDER BY lower(last_name), lower(first_name), id",
         )
         .fetch_all(connection)
-        .await
-        .map_err(Failure::new)?;
+        .await?;
         Ok(rows.into_iter().map(view).collect())
     }
 
@@ -250,8 +243,7 @@ impl MemberQueries<PgConnection> for Tables {
             "SELECT id, first_name, last_name, mail, language, active, section_id FROM roster.members WHERE active ORDER BY id",
         )
         .fetch_all(connection)
-        .await
-        .map_err(Failure::new)?;
+        .await?;
         Ok(rows.into_iter().map(view).collect())
     }
 
@@ -266,8 +258,7 @@ impl MemberQueries<PgConnection> for Tables {
         )
         .bind(&ids)
         .fetch_all(connection)
-        .await
-        .map_err(Failure::new)?;
+        .await?;
         Ok(rows.into_iter().map(view).collect())
     }
 
@@ -281,8 +272,7 @@ impl MemberQueries<PgConnection> for Tables {
         )
         .bind(mail.trim())
         .fetch_optional(connection)
-        .await
-        .map_err(Failure::new)?;
+        .await?;
         Ok(row.map(view))
     }
 }

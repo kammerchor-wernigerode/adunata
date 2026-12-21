@@ -24,8 +24,7 @@ impl SectionRepository<PgConnection> for Tables {
         let rows: Vec<(i64, String)> =
             sqlx::query_as("SELECT id, name FROM roster.sections ORDER BY position")
                 .fetch_all(connection)
-                .await
-                .map_err(Failure::new)?;
+                .await?;
         Ok(rows
             .into_iter()
             .map(|(id, name)| SectionView {
@@ -119,7 +118,7 @@ async fn write_name(
     write: NameWrite,
 ) -> Result<Result<Option<i64>, NameTaken>, Failure> {
     for _ in 0..ATTEMPTS_WHILE_THE_TAKEN_NAME_VANISHES {
-        let mut savepoint = connection.begin().await.map_err(Failure::new)?;
+        let mut savepoint = connection.begin().await?;
         let written: Result<Option<i64>, sqlx::Error> = match write {
             NameWrite::Insert => sqlx::query_scalar(
                 "INSERT INTO roster.sections (name, position) SELECT $1, coalesce(max(position), 0) + 1 FROM roster.sections RETURNING id",
@@ -137,11 +136,11 @@ async fn write_name(
         };
         match written {
             Ok(id) => {
-                savepoint.commit().await.map_err(Failure::new)?;
+                savepoint.commit().await?;
                 return Ok(Ok(id));
             }
             Err(error) if is_unique_violation(&error) => {
-                savepoint.rollback().await.map_err(Failure::new)?;
+                savepoint.rollback().await?;
             }
             Err(error) => return Err(Failure::new(error)),
         }
@@ -149,8 +148,7 @@ async fn write_name(
             sqlx::query_scalar("SELECT name FROM roster.sections WHERE lower(name) = lower($1)")
                 .bind(name.as_str())
                 .fetch_optional(&mut *connection)
-                .await
-                .map_err(Failure::new)?;
+                .await?;
         if let Some(stored) = stored {
             return Ok(Err(NameTaken(stored)));
         }

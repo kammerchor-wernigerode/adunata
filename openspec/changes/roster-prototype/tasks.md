@@ -72,8 +72,8 @@ Every group ends in a state that passes `factory/checks.sh`. Groups 6 and 7 shar
 
 ## 11. Measure and compare
 
-- [ ] 11.1 Record the same four numbers as in task 1.1 for the finished branch, with the job of the pull request for the duration in CI. Verify that the description of the pull request holds both sets of numbers and what one more context is expected to add.
-- [ ] 11.2 Run `factory/checks.sh`, `openspec validate roster-prototype --strict` and `python3 dev/markdown_links.py`. Verify that all three pass.
+- [x] 11.1 Record the same four numbers as in task 1.1 for the finished branch, with the job of the pull request for the duration in CI. Verify that the description of the pull request holds both sets of numbers and what one more context is expected to add.
+- [x] 11.2 Run `factory/checks.sh`, `openspec validate roster-prototype --strict` and `python3 dev/markdown_links.py`. Verify that all three pass.
 
 ## Workflow follow-up
 
