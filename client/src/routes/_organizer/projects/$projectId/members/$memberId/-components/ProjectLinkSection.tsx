@@ -20,7 +20,9 @@ type ProjectLinkSectionProps = {
 export function ProjectLinkSection({ projectId, entry, open, onDone }: ProjectLinkSectionProps) {
   const translate = useTranslate()
   const { pending, failed, submit } = useSubmission()
-  const linkId = useId()
+  const inviteAgainId = useId()
+  const resendId = useId()
+  const revokeId = useId()
   const name = `${entry.firstName} ${entry.lastName}`
   const { link } = entry
   const state = link
@@ -39,18 +41,18 @@ export function ProjectLinkSection({ projectId, entry, open, onDone }: ProjectLi
     return act(async () => {
       const result = await inviteToProject(projectId, { memberIds: [entry.memberId] })
       return result.status === 201 && result.data.count > 0
-    }, translate('asked-invited-again', { name }), `${linkId}-invite-again`)
+    }, translate('asked-invited-again', { name }), inviteAgainId)
   }
 
   function resend() {
     return act(async () => {
       const result = await remindLineUp(projectId, { memberIds: [entry.memberId] })
       return result.status === 201 && result.data.count > 0
-    }, translate('project-link-reminded', { name }), `${linkId}-resend`)
+    }, translate('project-link-reminded', { name }), resendId)
   }
 
   function revoke() {
-    return act(async () => (await revokeLink(projectId, entry.memberId)).status === 204, translate('invitation-revoked', { name }), `${linkId}-revoke`)
+    return act(async () => (await revokeLink(projectId, entry.memberId)).status === 204, translate('invitation-revoked', { name }), revokeId)
   }
 
   return (
@@ -62,17 +64,17 @@ export function ProjectLinkSection({ projectId, entry, open, onDone }: ProjectLi
       {entry.remindable && <p className="mb-3">{translate('project-link-resend-hint')}</p>}
       <div className="flex flex-wrap gap-3 empty:hidden">
         {entry.asked && entry.active && open && (
-          <Button id={`${linkId}-invite-again`} variant="outline" disabled={pending} onClick={() => void inviteAgain()}>
+          <Button id={inviteAgainId} variant="outline" disabled={pending} onClick={() => void inviteAgain()}>
             {translate('asked-invite-again')}
           </Button>
         )}
         {entry.remindable && (
-          <Button id={`${linkId}-resend`} variant="outline" disabled={pending} onClick={() => void resend()}>
+          <Button id={resendId} variant="outline" disabled={pending} onClick={() => void resend()}>
             {translate('invitation-resend')}
           </Button>
         )}
         {link?.state === 'active' && (
-          <Button id={`${linkId}-revoke`} variant="outline" disabled={pending} onClick={() => void revoke()}>
+          <Button id={revokeId} variant="outline" disabled={pending} onClick={() => void revoke()}>
             {translate('invitation-revoke')}
           </Button>
         )}

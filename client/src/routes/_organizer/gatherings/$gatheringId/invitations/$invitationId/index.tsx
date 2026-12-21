@@ -40,7 +40,8 @@ function InvitationPage() {
   const overview = useOverview(Number(gatheringId))
   const [notice, setNotice] = useState('')
   const { pending, failed, submit } = useSubmission()
-  const linkId = useId()
+  const resendId = useId()
+  const revokeId = useId()
   const gatheringData = dataOf(gathering.data)
   const overviewData = dataOf(overview.data)
   if (!gatheringData || !overviewData) return null
@@ -107,22 +108,22 @@ function InvitationPage() {
           </p>
           <div className="flex flex-wrap gap-3">
             <Button
-              id={`${linkId}-resend`}
+              id={resendId}
               variant="outline"
               disabled={pending}
               onClick={() =>
-                act(async () => (await resend(row.invitationId)).status === 204, translate('invitation-resent', { name: row.firstName }), `${linkId}-resend`)
+                act(async () => (await resend(row.invitationId)).status === 204, translate('invitation-resent', { name: row.firstName }), resendId)
               }
             >
               {translate('invitation-resend')}
             </Button>
             {row.notified && row.linkActive && (
               <Button
-                id={`${linkId}-revoke`}
+                id={revokeId}
                 variant="outline"
                 disabled={pending}
                 onClick={() =>
-                  act(async () => (await revoke(row.invitationId)).status === 204, translate('invitation-revoked', { name: row.firstName }), `${linkId}-revoke`)
+                  act(async () => (await revoke(row.invitationId)).status === 204, translate('invitation-revoked', { name: row.firstName }), revokeId)
                 }
               >
                 {translate('invitation-revoke')}

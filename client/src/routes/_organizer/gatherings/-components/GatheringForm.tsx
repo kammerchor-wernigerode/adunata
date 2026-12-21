@@ -54,6 +54,7 @@ type Props = {
 /** The form that creates a gathering or, given one, changes it. Opened from the page of a project, it starts with that project ticked and returns there. A gathering with invited members that joins a project passes the step "Check the change" first. */
 export function GatheringForm({ gathering, project, onStepChange }: Props) {
   const id = useId()
+  const joinSaveId = `${id}-join-save`
   const translate = useTranslate()
   const navigate = useNavigate()
   const router = useRouter()
@@ -211,7 +212,7 @@ export function GatheringForm({ gathering, project, onStepChange }: Props) {
       return
     }
     const done = await finished(async () => {
-      if (result?.status === 422 && refusedAsChanged(result.data)) return checkAgain(values, `${id}-join-save`)
+      if (result?.status === 422 && refusedAsChanged(result.data)) return checkAgain(values, joinSaveId)
       if (result?.status === 401 || result?.status === 422) {
         showStep(result.status === 422 ? undefined : { ...step, pending: false })
         return settle(result, values, false, true)
@@ -222,7 +223,7 @@ export function GatheringForm({ gathering, project, onStepChange }: Props) {
   }
 
   function failInStep(shown: Step) {
-    focusAfterSave.focus(`${id}-join-save`)
+    focusAfterSave.focus(joinSaveId)
     showStep({ ...shown, error: translate('error-unexpected'), pending: false })
   }
 
@@ -559,7 +560,7 @@ export function GatheringForm({ gathering, project, onStepChange }: Props) {
           order={(projects ?? []).map((candidate) => candidate.id)}
           error={step.error}
           pending={step.pending}
-          saveId={`${id}-join-save`}
+          saveId={joinSaveId}
           onSave={() => void saveFromStep()}
           onBack={backToForm}
         />
