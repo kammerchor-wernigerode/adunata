@@ -17,7 +17,9 @@ The primary colour SHALL be the only colour of controls. It SHALL mark the main 
 
 #### Scenario: Main action
 - **WHEN** a page offers a main action
-- **THEN** exactly one button of the view is filled with the primary colour, every button that acts on a list, such as the trigger "More filters", in German "Weitere Filter", has the page colour and an edge, and every other button has the surface colour and an edge
+- **THEN** exactly one button of the view is filled with the primary colour
+- **AND** each control of a list in the sense of the requirement "Controls of a list on the page colour", such as search, filters such as the trigger "More filters", in German "Weitere Filter", and sorting, has the colour that this requirement gives it and an edge
+- **AND** every other button that is no control of a list in the sense of that requirement has the surface colour and an edge, including the buttons "Previous" and "Next", in German "Zurück" and "Weiter", that turn the pages of a list
 
 #### Scenario: Brand colour of an instance
 - **WHEN** the value of the primary role changes
@@ -284,7 +286,7 @@ A section SHALL run from edge to edge of the screen, without side edges and with
 - **THEN** each section is a card with four edges
 
 ### Requirement: Controls of a list on the page colour
-Controls that act on a list, such as search, filters and sorting, SHALL stand on the page colour and be filled with it, also while they are disabled. The same controls inside a form SHALL keep the surface colour.
+Controls that act on a list, such as search, filters and sorting, SHALL stand on the page colour and be filled with it, also while they are disabled. The same controls inside a form SHALL keep the surface colour. The buttons "Previous" and "Next", in German "Zurück" and "Weiter", that turn the pages of a list are no such controls and SHALL keep the surface colour and an edge.
 
 #### Scenario: Controls of the member list
 - **WHEN** an organizer opens the member list in light and in dark colours at 390 px with "More filters", in German "Weitere Filter", expanded
@@ -305,6 +307,10 @@ Controls that act on a list, such as search, filters and sorting, SHALL stand on
 #### Scenario: Same controls inside a form
 - **WHEN** an organizer opens the page "Edit line-up", in German "Mitwirkende bearbeiten", of a project at `/projects/:id/line-up`
 - **THEN** its search field and its chips that are not chosen have the computed background colour of a card, not of the page
+
+#### Scenario: Paging buttons on the surface colour
+- **WHEN** an organizer opens the second page of a member list longer than one page in light and in dark colours
+- **THEN** the buttons "Previous" and "Next", in German "Zurück" and "Weiter", have the computed background colour of a card and an edge of 1 px
 
 #### Scenario: Edge and forced colours stay
 - **WHEN** the operating system forces its own colours and an organizer opens the member list
