@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { screen, waitFor } from '@testing-library/react'
+import { act, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { http, HttpResponse } from 'msw'
 import { describe, expect, it } from 'vitest'
@@ -49,6 +49,27 @@ describe('page that does not load', () => {
     await waitFor(() => expect(screen.getByRole<HTMLButtonElement>('button', { name: 'Try again' }).disabled).toBe(false))
     expect(screen.getByRole('heading', { level: 1, name: 'The page is not loading right now' })).toBeTruthy()
     await waitFor(() => expect(document.activeElement).toBe(screen.getByRole('button', { name: 'Try again' })))
+  })
+
+  it('leaves the focus on a link the person moved to while the retry ran', async () => {
+    silenceProvokedErrors('fetch failed')
+    const answers: ((response: Response) => void)[] = []
+    let holding = false
+    server.use(
+      getLegalLinksMockHandler({}),
+      getCurrentSessionMockHandler(ada),
+      http.get('*/api/gatherings/1', () => (holding ? new Promise<Response>((resolve) => answers.push(resolve)) : HttpResponse.error())),
+    )
+    renderApp('/gatherings/1')
+    const retry = await screen.findByRole('button', { name: 'Try again' })
+    holding = true
+    await userEvent.click(retry)
+    await waitFor(() => expect(answers).toHaveLength(1))
+    const link = within(screen.getByRole('navigation', { name: 'Main navigation' })).getAllByRole('link')[0]!
+    act(() => link.focus())
+    answers[0]!(HttpResponse.error())
+    await waitFor(() => expect(screen.getByRole<HTMLButtonElement>('button', { name: 'Try again' }).disabled).toBe(false))
+    expect(document.activeElement).toBe(link)
   })
 
   it('shows its heading above the section on a page of an organizer', async () => {

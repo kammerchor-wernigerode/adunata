@@ -1,9 +1,10 @@
 import { useQueryClient } from '@tanstack/react-query'
 import { useRouter } from '@tanstack/react-router'
-import { useEffect, useRef } from 'react'
+import { useEffect, useId, useRef } from 'react'
 import { PageTitle } from '@/components/PageTitle'
 import { Section } from '@/components/Section'
 import { Button } from '@/components/ui/button'
+import { focusRestsOn } from '@/hooks/useFocusAfterSave'
 import { useOrganizer } from '@/hooks/useOrganizer'
 import { useSubmission } from '@/hooks/useSubmission'
 import { useTranslate } from '@/l10n/translate'
@@ -19,9 +20,10 @@ export function RouteError() {
   const organizer = useOrganizer()
   const { pending, submit } = useSubmission()
   const button = useRef<HTMLButtonElement>(null)
+  const retryId = useId()
 
   useEffect(() => {
-    if (retrying) button.current?.focus()
+    if (retrying && button.current && focusRestsOn(button.current)) button.current.focus()
   }, [])
 
   function retry() {
@@ -30,13 +32,13 @@ export function RouteError() {
       return reload().finally(() => {
         retrying = false
       })
-    })
+    }, retryId)
   }
 
   async function reload() {
     await queryClient.resetQueries({ predicate: (query) => hasFailed(query.state) })
     await router.invalidate()
-    return true
+    return !router.state.matches.some((match) => match.status === 'error')
   }
 
   const title = <PageTitle title={translate('error-page-title')} />
@@ -48,7 +50,7 @@ export function RouteError() {
         <p role="alert" className="mt-2 first:mt-0">
           {translate('error-page-text')}
         </p>
-        <Button ref={button} className="mt-6 h-auto min-h-11 py-2 text-left whitespace-normal" disabled={pending} onClick={retry}>
+        <Button ref={button} id={retryId} className="mt-6 h-auto min-h-11 py-2 text-left whitespace-normal" disabled={pending} onClick={retry}>
           {translate('error-retry')}
         </Button>
       </Section>

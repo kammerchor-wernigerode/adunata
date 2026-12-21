@@ -93,6 +93,23 @@ describe('sign-in page', () => {
     await waitFor(() => expect(document.activeElement).toBe(send))
   })
 
+  it('leaves the focus in the mail field when the person moved there while the request ran', async () => {
+    signedOut()
+    const answers: ((response: Response) => void)[] = []
+    server.use(http.post('*/api/sign-in-requests', () => new Promise<Response>((resolve) => answers.push(resolve))))
+    renderApp('/sign-in')
+    const mail = await screen.findByLabelText('Mail address')
+    await userEvent.type(mail, 'ada@example.org')
+    const send = screen.getByRole<HTMLButtonElement>('button', { name: 'Send sign-in link' })
+    await userEvent.click(send)
+    await waitFor(() => expect(answers).toHaveLength(1))
+    await userEvent.click(mail)
+    answers[0]!(new HttpResponse(null, { status: 500 }))
+    expect(await screen.findByText('Something went wrong. Try again.')).toBeTruthy()
+    await waitFor(() => expect(send.disabled).toBe(false))
+    expect(document.activeElement).toBe(mail)
+  })
+
   it('marks the entry English of the language switcher with its language', async () => {
     signedOut()
     renderApp('/sign-in')

@@ -19,7 +19,7 @@ export function useSubmission() {
     setFailed(false)
     const ok = await succeeded(action)
     running.current = false
-    if (!ok && pressedId !== undefined) focus.focus(pressedId)
+    if (!ok && pressedId !== undefined) focus.returnTo(pressedId)
     setPending(false)
     setFailed(!ok)
     if (!ok) void queryClient.invalidateQueries({ queryKey: getCurrentSessionQueryKey() })
