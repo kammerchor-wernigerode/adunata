@@ -237,15 +237,16 @@ async fn expire(pool: &sqlx::PgPool, retention: Retention, today: Date) -> Resul
     transaction.commit().await
 }
 
-/// Stores a response for an invitation in place of the earlier one, unless the member is taken out at the gathering. Waits for a change of the invitation in progress, so a response never stays behind at a member who was just taken out. Returns whether it stored the response.
+/// Stores a response for an invitation in place of the earlier one, unless the member is taken out at the gathering. A response through a personal link passes the hash of the secret that opened it and stores only while the invitation still carries that hash, so a link that a take back or a new notification replaced stores nothing. Waits for a change of the invitation in progress, so a response never stays behind at a member who was just taken out. Returns whether it stored the response.
 async fn store(
     connection: &mut PgConnection,
     invitation_id: i64,
     values: &ResponseValues,
     changed_by: ChangedBy,
+    secret_hash: Option<&[u8]>,
 ) -> Result<bool, sqlx::Error> {
     sqlx::query(
-        "INSERT INTO responses (invitation_id, status, arrival, departure, beds, bed_count, car, needs_ride, free_seats, comment, changed_by, changed_at) SELECT id, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, now() FROM invitations WHERE id = $1 AND taken_out IS NULL AND ($11 = 'organizer' OR notified) FOR SHARE ON CONFLICT (invitation_id) DO UPDATE SET status = $2, arrival = $3, departure = $4, beds = $5, bed_count = $6, car = $7, needs_ride = $8, free_seats = $9, comment = $10, changed_by = $11, changed_at = now()",
+        "INSERT INTO responses (invitation_id, status, arrival, departure, beds, bed_count, car, needs_ride, free_seats, comment, changed_by, changed_at) SELECT id, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, now() FROM invitations WHERE id = $1 AND taken_out IS NULL AND ($11 = 'organizer' OR notified) AND ($12::bytea IS NULL OR secret_hash = $12) FOR SHARE ON CONFLICT (invitation_id) DO UPDATE SET status = $2, arrival = $3, departure = $4, beds = $5, bed_count = $6, car = $7, needs_ride = $8, free_seats = $9, comment = $10, changed_by = $11, changed_at = now()",
     )
     .bind(invitation_id)
     .bind(values.status)
@@ -258,6 +259,7 @@ async fn store(
     .bind(values.free_seats)
     .bind(&values.comment)
     .bind(changed_by)
+    .bind(secret_hash)
     .execute(connection)
     .await
     .map(|result| result.rows_affected() > 0)
@@ -847,7 +849,9 @@ async fn answer_for_member(
         return StatusCode::INTERNAL_SERVER_ERROR.into_response();
     };
     match invitations::gathering_of(&mut connection, id, state.time_zone.today()).await {
-        Ok(Some(gathering)) => save(&state, id, &gathering, &values, ChangedBy::Organizer).await,
+        Ok(Some(gathering)) => {
+            save(&state, id, &gathering, &values, ChangedBy::Organizer, None).await
+        }
         Ok(None) => StatusCode::NOT_FOUND.into_response(),
         Err(_) => StatusCode::INTERNAL_SERVER_ERROR.into_response(),
     }
@@ -911,6 +915,7 @@ async fn answer(
         &link.gathering,
         &values,
         ChangedBy::Member,
+        Some(&link.secret_hash),
     )
     .await
 }
@@ -921,6 +926,7 @@ async fn save(
     gathering: &Gathering,
     values: &ResponseValues,
     changed_by: ChangedBy,
+    secret_hash: Option<&[u8]>,
 ) -> Response {
     let values = values.normalized();
     let errors = values.validate(gathering);
@@ -930,7 +936,15 @@ async fn save(
     let Ok(mut connection) = state.pool.acquire().await else {
         return StatusCode::INTERNAL_SERVER_ERROR.into_response();
     };
-    match store(&mut connection, invitation_id, &values, changed_by).await {
+    match store(
+        &mut connection,
+        invitation_id,
+        &values,
+        changed_by,
+        secret_hash,
+    )
+    .await
+    {
         Ok(true) => Json(values).into_response(),
         Ok(false) => refused(&mut connection, invitation_id, changed_by)
             .await
@@ -1312,7 +1326,15 @@ async fn save_in_project(
         else {
             return Ok(StatusCode::NOT_FOUND.into_response());
         };
-        if !store(&mut transaction, invitation_id, &values, ChangedBy::Member).await? {
+        if !store(
+            &mut transaction,
+            invitation_id,
+            &values,
+            ChangedBy::Member,
+            None,
+        )
+        .await?
+        {
             return Ok(StatusCode::NOT_FOUND.into_response());
         }
     }
@@ -1659,8 +1681,8 @@ mod integration {
     use crate::access::testing::{session_cookie, signed_in_organizer};
     use crate::api;
     use crate::configuration::{Retention, RetentionPeriod};
-    use crate::database::testing::fresh_database;
-    use crate::invitations::testing::{gathering, member, send};
+    use crate::database::testing::{fresh_database, until_a_request_waits};
+    use crate::invitations::testing::{gathering, member, notify, send, take_back, take_off};
     use crate::secret;
 
     /// Invites one member to a gathering through the API and returns the secret from the queued mail.
@@ -3948,7 +3970,7 @@ mod integration {
     async fn response_to_an_invitation_deleted_meanwhile() {
         let database = fresh_database().await;
         let pool = database.pool();
-        invited(&pool, 10, 12).await;
+        let secret = invited(&pool, 10, 12).await;
         let (invitation, gathering_id): (i64, i64) =
             sqlx::query_as("SELECT id, gathering_id FROM invitations")
                 .fetch_one(&pool)
@@ -3973,6 +3995,7 @@ mod integration {
             &gathering,
             &values,
             super::ChangedBy::Member,
+            Some(&secret::hash(&secret)),
         )
         .await;
         assert_eq!(answer.status(), StatusCode::NOT_FOUND);
@@ -3987,7 +4010,7 @@ mod integration {
     async fn member_response_after_taking_off_and_back_is_refused() {
         let database = fresh_database().await;
         let pool = database.pool();
-        invited(&pool, 10, 12).await;
+        let secret = invited(&pool, 10, 12).await;
         let (invitation, gathering_id): (i64, i64) =
             sqlx::query_as("SELECT id, gathering_id FROM invitations")
                 .fetch_one(&pool)
@@ -4037,6 +4060,7 @@ mod integration {
             &gathering,
             &values,
             super::ChangedBy::Member,
+            Some(&secret::hash(&secret)),
         )
         .await;
         assert_eq!(answer.status(), StatusCode::NOT_FOUND);
@@ -4051,9 +4075,152 @@ mod integration {
             &gathering,
             &values,
             super::ChangedBy::Organizer,
+            None,
         )
         .await;
         assert_eq!(answer.status(), StatusCode::OK);
+    }
+
+    async fn in_line_up(pool: &PgPool) -> (i64, i64) {
+        let (invitation, gathering_id): (i64, i64) =
+            sqlx::query_as("SELECT id, gathering_id FROM invitations")
+                .fetch_one(pool)
+                .await
+                .unwrap();
+        sqlx::query("WITH project AS (INSERT INTO projects (name) VALUES ('Weihnachtsoratorium') RETURNING id), joined AS (INSERT INTO gathering_projects (gathering_id, project_id) SELECT $1, id FROM project) INSERT INTO line_ups (project_id, member_id) SELECT project.id, invitations.member_id FROM project, invitations WHERE invitations.id = $2")
+            .bind(gathering_id)
+            .bind(invitation)
+            .execute(pool)
+            .await
+            .unwrap();
+        (invitation, gathering_id)
+    }
+
+    async fn decline_waiting_for(
+        pool: &PgPool,
+        invitation: i64,
+        secret: &str,
+    ) -> (
+        sqlx::Transaction<'static, sqlx::Postgres>,
+        tokio::task::JoinHandle<(StatusCode, Value)>,
+    ) {
+        let mut holder = pool.begin().await.unwrap();
+        sqlx::query("SELECT 1 FROM invitations WHERE id = $1 FOR UPDATE")
+            .bind(invitation)
+            .execute(&mut *holder)
+            .await
+            .unwrap();
+        let declining = tokio::spawn({
+            let pool = pool.clone();
+            let secret = secret.to_owned();
+            async move { answer(&pool, &secret, &json!({ "status": "declined" })).await }
+        });
+        until_a_request_waits(pool).await;
+        assert!(!declining.is_finished(), "the decline waits for the lock");
+        (holder, declining)
+    }
+
+    async fn stored_responses(pool: &PgPool) -> i64 {
+        sqlx::query_scalar("SELECT count(*) FROM responses")
+            .fetch_one(pool)
+            .await
+            .unwrap()
+    }
+
+    async fn standing(pool: &PgPool, invitation: i64) -> (Option<String>, bool, bool) {
+        sqlx::query_as(
+            "SELECT taken_out, notified, secret_hash IS NOT NULL FROM invitations WHERE id = $1",
+        )
+        .bind(invitation)
+        .fetch_one(pool)
+        .await
+        .unwrap()
+    }
+
+    #[tokio::test]
+    async fn member_response_waiting_for_a_take_off_is_refused() {
+        let database = fresh_database().await;
+        let pool = database.pool();
+        let secret = invited(&pool, 10, 12).await;
+        let (invitation, gathering_id) = in_line_up(&pool).await;
+        let (mut holder, declining) = decline_waiting_for(&pool, invitation, &secret).await;
+        assert_eq!(take_off(&mut holder, gathering_id, &[invitation]).await, 1);
+        holder.commit().await.unwrap();
+        let (status, body) = declining.await.unwrap();
+        assert_eq!(status, StatusCode::UNPROCESSABLE_ENTITY);
+        assert_eq!(
+            body,
+            json!({ "errors": [{ "field": "gathering", "code": "takenOut" }] })
+        );
+        assert_eq!(stored_responses(&pool).await, 0);
+        assert_eq!(
+            standing(&pool, invitation).await,
+            (Some("gathering".to_owned()), true, true)
+        );
+    }
+
+    #[tokio::test]
+    async fn member_response_waiting_for_a_take_off_and_back_is_refused() {
+        let database = fresh_database().await;
+        let pool = database.pool();
+        let secret = invited(&pool, 10, 12).await;
+        let (invitation, gathering_id) = in_line_up(&pool).await;
+        let (mut holder, declining) = decline_waiting_for(&pool, invitation, &secret).await;
+        assert_eq!(take_off(&mut holder, gathering_id, &[invitation]).await, 1);
+        assert_eq!(take_back(&mut holder, gathering_id, &[invitation]).await, 1);
+        holder.commit().await.unwrap();
+        assert_eq!(declining.await.unwrap().0, StatusCode::NOT_FOUND);
+        assert_eq!(stored_responses(&pool).await, 0);
+        assert_eq!(standing(&pool, invitation).await, (None, false, false));
+    }
+
+    #[tokio::test]
+    async fn member_response_waiting_for_a_notification_is_stored() {
+        let database = fresh_database().await;
+        let pool = database.pool();
+        let secret = invited(&pool, 10, 12).await;
+        let (invitation, gathering_id) = in_line_up(&pool).await;
+        let (mut holder, declining) = decline_waiting_for(&pool, invitation, &secret).await;
+        notify(
+            &mut holder,
+            &api::testing::state(pool.clone()),
+            gathering_id,
+        )
+        .await;
+        holder.commit().await.unwrap();
+        assert_eq!(declining.await.unwrap().0, StatusCode::OK);
+        assert_eq!(stored_responses(&pool).await, 1);
+        assert_eq!(standing(&pool, invitation).await, (None, true, true));
+        let (_, page) = open(&pool, Some(&secret)).await;
+        assert_eq!(page["response"]["status"], "declined");
+    }
+
+    #[tokio::test]
+    async fn old_link_response_waiting_for_a_take_back_and_notification_is_refused() {
+        let database = fresh_database().await;
+        let pool = database.pool();
+        let secret = invited(&pool, 10, 12).await;
+        let (invitation, gathering_id) = in_line_up(&pool).await;
+        let (mut holder, declining) = decline_waiting_for(&pool, invitation, &secret).await;
+        assert_eq!(take_off(&mut holder, gathering_id, &[invitation]).await, 1);
+        assert_eq!(take_back(&mut holder, gathering_id, &[invitation]).await, 1);
+        notify(
+            &mut holder,
+            &api::testing::state(pool.clone()),
+            gathering_id,
+        )
+        .await;
+        holder.commit().await.unwrap();
+        assert_eq!(declining.await.unwrap().0, StatusCode::NOT_FOUND);
+        let responses: i64 =
+            sqlx::query_scalar("SELECT count(*) FROM responses WHERE invitation_id = $1")
+                .bind(invitation)
+                .fetch_one(&pool)
+                .await
+                .unwrap();
+        assert_eq!(responses, 0);
+        assert_eq!(standing(&pool, invitation).await, (None, true, true));
+        assert_eq!(open(&pool, Some(&secret)).await.0, StatusCode::NOT_FOUND);
     }
 
     #[tokio::test]

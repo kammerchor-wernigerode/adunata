@@ -39,6 +39,7 @@ pub struct PersonalLink {
     pub member: Member,
     /// Whether organizers took the member out at the gathering. The link still opens, but accepts no response.
     pub taken_out: bool,
+    pub secret_hash: Vec<u8>,
 }
 
 impl FromRequestParts<AppState> for PersonalLink {
@@ -66,10 +67,11 @@ async fn resolve(
     secret: &str,
     today: Date,
 ) -> Result<Option<PersonalLink>, sqlx::Error> {
+    let secret_hash = secret::hash(secret);
     let found: Option<(i64, i64, i64, bool)> = sqlx::query_as(
         "SELECT id, gathering_id, member_id, taken_out IS NOT NULL FROM invitations WHERE secret_hash = $1",
     )
-    .bind(secret::hash(secret))
+    .bind(&secret_hash)
     .fetch_optional(&mut *connection)
     .await?;
     let Some((invitation_id, gathering_id, member_id, taken_out)) = found else {
@@ -84,6 +86,7 @@ async fn resolve(
             gathering,
             member,
             taken_out,
+            secret_hash,
         }))
 }
 
@@ -576,11 +579,21 @@ async fn notify_members(
     gathering_id: i64,
 ) -> Result<Outcome<usize>, sqlx::Error> {
     let mut transaction = state.pool.begin().await?;
-    let gathering = match open_gathering(&mut transaction, gathering_id, state).await? {
+    let outcome = notify_waiting(&mut transaction, state, gathering_id).await?;
+    transaction.commit().await?;
+    Ok(outcome)
+}
+
+async fn notify_waiting(
+    transaction: &mut PgConnection,
+    state: &AppState,
+    gathering_id: i64,
+) -> Result<Outcome<usize>, sqlx::Error> {
+    let gathering = match open_gathering(&mut *transaction, gathering_id, state).await? {
         Ok(gathering) => gathering,
         Err(outcome) => return Ok(outcome),
     };
-    let calendar = calendar_file(&mut transaction, gathering_id, state.time_zone.today()).await?;
+    let calendar = calendar_file(&mut *transaction, gathering_id, state.time_zone.today()).await?;
     let waiting: Vec<(i64, i64)> = sqlx::query_as(
         "SELECT invitations.id, invitations.member_id FROM invitations JOIN members ON members.id = invitations.member_id WHERE invitations.gathering_id = $1 AND NOT invitations.notified AND invitations.taken_out IS NULL AND members.active ORDER BY invitations.id FOR UPDATE OF invitations",
     )
@@ -589,9 +602,9 @@ async fn notify_members(
     .await?;
     let mut count = 0;
     for (invitation_id, member_id) in waiting {
-        if let Some(member) = members::find(&mut transaction, member_id).await? {
+        if let Some(member) = members::find(&mut *transaction, member_id).await? {
             rotate_and_enqueue(
-                &mut transaction,
+                &mut *transaction,
                 state,
                 invitation_id,
                 &member,
@@ -603,7 +616,6 @@ async fn notify_members(
             count += 1;
         }
     }
-    transaction.commit().await?;
     Ok(Outcome::Done(count))
 }
 
@@ -1431,6 +1443,32 @@ pub mod testing {
     use tower::ServiceExt;
 
     use crate::api::{self, AppState};
+
+    pub async fn take_off(
+        connection: &mut sqlx::PgConnection,
+        gathering_id: i64,
+        invitation_ids: &[i64],
+    ) -> usize {
+        super::take_off(connection, gathering_id, invitation_ids)
+            .await
+            .unwrap()
+    }
+
+    pub async fn take_back(
+        connection: &mut sqlx::PgConnection,
+        gathering_id: i64,
+        invitation_ids: &[i64],
+    ) -> usize {
+        super::take_back(connection, gathering_id, invitation_ids)
+            .await
+            .unwrap()
+    }
+
+    pub async fn notify(connection: &mut sqlx::PgConnection, state: &AppState, gathering_id: i64) {
+        super::notify_waiting(connection, state, gathering_id)
+            .await
+            .unwrap();
+    }
 
     pub async fn send(
         state: AppState,
