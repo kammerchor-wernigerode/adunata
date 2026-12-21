@@ -1341,16 +1341,18 @@ describe('notify members', () => {
     expect(trigger.getAttribute('aria-disabled')).toBe('false')
   })
 
-  it('returns the focus to "Notify" in the open dialog after a failed send and sends once on a second press', async () => {
+  it('returns the focus to "Notify" in the open dialog after a failed send and sends once on a double press', async () => {
     const answer = heldSend('notifications')
     projectPage()
     await userEvent.click(await screen.findByRole('button', { name: 'Notify 4 members' }))
     const dialog = await screen.findByRole('dialog', { name: 'Notify members?' })
     const send = within(dialog).getByRole<HTMLButtonElement>('button', { name: 'Notify' })
-    await pressWithFocusOnBody(send)
+    act(() => {
+      send.click()
+      send.click()
+      send.blur()
+    })
     await waitFor(() => expect(answer).toHaveLength(1))
-    await userEvent.click(send)
-    fireEvent.click(send)
     answer[0]!(new HttpResponse(null, { status: 500 }))
     expect(await within(dialog).findByText('Something went wrong. Try again.')).toBeTruthy()
     expect(screen.getByRole('dialog')).toBe(dialog)
