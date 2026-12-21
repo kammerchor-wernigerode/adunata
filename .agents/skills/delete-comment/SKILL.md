@@ -1,6 +1,6 @@
 ---
 name: delete-comment
-description: Review the code comments of Adunata one by one. Delete each comment that repeats the code, is out of date or excuses a shortcut, file an issue for each shortcut and move architectural decisions into a decision record. Use it when the user types /delete-comment with or without paths, asks to clean up, audit or remove comments, when `python3 dev/comments.py` or the flake check `comments` fails, and whenever a change of yours added a comment to code.
+description: Review the code comments of Adunata one by one. Delete each comment that repeats the code, is out of date or excuses a shortcut, file an issue for each shortcut and move architectural decisions into the architecture documentation or a decision record. Use it when the user types /delete-comment with or without paths, asks to clean up, audit or remove comments, when `python3 dev/comments.py` or the flake check `comments` fails, and whenever a change of yours added a comment to code.
 ---
 
 # Delete comment
@@ -45,7 +45,7 @@ The check ignores the Rust `///` of the third item, but the review does not. A t
 4. Keep a comment whose deletion leaves an empty block that a linter rejects, such as an empty `catch`. Note it in the report.
 5. If you deleted a Rust `///` that the check ignores, regenerate the OpenAPI document and the client as [API contract](../../../CONTRIBUTING.md#api-contract) describes.
 6. Run the linters of the languages you touched, then `python3 dev/comments.py --update`. Commit the new baseline together with the deletions.
-7. Report the count per category, the lines deleted, the issues opened and the records written.
+7. Report the count per category, the lines deleted, the issues opened and the decisions documented, each with its file.
 
 ## Many files
 
@@ -53,4 +53,4 @@ With more than about 200 comments, split the files into groups of about 150 comm
 
 ## A new comment
 
-A change that adds a comment fails the check. Remove the comment. Put the fact into a name, a type or a test, or put the decision into a record or a spec as step 3 describes. Raise a number in the baseline only when the user agrees in the conversation. A file that moves takes its number along, so run `python3 dev/comments.py --update` after a rename.
+A change that adds a comment fails the check. Remove the comment. Put the fact into a name, a type or a test, or put the decision into the architecture documentation, a record or a spec as step 3 describes. Raise a number in the baseline only when the user agrees in the conversation. A file that moves takes its number along, so run `python3 dev/comments.py --update` after a rename.

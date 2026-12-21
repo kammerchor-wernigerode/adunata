@@ -122,7 +122,7 @@ The names of the relations are the integration strategies of figure 4.12 (Starke
 
 Access is a conformist. It takes the identifier and the active state of a member as Roster defines them and has no wish that Roster follows. Its adapter still keeps the types of Roster out of the domain of Access.
 
-Roster and Planning know no other context. They announce what happened as a domain event (Starke 4.2.1, p. 69). Participation and Access receive these events. Delivery uses no other context and receives one event of Roster, a member about to be deleted who has mail in the outbox. Planning sends no mail. The mail about a cancelled or deleted gathering goes to members that only Participation knows, so Participation sends it when the event arrives.
+Roster and Planning know no other context. They announce what happened as a domain event (Starke 4.2.1, p. 69). Participation and Access receive these events. Delivery uses no other context and receives one event of Roster, a member about to be deleted, if the outbox keeps the recipient member. Planning sends no mail. The mail about a cancelled or deleted gathering goes to members that only Participation knows, so Participation sends it when the event arrives.
 
 The shared kernel is small and holds only the identifiers of member, gathering and project. An identifier means the same in every context. The alternative was an identifier type per context with a translation in every adapter, which adds code without a benefit.
 
@@ -160,7 +160,7 @@ No record. The tactical model is the inner structure of building blocks, which s
 
 ### 5. Ports and adapters inside each context
 
-The style follows from the scenarios (Starke 4.2.2, p. 74). The book names two criteria for ports and adapters (Starke 4.4.2, p. 93). Both hold: the structures of the domain live long, which scenario 13 states, and the domain needs high test coverage, which scenarios 8 and 9 state.
+The style follows from the scenarios (Starke 4.2.2, p. 74). The book names two criteria for ports and adapters (Starke 4.4.2, p. 93). Both hold. The structures of the domain live long, which scenario 13 states, and the domain needs high test coverage, which scenarios 8 and 9 state.
 
 Each context has four rings (Starke 4.4.2, figure 4.23, p. 92). Source code dependencies always point inward (Starke 4.4.2, p. 91).
 
@@ -181,7 +181,7 @@ Rejected alternatives:
 - Several services. See the non-goals.
 - A store without a trait, as issue #408 sketched. Testability would then come only from rules without I/O, and scenario 9 would not hold.
 
-The price is more files per action and one port per aggregate. The book names it: a pattern adds abstractions (Starke 4.4, p. 88), and more indirection lowers comprehensibility (Starke 4.2.2, p. 77).
+The price is more files per action and one port per aggregate. The book names it. A pattern adds abstractions (Starke 4.4, p. 88), and more indirection lowers comprehensibility (Starke 4.2.2, p. 77).
 
 No record. The rings hold for every context, which section 8 documents as a concept.
 
@@ -208,7 +208,7 @@ The book asks to keep its table 7.1 as a checklist and to extend it (Starke 7, p
 |Transactions|One use case is one transaction. It includes every domain event that the use case raises.|Starke 7.1.7, p. 205|
 |Business rules|Rules live in the domain as functions of aggregates and domain services. There is no rule engine. A rule about a set, such as the gatherings that take responses, is stated once in the domain. The repository offers a named query for it, the adapter for PostgreSQL writes it in SQL, and a test of the adapter checks the edge cases against the rule of the domain. The alternative was to load everything and filter in the domain.|Starke 7.2.1, p. 208 and p. 209, 7.2.3, p. 212 and p. 213|
 |Error handling|Three categories. An error of the domain has a type per rule, and the person gets a code and can correct. An error of format or syntax arises in an inbound adapter or a value object and is refused with a code per field. A technical error arises in an outbound adapter. The domain does not handle it, the use case ends and the transaction rolls back. One central place in the binary stands around every inbound adapter, receives the error as a return value, writes the log entry and gives the person only a unique identifier.|Starke 7.9.2, p. 254 to p. 256, 7.9.3, p. 257|
-|Logging|The domain writes no log. Each call of a use case is logged at the border with its name, its outcome and the identifier of an error, without personal data.|Starke 7.1.7, p. 204, 7.8.2, p. 251|
+|Logging|The domain writes no log. The binary logs each action once, with the name of the use case that the inbound adapter called, its outcome and the identifier of an error, without personal data.|Starke 7.1.7, p. 204, 7.8.2, p. 251|
 |Validation|A value object checks itself when it is created. The inbound adapter turns input into value objects. The client checks the same before.|Starke 7, table 7.1, p. 185|
 |Authorization|A use case for organizers takes a value that only Access can issue. The compiler then proves that the check happened. The command that grants the role and the start that makes sure the first organizer exists have no session, so Access offers a use case of its own for each, which only the binary calls. The alternative was a check only in the inbound adapter, which a second adapter such as a background job can forget.|Starke 7.7, p. 240|
 |Secrets and sessions|A secret is a value object and is stored only as a hash. Sessions belong to Access.|Starke 7.7.4, p. 248 and p. 249|
@@ -409,6 +409,8 @@ None of these changes this change, which only writes documentation.
 - Whether Delivery sends a waiting mail to the address that the member has at the time of sending, as the code does today. The building block view names it as an open point of Delivery. The change that builds Delivery needs the answer.
 - How a sending context finds its waiting mails again, to withdraw them or to show their state per invitation. A key that Delivery returns when a message is queued is the candidate. The building block view names it as an open point of Delivery. The change that builds Delivery needs the answer.
 - Where the line-up, the members and the organizer roles stand in the order of locks. The concurrency concept names it as open. The change that builds Participation needs the answer.
+- Which use cases of Roster Access calls to create or reactivate a member for the first organizer and for the command that grants the role, and how that passes the organizer check. The building block view names it as an open point of Access. The prototype needs the answer.
+- Which aggregate the retention of a line-up and the join of a gathering both lock. The retention concept names it as open. The change that builds Participation needs the answer.
 - Where localization, the creation and hashing of secrets and the types of a field error live, which the adapters of several contexts need. The building block view names it as an open point of the binary. The prototype needs the answer.
 - Which limit holds for the duration of the build in CI and of `factory/checks.sh`. The measurement of the prototype answers it. See decision 13.
 - Whether `cargo deny` can restrict a library to named crates. The change that creates the workspace answers it. See decision 10.

@@ -5,8 +5,8 @@
 |Ensemble|all|A choir or an instrumental ensemble that uses Adunata.|
 |Member|Roster|A person who belongs to an ensemble and can be invited to gatherings. A member has a first and a last name, a mail address that no other member has in any case, a language for mail and is active or inactive. Only active members receive new invitations.|
 |Member|Participation|Someone who stands at a gathering. Participation knows a member by its identifier and asks Roster for names and sections.|
-|Member|Access|Someone who may sign in. Access knows a member by its identifier and the organizer role.|
-|Member|Delivery|A recipient of a mail, with a mail address and a language.|
+|Member|Access|Someone who may sign in. Access knows a member by its identifier and the organizer role and asks Roster for everything else.|
+|Member|Delivery|A recipient of a mail, with a mail address and a name.|
 |Organizer|Access|An active member with the organizer role. Organizers keep the member list, create gatherings and invite members.|
 |Organizer role|Access|The right to use organizer functions. Organizers grant it to active members and revoke it. An instance always keeps at least one active organizer.|
 |Section|Roster|A voice or instrument group of an ensemble, such as alto or first violin. German calls it Register. Organizers keep the sections with unique names in an order they set.|
@@ -50,6 +50,10 @@
 |Access|architecture|The bounded context that decides who may organize. It owns the organizer role, sign-in links and organizer sessions. See [Access](05-building-block-view.md#access).|
 |Delivery|architecture|The bounded context that gets a message to its recipient. It owns the outbox. See [Delivery](05-building-block-view.md#delivery).|
 |Bounded context|architecture|A part of the server in which each term has exactly one meaning. Adunata has five, and each has its own model, its own tables and the rings of the [structure of a context](08-cross-cutting-concepts.md#structure-of-a-context).|
+|Shared kernel|architecture|The small part of the model that every context uses with the same meaning. It holds the identifiers of member, gathering and project.|
+|Context map|architecture|The diagram of the bounded contexts and of the direction in which each one uses or is notified by another.|
+|Ring|architecture|One of the layers inside a context, which are domain, application and adapters. A ring depends only on a ring further inside.|
+|Read model|architecture|The data that a query returns for a page or a list. It is no aggregate and cannot be changed.|
 |Aggregate|architecture|The entities and value objects of a context that always change together. Its root entity is the only entry, and objects outside refer to it by its identifier.|
 |Entity|architecture|An object with an identity that never changes and a life cycle, such as a member or a gathering.|
 |Value object|architecture|An object without identity that describes the state of another object, such as a mail address or a response. It checks itself when it is created.|

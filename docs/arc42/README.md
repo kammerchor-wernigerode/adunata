@@ -1,6 +1,6 @@
 # Architecture of Adunata
 
-This documentation follows the [arc42](https://arc42.org) template. Decisions with their reasoning live in [`docs/decisions/`](../decisions/).
+This documentation follows the [arc42](https://arc42.org) template. Each section holds the decisions about its subject with their reasoning. A decision that fits no section lives in [`docs/decisions/`](../decisions/), as [ADR 0029](../decisions/0029-records-for-decisions-without-a-place-in-arc42.md) says.
 
 - [Introduction and goals](01-introduction-and-goals.md)
 - [Architecture constraints](02-architecture-constraints.md)
