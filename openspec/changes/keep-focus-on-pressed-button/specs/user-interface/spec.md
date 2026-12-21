@@ -50,7 +50,7 @@ Each scenario below presses the button so that the focus lies on the body while 
 - **THEN** the focus is on the field "Mail address", not on "Save"
 
 #### Scenario: Second press while running
-- **WHEN** an organizer presses "Notify" in the dialog of the overview of a gathering and presses it again with the keyboard before the answer arrives
+- **WHEN** an organizer presses "Notify" in the dialog of the overview of a gathering and presses it again before the answer arrives
 - **THEN** exactly one `POST` of the notification goes out
 
 ## MODIFIED Requirements

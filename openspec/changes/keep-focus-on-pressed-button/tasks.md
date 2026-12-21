@@ -2,7 +2,7 @@
 
 ## 1. Shared hook
 
-- [x] 1.1 Widen `focusIsFreeFor` in `client/src/hooks/useFocusAfterSave.ts` so the focus is free when nothing has it, when the focused element contains the pressed button or when the same form contains both. Verify: the existing focus tests in `members.integration.test.tsx`, `projects.integration.test.tsx`, `sections.integration.test.tsx`, `gatherings.integration.test.tsx` and the response tests still pass.
+- [x] 1.1 Split the free-focus test in `client/src/hooks/useFocusAfterSave.ts`. The exported `focusRestsOn` counts the focus as free when nothing has it or when the focused element contains the pressed button. `focus` and `focusPressed` also count an element of the same form as free. Verify: the existing focus tests in `members.integration.test.tsx`, `projects.integration.test.tsx`, `sections.integration.test.tsx`, `gatherings.integration.test.tsx` and the response tests still pass.
 - [x] 1.2 Let `client/src/hooks/useSubmission.ts` call `useFocusAfterSave` with `pending`, take the id of the pressed button as second argument of `submit` and pass it to `returnTo` of the hook after a failure. Pass the id through `useDialogSubmission.ts`. Update the doc comment of `useSubmission`. Verify: `pnpm run lint` and `pnpm run build` pass.
 
 ## 2. Controls
