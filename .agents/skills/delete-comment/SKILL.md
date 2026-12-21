@@ -1,6 +1,6 @@
 ---
 name: delete-comment
-description: Review the code comments of Adunata one by one. Delete each comment that repeats the code, is out of date or excuses a shortcut, file an issue for each shortcut and move architectural decisions into a decision record. Use it when the user types /delete-comment with or without paths, asks to clean up, audit or remove comments, when `python3 dev/comments.py` or the flake check `comments` fails, and whenever a change of yours added a comment to code.
+description: Review the code comments of Adunata one by one. Delete each comment that repeats the code, is out of date or excuses a shortcut, file an issue for each shortcut and move architectural decisions into the architecture documentation or a decision record. Use it when the user types /delete-comment with or without paths, asks to clean up, audit or remove comments, when `python3 dev/comments.py` or the flake check `comments` fails, and whenever a change of yours added a comment to code.
 ---
 
 # Delete comment
@@ -40,12 +40,12 @@ The check ignores the Rust `///` of the third item, but the review does not. A t
 3. Act on the category.
     - Tautology or stale: delete the comment lines. Change no code and rename nothing, so that the review of the deletion stays short.
     - Excuse: delete the comment and open a GitHub issue. Write it in plain English with short sentences, one fact each, and no filler. The issue names the file and the function, describes the shortcut and a proper fix and quotes the deleted comment. Give it no label `factory`, because that label starts a build. A person adds it once they want the fix.
-    - Decision record: search `docs/decisions/`, `docs/arc42/` and `openspec/specs/` for the decision. Where one of them states it, delete the comment and name the file in the report. Otherwise check whether an operator or a running instance notices the decision, as [ADR 0001](../../../docs/decisions/0001-record-architecture-decisions.md) defines. If so, write a record from `docs/decisions/_decision_template.md` and delete the comment. A smaller decision keeps its comment, because a record would break the rule of ADR 0001.
+    - Decision record: search `docs/decisions/`, `docs/arc42/` and `openspec/specs/` for the decision. Where one of them states it, delete the comment and name the file in the report. Otherwise find the home of the decision as [ADR 0029](../../../docs/decisions/0029-records-for-decisions-without-a-place-in-arc42.md) and the table "Where a decision is documented" of the skill `arc42` say. A decision about the architecture goes into the section of `docs/arc42/` that holds its subject, with its reason. Write a record from `docs/decisions/_decision_template.md` only when no section fits. Then delete the comment. A decision that is no decision about the architecture keeps its comment.
     - Keep: leave the comment.
 4. Keep a comment whose deletion leaves an empty block that a linter rejects, such as an empty `catch`. Note it in the report.
 5. If you deleted a Rust `///` that the check ignores, regenerate the OpenAPI document and the client as [API contract](../../../CONTRIBUTING.md#api-contract) describes.
 6. Run the linters of the languages you touched, then `python3 dev/comments.py --update`. Commit the new baseline together with the deletions.
-7. Report the count per category, the lines deleted, the issues opened and the records written.
+7. Report the count per category, the lines deleted, the issues opened and the decisions documented, each with its file.
 
 ## Many files
 
@@ -53,4 +53,4 @@ With more than about 200 comments, split the files into groups of about 150 comm
 
 ## A new comment
 
-A change that adds a comment fails the check. Remove the comment. Put the fact into a name, a type or a test, or put the decision into a record or a spec as step 3 describes. Raise a number in the baseline only when the user agrees in the conversation. A file that moves takes its number along, so run `python3 dev/comments.py --update` after a rename.
+A change that adds a comment fails the check. Remove the comment. Put the fact into a name, a type or a test, or put the decision into the architecture documentation, a record or a spec as step 3 describes. Raise a number in the baseline only when the user agrees in the conversation. A file that moves takes its number along, so run `python3 dev/comments.py --update` after a rename.

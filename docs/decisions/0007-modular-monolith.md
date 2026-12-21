@@ -16,7 +16,7 @@ We considered separate services per concern, which add deployment and operations
 
 ## Status
 
-Accepted
+Superseded by [ADR 0028](0028-one-process-and-one-database-for-all-contexts.md)
 
 ## Consequences
 

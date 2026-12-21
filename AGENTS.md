@@ -13,7 +13,7 @@ This file routes. It names where things live and the rules that apply everywhere
 |`factory/`|The software factory: its configuration, checks, scripts and dashboard|
 |`.agents/skills/factory/`|The orchestrator of the factory|
 |`.claude/agents/`|The roles of the factory, one file each|
-|`docs/decisions/`|Architecture decision records, as described in [ADR 0001](docs/decisions/0001-record-architecture-decisions.md)|
+|`docs/decisions/`|Architecture decision records, in the format of [ADR 0001](docs/decisions/0001-record-architecture-decisions.md) and for the decisions that [ADR 0029](docs/decisions/0029-records-for-decisions-without-a-place-in-arc42.md) names|
 |`docs/arc42/`|Architecture documentation, see the [entry page](docs/arc42/README.md)|
 |`docs/operating/`|Documentation for operators who install and run an instance|
 |`CONTRIBUTING.md`|Settings, tests and checks for contributors|
@@ -24,7 +24,7 @@ This file routes. It names where things live and the rules that apply everywhere
 - Work starts as a GitHub issue labeled `factory`, which the [software factory](#software-factory) builds. By hand, new features start with `/openspec-propose <name>`. Open ideas start with `/openspec-explore`.
 - A person may have a change reviewed before its tasks with `/review-change [change] [model] [effort]`. Agents never start it on their own.
 - Small fixes need no change proposal.
-- An architecturally significant decision gets a record in `docs/decisions/`. Significant means that an operator or a running instance notices it. Tooling for development, tests and CI never is, even where a record mentions it. [ADR 0001](docs/decisions/0001-record-architecture-decisions.md) defines what counts. The development environment is not architecture. `README.md`, `CONTRIBUTING.md` and `docs/maintenance/` document it. The [testing concept](docs/arc42/08-cross-cutting-concepts.md#testing) is a concept of the architecture documentation and no decision.
+- A decision about the architecture lives in the section of `docs/arc42/` that holds its subject, as [ADR 0029](docs/decisions/0029-records-for-decisions-without-a-place-in-arc42.md) and the skill `arc42` say. A decision that fits no section gets a record in `docs/decisions/`, and so does a decision that changes an existing record. Tooling for development, tests and CI is no architecture and gets neither, even where a record mentions it. The development environment is not architecture. `README.md`, `CONTRIBUTING.md` and `docs/maintenance/` document it. The [testing concept](docs/arc42/08-cross-cutting-concepts.md#testing) is a concept of the architecture documentation and no decision.
 - Plan each change from its own problem and the current code. Archived changes are no template.
 - Archive merged OpenSpec changes together in a pull request of their own, once every change of a piece of work is merged or whenever a maintainer chooses. After the move, `python3 dev/markdown_links.py` must print nothing, as the skill `markdown-links` describes. Nobody pushes to `main` directly. CI checks only `editorconfig` for a pull request that touches only files no other check reads, such as `openspec/`, `factory/` or the documentation. The job `changes` in `.github/workflows/ci.yaml` lists them.
 - When an agent repeats a mistake, add a rule here.
@@ -63,12 +63,13 @@ CI runs the checks up to `integration` on every push to a pull request that chan
 Rust code stays plain, so that it is easy to read and to change.
 
 - Write no macros of your own. Derive macros from dependencies are fine.
-- Use a concrete type where it works. Introduce a trait or a generic parameter only when at least two real implementations need it.
+- Use a concrete type where it works. Introduce a trait or a generic parameter only when at least two real implementations need it. A secondary port of a bounded context is a trait also with one implementation in production, because the mock of a test is its second one. The [concept](docs/arc42/08-cross-cutting-concepts.md#structure-of-a-context) says what a port is.
 - Prefer owned data. Clone a value rather than add a lifetime parameter to a struct or an enum.
 - Every new dependency needs a reason. The commit that adds it says what the dependency does and why the project cannot do without it.
 - Formatting and lints run in CI. Any warning fails the build.
 - Keep a string literal on one line. A backslash continuation keeps its leading spaces, which breaks the indentation rule of `.editorconfig`.
-- Each module of the server is one domain or technical concern. Other modules use only what it marks `pub`. Never widen visibility, for example with `pub(crate)`, to reach into another module. The compiler then rejects every use past a module's interface.
+- The server consists of bounded contexts, each with the rings domain, application and adapters, as the [building block view](docs/arc42/05-building-block-view.md#white-box-server) and the [concept](docs/arc42/08-cross-cutting-concepts.md#structure-of-a-context) describe. A crate of the domain or of the application depends on no crate of another context and on no library for HTTP, the database or mail. Only an adapter crate crosses the border of a context.
+- Code that does not follow this target yet, as the [state of the migration](docs/arc42/11-risks-and-technical-debt.md#state-of-the-migration) says, keeps one module per concern. Other modules use only what a module marks `pub`. Never widen visibility, for example with `pub(crate)`, to reach into another module.
 
 ### TypeScript and React
 

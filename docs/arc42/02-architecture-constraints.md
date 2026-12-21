@@ -24,5 +24,5 @@
 |-|-|
 |Rules for agents, code style, language and documentation|[`AGENTS.md`](../../AGENTS.md)|
 |Planning of changes with OpenSpec|[`openspec/config.yaml`](../../openspec/config.yaml)|
-|Architecture decision records|[ADR 0001](../decisions/0001-record-architecture-decisions.md)|
+|Architecture decision records|[ADR 0029](../decisions/0029-records-for-decisions-without-a-place-in-arc42.md)|
 |Formatting of every file|[`.editorconfig`](../../.editorconfig)|
