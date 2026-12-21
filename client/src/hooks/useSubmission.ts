@@ -4,7 +4,7 @@ import { getCurrentSessionQueryKey } from '@/api/generated/api'
 import { useFocusAfterSave } from '@/hooks/useFocusAfterSave'
 import { succeeded } from '@/lib/succeeded'
 
-/** Runs one request at a time for a control and remembers whether the last one failed, so the control can disable itself and name the failure. After a failure it returns the focus to the button whose id `submit` received. A failure checks the session again, so an ended session leads to the sign-in page. */
+/** Runs one request at a time for a control and remembers whether the last one failed, so the control can disable itself and name the failure. After a failure it returns the focus to the button whose id `submit` received, unless the person moved the focus to another control during the request. A failure checks the session again, so an ended session leads to the sign-in page. */
 export function useSubmission() {
   const queryClient = useQueryClient()
   const running = useRef(false)

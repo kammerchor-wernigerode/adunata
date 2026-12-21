@@ -19,6 +19,7 @@ export function useFocusAfterSave(busy: boolean) {
     },
     focus(id: string) {
       target.current = id
+      formIsFree.current = true
     },
     returnTo(id: string) {
       target.current = id
