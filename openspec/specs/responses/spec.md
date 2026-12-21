@@ -1502,10 +1502,6 @@ Taking back a member who is taken out at a gathering that is neither cancelled n
 - **WHEN** an organizer then notifies the members of "Stimmprobe"
 - **THEN** Clara receives the invitation mail with a new link
 
-#### Scenario: Answer through the old link meanwhile
-- **WHEN** Clara saves a response through her old link while an organizer takes her back and notifies the members of "Stimmprobe"
-- **THEN** Adunata stores no response, the old link answers like an invalid link and Clara stands at "Stimmprobe" pending with the new link
-
 ### Requirement: Plain invitation of a taken out member
 A gathering that no longer lies in a project SHALL offer a member taken out there to its plain invitation as a member who is not invited. Inviting the member SHALL make the member stand there again with a new link and queue the invitation mail.
 
@@ -1597,6 +1593,13 @@ A response through a link whose invitation is deleted while the response is on i
 #### Scenario: Invitation deleted meanwhile
 - **WHEN** Clara sends a response through her link while her invitation is deleted
 - **THEN** Adunata answers with status 404 and stores nothing
+
+### Requirement: Response through a replaced link
+A response through a personal link that the invitation no longer carries when the response is stored, because the link was replaced or revoked while the response was on its way, SHALL store nothing and SHALL be answered like an invalid link.
+
+#### Scenario: Answer through the old link meanwhile
+- **WHEN** Clara saves a response through her old link while an organizer takes her back and notifies the members of "Stimmprobe"
+- **THEN** Adunata stores no response, the old link answers like an invalid link and Clara stands at "Stimmprobe" pending with the new link
 
 ### Requirement: Page of a taken out link
 The page of a taken out link SHALL show place, title and day strip and below them the heading "Nothing more to do for this gathering", in German "Für dieses Treffen ist nichts mehr zu tun", and "If you have questions, speak with the people who plan the gathering.", in German "Hast du Fragen, sprich mit den Leuten, die das Treffen planen.". It SHALL show no form, no response, no attendees and no calendar file. Its browser tab SHALL read the title.
