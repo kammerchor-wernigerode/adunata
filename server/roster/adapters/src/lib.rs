@@ -1,3 +1,5 @@
+#[cfg(test)]
+mod control_characters;
 mod member_store;
 mod organizer;
 mod postgres;
