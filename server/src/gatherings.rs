@@ -1462,7 +1462,7 @@ mod tests {
         use super::*;
         use crate::access::testing::signed_in_organizer;
         use crate::api;
-        use crate::database::testing::fresh_database;
+        use crate::database::testing::{fresh_database, until_a_request_waits};
         use axum::body::{Body, to_bytes};
         use axum::http::{Request, header};
         use serde_json::{Value, json};
@@ -2327,21 +2327,6 @@ mod tests {
                 StatusCode::NO_CONTENT
             );
             assert_eq!(page().await, StatusCode::NOT_FOUND);
-        }
-
-        /// Returns once a request of the test database waits for a lock, so that a test releases the lock only after the request is blocked.
-        async fn until_a_request_waits(pool: &sqlx::PgPool) {
-            for _ in 0..500 {
-                let waiting: i64 = sqlx::query_scalar("SELECT count(*) FROM pg_stat_activity WHERE datname = current_database() AND wait_event_type = 'Lock'")
-                    .fetch_one(pool)
-                    .await
-                    .unwrap();
-                if waiting > 0 {
-                    return;
-                }
-                tokio::time::sleep(std::time::Duration::from_millis(10)).await;
-            }
-            panic!("no request waits for a lock");
         }
 
         #[tokio::test]
