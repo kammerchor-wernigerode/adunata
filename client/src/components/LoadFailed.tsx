@@ -5,7 +5,9 @@ import { useSubmission } from '@/hooks/useSubmission'
 import { useTranslate } from '@/l10n/translate'
 import { failedToLoad } from '@/lib/dataOf'
 
-export function LoadFailed({ retry }: { retry: () => Promise<unknown> }) {
+type Reloaded = { status: string; data: unknown } | false
+
+export function LoadFailed({ retry }: { retry: () => Promise<Reloaded | Reloaded[]> }) {
   const translate = useTranslate()
   const { pending, submit } = useSubmission()
   const retryId = useId()
@@ -21,7 +23,7 @@ export function LoadFailed({ retry }: { retry: () => Promise<unknown> }) {
   )
 }
 
-function loadedAgain(result: unknown): boolean {
+function loadedAgain(result: Reloaded | Reloaded[]): boolean {
   if (Array.isArray(result)) return result.every(loadedAgain)
-  return !(typeof result === 'object' && result !== null && 'status' in result && 'data' in result && failedToLoad(result as { status: string; data: unknown }))
+  return result === false || !failedToLoad(result)
 }
