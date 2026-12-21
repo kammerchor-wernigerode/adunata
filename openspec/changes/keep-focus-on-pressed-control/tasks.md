@@ -16,8 +16,8 @@ Each task gives the pressed button an id from `useId`, passes it to `submit` and
 - [x] 2.5 `CancelGathering.tsx`, `MailNotice.tsx` and `TakenOutList.tsx`. Tests in `$gatheringId/overview.integration.test.tsx` or the existing test file of each.
 - [x] 2.6 "Resend" and "Revoke link" on the page of an invitation. Tests in `invitations/$invitationId/invitation.integration.test.tsx`, including the scenario "Focus moved during the request".
 - [x] 2.7 "Add to the line-up" in `AskedLineUp.tsx` and "Invite again", "Resend" and "Revoke link" in `ProjectLinkSection.tsx`. Tests in `projects/$projectId/members/$memberId/member.integration.test.tsx`.
-- [x] 2.8 The send buttons of `NotifyMembers.tsx`, `RemindPending.tsx` and `RemindLineUp.tsx`. Tests assert the dialog stays open, the focus is on the send button and, for "Notify", that a second press while the send runs sends one request.
-- [x] 2.9 "Try again" in `LoadFailed.tsx` and `RouteError.tsx`. The action of `LoadFailed.tsx` returns `false` when the load failed again. `RouteError.tsx` focuses "Try again" when it mounts anew while its retry runs. Tests in `routes/layout.integration.test.tsx` or the test file of a page that shows `LoadFailed`.
+- [x] 2.8 The send buttons of `NotifyMembers.tsx`, `RemindPending.tsx` and `RemindLineUp.tsx`. Tests assert the dialog stays open, the focus is on the send button and, for "Notify", that a second press before the button is disabled sends one request.
+- [x] 2.9 "Try again" in `LoadFailed.tsx` and `RouteError.tsx`. The action of `LoadFailed.tsx` returns `false` when the load failed again. Both run their retry through the hook `useRetry`, which focuses "Try again" of an instance that mounts anew while the retry runs or after it failed. Tests in `components/RouteError.integration.test.tsx` and in the test file of a page that shows `LoadFailed`, one of them with a thrown fetch error.
 - [x] 2.10 "Sign out" in `AccountMenu.tsx` passes the id of the menu trigger. Test in `components/AccountMenu.integration.test.tsx` asserts the focus on the trigger.
 
 ## 3. Width and documentation
