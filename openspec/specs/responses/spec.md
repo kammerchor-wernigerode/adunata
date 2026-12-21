@@ -1502,6 +1502,10 @@ Taking back a member who is taken out at a gathering that is neither cancelled n
 - **WHEN** an organizer then notifies the members of "Stimmprobe"
 - **THEN** Clara receives the invitation mail with a new link
 
+#### Scenario: Answer through the old link meanwhile
+- **WHEN** Clara saves a response through her old link while an organizer takes her back and notifies the members of "Stimmprobe"
+- **THEN** Adunata stores no response, the old link answers like an invalid link and Clara stands at "Stimmprobe" pending with the new link
+
 ### Requirement: Plain invitation of a taken out member
 A gathering that no longer lies in a project SHALL offer a member taken out there to its plain invitation as a member who is not invited. Inviting the member SHALL make the member stand there again with a new link and queue the invitation mail.
 

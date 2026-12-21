@@ -749,7 +749,7 @@
             }
           },
           "404": {
-            "description": "The link is unknown or revoked, or its invitation was deleted meanwhile"
+            "description": "The link is unknown or revoked, or its invitation was deleted or the link was replaced meanwhile"
           },
           "422": {
             "description": "Response invalid, or the gathering has begun, ended or was cancelled, or the member is taken out there, or its deadline has passed and the status is not declined",

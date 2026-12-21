@@ -893,7 +893,7 @@ fn refusal(state: LinkState, status: ResponseStatus, late_decline: bool) -> Opti
     request_body = ResponseValues,
     responses(
         (status = 200, description = "Response stored, as the page shows it now", body = ResponseValues),
-        (status = 404, description = "The link is unknown or revoked, or its invitation was deleted meanwhile"),
+        (status = 404, description = "The link is unknown or revoked, or its invitation was deleted or the link was replaced meanwhile"),
         (status = 422, description = "Response invalid, or the gathering has begun, ended or was cancelled, or the member is taken out there, or its deadline has passed and the status is not declined", body = crate::validation::ValidationErrors),
     )
 )]
@@ -946,27 +946,30 @@ async fn save(
     .await
     {
         Ok(true) => Json(values).into_response(),
-        Ok(false) => refused(&mut connection, invitation_id, changed_by)
+        Ok(false) => refused(&mut connection, invitation_id, changed_by, secret_hash)
             .await
             .unwrap_or_else(|_| StatusCode::INTERNAL_SERVER_ERROR.into_response()),
         Err(_) => StatusCode::INTERNAL_SERVER_ERROR.into_response(),
     }
 }
 
-/// The answer to a response that `store` refused. A member taken out at the gathering learns that through the link, while an invitation that no longer exists is unknown like any other, and organizers find neither.
+/// The answer to a response that `store` refused. A member taken out at the gathering learns that through the link while the invitation still carries its hash, while a replaced link and an invitation that no longer exists are unknown like any other, and organizers find neither.
 async fn refused(
     connection: &mut PgConnection,
     invitation_id: i64,
     changed_by: ChangedBy,
+    secret_hash: Option<&[u8]>,
 ) -> Result<Response, sqlx::Error> {
     if changed_by == ChangedBy::Organizer {
         return Ok(StatusCode::NOT_FOUND.into_response());
     }
-    let taken_out: Option<bool> =
-        sqlx::query_scalar("SELECT taken_out IS NOT NULL FROM invitations WHERE id = $1")
-            .bind(invitation_id)
-            .fetch_optional(connection)
-            .await?;
+    let taken_out: Option<bool> = sqlx::query_scalar(
+        "SELECT taken_out IS NOT NULL AND ($2::bytea IS NULL OR secret_hash = $2) FROM invitations WHERE id = $1",
+    )
+    .bind(invitation_id)
+    .bind(secret_hash)
+    .fetch_optional(connection)
+    .await?;
     Ok(if taken_out == Some(true) {
         invalid(vec![field_error("gathering", ErrorCode::TakenOut)])
     } else {
@@ -4233,27 +4236,46 @@ mod integration {
             .fetch_one(&pool)
             .await
             .unwrap();
+        let hash: Vec<u8> = sqlx::query_scalar("SELECT secret_hash FROM invitations")
+            .fetch_one(&pool)
+            .await
+            .unwrap();
+        let replaced = b"replaced".to_vec();
         let mut connection = pool.acquire().await.unwrap();
-        for (id, changed_by, expected) in [
+        for (id, changed_by, secret_hash, expected) in [
             (
                 invitation,
                 super::ChangedBy::Member,
+                &hash,
                 StatusCode::UNPROCESSABLE_ENTITY,
             ),
             (
                 invitation,
+                super::ChangedBy::Member,
+                &replaced,
+                StatusCode::NOT_FOUND,
+            ),
+            (
+                invitation,
                 super::ChangedBy::Organizer,
+                &hash,
                 StatusCode::NOT_FOUND,
             ),
             (
                 invitation + 1,
                 super::ChangedBy::Member,
+                &hash,
                 StatusCode::NOT_FOUND,
             ),
         ] {
-            let answer = super::refused(&mut connection, id, changed_by)
-                .await
-                .unwrap();
+            let answer = super::refused(
+                &mut connection,
+                id,
+                changed_by,
+                Some(secret_hash.as_slice()),
+            )
+            .await
+            .unwrap();
             assert_eq!(answer.status(), expected, "{id} {changed_by:?}");
         }
     }
