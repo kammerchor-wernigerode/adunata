@@ -395,6 +395,83 @@ async fn schedule_retry(
 }
 
 #[cfg(test)]
+pub mod testing {
+    use super::*;
+    use crate::configuration::test_setting;
+    use std::sync::atomic::{AtomicU32, Ordering};
+    use tokio::io::{AsyncReadExt, AsyncWriteExt};
+
+    static NEXT: AtomicU32 = AtomicU32::new(0);
+
+    pub fn setting_port(name: &str) -> u16 {
+        test_setting(name)
+            .and_then(|value| value.parse().ok())
+            .unwrap_or_else(|| panic!("{name} must name the port of the test Mailpit"))
+    }
+
+    pub fn smtp(port: u16, encryption: Encryption) -> Smtp {
+        Smtp {
+            host: "127.0.0.1".to_owned(),
+            port,
+            encryption,
+            username: None,
+            password: None,
+        }
+    }
+
+    pub fn delivery(port: u16) -> Delivery {
+        Delivery {
+            transport: transport(&smtp(port, Encryption::None)).unwrap(),
+            sender: "Adunata <adunata@example.org>".parse().unwrap(),
+            max_attempts: 3,
+            confine_to: None,
+        }
+    }
+
+    pub fn unique_token() -> String {
+        format!(
+            "mail{}x{}x",
+            std::process::id(),
+            NEXT.fetch_add(1, Ordering::Relaxed)
+        )
+    }
+
+    pub async fn mailpit_message(token: &str) -> serde_json::Value {
+        let port = setting_port("MAILPIT_UI_PORT");
+        let search = mailpit_get(port, &format!("/api/v1/search?query={token}")).await;
+        let id = search["messages"][0]["ID"].as_str().unwrap().to_owned();
+        mailpit_get(port, &format!("/api/v1/message/{id}")).await
+    }
+
+    pub async fn mailpit_get(port: u16, path: &str) -> serde_json::Value {
+        let mut stream = tokio::net::TcpStream::connect(("127.0.0.1", port))
+            .await
+            .unwrap();
+        let request = format!("GET {path} HTTP/1.0\r\nHost: localhost\r\n\r\n");
+        stream.write_all(request.as_bytes()).await.unwrap();
+        let mut response = String::new();
+        stream.read_to_string(&mut response).await.unwrap();
+        serde_json::from_str(response.split("\r\n\r\n").nth(1).unwrap_or_default()).unwrap()
+    }
+
+    pub async fn mailpit_raw(port: u16, path: &str) -> Vec<u8> {
+        let mut stream = tokio::net::TcpStream::connect(("127.0.0.1", port))
+            .await
+            .unwrap();
+        let request = format!("GET {path} HTTP/1.0\r\nHost: localhost\r\n\r\n");
+        stream.write_all(request.as_bytes()).await.unwrap();
+        let mut response = Vec::new();
+        stream.read_to_end(&mut response).await.unwrap();
+        let start = response
+            .windows(4)
+            .position(|window| window == b"\r\n\r\n")
+            .unwrap()
+            + 4;
+        response[start..].to_vec()
+    }
+}
+
+#[cfg(test)]
 mod tests {
     use super::*;
 
@@ -695,38 +772,12 @@ mod tests {
 
     mod integration {
         use super::*;
-        use crate::configuration::test_setting;
         use crate::database::testing::fresh_database;
+        use crate::mail::testing::{
+            delivery, mailpit_get, mailpit_message, mailpit_raw, setting_port, smtp, unique_token,
+        };
         use crate::test_logs::captured_logs;
-        use std::sync::atomic::{AtomicU32, Ordering};
         use tokio::io::{AsyncReadExt, AsyncWriteExt};
-
-        static NEXT: AtomicU32 = AtomicU32::new(0);
-
-        fn setting_port(name: &str) -> u16 {
-            test_setting(name)
-                .and_then(|value| value.parse().ok())
-                .unwrap_or_else(|| panic!("{name} must name the port of the test Mailpit"))
-        }
-
-        fn smtp(port: u16, encryption: Encryption) -> Smtp {
-            Smtp {
-                host: "127.0.0.1".to_owned(),
-                port,
-                encryption,
-                username: None,
-                password: None,
-            }
-        }
-
-        fn delivery(port: u16) -> Delivery {
-            Delivery {
-                transport: transport(&smtp(port, Encryption::None)).unwrap(),
-                sender: "Adunata <adunata@example.org>".parse().unwrap(),
-                max_attempts: 3,
-                confine_to: None,
-            }
-        }
 
         fn confined_delivery() -> Delivery {
             Delivery {
@@ -984,14 +1035,6 @@ mod tests {
             assert!(mailpit_headers(&token).await.get("X-Original-To").is_none());
         }
 
-        fn unique_token() -> String {
-            format!(
-                "mail{}x{}",
-                std::process::id(),
-                NEXT.fetch_add(1, Ordering::Relaxed)
-            )
-        }
-
         async fn mailpit_count(token: &str) -> u64 {
             let port = setting_port("MAILPIT_UI_PORT");
             let mut stream = tokio::net::TcpStream::connect(("127.0.0.1", port))
@@ -1091,24 +1134,6 @@ mod tests {
             );
             assert!(!output.contains("organizer@example.org"), "{output}");
             assert!(!output.contains(&token), "{output}");
-        }
-
-        async fn mailpit_message(token: &str) -> serde_json::Value {
-            let port = setting_port("MAILPIT_UI_PORT");
-            let search = mailpit_get(port, &format!("/api/v1/search?query={token}")).await;
-            let id = search["messages"][0]["ID"].as_str().unwrap().to_owned();
-            mailpit_get(port, &format!("/api/v1/message/{id}")).await
-        }
-
-        async fn mailpit_get(port: u16, path: &str) -> serde_json::Value {
-            let mut stream = tokio::net::TcpStream::connect(("127.0.0.1", port))
-                .await
-                .unwrap();
-            let request = format!("GET {path} HTTP/1.0\r\nHost: localhost\r\n\r\n");
-            stream.write_all(request.as_bytes()).await.unwrap();
-            let mut response = String::new();
-            stream.read_to_string(&mut response).await.unwrap();
-            serde_json::from_str(response.split("\r\n\r\n").nth(1).unwrap_or_default()).unwrap()
         }
 
         #[tokio::test]
@@ -1473,22 +1498,6 @@ mod tests {
                 ensemble_name: None,
             };
             enqueue(&mut connection, &mail).await.unwrap();
-        }
-
-        async fn mailpit_raw(port: u16, path: &str) -> Vec<u8> {
-            let mut stream = tokio::net::TcpStream::connect(("127.0.0.1", port))
-                .await
-                .unwrap();
-            let request = format!("GET {path} HTTP/1.0\r\nHost: localhost\r\n\r\n");
-            stream.write_all(request.as_bytes()).await.unwrap();
-            let mut response = Vec::new();
-            stream.read_to_end(&mut response).await.unwrap();
-            let start = response
-                .windows(4)
-                .position(|window| window == b"\r\n\r\n")
-                .unwrap()
-                + 4;
-            response[start..].to_vec()
         }
 
         async fn assert_calendar_attachment(token: &str) {

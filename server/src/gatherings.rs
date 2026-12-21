@@ -1462,7 +1462,7 @@ mod tests {
         use super::*;
         use crate::access::testing::signed_in_organizer;
         use crate::api;
-        use crate::database::testing::{fresh_database, until_a_request_waits};
+        use crate::database::testing::{fresh_database, until_requests_wait};
         use axum::body::{Body, to_bytes};
         use axum::http::{Request, header};
         use serde_json::{Value, json};
@@ -2152,22 +2152,9 @@ mod tests {
         }
 
         async fn deliver(pool: &sqlx::PgPool) -> Vec<(Option<i64>, bool)> {
-            let port = crate::configuration::test_setting("ADNT_SMTP_PORT")
-                .and_then(|value| value.parse().ok())
-                .expect("ADNT_SMTP_PORT must name the port of the test Mailpit");
-            let delivery = crate::mail::Delivery {
-                transport: crate::mail::transport(&crate::configuration::Smtp {
-                    host: "127.0.0.1".to_owned(),
-                    port,
-                    encryption: crate::configuration::Encryption::None,
-                    username: None,
-                    password: None,
-                })
-                .unwrap(),
-                sender: "Adunata <adunata@example.org>".parse().unwrap(),
-                max_attempts: 3,
-                confine_to: None,
-            };
+            let delivery = crate::mail::testing::delivery(crate::mail::testing::setting_port(
+                "ADNT_SMTP_PORT",
+            ));
             crate::mail::deliver_due(pool, &delivery).await.unwrap();
             sqlx::query_as("SELECT member_id, sent_at IS NOT NULL FROM mail_outbox ORDER BY id")
                 .fetch_all(pool)
@@ -2177,16 +2164,39 @@ mod tests {
 
         #[tokio::test]
         async fn mail_survives_the_deletion_and_is_sent() {
+            use crate::mail::testing::{mailpit_message, mailpit_raw, setting_port, unique_token};
             let database = fresh_database().await;
             let pool = database.pool();
             let (_, cookie) = signed_in_organizer(&pool).await;
-            let weekend = invitations::testing::gathering(&pool, "Probenwochenende", 10, 12).await;
+            let token = unique_token();
+            let title = format!("Probe {token}");
+            let weekend = invitations::testing::gathering(&pool, &title, 10, 12).await;
             let (anna, _) = invitation(&pool, weekend, "Anna", true, None).await;
             assert_eq!(
                 delete_gathering(&pool, &cookie, weekend).await,
                 StatusCode::NO_CONTENT
             );
             assert_eq!(deliver(&pool).await, vec![(Some(anna), true)]);
+
+            let message = mailpit_message(&token).await;
+            let span = crate::localization::localizer().date_span(
+                "en",
+                api::testing::day(10),
+                api::testing::day(12),
+            );
+            assert_eq!(message["To"][0]["Address"], "Anna@example.org");
+            assert_eq!(message["Subject"], format!("Cancelled: {title}, {span}"));
+            let attachment = &message["Attachments"][0];
+            assert_eq!(attachment["ContentType"], "text/calendar", "{message}");
+            let path = format!(
+                "/api/v1/message/{}/part/{}",
+                message["ID"].as_str().unwrap(),
+                attachment["PartID"].as_str().unwrap()
+            );
+            let calendar =
+                String::from_utf8(mailpit_raw(setting_port("MAILPIT_UI_PORT"), &path).await)
+                    .unwrap();
+            assert!(calendar.contains("STATUS:CANCELLED"), "{calendar}");
         }
 
         #[tokio::test]
@@ -2346,7 +2356,7 @@ mod tests {
                 let cookie = cookie.clone();
                 async move { delete_gathering(&pool, &cookie, weekend).await }
             });
-            until_a_request_waits(&pool).await;
+            until_requests_wait(&pool, 1).await;
             assert!(!deletion.is_finished(), "the deletion waits for the lock");
             holder.commit().await.unwrap();
             assert_eq!(deletion.await.unwrap(), StatusCode::NO_CONTENT);
@@ -2367,7 +2377,7 @@ mod tests {
                     send(&pool, &cookie, "PUT", &path, &weekend(10, 13)).await.0
                 }
             });
-            until_a_request_waits(&pool).await;
+            until_requests_wait(&pool, 1).await;
             assert!(!change.is_finished(), "the change waits for the deletion");
             sqlx::query("DELETE FROM gatherings WHERE id = $1")
                 .bind(id)

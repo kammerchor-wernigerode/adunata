@@ -1624,7 +1624,7 @@ mod integration {
     use super::testing::{create, revoke};
     use crate::access::testing::signed_in_organizer;
     use crate::api;
-    use crate::database::testing::{FreshDatabase, fresh_database};
+    use crate::database::testing::{FreshDatabase, fresh_database, until_requests_wait};
     use crate::invitations::testing::{gathering, member};
     use crate::members;
     use crate::secret;
@@ -1854,21 +1854,6 @@ mod integration {
                 .await
                 .unwrap();
             secret
-        }
-
-        /// Waits until at least the given number of connections to the database of the test wait for a lock.
-        async fn wait_for_lock_waits(&self, count: i64) {
-            for _ in 0..1000 {
-                let waiting: i64 = sqlx::query_scalar("SELECT count(*) FROM pg_stat_activity WHERE datname = current_database() AND wait_event_type = 'Lock'")
-                    .fetch_one(&self.pool)
-                    .await
-                    .unwrap();
-                if waiting >= count {
-                    return;
-                }
-                tokio::time::sleep(std::time::Duration::from_millis(10)).await;
-            }
-            panic!("fewer than {count} connections waited for a lock");
         }
 
         async fn titled_in(&self, project: i64, title: &str, first: i32, last: i32) -> i64 {
@@ -3096,7 +3081,7 @@ mod integration {
             .unwrap();
         let accepted = yes();
         let (answered, ()) = tokio::join!(instance.answer(&secret, probe, &accepted), async {
-            instance.wait_for_lock_waits(1).await;
+            until_requests_wait(&instance.pool, 1).await;
             cancelling.commit().await.unwrap();
         });
         assert_eq!(answered.status, StatusCode::UNPROCESSABLE_ENTITY);
@@ -3124,7 +3109,7 @@ mod integration {
             .unwrap();
         let declined = no("");
         let (answered, ()) = tokio::join!(instance.answer(&secret, probe, &declined), async {
-            instance.wait_for_lock_waits(1).await;
+            until_requests_wait(&instance.pool, 1).await;
             cancelling.commit().await.unwrap();
         });
         assert_eq!(
@@ -3177,13 +3162,13 @@ mod integration {
         let (answered, cancelled, ()) = tokio::join!(
             instance.answer(&secret, probe, &accepted),
             async {
-                instance.wait_for_lock_waits(1).await;
+                until_requests_wait(&instance.pool, 1).await;
                 instance
                     .as_organizer("POST", &cancellation, &Value::Null)
                     .await
             },
             async {
-                instance.wait_for_lock_waits(2).await;
+                until_requests_wait(&instance.pool, 2).await;
                 holding.commit().await.unwrap();
             }
         );
@@ -5111,6 +5096,45 @@ mod integration {
     }
 
     #[tokio::test]
+    async fn save_after_the_project_of_the_old_link_changed_without_an_asked_member() {
+        let instance = instance().await;
+        let oratorio = instance.project("Weihnachtsoratorium").await;
+        let passion = instance.project("Passion").await;
+        let probe = instance.titled_in(oratorio, "Probe", 10, 11).await;
+        let advent = gathering(&instance.pool, "Adventssingen", 20, 21).await;
+        let clara = instance.member("Clara").await;
+        let secret = instance.invitation_link(advent, clara).await;
+        instance.respond(&secret, &yes()).await;
+        let check = instance.check(advent, &[oratorio, passion]).await;
+        assert_eq!(
+            old_links(&check.json),
+            vec![(oratorio, true), (passion, false)]
+        );
+        instance
+            .execute(
+                "UPDATE gatherings SET first_day = CURRENT_DATE + 30, last_day = CURRENT_DATE + 31 WHERE id = $1",
+                probe,
+            )
+            .await;
+        let moved = instance.check(advent, &[oratorio, passion]).await;
+        assert_eq!(
+            old_links(&moved.json),
+            vec![(oratorio, false), (passion, true)]
+        );
+
+        let mut form = instance.form(advent, &[oratorio, passion]).await;
+        form["joinConfirmation"] = check.json["confirmation"].clone();
+        let saved = instance
+            .as_organizer("PUT", &format!("/api/gatherings/{advent}"), &form)
+            .await;
+        assert_eq!(saved.status, StatusCode::OK, "{}", saved.text);
+        assert_eq!(
+            instance.stored_projects(advent).await,
+            json!([oratorio, passion])
+        );
+    }
+
+    #[tokio::test]
     async fn check_follows_the_first_day_of_the_form() {
         let instance = instance().await;
         let oratorio = instance.project("Weihnachtsoratorium").await;
@@ -5190,9 +5214,7 @@ mod integration {
         assert_eq!(instance.standing(advent, lena).await, None);
     }
 
-    #[tokio::test]
-    async fn join_with_a_last_day_before_today() {
-        let instance = instance().await;
+    async fn join_of_a_gathering_that_ends(instance: &Instance, last: i32) -> (bool, Value) {
         let project = instance.project("Weihnachtsoratorium").await;
         let advent = gathering(&instance.pool, "Adventssingen", 1, 1).await;
         let lena = instance.member("Lena").await;
@@ -5205,10 +5227,9 @@ mod integration {
                 advent,
             )
             .await;
-        let (first, last) = (api::testing::day(-3), api::testing::day(-2));
+        let (first, last) = (api::testing::day(-3), api::testing::day(last));
         let check = instance.check_on(advent, &[project], first, last).await;
         assert_eq!(check.status, StatusCode::OK, "{}", check.text);
-        assert_eq!(check.json["projects"][0]["fromLineUp"], 0);
         let mut form = instance.form(advent, &[project]).await;
         form["lastDay"] = json!(last.to_string());
         form["joinConfirmation"] = check.json["confirmation"].clone();
@@ -5217,7 +5238,27 @@ mod integration {
             .await;
         assert_eq!(saved.status, StatusCode::OK, "{}", saved.text);
         assert_eq!(instance.stored_projects(advent).await, json!([project]));
-        assert_eq!(instance.standing(advent, lena).await, None);
+        let placed = instance.standing(advent, lena).await.is_some();
+        (placed, check.json["projects"][0]["fromLineUp"].clone())
+    }
+
+    #[tokio::test]
+    async fn join_with_a_last_day_before_today() {
+        let instance = instance().await;
+        let (placed, from_line_up) = join_of_a_gathering_that_ends(&instance, -1).await;
+        assert_eq!(from_line_up, 0, "the check counts nobody of the line-up");
+        assert!(!placed, "the save places nobody of the line-up");
+    }
+
+    #[tokio::test]
+    async fn join_with_a_last_day_of_today() {
+        let instance = instance().await;
+        let (placed, from_line_up) = join_of_a_gathering_that_ends(&instance, 0).await;
+        assert_eq!(
+            from_line_up, 1,
+            "the check counts the member of the line-up"
+        );
+        assert!(placed, "the save places the member of the line-up");
     }
 
     #[tokio::test]
@@ -5257,7 +5298,7 @@ mod integration {
                 .await
             }
         });
-        instance.wait_for_lock_waits(1).await;
+        until_requests_wait(&instance.pool, 1).await;
         sqlx::query("UPDATE members SET active = false WHERE id = $1")
             .bind(emil)
             .execute(&mut *deactivating)
@@ -5460,7 +5501,7 @@ mod integration {
     }
 
     #[tokio::test]
-    async fn reminder_to_chosen_members_who_are_no_recipients_reminds_nobody() {
+    async fn chosen_members_who_are_no_recipients_get_no_reminder_while_a_recipient_does() {
         let instance = instance().await;
         let project = instance.project("Passion").await;
         let probe = instance.gathering_in(project, 5, 6).await;
@@ -5699,15 +5740,10 @@ mod integration {
             )
             .await;
         assert_eq!(asked.status, StatusCode::OK, "{}", asked.text);
-        assert!(
-            !asked.text.contains(&format!("\"id\":{ben}")),
-            "{}",
-            asked.text
-        );
-        assert!(
-            !asked.text.contains(&format!("\"id\":{clara}")),
-            "{}",
-            asked.text
+        assert_eq!(
+            asked.json,
+            json!([]),
+            "a reminded member of the line-up is no asked member"
         );
     }
 

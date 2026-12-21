@@ -920,7 +920,7 @@ mod integration {
     use super::*;
     use crate::access::testing::signed_in_organizer;
     use crate::api;
-    use crate::database::testing::{FreshDatabase, fresh_database, until_a_request_waits};
+    use crate::database::testing::{FreshDatabase, fresh_database, until_requests_wait};
 
     struct Instance {
         _database: FreshDatabase,
@@ -1429,7 +1429,7 @@ mod integration {
                 .await
             }
         });
-        tokio::time::sleep(std::time::Duration::from_millis(200)).await;
+        until_requests_wait(&instance.pool, 1).await;
         inviting.commit().await.unwrap();
         let (status, body) = joining.await.unwrap();
         assert_eq!(status, StatusCode::UNPROCESSABLE_ENTITY);
@@ -2625,7 +2625,7 @@ mod integration {
         let remover = remover_of_line_up(&instance.pool, project, &[clara]).await;
         change["active"] = json!(true);
         let activating = started(&instance, "PUT", format!("/api/members/{clara}"), change);
-        until_a_request_waits(&instance.pool).await;
+        until_requests_wait(&instance.pool, 1).await;
         assert!(
             !activating.is_finished(),
             "the activation waits for the removal"
@@ -2667,7 +2667,7 @@ mod integration {
                 .unwrap();
             async move { api::router(state).oneshot(request).await.unwrap().status() }
         });
-        until_a_request_waits(&instance.pool).await;
+        until_requests_wait(&instance.pool, 1).await;
         assert!(!joining.is_finished(), "the join waits for the removal");
         remover.commit().await.unwrap();
         assert_eq!(joining.await.unwrap(), StatusCode::OK);
@@ -2696,7 +2696,7 @@ mod integration {
             format!("/api/gatherings/{joined}"),
             gathering_with(7, 8, &[project]),
         );
-        until_a_request_waits(&instance.pool).await;
+        until_requests_wait(&instance.pool, 1).await;
         assert!(!saving.is_finished(), "the save waits for the removal");
         remover.commit().await.unwrap();
         assert_eq!(saving.await.unwrap(), StatusCode::OK);
@@ -2736,7 +2736,7 @@ mod integration {
             format!("/api/projects/{oratorio}/line-up"),
             json!({ "removedMemberIds": [clara] }),
         );
-        until_a_request_waits(&instance.pool).await;
+        until_requests_wait(&instance.pool, 1).await;
         assert!(
             !removing.is_finished(),
             "the second removal waits for the first"
