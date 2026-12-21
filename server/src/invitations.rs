@@ -39,6 +39,7 @@ pub struct PersonalLink {
     pub member: Member,
     /// Whether organizers took the member out at the gathering. The link still opens, but accepts no response.
     pub taken_out: bool,
+    pub secret_hash: Vec<u8>,
 }
 
 impl FromRequestParts<AppState> for PersonalLink {
@@ -66,10 +67,11 @@ async fn resolve(
     secret: &str,
     today: Date,
 ) -> Result<Option<PersonalLink>, sqlx::Error> {
+    let secret_hash = secret::hash(secret);
     let found: Option<(i64, i64, i64, bool)> = sqlx::query_as(
         "SELECT id, gathering_id, member_id, taken_out IS NOT NULL FROM invitations WHERE secret_hash = $1",
     )
-    .bind(secret::hash(secret))
+    .bind(&secret_hash)
     .fetch_optional(&mut *connection)
     .await?;
     let Some((invitation_id, gathering_id, member_id, taken_out)) = found else {
@@ -84,6 +86,7 @@ async fn resolve(
             gathering,
             member,
             taken_out,
+            secret_hash,
         }))
 }
 
@@ -378,8 +381,7 @@ pub async fn take_out_of_line_up(
         .filter(|(_, cancelled)| !cancelled)
         .map(|(id, _)| *id)
         .collect();
-    responses::delete_of(connection, &all).await?;
-    mail::drop_waiting(connection, &open).await
+    lapse(connection, &all, &open).await
 }
 
 /// Takes the members of the given invitations off their gathering where a line-up of a project of the gathering holds them and they stand there. Deletes their responses and drops the mail about these invitations that waits in the outbox. Returns how many it took off. The caller holds the lock of the gathering.
@@ -396,7 +398,7 @@ async fn take_off(
         .bind(invitation_ids)
         .fetch_all(&mut *connection)
         .await?;
-    lapse(connection, &taken_off).await?;
+    lapse(connection, &taken_off, &taken_off).await?;
     Ok(taken_off.len())
 }
 
@@ -417,10 +419,14 @@ async fn take_back(
         .map(|result| usize::try_from(result.rows_affected()).unwrap_or(usize::MAX))
 }
 
-/// Deletes the responses of invitations whose members were just taken out and drops their waiting mail.
-async fn lapse(connection: &mut PgConnection, invitation_ids: &[i64]) -> Result<(), sqlx::Error> {
+/// Deletes the responses of the given invitations, whose members were just taken out, and drops the waiting mail about the invitations of `mail_invitation_ids`.
+async fn lapse(
+    connection: &mut PgConnection,
+    invitation_ids: &[i64],
+    mail_invitation_ids: &[i64],
+) -> Result<(), sqlx::Error> {
     responses::delete_of(connection, invitation_ids).await?;
-    mail::drop_waiting(connection, invitation_ids).await
+    mail::drop_waiting(connection, mail_invitation_ids).await
 }
 
 /// Per member, the accepted and tentative responses that lapse when the member leaves the line-up of the project: those at gatherings of the project that are neither cancelled nor ended, where the member stands and no other line-up of a project of the gathering holds the member. Leaving also deletes the responses at a cancelled gathering, which lapsed with the cancellation already.
@@ -573,11 +579,23 @@ async fn notify_members(
     gathering_id: i64,
 ) -> Result<Outcome<usize>, sqlx::Error> {
     let mut transaction = state.pool.begin().await?;
-    let gathering = match open_gathering(&mut transaction, gathering_id, state).await? {
+    let outcome = notify_waiting(&mut transaction, state, gathering_id).await?;
+    if matches!(outcome, Outcome::Done(_)) {
+        transaction.commit().await?;
+    }
+    Ok(outcome)
+}
+
+async fn notify_waiting(
+    transaction: &mut PgConnection,
+    state: &AppState,
+    gathering_id: i64,
+) -> Result<Outcome<usize>, sqlx::Error> {
+    let gathering = match open_gathering(&mut *transaction, gathering_id, state).await? {
         Ok(gathering) => gathering,
         Err(outcome) => return Ok(outcome),
     };
-    let calendar = calendar_file(&mut transaction, gathering_id, state.time_zone.today()).await?;
+    let calendar = calendar_file(&mut *transaction, gathering_id, state.time_zone.today()).await?;
     let waiting: Vec<(i64, i64)> = sqlx::query_as(
         "SELECT invitations.id, invitations.member_id FROM invitations JOIN members ON members.id = invitations.member_id WHERE invitations.gathering_id = $1 AND NOT invitations.notified AND invitations.taken_out IS NULL AND members.active ORDER BY invitations.id FOR UPDATE OF invitations",
     )
@@ -586,9 +604,9 @@ async fn notify_members(
     .await?;
     let mut count = 0;
     for (invitation_id, member_id) in waiting {
-        if let Some(member) = members::find(&mut transaction, member_id).await? {
+        if let Some(member) = members::find(&mut *transaction, member_id).await? {
             rotate_and_enqueue(
-                &mut transaction,
+                &mut *transaction,
                 state,
                 invitation_id,
                 &member,
@@ -600,7 +618,6 @@ async fn notify_members(
             count += 1;
         }
     }
-    transaction.commit().await?;
     Ok(Outcome::Done(count))
 }
 
@@ -1428,6 +1445,40 @@ pub mod testing {
     use tower::ServiceExt;
 
     use crate::api::{self, AppState};
+
+    pub async fn take_off(
+        connection: &mut sqlx::PgConnection,
+        gathering_id: i64,
+        invitation_ids: &[i64],
+    ) -> usize {
+        super::take_off(connection, gathering_id, invitation_ids)
+            .await
+            .unwrap()
+    }
+
+    pub async fn take_back(
+        connection: &mut sqlx::PgConnection,
+        gathering_id: i64,
+        invitation_ids: &[i64],
+    ) -> usize {
+        super::take_back(connection, gathering_id, invitation_ids)
+            .await
+            .unwrap()
+    }
+
+    pub async fn notify(
+        connection: &mut sqlx::PgConnection,
+        state: &AppState,
+        gathering_id: i64,
+    ) -> usize {
+        match super::notify_waiting(connection, state, gathering_id)
+            .await
+            .unwrap()
+        {
+            super::Outcome::Done(count) => count,
+            _ => panic!("the gathering is open"),
+        }
+    }
 
     pub async fn send(
         state: AppState,
