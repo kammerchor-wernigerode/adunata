@@ -58,9 +58,9 @@ Every group ends in a state that passes `factory/checks.sh`. Groups 6 and 7 shar
 
 ## 9. Structure checks
 
-- [ ] 9.1 Write `dev/structure.py` with the checks of decision 9: the allowed dependencies between crates, the allowed libraries of the kernel and of each domain and application crate, no schema of another context in an adapter crate, the crates against the building block view, the proof constructed and the command without an organizer called only by the binary or a crate of Access, and no write through the view outside a test module. Write `dev/test_structure.py` with one test per check that breaks the rule in a copy of the tree. Verify that the tests pass and that each failure names both building blocks, the rule and the way that works.
-- [ ] 9.2 Add `dev/structure.py` to the target `lint` of the flake and to `factory/checks.sh`, and name it and its tests in `CONTRIBUTING.md`. Verify that `factory/checks.sh` runs it on both paths.
-- [ ] 9.3 Update `dev/comments-baseline.json` for the moved files. Verify that `python3 dev/comments.py` passes and that no new file holds a comment.
+- [x] 9.1 Write `dev/structure.py` with the checks of decision 9: the allowed dependencies between crates, the allowed libraries of the kernel and of each domain and application crate, no schema of another context in an adapter crate, the crates against the building block view, the proof constructed and the command without an organizer called only by the binary or a crate of Access, and no write through the view outside a test module. Write `dev/test_structure.py` with one test per check that breaks the rule in a copy of the tree. Verify that the tests pass and that each failure names both building blocks, the rule and the way that works.
+- [x] 9.2 Add `dev/structure.py` to the target `lint` of the flake and to `factory/checks.sh`, and name it and its tests in `CONTRIBUTING.md`. Verify that `factory/checks.sh` runs it on both paths.
+- [x] 9.3 Update `dev/comments-baseline.json` for the moved files. Verify that `python3 dev/comments.py` passes and that no new file holds a comment.
 
 ## 10. Architecture documentation and rules
 

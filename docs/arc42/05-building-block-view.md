@@ -63,7 +63,9 @@ flowchart TB
 |Solid|The context at the tail uses the use cases of the context at the head.|
 |Dashed|The context at the tail is notified by the context at the head through a domain event.|
 
-The elements are the five contexts Roster, Planning, Participation, Access and Delivery, the shared kernel and the binary. The solid arrows follow the table of relations below. The dashed arrows are the domain events. Participation is notified by Planning and by Roster. Access is notified by Roster. Delivery is notified by Roster about a member about to be deleted, so that it can withdraw the waiting mail of that member. This arrow holds only if the outbox keeps the recipient member, which is an open point of Delivery. The solid arrows hold no cycle.
+The elements are the five contexts Roster, Planning, Participation, Access and Delivery, the shared kernel and the binary. The solid arrows follow the table of relations below. The dashed arrows are the domain events. Participation is notified by Planning and by Roster. Access is notified by Roster. Delivery is notified by Roster about a member about to be deleted, so that it deletes every mail of that member. The solid arrows hold no cycle.
+
+The technical building block [web](#web) holds what the HTTP adapters of all contexts share. It belongs to no context and knows none, so only adapter crates and the binary use it. The diagram leaves it out like the shared kernel.
 
 #### Reason for the cut
 
@@ -102,7 +104,7 @@ A list that shows data of Planning together with data of Participation, such as 
 |Notified context|Raising context|Events|
 |-|-|-|
 |Participation|Planning|A cancelled gathering, a deleted gathering, a gathering that joined or left a project, a deleted project|
-|Participation|Roster|A member about to be deactivated, a member about to be deleted, a member who became active again|
+|Participation|Roster|A member about to be deleted, a member who became active again|
 |Access|Roster|A member about to be deactivated, a member about to be deleted|
 |Delivery|Roster|A member about to be deleted|
 
@@ -110,7 +112,7 @@ The list of events is a draft like the cut of the aggregates. Where it differs f
 
 #### Place in the source code
 
-The target is one folder per context under `server/` with one crate per ring. For a context `<context>` the crates are `<context>-domain`, `<context>-application` and `<context>-adapters` in the folders `server/<context>/domain`, `server/<context>/application` and `server/<context>/adapters`. The shared kernel is `server/kernel`. The binary is the crate `adunata` in `server/`. Where the code lies today is named per black box as files under `server/src/`.
+The target is one folder per context under `server/` with one crate per ring. For a context `<context>` the crates are `<context>-domain`, `<context>-application` and `<context>-adapters` in the folders `server/<context>/domain`, `server/<context>/application` and `server/<context>/adapters`. The shared kernel is `server/kernel` and the technical building block `web` is `server/web`. The binary is the crate `adunata` in `server/`. Where the code does not follow the target yet, the black box names the files under `server/src/`. `dev/structure.py` compares the crates with the places that the black boxes name.
 
 #### Roster
 
@@ -118,8 +120,8 @@ The target is one folder per context under `server/` with one crate per ring. Fo
 |-|-|
 |Responsibility|Keeps the people who belong to the ensemble and the sections they stand in.|
 |Interface|Use cases to keep members and sections and to read them, and the domain events about a member who leaves or returns.|
-|Place in the source code|Target `server/roster/`. Today `members.rs` and `sections.rs`.|
-|Open points|`members.rs` also holds the organizer role, which moves to Access, and the table `members` holds it as a column. `sections.rs` stores the members of a section in the transaction of the section, which becomes one use case of Roster.|
+|Place in the source code|`server/roster/`|
+|Open points|The routes of members still answer in the old shape with the organizer role. A translating layer in the binary serves them until Access moves, see [transitional structures](11-risks-and-technical-debt.md#transitional-structures).|
 
 #### Planning
 
@@ -144,9 +146,9 @@ The target is one folder per context under `server/` with one crate per ring. Fo
 |Part|Content|
 |-|-|
 |Responsibility|Decides who may use organizer functions and keeps their sessions.|
-|Interface|Use cases to sign in, to sign out and to grant or revoke the role, a value that proves the check for every use case of organizers, and the refusal of a domain event of Roster.|
-|Place in the source code|Target `server/access/`. Today `access.rs`.|
-|Open points|The organizer role lives in `members.rs` and in the column `organizer` of `members`. Moving it needs a decision about the data and the order of the steps. `access.rs` builds the mail of a sign-in link itself, which the sending context does in an adapter of its own. Which building block obtains the value that proves the organizer check is open, and so is the home of its type. A use case of Roster or Participation takes the value, yet neither context may depend on Access. The command that grants the role and the first organizer create or reactivate a member today, and sign-in finds a member by its mail address and needs name and language for the mail. Which use cases of Roster Access calls for that, and how the creation of a member passes the organizer check, is open.|
+|Interface|Use cases to sign in, to sign out and to grant or revoke the role, the check that issues the proof of an organizer to the context that defines it, and the refusal of a domain event of Roster.|
+|Place in the source code|Target `server/access/`. Today `access.rs`, which keeps the role in the table `organizers`.|
+|Open points|`access.rs` builds the mail of a sign-in link itself, which the sending context does in an adapter of its own. Sign-in reads a member through the queries of Roster. The command that grants the role and the first organizer call the command of Roster that admits a member without a proof, as [authentication and authorization](08-cross-cutting-concepts.md#authentication-and-authorization) says.|
 
 #### Delivery
 
@@ -155,7 +157,7 @@ The target is one folder per context under `server/` with one crate per ring. Fo
 |Responsibility|Brings a finished message to its recipient.|
 |Interface|Use cases to queue, withdraw and deliver a message, and no domain event.|
 |Place in the source code|Target `server/delivery/`. Today `mail.rs`.|
-|Open points|`mail.rs` also holds helpers for the content of a mail, such as the footer with the legal links. The sending context builds subject and body, so these helpers move to the contexts or to the kernel. Whether the outbox keeps a column for the recipient member, which a deleted member needs, is open. Today the outbox sends a waiting mail to the address that the member has at the time of sending. A finished message with a fixed address would lose that, so how Delivery learns of a changed address is open. How a sending context finds its waiting mails again is open too. It needs that to withdraw the mails of a deleted gathering, invitation or project and to show the newest state of a mail per invitation, which the code does today through references in the outbox. A key that Delivery returns when a message is queued is the candidate.|
+|Open points|`mail.rs` also holds helpers for the content of a mail, such as the footer with the legal links. The sending context builds subject and body, so these helpers move to the contexts or to the kernel. The outbox keeps the recipient member, so the event of a deleted member removes every mail of that member, also a sent and a failed one. Today the outbox sends a waiting mail to the address that the member has at the time of sending. A finished message with a fixed address would lose that, so how Delivery learns of a changed address is open. How a sending context finds its waiting mails again is open too. It needs that to withdraw the mails of a deleted gathering, invitation or project and to show the newest state of a mail per invitation, which the code does today through references in the outbox. A key that Delivery returns when a message is queued is the candidate.|
 
 #### Shared kernel
 
@@ -163,8 +165,17 @@ The target is one folder per context under `server/` with one crate per ring. Fo
 |-|-|
 |Responsibility|Holds the identifiers of member, gathering and project.|
 |Interface|The identifier types.|
-|Place in the source code|Target `server/kernel`. Today the identifiers are plain integers in every module.|
+|Place in the source code|`server/kernel`. It holds the identifier of a member. Gathering and project are plain integers until Planning moves.|
 |Open points|Nothing else may enter the kernel without a decision, because each addition couples every context.|
+
+#### Web
+
+|Part|Content|
+|-|-|
+|Responsibility|Holds what the HTTP adapters of every context share, which is the field error, its answer with status 422, the codes of errors, the name of a use case in an answer and the check for control characters in a text field.|
+|Interface|Types and functions of the web framework that an adapter returns.|
+|Place in the source code|`server/web`|
+|Open points|Its check for control characters is a copy of the check of Roster. It serves the old code and the names from the configuration until their contexts move, see [transitional structures](11-risks-and-technical-debt.md#transitional-structures).|
 
 #### Binary
 
@@ -172,8 +183,8 @@ The target is one folder per context under `server/` with one crate per ring. Fo
 |-|-|
 |Responsibility|Holds what belongs to no context, which is reading the configuration, wiring adapters to ports, serving the client, health, the legal links, the timers for background work and the one place that handles a technical error.|
 |Interface|The commands of the binary, which the [installation guide](../operating/installation.md#commands) lists.|
-|Place in the source code|Target the crate `adunata` in `server/`. Today `main.rs`, `api.rs`, `serving.rs`, `client.rs`, `configuration.rs`, `database.rs`, `health.rs` and `legal.rs`, and `localization.rs`, `secret.rs` and `validation.rs`, whose home is open.|
-|Open points|Localization is open. The adapters of several contexts need it for mail and for error codes, and the architecture names no home for it. The same holds for the creation and hashing of secrets and for the types of a field error, which today lie in `secret.rs` and `validation.rs`.|
+|Place in the source code|`server/`. `roster.rs` wires Roster, `main.rs`, `api.rs`, `serving.rs`, `client.rs`, `configuration.rs`, `database.rs`, `health.rs` and `legal.rs` hold the rest, and `localization.rs` and `secret.rs` have no home yet.|
+|Open points|Localization is open. The adapters of several contexts need it for mail and for error codes, and the architecture names no home for it. The same holds for the creation and hashing of secrets, which lie in `secret.rs` today.|
 
 ### White box client
 

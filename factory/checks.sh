@@ -15,6 +15,7 @@ fi
 
 python3 dev/markdown_links.py
 python3 dev/comments.py
+python3 dev/structure.py
 (
   cd client
   pnpm install --frozen-lockfile

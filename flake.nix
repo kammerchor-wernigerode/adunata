@@ -750,6 +750,12 @@
               touch $out
             '';
 
+            structure = pkgs.runCommand "check-structure" { nativeBuildInputs = [ tools.python3 ]; } ''
+              cd ${self}
+              python3 dev/structure.py
+              touch $out
+            '';
+
             editorconfig =
               pkgs.runCommand "check-editorconfig" { nativeBuildInputs = [ tools.editorconfig-checker ]; }
                 ''

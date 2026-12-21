@@ -6,15 +6,26 @@ Sections [4](04-solution-strategy.md), [5](05-building-block-view.md#white-box-s
 
 |Building block|State|
 |-|-|
-|[Roster](05-building-block-view.md#roster)|not started|
+|[Roster](05-building-block-view.md#roster)|done, except the routes of members behind the translating layer|
 |[Planning](05-building-block-view.md#planning)|not started|
 |[Participation](05-building-block-view.md#participation)|not started|
 |[Access](05-building-block-view.md#access)|not started|
 |[Delivery](05-building-block-view.md#delivery)|not started|
-|[Shared kernel](05-building-block-view.md#shared-kernel)|not started|
-|[Binary](05-building-block-view.md#binary)|not started|
+|[Shared kernel](05-building-block-view.md#shared-kernel)|started, holds the identifier of a member|
+|[Binary](05-building-block-view.md#binary)|started, wires Roster and handles its technical errors in one place|
 
 A change that moves a context updates its row. The table goes once every row says "done".
+
+## Transitional structures
+
+The old code reaches the moved contexts through structures that exist only during the migration. Each item of Rust in them carries `#[deprecated]` with a note that names the change that removes it, so every build warns at each use. The view is SQL, so only this table and `dev/structure.py` watch it.
+
+|Structure|What it does|Removed by|
+|-|-|-|
+|Translating layer for `/api/members` in the binary|Calls Roster and then the code of Access in one transaction and answers with the field `organizer` as before, so the API and the client keep their shape.|The change that moves Access. It decides whether the API offers the role as a resource of its own.|
+|View `members` in the old schema|Shows the columns of `roster.members` under the old name for the joins of the old code and its tests. Production code never writes through it.|The change that moves the last context that still joins it. Each change removes the joins of its context.|
+|Old modules as receivers of the events of Roster|One adapter in the binary implements the port for the events of Roster and calls one function per old module for the tables of that module.|Context by context. The adapter of each moved context takes over its part.|
+|Copy of the check for control characters in `web`|Serves the old code and the names from the configuration with the rule that the domain of Roster holds.|The change that moves the last context whose old code uses it.|
 
 ## Risks
 
@@ -25,12 +36,11 @@ The risks are ordered by priority.
 |The documentation describes a target that the code does not follow yet. A reader or a coding agent may take a building block of the target for code that exists.|The table under [State of the migration](#state-of-the-migration) names the state per context.|
 |In the code of today several modules read tables of other modules in SQL, and the compiler checks the boundaries between modules only in Rust code. A change to a table can break a module that does not write it.|Each context gets its own schema as it moves, see [ownership of tables](08-cross-cutting-concepts.md#ownership-of-tables). Until then a change to a table searches every module for the name of the table.|
 |The tests of today secure the migration, and some of them cannot fail.|Issue #345 comes first, before any context moves.|
-|One transaction has to pass through the ports of several contexts while the domain knows no database. Whether Rust allows this without much code is open.|The prototype with Roster answers it before any other context starts. The concept of [transactions](08-cross-cutting-concepts.md#transactions) records the answer.|
 |The server takes no feature work from the start of the migration until the last context follows the target.|Accepted. The migration moves context by context without a pause between them.|
 |Locks across several contexts can block each other.|The order of locks in [concurrency](08-cross-cutting-concepts.md#concurrency). No check exists yet, see the scenario "Order of locks" for [reliability](10-quality-requirements.md#reliability).|
-|A workspace of 17 crates links up to 17 test binaries, which may lengthen the build in CI and the gate of the software factory.|The prototype measures the build before a second context starts. If the duration grows too much, the number of crates per context is the first thing to reduce.|
+|A workspace of 18 crates links up to 18 test binaries, which may lengthen the build in CI and the gate of the software factory.|The prototype with Roster measured the build with six crates. A limit for the duration follows from that measurement before a second context starts. If the duration grows too much, the number of crates per context is the first thing to reduce.|
 |Only `server/Cargo.lock` and `client/pnpm-lock.yaml` are scanned for advisories. The OCI image has no package database of an operating system, the release binary carries no list of its crates and the packages from nixpkgs in image and VM test are outside every scan.|Dependabot updates `flake.lock` weekly within the NixOS release, so fixes in nixpkgs arrive with the next release of Adunata. The workflow `advisories` covers the crates and client packages that the binary embeds.|
-|Coding agents write Rust that compiles but is hard to change. The maintainer is new to Rust and reviews structure rather than individual lines.|The rules for plain Rust in [`AGENTS.md`](../../AGENTS.md), strict lints that fail on any warning and the [target structure](05-building-block-view.md#white-box-server), whose boundaries the compiler checks once a context is migrated.|
+|Coding agents write Rust that compiles but is hard to change. The maintainer is new to Rust and reviews structure rather than individual lines.|The rules for plain Rust in [`AGENTS.md`](../../AGENTS.md), strict lints whose warnings show in every build, the structure checks of `dev/structure.py` and the [target structure](05-building-block-view.md#white-box-server), whose boundaries the compiler checks once a context is migrated.|
 |The quality goal efficiency has no measurable scenario and no check. A change that raises the memory use of the server goes unnoticed.|Define a limit for the memory of an idle instance as a scenario in the [quality requirements](10-quality-requirements.md) and measure it in a check.|
 |The operating documentation describes no backup and no restore, although a downgrade needs a backup from before the update.|Describe both in the [installation guide](../operating/installation.md) for each way to run Adunata.|
 |A domain event with a refusal is a course of action that the code does not show at first sight.|Each event is an arrow "is notified by" in the [building block view](05-building-block-view.md#white-box-server).|
