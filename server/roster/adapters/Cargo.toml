@@ -11,6 +11,7 @@ roster-domain.workspace = true
 kernel.workspace = true
 web.workspace = true
 axum.workspace = true
+lettre.workspace = true
 serde.workspace = true
 sqlx.workspace = true
 utoipa.workspace = true

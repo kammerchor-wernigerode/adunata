@@ -1,4 +1,5 @@
 #[test]
+#[expect(deprecated, reason = "compares the transitional copy with the domain")]
 fn the_check_of_web_and_the_check_of_the_domain_agree_on_one_line() {
     let inputs = [
         "Anna",

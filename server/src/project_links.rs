@@ -21,17 +21,18 @@ use crate::gatherings::{self, Gathering, Revision};
 use crate::invitations::{self, InvitationRequest, Invited, MailState};
 use crate::localization;
 use crate::mail::{self, Mail};
-use crate::members::{self, Member};
 use crate::projects;
+use crate::roster;
 use crate::secret;
 use crate::validation::{ErrorCode, field_error, invalid};
+use roster_application::MemberView;
 
 time::serde::format_description!(iso_date, Date, "[year]-[month]-[day]");
 
 /// A member who opened a project through the link to it. The `responses` module takes it as an argument, so a request fails with status 404 before any handler runs unless its secret in `Authorization: Bearer` matches a link whose member is asked or in the line-up of a project that is not past. Every such case fails alike and reveals no project or member.
 pub struct ProjectLink {
     pub project_id: i64,
-    pub member: Member,
+    pub member: MemberView,
     /// Whether the member is in the line-up of the project. Otherwise the member is asked.
     pub in_line_up: bool,
     /// The gathering whose old link opened the project, when the secret was the link of the member to a gathering that joined the project.
@@ -100,7 +101,7 @@ async fn resolve(
     let Some(found) = found.filter(|found| (found.asked || found.in_line_up) && found.works) else {
         return Ok(None);
     };
-    Ok(members::find(connection, found.member_id)
+    Ok(roster::member(connection, found.member_id)
         .await?
         .map(|member| ProjectLink {
             project_id: found.project_id,
@@ -642,13 +643,13 @@ async fn invite_members(
             .bind(project_id)
             .fetch_all(&mut *transaction)
             .await?;
-    let candidates = members::active_members(&mut transaction)
+    let candidates = roster::active_members(&mut transaction)
         .await?
         .into_iter()
-        .filter(|member| !in_line_up.contains(&member.id))
+        .filter(|member| !in_line_up.contains(&member.id.0))
         .filter(|member| match chosen {
-            Some(ids) => ids.contains(&member.id),
-            None => !asked.contains(&member.id),
+            Some(ids) => ids.contains(&member.id.0),
+            None => !asked.contains(&member.id.0),
         });
     let open_ids: Vec<i64> = open.iter().map(|(gathering, _)| gathering.id).collect();
     let taken_off: HashSet<(i64, i64)> = invitations::taken_off_at_any(&mut transaction, &open_ids)
@@ -660,18 +661,19 @@ async fn invite_members(
     for member in candidates {
         let named: Vec<(Gathering, Revision)> = open
             .iter()
-            .filter(|(gathering, _)| !taken_off.contains(&(gathering.id, member.id)))
+            .filter(|(gathering, _)| !taken_off.contains(&(gathering.id, member.id.0)))
             .cloned()
             .collect();
         if named.is_empty() {
             continue;
         }
         let gathering_ids: Vec<i64> = named.iter().map(|(gathering, _)| gathering.id).collect();
-        let secret = ask(&mut transaction, project_id, member.id).await?;
-        record_named(&mut transaction, project_id, member.id, &gathering_ids).await?;
-        invitations::notified_by_project_mail(&mut transaction, member.id, &gathering_ids).await?;
+        let secret = ask(&mut transaction, project_id, member.id.0).await?;
+        record_named(&mut transaction, project_id, member.id.0, &gathering_ids).await?;
+        invitations::notified_by_project_mail(&mut transaction, member.id.0, &gathering_ids)
+            .await?;
         let link = state.public_url.link(&format!("/project#{secret}"));
-        let kind = if asked.contains(&member.id) {
+        let kind = if asked.contains(&member.id.0) {
             MailKind::Again
         } else {
             MailKind::First
@@ -787,7 +789,7 @@ async fn remind_members(
         if chosen.is_some_and(|ids| !ids.contains(&member_id)) {
             continue;
         }
-        let Some(member) = members::find(&mut transaction, member_id).await? else {
+        let Some(member) = roster::member(&mut transaction, member_id).await? else {
             continue;
         };
         let gathering_ids: Vec<i64> = named.iter().map(|(gathering, _)| gathering.id).collect();
@@ -821,7 +823,7 @@ enum MailKind {
 
 /// The mail of a project to a member, naming the given gatherings in their order with a calendar file of all of them. Its span runs from the earliest first day to the latest last day of the gatherings. The mail "Invite again" has its own subject, preheader and request and appends the reply sentence of the reminder after the sentence about joining, in its ensemble variant when the instance has an ensemble name. The reminder of the project counts its gatherings in place of the span, names their titles in its preheader and has the reply sentence alone before the button.
 fn project_mail(
-    member: &Member,
+    member: &MemberView,
     project_id: i64,
     name: &str,
     gatherings: &[(Gathering, Revision)],
@@ -914,7 +916,7 @@ fn project_mail(
     html.push_str(&footer_html);
     Mail {
         recipient: member.mail.clone(),
-        member_id: Some(member.id),
+        member_id: Some(member.id.0),
         invitation_id: None,
         project_id: Some(project_id),
         subject: message(&format!("{prefix}-subject")),
@@ -975,6 +977,20 @@ fn deadline_line(gathering: &Gathering, language: &str) -> Option<String> {
     let day = gathering.last_day_to_answer?;
     args.set("day", localizer.date_span(language, day, day));
     Some(localizer.message(language, "project-mail-deadline", &args))
+}
+
+#[deprecated(
+    note = "transitional receiver of a Roster event in the old code of Participation, removed by the change that moves Participation"
+)]
+pub async fn delete_of_member(
+    connection: &mut PgConnection,
+    member_id: i64,
+) -> Result<(), sqlx::Error> {
+    sqlx::query("DELETE FROM project_links WHERE member_id = $1")
+        .bind(member_id)
+        .execute(connection)
+        .await
+        .map(|_| ())
 }
 
 #[cfg(test)]
@@ -1040,16 +1056,15 @@ mod tests {
         ]
     }
 
-    fn mehmet(language: &str) -> Member {
-        Member {
-            id: 3,
+    fn mehmet(language: &str) -> MemberView {
+        MemberView {
+            id: roster_application::MemberId(3),
             first_name: "Mehmet".to_owned(),
             last_name: "Yilmaz".to_owned(),
             mail: "mehmet@example.org".to_owned(),
             language: language.to_owned(),
             active: true,
-            organizer: false,
-            section_id: None,
+            section: None,
         }
     }
 
@@ -1626,7 +1641,6 @@ mod integration {
     use crate::api;
     use crate::database::testing::{FreshDatabase, fresh_database, until_requests_wait};
     use crate::invitations::testing::{gathering, member};
-    use crate::members;
     use crate::secret;
 
     struct Instance {
@@ -4392,7 +4406,7 @@ mod integration {
             .unwrap();
         let mails = instance.mails().await;
         let mut connection = instance.pool.acquire().await.unwrap();
-        members::grant_organizer(
+        crate::access::grant_organizer(
             &mut connection,
             &mail,
             "Clara",

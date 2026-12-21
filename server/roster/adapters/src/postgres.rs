@@ -2,18 +2,21 @@ use roster_application::{Failure, Transactions};
 use sqlx::{PgConnection, PgPool, Postgres};
 
 #[derive(Clone)]
-pub struct Store {
+pub struct Database {
     pool: PgPool,
 }
 
-impl Store {
+#[derive(Clone, Copy, Default)]
+pub struct Tables;
+
+impl Database {
     #[must_use]
     pub fn new(pool: PgPool) -> Self {
         Self { pool }
     }
 }
 
-impl Transactions for Store {
+impl Transactions for Database {
     type Connection = PgConnection;
     type Transaction = sqlx::Transaction<'static, Postgres>;
 

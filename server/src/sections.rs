@@ -1,274 +1,3 @@
-use axum::Json;
-use axum::extract::{Path, State};
-use axum::http::StatusCode;
-use axum::response::{IntoResponse, Response};
-use serde::{Deserialize, Serialize};
-use sqlx::{PgConnection, PgPool};
-use utoipa::ToSchema;
-use utoipa_axum::router::OpenApiRouter;
-use utoipa_axum::routes;
-
-use crate::access::Organizer;
-use crate::api::AppState;
-use crate::members;
-use crate::validation::{
-    ErrorCode, FieldError, field_error, holds_control_character, invalid, is_unique_violation,
-};
-pub use roster_adapters::Section;
-
-const MAX_NAME_LENGTH: usize = 100;
-const COLUMNS: &str = "id, name";
-/// How often a write runs again when the name it collided with is gone by the time the conflict is looked up.
-const ATTEMPTS: usize = 3;
-/// Key of the advisory lock that serializes every write to the order of the sections.
-const ORDER_LOCK: i64 = 0x5EC7_1045;
-
-/// What an organizer enters for a section, with the members to put into it and those to take out of it.
-#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, ToSchema)]
-#[serde(rename_all = "camelCase")]
-pub struct SectionChange {
-    pub name: String,
-    #[serde(default)]
-    pub member_ids: Vec<i64>,
-    #[serde(default)]
-    pub removed_member_ids: Vec<i64>,
-}
-
-pub fn router() -> OpenApiRouter<AppState> {
-    OpenApiRouter::new()
-        .routes(routes!(list_sections, add_section))
-        .routes(routes!(change_section, delete_section))
-}
-
-#[utoipa::path(
-    get,
-    path = "/api/sections",
-    responses(
-        (status = 200, description = "Every section in its order", body = Vec<Section>),
-        (status = 401, description = "No valid organizer session"),
-    )
-)]
-async fn list_sections(_: Organizer, State(state): State<AppState>) -> Response {
-    let Ok(mut connection) = state.pool.acquire().await else {
-        return StatusCode::INTERNAL_SERVER_ERROR.into_response();
-    };
-    match ordered(&mut connection).await {
-        Ok(sections) => Json(sections).into_response(),
-        Err(_) => StatusCode::INTERNAL_SERVER_ERROR.into_response(),
-    }
-}
-
-#[utoipa::path(
-    post,
-    path = "/api/sections",
-    request_body = SectionChange,
-    responses(
-        (status = 201, description = "Section added as the last one, with the given members moved into it. A member in both lists, an unknown id and a deleted member change nothing", body = Section),
-        (status = 401, description = "No valid organizer session"),
-        (status = 422, description = "Section invalid", body = crate::validation::ValidationErrors),
-    )
-)]
-async fn add_section(
-    _: Organizer,
-    State(state): State<AppState>,
-    Json(section): Json<SectionChange>,
-) -> Response {
-    let errors = validate(&section);
-    if !errors.is_empty() {
-        return invalid(errors);
-    }
-    for _ in 0..ATTEMPTS {
-        match insert(&state.pool, &section).await {
-            Ok(stored) => return (StatusCode::CREATED, Json(stored)).into_response(),
-            Err(error) => {
-                if let Some(response) = rejected(&state.pool, &section.name, &error).await {
-                    return response;
-                }
-            }
-        }
-    }
-    StatusCode::INTERNAL_SERVER_ERROR.into_response()
-}
-
-#[utoipa::path(
-    put,
-    path = "/api/sections/{id}",
-    params(("id" = i64, Path, description = "Id of the section")),
-    request_body = SectionChange,
-    responses(
-        (status = 200, description = "Section renamed, with the given members moved into it and the removed members taken out of it where they still are in it. A member in both lists, an unknown id and a deleted member change nothing", body = Section),
-        (status = 401, description = "No valid organizer session"),
-        (status = 404, description = "No such section"),
-        (status = 422, description = "Section invalid", body = crate::validation::ValidationErrors),
-    )
-)]
-async fn change_section(
-    _: Organizer,
-    State(state): State<AppState>,
-    Path(id): Path<i64>,
-    Json(change): Json<SectionChange>,
-) -> Response {
-    let errors = validate(&change);
-    if !errors.is_empty() {
-        return invalid(errors);
-    }
-    for _ in 0..ATTEMPTS {
-        match rename(&state.pool, id, &change).await {
-            Ok(Some(stored)) => return Json(stored).into_response(),
-            Ok(None) => return StatusCode::NOT_FOUND.into_response(),
-            Err(error) => {
-                if let Some(response) = rejected(&state.pool, &change.name, &error).await {
-                    return response;
-                }
-            }
-        }
-    }
-    StatusCode::INTERNAL_SERVER_ERROR.into_response()
-}
-
-async fn rename(
-    pool: &PgPool,
-    id: i64,
-    change: &SectionChange,
-) -> Result<Option<Section>, sqlx::Error> {
-    let mut transaction = pool.begin().await?;
-    let query = format!("UPDATE sections SET name = $2 WHERE id = $1 RETURNING {COLUMNS}");
-    let stored: Option<Section> = sqlx::query_as(sqlx::AssertSqlSafe(query))
-        .bind(id)
-        .bind(change.name.trim())
-        .fetch_optional(&mut *transaction)
-        .await?
-        .map(section);
-    if stored.is_some() {
-        members::assign_section(
-            &mut transaction,
-            id,
-            &change.member_ids,
-            &change.removed_member_ids,
-        )
-        .await?;
-        transaction.commit().await?;
-    }
-    Ok(stored)
-}
-
-#[utoipa::path(
-    delete,
-    path = "/api/sections/{id}",
-    params(("id" = i64, Path, description = "Id of the section")),
-    responses(
-        (status = 204, description = "Section deleted, the others keep their order"),
-        (status = 401, description = "No valid organizer session"),
-        (status = 404, description = "No such section"),
-    )
-)]
-async fn delete_section(
-    _: Organizer,
-    State(state): State<AppState>,
-    Path(id): Path<i64>,
-) -> Response {
-    match delete(&state.pool, id).await {
-        Ok(true) => StatusCode::NO_CONTENT.into_response(),
-        Ok(false) => StatusCode::NOT_FOUND.into_response(),
-        Err(_) => StatusCode::INTERNAL_SERVER_ERROR.into_response(),
-    }
-}
-
-pub async fn ordered(connection: &mut PgConnection) -> Result<Vec<Section>, sqlx::Error> {
-    let query = format!("SELECT {COLUMNS} FROM sections ORDER BY position");
-    let rows: Vec<(i64, String)> = sqlx::query_as(sqlx::AssertSqlSafe(query))
-        .fetch_all(connection)
-        .await?;
-    Ok(rows.into_iter().map(section).collect())
-}
-
-fn section((id, name): (i64, String)) -> Section {
-    Section { id, name }
-}
-
-async fn lock_order(connection: &mut PgConnection) -> Result<(), sqlx::Error> {
-    sqlx::query("SELECT pg_advisory_xact_lock($1)")
-        .bind(ORDER_LOCK)
-        .execute(connection)
-        .await?;
-    Ok(())
-}
-
-async fn insert(pool: &PgPool, section: &SectionChange) -> Result<Section, sqlx::Error> {
-    let mut transaction = pool.begin().await?;
-    lock_order(&mut transaction).await?;
-    let query = format!(
-        "INSERT INTO sections (name, position) SELECT $1, coalesce(max(position), 0) + 1 FROM sections RETURNING {COLUMNS}"
-    );
-    let stored = sqlx::query_as(sqlx::AssertSqlSafe(query))
-        .bind(section.name.trim())
-        .fetch_one(&mut *transaction)
-        .await
-        .map(self::section)?;
-    members::assign_section(
-        &mut transaction,
-        stored.id,
-        &section.member_ids,
-        &section.removed_member_ids,
-    )
-    .await?;
-    transaction.commit().await?;
-    Ok(stored)
-}
-
-async fn delete(pool: &PgPool, id: i64) -> Result<bool, sqlx::Error> {
-    let mut transaction = pool.begin().await?;
-    lock_order(&mut transaction).await?;
-    let found = sqlx::query("SELECT id FROM sections WHERE id = $1 FOR UPDATE")
-        .bind(id)
-        .fetch_optional(&mut *transaction)
-        .await?;
-    if found.is_none() {
-        return Ok(false);
-    }
-    members::lock_in_section(&mut transaction, id).await?;
-    sqlx::query("DELETE FROM sections WHERE id = $1")
-        .bind(id)
-        .execute(&mut *transaction)
-        .await?;
-    transaction.commit().await?;
-    Ok(true)
-}
-
-/// Turns a failed write into a response. A taken name names the stored name it collides with. Answers nothing when that name is gone by now, so the caller can try the write again.
-async fn rejected(pool: &PgPool, name: &str, error: &sqlx::Error) -> Option<Response> {
-    if !is_unique_violation(error) {
-        return Some(StatusCode::INTERNAL_SERVER_ERROR.into_response());
-    }
-    let conflict: Result<Option<String>, sqlx::Error> =
-        sqlx::query_scalar("SELECT name FROM sections WHERE lower(name) = lower($1)")
-            .bind(name.trim())
-            .fetch_optional(pool)
-            .await;
-    match conflict {
-        Ok(Some(conflict)) => Some(invalid(vec![FieldError {
-            conflict: Some(conflict),
-            ..field_error("name", ErrorCode::Taken)
-        }])),
-        Ok(None) => None,
-        Err(_) => Some(StatusCode::INTERNAL_SERVER_ERROR.into_response()),
-    }
-}
-
-fn validate(section: &SectionChange) -> Vec<FieldError> {
-    let name = section.name.trim();
-    let length = name.chars().count();
-    if length == 0 {
-        vec![field_error("name", ErrorCode::Required)]
-    } else if length > MAX_NAME_LENGTH {
-        vec![field_error("name", ErrorCode::TooLong)]
-    } else if holds_control_character(name, false) {
-        vec![field_error("name", ErrorCode::Invalid)]
-    } else {
-        Vec::new()
-    }
-}
-
 #[cfg(test)]
 mod integration {
     use std::sync::Arc;
@@ -278,10 +7,11 @@ mod integration {
     use serde_json::{Value, json};
     use tower::ServiceExt;
 
-    use roster_adapters::Store;
+    use axum::http::StatusCode;
+    use roster_adapters::{Database, Tables};
     use roster_application::{Direction, OrganizerProof, SectionId, move_section, move_section_in};
+    use sqlx::PgPool;
 
-    use super::*;
     use crate::access::testing::signed_in_organizer;
     use crate::api;
     use crate::database::testing::{FreshDatabase, fresh_database, until_requests_wait};
@@ -364,7 +94,7 @@ mod integration {
         }
 
         async fn row_version(&self, member: i64) -> (String, String) {
-            sqlx::query_as("SELECT xmin::text, xmax::text FROM members WHERE id = $1")
+            sqlx::query_as("SELECT xmin::text, xmax::text FROM roster.members WHERE id = $1")
                 .bind(member)
                 .fetch_one(&self.pool)
                 .await
@@ -890,7 +620,7 @@ mod integration {
         let anna = instance.member("Anna", Some(alto)).await;
         let ben = instance.member("Ben", None).await;
         sqlx::raw_sql(
-            "CREATE FUNCTION refuse_leaving() RETURNS trigger LANGUAGE plpgsql AS $$ BEGIN RAISE EXCEPTION 'refused'; END $$; CREATE TRIGGER refuse_leaving BEFORE UPDATE ON members FOR EACH ROW WHEN (OLD.section_id IS NOT NULL AND NEW.section_id IS NULL) EXECUTE FUNCTION refuse_leaving();",
+            "CREATE FUNCTION refuse_leaving() RETURNS trigger LANGUAGE plpgsql AS $$ BEGIN RAISE EXCEPTION 'refused'; END $$; CREATE TRIGGER refuse_leaving BEFORE UPDATE ON roster.members FOR EACH ROW WHEN (OLD.section_id IS NOT NULL AND NEW.section_id IS NULL) EXECUTE FUNCTION refuse_leaving();",
         )
         .execute(&instance.pool)
         .await
@@ -935,7 +665,8 @@ mod integration {
                 let pool = instance.pool.clone();
                 tokio::spawn(async move {
                     move_section(
-                        &Store::new(pool),
+                        &Database::new(pool),
+                        &Tables,
                         &OrganizerProof::issued_by_access(),
                         SectionId(id),
                         direction,
@@ -947,7 +678,7 @@ mod integration {
         for task in tasks {
             assert!(task.await.unwrap().unwrap().is_some());
         }
-        let positions: Vec<i32> = sqlx::query_scalar("SELECT position FROM sections")
+        let positions: Vec<i32> = sqlx::query_scalar("SELECT position FROM roster.sections")
             .fetch_all(&instance.pool)
             .await
             .unwrap();
@@ -966,7 +697,7 @@ mod integration {
         let ids = instance.choir().await;
         let mut transaction = instance.pool.begin().await.unwrap();
         let order = move_section_in(
-            &Store::new(instance.pool.clone()),
+            &Tables,
             &mut transaction,
             &OrganizerProof::issued_by_access(),
             SectionId(ids[1]),
@@ -976,10 +707,11 @@ mod integration {
         .unwrap()
         .unwrap();
         assert_eq!(order[0].name, "Alto");
-        let inside: Vec<String> = sqlx::query_scalar("SELECT name FROM sections ORDER BY position")
-            .fetch_all(&mut *transaction)
-            .await
-            .unwrap();
+        let inside: Vec<String> =
+            sqlx::query_scalar("SELECT name FROM roster.sections ORDER BY position")
+                .fetch_all(&mut *transaction)
+                .await
+                .unwrap();
         assert_eq!(inside, ["Alto", "Soprano", "Tenor", "Bass"]);
         transaction.rollback().await.unwrap();
         assert_eq!(instance.names().await, ["Soprano", "Alto", "Tenor", "Bass"]);

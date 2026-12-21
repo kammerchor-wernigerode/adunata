@@ -43,13 +43,14 @@ pub struct SectionChange {
 
 pub type SectionOutcome<T> = Result<Result<T, SectionRefusal>, Failure>;
 
-pub async fn sections<S>(store: &S) -> Result<Vec<SectionView>, Failure>
+pub async fn sections<T, S>(transactions: &T, store: &S) -> Result<Vec<SectionView>, Failure>
 where
-    S: Transactions + SectionRepository<S::Connection>,
+    T: Transactions,
+    S: SectionRepository<T::Connection>,
 {
-    let mut transaction = store.begin().await?;
+    let mut transaction = transactions.begin().await?;
     let order = sections_in(store, &mut *transaction).await?;
-    store.commit(transaction).await?;
+    transactions.commit(transaction).await?;
     Ok(order)
 }
 
@@ -60,17 +61,19 @@ pub async fn sections_in<C: Send, R: SectionRepository<C>>(
     sections.ordered(connection).await
 }
 
-pub async fn add_section<S>(
+pub async fn add_section<T, S>(
+    transactions: &T,
     store: &S,
     organizer: &OrganizerProof,
     change: SectionChange,
 ) -> SectionOutcome<SectionView>
 where
-    S: Transactions + SectionRepository<S::Connection> + MemberRepository<S::Connection>,
+    T: Transactions,
+    S: SectionRepository<T::Connection> + MemberRepository<T::Connection>,
 {
-    let mut transaction = store.begin().await?;
+    let mut transaction = transactions.begin().await?;
     let outcome = add_section_in(store, &mut *transaction, organizer, change).await?;
-    finish(store, transaction, outcome).await
+    finish(transactions, transaction, outcome).await
 }
 
 pub async fn add_section_in<C, R>(
@@ -92,18 +95,20 @@ where
     Ok(Ok(SectionView::from(&section)))
 }
 
-pub async fn change_section<S>(
+pub async fn change_section<T, S>(
+    transactions: &T,
     store: &S,
     organizer: &OrganizerProof,
     id: SectionId,
     change: SectionChange,
 ) -> SectionOutcome<SectionView>
 where
-    S: Transactions + SectionRepository<S::Connection> + MemberRepository<S::Connection>,
+    T: Transactions,
+    S: SectionRepository<T::Connection> + MemberRepository<T::Connection>,
 {
-    let mut transaction = store.begin().await?;
+    let mut transaction = transactions.begin().await?;
     let outcome = change_section_in(store, &mut *transaction, organizer, id, change).await?;
-    finish(store, transaction, outcome).await
+    finish(transactions, transaction, outcome).await
 }
 
 pub async fn change_section_in<C, R>(
@@ -145,17 +150,19 @@ async fn assign<C: Send, R: MemberRepository<C>>(
         .await
 }
 
-pub async fn delete_section<S>(
+pub async fn delete_section<T, S>(
+    transactions: &T,
     store: &S,
     organizer: &OrganizerProof,
     id: SectionId,
 ) -> SectionOutcome<()>
 where
-    S: Transactions + SectionRepository<S::Connection> + MemberRepository<S::Connection>,
+    T: Transactions,
+    S: SectionRepository<T::Connection> + MemberRepository<T::Connection>,
 {
-    let mut transaction = store.begin().await?;
+    let mut transaction = transactions.begin().await?;
     let outcome = delete_section_in(store, &mut *transaction, organizer, id).await?;
-    finish(store, transaction, outcome).await
+    finish(transactions, transaction, outcome).await
 }
 
 pub async fn delete_section_in<C, R>(
@@ -177,19 +184,21 @@ where
     Ok(Ok(()))
 }
 
-pub async fn move_section<P>(
-    ports: &P,
+pub async fn move_section<T, S>(
+    transactions: &T,
+    store: &S,
     organizer: &OrganizerProof,
     id: SectionId,
     direction: Direction,
 ) -> Result<Option<Vec<SectionView>>, Failure>
 where
-    P: Transactions + SectionRepository<P::Connection>,
+    T: Transactions,
+    S: SectionRepository<T::Connection>,
 {
-    let mut transaction = ports.begin().await?;
-    let order = move_section_in(ports, &mut *transaction, organizer, id, direction).await?;
+    let mut transaction = transactions.begin().await?;
+    let order = move_section_in(store, &mut *transaction, organizer, id, direction).await?;
     if order.is_some() {
-        ports.commit(transaction).await?;
+        transactions.commit(transaction).await?;
     }
     Ok(order)
 }
@@ -251,9 +260,15 @@ mod tests {
     #[test]
     fn a_move_swaps_the_section_with_its_neighbour_and_commits() {
         let ports = Ports::with_sections(three_sections());
-        let order = run(move_section(&ports, &proof(), SectionId(2), Direction::Up))
-            .unwrap()
-            .unwrap();
+        let order = run(move_section(
+            &ports,
+            &ports,
+            &proof(),
+            SectionId(2),
+            Direction::Up,
+        ))
+        .unwrap()
+        .unwrap();
         assert_eq!(
             order.iter().map(|section| section.id.0).collect::<Vec<_>>(),
             [2, 1, 3]
@@ -267,7 +282,13 @@ mod tests {
     #[test]
     fn a_failed_step_commits_nothing() {
         let ports = Ports::with_sections(three_sections()).failing_at("swap 2 and 1");
-        let result = run(move_section(&ports, &proof(), SectionId(2), Direction::Up));
+        let result = run(move_section(
+            &ports,
+            &ports,
+            &proof(),
+            SectionId(2),
+            Direction::Up,
+        ));
         assert!(result.is_err());
         assert!(!ports.journal().holds("commit"), "{:?}", ports.journal());
     }
@@ -275,7 +296,14 @@ mod tests {
     #[test]
     fn an_unknown_section_commits_nothing() {
         let ports = Ports::with_sections(three_sections());
-        let order = run(move_section(&ports, &proof(), SectionId(9), Direction::Up)).unwrap();
+        let order = run(move_section(
+            &ports,
+            &ports,
+            &proof(),
+            SectionId(9),
+            Direction::Up,
+        ))
+        .unwrap();
         assert_eq!(order, None);
         assert!(!ports.journal().holds("commit"));
     }
@@ -284,6 +312,7 @@ mod tests {
     fn a_new_section_comes_last_with_its_members() {
         let ports = Ports::default();
         let added = run(add_section(
+            &ports,
             &ports,
             &proof(),
             change("Bass", &[1, 2], &[2, 3]),
@@ -305,12 +334,18 @@ mod tests {
     #[test]
     fn a_taken_name_returns_the_stored_name_and_commits_nothing() {
         let ports = Ports::with_sections(three_sections()).with_name_taken("ALTO");
-        let added = run(add_section(&ports, &proof(), change("alto", &[1], &[])));
+        let added = run(add_section(
+            &ports,
+            &ports,
+            &proof(),
+            change("alto", &[1], &[]),
+        ));
         assert_eq!(
             added.unwrap(),
             Err(SectionRefusal::NameTaken("ALTO".to_owned()))
         );
         let changed = run(change_section(
+            &ports,
             &ports,
             &proof(),
             SectionId(1),
@@ -328,6 +363,7 @@ mod tests {
         let ports = Ports::with_sections(three_sections());
         run(change_section(
             &ports,
+            &ports,
             &proof(),
             SectionId(1),
             change("Sopran", &[4], &[4]),
@@ -343,7 +379,7 @@ mod tests {
     #[test]
     fn a_deleted_section_locks_its_members_first() {
         let ports = Ports::with_sections(three_sections());
-        run(delete_section(&ports, &proof(), SectionId(3)))
+        run(delete_section(&ports, &ports, &proof(), SectionId(3)))
             .unwrap()
             .unwrap();
         assert_eq!(
@@ -357,7 +393,7 @@ mod tests {
             ])
         );
         assert_eq!(
-            run(delete_section(&ports, &proof(), SectionId(9))).unwrap(),
+            run(delete_section(&ports, &ports, &proof(), SectionId(9))).unwrap(),
             Err(SectionRefusal::NotFound)
         );
     }

@@ -14,6 +14,7 @@ mod members;
 mod project_links;
 mod projects;
 mod responses;
+mod roster;
 mod secret;
 mod sections;
 mod serving;
@@ -173,7 +174,7 @@ async fn grant_organizer(
         tracing::error!(%error, "database is not ready");
         std::process::exit(database::exit_status(&error));
     });
-    match members::grant_organizer(
+    match access::grant_organizer(
         &mut connection,
         mail,
         first_name,
@@ -189,7 +190,7 @@ async fn grant_organizer(
         ),
         Err(error) => {
             tracing::error!(%error, "organizer role could not be granted");
-            std::process::exit(database::exit_status(&error));
+            std::process::exit(exit_status_of(&error));
         }
     }
 }
@@ -245,7 +246,7 @@ async fn serve(configuration: Configuration, local_mode: bool, dev: bool) {
     .await
     .unwrap_or_else(|error| {
         tracing::error!(%error, "organizers could not be prepared");
-        std::process::exit(database::exit_status(&error));
+        std::process::exit(exit_status_of(&error));
     });
     let state = api::AppState {
         pool,
@@ -281,7 +282,7 @@ async fn create_first_organizer(
     first_organizer: Option<&FirstOrganizer>,
     language: &str,
     today: time::Date,
-) -> Result<(), sqlx::Error> {
+) -> Result<(), roster_application::Failure> {
     match access::ensure_first_organizer(pool, first_organizer, language, today).await? {
         access::FirstOrganizerOutcome::Created => tracing::info!("first organizer created"),
         access::FirstOrganizerOutcome::AlreadyPresent => {}
@@ -300,7 +301,7 @@ async fn prepare_organizers(
     public_url: &PublicUrl,
     local_mode: bool,
     today: time::Date,
-) -> Result<Option<String>, sqlx::Error> {
+) -> Result<Option<String>, roster_application::Failure> {
     if !local_mode {
         create_first_organizer(pool, first_organizer.as_ref(), language, today).await?;
         return Ok(None);
@@ -311,6 +312,12 @@ async fn prepare_organizers(
     let link = access::local_sign_in_link(pool, public_url).await?;
     tracing::info!(link, "sign-in link for local mode");
     Ok(Some(link))
+}
+
+fn exit_status_of(failure: &roster_application::Failure) -> i32 {
+    failure
+        .cause::<sqlx::Error>()
+        .map_or(1, database::exit_status)
 }
 
 fn app(state: api::AppState) -> axum::Router {
@@ -438,7 +445,7 @@ mod integration {
         }
 
         async fn organizers(pool: &PgPool) -> Vec<String> {
-            sqlx::query_scalar("SELECT mail FROM members WHERE active AND organizer ORDER BY id")
+            sqlx::query_scalar("SELECT members.mail FROM members JOIN organizers ON organizers.member_id = members.id WHERE members.active ORDER BY members.id")
                 .fetch_all(pool)
                 .await
                 .unwrap()
@@ -505,7 +512,7 @@ mod integration {
         async fn instance_already_has_an_organizer() {
             let database = fresh_database().await;
             let pool = database.pool();
-            sqlx::query("INSERT INTO members (first_name, last_name, mail, language, organizer) VALUES ('Clara', 'Schumann', 'clara@example.org', 'en', true)")
+            sqlx::query("WITH member AS (INSERT INTO members (first_name, last_name, mail, language) VALUES ('Clara', 'Schumann', 'clara@example.org', 'en') RETURNING id) INSERT INTO organizers (member_id) SELECT id FROM member")
                 .execute(&pool)
                 .await
                 .unwrap();

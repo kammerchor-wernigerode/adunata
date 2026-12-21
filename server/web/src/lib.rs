@@ -46,6 +46,9 @@ pub struct ValidationErrors {
     pub errors: Vec<FieldError>,
 }
 
+#[deprecated(
+    note = "copy of the check of Roster for the old code and the names from the configuration, removed by the change that moves the last context whose old code uses it"
+)]
 #[must_use]
 pub fn holds_control_character(text: &str, several_lines: bool) -> bool {
     text.chars().any(|character| {
@@ -72,6 +75,7 @@ pub fn invalid(errors: Vec<FieldError>) -> Response {
 }
 
 #[cfg(test)]
+#[expect(deprecated, reason = "tests of the transitional copy itself")]
 mod tests {
     use super::holds_control_character;
 

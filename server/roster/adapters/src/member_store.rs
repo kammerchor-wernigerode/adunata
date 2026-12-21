@@ -5,7 +5,7 @@ use roster_application::{
 use roster_domain::Member;
 use sqlx::{Acquire, PgConnection};
 
-use crate::Store;
+use crate::Tables;
 use crate::postgres::{StoredValueInvalid, is_foreign_key_violation, is_unique_violation};
 
 type Row = (i64, String, String, String, String, bool, Option<i64>);
@@ -47,7 +47,7 @@ async fn member_conflict(
         return Ok(None);
     }
     let stored: Option<String> =
-        sqlx::query_scalar("SELECT mail FROM members WHERE lower(mail) = lower($1)")
+        sqlx::query_scalar("SELECT mail FROM roster.members WHERE lower(mail) = lower($1)")
             .bind(mail.as_str())
             .fetch_optional(connection)
             .await
@@ -57,7 +57,7 @@ async fn member_conflict(
     )))
 }
 
-impl MemberRepository<PgConnection> for Store {
+impl MemberRepository<PgConnection> for Tables {
     async fn insert(
         &self,
         connection: &mut PgConnection,
@@ -66,7 +66,7 @@ impl MemberRepository<PgConnection> for Store {
     ) -> Result<Result<Member, MemberConflict>, Failure> {
         let mut savepoint = connection.begin().await.map_err(Failure::new)?;
         let inserted: Result<Row, sqlx::Error> = sqlx::query_as(
-            "INSERT INTO members (first_name, last_name, mail, language, active, section_id) VALUES ($1, $2, $3, $4, $5, $6) RETURNING id, first_name, last_name, mail, language, active, section_id",
+            "INSERT INTO roster.members (first_name, last_name, mail, language, active, section_id) VALUES ($1, $2, $3, $4, $5, $6) RETURNING id, first_name, last_name, mail, language, active, section_id",
         )
         .bind(details.first_name.as_str())
         .bind(details.last_name.as_str())
@@ -97,7 +97,7 @@ impl MemberRepository<PgConnection> for Store {
         id: MemberId,
     ) -> Result<Option<Member>, Failure> {
         let row: Option<Row> = sqlx::query_as(
-            "SELECT id, first_name, last_name, mail, language, active, section_id FROM members WHERE id = $1 FOR NO KEY UPDATE",
+            "SELECT id, first_name, last_name, mail, language, active, section_id FROM roster.members WHERE id = $1 FOR NO KEY UPDATE",
         )
         .bind(id.0)
         .fetch_optional(connection)
@@ -112,7 +112,7 @@ impl MemberRepository<PgConnection> for Store {
         mail: &MailAddress,
     ) -> Result<Option<Member>, Failure> {
         let row: Option<Row> = sqlx::query_as(
-            "SELECT id, first_name, last_name, mail, language, active, section_id FROM members WHERE lower(mail) = lower($1) FOR NO KEY UPDATE",
+            "SELECT id, first_name, last_name, mail, language, active, section_id FROM roster.members WHERE lower(mail) = lower($1) FOR NO KEY UPDATE",
         )
         .bind(mail.as_str())
         .fetch_optional(connection)
@@ -127,7 +127,7 @@ impl MemberRepository<PgConnection> for Store {
         id: MemberId,
     ) -> Result<Option<Member>, Failure> {
         let row: Option<Row> = sqlx::query_as(
-            "SELECT id, first_name, last_name, mail, language, active, section_id FROM members WHERE id = $1 FOR UPDATE",
+            "SELECT id, first_name, last_name, mail, language, active, section_id FROM roster.members WHERE id = $1 FOR UPDATE",
         )
         .bind(id.0)
         .fetch_optional(connection)
@@ -144,7 +144,7 @@ impl MemberRepository<PgConnection> for Store {
         let details = member.details();
         let mut savepoint = connection.begin().await.map_err(Failure::new)?;
         let updated = sqlx::query(
-            "UPDATE members SET first_name = $2, last_name = $3, mail = $4, language = $5, active = $6, section_id = $7 WHERE id = $1",
+            "UPDATE roster.members SET first_name = $2, last_name = $3, mail = $4, language = $5, active = $6, section_id = $7 WHERE id = $1",
         )
         .bind(member.id().0)
         .bind(details.first_name.as_str())
@@ -171,7 +171,7 @@ impl MemberRepository<PgConnection> for Store {
     }
 
     async fn delete(&self, connection: &mut PgConnection, id: MemberId) -> Result<(), Failure> {
-        sqlx::query("DELETE FROM members WHERE id = $1")
+        sqlx::query("DELETE FROM roster.members WHERE id = $1")
             .bind(id.0)
             .execute(connection)
             .await
@@ -189,7 +189,7 @@ impl MemberRepository<PgConnection> for Store {
         let ids = |members: &[MemberId]| members.iter().map(|id| id.0).collect::<Vec<i64>>();
         let (joining, leaving) = (ids(joining), ids(leaving));
         sqlx::query(
-            "SELECT id FROM members WHERE id = ANY($1) OR id = ANY($2) ORDER BY id FOR NO KEY UPDATE",
+            "SELECT id FROM roster.members WHERE id = ANY($1) OR id = ANY($2) ORDER BY id FOR NO KEY UPDATE",
         )
         .bind(&joining)
         .bind(&leaving)
@@ -197,20 +197,22 @@ impl MemberRepository<PgConnection> for Store {
         .await
         .map_err(Failure::new)?;
         sqlx::query(
-            "UPDATE members SET section_id = $1 WHERE id = ANY($2) AND section_id IS DISTINCT FROM $1",
+            "UPDATE roster.members SET section_id = $1 WHERE id = ANY($2) AND section_id IS DISTINCT FROM $1",
         )
         .bind(section.0)
         .bind(&joining)
         .execute(&mut *connection)
         .await
         .map_err(Failure::new)?;
-        sqlx::query("UPDATE members SET section_id = NULL WHERE section_id = $1 AND id = ANY($2)")
-            .bind(section.0)
-            .bind(&leaving)
-            .execute(connection)
-            .await
-            .map(|_| ())
-            .map_err(Failure::new)
+        sqlx::query(
+            "UPDATE roster.members SET section_id = NULL WHERE section_id = $1 AND id = ANY($2)",
+        )
+        .bind(section.0)
+        .bind(&leaving)
+        .execute(connection)
+        .await
+        .map(|_| ())
+        .map_err(Failure::new)
     }
 
     async fn lock_in_section(
@@ -218,19 +220,21 @@ impl MemberRepository<PgConnection> for Store {
         connection: &mut PgConnection,
         section: SectionId,
     ) -> Result<(), Failure> {
-        sqlx::query("SELECT id FROM members WHERE section_id = $1 ORDER BY id FOR NO KEY UPDATE")
-            .bind(section.0)
-            .execute(connection)
-            .await
-            .map(|_| ())
-            .map_err(Failure::new)
+        sqlx::query(
+            "SELECT id FROM roster.members WHERE section_id = $1 ORDER BY id FOR NO KEY UPDATE",
+        )
+        .bind(section.0)
+        .execute(connection)
+        .await
+        .map(|_| ())
+        .map_err(Failure::new)
     }
 }
 
-impl MemberQueries<PgConnection> for Store {
+impl MemberQueries<PgConnection> for Tables {
     async fn all_members(&self, connection: &mut PgConnection) -> Result<Vec<MemberView>, Failure> {
         let rows: Vec<Row> = sqlx::query_as(
-            "SELECT id, first_name, last_name, mail, language, active, section_id FROM members ORDER BY lower(last_name), lower(first_name), id",
+            "SELECT id, first_name, last_name, mail, language, active, section_id FROM roster.members ORDER BY lower(last_name), lower(first_name), id",
         )
         .fetch_all(connection)
         .await
@@ -243,7 +247,7 @@ impl MemberQueries<PgConnection> for Store {
         connection: &mut PgConnection,
     ) -> Result<Vec<MemberView>, Failure> {
         let rows: Vec<Row> = sqlx::query_as(
-            "SELECT id, first_name, last_name, mail, language, active, section_id FROM members WHERE active ORDER BY id",
+            "SELECT id, first_name, last_name, mail, language, active, section_id FROM roster.members WHERE active ORDER BY id",
         )
         .fetch_all(connection)
         .await
@@ -258,7 +262,7 @@ impl MemberQueries<PgConnection> for Store {
     ) -> Result<Vec<MemberView>, Failure> {
         let ids: Vec<i64> = ids.iter().map(|id| id.0).collect();
         let rows: Vec<Row> = sqlx::query_as(
-            "SELECT id, first_name, last_name, mail, language, active, section_id FROM members WHERE id = ANY($1) ORDER BY id",
+            "SELECT id, first_name, last_name, mail, language, active, section_id FROM roster.members WHERE id = ANY($1) ORDER BY id",
         )
         .bind(&ids)
         .fetch_all(connection)
@@ -273,7 +277,7 @@ impl MemberQueries<PgConnection> for Store {
         mail: &str,
     ) -> Result<Option<MemberView>, Failure> {
         let row: Option<Row> = sqlx::query_as(
-            "SELECT id, first_name, last_name, mail, language, active, section_id FROM members WHERE lower(mail) = lower($1)",
+            "SELECT id, first_name, last_name, mail, language, active, section_id FROM roster.members WHERE lower(mail) = lower($1)",
         )
         .bind(mail.trim())
         .fetch_optional(connection)

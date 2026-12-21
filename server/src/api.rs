@@ -9,7 +9,7 @@ use crate::access::SignInLimiter;
 use crate::configuration::{InstanceTimeZone, LegalLinks, Network, PublicUrl};
 use crate::{
     access, gatherings, health, invitations, legal, localization, mail, members, project_links,
-    projects, responses, sections, serving,
+    projects, responses, serving,
 };
 
 #[derive(Clone)]
@@ -25,7 +25,7 @@ pub struct AppState {
     pub local_mode: bool,
 }
 
-impl FromRef<AppState> for roster_adapters::Store {
+impl FromRef<AppState> for roster_adapters::Database {
     fn from_ref(state: &AppState) -> Self {
         Self::new(state.pool.clone())
     }
@@ -54,7 +54,6 @@ fn routes() -> OpenApiRouter<AppState> {
         .merge(gatherings::router())
         .merge(invitations::router())
         .merge(responses::router())
-        .merge(sections::router())
         .merge(roster_adapters::router())
         .merge(projects::router())
         .merge(project_links::router())

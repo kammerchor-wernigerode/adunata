@@ -10,9 +10,10 @@ use axum::middleware::{Next, from_fn_with_state};
 use axum::response::{IntoResponse, Response};
 use axum::{Json, Router};
 use fluent_bundle::FluentArgs;
-use roster_application::OrganizerProof;
+use roster_adapters::{MemberInput, Tables};
+use roster_application::{Failure, MemberRefusal, OrganizerProof};
 use serde::Deserialize;
-use sqlx::PgConnection;
+use sqlx::{Connection, PgConnection};
 use utoipa::ToSchema;
 use utoipa_axum::router::OpenApiRouter;
 use utoipa_axum::routes;
@@ -20,7 +21,8 @@ use utoipa_axum::routes;
 use crate::api::AppState;
 use crate::configuration::{FirstOrganizer, Network, PublicUrl};
 use crate::mail::{self, Mail};
-use crate::members::{self, Member};
+use crate::members::Member;
+use crate::roster::{self, Catalogs, Receivers};
 use crate::{localization, secret};
 
 const SESSION_DAYS: i32 = 14;
@@ -63,15 +65,15 @@ pub async fn ensure_first_organizer(
     first: Option<&FirstOrganizer>,
     language: &str,
     today: time::Date,
-) -> Result<FirstOrganizerOutcome, sqlx::Error> {
+) -> Result<FirstOrganizerOutcome, Failure> {
     let mut connection = pool.acquire().await?;
-    if members::has_active_organizer(&mut connection).await? {
+    if oldest_active_organizer(&mut connection).await?.is_some() {
         return Ok(FirstOrganizerOutcome::AlreadyPresent);
     }
     let Some(first) = first else {
         return Ok(FirstOrganizerOutcome::NobodyCanSignIn);
     };
-    members::grant_organizer(
+    grant_organizer(
         &mut connection,
         &first.mail,
         &first.first_name,
@@ -81,6 +83,187 @@ pub async fn ensure_first_organizer(
     )
     .await?;
     Ok(FirstOrganizerOutcome::Created)
+}
+
+#[derive(Debug)]
+pub struct OrganizerNotAdmitted(String);
+
+impl std::fmt::Display for OrganizerNotAdmitted {
+    fn fmt(&self, formatter: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        formatter.write_str(&self.0)
+    }
+}
+
+impl std::error::Error for OrganizerNotAdmitted {}
+
+pub async fn grant_organizer(
+    connection: &mut PgConnection,
+    mail: &str,
+    first_name: &str,
+    last_name: &str,
+    language: &str,
+    today: time::Date,
+) -> Result<Member, Failure> {
+    let input = MemberInput {
+        first_name,
+        last_name,
+        mail,
+        language,
+    };
+    let applicant = roster_adapters::applicant(&input, &Catalogs).map_err(|errors| {
+        let fields: Vec<String> = errors.into_iter().map(|error| error.field).collect();
+        OrganizerNotAdmitted(format!("invalid {}", fields.join(", ")))
+    })?;
+    let mut transaction = connection.begin().await?;
+    let admitted = roster_application::admit_member_in(
+        &Tables,
+        &Receivers::on(today),
+        &mut transaction,
+        applicant,
+    )
+    .await?
+    .map_err(|refusal: MemberRefusal| OrganizerNotAdmitted(format!("{refusal:?}")))?;
+    grant_role(&mut transaction, admitted.id.0).await?;
+    transaction.commit().await?;
+    Ok(Member::of(admitted, true))
+}
+
+#[derive(Debug, PartialEq, Eq)]
+pub struct LastOrganizer;
+
+#[must_use]
+pub fn may_hold_role(active: bool) -> bool {
+    active
+}
+
+async fn holds_role(connection: &mut PgConnection, member_id: i64) -> Result<bool, sqlx::Error> {
+    sqlx::query_scalar("SELECT EXISTS (SELECT 1 FROM organizers WHERE member_id = $1)")
+        .bind(member_id)
+        .fetch_one(connection)
+        .await
+}
+
+async fn role_holders(connection: &mut PgConnection) -> Result<Vec<i64>, sqlx::Error> {
+    sqlx::query_scalar("SELECT member_id FROM organizers ORDER BY member_id")
+        .fetch_all(connection)
+        .await
+}
+
+pub async fn organizer_ids(
+    connection: &mut PgConnection,
+) -> Result<std::collections::HashSet<i64>, sqlx::Error> {
+    Ok(role_holders(connection).await?.into_iter().collect())
+}
+
+pub async fn is_last_organizer(
+    connection: &mut PgConnection,
+    member_id: i64,
+) -> Result<bool, sqlx::Error> {
+    let others: Vec<i64> =
+        sqlx::query_scalar("SELECT member_id FROM organizers ORDER BY member_id FOR UPDATE")
+            .fetch_all(&mut *connection)
+            .await?
+            .into_iter()
+            .filter(|holder| *holder != member_id)
+            .collect();
+    let members = roster::members(connection, &others).await?;
+    Ok(!members.iter().any(|member| member.active))
+}
+
+pub async fn grant_role(connection: &mut PgConnection, member_id: i64) -> Result<(), sqlx::Error> {
+    sqlx::query("INSERT INTO organizers (member_id) VALUES ($1) ON CONFLICT DO NOTHING")
+        .bind(member_id)
+        .execute(connection)
+        .await
+        .map(|_| ())
+}
+
+pub async fn revoke_role(
+    connection: &mut PgConnection,
+    member_id: i64,
+) -> Result<Result<(), LastOrganizer>, sqlx::Error> {
+    if !holds_role(connection, member_id).await? {
+        return Ok(Ok(()));
+    }
+    let active = roster::member(connection, member_id)
+        .await?
+        .is_some_and(|member| member.active);
+    if active && is_last_organizer(connection, member_id).await? {
+        return Ok(Err(LastOrganizer));
+    }
+    sqlx::query("DELETE FROM organizers WHERE member_id = $1")
+        .bind(member_id)
+        .execute(connection)
+        .await?;
+    Ok(Ok(()))
+}
+
+#[deprecated(
+    note = "transitional receiver of a Roster event in the old code of Access, removed by the change that moves Access"
+)]
+pub async fn member_about_to_be_deactivated(
+    connection: &mut PgConnection,
+    member_id: i64,
+) -> Result<Result<(), LastOrganizer>, sqlx::Error> {
+    revoke_role(connection, member_id).await
+}
+
+#[deprecated(
+    note = "transitional receiver of a Roster event in the old code of Access, removed by the change that moves Access"
+)]
+pub async fn member_about_to_be_deleted(
+    connection: &mut PgConnection,
+    member_id: i64,
+) -> Result<Result<(), LastOrganizer>, sqlx::Error> {
+    if let Err(last) = revoke_role(connection, member_id).await? {
+        return Ok(Err(last));
+    }
+    sqlx::query("DELETE FROM sessions WHERE member_id = $1")
+        .bind(member_id)
+        .execute(&mut *connection)
+        .await?;
+    sqlx::query("DELETE FROM sign_in_links WHERE member_id = $1")
+        .bind(member_id)
+        .execute(connection)
+        .await
+        .map(|_| Ok(()))
+}
+
+pub async fn active_organizer(
+    connection: &mut PgConnection,
+    member_id: i64,
+) -> Result<Option<Member>, sqlx::Error> {
+    if !holds_role(connection, member_id).await? {
+        return Ok(None);
+    }
+    Ok(roster::member(connection, member_id)
+        .await?
+        .filter(|member| member.active)
+        .map(|member| Member::of(member, true)))
+}
+
+async fn active_organizer_by_mail(
+    connection: &mut PgConnection,
+    mail: &str,
+) -> Result<Option<Member>, sqlx::Error> {
+    let Some(member) = roster::member_by_mail(connection, mail).await? else {
+        return Ok(None);
+    };
+    if !member.active || !holds_role(connection, member.id.0).await? {
+        return Ok(None);
+    }
+    Ok(Some(Member::of(member, true)))
+}
+
+async fn oldest_active_organizer(
+    connection: &mut PgConnection,
+) -> Result<Option<Member>, sqlx::Error> {
+    let holders = role_holders(connection).await?;
+    Ok(roster::members(connection, &holders)
+        .await?
+        .into_iter()
+        .find(|member| member.active)
+        .map(|member| Member::of(member, true)))
 }
 
 /// The member that local mode makes first organizer when the settings name none.
@@ -98,7 +281,7 @@ pub async fn local_sign_in_link(
     public_url: &PublicUrl,
 ) -> Result<String, sqlx::Error> {
     let mut transaction = pool.begin().await?;
-    let organizer = members::oldest_active_organizer(&mut transaction)
+    let organizer = oldest_active_organizer(&mut transaction)
         .await?
         .ok_or(sqlx::Error::RowNotFound)?;
     let link = store_sign_in_link(&mut transaction, public_url, organizer.id).await?;
@@ -252,8 +435,7 @@ async fn request_sign_in(
 
 async fn send_sign_in_link(state: &AppState, mail_address: &str) -> Result<(), sqlx::Error> {
     let mut transaction = state.pool.begin().await?;
-    let Some(organizer) = members::active_organizer_by_mail(&mut transaction, mail_address).await?
-    else {
+    let Some(organizer) = active_organizer_by_mail(&mut transaction, mail_address).await? else {
         return Ok(());
     };
     if !state.local_mode
@@ -396,7 +578,7 @@ async fn start_session(
     let Some(member_id) = member_id else {
         return Ok(None);
     };
-    let Some(organizer) = members::active_organizer(&mut transaction, member_id).await? else {
+    let Some(organizer) = active_organizer(&mut transaction, member_id).await? else {
         return Ok(None);
     };
     let session_secret = secret::generate();
@@ -456,7 +638,7 @@ async fn session_organizer(
     .fetch_optional(&mut *connection)
     .await?;
     match member_id {
-        Some(member_id) => members::active_organizer(connection, member_id).await,
+        Some(member_id) => active_organizer(connection, member_id).await,
         None => Ok(None),
     }
 }
@@ -516,7 +698,7 @@ pub mod testing {
     /// Stores an active organizer named Root Organizer and returns the member's id with a session cookie.
     pub async fn signed_in_organizer(pool: &PgPool) -> (i64, String) {
         let id: i64 = sqlx::query_scalar(
-            "INSERT INTO members (first_name, last_name, mail, language, organizer) VALUES ('Root', 'Organizer', 'root@example.org', 'en', true) RETURNING id",
+            "WITH member AS (INSERT INTO members (first_name, last_name, mail, language) VALUES ('Root', 'Organizer', 'root@example.org', 'en') RETURNING id) INSERT INTO organizers (member_id) SELECT id FROM member RETURNING member_id",
         )
         .fetch_one(pool)
         .await
@@ -729,7 +911,7 @@ mod tests {
 
             async fn organizer(pool: &PgPool) -> i64 {
                 sqlx::query_scalar(
-                            "INSERT INTO members (first_name, last_name, mail, language, organizer) VALUES ('Ada', 'Lovelace', 'ada@example.org', 'de', true) RETURNING id",
+                            "WITH member AS (INSERT INTO members (first_name, last_name, mail, language) VALUES ('Ada', 'Lovelace', 'ada@example.org', 'de') RETURNING id) INSERT INTO organizers (member_id) SELECT id FROM member RETURNING member_id",
                         )
                         .fetch_one(pool)
                         .await
@@ -1037,7 +1219,7 @@ mod tests {
                 let pool = database.pool();
                 let (state, cookie) = signed_in(&pool).await;
                 assert_eq!(session_status(state.clone(), &cookie).await, StatusCode::OK);
-                sqlx::query("UPDATE members SET organizer = false")
+                sqlx::query("DELETE FROM organizers")
                     .execute(&pool)
                     .await
                     .unwrap();
@@ -1226,7 +1408,7 @@ mod tests {
 
             async fn organizers(pool: &PgPool) -> Vec<(String, String)> {
                 sqlx::query_as(
-                    "SELECT mail, language FROM members WHERE active AND organizer ORDER BY id",
+                    "SELECT members.mail, members.language FROM members JOIN organizers ON organizers.member_id = members.id WHERE members.active ORDER BY members.id",
                 )
                 .fetch_all(pool)
                 .await
@@ -1263,7 +1445,7 @@ mod tests {
             async fn instance_already_has_an_organizer() {
                 let database = fresh_database().await;
                 let pool = database.pool();
-                sqlx::query("INSERT INTO members (first_name, last_name, mail, language, organizer) VALUES ('Clara', 'Schumann', 'clara@example.org', 'en', true)")
+                sqlx::query("WITH member AS (INSERT INTO members (first_name, last_name, mail, language) VALUES ('Clara', 'Schumann', 'clara@example.org', 'en') RETURNING id) INSERT INTO organizers (member_id) SELECT id FROM member")
                             .execute(&pool)
                             .await
                             .unwrap();
@@ -1293,12 +1475,12 @@ mod tests {
             async fn local_link_signs_in_the_oldest_active_organizer() {
                 let database = fresh_database().await;
                 let pool = database.pool();
-                sqlx::query("INSERT INTO members (first_name, last_name, mail, language, active, organizer) VALUES ('Clara', 'Schumann', 'clara@example.org', 'en', false, true)")
+                sqlx::query("WITH member AS (INSERT INTO members (first_name, last_name, mail, language, active) VALUES ('Clara', 'Schumann', 'clara@example.org', 'en', false) RETURNING id) INSERT INTO organizers (member_id) SELECT id FROM member")
                             .execute(&pool)
                             .await
                             .unwrap();
                 organizer(&pool).await;
-                sqlx::query("INSERT INTO members (first_name, last_name, mail, language, organizer) VALUES ('Grace', 'Hopper', 'grace@example.org', 'en', true)")
+                sqlx::query("WITH member AS (INSERT INTO members (first_name, last_name, mail, language) VALUES ('Grace', 'Hopper', 'grace@example.org', 'en') RETURNING id) INSERT INTO organizers (member_id) SELECT id FROM member")
                             .execute(&pool)
                             .await
                             .unwrap();
@@ -1330,12 +1512,12 @@ mod tests {
             async fn every_organizer_mailbox_lost() {
                 let database = fresh_database().await;
                 let pool = database.pool();
-                sqlx::query("INSERT INTO members (first_name, last_name, mail, language, active, organizer) VALUES ('Clara', 'Schumann', 'clara@example.org', 'en', false, true)")
+                sqlx::query("WITH member AS (INSERT INTO members (first_name, last_name, mail, language, active) VALUES ('Clara', 'Schumann', 'clara@example.org', 'en', false) RETURNING id) INSERT INTO organizers (member_id) SELECT id FROM member")
                             .execute(&pool)
                             .await
                             .unwrap();
                 let mut connection = pool.acquire().await.unwrap();
-                members::grant_organizer(
+                grant_organizer(
                     &mut connection,
                     "CLARA@example.org",
                     "C",
@@ -1345,7 +1527,7 @@ mod tests {
                 )
                 .await
                 .unwrap();
-                members::grant_organizer(
+                grant_organizer(
                     &mut connection,
                     "new@example.org",
                     "New",

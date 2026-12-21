@@ -1373,6 +1373,7 @@ version = "0.0.0"
 dependencies = [
  "axum",
  "kernel",
+ "lettre",
  "roster-application",
  "roster-domain",
  "serde",

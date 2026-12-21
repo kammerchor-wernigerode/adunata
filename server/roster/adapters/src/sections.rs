@@ -2,13 +2,16 @@ use axum::Json;
 use axum::extract::{FromRef, Path, State};
 use axum::http::StatusCode;
 use axum::response::{IntoResponse, Response};
-use roster_application::{SectionId, SectionView};
+use roster_application::{
+    MemberId, SectionId, SectionName, SectionOutcome, SectionRefusal, SectionView,
+};
 use serde::{Deserialize, Serialize};
 use utoipa::ToSchema;
 use utoipa_axum::router::OpenApiRouter;
 use utoipa_axum::routes;
+use web::{ErrorCode, FieldError, field_error, invalid};
 
-use crate::{Organizer, OrganizerCheck, Store};
+use crate::{Database, Organizer, OrganizerCheck, Tables, refusal_code};
 
 /// A voice or instrument group of the ensemble.
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, ToSchema)]
@@ -24,6 +27,30 @@ impl From<SectionView> for Section {
             id: section.id.0,
             name: section.name,
         }
+    }
+}
+
+/// What an organizer enters for a section, with the members to put into it and those to take out of it.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, ToSchema)]
+#[serde(rename_all = "camelCase")]
+pub struct SectionChange {
+    pub name: String,
+    #[serde(default)]
+    pub member_ids: Vec<i64>,
+    #[serde(default)]
+    pub removed_member_ids: Vec<i64>,
+}
+
+impl SectionChange {
+    fn into_change(self) -> Result<roster_application::SectionChange, FieldError> {
+        let name = SectionName::new(&self.name)
+            .map_err(|refusal| field_error("name", refusal_code(refusal)))?;
+        let ids = |ids: Vec<i64>| ids.into_iter().map(MemberId).collect();
+        Ok(roster_application::SectionChange {
+            name,
+            joining: ids(self.member_ids),
+            leaving: ids(self.removed_member_ids),
+        })
     }
 }
 
@@ -53,9 +80,114 @@ pub struct Move {
 pub fn router<S>() -> OpenApiRouter<S>
 where
     S: OrganizerCheck + Clone + Send + Sync + 'static,
-    Store: FromRef<S>,
+    Database: FromRef<S>,
 {
-    OpenApiRouter::new().routes(routes!(move_section))
+    OpenApiRouter::new()
+        .routes(routes!(list_sections, add_section))
+        .routes(routes!(change_section, delete_section))
+        .routes(routes!(move_section))
+}
+
+fn answer<T>(outcome: SectionOutcome<T>, done: impl FnOnce(T) -> Response) -> Response {
+    match outcome {
+        Ok(Ok(value)) => done(value),
+        Ok(Err(SectionRefusal::NotFound)) => StatusCode::NOT_FOUND.into_response(),
+        Ok(Err(SectionRefusal::NameTaken(stored))) => invalid(vec![FieldError {
+            conflict: Some(stored),
+            ..field_error("name", ErrorCode::Taken)
+        }]),
+        Err(_) => StatusCode::INTERNAL_SERVER_ERROR.into_response(),
+    }
+}
+
+#[utoipa::path(
+    get,
+    path = "/api/sections",
+    responses(
+        (status = 200, description = "Every section in its order", body = Vec<Section>),
+        (status = 401, description = "No valid organizer session"),
+    )
+)]
+async fn list_sections(_: Organizer, State(database): State<Database>) -> Response {
+    match roster_application::sections(&database, &Tables).await {
+        Ok(order) => Json(order.into_iter().map(Section::from).collect::<Vec<_>>()).into_response(),
+        Err(_) => StatusCode::INTERNAL_SERVER_ERROR.into_response(),
+    }
+}
+
+#[utoipa::path(
+    post,
+    path = "/api/sections",
+    request_body = SectionChange,
+    responses(
+        (status = 201, description = "Section added as the last one, with the given members moved into it. A member in both lists, an unknown id and a deleted member change nothing", body = Section),
+        (status = 401, description = "No valid organizer session"),
+        (status = 422, description = "Section invalid", body = web::ValidationErrors),
+    )
+)]
+async fn add_section(
+    Organizer(organizer): Organizer,
+    State(database): State<Database>,
+    Json(section): Json<SectionChange>,
+) -> Response {
+    let change = match section.into_change() {
+        Ok(change) => change,
+        Err(error) => return invalid(vec![error]),
+    };
+    answer(
+        roster_application::add_section(&database, &Tables, &organizer, change).await,
+        |added| (StatusCode::CREATED, Json(Section::from(added))).into_response(),
+    )
+}
+
+#[utoipa::path(
+    put,
+    path = "/api/sections/{id}",
+    params(("id" = i64, Path, description = "Id of the section")),
+    request_body = SectionChange,
+    responses(
+        (status = 200, description = "Section renamed, with the given members moved into it and the removed members taken out of it where they still are in it. A member in both lists, an unknown id and a deleted member change nothing", body = Section),
+        (status = 401, description = "No valid organizer session"),
+        (status = 404, description = "No such section"),
+        (status = 422, description = "Section invalid", body = web::ValidationErrors),
+    )
+)]
+async fn change_section(
+    Organizer(organizer): Organizer,
+    State(database): State<Database>,
+    Path(id): Path<i64>,
+    Json(section): Json<SectionChange>,
+) -> Response {
+    let change = match section.into_change() {
+        Ok(change) => change,
+        Err(error) => return invalid(vec![error]),
+    };
+    answer(
+        roster_application::change_section(&database, &Tables, &organizer, SectionId(id), change)
+            .await,
+        |changed| Json(Section::from(changed)).into_response(),
+    )
+}
+
+#[utoipa::path(
+    delete,
+    path = "/api/sections/{id}",
+    params(("id" = i64, Path, description = "Id of the section")),
+    responses(
+        (status = 204, description = "Section deleted, the others keep their order"),
+        (status = 401, description = "No valid organizer session"),
+        (status = 404, description = "No such section"),
+    )
+)]
+async fn delete_section(
+    Organizer(organizer): Organizer,
+    State(database): State<Database>,
+    Path(id): Path<i64>,
+) -> Response {
+    answer(
+        roster_application::delete_section(&database, &Tables, &organizer, SectionId(id)).await,
+        |()| StatusCode::NO_CONTENT.into_response(),
+    )
 }
 
 #[utoipa::path(
@@ -71,12 +203,13 @@ where
 )]
 async fn move_section(
     Organizer(organizer): Organizer,
-    State(store): State<Store>,
+    State(database): State<Database>,
     Path(id): Path<i64>,
     Json(request): Json<Move>,
 ) -> Response {
     match roster_application::move_section(
-        &store,
+        &database,
+        &Tables,
         &organizer,
         SectionId(id),
         request.direction.into(),

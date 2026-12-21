@@ -54,19 +54,21 @@ impl From<MemberConflict> for MemberRefusal {
 
 pub type MemberOutcome<T> = Result<Result<T, MemberRefusal>, Failure>;
 
-pub async fn add_member<S, L>(
+pub async fn add_member<T, S, L>(
+    transactions: &T,
     store: &S,
     languages: &L,
     organizer: &OrganizerProof,
     details: MemberDetails,
 ) -> MemberOutcome<MemberView>
 where
-    S: Transactions + MemberRepository<S::Connection>,
+    T: Transactions,
+    S: MemberRepository<T::Connection>,
     L: SupportedLanguages,
 {
-    let mut transaction = store.begin().await?;
+    let mut transaction = transactions.begin().await?;
     let outcome = add_member_in(store, languages, &mut *transaction, organizer, details).await?;
-    finish(store, transaction, outcome).await
+    finish(transactions, transaction, outcome).await
 }
 
 pub async fn add_member_in<C: Send, R: MemberRepository<C>, L: SupportedLanguages>(
@@ -86,7 +88,12 @@ pub async fn add_member_in<C: Send, R: MemberRepository<C>, L: SupportedLanguage
         .map_err(MemberRefusal::from))
 }
 
-pub async fn change_member<S, E, L>(
+#[expect(
+    clippy::too_many_arguments,
+    reason = "the ports of the use case stay visible in its signature"
+)]
+pub async fn change_member<T, S, E, L>(
+    transactions: &T,
     store: &S,
     events: &E,
     languages: &L,
@@ -96,11 +103,12 @@ pub async fn change_member<S, E, L>(
     active: bool,
 ) -> MemberOutcome<MemberView>
 where
-    S: Transactions + MemberRepository<S::Connection>,
-    E: MemberEvents<S::Connection>,
+    T: Transactions,
+    S: MemberRepository<T::Connection>,
+    E: MemberEvents<T::Connection>,
     L: SupportedLanguages,
 {
-    let mut transaction = store.begin().await?;
+    let mut transaction = transactions.begin().await?;
     let outcome = change_member_in(
         store,
         events,
@@ -112,7 +120,7 @@ where
         active,
     )
     .await?;
-    finish(store, transaction, outcome).await
+    finish(transactions, transaction, outcome).await
 }
 
 #[expect(
@@ -163,19 +171,21 @@ where
     Ok(Ok(MemberView::from(&member)))
 }
 
-pub async fn delete_member<S, E>(
+pub async fn delete_member<T, S, E>(
+    transactions: &T,
     store: &S,
     events: &E,
     organizer: &OrganizerProof,
     id: MemberId,
 ) -> MemberOutcome<()>
 where
-    S: Transactions + MemberRepository<S::Connection>,
-    E: MemberEvents<S::Connection>,
+    T: Transactions,
+    S: MemberRepository<T::Connection>,
+    E: MemberEvents<T::Connection>,
 {
-    let mut transaction = store.begin().await?;
+    let mut transaction = transactions.begin().await?;
     let outcome = delete_member_in(store, events, &mut *transaction, organizer, id).await?;
-    finish(store, transaction, outcome).await
+    finish(transactions, transaction, outcome).await
 }
 
 pub async fn delete_member_in<C: Send, R: MemberRepository<C>, E: MemberEvents<C>>(
@@ -203,18 +213,20 @@ pub struct Applicant {
     pub language: Language,
 }
 
-pub async fn admit_member<S, E>(
+pub async fn admit_member<T, S, E>(
+    transactions: &T,
     store: &S,
     events: &E,
     applicant: Applicant,
 ) -> MemberOutcome<MemberView>
 where
-    S: Transactions + MemberRepository<S::Connection>,
-    E: MemberEvents<S::Connection>,
+    T: Transactions,
+    S: MemberRepository<T::Connection>,
+    E: MemberEvents<T::Connection>,
 {
-    let mut transaction = store.begin().await?;
+    let mut transaction = transactions.begin().await?;
     let outcome = admit_member_in(store, events, &mut *transaction, applicant).await?;
-    finish(store, transaction, outcome).await
+    finish(transactions, transaction, outcome).await
 }
 
 pub async fn admit_member_in<C: Send, R: MemberRepository<C>, E: MemberEvents<C>>(
@@ -269,13 +281,14 @@ async fn reactivate<C: Send, R: MemberRepository<C>, E: MemberEvents<C>>(
     Ok(Ok(MemberView::from(&member)))
 }
 
-pub async fn all_members<S>(store: &S) -> Result<Vec<MemberView>, Failure>
+pub async fn all_members<T, S>(transactions: &T, store: &S) -> Result<Vec<MemberView>, Failure>
 where
-    S: Transactions + MemberQueries<S::Connection>,
+    T: Transactions,
+    S: MemberQueries<T::Connection>,
 {
-    let mut transaction = store.begin().await?;
+    let mut transaction = transactions.begin().await?;
     let members = all_members_in(store, &mut *transaction).await?;
-    store.commit(transaction).await?;
+    transactions.commit(transaction).await?;
     Ok(members)
 }
 
@@ -317,43 +330,59 @@ pub async fn member_by_mail_in<C: Send, Q: MemberQueries<C>>(
     queries.member_by_mail(connection, mail).await
 }
 
-pub async fn active_members<S>(store: &S) -> Result<Vec<MemberView>, Failure>
+pub async fn active_members<T, S>(transactions: &T, store: &S) -> Result<Vec<MemberView>, Failure>
 where
-    S: Transactions + MemberQueries<S::Connection>,
+    T: Transactions,
+    S: MemberQueries<T::Connection>,
 {
-    let mut transaction = store.begin().await?;
+    let mut transaction = transactions.begin().await?;
     let members = active_members_in(store, &mut *transaction).await?;
-    store.commit(transaction).await?;
+    transactions.commit(transaction).await?;
     Ok(members)
 }
 
-pub async fn member<S>(store: &S, id: MemberId) -> Result<Option<MemberView>, Failure>
+pub async fn member<T, S>(
+    transactions: &T,
+    store: &S,
+    id: MemberId,
+) -> Result<Option<MemberView>, Failure>
 where
-    S: Transactions + MemberQueries<S::Connection>,
+    T: Transactions,
+    S: MemberQueries<T::Connection>,
 {
-    let mut transaction = store.begin().await?;
+    let mut transaction = transactions.begin().await?;
     let member = member_in(store, &mut *transaction, id).await?;
-    store.commit(transaction).await?;
+    transactions.commit(transaction).await?;
     Ok(member)
 }
 
-pub async fn members<S>(store: &S, ids: &[MemberId]) -> Result<Vec<MemberView>, Failure>
+pub async fn members<T, S>(
+    transactions: &T,
+    store: &S,
+    ids: &[MemberId],
+) -> Result<Vec<MemberView>, Failure>
 where
-    S: Transactions + MemberQueries<S::Connection>,
+    T: Transactions,
+    S: MemberQueries<T::Connection>,
 {
-    let mut transaction = store.begin().await?;
+    let mut transaction = transactions.begin().await?;
     let members = members_in(store, &mut *transaction, ids).await?;
-    store.commit(transaction).await?;
+    transactions.commit(transaction).await?;
     Ok(members)
 }
 
-pub async fn member_by_mail<S>(store: &S, mail: &str) -> Result<Option<MemberView>, Failure>
+pub async fn member_by_mail<T, S>(
+    transactions: &T,
+    store: &S,
+    mail: &str,
+) -> Result<Option<MemberView>, Failure>
 where
-    S: Transactions + MemberQueries<S::Connection>,
+    T: Transactions,
+    S: MemberQueries<T::Connection>,
 {
-    let mut transaction = store.begin().await?;
+    let mut transaction = transactions.begin().await?;
     let member = member_by_mail_in(store, &mut *transaction, mail).await?;
-    store.commit(transaction).await?;
+    transactions.commit(transaction).await?;
     Ok(member)
 }
 
@@ -378,6 +407,7 @@ mod tests {
             ports,
             ports,
             ports,
+            ports,
             &proof(),
             MemberId(id),
             details,
@@ -388,7 +418,7 @@ mod tests {
     #[test]
     fn a_new_member_is_stored_as_active() {
         let ports = Ports::default();
-        let added = run(add_member(&ports, &ports, &proof(), details("Ben")))
+        let added = run(add_member(&ports, &ports, &ports, &proof(), details("Ben")))
             .unwrap()
             .unwrap();
         assert!(added.active);
@@ -401,7 +431,7 @@ mod tests {
     #[test]
     fn an_unsupported_language_stores_nothing() {
         let ports = Ports::default().without_language_support();
-        let added = run(add_member(&ports, &ports, &proof(), details("Ben")));
+        let added = run(add_member(&ports, &ports, &ports, &proof(), details("Ben")));
         assert_eq!(added.unwrap(), Err(MemberRefusal::UnsupportedLanguage));
         assert_eq!(ports.journal(), Journal::default());
     }
@@ -411,7 +441,7 @@ mod tests {
         let ports = Ports::default()
             .with_member(4, true)
             .with_member_conflict(MemberConflict::MailTaken("BEN@example.org".to_owned()));
-        let added = run(add_member(&ports, &ports, &proof(), details("Ben")));
+        let added = run(add_member(&ports, &ports, &ports, &proof(), details("Ben")));
         assert_eq!(
             added.unwrap(),
             Err(MemberRefusal::MailTaken("BEN@example.org".to_owned()))
@@ -479,7 +509,7 @@ mod tests {
     #[test]
     fn a_deletion_is_announced_before_the_member_is_deleted() {
         let ports = Ports::default().with_member(4, true);
-        run(delete_member(&ports, &ports, &proof(), MemberId(4)))
+        run(delete_member(&ports, &ports, &ports, &proof(), MemberId(4)))
             .unwrap()
             .unwrap();
         assert_eq!(
@@ -496,7 +526,7 @@ mod tests {
     #[test]
     fn a_refused_deletion_deletes_nothing() {
         let ports = Ports::default().with_member(4, true).refusing_events();
-        let deleted = run(delete_member(&ports, &ports, &proof(), MemberId(4)));
+        let deleted = run(delete_member(&ports, &ports, &ports, &proof(), MemberId(4)));
         assert_eq!(
             deleted.unwrap(),
             Err(MemberRefusal::Refused(Refused("last organizer")))
@@ -512,7 +542,7 @@ mod tests {
             Err(MemberRefusal::NotFound)
         );
         assert_eq!(
-            run(delete_member(&ports, &ports, &proof(), MemberId(4))).unwrap(),
+            run(delete_member(&ports, &ports, &ports, &proof(), MemberId(4))).unwrap(),
             Err(MemberRefusal::NotFound)
         );
     }
@@ -529,7 +559,7 @@ mod tests {
     #[test]
     fn admitting_an_unknown_address_creates_an_active_member() {
         let ports = Ports::default();
-        run(admit_member(&ports, &ports, applicant("Ben")))
+        run(admit_member(&ports, &ports, &ports, applicant("Ben")))
             .unwrap()
             .unwrap();
         assert_eq!(
@@ -545,7 +575,7 @@ mod tests {
     #[test]
     fn admitting_an_inactive_member_makes_the_member_active_again() {
         let ports = Ports::default().with_member(4, false);
-        let admitted = run(admit_member(&ports, &ports, applicant("Anna")))
+        let admitted = run(admit_member(&ports, &ports, &ports, applicant("Anna")))
             .unwrap()
             .unwrap();
         assert_eq!(admitted.first_name, "Anna");
@@ -563,7 +593,7 @@ mod tests {
     #[test]
     fn admitting_an_active_member_changes_nothing() {
         let ports = Ports::default().with_member(4, true);
-        run(admit_member(&ports, &ports, applicant("Anna")))
+        run(admit_member(&ports, &ports, &ports, applicant("Anna")))
             .unwrap()
             .unwrap();
         assert_eq!(

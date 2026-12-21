@@ -4,13 +4,13 @@ use roster_application::{
 use roster_domain::Section;
 use sqlx::{Acquire, PgConnection};
 
-use crate::Store;
+use crate::Tables;
 use crate::postgres::is_unique_violation;
 
 const ORDER_LOCK: i64 = 0x5EC7_1045;
 const ATTEMPTS_WHILE_THE_TAKEN_NAME_VANISHES: usize = 3;
 
-impl SectionRepository<PgConnection> for Store {
+impl SectionRepository<PgConnection> for Tables {
     async fn lock_order(&self, connection: &mut PgConnection) -> Result<(), Failure> {
         sqlx::query("SELECT pg_advisory_xact_lock($1)")
             .bind(ORDER_LOCK)
@@ -22,7 +22,7 @@ impl SectionRepository<PgConnection> for Store {
 
     async fn ordered(&self, connection: &mut PgConnection) -> Result<Vec<SectionView>, Failure> {
         let rows: Vec<(i64, String)> =
-            sqlx::query_as("SELECT id, name FROM sections ORDER BY position")
+            sqlx::query_as("SELECT id, name FROM roster.sections ORDER BY position")
                 .fetch_all(connection)
                 .await
                 .map_err(Failure::new)?;
@@ -42,7 +42,7 @@ impl SectionRepository<PgConnection> for Store {
         second: SectionId,
     ) -> Result<(), Failure> {
         sqlx::query(
-            "UPDATE sections SET position = CASE id WHEN $1 THEN other.position ELSE mine.position END FROM (SELECT position FROM sections WHERE id = $1) AS mine, (SELECT position FROM sections WHERE id = $2) AS other WHERE id IN ($1, $2)",
+            "UPDATE roster.sections SET position = CASE id WHEN $1 THEN other.position ELSE mine.position END FROM (SELECT position FROM roster.sections WHERE id = $1) AS mine, (SELECT position FROM roster.sections WHERE id = $2) AS other WHERE id IN ($1, $2)",
         )
         .bind(first.0)
         .bind(second.0)
@@ -78,7 +78,7 @@ impl SectionRepository<PgConnection> for Store {
         connection: &mut PgConnection,
         id: SectionId,
     ) -> Result<bool, Failure> {
-        sqlx::query("SELECT id FROM sections WHERE id = $1 FOR UPDATE")
+        sqlx::query("SELECT id FROM roster.sections WHERE id = $1 FOR UPDATE")
             .bind(id.0)
             .fetch_optional(connection)
             .await
@@ -87,7 +87,7 @@ impl SectionRepository<PgConnection> for Store {
     }
 
     async fn delete(&self, connection: &mut PgConnection, id: SectionId) -> Result<(), Failure> {
-        sqlx::query("DELETE FROM sections WHERE id = $1")
+        sqlx::query("DELETE FROM roster.sections WHERE id = $1")
             .bind(id.0)
             .execute(connection)
             .await
@@ -122,13 +122,13 @@ async fn write_name(
         let mut savepoint = connection.begin().await.map_err(Failure::new)?;
         let written: Result<Option<i64>, sqlx::Error> = match write {
             NameWrite::Insert => sqlx::query_scalar(
-                "INSERT INTO sections (name, position) SELECT $1, coalesce(max(position), 0) + 1 FROM sections RETURNING id",
+                "INSERT INTO roster.sections (name, position) SELECT $1, coalesce(max(position), 0) + 1 FROM roster.sections RETURNING id",
             )
             .bind(name.as_str())
             .fetch_optional(&mut *savepoint)
             .await,
             NameWrite::Rename(id) => {
-                sqlx::query_scalar("UPDATE sections SET name = $2 WHERE id = $1 RETURNING id")
+                sqlx::query_scalar("UPDATE roster.sections SET name = $2 WHERE id = $1 RETURNING id")
                     .bind(id.0)
                     .bind(name.as_str())
                     .fetch_optional(&mut *savepoint)
@@ -146,7 +146,7 @@ async fn write_name(
             Err(error) => return Err(Failure::new(error)),
         }
         let stored: Option<String> =
-            sqlx::query_scalar("SELECT name FROM sections WHERE lower(name) = lower($1)")
+            sqlx::query_scalar("SELECT name FROM roster.sections WHERE lower(name) = lower($1)")
                 .bind(name.as_str())
                 .fetch_optional(&mut *connection)
                 .await
