@@ -266,13 +266,12 @@ async fn delete(pool: &PgPool, id: i64) -> Result<bool, sqlx::Error> {
         return Ok(false);
     }
     members::lock_in_section(&mut transaction, id).await?;
-    let deleted = sqlx::query("DELETE FROM sections WHERE id = $1")
+    sqlx::query("DELETE FROM sections WHERE id = $1")
         .bind(id)
         .execute(&mut *transaction)
-        .await?
-        .rows_affected();
+        .await?;
     transaction.commit().await?;
-    Ok(deleted > 0)
+    Ok(true)
 }
 
 /// Swaps the position of the section with its neighbour in the direction. Answers with the whole order, or nothing if no such section exists.
@@ -351,7 +350,7 @@ mod integration {
     use super::*;
     use crate::access::testing::signed_in_organizer;
     use crate::api;
-    use crate::database::testing::{FreshDatabase, fresh_database};
+    use crate::database::testing::{FreshDatabase, fresh_database, until_requests_wait};
 
     struct Instance {
         _database: FreshDatabase,
@@ -824,20 +823,6 @@ mod integration {
         assert_eq!(responses, 1);
     }
 
-    async fn until_requests_wait(pool: &PgPool, count: i64) {
-        for _ in 0..500 {
-            let waiting: i64 = sqlx::query_scalar("SELECT count(*) FROM pg_stat_activity WHERE datname = current_database() AND wait_event_type = 'Lock'")
-                .fetch_one(pool)
-                .await
-                .unwrap();
-            if waiting >= count {
-                return;
-            }
-            tokio::time::sleep(std::time::Duration::from_millis(10)).await;
-        }
-        panic!("fewer than {count} requests wait for a lock");
-    }
-
     #[tokio::test]
     async fn delete_while_another_section_takes_its_members() {
         let instance = Arc::new(instance().await);
@@ -882,6 +867,86 @@ mod integration {
         for member in [anna, ben] {
             assert_eq!(instance.section_of(member).await, json!(alto));
         }
+    }
+
+    async fn deletion_waiting_for_a_member(
+        instance: &Arc<Instance>,
+        section: i64,
+        member: i64,
+    ) -> (
+        sqlx::Transaction<'static, sqlx::Postgres>,
+        tokio::task::JoinHandle<(StatusCode, Value)>,
+    ) {
+        let mut holder = instance.pool.begin().await.unwrap();
+        sqlx::query("SELECT id FROM members WHERE id = $1 FOR NO KEY UPDATE")
+            .bind(member)
+            .execute(&mut *holder)
+            .await
+            .unwrap();
+        let deletion = tokio::spawn({
+            let instance = instance.clone();
+            async move {
+                instance
+                    .send("DELETE", &format!("/api/sections/{section}"), &Value::Null)
+                    .await
+            }
+        });
+        until_requests_wait(&instance.pool, 1).await;
+        (holder, deletion)
+    }
+
+    #[tokio::test]
+    async fn member_changed_into_a_section_under_deletion_is_refused() {
+        let instance = Arc::new(instance().await);
+        let alto = instance.add("Alto").await;
+        let anna = instance.member("Anna", Some(alto)).await;
+        let ben = instance.member("Ben", None).await;
+        let (holder, deletion) = deletion_waiting_for_a_member(&instance, alto, anna).await;
+        let change = tokio::spawn({
+            let instance = instance.clone();
+            async move {
+                instance
+                    .send(
+                        "PUT",
+                        &format!("/api/members/{ben}"),
+                        &json!({ "firstName": "Ben", "lastName": "Bergmann", "mail": "Ben@example.org", "language": "de", "active": true, "organizer": false, "sectionId": alto }),
+                    )
+                    .await
+            }
+        });
+        until_requests_wait(&instance.pool, 2).await;
+        holder.commit().await.unwrap();
+
+        assert_eq!(deletion.await.unwrap().0, StatusCode::NO_CONTENT);
+        let (status, refused) = change.await.unwrap();
+        assert_eq!(status, StatusCode::UNPROCESSABLE_ENTITY, "{refused}");
+        assert_eq!(
+            refused,
+            json!({ "errors": [{ "field": "sectionId", "code": "invalid" }] })
+        );
+        assert_eq!(instance.section_of(ben).await, Value::Null);
+    }
+
+    #[tokio::test]
+    async fn save_of_a_section_under_deletion_finds_no_section() {
+        let instance = Arc::new(instance().await);
+        let alto = instance.add("Alto").await;
+        let anna = instance.member("Anna", Some(alto)).await;
+        let (holder, deletion) = deletion_waiting_for_a_member(&instance, alto, anna).await;
+        let save = tokio::spawn({
+            let instance = instance.clone();
+            async move {
+                instance
+                    .change(alto, &json!({ "name": "Alto 1", "memberIds": [anna] }))
+                    .await
+            }
+        });
+        until_requests_wait(&instance.pool, 2).await;
+        holder.commit().await.unwrap();
+
+        assert_eq!(deletion.await.unwrap().0, StatusCode::NO_CONTENT);
+        assert_eq!(save.await.unwrap().0, StatusCode::NOT_FOUND);
+        assert_eq!(instance.section_of(anna).await, Value::Null);
     }
 
     #[tokio::test]

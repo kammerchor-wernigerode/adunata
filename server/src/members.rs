@@ -191,7 +191,7 @@ async fn delete_member(
     }
 }
 
-/// Deletes a member. Foreign keys delete everything that references the member in the same statement. See [`is_last_organizer`] for the lock mode of its guard and why a writer that references an organizer never waits for it. The `DELETE` itself locks the row of the deleted member. So it waits for every writer that holds a key-share lock on that member, and it keeps the locks of the guard while it waits. A writer that references that member after the `DELETE` waits for it and fails its foreign key once the deletion commits.
+/// Deletes a member. Foreign keys delete everything that references the member in the same statement. See [`is_last_organizer`] for the lock mode of its guard and why a writer that references an organizer never waits for it. The `DELETE` itself locks the row of the deleted member. So it waits for every writer that holds a key-share lock on that member, and it keeps the locks of the guard while it waits. A writer that references that member once the `DELETE` holds the row waits for it and fails its foreign key once the deletion commits. A writer that takes its key-share lock while the `DELETE` still waits for an earlier one gets the lock at once, and the `DELETE` waits for that writer too.
 async fn delete_guarded(pool: &sqlx::PgPool, id: i64) -> Result<Outcome<()>, sqlx::Error> {
     let mut transaction = pool.begin().await?;
     if is_last_organizer(&mut transaction, id).await? {
@@ -526,7 +526,7 @@ mod integration {
     use super::*;
     use crate::access::testing::signed_in_organizer;
     use crate::api;
-    use crate::database::testing::{FreshDatabase, fresh_database, until_a_request_waits};
+    use crate::database::testing::{FreshDatabase, fresh_database, until_requests_wait};
 
     /// A test database with one signed-in organizer, Root Organizer, who sends every request.
     struct Instance {
@@ -838,6 +838,7 @@ mod integration {
     fn deactivated(member: &Value) -> MemberChange {
         MemberChange {
             active: false,
+            organizer: false,
             ..serde_json::from_value(member.clone()).unwrap()
         }
     }
@@ -861,7 +862,7 @@ mod integration {
             let change = revoked(&second);
             async move { change_guarded(&pool, second_id, &change, api::testing::day(0)).await }
         });
-        until_a_request_waits(&instance.pool).await;
+        until_requests_wait(&instance.pool, 1).await;
         update(&mut transaction, instance.root, &revoked(&first))
             .await
             .unwrap();
@@ -938,7 +939,7 @@ mod integration {
             let change: MemberChange = serde_json::from_value(member.clone()).unwrap();
             async move { change_guarded(&pool, id, &change, api::testing::day(0)).await }
         });
-        until_a_request_waits(&instance.pool).await;
+        until_requests_wait(&instance.pool, 1).await;
         deactivating.commit().await.unwrap();
         assert!(matches!(
             activating.await.unwrap().unwrap(),
@@ -998,7 +999,7 @@ mod integration {
             let pool = instance.pool.clone();
             async move { change_guarded(&pool, id, &change, api::testing::day(0)).await }
         });
-        until_a_request_waits(&instance.pool).await;
+        until_requests_wait(&instance.pool, 1).await;
         sqlx::query("INSERT INTO sign_in_links (member_id, secret_hash, expires_at) VALUES ($1, '\\x03', now())")
             .bind(id)
             .execute(&mut *writer)
@@ -1029,7 +1030,7 @@ mod integration {
             let change = revoked(&member);
             async move { change_guarded(&pool, id, &change, api::testing::day(0)).await }
         });
-        until_a_request_waits(&instance.pool).await;
+        until_requests_wait(&instance.pool, 1).await;
         promoting.commit().await.unwrap();
         assert!(matches!(
             revoking.await.unwrap().unwrap(),
@@ -1051,7 +1052,7 @@ mod integration {
             let pool = instance.pool.clone();
             async move { delete_guarded(&pool, id).await }
         });
-        until_a_request_waits(&instance.pool).await;
+        until_requests_wait(&instance.pool, 1).await;
         projects::join_line_up(&mut writer, project, &[organizer_id], api::testing::day(0))
             .await
             .expect("the writer must reference the organizer while the deletion waits");
@@ -1087,7 +1088,7 @@ mod integration {
             let pool = instance.pool.clone();
             async move { delete_guarded(&pool, id).await }
         });
-        until_a_request_waits(&instance.pool).await;
+        until_requests_wait(&instance.pool, 1).await;
         projects::join_line_up(&mut writer, project, &[instance.root], api::testing::day(0))
             .await
             .expect("the writer must reference the other organizer while the deletion waits");
@@ -1108,7 +1109,10 @@ mod integration {
 
     #[tokio::test]
     async fn removing_an_organizer_ignores_key_share_locks_on_the_organizers() {
-        for removal in [revoked, deactivated] {
+        type Removal = fn(&Value) -> MemberChange;
+        let removals: [(&str, Removal); 2] =
+            [("revocation", revoked), ("deactivation", deactivated)];
+        for (case, removal) in removals {
             let instance = instance().await;
             let second = instance.organizer("clara").await;
             let second_id = second["id"].as_i64().unwrap();
@@ -1125,11 +1129,13 @@ mod integration {
                 ),
             )
             .await
-            .expect("the removal must not wait for a writer that references the organizers")
+            .unwrap_or_else(|_| {
+                panic!("the {case} waits for a writer that references the organizers")
+            })
             .unwrap();
-            assert!(matches!(outcome, Outcome::Done(_)));
+            assert!(matches!(outcome, Outcome::Done(_)), "{case}");
             writer.commit().await.unwrap();
-            assert_eq!(instance.active_organizers().await, 1);
+            assert_eq!(instance.active_organizers().await, 1, "{case}");
             let line_up: Vec<i64> = sqlx::query_scalar(
                 "SELECT member_id FROM line_ups WHERE project_id = $1 ORDER BY member_id",
             )
@@ -1137,7 +1143,7 @@ mod integration {
             .fetch_all(&instance.pool)
             .await
             .unwrap();
-            assert_eq!(line_up, vec![instance.root, second_id]);
+            assert_eq!(line_up, vec![instance.root, second_id], "{case}");
         }
     }
 
@@ -1236,7 +1242,7 @@ mod integration {
             let pool = instance.pool.clone();
             async move { change_guarded(&pool, id, &change, api::testing::day(0)).await }
         });
-        until_a_request_waits(&instance.pool).await;
+        until_requests_wait(&instance.pool, 1).await;
         joining.commit().await.unwrap();
         assert!(matches!(
             activating.await.unwrap().unwrap(),

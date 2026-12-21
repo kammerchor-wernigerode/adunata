@@ -2735,7 +2735,7 @@ mod tests {
         use super::*;
         use crate::access::testing::signed_in_organizer;
         use crate::api;
-        use crate::database::testing::fresh_database;
+        use crate::database::testing::{fresh_database, until_requests_wait};
         use serde_json::{Value, json};
         use sqlx::PgPool;
 
@@ -3262,7 +3262,7 @@ mod tests {
                 let state = state.clone();
                 async move { cancel_gathering(&state, weekend).await }
             });
-            tokio::time::sleep(std::time::Duration::from_millis(200)).await;
+            until_requests_wait(&pool, 1).await;
             sqlx::query(
                 "INSERT INTO invitations (gathering_id, member_id, notified) VALUES ($1, $2, true)",
             )

@@ -7,6 +7,7 @@ export default defineConfig({
   reporter: 'list',
   use: {
     baseURL: process.env.ADUNATA_E2E_URL,
+    contextOptions: { reducedMotion: 'reduce' },
   },
   projects: [
     { name: 'session', use: { ...devices['Desktop Chrome'] }, testMatch: '**/session.setup.ts' },

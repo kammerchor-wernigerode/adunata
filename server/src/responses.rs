@@ -1684,7 +1684,7 @@ mod integration {
     use crate::access::testing::{session_cookie, signed_in_organizer};
     use crate::api;
     use crate::configuration::{Retention, RetentionPeriod};
-    use crate::database::testing::{fresh_database, until_a_request_waits};
+    use crate::database::testing::{fresh_database, until_requests_wait};
     use crate::invitations::testing::{gathering, member, notify, send, take_back, take_off};
     use crate::secret;
 
@@ -4118,7 +4118,7 @@ mod integration {
             let secret = secret.to_owned();
             async move { answer(&pool, &secret, &json!({ "status": "declined" })).await }
         });
-        until_a_request_waits(pool).await;
+        until_requests_wait(pool, 1).await;
         assert!(!declining.is_finished(), "the decline waits for the lock");
         (holder, declining)
     }

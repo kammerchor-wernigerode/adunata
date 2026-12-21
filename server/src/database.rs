@@ -379,18 +379,18 @@ pub mod testing {
         }
     }
 
-    pub async fn until_a_request_waits(pool: &PgPool) {
-        for _ in 0..500 {
+    pub async fn until_requests_wait(pool: &PgPool, count: i64) {
+        for _ in 0..1000 {
             let waiting: i64 = sqlx::query_scalar("SELECT count(*) FROM pg_stat_activity WHERE datname = current_database() AND wait_event_type = 'Lock'")
                 .fetch_one(pool)
                 .await
                 .unwrap();
-            if waiting > 0 {
+            if waiting >= count {
                 return;
             }
             tokio::time::sleep(std::time::Duration::from_millis(10)).await;
         }
-        panic!("no request waits for a lock");
+        panic!("fewer than {count} requests wait for a lock");
     }
 }
 

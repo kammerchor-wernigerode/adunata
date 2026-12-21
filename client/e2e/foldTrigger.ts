@@ -86,7 +86,7 @@ export async function checkTriggerSpanningCard(page: Page, trigger: Locator, nam
       await expect(trigger).toBeFocused()
       for (const forcedColors of ['none', 'active'] as const) {
         for (const colorScheme of ['light', 'dark'] as const) {
-          await page.emulateMedia({ forcedColors, colorScheme, reducedMotion: 'reduce' })
+          await page.emulateMedia({ forcedColors, colorScheme })
           const at = `${name} at ${width} px, ${open ? 'open' : 'folded'}, ${colorScheme} with forced colours ${forcedColors}`
           const { lines: drawn, cardTop } = await lines(trigger)
           expect(Object.fromEntries(Object.entries(drawn).map(([side, colours]) => [side, colours.length])), `lines per side of ${at}`).toEqual({ left: 1, right: 1, top: 1, bottom: 1 })
@@ -99,6 +99,6 @@ export async function checkTriggerSpanningCard(page: Page, trigger: Locator, nam
       }
     }
   }
-  await page.emulateMedia({ forcedColors: 'none', colorScheme: 'light', reducedMotion: 'no-preference' })
+  await page.emulateMedia({ forcedColors: 'none', colorScheme: 'light' })
   await page.setViewportSize({ width: 1280, height: 800 })
 }
