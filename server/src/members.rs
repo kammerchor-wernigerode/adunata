@@ -1141,6 +1141,68 @@ mod integration {
         }
     }
 
+    async fn standing_at(instance: &Instance, gathering: i64) -> (Option<String>, bool, bool) {
+        sqlx::query_as("SELECT taken_out, notified, secret_hash IS NOT NULL FROM invitations WHERE gathering_id = $1")
+            .bind(gathering)
+            .fetch_one(&instance.pool)
+            .await
+            .unwrap()
+    }
+
+    #[tokio::test]
+    async fn reactivation_brings_back_only_gatherings_left_with_the_line_up() {
+        let instance = instance().await;
+        let member = instance.add(&ada()).await;
+        let id = member["id"].as_i64().unwrap();
+        let project = project(&instance.pool).await;
+        let taken_off = invitations::testing::gathering(&instance.pool, "Stimmprobe", 3, 4).await;
+        let left = invitations::testing::gathering(&instance.pool, "Probe", 5, 6).await;
+        let answered = invitations::testing::gathering(&instance.pool, "Konzert", 7, 8).await;
+        sqlx::query("INSERT INTO gathering_projects (gathering_id, project_id) SELECT unnest($1::bigint[]), $2")
+            .bind([taken_off, left, answered])
+            .bind(project)
+            .execute(&instance.pool)
+            .await
+            .unwrap();
+        sqlx::query("INSERT INTO line_ups (project_id, member_id) VALUES ($1, $2)")
+            .bind(project)
+            .bind(id)
+            .execute(&instance.pool)
+            .await
+            .unwrap();
+        sqlx::query("INSERT INTO invitations (gathering_id, member_id, notified, secret_hash, taken_out) VALUES ($1, $4, true, '\\x01', 'gathering'), ($2, $4, true, '\\x02', 'line_up'), ($3, $4, true, '\\x03', NULL)")
+            .bind(taken_off)
+            .bind(left)
+            .bind(answered)
+            .bind(id)
+            .execute(&instance.pool)
+            .await
+            .unwrap();
+        sqlx::query("INSERT INTO responses (invitation_id, status, changed_by) SELECT id, 'accepted', 'member' FROM invitations WHERE gathering_id = $1")
+            .bind(answered)
+            .execute(&instance.pool)
+            .await
+            .unwrap();
+        sqlx::query("UPDATE members SET active = false WHERE id = $1")
+            .bind(id)
+            .execute(&instance.pool)
+            .await
+            .unwrap();
+        let (status, _) = instance.change(&member).await;
+        assert_eq!(status, StatusCode::OK);
+        assert_eq!(
+            standing_at(&instance, taken_off).await,
+            (Some("gathering".to_owned()), true, true)
+        );
+        assert_eq!(standing_at(&instance, left).await, (None, false, false));
+        assert_eq!(standing_at(&instance, answered).await, (None, true, true));
+        let responses: i64 = sqlx::query_scalar("SELECT count(*) FROM responses")
+            .fetch_one(&instance.pool)
+            .await
+            .unwrap();
+        assert_eq!(responses, 1);
+    }
+
     #[tokio::test]
     async fn activation_waits_for_a_gathering_that_joins_the_project() {
         let instance = instance().await;

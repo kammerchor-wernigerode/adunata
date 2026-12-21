@@ -392,12 +392,24 @@ async fn save_line_up(
     id: i64,
     change: &LineUpChange,
 ) -> Result<Option<LineUpSaved>, sqlx::Error> {
-    let today = state.time_zone.today();
     let mut transaction = state.pool.begin().await?;
-    if !lock(&mut transaction, id).await? {
+    let saved = write_line_up(&mut transaction, id, change, state.time_zone.today()).await?;
+    if saved.is_some() {
+        transaction.commit().await?;
+    }
+    Ok(saved)
+}
+
+async fn write_line_up(
+    transaction: &mut PgConnection,
+    id: i64,
+    change: &LineUpChange,
+    today: Date,
+) -> Result<Option<LineUpSaved>, sqlx::Error> {
+    if !lock(&mut *transaction, id).await? {
         return Ok(None);
     }
-    gatherings::lock_unended_in_projects(&mut transaction, &[id], today).await?;
+    gatherings::lock_unended_in_projects(&mut *transaction, &[id], today).await?;
     let removed: Vec<i64> = sqlx::query_scalar(
         "DELETE FROM line_ups WHERE project_id = $1 AND member_id = ANY($2) RETURNING member_id",
     )
@@ -408,8 +420,8 @@ async fn save_line_up(
     ))
     .fetch_all(&mut *transaction)
     .await?;
-    invitations::take_out_of_line_up(&mut transaction, id, &removed, today).await?;
-    project_links::end_links(&mut transaction, id, &removed).await?;
+    invitations::take_out_of_line_up(&mut *transaction, id, &removed, today).await?;
+    project_links::end_links(&mut *transaction, id, &removed).await?;
     let active: Vec<i64> =
         sqlx::query_scalar("SELECT id FROM members WHERE id = ANY($1) AND active ORDER BY id")
             .bind(validation::only_in(
@@ -418,8 +430,7 @@ async fn save_line_up(
             ))
             .fetch_all(&mut *transaction)
             .await?;
-    let not_notified = join_line_up(&mut transaction, id, &active, today).await?;
-    transaction.commit().await?;
+    let not_notified = join_line_up(&mut *transaction, id, &active, today).await?;
     Ok(Some(LineUpSaved {
         count: not_notified.len(),
         removed: removed.len(),
@@ -909,7 +920,7 @@ mod integration {
     use super::*;
     use crate::access::testing::signed_in_organizer;
     use crate::api;
-    use crate::database::testing::{FreshDatabase, fresh_database};
+    use crate::database::testing::{FreshDatabase, fresh_database, until_a_request_waits};
 
     struct Instance {
         _database: FreshDatabase,
@@ -2535,5 +2546,209 @@ mod integration {
             .await
             .unwrap();
         assert_eq!(ended, [projects[0], projects[4], projects[5]]);
+    }
+
+    async fn remover_of_line_up(
+        pool: &PgPool,
+        project: i64,
+        members: &[i64],
+    ) -> sqlx::Transaction<'static, sqlx::Postgres> {
+        let mut remover = pool.begin().await.unwrap();
+        let change: LineUpChange =
+            serde_json::from_value(json!({ "removedMemberIds": members })).unwrap();
+        let saved = write_line_up(&mut remover, project, &change, api::testing::day(0))
+            .await
+            .unwrap()
+            .unwrap();
+        assert_eq!(saved.removed, members.len());
+        remover
+    }
+
+    fn started(
+        instance: &Instance,
+        method: &'static str,
+        path: String,
+        body: Value,
+    ) -> tokio::task::JoinHandle<StatusCode> {
+        let state = api::testing::state(instance.pool.clone());
+        let cookie = instance.cookie.clone();
+        tokio::spawn(async move {
+            let (status, answer) =
+                invitations::testing::send(state, &cookie, method, &path, &body).await;
+            assert!(status.is_success(), "{path} {answer}");
+            status
+        })
+    }
+
+    async fn two_accepted(instance: &Instance, project: i64, gathering: i64) -> (i64, i64) {
+        let clara = instance.member("Clara").await;
+        let ben = instance.member("Ben").await;
+        instance.add(project, &[clara, ben]).await;
+        instance.respond(gathering, clara, "accepted").await;
+        instance.respond(gathering, ben, "accepted").await;
+        (clara, ben)
+    }
+
+    fn clara_taken_out_and_ben_accepted() -> Vec<(String, Option<String>, Option<String>)> {
+        vec![
+            mark("Ben", None, Some("accepted")),
+            mark("Clara", Some("line_up"), None),
+        ]
+    }
+
+    #[tokio::test]
+    async fn activation_during_a_removal_leaves_the_member_out() {
+        let instance = instance().await;
+        let project = instance.create("Weihnachtsoratorium").await;
+        let answered = instance.gathering_in(project, 5, 6).await;
+        let by_hand = instance.gathering_in(project, 7, 8).await;
+        let (clara, _) = two_accepted(&instance, project, answered).await;
+        let off = instance.invitation_of(by_hand, clara).await;
+        let (status, _) = instance
+            .send(
+                "POST",
+                &format!("/api/gatherings/{by_hand}/line-up"),
+                &json!({ "takeOff": [off] }),
+            )
+            .await;
+        assert_eq!(status, StatusCode::OK);
+        let (_, members) = instance.send("GET", "/api/members", &Value::Null).await;
+        let mut change = members
+            .as_array()
+            .unwrap()
+            .iter()
+            .find(|member| member["id"] == clara)
+            .unwrap()
+            .clone();
+        instance.set_active(clara, false).await;
+        let missed = instance.gathering_in(project, 9, 10).await;
+        let remover = remover_of_line_up(&instance.pool, project, &[clara]).await;
+        change["active"] = json!(true);
+        let activating = started(&instance, "PUT", format!("/api/members/{clara}"), change);
+        until_a_request_waits(&instance.pool).await;
+        assert!(
+            !activating.is_finished(),
+            "the activation waits for the removal"
+        );
+        remover.commit().await.unwrap();
+        assert_eq!(activating.await.unwrap(), StatusCode::OK);
+        assert_eq!(instance.line_up(project).await, vec!["Ben"]);
+        assert_eq!(
+            instance.marks(answered).await,
+            clara_taken_out_and_ben_accepted()
+        );
+        assert_eq!(
+            instance.marks(by_hand).await,
+            vec![
+                mark("Ben", None, None),
+                mark("Clara", Some("gathering"), None)
+            ]
+        );
+        assert_eq!(instance.marks(missed).await, vec![]);
+    }
+
+    #[tokio::test]
+    async fn join_through_a_link_during_a_removal() {
+        let instance = instance().await;
+        let project = instance.create("Weihnachtsoratorium").await;
+        let gathering = instance.gathering_in(project, 5, 6).await;
+        let (clara, _) = two_accepted(&instance, project, gathering).await;
+        let dora = instance.member("Dora").await;
+        let secret = crate::project_links::testing::create(&instance.pool, project, dora).await;
+        let remover = remover_of_line_up(&instance.pool, project, &[clara]).await;
+        let joining = tokio::spawn({
+            let state = api::testing::state(instance.pool.clone());
+            let request = Request::put(format!("/api/project/gatherings/{gathering}/response"))
+                .header(header::AUTHORIZATION, format!("Bearer {secret}"))
+                .header(header::CONTENT_TYPE, "application/json")
+                .body(Body::from(
+                    json!({ "status": "accepted", "beds": "none", "car": "none" }).to_string(),
+                ))
+                .unwrap();
+            async move { api::router(state).oneshot(request).await.unwrap().status() }
+        });
+        until_a_request_waits(&instance.pool).await;
+        assert!(!joining.is_finished(), "the join waits for the removal");
+        remover.commit().await.unwrap();
+        assert_eq!(joining.await.unwrap(), StatusCode::OK);
+        assert_eq!(instance.line_up(project).await, vec!["Ben", "Dora"]);
+        assert_eq!(
+            instance.marks(gathering).await,
+            vec![
+                mark("Ben", None, Some("accepted")),
+                mark("Clara", Some("line_up"), None),
+                mark("Dora", None, Some("accepted"))
+            ]
+        );
+    }
+
+    #[tokio::test]
+    async fn gathering_joining_the_project_during_a_removal() {
+        let instance = instance().await;
+        let project = instance.create("Weihnachtsoratorium").await;
+        let gathering = instance.gathering_in(project, 5, 6).await;
+        let (clara, _) = two_accepted(&instance, project, gathering).await;
+        let joined = invitations::testing::gathering(&instance.pool, "Probe", 7, 8).await;
+        let remover = remover_of_line_up(&instance.pool, project, &[clara]).await;
+        let saving = started(
+            &instance,
+            "PUT",
+            format!("/api/gatherings/{joined}"),
+            gathering_with(7, 8, &[project]),
+        );
+        until_a_request_waits(&instance.pool).await;
+        assert!(!saving.is_finished(), "the save waits for the removal");
+        remover.commit().await.unwrap();
+        assert_eq!(saving.await.unwrap(), StatusCode::OK);
+        assert_eq!(instance.standing(joined).await, not_notified(&["Ben"]));
+        assert_eq!(
+            instance.marks(gathering).await,
+            clara_taken_out_and_ben_accepted()
+        );
+    }
+
+    #[tokio::test]
+    async fn removals_from_both_line_ups_of_a_cancelled_gathering() {
+        let instance = instance().await;
+        let oratorio = instance.create("Weihnachtsoratorium").await;
+        let passion = instance.create("Passion").await;
+        let cancelled = instance.gathering_in(oratorio, 5, 6).await;
+        join(&instance.pool, cancelled, passion).await;
+        let (clara, _) = two_accepted(&instance, oratorio, cancelled).await;
+        instance.add(passion, &[clara]).await;
+        for path in [
+            format!("/api/gatherings/{cancelled}/notifications"),
+            format!("/api/gatherings/{cancelled}/cancellation"),
+        ] {
+            let (status, _) = instance.send("POST", &path, &Value::Null).await;
+            assert!(status.is_success(), "{path}");
+        }
+        let waiting = || {
+            sqlx::query_as::<_, (String, String)>("SELECT recipient, subject FROM mail_outbox WHERE sent_at IS NULL AND failed_at IS NULL ORDER BY id")
+                .fetch_all(&instance.pool)
+        };
+        let before = waiting().await.unwrap();
+        assert_eq!(before.len(), 4);
+        let remover = remover_of_line_up(&instance.pool, passion, &[clara]).await;
+        let removing = started(
+            &instance,
+            "POST",
+            format!("/api/projects/{oratorio}/line-up"),
+            json!({ "removedMemberIds": [clara] }),
+        );
+        until_a_request_waits(&instance.pool).await;
+        assert!(
+            !removing.is_finished(),
+            "the second removal waits for the first"
+        );
+        remover.commit().await.unwrap();
+        assert_eq!(removing.await.unwrap(), StatusCode::CREATED);
+        assert_eq!(instance.line_up(oratorio).await, vec!["Ben"]);
+        assert_eq!(instance.line_up(passion).await, Vec::<String>::new());
+        assert_eq!(
+            instance.marks(cancelled).await,
+            clara_taken_out_and_ben_accepted()
+        );
+        assert_eq!(waiting().await.unwrap(), before);
     }
 }
