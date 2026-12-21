@@ -811,7 +811,7 @@ Opened from the overview of a gathering, the page "Edit line-up" SHALL show belo
 - **THEN** the page it was opened from opens without an alert about the line-up
 
 ### Requirement: Alert after saving the line-up
-The alert SHALL read "Line-up saved. 2 joined and are not notified yet.", in German "Mitwirkende gespeichert. 2 kommen dazu und sind noch nicht benachrichtigt.", where the count is the added members who gained an invitation, or "Line-up saved.", in German "Mitwirkende gespeichert.", without such a member. With removals it SHALL go on with "3 were removed.", in German "3 sind herausgenommen.", or "One was removed.", in German "Einer ist herausgenommen.".
+The alert SHALL read "Line-up saved. 2 joined and are not notified yet.", in German "Mitwirkende gespeichert. 2 kommen dazu und sind noch nicht benachrichtigt.", where the count is the added members who gained an invitation that is not notified, at one gathering or more, or "Line-up saved.", in German "Mitwirkende gespeichert.", without such a member. A member whose new invitations a mail of a project all notified SHALL not count.
 
 #### Scenario: Save from the page of the project
 - **WHEN** an organizer opened the page from the page of a project with an upcoming gathering, ticks two members and chooses "Save"
@@ -820,6 +820,17 @@ The alert SHALL read "Line-up saved. 2 joined and are not notified yet.", in Ger
 #### Scenario: Save without a gathering that gains a member
 - **WHEN** an organizer adds a member to the line-up of a project without gatherings
 - **THEN** the page of the project opens with the focus on "Line-up saved."
+
+#### Scenario: Save of members whom a mail notified everywhere
+- **WHEN** a mail of Weihnachtsoratorium named its gatherings "Probe" and "Konzert" to Mia and Ben, who are not in the line-up, and an organizer ticks both on the page "Edit line-up" opened from the page of the project and chooses "Save"
+- **THEN** both are notified at "Probe" and "Konzert", the answer of `POST /api/projects/{id}/line-up` holds the count 0 and the page of the project opens with the focus on "Line-up saved."
+
+#### Scenario: Save of a member whom a mail notified at only some gatherings
+- **WHEN** a mail of Weihnachtsoratorium named "Probe" to Mia, "Generalprobe" then joined the project, and an organizer adds Mia and Ben to the line-up
+- **THEN** Mia is notified at "Probe" and not notified at "Generalprobe", and the page opens with the focus on "Line-up saved. 2 joined and are not notified yet."
+
+### Requirement: Alert after removing members in the line-up
+With removals the alert after saving the line-up SHALL go on with "3 were removed.", in German "3 sind herausgenommen.", or "One was removed.", in German "Einer ist herausgenommen.".
 
 #### Scenario: Save with removals
 - **WHEN** an organizer ticks two members, clears the ticks of three members of the line-up and chooses "Save"
@@ -1638,15 +1649,22 @@ While the period runs a region with `role="status"` SHALL say that the member is
 - **THEN** the region reads "Clara Grün is not removed while the time stands still. Press the button again to withdraw it. The page of the project opens afterwards.", in German "Clara Grün wird nicht herausgenommen, solange die Zeit steht. Drücke den Knopf noch einmal, um das zu widerrufen. Danach geht es zur Seite des Projekts.", and after "Let the time run" it reads "Clara Grün will be removed shortly. Press the button again to withdraw it. The page of the project opens afterwards." again
 
 ### Requirement: Outcome of removing from the line-up
-When the period ends, Adunata SHALL take the member out of the line-up and open the page of the project with "{name} was removed from the line-up.", in German "{name} ist aus den Mitwirkenden genommen.", as an `Alert` of the kind success with `data-arrival-focus`. A failed removal SHALL show the text of `error-unexpected` as an `Alert` of the kind error in a region of its own with `role="alert"`, and the member SHALL stay in the line-up.
+When the period ends, Adunata SHALL take the member out of the line-up and open the page of the project with "{name} was removed from the line-up.", in German "{name} ist aus den Mitwirkenden genommen.", as an `Alert` of the kind success with `data-arrival-focus`.
 
 #### Scenario: Period ends
 - **WHEN** an organizer presses "Remove from the line-up" on the page of Clara Grün and waits ten seconds
 - **THEN** Clara is out of the line-up and the page of the project opens with the focus on "Clara Grün was removed from the line-up."
 
+### Requirement: Error of removing from the line-up
+A failed removal SHALL show the text of `error-unexpected` as an `Alert` of the kind error in a region of its own with `role="alert"` that keeps to the reading width, like the region with `role="status"` above it, and the member SHALL stay in the line-up.
+
 #### Scenario: Removal fails
 - **WHEN** the server answers the removal with status 500
 - **THEN** the page stays, shows the text of `error-unexpected` in its region with `role="alert"` and Clara stays in the line-up
+
+#### Scenario: Width of the error of a removal
+- **WHEN** the removal fails on a screen 1280 px wide
+- **THEN** the region with `role="alert"` has the class `max-w-reading` and is no wider than the region with `role="status"`
 
 ### Requirement: Narrow page of one member
 A name or a title of 100 characters on the page of one member SHALL break and never be cut. At 320 px, at 390 px with text at 200 % and in a wide container, in light and dark and with forced colours, the page SHALL scroll only vertically.
@@ -1792,6 +1810,13 @@ After "Send {count} invitations" the page of the project SHALL open with the suc
 #### Scenario: Sending fails
 - **WHEN** the server answers the invitation with status 422 or 500
 - **THEN** the step "Check" stays with every tick and shows "The invitations were not sent. Try again."
+
+### Requirement: State after sending an invitation
+After a send every page of a project and of a gathering SHALL show the state after the send, also for a project that shares a gathering with this one.
+
+#### Scenario: Line-up of another project after a send
+- **WHEN** Mia stands at "Konzert" through the line-up of Passion, not notified yet, an organizer opened the page of Mia in Passion, which shows "not notified yet" at "Konzert", then invites Mia to Weihnachtsoratorium, in which "Konzert" lies too, and opens the page of Mia in Passion again within the same session
+- **THEN** the page shows "Konzert" without "not notified yet", and the client marked every cached query under `/api/projects` and `/api/gatherings` stale after the send
 
 ### Requirement: Back after sending the invitation to a project
 After a send, going back in the history from the page of the project SHALL show the step "Choice" without the ticks of the members just invited, so "Continue" and "Send" cannot mail them again.
@@ -3330,3 +3355,18 @@ Once the last day of the last gathering of a project, counting cancelled gatheri
 #### Scenario: Page of a project after its line-up expired
 - **WHEN** an organizer opens the page of Weihnachtsoratorium after the retention deleted its line-up and its asked members
 - **THEN** the page shows the project with its gatherings, the section reads "Line-up (0)" and "Nobody is in the line-up yet.", in German "Noch niemand wirkt mit.", the page has no trigger "Asked" and shows no error
+
+### Requirement: Focus after a failed save of a project
+After a save of the form of a project that ends with "Something went wrong. Try again.", in German "Etwas ist schiefgegangen. Versuch es noch einmal.", in the alert region, the focus SHALL lie on "Save", in German "Speichern", once it is enabled again, unless the person has moved the focus out of the form during the save. The focus SHALL never lie on the body of the page. A refusal with 422 for a field of the form SHALL still move the focus to the first refused field.
+
+#### Scenario: Failed save
+- **WHEN** an organizer enters the name "Sommer" in the form of a new project, presses "Save" and the server answers `POST /api/projects` with status 500
+- **THEN** the alert region shows "Something went wrong. Try again." and "Save" is enabled and has the focus
+
+#### Scenario: Refusal without a field of the form
+- **WHEN** an organizer presses "Save" in the form of a new project and the server answers with 422 for a field the form does not hold
+- **THEN** the alert region shows "Something went wrong. Try again." and "Save" is enabled and has the focus
+
+#### Scenario: Refused field keeps the focus
+- **WHEN** the server refuses a save of the form of a new project with 422 for the field "Name"
+- **THEN** the field "Name" has the focus
