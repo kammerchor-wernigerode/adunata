@@ -32,107 +32,148 @@ The API is the only interface between client and server. The server describes it
 
 ### White box server
 
-The server is a set of modules in one crate, see [ADR 0007](../decisions/0007-modular-monolith.md). The diagram shows the three kinds of modules and the dependencies between the feature modules. The table below lists every dependency, because the diagram draws the dependencies of the other two kinds once per group.
+The server is cut into five bounded contexts, a shared kernel and a binary. This is the target architecture. [State of the migration](11-risks-and-technical-debt.md#state-of-the-migration) says which part of the code follows it. All contexts run in one process, share one database and complete an action in one transaction, as [ADR 0028](../decisions/0028-one-process-and-one-database-for-all-contexts.md) records. The inner structure that every context shares is described once in [Structure of a context](08-cross-cutting-concepts.md#structure-of-a-context).
+
+The diagram shows the contexts as the context map. A solid arrow points from the context that uses to the context that offers. A dashed arrow points from the context that is notified to the context that raises the domain event. Every context also uses the shared kernel, and the binary wires every context. The diagram leaves out both sets of arrows.
 
 ```mermaid
 flowchart TB
   subgraph serverBox[Server]
-    subgraph assembly[Assembly modules]
-      main[main]
-      api[api]
-      serving[serving]
-      clientModule[client]
-    end
-    subgraph features[Feature modules]
-      access[access]
-      members[members]
-      gatherings[gatherings]
-      invitations[invitations]
-      responses[responses]
-      sections[sections]
-      projects[projects]
-      projectLinks[project_links]
-    end
-    subgraph technical[Technical modules]
-      configuration[configuration]
-      database[database]
-      mail[mail]
-      localization[localization]
-      calendar[calendar]
-      secret[secret]
-      validation[validation]
-      health[health]
-      legal[legal]
-    end
+    roster[Roster]
+    planning[Planning]
+    participation[Participation]
+    access[Access]
+    delivery[Delivery]
+    kernel[Shared kernel]
+    binary[Binary]
   end
-  assembly --> features
-  assembly --> technical
-  responses --> invitations
-  responses --> gatherings
-  responses --> sections
-  invitations --> gatherings
-  invitations --> members
-  invitations --> responses
-  access --> members
-  members --> access
-  gatherings --> access
-  invitations --> access
-  responses --> access
-  sections --> access
-  sections --> members
-  projects --> gatherings
-  projects --> invitations
-  gatherings --> projects
-  projects --> access
-  gatherings --> invitations
-  gatherings --> projectLinks
-  members --> gatherings
-  members --> projects
-  members --> invitations
-  invitations --> projectLinks
-  projects --> projectLinks
-  projects --> responses
-  responses --> projects
-  responses --> projectLinks
-  projectLinks --> members
-  projectLinks --> projects
-  projectLinks --> gatherings
-  projectLinks --> invitations
-  projectLinks --> access
-  features --> technical
+  participation --> planning
+  participation --> roster
+  access --> roster
+  participation --> delivery
+  access --> delivery
+  participation -.-> planning
+  participation -.-> roster
+  access -.-> roster
+  delivery -.-> roster
 ```
 
-The server has three kinds of modules. A feature module owns one part of the domain with its routes, its rules and its tables. A technical module solves one problem for several other modules, such as mail or localization. An assembly module puts the others together into one router and one process.
+|Arrow|Meaning|
+|-|-|
+|Solid|The context at the tail uses the use cases of the context at the head.|
+|Dashed|The context at the tail is notified by the context at the head through a domain event.|
 
-The feature modules follow the things that the domain names, which are members, sections, gatherings, projects, invitations and responses. The module `access` holds sign-in. `responses` depends on `invitations` and `sections`. `sections` depends on `members`, because a section stores its members through a function of `members` in the same transaction as its name. A deletion locks the members of the section through another function of `members`. The [runtime view](06-runtime-view.md#deleting-a-section) shows the order of the locks. `invitations` depends on `gatherings` and `members`, and on `responses`, which deletes the responses of a member taken out at a gathering. `projects` depends on `gatherings`, because the page of a project lists its gatherings, and `gatherings` depends on `projects`, because the gathering list names every project in its order and a gathering with invited members that joins a project puts the members who accepted in its line-up. `gatherings`, `projects` and `members` depend on `invitations`, because a gathering that joins a project, a member who joins a line-up and a member who turns active all gain invitations through one function of `invitations`. That function asks `project_links` at which gatherings a mail of a project named the member, so `invitations` and `project_links` depend on each other. `gatherings` also depends on `project_links`, because such a join makes the members who declined or never answered asked and keeps their old links. The [runtime view](06-runtime-view.md#joining-a-gathering-with-invited-members) shows this join. `members` also depends on `projects` and `gatherings`, which lock the line-ups of a member who turns active. The [runtime view](06-runtime-view.md#placing-a-line-up-and-notifying-it) shows the order of these steps. `project_links` keeps the links to projects and the asked members and depends on `members`. It also asks members for a project and sends them the mail of the project, so it depends on `projects`, which it locks, on `gatherings`, whose gatherings the mail names, and on `invitations`, which marks the invitations at the named gatherings notified. `responses` depends on `project_links` and `projects`, because it serves the routes behind a link to a project and a first Yes or Maybe through such a link joins the line-up. `projects` depends on `project_links` and `responses`, because a member who joins a line-up leaves the asked state and the stored declines become responses, a member taken out of a line-up loses the link and the asked state, and the page of one member in a project shows the link and the declines. The [runtime view](06-runtime-view.md#answering-through-a-link-to-a-project) shows these steps. The modules `access` and `members` depend on each other, because a session belongs to a member and the member routes need a session. [ADR 0007](../decisions/0007-modular-monolith.md) restricts no direction.
+The elements are the five contexts Roster, Planning, Participation, Access and Delivery, the shared kernel and the binary. The solid arrows follow the table of relations below. The dashed arrows are the domain events. Participation is notified by Planning and by Roster. Access is notified by Roster. Delivery is notified by Roster where a deleted member has mail in the outbox. The solid arrows hold no cycle.
 
-Every module with routes takes the shared state of the server, such as the connection pool and the public URL, from `api`. The table does not repeat this dependency.
+#### Reason for the cut
 
-|Building block|Kind|Responsibility|Interface|Depends on|
-|-|-|-|-|-|
-|`main`|Assembly|Parses the command line, reads the configuration and starts the command that the operator chose.|The commands of the binary, which the [installation guide](../operating/installation.md#commands) lists.|`configuration`, `database`, `access`, `members`, `mail`, `responses`, `health`, `api`, `client`, `serving`|
-|`api`|Assembly|Collects the routes of all modules into one router and one OpenAPI document and holds the shared state of the server.|The router, the OpenAPI document and the shared state.|every module with routes, `serving`, `configuration`|
-|`serving`|Assembly|Accepts connections, sets the headers of every response, builds the Content Security Policy of every response as the concept [Security headers](08-cross-cutting-concepts.md#security-headers) describes and lets requests in progress finish when the process stops.|Functions that wrap a router and serve it until a termination signal arrives, and the type `StyleNonce`, the nonce of the entry page that only the random generator can create.|`secret`|
-|`client`|Assembly|Serves the files of the built client from the binary and renders the entry page with a fresh nonce.|The router for all paths outside the API.|`serving`|
-|`access`|Feature|Signs organizers in, keeps their sessions and decides whether a request may change data.|The sign-in and session routes, the extractor `Organizer` and the layer for the `Origin` check.|`members`, `mail`, `localization`, `secret`, `configuration`|
-|`members`|Feature|Keeps the member list with the organizer role.|The member routes, functions that read members, one that sets the section of given members and one that locks the members of a section.|`access`, `gatherings`, `projects`, `invitations`, `localization`, `validation`|
-|`sections`|Feature|Keeps the sections of the ensemble with their names and their order, which stays strict when several organizers change it at once.|The section routes.|`members`, `access`, `validation`|
-|`projects`|Feature|Keeps the projects of the ensemble with their names, descriptions and line-ups, derives their span from their gatherings and orders them.|The project and line-up routes, including the page of one asked member or member of the line-up, a function that lists the projects in their order, one that locks the projects of a member's line-ups, one that puts members in a line-up, one that locks the projects whose last gathering lies before a date and one that deletes the line-ups of given projects.|`gatherings`, `invitations`, `project_links`, `responses`, `access`, `validation`|
-|`project_links`|Feature|Keeps the links of members to projects with the asked members and what they declined or were mailed, asks members for a project, again with a new link, or stops asking them, and reminds the line-up of a project.|The routes of asking, of the asked members, of reminding the line-up, of revoking a link and of stopping to ask, the extractor `ProjectLink`, which also resolves the old link of a gathering that joined the project, functions that read, store, hand over, end and expire these records, one that deletes the mails, line-ups and links of given projects and one that names the recipients of the reminder of a project.|`members`, `projects`, `gatherings`, `invitations`, `access`, `calendar`, `mail`, `localization`, `secret`, `validation`, `configuration`|
-|`gatherings`|Feature|Keeps gatherings with their days and the projects they lie in and serves the gathering list with the counts of responses of each gathering and every project.|The gathering routes, among them the check before a gathering with invited members joins a project, and functions that find, lock and list gatherings.|`projects`, `project_links`, `invitations`, `access`, `secret`, `validation`|
-|`invitations`|Feature|Keeps the invitations of members to gatherings with their personal links, places the line-ups at the gatherings of their projects, takes members out at a gathering and back and queues the mail about a gathering.|The invitation routes, the routes of the line-up at a gathering, the extractor `PersonalLink`, the function that places line-ups, the one that takes members who leave a line-up out, the reads of a member's gatherings in a project and of the acceptances that lapse, one that deletes invitations, one that cancels a gathering about to be deleted, keeps its waiting cancellation mails and queues its cancellation mails, and one that reads the recipients of the cancellation mail.|`gatherings`, `members`, `responses`, `project_links`, `access`, `mail`, `calendar`, `localization`, `secret`, `validation`, `configuration`|
-|`responses`|Feature|Stores the response to each invitation, serves the overview of a gathering and applies the retention periods.|The routes behind a link to a gathering and behind a link to a project, the response and overview routes for organizers, the retention task and a function that deletes the responses of given invitations.|`invitations`, `gatherings`, `sections`, `projects`, `project_links`, `access`, `calendar`, `localization`, `validation`, `configuration`|
-|`configuration`|Technical|Reads and checks the settings of the instance.|The settings as one typed value.|`localization`, `validation`|
-|`database`|Technical|Opens the connection pool and applies pending migrations.|A connected pool and the exit status of a failed start.|none|
-|`mail`|Technical|Stores mail in the outbox and delivers it in the background.|A function that adds a mail within a transaction, one that drops the waiting mail of given invitations, one that detaches the waiting mail of given invitations queued at a given time from them, one that deletes every mail of given projects, the footer that links the privacy notice and the imprint and the delivery task.|`configuration`, `localization`|
-|`localization`|Technical|Holds one catalog per language and formats messages.|Functions that format messages and date ranges as well as the catalog route.|none|
-|`calendar`|Technical|Writes the calendar file of a gathering without I/O.|A function that turns a gathering into the text of the file.|`gatherings`|
-|`secret`|Technical|Creates the secret of a link and its hash and the random bits of the nonce of the entry page.|Functions that create a secret, one that reports a failure of the random generator instead of panicking, one that hashes a given secret and one that writes the SHA-256 of a text in hexadecimal.|none|
-|`validation`|Technical|Describes rejected fields the same way for every module, decides whether a text holds a control character and leaves out of one list of a request the ids that another list names.|The types of a field error, the response that carries them, the shared check for control characters and a function that leaves out the ids that another list of the request names.|none|
-|`health`|Technical|Reports whether the instance can serve requests.|The health route and the readiness check behind the command `healthcheck`.|none|
-|`legal`|Technical|Exposes the addresses of the privacy notice and the imprint, the contact mail address and the name of the ensemble.|The route for the legal links.|none|
+The cut follows the structure of the domain, which the [glossary](12-glossary.md) and the specs describe, and not the modules of the code. Inside a context each term has one meaning. A member is a person with a name, an address, a language, a section and a state in Roster. In Participation a member stands at a gathering. In Access a member may sign in. In Delivery a member is a recipient. Each context has its own model of the member.
 
-The compiler enforces the boundaries in Rust code, because a module reaches into another one only through what that module marks `pub`. It does not see SQL. The [data model](08-cross-cutting-concepts.md#data-model) says which module writes which table.
+|Context|Subject|Kind|
+|-|-|-|
+|Roster|Who belongs to the ensemble|supporting|
+|Planning|What takes place when|supporting|
+|Participation|Who comes when and how|core domain|
+|Access|Who may organize|generic|
+|Delivery|How a message reaches its recipient|generic|
+
+Retention, the calendar file, localization, configuration and health are no contexts. Retention is a rule of data protection that each context carries out for its own data. The calendar file is a representation for other programs.
+
+Two decisions shape the cut.
+
+- Planning and Participation are two contexts. A project in Planning is a collection of gatherings. A project in Participation is a line-up. The price is that a gathering that joins a project changes both contexts in one action. The alternative was one context for both. It is simpler and would hold about two thirds of the code, which hides the core domain inside it.
+- The organizer role belongs to Access. It is the right to use organizer functions, no gathering and no project has an organizer of its own, and Roster needs the role for no rule of its own. The responsibility of Access then needs no "and". The alternative was the role as a property of the member in Roster, which keeps the rule "at least one active organizer" inside one aggregate. With the role in Access, Roster announces that a member is about to be deactivated or deleted, and Access refuses when that member is the last active organizer.
+
+[How contexts connect](08-cross-cutting-concepts.md#how-contexts-connect) holds the rules for a connection between two contexts, such as what the shared kernel holds and when a domain event takes effect.
+
+#### Relations between contexts
+
+|User|Supplier|Relation|
+|-|-|-|
+|Participation|Planning|Customer and supplier|
+|Participation|Roster|Customer and supplier|
+|Access|Roster|Conformist|
+|Participation and Access|Delivery|Open host service|
+
+Roster and Planning know no other context and announce what happened as a domain event. Planning sends no mail. The mail about a cancelled or deleted gathering goes to members that only Participation knows, so Participation sends it when the event arrives. Access is a conformist. It takes the identifier and the active state of a member as Roster defines them and has no wish that Roster follows. Its adapter still keeps the types of Roster out of the domain of Access. The table shows who uses whom. A pair that only a domain event connects, such as Delivery and Roster, stands in the table of notifications below. Every other pair of contexts has no relation.
+
+A list that shows data of Planning together with data of Participation, such as the gatherings with their count of answers or a project with the size of its line-up, is a query of Participation. Participation may use Planning, and it reads the gatherings and projects through its port. A dependency from Planning to Participation was rejected, because it closes a cycle. [How contexts connect](08-cross-cutting-concepts.md#how-contexts-connect) holds the rule.
+
+|Notified context|Raising context|Events|
+|-|-|-|
+|Participation|Planning|A cancelled gathering, a deleted gathering, a gathering that joined or left a project, a deleted project|
+|Participation|Roster|A member about to be deactivated, a member about to be deleted, a member who became active again|
+|Access|Roster|A member about to be deactivated, a member about to be deleted|
+|Delivery|Roster|A member about to be deleted who has mail in the outbox|
+
+The list of events is a draft like the cut of the aggregates. Where it differs from the specs of a context, the specs hold.
+
+#### Place in the source code
+
+The target is one folder per context under `server/` with one crate per ring. For a context `<context>` the crates are `<context>-domain`, `<context>-application` and `<context>-adapters` in the folders `server/<context>/domain`, `server/<context>/application` and `server/<context>/adapters`. The shared kernel is `server/kernel`. The binary is the crate `adunata` in `server/`. Where the code lies today is named per black box as files under `server/src/`.
+
+### Roster
+
+|Part|Content|
+|-|-|
+|Responsibility|Keeps the people who belong to the ensemble and the sections they stand in.|
+|Interface|Use cases to keep members and sections and to read them, and the domain events about a member who leaves or returns.|
+|Place in the source code|Target `server/roster/`. Today `members.rs` and `sections.rs`.|
+|Open points|`members.rs` also holds the organizer role, which moves to Access, and the table `members` holds it as a column. `sections.rs` stores the members of a section in the transaction of the section, which becomes one use case of Roster.|
+
+### Planning
+
+|Part|Content|
+|-|-|
+|Responsibility|Keeps what takes place when, which means gatherings and the projects that collect them.|
+|Interface|Use cases to keep gatherings and projects and to read them, and the domain events about a gathering that changes its state or its projects.|
+|Place in the source code|Target `server/planning/`. Today `gatherings.rs` and the part of `projects.rs` that keeps name, description and gatherings.|
+|Open points|`gatherings.rs` also counts responses and places line-ups, which belong to Participation. `projects.rs` holds both halves of the project in one file and in one query, which joins the line-up to the gatherings. Both lists become queries of Participation.|
+
+### Participation
+
+|Part|Content|
+|-|-|
+|Responsibility|Decides who is invited to which gathering and keeps their answers.|
+|Interface|Use cases to invite, remind, answer and place line-ups and to read the overview, and the use cases that react to the events of Planning and Roster.|
+|Place in the source code|Target `server/participation/`. Today `invitations.rs`, `responses.rs`, `project_links.rs`, `calendar.rs` and the part of `projects.rs` that keeps the line-up.|
+|Open points|The cut of the aggregates is a draft, see [White box Participation](#white-box-participation). `calendar.rs` reads the type `Gathering` of Planning and needs its data through a port. `responses.rs` also runs the retention of every context, which each context takes over for its own data. Today these files depend on each other and on `gatherings.rs` in both directions.|
+
+### Access
+
+|Part|Content|
+|-|-|
+|Responsibility|Decides who may use organizer functions and keeps their sessions.|
+|Interface|Use cases to sign in, to sign out and to grant or revoke the role, a value that proves the check for every use case of organizers, and the refusal of a domain event of Roster.|
+|Place in the source code|Target `server/access/`. Today `access.rs`.|
+|Open points|The organizer role lives in `members.rs` and in the column `organizer` of `members`. Moving it needs a decision about the data and the order of the steps. `access.rs` builds the mail of a sign-in link itself, which the sending context does in an adapter of its own. Which building block obtains the value that proves the organizer check is open, and so is the home of its type. A use case of Roster or Participation takes the value, yet neither context may depend on Access.|
+
+### Delivery
+
+|Part|Content|
+|-|-|
+|Responsibility|Brings a finished message to its recipient.|
+|Interface|Use cases to queue, withdraw and deliver a message, and no domain event.|
+|Place in the source code|Target `server/delivery/`. Today `mail.rs`.|
+|Open points|`mail.rs` also holds helpers for the content of a mail, such as the footer with the legal links. The sending context builds subject and body, so these helpers move to the contexts or to the kernel. Whether the outbox keeps a column for the recipient member, which a deleted member needs, is open. Today the outbox sends a waiting mail to the address that the member has at the time of sending. A finished message with a fixed address would lose that, so how Delivery learns of a changed address is open. How a sending context finds its waiting mails again is open too. It needs that to withdraw the mails of a deleted gathering, invitation or project and to show the newest state of a mail per invitation, which the code does today through references in the outbox. A key that Delivery returns when a message is queued is the candidate.|
+
+### Shared kernel
+
+|Part|Content|
+|-|-|
+|Responsibility|Holds the identifiers of member, gathering and project.|
+|Interface|The identifier types.|
+|Place in the source code|Target `server/kernel`. Today the identifiers are plain integers in every module.|
+|Open points|Nothing else may enter the kernel without a decision, because each addition couples every context.|
+
+### Binary
+
+|Part|Content|
+|-|-|
+|Responsibility|Holds what belongs to no context, which is reading the configuration, wiring adapters to ports, serving the client, health, the legal pages, the timers for background work and the one place that handles a technical error.|
+|Interface|The commands of the binary, which the [installation guide](../operating/installation.md#commands) lists.|
+|Place in the source code|Target the crate `adunata` in `server/`. Today `main.rs`, `api.rs`, `serving.rs`, `client.rs`, `configuration.rs`, `database.rs`, `health.rs` and `legal.rs`, and `localization.rs`, `secret.rs` and `validation.rs`, whose home is open.|
+|Open points|Localization is open. The adapters of several contexts need it for mail and for error codes, and the architecture names no home for it. The same holds for the creation and hashing of secrets and for the types of a field error, which today lie in `secret.rs` and `validation.rs`.|
 
 ### White box client
 
@@ -173,3 +214,25 @@ flowchart TB
 |`api/generated`|Calls the API. Orval generates this code and the mocks for tests from the OpenAPI document of the server.|One function and one query hook per operation.|
 
 Only `api/generated` depends on the API of the server. A change to the API reaches the client as a change of generated code. The [contract checks](08-cross-cutting-concepts.md#testing) fail until document and code match the server.
+
+## Level 3
+
+### White box Participation
+
+Participation is the core domain and the most complex context. The table lists its aggregates. A root entity is the only entry into its aggregate. The other contexts refer to it by its identifier.
+
+|Aggregate and root entity|Further entities inside|Value objects inside|
+|-|-|-|
+|Invitation|Personal link, which is issued, replaced, revoked and expires|References to member and gathering, notified, taken out, response with status, period of presence, beds, car and comment|
+|Line-up, one per project|Member of the line-up, asked member, link to the project|Declines of an asked member, reference to the project|
+
+A response is a value object. It has no identity besides its invitation, and a later answer replaces it as a whole. One domain service places a line-up at the gatherings of its project. This rule joins line-up and invitation and belongs to neither root. Participation reacts to the domain events of Planning and Roster listed in the table of notifications above.
+
+The cut of the aggregates is a draft from the glossary. Where it differs from the specs, the specs hold.
+
+The other contexts have no level 3 for these reasons.
+
+- Roster has two small aggregates, member and section, with no entity inside and no rule that spans them.
+- Planning has two small aggregates, gathering and project, whose rules each touch one root.
+- Access has three aggregates that share no rule except the one that the events of Roster trigger.
+- Delivery has one aggregate, the mail of the outbox, and no rule of the domain.

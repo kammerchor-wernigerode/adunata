@@ -1,6 +1,6 @@
 # Quality requirements
 
-The quality goals in [Introduction and goals](01-introduction-and-goals.md) name what matters. The scenarios below make them checkable. Each names the test or check that verifies it.
+The quality goals in [Introduction and goals](01-introduction-and-goals.md) name what matters. The scenarios below make them checkable. Each names the test or check that verifies it, or says that no check exists yet. Where a table has a priority, A weighs more than B.
 
 ## Operability
 
@@ -22,6 +22,16 @@ The quality goals in [Introduction and goals](01-introduction-and-goals.md) name
 |Expiring comments|The operator kept the default retention.|A gathering ended 31 days ago.|Its responses exist without their comments. After 365 days its invitations and responses are gone while the gathering stays.|`default_retention` and `responses_expire` in [`server/src/responses.rs`](../../server/src/responses.rs)|
 |Organizer route without a session|A developer adds an organizer route and forgets the extractor.|The integration tests run.|The test that calls every operation without a session names the route and fails.|`every_organizer_operation_requires_a_session` in [`server/src/api.rs`](../../server/src/api.rs)|
 
+## Reliability
+
+The scenarios follow the concepts for [transactions](08-cross-cutting-concepts.md#transactions) and [error handling](08-cross-cutting-concepts.md#validation-and-error-handling).
+
+|Scenario|Context|Stimulus|Response|Priority|Verified by|
+|-|-|-|-|-|-|
+|Technical error in an action|A person runs an action.|A technical error occurs in the middle of the action.|The action changes nothing. The log holds one entry with an identifier, and the person sees only the identifier. No partial change and no error without a log entry remain.|A|No check yet.|
+|Simultaneous changes|Two people work on the same data.|They change it at the same time.|The result equals one of the two orders. No change is lost.|A|`two_concurrent_revocations_leave_one_organizer` in [`server/src/members.rs`](../../server/src/members.rs) for one case. `concurrent_moves_leave_distinct_positions` in [`server/src/sections.rs`](../../server/src/sections.rs) proves only that no two sections share a position. No check yet for the others.|
+|Order of locks|A use case changes several aggregates in one transaction.|A second use case changes the same aggregates at the same time.|Both use cases lock in the order of the [concurrency](08-cross-cutting-concepts.md#concurrency) concept. Neither blocks the other for good.|A|No check yet.|
+
 ## Accessibility
 
 |Scenario|Context|Stimulus|Response|Verified by|
@@ -35,8 +45,34 @@ The quality goals in [Introduction and goals](01-introduction-and-goals.md) name
 |-|-|-|-|-|
 |Plural forms|A member reads the client or a mail in German or English.|A text states a count of 0, 1 or 2.|Each count uses the grammatically correct form of the language, such as "braucht ein Bett" and "braucht 2 Betten"|`plural_forms_in_german` and `plural_forms_in_english` in [`server/src/localization.rs`](../../server/src/localization.rs) and [`client/src/l10n/bundle.integration.test.ts`](../../client/src/l10n/bundle.integration.test.ts)|
 
-## Changeability
+## Maintainability
 
-|Scenario|Context|Stimulus|Response|Verified by|
-|-|-|-|-|-|
-|Change of the API|A contributor changes a route or a type of the server.|The checks run.|The contract test fails until the tracked OpenAPI document and the generated client code match the server again.|`the_client_holds_the_current_document` in [`server/src/api.rs`](../../server/src/api.rs) and `pnpm run check:generated` in `client/`|
+The goal covers the sub-characteristics modularity, modifiability, testability and analysability. Reusability has no scenario, because Adunata is one product and flexibility without a need only adds abstraction. The [testing concept](08-cross-cutting-concepts.md#testing) says what each level of tests proves.
+
+|Scenario|Context|Stimulus|Response|Priority|Verified by|
+|-|-|-|-|-|-|
+|Forbidden dependency|A contributor works on the server.|A change adds a dependency in a forbidden direction or a cycle.|The build fails and names both building blocks. No cycle and no forbidden dependency passes any build.|A|No check yet.|
+|Infrastructure in the domain|A contributor works on a building block of the domain.|The building block uses the database, HTTP or mail.|The build fails. The domain imports none of them.|A|No check yet.|
+|Foreign table|A contributor works on a context.|The context reads or writes a table that it does not own.|The build fails. Each table has one owner and no other context accesses it.|A|No check yet.|
+|Change of a domain rule|A rule of the domain changes, such as the deadline for responses.|A contributor implements the change.|The change lies in one building block of the domain. No adapter changes.|A|No check yet.|
+|New action in a context|A context gets an action.|A contributor implements it.|No other context changes. One context is touched.|A|No check yet.|
+|Other delivery or sign-in|An operator needs another way of delivery or of sign-in.|A contributor adds it.|An adapter appears and the domain stays as it is.|B|No check yet.|
+|Change of a table|The structure of a table changes.|A contributor changes it.|Only its owner changes. One context is touched.|B|No check yet.|
+|Major version of a framework|A major version of the web framework or of the database library appears.|A contributor upgrades it.|Only adapters change. The domain stays as it is.|A|No check yet.|
+|New layout of a page|A page gets a layout.|A contributor changes it.|Only the folder of its route in the client changes. The server stays as it is.|B|No check yet.|
+|Test of a rule|A rule has a defect.|A unit test runs.|The test shows the defect without I/O. It runs without a service in less than one second.|A|No check yet.|
+|Test of an action|A contributor tests the course of an action.|The test runs.|The test replaces the ports and needs no PostgreSQL. Every test of domain and use cases runs without a service.|A|No check yet.|
+|Place of a rule|A coding agent looks for the place of a rule.|The agent reads the building block view.|The view leads to one building block. Names in documentation and code are equal, checked in the build.|A|No check yet.|
+|Structure of a change|The maintainer reviews the structure of a change.|The maintainer reads the changed paths.|The path of each file shows its context and its ring. No look into the file is needed.|B|No check yet.|
+|Building block added|A context or a building block appears.|A contributor adds it.|It has the same inner structure as every other one. No deviation passes the build.|B|No check yet.|
+|Reason of a structural rule|A reader asks why a rule of the structure holds.|The reader looks it up.|The documentation names the decision, its reason and the rejected alternatives. Each rule of the structure has one such place.|B|No check yet.|
+|One concept per task|A building block needs error handling, a transaction, persistence or logging.|A contributor implements it.|The building block uses the documented concept. No second solution for the same task exists.|A|No check yet.|
+|Change of the API|A contributor changes a route or a type of the server.|The checks run.|The contract test fails until the tracked OpenAPI document and the generated client code match the server again.|B|`the_client_holds_the_current_document` in [`server/src/api.rs`](../../server/src/api.rs) and `pnpm run check:generated` in `client/`|
+
+## Compatibility
+
+Compatibility is no quality goal of its own. The scenario covers the two formats that other programs read, which are mail and the calendar file.
+
+|Scenario|Context|Stimulus|Response|Priority|Verified by|
+|-|-|-|-|-|-|
+|Output read by other programs|A mail program or a calendar reads what Adunata sends.|Adunata sends a mail or a calendar file.|The output follows the standard.|B|No check yet.|

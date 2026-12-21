@@ -22,7 +22,7 @@ The arc42 section on architecture decisions links to these records and does not 
 
 ## Status
 
-Accepted
+Superseded by [ADR 0029](0029-records-for-decisions-without-a-place-in-arc42.md)
 
 ## Consequences
 

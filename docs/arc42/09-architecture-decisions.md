@@ -2,13 +2,13 @@
 
 |Number|Title|Status|
 |-|-|-|
-|0001|[Record architecture decisions](../decisions/0001-record-architecture-decisions.md)|Accepted|
+|0001|[Record architecture decisions](../decisions/0001-record-architecture-decisions.md)|Superseded|
 |0002|[Rust and React as stack](../decisions/0002-rust-and-react-as-stack.md)|Accepted, partly superseded|
 |0003|[Single-page client with API](../decisions/0003-single-page-client-with-api.md)|Accepted|
 |0004|[PostgreSQL as database](../decisions/0004-postgresql-as-database.md)|Accepted|
 |0005|[Nix flake as build definition](../decisions/0005-nix-flake-as-build-definition.md)|Accepted, partly superseded|
 |0006|[Outbox for mail](../decisions/0006-outbox-for-mail.md)|Accepted|
-|0007|[Modular monolith](../decisions/0007-modular-monolith.md)|Accepted|
+|0007|[Modular monolith](../decisions/0007-modular-monolith.md)|Superseded|
 |0008|[Client libraries](../decisions/0008-client-libraries.md)|Accepted|
 |0009|[Optional tooling for parallel worktrees](../decisions/0009-optional-worktree-tooling.md)|Deprecated|
 |0010|[Sign-in by mail link](../decisions/0010-sign-in-by-mail-link.md)|Accepted|
@@ -29,3 +29,5 @@
 |0025|[Stable calendar UIDs for gatherings](../decisions/0025-stable-calendar-uids-for-gatherings.md)|Accepted|
 |0026|[Calendar file attached to mails about a gathering](../decisions/0026-calendar-file-attached-to-mails-about-a-gathering.md)|Accepted|
 |0027|[Nonce for style elements of the client](../decisions/0027-nonce-for-style-elements-of-the-client.md)|Accepted|
+|0028|[One process and one database for all contexts](../decisions/0028-one-process-and-one-database-for-all-contexts.md)|Accepted|
+|0029|[Records for decisions without a place in arc42](../decisions/0029-records-for-decisions-without-a-place-in-arc42.md)|Accepted|
