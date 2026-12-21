@@ -16,13 +16,15 @@ arc42 holds how Adunata is built and why. Three other places own facts that arc4
 |Fact|Home|arc42 does|
 |-|-|-|
 |Behavior and requirements|`openspec/specs/`|links from section 1|
-|Architecture decisions with rationale|`docs/decisions/`|links from sections 4 and 9|
+|A decision that fits no section of arc42 or changes an existing record, with rationale|`docs/decisions/`|links from sections 4 and 9|
 |Work in flight|`openspec/changes/`|nothing, a change updates arc42 when it lands|
 |Steps for operators and every setting|`docs/operating/`|links from sections 3, 7 and 8|
 |Commands, tools and settings for development|`CONTRIBUTING.md` and `README.md`|links from section 8|
 |Workflows of CI, releases and dependency updates|`docs/maintenance/`|links from section 8|
 
-arc42 describes the current architecture and, where planned, the target architecture. It never describes how it got there. Git and the decision records hold that.
+arc42 describes the current architecture and, where planned, the target architecture. Where the code does not follow the target yet, section 11 says so. arc42 never describes how the architecture got there. Git and the decision records hold that.
+
+Delete a sentence that no longer holds. Do not rewrite it into a description of the past and do not keep it for completeness. Documentation that is correct and current beats documentation that is complete.
 
 ## What belongs in arc42
 
@@ -43,6 +45,20 @@ Ask three questions of every sentence before you write it:
 |A setting, its default or its allowed values|`docs/operating/configuration.md`|
 |A limit, a period or a text that users see|`openspec/specs/`|
 |A color, a size or the layout of one page|the code or `openspec/specs/`|
+
+## Where a decision is documented
+
+Most decisions about the architecture live in arc42 itself, each with its reason and the alternatives that were rejected.
+
+|Kind of decision|Place|
+|-|-|
+|An external interface|Section 3|
+|Structure and dependencies of building blocks|Section 5, and section 6 for what happens over time|
+|Holds for several building blocks, or the choice of a technology|Section 8|
+|Fulfils an essential quality goal|Section 4|
+|Fits none of these places, or changes an existing record|A record in `docs/decisions/`, linked from sections 4 and 9|
+
+A decision of the last kind also appears in section 4, 5 or 8 where it shapes the structure. That place states the decision in a sentence and links to the record, which holds the reasoning.
 
 ## Files
 
@@ -73,42 +89,44 @@ Write only content. Do not copy the template's help text into a file. Leave out 
 
 Each entry says what the section holds and what it does not.
 
-**1 Introduction and goals.** It holds a short requirements overview that links to the capabilities in `openspec/specs/`, the top three to five quality goals in priority order and a stakeholder table with roles and what each role needs from this documentation. It does not repeat requirements from the specs. Quality goals are goals for the architecture, not project goals. Stakeholders are roles, never named people.
+**1 Introduction and goals.** It holds a short requirements overview that links to the capabilities in `openspec/specs/`, the five to ten most important quality goals in priority order and the quantities that size one instance, such as the number of people who use it at the same time, and a stakeholder table with roles and what each role needs from this documentation. It does not repeat requirements from the specs. Quality goals are goals for the architecture, not project goals. Stakeholders are roles, never named people.
 
-**2 Architecture constraints.** It holds conditions that were given and not chosen, such as licensing, self-hosting, hardware limits, the operating system of known installations or the size of the team. Group them as technical, organizational and conventions if the list grows. A constraint has no alternatives to weigh. If Adunata could have chosen otherwise, it is a decision and belongs in `docs/decisions/`.
+**2 Architecture constraints.** It holds conditions that were given and not chosen, such as licensing, self-hosting, hardware limits, the operating system of known installations or the size of the team. Group them as technical, organizational and conventions if the list grows. A constraint has no alternatives to weigh. If Adunata could have chosen otherwise, it is a decision and belongs in the place that "Where a decision is documented" names.
 
 **3 Context and scope.** It shows Adunata as a black box with every communication partner, such as users in their roles, the mail server or an identity provider. The business context names what each partner sends and receives. The technical context names channels and protocols. It does not describe Adunata's insides or its hosting.
 
-**4 Solution strategy.** It holds a short summary of the fundamental decisions, such as technology, top-level decomposition and how the architecture reaches each quality goal. One or two sentences per item, each linking to its decision record and to the section with the details. It never holds the full reasoning, which lives in the decision record.
+**4 Solution strategy.** It holds a short summary of the fundamental decisions, such as technology, top-level decomposition and how the architecture reaches each quality goal. One or two sentences per item, each linking to the section with the details and to its decision record where one exists. A decision that fulfils a quality goal and has no record states its reason and its rejected alternatives here or in the section it links to.
 
-**5 Building block view.** It holds the static decomposition. The view is a hierarchy. Level 1 is the white box of the whole system with an overview diagram, the motivation for the decomposition and a black box description of each contained building block. It holds the few blocks that someone names first when asked what Adunata consists of, which are the client and the server. A module of the server or a folder of the client never appears on level 1. Level 2 opens one block of level 1 as a white box. The white box of the server lists every module that `server/src/main.rs` declares, grouped by kind. Level 3 opens a module only when it is important, surprising, risky or complex. A black box description is one sentence for the responsibility and one for the interface. It names no feature, no route and no rule of the domain. A diagram of this section shows only what a block contains and what it depends on. A box inside a box is a part. An arrow without a label means that one block depends on the public interface of the other. It shows no data flow, no protocol and no communication partner, which belong in sections 6, 7 and 3. It does not describe behavior over time, which belongs in section 6, or concerns that span many blocks, which belong in section 8.
+**5 Building block view.** It holds the static decomposition. The view is a hierarchy. Level 1 is the white box of the whole system with an overview diagram, the motivation for the decomposition and a black box description of each contained building block. It holds the few blocks that someone names first when asked what Adunata consists of, which are the client and the server. Level 2 opens one block of level 1 as a white box. The white box of the server shows its bounded contexts, the shared kernel and the binary, with the reason for the cut and the alternatives that were rejected. A crate or a folder never appears on level 1. Level 3 opens a context only when it is important, surprising, risky or complex, and a context without a level 3 says why. The inner structure that every context shares is one concept in section 8. Section 5 links to it and never repeats it per context. A black box description of a building block of the server names four things: the responsibility in one sentence, the interface in one sentence, the place in the source code and the open points, including known weaknesses of the design. A block of level 1 or of the client names its responsibility and its interface. No black box names a feature, a route or a rule of the domain. A diagram of this section shows only what a block contains and what it depends on. A box inside a box is a part. There are two kinds of arrows, and a legend names them. A solid arrow means that one block uses the public interface of the other. A dashed arrow means that one block is notified by the other through a domain event. A diagram has about a dozen elements at most. A larger one is split or refined on the next level. Every name in a diagram equals the name in the code. The section shows no data flow, no protocol and no communication partner, which belong in sections 6, 7 and 3. It does not describe behavior over time, which belongs in section 6, or concerns that span many blocks, which belong in section 8.
 
-**6 Runtime view.** It holds a few architecturally relevant scenarios that show how building blocks work together, such as a key use case, an interaction at an external interface, start-up, a background task or an error case. Pick a representative few, not every use case. It does not restate the scenarios in the specs. It shows which blocks carry them out. Rules of the domain, such as the states of a page or the allowed values of a field, stay in the specs.
+**6 Runtime view.** It holds a few architecturally relevant scenarios that show how building blocks work together, such as a key use case, an interaction at an external interface, start-up, a background task or an error case. Pick the few that are essential or especially complex, not every use case. A scenario that only helped to check the structure in a discussion stays out. It does not restate the scenarios in the specs. It shows which blocks carry them out. Rules of the domain, such as the states of a page or the allowed values of a field, stay in the specs.
 
 **7 Deployment view.** It holds the infrastructure that runs Adunata, meaning nodes, channels and which artifact runs where. Describe each supported way of running Adunata. Operating instructions for administrators belong in user-facing documentation, which this section links to.
 
-**8 Cross-cutting concepts.** It holds rules and solutions that apply across many building blocks, such as the data model, authentication, authorization, localization, accessibility, personal data, error handling, persistence or testing. Give each concept its own `##` heading and cover only the concepts Adunata needs. A concept states the rule and names the block that enforces it. It leaves limits, defaults and texts to the place that owns them. The testing concept names the levels of tests and what each level proves. It names no job, no runner and no command. A concept that applies to a single building block belongs with that block in section 5.
+**8 Cross-cutting concepts.** It holds rules and solutions that apply across many building blocks, such as the structure of a context, authentication, authorization, localization, accessibility, personal data, error handling, persistence or testing. Give each concept its own `##` heading and cover only the concepts Adunata needs. A concept states the rule and names the block that enforces it. It leaves limits, defaults and texts to the place that owns them. The testing concept names the levels of tests and what each level proves. It names no job, no runner and no command. A structure that repeats in several building blocks, such as the rings of a context, is a concept too and is described once here. A concept that applies to a single building block belongs with that block in section 5.
 
-**9 Architecture decisions.** It holds a table of all records in `docs/decisions/` with number, title as a link and status, ordered by number. The template file is not a record and stays out of the table. It holds no reasoning of its own.
+**9 Architecture decisions.** It holds a table of all records in `docs/decisions/` with number, title as a link and status, ordered by number. A record exists only for a decision that fits no section or that changes an existing record, as the table under "Where a decision is documented" says. The template file is not a record and stays out of the table. It holds no reasoning of its own.
 
-**10 Quality requirements.** It refines the quality goals from section 1 into concrete, testable scenarios. Each scenario names its context, the stimulus and a measurable response, for example "A member opens the form on a phone with a screen reader. Every field has a label that the screen reader announces." Section 1 names the goal. This section makes it checkable.
+**10 Quality requirements.** It refines the quality goals from section 1 into concrete, testable scenarios. Each scenario names its context, the stimulus, a measurable response and the test or check that verifies it, or says that no check exists yet. A scenario without a check also names its priority, which orders the work on the checks. An example is "A member opens the form on a phone with a screen reader. Every field has a label that the screen reader announces." Section 1 names the goal. This section makes it checkable.
 
 **11 Risks and technical debt.** It holds known technical risks and debt in priority order, each with its planned mitigation. Remove an entry once it is resolved. Open questions of a change in flight belong in that change's proposal, not here.
 
-**12 Glossary.** It holds the domain and technical terms people use when they talk about Adunata, as a table with term and definition. Specs and other documents use these terms exactly as defined here.
+**12 Glossary.** It holds the domain and technical terms people use when they talk about Adunata, as a table with term, context and definition. The glossary is the ubiquitous language. The column for the context names the bounded context in which the definition holds. `client` and `architecture` stand for a term outside the contexts, and `all` stands for a term that holds everywhere. A term that means different things in two contexts has one row per context. Specs and other documents use these terms exactly as defined here.
 
 ## Common confusions
 
 |If the fact is|It belongs in|Not in|
 |-|-|-|
 |a given condition|2|`docs/decisions/`|
-|a chosen option with reasoning|`docs/decisions/`, summarized in 4|2 or 9|
+|a chosen option with reasoning|the place that "Where a decision is documented" names|2 or 9|
 |who talks to Adunata|3|7|
 |where Adunata runs|7|3|
 |a part of Adunata and its job|5|8|
 |what two blocks exchange and in which order|6|5|
 |a protocol or a channel|3 or 7|5|
-|a module of the server|5, level 2|5, level 1|
+|a bounded context of the server|5, level 2|5, level 1|
+|the structure that every context shares|8|5|
+|why the server is cut into these contexts|5|`docs/decisions/`|
 |a rule that many parts follow|8|5|
 |a quality goal|1|10|
 |a measurable quality scenario|10|1|
@@ -133,10 +151,10 @@ Diagrams are Mermaid code blocks, which GitHub renders. Use these types:
 |Section|Diagram|
 |-|-|
 |3 Context and scope|`flowchart` with Adunata as one node and its partners around it|
-|5 Building block view|`flowchart` with a `subgraph` per white box and arrows without labels for dependencies|
+|5 Building block view|`flowchart` with a `subgraph` per white box, solid arrows for "uses", dashed arrows for "is notified by" and a legend|
 |6 Runtime view|`sequenceDiagram`|
 |7 Deployment view|`flowchart` with a `subgraph` per node|
-|8 Cross-cutting concepts|`erDiagram` for the data model|
+|8 Cross-cutting concepts|`flowchart` for the rings of a context|
 
 Do not use Mermaid's C4 diagrams, which are experimental. Introduce each diagram with a sentence that says what it shows. Name every element again in the text or a table below the diagram, so the section is complete without the picture.
 
@@ -152,9 +170,10 @@ A change to the development environment alone affects no section and needs no de
 |adds a significant scenario or changes how blocks cooperate|6|
 |changes how or where Adunata runs|7|
 |adds or changes a rule that spans blocks|8|
-|makes, changes or reverses a significant decision|`docs/decisions/` and 9, plus 4 if the decision is fundamental|
+|makes, changes or reverses a decision|the place that "Where a decision is documented" names, and 9 only when a record is written or superseded|
 |adds or changes a quality goal or scenario|1, 10|
 |creates, resolves or changes a risk|11|
+|moves a context toward the target architecture|5 and the table of the migration in 11|
 |introduces a domain or technical term|12|
 
 ## Checklist
@@ -163,7 +182,10 @@ Before you finish an edit in `docs/arc42/`, check that:
 
 - each new fact sits in the section the tables above name and nowhere else
 - each new sentence passes the three questions under "What belongs in arc42"
-- section 5 keeps its levels apart, the white box of the server lists every module of `server/src/main.rs` and every arrow matches a use in the code
+- section 5 keeps its levels apart, the white box of the server shows the bounded contexts, each diagram has about a dozen elements at most and a legend for its arrows, and each black box of the server names responsibility, interface, place in the source code and open points
+- every name and every arrow of section 5 matches the code, or the table of the migration in section 11 says that the code does not follow the target yet
+- each decision sits in the place that "Where a decision is documented" names, with its reason and its rejected alternatives
+- no sentence describes something that no longer holds
 - facts owned by specs or decision records appear only as links
 - every relative link and anchor resolves
 - `README.md` lists every section file that exists
