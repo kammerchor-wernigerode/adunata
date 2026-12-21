@@ -215,7 +215,7 @@ The book asks to keep its table 7.1 as a checklist and to extend it (Starke 7, p
 |Mail content|The sending context builds subject and body in an adapter of its own and hands the finished message to Delivery. The alternative was that Delivery holds every template, which makes Delivery know Participation and adds a cycle to the context map.|decision 3|
 |Configuration|The binary reads the configuration once and passes values on. The domain receives values, never an environment variable.|Starke 4.1.2.8, p. 62|
 |Background work|A background job is an inbound adapter. A timer calls use cases, such as delivering the outbox.|Starke 7, table 7.1|
-|Concurrency|A repository loads an aggregate for a change and locks it. The order of locks is defined once and holds for every use case. It is the project, then its gatherings in ascending order of their identifier, then invitations.|scenario 18|
+|Concurrency|A repository loads an aggregate for a change and locks it. The order of locks is defined once and holds for every use case. It is the project, then its gatherings in ascending order of their identifier, then invitations. Several projects are locked in ascending order of their identifier. A use case that changes one gathering first takes a shared lock on the projects of that gathering. A rule about a set, such as the last active organizer, locks every element of the set in its own context. Access then asks Roster which of these members are active and leaves out the member that the event names, because Roster has not stored its change yet.|scenarios 18 and 20|
 |Time|A port for the clock. The time zone of the instance is a value.|scenarios 8 and 9|
 |Retention|Each context has a use case that deletes what has expired among its own data. One timer calls all of them.|decision 2|
 |Testing|Unit tests without I/O for the domain. Tests with mocks of the ports for use cases. Tests against PostgreSQL for adapters. Checks of the build for the structure.|Starke 4.4.2, p. 93, 7.12, p. 274|
@@ -267,10 +267,11 @@ The book assigns each decision a place (Starke 5.4.7, p. 148 and p. 149).
 
 |Kind of decision|Place|
 |-|-|
-|Structure and dependencies of building blocks|Building block view|
+|An external interface|Context and scope|
+|Structure and dependencies of building blocks|Building block view, and the runtime view for what happens over time|
 |Holds for several building blocks, or the choice of a technology|Cross-cutting concept|
 |Fulfils an essential quality goal|Solution strategy|
-|Everything that is left|Decision record|
+|Fits none of these places, or changes an existing record|Decision record|
 
 ADR 0001 asks for a record for almost every decision, so ADR 0029 supersedes it with the rule of the book. Decisions 1 to 7 therefore live in the architecture documentation, each with its reason and its rejected alternatives (Starke 5.3, p. 130).
 
@@ -307,7 +308,7 @@ No record. The strategy is a plan of work, and section 11 holds the state of the
 
 ### 12. The documentation shows the target from the start
 
-The architecture documentation describes the target architecture as soon as this change lands. A table in the section on risks and technical debt says for each context whether the code follows the target. Each change of the migration updates the table, and the last one removes it. The alternative was to change the documentation only with each step, which leaves the target in OpenSpec changes, where a coding agent does not look before it writes code.
+The architecture documentation describes the target architecture as soon as this change lands. A table in the section on risks and technical debt says for each context, for the shared kernel and for the binary whether the code follows the target. Each change of the migration updates the table, and the last one removes it. The alternative was to change the documentation only with each step, which leaves the target in OpenSpec changes, where a coding agent does not look before it writes code.
 
 Text that no longer holds is deleted without a replacement. The book asks for documentation that is correct and current and leaves "complete" out of its list on purpose (Starke 5.2, p. 128 and p. 129).
 
@@ -364,12 +365,16 @@ Section 2 links to ADR 0029 as the convention for records. Sections 3 and 7 do n
 2. Level 2 of the server shows contexts. The rule that it lists every module of `server/src/main.rs` goes.
 3. The inner structure of a context is one concept in section 8 and is never repeated per context.
 4. Section 5 uses two kinds of arrows with a legend, "uses" and "is notified by" (Starke 5.4.2, p. 142).
-5. A black box names responsibility, interface, place in the source code and open points (Starke 9.2, p. 323 to p. 327).
+5. A black box of the server names responsibility, interface, place in the source code and open points (Starke 9.2, p. 323 to p. 327). A block of level 1 or of the client names responsibility and interface.
 6. A diagram has about a dozen elements at most, and its names equal those of the code (Starke 5.3, p. 133).
 7. The table of decision 9 says where a decision is documented.
 8. The runtime view holds few scenarios, those that are essential or especially complex (Starke 5.4.4, p. 145).
 9. What no longer holds is deleted without a replacement.
-10. The glossary names the context of each term.
+10. The glossary names the context of each term. `client` and `architecture` stand for a term outside the contexts, and `all` for a term that holds everywhere.
+11. The rule of section 2 for a chosen condition points to the table of decision 9.
+12. The table of updates sends a decision to the place that the table of decision 9 names, and to section 9 only when a record is written or superseded.
+13. A scenario without a check names its priority, which orders the work on the checks (Starke 4.2.2, table 4.2, p. 74).
+14. The checklist asks for the four parts only from a black box of the server.
 
 ## Changes to the rules for Rust in `AGENTS.md`
 
@@ -402,6 +407,8 @@ None of these changes this change, which only writes documentation.
 - Whether a foreign key may cross the schemas of two contexts. The architecture documentation names it as open under the ownership of tables. The change that builds the second context needs the answer.
 - Which building block obtains the value that proves the organizer check, and where its type lives. A use case of Roster or Participation takes the value, yet neither context may depend on Access. The building block view names it as an open point of Access. The prototype needs the answer.
 - Whether Delivery sends a waiting mail to the address that the member has at the time of sending, as the code does today. The building block view names it as an open point of Delivery. The change that builds Delivery needs the answer.
+- How a sending context finds its waiting mails again, to withdraw them or to show their state per invitation. A key that Delivery returns when a message is queued is the candidate. The building block view names it as an open point of Delivery. The change that builds Delivery needs the answer.
+- Where the line-up, the members and the organizer roles stand in the order of locks. The concurrency concept names it as open. The change that builds Participation needs the answer.
 - Where localization, the creation and hashing of secrets and the types of a field error live, which the adapters of several contexts need. The building block view names it as an open point of the binary. The prototype needs the answer.
 - Which limit holds for the duration of the build in CI and of `factory/checks.sh`. The measurement of the prototype answers it. See decision 13.
 - Whether `cargo deny` can restrict a library to named crates. The change that creates the workspace answers it. See decision 10.

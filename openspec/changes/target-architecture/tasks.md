@@ -4,13 +4,13 @@ Every task follows the skill `arc42` as task 1.1 leaves it. A task is done when 
 
 ## 1. Skill and rules
 
-- [x] 1.1 Change `.agents/skills/arc42/SKILL.md` in the ten points of design.md, "Changes to the skill `arc42`", including its table of sections, its table of confusions, its table of diagrams and its checklist. Verify that the skill no longer asks for every module of `server/src/main.rs` on level 2 and that it names the four parts of a black box.
+- [x] 1.1 Change `.agents/skills/arc42/SKILL.md` in the 14 points of design.md, "Changes to the skill `arc42`", including its table of sections, its table of confusions, its table of diagrams and its checklist. Verify that the skill no longer asks for every module of `server/src/main.rs` on level 2 and that it names the four parts of a black box.
 - [x] 1.2 Change the rules for Rust in `AGENTS.md` as design.md, "Changes to the rules for Rust in `AGENTS.md`", says. Verify that the rule for traits names ports, that a rule names crates and rings and that the rule about modules is limited to code that does not follow the target yet.
 - [x] 1.3 Change the rule for decisions in `AGENTS.md` and the rules for a design in `openspec/config.yaml` to the rule of decision 9, and point the skills `delete-comment` and `review-change` to ADR 0029. Verify with a search that none of these files names ADR 0001 as the rule for what gets a record.
 
 ## 2. Quality goals and scenarios
 
-- [x] 2.1 Write the seven quality goals in the order of decision 1 and a table of quantities for one instance into `docs/arc42/01-introduction-and-goals.md`. Take the quantities from `docs/arc42/02-architecture-constraints.md` and ADR 0007 and invent none. Verify that reliability has rank 3 and maintainability rank 4.
+- [x] 2.1 Write the seven quality goals in the order of decision 1 and a table of quantities for one instance into `docs/arc42/01-introduction-and-goals.md`. Take the quantities from `docs/arc42/02-architecture-constraints.md` and ADR 0006 and invent none. Verify that reliability has rank 3 and maintainability rank 4.
 - [x] 2.2 Write the 20 scenarios of decision 1 into `docs/arc42/10-quality-requirements.md` under the headings reliability, maintainability and compatibility, with a column for the priority, and move the scenario "Change of the API" under maintainability. For each scenario name the test or check that verifies it today, or state that none exists yet. Verify that the heading "Changeability" is gone and that every scenario has an entry in the column "Verified by".
 
 ## 3. Decision record
@@ -38,7 +38,7 @@ Every task follows the skill `arc42` as task 1.1 leaves it. A task is done when 
 
 ## 7. Check of the whole
 
-- [x] 7.1 Read sections 1, 4, 5, 6, 8, 10, 11 and 12 once against the checklist of the skill `arc42` and against design.md. Delete every sentence that describes the structure of today as if it were the target. Verify that `python3 dev/markdown_links.py` prints nothing and that `factory/checks.sh` passes.
+- [x] 7.1 Read sections 1, 2, 4, 5, 6, 8, 9, 10, 11 and 12 once against the checklist of the skill `arc42` and against design.md. Delete every sentence that describes the structure of today as if it were the target. Verify that `python3 dev/markdown_links.py` prints nothing and that `factory/checks.sh` passes.
 
 ## Workflow follow-up
 

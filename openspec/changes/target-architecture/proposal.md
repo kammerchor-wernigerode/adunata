@@ -9,11 +9,11 @@ This change derives a target architecture from Gernot Starke, "Effektive Softwar
 ## What Changes
 
 - The architecture documentation in `docs/arc42/` describes the target architecture of the server: two new quality goals with their scenarios, five bounded contexts with a context map, the style ports and adapters inside each context and one concept for each cross-cutting topic.
-- A table in the section on risks and technical debt says for each context whether the code already follows the target. It shrinks with every later change and disappears at the end.
+- A table in the section on risks and technical debt says for each context, for the shared kernel and for the binary whether the code already follows the target. It shrinks with every later change and disappears at the end.
 - Text of the documentation that describes the structure of feature modules and technical modules is deleted without a replacement where the target has no such thing.
 - Two new decision records. ADR 0028 supersedes ADR 0007. ADR 0029 supersedes the rule of ADR 0001 for which decision gets a record and places a decision in the section of the architecture documentation that holds its subject.
 - The rule for decisions in `AGENTS.md`, the rules for a design in `openspec/config.yaml` and the skills `delete-comment` and `review-change` follow ADR 0029.
-- The skill `arc42` follows chapter 5 of the book in ten points, such as the place of a decision, the levels of the building block view and the content of a black box.
+- The skill `arc42` follows chapter 5 of the book in 14 points, such as the place of a decision, the levels of the building block view and the content of a black box.
 - The rules for Rust in `AGENTS.md` get a new wording for traits and for modules, because ports are traits with one production implementation.
 - This change builds no code. Each later step of the migration is a change of its own.
 
