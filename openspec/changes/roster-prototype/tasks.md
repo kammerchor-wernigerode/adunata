@@ -28,9 +28,9 @@ Every group ends in a state that passes `factory/checks.sh`. A task that changes
 
 ## 5. Application of Roster
 
-- [ ] 5.1 Define the remaining ports of decisions 2 and 3 in `roster-application`: the repository of the member, the event port and the port for supported languages. Each function of a port returns a future that is `Send`. Verify that the crate depends only on `roster-domain` and `kernel`.
-- [ ] 5.2 Build the commands and queries of the table in decision 3, each with the two entries of decision 2. Verify with tests that use mocks that every command for organizers takes the proof, that each command stores what the domain returns, that a refusal of the event port stores nothing and that a conflict of a mail address or of a name of a section returns the stored value for the field error.
-- [ ] 5.3 Verify that `cargo test -p kernel -p roster-domain -p roster-application` passes with no service running and no setting of the database in the environment.
+- [x] 5.1 Define the remaining ports of decisions 2 and 3 in `roster-application`: the repository of the member, the event port and the port for supported languages. Each function of a port that reaches the database returns a future that is `Send`. Verify that the crate depends only on `roster-domain` and `kernel`.
+- [x] 5.2 Build the commands and queries of the table in decision 3, each with the two entries of decision 2. Verify with tests that use mocks that every command for organizers takes the proof, that each command stores what the domain returns, that a refusal of the event port stores nothing and that a conflict of a mail address or of a name of a section returns the stored value for the field error.
+- [x] 5.3 Verify that `cargo test -p kernel -p roster-domain -p roster-application` passes with no service running and no setting of the database in the environment.
 
 ## 6. Adapters of Roster and the database
 

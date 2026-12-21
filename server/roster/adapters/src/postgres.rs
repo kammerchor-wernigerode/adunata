@@ -1,7 +1,5 @@
-use roster_application::{Failure, SectionId, SectionRepository, SectionView, Transactions};
+use roster_application::{Failure, Transactions};
 use sqlx::{PgConnection, PgPool, Postgres};
-
-const SECTION_ORDER_LOCK: i64 = 0x5EC7_1045;
 
 #[derive(Clone)]
 pub struct Store {
@@ -28,45 +26,25 @@ impl Transactions for Store {
     }
 }
 
-impl SectionRepository<PgConnection> for Store {
-    async fn lock_order(&self, connection: &mut PgConnection) -> Result<(), Failure> {
-        sqlx::query("SELECT pg_advisory_xact_lock($1)")
-            .bind(SECTION_ORDER_LOCK)
-            .execute(connection)
-            .await
-            .map(|_| ())
-            .map_err(Failure::new)
-    }
+pub fn is_unique_violation(error: &sqlx::Error) -> bool {
+    error
+        .as_database_error()
+        .is_some_and(sqlx::error::DatabaseError::is_unique_violation)
+}
 
-    async fn ordered(&self, connection: &mut PgConnection) -> Result<Vec<SectionView>, Failure> {
-        let rows: Vec<(i64, String)> =
-            sqlx::query_as("SELECT id, name FROM sections ORDER BY position")
-                .fetch_all(connection)
-                .await
-                .map_err(Failure::new)?;
-        Ok(rows
-            .into_iter()
-            .map(|(id, name)| SectionView {
-                id: SectionId(id),
-                name,
-            })
-            .collect())
-    }
+pub fn is_foreign_key_violation(error: &sqlx::Error) -> bool {
+    error
+        .as_database_error()
+        .is_some_and(sqlx::error::DatabaseError::is_foreign_key_violation)
+}
 
-    async fn swap_positions(
-        &self,
-        connection: &mut PgConnection,
-        first: SectionId,
-        second: SectionId,
-    ) -> Result<(), Failure> {
-        sqlx::query(
-            "UPDATE sections SET position = CASE id WHEN $1 THEN other.position ELSE mine.position END FROM (SELECT position FROM sections WHERE id = $1) AS mine, (SELECT position FROM sections WHERE id = $2) AS other WHERE id IN ($1, $2)",
-        )
-        .bind(first.0)
-        .bind(second.0)
-        .execute(connection)
-        .await
-        .map(|_| ())
-        .map_err(Failure::new)
+#[derive(Debug)]
+pub struct StoredValueInvalid(pub &'static str);
+
+impl std::fmt::Display for StoredValueInvalid {
+    fn fmt(&self, formatter: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        write!(formatter, "a stored {} breaks a rule of the domain", self.0)
     }
 }
+
+impl std::error::Error for StoredValueInvalid {}

@@ -1,11 +1,180 @@
-use roster_domain::{Direction, SectionId, swap_partner};
+use roster_domain::{
+    Direction, MemberId, Section, SectionId, SectionName, membership_change, swap_partner,
+};
 
-use crate::{Failure, OrganizerProof, SectionRepository, Transactions};
+use crate::transaction::finish;
+use crate::{
+    Failure, MemberRepository, NameTaken, OrganizerProof, SectionRepository, Transactions,
+};
 
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct SectionView {
     pub id: SectionId,
     pub name: String,
+}
+
+impl From<&Section> for SectionView {
+    fn from(section: &Section) -> Self {
+        Self {
+            id: section.id,
+            name: section.name.as_str().to_owned(),
+        }
+    }
+}
+
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub enum SectionRefusal {
+    NotFound,
+    NameTaken(String),
+}
+
+impl From<NameTaken> for SectionRefusal {
+    fn from(NameTaken(stored): NameTaken) -> Self {
+        Self::NameTaken(stored)
+    }
+}
+
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct SectionChange {
+    pub name: SectionName,
+    pub joining: Vec<MemberId>,
+    pub leaving: Vec<MemberId>,
+}
+
+pub type SectionOutcome<T> = Result<Result<T, SectionRefusal>, Failure>;
+
+pub async fn sections<S>(store: &S) -> Result<Vec<SectionView>, Failure>
+where
+    S: Transactions + SectionRepository<S::Connection>,
+{
+    let mut transaction = store.begin().await?;
+    let order = sections_in(store, &mut *transaction).await?;
+    store.commit(transaction).await?;
+    Ok(order)
+}
+
+pub async fn sections_in<C: Send, R: SectionRepository<C>>(
+    sections: &R,
+    connection: &mut C,
+) -> Result<Vec<SectionView>, Failure> {
+    sections.ordered(connection).await
+}
+
+pub async fn add_section<S>(
+    store: &S,
+    organizer: &OrganizerProof,
+    change: SectionChange,
+) -> SectionOutcome<SectionView>
+where
+    S: Transactions + SectionRepository<S::Connection> + MemberRepository<S::Connection>,
+{
+    let mut transaction = store.begin().await?;
+    let outcome = add_section_in(store, &mut *transaction, organizer, change).await?;
+    finish(store, transaction, outcome).await
+}
+
+pub async fn add_section_in<C, R>(
+    store: &R,
+    connection: &mut C,
+    _: &OrganizerProof,
+    change: SectionChange,
+) -> SectionOutcome<SectionView>
+where
+    C: Send,
+    R: SectionRepository<C> + MemberRepository<C>,
+{
+    store.lock_order(connection).await?;
+    let section = match store.insert_last(connection, &change.name).await? {
+        Ok(section) => section,
+        Err(taken) => return Ok(Err(taken.into())),
+    };
+    assign(store, connection, section.id, &change).await?;
+    Ok(Ok(SectionView::from(&section)))
+}
+
+pub async fn change_section<S>(
+    store: &S,
+    organizer: &OrganizerProof,
+    id: SectionId,
+    change: SectionChange,
+) -> SectionOutcome<SectionView>
+where
+    S: Transactions + SectionRepository<S::Connection> + MemberRepository<S::Connection>,
+{
+    let mut transaction = store.begin().await?;
+    let outcome = change_section_in(store, &mut *transaction, organizer, id, change).await?;
+    finish(store, transaction, outcome).await
+}
+
+pub async fn change_section_in<C, R>(
+    store: &R,
+    connection: &mut C,
+    _: &OrganizerProof,
+    id: SectionId,
+    change: SectionChange,
+) -> SectionOutcome<SectionView>
+where
+    C: Send,
+    R: SectionRepository<C> + MemberRepository<C>,
+{
+    let section = Section {
+        id,
+        name: change.name.clone(),
+    };
+    match SectionRepository::rename(store, connection, &section).await? {
+        Ok(true) => {}
+        Ok(false) => return Ok(Err(SectionRefusal::NotFound)),
+        Err(taken) => return Ok(Err(taken.into())),
+    }
+    assign(store, connection, id, &change).await?;
+    Ok(Ok(SectionView::from(&section)))
+}
+
+async fn assign<C: Send, R: MemberRepository<C>>(
+    members: &R,
+    connection: &mut C,
+    section: SectionId,
+    change: &SectionChange,
+) -> Result<(), Failure> {
+    let (joining, leaving) = membership_change(&change.joining, &change.leaving);
+    if joining.is_empty() && leaving.is_empty() {
+        return Ok(());
+    }
+    members
+        .assign_section(connection, section, &joining, &leaving)
+        .await
+}
+
+pub async fn delete_section<S>(
+    store: &S,
+    organizer: &OrganizerProof,
+    id: SectionId,
+) -> SectionOutcome<()>
+where
+    S: Transactions + SectionRepository<S::Connection> + MemberRepository<S::Connection>,
+{
+    let mut transaction = store.begin().await?;
+    let outcome = delete_section_in(store, &mut *transaction, organizer, id).await?;
+    finish(store, transaction, outcome).await
+}
+
+pub async fn delete_section_in<C, R>(
+    store: &R,
+    connection: &mut C,
+    _: &OrganizerProof,
+    id: SectionId,
+) -> SectionOutcome<()>
+where
+    C: Send,
+    R: SectionRepository<C> + MemberRepository<C>,
+{
+    store.lock_order(connection).await?;
+    if !store.lock_for_deletion(connection, id).await? {
+        return Ok(Err(SectionRefusal::NotFound));
+    }
+    store.lock_in_section(connection, id).await?;
+    SectionRepository::delete(store, connection, id).await?;
+    Ok(Ok(()))
 }
 
 pub async fn move_section<P>(
@@ -50,9 +219,9 @@ pub async fn move_section_in<C: Send, R: SectionRepository<C>>(
 
 #[cfg(test)]
 mod tests {
-    use roster_domain::{Direction, SectionId};
+    use roster_domain::{Direction, MemberId, SectionId, SectionName};
 
-    use super::{SectionView, move_section};
+    use super::*;
     use crate::OrganizerProof;
     use crate::testing::{Journal, Ports, run};
 
@@ -67,17 +236,24 @@ mod tests {
             .collect()
     }
 
+    fn proof() -> OrganizerProof {
+        OrganizerProof::issued_by_access()
+    }
+
+    fn change(name: &str, joining: &[i64], leaving: &[i64]) -> SectionChange {
+        SectionChange {
+            name: SectionName::new(name).unwrap(),
+            joining: joining.iter().copied().map(MemberId).collect(),
+            leaving: leaving.iter().copied().map(MemberId).collect(),
+        }
+    }
+
     #[test]
     fn a_move_swaps_the_section_with_its_neighbour_and_commits() {
         let ports = Ports::with_sections(three_sections());
-        let order = run(move_section(
-            &ports,
-            &OrganizerProof::issued_by_access(),
-            SectionId(2),
-            Direction::Up,
-        ))
-        .unwrap()
-        .unwrap();
+        let order = run(move_section(&ports, &proof(), SectionId(2), Direction::Up))
+            .unwrap()
+            .unwrap();
         assert_eq!(
             order.iter().map(|section| section.id.0).collect::<Vec<_>>(),
             [2, 1, 3]
@@ -91,12 +267,7 @@ mod tests {
     #[test]
     fn a_failed_step_commits_nothing() {
         let ports = Ports::with_sections(three_sections()).failing_at("swap 2 and 1");
-        let result = run(move_section(
-            &ports,
-            &OrganizerProof::issued_by_access(),
-            SectionId(2),
-            Direction::Up,
-        ));
+        let result = run(move_section(&ports, &proof(), SectionId(2), Direction::Up));
         assert!(result.is_err());
         assert!(!ports.journal().holds("commit"), "{:?}", ports.journal());
     }
@@ -104,14 +275,90 @@ mod tests {
     #[test]
     fn an_unknown_section_commits_nothing() {
         let ports = Ports::with_sections(three_sections());
-        let order = run(move_section(
-            &ports,
-            &OrganizerProof::issued_by_access(),
-            SectionId(9),
-            Direction::Up,
-        ))
-        .unwrap();
+        let order = run(move_section(&ports, &proof(), SectionId(9), Direction::Up)).unwrap();
         assert_eq!(order, None);
         assert!(!ports.journal().holds("commit"));
+    }
+
+    #[test]
+    fn a_new_section_comes_last_with_its_members() {
+        let ports = Ports::default();
+        let added = run(add_section(
+            &ports,
+            &proof(),
+            change("Bass", &[1, 2], &[2, 3]),
+        ))
+        .unwrap()
+        .unwrap();
+        assert_eq!(added.name, "Bass");
+        assert_eq!(
+            ports.journal(),
+            Journal::of(&[
+                "lock order",
+                "insert section Bass",
+                "assign 5 joining 1 leaving 3",
+                "commit"
+            ])
+        );
+    }
+
+    #[test]
+    fn a_taken_name_returns_the_stored_name_and_commits_nothing() {
+        let ports = Ports::with_sections(three_sections()).with_name_taken("ALTO");
+        let added = run(add_section(&ports, &proof(), change("alto", &[1], &[])));
+        assert_eq!(
+            added.unwrap(),
+            Err(SectionRefusal::NameTaken("ALTO".to_owned()))
+        );
+        let changed = run(change_section(
+            &ports,
+            &proof(),
+            SectionId(1),
+            change("alto", &[], &[]),
+        ));
+        assert_eq!(
+            changed.unwrap(),
+            Err(SectionRefusal::NameTaken("ALTO".to_owned()))
+        );
+        assert!(!ports.journal().holds("commit"));
+    }
+
+    #[test]
+    fn a_change_without_members_touches_no_member() {
+        let ports = Ports::with_sections(three_sections());
+        run(change_section(
+            &ports,
+            &proof(),
+            SectionId(1),
+            change("Sopran", &[4], &[4]),
+        ))
+        .unwrap()
+        .unwrap();
+        assert_eq!(
+            ports.journal(),
+            Journal::of(&["rename 1 to Sopran", "commit"])
+        );
+    }
+
+    #[test]
+    fn a_deleted_section_locks_its_members_first() {
+        let ports = Ports::with_sections(three_sections());
+        run(delete_section(&ports, &proof(), SectionId(3)))
+            .unwrap()
+            .unwrap();
+        assert_eq!(
+            ports.journal(),
+            Journal::of(&[
+                "lock order",
+                "lock section 3",
+                "lock members of 3",
+                "delete section 3",
+                "commit"
+            ])
+        );
+        assert_eq!(
+            run(delete_section(&ports, &proof(), SectionId(9))).unwrap(),
+            Err(SectionRefusal::NotFound)
+        );
     }
 }

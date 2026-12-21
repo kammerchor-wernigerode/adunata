@@ -1,5 +1,7 @@
+mod member_store;
 mod organizer;
 mod postgres;
+mod section_store;
 mod sections;
 
 pub use organizer::{Organizer, OrganizerCheck};

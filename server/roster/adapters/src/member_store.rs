@@ -1,0 +1,284 @@
+use roster_application::{
+    Failure, Language, MailAddress, MemberConflict, MemberDetails, MemberId, MemberQueries,
+    MemberRepository, MemberView, PersonName, SectionId,
+};
+use roster_domain::Member;
+use sqlx::{Acquire, PgConnection};
+
+use crate::Store;
+use crate::postgres::{StoredValueInvalid, is_foreign_key_violation, is_unique_violation};
+
+type Row = (i64, String, String, String, String, bool, Option<i64>);
+
+fn view((id, first_name, last_name, mail, language, active, section): Row) -> MemberView {
+    MemberView {
+        id: MemberId(id),
+        first_name,
+        last_name,
+        mail,
+        language,
+        active,
+        section: section.map(SectionId),
+    }
+}
+
+fn member(row: Row) -> Result<Member, Failure> {
+    let (id, first_name, last_name, mail, language, active, section) = row;
+    let invalid = |what| move |_| Failure::new(StoredValueInvalid(what));
+    let details = MemberDetails {
+        first_name: PersonName::new(&first_name).map_err(invalid("first name"))?,
+        last_name: PersonName::new(&last_name).map_err(invalid("last name"))?,
+        mail: MailAddress::new(&mail).map_err(invalid("mail address"))?,
+        language: Language::new(&language).map_err(invalid("language"))?,
+        section: section.map(SectionId),
+    };
+    Ok(Member::new(MemberId(id), details, active))
+}
+
+async fn member_conflict(
+    connection: &mut PgConnection,
+    mail: &MailAddress,
+    error: &sqlx::Error,
+) -> Result<Option<MemberConflict>, Failure> {
+    if is_foreign_key_violation(error) {
+        return Ok(Some(MemberConflict::UnknownSection));
+    }
+    if !is_unique_violation(error) {
+        return Ok(None);
+    }
+    let stored: Option<String> =
+        sqlx::query_scalar("SELECT mail FROM members WHERE lower(mail) = lower($1)")
+            .bind(mail.as_str())
+            .fetch_optional(connection)
+            .await
+            .map_err(Failure::new)?;
+    Ok(Some(MemberConflict::MailTaken(
+        stored.unwrap_or_else(|| mail.as_str().to_owned()),
+    )))
+}
+
+impl MemberRepository<PgConnection> for Store {
+    async fn insert(
+        &self,
+        connection: &mut PgConnection,
+        details: &MemberDetails,
+        active: bool,
+    ) -> Result<Result<Member, MemberConflict>, Failure> {
+        let mut savepoint = connection.begin().await.map_err(Failure::new)?;
+        let inserted: Result<Row, sqlx::Error> = sqlx::query_as(
+            "INSERT INTO members (first_name, last_name, mail, language, active, section_id) VALUES ($1, $2, $3, $4, $5, $6) RETURNING id, first_name, last_name, mail, language, active, section_id",
+        )
+        .bind(details.first_name.as_str())
+        .bind(details.last_name.as_str())
+        .bind(details.mail.as_str())
+        .bind(details.language.as_str())
+        .bind(active)
+        .bind(details.section.map(|section| section.0))
+        .fetch_one(&mut *savepoint)
+        .await;
+        match inserted {
+            Ok(row) => {
+                savepoint.commit().await.map_err(Failure::new)?;
+                member(row).map(Ok)
+            }
+            Err(error) => {
+                savepoint.rollback().await.map_err(Failure::new)?;
+                match member_conflict(connection, &details.mail, &error).await? {
+                    Some(conflict) => Ok(Err(conflict)),
+                    None => Err(Failure::new(error)),
+                }
+            }
+        }
+    }
+
+    async fn load_for_change(
+        &self,
+        connection: &mut PgConnection,
+        id: MemberId,
+    ) -> Result<Option<Member>, Failure> {
+        let row: Option<Row> = sqlx::query_as(
+            "SELECT id, first_name, last_name, mail, language, active, section_id FROM members WHERE id = $1 FOR NO KEY UPDATE",
+        )
+        .bind(id.0)
+        .fetch_optional(connection)
+        .await
+        .map_err(Failure::new)?;
+        row.map(member).transpose()
+    }
+
+    async fn load_for_change_by_mail(
+        &self,
+        connection: &mut PgConnection,
+        mail: &MailAddress,
+    ) -> Result<Option<Member>, Failure> {
+        let row: Option<Row> = sqlx::query_as(
+            "SELECT id, first_name, last_name, mail, language, active, section_id FROM members WHERE lower(mail) = lower($1) FOR NO KEY UPDATE",
+        )
+        .bind(mail.as_str())
+        .fetch_optional(connection)
+        .await
+        .map_err(Failure::new)?;
+        row.map(member).transpose()
+    }
+
+    async fn load_for_deletion(
+        &self,
+        connection: &mut PgConnection,
+        id: MemberId,
+    ) -> Result<Option<Member>, Failure> {
+        let row: Option<Row> = sqlx::query_as(
+            "SELECT id, first_name, last_name, mail, language, active, section_id FROM members WHERE id = $1 FOR UPDATE",
+        )
+        .bind(id.0)
+        .fetch_optional(connection)
+        .await
+        .map_err(Failure::new)?;
+        row.map(member).transpose()
+    }
+
+    async fn store(
+        &self,
+        connection: &mut PgConnection,
+        member: &Member,
+    ) -> Result<Result<(), MemberConflict>, Failure> {
+        let details = member.details();
+        let mut savepoint = connection.begin().await.map_err(Failure::new)?;
+        let updated = sqlx::query(
+            "UPDATE members SET first_name = $2, last_name = $3, mail = $4, language = $5, active = $6, section_id = $7 WHERE id = $1",
+        )
+        .bind(member.id().0)
+        .bind(details.first_name.as_str())
+        .bind(details.last_name.as_str())
+        .bind(details.mail.as_str())
+        .bind(details.language.as_str())
+        .bind(member.is_active())
+        .bind(details.section.map(|section| section.0))
+        .execute(&mut *savepoint)
+        .await;
+        match updated {
+            Ok(_) => {
+                savepoint.commit().await.map_err(Failure::new)?;
+                Ok(Ok(()))
+            }
+            Err(error) => {
+                savepoint.rollback().await.map_err(Failure::new)?;
+                match member_conflict(connection, &details.mail, &error).await? {
+                    Some(conflict) => Ok(Err(conflict)),
+                    None => Err(Failure::new(error)),
+                }
+            }
+        }
+    }
+
+    async fn delete(&self, connection: &mut PgConnection, id: MemberId) -> Result<(), Failure> {
+        sqlx::query("DELETE FROM members WHERE id = $1")
+            .bind(id.0)
+            .execute(connection)
+            .await
+            .map(|_| ())
+            .map_err(Failure::new)
+    }
+
+    async fn assign_section(
+        &self,
+        connection: &mut PgConnection,
+        section: SectionId,
+        joining: &[MemberId],
+        leaving: &[MemberId],
+    ) -> Result<(), Failure> {
+        let ids = |members: &[MemberId]| members.iter().map(|id| id.0).collect::<Vec<i64>>();
+        let (joining, leaving) = (ids(joining), ids(leaving));
+        sqlx::query(
+            "SELECT id FROM members WHERE id = ANY($1) OR id = ANY($2) ORDER BY id FOR NO KEY UPDATE",
+        )
+        .bind(&joining)
+        .bind(&leaving)
+        .execute(&mut *connection)
+        .await
+        .map_err(Failure::new)?;
+        sqlx::query(
+            "UPDATE members SET section_id = $1 WHERE id = ANY($2) AND section_id IS DISTINCT FROM $1",
+        )
+        .bind(section.0)
+        .bind(&joining)
+        .execute(&mut *connection)
+        .await
+        .map_err(Failure::new)?;
+        sqlx::query("UPDATE members SET section_id = NULL WHERE section_id = $1 AND id = ANY($2)")
+            .bind(section.0)
+            .bind(&leaving)
+            .execute(connection)
+            .await
+            .map(|_| ())
+            .map_err(Failure::new)
+    }
+
+    async fn lock_in_section(
+        &self,
+        connection: &mut PgConnection,
+        section: SectionId,
+    ) -> Result<(), Failure> {
+        sqlx::query("SELECT id FROM members WHERE section_id = $1 ORDER BY id FOR NO KEY UPDATE")
+            .bind(section.0)
+            .execute(connection)
+            .await
+            .map(|_| ())
+            .map_err(Failure::new)
+    }
+}
+
+impl MemberQueries<PgConnection> for Store {
+    async fn all_members(&self, connection: &mut PgConnection) -> Result<Vec<MemberView>, Failure> {
+        let rows: Vec<Row> = sqlx::query_as(
+            "SELECT id, first_name, last_name, mail, language, active, section_id FROM members ORDER BY lower(last_name), lower(first_name), id",
+        )
+        .fetch_all(connection)
+        .await
+        .map_err(Failure::new)?;
+        Ok(rows.into_iter().map(view).collect())
+    }
+
+    async fn active_members(
+        &self,
+        connection: &mut PgConnection,
+    ) -> Result<Vec<MemberView>, Failure> {
+        let rows: Vec<Row> = sqlx::query_as(
+            "SELECT id, first_name, last_name, mail, language, active, section_id FROM members WHERE active ORDER BY id",
+        )
+        .fetch_all(connection)
+        .await
+        .map_err(Failure::new)?;
+        Ok(rows.into_iter().map(view).collect())
+    }
+
+    async fn members_by_id(
+        &self,
+        connection: &mut PgConnection,
+        ids: &[MemberId],
+    ) -> Result<Vec<MemberView>, Failure> {
+        let ids: Vec<i64> = ids.iter().map(|id| id.0).collect();
+        let rows: Vec<Row> = sqlx::query_as(
+            "SELECT id, first_name, last_name, mail, language, active, section_id FROM members WHERE id = ANY($1) ORDER BY id",
+        )
+        .bind(&ids)
+        .fetch_all(connection)
+        .await
+        .map_err(Failure::new)?;
+        Ok(rows.into_iter().map(view).collect())
+    }
+
+    async fn member_by_mail(
+        &self,
+        connection: &mut PgConnection,
+        mail: &str,
+    ) -> Result<Option<MemberView>, Failure> {
+        let row: Option<Row> = sqlx::query_as(
+            "SELECT id, first_name, last_name, mail, language, active, section_id FROM members WHERE lower(mail) = lower($1)",
+        )
+        .bind(mail.trim())
+        .fetch_optional(connection)
+        .await
+        .map_err(Failure::new)?;
+        Ok(row.map(view))
+    }
+}

@@ -1,3 +1,5 @@
+use kernel::MemberId;
+
 use crate::text::{Refusal, line_of_text};
 
 const MAX_NAME_LENGTH: usize = 100;
@@ -34,6 +36,20 @@ pub enum Direction {
 #[derive(Debug, PartialEq, Eq)]
 pub struct UnknownSection;
 
+#[must_use]
+pub fn membership_change(
+    joining: &[MemberId],
+    leaving: &[MemberId],
+) -> (Vec<MemberId>, Vec<MemberId>) {
+    let only_in = |ids: &[MemberId], other: &[MemberId]| -> Vec<MemberId> {
+        ids.iter()
+            .copied()
+            .filter(|id| !other.contains(id))
+            .collect()
+    };
+    (only_in(joining, leaving), only_in(leaving, joining))
+}
+
 pub fn swap_partner(
     order: &[SectionId],
     id: SectionId,
@@ -60,6 +76,14 @@ mod tests {
         assert_eq!(SectionName::new(&"a".repeat(101)), Err(Refusal::TooLong));
         assert_eq!(SectionName::new(""), Err(Refusal::Required));
         assert_eq!(SectionName::new("Alt\u{1b}o"), Err(Refusal::Invalid));
+    }
+
+    #[test]
+    fn a_member_named_in_both_lists_neither_joins_nor_leaves() {
+        let (joining, leaving) =
+            membership_change(&[MemberId(1), MemberId(2)], &[MemberId(2), MemberId(3)]);
+        assert_eq!(joining, [MemberId(1)]);
+        assert_eq!(leaving, [MemberId(3)]);
     }
 
     const ORDER: [SectionId; 3] = [SectionId(7), SectionId(3), SectionId(9)];
