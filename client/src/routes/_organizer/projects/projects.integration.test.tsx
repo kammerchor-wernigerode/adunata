@@ -1306,6 +1306,19 @@ describe('action "Remind line-up" of a project', () => {
     expect(screen.getByRole('dialog')).toBeTruthy()
   })
 
+  it('returns the focus to "Send reminders" in the open dialog after a failed send', async () => {
+    signedIn([spanned(1)])
+    remindCalls(recipients(2), 500)
+    renderApp('/projects/7')
+    const dialog = await openReminder('Remind line-up (2)')
+    const send = within(dialog).getByRole<HTMLButtonElement>('button', { name: 'Send reminders' })
+    await pressWithFocusOnBody(send)
+    expect(await within(dialog).findByText('Something went wrong. Try again.')).toBeTruthy()
+    expect(screen.getByRole('dialog')).toBe(dialog)
+    await waitFor(() => expect(send.disabled).toBe(false))
+    await waitFor(() => expect(document.activeElement).toBe(send))
+  })
+
   it('puts the focus on the notice once the server accepts and keeps the button for members still without a response', async () => {
     signedIn([spanned(1)])
     const calls = remindCalls(recipients(11))

@@ -20,7 +20,7 @@ import {
 import type { Gathering, GatheringLineUpMember, Invitation, Member, OverviewRow } from '@/api/generated/model'
 import { createBundle, formatMessage } from '@/l10n/bundle'
 import type { Translate } from '@/l10n/translate'
-import { renderApp, violations } from '@/testing/app'
+import { pressWithFocusOnBody, renderApp, violations } from '@/testing/app'
 import { setupApiServer } from '@/testing/server'
 
 const server = setupApiServer()
@@ -167,6 +167,18 @@ describe('invitation actions', () => {
     await waitFor(() => expect(screen.getByText('Something went wrong. Try again.')).toBeTruthy())
     expect(screen.getByText('Something went wrong. Try again.').closest('[data-slot="alert"]')!.getAttribute('data-variant')).toBe('error')
     expect(screen.getByText('Cancel Rehearsal weekend and inform every invited member by mail?')).toBeTruthy()
+  })
+
+  it('returns the focus to "Cancel gathering" in the question when cancelling fails', async () => {
+    server.use(http.post('*/api/gatherings/5/cancellation', () => new HttpResponse(null, { status: 500 })))
+    organizerPage()
+    await screen.findByRole('heading', { level: 2, name: 'Nobody invited yet' })
+    await userEvent.click(screen.getByRole('button', { name: 'Cancel gathering' }))
+    const confirm = screen.getAllByRole<HTMLButtonElement>('button', { name: 'Cancel gathering' })[0]!
+    await pressWithFocusOnBody(confirm)
+    expect(await screen.findByText('Something went wrong. Try again.')).toBeTruthy()
+    await waitFor(() => expect(confirm.disabled).toBe(false))
+    await waitFor(() => expect(document.activeElement).toBe(confirm))
   })
 })
 
@@ -394,6 +406,17 @@ describe('gathering in a project', () => {
     const error = await screen.findByText('Something went wrong. Try again.')
     expect(error.closest('[role="alert"]')).toBeTruthy()
     expect(screen.getByRole('button', { name: 'Take back Ben Adler' })).toBeTruthy()
+  })
+
+  it('returns the focus to "Take back" after a failed take back', async () => {
+    projectPage()
+    withTakenOut([takenOut(42, 'Ben', 'Adler')])
+    server.use(http.post('*/api/gatherings/5/line-up', () => new HttpResponse(null, { status: 500 })))
+    const takeBack = await screen.findByRole<HTMLButtonElement>('button', { name: 'Take back Ben Adler' })
+    await pressWithFocusOnBody(takeBack)
+    expect(await screen.findByText('Something went wrong. Try again.')).toBeTruthy()
+    await waitFor(() => expect(takeBack.disabled).toBe(false))
+    await waitFor(() => expect(document.activeElement).toBe(takeBack))
   })
 
   it('offers the line-up and the members taken out when everyone is taken out', async () => {

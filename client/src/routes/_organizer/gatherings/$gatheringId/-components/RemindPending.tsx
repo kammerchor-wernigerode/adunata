@@ -1,3 +1,4 @@
+import { useId } from 'react'
 import { remind } from '@/api/generated/api'
 import type { Gathering } from '@/api/generated/model'
 import { Alert } from '@/components/ui/alert'
@@ -27,6 +28,7 @@ export function RemindPending({
 }) {
   const translate = useTranslate()
   const { open, setOpen, onOpenChange, pending, failed, submit } = useDialogSubmission()
+  const sendId = useId()
 
   function send() {
     return submit(async () => {
@@ -35,7 +37,7 @@ export function RemindPending({
       setOpen(false)
       await onReminded(translate('reminders-sent', { count: result.data.count }))
       return true
-    })
+    }, sendId)
   }
 
   return (
@@ -69,7 +71,7 @@ export function RemindPending({
               {translate('overview-remind-back')}
             </Button>
           </DialogClose>
-          <Button disabled={pending} onClick={() => void send()}>
+          <Button id={sendId} disabled={pending} onClick={() => void send()}>
             {translate('overview-remind-send')}
           </Button>
         </DialogFooter>

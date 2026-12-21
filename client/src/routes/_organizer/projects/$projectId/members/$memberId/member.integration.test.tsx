@@ -18,7 +18,7 @@ import {
 import type { Gathering, LineUpEntry, Member, MemberGathering, Project } from '@/api/generated/model'
 import { createBundle, formatMessage } from '@/l10n/bundle'
 import type { Translate } from '@/l10n/translate'
-import { renderApp, silenceProvokedErrors, violations, withdrawWarning } from '@/testing/app'
+import { pressWithFocusOnBody, renderApp, silenceProvokedErrors, violations, withdrawWarning } from '@/testing/app'
 import { setupApiServer } from '@/testing/server'
 
 const server = setupApiServer()
@@ -564,6 +564,31 @@ describe('page of an asked member in a project', () => {
     expect(screen.getByRole('button', { name: 'Stop asking' })).toBeTruthy()
   })
 
+  it('returns the focus to "Add to the line-up" after a failed addition and keeps the alert at the reading width', async () => {
+    serveAsked()
+    server.use(http.post('*/api/projects/7/line-up', () => new HttpResponse(null, { status: 500 })))
+    renderApp('/projects/7/members/4')
+    const add = await screen.findByRole<HTMLButtonElement>('button', { name: 'Add to the line-up' })
+    await pressWithFocusOnBody(add)
+    const error = await screen.findByText('Something went wrong. Try again.')
+    expect(error.closest('[role="alert"]')!.classList.contains('max-w-reading')).toBe(true)
+    await waitFor(() => expect(add.disabled).toBe(false))
+    await waitFor(() => expect(document.activeElement).toBe(add))
+  })
+
+  it.each([
+    ['Invite again', 'invitations'],
+    ['Revoke link', 'members/4/revocation'],
+  ])('returns the focus to "%s" after a failed request', async (name, endpoint) => {
+    serveAsked()
+    server.use(http.post(`*/api/projects/7/${endpoint}`, () => new HttpResponse(null, { status: 500 })))
+    renderApp('/projects/7/members/4')
+    const button = await within(await screen.findByRole('region', { name: 'Link to the project' })).findByRole<HTMLButtonElement>('button', { name })
+    await pressWithFocusOnBody(button)
+    expect(await within(linkSection()).findByText('Something went wrong. Try again.')).toBeTruthy()
+    await waitFor(() => expect(document.activeElement).toBe(within(linkSection()).getByRole('button', { name })))
+  })
+
   it('names a failure when the server adds nobody, because the member became inactive meanwhile', async () => {
     serveAsked()
     renderApp('/projects/7/members/4')
@@ -745,6 +770,16 @@ describe('action "Resend" of a member of the line-up', () => {
     expect(requests).toHaveLength(1)
     await waitFor(() => expect(within(linkSection()).queryByRole('button', { name: 'Resend' })).toBeNull())
     expect(screen.queryByText('Reminder sent to Clara Grün.')).toBeNull()
+  })
+
+  it('returns the focus to "Resend" after a failed reminder', async () => {
+    serveRemindable(remindable)
+    server.use(http.post('*/api/projects/7/reminders', () => new HttpResponse(null, { status: 500 })))
+    renderApp('/projects/7/members/2')
+    const resend = await within(await screen.findByRole('region', { name: 'Link to the project' })).findByRole<HTMLButtonElement>('button', { name: 'Resend' })
+    await pressWithFocusOnBody(resend)
+    expect(await within(linkSection()).findByText('Something went wrong. Try again.')).toBeTruthy()
+    await waitFor(() => expect(document.activeElement).toBe(within(linkSection()).getByRole('button', { name: 'Resend' })))
   })
 
   it('offers "Resend" and no "Revoke link" to a member added by hand with an open gathering', async () => {

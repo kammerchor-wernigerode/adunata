@@ -154,7 +154,7 @@ function InvitePage() {
       .join(' ')
   }
 
-  function send() {
+  function send(pressedId: string) {
     const sending = flowOf(router.history.location.state)
     return submit(async () => {
       const result = await inviteToProject(id, { memberIds: chosen.map((member) => member.id) })
@@ -163,7 +163,7 @@ function InvitePage() {
       if (sending !== undefined) recordSent(sending)
       await queryClient.invalidateQueries({ predicate: ({ queryKey }) => /^\/api\/(projects|gatherings)(\/|$)/.test(String(queryKey[0])) })
       return true
-    })
+    }, pressedId)
   }
 
   async function openProject(invited: number, sending: string | undefined) {
@@ -248,7 +248,7 @@ function InvitePage() {
           sections={sectionList}
           pending={pending}
           failed={failed}
-          onSend={() => void send()}
+          onSend={(pressedId) => void send(pressedId)}
           onBack={back}
         />
       )}

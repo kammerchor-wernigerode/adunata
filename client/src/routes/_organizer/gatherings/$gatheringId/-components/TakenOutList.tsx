@@ -1,5 +1,5 @@
 import { useQueryClient } from '@tanstack/react-query'
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useId, useRef, useState } from 'react'
 import { changeLineUpAt, useListLineUpAt, useListSections } from '@/api/generated/api'
 import { Alert } from '@/components/ui/alert'
 import { Button } from '@/components/ui/button'
@@ -17,6 +17,7 @@ export function TakenOutList({ gatheringId }: { gatheringId: number }) {
   const [notice, setNotice] = useState('')
   const [refocus, setRefocus] = useState(0)
   const { pending, failed, submit } = useSubmission()
+  const listId = useId()
   const takenOut = lineUp?.filter((member) => member.takenOut) ?? []
   const sectionNames = new Map(sections?.map((section) => [section.id, section.name]))
 
@@ -34,7 +35,11 @@ export function TakenOutList({ gatheringId }: { gatheringId: number }) {
       if (result.data.takenBack > 0) setNotice(translate('taken-out-taken-back', { name }))
       setRefocus((count) => count + 1)
       return true
-    })
+    }, takeBackId(invitationId))
+  }
+
+  function takeBackId(invitationId: number) {
+    return `${listId}-take-back-${invitationId}`
   }
 
   return (
@@ -55,6 +60,7 @@ export function TakenOutList({ gatheringId }: { gatheringId: number }) {
                     {section && <span className="min-w-0 text-sm wrap-anywhere text-muted-foreground">{section}</span>}
                   </span>
                   <Button
+                    id={takeBackId(member.invitationId)}
                     variant="outline"
                     disabled={pending}
                     aria-label={translate('taken-out-take-back-name', { name })}

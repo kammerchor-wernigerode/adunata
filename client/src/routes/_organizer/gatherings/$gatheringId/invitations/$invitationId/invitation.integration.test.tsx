@@ -150,6 +150,34 @@ describe('invitation page for organizers', () => {
     await waitFor(() => expect(calls).toEqual(['resend', 'revoke']))
     expect(await screen.findByText('Link of Sophie revoked.')).toBeTruthy()
   })
+
+  it.each([
+    ['Resend', 'resend'],
+    ['Revoke link', 'revocation'],
+  ])('returns the focus to "%s" after a failed request', async (name, endpoint) => {
+    server.use(http.post(`*/api/invitations/40/${endpoint}`, () => new HttpResponse(null, { status: 500 })))
+    invitationPage()
+    const button = await screen.findByRole<HTMLButtonElement>('button', { name })
+    await pressWithFocusOnBody(button)
+    expect(await screen.findByText('Something went wrong. Try again.')).toBeTruthy()
+    await waitFor(() => expect(button.disabled).toBe(false))
+    await waitFor(() => expect(document.activeElement).toBe(button))
+  })
+
+  it('leaves the focus on a link the organizer moved to while "Resend" ran', async () => {
+    const answers: ((response: Response) => void)[] = []
+    server.use(http.post('*/api/invitations/40/resend', () => new Promise<Response>((resolve) => answers.push(resolve))))
+    invitationPage()
+    const resend = await screen.findByRole<HTMLButtonElement>('button', { name: 'Resend' })
+    await pressWithFocusOnBody(resend)
+    await waitFor(() => expect(answers).toHaveLength(1))
+    const link = screen.getByRole('link', { name: 'Rehearsal weekend' })
+    act(() => link.focus())
+    answers[0]!(new HttpResponse(null, { status: 500 }))
+    expect(await screen.findByText('Something went wrong. Try again.')).toBeTruthy()
+    await waitFor(() => expect(resend.disabled).toBe(false))
+    expect(document.activeElement).toBe(link)
+  })
 })
 
 /** Serves the overview with the one row the function gives at the time of each request. */

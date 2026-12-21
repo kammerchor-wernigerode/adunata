@@ -1,6 +1,6 @@
 import { useQueryClient } from '@tanstack/react-query'
 import { TriangleAlert } from 'lucide-react'
-import { useState } from 'react'
+import { useId, useState } from 'react'
 import { getOverviewQueryKey, resend } from '@/api/generated/api'
 import type { Gathering, OverviewRow } from '@/api/generated/model'
 import { Alert } from '@/components/ui/alert'
@@ -14,6 +14,7 @@ export function MailNotice({ row, gathering }: { row: OverviewRow; gathering: Ga
   const queryClient = useQueryClient()
   const [sent, setSent] = useState(false)
   const { pending, failed, submit } = useSubmission()
+  const resendId = useId()
   if (!row.notified || (row.mail !== 'failed' && row.linkActive)) return null
   const open = !gathering.cancelled && !gathering.ended
   return (
@@ -25,6 +26,7 @@ export function MailNotice({ row, gathering }: { row: OverviewRow; gathering: Ga
         </span>
         {open && !sent && (
           <Button
+            id={resendId}
             size="sm"
             variant="outline"
             disabled={pending}
@@ -35,7 +37,7 @@ export function MailNotice({ row, gathering }: { row: OverviewRow; gathering: Ga
                 setSent(true)
                 await queryClient.invalidateQueries({ queryKey: getOverviewQueryKey(gathering.id) })
                 return true
-              })
+              }, resendId)
             }
           >
             {translate('invitation-resend')}

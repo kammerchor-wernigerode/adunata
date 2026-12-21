@@ -1,4 +1,4 @@
-import { useRef } from 'react'
+import { useId, useRef } from 'react'
 import { notify } from '@/api/generated/api'
 import type { Gathering, OverviewRow } from '@/api/generated/model'
 import { Alert } from '@/components/ui/alert'
@@ -35,6 +35,7 @@ export function NotifyMembers({
   const { locale } = useLocale()
   const back = useRef<HTMLButtonElement>(null)
   const { open, setOpen, onOpenChange, pending, failed, submit } = useDialogSubmission()
+  const sendId = useId()
   const names = joinPlaces(
     rows.map((row) => `${row.firstName} ${row.lastName}`),
     locale,
@@ -47,7 +48,7 @@ export function NotifyMembers({
       setOpen(false)
       await onNotified(translate('notify-sent', { count: result.data.count }))
       return true
-    })
+    }, sendId)
   }
 
   return (
@@ -101,7 +102,7 @@ export function NotifyMembers({
               {translate('overview-remind-back')}
             </Button>
           </DialogClose>
-          <Button disabled={pending} onClick={() => void send()}>
+          <Button id={sendId} disabled={pending} onClick={() => void send()}>
             {translate('notify-send')}
           </Button>
         </DialogFooter>

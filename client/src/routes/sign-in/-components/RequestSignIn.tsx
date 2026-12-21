@@ -35,7 +35,7 @@ export function RequestSignIn({ focusTitle = false }: { focusTitle?: boolean }) 
       if (result.status !== 202) return false
       setSent(true)
       return true
-    })
+    }, `${id}-send`)
   }
 
   function enterOtherAddress() {
@@ -66,7 +66,7 @@ export function RequestSignIn({ focusTitle = false }: { focusTitle?: boolean }) 
               }}
             />
           </Field>
-          <Button type="submit" size="lg" disabled={pending} className="h-auto min-h-12 w-full py-2 whitespace-normal">
+          <Button id={`${id}-send`} type="submit" size="lg" disabled={pending} className="h-auto min-h-12 w-full py-2 whitespace-normal">
             {translate('sign-in-send')}
           </Button>
           <div role="alert" className="empty:-mt-4">

@@ -4,7 +4,7 @@ import { PageTitle } from '@/components/PageTitle'
 import { Section } from '@/components/Section'
 import { Button } from '@/components/ui/button'
 import { useOrganizer } from '@/hooks/useOrganizer'
-import { useSubmission } from '@/hooks/useSubmission'
+import { useRetry } from '@/hooks/useRetry'
 import { useTranslate } from '@/l10n/translate'
 import { hasFailed } from '@/lib/dataOf'
 
@@ -14,14 +14,12 @@ export function RouteError() {
   const router = useRouter()
   const queryClient = useQueryClient()
   const organizer = useOrganizer()
-  const { pending, submit } = useSubmission()
+  const { id, pending, retry } = useRetry()
 
-  function retry() {
-    return submit(async () => {
-      await queryClient.resetQueries({ predicate: (query) => hasFailed(query.state) })
-      await router.invalidate()
-      return true
-    })
+  async function reload() {
+    await queryClient.resetQueries({ predicate: (query) => hasFailed(query.state) })
+    await router.invalidate()
+    return !router.state.matches.some((match) => match.status === 'error')
   }
 
   const title = <PageTitle title={translate('error-page-title')} />
@@ -33,7 +31,7 @@ export function RouteError() {
         <p role="alert" className="mt-2 first:mt-0">
           {translate('error-page-text')}
         </p>
-        <Button className="mt-6 h-auto min-h-11 py-2 text-left whitespace-normal" disabled={pending} onClick={retry}>
+        <Button id={id} className="mt-6 h-auto min-h-11 py-2 text-left whitespace-normal" disabled={pending} onClick={() => retry(reload)}>
           {translate('error-retry')}
         </Button>
       </Section>
