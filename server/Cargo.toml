@@ -38,6 +38,7 @@ tower = { version = "0.5.3", features = ["util"] }
 
 [workspace.lints.rust]
 unsafe_code = "forbid"
+unused_must_use = "deny"
 
 [workspace.lints.clippy]
 pedantic = { level = "warn", priority = -1 }
