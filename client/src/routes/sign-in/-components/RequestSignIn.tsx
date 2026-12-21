@@ -30,13 +30,12 @@ export function RequestSignIn({ focusTitle = false }: { focusTitle?: boolean }) 
 
   function send(event: FormEvent) {
     event.preventDefault()
-    const pressedId = document.activeElement?.id === `${id}-mail` ? undefined : `${id}-send`
     return submit(async () => {
       const result: { status: number } = await requestSignIn({ mail })
       if (result.status !== 202) return false
       setSent(true)
       return true
-    }, pressedId)
+    }, `${id}-send`)
   }
 
   function enterOtherAddress() {
