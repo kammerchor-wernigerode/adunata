@@ -378,8 +378,7 @@ pub async fn take_out_of_line_up(
         .filter(|(_, cancelled)| !cancelled)
         .map(|(id, _)| *id)
         .collect();
-    responses::delete_of(connection, &all).await?;
-    mail::drop_waiting(connection, &open).await
+    lapse(connection, &all, &open).await
 }
 
 /// Takes the members of the given invitations off their gathering where a line-up of a project of the gathering holds them and they stand there. Deletes their responses and drops the mail about these invitations that waits in the outbox. Returns how many it took off. The caller holds the lock of the gathering.
@@ -396,7 +395,7 @@ async fn take_off(
         .bind(invitation_ids)
         .fetch_all(&mut *connection)
         .await?;
-    lapse(connection, &taken_off).await?;
+    lapse(connection, &taken_off, &taken_off).await?;
     Ok(taken_off.len())
 }
 
@@ -417,10 +416,14 @@ async fn take_back(
         .map(|result| usize::try_from(result.rows_affected()).unwrap_or(usize::MAX))
 }
 
-/// Deletes the responses of invitations whose members were just taken out and drops their waiting mail.
-async fn lapse(connection: &mut PgConnection, invitation_ids: &[i64]) -> Result<(), sqlx::Error> {
+/// Deletes the responses of the given invitations, whose members were just taken out, and drops the waiting mail about the invitations of `mail_invitation_ids`.
+async fn lapse(
+    connection: &mut PgConnection,
+    invitation_ids: &[i64],
+    mail_invitation_ids: &[i64],
+) -> Result<(), sqlx::Error> {
     responses::delete_of(connection, invitation_ids).await?;
-    mail::drop_waiting(connection, invitation_ids).await
+    mail::drop_waiting(connection, mail_invitation_ids).await
 }
 
 /// Per member, the accepted and tentative responses that lapse when the member leaves the line-up of the project: those at gatherings of the project that are neither cancelled nor ended, where the member stands and no other line-up of a project of the gathering holds the member. Leaving also deletes the responses at a cancelled gathering, which lapsed with the cancellation already.

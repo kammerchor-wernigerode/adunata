@@ -185,7 +185,7 @@ sequenceDiagram
 |Lock|`projects`, `gatherings`, `invitations`|Both routes lock projects before gatherings and gatherings before invitations, in the order of every writer of a line-up. Saving a line-up deletes its rows before it takes members out, so the check for another line-up sees the line-ups as they end up. A change at one gathering waits for a change of one of its line-ups.|
 |Take out|`invitations`, `project_links`|One function takes the members who leave a line-up out at the gatherings that `projects` locked and leaves them where another line-up of the gathering holds them. In the same transaction `project_links` ends the link of each removed member to the project and the asked state, so the old link fails even after the member is added again.|
 |Take off and back|`invitations`|Taking off marks the invitation as taken off by hand, a mark that placing never clears. Taking back clears the mark and the link.|
-|Lapse|`responses`, `mail`|The responses of the invitations taken out are deleted, so a taken out invitation never holds one. The mail about them that waits in the outbox is dropped, except at a cancelled gathering, whose waiting mail tells of the cancellation.|
+|Lapse|`responses`, `mail`|Taking out and taking off share one step that deletes the responses of the invitations taken out and drops the mail about them that waits in the outbox. The requirement "Taking a member off one gathering" of the [responses specification](../../openspec/specs/responses/spec.md) and the requirement "Taking a member out of the line-up" of the [projects specification](../../openspec/specs/projects/spec.md) say which responses and which mail lapse.|
 
 ## Answering through a personal link
 
