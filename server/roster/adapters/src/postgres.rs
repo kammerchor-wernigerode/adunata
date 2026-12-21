@@ -40,14 +40,3 @@ pub fn is_foreign_key_violation(error: &sqlx::Error) -> bool {
         .as_database_error()
         .is_some_and(sqlx::error::DatabaseError::is_foreign_key_violation)
 }
-
-#[derive(Debug)]
-pub struct StoredValueInvalid(pub &'static str);
-
-impl std::fmt::Display for StoredValueInvalid {
-    fn fmt(&self, formatter: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        write!(formatter, "a stored {} breaks a rule of the domain", self.0)
-    }
-}
-
-impl std::error::Error for StoredValueInvalid {}

@@ -10,6 +10,11 @@ const MAX_MAIL_LENGTH: usize = 254;
 pub struct PersonName(String);
 
 impl PersonName {
+    #[must_use]
+    pub fn restored(stored: &str) -> Self {
+        Self(stored.to_owned())
+    }
+
     pub fn new(value: &str) -> Result<Self, Refusal> {
         line_of_text(value, MAX_NAME_LENGTH).map(Self)
     }
@@ -24,6 +29,11 @@ impl PersonName {
 pub struct MailAddress(String);
 
 impl MailAddress {
+    #[must_use]
+    pub fn restored(stored: &str) -> Self {
+        Self(stored.to_owned())
+    }
+
     pub fn new(value: &str) -> Result<Self, Refusal> {
         let value = line_of_text(value, MAX_MAIL_LENGTH)?;
         let has_basic_shape = value
@@ -46,6 +56,11 @@ impl MailAddress {
 pub struct Language(String);
 
 impl Language {
+    #[must_use]
+    pub fn restored(stored: &str) -> Self {
+        Self(stored.to_owned())
+    }
+
     pub fn new(code: &str) -> Result<Self, Refusal> {
         if code.is_empty() || holds_control_character(code) {
             Err(Refusal::Invalid)
@@ -185,6 +200,12 @@ mod tests {
         assert_eq!(Language::new(""), Err(Refusal::Invalid));
         assert_eq!(Language::new("d\ne"), Err(Refusal::Invalid));
         assert_eq!(Language::new("de").unwrap().as_str(), "de");
+    }
+
+    #[test]
+    fn a_stored_value_that_an_earlier_rule_allowed_loads_unchanged() {
+        assert_eq!(PersonName::restored("An\u{7}na").as_str(), "An\u{7}na");
+        assert_eq!(MailAddress::restored("anna").as_str(), "anna");
     }
 
     #[test]

@@ -10,7 +10,7 @@ use sqlx::PgConnection;
 
 use web::UseCase;
 
-use crate::{access, invitations, localization, mail, project_links, projects, secret};
+use crate::{access, database, invitations, localization, mail, project_links, projects, secret};
 
 pub const LAST_ORGANIZER: Refused = Refused("last organizer");
 
@@ -105,7 +105,14 @@ pub async fn log_action(request: Request, next: Next) -> Response {
 }
 
 fn into_sqlx(failure: &Failure) -> sqlx::Error {
-    sqlx::Error::Protocol(failure.to_string())
+    let temporary = failure
+        .cause::<sqlx::Error>()
+        .is_some_and(database::is_temporary_error);
+    if temporary {
+        sqlx::Error::Io(std::io::Error::other(failure.to_string()))
+    } else {
+        sqlx::Error::Protocol(failure.to_string())
+    }
 }
 
 pub async fn member(
@@ -148,6 +155,25 @@ pub async fn sections(
     roster_application::sections_in(&Tables, connection)
         .await
         .map_err(|failure| into_sqlx(&failure))
+}
+
+#[cfg(test)]
+mod tests {
+    use roster_application::Failure;
+
+    use super::into_sqlx;
+    use crate::database;
+
+    #[test]
+    fn a_temporary_database_error_stays_temporary_for_the_exit_status() {
+        let lost = Failure::new(sqlx::Error::Io(std::io::ErrorKind::ConnectionReset.into()));
+        assert_eq!(database::exit_status(&into_sqlx(&lost)), 75);
+        let refused = Failure::new(sqlx::Error::RowNotFound);
+        assert_eq!(
+            database::exit_status(&into_sqlx(&refused)),
+            database::exit_status(&sqlx::Error::RowNotFound)
+        );
+    }
 }
 
 #[cfg(test)]

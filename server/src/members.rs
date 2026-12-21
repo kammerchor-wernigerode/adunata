@@ -123,10 +123,10 @@ async fn add_member(
     Json(member): Json<NewMember>,
 ) -> Response {
     let input = MemberInput {
-        first_name: &member.first_name,
-        last_name: &member.last_name,
-        mail: &member.mail,
-        language: &member.language,
+        first_name: member.first_name.clone(),
+        last_name: member.last_name.clone(),
+        mail: member.mail.clone(),
+        language: member.language.clone(),
     };
     let details = match roster_adapters::member_details(&input, member.section_id, &Catalogs) {
         Ok(details) => details,
@@ -261,10 +261,10 @@ fn refused(refusal: MemberRefusal, field_of_last_organizer: &str) -> Response {
 
 fn details_of(change: &MemberChange) -> Result<MemberDetails, Vec<FieldError>> {
     let input = MemberInput {
-        first_name: &change.first_name,
-        last_name: &change.last_name,
-        mail: &change.mail,
-        language: &change.language,
+        first_name: change.first_name.clone(),
+        last_name: change.last_name.clone(),
+        mail: change.mail.clone(),
+        language: change.language.clone(),
     };
     let details = roster_adapters::member_details(&input, change.section_id, &Catalogs);
     let mut errors = details.as_ref().err().cloned().unwrap_or_default();
@@ -681,11 +681,12 @@ mod integration {
         let second_id = second["id"].as_i64().unwrap();
 
         let mut transaction = pool.begin().await.unwrap();
-        assert!(
-            !access::is_last_organizer(&mut transaction, instance.root)
+        let locked: Vec<i64> =
+            sqlx::query_scalar("SELECT member_id FROM organizers ORDER BY member_id FOR UPDATE")
+                .fetch_all(&mut *transaction)
                 .await
-                .unwrap()
-        );
+                .unwrap();
+        assert_eq!(locked.len(), 2);
         let other = tokio::spawn({
             let pool = pool.clone();
             let change = revoked(&second);
@@ -726,6 +727,26 @@ mod integration {
             false,
         )
         .await
+    }
+
+    #[tokio::test]
+    async fn a_member_stored_under_older_rules_can_still_be_changed_and_deleted() {
+        let instance = instance().await;
+        let id: i64 = sqlx::query_scalar("INSERT INTO members (first_name, last_name, mail, language) VALUES (E'Ad\\u0007a', 'Lovelace', 'ada', 'en') RETURNING id")
+            .fetch_one(&instance.pool)
+            .await
+            .unwrap();
+        let mut member = ada();
+        member["id"] = json!(id);
+        member["active"] = json!(true);
+        member["organizer"] = json!(false);
+        member["sectionId"] = Value::Null;
+        let (status, _) = instance.change(&member).await;
+        assert_eq!(status, StatusCode::OK);
+        let (status, _) = instance
+            .send("DELETE", &format!("/api/members/{id}"), &Value::Null)
+            .await;
+        assert_eq!(status, StatusCode::NO_CONTENT);
     }
 
     #[tokio::test]

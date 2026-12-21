@@ -29,11 +29,11 @@ pub fn mail_address(input: &str) -> Result<MailAddress, ErrorCode> {
     MailAddress::new(input).map_err(refusal_code)
 }
 
-pub struct MemberInput<'a> {
-    pub first_name: &'a str,
-    pub last_name: &'a str,
-    pub mail: &'a str,
-    pub language: &'a str,
+pub struct MemberInput {
+    pub first_name: String,
+    pub last_name: String,
+    pub mail: String,
+    pub language: String,
 }
 
 struct Checked {
@@ -50,23 +50,23 @@ fn keep<T>(errors: &mut Vec<FieldError>, field: &str, result: Result<T, ErrorCod
         .ok()
 }
 
-fn check(input: &MemberInput<'_>, languages: &impl SupportedLanguages) -> Checked {
+fn check(input: &MemberInput, languages: &impl SupportedLanguages) -> Checked {
     let mut errors = Vec::new();
     let first_name = keep(
         &mut errors,
         "firstName",
-        PersonName::new(input.first_name).map_err(refusal_code),
+        PersonName::new(&input.first_name).map_err(refusal_code),
     );
     let last_name = keep(
         &mut errors,
         "lastName",
-        PersonName::new(input.last_name).map_err(refusal_code),
+        PersonName::new(&input.last_name).map_err(refusal_code),
     );
-    let mail = keep(&mut errors, "mail", mail_address(input.mail));
+    let mail = keep(&mut errors, "mail", mail_address(&input.mail));
     let language = keep(
         &mut errors,
         "language",
-        Language::new(input.language)
+        Language::new(&input.language)
             .ok()
             .filter(|language| languages.supports(language))
             .ok_or(ErrorCode::Invalid),
@@ -81,7 +81,7 @@ fn check(input: &MemberInput<'_>, languages: &impl SupportedLanguages) -> Checke
 }
 
 pub fn member_details(
-    input: &MemberInput<'_>,
+    input: &MemberInput,
     section: Option<i64>,
     languages: &impl SupportedLanguages,
 ) -> Result<MemberDetails, Vec<FieldError>> {
@@ -104,7 +104,7 @@ pub fn member_details(
 }
 
 pub fn applicant(
-    input: &MemberInput<'_>,
+    input: &MemberInput,
     languages: &impl SupportedLanguages,
 ) -> Result<Applicant, Vec<FieldError>> {
     match check(input, languages) {

@@ -105,10 +105,10 @@ pub async fn grant_organizer(
     today: time::Date,
 ) -> Result<Member, Failure> {
     let input = MemberInput {
-        first_name,
-        last_name,
-        mail,
-        language,
+        first_name: first_name.to_owned(),
+        last_name: last_name.to_owned(),
+        mail: mail.to_owned(),
+        language: language.to_owned(),
     };
     let applicant = roster_adapters::applicant(&input, &Catalogs).map_err(|errors| {
         let fields: Vec<String> = errors.into_iter().map(|error| error.field).collect();
@@ -155,7 +155,7 @@ pub async fn organizer_ids(
     Ok(role_holders(connection).await?.into_iter().collect())
 }
 
-pub async fn is_last_organizer(
+async fn is_last_organizer(
     connection: &mut PgConnection,
     member_id: i64,
 ) -> Result<bool, sqlx::Error> {

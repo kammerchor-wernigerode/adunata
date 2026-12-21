@@ -6,7 +6,7 @@ use roster_domain::Member;
 use sqlx::{Acquire, PgConnection};
 
 use crate::Tables;
-use crate::postgres::{StoredValueInvalid, is_foreign_key_violation, is_unique_violation};
+use crate::postgres::{is_foreign_key_violation, is_unique_violation};
 
 type Row = (i64, String, String, String, String, bool, Option<i64>);
 
@@ -22,17 +22,16 @@ fn view((id, first_name, last_name, mail, language, active, section): Row) -> Me
     }
 }
 
-fn member(row: Row) -> Result<Member, Failure> {
+fn member(row: Row) -> Member {
     let (id, first_name, last_name, mail, language, active, section) = row;
-    let invalid = |what| move |_| Failure::new(StoredValueInvalid(what));
     let details = MemberDetails {
-        first_name: PersonName::new(&first_name).map_err(invalid("first name"))?,
-        last_name: PersonName::new(&last_name).map_err(invalid("last name"))?,
-        mail: MailAddress::new(&mail).map_err(invalid("mail address"))?,
-        language: Language::new(&language).map_err(invalid("language"))?,
+        first_name: PersonName::restored(&first_name),
+        last_name: PersonName::restored(&last_name),
+        mail: MailAddress::restored(&mail),
+        language: Language::restored(&language),
         section: section.map(SectionId),
     };
-    Ok(Member::new(MemberId(id), details, active))
+    Member::new(MemberId(id), details, active)
 }
 
 async fn member_conflict(
@@ -78,7 +77,7 @@ impl MemberRepository<PgConnection> for Tables {
         match inserted {
             Ok(row) => {
                 savepoint.commit().await?;
-                member(row).map(Ok)
+                Ok(Ok(member(row)))
             }
             Err(error) => {
                 savepoint.rollback().await?;
@@ -101,7 +100,7 @@ impl MemberRepository<PgConnection> for Tables {
         .bind(id.0)
         .fetch_optional(connection)
         .await?;
-        row.map(member).transpose()
+        Ok(row.map(member))
     }
 
     async fn load_for_change_by_mail(
@@ -115,7 +114,7 @@ impl MemberRepository<PgConnection> for Tables {
         .bind(mail.as_str())
         .fetch_optional(connection)
         .await?;
-        row.map(member).transpose()
+        Ok(row.map(member))
     }
 
     async fn load_for_deletion(
@@ -129,7 +128,7 @@ impl MemberRepository<PgConnection> for Tables {
         .bind(id.0)
         .fetch_optional(connection)
         .await?;
-        row.map(member).transpose()
+        Ok(row.map(member))
     }
 
     async fn store(
