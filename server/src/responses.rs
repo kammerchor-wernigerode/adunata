@@ -960,11 +960,11 @@ async fn refused(
     changed_by: ChangedBy,
     secret_hash: Option<&[u8]>,
 ) -> Result<Response, sqlx::Error> {
-    if changed_by == ChangedBy::Organizer {
+    let (ChangedBy::Member, Some(secret_hash)) = (changed_by, secret_hash) else {
         return Ok(StatusCode::NOT_FOUND.into_response());
-    }
+    };
     let taken_out: Option<bool> = sqlx::query_scalar(
-        "SELECT taken_out IS NOT NULL AND ($2::bytea IS NULL OR secret_hash = $2) FROM invitations WHERE id = $1",
+        "SELECT taken_out IS NOT NULL AND secret_hash IS NOT DISTINCT FROM $2 FROM invitations WHERE id = $1",
     )
     .bind(invitation_id)
     .bind(secret_hash)
@@ -4278,6 +4278,19 @@ mod integration {
             .unwrap();
             assert_eq!(answer.status(), expected, "{id} {changed_by:?}");
         }
+        sqlx::query("UPDATE invitations SET secret_hash = NULL")
+            .execute(&mut *connection)
+            .await
+            .unwrap();
+        let answer = super::refused(
+            &mut connection,
+            invitation,
+            super::ChangedBy::Member,
+            Some(hash.as_slice()),
+        )
+        .await
+        .unwrap();
+        assert_eq!(answer.status(), StatusCode::NOT_FOUND);
     }
 
     #[tokio::test]
