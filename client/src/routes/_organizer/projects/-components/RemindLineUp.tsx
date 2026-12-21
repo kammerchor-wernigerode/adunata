@@ -1,4 +1,4 @@
-import { useRef } from 'react'
+import { useId, useRef } from 'react'
 import { remindLineUp } from '@/api/generated/api'
 import type { LineUpMember } from '@/api/generated/model'
 import { Alert } from '@/components/ui/alert'
@@ -34,6 +34,7 @@ export function RemindLineUp({
   const back = useRef<HTMLButtonElement>(null)
   const sent = useRef(false)
   const { open, setOpen, onOpenChange, pending, failed, submit } = useDialogSubmission()
+  const sendId = useId()
   const names = joinPlaces(
     recipients.map((member) => `${member.firstName} ${member.lastName}`),
     locale,
@@ -47,7 +48,7 @@ export function RemindLineUp({
       setOpen(false)
       await onReminded(translate('reminders-sent', { count: result.data.count }))
       return true
-    })
+    }, sendId)
   }
 
   return (
@@ -109,7 +110,7 @@ export function RemindLineUp({
               {translate('overview-remind-back')}
             </Button>
           </DialogClose>
-          <Button disabled={pending} onClick={() => void send()}>
+          <Button id={sendId} disabled={pending} onClick={() => void send()}>
             {translate('overview-remind-send')}
           </Button>
         </DialogFooter>

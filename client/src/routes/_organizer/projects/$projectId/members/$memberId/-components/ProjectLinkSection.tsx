@@ -1,3 +1,4 @@
+import { useId } from 'react'
 import { inviteToProject, remindLineUp, revokeLink } from '@/api/generated/api'
 import type { LineUpEntry } from '@/api/generated/model'
 import { Section } from '@/components/Section'
@@ -19,36 +20,37 @@ type ProjectLinkSectionProps = {
 export function ProjectLinkSection({ projectId, entry, open, onDone }: ProjectLinkSectionProps) {
   const translate = useTranslate()
   const { pending, failed, submit } = useSubmission()
+  const linkId = useId()
   const name = `${entry.firstName} ${entry.lastName}`
   const { link } = entry
   const state = link
     ? [translate(`invitation-link-${link.state}`), link.mail && translate(`invitation-mail-${link.mail}`)].filter(Boolean).join(', ')
     : translate('notify-not-notified')
 
-  function act(action: () => Promise<boolean>, notice: string) {
+  function act(action: () => Promise<boolean>, notice: string, pressedId: string) {
     return submit(async () => {
       const done = await action()
       await onDone(done ? notice : undefined)
       return done
-    })
+    }, pressedId)
   }
 
   function inviteAgain() {
     return act(async () => {
       const result = await inviteToProject(projectId, { memberIds: [entry.memberId] })
       return result.status === 201 && result.data.count > 0
-    }, translate('asked-invited-again', { name }))
+    }, translate('asked-invited-again', { name }), `${linkId}-invite-again`)
   }
 
   function resend() {
     return act(async () => {
       const result = await remindLineUp(projectId, { memberIds: [entry.memberId] })
       return result.status === 201 && result.data.count > 0
-    }, translate('project-link-reminded', { name }))
+    }, translate('project-link-reminded', { name }), `${linkId}-resend`)
   }
 
   function revoke() {
-    return act(async () => (await revokeLink(projectId, entry.memberId)).status === 204, translate('invitation-revoked', { name }))
+    return act(async () => (await revokeLink(projectId, entry.memberId)).status === 204, translate('invitation-revoked', { name }), `${linkId}-revoke`)
   }
 
   return (
@@ -60,17 +62,17 @@ export function ProjectLinkSection({ projectId, entry, open, onDone }: ProjectLi
       {entry.remindable && <p className="mb-3">{translate('project-link-resend-hint')}</p>}
       <div className="flex flex-wrap gap-3 empty:hidden">
         {entry.asked && entry.active && open && (
-          <Button variant="outline" disabled={pending} onClick={() => void inviteAgain()}>
+          <Button id={`${linkId}-invite-again`} variant="outline" disabled={pending} onClick={() => void inviteAgain()}>
             {translate('asked-invite-again')}
           </Button>
         )}
         {entry.remindable && (
-          <Button variant="outline" disabled={pending} onClick={() => void resend()}>
+          <Button id={`${linkId}-resend`} variant="outline" disabled={pending} onClick={() => void resend()}>
             {translate('invitation-resend')}
           </Button>
         )}
         {link?.state === 'active' && (
-          <Button variant="outline" disabled={pending} onClick={() => void revoke()}>
+          <Button id={`${linkId}-revoke`} variant="outline" disabled={pending} onClick={() => void revoke()}>
             {translate('invitation-revoke')}
           </Button>
         )}

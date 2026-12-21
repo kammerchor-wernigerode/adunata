@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useId, useState } from 'react'
 import { cancel } from '@/api/generated/api'
 import type { Gathering } from '@/api/generated/model'
 import { Alert } from '@/components/ui/alert'
@@ -11,6 +11,7 @@ export function CancelGathering({ gathering, mailNotCertain, onCancelled }: { ga
   const translate = useTranslate()
   const [question, setQuestion] = useState<'line-up-cancel-confirm' | 'gathering-cancel-confirm' | undefined>(undefined)
   const { pending, failed, submit } = useSubmission()
+  const yesId = useId()
   return (
     <div className="mt-4 border-t border-border pt-4">
       {question ? (
@@ -18,6 +19,7 @@ export function CancelGathering({ gathering, mailNotCertain, onCancelled }: { ga
           <p>{translate(question, { title: gathering.title })}</p>
           <div className="flex flex-wrap gap-3">
             <Button
+              id={yesId}
               variant="outline"
               disabled={pending}
               onClick={() =>
@@ -25,7 +27,7 @@ export function CancelGathering({ gathering, mailNotCertain, onCancelled }: { ga
                   if ((await cancel(gathering.id)).status !== 204) return false
                   await onCancelled()
                   return true
-                })
+                }, yesId)
               }
             >
               {translate('gathering-cancel-yes')}

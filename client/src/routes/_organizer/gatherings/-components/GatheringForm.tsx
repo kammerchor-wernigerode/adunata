@@ -86,7 +86,7 @@ export function GatheringForm({ gathering, project, onStepChange }: Props) {
       : { title: '', places: [], description: '', firstDay: '', lastDay: '', projectIds: origin ? [origin] : [] },
   })
   const { errors, isSubmitting } = form.formState
-  const focusAfterSave = useFocusAfterSave(isSubmitting || step !== undefined)
+  const focusAfterSave = useFocusAfterSave(isSubmitting || step?.pending === true)
   const chosenFirstDay = useWatch({ control: form.control, name: 'firstDay' })
   const chosenLastDay = useWatch({ control: form.control, name: 'lastDay' })
   const [tickChanged, setTickChanged] = useState(false)
@@ -211,14 +211,19 @@ export function GatheringForm({ gathering, project, onStepChange }: Props) {
       return
     }
     const done = await finished(async () => {
-      if (result?.status === 422 && refusedAsChanged(result.data)) return checkAgain(values)
+      if (result?.status === 422 && refusedAsChanged(result.data)) return checkAgain(values, `${id}-join-save`)
       if (result?.status === 401 || result?.status === 422) {
         showStep(result.status === 422 ? undefined : { ...step, pending: false })
         return settle(result, values, false, true)
       }
-      showStep({ ...step, error: translate('error-unexpected'), pending: false })
+      failInStep(step)
     })
-    if (!done) showStep({ ...step, error: translate('error-unexpected'), pending: false })
+    if (!done) failInStep(step)
+  }
+
+  function failInStep(shown: Step) {
+    focusAfterSave.focus(`${id}-join-save`)
+    showStep({ ...shown, error: translate('error-unexpected'), pending: false })
   }
 
   function failAfterSave() {
@@ -228,11 +233,14 @@ export function GatheringForm({ gathering, project, onStepChange }: Props) {
   }
 
   /** Loads the check again after the outcome changed, and names the change in the open step. */
-  async function checkAgain(values: GatheringInput) {
+  async function checkAgain(values: GatheringInput, focusAfterCheck?: string) {
     if (!gathering) return
     if (wasLeft()) return showStep(undefined)
     const result = await checkJoin(gathering.id, { projectIds: values.projectIds ?? [], firstDay: values.firstDay, lastDay: values.lastDay })
-    if (result.status === 200) return showStep({ values, check: result.data, error: translate('join-check-changed', { title: values.title }), pending: false })
+    if (result.status === 200) {
+      if (focusAfterCheck !== undefined) focusAfterSave.focus(focusAfterCheck)
+      return showStep({ values, check: result.data, error: translate('join-check-changed', { title: values.title }), pending: false })
+    }
     showStep(undefined)
     await refuse(result, values)
   }
@@ -551,6 +559,7 @@ export function GatheringForm({ gathering, project, onStepChange }: Props) {
           order={(projects ?? []).map((candidate) => candidate.id)}
           error={step.error}
           pending={step.pending}
+          saveId={`${id}-join-save`}
           onSave={() => void saveFromStep()}
           onBack={backToForm}
         />

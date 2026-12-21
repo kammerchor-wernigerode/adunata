@@ -1,12 +1,13 @@
 import { useQueryClient } from '@tanstack/react-query'
 import { useNavigate } from '@tanstack/react-router'
-import { useState } from 'react'
+import { useId, useState } from 'react'
 import { changeLineUp, getLineUpEntry, stopAsking } from '@/api/generated/api'
 import type { LineUpEntry } from '@/api/generated/model'
 import { Section } from '@/components/Section'
 import { Alert } from '@/components/ui/alert'
 import { Button } from '@/components/ui/button'
 import { WithdrawButtons } from '@/components/WithdrawButtons'
+import { useFocusAfterSave } from '@/hooks/useFocusAfterSave'
 import { useSubmission } from '@/hooks/useSubmission'
 import { useWithdrawPeriod } from '@/hooks/useWithdrawPeriod'
 import { useTranslate } from '@/l10n/translate'
@@ -27,22 +28,26 @@ export function AskedLineUp({ projectId, entry, onDone }: AskedLineUpProps) {
   const name = `${entry.firstName} ${entry.lastName}`
   const { pending, failed, submit, reset } = useSubmission()
   const [reading, setReading] = useState(false)
+  const addId = useId()
+  const focusAfterAdd = useFocusAfterSave(pending || reading)
   const period = useWithdrawPeriod(stop, (running) => {
     if (running) reset()
   })
   const { counting, paused, withdrawn } = period
 
   async function add() {
-    const outcome: { ran: boolean; notice?: string } = { ran: false }
+    const outcome: { ran: boolean; done?: boolean; notice?: string } = { ran: false }
     await submit(async () => {
       outcome.ran = true
       const done = (await changeLineUp(projectId, { memberIds: [entry.memberId] })).status === 201 && (await joined())
+      outcome.done = done
       if (done) outcome.notice = translate('asked-added', { name })
       return done
     })
     if (!outcome.ran) return
     setReading(true)
     await finished(() => onDone(outcome.notice))
+    if (!outcome.done) focusAfterAdd.focus(addId)
     setReading(false)
   }
 
@@ -71,7 +76,7 @@ export function AskedLineUp({ projectId, entry, onDone }: AskedLineUpProps) {
       {entry.active && (
         <>
           <p className="mt-2 max-w-reading wrap-anywhere">{translate('asked-add-consequence', { firstName: entry.firstName })}</p>
-          <Button className="mt-3" disabled={pending || reading || counting} onClick={() => void add()}>
+          <Button id={addId} className="mt-3" disabled={pending || reading || counting} onClick={() => void add()}>
             {translate('asked-add')}
           </Button>
         </>
@@ -87,7 +92,7 @@ export function AskedLineUp({ projectId, entry, onDone }: AskedLineUpProps) {
           withdrawn && <p className="wrap-anywhere">{translate('asked-stop-withdrawn', { name })}</p>
         )}
       </div>
-      <div role="alert" className="mt-2 empty:hidden">
+      <div role="alert" className="mt-2 max-w-reading empty:hidden">
         {failed && <Alert variant="error">{translate('error-unexpected')}</Alert>}
       </div>
     </Section>

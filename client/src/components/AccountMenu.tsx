@@ -25,6 +25,7 @@ type AccountMenuProps = { organizer: Member }
 export function AccountMenu({ organizer }: AccountMenuProps) {
   const translate = useTranslate()
   const languageLabelId = useId()
+  const triggerId = useId()
   const { locale, setLocale } = useLocale()
   const navigate = useNavigate()
   const matchRoute = useMatchRoute()
@@ -43,7 +44,7 @@ export function AccountMenu({ organizer }: AccountMenuProps) {
       await queryClient.resetQueries({ queryKey: getCurrentSessionQueryKey() })
       queryClient.removeQueries({ type: 'inactive' })
       return true
-    })
+    }, triggerId)
   }
 
   return (
@@ -52,6 +53,7 @@ export function AccountMenu({ organizer }: AccountMenuProps) {
       <DropdownMenu modal={false}>
         <DropdownMenuTrigger asChild>
           <Button
+            id={triggerId}
             variant="outline"
             aria-label={translate('account-menu-label', { name })}
             className="max-w-full min-w-0 shrink"

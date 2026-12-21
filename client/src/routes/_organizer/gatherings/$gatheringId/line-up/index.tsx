@@ -1,6 +1,6 @@
 import { useQueryClient } from '@tanstack/react-query'
 import { createFileRoute, Link, redirect } from '@tanstack/react-router'
-import { useRef, useState } from 'react'
+import { useId, useRef, useState } from 'react'
 import {
   changeLineUpAt,
   getGetGatheringQueryOptions,
@@ -68,6 +68,7 @@ function GatheringLineUpPage() {
   const fields = useRef<HTMLFieldSetElement>(null)
   const status = useRef<HTMLParagraphElement>(null)
   const { pending, failed, submit, reset } = useSubmission()
+  const saveId = useId()
   const members = lineUp ?? []
   const isTicked = (member: GatheringLineUpMember) => chosen[member.invitationId] ?? !member.takenOut
   const ticked = members.filter(isTicked).map((member) => member.invitationId)
@@ -123,7 +124,7 @@ function GatheringLineUpPage() {
       const { takenOff, takenBack } = result.data
       await navigate({ ...overview, state: takenOff + takenBack > 0 ? { gatheringLineUpSaved: { takenOff, takenBack } } : {} })
       return true
-    })
+    }, saveId)
   }
 
   return (
@@ -180,7 +181,7 @@ function GatheringLineUpPage() {
           </ul>
         )}
         <ActionBar alert={failed && <Alert variant="error">{translate('error-unexpected')}</Alert>}>
-          <Button className="h-auto min-h-11 py-2 whitespace-normal" disabled={pending} onClick={() => void save()}>
+          <Button id={saveId} className="h-auto min-h-11 py-2 whitespace-normal" disabled={pending} onClick={() => void save()}>
             {translate('member-save')}
           </Button>
           {pending ? (

@@ -13,6 +13,7 @@ type Props = {
   /** The error to show in the region with `role="alert"`, or empty. */
   error: string
   pending: boolean
+  saveId: string
   onSave: () => void
   onBack: () => void
 }
@@ -30,22 +31,15 @@ function strongStart(text: string) {
 }
 
 /** The step "Check the change", which names what joining its projects does to the invited members of a gathering before it is saved. Focuses its heading when it opens. */
-export function JoinCheckStep({ title, check, order, error, pending, onSave, onBack }: Props) {
+export function JoinCheckStep({ title, check, order, error, pending, saveId, onSave, onBack }: Props) {
   const translate = useTranslate()
   const headingId = useId()
   const heading = useRef<HTMLHeadingElement>(null)
-  const save = useRef<HTMLButtonElement>(null)
-  const wasPending = useRef(pending)
   const projects = check.projects.toSorted((a, b) => order.indexOf(a.id) - order.indexOf(b.id))
   const names = check.leaving.map((member) => `${member.firstName} ${member.lastName}`).join(', ')
   const namesParagraph = names && <p className="wrap-anywhere">{names}</p>
 
   useEffect(() => heading.current?.focus(), [])
-
-  useEffect(() => {
-    if (wasPending.current && !pending && error) save.current?.focus()
-    wasPending.current = pending
-  }, [pending, error])
 
   function asked(project: JoinedProject) {
     const { asked: count, declined, neverAnswered, name } = project
@@ -101,7 +95,7 @@ export function JoinCheckStep({ title, check, order, error, pending, onSave, onB
           {error && <Alert variant="error">{error}</Alert>}
         </div>
         <div className="flex flex-wrap gap-3">
-          <Button ref={save} className="h-auto min-h-11 max-w-full py-2 whitespace-normal" disabled={pending} onClick={onSave}>
+          <Button id={saveId} className="h-auto min-h-11 max-w-full py-2 whitespace-normal" disabled={pending} onClick={onSave}>
             {translate('join-check-save')}
           </Button>
           <Button variant="outline" className="h-auto min-h-11 max-w-full py-2 whitespace-normal" disabled={pending} onClick={onBack}>

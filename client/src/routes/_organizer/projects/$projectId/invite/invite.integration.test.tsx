@@ -17,7 +17,7 @@ import type { Gathering, LineUpMember, Member, Project, ProjectGathering } from 
 import { createBundle, formatMessage } from '@/l10n/bundle'
 import { formatSpan } from '@/l10n/dates'
 import type { Translate } from '@/l10n/translate'
-import { renderApp, violations } from '@/testing/app'
+import { pressWithFocusOnBody, renderApp, violations } from '@/testing/app'
 import { setupApiServer } from '@/testing/server'
 import { forgetSentInMemory } from './-sentInvitations'
 
@@ -272,6 +272,18 @@ describe('selection of members for a project', () => {
     await waitFor(() => expect(box(/Mia Lorenz/).getAttribute('aria-checked')).toBe('true'))
     await continueToCheck()
     expect(screen.getByText('The invitations were not sent. Try again.')).toBeTruthy()
+  })
+
+  it('returns the focus to "Send invitation" after a failed send', async () => {
+    recordInvite(500)
+    openChoice()
+    await userEvent.click(await screen.findByRole('checkbox', { name: /Mia Lorenz/ }))
+    await continueToCheck()
+    const send = screen.getByRole<HTMLButtonElement>('button', { name: 'Send invitation' })
+    await pressWithFocusOnBody(send)
+    expect(await screen.findByText('The invitations were not sent. Try again.')).toBeTruthy()
+    await waitFor(() => expect(send.disabled).toBe(false))
+    await waitFor(() => expect(document.activeElement).toBe(send))
   })
 
   it('clears the failure of sending once the selection changes', async () => {

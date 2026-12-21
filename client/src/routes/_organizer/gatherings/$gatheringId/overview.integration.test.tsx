@@ -23,7 +23,7 @@ import { LocalizationContext, type Translate } from '@/l10n/translate'
 import { carSummary } from '@/lib/car'
 import { createQueryClient } from '@/lib/queryClient'
 import { createAppRouter } from '@/router'
-import { renderApp, silenceProvokedErrors, violations } from '@/testing/app'
+import { pressWithFocusOnBody, renderApp, silenceProvokedErrors, violations } from '@/testing/app'
 import { setupApiServer } from '@/testing/server'
 import { wideContainers } from '@/testing/wideContainers'
 import { DownloadOverview } from './-components/DownloadOverview'
@@ -585,6 +585,17 @@ describe('rows of the overview', () => {
     expect(within(sophie).getByRole('button', { name: 'Resend mail to Sophie Graf' })).toBeTruthy()
   })
 
+  it('returns the focus to "Resend" after a failed resend', async () => {
+    server.use(http.post('*/api/invitations/5/resend', () => new HttpResponse(null, { status: 500 })))
+    organizerPage()
+    const sophie = await rowOf('Sophie Graf')
+    const resend = within(sophie).getByRole<HTMLButtonElement>('button', { name: 'Resend mail to Sophie Graf' })
+    await pressWithFocusOnBody(resend)
+    expect(await within(sophie).findByText('Something went wrong. Try again.')).toBeTruthy()
+    await waitFor(() => expect(resend.disabled).toBe(false))
+    await waitFor(() => expect(document.activeElement).toBe(resend))
+  })
+
   it('shows a revoked link with the resend action', async () => {
     const revoked = { ...base, invitationId: 6, firstName: 'Paul', lastName: 'Roth', linkActive: false }
     organizerPage(weekend, overviewOf([...rows, revoked]))
@@ -1024,6 +1035,19 @@ describe('remind pending members', () => {
     expect(screen.getByRole('dialog')).toBeTruthy()
   })
 
+  it('returns the focus to "Send reminders" in the open dialog after a failed send', async () => {
+    remindCalls(500)
+    organizerPage(weekend, remindOverview)
+    await userEvent.click(await screen.findByRole('button', { name: 'Remind 2 members' }))
+    const dialog = await screen.findByRole('dialog')
+    const send = within(dialog).getByRole<HTMLButtonElement>('button', { name: 'Send reminders' })
+    await pressWithFocusOnBody(send)
+    expect(await within(dialog).findByText('Something went wrong. Try again.')).toBeTruthy()
+    expect(screen.getByRole('dialog')).toBe(dialog)
+    await waitFor(() => expect(send.disabled).toBe(false))
+    await waitFor(() => expect(document.activeElement).toBe(send))
+  })
+
   async function sendHeldReminder() {
     const answer = heldSend('reminders')
     organizerPage(weekend, remindOverview)
@@ -1315,6 +1339,24 @@ describe('notify members', () => {
     const trigger = await screen.findByRole('button', { name: 'Notify 4 members' })
     await waitFor(() => expect(document.activeElement).toBe(trigger))
     expect(trigger.getAttribute('aria-disabled')).toBe('false')
+  })
+
+  it('returns the focus to "Notify" in the open dialog after a failed send and sends once on a second press', async () => {
+    const answer = heldSend('notifications')
+    projectPage()
+    await userEvent.click(await screen.findByRole('button', { name: 'Notify 4 members' }))
+    const dialog = await screen.findByRole('dialog', { name: 'Notify members?' })
+    const send = within(dialog).getByRole<HTMLButtonElement>('button', { name: 'Notify' })
+    await pressWithFocusOnBody(send)
+    await waitFor(() => expect(answer).toHaveLength(1))
+    await userEvent.keyboard('{Enter}')
+    await userEvent.keyboard(' ')
+    answer[0]!(new HttpResponse(null, { status: 500 }))
+    expect(await within(dialog).findByText('Something went wrong. Try again.')).toBeTruthy()
+    expect(screen.getByRole('dialog')).toBe(dialog)
+    await waitFor(() => expect(send.disabled).toBe(false))
+    await waitFor(() => expect(document.activeElement).toBe(send))
+    expect(answer).toHaveLength(1)
   })
 
   async function sendHeldNotification() {

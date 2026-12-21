@@ -18,7 +18,7 @@ import {
 import type { Gathering, GatheringLineUpMember, InvitationStatus } from '@/api/generated/model'
 import { createBundle, formatMessage } from '@/l10n/bundle'
 import type { Translate } from '@/l10n/translate'
-import { renderApp, silenceProvokedErrors, violations } from '@/testing/app'
+import { pressWithFocusOnBody, renderApp, silenceProvokedErrors, violations } from '@/testing/app'
 import { setupApiServer } from '@/testing/server'
 
 const server = setupApiServer()
@@ -271,6 +271,17 @@ describe('page "Line-up at this gathering"', () => {
     expect(screen.getByRole('checkbox', { name: /Clara/ }).getAttribute('aria-checked')).toBe('true')
     await userEvent.click(screen.getByRole('checkbox', { name: /Dora/ }))
     expect(screen.queryByText('Something went wrong. Try again.')).toBeNull()
+  })
+
+  it('returns the focus to "Save" after a failed save', async () => {
+    lineUpPage()
+    server.use(http.post('*/api/gatherings/5/line-up', () => new HttpResponse(null, { status: 500 })))
+    await userEvent.click(await screen.findByRole('checkbox', { name: /Ben/ }))
+    const save = screen.getByRole<HTMLButtonElement>('button', { name: 'Save' })
+    await pressWithFocusOnBody(save)
+    expect(await screen.findByText('Something went wrong. Try again.')).toBeTruthy()
+    await waitFor(() => expect(save.disabled).toBe(false))
+    await waitFor(() => expect(document.activeElement).toBe(save))
   })
 
   it.each([

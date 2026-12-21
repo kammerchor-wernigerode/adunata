@@ -1,6 +1,6 @@
 import { useQueryClient } from '@tanstack/react-query'
 import { createFileRoute, Link, Navigate } from '@tanstack/react-router'
-import { useRef, useState } from 'react'
+import { useId, useRef, useState } from 'react'
 import {
   changeLineUp,
   getListLineUpQueryOptions,
@@ -79,6 +79,7 @@ function LineUpPage() {
   const [shownTicked, setShownTicked] = useState<number[]>([])
   const fields = useRef<HTMLFieldSetElement>(null)
   const { pending, failed, submit, reset } = useSubmission()
+  const saveId = useId()
   const inLineUp = new Map(lineUp?.map((member) => [member.memberId, member]))
   const listed = (members ?? [])
     .filter((member) => member.active || inLineUp.has(member.id))
@@ -135,7 +136,7 @@ function LineUpPage() {
       await queryClient.invalidateQueries({ predicate: ({ queryKey }) => /^\/api\/(projects|gatherings)(\/|$)/.test(String(queryKey[0])) })
       await navigate({ ...origin, state: { lineUpSaved: { joined: result.data.count, removed: result.data.removed } } })
       return true
-    })
+    }, saveId)
   }
 
   return (
@@ -186,7 +187,7 @@ function LineUpPage() {
           </ul>
         )}
         <ActionBar alert={failed && <Alert variant="error">{translate('error-unexpected')}</Alert>}>
-          <Button className="h-auto min-h-11 py-2 whitespace-normal" disabled={pending} onClick={() => void save()}>
+          <Button id={saveId} className="h-auto min-h-11 py-2 whitespace-normal" disabled={pending} onClick={() => void save()}>
             {translate('member-save')}
           </Button>
           {pending ? (

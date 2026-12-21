@@ -1,6 +1,6 @@
 import { useQueryClient } from '@tanstack/react-query'
 import { createFileRoute, Link, Navigate, redirect } from '@tanstack/react-router'
-import { useState } from 'react'
+import { useId, useState } from 'react'
 import {
   answerForMember,
   getOverviewQueryKey,
@@ -40,6 +40,7 @@ function InvitationPage() {
   const overview = useOverview(Number(gatheringId))
   const [notice, setNotice] = useState('')
   const { pending, failed, submit } = useSubmission()
+  const linkId = useId()
   const gatheringData = dataOf(gathering.data)
   const overviewData = dataOf(overview.data)
   if (!gatheringData || !overviewData) return null
@@ -49,14 +50,14 @@ function InvitationPage() {
   const name = `${row.firstName} ${row.lastName}`
   const refresh = () => queryClient.invalidateQueries({ queryKey: getOverviewQueryKey(Number(gatheringId)) })
 
-  function act(action: () => Promise<boolean>, success: string) {
+  function act(action: () => Promise<boolean>, success: string, pressedId: string) {
     setNotice('')
     return submit(async () => {
       if (!(await action())) return false
       await refresh()
       setNotice(success)
       return true
-    })
+    }, pressedId)
   }
 
   return (
@@ -106,20 +107,22 @@ function InvitationPage() {
           </p>
           <div className="flex flex-wrap gap-3">
             <Button
+              id={`${linkId}-resend`}
               variant="outline"
               disabled={pending}
               onClick={() =>
-                act(async () => (await resend(row.invitationId)).status === 204, translate('invitation-resent', { name: row.firstName }))
+                act(async () => (await resend(row.invitationId)).status === 204, translate('invitation-resent', { name: row.firstName }), `${linkId}-resend`)
               }
             >
               {translate('invitation-resend')}
             </Button>
             {row.notified && row.linkActive && (
               <Button
+                id={`${linkId}-revoke`}
                 variant="outline"
                 disabled={pending}
                 onClick={() =>
-                  act(async () => (await revoke(row.invitationId)).status === 204, translate('invitation-revoked', { name: row.firstName }))
+                  act(async () => (await revoke(row.invitationId)).status === 204, translate('invitation-revoked', { name: row.firstName }), `${linkId}-revoke`)
                 }
               >
                 {translate('invitation-revoke')}

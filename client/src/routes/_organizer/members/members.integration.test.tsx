@@ -278,6 +278,17 @@ describe('member list', () => {
     expect(await screen.findByText('Alto')).toBeTruthy()
   })
 
+  it('returns the focus to "Try again" when the list fails to load again', async () => {
+    signedIn([{ ...clara, sectionId: 12 }])
+    server.use(http.get('*/api/sections', () => new HttpResponse(null, { status: 500 })))
+    renderApp('/members')
+    const retry = await screen.findByRole<HTMLButtonElement>('button', { name: 'Try again' })
+    await pressWithFocusOnBody(retry)
+    await waitFor(() => expect(retry.disabled).toBe(false))
+    expect(screen.getByRole('button', { name: 'Try again' })).toBe(retry)
+    await waitFor(() => expect(document.activeElement).toBe(retry))
+  })
+
   it('names the organizer pages in the navigation and marks the current one', async () => {
     signedIn()
     renderApp('/members')

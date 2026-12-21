@@ -3,7 +3,7 @@ import { readFileSync } from 'node:fs'
 import path from 'node:path'
 import { QueryClientProvider } from '@tanstack/react-query'
 import { createMemoryHistory, RouterProvider } from '@tanstack/react-router'
-import { render, screen, waitFor } from '@testing-library/react'
+import { act, render, screen, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import axe from 'axe-core'
 import { http, HttpResponse } from 'msw'
@@ -130,6 +130,21 @@ describe('account menu', () => {
     await waitFor(() => expect(screen.getByRole('alert').textContent).toBe('Something went wrong. Try again.'))
     expect(screen.queryByRole('menu')).toBeNull()
     expect(router.state.location.pathname).toBe('/members')
+  })
+
+  it('puts the focus on the trigger after a failed sign-out', async () => {
+    signedIn()
+    const answers: ((response: Response) => void)[] = []
+    server.use(http.delete('*/api/session', () => new Promise<Response>((resolve) => answers.push(resolve))))
+    renderApp('/members')
+    await openMenu()
+    await userEvent.click(screen.getByRole('menuitem', { name: 'Sign out' }))
+    await waitFor(() => expect(answers).toHaveLength(1))
+    await waitFor(() => expect(screen.queryByRole('menu')).toBeNull())
+    act(() => (document.activeElement as HTMLElement | null)?.blur())
+    answers[0]!(new HttpResponse(null, { status: 500 }))
+    await waitFor(() => expect(screen.getByRole('alert').textContent).toBe('Something went wrong. Try again.'))
+    await waitFor(() => expect(document.activeElement).toBe(screen.getByRole('button', { name: 'Account of Ada Lovelace' })))
   })
 
   it('is missing on the sign-in page, which keeps the language select', async () => {

@@ -5,7 +5,7 @@ import { http, HttpResponse } from 'msw'
 import { afterEach, describe, expect, it } from 'vitest'
 import { getCurrentSessionMockHandler, getLegalLinksMockHandler } from '@/api/generated/api.msw'
 import type { Member } from '@/api/generated/model'
-import { renderApp, silenceProvokedErrors, violations } from '@/testing/app'
+import { pressWithFocusOnBody, renderApp, silenceProvokedErrors, violations } from '@/testing/app'
 import { setupApiServer } from '@/testing/server'
 
 const server = setupApiServer()
@@ -81,6 +81,18 @@ describe('sign-in page', () => {
     expect(await violations(container)).toEqual([])
   })
 
+  it('returns the focus to "Send sign-in link" after a failed request', async () => {
+    signedOut()
+    server.use(http.post('*/api/sign-in-requests', () => new HttpResponse(null, { status: 500 })))
+    renderApp('/sign-in')
+    await userEvent.type(await screen.findByLabelText('Mail address'), 'ada@example.org')
+    const send = screen.getByRole<HTMLButtonElement>('button', { name: 'Send sign-in link' })
+    await pressWithFocusOnBody(send)
+    expect(await screen.findByText('Something went wrong. Try again.')).toBeTruthy()
+    await waitFor(() => expect(send.disabled).toBe(false))
+    await waitFor(() => expect(document.activeElement).toBe(send))
+  })
+
   it('marks the entry English of the language switcher with its language', async () => {
     signedOut()
     renderApp('/sign-in')
@@ -123,6 +135,18 @@ describe('sign-in page', () => {
     const alert = screen.getByRole('alert')
     await waitFor(() => expect(alert.textContent).toBe('Something went wrong. Try again.'))
     expect(alert.querySelector('[data-slot="alert"]')?.getAttribute('data-variant')).toBe('error')
+  })
+
+  it('returns the focus to "Sign in" after a failed confirmation', async () => {
+    signedOut()
+    server.use(http.post('*/api/sessions', () => new HttpResponse(null, { status: 500 })))
+    window.history.replaceState(null, '', '/sign-in#abc123')
+    renderApp('/sign-in')
+    const confirm = await screen.findByRole<HTMLButtonElement>('button', { name: 'Sign in' })
+    await pressWithFocusOnBody(confirm)
+    expect(await screen.findByText('Something went wrong. Try again.')).toBeTruthy()
+    await waitFor(() => expect(confirm.disabled).toBe(false))
+    await waitFor(() => expect(document.activeElement).toBe(confirm))
   })
 
   it('sends a visitor without a session from an organizer page to the sign-in page', async () => {

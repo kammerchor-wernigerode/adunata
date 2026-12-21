@@ -1,11 +1,11 @@
 // @vitest-environment jsdom
-import { screen } from '@testing-library/react'
+import { screen, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { http, HttpResponse } from 'msw'
 import { describe, expect, it } from 'vitest'
 import { getCurrentSessionMockHandler, getLegalLinksMockHandler } from '@/api/generated/api.msw'
 import type { Member } from '@/api/generated/model'
-import { renderApp, silenceProvokedErrors, violations } from '@/testing/app'
+import { pressWithFocusOnBody, renderApp, silenceProvokedErrors, violations } from '@/testing/app'
 import { setupApiServer } from '@/testing/server'
 
 const server = setupApiServer()
@@ -38,6 +38,17 @@ describe('page that does not load', () => {
     answering = true
     await userEvent.click(screen.getByRole('button', { name: 'Try again' }))
     expect(await screen.findByRole('heading', { level: 1, name: 'Sign in' })).toBeTruthy()
+  })
+
+  it('returns the focus to "Try again" when the page fails to load again', async () => {
+    silenceProvokedErrors('fetch failed')
+    server.use(getLegalLinksMockHandler({}), http.get('*/api/session', () => HttpResponse.error()))
+    renderApp('/members')
+    const retry = await screen.findByRole<HTMLButtonElement>('button', { name: 'Try again' })
+    await pressWithFocusOnBody(retry)
+    await waitFor(() => expect(screen.getByRole<HTMLButtonElement>('button', { name: 'Try again' }).disabled).toBe(false))
+    expect(screen.getByRole('heading', { level: 1, name: 'The page is not loading right now' })).toBeTruthy()
+    await waitFor(() => expect(document.activeElement).toBe(screen.getByRole('button', { name: 'Try again' })))
   })
 
   it('shows its heading above the section on a page of an organizer', async () => {

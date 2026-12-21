@@ -1,4 +1,4 @@
-import type { ReactNode } from 'react'
+import { type ReactNode, useId } from 'react'
 import type { Member, Section as SectionModel } from '@/api/generated/model'
 import { Section } from '@/components/Section'
 import { Alert } from '@/components/ui/alert'
@@ -14,12 +14,13 @@ type CheckStepProps = {
   sections: SectionModel[]
   pending: boolean
   failed: boolean
-  onSend: () => void
+  onSend: (pressedId: string) => void
   onBack: () => void
 }
 
 export function CheckStep({ count, details, chosen, everyone = false, sections, pending, failed, onSend, onBack }: CheckStepProps) {
   const translate = useTranslate()
+  const sendId = useId()
   return (
     <Section className="flex flex-col gap-4">
       <p>{count}</p>
@@ -37,7 +38,7 @@ export function CheckStep({ count, details, chosen, everyone = false, sections, 
         {failed && <Alert variant="error">{translate('invite-send-failed')}</Alert>}
       </div>
       <div className="flex flex-wrap gap-3">
-        <Button className="h-auto min-h-11 py-2 whitespace-normal" disabled={pending} onClick={onSend}>
+        <Button id={sendId} className="h-auto min-h-11 py-2 whitespace-normal" disabled={pending} onClick={() => onSend(sendId)}>
           {translate('invite-send', { count: chosen.length })}
         </Button>
         <Button variant="outline" className="h-auto min-h-11 py-2 whitespace-normal" disabled={pending} onClick={onBack}>

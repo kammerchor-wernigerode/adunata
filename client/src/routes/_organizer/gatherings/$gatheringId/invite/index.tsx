@@ -114,7 +114,7 @@ function InvitePage() {
     void navigate({ search: {}, state: (previous) => ({ ...previous, invite: choice, checkFromChoice: undefined }) })
   }
 
-  function send() {
+  function send(pressedId: string) {
     return submit(async () => {
       const result = await invite(id, { memberIds: chosen.map((member) => member.id) })
       if (result.status !== 201) return false
@@ -126,7 +126,7 @@ function InvitePage() {
         queryClient.invalidateQueries({ predicate: ({ queryKey }) => String(queryKey[0]).startsWith(getListProjectsQueryKey()[0]), refetchType: 'all' }),
       ])
       return true
-    })
+    }, pressedId)
   }
 
   function retry() {
@@ -169,7 +169,7 @@ function InvitePage() {
           sections={sectionList}
           pending={pending}
           failed={failed}
-          onSend={() => void send()}
+          onSend={(pressedId) => void send(pressedId)}
           onBack={back}
         />
       )}

@@ -1,6 +1,6 @@
 import { useQueryClient } from '@tanstack/react-query'
 import { useNavigate } from '@tanstack/react-router'
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useId, useRef, useState } from 'react'
 import { getCurrentSessionQueryKey, signIn } from '@/api/generated/api'
 import { PageTitle } from '@/components/PageTitle'
 import { Section } from '@/components/Section'
@@ -17,6 +17,7 @@ export function ConfirmSignIn({ secret, focusTitle, onRequestNew }: { secret: st
   const [invalid, setInvalid] = useState(false)
 
   const section = useRef<HTMLElement>(null)
+  const confirmId = useId()
   const { pending, failed, submit } = useSubmission()
 
   useEffect(() => {
@@ -36,7 +37,7 @@ export function ConfirmSignIn({ secret, focusTitle, onRequestNew }: { secret: st
       await queryClient.resetQueries({ queryKey: getCurrentSessionQueryKey() })
       await navigate({ to: '/gatherings' })
       return true
-    })
+    }, confirmId)
   }
 
   function requestNew() {
@@ -60,7 +61,7 @@ export function ConfirmSignIn({ secret, focusTitle, onRequestNew }: { secret: st
     <Section ref={section}>
       <PageTitle title={translate('sign-in-confirm-title')} />
       <p className="mt-2">{translate('sign-in-confirm-text')}</p>
-      <Button className="mt-6 h-auto min-h-11 py-2 text-left whitespace-normal" disabled={pending} onClick={confirm}>
+      <Button id={confirmId} className="mt-6 h-auto min-h-11 py-2 text-left whitespace-normal" disabled={pending} onClick={confirm}>
         {translate('sign-in-confirm')}
       </Button>
       <div role="alert" className="mt-4 empty:mt-0">

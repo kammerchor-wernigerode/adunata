@@ -30,5 +30,5 @@ function byId(id: string | undefined) {
 
 function focusIsFreeFor(element: HTMLElement) {
   const active = document.activeElement
-  return !active || active === document.body || element.closest('form')?.contains(active) === true
+  return !active || active.contains(element) || element.closest('form')?.contains(active) === true
 }

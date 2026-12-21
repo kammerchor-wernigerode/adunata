@@ -18,7 +18,7 @@ import {
   getOverviewMockHandler,
 } from '@/api/generated/api.msw'
 import type { Gathering, GatheringList, Invitation, LineUpMember, Member, Project } from '@/api/generated/model'
-import { renderApp, violations } from '@/testing/app'
+import { pressWithFocusOnBody, renderApp, violations } from '@/testing/app'
 import { setupApiServer } from '@/testing/server'
 
 const server = setupApiServer()
@@ -451,6 +451,18 @@ describe('choice of members to invite', () => {
     expect(alert.closest('[data-slot="alert"]')!.getAttribute('data-variant')).toBe('error')
     expect(screen.getByRole('heading', { level: 1, name: 'Check the invitation' })).toBeTruthy()
     expect(screen.getByText('No section: Ada Lovelace')).toBeTruthy()
+  })
+
+  it('returns the focus to "Send invitation" after a failed send', async () => {
+    recordInvite(500)
+    openChoice()
+    await userEvent.click(await screen.findByRole('checkbox', { name: /Ada Lovelace/ }))
+    await continueToCheck()
+    const send = screen.getByRole<HTMLButtonElement>('button', { name: 'Send invitation' })
+    await pressWithFocusOnBody(send)
+    expect(await screen.findByText('The invitations were not sent. Try again.')).toBeTruthy()
+    await waitFor(() => expect(send.disabled).toBe(false))
+    await waitFor(() => expect(document.activeElement).toBe(send))
   })
 
   it('returns to the choice with every tick on the Back key and focuses its heading', async () => {
