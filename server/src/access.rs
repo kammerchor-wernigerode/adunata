@@ -10,6 +10,7 @@ use axum::middleware::{Next, from_fn_with_state};
 use axum::response::{IntoResponse, Response};
 use axum::{Json, Router};
 use fluent_bundle::FluentArgs;
+use roster_application::OrganizerProof;
 use serde::Deserialize;
 use sqlx::PgConnection;
 use utoipa::ToSchema;
@@ -209,6 +210,14 @@ impl FromRequestParts<AppState> for Organizer {
             .map_err(|_| StatusCode::INTERNAL_SERVER_ERROR)?
             .map(Organizer)
             .ok_or(StatusCode::UNAUTHORIZED)
+    }
+}
+
+impl roster_adapters::OrganizerCheck for AppState {
+    async fn organizer(&self, parts: &mut Parts) -> Result<OrganizerProof, StatusCode> {
+        Organizer::from_request_parts(parts, self)
+            .await
+            .map(|_| OrganizerProof::issued_by_access())
     }
 }
 

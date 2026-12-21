@@ -1375,7 +1375,10 @@ dependencies = [
  "kernel",
  "roster-application",
  "roster-domain",
+ "serde",
  "sqlx",
+ "utoipa",
+ "utoipa-axum",
  "web",
 ]
 

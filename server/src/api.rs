@@ -1,4 +1,5 @@
 use axum::Router;
+use axum::extract::FromRef;
 use sqlx::PgPool;
 use utoipa::OpenApi;
 use utoipa::openapi::OpenApi as Document;
@@ -22,6 +23,12 @@ pub struct AppState {
     pub sign_in_limiter: SignInLimiter,
     pub time_zone: InstanceTimeZone,
     pub local_mode: bool,
+}
+
+impl FromRef<AppState> for roster_adapters::Store {
+    fn from_ref(state: &AppState) -> Self {
+        Self::new(state.pool.clone())
+    }
 }
 
 impl AppState {
@@ -48,6 +55,7 @@ fn routes() -> OpenApiRouter<AppState> {
         .merge(invitations::router())
         .merge(responses::router())
         .merge(sections::router())
+        .merge(roster_adapters::router())
         .merge(projects::router())
         .merge(project_links::router())
 }

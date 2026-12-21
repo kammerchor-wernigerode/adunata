@@ -14,6 +14,7 @@ use crate::members;
 use crate::validation::{
     ErrorCode, FieldError, field_error, holds_control_character, invalid, is_unique_violation,
 };
+pub use roster_adapters::Section;
 
 const MAX_NAME_LENGTH: usize = 100;
 const COLUMNS: &str = "id, name";
@@ -21,14 +22,6 @@ const COLUMNS: &str = "id, name";
 const ATTEMPTS: usize = 3;
 /// Key of the advisory lock that serializes every write to the order of the sections.
 const ORDER_LOCK: i64 = 0x5EC7_1045;
-
-/// A voice or instrument group of the ensemble.
-#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, ToSchema, sqlx::FromRow)]
-#[serde(rename_all = "camelCase")]
-pub struct Section {
-    pub id: i64,
-    pub name: String,
-}
 
 /// What an organizer enters for a section, with the members to put into it and those to take out of it.
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, ToSchema)]
@@ -41,25 +34,10 @@ pub struct SectionChange {
     pub removed_member_ids: Vec<i64>,
 }
 
-/// Where a section moves by one place in the order.
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize, ToSchema)]
-#[serde(rename_all = "camelCase")]
-pub enum Direction {
-    Up,
-    Down,
-}
-
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize, ToSchema)]
-#[serde(rename_all = "camelCase")]
-pub struct Move {
-    pub direction: Direction,
-}
-
 pub fn router() -> OpenApiRouter<AppState> {
     OpenApiRouter::new()
         .routes(routes!(list_sections, add_section))
         .routes(routes!(change_section, delete_section))
-        .routes(routes!(move_section))
 }
 
 #[utoipa::path(
@@ -159,7 +137,8 @@ async fn rename(
         .bind(id)
         .bind(change.name.trim())
         .fetch_optional(&mut *transaction)
-        .await?;
+        .await?
+        .map(section);
     if stored.is_some() {
         members::assign_section(
             &mut transaction,
@@ -195,35 +174,16 @@ async fn delete_section(
     }
 }
 
-#[utoipa::path(
-    post,
-    path = "/api/sections/{id}/move",
-    params(("id" = i64, Path, description = "Id of the section")),
-    request_body = Move,
-    responses(
-        (status = 200, description = "Every section in its new order. A move past either end changes nothing", body = Vec<Section>),
-        (status = 401, description = "No valid organizer session"),
-        (status = 404, description = "No such section"),
-    )
-)]
-async fn move_section(
-    _: Organizer,
-    State(state): State<AppState>,
-    Path(id): Path<i64>,
-    Json(request): Json<Move>,
-) -> Response {
-    match shift(&state.pool, id, request.direction).await {
-        Ok(Some(sections)) => Json(sections).into_response(),
-        Ok(None) => StatusCode::NOT_FOUND.into_response(),
-        Err(_) => StatusCode::INTERNAL_SERVER_ERROR.into_response(),
-    }
-}
-
 pub async fn ordered(connection: &mut PgConnection) -> Result<Vec<Section>, sqlx::Error> {
     let query = format!("SELECT {COLUMNS} FROM sections ORDER BY position");
-    sqlx::query_as(sqlx::AssertSqlSafe(query))
+    let rows: Vec<(i64, String)> = sqlx::query_as(sqlx::AssertSqlSafe(query))
         .fetch_all(connection)
-        .await
+        .await?;
+    Ok(rows.into_iter().map(section).collect())
+}
+
+fn section((id, name): (i64, String)) -> Section {
+    Section { id, name }
 }
 
 async fn lock_order(connection: &mut PgConnection) -> Result<(), sqlx::Error> {
@@ -240,10 +200,11 @@ async fn insert(pool: &PgPool, section: &SectionChange) -> Result<Section, sqlx:
     let query = format!(
         "INSERT INTO sections (name, position) SELECT $1, coalesce(max(position), 0) + 1 FROM sections RETURNING {COLUMNS}"
     );
-    let stored: Section = sqlx::query_as(sqlx::AssertSqlSafe(query))
+    let stored = sqlx::query_as(sqlx::AssertSqlSafe(query))
         .bind(section.name.trim())
         .fetch_one(&mut *transaction)
-        .await?;
+        .await
+        .map(self::section)?;
     members::assign_section(
         &mut transaction,
         stored.id,
@@ -272,36 +233,6 @@ async fn delete(pool: &PgPool, id: i64) -> Result<bool, sqlx::Error> {
         .await?;
     transaction.commit().await?;
     Ok(true)
-}
-
-/// Swaps the position of the section with its neighbour in the direction. Answers with the whole order, or nothing if no such section exists.
-async fn shift(
-    pool: &PgPool,
-    id: i64,
-    direction: Direction,
-) -> Result<Option<Vec<Section>>, sqlx::Error> {
-    let mut transaction = pool.begin().await?;
-    lock_order(&mut transaction).await?;
-    let mut sections = ordered(&mut transaction).await?;
-    let Some(index) = sections.iter().position(|section| section.id == id) else {
-        return Ok(None);
-    };
-    let neighbour = match direction {
-        Direction::Up => index.checked_sub(1),
-        Direction::Down => Some(index + 1).filter(|next| *next < sections.len()),
-    };
-    if let Some(neighbour) = neighbour {
-        sqlx::query(
-            "UPDATE sections SET position = CASE id WHEN $1 THEN other.position ELSE mine.position END FROM (SELECT position FROM sections WHERE id = $1) AS mine, (SELECT position FROM sections WHERE id = $2) AS other WHERE id IN ($1, $2)",
-        )
-        .bind(id)
-        .bind(sections[neighbour].id)
-        .execute(&mut *transaction)
-        .await?;
-        sections.swap(index, neighbour);
-    }
-    transaction.commit().await?;
-    Ok(Some(sections))
 }
 
 /// Turns a failed write into a response. A taken name names the stored name it collides with. Answers nothing when that name is gone by now, so the caller can try the write again.
@@ -346,6 +277,9 @@ mod integration {
     use axum::http::{Request, header};
     use serde_json::{Value, json};
     use tower::ServiceExt;
+
+    use roster_adapters::Store;
+    use roster_application::{Direction, OrganizerProof, SectionId, move_section, move_section_in};
 
     use super::*;
     use crate::access::testing::signed_in_organizer;
@@ -999,7 +933,15 @@ mod integration {
             .into_iter()
             .map(|(id, direction)| {
                 let pool = instance.pool.clone();
-                tokio::spawn(async move { shift(&pool, id, direction).await })
+                tokio::spawn(async move {
+                    move_section(
+                        &Store::new(pool),
+                        &OrganizerProof::issued_by_access(),
+                        SectionId(id),
+                        direction,
+                    )
+                    .await
+                })
             })
             .collect();
         for task in tasks {
@@ -1016,5 +958,30 @@ mod integration {
         let mut names = instance.names().await;
         names.sort();
         assert_eq!(names, ["Alto", "Bass", "Soprano", "Tenor"]);
+    }
+
+    #[tokio::test]
+    async fn a_move_inside_the_transaction_of_the_caller_rolls_back_with_it() {
+        let instance = instance().await;
+        let ids = instance.choir().await;
+        let mut transaction = instance.pool.begin().await.unwrap();
+        let order = move_section_in(
+            &Store::new(instance.pool.clone()),
+            &mut transaction,
+            &OrganizerProof::issued_by_access(),
+            SectionId(ids[1]),
+            Direction::Up,
+        )
+        .await
+        .unwrap()
+        .unwrap();
+        assert_eq!(order[0].name, "Alto");
+        let inside: Vec<String> = sqlx::query_scalar("SELECT name FROM sections ORDER BY position")
+            .fetch_all(&mut *transaction)
+            .await
+            .unwrap();
+        assert_eq!(inside, ["Alto", "Soprano", "Tenor", "Bass"]);
+        transaction.rollback().await.unwrap();
+        assert_eq!(instance.names().await, ["Soprano", "Alto", "Tenor", "Bass"]);
     }
 }

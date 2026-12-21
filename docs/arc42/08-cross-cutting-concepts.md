@@ -62,6 +62,12 @@ One use case is one transaction. It includes every domain event that the use cas
 
 A transaction per context with a later exchange of events was rejected. [ADR 0028](../decisions/0028-one-process-and-one-database-for-all-contexts.md) holds the reasons and the price.
 
+The application ring names the transaction without knowing the database. A secondary port for transactions declares two types that the application never looks into, the transaction and the connection it lends. It begins a transaction and commits it. Every other port takes the connection as an argument, which covers the repositories, the port for domain events and the ports that ask another context. An outbound adapter binds both types to the database library. An adapter of a notified context receives the same connection through the port for events, so its changes belong to the transaction of the use case.
+
+Each use case has two entries. The first begins the transaction, hands its connection to the second and commits once the second succeeds. A refusal or a technical error drops the transaction, which rolls it back. The second entry takes a connection that the caller holds and neither begins nor commits. Code that holds a transaction of its own calls it, such as an adapter that reacts to a domain event or a module that does not follow the target yet. Its changes then commit or roll back with the transaction of the caller. Each port is a trait whose functions return a future that may move between threads, as the web framework requires. Neither a lifetime parameter on a type of the application nor dynamic dispatch is needed.
+
+A repository that holds a pool and opens a transaction per call was rejected, because one use case then spans several transactions. A transaction in task-local storage was rejected too. It hides from the signature which ports take part.
+
 ## Business rules
 
 A rule lives in the domain as a function of an aggregate or of a domain service. A change of a rule then lies in one building block of the domain and changes no adapter. There is no rule engine.

@@ -67,6 +67,8 @@ This decision answers the risk "One transaction has to pass through the ports of
 
 The first task group builds one use case this way before anything else. If the type cannot stay opaque without a lifetime parameter on a struct of the application, the fallback is a port that runs a closure inside a transaction and hands it the handle. The [concept of transactions](../../../docs/arc42/08-cross-cutting-concepts.md#transactions) records the form that holds.
 
+The spike showed that the form holds without the fallback. The port for transactions declares the connection and the transaction as associated types, and the transaction dereferences to the connection. Every other port is generic over the connection. The adapter for PostgreSQL binds the transaction to a transaction of the database library with the lifetime `'static`, which a pool hands out, so no type of the application carries a lifetime. The first entry of a use case hands the dereferenced transaction to the second, and the old code hands in the connection it holds. The tests of the application run the futures of the mocks with a small executor of the standard library, so the crate needs no runtime.
+
 The alternative was a repository that holds a pool and opens a transaction per call. A use case then spans several transactions, which the concept rejects. A second alternative was a transaction in task-local storage. It hides the transaction from the signature, and a reader no longer sees which ports take part.
 
 No record. Section 8, "Transactions", holds the subject.
@@ -125,15 +127,17 @@ No record. Section 5 holds the black boxes of Roster and Access, and section 11 
 This decision answers the open point "which building block obtains the value that proves the organizer check, and where its type lives".
 
 - The application crate of Roster defines a concrete type for the proof, in its own words. A use case for organizers takes a value of it, so the compiler still proves that no such use case runs without one.
-- A layer of the binary around the routes of Roster runs the check of Access, which is the extractor `Organizer` of `access.rs` today, and puts the proof into the request. An extractor of the inbound adapter of Roster reads it there and answers with status 401 when it is missing. The handlers stay plain functions, so `routes!` registers them in the OpenAPI document as today.
+- The inbound adapter of Roster defines a trait for the check in its own words. Its router is generic over the state of the web framework and requires that the state implements the trait. The binary implements it for its state with the check of Access, which is the extractor `Organizer` of `access.rs` today, and issues the proof. An extractor of the inbound adapter asks the state and answers with status 401 when the check fails. The handlers stay plain functions that are not generic, so `routes!` registers them in the OpenAPI document as today.
 - The structure check fails when a crate other than the binary or a crate of Access constructs the proof.
-- `every_organizer_operation_requires_a_session` fails when the layer is missing for a route.
+- `every_organizer_operation_requires_a_session` fails when the check of the binary issues the proof without a session.
+
+The spike first planned a layer of the binary that runs the check and puts the proof into the request. A layer that needs the state of the binary has to receive it when the routes are built, yet the OpenAPI document is built from the same routes without a state. A missing layer would also only make a route answer 401 to everyone, which no test of the protection sees. The trait on the state makes the compiler refuse a router whose state cannot issue the proof.
 
 The interface belongs to the building block that uses it (Starke 4.1.2.7, p. 57). Inner building blocks use only interfaces they define themselves (Starke 4.4.2, p. 93). The book counts shared data types as tight coupling (Starke 10.3, p. 347).
 
-Three alternatives were rejected. A trait for the proof with an inbound adapter that is generic over it lets any crate implement the trait, and the macro `routes!` of utoipa-axum takes no generic handler. One type in the shared kernel couples every context to a type of authorization and widens the kernel beyond identifiers. A check only in the inbound adapter is what the concept already rejects.
+Three alternatives were rejected. A trait for the proof itself with an inbound adapter that is generic over it lets any crate implement the proof, and the macro `routes!` of utoipa-axum takes no generic handler. One type in the shared kernel couples every context to a type of authorization and widens the kernel beyond identifiers. A check only in the inbound adapter is what the concept already rejects.
 
-The price is that a missing layer shows in a test at runtime and not in the compiler. The spike of decision 2 includes the proof and one route for organizers, so the form is proven before the rest is built.
+The price is a trait with one implementation in production. The spike of decision 2 includes the proof and one route for organizers, so the form is proven before the rest is built.
 
 No record. Section 8, "Authentication and authorization", holds the subject.
 
@@ -274,7 +278,7 @@ No record. Section 8 holds validation and error handling and logging.
 |Section|Change|
 |-|-|
 |5 Building block view|Roster: the place in the source code is the target alone, and the open points name what remains, which is the routes of members behind the translating layer. Access: the open points about the proof and about the use cases of Roster are answered, and the role names its table. Delivery: the event of a deleted member removes every mail of the member and not only a waiting one. Shared kernel: holds the identifier of a member. Binary: the open point about field errors is answered, localization and secrets stay open. A new black box for the building block `web`, and its place in the text and the table of the white box. The table of notifications no longer names "a member about to be deactivated" for Participation.|
-|8 Cross-cutting concepts|Structure of a context: `web` as the technical building block of inbound adapters. Ownership of tables: the rule for foreign keys of decision 7 replaces the open point. Transactions: the form of decision 2. Concurrency: the order of locks of decision 3. Authentication and authorization: the proof as a type of the using context that a layer of the binary obtains, and who calls the use case without a proof. Validation and error handling: where the field error lives and how an adapter hands a technical error to the binary.|
+|8 Cross-cutting concepts|Structure of a context: `web` as the technical building block of inbound adapters. Ownership of tables: the rule for foreign keys of decision 7 replaces the open point. Transactions: the form of decision 2. Concurrency: the order of locks of decision 3. Authentication and authorization: the proof as a type of the using context that the binary issues through a trait of the inbound adapter, and who calls the use case without a proof. Validation and error handling: where the field error lives and how an adapter hands a technical error to the binary.|
 |10 Quality requirements|The column "Verified by" names the checks of decision 9 and the tests that now exist for the scenarios they cover.|
 |11 Risks and technical debt|State of the migration: Roster, the shared kernel and the binary get their new state. The risk about the transaction and the risk about the workspace get their answer or go, and the number of crates of the target becomes 18. The mitigation of the risk about Rust that is hard to change no longer names warnings as errors. A table of the transitional structures of decision 8 with the change that removes each.|
 
