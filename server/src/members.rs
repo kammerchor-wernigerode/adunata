@@ -526,7 +526,7 @@ mod integration {
     use super::*;
     use crate::access::testing::signed_in_organizer;
     use crate::api;
-    use crate::database::testing::{FreshDatabase, fresh_database};
+    use crate::database::testing::{FreshDatabase, fresh_database, until_a_request_waits};
 
     /// A test database with one signed-in organizer, Root Organizer, who sends every request.
     struct Instance {
@@ -842,21 +842,6 @@ mod integration {
         }
     }
 
-    /// Returns once a request of the test database waits for a lock, so that a test commits only after a concurrent change is blocked.
-    async fn until_a_request_waits(pool: &PgPool) {
-        for _ in 0..500 {
-            let waiting: i64 = sqlx::query_scalar("SELECT count(*) FROM pg_stat_activity WHERE datname = current_database() AND wait_event_type = 'Lock'")
-                .fetch_one(pool)
-                .await
-                .unwrap();
-            if waiting > 0 {
-                return;
-            }
-            tokio::time::sleep(std::time::Duration::from_millis(10)).await;
-        }
-        panic!("no request waits for a lock");
-    }
-
     #[tokio::test]
     async fn two_concurrent_revocations_leave_one_organizer() {
         let instance = instance().await;
@@ -1154,6 +1139,68 @@ mod integration {
             .unwrap();
             assert_eq!(line_up, vec![instance.root, second_id]);
         }
+    }
+
+    async fn standing_at(instance: &Instance, gathering: i64) -> (Option<String>, bool, bool) {
+        sqlx::query_as("SELECT taken_out, notified, secret_hash IS NOT NULL FROM invitations WHERE gathering_id = $1")
+            .bind(gathering)
+            .fetch_one(&instance.pool)
+            .await
+            .unwrap()
+    }
+
+    #[tokio::test]
+    async fn reactivation_brings_back_only_gatherings_left_with_the_line_up() {
+        let instance = instance().await;
+        let member = instance.add(&ada()).await;
+        let id = member["id"].as_i64().unwrap();
+        let project = project(&instance.pool).await;
+        let taken_off = invitations::testing::gathering(&instance.pool, "Stimmprobe", 3, 4).await;
+        let left = invitations::testing::gathering(&instance.pool, "Probe", 5, 6).await;
+        let answered = invitations::testing::gathering(&instance.pool, "Konzert", 7, 8).await;
+        sqlx::query("INSERT INTO gathering_projects (gathering_id, project_id) SELECT unnest($1::bigint[]), $2")
+            .bind([taken_off, left, answered])
+            .bind(project)
+            .execute(&instance.pool)
+            .await
+            .unwrap();
+        sqlx::query("INSERT INTO line_ups (project_id, member_id) VALUES ($1, $2)")
+            .bind(project)
+            .bind(id)
+            .execute(&instance.pool)
+            .await
+            .unwrap();
+        sqlx::query("INSERT INTO invitations (gathering_id, member_id, notified, secret_hash, taken_out) VALUES ($1, $4, true, '\\x01', 'gathering'), ($2, $4, true, '\\x02', 'line_up'), ($3, $4, true, '\\x03', NULL)")
+            .bind(taken_off)
+            .bind(left)
+            .bind(answered)
+            .bind(id)
+            .execute(&instance.pool)
+            .await
+            .unwrap();
+        sqlx::query("INSERT INTO responses (invitation_id, status, changed_by) SELECT id, 'accepted', 'member' FROM invitations WHERE gathering_id = $1")
+            .bind(answered)
+            .execute(&instance.pool)
+            .await
+            .unwrap();
+        sqlx::query("UPDATE members SET active = false WHERE id = $1")
+            .bind(id)
+            .execute(&instance.pool)
+            .await
+            .unwrap();
+        let (status, _) = instance.change(&member).await;
+        assert_eq!(status, StatusCode::OK);
+        assert_eq!(
+            standing_at(&instance, taken_off).await,
+            (Some("gathering".to_owned()), true, true)
+        );
+        assert_eq!(standing_at(&instance, left).await, (None, false, false));
+        assert_eq!(standing_at(&instance, answered).await, (None, true, true));
+        let responses: i64 = sqlx::query_scalar("SELECT count(*) FROM responses")
+            .fetch_one(&instance.pool)
+            .await
+            .unwrap();
+        assert_eq!(responses, 1);
     }
 
     #[tokio::test]

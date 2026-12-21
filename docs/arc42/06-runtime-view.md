@@ -185,7 +185,7 @@ sequenceDiagram
 |Lock|`projects`, `gatherings`, `invitations`|Both routes lock projects before gatherings and gatherings before invitations, in the order of every writer of a line-up. Saving a line-up deletes its rows before it takes members out, so the check for another line-up sees the line-ups as they end up. A change at one gathering waits for a change of one of its line-ups.|
 |Take out|`invitations`, `project_links`|One function takes the members who leave a line-up out at the gatherings that `projects` locked and leaves them where another line-up of the gathering holds them. In the same transaction `project_links` ends the link of each removed member to the project and the asked state, so the old link fails even after the member is added again.|
 |Take off and back|`invitations`|Taking off marks the invitation as taken off by hand, a mark that placing never clears. Taking back clears the mark and the link.|
-|Lapse|`responses`, `mail`|The responses of the invitations taken out are deleted, so a taken out invitation never holds one. The mail about them that waits in the outbox is dropped, except at a cancelled gathering, whose waiting mail tells of the cancellation.|
+|Lapse|`responses`, `mail`|Taking out and taking off share one step that deletes the responses of the invitations taken out, at a cancelled gathering too. It also drops the mail about them that waits in the outbox, except at a cancelled gathering, whose waiting mail tells of the cancellation. The requirements "Taking a member off one gathering" of the [responses specification](../../openspec/specs/responses/spec.md) and "Taking a member out of the line-up" of the [projects specification](../../openspec/specs/projects/spec.md) say which responses lapse. The requirement "Mails after taking a member out of the line-up" of the [projects specification](../../openspec/specs/projects/spec.md) says which mail lapses.|
 
 ## Answering through a personal link
 
@@ -214,7 +214,7 @@ sequenceDiagram
 |-|-|-|
 |Open|`responses`, `invitations`|An unknown or revoked secret ends in status 404 that names nothing. Otherwise the page shows the gathering, the member's stored response and who comes.|
 |State|`responses`, `gatherings`|`responses` derives the state of the page from the gathering and the date of the instance. The state decides whether the page offers a form. The [responses specification](../../openspec/specs/responses/spec.md) defines the states.|
-|Store|`responses`|Validates the answer against the days of the gathering and stores it with a note that the member changed it last.|
+|Store|`responses`|Validates the answer against the days of the gathering and stores it with a note that the member changed it last. It stores the answer only while the invitation still carries the hash of the opened link, so an answer through a link that was replaced meanwhile stores nothing and ends in status 404.|
 
 ## Answering through a link to a project
 
