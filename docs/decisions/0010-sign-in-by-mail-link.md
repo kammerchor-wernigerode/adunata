@@ -22,7 +22,7 @@ We considered passwords, an external identity provider, a link that signs in whe
 
 ## Status
 
-Accepted
+Accepted. [ADR 0030](0030-sign-in-link-and-sessions-follow-their-aggregates.md) supersedes the sentence that the button redeems the link in one `UPDATE` statement and the sentence that revoking the role ends a session without extra bookkeeping.
 
 ## Consequences
 

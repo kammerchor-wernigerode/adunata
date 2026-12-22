@@ -91,7 +91,7 @@ sequenceDiagram
 3. Access, event adapter translates the event into a call of Access, use case. Access, use case asks Roster through its port which organizers are active. Access, Roster adapter implements the port and calls a query of Roster. The diagram shows the commands and the queries of Roster as one participant. Roster has not stored the change yet, so the answer still holds the member of the event, and Access, domain leaves this member out. It then finds that the member holds the organizer role and is the last active organizer, and it refuses. The check runs under the lock that [concurrency](08-cross-cutting-concepts.md#concurrency) names for a rule about a set.
 4. The error of the domain travels back through the port and both use cases. Roster, use case ends without a change and the transaction rolls back, so nothing is stored in either context. Roster, HTTP adapter answers with a code that the person can act on.
 
-The course without a refusal differs in step 3. Access, domain accepts, Roster, use case stores the member and commits. Access changes nothing in this scenario. Where a receiver does change data, the one transaction holds the changes of both contexts.
+The course without a refusal differs in step 3. Access, domain accepts, Roster, use case stores the member and commits. Access, use case deletes the role, the unused sign-in links and the sessions of the member before it answers, and the one transaction holds the changes of both contexts.
 
 ## A technical error
 

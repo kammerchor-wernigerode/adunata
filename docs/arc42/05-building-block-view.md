@@ -123,7 +123,7 @@ The target is one folder per context under `server/` with one crate per ring. Fo
 |Responsibility|Keeps the people who belong to the ensemble and the sections they stand in.|
 |Interface|Use cases to keep members and sections and to read them, and the domain events about a member who leaves or returns.|
 |Place in the source code|`server/roster/`|
-|Open points|The routes of members still answer in the old shape with the organizer role. A translating layer in the binary serves them until Access moves, see [transitional structures](11-risks-and-technical-debt.md#transitional-structures).|
+|Open points|None.|
 
 #### Planning
 
@@ -148,9 +148,9 @@ The target is one folder per context under `server/` with one crate per ring. Fo
 |Part|Content|
 |-|-|
 |Responsibility|Decides who may use organizer functions and keeps their sessions.|
-|Interface|Use cases to sign in, to sign out and to grant or revoke the role, the check that issues the proof of an organizer to the context that defines it, and the refusal of a domain event of Roster.|
-|Place in the source code|Target `server/access/`. Today `access.rs`, which keeps the role in the table `organizers`.|
-|Open points|`access.rs` builds the mail of a sign-in link itself, which the sending context does in an adapter of its own. Sign-in reads a member through the queries of Roster. The command that grants the role and the first organizer call the command of Roster that admits a member without a proof, as [authentication and authorization](08-cross-cutting-concepts.md#authentication-and-authorization) says.|
+|Interface|Use cases to sign in, to sign out and to list, grant or revoke the role, the check of a session with which the binary issues the proof of each context, and the refusal of a domain event of Roster.|
+|Place in the source code|`server/access/`|
+|Open points|The adapter that builds the mail with the sign-in link lies in the binary until Delivery moves, see [transitional structures](11-risks-and-technical-debt.md#transitional-structures).|
 
 #### Delivery
 
@@ -183,7 +183,7 @@ The target is one folder per context under `server/` with one crate per ring. Fo
 
 |Part|Content|
 |-|-|
-|Responsibility|Holds what the HTTP adapters of every context share, which is the field error, its answer with status 422, the codes of errors, the name of a use case in an answer and the check for control characters in a text field.|
+|Responsibility|Holds what the HTTP adapters of every context share, which is the field error, its answer with status 422, the codes of errors, the name of a use case in an answer, the secret that a request carries in its header and the check for control characters in a text field.|
 |Interface|Types and functions of the web framework that an adapter returns.|
 |Place in the source code|`server/web`|
 |Open points|Its check for control characters is a copy of the check of Roster. It serves the old code and the names from the configuration until their contexts move, see [transitional structures](11-risks-and-technical-debt.md#transitional-structures).|
@@ -194,8 +194,8 @@ The target is one folder per context under `server/` with one crate per ring. Fo
 |-|-|
 |Responsibility|Holds what belongs to no context, which is reading the configuration, wiring adapters to ports, serving the client, health, the legal links, the timers for background work and the one place that handles a technical error.|
 |Interface|The commands of the binary, which the [installation guide](../operating/installation.md#commands) lists.|
-|Place in the source code|`server/`. `roster.rs` wires Roster, `main.rs`, `api.rs`, `serving.rs`, `client.rs`, `configuration.rs`, `database.rs`, `health.rs` and `legal.rs` hold the rest, and `localization.rs` and `secret.rs` have no home yet.|
-|Open points|Localization is open. The adapters of several contexts need it for mail and for error codes, and the architecture names no home for it. The same holds for the creation and hashing of secrets, which lie in `secret.rs` today.|
+|Place in the source code|`server/`. `roster.rs` wires Roster, `access.rs` gives Access its members, secrets, clock and mail, `actions.rs` logs each action and handles a technical error, `main.rs`, `api.rs`, `serving.rs`, `client.rs`, `configuration.rs`, `database.rs`, `health.rs` and `legal.rs` hold the rest, and `localization.rs` and `secret.rs` have no home yet.|
+|Open points|Localization is open. The adapters of several contexts need it for mail and for error codes, and the architecture names no home for it. The same holds for the creation and hashing of secrets, which lie in `secret.rs` today. The routes of the old modules check a session through an extractor in `access.rs`, see [transitional structures](11-risks-and-technical-debt.md#transitional-structures).|
 
 ### White box client
 
@@ -256,5 +256,5 @@ The other contexts have no level 3 for these reasons.
 
 - Roster has two small aggregates, member and section, with no entity inside and no rule that spans them.
 - Planning has two small aggregates, gathering and project, whose rules each touch one root.
-- Access has three aggregates that share no rule except the one that the events of Roster trigger.
+- Access has three small aggregates, organizer role, sign-in link and session. None refers to another one. The only rule that spans them is that a loss of the role ends the sessions and the unused sign-in links.
 - Delivery has one aggregate, the mail of the outbox, and no rule of the domain.
