@@ -15,7 +15,7 @@ flowchart LR
 
 ### Motivation
 
-The split follows [ADR 0003](../decisions/0003-single-page-client-with-api.md). The client holds everything that people see and operate. The server holds every rule and all data. The client therefore decides nothing that the server does not check again. The client depends on the server. The server knows nothing about the client except its built files, which it embeds.
+The split follows [ADR 0003](../decisions/0003-single-page-client-with-api.md). The client holds everything that people see and operate. The server holds every rule and all data. The client therefore decides nothing that the server does not check again. The client depends on the server. The server knows nothing about the client except its built files, which it embeds, and the paths of the pages that its mails link to.
 
 ### Contained building blocks
 
@@ -26,7 +26,7 @@ The split follows [ADR 0003](../decisions/0003-single-page-client-with-api.md). 
 
 ### Important interfaces
 
-The API is the only interface between client and server. The server describes it as one OpenAPI document, which the repository tracks as [`client/openapi.json`](../../client/openapi.json). The client calls the API only through code that Orval generates from this document. One test fails when the document differs from the server. A second check fails when the generated code differs from the document.
+The API is the only interface between client and server. The server describes it as one OpenAPI document, which the repository tracks as [`client/openapi.json`](../../client/openapi.json). The client calls the API through code that Orval generates from this document. Two places address it by hand, which are the loading of a catalog and the link to the CSV file of the overview. One test fails when the document differs from the server. A second check fails when the generated code differs from the document.
 
 ## Level 2
 
@@ -128,7 +128,7 @@ Each context has one folder under `server/` with one crate per ring. For a conte
 |Part|Content|
 |-|-|
 |Responsibility|Keeps what takes place when, which means gatherings and the projects that collect them.|
-|Interface|Use cases to keep gatherings and projects and to read them, to hold them under a lock for a context that writes data about them and to find those that ended before a day, and the domain events about a gathering that changes its state or its projects.|
+|Interface|Use cases to keep gatherings and projects and to read them, to hold them under a lock for a context that writes data about them and to find those that ended before a day, and the domain events about a gathering that changes its state or its projects and about a project about to be deleted.|
 |Place in the source code|`server/planning/`|
 |Open points|None.|
 
@@ -190,10 +190,10 @@ Each context has one folder under `server/` with one crate per ring. For a conte
 
 |Part|Content|
 |-|-|
-|Responsibility|Holds what belongs to no context, which is reading the configuration, wiring adapters to ports, serving the client, health, the legal links, the timers for background work and the one place that handles a technical error.|
+|Responsibility|Holds what belongs to no context, which is reading the configuration, wiring adapters to ports, serving the client, health, the legal links, the timers for background work, the catalogs, the creation and hashing of secrets and the one place that handles a technical error of a request.|
 |Interface|The commands of the binary, which the [installation guide](../operating/installation.md#commands) lists.|
-|Place in the source code|`server/`. `roster.rs` wires Roster, `planning.rs` wires Planning, `access.rs` gives Access its members, secrets, clock and texts, `participation.rs` gives Participation its suppliers, clock, secrets and texts, `delivery.rs` wires Delivery and holds the timer of its delivery, `actions.rs` logs each action and handles a technical error, `main.rs`, `api.rs`, `serving.rs`, `client.rs`, `configuration.rs`, `database.rs`, `health.rs` and `legal.rs` hold the rest, and `localization.rs` and `secret.rs` have no home yet.|
-|Open points|Localization is open. The adapters of several contexts need it for mail and for error codes, and the architecture names no home for it. The same holds for the creation and hashing of secrets, which lie in `secret.rs` today.|
+|Place in the source code|`server/`. `roster.rs` wires Roster, `planning.rs` wires Planning, `access.rs` gives Access its members, secrets, clock and texts, `participation.rs` gives Participation its suppliers, clock, secrets and texts, `delivery.rs` wires Delivery and holds the timer of its delivery, `actions.rs` logs each action and handles a technical error, `main.rs`, `api.rs`, `serving.rs`, `client.rs`, `configuration.rs`, `database.rs`, `health.rs` and `legal.rs` hold the rest, `localization.rs` holds the catalogs and `secret.rs` creates and hashes secrets.|
+|Open points|None.|
 
 ### White box client
 
@@ -218,8 +218,10 @@ flowchart TB
   components --> l10n
   components --> lib
   components --> generated
+  hooks --> l10n
   hooks --> lib
   hooks --> generated
+  lib --> l10n
   lib --> generated
   l10n --> components
 ```
@@ -231,9 +233,9 @@ flowchart TB
 |`hooks`|Holds the state that several pages share, such as the session of the organizer and the secret from the fragment of the URL.|React hooks.|
 |`l10n`|Loads the catalog of the chosen language from the server and formats messages and dates.|A provider around the application and a function that translates a message.|
 |`lib`|Holds helpers without a user interface, such as the query client and the reaction to an expired session.|Functions.|
-|`api/generated`|Calls the API. Orval generates this code and the mocks for tests from the OpenAPI document of the server.|One function and one query hook per operation.|
+|`api/generated`|Calls the API. Orval generates this code and the mocks for tests from the OpenAPI document of the server.|One function per operation, with a query hook for a read and a mutation hook for a write.|
 
-Only `api/generated` depends on the API of the server. A change to the API reaches the client as a change of generated code. The [contract checks](08-cross-cutting-concepts.md#testing) fail until document and code match the server.
+Besides the two places named under [important interfaces](#important-interfaces), only `api/generated` depends on the API of the server. A change to the API reaches the client as a change of generated code. The [contract checks](08-cross-cutting-concepts.md#testing) fail until document and code match the server.
 
 ## Level 3
 
@@ -255,4 +257,4 @@ The other contexts have no level 3 for these reasons.
 - Roster has two small aggregates, member and section, with no entity inside and no rule that spans them.
 - Planning has two small aggregates, gathering and project, whose rules each touch one root. The membership of a gathering in projects belongs to the gathering.
 - Access has three small aggregates, organizer role, sign-in link and session. None refers to another one. The only rule that spans them is that a loss of the role ends the sessions and the unused sign-in links.
-- Delivery has one aggregate, the message of the outbox. Its one rule says when the next attempt follows a failed one and which attempt is the last.
+- Delivery has one aggregate, the message of the outbox. Its rules say when the next attempt follows a failed one, which attempt is the last and that only a waiting message is released or gets another recipient.
