@@ -1,9 +1,10 @@
 use roster_application::{
-    Failure, Language, MailAddress, MemberConflict, MemberDetails, MemberId, MemberQueries,
+    Language, MailAddress, MemberConflict, MemberDetails, MemberId, MemberQueries,
     MemberRepository, MemberView, PersonName, SectionId,
 };
 use roster_domain::Member;
 use sqlx::{Acquire, PgConnection};
+use use_case::Failure;
 
 use crate::Tables;
 use crate::postgres::{is_foreign_key_violation, is_unique_violation};

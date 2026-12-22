@@ -282,7 +282,7 @@ async fn create_first_organizer(
     first_organizer: Option<&FirstOrganizer>,
     language: &str,
     today: time::Date,
-) -> Result<(), roster_application::Failure> {
+) -> Result<(), use_case::Failure> {
     match access::ensure_first_organizer(pool, first_organizer, language, today).await? {
         access::FirstOrganizerOutcome::Created => tracing::info!("first organizer created"),
         access::FirstOrganizerOutcome::AlreadyPresent => {}
@@ -301,7 +301,7 @@ async fn prepare_organizers(
     public_url: &PublicUrl,
     local_mode: bool,
     today: time::Date,
-) -> Result<Option<String>, roster_application::Failure> {
+) -> Result<Option<String>, use_case::Failure> {
     if !local_mode {
         create_first_organizer(pool, first_organizer.as_ref(), language, today).await?;
         return Ok(None);
@@ -314,7 +314,7 @@ async fn prepare_organizers(
     Ok(Some(link))
 }
 
-fn exit_status_of(failure: &roster_application::Failure) -> i32 {
+fn exit_status_of(failure: &use_case::Failure) -> i32 {
     failure
         .cause::<sqlx::Error>()
         .map_or(1, database::exit_status)

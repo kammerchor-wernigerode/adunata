@@ -1,11 +1,9 @@
 use roster_domain::{
     Direction, MemberId, Section, SectionId, SectionName, membership_change, swap_partner,
 };
+use use_case::{Failure, Transactions, finish};
 
-use crate::transaction::finish;
-use crate::{
-    Failure, MemberRepository, NameTaken, OrganizerProof, SectionRepository, Transactions,
-};
+use crate::{MemberRepository, NameTaken, OrganizerProof, SectionRepository};
 
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct SectionView {
@@ -232,7 +230,8 @@ mod tests {
 
     use super::*;
     use crate::OrganizerProof;
-    use crate::testing::{Journal, Ports, run};
+    use crate::testing::Ports;
+    use use_case::testing::{Journal, run};
 
     fn three_sections() -> Vec<SectionView> {
         ["Soprano", "Alto", "Tenor"]

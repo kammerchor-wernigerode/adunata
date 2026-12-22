@@ -7,6 +7,10 @@ publish.workspace = true
 
 [dependencies]
 roster-domain.workspace = true
+use-case.workspace = true
+
+[dev-dependencies]
+use-case = { workspace = true, features = ["testing"] }
 
 [lints]
 workspace = true

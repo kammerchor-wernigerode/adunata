@@ -96,7 +96,7 @@ async fn list_members(_: Organizer, State(state): State<AppState>) -> Response {
     action("list the members", response)
 }
 
-async fn listed(pool: &PgPool) -> Result<Vec<Member>, roster_application::Failure> {
+async fn listed(pool: &PgPool) -> Result<Vec<Member>, use_case::Failure> {
     let mut transaction = pool.begin().await?;
     sqlx::query("SET TRANSACTION ISOLATION LEVEL REPEATABLE READ, READ ONLY")
         .execute(&mut *transaction)
@@ -231,7 +231,7 @@ impl<T> From<MemberRefusal> for Outcome<T> {
 }
 
 fn answer<T>(
-    outcome: Result<Outcome<T>, roster_application::Failure>,
+    outcome: Result<Outcome<T>, use_case::Failure>,
     field_of_last_organizer: &str,
     done: impl FnOnce(T) -> Response,
 ) -> Response {
@@ -252,7 +252,7 @@ fn action(use_case: &'static str, response: Response) -> Response {
     (Extension(UseCase(use_case)), response).into_response()
 }
 
-fn failed(failure: roster_application::Failure) -> Response {
+fn failed(failure: use_case::Failure) -> Response {
     (StatusCode::INTERNAL_SERVER_ERROR, Extension(failure)).into_response()
 }
 
@@ -300,7 +300,7 @@ async fn change_guarded(
     id: i64,
     change: &MemberChange,
     today: time::Date,
-) -> Result<Outcome<Member>, roster_application::Failure> {
+) -> Result<Outcome<Member>, use_case::Failure> {
     let details = match details_of(change) {
         Ok(details) => details,
         Err(errors) => return Ok(Outcome::Rejected(errors)),
@@ -338,7 +338,7 @@ async fn delete_guarded(
     organizer: &OrganizerProof,
     id: i64,
     today: time::Date,
-) -> Result<Outcome<()>, roster_application::Failure> {
+) -> Result<Outcome<()>, use_case::Failure> {
     let mut transaction = pool.begin().await?;
     let deleted = roster_application::delete_member_in(
         &Tables,

@@ -85,6 +85,16 @@ class Structure(unittest.TestCase):
         problem = self.problem("roster-application depends on the library sqlx")
         self.assertIn("implement it with sqlx in roster-adapters", problem)
 
+    def test_a_domain_that_depends_on_the_types_of_use_cases_fails(self):
+        self.append("server/roster/domain/Cargo.toml", "\n[dev-dependencies]\nuse-case.workspace = true\n")
+        problem = self.problem("roster-domain depends on use-case")
+        self.assertIn("into roster-application", problem)
+
+    def test_an_application_crate_may_depend_on_the_types_of_use_cases(self):
+        application = next(crate for crate in structure.crates(self.root) if crate.name == "roster-application")
+        self.assertIn("use-case", application.dependencies)
+        self.assertEqual(structure.check_dependencies(structure.crates(self.root)), [])
+
     def test_an_adapter_that_names_the_schema_of_another_context_fails(self):
         self.append("server/roster/adapters/src/postgres.rs", '\npub const GATHERINGS: &str = "SELECT id FROM planning.gatherings";\n')
         problem = self.problem("roster-adapters", "planning.gatherings", "Planning")

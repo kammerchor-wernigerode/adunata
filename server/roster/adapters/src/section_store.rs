@@ -1,8 +1,7 @@
-use roster_application::{
-    Failure, NameTaken, SectionId, SectionName, SectionRepository, SectionView,
-};
+use roster_application::{NameTaken, SectionId, SectionName, SectionRepository, SectionView};
 use roster_domain::Section;
 use sqlx::{Acquire, PgConnection};
+use use_case::Failure;
 
 use crate::Tables;
 use crate::postgres::is_unique_violation;

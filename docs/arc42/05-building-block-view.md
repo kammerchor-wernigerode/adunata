@@ -32,9 +32,9 @@ The API is the only interface between client and server. The server describes it
 
 ### White box server
 
-The server is cut into five bounded contexts, a shared kernel and a binary. This is the target architecture. [State of the migration](11-risks-and-technical-debt.md#state-of-the-migration) says which part of the code follows it. All contexts run in one process, share one database and complete an action in one transaction, as [ADR 0028](../decisions/0028-one-process-and-one-database-for-all-contexts.md) records. The inner structure that every context shares is described once in [Structure of a context](08-cross-cutting-concepts.md#structure-of-a-context).
+The server is cut into five bounded contexts, a shared kernel, two technical building blocks and a binary. This is the target architecture. [State of the migration](11-risks-and-technical-debt.md#state-of-the-migration) says which part of the code follows it. All contexts run in one process, share one database and complete an action in one transaction, as [ADR 0028](../decisions/0028-one-process-and-one-database-for-all-contexts.md) records. The inner structure that every context shares is described once in [Structure of a context](08-cross-cutting-concepts.md#structure-of-a-context).
 
-The diagram shows the contexts as the context map. A solid arrow points from the context that uses to the context that offers. A dashed arrow points from the context that is notified to the context that raises the domain event. Every context also uses the shared kernel, and the binary wires every context. The diagram leaves out both sets of arrows.
+The diagram shows the contexts as the context map. A solid arrow points from the context that uses to the context that offers. A dashed arrow points from the context that is notified to the context that raises the domain event. Every context also uses the shared kernel and the technical building blocks, and the binary wires every context. The diagram leaves out these arrows.
 
 ```mermaid
 flowchart TB
@@ -45,6 +45,8 @@ flowchart TB
     access[Access]
     delivery[Delivery]
     kernel[Shared kernel]
+    useCase[Use case]
+    web[Web]
     binary[Binary]
   end
   participation --> planning
@@ -63,9 +65,9 @@ flowchart TB
 |Solid|The context at the tail uses the use cases of the context at the head.|
 |Dashed|The context at the tail is notified by the context at the head through a domain event.|
 
-The elements are the five contexts Roster, Planning, Participation, Access and Delivery, the shared kernel and the binary. The solid arrows follow the table of relations below. The dashed arrows are the domain events. Participation is notified by Planning and by Roster. Access is notified by Roster. Delivery is notified by Roster about a member about to be deleted, so that it deletes every mail of that member. The solid arrows hold no cycle.
+The elements are the five contexts Roster, Planning, Participation, Access and Delivery, the shared kernel, the technical building blocks use case and web and the binary. The solid arrows follow the table of relations below. The dashed arrows are the domain events. Participation is notified by Planning and by Roster. Access is notified by Roster. Delivery is notified by Roster about a member about to be deleted, so that it deletes every mail of that member. The solid arrows hold no cycle.
 
-The technical building block [web](#web) holds what the HTTP adapters of all contexts share. It belongs to no context and knows none, so only adapter crates and the binary use it. The diagram leaves it out.
+The technical building block [web](#web) holds what the HTTP adapters of all contexts share. It belongs to no context and knows none, so only adapter crates and the binary use it. The technical building block [use case](#use-case) holds what the application rings of all contexts share. It knows no context either. Application crates, adapter crates and the binary use it.
 
 #### Reason for the cut
 
@@ -112,7 +114,7 @@ The list of events is a draft like the cut of the aggregates. Where it differs f
 
 #### Place in the source code
 
-The target is one folder per context under `server/` with one crate per ring. For a context `<context>` the crates are `<context>-domain`, `<context>-application` and `<context>-adapters` in the folders `server/<context>/domain`, `server/<context>/application` and `server/<context>/adapters`. The shared kernel is `server/kernel` and the technical building block `web` is `server/web`. The binary is the crate `adunata` in `server/`. Where the code does not follow the target yet, the black box names the files under `server/src/`. `dev/structure.py` compares the crates with the places that the black boxes name.
+The target is one folder per context under `server/` with one crate per ring. For a context `<context>` the crates are `<context>-domain`, `<context>-application` and `<context>-adapters` in the folders `server/<context>/domain`, `server/<context>/application` and `server/<context>/adapters`. The shared kernel is `server/kernel`. The technical building blocks are `server/use-case` and `server/web`. The binary is the crate `adunata` in `server/`. Where the code does not follow the target yet, the black box names the files under `server/src/`. `dev/structure.py` compares the crates with the places that the black boxes name.
 
 #### Roster
 
@@ -167,6 +169,15 @@ The target is one folder per context under `server/` with one crate per ring. Fo
 |Interface|The identifier types.|
 |Place in the source code|`server/kernel`. It holds the identifier of a member. Gathering and project are plain integers until Planning moves.|
 |Open points|Nothing else may enter the kernel without a decision, because each addition couples every context.|
+
+#### Use case
+
+|Part|Content|
+|-|-|
+|Responsibility|Holds what the application rings of every context share, which is the opaque technical error, the port for transactions and the commit after a success.|
+|Interface|The type of the technical error, the port for transactions and one function that commits a transaction once its use case succeeded.|
+|Place in the source code|`server/use-case`|
+|Open points|None.|
 
 #### Web
 

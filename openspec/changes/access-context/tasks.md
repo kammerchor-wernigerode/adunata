@@ -4,10 +4,10 @@ Each group leaves a state in which `factory/checks.sh` passes, so one commit or 
 
 ## 1. Building block for the application rings
 
-- [ ] 1.1 Create the crate `use-case` at `server/use-case` with `Failure`, `Transactions` and the helper that commits, as decision 1 says, and add it to the workspace. Verify that `cargo build --workspace` passes.
-- [ ] 1.2 Let `roster-application`, `roster-adapters` and the binary use the types of `use-case` and delete the copies in `roster-application`. Move the executor of the tests of Roster into `use-case` behind a feature that only a development dependency turns on. Verify that `cargo test --workspace` passes with the same number of tests as before.
-- [ ] 1.3 Teach `dev/structure.py` the kind `use-case` as decision 12 says, with one test in `dev/test_structure.py` for a domain crate that depends on it and one for an application crate that may. Verify that `python3 -m unittest discover --start-directory dev --pattern 'test_*.py'` passes.
-- [ ] 1.4 Add the black box of the building block to `docs/arc42/05-building-block-view.md` with its place in the diagram of level 2, and name it in `docs/arc42/08-cross-cutting-concepts.md` under the structure of a context with the rejected alternatives of decision 1 and under transactions. Verify that `python3 dev/markdown_links.py` prints nothing and that `python3 dev/structure.py` passes.
+- [x] 1.1 Create the crate `use-case` at `server/use-case` with `Failure`, `Transactions` and the helper that commits, as decision 1 says, and add it to the workspace. Verify that `cargo build --workspace` passes.
+- [x] 1.2 Let `roster-application`, `roster-adapters` and the binary use the types of `use-case` and delete the copies in `roster-application`. Move the executor of the tests of Roster into `use-case` behind a feature that only a development dependency turns on. Verify that `cargo test --workspace` passes with the same number of tests as before.
+- [x] 1.3 Teach `dev/structure.py` the kind `use-case` as decision 12 says, with one test in `dev/test_structure.py` for a domain crate that depends on it and one for an application crate that may. Verify that `python3 -m unittest discover --start-directory dev --pattern 'test_*.py'` passes.
+- [x] 1.4 Add the black box of the building block to `docs/arc42/05-building-block-view.md` with its place in the diagram of level 2, and name it in `docs/arc42/08-cross-cutting-concepts.md` under the structure of a context with the rejected alternatives of decision 1 and under transactions. Verify that `python3 dev/markdown_links.py` prints nothing and that `python3 dev/structure.py` passes.
 
 ## 2. Domain of Access
 

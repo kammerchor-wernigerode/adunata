@@ -4,10 +4,10 @@ use axum::middleware::Next;
 use axum::response::{IntoResponse, Response};
 use roster_adapters::Tables;
 use roster_application::{
-    Failure, Language, MemberEvent, MemberEvents, MemberId, MemberView, Refused, SupportedLanguages,
+    Language, MemberEvent, MemberEvents, MemberId, MemberView, Refused, SupportedLanguages,
 };
 use sqlx::PgConnection;
-
+use use_case::Failure;
 use web::UseCase;
 
 use crate::{access, database, invitations, localization, mail, project_links, projects, secret};
@@ -162,7 +162,7 @@ pub async fn sections(
 
 #[cfg(test)]
 mod tests {
-    use roster_application::Failure;
+    use use_case::Failure;
 
     use super::into_sqlx;
     use crate::database;

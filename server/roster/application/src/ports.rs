@@ -1,23 +1,10 @@
-use std::ops::DerefMut;
-
 use roster_domain::{
     Language, MailAddress, Member, MemberDetails, MemberEvent, MemberId, Section, SectionId,
     SectionName,
 };
+use use_case::Failure;
 
-use crate::{Failure, MemberView, SectionView};
-
-pub trait Transactions: Sync {
-    type Connection: Send;
-    type Transaction: DerefMut<Target = Self::Connection> + Send;
-
-    fn begin(&self) -> impl Future<Output = Result<Self::Transaction, Failure>> + Send;
-
-    fn commit(
-        &self,
-        transaction: Self::Transaction,
-    ) -> impl Future<Output = Result<(), Failure>> + Send;
-}
+use crate::{MemberView, SectionView};
 
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum MemberConflict {

@@ -3,9 +3,10 @@ use axum::http::StatusCode;
 use axum::response::{IntoResponse, Response};
 use axum::{Extension, Json};
 use roster_application::{
-    Failure, MemberId, SectionId, SectionName, SectionOutcome, SectionRefusal, SectionView,
+    MemberId, SectionId, SectionName, SectionOutcome, SectionRefusal, SectionView,
 };
 use serde::{Deserialize, Serialize};
+use use_case::Failure;
 use utoipa::ToSchema;
 use utoipa_axum::router::OpenApiRouter;
 use utoipa_axum::routes;
