@@ -46,7 +46,7 @@ where
 {
     let mut transaction = transactions.begin().await?;
     let granted = members
-        .person_for_grant(&mut *transaction, member)
+        .hold_person(&mut *transaction, member)
         .await?
         .ok_or(GrantRefusal::UnknownMember)
         .and_then(|person| Ok(OrganizerRole::granted_to(person.id, person.active)?));
@@ -130,10 +130,7 @@ mod tests {
         let ports = Ports::with_organizer(1).with_member(4, false);
         assert_eq!(grant(&ports, 99).unwrap(), Err(GrantRefusal::UnknownMember));
         assert_eq!(grant(&ports, 4).unwrap(), Err(GrantRefusal::InactiveMember));
-        assert_eq!(
-            ports.journal(),
-            Journal::of(&["lock 99 for grant", "lock 4 for grant"])
-        );
+        assert_eq!(ports.journal(), Journal::of(&["hold 99", "hold 4"]));
     }
 
     #[test]

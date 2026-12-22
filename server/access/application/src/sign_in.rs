@@ -107,17 +107,19 @@ where
     S: RoleRepository<C> + SignInLinkRepository<C> + SessionRepository<C>,
     M: Members<C>,
 {
-    let Some(mut link) = store
-        .load_link_for_change(connection, &secrets.hash(link_secret))
-        .await?
-    else {
+    let secret_hash = secrets.hash(link_secret);
+    let Some(member) = store.member_of_link(connection, &secret_hash).await? else {
+        return Ok(None);
+    };
+    let person = members.hold_person(connection, member).await?;
+    let Some(mut link) = store.load_link_for_change(connection, &secret_hash).await? else {
         return Ok(None);
     };
     let now = clock.now();
     if !link.redeem(now) {
         return Ok(None);
     }
-    let Some(organizer) = active_organizer(store, members, connection, link.member()).await? else {
+    let Some(organizer) = active_organizer(store, connection, person).await? else {
         return Ok(None);
     };
     store.store_link(connection, &link).await?;
@@ -212,7 +214,12 @@ mod tests {
         assert_eq!(started.organizer.person().id, MemberId(4));
         assert_eq!(
             ports.journal(),
-            Journal::of(&["store used link of 4", "insert session of 4", "commit"])
+            Journal::of(&[
+                "hold 4",
+                "store used link of 4",
+                "insert session of 4",
+                "commit"
+            ])
         );
         assert!(redeemed(&ports, "link").is_none());
         assert_eq!(ports.sessions_of(4), 1);
@@ -223,7 +230,7 @@ mod tests {
         let ports = Ports::with_organizer(4).with_link(4, "link").later(HOUR);
         assert!(redeemed(&ports, "link").is_none());
         assert!(redeemed(&ports, "other").is_none());
-        assert_eq!(ports.journal(), Journal::default());
+        assert_eq!(ports.journal(), Journal::of(&["hold 4"]));
     }
 
     #[test]
@@ -235,7 +242,7 @@ mod tests {
             .with_link(4, "link");
         for ports in [without_role, inactive] {
             assert!(redeemed(&ports, "link").is_none());
-            assert_eq!(ports.journal(), Journal::default());
+            assert_eq!(ports.journal(), Journal::of(&["hold 4"]));
         }
     }
 
@@ -245,6 +252,9 @@ mod tests {
             .with_link(4, "link")
             .failing_at("insert session of 4");
         assert!(run(sign_in(&ports, &ports, &ports, &ports, &ports, "link")).is_err());
-        assert_eq!(ports.journal(), Journal::of(&["store used link of 4"]));
+        assert_eq!(
+            ports.journal(),
+            Journal::of(&["hold 4", "store used link of 4"])
+        );
     }
 }

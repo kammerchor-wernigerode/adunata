@@ -1,4 +1,3 @@
-use access_domain::MemberId;
 use use_case::{Failure, Transactions};
 
 use crate::{Clock, Members, Person, RoleRepository, Secrets, SessionRepository};
@@ -21,23 +20,16 @@ impl Organizer {
     }
 }
 
-pub(crate) async fn active_organizer<C, S, M>(
+pub async fn active_organizer<C: Send, S: RoleRepository<C>>(
     store: &S,
-    members: &M,
     connection: &mut C,
-    member: MemberId,
-) -> Result<Option<Organizer>, Failure>
-where
-    C: Send,
-    S: RoleRepository<C>,
-    M: Members<C>,
-{
-    if !store.holds_role(connection, member).await? {
+    person: Option<Person>,
+) -> Result<Option<Organizer>, Failure> {
+    let Some(organizer) = Organizer::if_active(person) else {
         return Ok(None);
-    }
-    Ok(Organizer::if_active(
-        members.person(connection, member).await?,
-    ))
+    };
+    let holds_role = store.holds_role(connection, organizer.person.id).await?;
+    Ok(holds_role.then_some(organizer))
 }
 
 pub async fn check_session<T, S, M>(
@@ -86,6 +78,7 @@ where
 
 #[cfg(test)]
 mod tests {
+    use access_domain::MemberId;
     use use_case::testing::run;
 
     use super::*;

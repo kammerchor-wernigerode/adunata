@@ -59,7 +59,7 @@ where
         Ok(member_in(&self.store, connection, id).await?.map(person))
     }
 
-    async fn person_for_grant(
+    async fn hold_person(
         &self,
         connection: &mut PgConnection,
         id: MemberId,

@@ -1086,6 +1086,36 @@ mod tests {
             }
 
             #[tokio::test]
+            async fn a_sign_in_and_the_deletion_of_its_member_do_not_block_each_other() {
+                let database = fresh_database().await;
+                let pool = database.pool();
+                let ada = organizer(&pool).await;
+                let (_, cookie) = testing::signed_in_organizer(&pool).await;
+                request_link(&pool, "ada@example.org").await;
+                let secret = link_secret(&pool).await;
+                let mut holding = pool.begin().await.unwrap();
+                sqlx::query("SELECT 1 FROM access.sign_in_links FOR UPDATE")
+                    .execute(&mut *holding)
+                    .await
+                    .unwrap();
+                let state = api::testing::state(pool.clone());
+                let signing_in = tokio::spawn({
+                    let state = state.clone();
+                    async move { redeem(state, &secret).await.status() }
+                });
+                until_requests_wait(&pool, 1).await;
+                let deletion = Request::delete(format!("/api/members/{ada}"))
+                    .header(header::COOKIE, cookie)
+                    .body(Body::empty())
+                    .unwrap();
+                let deleting = tokio::spawn(async move { call(state, deletion).await.status() });
+                until_requests_wait(&pool, 2).await;
+                holding.rollback().await.unwrap();
+                assert_eq!(signing_in.await.unwrap(), StatusCode::CREATED);
+                assert_eq!(deleting.await.unwrap(), StatusCode::NO_CONTENT);
+            }
+
+            #[tokio::test]
             async fn a_sign_in_that_ends_during_the_loss_of_the_role_leaves_no_session() {
                 let database = fresh_database().await;
                 let pool = database.pool();
@@ -1144,7 +1174,7 @@ mod tests {
                 let mut connection = pool.acquire().await.unwrap();
                 for (id, active) in [(ada, true), (MemberId(ben), false)] {
                     let person = members.person(&mut connection, id).await.unwrap().unwrap();
-                    let held = members.person_for_grant(&mut connection, id).await.unwrap();
+                    let held = members.hold_person(&mut connection, id).await.unwrap();
                     assert_eq!((person.id, person.active), (id, active));
                     assert_eq!(held, Some(person));
                 }

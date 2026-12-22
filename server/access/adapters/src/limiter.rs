@@ -19,7 +19,8 @@ pub struct SignInLimiter {
 }
 
 impl SignInLimiter {
-    pub(crate) fn allow(&self, address: IpAddr, now: Instant) -> bool {
+    #[must_use]
+    pub fn allow(&self, address: IpAddr, now: Instant) -> bool {
         let mut requests = self
             .requests
             .lock()

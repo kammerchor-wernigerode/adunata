@@ -41,7 +41,7 @@ pub trait Members<C>: Sync {
         id: MemberId,
     ) -> impl Future<Output = Result<Option<Person>, Failure>> + Send;
 
-    fn person_for_grant(
+    fn hold_person(
         &self,
         connection: &mut C,
         id: MemberId,
@@ -102,6 +102,12 @@ pub trait SignInLinkRepository<C>: Sync {
         connection: &mut C,
         link: &SignInLink,
     ) -> impl Future<Output = Result<(), Failure>> + Send;
+
+    fn member_of_link(
+        &self,
+        connection: &mut C,
+        secret_hash: &[u8],
+    ) -> impl Future<Output = Result<Option<MemberId>, Failure>> + Send;
 
     fn load_link_for_change(
         &self,

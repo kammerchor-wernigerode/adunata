@@ -53,7 +53,7 @@ where
     finish(transactions, transaction, outcome).await
 }
 
-pub(crate) async fn oldest_active_organizer<C, S, M>(
+pub async fn oldest_active_organizer<C, S, M>(
     store: &S,
     members: &M,
     connection: &mut C,

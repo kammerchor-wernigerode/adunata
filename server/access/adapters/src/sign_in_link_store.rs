@@ -29,6 +29,19 @@ impl SignInLinkRepository<PgConnection> for Tables {
         .map_err(Failure::new)
     }
 
+    async fn member_of_link(
+        &self,
+        connection: &mut PgConnection,
+        secret_hash: &[u8],
+    ) -> Result<Option<MemberId>, Failure> {
+        let member: Option<i64> =
+            sqlx::query_scalar("SELECT member_id FROM access.sign_in_links WHERE secret_hash = $1")
+                .bind(secret_hash)
+                .fetch_optional(connection)
+                .await?;
+        Ok(member.map(MemberId))
+    }
+
     async fn load_link_for_change(
         &self,
         connection: &mut PgConnection,

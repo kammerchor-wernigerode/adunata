@@ -188,12 +188,12 @@ impl Members<Connection> for Ports {
         Ok(self.find(|member| member.id == id))
     }
 
-    async fn person_for_grant(
+    async fn hold_person(
         &self,
         connection: &mut Connection,
         id: MemberId,
     ) -> Result<Option<Person>, Failure> {
-        connection.write(format!("lock {} for grant", id.0))?;
+        connection.write(format!("hold {}", id.0))?;
         Ok(self.find(|member| member.id == id))
     }
 
@@ -283,6 +283,19 @@ impl SignInLinkRepository<Connection> for Ports {
         connection.write(format!("insert link of {}", link.member().0))?;
         self.stored.lock().unwrap().links.push(link.clone());
         Ok(())
+    }
+
+    async fn member_of_link(
+        &self,
+        _: &mut Connection,
+        secret_hash: &[u8],
+    ) -> Result<Option<MemberId>, Failure> {
+        let stored = self.stored.lock().unwrap();
+        Ok(stored
+            .links
+            .iter()
+            .find(|link| link.secret_hash() == secret_hash)
+            .map(SignInLink::member))
     }
 
     async fn load_link_for_change(
