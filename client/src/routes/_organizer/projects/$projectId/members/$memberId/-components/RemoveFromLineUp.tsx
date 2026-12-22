@@ -37,7 +37,7 @@ export function RemoveFromLineUp({ projectId, entry, onQuestionChange }: RemoveF
     }
     if (result.status !== 201) return false
     await queryClient.invalidateQueries({ predicate: ({ queryKey }) => /^\/api\/(projects|gatherings)(\/|$)/.test(String(queryKey[0])), refetchType: 'none' })
-    await navigate({ to: '/projects/$projectId', params: { projectId: String(projectId) }, state: { lineUpRemoved: name } })
+    await navigate({ to: '/projects/$projectId', params: { projectId: String(projectId) }, state: result.data.removed > 0 ? { lineUpRemoved: name } : {} })
     return true
   }
 

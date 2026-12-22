@@ -76,7 +76,7 @@ function serve(entry: LineUpEntry = clara) {
     getListProjectGatheringsMockHandler({ upcoming: [], pastAndCancelled: [] }),
     http.post('*/api/projects/7/line-up', async ({ request }) => {
       changes.push(await request.json())
-      return HttpResponse.json({ count: 0 }, { status: 201 })
+      return HttpResponse.json({ count: 0, removed: 1 }, { status: 201 })
     }),
   )
   return changes
@@ -258,6 +258,16 @@ describe('page of one member in a project', () => {
     const { router } = renderApp('/projects/7/members/2')
     await expectFailureInQuestion('Remove from the line-up')
     expect(router.state.location.pathname).toBe('/projects/7/members/2')
+  })
+
+  it('names nobody removed when the server removed nobody, because the member left the line-up meanwhile', async () => {
+    serve()
+    server.use(http.post('*/api/projects/7/line-up', () => HttpResponse.json({ count: 0, removed: 0 }, { status: 201 })))
+    const { router } = renderApp('/projects/7/members/2')
+    await confirmQuestion('Remove from the line-up')
+    await screen.findByRole('heading', { level: 1, name: 'Weihnachtsoratorium' })
+    expect(router.state.location.pathname).toBe('/projects/7')
+    expect(screen.queryByText(/was removed from the line-up/)).toBeNull()
   })
 
   it('keeps the question of the removal open when the member is asked again behind it and changes the view with "Back"', async () => {
