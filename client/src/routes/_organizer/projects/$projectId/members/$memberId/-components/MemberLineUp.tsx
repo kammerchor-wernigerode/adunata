@@ -1,0 +1,19 @@
+import { useState } from 'react'
+import type { LineUpEntry } from '@/api/generated/model'
+import { useFocusAfterQuestion } from '@/hooks/useFocusAfterQuestion'
+import { AskedLineUp } from './AskedLineUp'
+import { RemoveFromLineUp } from './RemoveFromLineUp'
+
+type MemberLineUpProps = {
+  projectId: number
+  entry: LineUpEntry
+  onDone: (notice?: string) => Promise<unknown>
+}
+
+export function MemberLineUp({ projectId, entry, onDone }: MemberLineUpProps) {
+  const [asking, setAsking] = useState(false)
+  useFocusAfterQuestion(asking, !entry.asked)
+
+  if (entry.asked || asking) return <AskedLineUp projectId={projectId} entry={entry} onDone={onDone} onQuestionChange={setAsking} />
+  return <RemoveFromLineUp projectId={projectId} entry={entry} />
+}

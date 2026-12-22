@@ -9,10 +9,9 @@ import { dataOf, statusOf } from '@/lib/dataOf'
 import { loadProject } from '../../../-components/loadProject'
 import { takesResponses } from '../../../-components/takesResponses'
 import { AskedDeclines } from './-components/AskedDeclines'
-import { AskedLineUp } from './-components/AskedLineUp'
 import { MemberGatherings } from './-components/MemberGatherings'
+import { MemberLineUp } from './-components/MemberLineUp'
 import { ProjectLinkSection } from './-components/ProjectLinkSection'
-import { RemoveFromLineUp } from './-components/RemoveFromLineUp'
 
 export const Route = createFileRoute('/_organizer/projects/$projectId/members/$memberId/')({
   staticData: { width: 'listing' },
@@ -65,11 +64,7 @@ function MemberInProjectPage() {
       )}
       {entry.asked ? <AskedDeclines declines={entry.declines} /> : <MemberGatherings gatherings={entry.gatherings} />}
       <ProjectLinkSection projectId={project.id} entry={entry} open={open} onDone={done} />
-      {entry.asked ? (
-        <AskedLineUp key={`${project.id}-${entry.memberId}`} projectId={project.id} entry={entry} onDone={done} />
-      ) : (
-        <RemoveFromLineUp key={`${project.id}-${entry.memberId}`} projectId={project.id} entry={entry} />
-      )}
+      <MemberLineUp key={`${project.id}-${entry.memberId}`} projectId={project.id} entry={entry} onDone={done} />
     </>
   )
 }

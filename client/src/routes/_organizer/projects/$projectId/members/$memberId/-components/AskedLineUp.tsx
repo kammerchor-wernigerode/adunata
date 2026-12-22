@@ -1,15 +1,14 @@
 import { useQueryClient } from '@tanstack/react-query'
 import { useNavigate } from '@tanstack/react-router'
 import { useId, useState } from 'react'
-import { changeLineUp, getLineUpEntry, stopAsking } from '@/api/generated/api'
+import { changeLineUp, getGetLineUpEntryQueryKey, getLineUpEntry, stopAsking } from '@/api/generated/api'
 import type { LineUpEntry } from '@/api/generated/model'
+import { DestructiveQuestion } from '@/components/DestructiveQuestion'
 import { Section } from '@/components/Section'
 import { Alert } from '@/components/ui/alert'
 import { Button } from '@/components/ui/button'
-import { WithdrawButtons } from '@/components/WithdrawButtons'
 import { useFocusAfterSave } from '@/hooks/useFocusAfterSave'
 import { useSubmission } from '@/hooks/useSubmission'
-import { useWithdrawPeriod } from '@/hooks/useWithdrawPeriod'
 import { useTranslate } from '@/l10n/translate'
 import { finished } from '@/lib/succeeded'
 
@@ -18,22 +17,19 @@ type AskedLineUpProps = {
   entry: LineUpEntry
   /** Reads the member again after an action, with the notice of its success or nothing after a failure. */
   onDone: (notice?: string) => Promise<unknown>
+  onQuestionChange: (open: boolean) => void
 }
 
-/** The section "Line-up" of the page of an asked member: "Add to the line-up" for an active member, and "Stop asking" after a period in which the same button withdraws it. Leaving the page within the period withdraws it too. */
-export function AskedLineUp({ projectId, entry, onDone }: AskedLineUpProps) {
+export function AskedLineUp({ projectId, entry, onDone, onQuestionChange }: AskedLineUpProps) {
   const translate = useTranslate()
   const queryClient = useQueryClient()
   const navigate = useNavigate()
   const name = `${entry.firstName} ${entry.lastName}`
-  const { pending, failed, submit, reset } = useSubmission()
+  const { pending, failed, submit } = useSubmission()
   const [reading, setReading] = useState(false)
   const addId = useId()
   const focusAfterAdd = useFocusAfterSave(pending || reading)
-  const period = useWithdrawPeriod(stop, (running) => {
-    if (running) reset()
-  })
-  const { counting, paused, withdrawn } = period
+  const stopConsequence = translate('asked-stop-consequence')
 
   async function add() {
     const outcome: { ran: boolean; done?: boolean; notice?: string } = { ran: false }
@@ -57,17 +53,19 @@ export function AskedLineUp({ projectId, entry, onDone }: AskedLineUpProps) {
     return result.status === 200 && !result.data.asked
   }
 
-  function stop() {
-    return submit(async () => {
-      const done = (await stopAsking(projectId, entry.memberId)).status === 204
-      if (!done) {
-        await onDone()
-        return false
-      }
-      await queryClient.invalidateQueries({ predicate: ({ queryKey }) => /^\/api\/(projects|gatherings)(\/|$)/.test(String(queryKey[0])), refetchType: 'none' })
-      await navigate({ to: '/projects/$projectId', params: { projectId: String(projectId) }, state: { askedStopped: name } })
-      return true
-    }).finally(period.stop)
+  async function stop() {
+    if ((await stopAsking(projectId, entry.memberId)).status !== 204) {
+      await onDone()
+      return joinedByNow()
+    }
+    await queryClient.invalidateQueries({ predicate: ({ queryKey }) => /^\/api\/(projects|gatherings)(\/|$)/.test(String(queryKey[0])), refetchType: 'none' })
+    await navigate({ to: '/projects/$projectId', params: { projectId: String(projectId) }, state: { askedStopped: name } })
+    return true
+  }
+
+  function joinedByNow() {
+    const read = queryClient.getQueryData<Awaited<ReturnType<typeof getLineUpEntry>>>(getGetLineUpEntryQueryKey(projectId, entry.memberId))
+    return read?.status === 200 && !read.data.asked
   }
 
   return (
@@ -76,22 +74,20 @@ export function AskedLineUp({ projectId, entry, onDone }: AskedLineUpProps) {
       {entry.active && (
         <>
           <p className="mt-2 max-w-reading wrap-anywhere">{translate('asked-add-consequence', { firstName: entry.firstName })}</p>
-          <Button id={addId} className="mt-3" disabled={pending || reading || counting} onClick={() => void add()}>
+          <Button id={addId} className="mt-3" disabled={pending || reading} onClick={() => void add()}>
             {translate('asked-add')}
           </Button>
         </>
       )}
-      <p className="mt-4 max-w-reading wrap-anywhere">{translate('asked-stop-consequence')}</p>
-      <WithdrawButtons period={period} label={translate('asked-stop')} undoLabel={translate('asked-stop-undo')} disabled={pending || reading} />
-      <div role="status" className="mt-2 max-w-reading empty:hidden">
-        {counting ? (
-          <Alert variant="warning" className="wrap-anywhere">
-            {translate(paused ? 'asked-stop-paused' : 'asked-stop-pending', { name })}
-          </Alert>
-        ) : (
-          withdrawn && <p className="wrap-anywhere">{translate('asked-stop-withdrawn', { name })}</p>
-        )}
-      </div>
+      <p className="mt-4 mb-3 max-w-reading wrap-anywhere">{stopConsequence}</p>
+      <DestructiveQuestion
+        label={translate('asked-stop')}
+        title={translate('asked-stop-title', { name })}
+        description={stopConsequence}
+        disabled={pending || reading}
+        onConfirm={stop}
+        onOpenChange={onQuestionChange}
+      />
       <div role="alert" className="mt-2 max-w-reading empty:hidden">
         {failed && <Alert variant="error">{translate('error-unexpected')}</Alert>}
       </div>
