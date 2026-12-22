@@ -178,9 +178,9 @@ impl GatheringRepository<PgConnection> for Tables {
         connection: &mut PgConnection,
         gathering: &Gathering,
     ) -> Result<(), Failure> {
-        sqlx::query("UPDATE planning.gatherings SET cancelled_at = now(), version = version + 1, changed_at = statement_timestamp() WHERE id = $1")
+        let _: i64 = sqlx::query_scalar("UPDATE planning.gatherings SET cancelled_at = now(), version = version + 1, changed_at = statement_timestamp() WHERE id = $1 AND cancelled_at IS NULL RETURNING id")
             .bind(gathering.id().0)
-            .execute(connection)
+            .fetch_one(connection)
             .await?;
         Ok(())
     }
