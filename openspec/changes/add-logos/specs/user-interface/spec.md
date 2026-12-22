@@ -16,15 +16,19 @@ Every page SHALL name an icon for the browser tab and one for the home screen of
 ## MODIFIED Requirements
 
 ### Requirement: Header
-The header SHALL stand on the page colour and show, in the serif typeface, the name of the ensemble when the operator set one and otherwise the name of the product, "Adunata", in small letters as "adunata". The name of an ensemble SHALL keep its letters as the operator wrote them. While the client does not yet know whether a name is set, the header SHALL show neither name. When the request for the name fails, the header SHALL show "adunata" from the first failure on. A long name SHALL wrap and SHALL not push the language select of a page without navigation off the row or out of the screen.
+The header SHALL stand on the page colour and show, in the serif typeface, the name of the ensemble when the operator set one and otherwise the name of the product, "Adunata". It SHALL set the name of the product in small letters through its style, so that the text stays "Adunata". The name of an ensemble SHALL keep its letters as the operator wrote them. While the client does not yet know whether a name is set, the header SHALL show neither name. When the request for the name fails, the header SHALL show the name of the product from the first failure on. A long name SHALL wrap and SHALL not push the language select of a page without navigation off the row or out of the screen.
 
 #### Scenario: Name of the ensemble set
 - **WHEN** the operator set the name `Vocal Ensemble Lindenhall` and anyone opens any page
-- **THEN** the header shows "Vocal Ensemble Lindenhall" with its capitals and no "adunata"
+- **THEN** the header shows "Vocal Ensemble Lindenhall" with its capitals and no "Adunata"
 
 #### Scenario: No name set
 - **WHEN** the operator set no name and anyone opens any page
-- **THEN** the header shows "adunata"
+- **THEN** the header shows "Adunata", set in small letters
+
+#### Scenario: Ensemble with the name of the product
+- **WHEN** the operator set the name `Adunata` and anyone opens any page
+- **THEN** the header shows "Adunata" with its capital
 
 #### Scenario: Long name without navigation
 - **WHEN** the operator set the name `Project Ensemble for Early Music Elbaue` and a person without a session opens the sign-in page at 320 px
