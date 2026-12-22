@@ -282,15 +282,15 @@ impl LineUpRepository<PgConnection> for Tables {
         projects: &[ProjectId],
     ) -> Result<Vec<LineUp>, Failure> {
         let ids = identifiers::projects(projects);
-        let mut members = members_of(connection, &ids).await?;
-        let mut links = links_of(connection, &ids).await?;
+        let members = members_of(connection, &ids).await?;
+        let links = links_of(connection, &ids).await?;
         Ok(projects
             .iter()
             .map(|project| {
                 LineUp::restored(
                     *project,
-                    members.remove(project).unwrap_or_default(),
-                    links.remove(project).unwrap_or_default(),
+                    members.get(project).cloned().unwrap_or_default(),
+                    links.get(project).cloned().unwrap_or_default(),
                 )
             })
             .collect())
