@@ -561,4 +561,48 @@ mod integration {
             "{records:?}"
         );
     }
+
+    #[tokio::test]
+    async fn only_a_deletion_stops_a_writer_of_a_reference_to_the_project() {
+        use planning_adapters::Tables;
+        use planning_application::{ProjectId, ProjectRepository};
+
+        let database = crate::database::testing::fresh_database().await;
+        let pool = database.pool();
+        let id: i64 =
+            sqlx::query_scalar("INSERT INTO projects (name) VALUES ('Passion') RETURNING id")
+                .fetch_one(&pool)
+                .await
+                .unwrap();
+        let reference = "SELECT 1 FROM projects WHERE id = $1 FOR KEY SHARE NOWAIT";
+
+        let mut save = pool.begin().await.unwrap();
+        Tables
+            .lock_known(&mut *save, &[ProjectId(id)])
+            .await
+            .unwrap();
+        assert!(sqlx::query(reference).bind(id).execute(&pool).await.is_ok());
+        save.rollback().await.unwrap();
+
+        let mut rename = pool.begin().await.unwrap();
+        Tables
+            .load_for_change(&mut *rename, ProjectId(id))
+            .await
+            .unwrap();
+        assert!(sqlx::query(reference).bind(id).execute(&pool).await.is_ok());
+        rename.rollback().await.unwrap();
+
+        let mut deletion = pool.begin().await.unwrap();
+        Tables
+            .load_for_deletion(&mut *deletion, ProjectId(id))
+            .await
+            .unwrap();
+        assert!(
+            sqlx::query(reference)
+                .bind(id)
+                .execute(&pool)
+                .await
+                .is_err()
+        );
+    }
 }
