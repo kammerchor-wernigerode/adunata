@@ -3,6 +3,7 @@
 !/.gitignore
 !/adunata.iml
 !/externalDependencies.xml
+!/icon.svg
 !/jsonSchemas.xml
 !/modules.xml
 !/vcs.xml
