@@ -73,6 +73,13 @@ impl Ports {
         }
     }
 
+    pub fn failing_at(self, step: &str) -> Self {
+        Self {
+            recorder: self.recorder.failing_at(step),
+            ..self
+        }
+    }
+
     pub fn journal(&self) -> Journal {
         self.recorder.journal()
     }

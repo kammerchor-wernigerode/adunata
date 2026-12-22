@@ -50,6 +50,7 @@ impl Delivery {
             transport: delivery_adapters::transport(&server_of(smtp))?,
             sender,
             confine_to,
+            time_limit: delivery_adapters::TIME_LIMIT,
         };
         Ok(Self {
             mailer,
@@ -101,6 +102,7 @@ pub async fn deliver_due(pool: &PgPool, delivery: &Delivery) -> Result<(), Failu
                 "mail delivery failed"
             );
         }
+        attempt.stored?;
     }
     Ok(())
 }
@@ -712,6 +714,18 @@ mod tests {
             .fetch_one(pool)
             .await
             .unwrap()
+        }
+
+        #[tokio::test]
+        async fn silent_mail_server_ends_the_attempt() {
+            let database = fresh_database().await;
+            let pool = database.pool();
+            enqueue_test_mail(&pool, &unique_token()).await;
+            let silent = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
+            let mut delivery = delivery(silent.local_addr().unwrap().port());
+            delivery.mailer.time_limit = Duration::from_millis(100);
+            deliver_due(&pool, &delivery).await.unwrap();
+            assert_eq!(state(&pool).await, (1, false, false));
         }
 
         #[tokio::test]

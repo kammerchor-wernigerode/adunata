@@ -3,11 +3,12 @@ use use_case::{Failure, Transactions};
 
 use crate::{Clock, DeliveryFailure, Mailer, MessageRepository};
 
-#[derive(Clone, Debug, PartialEq, Eq)]
+#[derive(Clone, Debug)]
 pub struct Attempt {
     pub message: MessageId,
     pub number: u32,
     pub outcome: Result<(), DeliveryFailure>,
+    pub stored: Result<(), Failure>,
 }
 
 pub async fn deliver_next_message<T, S, M>(
@@ -34,12 +35,15 @@ where
         Ok(()) => message.accepted(now),
         Err(_) => message.attempt_failed(now, max_attempts),
     }
-    store.store(&mut *transaction, &message).await?;
-    transactions.commit(transaction).await?;
+    let mut stored = store.store(&mut *transaction, &message).await;
+    if stored.is_ok() {
+        stored = transactions.commit(transaction).await;
+    }
     Ok(Some(Attempt {
         message: message.id,
         number: message.attempts,
         outcome,
+        stored,
     }))
 }
 
@@ -99,9 +103,21 @@ mod tests {
     }
 
     #[test]
+    fn an_attempt_that_cannot_be_stored_still_names_the_failure_of_its_delivery() {
+        let ports = Ports::default()
+            .with_waiting(1, 4, None)
+            .with_unreachable_mail_server()
+            .failing_at("store 1 waiting for 4@example.org -");
+        let attempt = deliver(&ports).unwrap();
+        assert!(attempt.outcome.is_err());
+        assert!(attempt.stored.is_err());
+        assert_eq!(ports.journal(), Journal::of(&["load next due"]));
+    }
+
+    #[test]
     fn a_pass_without_a_due_message_sends_nothing() {
         let ports = Ports::default().with_sent(1, 4, None);
-        assert_eq!(deliver(&ports), None);
+        assert!(deliver(&ports).is_none());
         assert_eq!(ports.journal(), Journal::of(&["load next due"]));
     }
 }

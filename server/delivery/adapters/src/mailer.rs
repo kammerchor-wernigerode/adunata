@@ -1,9 +1,13 @@
+use std::time::Duration;
+
 use delivery_application::{DeliveryFailure, Letter, Mailer};
 use lettre::message::header::{ContentType, HeaderName, HeaderValue};
 use lettre::message::{Attachment, Mailbox, MultiPart};
 use lettre::transport::smtp::Error;
 use lettre::transport::smtp::authentication::Credentials;
 use lettre::{Address, AsyncSmtpTransport, AsyncTransport, Message, Tokio1Executor};
+
+pub const TIME_LIMIT: Duration = Duration::from_mins(2);
 
 pub type SmtpTransport = AsyncSmtpTransport<Tokio1Executor>;
 
@@ -42,16 +46,17 @@ pub struct SmtpMailer {
     pub transport: SmtpTransport,
     pub sender: Mailbox,
     pub confine_to: Option<Address>,
+    pub time_limit: Duration,
 }
 
 impl Mailer for SmtpMailer {
     async fn send(&self, letter: &Letter) -> Result<(), DeliveryFailure> {
         let message = self.message(letter)?;
-        self.transport
-            .send(message)
-            .await
-            .map(|_| ())
-            .map_err(|error| DeliveryFailure(failure_kind(&error)))
+        match tokio::time::timeout(self.time_limit, self.transport.send(message)).await {
+            Ok(Ok(_)) => Ok(()),
+            Ok(Err(error)) => Err(DeliveryFailure(failure_kind(&error))),
+            Err(_) => Err(DeliveryFailure("timeout".to_owned())),
+        }
     }
 }
 

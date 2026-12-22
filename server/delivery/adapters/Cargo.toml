@@ -12,6 +12,7 @@ use-case.workspace = true
 lettre.workspace = true
 sqlx.workspace = true
 time.workspace = true
+tokio.workspace = true
 
 [lints]
 workspace = true

@@ -428,6 +428,7 @@ dependencies = [
  "roster-application",
  "sqlx",
  "time",
+ "tokio",
  "use-case",
 ]
 
