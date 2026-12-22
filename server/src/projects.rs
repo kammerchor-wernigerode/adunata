@@ -45,7 +45,7 @@ mod integration {
             .send("GET", &format!("/api/projects/{id}"), &Value::Null)
             .await;
         assert_eq!(stored["name"], "Weihnachtsoratorium");
-        let count: i64 = sqlx::query_scalar("SELECT count(*) FROM projects")
+        let count: i64 = sqlx::query_scalar("SELECT count(*) FROM planning.projects")
             .fetch_one(&instance.pool)
             .await
             .unwrap();
@@ -348,7 +348,7 @@ mod integration {
             )
             .await;
         assert_eq!(status, StatusCode::CREATED);
-        let text: String = sqlx::query_scalar("SELECT text_body FROM mail_outbox")
+        let text: String = sqlx::query_scalar("SELECT text_body FROM delivery.messages")
             .fetch_one(&instance.pool)
             .await
             .unwrap();
@@ -389,7 +389,7 @@ mod integration {
             body,
             json!({ "errors": [{ "field": "projectIds", "code": "deleted", "conflict": "999" }] })
         );
-        let count: i64 = sqlx::query_scalar("SELECT count(*) FROM gatherings")
+        let count: i64 = sqlx::query_scalar("SELECT count(*) FROM planning.gatherings")
             .fetch_one(&instance.pool)
             .await
             .unwrap();
@@ -412,7 +412,7 @@ mod integration {
             .await;
         assert_eq!(status, StatusCode::OK);
         assert_eq!(stored["projectIds"], json!([]));
-        let responses: i64 = sqlx::query_scalar("SELECT count(*) FROM responses JOIN invitations ON invitations.id = responses.invitation_id WHERE invitations.gathering_id = $1")
+        let responses: i64 = sqlx::query_scalar("SELECT count(*) FROM participation.responses JOIN participation.invitations ON invitations.id = responses.invitation_id WHERE invitations.gathering_id = $1")
             .bind(gathering)
             .fetch_one(&instance.pool)
             .await
@@ -438,7 +438,7 @@ mod integration {
         ] {
             let gathering = invitations::testing::gathering(pool, "Probe", first, last).await;
             if cancelled {
-                sqlx::query("UPDATE gatherings SET cancelled_at = now() WHERE id = $1")
+                sqlx::query("UPDATE planning.gatherings SET cancelled_at = now() WHERE id = $1")
                     .bind(gathering)
                     .execute(pool)
                     .await
@@ -502,11 +502,11 @@ mod integration {
         let gathering = instance.gathering_in(project, 3, 4).await;
         let clara = instance.member("Clara").await;
         for statement in [
-            "INSERT INTO line_ups (project_id, member_id) SELECT $1, $2 WHERE $3 > 0",
-            "INSERT INTO project_links (project_id, member_id, asked) SELECT $1, $2, true WHERE $3 > 0",
-            "INSERT INTO asked_declines (project_id, member_id, gathering_id) VALUES ($1, $2, $3)",
-            "INSERT INTO project_mail_gatherings (project_id, member_id, gathering_id) VALUES ($1, $2, $3)",
-            "INSERT INTO project_link_old_links (project_id, member_id, gathering_id, secret_hash, link_hash) VALUES ($1, $2, $3, 'old', 'link')",
+            "INSERT INTO participation.line_ups (project_id, member_id) SELECT $1, $2 WHERE $3 > 0",
+            "INSERT INTO participation.project_links (project_id, member_id, asked) SELECT $1, $2, true WHERE $3 > 0",
+            "INSERT INTO participation.asked_declines (project_id, member_id, gathering_id) VALUES ($1, $2, $3)",
+            "INSERT INTO participation.project_mail_gatherings (project_id, member_id, gathering_id) VALUES ($1, $2, $3)",
+            "INSERT INTO participation.project_link_old_links (project_id, member_id, gathering_id, secret_hash, link_hash) VALUES ($1, $2, $3, 'old', 'link')",
             "INSERT INTO delivery.messages (recipient, subject, text_body, html_body, reference, member_id) SELECT 'clara@example.org', 's', 't', 'h', 'project/' || $1::bigint, $2 WHERE $3 > 0",
         ] {
             sqlx::query(statement)
@@ -521,14 +521,14 @@ mod integration {
         let (status, _) = instance.send("DELETE", &path, &Value::Null).await;
         assert_eq!(status, StatusCode::NO_CONTENT);
         for table in [
-            "projects",
-            "gathering_projects",
-            "line_ups",
-            "project_links",
-            "asked_declines",
-            "project_mail_gatherings",
-            "project_link_old_links",
-            "mail_outbox",
+            "planning.projects",
+            "planning.gathering_projects",
+            "participation.line_ups",
+            "participation.project_links",
+            "participation.asked_declines",
+            "participation.project_mail_gatherings",
+            "participation.project_link_old_links",
+            "delivery.messages",
         ] {
             let rows: i64 =
                 sqlx::query_scalar(sqlx::AssertSqlSafe(format!("SELECT count(*) FROM {table}")))
@@ -569,12 +569,13 @@ mod integration {
 
         let database = crate::database::testing::fresh_database().await;
         let pool = database.pool();
-        let id: i64 =
-            sqlx::query_scalar("INSERT INTO projects (name) VALUES ('Passion') RETURNING id")
-                .fetch_one(&pool)
-                .await
-                .unwrap();
-        let reference = "SELECT 1 FROM projects WHERE id = $1 FOR KEY SHARE NOWAIT";
+        let id: i64 = sqlx::query_scalar(
+            "INSERT INTO planning.projects (name) VALUES ('Passion') RETURNING id",
+        )
+        .fetch_one(&pool)
+        .await
+        .unwrap();
+        let reference = "SELECT 1 FROM planning.projects WHERE id = $1 FOR KEY SHARE NOWAIT";
 
         let mut save = pool.begin().await.unwrap();
         Tables

@@ -23,7 +23,7 @@ pub mod testing {
     }
 
     pub async fn invitations_with_mails(pool: &PgPool) -> Vec<(i64, i64)> {
-        sqlx::query_as("SELECT invitation_id, count(*) FROM mail_outbox GROUP BY invitation_id ORDER BY invitation_id")
+        sqlx::query_as("SELECT substring(reference FROM '^invitation/(.*)$')::bigint, count(*) FROM delivery.messages GROUP BY 1 ORDER BY 1")
             .fetch_all(pool)
             .await
             .unwrap()
@@ -54,7 +54,7 @@ pub mod testing {
 
     pub async fn member(pool: &PgPool, first_name: &str, language: &str) -> i64 {
         sqlx::query_scalar(
-            "INSERT INTO members (first_name, last_name, mail, language) VALUES ($1, 'Tester', $1 || '@example.org', $2) RETURNING id",
+            "INSERT INTO roster.members (first_name, last_name, mail, language) VALUES ($1, 'Tester', $1 || '@example.org', $2) RETURNING id",
         )
         .bind(first_name)
         .bind(language)
@@ -65,15 +65,15 @@ pub mod testing {
 
     pub async fn named_by_project_mail(pool: &PgPool, gathering_id: i64, member_id: i64) -> i64 {
         let project: i64 = sqlx::query_scalar(
-            "INSERT INTO projects (name) VALUES (gen_random_uuid()::text) RETURNING id",
+            "INSERT INTO planning.projects (name) VALUES (gen_random_uuid()::text) RETURNING id",
         )
         .fetch_one(pool)
         .await
         .unwrap();
         for query in [
-            "INSERT INTO gathering_projects (gathering_id, project_id) VALUES ($2, $1)",
-            "INSERT INTO project_links (project_id, member_id, asked) VALUES ($1, $3, true)",
-            "INSERT INTO project_mail_gatherings (project_id, gathering_id, member_id) VALUES ($1, $2, $3)",
+            "INSERT INTO planning.gathering_projects (gathering_id, project_id) VALUES ($2, $1)",
+            "INSERT INTO participation.project_links (project_id, member_id, asked) VALUES ($1, $3, true)",
+            "INSERT INTO participation.project_mail_gatherings (project_id, gathering_id, member_id) VALUES ($1, $2, $3)",
         ] {
             sqlx::query(query)
                 .bind(project)
@@ -89,7 +89,7 @@ pub mod testing {
     /// Stores a gathering whose days lie the given number of days from today and returns the id.
     pub async fn gathering(pool: &PgPool, title: &str, first: i32, last: i32) -> i64 {
         sqlx::query_scalar(
-            "INSERT INTO gatherings (title, places, first_day, last_day) VALUES ($1, ARRAY['Drübeck Abbey'], $2, $3) RETURNING id",
+            "INSERT INTO planning.gatherings (title, places, first_day, last_day) VALUES ($1, ARRAY['Drübeck Abbey'], $2, $3) RETURNING id",
         )
         .bind(title)
         .bind(api::testing::day(first))
@@ -1239,7 +1239,7 @@ mod tests {
 
         async fn invitations(pool: &PgPool, gathering_id: i64) -> Vec<String> {
             sqlx::query_scalar(
-                    "SELECT members.first_name FROM invitations JOIN members ON members.id = invitations.member_id WHERE gathering_id = $1 ORDER BY members.first_name",
+                    "SELECT members.first_name FROM participation.invitations JOIN roster.members ON members.id = invitations.member_id WHERE gathering_id = $1 ORDER BY members.first_name",
                 )
                 .bind(gathering_id)
                 .fetch_all(pool)
@@ -1263,7 +1263,7 @@ mod tests {
                 assert!(status.is_success(), "{action}: {status}");
             }
             let mails: Vec<(String, String)> =
-                sqlx::query_as("SELECT text_body, html_body FROM mail_outbox ORDER BY id")
+                sqlx::query_as("SELECT text_body, html_body FROM delivery.messages ORDER BY id")
                     .fetch_all(&pool)
                     .await
                     .unwrap();
@@ -1283,7 +1283,7 @@ mod tests {
             let mut ids = Vec::new();
             for (first_name, gathering) in [("Clara", ended), ("Ben", weekend)] {
                 let member = member(&pool, first_name, "de").await;
-                let id: i64 = sqlx::query_scalar("INSERT INTO invitations (gathering_id, member_id, notified) VALUES ($1, $2, true) RETURNING id")
+                let id: i64 = sqlx::query_scalar("INSERT INTO participation.invitations (gathering_id, member_id, notified) VALUES ($1, $2, true) RETURNING id")
                     .bind(gathering)
                     .bind(member)
                     .fetch_one(&pool)
@@ -1304,10 +1304,12 @@ mod tests {
         }
 
         async fn mails(pool: &PgPool) -> i64 {
-            sqlx::query_scalar("SELECT count(*) FROM mail_outbox WHERE invitation_id IS NOT NULL")
-                .fetch_one(pool)
-                .await
-                .unwrap()
+            sqlx::query_scalar(
+                "SELECT count(*) FROM delivery.messages WHERE reference LIKE 'invitation/%'",
+            )
+            .fetch_one(pool)
+            .await
+            .unwrap()
         }
 
         async fn invite(
@@ -1333,7 +1335,7 @@ mod tests {
             let (_, cookie) = signed_in_organizer(&pool).await;
             member(&pool, "Clara", "de").await;
             member(&pool, "Johannes", "en").await;
-            sqlx::query("INSERT INTO members (first_name, last_name, mail, language, active) VALUES ('Robert', 'Tester', 'robert@example.org', 'de', false)")
+            sqlx::query("INSERT INTO roster.members (first_name, last_name, mail, language, active) VALUES ('Robert', 'Tester', 'robert@example.org', 'de', false)")
                     .execute(&pool)
                     .await
                     .unwrap();
@@ -1359,7 +1361,7 @@ mod tests {
             assert_eq!(status, StatusCode::CREATED);
             let unreachable = delivery::testing::delivery(1);
             delivery::deliver_due(&pool, &unreachable).await.unwrap();
-            let waiting: i64 = sqlx::query_scalar("SELECT count(*) FROM mail_outbox WHERE sent_at IS NULL AND failed_at IS NULL AND recipient IS NOT NULL")
+            let waiting: i64 = sqlx::query_scalar("SELECT count(*) FROM delivery.messages WHERE sent_at IS NULL AND failed_at IS NULL AND recipient IS NOT NULL")
                     .fetch_one(&pool)
                     .await
                     .unwrap();
@@ -1411,7 +1413,7 @@ mod tests {
         }
 
         async fn invitation_secret(pool: &PgPool) -> String {
-            let text: String = sqlx::query_scalar("SELECT text_body FROM mail_outbox WHERE invitation_id IS NOT NULL ORDER BY id DESC LIMIT 1")
+            let text: String = sqlx::query_scalar("SELECT text_body FROM delivery.messages WHERE reference LIKE 'invitation/%' ORDER BY id DESC LIMIT 1")
                     .fetch_one(pool)
                     .await
                     .unwrap();
@@ -1472,7 +1474,7 @@ mod tests {
         }
 
         async fn texts_in_outbox(pool: &PgPool) -> Vec<String> {
-            sqlx::query_scalar("SELECT text_body FROM mail_outbox ORDER BY id")
+            sqlx::query_scalar("SELECT text_body FROM delivery.messages ORDER BY id")
                 .fetch_all(pool)
                 .await
                 .unwrap()
@@ -1503,7 +1505,7 @@ mod tests {
                 let clara = member(&pool, "Clara", "de").await;
                 let weekend = gathering(&pool, "Rehearsal weekend", 10, 12).await;
                 sqlx::query(
-                    "INSERT INTO gathering_projects (gathering_id, project_id) VALUES ($1, $2)",
+                    "INSERT INTO planning.gathering_projects (gathering_id, project_id) VALUES ($1, $2)",
                 )
                 .bind(weekend)
                 .bind(project["id"].as_i64().unwrap())
@@ -1604,13 +1606,15 @@ mod tests {
             let pool = database.pool();
             let (_, cookie) = signed_in_organizer(&pool).await;
             let (weekend, invitation) = one_invitation(&pool, &cookie).await;
-            sqlx::query("UPDATE gatherings SET first_day = $2, last_day = $3 WHERE id = $1")
-                .bind(weekend)
-                .bind(api::testing::day(-3))
-                .bind(api::testing::day(-1))
-                .execute(&pool)
-                .await
-                .unwrap();
+            sqlx::query(
+                "UPDATE planning.gatherings SET first_day = $2, last_day = $3 WHERE id = $1",
+            )
+            .bind(weekend)
+            .bind(api::testing::day(-3))
+            .bind(api::testing::day(-1))
+            .execute(&pool)
+            .await
+            .unwrap();
             let (status, body) = send(
                 api::testing::state(pool.clone()),
                 &cookie,
@@ -1633,7 +1637,7 @@ mod tests {
 
         async fn newest_calendar(pool: &PgPool, recipient: &str) -> String {
             sqlx::query_scalar(
-                "SELECT calendar FROM mail_outbox WHERE recipient = $1 ORDER BY id DESC LIMIT 1",
+                "SELECT calendar FROM delivery.messages WHERE recipient = $1 ORDER BY id DESC LIMIT 1",
             )
             .bind(recipient)
             .fetch_one(pool)
@@ -1644,7 +1648,7 @@ mod tests {
         async fn change_twice(pool: &PgPool, gathering_id: i64) {
             for _ in 0..2 {
                 sqlx::query(
-                    "UPDATE gatherings SET version = version + 1, changed_at = now() WHERE id = $1",
+                    "UPDATE planning.gatherings SET version = version + 1, changed_at = now() WHERE id = $1",
                 )
                 .bind(gathering_id)
                 .execute(pool)
@@ -1751,7 +1755,7 @@ mod tests {
             );
             let subject = format!("Cancelled: Rehearsal weekend, {span}");
             let cancellations: Vec<(String, String)> = sqlx::query_as(
-                    "SELECT recipient, subject FROM mail_outbox WHERE subject NOT LIKE 'Invitation%' AND subject NOT LIKE 'Einladung%' ORDER BY recipient",
+                    "SELECT recipient, subject FROM delivery.messages WHERE subject NOT LIKE 'Invitation%' AND subject NOT LIKE 'Einladung%' ORDER BY recipient",
                 )
                 .fetch_all(&pool)
                 .await
@@ -1799,7 +1803,7 @@ mod tests {
             assert_eq!(cancellation.await.unwrap(), StatusCode::NO_CONTENT);
 
             let cancellation_mails: i64 = sqlx::query_scalar(
-                "SELECT count(*) FROM mail_outbox WHERE subject LIKE 'Abgesagt%'",
+                "SELECT count(*) FROM delivery.messages WHERE subject LIKE 'Abgesagt%'",
             )
             .fetch_one(&pool)
             .await
@@ -1860,14 +1864,14 @@ mod tests {
         }
 
         async fn reminded(pool: &PgPool) -> Vec<String> {
-            sqlx::query_scalar("SELECT recipient FROM mail_outbox WHERE subject LIKE 'Erinnerung%' OR subject LIKE 'Reminder%' ORDER BY recipient")
+            sqlx::query_scalar("SELECT recipient FROM delivery.messages WHERE subject LIKE 'Erinnerung%' OR subject LIKE 'Reminder%' ORDER BY recipient")
                 .fetch_all(pool)
                 .await
                 .unwrap()
         }
 
         async fn answer(pool: &PgPool, gathering_id: i64, first_name: &str, status: &str) {
-            sqlx::query("INSERT INTO responses (invitation_id, status, beds, changed_by) SELECT invitations.id, $3, 'none', 'member' FROM invitations JOIN members ON members.id = invitations.member_id WHERE gathering_id = $1 AND members.first_name = $2")
+            sqlx::query("INSERT INTO participation.responses (invitation_id, status, beds, changed_by) SELECT invitations.id, $3, 'none', 'member' FROM participation.invitations JOIN roster.members ON members.id = invitations.member_id WHERE gathering_id = $1 AND members.first_name = $2")
                 .bind(gathering_id)
                 .bind(first_name)
                 .bind(status)
@@ -1881,7 +1885,7 @@ mod tests {
             gathering_id: i64,
             first_name: &str,
         ) -> Option<Vec<u8>> {
-            sqlx::query_scalar("SELECT invitations.secret_hash FROM invitations JOIN members ON members.id = invitations.member_id WHERE gathering_id = $1 AND members.first_name = $2")
+            sqlx::query_scalar("SELECT invitations.secret_hash FROM participation.invitations JOIN roster.members ON members.id = invitations.member_id WHERE gathering_id = $1 AND members.first_name = $2")
                 .bind(gathering_id)
                 .bind(first_name)
                 .fetch_one(pool)
@@ -1908,7 +1912,7 @@ mod tests {
             )
             .await;
             let mails: Vec<(String, String)> = sqlx::query_as(
-                    "SELECT subject, html_body FROM mail_outbox WHERE recipient IN ('Clara@example.org', 'Johannes@example.org') ORDER BY recipient, id",
+                    "SELECT subject, html_body FROM delivery.messages WHERE recipient IN ('Clara@example.org', 'Johannes@example.org') ORDER BY recipient, id",
                 )
                 .fetch_all(&pool)
                 .await
@@ -1955,7 +1959,7 @@ mod tests {
             invite(&pool, &cookie, weekend, json!({})).await;
             answer(&pool, weekend, "Root", "accepted").await;
             answer(&pool, weekend, "Robert", "tentative").await;
-            sqlx::query("UPDATE members SET active = false WHERE first_name = 'Johannes'")
+            sqlx::query("UPDATE roster.members SET active = false WHERE first_name = 'Johannes'")
                 .execute(&pool)
                 .await
                 .unwrap();
@@ -1999,12 +2003,12 @@ mod tests {
             let weekend = gathering(&pool, "Rehearsal weekend", 10, 12).await;
             invite(&pool, &cookie, weekend, json!({})).await;
             answer(&pool, weekend, "Root", "accepted").await;
-            sqlx::query("UPDATE invitations SET secret_hash = NULL WHERE member_id = (SELECT id FROM members WHERE first_name = 'Clara')")
+            sqlx::query("UPDATE participation.invitations SET secret_hash = NULL WHERE member_id = (SELECT id FROM roster.members WHERE first_name = 'Clara')")
                 .execute(&pool)
                 .await
                 .unwrap();
             sqlx::query(
-                "UPDATE delivery.messages SET failed_at = now(), recipient = NULL, recipient_name = NULL, subject = NULL, text_body = NULL, html_body = NULL, calendar = NULL WHERE member_id = (SELECT id FROM members WHERE first_name = 'Johannes')",
+                "UPDATE delivery.messages SET failed_at = now(), recipient = NULL, recipient_name = NULL, subject = NULL, text_body = NULL, html_body = NULL, calendar = NULL WHERE member_id = (SELECT id FROM roster.members WHERE first_name = 'Johannes')",
             )
             .execute(&pool)
             .await
@@ -2037,20 +2041,22 @@ mod tests {
             let weekend = gathering(&pool, "Rehearsal weekend", 10, 12).await;
             invite(&pool, &cookie, weekend, json!({})).await;
             let before = secret_hash(&pool, weekend, "Root").await;
-            sqlx::query("UPDATE gatherings SET first_day = $2, last_day = $3 WHERE id = $1")
-                .bind(weekend)
-                .bind(api::testing::day(-3))
-                .bind(api::testing::day(-1))
-                .execute(&pool)
-                .await
-                .unwrap();
+            sqlx::query(
+                "UPDATE planning.gatherings SET first_day = $2, last_day = $3 WHERE id = $1",
+            )
+            .bind(weekend)
+            .bind(api::testing::day(-3))
+            .bind(api::testing::day(-1))
+            .execute(&pool)
+            .await
+            .unwrap();
             let (status, body) = remind(&pool, &cookie, weekend).await;
             assert_eq!(status, StatusCode::UNPROCESSABLE_ENTITY);
             assert_eq!(
                 body,
                 json!({ "errors": [{ "field": "gathering", "code": "ended" }] })
             );
-            sqlx::query("UPDATE gatherings SET first_day = $2, last_day = $3, cancelled_at = now() WHERE id = $1")
+            sqlx::query("UPDATE planning.gatherings SET first_day = $2, last_day = $3, cancelled_at = now() WHERE id = $1")
                 .bind(weekend)
                 .bind(api::testing::day(10))
                 .bind(api::testing::day(12))
@@ -2098,7 +2104,7 @@ mod tests {
         }
 
         async fn set_deadline(pool: &PgPool, gathering_id: i64, days: i32) {
-            sqlx::query("UPDATE gatherings SET response_deadline_days = $2 WHERE id = $1")
+            sqlx::query("UPDATE planning.gatherings SET response_deadline_days = $2 WHERE id = $1")
                 .bind(gathering_id)
                 .bind(days)
                 .execute(pool)
@@ -2197,13 +2203,13 @@ mod tests {
 
         async fn project_of(pool: &PgPool, gathering_id: i64) -> i64 {
             let project: i64 = sqlx::query_scalar(
-                "INSERT INTO projects (name) VALUES ('Weihnachtsoratorium') RETURNING id",
+                "INSERT INTO planning.projects (name) VALUES ('Weihnachtsoratorium') RETURNING id",
             )
             .fetch_one(pool)
             .await
             .unwrap();
             sqlx::query(
-                "INSERT INTO gathering_projects (gathering_id, project_id) VALUES ($1, $2)",
+                "INSERT INTO planning.gathering_projects (gathering_id, project_id) VALUES ($1, $2)",
             )
             .bind(gathering_id)
             .bind(project)
@@ -2227,7 +2233,7 @@ mod tests {
         }
 
         async fn set_active(pool: &PgPool, member_id: i64, active: bool) {
-            sqlx::query("UPDATE members SET active = $2 WHERE id = $1")
+            sqlx::query("UPDATE roster.members SET active = $2 WHERE id = $1")
                 .bind(member_id)
                 .bind(active)
                 .execute(pool)
@@ -2236,7 +2242,7 @@ mod tests {
         }
 
         async fn notified(pool: &PgPool, gathering_id: i64, first_name: &str) -> bool {
-            sqlx::query_scalar("SELECT invitations.notified FROM invitations JOIN members ON members.id = invitations.member_id WHERE gathering_id = $1 AND members.first_name = $2")
+            sqlx::query_scalar("SELECT invitations.notified FROM participation.invitations JOIN roster.members ON members.id = invitations.member_id WHERE gathering_id = $1 AND members.first_name = $2")
                 .bind(gathering_id)
                 .bind(first_name)
                 .fetch_one(pool)
@@ -2256,7 +2262,7 @@ mod tests {
         }
 
         async fn insert_notified(pool: &PgPool, gathering_id: i64, member_id: i64) {
-            sqlx::query("INSERT INTO invitations (gathering_id, member_id, secret_hash, notified) VALUES ($1, $2, gen_random_uuid()::text::bytea, true)")
+            sqlx::query("INSERT INTO participation.invitations (gathering_id, member_id, secret_hash, notified) VALUES ($1, $2, gen_random_uuid()::text::bytea, true)")
                 .bind(gathering_id)
                 .bind(member_id)
                 .execute(pool)
@@ -2341,7 +2347,7 @@ mod tests {
             assert_eq!(status, StatusCode::CREATED);
             assert_eq!(body, json!({ "count": 2 }));
             let notices: Vec<(String, bool)> = sqlx::query_as(
-                "SELECT recipient, calendar IS NOT NULL FROM mail_outbox ORDER BY recipient",
+                "SELECT recipient, calendar IS NOT NULL FROM delivery.messages ORDER BY recipient",
             )
             .fetch_all(&pool)
             .await
@@ -2374,13 +2380,13 @@ mod tests {
             let running = gathering(&pool, "Chorfahrt", -1, 1).await;
             for id in [cancelled, ended, running] {
                 let project = project_of(&pool, id).await;
-                sqlx::query("UPDATE projects SET name = $2 WHERE id = $1")
+                sqlx::query("UPDATE planning.projects SET name = $2 WHERE id = $1")
                     .bind(project)
                     .bind(format!("Project {id}"))
                     .execute(&pool)
                     .await
                     .unwrap();
-                sqlx::query("INSERT INTO invitations (gathering_id, member_id, notified) VALUES ($1, $2, false)")
+                sqlx::query("INSERT INTO participation.invitations (gathering_id, member_id, notified) VALUES ($1, $2, false)")
                     .bind(id)
                     .bind(clara)
                     .execute(&pool)
@@ -2417,7 +2423,7 @@ mod tests {
             let pool = database.pool();
             let clara = member(&pool, "Clara", "de").await;
             let weekend = gathering(&pool, "Rehearsal weekend", 10, 12).await;
-            sqlx::query("INSERT INTO invitations (gathering_id, member_id, notified) VALUES ($1, $2, false)")
+            sqlx::query("INSERT INTO participation.invitations (gathering_id, member_id, notified) VALUES ($1, $2, false)")
                 .bind(weekend)
                 .bind(clara)
                 .execute(&pool)
@@ -2485,7 +2491,7 @@ mod tests {
             .await;
             assert_eq!(status, StatusCode::NO_CONTENT);
             let recipients: Vec<String> =
-                sqlx::query_scalar("SELECT recipient FROM mail_outbox ORDER BY recipient")
+                sqlx::query_scalar("SELECT recipient FROM delivery.messages ORDER BY recipient")
                     .fetch_all(&pool)
                     .await
                     .unwrap();
@@ -2493,7 +2499,7 @@ mod tests {
         }
 
         async fn insert_taken_out(pool: &PgPool, gathering_id: i64, member_id: i64, by: &str) {
-            sqlx::query("INSERT INTO invitations (gathering_id, member_id, secret_hash, notified, taken_out) VALUES ($1, $2, gen_random_uuid()::text::bytea, true, $3)")
+            sqlx::query("INSERT INTO participation.invitations (gathering_id, member_id, secret_hash, notified, taken_out) VALUES ($1, $2, gen_random_uuid()::text::bytea, true, $3)")
                 .bind(gathering_id)
                 .bind(member_id)
                 .bind(by)
@@ -2518,7 +2524,7 @@ mod tests {
             pool: &PgPool,
         ) -> Vec<(i64, Option<i64>, Option<i64>, String, Option<String>)> {
             sqlx::query_as(
-                "SELECT member_id, invitation_id, project_id, subject, calendar FROM mail_outbox ORDER BY id",
+                "SELECT member_id, substring(reference FROM '^invitation/(.*)$')::bigint, substring(reference FROM '^project/(.*)$')::bigint, subject, calendar FROM delivery.messages ORDER BY id",
             )
             .fetch_all(pool)
             .await
@@ -2572,7 +2578,7 @@ mod tests {
             let weekend = gathering(&pool, "Probenwochenende", 10, 12).await;
             named_by_project_mail(&pool, weekend, clara).await;
             sqlx::query(
-                "INSERT INTO invitations (gathering_id, member_id, notified) VALUES ($1, $2, false)",
+                "INSERT INTO participation.invitations (gathering_id, member_id, notified) VALUES ($1, $2, false)",
             )
             .bind(weekend)
             .bind(clara)
@@ -2653,7 +2659,7 @@ mod tests {
             let clara = member(&pool, "Clara", "en").await;
             let weekend = gathering(&pool, "Probenwochenende", 10, 12).await;
             named_by_project_mail(&pool, weekend, clara).await;
-            sqlx::query("DELETE FROM gathering_projects WHERE gathering_id = $1")
+            sqlx::query("DELETE FROM planning.gathering_projects WHERE gathering_id = $1")
                 .bind(weekend)
                 .execute(&pool)
                 .await
@@ -2672,7 +2678,7 @@ mod tests {
             let weekend = gathering(&pool, "Rehearsal weekend", 10, 12).await;
             let project = project_of(&pool, weekend).await;
             line_up(&pool, &cookie, project, &[clara]).await;
-            let id: i64 = sqlx::query_scalar("SELECT id FROM invitations")
+            let id: i64 = sqlx::query_scalar("SELECT id FROM participation.invitations")
                 .fetch_one(&pool)
                 .await
                 .unwrap();
@@ -2719,7 +2725,7 @@ mod tests {
 
         async fn invitation_of(pool: &PgPool, gathering_id: i64, member_id: i64) -> i64 {
             sqlx::query_scalar(
-                "SELECT id FROM invitations WHERE gathering_id = $1 AND member_id = $2",
+                "SELECT id FROM participation.invitations WHERE gathering_id = $1 AND member_id = $2",
             )
             .bind(gathering_id)
             .bind(member_id)
@@ -2730,7 +2736,7 @@ mod tests {
 
         async fn taken_out(pool: &PgPool, gathering_id: i64, member_id: i64) -> Option<String> {
             sqlx::query_scalar(
-                "SELECT taken_out FROM invitations WHERE gathering_id = $1 AND member_id = $2",
+                "SELECT taken_out FROM participation.invitations WHERE gathering_id = $1 AND member_id = $2",
             )
             .bind(gathering_id)
             .bind(member_id)
@@ -2740,7 +2746,7 @@ mod tests {
         }
 
         async fn responses_of(pool: &PgPool, member_id: i64) -> Vec<i64> {
-            sqlx::query_scalar("SELECT invitations.gathering_id FROM responses JOIN invitations ON invitations.id = responses.invitation_id WHERE invitations.member_id = $1 ORDER BY 1")
+            sqlx::query_scalar("SELECT invitations.gathering_id FROM participation.responses JOIN participation.invitations ON invitations.id = responses.invitation_id WHERE invitations.member_id = $1 ORDER BY 1")
                 .bind(member_id)
                 .fetch_all(pool)
                 .await
@@ -2748,7 +2754,7 @@ mod tests {
         }
 
         async fn secret_of(pool: &PgPool, first_name: &str) -> String {
-            let text: String = sqlx::query_scalar("SELECT text_body FROM mail_outbox WHERE recipient = $1 || '@example.org' ORDER BY id DESC LIMIT 1")
+            let text: String = sqlx::query_scalar("SELECT text_body FROM delivery.messages WHERE recipient = $1 || '@example.org' ORDER BY id DESC LIMIT 1")
                 .bind(first_name)
                 .fetch_one(pool)
                 .await
@@ -2758,7 +2764,7 @@ mod tests {
         }
 
         async fn outbox(pool: &PgPool) -> Vec<String> {
-            sqlx::query_scalar("SELECT recipient FROM mail_outbox ORDER BY id")
+            sqlx::query_scalar("SELECT recipient FROM delivery.messages ORDER BY id")
                 .fetch_all(pool)
                 .await
                 .unwrap()
@@ -2787,7 +2793,7 @@ mod tests {
             let project = project_of(&pool, voice_test).await;
             let rehearsal = gathering(&pool, "Probe", 14, 15).await;
             sqlx::query(
-                "INSERT INTO gathering_projects (gathering_id, project_id) VALUES ($1, $2)",
+                "INSERT INTO planning.gathering_projects (gathering_id, project_id) VALUES ($1, $2)",
             )
             .bind(rehearsal)
             .bind(project)
@@ -2878,7 +2884,7 @@ mod tests {
             for member_id in [clara, ben, erik] {
                 off.push(invitation_of(&pool, weekend, member_id).await);
             }
-            sqlx::query("DELETE FROM mail_outbox")
+            sqlx::query("DELETE FROM delivery.messages")
                 .execute(&pool)
                 .await
                 .unwrap();
@@ -2937,7 +2943,7 @@ mod tests {
             let (_, body) = remind(&pool, &cookie, weekend).await;
             assert_eq!(body, json!({ "count": 1 }));
             assert_eq!(reminded(&pool).await, vec!["Dora@example.org"]);
-            sqlx::query("DELETE FROM mail_outbox")
+            sqlx::query("DELETE FROM delivery.messages")
                 .execute(&pool)
                 .await
                 .unwrap();
@@ -3069,7 +3075,7 @@ mod tests {
             )
             .await;
             assert_eq!(overview["rows"].as_array().unwrap().len(), 7);
-            let left: i64 = sqlx::query_scalar("SELECT count(*) FROM responses")
+            let left: i64 = sqlx::query_scalar("SELECT count(*) FROM participation.responses")
                 .fetch_one(&pool)
                 .await
                 .unwrap();
@@ -3101,7 +3107,7 @@ mod tests {
             insert_notified(&pool, weekend, dora).await;
             insert_notified(&pool, elsewhere, clara).await;
             sqlx::query(
-                "INSERT INTO gathering_projects (gathering_id, project_id) VALUES ($1, $2)",
+                "INSERT INTO planning.gathering_projects (gathering_id, project_id) VALUES ($1, $2)",
             )
             .bind(elsewhere)
             .bind(project)
@@ -3120,11 +3126,13 @@ mod tests {
             assert_eq!(body, json!({ "takenOff": 0, "takenBack": 0 }));
             assert_eq!(taken_out(&pool, weekend, dora).await, None);
             assert_eq!(taken_out(&pool, elsewhere, clara).await, None);
-            sqlx::query("UPDATE invitations SET taken_out = 'gathering' WHERE id = ANY($1)")
-                .bind([other, outside])
-                .execute(&pool)
-                .await
-                .unwrap();
+            sqlx::query(
+                "UPDATE participation.invitations SET taken_out = 'gathering' WHERE id = ANY($1)",
+            )
+            .bind([other, outside])
+            .execute(&pool)
+            .await
+            .unwrap();
             let standing = invitation_of(&pool, weekend, clara).await;
             let (_, body) = change_at(
                 &pool,
@@ -3195,7 +3203,7 @@ mod tests {
             let ended = gathering(&pool, "Herbstcamp", 13, 14).await;
             let project = project_of(&pool, cancelled).await;
             sqlx::query(
-                "INSERT INTO gathering_projects (gathering_id, project_id) VALUES ($1, $2)",
+                "INSERT INTO planning.gathering_projects (gathering_id, project_id) VALUES ($1, $2)",
             )
             .bind(ended)
             .bind(project)
@@ -3203,17 +3211,19 @@ mod tests {
             .await
             .unwrap();
             line_up(&pool, &cookie, project, &[clara]).await;
-            sqlx::query("UPDATE gatherings SET cancelled_at = now() WHERE id = $1")
+            sqlx::query("UPDATE planning.gatherings SET cancelled_at = now() WHERE id = $1")
                 .bind(cancelled)
                 .execute(&pool)
                 .await
                 .unwrap();
-            sqlx::query("UPDATE gatherings SET first_day = $2, last_day = $2 WHERE id = $1")
-                .bind(ended)
-                .bind(api::testing::day(-3))
-                .execute(&pool)
-                .await
-                .unwrap();
+            sqlx::query(
+                "UPDATE planning.gatherings SET first_day = $2, last_day = $2 WHERE id = $1",
+            )
+            .bind(ended)
+            .bind(api::testing::day(-3))
+            .execute(&pool)
+            .await
+            .unwrap();
             for (id, code) in [(cancelled, "cancelled"), (ended, "ended")] {
                 let invitation = invitation_of(&pool, id, clara).await;
                 let (status, body) =

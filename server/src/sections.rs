@@ -457,13 +457,13 @@ mod integration {
         let gathering =
             crate::invitations::testing::gathering(&instance.pool, "Rehearsal weekend", 10, 12)
                 .await;
-        sqlx::query("INSERT INTO invitations (gathering_id, member_id, secret_hash, notified) VALUES ($1, $2, '\\x02', true)")
+        sqlx::query("INSERT INTO participation.invitations (gathering_id, member_id, secret_hash, notified) VALUES ($1, $2, '\\x02', true)")
             .bind(gathering)
             .bind(anna["id"].as_i64().unwrap())
             .execute(&instance.pool)
             .await
             .unwrap();
-        sqlx::query("INSERT INTO responses (invitation_id, status, beds, changed_by) SELECT id, 'accepted', 'none', 'member' FROM invitations")
+        sqlx::query("INSERT INTO participation.responses (invitation_id, status, beds, changed_by) SELECT id, 'accepted', 'none', 'member' FROM participation.invitations")
             .execute(&instance.pool)
             .await
             .unwrap();
@@ -480,7 +480,7 @@ mod integration {
             .find(|member| member["id"] == anna["id"])
             .unwrap();
         assert_eq!(stored["sectionId"], Value::Null);
-        let responses: i64 = sqlx::query_scalar("SELECT count(*) FROM responses")
+        let responses: i64 = sqlx::query_scalar("SELECT count(*) FROM participation.responses")
             .fetch_one(&instance.pool)
             .await
             .unwrap();
@@ -500,7 +500,7 @@ mod integration {
         assert_eq!(status, StatusCode::OK);
 
         let mut holder = instance.pool.begin().await.unwrap();
-        sqlx::query("SELECT id FROM members WHERE id = $1 FOR NO KEY UPDATE")
+        sqlx::query("SELECT id FROM roster.members WHERE id = $1 FOR NO KEY UPDATE")
             .bind(anna)
             .execute(&mut *holder)
             .await
@@ -542,7 +542,7 @@ mod integration {
         tokio::task::JoinHandle<(StatusCode, Value)>,
     ) {
         let mut holder = instance.pool.begin().await.unwrap();
-        sqlx::query("SELECT id FROM members WHERE id = $1 FOR NO KEY UPDATE")
+        sqlx::query("SELECT id FROM roster.members WHERE id = $1 FOR NO KEY UPDATE")
             .bind(member)
             .execute(&mut *holder)
             .await

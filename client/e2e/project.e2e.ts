@@ -33,18 +33,18 @@ function project({ name, gatherings, inLineUp = false }: { name: string; gatheri
     return `('${title}', ARRAY['Kloster Drübeck'], CURRENT_DATE + ${first}, CURRENT_DATE + ${first + lengths[index % 4]! - 1})`
   })
   const lineUp = inLineUp
-    ? `, line_up AS (INSERT INTO line_ups (project_id, member_id) SELECT project.id, member.id FROM project, member UNION ALL SELECT project.id, other.id FROM project, other),
-      placed AS (INSERT INTO invitations (gathering_id, member_id, notified) SELECT gathering.id, member.id, false FROM gathering, member RETURNING id),
+    ? `, line_up AS (INSERT INTO participation.line_ups (project_id, member_id) SELECT project.id, member.id FROM project, member UNION ALL SELECT project.id, other.id FROM project, other),
+      placed AS (INSERT INTO participation.invitations (gathering_id, member_id, notified) SELECT gathering.id, member.id, false FROM gathering, member RETURNING id),
       first_gathering AS (SELECT id FROM gathering ORDER BY id LIMIT 1),
-      other_invitation AS (INSERT INTO invitations (gathering_id, member_id, notified) SELECT first_gathering.id, other.id, true FROM first_gathering, other RETURNING id),
-      other_response AS (INSERT INTO responses (invitation_id, status, beds, car, needs_ride, changed_by) SELECT id, 'accepted', 'none', false, false, 'member' FROM other_invitation)`
+      other_invitation AS (INSERT INTO participation.invitations (gathering_id, member_id, notified) SELECT first_gathering.id, other.id, true FROM first_gathering, other RETURNING id),
+      other_response AS (INSERT INTO participation.responses (invitation_id, status, beds, car, needs_ride, changed_by) SELECT id, 'accepted', 'none', false, false, 'member' FROM other_invitation)`
     : ''
-  sql(`WITH project AS (INSERT INTO projects (name, description) VALUES ('${name}', 'Wir proben Bach, BWV 248.') RETURNING id),
-    member AS (INSERT INTO members (first_name, last_name, mail, language, active) VALUES ('Clara', 'Schulz', 'clara-${secret.slice(0, 12)}@example.org', 'en', false) RETURNING id),
-    other AS (INSERT INTO members (first_name, last_name, mail, language, active) VALUES ('${'A'.repeat(100)}', 'Becker', 'anna-${secret.slice(0, 12)}@example.org', 'en', false) RETURNING id),
-    gathering AS (INSERT INTO gatherings (title, places, first_day, last_day) VALUES ${rows.join(', ')} RETURNING id),
-    joined AS (INSERT INTO gathering_projects (gathering_id, project_id) SELECT gathering.id, project.id FROM gathering, project),
-    link AS (INSERT INTO project_links (project_id, member_id, secret_hash, asked) SELECT project.id, member.id, sha256('${secret}'::bytea), ${!inLineUp} FROM project, member)
+  sql(`WITH project AS (INSERT INTO planning.projects (name, description) VALUES ('${name}', 'Wir proben Bach, BWV 248.') RETURNING id),
+    member AS (INSERT INTO roster.members (first_name, last_name, mail, language, active) VALUES ('Clara', 'Schulz', 'clara-${secret.slice(0, 12)}@example.org', 'en', false) RETURNING id),
+    other AS (INSERT INTO roster.members (first_name, last_name, mail, language, active) VALUES ('${'A'.repeat(100)}', 'Becker', 'anna-${secret.slice(0, 12)}@example.org', 'en', false) RETURNING id),
+    gathering AS (INSERT INTO planning.gatherings (title, places, first_day, last_day) VALUES ${rows.join(', ')} RETURNING id),
+    joined AS (INSERT INTO planning.gathering_projects (gathering_id, project_id) SELECT gathering.id, project.id FROM gathering, project),
+    link AS (INSERT INTO participation.project_links (project_id, member_id, secret_hash, asked) SELECT project.id, member.id, sha256('${secret}'::bytea), ${!inLineUp} FROM project, member)
     ${lineUp}
     SELECT 1`)
   return secret
@@ -52,9 +52,9 @@ function project({ name, gatherings, inLineUp = false }: { name: string; gatheri
 
 /** Adds a gathering that ended a month ago to the project of a name and returns the id of the project. */
 function addPastGathering(name: string): string {
-  return sql(`WITH gathering AS (INSERT INTO gatherings (title, places, first_day, last_day) VALUES ('Probe davor', ARRAY['Kloster Drübeck'], CURRENT_DATE - 30, CURRENT_DATE - 28) RETURNING id),
-    project AS (SELECT id FROM projects WHERE name = '${name}'),
-    joined AS (INSERT INTO gathering_projects (gathering_id, project_id) SELECT gathering.id, project.id FROM gathering, project)
+  return sql(`WITH gathering AS (INSERT INTO planning.gatherings (title, places, first_day, last_day) VALUES ('Probe davor', ARRAY['Kloster Drübeck'], CURRENT_DATE - 30, CURRENT_DATE - 28) RETURNING id),
+    project AS (SELECT id FROM planning.projects WHERE name = '${name}'),
+    joined AS (INSERT INTO planning.gathering_projects (gathering_id, project_id) SELECT gathering.id, project.id FROM gathering, project)
     SELECT id FROM project`)
 }
 
@@ -63,12 +63,12 @@ const longLastName = 'L'.repeat(100)
 /** Stores a project with two upcoming gatherings and an empty line-up, and `count` asked members. The first holds the longest row: it is active, has a last name of 100 characters, declines both gatherings and has a failed mail of the project. The others are inactive. Returns the id of the project. */
 function askedProject(count: number): string {
   const tag = randomBytes(6).toString('hex')
-  return sql(`WITH project AS (INSERT INTO projects (name) VALUES ('Asked ${tag}') RETURNING id),
-    gathering AS (INSERT INTO gatherings (title, places, first_day, last_day) VALUES ('Probe 1', ARRAY['Kloster Drübeck'], CURRENT_DATE + 10, CURRENT_DATE + 10), ('Probe 2', ARRAY['Kloster Drübeck'], CURRENT_DATE + 20, CURRENT_DATE + 20) RETURNING id),
-    joined AS (INSERT INTO gathering_projects (gathering_id, project_id) SELECT gathering.id, project.id FROM gathering, project),
-    member AS (INSERT INTO members (first_name, last_name, mail, language, active) SELECT 'Asked', CASE WHEN n = 1 THEN '${longLastName}' ELSE 'Member ' || n END, 'asked-' || n || '-${tag}@example.org', 'en', n = 1 FROM generate_series(1, ${count}) AS n RETURNING id, active),
-    link AS (INSERT INTO project_links (project_id, member_id, asked) SELECT project.id, member.id, true FROM project, member),
-    declined AS (INSERT INTO asked_declines (project_id, member_id, gathering_id) SELECT project.id, member.id, gathering.id FROM project, member, gathering WHERE member.active),
+  return sql(`WITH project AS (INSERT INTO planning.projects (name) VALUES ('Asked ${tag}') RETURNING id),
+    gathering AS (INSERT INTO planning.gatherings (title, places, first_day, last_day) VALUES ('Probe 1', ARRAY['Kloster Drübeck'], CURRENT_DATE + 10, CURRENT_DATE + 10), ('Probe 2', ARRAY['Kloster Drübeck'], CURRENT_DATE + 20, CURRENT_DATE + 20) RETURNING id),
+    joined AS (INSERT INTO planning.gathering_projects (gathering_id, project_id) SELECT gathering.id, project.id FROM gathering, project),
+    member AS (INSERT INTO roster.members (first_name, last_name, mail, language, active) SELECT 'Asked', CASE WHEN n = 1 THEN '${longLastName}' ELSE 'Member ' || n END, 'asked-' || n || '-${tag}@example.org', 'en', n = 1 FROM generate_series(1, ${count}) AS n RETURNING id, active),
+    link AS (INSERT INTO participation.project_links (project_id, member_id, asked) SELECT project.id, member.id, true FROM project, member),
+    declined AS (INSERT INTO participation.asked_declines (project_id, member_id, gathering_id) SELECT project.id, member.id, gathering.id FROM project, member, gathering WHERE member.active),
     mailed AS (INSERT INTO delivery.messages (reference, member_id, failed_at) SELECT 'project/' || project.id, member.id, now() FROM project, member WHERE member.active)
     SELECT id FROM project`)
 }
@@ -219,7 +219,7 @@ test.describe('page of a project for organizers', () => {
   test('trigger "More upcoming gatherings" shares the edges of its card', async ({ page }) => {
     const name = `Johannespassion ${randomBytes(6).toString('hex')}`
     project({ name, gatherings: 5 })
-    await page.goto(`/projects/${sql(`SELECT id FROM projects WHERE name = '${name}'`)}`)
+    await page.goto(`/projects/${sql(`SELECT id FROM planning.projects WHERE name = '${name}'`)}`)
     await checkTriggerSpanningCard(page, page.getByRole('button', { name: 'More upcoming gatherings (2)' }), 'trigger "More upcoming gatherings (2)"')
   })
 
