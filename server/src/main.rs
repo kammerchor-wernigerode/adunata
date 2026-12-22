@@ -10,6 +10,7 @@ mod gatherings;
 mod health;
 mod invitations;
 mod legal;
+mod line_ups;
 mod localization;
 mod mail;
 mod members;

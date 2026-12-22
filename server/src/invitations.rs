@@ -19,6 +19,7 @@ use crate::api::AppState;
 use crate::calendar;
 use crate::configuration::PublicUrl;
 use crate::gatherings::{self, Gathering};
+use crate::line_ups;
 use crate::localization;
 use crate::mail::{self, Mail};
 use crate::project_links;
@@ -1459,7 +1460,7 @@ pub async fn place_returned_member(
     member_id: i64,
     today: time::Date,
 ) -> Result<(), sqlx::Error> {
-    let project_ids = crate::projects::lock_of_line_up_member(connection, member_id).await?;
+    let project_ids = line_ups::lock_of_line_up_member(connection, member_id).await?;
     let gathering_ids =
         gatherings::lock_unended_in_projects(connection, &project_ids, today).await?;
     place_line_ups(connection, &gathering_ids, Some(&[member_id]), today)

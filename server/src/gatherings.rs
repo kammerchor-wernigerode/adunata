@@ -14,8 +14,8 @@ use utoipa_axum::routes;
 use crate::access::Organizer;
 use crate::api::AppState;
 use crate::invitations;
+use crate::line_ups;
 use crate::project_links;
-use crate::projects;
 use crate::secret;
 use crate::validation::{ErrorCode, FieldError, field_error, holds_control_character, invalid};
 
@@ -570,7 +570,7 @@ impl Outcome {
         invitations::delete(connection, &leaving).await?;
         let entering = self.ids(InvitedMember::enters);
         for &project_id in &joining {
-            projects::join_line_up(connection, project_id, &entering, today).await?;
+            line_ups::join_line_up(connection, project_id, &entering, today).await?;
         }
         Ok(())
     }

@@ -19,6 +19,7 @@ use crate::api::AppState;
 use crate::calendar;
 use crate::gatherings::{self, Gathering, Revision};
 use crate::invitations::{self, InvitationRequest, Invited, MailState};
+use crate::line_ups;
 use crate::localization;
 use crate::mail::{self, Mail};
 use crate::projects;
@@ -308,7 +309,7 @@ pub async fn delete_of_projects(
     project_ids: &[i64],
 ) -> Result<(), sqlx::Error> {
     mail::delete_of_projects(&mut *connection, project_ids).await?;
-    projects::delete_line_ups(&mut *connection, project_ids).await?;
+    line_ups::delete_line_ups(&mut *connection, project_ids).await?;
     sqlx::query("DELETE FROM project_links WHERE project_id = ANY($1)")
         .bind(project_ids)
         .execute(connection)

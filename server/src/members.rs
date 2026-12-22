@@ -15,7 +15,7 @@ mod integration {
     use crate::api;
     use crate::database::testing::{FreshDatabase, fresh_database, until_requests_wait};
     use crate::roster::{Catalogs, Receivers};
-    use crate::{invitations, projects};
+    use crate::{invitations, line_ups, projects};
 
     /// A test database with one signed-in organizer, Root Organizer, who sends every request.
     struct Instance {
@@ -688,7 +688,7 @@ mod integration {
     ) -> sqlx::Transaction<'static, sqlx::Postgres> {
         let mut writer = pool.begin().await.unwrap();
         assert!(projects::lock(&mut writer, project).await.unwrap());
-        projects::join_line_up(&mut writer, project, members, api::testing::day(0))
+        line_ups::join_line_up(&mut writer, project, members, api::testing::day(0))
             .await
             .unwrap();
         writer
@@ -834,7 +834,7 @@ mod integration {
         let mut writer = writer_of_line_up(&instance.pool, project, &[id]).await;
         let deleting = instance.start_deletion(id);
         until_requests_wait(&instance.pool, 1).await;
-        projects::join_line_up(&mut writer, project, &[organizer_id], api::testing::day(0))
+        line_ups::join_line_up(&mut writer, project, &[organizer_id], api::testing::day(0))
             .await
             .expect("the writer must reference the organizer while the deletion waits");
         writer.commit().await.unwrap();
@@ -864,7 +864,7 @@ mod integration {
         let mut writer = writer_of_line_up(&instance.pool, project, &[id]).await;
         let deleting = instance.start_deletion(id);
         until_requests_wait(&instance.pool, 1).await;
-        projects::join_line_up(&mut writer, project, &[instance.root], api::testing::day(0))
+        line_ups::join_line_up(&mut writer, project, &[instance.root], api::testing::day(0))
             .await
             .expect("the writer must reference the other organizer while the deletion waits");
         writer.commit().await.unwrap();

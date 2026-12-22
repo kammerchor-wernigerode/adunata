@@ -9,7 +9,7 @@ use utoipa_axum::router::OpenApiRouter;
 
 use crate::configuration::{InstanceTimeZone, LegalLinks, Network, PublicUrl};
 use crate::{
-    actions, gathering_lists, gatherings, health, invitations, legal, localization, mail,
+    actions, gathering_lists, gatherings, health, invitations, legal, line_ups, localization, mail,
     project_links, projects, responses, serving,
 };
 
@@ -57,6 +57,7 @@ fn routes() -> OpenApiRouter<AppState> {
         .merge(responses::router())
         .merge(roster_adapters::router())
         .merge(projects::router())
+        .merge(line_ups::router())
         .merge(project_links::router())
 }
 

@@ -9,7 +9,7 @@ Groups 1 to 4 are step one and form the first pull request. Groups 5 to 10 are s
 
 ## 2. Line-up out of `projects.rs`
 
-- [ ] 2.1 Create `server/src/line_ups.rs` with the three routes under `/api/projects/{id}/line-up` and the functions `lock_of_line_up_member`, `lock_ended_before`, `delete_line_ups`, `join_line_up` and `leave_line_ups`, and move their integration tests along. Update every caller. Verify that `projects.rs` names neither `line_ups` nor `members` nor a function of `invitations`, `responses` or `project_links`.
+- [x] 2.1 Create `server/src/line_ups.rs` with the three routes under `/api/projects/{id}/line-up` and the functions `lock_of_line_up_member`, `lock_ended_before`, `delete_line_ups`, `join_line_up` and `leave_line_ups`, and move their integration tests along. Update every caller. Verify that `projects.rs` names neither `line_ups` nor `members` nor a function of `invitations`, `responses` or `project_links`.
 - [ ] 2.2 Let the deletion of a project run in one transaction that locks the project and then calls one function of `line_ups.rs`, which does nothing yet, before it deletes the row. Verify that the integration tests of deleting a project pass.
 
 ## 3. Join, cancellation and deletion out of `gatherings.rs`
