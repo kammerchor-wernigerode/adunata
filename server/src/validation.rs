@@ -13,12 +13,6 @@ pub fn only_in(ids: &[i64], other: &[i64]) -> Vec<i64> {
         .collect()
 }
 
-pub fn is_unique_violation(error: &sqlx::Error) -> bool {
-    error
-        .as_database_error()
-        .is_some_and(sqlx::error::DatabaseError::is_unique_violation)
-}
-
 #[cfg(test)]
 mod tests {
     use super::only_in;

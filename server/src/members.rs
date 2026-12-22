@@ -15,7 +15,7 @@ mod integration {
     use crate::api;
     use crate::database::testing::{FreshDatabase, fresh_database, until_requests_wait};
     use crate::roster::{Catalogs, Receivers};
-    use crate::{invitations, line_ups, projects};
+    use crate::{invitations, line_ups};
 
     /// A test database with one signed-in organizer, Root Organizer, who sends every request.
     struct Instance {
@@ -687,7 +687,7 @@ mod integration {
         members: &[i64],
     ) -> sqlx::Transaction<'static, sqlx::Postgres> {
         let mut writer = pool.begin().await.unwrap();
-        assert!(projects::lock(&mut writer, project).await.unwrap());
+        assert!(line_ups::lock_project(&mut writer, project).await.unwrap());
         line_ups::join_line_up(&mut writer, project, members, api::testing::day(0))
             .await
             .unwrap();

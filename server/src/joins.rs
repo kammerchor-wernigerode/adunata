@@ -13,9 +13,9 @@ use utoipa_axum::routes;
 
 use crate::access::Organizer;
 use crate::api::AppState;
-use crate::gatherings;
 use crate::invitations;
 use crate::line_ups;
+use crate::planning;
 use crate::project_links;
 use crate::secret;
 use crate::validation::invalid;
@@ -85,6 +85,9 @@ pub fn router() -> OpenApiRouter<AppState> {
     OpenApiRouter::new().routes(routes!(check_join))
 }
 
+#[deprecated(
+    note = "transitional receiver of an event of Planning in the old code of Participation, removed by the change that moves Participation"
+)]
 pub async fn projects_changed(
     connection: &mut PgConnection,
     gathering_id: i64,
@@ -146,7 +149,7 @@ async fn stored_outcome(
     joined: &[i64],
     today: Date,
 ) -> Result<Outcome, sqlx::Error> {
-    let gathering = gatherings::find(connection, gathering_id, today)
+    let gathering = planning::gathering(connection, gathering_id, today)
         .await?
         .ok_or(sqlx::Error::RowNotFound)?;
     let days = (gathering.first_day, gathering.last_day);
@@ -230,7 +233,7 @@ impl Outcome {
             .bind(today)
             .fetch_all(&mut *connection)
             .await?;
-        let old_link: Option<i64> = sqlx::query_scalar("SELECT projects.id FROM projects LEFT JOIN gathering_projects ON gathering_projects.project_id = projects.id LEFT JOIN gatherings ON gatherings.id = gathering_projects.gathering_id WHERE projects.id = ANY($1) GROUP BY projects.id ORDER BY LEAST(min(gatherings.first_day), $2), lower(projects.name), projects.id LIMIT 1")
+        let old_link: Option<i64> = sqlx::query_scalar("SELECT projects.id FROM projects LEFT JOIN gathering_projects ON gathering_projects.project_id = projects.id LEFT JOIN gatherings ON gatherings.id = gathering_projects.gathering_id WHERE projects.id = ANY($1) GROUP BY projects.id, projects.name ORDER BY LEAST(min(gatherings.first_day), $2), lower(projects.name), projects.id LIMIT 1")
             .bind(joining)
             .bind(first_day)
             .fetch_optional(connection)
@@ -447,12 +450,12 @@ async fn join_check(
     sqlx::query("SET TRANSACTION ISOLATION LEVEL REPEATABLE READ, READ ONLY")
         .execute(&mut *transaction)
         .await?;
-    let joining =
-        match gatherings::projects_to_join(&mut transaction, id, project_ids, today).await? {
-            None => return Ok(StatusCode::NOT_FOUND.into_response()),
-            Some(Err(errors)) => return Ok(invalid(errors)),
-            Some(Ok(joining)) => joining,
-        };
+    let joining = match planning::projects_to_join(&mut transaction, id, project_ids, today).await?
+    {
+        None => return Ok(StatusCode::NOT_FOUND.into_response()),
+        Some(Err(errors)) => return Ok(invalid(errors)),
+        Some(Ok(joining)) => joining,
+    };
     let outcome = Outcome::read(&mut transaction, id, project_ids, &joining, days, today).await?;
     transaction.rollback().await?;
     Ok(Json(outcome.check()).into_response())

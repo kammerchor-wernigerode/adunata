@@ -30,37 +30,37 @@ Groups 1 to 4 are step one and form the first pull request. Groups 5 to 10 are s
 
 ## 5. Domain of Planning
 
-- [ ] 5.1 Add the identifiers of gathering and project to `server/kernel`. Verify that the workspace builds.
-- [ ] 5.2 Create `server/planning/domain` with the value objects and the aggregate of a gathering, as decision 3 of the design lists them, and move the unit tests of the validation from `gatherings.rs`. Add tests for cancel only while open and not ended, no change once ended and no join once cancelled. Verify with `cargo test --package planning-domain`.
-- [ ] 5.3 Add the aggregate of a project with its value objects and the function for the order of projects, with the unit tests of the order from `projects.rs`. Verify with `cargo test --package planning-domain`.
-- [ ] 5.4 Add the domain events of decision 5 of the design as values that the aggregates return. Verify with a test per event that the aggregate returns it and returns none for a refused action.
+- [x] 5.1 Add the identifiers of gathering and project to `server/kernel`. Verify that the workspace builds.
+- [x] 5.2 Create `server/planning/domain` with the value objects and the aggregate of a gathering, as decision 3 of the design lists them, and move the unit tests of the validation from `gatherings.rs`. Add tests for cancel only while open and not ended, no change once ended and no join once cancelled. Verify with `cargo test --package planning-domain`.
+- [x] 5.3 Add the aggregate of a project with its value objects and the function for the order of projects, with the unit tests of the order from `projects.rs`. Verify with `cargo test --package planning-domain`.
+- [x] 5.4 Add the domain events of decision 5 of the design as values that the aggregates return. Verify with a test per event that the aggregate returns it and returns none for a refused action.
 
 ## 6. Application of Planning
 
-- [ ] 6.1 Create `server/planning/application` with the proof of an organizer, the ports for the repositories of gathering and project, the queries, the events and the clock, and a mock with a journal in the style of the moved contexts.
-- [ ] 6.2 Add the use cases that create, change, cancel and delete a gathering. Verify with tests without a service that each announces its event at the point that decision 5 names, that a refused event stores and commits nothing, that a technical error of a port commits nothing and that the deletion of an open gathering stores the cancellation and says so in its event.
-- [ ] 6.3 Add the use cases that create, change and delete a project. Verify with tests without a service for the taken name, the unknown project and the event before the deletion.
-- [ ] 6.4 Add the queries for one gathering, one gathering with its revision, all gatherings, the gatherings of a project, one project and all projects in their order, each with an entry that takes a connection. Verify with tests without a service that the derived values follow the day of the clock.
+- [x] 6.1 Create `server/planning/application` with the proof of an organizer, the ports for the repositories of gathering and project, the queries, the events and the clock, and a mock with a journal in the style of the moved contexts.
+- [x] 6.2 Add the use cases that create, change, cancel and delete a gathering. Verify with tests without a service that each announces its event at the point that decision 5 names, that a refused event stores and commits nothing, that a technical error of a port commits nothing and that the deletion of an open gathering stores the cancellation and says so in its event.
+- [x] 6.3 Add the use cases that create, change and delete a project. Verify with tests without a service for the taken name, the unknown project and the event before the deletion.
+- [x] 6.4 Add the queries for one gathering with its revision, all gatherings, the gatherings of a project, the projects that a gathering would join, one project and all projects in their order, each with an entry that takes a connection. Verify with tests without a service that the derived values follow the day of the clock.
 
 ## 7. Adapters of Planning and the schema
 
-- [ ] 7.1 Add the migration that creates the schema `planning`, moves the three tables, creates the three views and recreates the seven foreign keys without a cascade. Extend the migration tests in `database.rs`. Verify that a database with rows in every table migrates and keeps them.
-- [ ] 7.2 Create `server/planning/adapters` with the repositories and queries for PostgreSQL, the trait for the check of an organizer with its extractor, the trait for the wiring and the routes of decision 2 of the design that Planning owns. Each route names its use case and hands a technical error to the layer of the binary. Verify that the OpenAPI document changes in nothing besides the descriptions of status 500.
-- [ ] 7.3 Extend `dev/structure.py` and `dev/test_structure.py`. The check for writes through a view covers the three new views. The check of who issues a proof covers the proof of Planning with a message that names Planning. Verify with a test per view, a test for the proof and with `python3 -m unittest discover --start-directory dev --pattern 'test_*.py'`.
+- [x] 7.1 Add the migration that creates the schema `planning`, moves the three tables, creates the three views and recreates the seven foreign keys without a cascade. Extend the migration tests in `database.rs`. Verify that a database with rows in every table migrates and keeps them.
+- [x] 7.2 Create `server/planning/adapters` with the repositories and queries for PostgreSQL, the trait for the check of an organizer with its extractor, the trait for the wiring and the routes of decision 2 of the design that Planning owns. Each route names its use case and hands a technical error to the layer of the binary. Verify that the OpenAPI document changes in nothing besides the descriptions of status 500.
+- [x] 7.3 Extend `dev/structure.py` and `dev/test_structure.py`. The check for writes through a view covers the three new views. The check of who issues a proof covers the proof of Planning with a message that names Planning. Verify with a test per view, a test for the proof and with `python3 -m unittest discover --start-directory dev --pattern 'test_*.py'`.
 
 ## 8. Binary
 
-- [ ] 8.1 Create `server/src/planning.rs` with the wiring, the check that issues the proof and the functions through which the old code reads gatherings and projects. Replace every call of the old code into `gatherings.rs` and `projects.rs` with them. Verify that the workspace builds.
-- [ ] 8.2 Add the adapter for the events of Planning to `planning.rs`, marked `#[deprecated]` with a note that names the move of Participation. It calls the functions of `joins.rs`, `invitations.rs`, `line_ups.rs`, `project_links.rs` and `mail.rs` that groups 2 and 3 prepared, and the receivers of the two deletion events delete every row that the cascades removed. Verify with integration tests that delete a gathering and a project with a row in each of the seven tables, and with the scenario "Database fails in the middle of a deletion".
-- [ ] 8.3 Delete `gatherings.rs` and `projects.rs` and merge the router of Planning in `api.rs`. Keep their integration tests in the binary, one module per subject, against the new routes. Verify that every integration test of step one still passes and that no test was removed.
-- [ ] 8.4 Add integration tests for the scenarios of the two requirements in the delta of `service-operation`. Verify that they pass.
+- [x] 8.1 Create `server/src/planning.rs` with the wiring, the check that issues the proof and the functions through which the old code reads gatherings and projects. Replace every call of the old code into `gatherings.rs` and `projects.rs` with them. Verify that the workspace builds.
+- [x] 8.2 Add the adapter for the events of Planning to `planning.rs`, marked `#[deprecated]` with a note that names the move of Participation. It calls the functions of `joins.rs`, `invitations.rs`, `line_ups.rs`, `project_links.rs` and `mail.rs` that groups 2 and 3 prepared, and the receivers of the two deletion events delete every row that the cascades removed. Verify with integration tests that delete a gathering and a project with a row in each of the seven tables, and with the scenario "Database fails in the middle of a deletion".
+- [x] 8.3 Remove the production code from `gatherings.rs` and `projects.rs` and merge the router of Planning in `api.rs`. Keep their integration tests in these two modules of the binary against the new routes. Verify that every integration test of step one still passes and that no test was removed.
+- [x] 8.4 Add integration tests for the scenarios of the two requirements in the delta of `service-operation`. Verify that they pass.
 
 ## 9. Documentation
 
-- [ ] 9.1 Update `docs/arc42/05-building-block-view.md`, `docs/arc42/08-cross-cutting-concepts.md` and `docs/arc42/11-risks-and-technical-debt.md` as the table "Affected sections of the architecture documentation" in the design says, following the skill `arc42`. Verify with `python3 dev/markdown_links.py` and `python3 dev/structure.py`.
-- [ ] 9.2 Update `.idea/adunata.iml` for the three new crates. Verify that the file lists a source folder for each.
+- [x] 9.1 Update `docs/arc42/05-building-block-view.md`, `docs/arc42/08-cross-cutting-concepts.md` and `docs/arc42/11-risks-and-technical-debt.md` as the table "Affected sections of the architecture documentation" in the design says, following the skill `arc42`. Verify with `python3 dev/markdown_links.py` and `python3 dev/structure.py`.
+- [x] 9.2 Update `.idea/adunata.iml` for the three new crates. Verify that the file lists a source folder for each.
 
 ## 10. Checks of step two
 
-- [ ] 10.1 Run `/openspec-update-change`, `/openspec-verify-change` and `openspec validate planning-context --strict`. Verify that nothing is open.
-- [ ] 10.2 Run `factory/checks.sh` and the end-to-end tests. Verify exit status 0, and report the duration of the checks of the push in the pull request against the limit of 12 minutes.
+- [x] 10.1 Run `/openspec-update-change`, `/openspec-verify-change` and `openspec validate planning-context --strict`. Verify that nothing is open.
+- [x] 10.2 Run `factory/checks.sh` and the end-to-end tests. Verify exit status 0, and report the duration of the checks of the push in the pull request against the limit of 12 minutes.

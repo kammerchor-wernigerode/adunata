@@ -1,0 +1,20 @@
+[package]
+name = "planning-adapters"
+version = "0.0.0"
+edition.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[dependencies]
+planning-application.workspace = true
+use-case.workspace = true
+web.workspace = true
+axum.workspace = true
+serde.workspace = true
+sqlx.workspace = true
+time.workspace = true
+utoipa.workspace = true
+utoipa-axum.workspace = true
+
+[lints]
+workspace = true

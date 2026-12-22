@@ -14,15 +14,14 @@ use crate::access::Organizer;
 use crate::api::AppState;
 use crate::calendar;
 use crate::configuration::{Retention, RetentionPeriod};
-use crate::gatherings;
-use crate::gatherings::Gathering;
 use crate::invitations::{self, MailState, PersonalLink};
 use crate::line_ups;
 use crate::localization;
+use crate::planning;
 use crate::project_links::{self, Decline, ProjectLink};
-use crate::projects;
 use crate::roster;
 use crate::validation::{ErrorCode, FieldError, field_error, holds_control_character, invalid};
+use planning_adapters::Gathering;
 use roster_adapters::Section;
 
 time::serde::format_description!(iso_date, Date, "[year]-[month]-[day]");
@@ -526,7 +525,7 @@ async fn build_overview(
     gathering_id: i64,
 ) -> Result<Option<Overview>, sqlx::Error> {
     let Some(gathering) =
-        gatherings::find(connection, gathering_id, state.time_zone.today()).await?
+        planning::gathering(connection, gathering_id, state.time_zone.today()).await?
     else {
         return Ok(None);
     };
@@ -652,7 +651,7 @@ async fn overview_csv(
     let Ok(mut connection) = state.pool.acquire().await else {
         return StatusCode::INTERNAL_SERVER_ERROR.into_response();
     };
-    let gathering = match gatherings::find(&mut connection, id, state.time_zone.today()).await {
+    let gathering = match planning::gathering(&mut connection, id, state.time_zone.today()).await {
         Ok(Some(gathering)) => gathering,
         Ok(None) => return StatusCode::NOT_FOUND.into_response(),
         Err(_) => return StatusCode::INTERNAL_SERVER_ERROR.into_response(),
@@ -1057,9 +1056,12 @@ async fn calendar_file(State(state): State<AppState>, link: PersonalLink) -> Res
     let Ok(response) = stored(&mut connection, link.invitation_id).await else {
         return StatusCode::INTERNAL_SERVER_ERROR.into_response();
     };
-    let Ok(Some((gathering, revision))) =
-        gatherings::find_with_revision(&mut connection, link.gathering.id, state.time_zone.today())
-            .await
+    let Ok(Some((gathering, revision))) = planning::gathering_with_revision(
+        &mut connection,
+        link.gathering.id,
+        state.time_zone.today(),
+    )
+    .await
     else {
         return StatusCode::INTERNAL_SERVER_ERROR.into_response();
     };
@@ -1069,7 +1071,7 @@ async fn calendar_file(State(state): State<AppState>, link: PersonalLink) -> Res
     calendar_response(&gathering, &revision)
 }
 
-fn calendar_response(gathering: &Gathering, revision: &gatherings::Revision) -> Response {
+fn calendar_response(gathering: &Gathering, revision: &planning_application::Revision) -> Response {
     (
         [
             (header::CONTENT_TYPE, "text/calendar; charset=utf-8"),
@@ -1165,9 +1167,7 @@ async fn build_project_page(
     link: &ProjectLink,
     today: Date,
 ) -> Result<Option<ProjectPage>, sqlx::Error> {
-    let Some((name, description)) =
-        projects::name_and_description(connection, link.project_id).await?
-    else {
+    let Some(project) = planning::project(connection, link.project_id, today).await? else {
         return Ok(None);
     };
     let declines = if link.in_line_up {
@@ -1177,7 +1177,7 @@ async fn build_project_page(
     };
     let mut shown = Vec::new();
     let mut moved_gathering = None;
-    for gathering in gatherings::list_in_project(connection, link.project_id, today).await? {
+    for gathering in planning::gatherings_of_project(connection, link.project_id, today).await? {
         if link.old_gathering_id == Some(gathering.id) {
             moved_gathering = Some(gathering.title.clone());
         }
@@ -1226,8 +1226,8 @@ async fn build_project_page(
         });
     }
     Ok(Some(ProjectPage {
-        name,
-        description,
+        name: project.name,
+        description: project.description,
         first_name: link.member.first_name.clone(),
         in_line_up: link.in_line_up,
         gatherings: shown,
@@ -1280,7 +1280,7 @@ async fn save_in_project(
 ) -> Result<Response, sqlx::Error> {
     let today = state.time_zone.today();
     let mut transaction = state.pool.begin().await?;
-    if !projects::lock(&mut transaction, link.project_id).await? {
+    if !line_ups::lock_project(&mut transaction, link.project_id).await? {
         return Ok(StatusCode::NOT_FOUND.into_response());
     }
     let Some(link) = link.current(&mut transaction, today).await? else {
@@ -1292,7 +1292,7 @@ async fn save_in_project(
     {
         return Ok(refused);
     }
-    gatherings::lock_unended_in_projects(&mut transaction, &[link.project_id], today).await?;
+    line_ups::lock_unended_in_projects(&mut transaction, &[link.project_id], today).await?;
     if let Some(refused) =
         refused_in_project(&mut transaction, gathering_id, &link, &values, today).await?
     {
@@ -1352,7 +1352,7 @@ async fn refused_in_project(
     values: &ResponseValues,
     today: Date,
 ) -> Result<Option<Response>, sqlx::Error> {
-    let Some(gathering) = gatherings::find(connection, gathering_id, today)
+    let Some(gathering) = planning::gathering(connection, gathering_id, today)
         .await?
         .filter(|gathering| gathering.project_ids.contains(&link.project_id))
     else {
@@ -1396,7 +1396,7 @@ async fn project_calendar_file(
         return StatusCode::INTERNAL_SERVER_ERROR.into_response();
     };
     let Ok(found) =
-        gatherings::find_with_revision(&mut connection, id, state.time_zone.today()).await
+        planning::gathering_with_revision(&mut connection, id, state.time_zone.today()).await
     else {
         return StatusCode::INTERNAL_SERVER_ERROR.into_response();
     };
@@ -3948,7 +3948,7 @@ mod integration {
                 .unwrap();
         let mut connection = pool.acquire().await.unwrap();
         let gathering =
-            crate::gatherings::find(&mut connection, gathering_id, api::testing::day(0))
+            crate::planning::gathering(&mut connection, gathering_id, api::testing::day(0))
                 .await
                 .unwrap()
                 .unwrap();
@@ -3988,7 +3988,7 @@ mod integration {
                 .unwrap();
         let mut connection = pool.acquire().await.unwrap();
         let gathering =
-            crate::gatherings::find(&mut connection, gathering_id, api::testing::day(0))
+            crate::planning::gathering(&mut connection, gathering_id, api::testing::day(0))
                 .await
                 .unwrap()
                 .unwrap();

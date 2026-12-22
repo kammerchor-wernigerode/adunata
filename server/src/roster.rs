@@ -7,7 +7,8 @@ use sqlx::PgConnection;
 use use_case::Failure;
 
 use crate::api::AppState;
-use crate::{access, database, invitations, line_ups, localization, mail, project_links};
+use crate::database::sqlx_error;
+use crate::{access, invitations, line_ups, localization, mail, project_links};
 
 pub struct Catalogs;
 
@@ -75,30 +76,19 @@ impl MemberEvents<PgConnection> for Receivers {
     }
 }
 
-fn into_sqlx(failure: &Failure) -> sqlx::Error {
-    let temporary = failure
-        .cause::<sqlx::Error>()
-        .is_some_and(database::is_temporary_error);
-    if temporary {
-        sqlx::Error::Io(std::io::Error::other(failure.to_string()))
-    } else {
-        sqlx::Error::Protocol(failure.to_string())
-    }
-}
-
 pub async fn member(
     connection: &mut PgConnection,
     id: i64,
 ) -> Result<Option<MemberView>, sqlx::Error> {
     roster_application::member_in(&Tables, connection, MemberId(id))
         .await
-        .map_err(|failure| into_sqlx(&failure))
+        .map_err(sqlx_error)
 }
 
 pub async fn active_members(connection: &mut PgConnection) -> Result<Vec<MemberView>, sqlx::Error> {
     roster_application::active_members_in(&Tables, connection)
         .await
-        .map_err(|failure| into_sqlx(&failure))
+        .map_err(sqlx_error)
 }
 
 pub async fn sections(
@@ -106,26 +96,7 @@ pub async fn sections(
 ) -> Result<Vec<roster_application::SectionView>, sqlx::Error> {
     roster_application::sections_in(&Tables, connection)
         .await
-        .map_err(|failure| into_sqlx(&failure))
-}
-
-#[cfg(test)]
-mod tests {
-    use use_case::Failure;
-
-    use super::into_sqlx;
-    use crate::database;
-
-    #[test]
-    fn a_temporary_database_error_stays_temporary_for_the_exit_status() {
-        let lost = Failure::new(sqlx::Error::Io(std::io::ErrorKind::ConnectionReset.into()));
-        assert_eq!(database::exit_status(&into_sqlx(&lost)), 75);
-        let refused = Failure::new(sqlx::Error::RowNotFound);
-        assert_eq!(
-            database::exit_status(&into_sqlx(&refused)),
-            database::exit_status(&sqlx::Error::RowNotFound)
-        );
-    }
+        .map_err(sqlx_error)
 }
 
 #[cfg(test)]

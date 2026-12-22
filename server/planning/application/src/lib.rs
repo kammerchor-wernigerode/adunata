@@ -1,0 +1,30 @@
+mod gatherings;
+mod organizer;
+mod ports;
+mod projects;
+#[cfg(test)]
+mod testing;
+mod views;
+
+pub use gatherings::{
+    SaveRefusal, all_gatherings_in, cancel_gathering, change_gathering, create_gathering,
+    delete_gathering, gathering, gathering_in, gatherings_of_project_in, joining_projects_in,
+};
+pub use organizer::OrganizerProof;
+pub use planning_domain::{
+    Days, Gathering, GatheringDescription, GatheringDetails, GatheringId, GatheringProposal,
+    GatheringRefusal, NewGathering, Places, PlacesRefusal, PlanningEvent, Project,
+    ProjectDescription, ProjectDetails, ProjectId, ProjectName, ProjectStanding, Refusal,
+    ResponseDeadline, Title,
+};
+pub use ports::{
+    Clock, GatheringQueries, GatheringRepository, NameTaken, PlanningEvents, ProjectQueries,
+    ProjectRepository, Refused,
+};
+pub use projects::{
+    ProjectRefusal, all_projects_in, change_project, create_project, delete_project, project,
+    project_in,
+};
+pub use views::{
+    GatheringRecord, GatheringView, NamedProject, ProjectRecord, ProjectView, Revision,
+};

@@ -13,8 +13,8 @@ CONTEXT_MAP = {
 ALLOWED_LIBRARIES = {
     "kernel": set(),
     "use-case": set(),
-    "domain": set(),
-    "application": set(),
+    "domain": {"time"},
+    "application": {"time"},
 }
 CALLERS_WITHOUT_SESSION = {"adunata", "access-adapters", "access-application"}
 STRUCTURE = "docs/arc42/08-cross-cutting-concepts.md#structure-of-a-context"
@@ -23,7 +23,10 @@ TABLES = "docs/arc42/08-cross-cutting-concepts.md#ownership-of-tables"
 PLACES = "docs/arc42/05-building-block-view.md#place-in-the-source-code"
 AUTHORIZATION = "docs/arc42/08-cross-cutting-concepts.md#authentication-and-authorization"
 TRANSITIONS = "docs/arc42/11-risks-and-technical-debt.md#transitional-structures"
-VIEW_WRITE = re.compile(r"\b(INSERT\s+INTO|UPDATE|DELETE\s+FROM)\s+members\b", re.IGNORECASE)
+OWNERS_OF_VIEWS = {"members": "Roster", "gatherings": "Planning", "projects": "Planning", "gathering_projects": "Planning"}
+VIEW_WRITE = re.compile(r"\b(?:INSERT\s+INTO|MERGE\s+INTO|UPDATE|DELETE\s+FROM|TRUNCATE(?:\s+TABLE)?)\s+(?:ONLY\s+)?(?:\"?public\"?\s*\.\s*)?\"?(" + "|".join(OWNERS_OF_VIEWS) + r")\b(?!\.)", re.IGNORECASE)
+PROOF = re.compile(r"\b(?:(\w+)_application::)?OrganizerProof::issued_by_access")
+IMPORTED_PROOF = re.compile(r"\buse\s+(\w+)_application::(?:\{[^}]*\b)?OrganizerProof\b")
 SCHEMA_NAME = re.compile(r"\b(" + "|".join(CONTEXTS) + r")\.[a-z_]+")
 PLACE_ROW = re.compile(r"^\|Place in the source code\|(.*)\|$")
 STATE_ROW = re.compile(r"^\|\[([^\]]+)\]\([^)]*\)\|([^|]+)\|$")
@@ -226,32 +229,49 @@ def check_schemas(root, all_crates):
     return problems
 
 
+def owners_of_issued_proofs(crate, text):
+    imported = {match.group(1) for match in IMPORTED_PROOF.finditer(text)} or {crate.context or crate.name}
+    owners = set()
+    for match in PROOF.finditer(text):
+        owners |= {match.group(1)} if match.group(1) else imported
+    return owners
+
+
 def check_proof_and_admission(root, all_crates):
     problems = []
     for crate in all_crates:
-        if crate.name in CALLERS_WITHOUT_SESSION or crate.name == "roster-application":
+        if crate.name in CALLERS_WITHOUT_SESSION:
             continue
         for file, text in production_files(crate):
-            if "OrganizerProof::issued_by_access" in text:
+            for owner in sorted(owners_of_issued_proofs(crate, text)):
                 problems.append(
-                    f"{relative(root, file)} of {crate.name} constructs the proof of an organizer of Roster. Only the binary and Access issue it, see {AUTHORIZATION}. Take the proof as an argument, which the extractor of roster-adapters asks the binary for."
+                    f"{relative(root, file)} of {crate.name} constructs the proof of an organizer of {owner.capitalize()}. Only the binary and Access issue it, see {AUTHORIZATION}. Take the proof as an argument, which the extractor of {owner}-adapters asks the binary for."
                 )
-            if re.search(r"\badmit_member(_in)?\s*\(", text):
+            if crate.name != "roster-application" and re.search(r"\badmit_member(_in)?\s*\(", text):
                 problems.append(
                     f"{relative(root, file)} of {crate.name} calls the command of Roster that admits a member without an organizer. Only the binary and Access call it, see {AUTHORIZATION}. Call add_member with the proof of an organizer instead."
                 )
     return problems
 
 
+def views_written_by(crate):
+    for file, text in production_files(crate):
+        for literal in strings_of(text):
+            for view in sorted({match.group(1).lower() for match in VIEW_WRITE.finditer(literal.replace('\\"', '"'))}):
+                yield file, view
+
+
 def check_view_writes(root, all_crates):
     problems = []
-    binary = next(crate for crate in all_crates if crate.kind == "binary")
-    for file, text in production_files(binary):
-        for literal in strings_of(text):
-            if VIEW_WRITE.search(literal):
-                problems.append(
-                    f"{relative(root, file)} of the binary writes through the view members of Roster. The view is a transitional structure for reading only, see {TRANSITIONS}. Call a command of Roster instead."
-                )
+    for crate in all_crates:
+        if crate.kind not in ("binary", "adapters"):
+            continue
+        writer = "the binary" if crate.kind == "binary" else crate.name
+        for file, view in views_written_by(crate):
+            owner = OWNERS_OF_VIEWS[view]
+            problems.append(
+                f"{relative(root, file)} of {writer} writes through the view {view} of {owner}. The view is a transitional structure for reading only, see {TRANSITIONS}. Call a command of {owner} instead."
+            )
     return problems
 
 

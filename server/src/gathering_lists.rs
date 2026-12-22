@@ -13,8 +13,9 @@ use utoipa_axum::routes;
 
 use crate::access::Organizer;
 use crate::api::AppState;
-use crate::gatherings::{self, Gathering};
-use crate::projects::{self, Project};
+use crate::planning;
+use planning_adapters::Gathering;
+use planning_adapters::Project;
 
 /// The counts of the responses per status as columns, for a query over `invitations` joined with `responses`. An invitation without a response is pending. The query leaves out taken out invitations itself.
 pub const RESPONSE_COUNTS: &str = "count(*) FILTER (WHERE responses.status = 'accepted') AS accepted, count(*) FILTER (WHERE responses.status = 'tentative') AS tentative, count(*) FILTER (WHERE responses.status = 'declined') AS declined, count(*) FILTER (WHERE responses.invitation_id IS NULL) AS pending, count(*) FILTER (WHERE invitations.notified) AS notified";
@@ -146,7 +147,7 @@ async fn list_gatherings(_: Organizer, State(state): State<AppState>) -> Respons
 async fn gathering_list(state: &AppState) -> Result<GatheringList, sqlx::Error> {
     let today = state.time_zone.today();
     let mut snapshot = read_snapshot(&state.pool).await?;
-    let gatherings = gatherings::list(&mut snapshot, today).await?;
+    let gatherings = planning::gatherings(&mut snapshot, today).await?;
     let listed = with_counts(&mut snapshot, gatherings).await?;
     let projects = listed_projects(&mut snapshot, today).await?;
     snapshot.commit().await?;
@@ -187,7 +188,7 @@ async fn gathering_counts(
     id: i64,
 ) -> Result<Option<ResponseCounts>, sqlx::Error> {
     let mut snapshot = read_snapshot(&state.pool).await?;
-    let gathering = gatherings::find(&mut snapshot, id, state.time_zone.today()).await?;
+    let gathering = planning::gathering(&mut snapshot, id, state.time_zone.today()).await?;
     let mut counts = counts_of(&mut snapshot, &[id]).await?;
     snapshot.commit().await?;
     Ok(gathering.map(|_| counts.remove(&id).unwrap_or_default()))
@@ -219,7 +220,7 @@ async fn listed_projects(
     connection: &mut PgConnection,
     today: Date,
 ) -> Result<Vec<ListedProject>, sqlx::Error> {
-    let projects = projects::list(connection, today).await?;
+    let projects = planning::projects(connection, today).await?;
     let active_line_up_counts: HashMap<i64, i64> = sqlx::query_as("SELECT line_ups.project_id, count(*) FROM line_ups JOIN members ON members.id = line_ups.member_id WHERE members.active GROUP BY line_ups.project_id")
         .fetch_all(connection)
         .await?
@@ -273,7 +274,8 @@ async fn project_gatherings(
         transaction.rollback().await?;
         return Ok(None);
     }
-    let listed = gatherings::list_in_project(&mut transaction, id, state.time_zone.today()).await?;
+    let listed =
+        planning::gatherings_of_project(&mut transaction, id, state.time_zone.today()).await?;
     let listed = with_counts(&mut transaction, listed).await?;
     let ids: Vec<i64> = listed.iter().map(|listed| listed.gathering.id).collect();
     let others: Vec<(i64, String)> = sqlx::query_as("SELECT gathering_projects.gathering_id, projects.name FROM gathering_projects JOIN projects ON projects.id = gathering_projects.project_id WHERE gathering_projects.gathering_id = ANY($1) AND projects.id <> $2 ORDER BY lower(projects.name)")

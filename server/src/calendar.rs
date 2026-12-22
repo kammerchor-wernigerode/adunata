@@ -1,7 +1,8 @@
 use time::{Date, OffsetDateTime, UtcOffset};
 use uuid::Uuid;
 
-use crate::gatherings::{Gathering, Revision};
+use planning_adapters::Gathering;
+use planning_application::Revision;
 
 /// The namespace of the UIDs of gatherings. Changing it duplicates every entry in the calendars of members.
 const NAMESPACE: Uuid = Uuid::from_u128(0x81aa_7074_4fe3_41aa_8af7_5d34_430b_dd9d);
@@ -9,7 +10,7 @@ const MAX_LINE_OCTETS: usize = 75;
 
 /// The calendar file of a gathering as RFC 5545 describes it, with whole days and a UID that stays the same across every download.
 pub fn file(gathering: &Gathering, revision: &Revision) -> String {
-    file_of_all(&[(gathering.clone(), revision.clone())])
+    file_of_all(&[(gathering.clone(), *revision)])
 }
 
 /// The calendar file with one event per gathering, in the given order. Each event equals the event of the file of that single gathering.
@@ -283,11 +284,7 @@ mod tests {
         let revision = changed_twice();
         let mut later = changed_twice();
         later.version = 5;
-        let gatherings = [
-            (first, revision.clone()),
-            (second, later),
-            (third, revision),
-        ];
+        let gatherings = [(first, revision), (second, later), (third, revision)];
         let text = file_of_all(&gatherings);
         let header = "BEGIN:VCALENDAR\r\nVERSION:2.0\r\nPRODID:-//Adunata//Adunata//EN\r\nCALSCALE:GREGORIAN\r\n";
         let events: String = gatherings

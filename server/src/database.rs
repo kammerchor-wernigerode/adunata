@@ -3,8 +3,10 @@ use std::io;
 use std::time::Duration;
 
 use sqlx::PgPool;
+use sqlx::error::DatabaseError;
 use sqlx::migrate::{MigrateError, Migrator};
 use sqlx::postgres::{PgConnectOptions, PgPoolOptions};
+use use_case::Failure;
 
 static MIGRATOR: Migrator = sqlx::migrate!("./migrations");
 const ACQUIRE_TIMEOUT: Duration = Duration::from_secs(5);
@@ -33,6 +35,43 @@ impl StartupError {
 
 pub fn is_temporary_error(error: &sqlx::Error) -> bool {
     is_temporary(&Cause::of(error))
+}
+
+#[derive(Debug)]
+struct FailedUseCase(Failure);
+
+impl fmt::Display for FailedUseCase {
+    fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
+        fmt::Display::fmt(&self.0, formatter)
+    }
+}
+
+impl std::error::Error for FailedUseCase {}
+
+pub fn sqlx_error(failure: Failure) -> sqlx::Error {
+    let temporary = failure
+        .cause::<sqlx::Error>()
+        .is_some_and(is_temporary_error);
+    if temporary {
+        sqlx::Error::Io(io::Error::other(FailedUseCase(failure)))
+    } else {
+        sqlx::Error::Decode(Box::new(FailedUseCase(failure)))
+    }
+}
+
+pub fn database_error_behind(failure: &Failure) -> Option<&dyn DatabaseError> {
+    let error = failure.cause::<sqlx::Error>()?;
+    let wrapped = match error {
+        sqlx::Error::Io(error) => error
+            .get_ref()
+            .and_then(|source| source.downcast_ref::<FailedUseCase>()),
+        sqlx::Error::Decode(source) => source.downcast_ref::<FailedUseCase>(),
+        _ => None,
+    };
+    match wrapped {
+        Some(FailedUseCase(original)) => database_error_behind(original),
+        None => error.as_database_error(),
+    }
 }
 
 /// The exit status for a database error outside a migration: 75 if it is temporary, 1 otherwise.
@@ -230,6 +269,17 @@ mod tests {
     }
 
     #[test]
+    fn a_temporary_database_error_stays_temporary_for_the_exit_status() {
+        let lost = Failure::new(sqlx::Error::Io(io::ErrorKind::ConnectionReset.into()));
+        assert_eq!(exit_status(&sqlx_error(lost)), 75);
+        let refused = Failure::new(sqlx::Error::RowNotFound);
+        assert_eq!(
+            exit_status(&sqlx_error(refused)),
+            exit_status(&sqlx::Error::RowNotFound)
+        );
+    }
+
+    #[test]
     fn migration_statuses_by_sqlstate() {
         assert_eq!(statement_exit_status(&database("22P02")), 65);
         assert_eq!(statement_exit_status(&database("23505")), 65);
@@ -402,6 +452,7 @@ pub mod testing {
 mod integration {
     use super::testing::{TestDatabase, empty_database, fresh_database};
     use super::*;
+    use planning_adapters::Wiring;
 
     async fn table_exists(pool: &PgPool, name: &str) -> bool {
         sqlx::query_scalar("SELECT to_regclass($1) IS NOT NULL")
@@ -670,10 +721,21 @@ mod integration {
             ),
             (1, 1)
         );
-        sqlx::query("DELETE FROM projects")
-            .execute(&pool)
+        let project: i64 = sqlx::query_scalar("SELECT id FROM projects")
+            .fetch_one(&pool)
             .await
             .unwrap();
+        let state = crate::api::testing::state(pool.clone());
+        planning_application::delete_project(
+            &state.transactions(),
+            &planning_adapters::Tables,
+            &state.events(&state.clock()),
+            &planning_application::OrganizerProof::issued_by_access(),
+            planning_application::ProjectId(project),
+        )
+        .await
+        .unwrap()
+        .unwrap();
         assert_eq!(
             (
                 count("project_mail_gatherings").await,
@@ -709,10 +771,22 @@ mod integration {
             }
         };
         assert_eq!(named().await, 4);
-        sqlx::query("DELETE FROM gatherings WHERE title = 'Probe'")
-            .execute(&pool)
+        let probe: i64 = sqlx::query_scalar("SELECT id FROM gatherings WHERE title = 'Probe'")
+            .fetch_one(&pool)
             .await
             .unwrap();
+        let state = crate::api::testing::state(pool.clone());
+        planning_application::delete_gathering(
+            &state.transactions(),
+            &planning_adapters::Tables,
+            &state.events(&state.clock()),
+            &state.clock(),
+            &planning_application::OrganizerProof::issued_by_access(),
+            planning_application::GatheringId(probe),
+        )
+        .await
+        .unwrap()
+        .unwrap();
         assert_eq!(named().await, 2);
         let clara: i64 = sqlx::query_scalar("SELECT id FROM members WHERE first_name = 'Clara'")
             .fetch_one(&pool)
@@ -911,6 +985,117 @@ mod integration {
                 .as_deref(),
             Some("23502")
         );
+    }
+
+    #[tokio::test]
+    async fn planning_moves_into_its_schema_and_other_contexts_lose_their_cascades() {
+        let database = empty_database().await;
+        let options = database.options();
+        let older = PgPoolOptions::new()
+            .connect_with(options.clone())
+            .await
+            .unwrap();
+        MIGRATOR.run_to(19, &older).await.unwrap();
+        let tables = [
+            "gatherings",
+            "projects",
+            "gathering_projects",
+            "invitations",
+            "responses",
+            "line_ups",
+            "project_links",
+            "asked_declines",
+            "project_mail_gatherings",
+            "project_link_old_links",
+            "mail_outbox",
+        ];
+        sqlx::raw_sql(sqlx::AssertSqlSafe(
+            [
+                "INSERT INTO roster.members (first_name, last_name, mail, language) VALUES ('Clara', 'Schumann', 'clara@example.org', 'de');",
+                "INSERT INTO projects (name, description) VALUES ('Passion', 'Bach');",
+                "INSERT INTO gatherings (title, places, description, first_day, last_day, response_deadline_days, version, changed_at, cancelled_at) VALUES ('Probe', ARRAY['Köln', 'Bonn'], 'Einsingen', '2027-03-12', '2027-03-14', 7, 3, '2027-01-02', '2027-01-02');",
+                "INSERT INTO gathering_projects (gathering_id, project_id) SELECT gatherings.id, projects.id FROM gatherings, projects;",
+                "INSERT INTO invitations (gathering_id, member_id, notified) SELECT gatherings.id, members.id, true FROM gatherings, members;",
+                "INSERT INTO responses (invitation_id, status, changed_by) SELECT id, 'accepted', 'member' FROM invitations;",
+                "INSERT INTO line_ups (project_id, member_id) SELECT projects.id, members.id FROM projects, members;",
+                "INSERT INTO project_links (project_id, member_id, asked) SELECT projects.id, members.id, true FROM projects, members;",
+                "INSERT INTO asked_declines (project_id, member_id, gathering_id) SELECT project_id, member_id, gatherings.id FROM project_links, gatherings;",
+                "INSERT INTO project_mail_gatherings (project_id, member_id, gathering_id) SELECT project_id, member_id, gatherings.id FROM project_links, gatherings;",
+                "INSERT INTO project_link_old_links (project_id, member_id, gathering_id, secret_hash, link_hash) SELECT project_id, member_id, gatherings.id, 'old', 'link' FROM project_links, gatherings;",
+                "INSERT INTO mail_outbox (recipient, member_id, project_id, subject, text_body, html_body) SELECT 'clara@example.org', member_id, project_id, 's', 't', 'h' FROM project_links;",
+            ]
+            .join("\n"),
+        ))
+        .execute(&older)
+        .await
+        .unwrap();
+        let mut before = Vec::new();
+        for table in tables {
+            before.push(rows_of(&older, table).await);
+        }
+        older.close().await;
+
+        let pool = connect(options).await.unwrap();
+        for (table, before) in tables.iter().zip(before) {
+            assert_eq!(rows_of(&pool, table).await, before, "{table}");
+        }
+        for table in ["gatherings", "projects", "gathering_projects"] {
+            let moved = rows_of(&pool, &format!("planning.{table}")).await;
+            assert_eq!(moved, rows_of(&pool, table).await, "{table}");
+        }
+        let foreign_keys: Vec<(String, String)> = sqlx::query_as(
+            "SELECT conrelid::regclass::text, confdeltype::text FROM pg_constraint WHERE confrelid IN ('planning.gatherings'::regclass, 'planning.projects'::regclass) ORDER BY 1, 2",
+        )
+        .fetch_all(&pool)
+        .await
+        .unwrap();
+        let expected = [
+            ("asked_declines", "a"),
+            ("invitations", "a"),
+            ("line_ups", "a"),
+            ("mail_outbox", "a"),
+            ("planning.gathering_projects", "c"),
+            ("planning.gathering_projects", "c"),
+            ("project_link_old_links", "a"),
+            ("project_links", "a"),
+            ("project_mail_gatherings", "a"),
+        ]
+        .map(|(table, on_delete)| (table.to_owned(), on_delete.to_owned()));
+        assert_eq!(foreign_keys, expected);
+    }
+
+    async fn rows_of(pool: &PgPool, table: &str) -> Vec<String> {
+        let rows: Vec<String> = sqlx::query_scalar(sqlx::AssertSqlSafe(format!(
+            "SELECT to_jsonb(stored)::text FROM {table} AS stored"
+        )))
+        .fetch_all(pool)
+        .await
+        .unwrap();
+        assert_eq!(rows.len(), 1, "{table}");
+        rows
+    }
+
+    #[tokio::test]
+    async fn a_view_of_planning_shows_every_column_of_its_table() {
+        let database = fresh_database().await;
+        let pool = database.pool();
+        let columns = "SELECT column_name::text FROM information_schema.columns WHERE table_schema = $1 AND table_name = $2 ORDER BY ordinal_position";
+        for table in ["gatherings", "projects", "gathering_projects"] {
+            let of_table: Vec<String> = sqlx::query_scalar(columns)
+                .bind("planning")
+                .bind(table)
+                .fetch_all(&pool)
+                .await
+                .unwrap();
+            let of_view: Vec<String> = sqlx::query_scalar(columns)
+                .bind("public")
+                .bind(table)
+                .fetch_all(&pool)
+                .await
+                .unwrap();
+            assert!(!of_table.is_empty(), "{table}");
+            assert_eq!(of_view, of_table, "{table}");
+        }
     }
 
     #[tokio::test]
