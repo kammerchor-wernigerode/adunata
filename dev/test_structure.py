@@ -72,10 +72,6 @@ class Structure(unittest.TestCase):
         self.problem("roster-domain depends on roster-adapters")
 
     def test_an_adapter_crate_against_the_context_map_fails(self):
-        self.replace("server/Cargo.toml", '"kernel",', '"kernel", "access/application",')
-        (self.root / "server/access/application/src").mkdir(parents=True)
-        (self.root / "server/access/application/src/lib.rs").write_text("")
-        (self.root / "server/access/application/Cargo.toml").write_text('[package]\nname = "access-application"\nversion = "0.0.0"\n')
         self.replace("server/roster/adapters/Cargo.toml", "roster-domain.workspace = true", "roster-domain.workspace = true\naccess-application.workspace = true")
         problem = self.problem("roster-adapters depends on access-application")
         self.assertIn("in the direction of the context map", problem)
