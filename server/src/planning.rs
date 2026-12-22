@@ -127,7 +127,7 @@ pub async fn gathering_with_revision(
 ) -> Result<Option<(Gathering, Revision)>, sqlx::Error> {
     let found = planning_application::gathering_in(&Tables, connection, GatheringId(id), today)
         .await
-        .map_err(|failure| sqlx_error(&failure))?;
+        .map_err(sqlx_error)?;
     Ok(found.map(|view| {
         let revision = view.record.revision;
         (view.into(), revision)
@@ -155,7 +155,7 @@ pub async fn gatherings_of_project(
 fn listed(found: Result<Vec<GatheringView>, Failure>) -> Result<Vec<Gathering>, sqlx::Error> {
     found
         .map(|views| views.into_iter().map(Gathering::from).collect())
-        .map_err(|failure| sqlx_error(&failure))
+        .map_err(sqlx_error)
 }
 
 pub async fn project(
@@ -166,7 +166,7 @@ pub async fn project(
     planning_application::project_in(&Tables, connection, ProjectId(id), today)
         .await
         .map(|found| found.map(Project::from))
-        .map_err(|failure| sqlx_error(&failure))
+        .map_err(sqlx_error)
 }
 
 pub async fn projects(
@@ -176,7 +176,7 @@ pub async fn projects(
     planning_application::all_projects_in(&Tables, connection, today)
         .await
         .map(|found| found.into_iter().map(Project::from).collect())
-        .map_err(|failure| sqlx_error(&failure))
+        .map_err(sqlx_error)
 }
 
 pub async fn projects_to_join(
@@ -194,7 +194,7 @@ pub async fn projects_to_join(
         today,
     )
     .await
-    .map_err(|failure| sqlx_error(&failure))?;
+    .map_err(sqlx_error)?;
     Ok(match checked {
         Ok(joining) => Some(Ok(joining.into_iter().map(|ProjectId(id)| id).collect())),
         Err(SaveRefusal::Invalid(refusals)) => Some(Err(planning_adapters::field_errors(refusals))),

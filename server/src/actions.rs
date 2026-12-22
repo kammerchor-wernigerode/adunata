@@ -6,6 +6,7 @@ use axum::response::{IntoResponse, Response};
 use use_case::Failure;
 use web::UseCase;
 
+use crate::database::database_error_behind;
 use crate::secret;
 
 const ERROR_ID_LENGTH: usize = 16;
@@ -39,10 +40,7 @@ fn log_failure(use_case: Option<&str>, failure: &Failure) -> String {
         |_| "unavailable".to_owned(),
         |secret| secret[..ERROR_ID_LENGTH].to_owned(),
     );
-    if let Some(database) = failure
-        .cause::<sqlx::Error>()
-        .and_then(sqlx::Error::as_database_error)
-    {
+    if let Some(database) = database_error_behind(failure) {
         tracing::error!(
             error_id,
             use_case,

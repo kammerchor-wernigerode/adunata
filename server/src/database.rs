@@ -3,6 +3,7 @@ use std::io;
 use std::time::Duration;
 
 use sqlx::PgPool;
+use sqlx::error::DatabaseError;
 use sqlx::migrate::{MigrateError, Migrator};
 use sqlx::postgres::{PgConnectOptions, PgPoolOptions};
 use use_case::Failure;
@@ -36,14 +37,40 @@ pub fn is_temporary_error(error: &sqlx::Error) -> bool {
     is_temporary(&Cause::of(error))
 }
 
-pub fn sqlx_error(failure: &Failure) -> sqlx::Error {
+#[derive(Debug)]
+struct FailedUseCase(Failure);
+
+impl fmt::Display for FailedUseCase {
+    fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
+        fmt::Display::fmt(&self.0, formatter)
+    }
+}
+
+impl std::error::Error for FailedUseCase {}
+
+pub fn sqlx_error(failure: Failure) -> sqlx::Error {
     let temporary = failure
         .cause::<sqlx::Error>()
         .is_some_and(is_temporary_error);
     if temporary {
-        sqlx::Error::Io(std::io::Error::other(failure.to_string()))
+        sqlx::Error::Io(io::Error::other(FailedUseCase(failure)))
     } else {
-        sqlx::Error::Protocol(failure.to_string())
+        sqlx::Error::Decode(Box::new(FailedUseCase(failure)))
+    }
+}
+
+pub fn database_error_behind(failure: &Failure) -> Option<&dyn DatabaseError> {
+    let error = failure.cause::<sqlx::Error>()?;
+    let wrapped = match error {
+        sqlx::Error::Io(error) => error
+            .get_ref()
+            .and_then(|source| source.downcast_ref::<FailedUseCase>()),
+        sqlx::Error::Decode(source) => source.downcast_ref::<FailedUseCase>(),
+        _ => None,
+    };
+    match wrapped {
+        Some(FailedUseCase(original)) => database_error_behind(original),
+        None => error.as_database_error(),
     }
 }
 
@@ -244,10 +271,10 @@ mod tests {
     #[test]
     fn a_temporary_database_error_stays_temporary_for_the_exit_status() {
         let lost = Failure::new(sqlx::Error::Io(io::ErrorKind::ConnectionReset.into()));
-        assert_eq!(exit_status(&sqlx_error(&lost)), 75);
+        assert_eq!(exit_status(&sqlx_error(lost)), 75);
         let refused = Failure::new(sqlx::Error::RowNotFound);
         assert_eq!(
-            exit_status(&sqlx_error(&refused)),
+            exit_status(&sqlx_error(refused)),
             exit_status(&sqlx::Error::RowNotFound)
         );
     }

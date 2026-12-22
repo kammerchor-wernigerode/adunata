@@ -1026,6 +1026,31 @@ mod integration {
     }
 
     #[tokio::test]
+    async fn a_read_that_fails_inside_the_event_keeps_the_message_of_the_database_out_of_the_log() {
+        let database = fresh_database().await;
+        let pool = database.pool();
+        let (_, cookie) = signed_in_organizer(&pool).await;
+        let id = invitations::testing::gathering(&pool, "Probenwochenende", 10, 12).await;
+        invitation(&pool, id, "Anna", true, None).await;
+        sqlx::raw_sql("CREATE FUNCTION rename_column() RETURNS trigger LANGUAGE plpgsql AS $$ BEGIN DROP VIEW projects; ALTER TABLE planning.projects RENAME COLUMN name TO gone; RETURN NULL; END $$; CREATE TRIGGER rename_column AFTER UPDATE ON planning.gatherings FOR EACH STATEMENT EXECUTE FUNCTION rename_column();")
+            .execute(&pool)
+            .await
+            .unwrap();
+        let ((status, body), records) = cancel_logged(&pool, &cookie, id).await;
+        assert_eq!(status, StatusCode::INTERNAL_SERVER_ERROR);
+        assert_eq!(records.len(), 1, "{records:?}");
+        assert_eq!(records[0]["fields"]["error_id"], body);
+        assert_eq!(records[0]["fields"]["code"], "42703", "{records:?}");
+        assert!(
+            !records[0].to_string().contains("does not exist"),
+            "{records:?}"
+        );
+        let path = format!("/api/gatherings/{id}");
+        let (_, stored) = send(&pool, &cookie, "GET", &path, &Value::Null).await;
+        assert_eq!(stored["cancelled"], false);
+    }
+
+    #[tokio::test]
     async fn a_cancellation_whose_mails_fail_stores_nothing_and_names_one_identifier() {
         let database = fresh_database().await;
         let pool = database.pool();

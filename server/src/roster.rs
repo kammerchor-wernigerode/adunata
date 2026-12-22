@@ -82,13 +82,13 @@ pub async fn member(
 ) -> Result<Option<MemberView>, sqlx::Error> {
     roster_application::member_in(&Tables, connection, MemberId(id))
         .await
-        .map_err(|failure| sqlx_error(&failure))
+        .map_err(sqlx_error)
 }
 
 pub async fn active_members(connection: &mut PgConnection) -> Result<Vec<MemberView>, sqlx::Error> {
     roster_application::active_members_in(&Tables, connection)
         .await
-        .map_err(|failure| sqlx_error(&failure))
+        .map_err(sqlx_error)
 }
 
 pub async fn sections(
@@ -96,7 +96,7 @@ pub async fn sections(
 ) -> Result<Vec<roster_application::SectionView>, sqlx::Error> {
     roster_application::sections_in(&Tables, connection)
         .await
-        .map_err(|failure| sqlx_error(&failure))
+        .map_err(sqlx_error)
 }
 
 #[cfg(test)]
