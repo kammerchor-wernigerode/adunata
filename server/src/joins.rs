@@ -95,7 +95,7 @@ pub async fn projects_changed(
     let mut expected = None;
     if !joined.is_empty() {
         if let Some(confirmation) = confirmation {
-            lock_invitations(connection, gathering_id).await?;
+            lock_members_and_invitations(connection, gathering_id).await?;
             let outcome = stored_outcome(connection, gathering_id, joined, today).await?;
             if outcome.confirmation() != confirmation {
                 return Ok(Err(OutcomeChanged));
@@ -113,10 +113,14 @@ pub async fn projects_changed(
     Ok(Ok(()))
 }
 
-async fn lock_invitations(
+async fn lock_members_and_invitations(
     connection: &mut PgConnection,
     gathering_id: i64,
 ) -> Result<(), sqlx::Error> {
+    sqlx::query("SELECT 1 FROM members WHERE id IN (SELECT member_id FROM invitations WHERE gathering_id = $1) ORDER BY id FOR KEY SHARE")
+        .bind(gathering_id)
+        .execute(&mut *connection)
+        .await?;
     sqlx::query("SELECT 1 FROM invitations WHERE gathering_id = $1 ORDER BY id FOR UPDATE")
         .bind(gathering_id)
         .execute(connection)
@@ -1723,6 +1727,34 @@ mod integration {
             .await
             .unwrap();
         assert_eq!(recipients, vec!["Ben@example.org"]);
+    }
+
+    #[tokio::test]
+    async fn join_holds_no_invitation_while_it_waits_for_a_member_about_to_be_deleted() {
+        let instance = instance().await;
+        let project = instance.project("Weihnachtsoratorium").await;
+        let advent = gathering(&instance.pool, "Adventssingen", 5, 6).await;
+        let clara = instance.member("Clara").await;
+        instance.invitation_link(advent, clara).await;
+        let check = instance.check(advent, &[project]).await;
+        let mut form = instance.form(advent, &[project]).await;
+        form["joinConfirmation"] = check.json["confirmation"].clone();
+        let mut deletion = instance.pool.begin().await.unwrap();
+        sqlx::query("SELECT 1 FROM members WHERE id = $1 FOR UPDATE")
+            .bind(clara)
+            .execute(&mut *deletion)
+            .await
+            .unwrap();
+        let join = saving(&instance, advent, form);
+        until_requests_wait(&instance.pool, 1).await;
+        sqlx::query("SELECT 1 FROM invitations WHERE member_id = $1 FOR UPDATE NOWAIT")
+            .bind(clara)
+            .execute(&mut *deletion)
+            .await
+            .unwrap();
+        deletion.rollback().await.unwrap();
+        assert_eq!(join.await.unwrap(), StatusCode::OK);
+        assert!(instance.asked(project, clara).await);
     }
 
     #[tokio::test]

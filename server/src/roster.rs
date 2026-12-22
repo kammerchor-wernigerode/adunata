@@ -61,8 +61,8 @@ impl MemberEvents<PgConnection> for Receivers {
         match event {
             MemberEvent::AboutToBeDeactivated(_) => Ok(Ok(())),
             MemberEvent::AboutToBeDeleted(MemberId(id)) => {
-                mail::withdraw_of_member(connection, id).await?;
                 invitations::delete_of_member(connection, id).await?;
+                mail::withdraw_of_member(connection, id).await?;
                 project_links::delete_of_member(connection, id).await?;
                 line_ups::leave_line_ups(connection, id).await?;
                 Ok(Ok(()))

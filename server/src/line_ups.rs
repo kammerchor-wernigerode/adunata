@@ -966,6 +966,35 @@ mod integration {
     }
 
     #[tokio::test]
+    async fn deletion_of_a_project_holds_no_line_up_while_it_waits_for_a_link() {
+        let instance = instance().await;
+        let project = instance.create("Weihnachtsoratorium").await;
+        let clara = instance.member("Clara").await;
+        instance.add(project, &[clara]).await;
+        crate::project_links::testing::create(&instance.pool, project, clara).await;
+        let mut deletion_of_member = instance.pool.begin().await.unwrap();
+        sqlx::query("DELETE FROM project_links WHERE member_id = $1")
+            .bind(clara)
+            .execute(&mut *deletion_of_member)
+            .await
+            .unwrap();
+        let deletion = started(
+            &instance,
+            "DELETE",
+            format!("/api/projects/{project}"),
+            Value::Null,
+        );
+        until_requests_wait(&instance.pool, 1).await;
+        sqlx::query("SELECT 1 FROM line_ups WHERE member_id = $1 FOR UPDATE NOWAIT")
+            .bind(clara)
+            .execute(&mut *deletion_of_member)
+            .await
+            .unwrap();
+        deletion_of_member.commit().await.unwrap();
+        assert_eq!(deletion.await.unwrap(), StatusCode::NO_CONTENT);
+    }
+
+    #[tokio::test]
     async fn failed_deletion_of_a_project_keeps_everything() {
         let instance = instance().await;
         let project = instance.create("Weihnachtsoratorium").await;

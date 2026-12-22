@@ -115,7 +115,7 @@ A use case that creates or changes a gathering first locks every project that th
 
 Locking the projects that the gathering has in its row was rejected. The row is read before its lock, so a second save could add a project in between, and the use case would then hold the gathering while it waits for that project, which [concurrency](../../../docs/arc42/08-cross-cutting-concepts.md#concurrency) rules out.
 
-The receiver of a join then locks the invitations of the gathering. Writing the line-up asks again for the gatherings of the project, which the transaction holds already.
+The receiver of a join then takes a key-share lock on the invited members and locks the invitations of the gathering. A deletion of a member holds the member and waits for its invitations, so the receiver asks for the member first. Writing the line-up asks again for the gatherings of the project, which the transaction holds already.
 
 Locking the gathering alone and the others in the receiver was the first plan and was rejected. A save can move a gathering from one project to another, and it names only the project the gathering joins. A change of the line-up of the project it leaves holds that project and an earlier gathering that lies in both, and waits for the gathering that moves. The save would hold the gathering that moves and wait for the earlier one, so both would wait for good. One ascending order over all gatherings rules that out. The tables are all of Planning, so Planning can take these locks without knowing why Participation needs them. The price is that a save waits for an action on another gathering of the named projects, which is short.
 

@@ -1901,6 +1901,40 @@ mod tests {
         }
 
         #[tokio::test]
+        async fn deletion_of_a_member_holds_no_mail_while_it_waits_for_an_invitation() {
+            let database = fresh_database().await;
+            let pool = database.pool();
+            let (_, cookie) = signed_in_organizer(&pool).await;
+            let weekend = invitations::testing::gathering(&pool, "Probenwochenende", 10, 12).await;
+            let (anna, _) = invitation(&pool, weekend, "Anna", true, None).await;
+            let path = format!("/api/gatherings/{weekend}/cancellation");
+            let (status, _) = send(&pool, &cookie, "POST", &path, &Value::Null).await;
+            assert_eq!(status, StatusCode::NO_CONTENT);
+            let mut deletion_of_gathering = pool.begin().await.unwrap();
+            sqlx::query("SELECT 1 FROM invitations WHERE gathering_id = $1 FOR UPDATE")
+                .bind(weekend)
+                .execute(&mut *deletion_of_gathering)
+                .await
+                .unwrap();
+            let deletion_of_member = tokio::spawn({
+                let pool = pool.clone();
+                async move {
+                    let path = format!("/api/members/{anna}");
+                    send(&pool, &cookie, "DELETE", &path, &Value::Null).await.0
+                }
+            });
+            until_requests_wait(&pool, 1).await;
+            sqlx::query("SELECT 1 FROM mail_outbox WHERE member_id = $1 FOR UPDATE NOWAIT")
+                .bind(anna)
+                .execute(&mut *deletion_of_gathering)
+                .await
+                .unwrap();
+            deletion_of_gathering.rollback().await.unwrap();
+            assert_eq!(deletion_of_member.await.unwrap(), StatusCode::NO_CONTENT);
+            assert_eq!(outbox(&pool).await, vec![]);
+        }
+
+        #[tokio::test]
         async fn deletion_waits_for_the_lock_of_the_gathering() {
             let database = fresh_database().await;
             let pool = database.pool();

@@ -25,8 +25,8 @@ Groups 1 to 4 are step one and form the first pull request. Groups 5 to 10 are s
 
 ## 4. Checks of step one
 
-- [ ] 4.1 Run `/openspec-update-change`, `/openspec-verify-change` for groups 1 to 3 and `openspec validate planning-context --strict`. Verify that nothing is open.
-- [ ] 4.2 Run `factory/checks.sh` and the end-to-end tests. Verify exit status 0 and that the pull request changes at most 100 files that `.coderabbit.yaml` does not exclude.
+- [x] 4.1 Run `/openspec-update-change`, `/openspec-verify-change` for groups 1 to 3 and `openspec validate planning-context --strict`. Verify that nothing is open.
+- [x] 4.2 Run `factory/checks.sh` and the end-to-end tests. Verify exit status 0 and that the pull request changes at most 100 files that `.coderabbit.yaml` does not exclude.
 
 ## 5. Domain of Planning
 

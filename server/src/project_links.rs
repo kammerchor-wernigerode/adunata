@@ -309,12 +309,11 @@ pub async fn delete_of_projects(
     project_ids: &[i64],
 ) -> Result<(), sqlx::Error> {
     mail::delete_of_projects(&mut *connection, project_ids).await?;
-    line_ups::delete_line_ups(&mut *connection, project_ids).await?;
     sqlx::query("DELETE FROM project_links WHERE project_id = ANY($1)")
         .bind(project_ids)
-        .execute(connection)
-        .await
-        .map(|_| ())
+        .execute(&mut *connection)
+        .await?;
+    line_ups::delete_line_ups(connection, project_ids).await
 }
 
 /// Makes a member asked for a project with the hash of a new secret in place of an old one and returns the secret. Revives a member whose row says the member is no longer asked. The caller holds the lock of the project and has checked that its line-up does not hold the member.
