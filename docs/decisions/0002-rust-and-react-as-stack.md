@@ -35,7 +35,7 @@ We considered TypeScript on server and client, which is one language with shared
 
 ## Status
 
-Accepted. [ADR 0015](0015-release-binary-linked-against-glibc.md) supersedes the static binary.
+Accepted. [ADR 0015](0015-release-binary-linked-against-glibc.md) supersedes the static binary. The rules for plain Rust live in [`AGENTS.md`](../../AGENTS.md) alone. Its rules about traits, generics and warnings no longer hold as this record words them, because a port of a context is a trait, as the [structure of a context](../arc42/08-cross-cutting-concepts.md#structure-of-a-context) says.
 
 ## Consequences
 
