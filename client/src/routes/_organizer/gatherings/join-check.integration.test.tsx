@@ -333,6 +333,23 @@ describe('step "Check the change"', () => {
     expect(within(step()).getByRole('alert').textContent).toBe('Something changed at Adventssingen in the meantime. Check the change again.')
   })
 
+  it('reads the counts again when members were invited after the form opened', async () => {
+    signedIn(undefined, undefined, 0)
+    let reads = 0
+    server.use(
+      http.get('*/api/gatherings/:id/counts', () => {
+        reads += 1
+        return HttpResponse.json(pendingInvitations(reads === 1 ? 0 : 5))
+      }),
+    )
+    checking(checked(withResponses))
+    answering(changed)
+    renderApp('/gatherings/1/edit')
+    await join('Weihnachtsoratorium')
+    await screen.findByRole('heading', { level: 1, name: 'Check the change' })
+    await waitFor(() => expect(reads).toBe(2))
+  })
+
   it('saves a gathering without invitations without the step', async () => {
     signedIn(undefined, undefined, 0)
     overviewOfTheGathering()
