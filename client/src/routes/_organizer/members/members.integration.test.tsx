@@ -986,15 +986,25 @@ describe('rows and pages of the member list', () => {
     vi.restoreAllMocks()
   })
 
-  it('shows the name, the labels and the mail address in a row', async () => {
-    signedIn([johannes], [], [johannes.id])
+  it('shows the name, the label of an inactive member and the mail address in a row', async () => {
+    signedIn([johannes], [], [])
     const { container } = renderApp('/members')
     const row = (await screen.findByRole('link', { name: 'Johannes Brahms' })).closest('li')!
     expect(within(row).getByText('Inactive').className).toContain('border-dashed')
-    expect(within(row).getByText('Organizer')).toBeTruthy()
+    expect(within(row).queryByText('Organizer')).toBeNull()
     expect(within(row).getByText('jb@example.org')).toBeTruthy()
     expect(within(row).getByRole('button').getAttribute('data-variant')).toBe('ghost')
     expect(await violations(container)).toEqual([])
+  })
+
+  it('shows the label of an organizer only in the row of an organizer', async () => {
+    signedIn([clara, ada], [], [clara.id])
+    renderApp('/members')
+    const row = (await screen.findByRole('link', { name: 'Clara Schumann' })).closest('li')!
+    expect(within(row).getByText('Organizer')).toBeTruthy()
+    expect(within(row).queryByText('Inactive')).toBeNull()
+    const other = screen.getByRole('link', { name: 'Ada Lovelace' }).closest('li')!
+    expect(within(other).queryByText('Organizer')).toBeNull()
   })
 
   it('shows the section as plain text before the mail address', async () => {
