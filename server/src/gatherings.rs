@@ -1,5 +1,3 @@
-use std::fmt::Write;
-
 use axum::Json;
 use axum::extract::{Path, State};
 use axum::http::StatusCode;
@@ -14,9 +12,7 @@ use utoipa_axum::routes;
 use crate::access::Organizer;
 use crate::api::AppState;
 use crate::invitations;
-use crate::line_ups;
-use crate::project_links;
-use crate::secret;
+use crate::joins;
 use crate::validation::{ErrorCode, FieldError, field_error, holds_control_character, invalid};
 
 time::serde::format_description!(iso_date, Date, "[year]-[month]-[day]");
@@ -159,73 +155,15 @@ pub struct GatheringInput {
     /// The projects the gathering lies in. Absent means none.
     #[serde(default)]
     pub project_ids: Vec<i64>,
-    /// The confirmation of a check of the join, which a save that lets a gathering with invited members join a project carries. Its presence selects the locks of a join.
+    /// The confirmation of a check of the join, which a save that lets a gathering with invited members join a project carries.
     #[serde(default)]
     pub join_confirmation: Option<String>,
-}
-
-/// The projects a gathering would lie in after a save and its first and last day, as the form holds them.
-#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, ToSchema)]
-#[serde(rename_all = "camelCase")]
-pub struct JoinCheckInput {
-    #[serde(default)]
-    pub project_ids: Vec<i64>,
-    /// The first day as the form holds it, which decides the project of the old link.
-    #[serde(with = "iso_date")]
-    #[schema(value_type = String, format = Date)]
-    pub first_day: Date,
-    /// The last day as the form holds it. Before today no member of a line-up comes.
-    #[serde(with = "iso_date")]
-    #[schema(value_type = String, format = Date)]
-    pub last_day: Date,
-}
-
-/// What a join does for one project the gathering does not lie in yet.
-#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, ToSchema)]
-#[serde(rename_all = "camelCase")]
-pub struct JoinedProject {
-    pub id: i64,
-    pub name: String,
-    /// Invited members who enter the line-up because they accepted or accepted tentatively.
-    pub entering: i64,
-    /// Invited members who leave the gathering and become asked in the project.
-    pub asked: i64,
-    /// Those of the asked members who declined.
-    pub declined: i64,
-    /// Those of the asked members who never answered.
-    pub never_answered: i64,
-    /// Active members of the line-up who come to the gathering. 0 while the last day of the check lies before today.
-    pub from_line_up: i64,
-    /// Whether the old links of the members who become asked lead to this project. True for exactly one joining project.
-    pub old_link: bool,
-}
-
-#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, ToSchema)]
-#[serde(rename_all = "camelCase")]
-pub struct LeavingMember {
-    pub first_name: String,
-    pub last_name: String,
-}
-
-/// The outcome of a join as it stands now. Invited members whom a line-up of a project of the gathering after the save holds are left as they are and counted nowhere but in `invitedCount`.
-#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, ToSchema)]
-#[serde(rename_all = "camelCase")]
-pub struct JoinCheck {
-    /// The members who stand at the gathering.
-    pub invited_count: i64,
-    /// The projects the gathering does not lie in yet, in ascending order of their ids.
-    pub projects: Vec<JoinedProject>,
-    /// The members who leave the gathering, by last name and then first name.
-    pub leaving: Vec<LeavingMember>,
-    /// Stands for exactly this outcome. A save carries it as `joinConfirmation`.
-    pub confirmation: String,
 }
 
 pub fn router() -> OpenApiRouter<AppState> {
     OpenApiRouter::new()
         .routes(routes!(create_gathering))
         .routes(routes!(get_gathering, change_gathering, delete_gathering))
-        .routes(routes!(check_join))
 }
 
 #[utoipa::path(
@@ -253,7 +191,7 @@ async fn create(state: &AppState, input: &GatheringInput) -> Result<Response, sq
     let today = state.time_zone.today();
     let mut transaction = state.pool.begin().await?;
     let mut errors = validate(input, today, None);
-    errors.extend(deleted_projects(&mut transaction, &input.project_ids).await?);
+    errors.extend(lock_projects(&mut transaction, &input.project_ids).await?);
     if !errors.is_empty() {
         return Ok(invalid(errors));
     }
@@ -262,7 +200,12 @@ async fn create(state: &AppState, input: &GatheringInput) -> Result<Response, sq
         .fetch_one(&mut *transaction)
         .await?;
     write_projects(&mut transaction, id, &input.project_ids).await?;
-    invitations::place_line_ups(&mut transaction, &[id], None, today).await?;
+    if joins::projects_changed(&mut transaction, id, &input.project_ids, None, today)
+        .await?
+        .is_err()
+    {
+        return Ok(changed());
+    }
     let gathering = find(&mut transaction, id, today)
         .await?
         .ok_or(sqlx::Error::RowNotFound)?;
@@ -270,45 +213,35 @@ async fn create(state: &AppState, input: &GatheringInput) -> Result<Response, sq
     Ok((StatusCode::CREATED, Json(gathering)).into_response())
 }
 
-/// One error at `projectIds` for each distinct named project that no longer exists, naming its id as `conflict`. Locks the rows of the others until the transaction ends, so none of them disappears before the memberships are written.
-async fn deleted_projects(
+/// Locks the projects the request names in ascending order of their ids and returns one error at `projectIds` for each that no longer exists, naming its id as `conflict`.
+async fn lock_projects(
     connection: &mut PgConnection,
     project_ids: &[i64],
 ) -> Result<Vec<FieldError>, sqlx::Error> {
     let existing: Vec<i64> =
-        sqlx::query_scalar("SELECT id FROM projects WHERE id = ANY($1) ORDER BY id FOR SHARE")
+        sqlx::query_scalar("SELECT id FROM projects WHERE id = ANY($1) ORDER BY id FOR UPDATE")
             .bind(project_ids)
             .fetch_all(connection)
             .await?;
     Ok(deleted_errors(project_ids, &existing))
 }
 
-/// Locks for a save that joins projects with a confirmation: the named projects, then in one statement this gathering and the unended gatherings of the named projects, then the invitations of this gathering, in the order of every writer of a line-up. A response through a link waits on its invitation until the join commits. Returns the errors of `deleted_projects`.
-async fn lock_for_join(
+async fn lock_with_unended_in_projects(
     connection: &mut PgConnection,
     id: i64,
     project_ids: &[i64],
     today: Date,
-) -> Result<Vec<FieldError>, sqlx::Error> {
-    let existing: Vec<i64> =
-        sqlx::query_scalar("SELECT id FROM projects WHERE id = ANY($1) ORDER BY id FOR UPDATE")
-            .bind(project_ids)
-            .fetch_all(&mut *connection)
-            .await?;
+) -> Result<(), sqlx::Error> {
     sqlx::query("SELECT 1 FROM gatherings WHERE id = $1 OR (id IN (SELECT gathering_id FROM gathering_projects WHERE project_id = ANY($2)) AND last_day >= $3) ORDER BY id FOR UPDATE")
         .bind(id)
-        .bind(&existing)
+        .bind(project_ids)
         .bind(today)
-        .execute(&mut *connection)
-        .await?;
-    sqlx::query("SELECT 1 FROM invitations WHERE gathering_id = $1 ORDER BY id FOR UPDATE")
-        .bind(id)
-        .execute(&mut *connection)
-        .await?;
-    Ok(deleted_errors(project_ids, &existing))
+        .execute(connection)
+        .await
+        .map(|_| ())
 }
 
-fn deleted_errors(project_ids: &[i64], existing: &[i64]) -> Vec<FieldError> {
+pub fn deleted_errors(project_ids: &[i64], existing: &[i64]) -> Vec<FieldError> {
     let mut named = project_ids.to_vec();
     named.sort_unstable();
     named.dedup();
@@ -343,7 +276,7 @@ async fn write_projects(
 }
 
 /// The distinct projects among the given ones that the gathering does not lie in yet, in ascending order.
-fn joining(project_ids: &[i64], stored: &Gathering) -> Vec<i64> {
+pub fn joining(project_ids: &[i64], stored: &Gathering) -> Vec<i64> {
     let mut joining: Vec<i64> = project_ids
         .iter()
         .copied()
@@ -355,256 +288,9 @@ fn joining(project_ids: &[i64], stored: &Gathering) -> Vec<i64> {
 }
 
 /// Refuses a join of a cancelled gathering. Leaving a project is always allowed.
-fn join_error(project_ids: &[i64], stored: &Gathering) -> Option<FieldError> {
+pub fn join_error(project_ids: &[i64], stored: &Gathering) -> Option<FieldError> {
     (stored.cancelled && !joining(project_ids, stored).is_empty())
         .then(|| field_error("projectIds", ErrorCode::Cancelled))
-}
-
-#[derive(sqlx::FromRow)]
-struct InvitedMember {
-    invitation_id: i64,
-    member_id: i64,
-    secret_hash: Option<Vec<u8>>,
-    status: Option<String>,
-    comment: Option<String>,
-    first_name: String,
-    last_name: String,
-    /// Whether a line-up of a project the gathering lies in after the save holds the member, so the join leaves the member as is.
-    held: bool,
-}
-
-impl InvitedMember {
-    fn enters(&self) -> bool {
-        !self.held
-            && self
-                .status
-                .as_deref()
-                .is_some_and(|status| status != "declined")
-    }
-
-    fn becomes_asked(&self) -> bool {
-        !self.held
-            && self
-                .status
-                .as_deref()
-                .is_none_or(|status| status == "declined")
-    }
-
-    fn declined(&self) -> bool {
-        self.status.as_deref() == Some("declined")
-    }
-}
-
-/// The outcome of a join under the state it was read from, with the members behind each count.
-struct Outcome {
-    invited: Vec<InvitedMember>,
-    /// The projects the gathering joins with their names and the members of their line-ups who come, in ascending order of their ids.
-    projects: Vec<(i64, String, Vec<i64>)>,
-    old_link: Option<i64>,
-}
-
-impl Outcome {
-    async fn read(
-        connection: &mut PgConnection,
-        id: i64,
-        project_ids: &[i64],
-        joining: &[i64],
-        (first_day, last_day): (Date, Date),
-        today: Date,
-    ) -> Result<Self, sqlx::Error> {
-        let invited: Vec<InvitedMember> = sqlx::query_as("SELECT invitations.id AS invitation_id, invitations.member_id, invitations.secret_hash, responses.status, responses.comment, members.first_name, members.last_name, EXISTS (SELECT 1 FROM line_ups WHERE line_ups.member_id = invitations.member_id AND line_ups.project_id = ANY($2)) AS held FROM invitations JOIN members ON members.id = invitations.member_id LEFT JOIN responses ON responses.invitation_id = invitations.id WHERE invitations.gathering_id = $1 AND invitations.taken_out IS NULL ORDER BY lower(members.last_name), lower(members.first_name), invitations.member_id")
-            .bind(id)
-            .bind(project_ids)
-            .fetch_all(&mut *connection)
-            .await?;
-        let names: Vec<(i64, String)> =
-            sqlx::query_as("SELECT id, name FROM projects WHERE id = ANY($1) ORDER BY id")
-                .bind(joining)
-                .fetch_all(&mut *connection)
-                .await?;
-        let coming: Vec<(i64, i64)> = sqlx::query_as("SELECT line_ups.project_id, line_ups.member_id FROM line_ups JOIN members ON members.id = line_ups.member_id LEFT JOIN invitations ON invitations.gathering_id = $1 AND invitations.member_id = line_ups.member_id WHERE line_ups.project_id = ANY($2) AND $3 >= $4 AND members.active AND (invitations.id IS NULL OR invitations.taken_out = 'line_up') ORDER BY 1, 2")
-            .bind(id)
-            .bind(joining)
-            .bind(last_day)
-            .bind(today)
-            .fetch_all(&mut *connection)
-            .await?;
-        let old_link: Option<i64> = sqlx::query_scalar("SELECT projects.id FROM projects LEFT JOIN gathering_projects ON gathering_projects.project_id = projects.id LEFT JOIN gatherings ON gatherings.id = gathering_projects.gathering_id WHERE projects.id = ANY($1) GROUP BY projects.id ORDER BY LEAST(min(gatherings.first_day), $2), lower(projects.name), projects.id LIMIT 1")
-            .bind(joining)
-            .bind(first_day)
-            .fetch_optional(connection)
-            .await?;
-        let projects = names
-            .into_iter()
-            .map(|(project_id, name)| {
-                let members = coming
-                    .iter()
-                    .filter(|(coming_to, _)| *coming_to == project_id)
-                    .map(|(_, member_id)| *member_id)
-                    .collect();
-                (project_id, name, members)
-            })
-            .collect();
-        Ok(Self {
-            invited,
-            projects,
-            old_link,
-        })
-    }
-
-    /// Whether the join makes the member asked. Without a joining project nobody becomes asked.
-    fn asks(&self, member: &InvitedMember) -> bool {
-        !self.projects.is_empty() && member.becomes_asked()
-    }
-
-    fn ids(&self, select: impl Fn(&InvitedMember) -> bool) -> Vec<i64> {
-        let mut ids: Vec<i64> = self
-            .invited
-            .iter()
-            .filter(|member| select(member))
-            .map(|member| member.member_id)
-            .collect();
-        ids.sort_unstable();
-        ids
-    }
-
-    fn coming_from_line_ups(&self) -> Vec<i64> {
-        let mut members: Vec<i64> = self
-            .projects
-            .iter()
-            .flat_map(|(_, _, coming)| coming.iter().copied())
-            .collect();
-        members.sort_unstable();
-        members.dedup();
-        members
-    }
-
-    fn confirmation(&self) -> String {
-        confirmation(
-            &self.ids(|_| true),
-            &self.ids(InvitedMember::enters),
-            &self.ids(|member| self.asks(member) && member.declined()),
-            &self.ids(|member| self.asks(member) && !member.declined()),
-            &self
-                .projects
-                .iter()
-                .map(|(id, _, coming)| (*id, coming.clone()))
-                .collect::<Vec<_>>(),
-            self.old_link
-                .filter(|_| self.invited.iter().any(|member| self.asks(member))),
-        )
-    }
-
-    fn check(&self) -> JoinCheck {
-        let count = |select: &dyn Fn(&InvitedMember) -> bool| {
-            i64::try_from(self.invited.iter().filter(|member| select(member)).count())
-                .unwrap_or(i64::MAX)
-        };
-        let entering = count(&InvitedMember::enters);
-        let declined = count(&|member| self.asks(member) && member.declined());
-        let never_answered = count(&|member| self.asks(member) && !member.declined());
-        JoinCheck {
-            invited_count: count(&|_| true),
-            projects: self
-                .projects
-                .iter()
-                .map(|(id, name, coming)| JoinedProject {
-                    id: *id,
-                    name: name.clone(),
-                    entering,
-                    asked: declined + never_answered,
-                    declined,
-                    never_answered,
-                    from_line_up: i64::try_from(coming.len()).unwrap_or(i64::MAX),
-                    old_link: self.old_link == Some(*id),
-                })
-                .collect(),
-            leaving: self
-                .invited
-                .iter()
-                .filter(|member| self.asks(member))
-                .map(|member| LeavingMember {
-                    first_name: member.first_name.clone(),
-                    last_name: member.last_name.clone(),
-                })
-                .collect(),
-            confirmation: self.confirmation(),
-        }
-    }
-
-    /// Lets the members who declined or never answered become asked in each joined project and leave the gathering, with the old link for the project of the old link and each decline stored for each project, then puts the members who accepted in each line-up. The caller holds the locks of `lock_for_join` and has written the projects of the gathering.
-    async fn store(
-        &self,
-        connection: &mut PgConnection,
-        id: i64,
-        today: Date,
-    ) -> Result<(), sqlx::Error> {
-        let joining: Vec<i64> = self.projects.iter().map(|(id, _, _)| *id).collect();
-        let asked: Vec<&InvitedMember> = self
-            .invited
-            .iter()
-            .filter(|member| self.asks(member))
-            .collect();
-        for &project_id in &joining {
-            for member in &asked {
-                let old_link = member
-                    .secret_hash
-                    .as_deref()
-                    .filter(|_| self.old_link == Some(project_id))
-                    .map(|secret_hash| (id, secret_hash));
-                project_links::ask_through_join(connection, project_id, member.member_id, old_link)
-                    .await?;
-                if member.declined() {
-                    project_links::store_decline(
-                        connection,
-                        project_id,
-                        member.member_id,
-                        id,
-                        member.comment.as_deref(),
-                    )
-                    .await?;
-                }
-            }
-        }
-        let leaving: Vec<i64> = asked.iter().map(|member| member.invitation_id).collect();
-        invitations::delete(connection, &leaving).await?;
-        let entering = self.ids(InvitedMember::enters);
-        for &project_id in &joining {
-            line_ups::join_line_up(connection, project_id, &entering, today).await?;
-        }
-        Ok(())
-    }
-}
-
-/// The hex SHA-256 of a canonical form of the outcome of a join, which stands for exactly the members behind each count and, when a member becomes asked, the project of the old link. Each list of members is in ascending order, and the projects are in ascending order of their ids.
-fn confirmation(
-    invited: &[i64],
-    entering: &[i64],
-    declined: &[i64],
-    never_answered: &[i64],
-    from_line_up: &[(i64, Vec<i64>)],
-    old_link: Option<i64>,
-) -> String {
-    let list = |ids: &[i64]| ids.iter().map(i64::to_string).collect::<Vec<_>>().join(",");
-    let mut canonical = format!(
-        "invited {}\nentering {}\ndeclined {}\nnever answered {}\n",
-        list(invited),
-        list(entering),
-        list(declined),
-        list(never_answered)
-    );
-    for (project_id, coming) in from_line_up {
-        writeln!(
-            canonical,
-            "project {project_id} from line-up {}",
-            list(coming)
-        )
-        .expect("writing to a string cannot fail");
-    }
-    if let Some(project_id) = old_link {
-        writeln!(canonical, "old link {project_id}").expect("writing to a string cannot fail");
-    }
-    secret::hex_sha256(&canonical)
 }
 
 #[utoipa::path(
@@ -655,7 +341,7 @@ async fn change_gathering(
         .unwrap_or_else(|_| StatusCode::INTERNAL_SERVER_ERROR.into_response())
 }
 
-/// Changes a gathering under the lock of its row, so neither the stored first day nor its invitations can change between validation and update. It locks the named projects before the gathering, in the order of every writer of a line-up. A save with a confirmation of a join takes the locks of `lock_for_join` and joins the invited members as the outcome under these locks says, when the confirmation stands for it and the line-ups place exactly the members of the line-ups who come in that outcome. Any other save that would join a gathering with invited members is refused with `changed`.
+/// Changes a gathering under the lock of its row, so neither the stored first day nor its projects can change between validation and update. It locks the named projects before the gathering, in the order of every writer of a line-up.
 async fn change(
     state: &AppState,
     id: i64,
@@ -663,16 +349,8 @@ async fn change(
 ) -> Result<Response, sqlx::Error> {
     let today = state.time_zone.today();
     let mut transaction = state.pool.begin().await?;
-    let deleted = if input.join_confirmation.is_some() {
-        lock_for_join(&mut transaction, id, &input.project_ids, today).await?
-    } else {
-        let deleted = deleted_projects(&mut transaction, &input.project_ids).await?;
-        sqlx::query("SELECT 1 FROM gatherings WHERE id = $1 FOR UPDATE")
-            .bind(id)
-            .execute(&mut *transaction)
-            .await?;
-        deleted
-    };
+    let deleted = lock_projects(&mut transaction, &input.project_ids).await?;
+    lock_with_unended_in_projects(&mut transaction, id, &input.project_ids, today).await?;
     let Some(stored) = find(&mut transaction, id, today).await? else {
         return Ok(StatusCode::NOT_FOUND.into_response());
     };
@@ -686,37 +364,22 @@ async fn change(
         return Ok(invalid(errors));
     }
     let joining = joining(&input.project_ids, &stored);
-    let outcome = match &input.join_confirmation {
-        _ if joining.is_empty() => None,
-        None if stored.invited => return Ok(changed()),
-        None => None,
-        Some(confirmation) => {
-            let outcome = Outcome::read(
-                &mut transaction,
-                id,
-                &input.project_ids,
-                &joining,
-                (input.first_day, input.last_day),
-                today,
-            )
-            .await?;
-            if outcome.confirmation() != *confirmation {
-                return Ok(changed());
-            }
-            Some(outcome)
-        }
-    };
     write_projects(&mut transaction, id, &input.project_ids).await?;
     let query = "UPDATE gatherings SET title = $1, places = $2, description = $3, first_day = $4, last_day = $5, response_deadline_days = $6, version = version + 1, changed_at = statement_timestamp() WHERE id = $7 RETURNING id";
     bind(sqlx::query_as::<_, (i64,)>(query), input)
         .bind(id)
         .fetch_one(&mut *transaction)
         .await?;
-    if let Some(outcome) = &outcome {
-        outcome.store(&mut transaction, id, today).await?;
-    }
-    let (placed, _) = invitations::place_line_ups(&mut transaction, &[id], None, today).await?;
-    if outcome.is_some_and(|outcome| outcome.coming_from_line_ups() != placed) {
+    if joins::projects_changed(
+        &mut transaction,
+        id,
+        &joining,
+        input.join_confirmation.as_deref(),
+        today,
+    )
+    .await?
+    .is_err()
+    {
         return Ok(changed());
     }
     let gathering = find(&mut transaction, id, today)
@@ -770,67 +433,6 @@ async fn delete(state: &AppState, id: i64) -> Result<bool, sqlx::Error> {
 
 fn changed() -> Response {
     invalid(vec![field_error("projectIds", ErrorCode::Changed)])
-}
-
-#[utoipa::path(
-    post,
-    path = "/api/gatherings/{id}/join-check",
-    params(("id" = i64, Path, description = "Id of the gathering")),
-    request_body = JoinCheckInput,
-    responses(
-        (status = 200, description = "The outcome of the join as it stands now. Nothing is stored.", body = JoinCheck),
-        (status = 401, description = "No valid organizer session"),
-        (status = 404, description = "No such gathering"),
-        (status = 422, description = "The gathering is cancelled or has ended, or a project is gone", body = crate::validation::ValidationErrors),
-    )
-)]
-async fn check_join(
-    _: Organizer,
-    State(state): State<AppState>,
-    Path(id): Path<i64>,
-    Json(input): Json<JoinCheckInput>,
-) -> Response {
-    join_check(
-        &state,
-        id,
-        &input.project_ids,
-        (input.first_day, input.last_day),
-    )
-    .await
-    .unwrap_or_else(|_| StatusCode::INTERNAL_SERVER_ERROR.into_response())
-}
-
-async fn join_check(
-    state: &AppState,
-    id: i64,
-    project_ids: &[i64],
-    days: (Date, Date),
-) -> Result<Response, sqlx::Error> {
-    let today = state.time_zone.today();
-    let mut transaction = state.pool.begin().await?;
-    sqlx::query("SET TRANSACTION ISOLATION LEVEL REPEATABLE READ, READ ONLY")
-        .execute(&mut *transaction)
-        .await?;
-    let existing: Vec<i64> = sqlx::query_scalar("SELECT id FROM projects WHERE id = ANY($1)")
-        .bind(project_ids)
-        .fetch_all(&mut *transaction)
-        .await?;
-    let deleted = deleted_errors(project_ids, &existing);
-    let Some(stored) = find(&mut transaction, id, today).await? else {
-        return Ok(StatusCode::NOT_FOUND.into_response());
-    };
-    if stored.ended {
-        return Ok(invalid(vec![field_error("gathering", ErrorCode::Ended)]));
-    }
-    let mut errors: Vec<FieldError> = join_error(project_ids, &stored).into_iter().collect();
-    errors.extend(deleted);
-    if !errors.is_empty() {
-        return Ok(invalid(errors));
-    }
-    let joining = joining(project_ids, &stored);
-    let outcome = Outcome::read(&mut transaction, id, project_ids, &joining, days, today).await?;
-    transaction.rollback().await?;
-    Ok(Json(outcome.check()).into_response())
 }
 
 /// Locks the gatherings of the given projects that have not ended on the given date, cancelled ones included, in the order of their ids, and returns their ids. Saving a line-up, joining it through a link to a project and an activation lock this set, so that two of them that share a cancelled gathering see the rows of the line-up the other left when one checks whether another line-up holds the member.
@@ -1105,29 +707,6 @@ mod tests {
             response_deadline_days: None,
             project_ids: vec![],
             join_confirmation: None,
-        }
-    }
-
-    #[test]
-    fn equal_outcomes_have_equal_confirmations() {
-        let one = confirmation(&[1, 2, 3], &[1], &[2], &[3], &[(7, vec![4])], Some(7));
-        let other = confirmation(&[1, 2, 3], &[1], &[2], &[3], &[(7, vec![4])], Some(7));
-        assert_eq!(one, other);
-        assert_eq!(one.len(), 64);
-    }
-
-    #[test]
-    fn outcomes_with_equal_counts_and_other_members_differ() {
-        let one = confirmation(&[1, 2, 3], &[1], &[2], &[3], &[(7, vec![4])], Some(7));
-        for other in [
-            confirmation(&[1, 2, 3], &[2], &[1], &[3], &[(7, vec![4])], Some(7)),
-            confirmation(&[1, 2, 3], &[1], &[3], &[2], &[(7, vec![4])], Some(7)),
-            confirmation(&[1, 2, 3], &[1], &[2], &[3], &[(7, vec![5])], Some(7)),
-            confirmation(&[1, 2, 3], &[1], &[2], &[3], &[(8, vec![4])], Some(7)),
-            confirmation(&[1, 2, 6], &[1], &[2], &[3], &[(7, vec![4])], Some(7)),
-            confirmation(&[1, 2, 3], &[1], &[2], &[3], &[(7, vec![4])], Some(8)),
-        ] {
-            assert_ne!(one, other);
         }
     }
 

@@ -2463,7 +2463,7 @@
               "string",
               "null"
             ],
-            "description": "The confirmation of a check of the join, which a save that lets a gathering with invited members join a project carries. Its presence selects the locks of a join."
+            "description": "The confirmation of a check of the join, which a save that lets a gathering with invited members join a project carries."
           }
         }
       },

@@ -9,6 +9,7 @@ mod gathering_lists;
 mod gatherings;
 mod health;
 mod invitations;
+mod joins;
 mod legal;
 mod line_ups;
 mod localization;

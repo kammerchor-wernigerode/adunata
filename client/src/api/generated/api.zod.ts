@@ -100,7 +100,7 @@ export const CreateGatheringBody = zod.object({
   "lastDay": zod.iso.date(),
   "responseDeadlineDays": zod.int().min(createGatheringBodyResponseDeadlineDaysMin).nullish().describe('Days before the first day at which responses close. Null or absent means no deadline.'),
   "projectIds": zod.array(zod.int()).optional().describe('The projects the gathering lies in. Absent means none.'),
-  "joinConfirmation": zod.string().nullish().describe('The confirmation of a check of the join, which a save that lets a gathering with invited members join a project carries. Its presence selects the locks of a join.')
+  "joinConfirmation": zod.string().nullish().describe('The confirmation of a check of the join, which a save that lets a gathering with invited members join a project carries.')
 })
 
 export const CreateGatheringResponse = zod.object({
@@ -169,7 +169,7 @@ export const ChangeGatheringBody = zod.object({
   "lastDay": zod.iso.date(),
   "responseDeadlineDays": zod.int().min(changeGatheringBodyResponseDeadlineDaysMin).nullish().describe('Days before the first day at which responses close. Null or absent means no deadline.'),
   "projectIds": zod.array(zod.int()).optional().describe('The projects the gathering lies in. Absent means none.'),
-  "joinConfirmation": zod.string().nullish().describe('The confirmation of a check of the join, which a save that lets a gathering with invited members join a project carries. Its presence selects the locks of a join.')
+  "joinConfirmation": zod.string().nullish().describe('The confirmation of a check of the join, which a save that lets a gathering with invited members join a project carries.')
 })
 
 export const ChangeGatheringResponse = zod.object({

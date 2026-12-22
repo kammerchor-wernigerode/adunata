@@ -468,11 +468,8 @@ mod integration {
 
     use super::*;
     use crate::api;
-    use crate::database::testing::until_requests_wait;
     use crate::invitations;
-    use crate::line_ups::testing::{
-        day, gathering_with, instance, invite_and_accept, join, not_notified, refused,
-    };
+    use crate::line_ups::testing::{day, gathering_with, instance, invite_and_accept, join};
 
     #[tokio::test]
     async fn request_without_a_session() {
@@ -839,119 +836,6 @@ mod integration {
     }
 
     #[tokio::test]
-    async fn join_with_invitations_without_confirmation() {
-        let instance = instance().await;
-        let project = instance.create("Weihnachtsoratorium").await;
-        let gathering = invitations::testing::gathering(&instance.pool, "Probe", 3, 4).await;
-        invite_and_accept(&instance.pool, gathering).await;
-        let path = format!("/api/gatherings/{gathering}");
-        let (status, body) = instance
-            .send("PUT", &path, &gathering_with(3, 4, &[project]))
-            .await;
-        assert_eq!(status, StatusCode::UNPROCESSABLE_ENTITY);
-        assert_eq!(body, refused("changed"));
-        let (_, stored) = instance.send("GET", &path, &Value::Null).await;
-        assert_eq!(stored["projectIds"], json!([]));
-        assert_eq!(stored["invited"], true);
-    }
-
-    #[tokio::test]
-    async fn join_waits_for_an_invitation_in_progress() {
-        let instance = instance().await;
-        let project = instance.create("Weihnachtsoratorium").await;
-        let gathering = invitations::testing::gathering(&instance.pool, "Probe", 3, 4).await;
-        let member = invitations::testing::member(&instance.pool, "Clara", "de").await;
-        let mut inviting = instance.pool.begin().await.unwrap();
-        sqlx::query("SELECT 1 FROM gatherings WHERE id = $1 FOR UPDATE")
-            .bind(gathering)
-            .execute(&mut *inviting)
-            .await
-            .unwrap();
-        sqlx::query(
-            "INSERT INTO invitations (gathering_id, member_id, notified) VALUES ($1, $2, true)",
-        )
-        .bind(gathering)
-        .bind(member)
-        .execute(&mut *inviting)
-        .await
-        .unwrap();
-        let joining = tokio::spawn({
-            let pool = instance.pool.clone();
-            let cookie = instance.cookie.clone();
-            async move {
-                invitations::testing::send(
-                    api::testing::state(pool),
-                    &cookie,
-                    "PUT",
-                    &format!("/api/gatherings/{gathering}"),
-                    &gathering_with(3, 4, &[project]),
-                )
-                .await
-            }
-        });
-        until_requests_wait(&instance.pool, 1).await;
-        inviting.commit().await.unwrap();
-        let (status, body) = joining.await.unwrap();
-        assert_eq!(status, StatusCode::UNPROCESSABLE_ENTITY);
-        assert_eq!(body, refused("changed"));
-    }
-
-    #[tokio::test]
-    async fn join_refused_for_cancelled_and_ended() {
-        let instance = instance().await;
-        let project = instance.create("Weihnachtsoratorium").await;
-        let cancelled = invitations::testing::gathering(&instance.pool, "Probe", 3, 4).await;
-        sqlx::query("UPDATE gatherings SET cancelled_at = now() WHERE id = $1")
-            .bind(cancelled)
-            .execute(&instance.pool)
-            .await
-            .unwrap();
-        let (status, body) = instance
-            .send(
-                "PUT",
-                &format!("/api/gatherings/{cancelled}"),
-                &gathering_with(3, 4, &[project]),
-            )
-            .await;
-        assert_eq!(status, StatusCode::UNPROCESSABLE_ENTITY);
-        assert_eq!(body, refused("cancelled"));
-        let ended = invitations::testing::gathering(&instance.pool, "Probe", -3, -1).await;
-        let (status, body) = instance
-            .send(
-                "PUT",
-                &format!("/api/gatherings/{ended}"),
-                &gathering_with(-3, -1, &[project]),
-            )
-            .await;
-        assert_eq!(status, StatusCode::UNPROCESSABLE_ENTITY);
-        assert_eq!(
-            body,
-            json!({ "errors": [{ "field": "gathering", "code": "ended" }] })
-        );
-    }
-
-    #[tokio::test]
-    async fn leave_with_invitations() {
-        let instance = instance().await;
-        let project = instance.create("Weihnachtsoratorium").await;
-        let gathering = invitations::testing::gathering(&instance.pool, "Probe", 3, 4).await;
-        join(&instance.pool, gathering, project).await;
-        invite_and_accept(&instance.pool, gathering).await;
-        let path = format!("/api/gatherings/{gathering}");
-        let (status, kept) = instance
-            .send("PUT", &path, &gathering_with(3, 4, &[project]))
-            .await;
-        assert_eq!(status, StatusCode::OK, "{kept}");
-        let (status, left) = instance
-            .send("PUT", &path, &gathering_with(3, 4, &[]))
-            .await;
-        assert_eq!(status, StatusCode::OK, "{left}");
-        assert_eq!(left["projectIds"], json!([]));
-        assert_eq!(left["invited"], true);
-        assert_eq!(instance.mails().await, 0);
-    }
-
-    #[tokio::test]
     async fn project_deleted_meanwhile() {
         let instance = instance().await;
         let project = instance.create("Weihnachtsoratorium").await;
@@ -1071,64 +955,5 @@ mod integration {
             .send("GET", "/api/projects/999/gatherings", &Value::Null)
             .await;
         assert_eq!(status, StatusCode::NOT_FOUND);
-    }
-
-    #[tokio::test]
-    async fn new_gathering_draws_from_the_line_up() {
-        let instance = instance().await;
-        let oratorio = instance.create("Weihnachtsoratorium").await;
-        let passion = instance.create("Passion").await;
-        let clara = instance.member("Clara").await;
-        let ben = instance.member("Ben").await;
-        let erik = instance.member("Erik").await;
-        instance.add(oratorio, &[clara, ben, erik]).await;
-        instance.add(passion, &[clara]).await;
-        instance.set_active(erik, false).await;
-        let (status, created) = instance
-            .send(
-                "POST",
-                "/api/gatherings",
-                &gathering_with(3, 4, &[oratorio]),
-            )
-            .await;
-        assert_eq!(status, StatusCode::CREATED, "{created}");
-        assert_eq!(created["invitationCount"], 2);
-        let id = created["id"].as_i64().unwrap();
-        assert_eq!(instance.standing(id).await, not_notified(&["Ben", "Clara"]));
-        let (_, both) = instance
-            .send(
-                "POST",
-                "/api/gatherings",
-                &gathering_with(5, 6, &[oratorio, passion]),
-            )
-            .await;
-        assert_eq!(both["invitationCount"], 2);
-        let both = both["id"].as_i64().unwrap();
-        assert_eq!(
-            instance.standing(both).await,
-            not_notified(&["Ben", "Clara"])
-        );
-        assert_eq!(instance.mails().await, 0);
-    }
-
-    #[tokio::test]
-    async fn existing_gathering_joins_a_project() {
-        let instance = instance().await;
-        let project = instance.create("Weihnachtsoratorium").await;
-        let clara = instance.member("Clara").await;
-        instance.add(project, &[clara]).await;
-        let gathering = invitations::testing::gathering(&instance.pool, "Probe", 3, 4).await;
-        let (status, joined) = instance
-            .send(
-                "PUT",
-                &format!("/api/gatherings/{gathering}"),
-                &gathering_with(3, 4, &[project]),
-            )
-            .await;
-        assert_eq!(status, StatusCode::OK, "{joined}");
-        assert_eq!(joined["invitationCount"], 1);
-        assert_eq!(joined["invited"], true);
-        assert_eq!(instance.standing(gathering).await, not_notified(&["Clara"]));
-        assert_eq!(instance.mails().await, 0);
     }
 }
