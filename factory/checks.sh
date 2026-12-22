@@ -16,6 +16,7 @@ fi
 python3 dev/markdown_links.py
 python3 dev/comments.py
 python3 dev/structure.py
+python3 -m unittest discover --start-directory dev --pattern 'test_*.py'
 (
   cd client
   pnpm install --frozen-lockfile

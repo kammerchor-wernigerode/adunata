@@ -756,6 +756,23 @@
               touch $out
             '';
 
+            scriptTests =
+              pkgs.runCommand "check-script-tests"
+                {
+                  nativeBuildInputs = [
+                    tools.python3
+                    pkgs.git
+                  ];
+                }
+                ''
+                  cp --recursive ${self} source
+                  chmod --recursive u+w source
+                  cd source
+                  export HOME=$TMPDIR
+                  python3 -B -m unittest discover --start-directory dev --pattern 'test_*.py'
+                  touch $out
+                '';
+
             editorconfig =
               pkgs.runCommand "check-editorconfig" { nativeBuildInputs = [ tools.editorconfig-checker ]; }
                 ''
