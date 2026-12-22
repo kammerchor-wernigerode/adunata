@@ -158,24 +158,22 @@ class Baseline(unittest.TestCase):
             top = Path(folder)
             for name, text in files.items():
                 (top / name).write_text(text, encoding="utf-8")
-            environment = mock.patch.dict(os.environ, isolated(top), clear=True)
-            environment.start()
-            self.addCleanup(environment.stop)
-            subprocess.run(["git", "init", "-q"], cwd=top, check=True)
-            subprocess.run(["git", "add", "."], cwd=top, check=True)
-            (top / "untracked.ts").write_text("// not tracked\n", encoding="utf-8")
-            baseline_file = top / "baseline.json"
-            baseline_file.write_text(json.dumps(baseline), encoding="utf-8")
-            previous, comments.BASELINE = comments.BASELINE, baseline_file
-            output, errors, before = io.StringIO(), io.StringIO(), os.getcwd()
-            try:
-                os.chdir(top)
-                with contextlib.redirect_stdout(output), contextlib.redirect_stderr(errors):
-                    status = comments.main([])
-            finally:
-                os.chdir(before)
-                comments.BASELINE = previous
-            return status, output.getvalue(), errors.getvalue()
+            with mock.patch.dict(os.environ, isolated(top), clear=True):
+                subprocess.run(["git", "init", "-q"], cwd=top, check=True)
+                subprocess.run(["git", "add", "."], cwd=top, check=True)
+                (top / "untracked.ts").write_text("// not tracked\n", encoding="utf-8")
+                baseline_file = top / "baseline.json"
+                baseline_file.write_text(json.dumps(baseline), encoding="utf-8")
+                previous, comments.BASELINE = comments.BASELINE, baseline_file
+                output, errors, before = io.StringIO(), io.StringIO(), os.getcwd()
+                try:
+                    os.chdir(top)
+                    with contextlib.redirect_stdout(output), contextlib.redirect_stderr(errors):
+                        status = comments.main([])
+                finally:
+                    os.chdir(before)
+                    comments.BASELINE = previous
+                return status, output.getvalue(), errors.getvalue()
 
     def test_more_comments_fail(self):
         status, _, errors = self.check({"a.ts": "// one\n// two\n"}, {"a.ts": 1})
