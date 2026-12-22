@@ -85,6 +85,9 @@ pub fn router() -> OpenApiRouter<AppState> {
     OpenApiRouter::new().routes(routes!(check_join))
 }
 
+#[deprecated(
+    note = "transitional receiver of an event of Planning in the old code of Participation, removed by the change that moves Participation"
+)]
 pub async fn projects_changed(
     connection: &mut PgConnection,
     gathering_id: i64,
@@ -230,7 +233,7 @@ impl Outcome {
             .bind(today)
             .fetch_all(&mut *connection)
             .await?;
-        let old_link: Option<i64> = sqlx::query_scalar("SELECT projects.id FROM projects LEFT JOIN gathering_projects ON gathering_projects.project_id = projects.id LEFT JOIN gatherings ON gatherings.id = gathering_projects.gathering_id WHERE projects.id = ANY($1) GROUP BY projects.id ORDER BY LEAST(min(gatherings.first_day), $2), lower(projects.name), projects.id LIMIT 1")
+        let old_link: Option<i64> = sqlx::query_scalar("SELECT projects.id FROM projects LEFT JOIN gathering_projects ON gathering_projects.project_id = projects.id LEFT JOIN gatherings ON gatherings.id = gathering_projects.gathering_id WHERE projects.id = ANY($1) GROUP BY projects.id, projects.name ORDER BY LEAST(min(gatherings.first_day), $2), lower(projects.name), projects.id LIMIT 1")
             .bind(joining)
             .bind(first_day)
             .fetch_optional(connection)

@@ -141,7 +141,9 @@ pub async fn name_and_description(
 
 /// Every project judged against the given date, current projects in their order, then past projects with the latest last day first.
 pub async fn list(connection: &mut PgConnection, today: Date) -> Result<Vec<Project>, sqlx::Error> {
-    let query = format!("{SUMMARY} GROUP BY projects.id");
+    let query = format!(
+        "{SUMMARY} GROUP BY projects.id, projects.name, projects.description, projects.created_at"
+    );
     let mut rows = sqlx::query_as::<_, Row>(sqlx::AssertSqlSafe(query))
         .bind(today)
         .fetch_all(connection)
@@ -155,7 +157,9 @@ pub async fn list(connection: &mut PgConnection, today: Date) -> Result<Vec<Proj
 
 /// The project with this id with its span, judged against the given date.
 async fn find(pool: &PgPool, id: i64, today: Date) -> Result<Option<Project>, sqlx::Error> {
-    let query = format!("{SUMMARY} WHERE projects.id = $2 GROUP BY projects.id");
+    let query = format!(
+        "{SUMMARY} WHERE projects.id = $2 GROUP BY projects.id, projects.name, projects.description, projects.created_at"
+    );
     Ok(sqlx::query_as::<_, Row>(sqlx::AssertSqlSafe(query))
         .bind(today)
         .bind(id)

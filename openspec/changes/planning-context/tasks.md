@@ -44,7 +44,7 @@ Groups 1 to 4 are step one and form the first pull request. Groups 5 to 10 are s
 
 ## 7. Adapters of Planning and the schema
 
-- [ ] 7.1 Add the migration that creates the schema `planning`, moves the three tables, creates the three views and recreates the seven foreign keys without a cascade. Extend the migration tests in `database.rs`. Verify that a database with rows in every table migrates and keeps them.
+- [x] 7.1 Add the migration that creates the schema `planning`, moves the three tables, creates the three views and recreates the seven foreign keys without a cascade. Extend the migration tests in `database.rs`. Verify that a database with rows in every table migrates and keeps them.
 - [ ] 7.2 Create `server/planning/adapters` with the repositories and queries for PostgreSQL, the trait for the check of an organizer with its extractor, the trait for the wiring and the routes of decision 2 of the design that Planning owns. Each route names its use case and hands a technical error to the layer of the binary. Verify that the OpenAPI document changes in nothing besides the descriptions of status 500.
 - [ ] 7.3 Extend `dev/structure.py` and `dev/test_structure.py`. The check for writes through a view covers the three new views. The check of who issues a proof covers the proof of Planning with a message that names Planning. Verify with a test per view, a test for the proof and with `python3 -m unittest discover --start-directory dev --pattern 'test_*.py'`.
 

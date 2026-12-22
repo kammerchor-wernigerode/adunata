@@ -335,6 +335,9 @@ pub async fn lock_ended_before(
     .await
 }
 
+#[deprecated(
+    note = "transitional receiver of an event of Planning in the old code of Participation, removed by the change that moves Participation"
+)]
 pub async fn project_about_to_be_deleted(
     connection: &mut PgConnection,
     project_id: i64,
@@ -1008,7 +1011,7 @@ mod integration {
             .execute(&instance.pool)
             .await
             .unwrap();
-        sqlx::raw_sql("CREATE FUNCTION refuse() RETURNS trigger LANGUAGE plpgsql AS 'BEGIN RAISE EXCEPTION ''refused''; END'; CREATE TRIGGER refuse BEFORE DELETE ON projects FOR EACH ROW EXECUTE FUNCTION refuse()")
+        sqlx::raw_sql("CREATE FUNCTION refuse() RETURNS trigger LANGUAGE plpgsql AS 'BEGIN RAISE EXCEPTION ''refused''; END'; CREATE TRIGGER refuse BEFORE DELETE ON planning.projects FOR EACH ROW EXECUTE FUNCTION refuse()")
             .execute(&instance.pool)
             .await
             .unwrap();

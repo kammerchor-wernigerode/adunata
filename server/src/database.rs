@@ -670,6 +670,13 @@ mod integration {
             ),
             (1, 1)
         );
+        let project: i64 = sqlx::query_scalar("SELECT id FROM projects")
+            .fetch_one(&pool)
+            .await
+            .unwrap();
+        crate::line_ups::project_about_to_be_deleted(&mut pool.acquire().await.unwrap(), project)
+            .await
+            .unwrap();
         sqlx::query("DELETE FROM projects")
             .execute(&pool)
             .await
@@ -709,6 +716,13 @@ mod integration {
             }
         };
         assert_eq!(named().await, 4);
+        let probe: i64 = sqlx::query_scalar("SELECT id FROM gatherings WHERE title = 'Probe'")
+            .fetch_one(&pool)
+            .await
+            .unwrap();
+        crate::project_links::delete_of_gathering(&mut pool.acquire().await.unwrap(), probe)
+            .await
+            .unwrap();
         sqlx::query("DELETE FROM gatherings WHERE title = 'Probe'")
             .execute(&pool)
             .await
@@ -911,6 +925,94 @@ mod integration {
                 .as_deref(),
             Some("23502")
         );
+    }
+
+    #[tokio::test]
+    async fn planning_moves_into_its_schema_and_other_contexts_lose_their_cascades() {
+        let database = empty_database().await;
+        let options = database.options();
+        let older = PgPoolOptions::new()
+            .connect_with(options.clone())
+            .await
+            .unwrap();
+        MIGRATOR.run_to(19, &older).await.unwrap();
+        let tables = [
+            "gatherings",
+            "projects",
+            "gathering_projects",
+            "invitations",
+            "responses",
+            "line_ups",
+            "project_links",
+            "asked_declines",
+            "project_mail_gatherings",
+            "project_link_old_links",
+            "mail_outbox",
+        ];
+        sqlx::raw_sql(sqlx::AssertSqlSafe(
+            [
+                "INSERT INTO roster.members (first_name, last_name, mail, language) VALUES ('Clara', 'Schumann', 'clara@example.org', 'de');",
+                "INSERT INTO projects (name, description) VALUES ('Passion', 'Bach');",
+                "INSERT INTO gatherings (title, places, description, first_day, last_day, response_deadline_days, version, changed_at, cancelled_at) VALUES ('Probe', ARRAY['Köln', 'Bonn'], 'Einsingen', '2027-03-12', '2027-03-14', 7, 3, '2027-01-02', '2027-01-02');",
+                "INSERT INTO gathering_projects (gathering_id, project_id) SELECT gatherings.id, projects.id FROM gatherings, projects;",
+                "INSERT INTO invitations (gathering_id, member_id, notified) SELECT gatherings.id, members.id, true FROM gatherings, members;",
+                "INSERT INTO responses (invitation_id, status, changed_by) SELECT id, 'accepted', 'member' FROM invitations;",
+                "INSERT INTO line_ups (project_id, member_id) SELECT projects.id, members.id FROM projects, members;",
+                "INSERT INTO project_links (project_id, member_id, asked) SELECT projects.id, members.id, true FROM projects, members;",
+                "INSERT INTO asked_declines (project_id, member_id, gathering_id) SELECT project_id, member_id, gatherings.id FROM project_links, gatherings;",
+                "INSERT INTO project_mail_gatherings (project_id, member_id, gathering_id) SELECT project_id, member_id, gatherings.id FROM project_links, gatherings;",
+                "INSERT INTO project_link_old_links (project_id, member_id, gathering_id, secret_hash, link_hash) SELECT project_id, member_id, gatherings.id, 'old', 'link' FROM project_links, gatherings;",
+                "INSERT INTO mail_outbox (recipient, member_id, project_id, subject, text_body, html_body) SELECT 'clara@example.org', member_id, project_id, 's', 't', 'h' FROM project_links;",
+            ]
+            .join("\n"),
+        ))
+        .execute(&older)
+        .await
+        .unwrap();
+        let mut before = Vec::new();
+        for table in tables {
+            before.push(rows_of(&older, table).await);
+        }
+        older.close().await;
+
+        let pool = connect(options).await.unwrap();
+        for (table, before) in tables.iter().zip(before) {
+            assert_eq!(rows_of(&pool, table).await, before, "{table}");
+        }
+        for table in ["gatherings", "projects", "gathering_projects"] {
+            let moved = rows_of(&pool, &format!("planning.{table}")).await;
+            assert_eq!(moved, rows_of(&pool, table).await, "{table}");
+        }
+        let foreign_keys: Vec<(String, String)> = sqlx::query_as(
+            "SELECT conrelid::regclass::text, confdeltype::text FROM pg_constraint WHERE confrelid IN ('planning.gatherings'::regclass, 'planning.projects'::regclass) ORDER BY 1, 2",
+        )
+        .fetch_all(&pool)
+        .await
+        .unwrap();
+        let expected = [
+            ("asked_declines", "a"),
+            ("invitations", "a"),
+            ("line_ups", "a"),
+            ("mail_outbox", "a"),
+            ("planning.gathering_projects", "c"),
+            ("planning.gathering_projects", "c"),
+            ("project_link_old_links", "a"),
+            ("project_links", "a"),
+            ("project_mail_gatherings", "a"),
+        ]
+        .map(|(table, on_delete)| (table.to_owned(), on_delete.to_owned()));
+        assert_eq!(foreign_keys, expected);
+    }
+
+    async fn rows_of(pool: &PgPool, table: &str) -> Vec<String> {
+        let rows: Vec<String> = sqlx::query_scalar(sqlx::AssertSqlSafe(format!(
+            "SELECT to_jsonb(stored)::text FROM {table} AS stored"
+        )))
+        .fetch_all(pool)
+        .await
+        .unwrap();
+        assert_eq!(rows.len(), 1, "{table}");
+        rows
     }
 
     #[tokio::test]

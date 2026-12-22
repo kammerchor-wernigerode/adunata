@@ -486,6 +486,7 @@ async fn delete(state: &AppState, id: i64) -> Result<bool, sqlx::Error> {
         &state.mail_instance(),
     )
     .await?;
+    crate::project_links::delete_of_gathering(&mut transaction, id).await?;
     sqlx::query("DELETE FROM gatherings WHERE id = $1")
         .bind(id)
         .execute(&mut *transaction)

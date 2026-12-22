@@ -622,6 +622,9 @@ async fn notify_waiting(
     Ok(Outcome::Done(count))
 }
 
+#[deprecated(
+    note = "transitional receiver of an event of Planning in the old code of Participation, removed by the change that moves Participation"
+)]
 pub async fn gathering_cancelled(
     connection: &mut PgConnection,
     gathering_id: i64,
@@ -638,7 +641,10 @@ pub async fn gathering_cancelled(
     .await
 }
 
-/// Queues the cancellation mail for every member a cancellation would reach when the deletion cancelled the gathering. Each mail belongs to its member alone, so it stays in the outbox once the gathering and its invitations are gone. At a gathering cancelled earlier, the cancellation mails that still wait come loose from their invitations the same way. Only the waiting mails queued at `cancelled_at`, in the transaction that cancelled the gathering, come loose. A waiting mail queued later, such as a reminder, stays with its invitation and goes with the cascade. The invitations are locked before their mails, in the order a deletion of a member takes them, so the two deletions never wait on each other in a circle. The caller holds the lock of the gathering and deletes it in the same transaction.
+/// Queues the cancellation mail for every member a cancellation would reach when the deletion cancelled the gathering. Each mail belongs to its member alone, so it stays in the outbox once the gathering and its invitations are gone. At a gathering cancelled earlier, the cancellation mails that still wait come loose from their invitations the same way. Only the waiting mails queued at `cancelled_at`, in the transaction that cancelled the gathering, come loose. A waiting mail queued later, such as a reminder, stays with its invitation and goes with it. The invitations are locked before their mails, in the order a deletion of a member takes them, so the two deletions never wait on each other in a circle. The caller holds the lock of the gathering and deletes it in the same transaction.
+#[deprecated(
+    note = "transitional receiver of an event of Planning in the old code of Participation, removed by the change that moves Participation"
+)]
 pub async fn gathering_about_to_be_deleted(
     connection: &mut PgConnection,
     gathering_id: i64,
@@ -647,15 +653,22 @@ pub async fn gathering_about_to_be_deleted(
     instance: &mail::Instance,
 ) -> Result<(), sqlx::Error> {
     if cancelled_by_deletion {
-        return queue_cancellation_mails(
-            connection,
-            gathering_id,
-            today,
-            instance,
-            Belonging::Member,
-        )
-        .await;
+        queue_cancellation_mails(connection, gathering_id, today, instance, Belonging::Member)
+            .await?;
+    } else {
+        detach_cancellation_mails(connection, gathering_id).await?;
     }
+    sqlx::query("DELETE FROM invitations WHERE gathering_id = $1")
+        .bind(gathering_id)
+        .execute(connection)
+        .await
+        .map(|_| ())
+}
+
+async fn detach_cancellation_mails(
+    connection: &mut PgConnection,
+    gathering_id: i64,
+) -> Result<(), sqlx::Error> {
     let cancelled_at: Option<time::OffsetDateTime> =
         sqlx::query_scalar("SELECT cancelled_at FROM gatherings WHERE id = $1")
             .bind(gathering_id)
@@ -4488,10 +4501,10 @@ mod tests {
             line_up(&pool, &cookie, project, &[clara]).await;
             let id = invitation_of(&pool, weekend, clara).await;
             change_at(&pool, &cookie, weekend, json!({ "takeOff": [id] })).await;
-            sqlx::query("DELETE FROM projects")
-                .execute(&pool)
-                .await
-                .unwrap();
+            let path = format!("/api/projects/{project}");
+            let state = api::testing::state(pool.clone());
+            let (deleted, _) = send(state, &cookie, "DELETE", &path, &Value::Null).await;
+            assert_eq!(deleted, StatusCode::NO_CONTENT);
             let (status, body) =
                 invite(&pool, &cookie, weekend, json!({ "memberIds": [clara] })).await;
             assert_eq!(status, StatusCode::CREATED);

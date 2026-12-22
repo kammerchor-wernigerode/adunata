@@ -993,6 +993,26 @@ pub async fn delete_of_member(
         .map(|_| ())
 }
 
+#[deprecated(
+    note = "transitional receiver of an event of Planning in the old code of Participation, removed by the change that moves Participation"
+)]
+pub async fn delete_of_gathering(
+    connection: &mut PgConnection,
+    gathering_id: i64,
+) -> Result<(), sqlx::Error> {
+    for statement in [
+        "DELETE FROM asked_declines WHERE gathering_id = $1",
+        "DELETE FROM project_mail_gatherings WHERE gathering_id = $1",
+        "DELETE FROM project_link_old_links WHERE gathering_id = $1",
+    ] {
+        sqlx::query(statement)
+            .bind(gathering_id)
+            .execute(&mut *connection)
+            .await?;
+    }
+    Ok(())
+}
+
 #[cfg(test)]
 mod tests {
     use time::macros::{date, datetime};
