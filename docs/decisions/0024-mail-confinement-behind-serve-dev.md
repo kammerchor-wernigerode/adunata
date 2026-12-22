@@ -18,7 +18,7 @@ We rejected an allowlist of recipients or domains, because one mailbox is enough
 
 ## Status
 
-Accepted
+Accepted. It supersedes the sentence of [ADR 0023](0023-local-mode-on-localhost.md) that `serve --dev` turns on nothing.
 
 ## Consequences
 

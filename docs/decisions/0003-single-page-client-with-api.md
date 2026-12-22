@@ -10,7 +10,7 @@ Rendering HTML on the server would let the response form work without JavaScript
 
 We will build the client as a single-page application that runs in the browser and talks to a JSON API. The server embeds the built client and serves it on the same port as the API.
 
-The server describes its API as an OpenAPI document. The binary writes that document to a file on request, so builds need no running server. Orval generates the client's types, query hooks, validation schemas and test mocks from that file. CI fails when the generated code does not match the document.
+The server describes its API as an OpenAPI document. The binary prints that document on request, so builds need no running server. Orval generates the client's types, query hooks, validation schemas and test mocks from that file. CI fails when the generated code does not match the document.
 
 We considered HTML rendered on the server, which works without JavaScript and needs no API but does not fit React. We considered server-side rendering with React, which needs a JavaScript runtime next to the binary and two processes to operate.
 
@@ -26,4 +26,4 @@ The client needs JavaScript. Accessibility depends on the components and on auto
 
 The API becomes an explicit contract with a generated client. A change to the API that the client does not follow fails the build.
 
-The generated code adds a build step. The development shell and CI run it, so nobody runs it by hand.
+The generated code adds a build step.

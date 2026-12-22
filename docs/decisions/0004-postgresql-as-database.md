@@ -24,4 +24,4 @@ Queries and migrations can use features of PostgreSQL without a lowest common de
 
 Every operator needs a PostgreSQL server. Adunata does not run with a file-based database.
 
-Development and CI need a running PostgreSQL. The development shell, the Compose file and the checks of the flake provide one.
+Development and CI need a running PostgreSQL. The Compose file and the checks of the flake provide one.

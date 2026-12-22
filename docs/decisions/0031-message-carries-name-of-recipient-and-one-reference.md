@@ -22,7 +22,7 @@ We considered a port through which Delivery asks Roster for the address at the t
 
 ## Status
 
-Accepted. It supersedes two sentences of [ADR 0013](0013-mail-loses-its-content-once-its-delivery-ends.md), the one about the display name and the one about the nullable columns for member and invitation. The rest of ADR 0013 holds.
+Accepted. It supersedes three sentences of [ADR 0013](0013-mail-loses-its-content-once-its-delivery-ends.md), the one about the display name, the one about the nullable columns for member and invitation and the one about deleting the mail of a member through the foreign key. The rest of ADR 0013 holds.
 
 ## Consequences
 
