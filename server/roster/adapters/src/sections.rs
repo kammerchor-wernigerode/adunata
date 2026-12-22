@@ -78,7 +78,7 @@ pub struct Move {
     pub direction: Direction,
 }
 
-pub fn router<S>() -> OpenApiRouter<S>
+pub fn section_router<S>() -> OpenApiRouter<S>
 where
     S: OrganizerCheck + Clone + Send + Sync + 'static,
     Database: FromRef<S>,
@@ -89,7 +89,7 @@ where
         .routes(routes!(move_section))
 }
 
-fn failed(failure: Failure) -> Response {
+pub fn failed(failure: Failure) -> Response {
     (StatusCode::INTERNAL_SERVER_ERROR, Extension(failure)).into_response()
 }
 

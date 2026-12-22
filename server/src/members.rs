@@ -1,389 +1,20 @@
-use access_application::{LastOrganizer, OrganizerRole, RoleRepository, take_role_in};
-use axum::Extension;
-use axum::Json;
-use axum::extract::{FromRef, Path, State};
-use axum::http::StatusCode;
-use axum::response::{IntoResponse, Response};
-use roster_adapters::{Database, MemberInput, Organizer, Tables};
-use roster_application::{MemberDetails, MemberId, MemberRefusal, MemberView, OrganizerProof};
-use serde::{Deserialize, Serialize};
-use sqlx::PgPool;
-use utoipa::ToSchema;
-use utoipa_axum::router::OpenApiRouter;
-use utoipa_axum::routes;
-
-use crate::access;
-use crate::api::AppState;
-use crate::roster::{Catalogs, Receivers};
-use crate::validation::{ErrorCode, FieldError, field_error, invalid};
-use web::action;
-
-/// A person in the ensemble whom organizers can invite.
-#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, ToSchema)]
-#[serde(rename_all = "camelCase")]
-pub struct Member {
-    pub id: i64,
-    pub first_name: String,
-    pub last_name: String,
-    pub mail: String,
-    /// Language of the member's mail, `de` or `en`.
-    pub language: String,
-    pub active: bool,
-    pub organizer: bool,
-    /// The section the member belongs to, if any. Only organizers see it.
-    pub section_id: Option<i64>,
-}
-
-impl Member {
-    pub fn of(member: MemberView, organizer: bool) -> Self {
-        Self {
-            id: member.id.0,
-            first_name: member.first_name,
-            last_name: member.last_name,
-            mail: member.mail,
-            language: member.language,
-            active: member.active,
-            organizer,
-            section_id: member.section.map(|section| section.0),
-        }
-    }
-}
-
-/// What an organizer enters for a new member. A new member is active and holds no role.
-#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, ToSchema)]
-#[serde(rename_all = "camelCase")]
-pub struct NewMember {
-    pub first_name: String,
-    pub last_name: String,
-    pub mail: String,
-    pub language: String,
-    pub section_id: Option<i64>,
-}
-
-#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, ToSchema)]
-#[serde(rename_all = "camelCase")]
-pub struct MemberChange {
-    pub first_name: String,
-    pub last_name: String,
-    pub mail: String,
-    pub language: String,
-    pub active: bool,
-    pub organizer: bool,
-    pub section_id: Option<i64>,
-}
-
-#[deprecated(
-    note = "translating layer that keeps the field organizer in /api/members, removed by the change that moves Access"
-)]
-pub fn router() -> OpenApiRouter<AppState> {
-    OpenApiRouter::new()
-        .routes(routes!(list_members, add_member))
-        .routes(routes!(change_member, delete_member))
-}
-
-#[utoipa::path(
-    get,
-    path = "/api/members",
-    responses(
-        (status = 200, description = "Every member, sorted by last name", body = Vec<Member>),
-        (status = 401, description = "No valid organizer session"),
-    )
-)]
-async fn list_members(_: Organizer, State(state): State<AppState>) -> Response {
-    let response = match listed(&state.pool).await {
-        Ok(members) => Json(members).into_response(),
-        Err(failure) => failed(failure),
-    };
-    action("list the members", response)
-}
-
-async fn listed(pool: &PgPool) -> Result<Vec<Member>, use_case::Failure> {
-    let mut transaction = pool.begin().await?;
-    sqlx::query("SET TRANSACTION ISOLATION LEVEL REPEATABLE READ, READ ONLY")
-        .execute(&mut *transaction)
-        .await?;
-    let members = roster_application::all_members_in(&Tables, &mut transaction).await?;
-    let organizers = access_adapters::Tables.holders(&mut transaction).await?;
-    transaction.commit().await?;
-    Ok(members
-        .into_iter()
-        .map(|member| {
-            let organizer = organizers.contains(&member.id);
-            Member::of(member, organizer)
-        })
-        .collect())
-}
-
-#[utoipa::path(
-    post,
-    path = "/api/members",
-    request_body = NewMember,
-    responses(
-        (status = 201, description = "Member added as active", body = Member),
-        (status = 401, description = "No valid organizer session"),
-        (status = 422, description = "Member invalid", body = crate::validation::ValidationErrors),
-    )
-)]
-async fn add_member(
-    Organizer(organizer): Organizer,
-    State(state): State<AppState>,
-    Json(member): Json<NewMember>,
-) -> Response {
-    let input = MemberInput {
-        first_name: member.first_name.clone(),
-        last_name: member.last_name.clone(),
-        mail: member.mail.clone(),
-        language: member.language.clone(),
-    };
-    let details = match roster_adapters::member_details(&input, member.section_id, &Catalogs) {
-        Ok(details) => details,
-        Err(errors) => return invalid(errors),
-    };
-    let added = roster_application::add_member(
-        &Database::from_ref(&state),
-        &Tables,
-        &Catalogs,
-        &organizer,
-        details,
-    )
-    .await;
-    let response = match added {
-        Ok(Ok(member)) => (StatusCode::CREATED, Json(Member::of(member, false))).into_response(),
-        Ok(Err(refusal)) => refused(refusal, "member"),
-        Err(failure) => failed(failure),
-    };
-    action("add a member", response)
-}
-
-#[utoipa::path(
-    put,
-    path = "/api/members/{id}",
-    params(("id" = i64, Path, description = "Id of the member")),
-    request_body = MemberChange,
-    responses(
-        (status = 200, description = "Member changed", body = Member),
-        (status = 401, description = "No valid organizer session"),
-        (status = 404, description = "No such member"),
-        (status = 422, description = "Change invalid or it would leave no active organizer", body = crate::validation::ValidationErrors),
-    )
-)]
-async fn change_member(
-    Organizer(organizer): Organizer,
-    State(state): State<AppState>,
-    Path(id): Path<i64>,
-    Json(change): Json<MemberChange>,
-) -> Response {
-    let field = if change.organizer {
-        "active"
-    } else {
-        "organizer"
-    };
-    let changed = change_guarded(
-        &state.pool,
-        &organizer,
-        id,
-        &change,
-        state.time_zone.today(),
-    )
-    .await;
-    let response = answer(changed, field, |member| Json(member).into_response());
-    action("change a member", response)
-}
-
-#[utoipa::path(
-    delete,
-    path = "/api/members/{id}",
-    params(("id" = i64, Path, description = "Id of the member")),
-    responses(
-        (status = 204, description = "Member deleted together with everything that belongs to the member"),
-        (status = 401, description = "No valid organizer session"),
-        (status = 404, description = "No such member"),
-        (status = 422, description = "The member is the last active organizer", body = crate::validation::ValidationErrors),
-    )
-)]
-async fn delete_member(
-    Organizer(organizer): Organizer,
-    State(state): State<AppState>,
-    Path(id): Path<i64>,
-) -> Response {
-    let deleted = delete_guarded(&state.pool, &organizer, id, state.time_zone.today()).await;
-    let response = answer(deleted, "member", |()| {
-        StatusCode::NO_CONTENT.into_response()
-    });
-    action("delete a member", response)
-}
-
-enum Outcome<T> {
-    Done(T),
-    NotFound,
-    LastOrganizer,
-    Refused(MemberRefusal),
-    Rejected(Vec<FieldError>),
-}
-
-impl<T> From<MemberRefusal> for Outcome<T> {
-    fn from(refusal: MemberRefusal) -> Self {
-        match refusal {
-            MemberRefusal::NotFound => Self::NotFound,
-            MemberRefusal::Refused(_) => Self::LastOrganizer,
-            refusal => Self::Refused(refusal),
-        }
-    }
-}
-
-fn answer<T>(
-    outcome: Result<Outcome<T>, use_case::Failure>,
-    field_of_last_organizer: &str,
-    done: impl FnOnce(T) -> Response,
-) -> Response {
-    match outcome {
-        Ok(Outcome::Done(value)) => done(value),
-        Ok(Outcome::NotFound) => StatusCode::NOT_FOUND.into_response(),
-        Ok(Outcome::Refused(refusal)) => refused(refusal, field_of_last_organizer),
-        Ok(Outcome::LastOrganizer) => invalid(vec![field_error(
-            field_of_last_organizer,
-            ErrorCode::LastOrganizer,
-        )]),
-        Ok(Outcome::Rejected(errors)) => invalid(errors),
-        Err(failure) => failed(failure),
-    }
-}
-
-fn failed(failure: use_case::Failure) -> Response {
-    (StatusCode::INTERNAL_SERVER_ERROR, Extension(failure)).into_response()
-}
-
-fn refused(refusal: MemberRefusal, field_of_last_organizer: &str) -> Response {
-    match refusal {
-        MemberRefusal::NotFound => StatusCode::NOT_FOUND.into_response(),
-        MemberRefusal::MailTaken(conflict) => invalid(vec![FieldError {
-            conflict: Some(conflict),
-            ..field_error("mail", ErrorCode::Taken)
-        }]),
-        MemberRefusal::UnknownSection => {
-            invalid(vec![field_error("sectionId", ErrorCode::Invalid)])
-        }
-        MemberRefusal::UnsupportedLanguage => {
-            invalid(vec![field_error("language", ErrorCode::Invalid)])
-        }
-        MemberRefusal::Refused(_) => invalid(vec![field_error(
-            field_of_last_organizer,
-            ErrorCode::LastOrganizer,
-        )]),
-    }
-}
-
-fn details_of(change: &MemberChange) -> Result<MemberDetails, Vec<FieldError>> {
-    let input = MemberInput {
-        first_name: change.first_name.clone(),
-        last_name: change.last_name.clone(),
-        mail: change.mail.clone(),
-        language: change.language.clone(),
-    };
-    let details = roster_adapters::member_details(&input, change.section_id, &Catalogs);
-    let mut errors = details.as_ref().err().cloned().unwrap_or_default();
-    if change.organizer && !change.active {
-        errors.push(field_error("organizer", ErrorCode::Invalid));
-    }
-    match details {
-        Ok(details) if errors.is_empty() => Ok(details),
-        _ => Err(errors),
-    }
-}
-
-async fn change_guarded(
-    pool: &PgPool,
-    organizer: &OrganizerProof,
-    id: i64,
-    change: &MemberChange,
-    today: time::Date,
-) -> Result<Outcome<Member>, use_case::Failure> {
-    let details = match details_of(change) {
-        Ok(details) => details,
-        Err(errors) => return Ok(Outcome::Rejected(errors)),
-    };
-    let mut transaction = pool.begin().await?;
-    let changed = roster_application::change_member_in(
-        &Tables,
-        &Receivers::on(today),
-        &Catalogs,
-        &mut transaction,
-        organizer,
-        MemberId(id),
-        details,
-        change.active,
-    )
-    .await?;
-    let member = match changed {
-        Ok(member) => member,
-        Err(refusal) => return Ok(refusal.into()),
-    };
-    let role = if change.organizer {
-        grant_role(&mut transaction, id).await?
-    } else {
-        take_role_in(
-            &access_adapters::Tables,
-            &access::members(today),
-            &mut transaction,
-            MemberId(id),
-        )
-        .await?
-    };
-    if role == Err(LastOrganizer) {
-        return Ok(Outcome::LastOrganizer);
-    }
-    transaction.commit().await?;
-    Ok(Outcome::Done(Member::of(member, change.organizer)))
-}
-
-async fn grant_role(
-    connection: &mut sqlx::PgConnection,
-    id: i64,
-) -> Result<Result<(), LastOrganizer>, use_case::Failure> {
-    if let Ok(role) = OrganizerRole::granted_to(MemberId(id), true) {
-        access_adapters::Tables
-            .store_role(connection, &role)
-            .await?;
-    }
-    Ok(Ok(()))
-}
-
-async fn delete_guarded(
-    pool: &PgPool,
-    organizer: &OrganizerProof,
-    id: i64,
-    today: time::Date,
-) -> Result<Outcome<()>, use_case::Failure> {
-    let mut transaction = pool.begin().await?;
-    let deleted = roster_application::delete_member_in(
-        &Tables,
-        &Receivers::on(today),
-        &mut transaction,
-        organizer,
-        MemberId(id),
-    )
-    .await?;
-    match deleted {
-        Ok(()) => {
-            transaction.commit().await?;
-            Ok(Outcome::Done(()))
-        }
-        Err(refusal) => Ok(refusal.into()),
-    }
-}
-
 #[cfg(test)]
 mod integration {
     use axum::body::{Body, to_bytes};
-    use axum::http::{Request, header};
+    use axum::http::{Request, StatusCode, header};
+    use roster_adapters::{MemberInput, Tables, member_details};
+    use roster_application::{
+        MemberDetails, MemberId, MemberOutcome, MemberView, OrganizerProof, change_member_in,
+    };
     use serde_json::{Value, json};
     use sqlx::PgPool;
+    use tokio::task::JoinHandle;
     use tower::ServiceExt;
 
-    use super::*;
     use crate::access::testing::signed_in_organizer;
     use crate::api;
     use crate::database::testing::{FreshDatabase, fresh_database, until_requests_wait};
+    use crate::roster::{Catalogs, Receivers};
     use crate::{invitations, projects};
 
     /// A test database with one signed-in organizer, Root Organizer, who sends every request.
@@ -406,25 +37,88 @@ mod integration {
         }
     }
 
+    async fn send(
+        pool: PgPool,
+        cookie: String,
+        method: &'static str,
+        path: String,
+        body: Value,
+    ) -> (StatusCode, Value) {
+        let request = Request::builder()
+            .method(method)
+            .uri(path)
+            .header(header::CONTENT_TYPE, "application/json")
+            .header(header::COOKIE, cookie)
+            .body(Body::from(body.to_string()))
+            .unwrap();
+        let response = api::router(api::testing::state(pool))
+            .oneshot(request)
+            .await
+            .unwrap();
+        let status = response.status();
+        let bytes = to_bytes(response.into_body(), usize::MAX).await.unwrap();
+        (
+            status,
+            serde_json::from_slice(&bytes).unwrap_or(Value::Null),
+        )
+    }
+
     impl Instance {
-        async fn send(&self, method: &str, path: &str, body: &Value) -> (StatusCode, Value) {
-            let request = Request::builder()
-                .method(method)
-                .uri(path)
-                .header(header::CONTENT_TYPE, "application/json")
-                .header(header::COOKIE, &self.cookie)
-                .body(Body::from(body.to_string()))
-                .unwrap();
-            let response = api::router(api::testing::state(self.pool.clone()))
-                .oneshot(request)
-                .await
-                .unwrap();
-            let status = response.status();
-            let bytes = to_bytes(response.into_body(), usize::MAX).await.unwrap();
-            (
-                status,
-                serde_json::from_slice(&bytes).unwrap_or(Value::Null),
+        async fn send(
+            &self,
+            method: &'static str,
+            path: &str,
+            body: &Value,
+        ) -> (StatusCode, Value) {
+            send(
+                self.pool.clone(),
+                self.cookie.clone(),
+                method,
+                path.to_owned(),
+                body.clone(),
             )
+            .await
+        }
+
+        fn start(
+            &self,
+            method: &'static str,
+            path: String,
+            body: Value,
+        ) -> JoinHandle<(StatusCode, Value)> {
+            tokio::spawn(send(
+                self.pool.clone(),
+                self.cookie.clone(),
+                method,
+                path,
+                body,
+            ))
+        }
+
+        fn start_change(&self, member: &Value) -> JoinHandle<(StatusCode, Value)> {
+            self.start(
+                "PUT",
+                format!("/api/members/{}", member["id"]),
+                member.clone(),
+            )
+        }
+
+        fn start_deletion(&self, id: i64) -> JoinHandle<(StatusCode, Value)> {
+            self.start("DELETE", format!("/api/members/{id}"), Value::Null)
+        }
+
+        async fn grant(&self, id: &Value) -> (StatusCode, Value) {
+            self.send("PUT", &format!("/api/organizers/{id}"), &Value::Null)
+                .await
+        }
+
+        async fn revoke(&self, id: &Value) -> (StatusCode, Value) {
+            self.send("DELETE", &format!("/api/organizers/{id}"), &Value::Null)
+                .await
+        }
+
+        async fn organizers(&self) -> Value {
+            self.send("GET", "/api/organizers", &Value::Null).await.1
         }
 
         async fn add(&self, member: &Value) -> Value {
@@ -452,11 +146,9 @@ mod integration {
             let added = self
                 .add(&json!({ "firstName": first_name, "lastName": "Organizer", "mail": format!("{first_name}@example.org"), "language": "de" }))
                 .await;
-            let mut change = added.clone();
-            change["organizer"] = json!(true);
-            let (status, stored) = self.change(&change).await;
-            assert_eq!(status, StatusCode::OK);
-            stored
+            let (status, _) = self.grant(&added["id"]).await;
+            assert_eq!(status, StatusCode::NO_CONTENT);
+            added
         }
 
         async fn active_organizers(&self) -> i64 {
@@ -475,6 +167,44 @@ mod integration {
                 .map(|member| member.mail)
                 .collect()
         }
+    }
+
+    async fn request_link(pool: &PgPool, mail: &str) -> String {
+        let (status, _) = send(
+            pool.clone(),
+            String::new(),
+            "POST",
+            "/api/sign-in-requests".to_owned(),
+            json!({ "mail": mail }),
+        )
+        .await;
+        assert_eq!(status, StatusCode::ACCEPTED);
+        let text: String =
+            sqlx::query_scalar("SELECT text_body FROM mail_outbox ORDER BY id DESC LIMIT 1")
+                .fetch_one(pool)
+                .await
+                .unwrap();
+        let (_, rest) = text.split_once("/sign-in#").unwrap();
+        rest[..64].to_owned()
+    }
+
+    async fn redeem(pool: &PgPool, secret: &str) -> StatusCode {
+        let request = Request::post("/api/sessions")
+            .header(header::AUTHORIZATION, format!("Bearer {secret}"))
+            .body(Body::empty())
+            .unwrap();
+        api::router(api::testing::state(pool.clone()))
+            .oneshot(request)
+            .await
+            .unwrap()
+            .status()
+    }
+
+    async fn session_of(pool: &PgPool, cookie: &str) -> StatusCode {
+        let path = "/api/session".to_owned();
+        send(pool.clone(), cookie.to_owned(), "GET", path, Value::Null)
+            .await
+            .0
     }
 
     fn proof() -> OrganizerProof {
@@ -501,7 +231,7 @@ mod integration {
         let instance = instance().await;
         let added = instance.add(&ada()).await;
         assert_eq!(added["active"], true);
-        assert_eq!(added["organizer"], false);
+        assert_eq!(instance.organizers().await, json!([instance.root]));
         assert!(
             instance
                 .active_mail_addresses()
@@ -543,7 +273,6 @@ mod integration {
         let instance = instance().await;
         let mut change = instance.organizer("clara").await;
         change["active"] = json!(false);
-        change["organizer"] = json!(false);
         let ((status, _), records) = crate::test_logs::logged_while(instance.change(&change)).await;
         assert_eq!(status, StatusCode::OK);
         assert_eq!(records.len(), 1, "{records:?}");
@@ -718,9 +447,7 @@ mod integration {
     #[tokio::test]
     async fn revoke_the_last_organizer() {
         let instance = instance().await;
-        let mut only = instance.root().await;
-        only["organizer"] = json!(false);
-        let (status, body) = instance.change(&only).await;
+        let (status, body) = instance.revoke(&json!(instance.root)).await;
         assert_eq!(status, StatusCode::UNPROCESSABLE_ENTITY);
         assert_eq!(
             body,
@@ -734,45 +461,43 @@ mod integration {
         let instance = instance().await;
         let mut only = instance.root().await;
         only["active"] = json!(false);
-        only["organizer"] = json!(false);
-        let (status, _) = instance.change(&only).await;
+        let (status, body) = instance.change(&only).await;
         assert_eq!(status, StatusCode::UNPROCESSABLE_ENTITY);
+        assert_eq!(
+            body,
+            json!({ "errors": [{ "field": "active", "code": "lastOrganizer" }] })
+        );
         assert_eq!(instance.active_organizers().await, 1);
     }
 
     #[tokio::test]
     async fn revoke_one_of_two_organizers() {
         let instance = instance().await;
-        let mut second = instance.organizer("clara").await;
-        second["organizer"] = json!(false);
-        let (status, _) = instance.change(&second).await;
-        assert_eq!(status, StatusCode::OK);
+        let second = instance.organizer("clara").await;
+        let (status, _) = instance.revoke(&second["id"]).await;
+        assert_eq!(status, StatusCode::NO_CONTENT);
         assert_eq!(instance.active_organizers().await, 1);
     }
 
-    fn revoked(member: &Value) -> MemberChange {
-        MemberChange {
-            organizer: false,
-            ..serde_json::from_value(member.clone()).unwrap()
-        }
+    fn deactivated(member: &Value) -> Value {
+        let mut change = member.clone();
+        change["active"] = json!(false);
+        change
     }
 
-    fn deactivated(member: &Value) -> MemberChange {
-        MemberChange {
-            active: false,
-            organizer: false,
-            ..serde_json::from_value(member.clone()).unwrap()
-        }
+    fn assert_last_organizer((status, body): (StatusCode, Value), field: &str) {
+        assert_eq!(status, StatusCode::UNPROCESSABLE_ENTITY);
+        assert_eq!(
+            body,
+            json!({ "errors": [{ "field": field, "code": "lastOrganizer" }] })
+        );
     }
 
     #[tokio::test]
     async fn two_concurrent_revocations_leave_one_organizer() {
         let instance = instance().await;
         let second = instance.organizer("clara").await;
-        let pool = instance.pool.clone();
-        let second_id = second["id"].as_i64().unwrap();
-
-        let mut transaction = pool.begin().await.unwrap();
+        let mut transaction = instance.pool.begin().await.unwrap();
         let locked: Vec<i64> = sqlx::query_scalar(
             "SELECT member_id FROM access.organizers ORDER BY member_id FOR UPDATE",
         )
@@ -780,13 +505,11 @@ mod integration {
         .await
         .unwrap();
         assert_eq!(locked.len(), 2);
-        let other = tokio::spawn({
-            let pool = pool.clone();
-            let change = revoked(&second);
-            async move {
-                change_guarded(&pool, &proof(), second_id, &change, api::testing::day(0)).await
-            }
-        });
+        let other = instance.start(
+            "DELETE",
+            format!("/api/organizers/{}", second["id"]),
+            Value::Null,
+        );
         until_requests_wait(&instance.pool, 1).await;
         sqlx::query("DELETE FROM access.organizers WHERE member_id = $1")
             .bind(instance.root)
@@ -795,21 +518,26 @@ mod integration {
             .unwrap();
         transaction.commit().await.unwrap();
 
-        let outcome = other.await.unwrap().unwrap();
-        assert!(matches!(outcome, Outcome::LastOrganizer));
+        assert_last_organizer(other.await.unwrap(), "organizer");
         assert_eq!(instance.active_organizers().await, 1);
     }
 
     fn details(member: &Value) -> MemberDetails {
-        let change: MemberChange = serde_json::from_value(member.clone()).unwrap();
-        details_of(&change).unwrap()
+        let text = |field: &str| member[field].as_str().unwrap().to_owned();
+        let input = MemberInput {
+            first_name: text("firstName"),
+            last_name: text("lastName"),
+            mail: text("mail"),
+            language: text("language"),
+        };
+        member_details(&input, member["sectionId"].as_i64(), &Catalogs).unwrap()
     }
 
     async fn deactivate_through_roster(
         connection: &mut sqlx::PgConnection,
         member: &Value,
-    ) -> roster_application::MemberOutcome<MemberView> {
-        roster_application::change_member_in(
+    ) -> MemberOutcome<MemberView> {
+        change_member_in(
             &Tables,
             &Receivers::on(api::testing::day(0)),
             &Catalogs,
@@ -832,7 +560,6 @@ mod integration {
         let mut member = ada();
         member["id"] = json!(id);
         member["active"] = json!(true);
-        member["organizer"] = json!(false);
         member["sectionId"] = Value::Null;
         let (status, _) = instance.change(&member).await;
         assert_eq!(status, StatusCode::OK);
@@ -847,25 +574,16 @@ mod integration {
         let instance = instance().await;
         let first = instance.root().await;
         let second = instance.organizer("clara").await;
-        let second_id = second["id"].as_i64().unwrap();
-
         let mut transaction = instance.pool.begin().await.unwrap();
         deactivate_through_roster(&mut transaction, &first)
             .await
             .unwrap()
             .unwrap();
-        let other = tokio::spawn({
-            let pool = instance.pool.clone();
-            let change = deactivated(&second);
-            async move {
-                change_guarded(&pool, &proof(), second_id, &change, api::testing::day(0)).await
-            }
-        });
+        let other = instance.start_change(&deactivated(&second));
         until_requests_wait(&instance.pool, 1).await;
         transaction.commit().await.unwrap();
 
-        let outcome = other.await.unwrap().unwrap();
-        assert!(matches!(outcome, Outcome::LastOrganizer));
+        assert_last_organizer(other.await.unwrap(), "active");
         assert_eq!(instance.active_organizers().await, 1);
     }
 
@@ -892,7 +610,6 @@ mod integration {
         let mut only = instance.root().await;
         only["firstName"] = json!("Renamed");
         only["active"] = json!(false);
-        only["organizer"] = json!(false);
         let (status, _) = instance.change(&only).await;
         assert_eq!(status, StatusCode::UNPROCESSABLE_ENTITY);
         let (status, _) = instance
@@ -905,9 +622,10 @@ mod integration {
         assert_eq!(status, StatusCode::UNPROCESSABLE_ENTITY);
         let root = instance.root().await;
         assert_eq!(
-            (&root["firstName"], &root["active"], &root["organizer"]),
-            (&json!("Root"), &json!(true), &json!(true))
+            (&root["firstName"], &root["active"]),
+            (&json!("Root"), &json!(true))
         );
+        assert_eq!(instance.organizers().await, json!([instance.root]));
         assert_eq!(
             count(&instance.pool, "access.sessions", instance.root).await,
             1
@@ -936,10 +654,7 @@ mod integration {
             .execute(&mut *writer)
             .await
             .unwrap();
-        let deleting = tokio::spawn({
-            let pool = instance.pool.clone();
-            async move { delete_guarded(&pool, &proof(), id, api::testing::day(0)).await }
-        });
+        let deleting = instance.start_deletion(id);
         until_requests_wait(&instance.pool, 1).await;
         sqlx::query(invite)
             .bind(gathering)
@@ -948,10 +663,7 @@ mod integration {
             .await
             .expect("the writer must reference the organizer while the deletion waits");
         writer.commit().await.unwrap();
-        assert!(matches!(
-            deleting.await.unwrap().unwrap(),
-            Outcome::Done(())
-        ));
+        assert_eq!(deleting.await.unwrap().0, StatusCode::NO_CONTENT);
         let invited: Vec<i64> =
             sqlx::query_scalar("SELECT member_id FROM invitations WHERE gathering_id = $1")
                 .bind(gathering)
@@ -1022,17 +734,10 @@ mod integration {
             .execute(&mut *deactivating)
             .await
             .unwrap();
-        let activating = tokio::spawn({
-            let pool = instance.pool.clone();
-            let change: MemberChange = serde_json::from_value(member.clone()).unwrap();
-            async move { change_guarded(&pool, &proof(), id, &change, api::testing::day(0)).await }
-        });
+        let activating = instance.start_change(&member);
         until_requests_wait(&instance.pool, 1).await;
         deactivating.commit().await.unwrap();
-        assert!(matches!(
-            activating.await.unwrap().unwrap(),
-            Outcome::Done(_)
-        ));
+        assert_eq!(activating.await.unwrap().0, StatusCode::OK);
         assert_eq!(invited(&instance, gathering).await, 1);
     }
 
@@ -1052,15 +757,11 @@ mod integration {
             .await
             .unwrap();
         member["active"] = json!(true);
-        let change: MemberChange = serde_json::from_value(member).unwrap();
-        let outcome = tokio::time::timeout(
-            std::time::Duration::from_secs(5),
-            change_guarded(&instance.pool, &proof(), id, &change, api::testing::day(0)),
-        )
-        .await
-        .expect("the activation must not wait for the rows of the organizers")
-        .unwrap();
-        assert!(matches!(outcome, Outcome::Done(_)));
+        let outcome =
+            tokio::time::timeout(std::time::Duration::from_secs(5), instance.change(&member))
+                .await
+                .expect("the activation must not wait for the rows of the organizers");
+        assert_eq!(outcome.0, StatusCode::OK);
         holding.rollback().await.unwrap();
         assert_eq!(invited(&instance, gathering).await, 1);
     }
@@ -1082,11 +783,7 @@ mod integration {
             .await
             .unwrap();
         member["active"] = json!(true);
-        let change: MemberChange = serde_json::from_value(member).unwrap();
-        let activating = tokio::spawn({
-            let pool = instance.pool.clone();
-            async move { change_guarded(&pool, &proof(), id, &change, api::testing::day(0)).await }
-        });
+        let activating = instance.start_change(&member);
         until_requests_wait(&instance.pool, 1).await;
         sqlx::query("INSERT INTO access.sign_in_links (member_id, secret_hash, created_at, expires_at) VALUES ($1, '\\x03', now(), now())")
             .bind(id)
@@ -1094,15 +791,12 @@ mod integration {
             .await
             .expect("the writer must reference the member while the activation waits");
         writer.commit().await.unwrap();
-        assert!(matches!(
-            activating.await.unwrap().unwrap(),
-            Outcome::Done(_)
-        ));
+        assert_eq!(activating.await.unwrap().0, StatusCode::OK);
         assert_eq!(invited(&instance, gathering).await, 1);
     }
 
     #[tokio::test]
-    async fn revocation_after_a_concurrent_promotion_keeps_the_last_organizer() {
+    async fn deactivation_after_a_concurrent_promotion_keeps_the_last_organizer() {
         let instance = instance().await;
         let member = instance.add(&ada()).await;
         let id = member["id"].as_i64().unwrap();
@@ -1122,17 +816,10 @@ mod integration {
             .execute(&mut *promoting)
             .await
             .unwrap();
-        let revoking = tokio::spawn({
-            let pool = instance.pool.clone();
-            let change = revoked(&member);
-            async move { change_guarded(&pool, &proof(), id, &change, api::testing::day(0)).await }
-        });
+        let deactivating = instance.start_change(&deactivated(&member));
         until_requests_wait(&instance.pool, 1).await;
         promoting.commit().await.unwrap();
-        assert!(matches!(
-            revoking.await.unwrap().unwrap(),
-            Outcome::LastOrganizer
-        ));
+        assert_last_organizer(deactivating.await.unwrap(), "active");
         assert_eq!(instance.active_organizers().await, 1);
     }
 
@@ -1145,19 +832,13 @@ mod integration {
         let organizer_id = organizer["id"].as_i64().unwrap();
         let project = project(&instance.pool).await;
         let mut writer = writer_of_line_up(&instance.pool, project, &[id]).await;
-        let deleting = tokio::spawn({
-            let pool = instance.pool.clone();
-            async move { delete_guarded(&pool, &proof(), id, api::testing::day(0)).await }
-        });
+        let deleting = instance.start_deletion(id);
         until_requests_wait(&instance.pool, 1).await;
         projects::join_line_up(&mut writer, project, &[organizer_id], api::testing::day(0))
             .await
             .expect("the writer must reference the organizer while the deletion waits");
         writer.commit().await.unwrap();
-        assert!(matches!(
-            deleting.await.unwrap().unwrap(),
-            Outcome::Done(())
-        ));
+        assert_eq!(deleting.await.unwrap().0, StatusCode::NO_CONTENT);
         let line_up: Vec<i64> =
             sqlx::query_scalar("SELECT member_id FROM line_ups WHERE project_id = $1")
                 .bind(project)
@@ -1181,19 +862,13 @@ mod integration {
         let id = organizer["id"].as_i64().unwrap();
         let project = project(&instance.pool).await;
         let mut writer = writer_of_line_up(&instance.pool, project, &[id]).await;
-        let deleting = tokio::spawn({
-            let pool = instance.pool.clone();
-            async move { delete_guarded(&pool, &proof(), id, api::testing::day(0)).await }
-        });
+        let deleting = instance.start_deletion(id);
         until_requests_wait(&instance.pool, 1).await;
         projects::join_line_up(&mut writer, project, &[instance.root], api::testing::day(0))
             .await
             .expect("the writer must reference the other organizer while the deletion waits");
         writer.commit().await.unwrap();
-        assert!(matches!(
-            deleting.await.unwrap().unwrap(),
-            Outcome::Done(())
-        ));
+        assert_eq!(deleting.await.unwrap().0, StatusCode::NO_CONTENT);
         let line_up: Vec<i64> =
             sqlx::query_scalar("SELECT member_id FROM line_ups WHERE project_id = $1")
                 .bind(project)
@@ -1206,32 +881,26 @@ mod integration {
 
     #[tokio::test]
     async fn removing_an_organizer_ignores_key_share_locks_on_the_organizers() {
-        type Removal = fn(&Value) -> MemberChange;
-        let removals: [(&str, Removal); 2] =
-            [("revocation", revoked), ("deactivation", deactivated)];
-        for (case, removal) in removals {
+        for case in ["revocation", "deactivation"] {
             let instance = instance().await;
             let second = instance.organizer("clara").await;
             let second_id = second["id"].as_i64().unwrap();
             let project = project(&instance.pool).await;
             let writer =
                 writer_of_line_up(&instance.pool, project, &[second_id, instance.root]).await;
-            let outcome = tokio::time::timeout(
-                std::time::Duration::from_secs(5),
-                change_guarded(
-                    &instance.pool,
-                    &proof(),
-                    second_id,
-                    &removal(&second),
-                    api::testing::day(0),
-                ),
-            )
-            .await
-            .unwrap_or_else(|_| {
-                panic!("the {case} waits for a writer that references the organizers")
-            })
-            .unwrap();
-            assert!(matches!(outcome, Outcome::Done(_)), "{case}");
+            let removal = async {
+                if case == "revocation" {
+                    instance.revoke(&second["id"]).await
+                } else {
+                    instance.change(&deactivated(&second)).await
+                }
+            };
+            let (status, body) = tokio::time::timeout(std::time::Duration::from_secs(5), removal)
+                .await
+                .unwrap_or_else(|_| {
+                    panic!("the {case} waits for a writer that references the organizers")
+                });
+            assert!(status.is_success(), "{case}: {body}");
             writer.commit().await.unwrap();
             assert_eq!(instance.active_organizers().await, 1, "{case}");
             let line_up: Vec<i64> = sqlx::query_scalar(
@@ -1335,17 +1004,10 @@ mod integration {
         .await
         .unwrap();
         member["active"] = json!(true);
-        let change: MemberChange = serde_json::from_value(member).unwrap();
-        let activating = tokio::spawn({
-            let pool = instance.pool.clone();
-            async move { change_guarded(&pool, &proof(), id, &change, api::testing::day(0)).await }
-        });
+        let activating = instance.start_change(&member);
         until_requests_wait(&instance.pool, 1).await;
         joining.commit().await.unwrap();
-        assert!(matches!(
-            activating.await.unwrap().unwrap(),
-            Outcome::Done(_)
-        ));
+        assert_eq!(activating.await.unwrap().0, StatusCode::OK);
         assert_eq!(invited(&instance, joined).await, 1);
     }
 
@@ -1354,13 +1016,130 @@ mod integration {
         let instance = instance().await;
         let mut change = instance.add(&ada()).await;
         change["active"] = json!(false);
-        change["organizer"] = json!(true);
-        let (status, body) = instance.change(&change).await;
+        instance.change(&change).await;
+        let (status, body) = instance.grant(&change["id"]).await;
         assert_eq!(status, StatusCode::UNPROCESSABLE_ENTITY);
         assert_eq!(
             body,
             json!({ "errors": [{ "field": "organizer", "code": "invalid" }] })
         );
+        assert_eq!(instance.organizers().await, json!([instance.root]));
+    }
+
+    #[tokio::test]
+    async fn an_unknown_member_gets_no_role() {
+        let instance = instance().await;
+        let (status, _) = instance.grant(&json!(999)).await;
+        assert_eq!(status, StatusCode::NOT_FOUND);
+    }
+
+    #[tokio::test]
+    async fn a_grant_and_a_revocation_are_safe_to_repeat() {
+        let instance = instance().await;
+        let ada = instance.add(&ada()).await["id"].clone();
+        for _ in 0..2 {
+            assert_eq!(instance.grant(&ada).await.0, StatusCode::NO_CONTENT);
+            assert_eq!(instance.organizers().await, json!([instance.root, ada]));
+        }
+        for _ in 0..2 {
+            assert_eq!(instance.revoke(&ada).await.0, StatusCode::NO_CONTENT);
+            assert_eq!(instance.organizers().await, json!([instance.root]));
+        }
+    }
+
+    #[tokio::test]
+    async fn concurrent_grant_and_deactivation_leave_no_inactive_organizer() {
+        let instance = instance().await;
+        let ada = instance.add(&ada()).await;
+        let mut deactivating = instance.pool.begin().await.unwrap();
+        deactivate_through_roster(&mut deactivating, &ada)
+            .await
+            .unwrap()
+            .unwrap();
+        let granting = instance.start("PUT", format!("/api/organizers/{}", ada["id"]), Value::Null);
+        until_requests_wait(&instance.pool, 1).await;
+        deactivating.commit().await.unwrap();
+        let (status, body) = granting.await.unwrap();
+        assert_eq!(status, StatusCode::UNPROCESSABLE_ENTITY, "{body}");
+        assert_eq!(instance.organizers().await, json!([instance.root]));
+    }
+
+    #[tokio::test]
+    async fn a_role_that_returns_brings_neither_session_nor_link_back() {
+        let instance = instance().await;
+        let clara = instance.organizer("clara").await;
+        let id = clara["id"].as_i64().unwrap();
+        let cookie = crate::access::testing::session_cookie(&instance.pool, id).await;
+        let old_link = request_link(&instance.pool, "clara@example.org").await;
+        assert_eq!(session_of(&instance.pool, &cookie).await, StatusCode::OK);
+
+        assert_eq!(
+            instance.revoke(&clara["id"]).await.0,
+            StatusCode::NO_CONTENT
+        );
+        assert_eq!(
+            session_of(&instance.pool, &cookie).await,
+            StatusCode::UNAUTHORIZED
+        );
+        assert_eq!(instance.grant(&clara["id"]).await.0, StatusCode::NO_CONTENT);
+
+        assert_eq!(
+            session_of(&instance.pool, &cookie).await,
+            StatusCode::UNAUTHORIZED
+        );
+        assert_eq!(
+            redeem(&instance.pool, &old_link).await,
+            StatusCode::UNAUTHORIZED
+        );
+        let new_link = request_link(&instance.pool, "clara@example.org").await;
+        assert_eq!(redeem(&instance.pool, &new_link).await, StatusCode::CREATED);
+    }
+
+    #[tokio::test]
+    async fn a_grant_is_logged_once_and_its_check_of_the_session_not_at_all() {
+        let instance = instance().await;
+        let ada = instance.add(&ada()).await;
+        let ((status, _), records) =
+            crate::test_logs::logged_while(instance.grant(&ada["id"])).await;
+        assert_eq!(status, StatusCode::NO_CONTENT);
+        assert_eq!(records.len(), 1, "{records:?}");
+        assert_eq!(records[0]["fields"]["use_case"], "grant the organizer role");
+        assert_eq!(records[0]["fields"]["status"], 204);
+    }
+
+    #[tokio::test]
+    async fn a_revocation_that_fails_in_the_database_keeps_role_and_session() {
+        let instance = instance().await;
+        let clara = instance.organizer("clara").await;
+        let id = clara["id"].as_i64().unwrap();
+        crate::access::testing::session_cookie(&instance.pool, id).await;
+        sqlx::raw_sql("CREATE FUNCTION refuse_deletion() RETURNS trigger LANGUAGE plpgsql AS $$ BEGIN RAISE EXCEPTION 'clara stays'; END $$; CREATE TRIGGER refuse_deletion BEFORE DELETE ON access.sessions FOR EACH ROW EXECUTE FUNCTION refuse_deletion();")
+            .execute(&instance.pool)
+            .await
+            .unwrap();
+        let request = Request::delete(format!("/api/organizers/{id}"))
+            .header(header::COOKIE, &instance.cookie)
+            .body(Body::empty())
+            .unwrap();
+        let (response, records) = crate::test_logs::logged_while(
+            api::router(api::testing::state(instance.pool.clone())).oneshot(request),
+        )
+        .await;
+        let response = response.unwrap();
+        assert_eq!(response.status(), StatusCode::INTERNAL_SERVER_ERROR);
+        let body = to_bytes(response.into_body(), usize::MAX).await.unwrap();
+        assert_eq!(records.len(), 1, "{records:?}");
+        assert_eq!(
+            records[0]["fields"]["use_case"],
+            "revoke the organizer role"
+        );
+        assert_eq!(
+            records[0]["fields"]["error_id"],
+            json!(String::from_utf8(body.to_vec()).unwrap())
+        );
+        assert!(!records[0].to_string().contains("clara"), "{records:?}");
+        assert_eq!(instance.organizers().await, json!([instance.root, id]));
+        assert_eq!(count(&instance.pool, "access.sessions", id).await, 1);
     }
 
     #[tokio::test]
@@ -1548,7 +1327,6 @@ mod integration {
         let instance = instance().await;
         let mut change = ada();
         change["active"] = json!(true);
-        change["organizer"] = json!(false);
         let (status, _) = instance.send("PUT", "/api/members/999", &change).await;
         assert_eq!(status, StatusCode::NOT_FOUND);
     }

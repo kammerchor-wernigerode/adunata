@@ -1,5 +1,9 @@
 use axum::http::{HeaderMap, StatusCode, header};
 use axum::response::{IntoResponse, Response};
+use std::convert::Infallible;
+
+use axum::extract::FromRequestParts;
+use axum::http::request::Parts;
 use axum::{Extension, Json};
 use serde::{Deserialize, Serialize};
 use utoipa::ToSchema;
@@ -52,6 +56,19 @@ pub fn action(use_case: &'static str, response: Response) -> Response {
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, ToSchema)]
 pub struct ValidationErrors {
     pub errors: Vec<FieldError>,
+}
+
+pub struct Wired<S>(pub S);
+
+impl<S: Clone + Send + Sync> FromRequestParts<S> for Wired<S> {
+    type Rejection = Infallible;
+
+    fn from_request_parts(
+        _: &mut Parts,
+        state: &S,
+    ) -> impl Future<Output = Result<Self, Self::Rejection>> + Send {
+        std::future::ready(Ok(Self(state.clone())))
+    }
 }
 
 #[deprecated(

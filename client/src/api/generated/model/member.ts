@@ -16,7 +16,6 @@ export interface Member {
   /** Language of the member's mail, `de` or `en`. */
   language: string;
   active: boolean;
-  organizer: boolean;
   /**
      * The section the member belongs to, if any. Only organizers see it.
      * @nullable

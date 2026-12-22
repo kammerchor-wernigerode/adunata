@@ -26,12 +26,12 @@ const server = setupApiServer()
 const german = createBundle('de', readFileSync(path.join(import.meta.dirname, '../../../../../../../server/locales/de.ftl'), 'utf8'))
 const deutsch: Translate = (id, args) => formatMessage([german], id, args)
 
-const miriam: Member = { id: 1, firstName: 'Miriam', lastName: 'Çelik', mail: 'm@example.org', language: 'en', active: true, organizer: true, sectionId: null }
-const ben: Member = { ...miriam, id: 2, firstName: 'Ben', lastName: 'Adler', organizer: false }
-const clara: Member = { ...miriam, id: 3, firstName: 'Clara', lastName: 'Schumann', organizer: false }
-const mia: Member = { ...miriam, id: 4, firstName: 'Mia', lastName: 'Lorenz', organizer: false }
-const tom: Member = { ...miriam, id: 5, firstName: 'Tom', lastName: 'Ritter', organizer: false, active: false }
-const lea: Member = { ...miriam, id: 6, firstName: 'Lea', lastName: 'Vogel', organizer: false }
+const miriam: Member = { id: 1, firstName: 'Miriam', lastName: 'Çelik', mail: 'm@example.org', language: 'en', active: true, sectionId: null }
+const ben: Member = { ...miriam, id: 2, firstName: 'Ben', lastName: 'Adler' }
+const clara: Member = { ...miriam, id: 3, firstName: 'Clara', lastName: 'Schumann' }
+const mia: Member = { ...miriam, id: 4, firstName: 'Mia', lastName: 'Lorenz' }
+const tom: Member = { ...miriam, id: 5, firstName: 'Tom', lastName: 'Ritter', active: false }
+const lea: Member = { ...miriam, id: 6, firstName: 'Lea', lastName: 'Vogel' }
 const members = [miriam, ben, clara, mia, tom, lea]
 
 const rehearsal: Gathering = {

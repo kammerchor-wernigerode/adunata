@@ -1,7 +1,16 @@
 import { createFileRoute, Link, type ParsedLocation, type RouterEvents, useRouter, useRouterState } from '@tanstack/react-router'
 import { Check, Copy } from 'lucide-react'
 import { useEffect, useRef, useState } from 'react'
-import { getListMembersQueryKey, getListMembersQueryOptions, getListSectionsQueryOptions, useListMembers, useListSections } from '@/api/generated/api'
+import {
+  getListMembersQueryKey,
+  getListMembersQueryOptions,
+  getListOrganizersQueryKey,
+  getListOrganizersQueryOptions,
+  getListSectionsQueryOptions,
+  useListMembers,
+  useListOrganizers,
+  useListSections,
+} from '@/api/generated/api'
 import type { Member } from '@/api/generated/model'
 import { LoadFailed } from '@/components/LoadFailed'
 import { PageTitle } from '@/components/PageTitle'
@@ -55,8 +64,13 @@ function useMemberListAddress(): ParsedLocation {
 export const Route = createFileRoute('/_organizer/members/')({
   loader: ({ cause, context: { queryClient } }) => {
     const sections = queryClient.prefetchQuery(getListSectionsQueryOptions())
-    if (cause === 'stay') return Promise.all([queryClient.invalidateQueries({ queryKey: getListMembersQueryKey() }), sections])
-    return Promise.all([queryClient.prefetchQuery(getListMembersQueryOptions()), sections])
+    if (cause === 'stay')
+      return Promise.all([
+        queryClient.invalidateQueries({ queryKey: getListMembersQueryKey() }),
+        queryClient.invalidateQueries({ queryKey: getListOrganizersQueryKey() }),
+        sections,
+      ])
+    return Promise.all([queryClient.prefetchQuery(getListMembersQueryOptions()), queryClient.prefetchQuery(getListOrganizersQueryOptions()), sections])
   },
   shouldReload: ({ cause }) => cause === 'stay' && !chipNavigation.load?.skips,
   validateSearch: sectionsInSearch,
@@ -96,6 +110,7 @@ function MemberListPage() {
   const sectionsInAddress = sectionsInSearch(address.search).sections
   const [page, setPage] = useState(1)
   const members = useListMembers()
+  const organizers = useListOrganizers()
   const sections = useListSections()
   const { copiedKey, failed: copyFailed, copy } = useCopyToClipboard()
 
@@ -109,8 +124,9 @@ function MemberListPage() {
     }
   }, [router])
 
-  const failed = failedToLoad(members) || failedToLoad(sections)
-  const list = failed ? undefined : dataOf(members.data)
+  const failed = failedToLoad(members) || failedToLoad(organizers) || failedToLoad(sections)
+  const organizerIds = failed ? undefined : dataOf(organizers.data)
+  const list = organizerIds && dataOf(members.data)
   const sectionList = (failed ? undefined : dataOf(sections.data)) ?? []
   const sectionNames = new Map(sectionList.map((section) => [section.id, section.name]))
   const chosen = chosenSections(sectionsInAddress, sectionList, list ?? [])
@@ -168,7 +184,11 @@ function MemberListPage() {
   }
 
   function retry() {
-    return Promise.all([failedToLoad(members) && members.refetch(), failedToLoad(sections) && sections.refetch()])
+    return Promise.all([
+      failedToLoad(members) && members.refetch(),
+      failedToLoad(organizers) && organizers.refetch(),
+      failedToLoad(sections) && sections.refetch(),
+    ])
   }
 
   function turn(next: number) {
@@ -247,7 +267,7 @@ function MemberListPage() {
                       {translate('member-inactive')}
                     </Badge>
                   )}
-                  {member.organizer && <Badge variant="outline">{translate('member-organizer')}</Badge>}
+                  {organizerIds?.includes(member.id) && <Badge variant="outline">{translate('member-organizer')}</Badge>}
                 </span>
                 <Button
                   variant="ghost"

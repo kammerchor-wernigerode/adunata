@@ -17,7 +17,6 @@ const ada: Member = {
   mail: 'ada@example.org',
   language: 'en',
   active: true,
-  organizer: true,
 }
 
 describe('page that does not load', () => {

@@ -1,9 +1,6 @@
-use std::convert::Infallible;
 use std::net::IpAddr;
 
 use access_application::{Clock, LimitPerAddress, Members, Secrets, SignInMail};
-use axum::extract::FromRequestParts;
-use axum::http::request::Parts;
 use sqlx::PgConnection;
 use use_case::Transactions;
 
@@ -33,17 +30,4 @@ pub trait Wiring: Clone + Send + Sync + 'static {
     fn trusts_proxy(&self, address: IpAddr) -> bool;
 
     fn localhost_port(&self) -> Option<u16>;
-}
-
-pub struct Wired<S>(pub S);
-
-impl<S: Wiring> FromRequestParts<S> for Wired<S> {
-    type Rejection = Infallible;
-
-    fn from_request_parts(
-        _: &mut Parts,
-        state: &S,
-    ) -> impl Future<Output = Result<Self, Self::Rejection>> + Send {
-        std::future::ready(Ok(Self(state.clone())))
-    }
 }

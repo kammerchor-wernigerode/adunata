@@ -8,12 +8,11 @@ use serde::{Deserialize, Serialize};
 use utoipa::ToSchema;
 use utoipa_axum::router::OpenApiRouter;
 use utoipa_axum::routes;
-use web::{action, bearer_secret};
+use web::{Wired, action, bearer_secret};
 
 use crate::check::{SignedIn, failed};
 use crate::cookie::{session_cookie, session_secret};
 use crate::limiter::ClientAddress;
-use crate::wiring::Wired;
 use crate::{Tables, Wiring};
 
 #[derive(Clone, Debug, Deserialize, ToSchema)]
@@ -41,7 +40,7 @@ impl From<&Organizer> for SignedInOrganizer {
     }
 }
 
-pub fn router<S: Wiring>() -> OpenApiRouter<S> {
+pub fn sign_in_router<S: Wiring>() -> OpenApiRouter<S> {
     OpenApiRouter::new()
         .routes(routes!(request_sign_in))
         .routes(routes!(sign_in))

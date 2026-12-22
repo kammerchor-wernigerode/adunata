@@ -907,7 +907,7 @@ mod integration {
         assert_eq!(
             without_instant
                 .as_database_error()
-                .and_then(|error| error.code())
+                .and_then(sqlx::error::DatabaseError::code)
                 .as_deref(),
             Some("23502")
         );

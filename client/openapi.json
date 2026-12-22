@@ -1054,6 +1054,101 @@
         }
       }
     },
+    "/api/organizers": {
+      "get": {
+        "operationId": "list_organizers",
+        "responses": {
+          "200": {
+            "description": "Ids of the members who hold the organizer role",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "type": "integer",
+                    "format": "int64"
+                  }
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "No valid organizer session"
+          }
+        }
+      }
+    },
+    "/api/organizers/{memberId}": {
+      "put": {
+        "operationId": "grant_role",
+        "parameters": [
+          {
+            "name": "memberId",
+            "in": "path",
+            "description": "Id of the member",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int64"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "The member holds the organizer role, also when the member held it before"
+          },
+          "401": {
+            "description": "No valid organizer session"
+          },
+          "404": {
+            "description": "No such member"
+          },
+          "422": {
+            "description": "The member is inactive",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ValidationErrors"
+                }
+              }
+            }
+          }
+        }
+      },
+      "delete": {
+        "operationId": "revoke_role",
+        "parameters": [
+          {
+            "name": "memberId",
+            "in": "path",
+            "description": "Id of the member",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int64"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "The member does not hold the organizer role, also when the member never held it"
+          },
+          "401": {
+            "description": "No valid organizer session"
+          },
+          "422": {
+            "description": "The member is the last active organizer",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ValidationErrors"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/project": {
       "get": {
         "summary": "Expects the secret of the link to a project as `Authorization: Bearer <secret>`.",
@@ -3025,8 +3120,7 @@
           "lastName",
           "mail",
           "language",
-          "active",
-          "organizer"
+          "active"
         ],
         "properties": {
           "id": {
@@ -3049,9 +3143,6 @@
           "active": {
             "type": "boolean"
           },
-          "organizer": {
-            "type": "boolean"
-          },
           "sectionId": {
             "type": [
               "integer",
@@ -3069,8 +3160,7 @@
           "lastName",
           "mail",
           "language",
-          "active",
-          "organizer"
+          "active"
         ],
         "properties": {
           "firstName": {
@@ -3086,9 +3176,6 @@
             "type": "string"
           },
           "active": {
-            "type": "boolean"
-          },
-          "organizer": {
             "type": "boolean"
           },
           "sectionId": {
@@ -3175,7 +3262,7 @@
       },
       "NewMember": {
         "type": "object",
-        "description": "What an organizer enters for a new member. A new member is active and holds no role.",
+        "description": "What an organizer enters for a new member. A new member is active.",
         "required": [
           "firstName",
           "lastName",

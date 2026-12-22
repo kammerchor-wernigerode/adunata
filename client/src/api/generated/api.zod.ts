@@ -577,7 +577,6 @@ export const ListMembersResponseItem = zod.object({
   "mail": zod.string(),
   "language": zod.string().describe('Language of the member\'s mail, `de` or `en`.'),
   "active": zod.boolean(),
-  "organizer": zod.boolean(),
   "sectionId": zod.int().nullish().describe('The section the member belongs to, if any. Only organizers see it.')
 }).describe('A person in the ensemble whom organizers can invite.')
 export const ListMembersResponse = zod.array(ListMembersResponseItem)
@@ -589,7 +588,7 @@ export const AddMemberBody = zod.object({
   "mail": zod.string(),
   "language": zod.string(),
   "sectionId": zod.int().nullish()
-}).describe('What an organizer enters for a new member. A new member is active and holds no role.')
+}).describe('What an organizer enters for a new member. A new member is active.')
 
 export const AddMemberResponse = zod.object({
   "id": zod.int(),
@@ -598,7 +597,6 @@ export const AddMemberResponse = zod.object({
   "mail": zod.string(),
   "language": zod.string().describe('Language of the member\'s mail, `de` or `en`.'),
   "active": zod.boolean(),
-  "organizer": zod.boolean(),
   "sectionId": zod.int().nullish().describe('The section the member belongs to, if any. Only organizers see it.')
 }).describe('A person in the ensemble whom organizers can invite.')
 
@@ -613,7 +611,6 @@ export const ChangeMemberBody = zod.object({
   "mail": zod.string(),
   "language": zod.string(),
   "active": zod.boolean(),
-  "organizer": zod.boolean(),
   "sectionId": zod.int().nullish()
 })
 
@@ -624,7 +621,6 @@ export const ChangeMemberResponse = zod.object({
   "mail": zod.string(),
   "language": zod.string().describe('Language of the member\'s mail, `de` or `en`.'),
   "active": zod.boolean(),
-  "organizer": zod.boolean(),
   "sectionId": zod.int().nullish().describe('The section the member belongs to, if any. Only organizers see it.')
 }).describe('A person in the ensemble whom organizers can invite.')
 
@@ -634,6 +630,24 @@ export const DeleteMemberParams = zod.object({
 })
 
 export const DeleteMemberResponse = zod.void()
+
+
+export const ListOrganizersResponseItem = zod.int()
+export const ListOrganizersResponse = zod.array(ListOrganizersResponseItem)
+
+
+export const GrantRoleParams = zod.object({
+  "memberId": zod.int().describe('Id of the member')
+})
+
+export const GrantRoleResponse = zod.void()
+
+
+export const RevokeRoleParams = zod.object({
+  "memberId": zod.int().describe('Id of the member')
+})
+
+export const RevokeRoleResponse = zod.void()
 
 
 /**

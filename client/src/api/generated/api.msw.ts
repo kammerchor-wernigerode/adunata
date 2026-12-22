@@ -113,11 +113,13 @@ export const getAnswerForMemberResponseMock = (overrideResponse: Partial<Extract
 
 export const getLegalLinksResponseMock = (overrideResponse: Partial<Extract<LegalLinks, object>> = {}): LegalLinks => ({privacyUrl: faker.helpers.arrayElement([faker.string.alpha({length: {min: 10, max: 20}}), null]), imprintUrl: faker.helpers.arrayElement([faker.string.alpha({length: {min: 10, max: 20}}), null]), contactMail: faker.helpers.arrayElement([faker.string.alpha({length: {min: 10, max: 20}}), null]), ensembleName: faker.helpers.arrayElement([faker.string.alpha({length: {min: 10, max: 20}}), null]), ...overrideResponse})
 
-export const getListMembersResponseMock = (overrideResponse?: Member[]): Member[] => (overrideResponse ?? Array.from({ length: faker.number.int({min: 1, max: 10}) }, (_, i) => i + 1).map(() => ({id: faker.number.int(), firstName: faker.string.alpha({length: {min: 10, max: 20}}), lastName: faker.string.alpha({length: {min: 10, max: 20}}), mail: faker.string.alpha({length: {min: 10, max: 20}}), language: faker.string.alpha({length: {min: 10, max: 20}}), active: faker.datatype.boolean(), organizer: faker.datatype.boolean(), sectionId: faker.helpers.arrayElement([faker.number.int(), null])})))
+export const getListMembersResponseMock = (overrideResponse?: Member[]): Member[] => (overrideResponse ?? Array.from({ length: faker.number.int({min: 1, max: 10}) }, (_, i) => i + 1).map(() => ({id: faker.number.int(), firstName: faker.string.alpha({length: {min: 10, max: 20}}), lastName: faker.string.alpha({length: {min: 10, max: 20}}), mail: faker.string.alpha({length: {min: 10, max: 20}}), language: faker.string.alpha({length: {min: 10, max: 20}}), active: faker.datatype.boolean(), sectionId: faker.helpers.arrayElement([faker.number.int(), null])})))
 
-export const getAddMemberResponseMock = (overrideResponse: Partial<Extract<Member, object>> = {}): Member => ({id: faker.number.int(), firstName: faker.string.alpha({length: {min: 10, max: 20}}), lastName: faker.string.alpha({length: {min: 10, max: 20}}), mail: faker.string.alpha({length: {min: 10, max: 20}}), language: faker.string.alpha({length: {min: 10, max: 20}}), active: faker.datatype.boolean(), organizer: faker.datatype.boolean(), sectionId: faker.helpers.arrayElement([faker.number.int(), null]), ...overrideResponse})
+export const getAddMemberResponseMock = (overrideResponse: Partial<Extract<Member, object>> = {}): Member => ({id: faker.number.int(), firstName: faker.string.alpha({length: {min: 10, max: 20}}), lastName: faker.string.alpha({length: {min: 10, max: 20}}), mail: faker.string.alpha({length: {min: 10, max: 20}}), language: faker.string.alpha({length: {min: 10, max: 20}}), active: faker.datatype.boolean(), sectionId: faker.helpers.arrayElement([faker.number.int(), null]), ...overrideResponse})
 
-export const getChangeMemberResponseMock = (overrideResponse: Partial<Extract<Member, object>> = {}): Member => ({id: faker.number.int(), firstName: faker.string.alpha({length: {min: 10, max: 20}}), lastName: faker.string.alpha({length: {min: 10, max: 20}}), mail: faker.string.alpha({length: {min: 10, max: 20}}), language: faker.string.alpha({length: {min: 10, max: 20}}), active: faker.datatype.boolean(), organizer: faker.datatype.boolean(), sectionId: faker.helpers.arrayElement([faker.number.int(), null]), ...overrideResponse})
+export const getChangeMemberResponseMock = (overrideResponse: Partial<Extract<Member, object>> = {}): Member => ({id: faker.number.int(), firstName: faker.string.alpha({length: {min: 10, max: 20}}), lastName: faker.string.alpha({length: {min: 10, max: 20}}), mail: faker.string.alpha({length: {min: 10, max: 20}}), language: faker.string.alpha({length: {min: 10, max: 20}}), active: faker.datatype.boolean(), sectionId: faker.helpers.arrayElement([faker.number.int(), null]), ...overrideResponse})
+
+export const getListOrganizersResponseMock = (overrideResponse?: number[]): number[] => (overrideResponse ?? Array.from({length: faker.number.int({min: 1, max: 10})}, () => faker.number.int()))
 
 export const getProjectPageResponseResponseValuesMock = (overrideResponse: Partial<ResponseValues> = {}): ResponseValues => ({...{status: faker.helpers.arrayElement(Object.values(ResponseStatus)), arrival: faker.helpers.arrayElement([faker.string.alpha({length: {min: 10, max: 20}}), null]), departure: faker.helpers.arrayElement([faker.string.alpha({length: {min: 10, max: 20}}), null]), beds: faker.helpers.arrayElement([faker.helpers.arrayElement(Object.values(Beds)),null,]), bedCount: faker.helpers.arrayElement([faker.number.int({min: 1, max: 20}), null]), car: faker.helpers.arrayElement([faker.helpers.arrayElement(Object.values(Car)),null,]), freeSeats: faker.helpers.arrayElement([faker.number.int({min: 0, max: 8}), null]), comment: faker.helpers.arrayElement([faker.string.alpha({length: {min: 10, max: 2000}}), null])}, ...overrideResponse});
 
@@ -495,6 +497,38 @@ export const getDeleteMemberMockHandler = (overrideResponse?: void | ((info: Par
   }, options)
 }
 
+export const getListOrganizersMockHandler = (overrideResponse?: number[] | ((info: Parameters<HttpResponseResolver>[0]) => Promise<number[]> | number[]), options?: RequestHandlerOptions) => {
+  return http.get('*/api/organizers', async (info: Parameters<HttpResponseResolver>[0]) => {
+
+
+    return HttpResponse.json(overrideResponse !== undefined
+    ? (typeof overrideResponse === "function" ? await overrideResponse(info) : overrideResponse)
+    : getListOrganizersResponseMock(),
+      { status: 200
+      })
+  }, options)
+}
+
+export const getGrantRoleMockHandler = (overrideResponse?: void | ((info: Parameters<HttpResponseResolver<{ memberId: string }>>[0]) => Promise<void> | void), options?: RequestHandlerOptions) => {
+  return http.put<{ memberId: string }>('*/api/organizers/:memberId', async (info: Parameters<HttpResponseResolver<{ memberId: string }>>[0]) => {
+  if (typeof overrideResponse === 'function') {await overrideResponse(info); }
+
+    return new HttpResponse(null,
+      { status: 204
+      })
+  }, options)
+}
+
+export const getRevokeRoleMockHandler = (overrideResponse?: void | ((info: Parameters<HttpResponseResolver<{ memberId: string }>>[0]) => Promise<void> | void), options?: RequestHandlerOptions) => {
+  return http.delete<{ memberId: string }>('*/api/organizers/:memberId', async (info: Parameters<HttpResponseResolver<{ memberId: string }>>[0]) => {
+  if (typeof overrideResponse === 'function') {await overrideResponse(info); }
+
+    return new HttpResponse(null,
+      { status: 204
+      })
+  }, options)
+}
+
 export const getProjectPageMockHandler = (overrideResponse?: ProjectPage | ((info: Parameters<HttpResponseResolver>[0]) => Promise<ProjectPage> | ProjectPage), options?: RequestHandlerOptions) => {
   return http.get('*/api/project', async (info: Parameters<HttpResponseResolver>[0]) => {
 
@@ -824,6 +858,9 @@ export const getAdunataMock = () => [
   getAddMemberMockHandler(),
   getChangeMemberMockHandler(),
   getDeleteMemberMockHandler(),
+  getListOrganizersMockHandler(),
+  getGrantRoleMockHandler(),
+  getRevokeRoleMockHandler(),
   getProjectPageMockHandler(),
   getProjectCalendarFileMockHandler(),
   getAnswerInProjectMockHandler(),

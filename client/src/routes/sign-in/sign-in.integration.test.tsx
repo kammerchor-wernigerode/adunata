@@ -17,7 +17,6 @@ const ada: Member = {
   mail: 'ada@example.org',
   language: 'en',
   active: true,
-  organizer: true,
 }
 
 afterEach(() => window.history.replaceState(null, '', '/'))
@@ -179,6 +178,7 @@ describe('sign-in page', () => {
       getLegalLinksMockHandler({}),
       getCurrentSessionMockHandler(ada),
       http.get('*/api/members', () => (expired ? new HttpResponse(null, { status: 401 }) : HttpResponse.json([ada]))),
+      http.get('*/api/organizers', () => HttpResponse.json([])),
       http.get('*/api/sections', () => HttpResponse.json([])),
     )
     const { router } = renderApp('/members')
@@ -199,6 +199,7 @@ describe('sign-in page', () => {
         return new HttpResponse(null, { status: 204 })
       }),
       http.get('*/api/members', () => HttpResponse.json([ada])),
+      http.get('*/api/organizers', () => HttpResponse.json([])),
       http.get('*/api/sections', () => HttpResponse.json([])),
     )
     const { router } = renderApp('/members')

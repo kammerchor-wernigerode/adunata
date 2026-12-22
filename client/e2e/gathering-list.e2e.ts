@@ -24,7 +24,7 @@ const list = {
 /** Serves an organizer's session and the gathering list, so the page needs neither a sign-in link nor stored data. */
 async function openGatheringList(page: Page): Promise<void> {
   await page.route('**/api/session', (route) =>
-    route.fulfill({ json: { id: 1, firstName: 'Ada', lastName: 'Lovelace', mail: 'organizer@example.org', language: 'en', active: true, organizer: true } }),
+    route.fulfill({ json: { id: 1, firstName: 'Ada', lastName: 'Lovelace' } }),
   )
   await page.route('**/api/gatherings', (route) => route.fulfill({ json: list }))
   await page.goto('/gatherings')

@@ -1,11 +1,12 @@
 use access_adapters::RosterEvents;
-use roster_adapters::Tables;
+use roster_adapters::{MemberPorts, Tables};
 use roster_application::{
     Language, MemberEvent, MemberEvents, MemberId, MemberView, Refused, SupportedLanguages,
 };
 use sqlx::PgConnection;
 use use_case::Failure;
 
+use crate::api::AppState;
 use crate::{access, database, invitations, localization, mail, project_links, projects};
 
 pub struct Catalogs;
@@ -31,6 +32,19 @@ impl Receivers {
 
     fn today(&self) -> time::Date {
         self.today
+    }
+}
+
+impl MemberPorts for AppState {
+    type Events = Receivers;
+    type Languages = Catalogs;
+
+    fn events(&self) -> Receivers {
+        Receivers::on(self.time_zone.today())
+    }
+
+    fn languages(&self) -> Catalogs {
+        Catalogs
     }
 }
 
