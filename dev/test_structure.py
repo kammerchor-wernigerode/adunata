@@ -88,6 +88,18 @@ class Structure(unittest.TestCase):
         problem = self.problem("delivery-adapters", "takes member_in from roster-application")
         self.assertIn("Let the event of Roster carry", problem)
 
+    def test_a_notified_adapter_may_rename_an_event_it_imports(self):
+        self.append("server/delivery/adapters/src/member_events.rs", "\nuse roster_application::{MemberEvent as RosterEvent, Refused};\n")
+        self.assertEqual(structure.problems_of(self.root), [])
+
+    def test_a_notified_adapter_that_imports_every_name_of_the_raising_context_fails(self):
+        self.append("server/delivery/adapters/src/lib.rs", "\nuse roster_application::*;\n")
+        self.problem("delivery-adapters", "takes every name from roster-application")
+
+    def test_a_notified_adapter_that_renames_the_crate_of_the_raising_context_fails(self):
+        self.append("server/delivery/adapters/src/lib.rs", "\nuse roster_application as roster;\n")
+        self.problem("delivery-adapters", "takes every name from roster-application")
+
     def test_an_application_crate_with_a_database_library_fails(self):
         self.replace("server/roster/application/Cargo.toml", "roster-domain.workspace = true", "roster-domain.workspace = true\nsqlx.workspace = true")
         problem = self.problem("roster-application depends on the library sqlx")
