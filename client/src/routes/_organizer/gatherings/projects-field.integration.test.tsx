@@ -996,6 +996,22 @@ describe('preview below the field of the projects', () => {
     await waitFor(() => expect(announced()).toBe('5 members of the line-up of Weihnachtsoratorium and Passion stand at this gathering after saving.'))
   })
 
+  it('stays silent when the counts come back after a failed reload', async () => {
+    signedIn([oratorio])
+    withLineUps({ 1: members(100, 3) })
+    const { queryClient } = renderApp('/gatherings/1/edit')
+    const sentence = '3 members of the line-up of Weihnachtsoratorium stand at this gathering after saving.'
+    await waitFor(() => expect(queryClient.getQueryData(getGetGatheringCountsQueryKey(1))).toMatchObject({ status: 200 }))
+    await tick('Weihnachtsoratorium')
+    await waitFor(() => expect(announced()).toBe(sentence))
+    server.use(http.get('*/api/gatherings/1/counts', () => new HttpResponse(null, { status: 500 }), { once: true }))
+    await act(() => queryClient.refetchQueries({ queryKey: getGetGatheringCountsQueryKey(1) }))
+    await waitFor(() => expect(preview()).toBeNull())
+    await act(() => queryClient.refetchQueries({ queryKey: getGetGatheringCountsQueryKey(1) }))
+    await waitFor(() => expect(previewText()).toBe(sentence))
+    expect(announced()).toBe('')
+  })
+
   it('shows no preview when the counts of the gathering fail to load', async () => {
     signedIn([oratorio], { ...rehearsal, projectIds: [1] })
     server.use(http.get('*/api/gatherings/1/counts', () => new HttpResponse(null, { status: 500 })))

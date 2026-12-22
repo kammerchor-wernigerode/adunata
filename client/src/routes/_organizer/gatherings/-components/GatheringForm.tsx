@@ -97,6 +97,7 @@ export function GatheringForm({ gathering, project, onStepChange }: Props) {
   const chosenFirstDay = useWatch({ control: form.control, name: 'firstDay' })
   const chosenLastDay = useWatch({ control: form.control, name: 'lastDay' })
   const [tickChanged, setTickChanged] = useState(false)
+  if (tickChanged && invited === undefined) setTickChanged(false)
   const [today] = useState(() => format(new Date(), 'yyyy-MM-dd'))
   const [deadlineAmount, setDeadlineAmount] = useState(gathering?.responseDeadlineDays ? String(gathering.responseDeadlineDays) : '')
   const [deadlineUnit, setDeadlineUnit] = useState<DeadlineUnit>('days')
@@ -529,7 +530,7 @@ export function GatheringForm({ gathering, project, onStepChange }: Props) {
                       origin={origin}
                       value={value ?? []}
                       onChange={(projectIds) => {
-                        setTickChanged(invited !== undefined)
+                        setTickChanged(true)
                         onChange(projectIds)
                       }}
                       error={errors.projectIds?.message}

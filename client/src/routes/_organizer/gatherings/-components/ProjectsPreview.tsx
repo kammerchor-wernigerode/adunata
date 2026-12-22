@@ -13,7 +13,7 @@ type Props = {
   /** The last day of the form as an ISO date, or empty while none is chosen. */
   lastDay: string
   today: string
-  /** Whether a tick changed since the form opened. Only then the hidden region speaks the first sentence. */
+  /** Whether the last change of a tick met known counts of the gathering. Only then the hidden region speaks the first sentence. */
   announce: boolean
 }
 
