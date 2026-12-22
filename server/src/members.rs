@@ -537,6 +537,53 @@ mod integration {
     }
 
     #[tokio::test]
+    async fn a_change_that_fails_in_the_database_stores_nothing_and_logs_one_identifier() {
+        let instance = instance().await;
+        let mut change = instance.add(&ada()).await;
+        change["lastName"] = json!("Byron");
+        sqlx::raw_sql(
+            "CREATE FUNCTION refuse_change() RETURNS trigger LANGUAGE plpgsql AS $$ BEGIN RAISE EXCEPTION 'Ada Lovelace may not change'; END $$; CREATE TRIGGER refuse_change BEFORE UPDATE ON roster.members FOR EACH ROW EXECUTE FUNCTION refuse_change();",
+        )
+        .execute(&instance.pool)
+        .await
+        .unwrap();
+
+        let request = Request::builder()
+            .method("PUT")
+            .uri(format!("/api/members/{}", change["id"]))
+            .header(header::CONTENT_TYPE, "application/json")
+            .header(header::COOKIE, &instance.cookie)
+            .body(Body::from(change.to_string()))
+            .unwrap();
+        let (response, records) = crate::test_logs::logged_while(
+            api::router(api::testing::state(instance.pool.clone())).oneshot(request),
+        )
+        .await;
+        let response = response.unwrap();
+        assert_eq!(response.status(), StatusCode::INTERNAL_SERVER_ERROR);
+        let body = to_bytes(response.into_body(), usize::MAX).await.unwrap();
+        let body = String::from_utf8(body.to_vec()).unwrap();
+
+        assert_eq!(records.len(), 1, "{records:?}");
+        let fields = &records[0]["fields"];
+        assert_eq!(fields["use_case"], "change a member");
+        assert_eq!(fields["error_id"], json!(body));
+        assert_eq!(body.len(), 16);
+        let entry = records[0].to_string();
+        assert!(
+            !entry.contains("Ada") && !entry.contains("Lovelace") && !entry.contains("Byron"),
+            "{entry}"
+        );
+        let stored: String =
+            sqlx::query_scalar("SELECT last_name FROM roster.members WHERE id = $1")
+                .bind(change["id"].as_i64().unwrap())
+                .fetch_one(&instance.pool)
+                .await
+                .unwrap();
+        assert_eq!(stored, "Lovelace");
+    }
+
+    #[tokio::test]
     async fn deactivate_a_member() {
         let instance = instance().await;
         let mut change = instance.add(&ada()).await;
