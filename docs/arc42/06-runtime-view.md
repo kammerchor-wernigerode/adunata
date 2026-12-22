@@ -20,7 +20,7 @@ sequenceDiagram
   Client->>Http: request with the personal link and the answer
   Http->>Http: reads the secret and the answer
   Http->>UseCase: calls the use case with secret and answer
-  UseCase->>Port: begins the transaction
+  UseCase->>UseCase: begins the transaction through a port
   UseCase->>Port: loads the invitation of the link for a change
   Port->>Repo: is implemented by
   Repo->>Database: reads and locks the invitation
@@ -31,12 +31,12 @@ sequenceDiagram
     UseCase->>Port: stores the invitation
     Port->>Repo: is implemented by
     Repo->>Database: writes the invitation
-    UseCase->>Port: commits the transaction
+    UseCase->>UseCase: commits the transaction
     UseCase-->>Http: result
     Http-->>Client: response
   else the domain refuses the answer
     Domain-->>UseCase: error of the domain
-    UseCase->>Port: rolls back the transaction
+    UseCase->>UseCase: rolls back the transaction
     UseCase-->>Http: error of the domain
     Http-->>Client: refusal with a code
   end
@@ -77,18 +77,18 @@ sequenceDiagram
   AccessRoster->>RosterUseCase: calls the query of Roster
   RosterUseCase-->>AccessRoster: active members
   AccessRoster-->>AccessUseCase: active organizers
-  AccessUseCase->>AccessDomain: checks the organizer role without the member of the event
+  AccessUseCase->>AccessDomain: asks whether the member may lose the role
   AccessDomain-->>AccessUseCase: refuses, the member is the last active organizer
   AccessUseCase-->>AccessAdapter: error of the domain
   AccessAdapter-->>RosterUseCase: error of the domain
-  RosterUseCase->>RosterUseCase: rolls back the transaction through a port
+  RosterUseCase->>RosterUseCase: rolls back the transaction
   RosterUseCase-->>RosterHttp: error of the domain
   RosterHttp-->>Client: refusal with a code
 ```
 
 1. Roster, use case begins the transaction and asks Roster, domain to deactivate the member. The aggregate returns the member and the event.
 2. Roster, use case announces the event through Roster, event port, a trait of its own application ring. Roster knows no other context. Access, event adapter implements the port, and the binary gives it to the port, see [how contexts connect](08-cross-cutting-concepts.md#how-contexts-connect). This is the arrow "is notified by" of the building block view.
-3. Access, event adapter translates the event into a call of Access, use case. Access, use case asks Roster through its port which organizers are active. Access, Roster adapter implements the port and calls a query of Roster. The diagram shows the commands and the queries of Roster as one participant. Roster has not stored the change yet, so the answer still holds the member of the event, and Access, domain leaves this member out. It then finds that the member holds the organizer role and is the last active organizer, and it refuses. The check runs under the lock that [concurrency](08-cross-cutting-concepts.md#concurrency) names for a rule about a set.
+3. Access, event adapter translates the event into a call of Access, use case. Access, use case asks Roster through its port which organizers are active. Access, Roster adapter implements the port and calls a query of Roster. The diagram shows the commands and the queries of Roster as one participant. Roster has not stored the change yet, so Access, use case leaves the member of the event out when it asks. It finds that the member holds the organizer role and that no other holder is active. Access, domain then refuses, because the member is the last active organizer. The check runs under the lock that [concurrency](08-cross-cutting-concepts.md#concurrency) names for a rule about a set.
 4. The error of the domain travels back through the port and both use cases. Roster, use case ends without a change and the transaction rolls back, so nothing is stored in either context. Roster, HTTP adapter answers with a code that the person can act on.
 
 The course without a refusal differs in step 3. Access, domain accepts, Roster, use case stores the member and commits. Access, use case deletes the role, the unused sign-in links and the sessions of the member before it answers, and the one transaction holds the changes of both contexts.
@@ -115,7 +115,7 @@ sequenceDiagram
   Repo->>Database: writes the invitation
   Database-->>Repo: fails
   Repo-->>UseCase: technical error
-  UseCase->>UseCase: rolls back the transaction through a port
+  UseCase->>UseCase: rolls back the transaction
   UseCase-->>Http: technical error
   Http-->>Central: technical error
   Central->>Central: writes one log entry with a new identifier
@@ -124,5 +124,5 @@ sequenceDiagram
 
 1. Participation, PostgreSQL adapter is an outbound adapter. It turns the failure of the database into a technical error and returns it.
 2. Participation, use case and Participation, domain do not handle a technical error. The use case ends, and the transaction rolls back, so the action changes nothing.
-3. Participation, HTTP adapter returns the error and calls nothing of the binary. Binary, error handling stands around every inbound adapter and receives the error as a return value. It is the one place that writes the log entry, with a new identifier, see [logging](08-cross-cutting-concepts.md#logging).
+3. Participation, HTTP adapter returns the error and calls nothing of the binary. Binary, error handling stands around the API and receives the error as a return value. It is the one place that writes the log entry, with a new identifier, see [logging](08-cross-cutting-concepts.md#logging).
 4. Binary, error handling answers with the identifier and no detail of the failure, see [validation and error handling](08-cross-cutting-concepts.md#validation-and-error-handling).

@@ -20,11 +20,11 @@ We considered keeping the content of failed mail for diagnosis, keeping content 
 
 ## Status
 
-Accepted. [ADR 0031](0031-message-carries-name-of-recipient-and-one-reference.md) supersedes the sentence about the display name and the sentence about the nullable columns for member and invitation.
+Accepted. [ADR 0031](0031-message-carries-name-of-recipient-and-one-reference.md) supersedes the sentence about the display name, the sentence about the nullable columns for member and invitation and the sentence about deleting the mail of a member through the foreign key.
 
 ## Consequences
 
-A personal link stays in the database only while its mail waits, which is minutes in normal operation and up to the retry period of about a day when the mail server is down.
+A personal link stays in the database only while its mail waits, which is minutes in normal operation and lasts until the last attempt when the mail server is down.
 
 An operator cannot read the content of a delivered or failed mail. The times and the number of attempts remain for diagnosis.
 

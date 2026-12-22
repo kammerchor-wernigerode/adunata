@@ -10,7 +10,7 @@ We will attach the calendar file to the invitation, reminder and cancellation ma
 
 ## Status
 
-Accepted. It extends the content that ADR 0013 removes.
+Accepted. It extends the content that ADR 0013 removes. The mails of a project carry the file too, with every gathering they name. The outbox is the table `delivery.messages`, as [ADR 0031](0031-message-carries-name-of-recipient-and-one-reference.md) describes its message.
 
 ## Consequences
 

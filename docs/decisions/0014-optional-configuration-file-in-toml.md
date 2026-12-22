@@ -18,7 +18,7 @@ We considered YAML, which guesses types, JSON, which has no comments, and dotenv
 
 ## Status
 
-Accepted
+Accepted. A development build also reads the files that the [contributing guide](../../CONTRIBUTING.md#settings) describes.
 
 ## Consequences
 

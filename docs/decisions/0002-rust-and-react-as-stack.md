@@ -47,4 +47,4 @@ Server and client use two languages. The contract between them has to be generat
 
 Rust builds take longer than builds in the alternatives, which makes CI slower. A cache of the Nix store keeps a run of unchanged dependencies to about a minute.
 
-Fluent in Rust has no date formatting. The catalog spells out date ranges with localized month names, which covers ranges within one month.
+Fluent in Rust has no date formatting. The catalog spells out date ranges with localized month names.

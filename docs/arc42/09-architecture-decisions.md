@@ -14,7 +14,7 @@
 |0010|[Sign-in by mail link](../decisions/0010-sign-in-by-mail-link.md)|Accepted, partly superseded|
 |0011|[Personal links in the URL fragment](../decisions/0011-personal-links-in-the-url-fragment.md)|Accepted|
 |0012|[Wall-clock times in the instance time zone](../decisions/0012-wall-clock-times-in-the-instance-time-zone.md)|Accepted|
-|0013|[Mail loses its content once its delivery ends](../decisions/0013-mail-loses-its-content-once-its-delivery-ends.md)|Accepted|
+|0013|[Mail loses its content once its delivery ends](../decisions/0013-mail-loses-its-content-once-its-delivery-ends.md)|Accepted, partly superseded|
 |0014|[Optional configuration file in TOML](../decisions/0014-optional-configuration-file-in-toml.md)|Accepted|
 |0015|[Release binary linked against glibc](../decisions/0015-release-binary-linked-against-glibc.md)|Accepted|
 |0016|[Trust store of the host for mail server certificates](../decisions/0016-trust-store-of-the-host-for-mail-server-certificates.md)|Accepted|
@@ -24,7 +24,7 @@
 |0020|[TLS to the database configured in its URL](../decisions/0020-tls-to-the-database-configured-in-its-url.md)|Accepted|
 |0021|[Published artifacts, their tags and the project version](../decisions/0021-published-artifacts-their-tags-and-the-project-version.md)|Accepted|
 |0022|[Healthcheck as a command of the binary](../decisions/0022-healthcheck-as-a-command-of-the-binary.md)|Accepted|
-|0023|[Local mode on localhost](../decisions/0023-local-mode-on-localhost.md)|Accepted|
+|0023|[Local mode on localhost](../decisions/0023-local-mode-on-localhost.md)|Accepted, partly superseded|
 |0024|[Mail confinement behind serve --dev](../decisions/0024-mail-confinement-behind-serve-dev.md)|Accepted|
 |0025|[Stable calendar UIDs for gatherings](../decisions/0025-stable-calendar-uids-for-gatherings.md)|Accepted|
 |0026|[Calendar file attached to mails about a gathering](../decisions/0026-calendar-file-attached-to-mails-about-a-gathering.md)|Accepted|

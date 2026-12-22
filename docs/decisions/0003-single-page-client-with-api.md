@@ -16,7 +16,7 @@ We considered HTML rendered on the server, which works without JavaScript and ne
 
 ## Status
 
-Accepted
+Accepted. The binary prints the document, and the repository tracks it as `client/openapi.json`.
 
 ## Consequences
 
@@ -26,4 +26,4 @@ The client needs JavaScript. Accessibility depends on the components and on auto
 
 The API becomes an explicit contract with a generated client. A change to the API that the client does not follow fails the build.
 
-The generated code adds a build step. The development shell and CI run it, so nobody runs it by hand.
+The generated code adds a build step.
