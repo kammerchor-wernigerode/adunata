@@ -10,8 +10,8 @@
 
 ## 2. Members
 
-- [ ] 2.1 Change `DeleteMember.tsx` to the question, show a refusal inside the dialog, treat status 404 as deleted and remove `onCountdown` and `onRefused` from `MemberForm.tsx`
-- [ ] 2.2 Replace the tests of the period in `members.integration.test.tsx` by tests of the question, the confirmation, "Back", the refusal of the last organizer with the focus on "Back" and no reason after a new opening, and status 404, and verify that they pass
+- [x] 2.1 Change `DeleteMember.tsx` to the question, show a refusal inside the dialog, treat status 404 as deleted and remove `onCountdown` and `onRefused` from `MemberForm.tsx`
+- [x] 2.2 Replace the tests of the period in `members.integration.test.tsx` by tests of the question, the confirmation, "Back", the refusal of the last organizer with the focus on "Back" and no reason after a new opening, and status 404, and verify that they pass
 
 ## 3. Sections
 
