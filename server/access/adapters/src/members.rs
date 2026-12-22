@@ -1,7 +1,7 @@
 use access_application::{Applicant, MemberId, Members, NotAdmitted, Person};
 use roster_application::{
-    MemberEvents, MemberQueries, MemberRefusal, MemberRepository, MemberView, admit_member_in,
-    hold_member_in, member_by_mail_in, member_in, members_in,
+    MemberEvents, MemberOrder, MemberQueries, MemberRefusal, MemberRepository, MemberView,
+    admit_member_in, hold_member_in, member_by_mail_in, member_in, members_in,
 };
 use sqlx::PgConnection;
 use use_case::Failure;
@@ -84,12 +84,14 @@ where
         connection: &mut PgConnection,
         ids: &[MemberId],
     ) -> Result<Vec<MemberId>, Failure> {
-        Ok(members_in(&self.store, connection, ids)
-            .await?
-            .into_iter()
-            .filter(|member| member.active)
-            .map(|member| member.id)
-            .collect())
+        Ok(
+            members_in(&self.store, connection, ids, MemberOrder::Identifier)
+                .await?
+                .into_iter()
+                .filter(|member| member.active)
+                .map(|member| member.id)
+                .collect(),
+        )
     }
 
     async fn admit(

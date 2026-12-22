@@ -121,7 +121,7 @@ The target is one folder per context under `server/` with one crate per ring. Fo
 |Part|Content|
 |-|-|
 |Responsibility|Keeps the people who belong to the ensemble and the sections they stand in.|
-|Interface|Use cases to keep members and sections and to read them, and the domain events about a member who leaves, returns or gets another name or address.|
+|Interface|Use cases to keep members and sections, to read them in an order that the caller names and to hold members against their deletion, and the domain events about a member who leaves, returns or gets another name or address.|
 |Place in the source code|`server/roster/`|
 |Open points|None.|
 
