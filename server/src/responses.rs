@@ -20,8 +20,9 @@ use crate::invitations::{self, MailState, PersonalLink};
 use crate::localization;
 use crate::project_links::{self, Decline, ProjectLink};
 use crate::projects;
-use crate::sections::{self, Section};
+use crate::roster;
 use crate::validation::{ErrorCode, FieldError, field_error, holds_control_character, invalid};
+use roster_adapters::Section;
 
 time::serde::format_description!(iso_date, Date, "[year]-[month]-[day]");
 time::serde::format_description!(
@@ -559,7 +560,11 @@ async fn build_overview(
     .into_iter()
     .map(|(id, section_id, active)| (id, (section_id, active)))
     .collect();
-    let sections = sections::ordered(connection).await?;
+    let sections: Vec<Section> = roster::sections(connection)
+        .await?
+        .into_iter()
+        .map(Section::from)
+        .collect();
     let cancellation_mails = if gathering.cancelled || gathering.ended {
         0
     } else {
@@ -1179,7 +1184,7 @@ async fn build_project_page(
     let declines = if link.in_line_up {
         Vec::new()
     } else {
-        project_links::declines(connection, link.project_id, link.member.id).await?
+        project_links::declines(connection, link.project_id, link.member.id.0).await?
     };
     let mut shown = Vec::new();
     let mut moved_gathering = None;
@@ -1188,20 +1193,21 @@ async fn build_project_page(
         if link.old_gathering_id == Some(gathering.id) {
             moved_gathering = Some(gathering.title.clone());
         }
-        if invitations::taken_off_at(connection, gathering.id, link.member.id).await? {
+        if invitations::taken_off_at(connection, gathering.id, link.member.id.0).await? {
             continue;
         }
-        let response = match invitations::id_of(connection, gathering.id, link.member.id).await? {
-            Some(invitation_id) => stored(connection, invitation_id).await?,
-            None if link.in_line_up => continue,
-            None => None,
-        }
-        .or_else(|| {
-            declines
-                .iter()
-                .find(|decline| decline.gathering_id == gathering.id)
-                .map(declined)
-        });
+        let response =
+            match invitations::id_of(connection, gathering.id, link.member.id.0).await? {
+                Some(invitation_id) => stored(connection, invitation_id).await?,
+                None if link.in_line_up => continue,
+                None => None,
+            }
+            .or_else(|| {
+                declines
+                    .iter()
+                    .find(|decline| decline.gathering_id == gathering.id)
+                    .map(declined)
+            });
         let state = link_state(&gathering, false);
         let attendees = if link.in_line_up
             && matches!(
@@ -1304,26 +1310,31 @@ async fn save_in_project(
     {
         return Ok(refused);
     }
-    let invitation = invitations::id_of(&mut transaction, gathering_id, link.member.id).await?;
+    let invitation = invitations::id_of(&mut transaction, gathering_id, link.member.id.0).await?;
     let declines = values.status == ResponseStatus::Declined;
     if !link.in_line_up && declines && invitation.is_none() {
         project_links::store_decline(
             &mut transaction,
             link.project_id,
-            link.member.id,
+            link.member.id.0,
             gathering_id,
             values.comment.as_deref(),
         )
         .await?;
     } else {
         if !link.in_line_up && !declines {
-            projects::join_line_up(&mut transaction, link.project_id, &[link.member.id], today)
-                .await?;
+            projects::join_line_up(
+                &mut transaction,
+                link.project_id,
+                &[link.member.id.0],
+                today,
+            )
+            .await?;
         }
         let Some(invitation_id) = invitations::answered_through_project_link(
             &mut transaction,
             gathering_id,
-            link.member.id,
+            link.member.id.0,
         )
         .await?
         else {
@@ -1359,9 +1370,9 @@ async fn refused_in_project(
     else {
         return Ok(Some(StatusCode::NOT_FOUND.into_response()));
     };
-    if invitations::taken_off_at(connection, gathering_id, link.member.id).await?
+    if invitations::taken_off_at(connection, gathering_id, link.member.id.0).await?
         || link.in_line_up
-            && invitations::id_of(connection, gathering_id, link.member.id)
+            && invitations::id_of(connection, gathering_id, link.member.id.0)
                 .await?
                 .is_none()
     {
@@ -1406,7 +1417,7 @@ async fn project_calendar_file(
     else {
         return StatusCode::NOT_FOUND.into_response();
     };
-    let response = match invitations::id_of(&mut connection, id, link.member.id).await {
+    let response = match invitations::id_of(&mut connection, id, link.member.id.0).await {
         Ok(Some(invitation_id)) => stored(&mut connection, invitation_id).await,
         Ok(None) => Ok(None),
         Err(error) => Err(error),
@@ -1803,7 +1814,7 @@ mod integration {
         let database = fresh_database().await;
         let pool = database.pool();
         let secret = invited(&pool, 10, 12).await;
-        sqlx::query("WITH alto AS (INSERT INTO sections (name, position) VALUES ('Alto', 1) RETURNING id) UPDATE members SET section_id = (SELECT id FROM alto) WHERE first_name = 'Clara'")
+        sqlx::query("WITH alto AS (INSERT INTO roster.sections (name, position) VALUES ('Alto', 1) RETURNING id) UPDATE members SET section_id = (SELECT id FROM alto) WHERE first_name = 'Clara'")
             .execute(&pool)
             .await
             .unwrap();
@@ -1819,7 +1830,7 @@ mod integration {
         let database = fresh_database().await;
         let pool = database.pool();
         let secret = gathering_with(&pool, &[("Anna", Some("accepted"), None)]).await;
-        sqlx::query("WITH alto AS (INSERT INTO sections (name, position) VALUES ('Alto', 1) RETURNING id) UPDATE members SET section_id = (SELECT id FROM alto)")
+        sqlx::query("WITH alto AS (INSERT INTO roster.sections (name, position) VALUES ('Alto', 1) RETURNING id) UPDATE members SET section_id = (SELECT id FROM alto)")
             .execute(&pool)
             .await
             .unwrap();
@@ -2056,7 +2067,7 @@ mod integration {
     }
 
     async fn answer_as_organizer(pool: &PgPool, body: &Value) -> (StatusCode, Value) {
-        let organizer: i64 = sqlx::query_scalar("SELECT id FROM members WHERE organizer")
+        let organizer: i64 = sqlx::query_scalar("SELECT member_id FROM organizers")
             .fetch_one(pool)
             .await
             .unwrap();
@@ -2276,7 +2287,7 @@ mod integration {
     }
 
     async fn overview_of(pool: &PgPool) -> Value {
-        let organizer: i64 = sqlx::query_scalar("SELECT id FROM members WHERE organizer")
+        let organizer: i64 = sqlx::query_scalar("SELECT member_id FROM organizers")
             .fetch_one(pool)
             .await
             .unwrap();
@@ -2306,7 +2317,7 @@ mod integration {
             "/api/gatherings/{gathering_id}/overview.csv{query}"
         ));
         if signed_in {
-            let organizer: i64 = sqlx::query_scalar("SELECT id FROM members WHERE organizer")
+            let organizer: i64 = sqlx::query_scalar("SELECT member_id FROM organizers")
                 .fetch_one(pool)
                 .await
                 .unwrap();
@@ -2387,15 +2398,17 @@ mod integration {
         let database = fresh_database().await;
         let pool = database.pool();
         gathering_with(&pool, &[("Ben", None, None)]).await;
-        sqlx::query("INSERT INTO sections (name, position) VALUES ('Tenor', 0), ('Alto', 1)")
+        sqlx::query(
+            "INSERT INTO roster.sections (name, position) VALUES ('Tenor', 0), ('Alto', 1)",
+        )
+        .execute(&pool)
+        .await
+        .unwrap();
+        sqlx::query("UPDATE members SET section_id = (SELECT id FROM roster.sections WHERE name = 'Alto') WHERE first_name = 'Clara'")
             .execute(&pool)
             .await
             .unwrap();
-        sqlx::query("UPDATE members SET section_id = (SELECT id FROM sections WHERE name = 'Alto') WHERE first_name = 'Clara'")
-            .execute(&pool)
-            .await
-            .unwrap();
-        let alto: i64 = sqlx::query_scalar("SELECT id FROM sections WHERE name = 'Alto'")
+        let alto: i64 = sqlx::query_scalar("SELECT id FROM roster.sections WHERE name = 'Alto'")
             .fetch_one(&pool)
             .await
             .unwrap();
@@ -2934,7 +2947,7 @@ mod integration {
             &json!({ "status": "accepted", "arrival": format!("{day}T18:00"), "beds": "none", "car": "none" }),
         )
         .await;
-        let organizer: i64 = sqlx::query_scalar("SELECT id FROM members WHERE organizer")
+        let organizer: i64 = sqlx::query_scalar("SELECT member_id FROM organizers")
             .fetch_one(&pool)
             .await
             .unwrap();
@@ -3562,7 +3575,7 @@ mod integration {
     /// A session of the organizer that `invited` stored and the id of its gathering.
     async fn organizer_and_gathering(pool: &PgPool) -> (String, i64) {
         let (organizer, gathering): (i64, i64) = sqlx::query_as(
-            "SELECT (SELECT id FROM members WHERE organizer), (SELECT id FROM gatherings)",
+            "SELECT (SELECT member_id FROM organizers), (SELECT id FROM gatherings)",
         )
         .fetch_one(pool)
         .await

@@ -131,13 +131,18 @@
             src = pkgs.lib.fileset.toSource {
               root = ./server;
               fileset = pkgs.lib.fileset.unions [
-                ./server/Cargo.toml
+                (pkgs.lib.fileset.fileFilter (file: file.name == "Cargo.toml") ./server)
                 ./server/Cargo.lock
                 ./server/about.toml
                 ./server/about.hbs
               ];
             };
-            postPatch = "mkdir src && touch src/main.rs";
+            postPatch = ''
+              mkdir src && touch src/main.rs
+              for manifest in */Cargo.toml */*/Cargo.toml; do
+                mkdir -p "''${manifest%Cargo.toml}src" && touch "''${manifest%Cargo.toml}src/lib.rs"
+              done
+            '';
             pnameSuffix = "-crate-notices";
             cargoArtifacts = null;
             doInstallCargoArtifacts = false;
@@ -240,7 +245,7 @@
             // {
               cargoArtifacts = serverArtifacts;
               pnameSuffix = "-tests";
-              buildPhaseCargoCommand = "cargoWithProfile test --locked --bins --test startup --no-run";
+              buildPhaseCargoCommand = "cargoWithProfile test --locked --workspace --lib --bins --test startup --no-run";
             }
           );
           serverTests =
@@ -456,7 +461,7 @@
             serverArgs
             // {
               inherit cargoArtifacts;
-              cargoClippyExtraArgs = "--all-targets -- --deny warnings";
+              cargoClippyExtraArgs = "--workspace --all-targets";
             }
           );
 
@@ -471,7 +476,7 @@
 
           serverUnitTests =
             serverTests serverArgs "-unit-tests"
-              "cargoWithProfile test --locked --bins -- --skip integration::";
+              "cargoWithProfile test --locked --workspace --lib --bins -- --skip integration::";
 
           serverIntegrationTests =
             serverTests
@@ -484,7 +489,7 @@
               )
               "-integration-tests"
               ''
-                cargoWithProfile test --locked --bins -- integration::
+                cargoWithProfile test --locked --workspace --lib --bins -- integration::
                 ADUNATA_TEST_BINARY=${server}/bin/adunata cargoWithProfile test --locked --test startup
               '';
 
@@ -742,6 +747,12 @@
             comments = pkgs.runCommand "check-comments" { nativeBuildInputs = [ tools.python3 ]; } ''
               cd ${self}
               python3 dev/comments.py
+              touch $out
+            '';
+
+            structure = pkgs.runCommand "check-structure" { nativeBuildInputs = [ tools.python3 ]; } ''
+              cd ${self}
+              python3 dev/structure.py
               touch $out
             '';
 

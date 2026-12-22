@@ -31,6 +31,10 @@ impl StartupError {
     }
 }
 
+pub fn is_temporary_error(error: &sqlx::Error) -> bool {
+    is_temporary(&Cause::of(error))
+}
+
 /// The exit status for a database error outside a migration: 75 if it is temporary, 1 otherwise.
 pub fn exit_status(error: &sqlx::Error) -> i32 {
     if is_temporary(&Cause::of(error)) {
@@ -710,10 +714,20 @@ mod integration {
             .await
             .unwrap();
         assert_eq!(named().await, 2);
-        sqlx::query("DELETE FROM members WHERE first_name = 'Clara'")
-            .execute(&pool)
+        let clara: i64 = sqlx::query_scalar("SELECT id FROM members WHERE first_name = 'Clara'")
+            .fetch_one(&pool)
             .await
             .unwrap();
+        roster_application::delete_member(
+            &roster_adapters::Database::new(pool.clone()),
+            &roster_adapters::Tables,
+            &crate::roster::Receivers::on(crate::api::testing::day(0)),
+            &roster_application::OrganizerProof::issued_by_access(),
+            roster_application::MemberId(clara),
+        )
+        .await
+        .unwrap()
+        .unwrap();
         assert_eq!(named().await, 1);
     }
 
@@ -779,5 +793,115 @@ mod integration {
 
         let error = connect(options).await.expect_err("start must be refused");
         assert_eq!(error.exit_status(), 1, "{error}");
+    }
+
+    async fn count_of(pool: &PgPool, statement: &str) -> i64 {
+        sqlx::query_scalar(sqlx::AssertSqlSafe(statement.to_owned()))
+            .fetch_one(pool)
+            .await
+            .unwrap()
+    }
+
+    #[tokio::test]
+    async fn roster_moves_into_its_schema_and_the_role_into_a_table_of_its_own() {
+        let database = empty_database().await;
+        let options = database.options();
+        let older = PgPoolOptions::new()
+            .connect_with(options.clone())
+            .await
+            .unwrap();
+        MIGRATOR.run_to(17, &older).await.unwrap();
+        sqlx::raw_sql(sqlx::AssertSqlSafe(
+            [
+                "INSERT INTO members (first_name, last_name, mail, language, active, organizer) VALUES ('Clara', 'Schumann', 'clara@example.org', 'de', true, true), ('Erik', 'Berg', 'erik@example.org', 'de', false, true);",
+                "INSERT INTO sections (name, position) VALUES ('Alto', 1);",
+                "UPDATE members SET section_id = (SELECT id FROM sections) WHERE first_name = 'Clara';",
+                "INSERT INTO projects (name) VALUES ('Passion');",
+                "INSERT INTO gatherings (title, places, first_day, last_day) VALUES ('Probe', ARRAY['Wernigerode'], CURRENT_DATE + 5, CURRENT_DATE + 6);",
+                "INSERT INTO sign_in_links (member_id, secret_hash, expires_at) SELECT id, '\\x01', now() FROM members WHERE first_name = 'Clara';",
+                "INSERT INTO sessions (member_id, secret_hash, expires_at) SELECT id, '\\x02', now() FROM members WHERE first_name = 'Clara';",
+                "INSERT INTO invitations (gathering_id, member_id, notified) SELECT gatherings.id, members.id, false FROM gatherings, members WHERE members.first_name = 'Clara';",
+                "INSERT INTO line_ups (project_id, member_id) SELECT projects.id, members.id FROM projects, members WHERE members.first_name = 'Clara';",
+                "INSERT INTO project_links (project_id, member_id, asked) SELECT projects.id, members.id, true FROM projects, members WHERE members.first_name = 'Clara';",
+                "INSERT INTO mail_outbox (recipient, member_id, subject, text_body, html_body) SELECT mail, id, 's', 't', 'h' FROM members WHERE first_name = 'Clara';",
+            ]
+            .join("\n"),
+        ))
+        .execute(&older)
+        .await
+        .unwrap();
+        older.close().await;
+
+        let pool = connect(options).await.unwrap();
+        let members: Vec<(String, bool, bool)> = sqlx::query_as(
+            "SELECT first_name, active, section_id IS NOT NULL FROM roster.members ORDER BY id",
+        )
+        .fetch_all(&pool)
+        .await
+        .unwrap();
+        assert_eq!(
+            members,
+            [
+                ("Clara".to_owned(), true, true),
+                ("Erik".to_owned(), false, false)
+            ]
+        );
+        let organizers: Vec<String> = sqlx::query_scalar(
+            "SELECT members.first_name FROM organizers JOIN members ON members.id = organizers.member_id",
+        )
+        .fetch_all(&pool)
+        .await
+        .unwrap();
+        assert_eq!(organizers, ["Clara"]);
+        for table in [
+            "sign_in_links",
+            "sessions",
+            "invitations",
+            "line_ups",
+            "project_links",
+            "mail_outbox",
+        ] {
+            assert_eq!(
+                count_of(&pool, &format!("SELECT count(*) FROM {table}")).await,
+                1,
+                "{table}"
+            );
+        }
+        assert_eq!(count_of(&pool, "SELECT count(*) FROM members").await, 2);
+        assert_eq!(
+            count_of(&pool, "SELECT count(*) FROM roster.sections").await,
+            1
+        );
+    }
+
+    #[tokio::test]
+    async fn roster_moves_into_its_schema_under_a_search_path_of_the_url() {
+        let database = empty_database().await;
+        let admin = PgPoolOptions::new()
+            .connect_with(database.options())
+            .await
+            .unwrap();
+        sqlx::query("CREATE SCHEMA app")
+            .execute(&admin)
+            .await
+            .unwrap();
+        admin.close().await;
+        let pool = connect(database.options().options([("search_path", "app")]))
+            .await
+            .unwrap();
+        let kinds: Vec<(String, String)> = sqlx::query_as(
+            "SELECT relnamespace::regnamespace::text, relkind::text FROM pg_class WHERE relname IN ('members', 'organizers') ORDER BY relname, relnamespace::regnamespace::text",
+        )
+        .fetch_all(&pool)
+        .await
+        .unwrap();
+        assert_eq!(
+            kinds,
+            [
+                ("app".to_owned(), "v".to_owned()),
+                ("roster".to_owned(), "r".to_owned()),
+                ("app".to_owned(), "r".to_owned())
+            ]
+        );
     }
 }

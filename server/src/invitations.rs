@@ -21,11 +21,12 @@ use crate::configuration::PublicUrl;
 use crate::gatherings::{self, Gathering};
 use crate::localization;
 use crate::mail::{self, Mail};
-use crate::members::{self, Member};
 use crate::project_links;
 use crate::responses::{self, InvitationStatus};
+use crate::roster;
 use crate::secret;
 use crate::validation::{self, ErrorCode, field_error, invalid};
+use roster_application::MemberView;
 
 time::serde::format_description!(iso_date, Date, "[year]-[month]-[day]");
 
@@ -36,7 +37,7 @@ const IN_LINE_UP: &str = "EXISTS (SELECT 1 FROM gathering_projects JOIN line_ups
 pub struct PersonalLink {
     pub invitation_id: i64,
     pub gathering: Gathering,
-    pub member: Member,
+    pub member: MemberView,
     /// Whether organizers took the member out at the gathering. The link still opens, but accepts no response.
     pub taken_out: bool,
     pub secret_hash: Vec<u8>,
@@ -78,7 +79,7 @@ async fn resolve(
         return Ok(None);
     };
     let gathering = gatherings::find(connection, gathering_id, today).await?;
-    let member = members::find(connection, member_id).await?;
+    let member = roster::member(connection, member_id).await?;
     Ok(gathering
         .zip(member)
         .map(|(gathering, member)| PersonalLink {
@@ -604,7 +605,7 @@ async fn notify_waiting(
     .await?;
     let mut count = 0;
     for (invitation_id, member_id) in waiting {
-        if let Some(member) = members::find(&mut *transaction, member_id).await? {
+        if let Some(member) = roster::member(&mut *transaction, member_id).await? {
             rotate_and_enqueue(
                 &mut *transaction,
                 state,
@@ -723,7 +724,7 @@ async fn queue_cancellation_mails(
     let recipients = cancellation_recipients(connection, gathering.id).await?;
     let calendar = calendar_file(connection, gathering.id, today).await?;
     for (member_id, invitation_id) in recipients {
-        if let Some(member) = members::find(connection, member_id).await? {
+        if let Some(member) = roster::member(connection, member_id).await? {
             let invitation_id = invitation_id.filter(|_| belonging == Belonging::Invitation);
             mail::enqueue(
                 connection,
@@ -748,7 +749,7 @@ async fn calendar_file(
 }
 
 fn cancellation_mail(
-    member: &Member,
+    member: &MemberView,
     gathering: &Gathering,
     invitation_id: Option<i64>,
     calendar: &str,
@@ -774,7 +775,7 @@ fn cancellation_mail(
     let (footer_text, footer_html) = mail::legal_footer(&instance.legal_links, language);
     Mail {
         recipient: member.mail.clone(),
-        member_id: Some(member.id),
+        member_id: Some(member.id.0),
         invitation_id,
         project_id: None,
         subject: localizer.message(language, "cancellation-mail-subject", &args),
@@ -1004,7 +1005,7 @@ async fn resend_invitation(state: &AppState, id: i64) -> Result<Outcome<()>, sql
     let Some(member_id) = member_id else {
         return Ok(Outcome::NotFound);
     };
-    let Some(member) = members::find(&mut transaction, member_id).await? else {
+    let Some(member) = roster::member(&mut transaction, member_id).await? else {
         return Ok(Outcome::NotFound);
     };
     rotate_and_enqueue(
@@ -1026,7 +1027,7 @@ async fn rotate_and_enqueue(
     connection: &mut PgConnection,
     state: &AppState,
     invitation_id: i64,
-    member: &Member,
+    member: &MemberView,
     gathering: &Gathering,
     calendar: &str,
     kind: MailKind,
@@ -1099,7 +1100,7 @@ async fn remind_pending(
     .await?;
     let mut count = 0;
     for (invitation_id, member_id) in pending {
-        if let Some(member) = members::find(&mut transaction, member_id).await? {
+        if let Some(member) = roster::member(&mut transaction, member_id).await? {
             rotate_and_enqueue(
                 &mut transaction,
                 state,
@@ -1208,10 +1209,10 @@ async fn invite_members(
         return Ok(Outcome::Closed(ErrorCode::InProject));
     }
     let calendar = calendar_file(&mut transaction, gathering_id, state.time_zone.today()).await?;
-    let candidates = members::active_members(&mut transaction)
+    let candidates = roster::active_members(&mut transaction)
         .await?
         .into_iter()
-        .filter(|member| chosen.is_none_or(|ids| ids.contains(&member.id)));
+        .filter(|member| chosen.is_none_or(|ids| ids.contains(&member.id.0)));
     let mut count = 0;
     for member in candidates {
         let secret = secret::generate();
@@ -1219,7 +1220,7 @@ async fn invite_members(
             "INSERT INTO invitations (gathering_id, member_id, secret_hash, notified) VALUES ($1, $2, $3, true) ON CONFLICT (gathering_id, member_id) DO UPDATE SET secret_hash = EXCLUDED.secret_hash, notified = true, taken_out = NULL WHERE invitations.taken_out IS NOT NULL RETURNING id",
         )
         .bind(gathering.id)
-        .bind(member.id)
+        .bind(member.id.0)
         .bind(secret::hash(&secret))
         .fetch_optional(&mut *transaction)
         .await?;
@@ -1254,7 +1255,7 @@ enum MailKind {
 }
 
 fn invitation_mail(
-    member: &Member,
+    member: &MemberView,
     gathering: &Gathering,
     link: &str,
     instance: &mail::Instance,
@@ -1348,7 +1349,7 @@ fn invitation_mail(
     html.push_str(&footer_html);
     Mail {
         recipient: member.mail.clone(),
-        member_id: Some(member.id),
+        member_id: Some(member.id.0),
         invitation_id: Some(invitation_id),
         project_id: None,
         subject,
@@ -1434,6 +1435,36 @@ fn request(language: &str, situation: Situation) -> String {
         ),
         Situation::Open(None) => ask("invitation-mail-ask"),
     }
+}
+
+#[deprecated(
+    note = "transitional receiver of a Roster event in the old code of Participation, removed by the change that moves Participation"
+)]
+pub async fn delete_of_member(
+    connection: &mut PgConnection,
+    member_id: i64,
+) -> Result<(), sqlx::Error> {
+    sqlx::query("DELETE FROM invitations WHERE member_id = $1")
+        .bind(member_id)
+        .execute(connection)
+        .await
+        .map(|_| ())
+}
+
+#[deprecated(
+    note = "transitional receiver of a Roster event in the old code of Participation, removed by the change that moves Participation"
+)]
+pub async fn place_returned_member(
+    connection: &mut PgConnection,
+    member_id: i64,
+    today: time::Date,
+) -> Result<(), sqlx::Error> {
+    let project_ids = crate::projects::lock_of_line_up_member(connection, member_id).await?;
+    let gathering_ids =
+        gatherings::lock_unended_in_projects(connection, &project_ids, today).await?;
+    place_line_ups(connection, &gathering_ids, Some(&[member_id]), today)
+        .await
+        .map(|_| ())
 }
 
 #[cfg(test)]
@@ -1745,7 +1776,7 @@ mod tests {
         }
     }
 
-    fn invitation(member: &Member, gathering: &Gathering, kind: MailKind) -> Mail {
+    fn invitation(member: &MemberView, gathering: &Gathering, kind: MailKind) -> Mail {
         invitation_mail(
             member,
             gathering,
@@ -1988,16 +2019,15 @@ mod tests {
         }
     }
 
-    fn sample() -> (Member, Gathering) {
-        let member = Member {
-            id: 7,
+    fn sample() -> (MemberView, Gathering) {
+        let member = MemberView {
+            id: roster_application::MemberId(7),
             first_name: "Clara".to_owned(),
             last_name: "Schumann".to_owned(),
             mail: "clara@example.org".to_owned(),
             language: "de".to_owned(),
             active: true,
-            organizer: false,
-            section_id: None,
+            section: None,
         };
         let gathering = Gathering {
             id: 3,
@@ -2093,7 +2123,7 @@ mod tests {
     }
 
     /// The gathering of the scenarios about projects, lying in the given projects in that order, and the member Mehmet in the given language.
-    fn in_projects(names: &[&str], language: &str) -> (Member, Gathering) {
+    fn in_projects(names: &[&str], language: &str) -> (MemberView, Gathering) {
         let (mut member, mut gathering) = sample();
         member.first_name = "Mehmet".to_owned();
         member.language = language.to_owned();
@@ -2110,7 +2140,7 @@ mod tests {
     }
 
     /// The invitation, the reminder and the cancellation of a gathering, each with its heading.
-    fn mails_about(member: &Member, gathering: &Gathering) -> [(Mail, String); 3] {
+    fn mails_about(member: &MemberView, gathering: &Gathering) -> [(Mail, String); 3] {
         let cancelled = if member.language == "de" {
             "Abgesagt"
         } else {
@@ -4297,7 +4327,7 @@ mod tests {
             put_gathering(&pool, &cookie, voice_test, project).await;
             set_active(&pool, clara, false).await;
             let mut connection = pool.acquire().await.unwrap();
-            members::grant_organizer(
+            crate::access::grant_organizer(
                 &mut connection,
                 "Clara@example.org",
                 "Clara",

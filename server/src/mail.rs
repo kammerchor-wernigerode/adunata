@@ -394,6 +394,20 @@ async fn schedule_retry(
     .map(|_| ())
 }
 
+#[deprecated(
+    note = "transitional receiver of a Roster event in the old code of Delivery, removed by the change that moves Delivery"
+)]
+pub async fn withdraw_of_member(
+    connection: &mut PgConnection,
+    member_id: i64,
+) -> Result<(), sqlx::Error> {
+    sqlx::query("DELETE FROM mail_outbox WHERE member_id = $1")
+        .bind(member_id)
+        .execute(connection)
+        .await
+        .map(|_| ())
+}
+
 #[cfg(test)]
 pub mod testing {
     use super::*;

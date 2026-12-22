@@ -819,6 +819,20 @@ fn validate(project: &ProjectChange) -> Vec<FieldError> {
     errors
 }
 
+#[deprecated(
+    note = "transitional receiver of a Roster event in the old code of Participation, removed by the change that moves Participation"
+)]
+pub async fn leave_line_ups(
+    connection: &mut PgConnection,
+    member_id: i64,
+) -> Result<(), sqlx::Error> {
+    sqlx::query("DELETE FROM line_ups WHERE member_id = $1")
+        .bind(member_id)
+        .execute(connection)
+        .await
+        .map(|_| ())
+}
+
 #[cfg(test)]
 mod tests {
     use time::Duration;
@@ -2013,7 +2027,7 @@ mod integration {
         let third = instance.gathering_in(project, 7, 8).await;
         instance.set_active(clara, false).await;
         let mut connection = instance.pool.acquire().await.unwrap();
-        crate::members::grant_organizer(
+        crate::access::grant_organizer(
             &mut connection,
             "clara@example.org",
             "Clara",

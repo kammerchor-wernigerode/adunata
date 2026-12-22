@@ -1,4 +1,5 @@
 use axum::Router;
+use axum::extract::FromRef;
 use sqlx::PgPool;
 use utoipa::OpenApi;
 use utoipa::openapi::OpenApi as Document;
@@ -8,7 +9,7 @@ use crate::access::SignInLimiter;
 use crate::configuration::{InstanceTimeZone, LegalLinks, Network, PublicUrl};
 use crate::{
     access, gatherings, health, invitations, legal, localization, mail, members, project_links,
-    projects, responses, sections, serving,
+    projects, responses, roster, serving,
 };
 
 #[derive(Clone)]
@@ -22,6 +23,12 @@ pub struct AppState {
     pub sign_in_limiter: SignInLimiter,
     pub time_zone: InstanceTimeZone,
     pub local_mode: bool,
+}
+
+impl FromRef<AppState> for roster_adapters::Database {
+    fn from_ref(state: &AppState) -> Self {
+        Self::new(state.pool.clone())
+    }
 }
 
 impl AppState {
@@ -42,12 +49,12 @@ fn routes() -> OpenApiRouter<AppState> {
         .merge(health::router())
         .merge(localization::router())
         .merge(legal::router())
-        .merge(members::router())
+        .merge(members::router().layer(axum::middleware::from_fn(roster::log_action)))
         .merge(access::router())
         .merge(gatherings::router())
         .merge(invitations::router())
         .merge(responses::router())
-        .merge(sections::router())
+        .merge(roster_adapters::router().layer(axum::middleware::from_fn(roster::log_action)))
         .merge(projects::router())
         .merge(project_links::router())
 }

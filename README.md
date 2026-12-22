@@ -56,7 +56,7 @@ Install these tools:
 - [rustup](https://rustup.rs), which installs the version of Rust that [`server/rust-toolchain.toml`](server/rust-toolchain.toml) pins, with `clippy`, `rustfmt` and the sources of the standard library
 - Node.js in the version that [`.node-version`](.node-version) names. fnm reads this file and picks the newest installed release of that major version
 - [pnpm](https://pnpm.io/installation) in the version that `packageManager` in [`client/package.json`](client/package.json) names
-- Python 3.9 or later, which checks the links between Markdown files
+- Python 3.11 or later, which checks the links between Markdown files and the structure of the crates of the server
 - Docker or Podman with Compose
 
 ### Services

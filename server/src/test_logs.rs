@@ -43,3 +43,16 @@ impl CapturedLogs {
             .collect()
     }
 }
+
+pub async fn logged_while<F: Future>(future: F) -> (F::Output, Vec<serde_json::Value>) {
+    use tracing::instrument::WithSubscriber;
+    captured_logs();
+    let logs = CapturedLogs::default();
+    let writer = logs.clone();
+    let subscriber = tracing_subscriber::fmt()
+        .json()
+        .with_writer(move || writer.clone())
+        .finish();
+    let output = future.with_subscriber(subscriber).await;
+    (output, logs.records())
+}

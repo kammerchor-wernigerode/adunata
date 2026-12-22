@@ -1,0 +1,127 @@
+import shutil
+import sys
+import tempfile
+import unittest
+from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).parent))
+
+import structure
+
+ROOT = Path(__file__).resolve().parent.parent
+
+
+def copy_of_the_tree(target):
+    for document in ("05-building-block-view.md", "11-risks-and-technical-debt.md"):
+        (target / "docs/arc42").mkdir(parents=True, exist_ok=True)
+        shutil.copy(ROOT / "docs/arc42" / document, target / "docs/arc42" / document)
+    server = ROOT / "server"
+    for manifest in server.rglob("Cargo.toml"):
+        if "target" in manifest.relative_to(server).parts:
+            continue
+        folder = manifest.parent.relative_to(server)
+        (target / "server" / folder).mkdir(parents=True, exist_ok=True)
+        shutil.copy(manifest, target / "server" / folder / "Cargo.toml")
+        shutil.copytree(manifest.parent / "src", target / "server" / folder / "src")
+
+
+class Structure(unittest.TestCase):
+    def setUp(self):
+        self.directory = tempfile.TemporaryDirectory()
+        self.root = Path(self.directory.name)
+        copy_of_the_tree(self.root)
+
+    def tearDown(self):
+        self.directory.cleanup()
+
+    def append(self, path, text):
+        file = self.root / path
+        file.write_text(file.read_text(encoding="utf-8") + text, encoding="utf-8")
+
+    def replace(self, path, old, new):
+        file = self.root / path
+        text = file.read_text(encoding="utf-8")
+        self.assertIn(old, text)
+        file.write_text(text.replace(old, new), encoding="utf-8")
+
+    def problem(self, *names):
+        problems = structure.problems_of(self.root)
+        found = [problem for problem in problems if all(name in problem for name in names)]
+        self.assertEqual(len(found), 1, problems)
+        return found[0]
+
+    def test_the_tree_as_it_is_follows_the_rules(self):
+        self.assertEqual(structure.problems_of(self.root), [])
+
+    def test_a_domain_that_depends_on_an_adapter_crate_fails(self):
+        self.append("server/roster/domain/Cargo.toml", "\n[dev-dependencies]\nroster-adapters.workspace = true\n")
+        problem = self.problem("roster-domain depends on roster-adapters")
+        self.assertIn("Let the binary wire roster-adapters", problem)
+
+    def test_a_dependency_under_another_name_fails(self):
+        self.append("server/roster/domain/Cargo.toml", '\n[dev-dependencies]\nstore = { package = "roster-adapters", path = "../adapters" }\n')
+        self.problem("roster-domain depends on roster-adapters")
+
+    def test_a_dependency_that_the_workspace_names_otherwise_fails(self):
+        self.replace("server/Cargo.toml", 'roster-adapters = { path = "roster/adapters" }', 'roster-adapters = { path = "roster/adapters" }\nstore = { path = "roster/adapters", package = "roster-adapters" }')
+        self.append("server/roster/domain/Cargo.toml", "\n[dev-dependencies]\nstore.workspace = true\n")
+        self.problem("roster-domain depends on roster-adapters")
+
+    def test_a_dependency_for_one_target_fails(self):
+        self.append("server/roster/domain/Cargo.toml", "\n[target.'cfg(unix)'.dependencies]\nroster-adapters.workspace = true\n")
+        self.problem("roster-domain depends on roster-adapters")
+
+    def test_an_adapter_crate_against_the_context_map_fails(self):
+        self.replace("server/Cargo.toml", '"kernel",', '"kernel", "access/application",')
+        (self.root / "server/access/application/src").mkdir(parents=True)
+        (self.root / "server/access/application/src/lib.rs").write_text("")
+        (self.root / "server/access/application/Cargo.toml").write_text('[package]\nname = "access-application"\nversion = "0.0.0"\n')
+        self.replace("server/roster/adapters/Cargo.toml", "roster-domain.workspace = true", "roster-domain.workspace = true\naccess-application.workspace = true")
+        problem = self.problem("roster-adapters depends on access-application")
+        self.assertIn("in the direction of the context map", problem)
+
+    def test_an_application_crate_with_a_database_library_fails(self):
+        self.replace("server/roster/application/Cargo.toml", "roster-domain.workspace = true", "roster-domain.workspace = true\nsqlx.workspace = true")
+        problem = self.problem("roster-application depends on the library sqlx")
+        self.assertIn("implement it with sqlx in roster-adapters", problem)
+
+    def test_an_adapter_that_names_the_schema_of_another_context_fails(self):
+        self.append("server/roster/adapters/src/postgres.rs", '\npub const GATHERINGS: &str = "SELECT id FROM planning.gatherings";\n')
+        problem = self.problem("roster-adapters", "planning.gatherings", "Planning")
+        self.assertIn("through a port of roster-application", problem)
+
+    def test_a_crate_outside_the_building_block_view_fails(self):
+        self.replace("server/Cargo.toml", '"kernel",', '"kernel", "stray",')
+        (self.root / "server/stray/src").mkdir(parents=True)
+        (self.root / "server/stray/src/lib.rs").write_text("")
+        (self.root / "server/stray/Cargo.toml").write_text('[package]\nname = "stray"\nversion = "0.0.0"\n')
+        problem = self.problem("stray", "server/stray")
+        self.assertIn("Add the building block with its place", problem)
+
+    def test_a_moved_building_block_without_its_folder_fails(self):
+        self.replace("docs/arc42/05-building-block-view.md", "`server/roster/`", "`server/rooster/`")
+        problem = self.problem("Roster", "server/rooster")
+        self.assertIn("Create the crate there", problem)
+
+    def test_an_adapter_that_issues_the_proof_of_an_organizer_fails(self):
+        self.append("server/roster/adapters/src/organizer.rs", "\npub fn forged() -> OrganizerProof {\n    OrganizerProof::issued_by_access()\n}\n")
+        problem = self.problem("roster-adapters", "constructs the proof")
+        self.assertIn("Take the proof as an argument", problem)
+
+    def test_an_adapter_that_admits_a_member_without_an_organizer_fails(self):
+        self.append("server/roster/adapters/src/members.rs", "\npub async fn sneak() {\n    let _ = roster_application::admit_member_in(&(), &(), &mut (), todo!()).await;\n}\n")
+        problem = self.problem("roster-adapters", "admits a member")
+        self.assertIn("Call add_member with the proof", problem)
+
+    def test_the_binary_that_writes_through_the_view_fails(self):
+        self.append("server/src/roster.rs", '\nconst WRITE: &str = "UPDATE members SET active = false";\n')
+        problem = self.problem("the binary", "view members")
+        self.assertIn("Call a command of Roster", problem)
+
+    def test_a_test_module_may_write_through_the_view(self):
+        self.append("server/src/roster.rs", '\n#[cfg(test)]\nmod writes {\n    const WRITE: &str = "UPDATE members SET active = false";\n}\n')
+        self.assertEqual(structure.problems_of(self.root), [])
+
+
+if __name__ == "__main__":
+    unittest.main()

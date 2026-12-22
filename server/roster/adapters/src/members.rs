@@ -1,0 +1,178 @@
+use roster_application::{
+    Applicant, Language, MailAddress, MemberDetails, PersonName, Refusal, SectionId,
+    SupportedLanguages,
+};
+use web::{ErrorCode, FieldError, field_error};
+
+const MAX_MAIL_LENGTH: usize = 254;
+
+#[must_use]
+pub fn refusal_code(refusal: Refusal) -> ErrorCode {
+    match refusal {
+        Refusal::Required => ErrorCode::Required,
+        Refusal::TooLong => ErrorCode::TooLong,
+        Refusal::Invalid => ErrorCode::Invalid,
+    }
+}
+
+pub fn mail_address(input: &str) -> Result<MailAddress, ErrorCode> {
+    let input = input.trim();
+    if input.is_empty() {
+        return Err(ErrorCode::Required);
+    }
+    if input.chars().count() > MAX_MAIL_LENGTH {
+        return Err(ErrorCode::TooLong);
+    }
+    if input.parse::<lettre::Address>().is_err() {
+        return Err(ErrorCode::Invalid);
+    }
+    MailAddress::new(input).map_err(refusal_code)
+}
+
+pub struct MemberInput {
+    pub first_name: String,
+    pub last_name: String,
+    pub mail: String,
+    pub language: String,
+}
+
+struct Checked {
+    first_name: Option<PersonName>,
+    last_name: Option<PersonName>,
+    mail: Option<MailAddress>,
+    language: Option<Language>,
+    errors: Vec<FieldError>,
+}
+
+fn keep<T>(errors: &mut Vec<FieldError>, field: &str, result: Result<T, ErrorCode>) -> Option<T> {
+    result
+        .map_err(|code| errors.push(field_error(field, code)))
+        .ok()
+}
+
+fn check(input: &MemberInput, languages: &impl SupportedLanguages) -> Checked {
+    let mut errors = Vec::new();
+    let first_name = keep(
+        &mut errors,
+        "firstName",
+        PersonName::new(&input.first_name).map_err(refusal_code),
+    );
+    let last_name = keep(
+        &mut errors,
+        "lastName",
+        PersonName::new(&input.last_name).map_err(refusal_code),
+    );
+    let mail = keep(&mut errors, "mail", mail_address(&input.mail));
+    let language = keep(
+        &mut errors,
+        "language",
+        Language::new(&input.language)
+            .ok()
+            .filter(|language| languages.supports(language))
+            .ok_or(ErrorCode::Invalid),
+    );
+    Checked {
+        first_name,
+        last_name,
+        mail,
+        language,
+        errors,
+    }
+}
+
+pub fn member_details(
+    input: &MemberInput,
+    section: Option<i64>,
+    languages: &impl SupportedLanguages,
+) -> Result<MemberDetails, Vec<FieldError>> {
+    match check(input, languages) {
+        Checked {
+            first_name: Some(first_name),
+            last_name: Some(last_name),
+            mail: Some(mail),
+            language: Some(language),
+            ..
+        } => Ok(MemberDetails {
+            first_name,
+            last_name,
+            mail,
+            language,
+            section: section.map(SectionId),
+        }),
+        checked => Err(checked.errors),
+    }
+}
+
+pub fn applicant(
+    input: &MemberInput,
+    languages: &impl SupportedLanguages,
+) -> Result<Applicant, Vec<FieldError>> {
+    match check(input, languages) {
+        Checked {
+            first_name: Some(first_name),
+            last_name: Some(last_name),
+            mail: Some(mail),
+            language: Some(language),
+            ..
+        } => Ok(Applicant {
+            mail,
+            first_name,
+            last_name,
+            language,
+        }),
+        checked => Err(checked.errors),
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use web::ErrorCode;
+
+    use super::mail_address;
+
+    fn answer_of_the_routes_before(input: &str) -> Result<(), ErrorCode> {
+        let input = input.trim();
+        if input.is_empty() {
+            Err(ErrorCode::Required)
+        } else if input.chars().count() > 254 {
+            Err(ErrorCode::TooLong)
+        } else if input.parse::<lettre::Address>().is_err() {
+            Err(ErrorCode::Invalid)
+        } else {
+            Ok(())
+        }
+    }
+
+    #[test]
+    fn every_address_gets_the_answer_it_got_before() {
+        let long = format!("{}@example.org", "a".repeat(250));
+        let addresses = [
+            "ada@example.org",
+            " Ada@Example.org ",
+            "ada.lovelace+choir@sub.example.org",
+            "\"ada lovelace\"@example.org",
+            "ada@[192.168.0.1]",
+            "ädä@exämple.org",
+            "a@b",
+            "",
+            "   ",
+            "ada",
+            "ada@",
+            "@example.org",
+            "ada@@example.org",
+            "ada lovelace@example.org",
+            "ada@example org",
+            "ada\0@example.org",
+            "ada@example.org\n",
+            "ada\n@example.org",
+            &long,
+        ];
+        for address in addresses {
+            assert_eq!(
+                mail_address(address).map(|_| ()),
+                answer_of_the_routes_before(address),
+                "{address:?}"
+            );
+        }
+    }
+}
