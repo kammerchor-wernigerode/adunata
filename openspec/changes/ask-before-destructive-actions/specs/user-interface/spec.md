@@ -98,6 +98,13 @@ The confirming button of the question SHALL be filled with the error colour. Its
 - **WHEN** an organizer opens a page that offers one of the eight actions
 - **THEN** the button of the action has the variant `outline` and no alert colour
 
+### Requirement: Backdrop of a dialog
+A dialog that locks the page behind it SHALL darken that page with half transparent black in the light and in the dark colour scheme, without a blur.
+
+#### Scenario: Backdrop in both schemes
+- **WHEN** an organizer opens the question "Delete Anna Bergmann?" or the dialog "Notify members?" in the light and in the dark colour scheme
+- **THEN** black at 50 % covers the whole page behind the dialog
+
 ### Requirement: Narrow question
 The question SHALL wrap a title, a name and a label without cutting them. At 320 px and at 390 px with text at 200 % it SHALL scroll only vertically, and both buttons SHALL be reachable with their whole label.
 

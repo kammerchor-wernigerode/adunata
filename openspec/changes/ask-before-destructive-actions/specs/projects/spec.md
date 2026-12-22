@@ -13,6 +13,13 @@
 - **WHEN** the organizer presses "Back" in the question
 - **THEN** no request goes out and Clara stays in the line-up
 
+### Requirement: Member asked again behind the question
+When the member is asked again while the question of "Remove from the line-up" is open, the question SHALL stay open. Once it closes, the page SHALL show the view of an asked member with the focus on the main heading.
+
+#### Scenario: Back after the member is asked again
+- **WHEN** another organizer takes Clara Grün out of the line-up and asks her again while the question is open, the page loads again and the organizer presses "Back"
+- **THEN** no request goes out, the page shows "Stop asking" and the main heading has the focus
+
 ### Requirement: Question before "Stop asking"
 "Stop asking", in German "Nicht mehr anfragen", SHALL open the question "Stop asking {name}?", in German "{name} nicht mehr anfragen?", as "Question before a destructive action" of `user-interface` describes, with the sentence of consequence that the page shows for the action as its description. The button on the page SHALL keep the variant `outline`.
 

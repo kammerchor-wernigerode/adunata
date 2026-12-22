@@ -27,6 +27,10 @@ After a confirmed cancellation the button "Cancel gathering" is gone, so the foc
 ### Requirement: Gathering cancelled behind the question
 When the server refuses the cancellation because the gathering was cancelled or has ended meanwhile, the question SHALL close without an error and the overview SHALL load again. When the gathering was deleted meanwhile, the gathering list SHALL open.
 
+#### Scenario: Back after a cancellation by someone else
+- **WHEN** another organizer cancels the gathering while the question is open, the overview loads again and the organizer presses "Back"
+- **THEN** the question stayed open with its text until then, no request goes out and the focus is on "Cancelled"
+
 #### Scenario: Cancelled meanwhile
 - **WHEN** another organizer cancels the gathering while the question is open and the organizer presses "Cancel gathering" in the question
 - **THEN** the question closes, no error shows and the focus is on "Cancelled"
