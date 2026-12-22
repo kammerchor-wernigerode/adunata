@@ -1,6 +1,6 @@
 # Runtime view
 
-The scenarios show the target architecture, and the [state of the migration](11-risks-and-technical-debt.md#state-of-the-migration) says which part of the code follows it. Each scenario names building blocks of the [building block view](05-building-block-view.md#white-box-server) and the rings of the [structure of a context](08-cross-cutting-concepts.md#structure-of-a-context).
+Each scenario names building blocks of the [building block view](05-building-block-view.md#white-box-server) and the rings of the [structure of a context](08-cross-cutting-concepts.md#structure-of-a-context).
 
 ## A use case from request to commit
 

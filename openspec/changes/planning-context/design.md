@@ -143,7 +143,7 @@ The three tables move into the schema `planning`. The old schema gets the views 
 
 Rewriting the about 20 statements of the old code to calls of Planning was rejected for this change. Each of them is a query of Participation that the move of Participation rewrites against its own port, so the work would be done twice. The old code naming `planning.gatherings` directly was rejected, because only the adapters of Planning name that schema and the check for schemas would need an exception.
 
-No record. The [transitional structures](../../../docs/arc42/11-risks-and-technical-debt.md#transitional-structures) list the views.
+No record. The transitional structures list the views.
 
 ### 9. How the binary wires Planning
 
