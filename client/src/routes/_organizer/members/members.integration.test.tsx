@@ -4,9 +4,9 @@ import path from 'node:path'
 import { createMemoryHistory } from '@tanstack/react-router'
 import { act, fireEvent, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
-import { http, HttpResponse } from 'msw'
+import { delay, http, HttpResponse } from 'msw'
 import { afterEach, describe, expect, it, onTestFinished, vi } from 'vitest'
-import { getListMembersQueryKey } from '@/api/generated/api'
+import { getListMembersQueryKey, getListOrganizersQueryKey } from '@/api/generated/api'
 import {
   getCurrentSessionMockHandler,
   getLegalLinksMockHandler,
@@ -654,9 +654,17 @@ describe('member form', () => {
       expect(deutsch('members-deleted', { name: 'Anna Bergmann' })).toBe('Anna Bergmann ist gelöscht.')
     })
 
-    it('leaves the form out of the history, so "Back" opens the member list before it', async () => {
+    it('leaves the form out of the history, so "Back" opens the member list before it, also when the roles answer last', async () => {
       signedIn()
       deleting()
+      let answers = 0
+      server.use(
+        http.get('*/api/organizers', async () => {
+          answers += 1
+          if (answers > 1) await delay(50)
+          return HttpResponse.json([ada.id])
+        }),
+      )
       server.use(getListGatheringsMockHandler({ upcoming: [], past: [], projects: [] }))
       const { router } = renderApp(createMemoryHistory({ initialEntries: ['/gatherings', '/members', '/members/2'], initialIndex: 2 }))
       await pressDelete()
@@ -865,6 +873,18 @@ describe('organizer role in the member form', () => {
     expect(requests).toEqual(['PUT /api/members/1'])
   })
 
+  it('leaves the role alone when somebody else changed it while the form was open', async () => {
+    signedIn()
+    const { requests } = recordingSaves()
+    const { router, queryClient } = renderApp('/members/1')
+    await rename('Last name', 'King')
+    server.use(getListOrganizersMockHandler([clara.id]))
+    await act(() => queryClient.refetchQueries({ queryKey: getListOrganizersQueryKey() }))
+    await userEvent.click(screen.getByRole('button', { name: 'Save' }))
+    await waitFor(() => expect(router.state.location.pathname).toBe('/members'))
+    expect(requests).toEqual(['PUT /api/members/1'])
+  })
+
   it('keeps the saved name and explains why the last organizer cannot lose the role', async () => {
     signedIn()
     const { requests, changes } = recordingSaves(() => refusedRole('lastOrganizer'))
@@ -908,7 +928,7 @@ describe('organizer role in the member form', () => {
 
   it('keeps the form open when the request for the role fails', async () => {
     signedIn()
-    const { requests } = recordingSaves(() => new HttpResponse('0123456789abcdef', { status: 500 }))
+    const { requests } = recordingSaves(() => HttpResponse.json('0123456789abcdef', { status: 500 }))
     const { router } = renderApp('/members/2')
     await userEvent.click(await screen.findByRole('checkbox', { name: 'Organizer' }))
     await userEvent.click(screen.getByRole('button', { name: 'Save' }))

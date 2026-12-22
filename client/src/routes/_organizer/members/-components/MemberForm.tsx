@@ -2,7 +2,7 @@ import { useQueryClient, type Query } from '@tanstack/react-query'
 import { useNavigate } from '@tanstack/react-router'
 import { useId, useState, type BaseSyntheticEvent, type ComponentProps } from 'react'
 import { Controller, useForm, type FieldPath } from 'react-hook-form'
-import { addMember, changeMember, getListSectionsQueryKey, grantRole, revokeRole, useListSections } from '@/api/generated/api'
+import { addMember, changeMember, getListMembersQueryKey, getListSectionsQueryKey, grantRole, revokeRole, useListSections } from '@/api/generated/api'
 import type { FieldError as ServerFieldError, Member, MemberChange } from '@/api/generated/model'
 import { Section } from '@/components/Section'
 import { Alert } from '@/components/ui/alert'
@@ -25,7 +25,7 @@ type MemberValues = MemberChange & { organizer: boolean }
 type MemberFormProps = { member?: Member; organizer?: boolean }
 
 function changesWithMember({ queryKey }: Query) {
-  return /^\/api\/(members|organizers|projects|gatherings)(\/|$)/.test(String(queryKey[0]))
+  return /^\/api\/(organizers|projects|gatherings)(\/|$)/.test(String(queryKey[0]))
 }
 
 export function MemberForm({ member, organizer = false }: MemberFormProps) {
@@ -35,15 +35,17 @@ export function MemberForm({ member, organizer = false }: MemberFormProps) {
   const queryClient = useQueryClient()
   const [refusal, setRefusal] = useState('')
   const [deleting, setDeleting] = useState(false)
+  const [shownRole] = useState(organizer)
   const sections = dataOf(useListSections().data) ?? []
   const form = useForm<MemberValues>({
-    defaultValues: { firstName: '', lastName: '', mail: '', language: 'de', active: true, sectionId: null, ...member, organizer },
+    defaultValues: { firstName: '', lastName: '', mail: '', language: 'de', active: true, sectionId: null, ...member, organizer: shownRole },
   })
   const { errors, isSubmitting } = form.formState
   const focusAfterSave = useFocusAfterSave(isSubmitting)
 
   async function done(state?: { deleted: string }) {
     await queryClient.invalidateQueries({ predicate: changesWithMember })
+    await queryClient.invalidateQueries({ queryKey: getListMembersQueryKey() })
     await navigate({ to: '/members', state, replace: state !== undefined })
   }
 
@@ -83,12 +85,13 @@ export function MemberForm({ member, organizer = false }: MemberFormProps) {
     if (result.status === 422) return report(result.data.errors)
     if (result.status === 401) return navigate({ to: '/sign-in' })
     if (result.status !== 200 && result.status !== 201) return refuseUnexpectedly()
-    if (member && chosen !== organizer) return saveRole(member.id, chosen)
+    if (member && chosen !== shownRole) return saveRole(member.id, chosen)
     return done()
   }
 
   async function saveRole(memberId: number, chosen: boolean) {
     await queryClient.invalidateQueries({ predicate: changesWithMember, refetchType: 'none' })
+    await queryClient.invalidateQueries({ queryKey: getListMembersQueryKey(), refetchType: 'none' })
     const result = await (chosen ? grantRole(memberId) : revokeRole(memberId))
     if (result.status === 204) return done()
     if (result.status === 422) return report(result.data.errors)
