@@ -16,4 +16,4 @@
 
 ## 4. Verification
 
-- [ ] 4.1 Look at sign-in page and header in light and dark. Run `factory/checks.sh` and verify that it passes
+- [x] 4.1 Look at sign-in page and header in light and dark. Run `factory/checks.sh` and verify that it passes
