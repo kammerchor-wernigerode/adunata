@@ -14,7 +14,7 @@ Groups 1 to 4 are step one and form the first pull request. Groups 5 to 9 are st
 
 - [x] 2.1 Create `server/participation/domain` with the value objects of a response, which are status, period of presence, beds, car and comment, and every rule that the constraints of the table `responses` and the validation in `responses.rs` hold. Move the unit tests of that validation. Verify with `cargo test --package participation-domain`.
 - [x] 2.2 Add the aggregate invitation with its personal link, notified, taken out and the response, as decision 2 of the design says. Verify with unit tests for an answer to a cancelled or ended gathering, an answer after the deadline by a member and by an organizer, a resend and a reminder that replace the link, a reminder that keeps a revoked link revoked, taking out and taking back with the cleared link and the first mail that gives a link.
-- [x] 2.3 Add the aggregate line-up of a project with members, asked members, links, declines, named gatherings and old links. Verify with unit tests for the first mail that makes a member asked, a later mail that replaces the link, "Stop asking" and a revocation that keep the row and the declines, a reminder that gives a link without making a member asked, joining the line-up that ends the asked state and hands over the declines, and a link that works only while it is neither revoked nor past.
+- [x] 2.3 Add the aggregate line-up of a project with members, asked members, links, declines, named gatherings and old links. Verify with unit tests for the first mail that makes a member asked, a later mail that replaces the link, a revocation that keeps the row and the declines, "Stop asking" that keeps the row and clears the declines, a reminder that gives a link without making a member asked, joining the line-up that ends the asked state and hands over the declines, and a link that works only while it is neither revoked nor past.
 - [x] 2.4 Add the domain service that places a line-up at the gatherings of its project, and the rule of a join with invited members with its outcome and confirmation. The domain builds the canonical text of an outcome and no hash. Move the unit tests of the confirmation from `joins.rs` to the place that builds what they check. Verify with unit tests for a member taken off by hand who stays off, a cancelled and an ended gathering that take no one, a member who returns, a member in two projects of one gathering and a stale confirmation.
 
 ## 3. Application of Participation
@@ -60,13 +60,13 @@ Groups 1 to 4 are step one and form the first pull request. Groups 5 to 9 are st
 
 ## 9. Checks of step two
 
-- [ ] 9.1 Run `/openspec-update-change`, `/openspec-verify-change` and `openspec validate participation-context --strict`. Verify that nothing is open.
+- [ ] 9.1 Run `/openspec-update-change`, `/openspec-verify-change` for groups 1 to 8 and `openspec validate participation-context --strict`. Verify that nothing is open.
 - [ ] 9.2 Run `factory/checks.sh` and the end-to-end tests. Verify exit status 0 and that the pull request changes at most 100 files that `.coderabbit.yaml` does not exclude. Above that number, open groups 5 and 6 as a pull request of their own and the rest after it, as the risks of the design say.
 
 ## 10. Views
 
 - [ ] 10.1 Add the migration that drops the twelve views and the indexes `messages_invitation_of_view` and `messages_project_of_view`. Extend the migration tests in `database.rs`. Verify that the old schema holds no table and no view besides the table of the migrations.
-- [ ] 10.2 Let every test name the tables with their schema, and let `nix/test.nix` update `delivery.messages` instead of the view `mail_outbox`. Verify that no test was removed, that every integration test and every end-to-end test passes and that no SQL in `server/`, `client/e2e/` or `nix/` names a table without its schema.
+- [ ] 10.2 Let every test name the tables with their schema, and let `nix/test.nix` update `delivery.messages` instead of the view `mail_outbox`. Verify that no test was removed, that every integration test and every end-to-end test passes and that no SQL in `server/`, `client/e2e/` or `nix/` names a table without its schema, apart from the migrations that exist already, which never change.
 - [ ] 10.3 Remove the check for writes through a view, the list of views, the reading of the state of the migration and the constant for the transitional structures from `dev/structure.py`, and let it require the folder of every black box. Adapt `dev/test_structure.py`. Verify with a test that a black box whose folder is missing fails and with `python3 -m unittest discover --start-directory dev --pattern 'test_*.py'`.
 
 ## 11. Last transitional structures and documentation
