@@ -20,3 +20,7 @@ While a mail to a member waits in the outbox, Adunata SHALL send it to the addre
 #### Scenario: Change that fails
 - **WHEN** a change of the mail address of a member fails and is rolled back while a mail to the member waits
 - **THEN** the mail still goes to the old address
+
+#### Scenario: Mail queued while the address changes
+- **WHEN** an action queues a mail to a member and has not finished when an organizer changes the mail address of the member
+- **THEN** the mail may go to the old address, so a personal link in it may reach the mailbox that the organizer replaced
