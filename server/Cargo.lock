@@ -416,6 +416,14 @@ dependencies = [
 ]
 
 [[package]]
+name = "delivery-domain"
+version = "0.0.0"
+dependencies = [
+ "kernel",
+ "time",
+]
+
+[[package]]
 name = "deranged"
 version = "0.5.9"
 source = "registry+https://github.com/rust-lang/crates.io-index"
