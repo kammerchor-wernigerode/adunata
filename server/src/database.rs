@@ -1076,6 +1076,29 @@ mod integration {
     }
 
     #[tokio::test]
+    async fn a_view_of_planning_shows_every_column_of_its_table() {
+        let database = fresh_database().await;
+        let pool = database.pool();
+        let columns = "SELECT column_name::text FROM information_schema.columns WHERE table_schema = $1 AND table_name = $2 ORDER BY ordinal_position";
+        for table in ["gatherings", "projects", "gathering_projects"] {
+            let of_table: Vec<String> = sqlx::query_scalar(columns)
+                .bind("planning")
+                .bind(table)
+                .fetch_all(&pool)
+                .await
+                .unwrap();
+            let of_view: Vec<String> = sqlx::query_scalar(columns)
+                .bind("public")
+                .bind(table)
+                .fetch_all(&pool)
+                .await
+                .unwrap();
+            assert!(!of_table.is_empty(), "{table}");
+            assert_eq!(of_view, of_table, "{table}");
+        }
+    }
+
+    #[tokio::test]
     async fn roster_moves_into_its_schema_under_a_search_path_of_the_url() {
         let database = empty_database().await;
         let admin = PgPoolOptions::new()
