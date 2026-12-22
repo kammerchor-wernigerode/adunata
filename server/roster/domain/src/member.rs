@@ -84,11 +84,29 @@ pub struct MemberDetails {
     pub section: Option<SectionId>,
 }
 
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+impl MemberDetails {
+    #[must_use]
+    pub fn full_name(&self) -> String {
+        format!("{} {}", self.first_name.as_str(), self.last_name.as_str())
+    }
+
+    fn reaches_like(&self, other: &Self) -> bool {
+        self.first_name == other.first_name
+            && self.last_name == other.last_name
+            && self.mail == other.mail
+    }
+}
+
+#[derive(Clone, Debug, PartialEq, Eq)]
 pub enum MemberEvent {
     AboutToBeDeactivated(MemberId),
     AboutToBeDeleted(MemberId),
     BecameActive(MemberId),
+    ContactChanged {
+        member: MemberId,
+        mail: MailAddress,
+        full_name: String,
+    },
 }
 
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -123,8 +141,13 @@ impl Member {
         self.active
     }
 
-    pub fn revise(&mut self, details: MemberDetails) {
-        self.details = details;
+    pub fn revise(&mut self, details: MemberDetails) -> Option<MemberEvent> {
+        let before = std::mem::replace(&mut self.details, details);
+        (!self.details.reaches_like(&before)).then(|| MemberEvent::ContactChanged {
+            member: self.id,
+            mail: self.details.mail.clone(),
+            full_name: self.details.full_name(),
+        })
     }
 
     pub fn deactivate(&mut self) -> Option<MemberEvent> {
@@ -228,6 +251,49 @@ mod tests {
         );
         assert!(member.is_active());
         assert_eq!(member.reactivate(), None);
+    }
+
+    #[test]
+    fn a_change_of_name_or_address_announces_the_new_contact() {
+        let first_name = MemberDetails {
+            first_name: PersonName::new("Anne").unwrap(),
+            ..details()
+        };
+        let last_name = MemberDetails {
+            last_name: PersonName::new("Berg").unwrap(),
+            ..details()
+        };
+        let mail = MemberDetails {
+            mail: MailAddress::new("new@example.org").unwrap(),
+            ..details()
+        };
+        for (changed, address, full_name) in [
+            (first_name, "anna@example.org", "Anne Bergmann"),
+            (last_name, "anna@example.org", "Anna Berg"),
+            (mail, "new@example.org", "Anna Bergmann"),
+        ] {
+            let mut member = Member::new(MemberId(4), details(), true);
+            assert_eq!(
+                member.revise(changed),
+                Some(MemberEvent::ContactChanged {
+                    member: MemberId(4),
+                    mail: MailAddress::new(address).unwrap(),
+                    full_name: full_name.to_owned(),
+                })
+            );
+        }
+    }
+
+    #[test]
+    fn a_change_of_only_the_language_or_of_nothing_announces_nothing() {
+        let mut member = Member::new(MemberId(4), details(), true);
+        assert_eq!(member.revise(details()), None);
+        let language = MemberDetails {
+            language: Language::new("en").unwrap(),
+            ..details()
+        };
+        assert_eq!(member.revise(language), None);
+        assert_eq!(member.details().language.as_str(), "en");
     }
 
     #[test]

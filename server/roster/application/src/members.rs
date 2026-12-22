@@ -149,7 +149,7 @@ where
     let Some(mut member) = members.load_for_change(connection, id).await? else {
         return Ok(Err(MemberRefusal::NotFound));
     };
-    member.revise(details);
+    let contact_changed = member.revise(details);
     let returned = if active {
         member.reactivate()
     } else {
@@ -163,10 +163,10 @@ where
     if let Err(conflict) = members.store(connection, &member).await? {
         return Ok(Err(conflict.into()));
     }
-    if let Some(event) = returned
-        && let Err(refused) = events.announce(connection, event).await?
-    {
-        return Ok(Err(MemberRefusal::Refused(refused)));
+    for event in returned.into_iter().chain(contact_changed) {
+        if let Err(refused) = events.announce(connection, event).await? {
+            return Ok(Err(MemberRefusal::Refused(refused)));
+        }
     }
     Ok(Ok(MemberView::from(&member)))
 }
@@ -474,6 +474,23 @@ mod tests {
                 "load 4 for change",
                 "announce AboutToBeDeactivated(MemberId(4))",
                 "store 4 Clara inactive",
+                "announce new contact Clara@example.org of 4",
+                "commit"
+            ])
+        );
+    }
+
+    #[test]
+    fn a_new_contact_is_announced_after_the_return_that_locks_more_than_mails() {
+        let ports = Ports::default().with_member(4, false);
+        change(&ports, 4, details("Clara"), true).unwrap().unwrap();
+        assert_eq!(
+            ports.journal(),
+            Journal::of(&[
+                "load 4 for change",
+                "store 4 Clara active",
+                "announce BecameActive(MemberId(4))",
+                "announce new contact Clara@example.org of 4",
                 "commit"
             ])
         );

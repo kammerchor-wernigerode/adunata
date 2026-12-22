@@ -22,7 +22,7 @@ Before this group, measure the duration of `factory/checks.sh` with the two new 
 
 ## 4. Event for a changed recipient
 
-- [ ] 4.1 Let the aggregate of a member in `roster-domain` raise an event when a change alters first name, last name or address, with unit tests for each of the three, for a change of only the language and for an unchanged save. Let the use case in `roster-application` announce it after it stored the member, with a journal test. Verify that the adapter of Access and the old receivers answer the event with no action.
+- [x] 4.1 Let the aggregate of a member in `roster-domain` raise an event when a change alters first name, last name or address, with unit tests for each of the three, for a change of only the language and for an unchanged save. Let the use case in `roster-application` announce it after it stored the member, with a journal test. Verify that the adapter of Access and the old receivers answer the event with no action.
 - [ ] 4.2 Implement the port for the events of Roster in `delivery-adapters` for a member about to be deleted and for a changed recipient. Let the receivers in `server/src/roster.rs` hand both events to it. Add integration tests in the binary for the four scenarios of "Waiting mail follows the member" that change the member through `PUT /api/members/{id}`. The scenario "Change that fails" forces the failure with a trigger on `delivery.messages`. Verify that they pass and that the one for a changed address fails without the receiver.
 
 ## 5. Wiring and senders

@@ -288,7 +288,13 @@ impl MemberEvents<Connection> for Ports {
         if self.refusing {
             return Ok(Err(Refused("last organizer")));
         }
-        connection.write(format!("announce {event:?}")).map(Ok)
+        let announced = match event {
+            MemberEvent::ContactChanged { member, mail, .. } => {
+                format!("new contact {} of {}", mail.as_str(), member.0)
+            }
+            other => format!("{other:?}"),
+        };
+        connection.write(format!("announce {announced}")).map(Ok)
     }
 }
 

@@ -38,7 +38,7 @@ where
             MemberEvent::AboutToBeDeleted(id) => {
                 forget_member_in(&self.store, &self.members, connection, id).await?
             }
-            MemberEvent::BecameActive(_) => Ok(()),
+            MemberEvent::BecameActive(_) | MemberEvent::ContactChanged { .. } => Ok(()),
         };
         Ok(outcome.map_err(|LastOrganizer| LAST_ORGANIZER))
     }

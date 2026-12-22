@@ -56,11 +56,11 @@ impl MemberEvents<PgConnection> for Receivers {
         event: MemberEvent,
     ) -> Result<Result<(), Refused>, Failure> {
         let access = RosterEvents::new(access_adapters::Tables, access::members(self.today()));
-        if let Err(refused) = access.announce(connection, event).await? {
+        if let Err(refused) = access.announce(connection, event.clone()).await? {
             return Ok(Err(refused));
         }
         match event {
-            MemberEvent::AboutToBeDeactivated(_) => Ok(Ok(())),
+            MemberEvent::AboutToBeDeactivated(_) | MemberEvent::ContactChanged { .. } => Ok(Ok(())),
             MemberEvent::AboutToBeDeleted(MemberId(id)) => {
                 invitations::delete_of_member(connection, id).await?;
                 mail::withdraw_of_member(connection, id).await?;
