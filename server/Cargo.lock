@@ -1300,6 +1300,21 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "f6b464fbc74e149a392436b17d523f769e057cb6877f6a5c4618bc6f11800548"
 
 [[package]]
+name = "planning-adapters"
+version = "0.0.0"
+dependencies = [
+ "axum",
+ "planning-application",
+ "serde",
+ "sqlx",
+ "time",
+ "use-case",
+ "utoipa",
+ "utoipa-axum",
+ "web",
+]
+
+[[package]]
 name = "planning-application"
 version = "0.0.0"
 dependencies = [
