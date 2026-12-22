@@ -6,7 +6,7 @@ export function PageTitle({ title, tabTitle = title, subtitle, action }: { title
   const name = useShownName()
   return (
     <>
-      <title>{name ? `${tabTitle} · ${name}` : tabTitle}</title>
+      <title>{name ? `${tabTitle} · ${name.text}` : tabTitle}</title>
       <div className="flex flex-wrap items-start justify-between gap-4">
         <div className="min-w-0">
           <h1 tabIndex={-1} className="break-words">
