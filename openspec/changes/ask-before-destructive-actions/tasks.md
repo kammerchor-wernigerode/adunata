@@ -7,6 +7,7 @@
 - [x] 1.3 Build `client/src/components/DestructiveQuestion.tsx` on `alert-dialog` and `useDialogSubmission` as design.md describes, with "Back" as the cancel button and a plain button with the variant `destructive` as the confirming button
 - [x] 1.4 Write an integration test of the component that fails on an assertion for each of these: the press sends no request, the focus starts on "Back", Enter there sends nothing, Escape closes and returns the focus to the trigger, a press outside keeps the question open, two quick presses send one request, Escape during the request keeps it open, status 500 keeps it open with the alert and the focus on the confirming button, a new opening shows no alert, the text stays when the props change while it is open, Tab keeps the focus on one of the two buttons, the dialog has the title as its accessible name and the description as its accessible description, and a question without a sentence of consequence has no description
 - [x] 1.5 Add the titles of the eight actions and the two descriptions of the cancellation to `server/locales/en.ftl` and `server/locales/de.ftl` with the wording of the delta specs, and verify that the tests of the catalogs pass
+- [x] 1.6 Give `dialog.tsx` and `alert-dialog.tsx` the same layer with a backdrop of black at 50 %, the edge of a control and a footer without a tint, and verify the backdrop and the edge in both schemes in `client/e2e/overlays.e2e.ts`
 
 ## 2. Members
 
@@ -31,6 +32,7 @@
 - [x] 5.2 Change `CancelGathering.tsx` to the question with the title "Cancel {title}?" and the two descriptions, keep its trigger on the page and move the focus to "Cancelled" after the cancellation
 - [x] 5.3 Replace the tests of the period and of the lock in `delete-gathering.integration.test.tsx`, `invitation-actions.integration.test.tsx`, `overview.integration.test.tsx` and `gatherings.integration.test.tsx` by tests of both questions, including the description that keeps its text when the overview loads again and the focus on "Cancelled" after a cancellation, and verify that they pass
 - [x] 5.4 Change `TakeOffGathering.tsx` to the question, keep it mounted while the question is open, keep the accessible name "Take off this gathering: {name}" of its trigger, replace its tests in `invitation.integration.test.tsx` and verify that they pass
+- [x] 5.5 Keep the member, the section, the view of a member in a project and the question of the cancellation while a question is open and its data goes, close the question with a move to another address, and verify each with an integration test
 
 ## 6. Removal of the withdraw period
 
