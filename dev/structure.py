@@ -24,7 +24,7 @@ PLACES = "docs/arc42/05-building-block-view.md#place-in-the-source-code"
 AUTHORIZATION = "docs/arc42/08-cross-cutting-concepts.md#authentication-and-authorization"
 TRANSITIONS = "docs/arc42/11-risks-and-technical-debt.md#transitional-structures"
 OWNERS_OF_VIEWS = {"members": "Roster", "gatherings": "Planning", "projects": "Planning", "gathering_projects": "Planning"}
-VIEW_WRITE = re.compile(r"\b(?:INSERT\s+INTO|UPDATE|DELETE\s+FROM)\s+(?:ONLY\s+)?(" + "|".join(OWNERS_OF_VIEWS) + r")\b", re.IGNORECASE)
+VIEW_WRITE = re.compile(r"\b(?:INSERT\s+INTO|MERGE\s+INTO|UPDATE|DELETE\s+FROM|TRUNCATE(?:\s+TABLE)?)\s+(?:ONLY\s+)?(?:\"?public\"?\.)?\"?(" + "|".join(OWNERS_OF_VIEWS) + r")\b(?!\.)", re.IGNORECASE)
 PROOF = re.compile(r"\b(?:(\w+)_application::)?OrganizerProof::issued_by_access")
 IMPORTED_PROOF = re.compile(r"\buse\s+(\w+)_application::(?:\{[^}]*\b)?OrganizerProof\b")
 SCHEMA_NAME = re.compile(r"\b(" + "|".join(CONTEXTS) + r")\.[a-z_]+")
@@ -252,16 +252,24 @@ def check_proof_and_admission(root, all_crates):
     return problems
 
 
+def views_written_by(crate):
+    for file, text in production_files(crate):
+        for literal in strings_of(text):
+            for view in sorted({match.group(1).lower() for match in VIEW_WRITE.finditer(literal.replace('\\"', '"'))}):
+                yield file, view
+
+
 def check_view_writes(root, all_crates):
     problems = []
-    binary = next(crate for crate in all_crates if crate.kind == "binary")
-    for file, text in production_files(binary):
-        for literal in strings_of(text):
-            for view in sorted({match.group(1).lower() for match in VIEW_WRITE.finditer(literal)}):
-                owner = OWNERS_OF_VIEWS[view]
-                problems.append(
-                    f"{relative(root, file)} of the binary writes through the view {view} of {owner}. The view is a transitional structure for reading only, see {TRANSITIONS}. Call a command of {owner} instead."
-                )
+    for crate in all_crates:
+        if crate.kind not in ("binary", "adapters"):
+            continue
+        writer = "the binary" if crate.kind == "binary" else crate.name
+        for file, view in views_written_by(crate):
+            owner = OWNERS_OF_VIEWS[view]
+            problems.append(
+                f"{relative(root, file)} of {writer} writes through the view {view} of {owner}. The view is a transitional structure for reading only, see {TRANSITIONS}. Call a command of {owner} instead."
+            )
     return problems
 
 

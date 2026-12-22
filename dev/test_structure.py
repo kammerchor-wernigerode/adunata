@@ -144,6 +144,18 @@ class Structure(unittest.TestCase):
                 problem = self.problem("the binary", f"the view {view} of Planning")
                 self.assertIn("Call a command of Planning", problem)
 
+    def test_every_way_to_write_through_a_view_fails(self):
+        for statement in ("TRUNCATE projects", "MERGE INTO projects USING x", "DELETE FROM public.projects", 'UPDATE \\"projects\\" SET name = 1'):
+            with self.subTest(statement):
+                original = (self.root / "server/src/planning.rs").read_text(encoding="utf-8")
+                self.append("server/src/planning.rs", f'\nconst WRITE: &str = "{statement}";\n')
+                self.problem("the binary", "the view projects of Planning")
+                (self.root / "server/src/planning.rs").write_text(original, encoding="utf-8")
+
+    def test_an_adapter_that_writes_through_a_view_fails(self):
+        self.append("server/access/adapters/src/wiring.rs", '\nconst WRITE: &str = "UPDATE gatherings SET title = 1";\n')
+        self.problem("access-adapters", "the view gatherings of Planning")
+
     def test_a_lock_through_a_view_is_no_write(self):
         self.append("server/src/planning.rs", '\nconst LOCK: &str = "SELECT 1 FROM gatherings WHERE id = $1 FOR UPDATE";\n')
         self.assertEqual(structure.problems_of(self.root), [])
