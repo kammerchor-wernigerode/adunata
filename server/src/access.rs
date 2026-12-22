@@ -1229,7 +1229,8 @@ mod tests {
                     );
                     let fields = answer_fields(&records);
                     assert_eq!(fields["use_case"], use_case, "{path}");
-                    assert_eq!(fields["error_id"], json!(body_of(response).await), "{path}");
+                    let body: Value = serde_json::from_str(&body_of(response).await).unwrap();
+                    assert_eq!(fields["error_id"], body, "{path}");
                 }
             }
 

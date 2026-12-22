@@ -306,7 +306,7 @@ mod integration {
         let response = response.unwrap();
         assert_eq!(response.status(), StatusCode::INTERNAL_SERVER_ERROR);
         let body = to_bytes(response.into_body(), usize::MAX).await.unwrap();
-        let body = String::from_utf8(body.to_vec()).unwrap();
+        let body: String = serde_json::from_slice(&body).unwrap();
 
         assert_eq!(records.len(), 1, "{records:?}");
         let fields = &records[0]["fields"];
@@ -1135,7 +1135,7 @@ mod integration {
         );
         assert_eq!(
             records[0]["fields"]["error_id"],
-            json!(String::from_utf8(body.to_vec()).unwrap())
+            serde_json::from_slice::<Value>(&body).unwrap()
         );
         assert!(!records[0].to_string().contains("clara"), "{records:?}");
         assert_eq!(instance.organizers().await, json!([instance.root, id]));

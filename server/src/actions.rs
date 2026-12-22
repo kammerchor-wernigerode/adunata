@@ -1,3 +1,4 @@
+use axum::Json;
 use axum::extract::Request;
 use axum::http::StatusCode;
 use axum::middleware::Next;
@@ -27,7 +28,7 @@ pub async fn log_action(request: Request, next: Next) -> Response {
     };
     let error_id = log_failure(use_case, &failure);
     if response.status() == StatusCode::INTERNAL_SERVER_ERROR {
-        (StatusCode::INTERNAL_SERVER_ERROR, error_id).into_response()
+        (StatusCode::INTERNAL_SERVER_ERROR, Json(error_id)).into_response()
     } else {
         response
     }
@@ -100,6 +101,9 @@ mod integration {
         let (status, body, records) = answer_of(StatusCode::INTERNAL_SERVER_ERROR).await;
         assert_eq!(status, StatusCode::INTERNAL_SERVER_ERROR);
         assert_eq!(records.len(), 1, "{records:?}");
-        assert_eq!(records[0]["fields"]["error_id"], body);
+        assert_eq!(
+            records[0]["fields"]["error_id"],
+            serde_json::from_str::<serde_json::Value>(&body).unwrap()
+        );
     }
 }
