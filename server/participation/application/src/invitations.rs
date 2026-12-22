@@ -7,7 +7,9 @@ use participation_domain::{
 use time::Date;
 use use_case::{Failure, Transactions, finish};
 
-use crate::placing::{about_invitations, distinct, invitations_for_change, without};
+use crate::placing::{
+    about_invitations, distinct, invitations_for_change, members_as_held, without,
+};
 use crate::{
     Instance, InvitationMailKind, Mail, MailState, MailSubject, Member, MemberOrder,
     OrganizerProof, PlannedGathering, Store, Suppliers,
@@ -157,9 +159,10 @@ async fn invite<C: Send, S: Store<C>, P: Suppliers<C>, I: Instance>(
     let ids: Vec<MemberId> = candidates.iter().map(|member| member.id).collect();
     let (held, invitations) =
         invitations_for_change(store, suppliers, connection, &[id], &ids).await?;
-    let recipients = candidates
+    let recipients = members_as_held(suppliers, connection, &held)
+        .await?
         .into_iter()
-        .filter(|member| held.contains(&member.id))
+        .filter(|member| member.active)
         .filter_map(|member| {
             let known = invitations
                 .iter()
@@ -251,10 +254,13 @@ async fn mail_all<C: Send, S: Store<C>, P: Suppliers<C>, I: Instance>(
     let mut members = suppliers
         .members(connection, &candidates, MemberOrder::LastNameFirst)
         .await?;
-    members.retain(|member| member.active || reaches_inactive);
+    let reached = |member: &Member| member.active || reaches_inactive;
+    members.retain(reached);
     let ids = distinct(members.iter().map(|member| member.id));
-    let (_, invitations) =
+    let (held, invitations) =
         invitations_for_change(store, suppliers, connection, &[id], &ids).await?;
+    let mut members = members_as_held(suppliers, connection, &held).await?;
+    members.retain(reached);
     let awaits = |invitation: &Invitation| {
         if reminds {
             invitation.awaits_reminder()

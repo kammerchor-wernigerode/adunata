@@ -7,8 +7,8 @@ use use_case::{Failure, Transactions, finish};
 
 use crate::answers::{active_among, own_standing};
 use crate::placing::{
-    about_invitations, distinct, line_up_of, own_links, placement, projects_of, store_placement,
-    without,
+    about_invitations, distinct, line_up_of, members_as_held, own_links, placement, projects_of,
+    store_placement, without,
 };
 use crate::{
     Clock, Instance, Mail, MailState, MailSubject, Member, MemberOrder, OrganizerProof,
@@ -207,7 +207,8 @@ async fn ask<C: Send, S: Store<C>, P: Suppliers<C>, I: Instance>(
     });
     let ids: Vec<MemberId> = candidates.iter().map(|member| member.id).collect();
     let held = suppliers.hold_members(connection, &ids).await?;
-    candidates.retain(|member| held.contains(&member.id));
+    let mut candidates = members_as_held(suppliers, connection, &held).await?;
+    candidates.retain(|member| member.active);
     let open_ids: Vec<GatheringId> = open.iter().map(PlannedGathering::id).collect();
     let standings = store.standings_at(connection, &open_ids).await?;
     let mut letters = Vec::new();

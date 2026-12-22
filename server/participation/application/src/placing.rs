@@ -5,7 +5,7 @@ use participation_domain::{
 use time::Date;
 use use_case::Failure;
 
-use crate::{Instance, MailSubject, PlannedGathering, Store, Suppliers};
+use crate::{Instance, MailSubject, Member, MemberOrder, PlannedGathering, Store, Suppliers};
 
 pub fn distinct<T: Ord>(items: impl IntoIterator<Item = T>) -> Vec<T> {
     let mut items: Vec<T> = items.into_iter().collect();
@@ -60,6 +60,18 @@ pub async fn invitations_for_change<C: Send, S: Store<C>, P: Suppliers<C>>(
         .load_for_change_at(connection, gatherings, &held)
         .await?;
     Ok((held, invitations))
+}
+
+pub async fn members_as_held<C: Send, P: Suppliers<C>>(
+    suppliers: &P,
+    connection: &mut C,
+    held: &[MemberId],
+) -> Result<Vec<Member>, Failure> {
+    let mut members = suppliers
+        .members(connection, held, MemberOrder::LastNameFirst)
+        .await?;
+    members.sort_unstable_by_key(|member| member.id);
+    Ok(members)
 }
 
 pub struct Place {
