@@ -1312,6 +1312,25 @@ dependencies = [
 ]
 
 [[package]]
+name = "participation-adapters"
+version = "0.0.0"
+dependencies = [
+ "axum",
+ "delivery-application",
+ "participation-application",
+ "planning-application",
+ "roster-application",
+ "serde",
+ "sqlx",
+ "time",
+ "use-case",
+ "utoipa",
+ "utoipa-axum",
+ "uuid",
+ "web",
+]
+
+[[package]]
 name = "participation-application"
 version = "0.0.0"
 dependencies = [
