@@ -13,9 +13,9 @@ use utoipa_axum::routes;
 
 use crate::access::Organizer;
 use crate::api::AppState;
-use crate::gatherings;
 use crate::invitations;
 use crate::line_ups;
+use crate::planning;
 use crate::project_links;
 use crate::secret;
 use crate::validation::invalid;
@@ -149,7 +149,7 @@ async fn stored_outcome(
     joined: &[i64],
     today: Date,
 ) -> Result<Outcome, sqlx::Error> {
-    let gathering = gatherings::find(connection, gathering_id, today)
+    let gathering = planning::gathering(connection, gathering_id, today)
         .await?
         .ok_or(sqlx::Error::RowNotFound)?;
     let days = (gathering.first_day, gathering.last_day);
@@ -450,12 +450,12 @@ async fn join_check(
     sqlx::query("SET TRANSACTION ISOLATION LEVEL REPEATABLE READ, READ ONLY")
         .execute(&mut *transaction)
         .await?;
-    let joining =
-        match gatherings::projects_to_join(&mut transaction, id, project_ids, today).await? {
-            None => return Ok(StatusCode::NOT_FOUND.into_response()),
-            Some(Err(errors)) => return Ok(invalid(errors)),
-            Some(Ok(joining)) => joining,
-        };
+    let joining = match planning::projects_to_join(&mut transaction, id, project_ids, today).await?
+    {
+        None => return Ok(StatusCode::NOT_FOUND.into_response()),
+        Some(Err(errors)) => return Ok(invalid(errors)),
+        Some(Ok(joining)) => joining,
+    };
     let outcome = Outcome::read(&mut transaction, id, project_ids, &joining, days, today).await?;
     transaction.rollback().await?;
     Ok(Json(outcome.check()).into_response())

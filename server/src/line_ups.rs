@@ -12,10 +12,8 @@ use utoipa_axum::routes;
 use crate::access::Organizer;
 use crate::api::AppState;
 use crate::gathering_lists::{RESPONSE_COUNTS, ResponseCounts};
-use crate::gatherings;
 use crate::invitations::{self, MemberGathering};
 use crate::project_links::{self, AskedDecline, ProjectLinkState};
-use crate::projects;
 use crate::responses;
 use crate::validation;
 
@@ -285,10 +283,10 @@ async fn write_line_up(
     change: &LineUpChange,
     today: Date,
 ) -> Result<Option<LineUpSaved>, sqlx::Error> {
-    if !projects::lock(&mut *transaction, id).await? {
+    if !lock_project(&mut *transaction, id).await? {
         return Ok(None);
     }
-    gatherings::lock_unended_in_projects(&mut *transaction, &[id], today).await?;
+    lock_unended_in_projects(&mut *transaction, &[id], today).await?;
     let removed: Vec<i64> = sqlx::query_scalar(
         "DELETE FROM line_ups WHERE project_id = $1 AND member_id = ANY($2) RETURNING member_id",
     )
@@ -345,6 +343,27 @@ pub async fn project_about_to_be_deleted(
     project_links::delete_of_projects(connection, &[project_id]).await
 }
 
+pub async fn lock_project(connection: &mut PgConnection, id: i64) -> Result<bool, sqlx::Error> {
+    sqlx::query_scalar::<_, i64>("SELECT id FROM projects WHERE id = $1 FOR UPDATE")
+        .bind(id)
+        .fetch_optional(connection)
+        .await
+        .map(|found| found.is_some())
+}
+
+/// Locks the gatherings of the given projects that have not ended on the given date, cancelled ones included, in the order of their ids, and returns their ids. Saving a line-up, joining it through a link to a project and an activation lock this set, so that two of them that share a cancelled gathering see the rows of the line-up the other left when one checks whether another line-up holds the member.
+pub async fn lock_unended_in_projects(
+    connection: &mut PgConnection,
+    project_ids: &[i64],
+    today: Date,
+) -> Result<Vec<i64>, sqlx::Error> {
+    sqlx::query_scalar("SELECT id FROM gatherings WHERE id IN (SELECT gathering_id FROM gathering_projects WHERE project_id = ANY($1)) AND last_day >= $2 ORDER BY id FOR UPDATE")
+        .bind(project_ids)
+        .bind(today)
+        .fetch_all(connection)
+        .await
+}
+
 pub async fn delete_line_ups(
     connection: &mut PgConnection,
     project_ids: &[i64],
@@ -363,7 +382,7 @@ pub async fn join_line_up(
     member_ids: &[i64],
     today: Date,
 ) -> Result<Vec<i64>, sqlx::Error> {
-    let gathering_ids = gatherings::lock_unended_in_projects(connection, &[id], today).await?;
+    let gathering_ids = lock_unended_in_projects(connection, &[id], today).await?;
     let added: Vec<i64> = sqlx::query_scalar("INSERT INTO line_ups (project_id, member_id) SELECT $1, member_id FROM unnest($2::bigint[]) AS member_id ORDER BY member_id ON CONFLICT DO NOTHING RETURNING member_id")
         .bind(id)
         .bind(member_ids)
@@ -1016,8 +1035,9 @@ mod integration {
             .await
             .unwrap();
         let path = format!("/api/projects/{project}");
-        let (status, _) = instance.send("DELETE", &path, &Value::Null).await;
+        let (status, body) = instance.send("DELETE", &path, &Value::Null).await;
         assert_eq!(status, StatusCode::INTERNAL_SERVER_ERROR);
+        assert_eq!(body.as_str().unwrap().len(), 16);
         let (status, _) = instance.send("GET", &path, &Value::Null).await;
         assert_eq!(status, StatusCode::OK);
         assert_eq!(instance.line_up(project).await, vec!["Clara"]);

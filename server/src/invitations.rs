@@ -18,15 +18,16 @@ use crate::access::Organizer;
 use crate::api::AppState;
 use crate::calendar;
 use crate::configuration::PublicUrl;
-use crate::gatherings::{self, Gathering};
 use crate::line_ups;
 use crate::localization;
 use crate::mail::{self, Mail};
+use crate::planning;
 use crate::project_links;
 use crate::responses::{self, InvitationStatus};
 use crate::roster;
 use crate::secret;
 use crate::validation::{self, ErrorCode, field_error, invalid};
+use planning_adapters::Gathering;
 use roster_application::MemberView;
 
 time::serde::format_description!(iso_date, Date, "[year]-[month]-[day]");
@@ -79,7 +80,7 @@ async fn resolve(
     let Some((invitation_id, gathering_id, member_id, taken_out)) = found else {
         return Ok(None);
     };
-    let gathering = gatherings::find(connection, gathering_id, today).await?;
+    let gathering = planning::gathering(connection, gathering_id, today).await?;
     let member = roster::member(connection, member_id).await?;
     Ok(gathering
         .zip(member)
@@ -127,7 +128,7 @@ pub async fn gathering_of(
     .fetch_optional(&mut *connection)
     .await?;
     match gathering_id {
-        Some(id) => gatherings::find(connection, id, today).await,
+        Some(id) => planning::gathering(connection, id, today).await,
         None => Ok(None),
     }
 }
@@ -490,7 +491,7 @@ async fn list_line_up_at(
     let Ok(mut connection) = state.pool.acquire().await else {
         return StatusCode::INTERNAL_SERVER_ERROR.into_response();
     };
-    match gatherings::find(&mut connection, id, state.time_zone.today()).await {
+    match planning::gathering(&mut connection, id, state.time_zone.today()).await {
         Ok(Some(_)) => {}
         Ok(None) => return StatusCode::NOT_FOUND.into_response(),
         Err(_) => return StatusCode::INTERNAL_SERVER_ERROR.into_response(),
@@ -716,7 +717,7 @@ async fn queue_cancellation_mails(
     belonging: Belonging,
 ) -> Result<(), sqlx::Error> {
     let recipients = cancellation_recipients(connection, gathering_id).await?;
-    let (gathering, revision) = gatherings::find_with_revision(connection, gathering_id, today)
+    let (gathering, revision) = planning::gathering_with_revision(connection, gathering_id, today)
         .await?
         .ok_or(sqlx::Error::RowNotFound)?;
     let calendar = calendar::file(&gathering, &revision);
@@ -739,7 +740,7 @@ async fn calendar_file(
     id: i64,
     today: Date,
 ) -> Result<String, sqlx::Error> {
-    let (gathering, revision) = gatherings::find_with_revision(connection, id, today)
+    let (gathering, revision) = planning::gathering_with_revision(connection, id, today)
         .await?
         .ok_or(sqlx::Error::RowNotFound)?;
     Ok(calendar::file(&gathering, &revision))
@@ -1171,15 +1172,25 @@ enum Outcome<T> {
     Closed(ErrorCode),
 }
 
+async fn lock_gathering(
+    connection: &mut PgConnection,
+    id: i64,
+    today: Date,
+) -> Result<Option<Gathering>, sqlx::Error> {
+    sqlx::query("SELECT 1 FROM gatherings WHERE id = $1 FOR UPDATE")
+        .bind(id)
+        .execute(&mut *connection)
+        .await?;
+    planning::gathering(connection, id, today).await
+}
+
 /// Finds and locks a gathering that still takes invitations, or tells why it does not.
 async fn open_gathering(
     connection: &mut PgConnection,
     id: i64,
     state: &AppState,
 ) -> Result<Result<Gathering, Outcome<usize>>, sqlx::Error> {
-    let Some(gathering) =
-        gatherings::find_for_update(connection, id, state.time_zone.today()).await?
-    else {
+    let Some(gathering) = lock_gathering(connection, id, state.time_zone.today()).await? else {
         return Ok(Err(Outcome::NotFound));
     };
     if gathering.cancelled {
@@ -1457,8 +1468,7 @@ pub async fn place_returned_member(
     today: time::Date,
 ) -> Result<(), sqlx::Error> {
     let project_ids = line_ups::lock_of_line_up_member(connection, member_id).await?;
-    let gathering_ids =
-        gatherings::lock_unended_in_projects(connection, &project_ids, today).await?;
+    let gathering_ids = line_ups::lock_unended_in_projects(connection, &project_ids, today).await?;
     place_line_ups(connection, &gathering_ids, Some(&[member_id]), today)
         .await
         .map(|_| ())
@@ -2126,7 +2136,7 @@ mod tests {
         gathering.places = vec!["Kloster Drübeck".to_owned()];
         gathering.projects = (1..)
             .zip(names)
-            .map(|(id, name)| gatherings::GatheringProject {
+            .map(|(id, name)| planning_adapters::GatheringProject {
                 id,
                 name: (*name).to_owned(),
             })
@@ -2292,7 +2302,7 @@ mod tests {
             assert_eq!(mail.subject, plain.subject);
             assert_eq!(mail.preheader, plain.preheader);
         }
-        let revision = gatherings::Revision {
+        let revision = planning_application::Revision {
             created_at: time::macros::datetime!(2027-01-04 10:00 UTC),
             changed_at: time::macros::datetime!(2027-01-04 10:00 UTC),
             version: 0,
@@ -3112,11 +3122,14 @@ mod tests {
 
         async fn expected_calendar(pool: &PgPool, gathering_id: i64) -> String {
             let mut connection = pool.acquire().await.unwrap();
-            let (gathering, revision) =
-                gatherings::find_with_revision(&mut connection, gathering_id, api::testing::day(0))
-                    .await
-                    .unwrap()
-                    .unwrap();
+            let (gathering, revision) = planning::gathering_with_revision(
+                &mut connection,
+                gathering_id,
+                api::testing::day(0),
+            )
+            .await
+            .unwrap()
+            .unwrap();
             calendar::file(&gathering, &revision)
         }
 

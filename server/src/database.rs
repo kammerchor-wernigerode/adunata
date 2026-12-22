@@ -5,6 +5,7 @@ use std::time::Duration;
 use sqlx::PgPool;
 use sqlx::migrate::{MigrateError, Migrator};
 use sqlx::postgres::{PgConnectOptions, PgPoolOptions};
+use use_case::Failure;
 
 static MIGRATOR: Migrator = sqlx::migrate!("./migrations");
 const ACQUIRE_TIMEOUT: Duration = Duration::from_secs(5);
@@ -33,6 +34,17 @@ impl StartupError {
 
 pub fn is_temporary_error(error: &sqlx::Error) -> bool {
     is_temporary(&Cause::of(error))
+}
+
+pub fn sqlx_error(failure: &Failure) -> sqlx::Error {
+    let temporary = failure
+        .cause::<sqlx::Error>()
+        .is_some_and(is_temporary_error);
+    if temporary {
+        sqlx::Error::Io(std::io::Error::other(failure.to_string()))
+    } else {
+        sqlx::Error::Protocol(failure.to_string())
+    }
 }
 
 /// The exit status for a database error outside a migration: 75 if it is temporary, 1 otherwise.
@@ -230,6 +242,17 @@ mod tests {
     }
 
     #[test]
+    fn a_temporary_database_error_stays_temporary_for_the_exit_status() {
+        let lost = Failure::new(sqlx::Error::Io(io::ErrorKind::ConnectionReset.into()));
+        assert_eq!(exit_status(&sqlx_error(&lost)), 75);
+        let refused = Failure::new(sqlx::Error::RowNotFound);
+        assert_eq!(
+            exit_status(&sqlx_error(&refused)),
+            exit_status(&sqlx::Error::RowNotFound)
+        );
+    }
+
+    #[test]
     fn migration_statuses_by_sqlstate() {
         assert_eq!(statement_exit_status(&database("22P02")), 65);
         assert_eq!(statement_exit_status(&database("23505")), 65);
@@ -402,6 +425,7 @@ pub mod testing {
 mod integration {
     use super::testing::{TestDatabase, empty_database, fresh_database};
     use super::*;
+    use planning_adapters::Wiring;
 
     async fn table_exists(pool: &PgPool, name: &str) -> bool {
         sqlx::query_scalar("SELECT to_regclass($1) IS NOT NULL")
@@ -674,13 +698,17 @@ mod integration {
             .fetch_one(&pool)
             .await
             .unwrap();
-        crate::line_ups::project_about_to_be_deleted(&mut pool.acquire().await.unwrap(), project)
-            .await
-            .unwrap();
-        sqlx::query("DELETE FROM projects")
-            .execute(&pool)
-            .await
-            .unwrap();
+        let state = crate::api::testing::state(pool.clone());
+        planning_application::delete_project(
+            &state.transactions(),
+            &planning_adapters::Tables,
+            &state.events(&state.clock()),
+            &planning_application::OrganizerProof::issued_by_access(),
+            planning_application::ProjectId(project),
+        )
+        .await
+        .unwrap()
+        .unwrap();
         assert_eq!(
             (
                 count("project_mail_gatherings").await,
@@ -720,13 +748,18 @@ mod integration {
             .fetch_one(&pool)
             .await
             .unwrap();
-        crate::project_links::delete_of_gathering(&mut pool.acquire().await.unwrap(), probe)
-            .await
-            .unwrap();
-        sqlx::query("DELETE FROM gatherings WHERE title = 'Probe'")
-            .execute(&pool)
-            .await
-            .unwrap();
+        let state = crate::api::testing::state(pool.clone());
+        planning_application::delete_gathering(
+            &state.transactions(),
+            &planning_adapters::Tables,
+            &state.events(&state.clock()),
+            &state.clock(),
+            &planning_application::OrganizerProof::issued_by_access(),
+            planning_application::GatheringId(probe),
+        )
+        .await
+        .unwrap()
+        .unwrap();
         assert_eq!(named().await, 2);
         let clara: i64 = sqlx::query_scalar("SELECT id FROM members WHERE first_name = 'Clara'")
             .fetch_one(&pool)

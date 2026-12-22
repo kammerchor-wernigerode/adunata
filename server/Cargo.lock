@@ -45,6 +45,8 @@ dependencies = [
  "getrandom 0.4.4",
  "jiff",
  "lettre",
+ "planning-adapters",
+ "planning-application",
  "roster-adapters",
  "roster-application",
  "rust-embed",

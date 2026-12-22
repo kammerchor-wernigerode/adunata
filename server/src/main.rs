@@ -15,6 +15,7 @@ mod line_ups;
 mod localization;
 mod mail;
 mod members;
+mod planning;
 mod project_links;
 mod projects;
 mod responses;

@@ -1,468 +1,3 @@
-use axum::Json;
-use axum::extract::{Path, State};
-use axum::http::StatusCode;
-use axum::response::{IntoResponse, Response};
-use serde::{Deserialize, Serialize};
-use sqlx::{PgConnection, PgPool};
-use std::cmp::Ordering;
-use time::{Date, OffsetDateTime};
-use utoipa::ToSchema;
-use utoipa_axum::router::OpenApiRouter;
-use utoipa_axum::routes;
-
-use crate::access::Organizer;
-use crate::api::AppState;
-use crate::line_ups;
-use crate::validation::{
-    self, ErrorCode, FieldError, field_error, holds_control_character, invalid, is_unique_violation,
-};
-
-time::serde::format_description!(iso_date, Date, "[year]-[month]-[day]");
-
-const MAX_NAME_LENGTH: usize = 100;
-const MAX_DESCRIPTION_LENGTH: usize = 2000;
-/// Each project with its span, the number of its gatherings and the first day of its next gathering. `$1` is today.
-const SUMMARY: &str = "SELECT projects.id, projects.name, projects.description, projects.created_at, min(gatherings.first_day) AS first_day, max(gatherings.last_day) AS last_day, count(gatherings.id) AS gathering_count, min(gatherings.first_day) FILTER (WHERE gatherings.cancelled_at IS NULL AND gatherings.last_day >= $1) AS next_day FROM projects LEFT JOIN gathering_projects ON gathering_projects.project_id = projects.id LEFT JOIN gatherings ON gatherings.id = gathering_projects.gathering_id";
-/// How often a write runs again when the name it collided with is gone by the time the conflict is looked up.
-const ATTEMPTS: usize = 3;
-
-#[derive(sqlx::FromRow)]
-struct Row {
-    id: i64,
-    name: String,
-    description: Option<String>,
-    created_at: OffsetDateTime,
-    first_day: Option<Date>,
-    last_day: Option<Date>,
-    gathering_count: i64,
-    next_day: Option<Date>,
-}
-
-/// A collection of gatherings with a name and a description. It spans from the first day of its first gathering to the last day of its last one, counting cancelled gatherings.
-#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, ToSchema)]
-#[serde(rename_all = "camelCase")]
-pub struct Project {
-    pub id: i64,
-    pub name: String,
-    pub description: Option<String>,
-    /// The first day of the first gathering, or null without a gathering.
-    #[serde(with = "iso_date::option")]
-    #[schema(value_type = Option<String>, format = Date)]
-    pub first_day: Option<Date>,
-    /// The last day of the last gathering, or null without a gathering.
-    #[serde(with = "iso_date::option")]
-    #[schema(value_type = Option<String>, format = Date)]
-    pub last_day: Option<Date>,
-    pub gathering_count: i64,
-    /// Whether the last day has passed in the time zone of the instance. A project without a gathering is never past.
-    pub past: bool,
-}
-
-impl Project {
-    fn from_row(row: Row, today: Date) -> Self {
-        Self {
-            id: row.id,
-            name: row.name,
-            description: row.description,
-            first_day: row.first_day,
-            last_day: row.last_day,
-            gathering_count: row.gathering_count,
-            past: row.last_day.is_some_and(|day| day < today),
-        }
-    }
-}
-
-#[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord)]
-enum Group {
-    WithoutGathering,
-    WithNextGathering,
-    OnlyCancelledAhead,
-    Past,
-}
-
-fn group(row: &Row, today: Date) -> Group {
-    if row.last_day.is_some_and(|day| day < today) {
-        Group::Past
-    } else if row.gathering_count == 0 {
-        Group::WithoutGathering
-    } else if row.next_day.is_some() {
-        Group::WithNextGathering
-    } else {
-        Group::OnlyCancelledAhead
-    }
-}
-
-/// Current projects first: without a gathering, newest first, then by the first day of the next gathering, then those with only cancelled gatherings ahead by their last day. Past projects follow, the latest last day first.
-fn compare(a: &Row, b: &Row, today: Date) -> Ordering {
-    let group_a = group(a, today);
-    group_a
-        .cmp(&group(b, today))
-        .then_with(|| match group_a {
-            Group::WithoutGathering => b.created_at.cmp(&a.created_at),
-            Group::WithNextGathering => a.next_day.cmp(&b.next_day),
-            Group::OnlyCancelledAhead => a.last_day.cmp(&b.last_day),
-            Group::Past => b.last_day.cmp(&a.last_day),
-        })
-        .then(a.id.cmp(&b.id))
-}
-
-#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, ToSchema)]
-#[serde(rename_all = "camelCase")]
-pub struct ProjectChange {
-    pub name: String,
-    #[serde(default)]
-    pub description: Option<String>,
-}
-
-pub fn router() -> OpenApiRouter<AppState> {
-    OpenApiRouter::new()
-        .routes(routes!(create_project))
-        .routes(routes!(get_project, change_project, delete_project))
-}
-
-/// Locks the project row until the transaction ends and tells whether the project exists.
-pub async fn lock(connection: &mut PgConnection, id: i64) -> Result<bool, sqlx::Error> {
-    sqlx::query_scalar::<_, i64>("SELECT id FROM projects WHERE id = $1 FOR UPDATE")
-        .bind(id)
-        .fetch_optional(connection)
-        .await
-        .map(|found| found.is_some())
-}
-
-pub async fn name_and_description(
-    connection: &mut PgConnection,
-    id: i64,
-) -> Result<Option<(String, Option<String>)>, sqlx::Error> {
-    sqlx::query_as("SELECT name, description FROM projects WHERE id = $1")
-        .bind(id)
-        .fetch_optional(connection)
-        .await
-}
-
-/// Every project judged against the given date, current projects in their order, then past projects with the latest last day first.
-pub async fn list(connection: &mut PgConnection, today: Date) -> Result<Vec<Project>, sqlx::Error> {
-    let query = format!(
-        "{SUMMARY} GROUP BY projects.id, projects.name, projects.description, projects.created_at"
-    );
-    let mut rows = sqlx::query_as::<_, Row>(sqlx::AssertSqlSafe(query))
-        .bind(today)
-        .fetch_all(connection)
-        .await?;
-    rows.sort_by(|a, b| compare(a, b, today));
-    Ok(rows
-        .into_iter()
-        .map(|row| Project::from_row(row, today))
-        .collect())
-}
-
-/// The project with this id with its span, judged against the given date.
-async fn find(pool: &PgPool, id: i64, today: Date) -> Result<Option<Project>, sqlx::Error> {
-    let query = format!(
-        "{SUMMARY} WHERE projects.id = $2 GROUP BY projects.id, projects.name, projects.description, projects.created_at"
-    );
-    Ok(sqlx::query_as::<_, Row>(sqlx::AssertSqlSafe(query))
-        .bind(today)
-        .bind(id)
-        .fetch_optional(pool)
-        .await?
-        .map(|row| Project::from_row(row, today)))
-}
-
-#[utoipa::path(
-    post,
-    path = "/api/projects",
-    request_body = ProjectChange,
-    responses(
-        (status = 201, description = "Project created", body = Project),
-        (status = 401, description = "No valid organizer session"),
-        (status = 422, description = "Project invalid", body = validation::ValidationErrors),
-    )
-)]
-async fn create_project(
-    _: Organizer,
-    State(state): State<AppState>,
-    Json(project): Json<ProjectChange>,
-) -> Response {
-    let errors = validate(&project);
-    if !errors.is_empty() {
-        return invalid(errors);
-    }
-    for _ in 0..ATTEMPTS {
-        match insert(&state.pool, &project).await {
-            Ok(id) => {
-                return match find(&state.pool, id, state.time_zone.today()).await {
-                    Ok(Some(stored)) => (StatusCode::CREATED, Json(stored)).into_response(),
-                    _ => StatusCode::INTERNAL_SERVER_ERROR.into_response(),
-                };
-            }
-            Err(error) => {
-                if let Some(response) = rejected(&state.pool, &project.name, &error).await {
-                    return response;
-                }
-            }
-        }
-    }
-    StatusCode::INTERNAL_SERVER_ERROR.into_response()
-}
-
-#[utoipa::path(
-    get,
-    path = "/api/projects/{id}",
-    params(("id" = i64, Path, description = "Id of the project")),
-    responses(
-        (status = 200, description = "The project", body = Project),
-        (status = 401, description = "No valid organizer session"),
-        (status = 404, description = "No such project"),
-    )
-)]
-async fn get_project(_: Organizer, State(state): State<AppState>, Path(id): Path<i64>) -> Response {
-    match find(&state.pool, id, state.time_zone.today()).await {
-        Ok(Some(project)) => Json(project).into_response(),
-        Ok(None) => StatusCode::NOT_FOUND.into_response(),
-        Err(_) => StatusCode::INTERNAL_SERVER_ERROR.into_response(),
-    }
-}
-
-#[utoipa::path(
-    put,
-    path = "/api/projects/{id}",
-    params(("id" = i64, Path, description = "Id of the project")),
-    request_body = ProjectChange,
-    responses(
-        (status = 200, description = "Project changed", body = Project),
-        (status = 401, description = "No valid organizer session"),
-        (status = 404, description = "No such project"),
-        (status = 422, description = "Project invalid", body = validation::ValidationErrors),
-    )
-)]
-async fn change_project(
-    _: Organizer,
-    State(state): State<AppState>,
-    Path(id): Path<i64>,
-    Json(change): Json<ProjectChange>,
-) -> Response {
-    let errors = validate(&change);
-    if !errors.is_empty() {
-        return invalid(errors);
-    }
-    for _ in 0..ATTEMPTS {
-        match update(&state.pool, id, &change).await {
-            Ok(Some(id)) => {
-                return match find(&state.pool, id, state.time_zone.today()).await {
-                    Ok(Some(stored)) => Json(stored).into_response(),
-                    _ => StatusCode::INTERNAL_SERVER_ERROR.into_response(),
-                };
-            }
-            Ok(None) => return StatusCode::NOT_FOUND.into_response(),
-            Err(error) => {
-                if let Some(response) = rejected(&state.pool, &change.name, &error).await {
-                    return response;
-                }
-            }
-        }
-    }
-    StatusCode::INTERNAL_SERVER_ERROR.into_response()
-}
-
-#[utoipa::path(
-    delete,
-    path = "/api/projects/{id}",
-    params(("id" = i64, Path, description = "Id of the project")),
-    responses(
-        (status = 204, description = "Project deleted"),
-        (status = 401, description = "No valid organizer session"),
-        (status = 404, description = "No such project"),
-    )
-)]
-async fn delete_project(
-    _: Organizer,
-    State(state): State<AppState>,
-    Path(id): Path<i64>,
-) -> Response {
-    match delete(&state.pool, id).await {
-        Ok(true) => StatusCode::NO_CONTENT.into_response(),
-        Ok(false) => StatusCode::NOT_FOUND.into_response(),
-        Err(_) => StatusCode::INTERNAL_SERVER_ERROR.into_response(),
-    }
-}
-
-async fn delete(pool: &PgPool, id: i64) -> Result<bool, sqlx::Error> {
-    let mut transaction = pool.begin().await?;
-    if !lock(&mut transaction, id).await? {
-        return Ok(false);
-    }
-    line_ups::project_about_to_be_deleted(&mut transaction, id).await?;
-    sqlx::query("DELETE FROM projects WHERE id = $1")
-        .bind(id)
-        .execute(&mut *transaction)
-        .await?;
-    transaction.commit().await?;
-    Ok(true)
-}
-
-async fn insert(pool: &PgPool, project: &ProjectChange) -> Result<i64, sqlx::Error> {
-    sqlx::query_scalar("INSERT INTO projects (name, description) VALUES ($1, $2) RETURNING id")
-        .bind(project.name.trim())
-        .bind(stored_description(project))
-        .fetch_one(pool)
-        .await
-}
-
-async fn update(
-    pool: &PgPool,
-    id: i64,
-    change: &ProjectChange,
-) -> Result<Option<i64>, sqlx::Error> {
-    sqlx::query_scalar("UPDATE projects SET name = $2, description = $3 WHERE id = $1 RETURNING id")
-        .bind(id)
-        .bind(change.name.trim())
-        .bind(stored_description(change))
-        .fetch_optional(pool)
-        .await
-}
-
-/// The trimmed description, or nothing when it is empty or blank.
-fn stored_description(project: &ProjectChange) -> Option<&str> {
-    project
-        .description
-        .as_deref()
-        .map(str::trim)
-        .filter(|description| !description.is_empty())
-}
-
-/// Turns a failed write into a response. A taken name names the stored name it collides with. Answers nothing when that name is gone by now, so the caller can try the write again.
-async fn rejected(pool: &PgPool, name: &str, error: &sqlx::Error) -> Option<Response> {
-    if !is_unique_violation(error) {
-        return Some(StatusCode::INTERNAL_SERVER_ERROR.into_response());
-    }
-    let conflict: Result<Option<String>, sqlx::Error> =
-        sqlx::query_scalar("SELECT name FROM projects WHERE lower(name) = lower($1)")
-            .bind(name.trim())
-            .fetch_optional(pool)
-            .await;
-    match conflict {
-        Ok(Some(conflict)) => Some(invalid(vec![FieldError {
-            conflict: Some(conflict),
-            ..field_error("name", ErrorCode::Taken)
-        }])),
-        Ok(None) => None,
-        Err(_) => Some(StatusCode::INTERNAL_SERVER_ERROR.into_response()),
-    }
-}
-
-fn validate(project: &ProjectChange) -> Vec<FieldError> {
-    let mut errors = Vec::new();
-    let name = project.name.trim();
-    let length = name.chars().count();
-    if length == 0 {
-        errors.push(field_error("name", ErrorCode::Required));
-    } else if length > MAX_NAME_LENGTH {
-        errors.push(field_error("name", ErrorCode::TooLong));
-    } else if holds_control_character(name, false) {
-        errors.push(field_error("name", ErrorCode::Invalid));
-    }
-    match stored_description(project) {
-        Some(description) if description.chars().count() > MAX_DESCRIPTION_LENGTH => {
-            errors.push(field_error("description", ErrorCode::TooLong));
-        }
-        Some(description) if holds_control_character(description, true) => {
-            errors.push(field_error("description", ErrorCode::Invalid));
-        }
-        _ => {}
-    }
-    errors
-}
-
-#[cfg(test)]
-mod tests {
-    use time::Duration;
-    use time::macros::{date, datetime};
-
-    use super::*;
-
-    fn today() -> Date {
-        date!(2027 - 03 - 14)
-    }
-
-    fn row(id: i64, gatherings: &[(i64, i64, bool)]) -> Row {
-        let day = |offset: i64| today() + Duration::days(offset);
-        Row {
-            id,
-            name: format!("Project {id}"),
-            description: None,
-            created_at: datetime!(2027-01-01 0:00 UTC) + Duration::days(id),
-            first_day: gatherings.iter().map(|&(first, _, _)| day(first)).min(),
-            last_day: gatherings.iter().map(|&(_, last, _)| day(last)).max(),
-            gathering_count: i64::try_from(gatherings.len()).unwrap(),
-            next_day: gatherings
-                .iter()
-                .filter(|&&(_, last, cancelled)| !cancelled && last >= 0)
-                .map(|&(first, _, _)| day(first))
-                .min(),
-        }
-    }
-
-    fn ordered(mut rows: Vec<Row>) -> Vec<i64> {
-        rows.sort_by(|a, b| compare(a, b, today()));
-        rows.iter().map(|row| row.id).collect()
-    }
-
-    #[test]
-    fn span_counts_cancelled_gatherings_at_either_end() {
-        let project = Project::from_row(
-            row(1, &[(-13, -12, true), (-4, 2, false), (6, 7, true)]),
-            today(),
-        );
-        assert_eq!(project.first_day, Some(date!(2027 - 03 - 01)));
-        assert_eq!(project.last_day, Some(date!(2027 - 03 - 21)));
-        assert_eq!(project.gathering_count, 3);
-        assert!(!project.past);
-    }
-
-    #[test]
-    fn past_after_the_last_day_of_the_last_gathering() {
-        assert!(Project::from_row(row(1, &[(-3, -1, false)]), today()).past);
-        assert!(!Project::from_row(row(1, &[(-3, 0, false)]), today()).past);
-        assert!(!Project::from_row(row(1, &[]), today()).past);
-    }
-
-    #[test]
-    fn order_of_projects() {
-        let without_older = row(1, &[]);
-        let without_newer = row(2, &[]);
-        let in_two_weeks = row(3, &[(14, 15, false)]);
-        let in_one_week = row(4, &[(-20, -19, false), (7, 8, false)]);
-        let only_cancelled_ahead = row(5, &[(-10, -9, false), (3, 4, true)]);
-        let cancelled_later = row(6, &[(9, 10, true)]);
-        let past_earlier = row(7, &[(-30, -29, false)]);
-        let past_later = row(8, &[(-5, -1, false)]);
-        assert_eq!(
-            ordered(vec![
-                past_earlier,
-                cancelled_later,
-                in_two_weeks,
-                without_older,
-                only_cancelled_ahead,
-                past_later,
-                in_one_week,
-                without_newer,
-            ]),
-            vec![2, 1, 4, 3, 5, 6, 8, 7]
-        );
-    }
-
-    #[test]
-    fn next_gathering_skips_a_cancelled_one() {
-        assert_eq!(
-            ordered(vec![
-                row(1, &[(2, 3, true), (10, 11, false)]),
-                row(2, &[(5, 6, false)]),
-            ]),
-            vec![2, 1]
-        );
-    }
-}
-
 #[cfg(test)]
 mod integration {
     use axum::body::{Body, to_bytes};
@@ -470,10 +5,10 @@ mod integration {
     use serde_json::{Value, json};
     use tower::ServiceExt;
 
-    use super::*;
     use crate::api;
     use crate::invitations;
     use crate::line_ups::testing::{day, gathering_with, instance, invite_and_accept, join};
+    use axum::http::StatusCode;
 
     #[tokio::test]
     async fn request_without_a_session() {
@@ -958,5 +493,72 @@ mod integration {
             .send("GET", "/api/projects/999/gatherings", &Value::Null)
             .await;
         assert_eq!(status, StatusCode::NOT_FOUND);
+    }
+
+    #[tokio::test]
+    async fn deleting_a_project_leaves_no_row_of_another_context() {
+        let instance = instance().await;
+        let project = instance.create("Weihnachtsoratorium").await;
+        let gathering = instance.gathering_in(project, 3, 4).await;
+        let clara = instance.member("Clara").await;
+        for statement in [
+            "INSERT INTO line_ups (project_id, member_id) SELECT $1, $2 WHERE $3 > 0",
+            "INSERT INTO project_links (project_id, member_id, asked) SELECT $1, $2, true WHERE $3 > 0",
+            "INSERT INTO asked_declines (project_id, member_id, gathering_id) VALUES ($1, $2, $3)",
+            "INSERT INTO project_mail_gatherings (project_id, member_id, gathering_id) VALUES ($1, $2, $3)",
+            "INSERT INTO project_link_old_links (project_id, member_id, gathering_id, secret_hash, link_hash) VALUES ($1, $2, $3, 'old', 'link')",
+            "INSERT INTO mail_outbox (recipient, subject, text_body, html_body, project_id, member_id) SELECT 'clara@example.org', 's', 't', 'h', $1, $2 WHERE $3 > 0",
+        ] {
+            sqlx::query(statement)
+                .bind(project)
+                .bind(clara)
+                .bind(gathering)
+                .execute(&instance.pool)
+                .await
+                .unwrap();
+        }
+        let path = format!("/api/projects/{project}");
+        let (status, _) = instance.send("DELETE", &path, &Value::Null).await;
+        assert_eq!(status, StatusCode::NO_CONTENT);
+        for table in [
+            "projects",
+            "gathering_projects",
+            "line_ups",
+            "project_links",
+            "asked_declines",
+            "project_mail_gatherings",
+            "project_link_old_links",
+            "mail_outbox",
+        ] {
+            let rows: i64 =
+                sqlx::query_scalar(sqlx::AssertSqlSafe(format!("SELECT count(*) FROM {table}")))
+                    .fetch_one(&instance.pool)
+                    .await
+                    .unwrap();
+            assert_eq!(rows, 0, "{table}");
+        }
+    }
+
+    #[tokio::test]
+    async fn a_read_that_fails_in_the_database_names_one_identifier() {
+        let instance = instance().await;
+        let project = instance.create("Weihnachtsoratorium").await;
+        sqlx::raw_sql("ALTER TABLE planning.projects RENAME COLUMN description TO gone")
+            .execute(&instance.pool)
+            .await
+            .unwrap();
+        let path = format!("/api/projects/{project}");
+        let ((status, body), records) =
+            crate::test_logs::logged_while(instance.send("GET", &path, &Value::Null)).await;
+        assert_eq!(status, StatusCode::INTERNAL_SERVER_ERROR);
+        assert_eq!(body.as_str().unwrap().len(), 16);
+        assert_eq!(records.len(), 1, "{records:?}");
+        let fields = &records[0]["fields"];
+        assert_eq!(fields["use_case"], "read a project");
+        assert_eq!(fields["error_id"], body);
+        assert!(
+            !records[0].to_string().contains("description"),
+            "{records:?}"
+        );
     }
 }

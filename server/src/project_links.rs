@@ -17,15 +17,16 @@ use utoipa_axum::routes;
 use crate::access::Organizer;
 use crate::api::AppState;
 use crate::calendar;
-use crate::gatherings::{self, Gathering, Revision};
 use crate::invitations::{self, InvitationRequest, Invited, MailState};
 use crate::line_ups;
 use crate::localization;
 use crate::mail::{self, Mail};
-use crate::projects;
+use crate::planning;
 use crate::roster;
 use crate::secret;
 use crate::validation::{ErrorCode, field_error, invalid};
+use planning_adapters::Gathering;
+use planning_application::Revision;
 use roster_application::MemberView;
 
 time::serde::format_description!(iso_date, Date, "[year]-[month]-[day]");
@@ -455,7 +456,7 @@ async fn asked_members(state: &AppState, id: i64) -> Result<Option<Vec<AskedMemb
     sqlx::query("SET TRANSACTION ISOLATION LEVEL REPEATABLE READ, READ ONLY")
         .execute(&mut *transaction)
         .await?;
-    if projects::name_and_description(&mut transaction, id)
+    if planning::project(&mut transaction, id, state.time_zone.today())
         .await?
         .is_none()
     {
@@ -501,7 +502,7 @@ async fn revoke_link(
 /// Clears the hash of the link of a member who is asked or in the line-up of the project, under the lock of the project. Tells whether such a link existed.
 async fn revoke(state: &AppState, project_id: i64, member_id: i64) -> Result<bool, sqlx::Error> {
     let mut transaction = state.pool.begin().await?;
-    if !projects::lock(&mut transaction, project_id).await? {
+    if !line_ups::lock_project(&mut transaction, project_id).await? {
         return Ok(false);
     }
     let revoked = sqlx::query("UPDATE project_links SET secret_hash = NULL WHERE project_id = $1 AND member_id = $2 AND (asked OR EXISTS (SELECT 1 FROM line_ups WHERE line_ups.project_id = $1 AND line_ups.member_id = $2))")
@@ -543,7 +544,7 @@ async fn stop_asking(
 /// Ends the asked state of a member, clears the link and deletes the stored declines, under the lock of the project. Keeps the record of named gatherings. Tells whether the member was asked.
 async fn stop(state: &AppState, project_id: i64, member_id: i64) -> Result<bool, sqlx::Error> {
     let mut transaction = state.pool.begin().await?;
-    if !projects::lock(&mut transaction, project_id).await? {
+    if !line_ups::lock_project(&mut transaction, project_id).await? {
         return Ok(false);
     }
     let stopped = sqlx::query("UPDATE project_links SET asked = false, secret_hash = NULL WHERE project_id = $1 AND member_id = $2 AND asked")
@@ -613,17 +614,16 @@ async fn invite_members(
 ) -> Result<Outcome, sqlx::Error> {
     let today = state.time_zone.today();
     let mut transaction = state.pool.begin().await?;
-    if !projects::lock(&mut transaction, project_id).await? {
+    if !line_ups::lock_project(&mut transaction, project_id).await? {
         return Ok(Outcome::NotFound);
     }
-    let Some((name, _)) = projects::name_and_description(&mut transaction, project_id).await?
-    else {
+    let Some(project) = planning::project(&mut transaction, project_id, today).await? else {
         return Ok(Outcome::NotFound);
     };
     let mut open = Vec::new();
-    for id in gatherings::lock_unended_in_projects(&mut transaction, &[project_id], today).await? {
+    for id in line_ups::lock_unended_in_projects(&mut transaction, &[project_id], today).await? {
         if let Some((gathering, revision)) =
-            gatherings::find_with_revision(&mut transaction, id, today).await?
+            planning::gathering_with_revision(&mut transaction, id, today).await?
             && !gathering.cancelled
         {
             open.push((gathering, revision));
@@ -678,7 +678,15 @@ async fn invite_members(
         } else {
             MailKind::First
         };
-        let mail = project_mail(&member, project_id, &name, &named, &link, &instance, kind);
+        let mail = project_mail(
+            &member,
+            project_id,
+            &project.name,
+            &named,
+            &link,
+            &instance,
+            kind,
+        );
         mail::enqueue(&mut transaction, &mail).await?;
         count += 1;
     }
@@ -698,7 +706,7 @@ pub async fn reminder_recipients(
         .await?;
     let mut open = Vec::new();
     for id in unended {
-        if let Some(found) = gatherings::find_with_revision(connection, id, today).await?
+        if let Some(found) = planning::gathering_with_revision(connection, id, today).await?
             && takes_responses(&found.0)
         {
             open.push(found);
@@ -775,14 +783,13 @@ async fn remind_members(
 ) -> Result<Option<usize>, sqlx::Error> {
     let today = state.time_zone.today();
     let mut transaction = state.pool.begin().await?;
-    if !projects::lock(&mut transaction, project_id).await? {
+    if !line_ups::lock_project(&mut transaction, project_id).await? {
         return Ok(None);
     }
-    let Some((name, _)) = projects::name_and_description(&mut transaction, project_id).await?
-    else {
+    let Some(project) = planning::project(&mut transaction, project_id, today).await? else {
         return Ok(None);
     };
-    gatherings::lock_unended_in_projects(&mut transaction, &[project_id], today).await?;
+    line_ups::lock_unended_in_projects(&mut transaction, &[project_id], today).await?;
     let instance = state.mail_instance();
     let mut count = 0;
     for (member_id, named) in reminder_recipients(&mut transaction, project_id, today).await? {
@@ -800,7 +807,7 @@ async fn remind_members(
         let mail = project_mail(
             &member,
             project_id,
-            &name,
+            &project.name,
             &named,
             &link,
             &instance,
@@ -3099,9 +3106,10 @@ mod integration {
         instance.add(project, &[ben]).await;
         let secret = create(&instance.pool, project, ben).await;
         let mut cancelling = instance.pool.begin().await.unwrap();
-        crate::gatherings::cancel(&mut cancelling, probe, api::testing::day(0))
+        sqlx::query("UPDATE gatherings SET cancelled_at = now() WHERE id = $1")
+            .bind(probe)
+            .execute(&mut *cancelling)
             .await
-            .unwrap()
             .unwrap();
         let accepted = yes();
         let (answered, ()) = tokio::join!(instance.answer(&secret, probe, &accepted), async {
@@ -3127,9 +3135,10 @@ mod integration {
         let clara = instance.member("Clara").await;
         let secret = create(&instance.pool, project, clara).await;
         let mut cancelling = instance.pool.begin().await.unwrap();
-        crate::gatherings::cancel(&mut cancelling, probe, api::testing::day(0))
+        sqlx::query("UPDATE gatherings SET cancelled_at = now() WHERE id = $1")
+            .bind(probe)
+            .execute(&mut *cancelling)
             .await
-            .unwrap()
             .unwrap();
         let declined = no("");
         let (answered, ()) = tokio::join!(instance.answer(&secret, probe, &declined), async {
@@ -3888,7 +3897,7 @@ mod integration {
         let mut named = Vec::new();
         for id in [begun, rehearsal, concert] {
             named.push(
-                crate::gatherings::find_with_revision(&mut connection, id, api::testing::day(0))
+                crate::planning::gathering_with_revision(&mut connection, id, api::testing::day(0))
                     .await
                     .unwrap()
                     .unwrap(),
@@ -4692,7 +4701,7 @@ mod integration {
         assert_eq!(calendar.matches("BEGIN:VEVENT").count(), 1);
         let mut connection = instance.pool.acquire().await.unwrap();
         let (gathering, revision) =
-            crate::gatherings::find_with_revision(&mut connection, probe, api::testing::day(0))
+            crate::planning::gathering_with_revision(&mut connection, probe, api::testing::day(0))
                 .await
                 .unwrap()
                 .unwrap();

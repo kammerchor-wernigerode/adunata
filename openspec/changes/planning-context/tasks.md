@@ -45,15 +45,15 @@ Groups 1 to 4 are step one and form the first pull request. Groups 5 to 10 are s
 ## 7. Adapters of Planning and the schema
 
 - [x] 7.1 Add the migration that creates the schema `planning`, moves the three tables, creates the three views and recreates the seven foreign keys without a cascade. Extend the migration tests in `database.rs`. Verify that a database with rows in every table migrates and keeps them.
-- [ ] 7.2 Create `server/planning/adapters` with the repositories and queries for PostgreSQL, the trait for the check of an organizer with its extractor, the trait for the wiring and the routes of decision 2 of the design that Planning owns. Each route names its use case and hands a technical error to the layer of the binary. Verify that the OpenAPI document changes in nothing besides the descriptions of status 500.
+- [x] 7.2 Create `server/planning/adapters` with the repositories and queries for PostgreSQL, the trait for the check of an organizer with its extractor, the trait for the wiring and the routes of decision 2 of the design that Planning owns. Each route names its use case and hands a technical error to the layer of the binary. Verify that the OpenAPI document changes in nothing besides the descriptions of status 500.
 - [ ] 7.3 Extend `dev/structure.py` and `dev/test_structure.py`. The check for writes through a view covers the three new views. The check of who issues a proof covers the proof of Planning with a message that names Planning. Verify with a test per view, a test for the proof and with `python3 -m unittest discover --start-directory dev --pattern 'test_*.py'`.
 
 ## 8. Binary
 
-- [ ] 8.1 Create `server/src/planning.rs` with the wiring, the check that issues the proof and the functions through which the old code reads gatherings and projects. Replace every call of the old code into `gatherings.rs` and `projects.rs` with them. Verify that the workspace builds.
-- [ ] 8.2 Add the adapter for the events of Planning to `planning.rs`, marked `#[deprecated]` with a note that names the move of Participation. It calls the functions of `joins.rs`, `invitations.rs`, `line_ups.rs`, `project_links.rs` and `mail.rs` that groups 2 and 3 prepared, and the receivers of the two deletion events delete every row that the cascades removed. Verify with integration tests that delete a gathering and a project with a row in each of the seven tables, and with the scenario "Database fails in the middle of a deletion".
-- [ ] 8.3 Delete `gatherings.rs` and `projects.rs` and merge the router of Planning in `api.rs`. Keep their integration tests in the binary, one module per subject, against the new routes. Verify that every integration test of step one still passes and that no test was removed.
-- [ ] 8.4 Add integration tests for the scenarios of the two requirements in the delta of `service-operation`. Verify that they pass.
+- [x] 8.1 Create `server/src/planning.rs` with the wiring, the check that issues the proof and the functions through which the old code reads gatherings and projects. Replace every call of the old code into `gatherings.rs` and `projects.rs` with them. Verify that the workspace builds.
+- [x] 8.2 Add the adapter for the events of Planning to `planning.rs`, marked `#[deprecated]` with a note that names the move of Participation. It calls the functions of `joins.rs`, `invitations.rs`, `line_ups.rs`, `project_links.rs` and `mail.rs` that groups 2 and 3 prepared, and the receivers of the two deletion events delete every row that the cascades removed. Verify with integration tests that delete a gathering and a project with a row in each of the seven tables, and with the scenario "Database fails in the middle of a deletion".
+- [x] 8.3 Delete `gatherings.rs` and `projects.rs` and merge the router of Planning in `api.rs`. Keep their integration tests in the binary, one module per subject, against the new routes. Verify that every integration test of step one still passes and that no test was removed.
+- [x] 8.4 Add integration tests for the scenarios of the two requirements in the delta of `service-operation`. Verify that they pass.
 
 ## 9. Documentation
 
