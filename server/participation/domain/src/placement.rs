@@ -93,11 +93,17 @@ impl Placement {
         self.gatherings.iter().find(|gathering| gathering.id == id)
     }
 
-    fn line_up_for_change(&mut self, project: ProjectId) -> Option<&mut LineUp> {
+    fn line_up_for_change(&mut self, project: ProjectId) -> &mut LineUp {
         self.changed_projects.insert(project);
-        self.line_ups
-            .iter_mut()
-            .find(|line_up| line_up.project() == project)
+        let known = self
+            .line_ups
+            .iter()
+            .position(|line_up| line_up.project() == project);
+        let position = known.unwrap_or_else(|| {
+            self.line_ups.push(LineUp::empty(project));
+            self.line_ups.len() - 1
+        });
+        &mut self.line_ups[position]
     }
 
     fn line_ups_at<'a>(&'a self, gathering: &'a Gathering) -> impl Iterator<Item = &'a LineUp> {
@@ -163,10 +169,7 @@ impl Placement {
         active: &[MemberId],
         own_link: &mut impl FnMut() -> Result<SecretHash, E>,
     ) -> Result<Vec<MemberId>, E> {
-        let joined = self
-            .line_up_for_change(project)
-            .map(|line_up| line_up.join(members))
-            .unwrap_or_default();
+        let joined = self.line_up_for_change(project).join(members);
         let gatherings: Vec<GatheringId> = self
             .gatherings
             .iter()
@@ -244,10 +247,7 @@ impl Placement {
     }
 
     pub fn remove(&mut self, project: ProjectId, members: &[MemberId]) -> Removal {
-        let removed = self
-            .line_up_for_change(project)
-            .map(|line_up| line_up.remove(members))
-            .unwrap_or_default();
+        let removed = self.line_up_for_change(project).remove(members);
         let mut outdated = Vec::new();
         for gathering in &self.gatherings {
             if !gathering.lies_in(project) || gathering.has_ended() {
@@ -292,9 +292,7 @@ impl Placement {
                     .link()
                     .filter(|_| outcome.project_of_old_link() == Some(*project))
                     .map(|secret| (gathering, secret.clone()));
-                let Some(line_up) = self.line_up_for_change(*project) else {
-                    continue;
-                };
+                let line_up = self.line_up_for_change(*project);
                 line_up.ask_through_join(member, own_link()?, old_link);
                 if let Some(answer) = invitation.answer() {
                     let comment = answer.response.comment().map(str::to_owned);
@@ -466,6 +464,25 @@ mod tests {
         assert!(placement.changed_line_ups()[0].holds(ANNA));
         assert_eq!(placement.changed_invitations().len(), 1);
         assert!(standing(&placement, 1, ANNA).link_active);
+    }
+
+    #[test]
+    fn an_inactive_member_who_joins_keeps_the_decline_at_an_open_gathering() {
+        let gatherings = [gathering(1, &[7]), gathering(2, &[7])];
+        let mut placement = placement(&gatherings, &[asked_with_decline(2)], &[]);
+        placement.join(PASSION, &[ANNA], &[], &mut fresh()).unwrap();
+        assert_eq!(placement.changed_invitations().len(), 1);
+        let handed_over = standing(&placement, 2, ANNA);
+        assert!(handed_over.link_active && handed_over.answer.is_some());
+        assert_eq!(placement.changed_line_ups()[0].declines(ANNA), []);
+    }
+
+    #[test]
+    fn a_member_joins_a_project_that_has_no_line_up_yet() {
+        let mut placement = placement(&[gathering(1, &[7])], &[], &[]);
+        let joined = placement.join(PASSION, &[ANNA], &[ANNA], &mut fresh());
+        assert_eq!(joined, Ok(vec![ANNA]));
+        assert!(placement.changed_line_ups()[0].holds(ANNA));
     }
 
     #[test]
