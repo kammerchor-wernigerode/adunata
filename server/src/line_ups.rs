@@ -1023,7 +1023,7 @@ mod integration {
         let ben = instance.member("Ben").await;
         instance.add(project, &[clara]).await;
         crate::project_links::testing::create(&instance.pool, project, ben).await;
-        sqlx::query("INSERT INTO mail_outbox (recipient, subject, text_body, html_body, member_id, project_id) VALUES ('ben@example.org', 's', 't', 'h', $1, $2)")
+        sqlx::query("INSERT INTO delivery.messages (recipient, subject, text_body, html_body, member_id, reference) VALUES ('ben@example.org', 's', 't', 'h', $1, 'project/' || $2::bigint)")
             .bind(ben)
             .bind(project)
             .execute(&instance.pool)
@@ -1467,7 +1467,7 @@ mod integration {
                 crate::project_links::testing::create(&instance.pool, project, clara).await;
             }
             if mail {
-                sqlx::query("INSERT INTO mail_outbox (recipient, subject, text_body, html_body, member_id, project_id) VALUES ('clara@example.org', 's', 't', 'h', $1, $2)")
+                sqlx::query("INSERT INTO delivery.messages (recipient, subject, text_body, html_body, member_id, reference) VALUES ('clara@example.org', 's', 't', 'h', $1, 'project/' || $2::bigint)")
                     .bind(clara)
                     .bind(project)
                     .execute(&instance.pool)

@@ -696,7 +696,7 @@ mod integration {
             "INSERT INTO gatherings (title, places, first_day, last_day) VALUES ('Probe', ARRAY['Wernigerode'], CURRENT_DATE + 5, CURRENT_DATE + 6)",
             "INSERT INTO project_links (project_id, member_id, asked) SELECT projects.id, members.id, true FROM projects, members WHERE members.first_name = 'Clara'",
             "INSERT INTO project_mail_gatherings (project_id, member_id, gathering_id) SELECT project_id, member_id, gatherings.id FROM project_links, gatherings",
-            "INSERT INTO mail_outbox (recipient, subject, text_body, html_body, member_id, project_id) SELECT 'clara@example.org', 'Einladung', 'Text', 'HTML', member_id, project_id FROM project_links",
+            "INSERT INTO delivery.messages (recipient, subject, text_body, html_body, member_id, reference) SELECT 'clara@example.org', 'Einladung', 'Text', 'HTML', member_id, 'project/' || project_id FROM project_links",
         ] {
             sqlx::raw_sql(sqlx::AssertSqlSafe(statement))
                 .execute(&pool)
@@ -1053,7 +1053,6 @@ mod integration {
             ("asked_declines", "a"),
             ("invitations", "a"),
             ("line_ups", "a"),
-            ("mail_outbox", "a"),
             ("planning.gathering_projects", "c"),
             ("planning.gathering_projects", "c"),
             ("project_link_old_links", "a"),
@@ -1062,6 +1061,82 @@ mod integration {
         ]
         .map(|(table, on_delete)| (table.to_owned(), on_delete.to_owned()));
         assert_eq!(foreign_keys, expected);
+    }
+
+    #[tokio::test]
+    async fn delivery_moves_into_its_schema_and_the_view_shows_the_old_columns() {
+        let database = empty_database().await;
+        let options = database.options();
+        let older = PgPoolOptions::new()
+            .connect_with(options.clone())
+            .await
+            .unwrap();
+        MIGRATOR.run_to(21, &older).await.unwrap();
+        sqlx::raw_sql(
+            "INSERT INTO roster.members (first_name, last_name, mail, language) VALUES ('Clara', 'Schumann', 'new@example.org', 'de'); INSERT INTO mail_outbox (member_id, invitation_id, project_id, recipient, subject, text_body, html_body, calendar) SELECT id, 42, NULL::bigint, 'old@example.org', 'waiting', 't', 'h', 'c' FROM roster.members; INSERT INTO mail_outbox (member_id, invitation_id, attempts, sent_at) SELECT id, 42, 1, now() FROM roster.members; INSERT INTO mail_outbox (member_id, invitation_id, attempts, failed_at) SELECT id, 43, 8, now() FROM roster.members; INSERT INTO planning.projects (name) VALUES ('Passion'); INSERT INTO mail_outbox (member_id, project_id, sent_at) SELECT members.id, projects.id, now() FROM roster.members, planning.projects; INSERT INTO mail_outbox (recipient, subject, text_body, html_body) VALUES ('nobody@example.org', 'neither', 't', 'h');",
+        )
+        .execute(&older)
+        .await
+        .unwrap();
+        older.close().await;
+
+        let pool = connect(options).await.unwrap();
+        let project: i64 = sqlx::query_scalar("SELECT id FROM planning.projects")
+            .fetch_one(&pool)
+            .await
+            .unwrap();
+        type Shown = (
+            Option<i64>,
+            Option<i64>,
+            Option<String>,
+            Option<String>,
+            i32,
+            bool,
+            bool,
+        );
+        let shown: Vec<Shown> = sqlx::query_as(
+            "SELECT invitation_id, project_id, recipient, calendar, attempts, sent_at IS NOT NULL, failed_at IS NOT NULL FROM mail_outbox ORDER BY id",
+        )
+        .fetch_all(&pool)
+        .await
+        .unwrap();
+        let text = |value: &str| Some(value.to_owned());
+        assert_eq!(
+            shown,
+            [
+                (
+                    Some(42),
+                    None,
+                    text("new@example.org"),
+                    text("c"),
+                    0,
+                    false,
+                    false
+                ),
+                (Some(42), None, None, None, 1, true, false),
+                (Some(43), None, None, None, 8, false, true),
+                (None, Some(project), None, None, 0, true, false),
+                (
+                    None,
+                    None,
+                    text("nobody@example.org"),
+                    None,
+                    0,
+                    false,
+                    false
+                ),
+            ]
+        );
+        let names: Vec<Option<String>> =
+            sqlx::query_scalar("SELECT recipient_name FROM delivery.messages ORDER BY id")
+                .fetch_all(&pool)
+                .await
+                .unwrap();
+        assert_eq!(names, [text("Clara Schumann"), None, None, None, None]);
+        assert_eq!(
+            count_of(&pool, "SELECT count(*) FROM pg_constraint WHERE conrelid = 'delivery.messages'::regclass AND contype = 'f' AND confrelid = 'roster.members'::regclass AND confdeltype = 'a'").await,
+            1
+        );
     }
 
     async fn rows_of(pool: &PgPool, table: &str) -> Vec<String> {

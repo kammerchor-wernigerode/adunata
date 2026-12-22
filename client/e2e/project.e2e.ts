@@ -69,7 +69,7 @@ function askedProject(count: number): string {
     member AS (INSERT INTO members (first_name, last_name, mail, language, active) SELECT 'Asked', CASE WHEN n = 1 THEN '${longLastName}' ELSE 'Member ' || n END, 'asked-' || n || '-${tag}@example.org', 'en', n = 1 FROM generate_series(1, ${count}) AS n RETURNING id, active),
     link AS (INSERT INTO project_links (project_id, member_id, asked) SELECT project.id, member.id, true FROM project, member),
     declined AS (INSERT INTO asked_declines (project_id, member_id, gathering_id) SELECT project.id, member.id, gathering.id FROM project, member, gathering WHERE member.active),
-    mailed AS (INSERT INTO mail_outbox (project_id, member_id, failed_at) SELECT project.id, member.id, now() FROM project, member WHERE member.active)
+    mailed AS (INSERT INTO delivery.messages (reference, member_id, failed_at) SELECT 'project/' || project.id, member.id, now() FROM project, member WHERE member.active)
     SELECT id FROM project`)
 }
 

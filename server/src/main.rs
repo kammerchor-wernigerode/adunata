@@ -5,6 +5,7 @@ mod calendar;
 mod client;
 mod configuration;
 mod database;
+mod delivery;
 mod gathering_lists;
 mod gatherings;
 mod health;
@@ -13,7 +14,6 @@ mod joins;
 mod legal;
 mod line_ups;
 mod localization;
-mod mail;
 mod members;
 mod planning;
 mod project_links;
@@ -229,16 +229,21 @@ async fn serve(configuration: Configuration, local_mode: bool, dev: bool) {
         tracing::warn!("mail confinement is on, so every mail goes to the redirect address");
     }
     let pool = connect(&configuration).await;
-    let delivery = mail::Delivery {
-        transport: mail::transport(&configuration.smtp).unwrap_or_else(|error| {
-            tracing::error!(%error, "mail server settings are unusable");
-            std::process::exit(INVALID_CONFIGURATION);
-        }),
-        sender: configuration.mail_sender,
-        max_attempts: configuration.mail_max_attempts,
-        confine_to: configuration.mail_confinement.redirect,
-    };
-    tokio::spawn(mail::run(pool.clone(), delivery, Duration::from_secs(2)));
+    let delivery = delivery::Delivery::new(
+        &configuration.smtp,
+        configuration.mail_sender,
+        configuration.mail_max_attempts,
+        configuration.mail_confinement.redirect,
+    )
+    .unwrap_or_else(|error| {
+        tracing::error!(%error, "mail server settings are unusable");
+        std::process::exit(INVALID_CONFIGURATION);
+    });
+    tokio::spawn(delivery::run(
+        pool.clone(),
+        delivery,
+        Duration::from_secs(2),
+    ));
     tokio::spawn(delete_expired_data(
         pool.clone(),
         configuration.retention,

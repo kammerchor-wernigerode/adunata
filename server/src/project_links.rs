@@ -17,14 +17,15 @@ use utoipa_axum::routes;
 use crate::access::Organizer;
 use crate::api::AppState;
 use crate::calendar;
+use crate::delivery;
 use crate::invitations::{self, InvitationRequest, Invited, MailState};
 use crate::line_ups;
 use crate::localization;
-use crate::mail::{self, Mail};
 use crate::planning;
 use crate::roster;
 use crate::secret;
 use crate::validation::{ErrorCode, field_error, invalid};
+use delivery_application::NewMessage;
 use planning_adapters::Gathering;
 use planning_application::Revision;
 use roster_application::MemberView;
@@ -309,7 +310,7 @@ pub async fn delete_of_projects(
     connection: &mut PgConnection,
     project_ids: &[i64],
 ) -> Result<(), sqlx::Error> {
-    mail::delete_of_projects(&mut *connection, project_ids).await?;
+    delivery::remove_of_projects(&mut *connection, project_ids).await?;
     sqlx::query("DELETE FROM project_links WHERE project_id = ANY($1)")
         .bind(project_ids)
         .execute(&mut *connection)
@@ -687,7 +688,7 @@ async fn invite_members(
             &instance,
             kind,
         );
-        mail::enqueue(&mut transaction, &mail).await?;
+        delivery::queue(&mut transaction, &instance, &mail).await?;
         count += 1;
     }
     transaction.commit().await?;
@@ -813,7 +814,7 @@ async fn remind_members(
             &instance,
             MailKind::Reminder,
         );
-        mail::enqueue(&mut transaction, &mail).await?;
+        delivery::queue(&mut transaction, &instance, &mail).await?;
         count += 1;
     }
     transaction.commit().await?;
@@ -835,9 +836,9 @@ fn project_mail(
     name: &str,
     gatherings: &[(Gathering, Revision)],
     link: &str,
-    instance: &mail::Instance,
+    instance: &delivery::Instance,
     kind: MailKind,
-) -> Mail {
+) -> NewMessage {
     let localizer = localization::localizer();
     let language = member.language.as_str();
     let mut args = FluentArgs::new();
@@ -886,13 +887,13 @@ fn project_mail(
     );
     let mut html = format!(
         "{}{}<p style=\"margin: 20px 0 12px;\">{}</p><p style=\"margin: 0 0 20px;\">{}</p><p style=\"margin: 0 0 20px;\">{}</p>{}{}<hr style=\"margin: 24px 0 16px;\">",
-        mail::heading(name),
-        mail::muted(&span, "6px 0 0"),
-        mail::escape_html(&greeting),
-        mail::escape_html(&request),
-        mail::escape_html(&join_html),
-        mail::button(link, &message("invitation-mail-button")),
-        mail::muted(&personal, "16px 0 0")
+        delivery_application::heading(name),
+        delivery_application::muted(&span, "6px 0 0"),
+        delivery_application::escape_html(&greeting),
+        delivery_application::escape_html(&request),
+        delivery_application::escape_html(&join_html),
+        delivery_application::button(link, &message("invitation-mail-button")),
+        delivery_application::muted(&personal, "16px 0 0")
     );
     html.push_str("<table role=\"presentation\" width=\"100%\" cellpadding=\"0\" cellspacing=\"0\" border=\"0\">");
     for (gathering, _) in gatherings {
@@ -905,34 +906,31 @@ fn project_mail(
         write!(
             html,
             "<tr><td style=\"padding: 0 0 16px;\"><p class=\"muted\" style=\"margin: 0; color: {}; font-size: 14px; line-height: 20px; font-family: Georgia, serif; font-style: italic;\">{}</p><p style=\"margin: 2px 0 0; font-size: 18px; line-height: 24px;\"><strong style=\"font-weight: 600;\">{}</strong></p><p style=\"margin: 2px 0 0;\">{}</p>{}</td></tr>",
-            mail::MUTED.0,
-            mail::escape_html(&place),
-            mail::escape_html(&gathering.title),
-            mail::escape_html(&full_date),
+            delivery_application::MUTED.0,
+            delivery_application::escape_html(&place),
+            delivery_application::escape_html(&gathering.title),
+            delivery_application::escape_html(&full_date),
             deadline
-                .map(|line| mail::muted(&line, "2px 0 0"))
+                .map(|line| delivery_application::muted(&line, "2px 0 0"))
                 .unwrap_or_default()
         )
         .expect("writing to a string cannot fail");
     }
     html.push_str("</table>");
     writeln!(text, "{attached}").expect("writing to a string cannot fail");
-    html.push_str(&mail::muted(&attached, "0"));
-    let (footer_text, footer_html) = mail::legal_footer(&instance.legal_links, language);
+    html.push_str(&delivery_application::muted(&attached, "0"));
+    let (footer_text, footer_html) = delivery::legal_footer(&instance.legal_links, language);
     text.push_str(&footer_text);
     html.push_str(&footer_html);
-    Mail {
-        recipient: member.mail.clone(),
-        member_id: Some(member.id.0),
-        invitation_id: None,
-        project_id: Some(project_id),
+    NewMessage {
+        recipient: delivery::recipient(member),
+        reference: Some(delivery::about_project(project_id)),
         subject: message(&format!("{prefix}-subject")),
         preheader: message(&format!("{prefix}-preheader")),
         text,
         html,
         language: member.language.clone(),
         calendar: Some(calendar::file_of_all(gatherings)),
-        ensemble_name: instance.ensemble_name.clone(),
     }
 }
 
@@ -1093,14 +1091,14 @@ mod tests {
         }
     }
 
-    fn mail_of(language: &str, gatherings: &[(Gathering, Revision)]) -> Mail {
+    fn mail_of(language: &str, gatherings: &[(Gathering, Revision)]) -> NewMessage {
         project_mail(
             &mehmet(language),
             1,
             "Weihnachtsoratorium 2027",
             gatherings,
             "https://adunata.example.org/project#secret",
-            &mail::Instance::default(),
+            &delivery::Instance::default(),
             MailKind::First,
         )
     }
@@ -1146,8 +1144,7 @@ mod tests {
             mail.preheader,
             "Will you take part? Tell us for each gathering whether you come."
         );
-        assert_eq!(mail.project_id, Some(1));
-        assert_eq!(mail.invitation_id, None);
+        assert_eq!(mail.reference, Some(delivery::about_project(1)));
     }
 
     #[test]
@@ -1161,7 +1158,8 @@ mod tests {
         ] {
             assert!(mail.text.contains(expected), "{expected} in {}", mail.text);
             assert!(
-                mail.html.contains(&mail::escape_html(expected)),
+                mail.html
+                    .contains(&delivery_application::escape_html(expected)),
                 "{expected} in {}",
                 mail.html
             );
@@ -1332,16 +1330,16 @@ mod tests {
         language: &str,
         gatherings: &[(Gathering, Revision)],
         ensemble_name: Option<&str>,
-    ) -> Mail {
+    ) -> NewMessage {
         project_mail(
             &mehmet(language),
             1,
             "Weihnachtsoratorium 2027",
             gatherings,
             "https://adunata.example.org/project#secret",
-            &mail::Instance {
+            &delivery::Instance {
                 ensemble_name: ensemble_name.map(str::to_owned),
-                ..mail::Instance::default()
+                ..delivery::Instance::default()
             },
             MailKind::Again,
         )
@@ -1441,16 +1439,16 @@ mod tests {
         language: &str,
         gatherings: &[(Gathering, Revision)],
         ensemble_name: Option<&str>,
-    ) -> Mail {
+    ) -> NewMessage {
         project_mail(
             &mehmet(language),
             1,
             "Weihnachtsoratorium 2027",
             gatherings,
             "https://adunata.example.org/project#secret",
-            &mail::Instance {
+            &delivery::Instance {
                 ensemble_name: ensemble_name.map(str::to_owned),
-                ..mail::Instance::default()
+                ..delivery::Instance::default()
             },
             MailKind::Reminder,
         )
@@ -1615,7 +1613,6 @@ mod tests {
         ] {
             assert!(one.text.contains(expected), "{expected} in {}", one.text);
         }
-        assert_eq!(one.ensemble_name.as_deref(), Some("Kammerchor"));
         let two = reminder_of("de", &oratorio(), None);
         assert!(two.text.contains("\n2 offene Treffen\n"), "{}", two.text);
     }
@@ -3620,7 +3617,7 @@ mod integration {
             .unwrap()
             .secret();
         instance.answer(&secret, probe, &no("Urlaub")).await;
-        sqlx::query("UPDATE mail_outbox SET failed_at = now(), recipient = NULL, subject = NULL, text_body = NULL, html_body = NULL, calendar = NULL WHERE member_id = $1")
+        sqlx::query("UPDATE delivery.messages SET failed_at = now(), recipient = NULL, recipient_name = NULL, subject = NULL, text_body = NULL, html_body = NULL, calendar = NULL WHERE member_id = $1")
             .bind(ben)
             .execute(&instance.pool)
             .await
@@ -4892,7 +4889,7 @@ mod integration {
                     .unwrap();
             }
         }
-        sqlx::query("INSERT INTO mail_outbox (recipient, subject, text_body, html_body, member_id, project_id) SELECT 'clara@example.org', 's', 't', 'h', member_id, project_id FROM project_links")
+        sqlx::query("INSERT INTO delivery.messages (recipient, subject, text_body, html_body, member_id, reference) SELECT 'clara@example.org', 's', 't', 'h', member_id, 'project/' || project_id FROM project_links")
             .execute(&instance.pool)
             .await
             .unwrap();

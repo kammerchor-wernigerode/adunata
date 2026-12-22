@@ -622,7 +622,7 @@ mod integration {
             .execute(&pool)
             .await
             .unwrap();
-        sqlx::query("INSERT INTO mail_outbox (recipient, member_id, invitation_id, subject, text_body, html_body) VALUES ('Lena@example.org', $1, $2, 'Invitation', '', '')")
+        sqlx::query("INSERT INTO delivery.messages (recipient, member_id, reference, subject, text_body, html_body) VALUES ('Lena@example.org', $1, 'invitation/' || $2::bigint, 'Invitation', '', '')")
             .bind(lena)
             .bind(lena_invitation)
             .execute(&pool)
@@ -687,9 +687,10 @@ mod integration {
     }
 
     async fn deliver(pool: &sqlx::PgPool) -> Vec<(Option<i64>, bool)> {
-        let delivery =
-            crate::mail::testing::delivery(crate::mail::testing::setting_port("ADNT_SMTP_PORT"));
-        crate::mail::deliver_due(pool, &delivery).await.unwrap();
+        let delivery = crate::delivery::testing::delivery(crate::delivery::testing::setting_port(
+            "ADNT_SMTP_PORT",
+        ));
+        crate::delivery::deliver_due(pool, &delivery).await.unwrap();
         sqlx::query_as("SELECT member_id, sent_at IS NOT NULL FROM mail_outbox ORDER BY id")
             .fetch_all(pool)
             .await
@@ -698,7 +699,7 @@ mod integration {
 
     #[tokio::test]
     async fn mail_survives_the_deletion_and_is_sent() {
-        use crate::mail::testing::{mailpit_message, mailpit_raw, setting_port, unique_token};
+        use crate::delivery::testing::{mailpit_message, mailpit_raw, setting_port, unique_token};
         let database = fresh_database().await;
         let pool = database.pool();
         let (_, cookie) = signed_in_organizer(&pool).await;
@@ -769,7 +770,7 @@ mod integration {
         let (anna, anna_invitation) = invitation(&pool, weekend, "Anna", true, None).await;
         let clara = invitations::testing::member(&pool, "Clara", "en").await;
         invitations::testing::named_by_project_mail(&pool, weekend, clara).await;
-        sqlx::query("INSERT INTO mail_outbox (recipient, member_id, invitation_id, subject, text_body, html_body, created_at) VALUES ('Anna@example.org', $1, $2, 'Reminder', '', '', now() - interval '1 hour')")
+        sqlx::query("INSERT INTO delivery.messages (recipient, member_id, reference, subject, text_body, html_body, created_at) VALUES ('Anna@example.org', $1, 'invitation/' || $2::bigint, 'Reminder', '', '', now() - interval '1 hour')")
             .bind(anna)
             .bind(anna_invitation)
             .execute(&pool)
@@ -1057,7 +1058,7 @@ mod integration {
         let (_, cookie) = signed_in_organizer(&pool).await;
         let id = invitations::testing::gathering(&pool, "Probenwochenende", 10, 12).await;
         invitation(&pool, id, "Anna", true, None).await;
-        sqlx::raw_sql("CREATE FUNCTION refuse_mail() RETURNS trigger LANGUAGE plpgsql AS $$ BEGIN RAISE EXCEPTION 'no mail for Anna'; END $$; CREATE TRIGGER refuse_mail BEFORE INSERT ON mail_outbox FOR EACH ROW EXECUTE FUNCTION refuse_mail();")
+        sqlx::raw_sql("CREATE FUNCTION refuse_mail() RETURNS trigger LANGUAGE plpgsql AS $$ BEGIN RAISE EXCEPTION 'no mail for Anna'; END $$; CREATE TRIGGER refuse_mail BEFORE INSERT ON delivery.messages FOR EACH ROW EXECUTE FUNCTION refuse_mail();")
             .execute(&pool)
             .await
             .unwrap();

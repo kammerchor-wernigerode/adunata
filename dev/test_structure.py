@@ -156,6 +156,11 @@ class Structure(unittest.TestCase):
                 problem = self.problem("the binary", f"the view {view} of Planning")
                 self.assertIn("Call a command of Planning", problem)
 
+    def test_the_binary_that_writes_through_the_view_of_delivery_fails(self):
+        self.append("server/src/delivery.rs", '\nconst WRITE: &str = "DELETE FROM mail_outbox";\n')
+        problem = self.problem("the binary", "the view mail_outbox of Delivery")
+        self.assertIn("Call a command of Delivery", problem)
+
     def test_every_way_to_write_through_a_view_fails(self):
         for statement in ("TRUNCATE projects", "MERGE INTO projects USING x", "DELETE FROM public.projects", "UPDATE public . projects SET name = 1", 'UPDATE \\"projects\\" SET name = 1'):
             with self.subTest(statement):

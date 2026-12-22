@@ -9,7 +9,7 @@ use utoipa_axum::router::OpenApiRouter;
 
 use crate::configuration::{InstanceTimeZone, LegalLinks, Network, PublicUrl};
 use crate::{
-    actions, gathering_lists, health, invitations, joins, legal, line_ups, localization, mail,
+    actions, delivery, gathering_lists, health, invitations, joins, legal, line_ups, localization,
     project_links, responses, serving,
 };
 
@@ -33,8 +33,8 @@ impl FromRef<AppState> for roster_adapters::Database {
 }
 
 impl AppState {
-    pub fn mail_instance(&self) -> mail::Instance {
-        mail::Instance {
+    pub fn mail_instance(&self) -> delivery::Instance {
+        delivery::Instance {
             legal_links: self.legal_links.clone(),
             ensemble_name: self.ensemble_name.clone(),
         }

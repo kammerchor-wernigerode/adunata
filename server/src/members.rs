@@ -14,6 +14,8 @@ mod integration {
     use crate::access::testing::signed_in_organizer;
     use crate::api;
     use crate::database::testing::{FreshDatabase, fresh_database, until_requests_wait};
+    use crate::delivery;
+    use crate::delivery::testing::{mailpit_message, setting_port, unique_token};
     use crate::roster::{Catalogs, Receivers};
     use crate::{invitations, line_ups};
 
@@ -266,6 +268,116 @@ mod integration {
         let addresses = instance.active_mail_addresses().await;
         assert!(addresses.contains(&"countess@example.org".to_owned()));
         assert!(!addresses.contains(&"Ada@Example.org".to_owned()));
+    }
+
+    async fn queue_mail(pool: &PgPool, member: &Value, token: &str) {
+        let mut connection = pool.acquire().await.unwrap();
+        let id = member["id"].as_i64().unwrap();
+        let member = crate::roster::member(&mut connection, id)
+            .await
+            .unwrap()
+            .unwrap();
+        let message = delivery_application::NewMessage {
+            recipient: delivery::recipient(&member),
+            reference: None,
+            subject: format!("Waiting {token}"),
+            preheader: String::new(),
+            text: token.to_owned(),
+            html: token.to_owned(),
+            language: "en".to_owned(),
+            calendar: None,
+        };
+        delivery::queue(&mut connection, &delivery::Instance::default(), &message)
+            .await
+            .unwrap();
+    }
+
+    async fn deliver(pool: &PgPool, port: u16) {
+        delivery::deliver_due(pool, &delivery::testing::delivery(port))
+            .await
+            .unwrap();
+    }
+
+    async fn recipient_of(token: &str) -> (String, String) {
+        let to = mailpit_message(token).await["To"].clone();
+        assert_eq!(to.as_array().unwrap().len(), 1);
+        let text = |key: &str| to[0][key].as_str().unwrap().to_owned();
+        (text("Address"), text("Name"))
+    }
+
+    #[tokio::test]
+    async fn address_changed_while_the_mail_server_is_down() {
+        let instance = instance().await;
+        let mut change = instance.add(&ada()).await;
+        let token = unique_token();
+        queue_mail(&instance.pool, &change, &token).await;
+        deliver(&instance.pool, 1).await;
+        change["mail"] = json!("countess@example.org");
+        assert_eq!(instance.change(&change).await.0, StatusCode::OK);
+        sqlx::query("UPDATE delivery.messages SET next_attempt_at = now()")
+            .execute(&instance.pool)
+            .await
+            .unwrap();
+        deliver(&instance.pool, setting_port("ADNT_SMTP_PORT")).await;
+        assert_eq!(recipient_of(&token).await.0, "countess@example.org");
+    }
+
+    #[tokio::test]
+    async fn name_changed_while_a_mail_waits() {
+        let instance = instance().await;
+        let mut change = instance.add(&ada()).await;
+        let token = unique_token();
+        queue_mail(&instance.pool, &change, &token).await;
+        change["lastName"] = json!("King");
+        assert_eq!(instance.change(&change).await.0, StatusCode::OK);
+        deliver(&instance.pool, setting_port("ADNT_SMTP_PORT")).await;
+        assert_eq!(recipient_of(&token).await.1, "Ada King");
+    }
+
+    #[tokio::test]
+    async fn mail_to_another_member_keeps_its_address() {
+        let instance = instance().await;
+        let mut change = instance.add(&ada()).await;
+        let grace = instance
+            .add(&json!({ "firstName": "Grace", "lastName": "Hopper", "mail": "grace@example.org", "language": "en" }))
+            .await;
+        let (to_ada, to_grace) = (unique_token(), unique_token());
+        queue_mail(&instance.pool, &change, &to_ada).await;
+        queue_mail(&instance.pool, &grace, &to_grace).await;
+        change["mail"] = json!("countess@example.org");
+        assert_eq!(instance.change(&change).await.0, StatusCode::OK);
+        deliver(&instance.pool, setting_port("ADNT_SMTP_PORT")).await;
+        assert_eq!(recipient_of(&to_ada).await.0, "countess@example.org");
+        assert_eq!(recipient_of(&to_grace).await.0, "grace@example.org");
+    }
+
+    #[tokio::test]
+    async fn a_change_whose_correction_of_mails_fails_keeps_the_old_address() {
+        let instance = instance().await;
+        let mut change = instance.add(&ada()).await;
+        let token = unique_token();
+        queue_mail(&instance.pool, &change, &token).await;
+        sqlx::raw_sql("CREATE FUNCTION refuse_correction() RETURNS trigger LANGUAGE plpgsql AS $$ BEGIN RAISE EXCEPTION 'refused'; END $$; CREATE TRIGGER refuse_correction BEFORE UPDATE ON delivery.messages FOR EACH ROW EXECUTE FUNCTION refuse_correction();")
+            .execute(&instance.pool)
+            .await
+            .unwrap();
+        change["mail"] = json!("countess@example.org");
+        assert_eq!(
+            instance.change(&change).await.0,
+            StatusCode::INTERNAL_SERVER_ERROR
+        );
+        assert!(
+            instance
+                .active_mail_addresses()
+                .await
+                .contains(&"Ada@Example.org".to_owned())
+        );
+        sqlx::query("DROP TRIGGER refuse_correction ON delivery.messages")
+            .execute(&instance.pool)
+            .await
+            .unwrap();
+        deliver(&instance.pool, setting_port("ADNT_SMTP_PORT")).await;
+        assert_eq!(recipient_of(&token).await.0, "Ada@Example.org");
     }
 
     #[tokio::test]

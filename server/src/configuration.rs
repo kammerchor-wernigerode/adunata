@@ -28,7 +28,7 @@ pub struct Configuration {
     pub database: PgConnectOptions,
     pub smtp: Smtp,
     pub mail_sender: Mailbox,
-    pub mail_max_attempts: i32,
+    pub mail_max_attempts: u32,
     pub default_language: String,
     pub time_zone: InstanceTimeZone,
     pub trusted_proxies: Vec<Network>,
@@ -799,7 +799,7 @@ fn load_smtp(problems: &mut Vec<Problem>, sources: &[Source], variable: Source) 
     })
 }
 
-fn load_mail_max_attempts(problems: &mut Vec<Problem>, variable: Source) -> Option<i32> {
+fn load_mail_max_attempts(problems: &mut Vec<Problem>, variable: Source) -> Option<u32> {
     parse(
         problems,
         "ADNT_MAIL_MAX_ATTEMPTS",
@@ -814,7 +814,7 @@ fn load_mail_max_attempts(problems: &mut Vec<Problem>, variable: Source) -> Opti
         ),
         |value| {
             value
-                .parse::<i32>()
+                .parse::<u32>()
                 .ok()
                 .filter(|attempts| (1..=100).contains(attempts))
         },

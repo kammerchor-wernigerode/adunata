@@ -17,9 +17,10 @@ use use_case::Failure;
 
 use crate::api::AppState;
 use crate::configuration::{self, PublicUrl};
-use crate::mail::{self, Mail};
+use crate::delivery;
 use crate::roster::{Catalogs, Receivers};
 use crate::{localization, secret};
+use delivery_application::{NewMessage, Recipient};
 
 pub struct SystemSecrets;
 
@@ -69,7 +70,7 @@ fn to_roster(applicant: &Applicant) -> Result<roster_application::Applicant, Not
 )]
 pub struct SignInMails {
     public_url: PublicUrl,
-    instance: mail::Instance,
+    instance: delivery::Instance,
     local_mode: bool,
 }
 
@@ -82,7 +83,8 @@ impl SignInMail<PgConnection> for SignInMails {
         secret: &str,
     ) -> Result<(), Failure> {
         let link = sign_in_link(&self.public_url, secret);
-        mail::enqueue(connection, &sign_in_mail(person, &link, &self.instance)).await?;
+        let message = sign_in_mail(person, &link, &self.instance);
+        delivery::queue(connection, &self.instance, &message).await?;
         if self.local_mode {
             tracing::info!(link, "sign-in link for local mode");
         }
@@ -243,7 +245,7 @@ pub async fn delete_expired(pool: &PgPool) -> Result<(), Failure> {
     access_application::delete_expired(&Database::new(pool.clone()), &Tables, &SystemClock).await
 }
 
-fn sign_in_mail(organizer: &Person, link: &str, instance: &mail::Instance) -> Mail {
+fn sign_in_mail(organizer: &Person, link: &str, instance: &delivery::Instance) -> NewMessage {
     let localizer = localization::localizer();
     let mut args = FluentArgs::new();
     args.set("firstName", organizer.first_name.clone());
@@ -265,26 +267,27 @@ fn sign_in_mail(organizer: &Person, link: &str, instance: &mail::Instance) -> Ma
     let button = text("sign-in-mail-button");
     let greeting = localizer.message(language, "invitation-mail-greeting", &args);
     let ignore = localizer.message(language, "sign-in-mail-ignore", &args);
-    let (footer_text, footer_html) = mail::legal_footer(&instance.legal_links, language);
-    Mail {
-        recipient: organizer.mail.clone(),
-        member_id: Some(organizer.id.0),
-        invitation_id: None,
-        project_id: None,
+    let (footer_text, footer_html) = delivery::legal_footer(&instance.legal_links, language);
+    NewMessage {
+        recipient: Recipient {
+            member: organizer.id,
+            address: organizer.mail.clone(),
+            name: format!("{} {}", organizer.first_name, organizer.last_name),
+        },
+        reference: None,
         text: format!("{greeting}\n\n{body}\n\n{link}\n\n{ignore}\n{footer_text}"),
         html: format!(
             "{}<p style=\"margin: 20px 0 12px;\">{}</p><p style=\"margin: 0 0 20px;\">{}</p>{}{}{footer_html}",
-            mail::heading(&heading),
-            mail::escape_html(&greeting),
-            mail::escape_html(&body),
-            mail::button(link, &button),
-            mail::muted(&ignore, "16px 0 0")
+            delivery_application::heading(&heading),
+            delivery_application::escape_html(&greeting),
+            delivery_application::escape_html(&body),
+            delivery_application::button(link, &button),
+            delivery_application::muted(&ignore, "16px 0 0")
         ),
         subject,
         preheader: localizer.message(language, "sign-in-mail-preheader", &args),
         language: organizer.language.clone(),
         calendar: None,
-        ensemble_name: instance.ensemble_name.clone(),
     }
 }
 
@@ -379,7 +382,7 @@ mod tests {
 
         #[test]
         fn content_of_the_sign_in_mail() {
-            let html = sign_in_mail(&organizer(), LINK, &mail::Instance::default()).html;
+            let html = sign_in_mail(&organizer(), LINK, &delivery::Instance::default()).html;
             for part in [
                 ">Dein Anmeldelink für Adunata</h1>",
                 ">Hallo Ada,</p>",
@@ -395,9 +398,9 @@ mod tests {
 
         #[test]
         fn preheader_of_the_sign_in_mail() {
-            let named = mail::Instance {
+            let named = delivery::Instance {
                 ensemble_name: Some("Vocal Ensemble Lindenhall".to_owned()),
-                ..mail::Instance::default()
+                ..delivery::Instance::default()
             };
             for (language, preheader) in [
                 ("en", "The link works for one hour and only once."),
@@ -405,7 +408,7 @@ mod tests {
             ] {
                 let mut organizer = organizer();
                 organizer.language = language.to_owned();
-                for instance in [&mail::Instance::default(), &named] {
+                for instance in [&delivery::Instance::default(), &named] {
                     let mail = sign_in_mail(&organizer, LINK, instance);
                     assert_eq!(mail.preheader, preheader);
                     assert_ne!(mail.preheader, mail.subject);
@@ -419,7 +422,7 @@ mod tests {
 
         #[test]
         fn plain_text_of_the_sign_in_mail() {
-            let text = sign_in_mail(&organizer(), LINK, &mail::Instance::default()).text;
+            let text = sign_in_mail(&organizer(), LINK, &delivery::Instance::default()).text;
             assert_eq!(
                 text,
                 format!(
@@ -432,9 +435,9 @@ mod tests {
         fn sign_in_mail_with_the_name_of_the_ensemble() {
             let mut organizer = organizer();
             organizer.language = "en".to_owned();
-            let instance = mail::Instance {
+            let instance = delivery::Instance {
                 ensemble_name: Some("Vocal Ensemble Lindenhall".to_owned()),
-                ..mail::Instance::default()
+                ..delivery::Instance::default()
             };
             let mail = sign_in_mail(&organizer, LINK, &instance);
             assert_eq!(
@@ -454,24 +457,19 @@ mod tests {
                 mail.text
             );
             assert!(!mail.html.contains("Adunata") && !mail.text.contains("Adunata"));
-            assert_eq!(
-                mail.ensemble_name.as_deref(),
-                Some("Vocal Ensemble Lindenhall")
-            );
         }
 
         #[test]
         fn sign_in_mail_without_the_name_of_the_ensemble() {
             let mut organizer = organizer();
             organizer.language = "en".to_owned();
-            let mail = sign_in_mail(&organizer, LINK, &mail::Instance::default());
+            let mail = sign_in_mail(&organizer, LINK, &delivery::Instance::default());
             assert_eq!(mail.subject, "Your sign-in link for Adunata");
             assert!(
                 mail.html.contains(">Sign in to Adunata</a>"),
                 "{}",
                 mail.html
             );
-            assert_eq!(mail.ensemble_name, None);
         }
 
         #[test]
@@ -480,7 +478,7 @@ mod tests {
                 privacy: Some("https://ensemble.example.org/privacy".to_owned()),
                 imprint: Some("https://ensemble.example.org/imprint".to_owned()),
             };
-            let instance = mail::Instance {
+            let instance = delivery::Instance {
                 legal_links: legal,
                 ensemble_name: None,
             };
@@ -603,6 +601,29 @@ mod tests {
                         "{body}"
                     );
                 }
+            }
+
+            #[tokio::test]
+            async fn sign_in_mail_carries_the_name_of_the_ensemble() {
+                let database = fresh_database().await;
+                let pool = database.pool();
+                organizer(&pool).await;
+                let state = AppState {
+                    ensemble_name: Some("Vocal Ensemble Lindenhall".to_owned()),
+                    ..api::testing::state(pool.clone())
+                };
+                let request = Request::post("/api/sign-in-requests")
+                    .header(header::CONTENT_TYPE, "application/json")
+                    .body(Body::from(json!({ "mail": "ada@example.org" }).to_string()))
+                    .unwrap();
+                assert_eq!(call(state, request).await.status(), StatusCode::ACCEPTED);
+                let (text, html): (String, String) =
+                    sqlx::query_as("SELECT text_body, html_body FROM mail_outbox")
+                        .fetch_one(&pool)
+                        .await
+                        .unwrap();
+                assert!(text.starts_with("Vocal Ensemble Lindenhall\n\n"), "{text}");
+                assert!(html.contains(">Vocal Ensemble Lindenhall</p>"), "{html}");
             }
 
             #[tokio::test]

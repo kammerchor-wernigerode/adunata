@@ -8,7 +8,7 @@ use use_case::Failure;
 
 use crate::api::AppState;
 use crate::database::sqlx_error;
-use crate::{access, invitations, line_ups, localization, mail, project_links};
+use crate::{access, delivery, invitations, line_ups, localization, project_links};
 
 pub struct Catalogs;
 
@@ -59,11 +59,15 @@ impl MemberEvents<PgConnection> for Receivers {
         if let Err(refused) = access.announce(connection, event.clone()).await? {
             return Ok(Err(refused));
         }
+        let delivery = delivery::roster_events();
         match event {
-            MemberEvent::AboutToBeDeactivated(_) | MemberEvent::ContactChanged { .. } => Ok(Ok(())),
+            MemberEvent::AboutToBeDeactivated(_) => Ok(Ok(())),
+            MemberEvent::ContactChanged { .. } => delivery.announce(connection, event).await,
             MemberEvent::AboutToBeDeleted(MemberId(id)) => {
                 invitations::delete_of_member(connection, id).await?;
-                mail::withdraw_of_member(connection, id).await?;
+                if let Err(refused) = delivery.announce(connection, event).await? {
+                    return Ok(Err(refused));
+                }
                 project_links::delete_of_member(connection, id).await?;
                 line_ups::leave_line_ups(connection, id).await?;
                 Ok(Ok(()))

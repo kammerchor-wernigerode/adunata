@@ -41,6 +41,8 @@ dependencies = [
  "access-application",
  "axum",
  "clap",
+ "delivery-adapters",
+ "delivery-application",
  "fluent-bundle",
  "getrandom 0.4.4",
  "jiff",
