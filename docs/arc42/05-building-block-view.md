@@ -157,7 +157,7 @@ The target is one folder per context under `server/` with one crate per ring. Fo
 |Part|Content|
 |-|-|
 |Responsibility|Brings a finished message to its recipient.|
-|Interface|Use cases to queue a message, to withdraw, release or remove messages by the reference that their sender chose and to deliver the next one, the building blocks for the content of a mail, and the reaction to the events of Roster. It raises no domain event.|
+|Interface|Use cases to queue a message, to withdraw, release or remove messages by the reference that their sender chose, to read how far the newest one per reference and member got and to deliver the next one, the building blocks for the content of a mail, and the reaction to the events of Roster. It raises no domain event.|
 |Place in the source code|`server/delivery/`|
 |Open points|None. A view with the old columns of the outbox and a bridge in the binary serve the old code of Participation, see [transitional structures](11-risks-and-technical-debt.md#transitional-structures).|
 

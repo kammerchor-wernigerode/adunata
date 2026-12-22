@@ -1,5 +1,6 @@
 use delivery_application::{
-    Clock, Letter, MemberId, Message, MessageId, MessageRepository, Reference, State,
+    Clock, Letter, MemberId, Message, MessageId, MessageQueries, MessageRepository, NewestMessage,
+    Progress, Reference, State,
 };
 use sqlx::PgConnection;
 use time::OffsetDateTime;
@@ -193,6 +194,31 @@ impl MessageRepository<PgConnection> for Tables {
             .execute(connection)
             .await?;
         Ok(())
+    }
+}
+
+impl MessageQueries<PgConnection> for Tables {
+    async fn newest_messages(
+        &self,
+        connection: &mut PgConnection,
+        references: &[Reference],
+    ) -> Result<Vec<NewestMessage>, Failure> {
+        let rows: Vec<(String, i64, bool, bool)> = sqlx::query_as("SELECT DISTINCT ON (reference, member_id) reference, member_id, sent_at IS NOT NULL, failed_at IS NOT NULL FROM delivery.messages WHERE reference = ANY($1) AND member_id IS NOT NULL ORDER BY reference, member_id, id DESC")
+            .bind(names_of(references))
+            .fetch_all(connection)
+            .await?;
+        Ok(rows
+            .into_iter()
+            .map(|(reference, member, sent, failed)| NewestMessage {
+                reference: Reference(reference),
+                member: MemberId(member),
+                progress: match (sent, failed) {
+                    (true, _) => Progress::Sent,
+                    (false, true) => Progress::Failed,
+                    (false, false) => Progress::Waiting,
+                },
+            })
+            .collect())
     }
 }
 
