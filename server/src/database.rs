@@ -1204,6 +1204,21 @@ mod integration {
     }
 
     #[tokio::test]
+    async fn the_old_schema_holds_only_the_table_of_the_migrations() {
+        let database = fresh_database().await;
+        let pool = database.pool();
+        let left: Vec<String> = sqlx::query_scalar(
+            "SELECT relname::text FROM pg_class WHERE relnamespace = 'public'::regnamespace AND relkind NOT IN ('i', 'I')",
+        )
+        .fetch_all(&pool)
+        .await
+        .unwrap();
+        assert_eq!(left, ["_sqlx_migrations"]);
+        let indexes_of_the_view = "SELECT count(*) FROM pg_indexes WHERE schemaname = 'delivery' AND indexname LIKE '%\\_of\\_view'";
+        assert_eq!(count_of(&pool, indexes_of_the_view).await, 0);
+    }
+
+    #[tokio::test]
     async fn roster_moves_into_its_schema_under_a_search_path_of_the_url() {
         let database = empty_database().await;
         let admin = PgPoolOptions::new()
@@ -1227,7 +1242,6 @@ mod integration {
         assert_eq!(
             kinds,
             [
-                ("app".to_owned(), "v".to_owned()),
                 ("roster".to_owned(), "r".to_owned()),
                 ("access".to_owned(), "r".to_owned())
             ]
