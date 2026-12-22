@@ -335,6 +335,13 @@ pub async fn lock_ended_before(
     .await
 }
 
+pub async fn project_about_to_be_deleted(
+    connection: &mut PgConnection,
+    project_id: i64,
+) -> Result<(), sqlx::Error> {
+    project_links::delete_of_projects(connection, &[project_id]).await
+}
+
 pub async fn delete_line_ups(
     connection: &mut PgConnection,
     project_ids: &[i64],
@@ -956,6 +963,38 @@ mod integration {
         assert_eq!(line_ups, 0);
         assert_eq!(instance.standing(gathering).await, not_notified(&["Clara"]));
         assert_eq!(instance.mails().await, 0);
+    }
+
+    #[tokio::test]
+    async fn failed_deletion_of_a_project_keeps_everything() {
+        let instance = instance().await;
+        let project = instance.create("Weihnachtsoratorium").await;
+        let clara = instance.member("Clara").await;
+        let ben = instance.member("Ben").await;
+        instance.add(project, &[clara]).await;
+        crate::project_links::testing::create(&instance.pool, project, ben).await;
+        sqlx::query("INSERT INTO mail_outbox (recipient, subject, text_body, html_body, member_id, project_id) VALUES ('ben@example.org', 's', 't', 'h', $1, $2)")
+            .bind(ben)
+            .bind(project)
+            .execute(&instance.pool)
+            .await
+            .unwrap();
+        sqlx::raw_sql("CREATE FUNCTION refuse() RETURNS trigger LANGUAGE plpgsql AS 'BEGIN RAISE EXCEPTION ''refused''; END'; CREATE TRIGGER refuse BEFORE DELETE ON projects FOR EACH ROW EXECUTE FUNCTION refuse()")
+            .execute(&instance.pool)
+            .await
+            .unwrap();
+        let path = format!("/api/projects/{project}");
+        let (status, _) = instance.send("DELETE", &path, &Value::Null).await;
+        assert_eq!(status, StatusCode::INTERNAL_SERVER_ERROR);
+        let (status, _) = instance.send("GET", &path, &Value::Null).await;
+        assert_eq!(status, StatusCode::OK);
+        assert_eq!(instance.line_up(project).await, vec!["Clara"]);
+        let links: i64 = sqlx::query_scalar("SELECT count(*) FROM project_links WHERE asked")
+            .fetch_one(&instance.pool)
+            .await
+            .unwrap();
+        assert_eq!(links, 1);
+        assert_eq!(instance.mails().await, 1);
     }
 
     #[tokio::test]

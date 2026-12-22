@@ -12,6 +12,7 @@ use utoipa_axum::routes;
 
 use crate::access::Organizer;
 use crate::api::AppState;
+use crate::line_ups;
 use crate::validation::{
     self, ErrorCode, FieldError, field_error, holds_control_character, invalid, is_unique_violation,
 };
@@ -274,15 +275,25 @@ async fn delete_project(
     State(state): State<AppState>,
     Path(id): Path<i64>,
 ) -> Response {
-    let deleted = sqlx::query("DELETE FROM projects WHERE id = $1")
-        .bind(id)
-        .execute(&state.pool)
-        .await;
-    match deleted.map(|result| result.rows_affected()) {
-        Ok(0) => StatusCode::NOT_FOUND.into_response(),
-        Ok(_) => StatusCode::NO_CONTENT.into_response(),
+    match delete(&state.pool, id).await {
+        Ok(true) => StatusCode::NO_CONTENT.into_response(),
+        Ok(false) => StatusCode::NOT_FOUND.into_response(),
         Err(_) => StatusCode::INTERNAL_SERVER_ERROR.into_response(),
     }
+}
+
+async fn delete(pool: &PgPool, id: i64) -> Result<bool, sqlx::Error> {
+    let mut transaction = pool.begin().await?;
+    if !lock(&mut transaction, id).await? {
+        return Ok(false);
+    }
+    line_ups::project_about_to_be_deleted(&mut transaction, id).await?;
+    sqlx::query("DELETE FROM projects WHERE id = $1")
+        .bind(id)
+        .execute(&mut *transaction)
+        .await?;
+    transaction.commit().await?;
+    Ok(true)
 }
 
 async fn insert(pool: &PgPool, project: &ProjectChange) -> Result<i64, sqlx::Error> {
