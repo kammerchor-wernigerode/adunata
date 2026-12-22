@@ -6,8 +6,10 @@ import subprocess
 import tempfile
 import unittest
 from pathlib import Path
+from unittest import mock
 
 import comments
+from test_markdown_links import isolated
 
 RUST = """/// Counted.
 fn a() -> &'static str { "// not a comment" }
@@ -156,6 +158,9 @@ class Baseline(unittest.TestCase):
             top = Path(folder)
             for name, text in files.items():
                 (top / name).write_text(text, encoding="utf-8")
+            environment = mock.patch.dict(os.environ, isolated(top), clear=True)
+            environment.start()
+            self.addCleanup(environment.stop)
             subprocess.run(["git", "init", "-q"], cwd=top, check=True)
             subprocess.run(["git", "add", "."], cwd=top, check=True)
             (top / "untracked.ts").write_text("// not tracked\n", encoding="utf-8")
