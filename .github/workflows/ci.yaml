@@ -55,7 +55,7 @@ jobs:
         if: steps.paths.outputs.code == 'false'
       - name: Checks that read these paths
         if: steps.paths.outputs.code == 'false'
-        run: nix build --print-build-logs --no-link --option abort-on-warn true .#checks.x86_64-linux.editorconfig .#checks.x86_64-linux.markdownLinks .#checks.x86_64-linux.structure .#checks.x86_64-linux.comments .#checks.x86_64-linux.cargoDenyVersion .#checks.x86_64-linux.cargoAboutVersion
+        run: nix build --print-build-logs --no-link --keep-going --option abort-on-warn true .#checks.x86_64-linux.editorconfig .#checks.x86_64-linux.markdownLinks .#checks.x86_64-linux.structure .#checks.x86_64-linux.comments .#checks.x86_64-linux.scriptTests .#checks.x86_64-linux.nixFormatting .#checks.x86_64-linux.cargoDenyVersion .#checks.x86_64-linux.cargoAboutVersion
       - name: Matrix
         id: matrix
         env:

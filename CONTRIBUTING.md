@@ -139,7 +139,7 @@ factory/checks.sh
 
 With Nix it builds `.#checks.<system>.integration` for the local system. Without Nix it runs the checks of that target that need no Nix, one by one in the order of the lifecycle, and needs the services running. It skips the checks that need Nix, which the next paragraph names, so CI may still fail on one of them. The [software factory](AGENTS.md#software-factory) runs the same script on each of its branches.
 
-CI runs every check of the table below. The checks that need Nix are those of the rows `lint` and `build` that read the flake or nixpkgs, such as the formatting of Nix files, the linkage of the release binary and the closure of the image. The end-to-end tests stay optional before a push.
+The rows `lint` and `build` of the table below hold the checks that the script skips without Nix, such as the formatting of Nix files, zizmor over the workflows, the comparison of the versions, the linkage of the release binary and the closure of the image. [Continuous integration](docs/maintenance/ci.md) says which checks CI runs for which change. The end-to-end tests stay optional before a push.
 
 ### Targets of the flake
 
