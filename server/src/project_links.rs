@@ -47,7 +47,7 @@ impl FromRequestParts<AppState> for ProjectLink {
         parts: &mut Parts,
         state: &AppState,
     ) -> Result<Self, Self::Rejection> {
-        let secret = secret::from_authorization(&parts.headers).ok_or(StatusCode::NOT_FOUND)?;
+        let secret = web::bearer_secret(&parts.headers).ok_or(StatusCode::NOT_FOUND)?;
         let mut connection = state
             .pool
             .acquire()
@@ -4405,17 +4405,7 @@ mod integration {
             .await
             .unwrap();
         let mails = instance.mails().await;
-        let mut connection = instance.pool.acquire().await.unwrap();
-        crate::access::grant_organizer(
-            &mut connection,
-            &mail,
-            "Clara",
-            "Grün",
-            "de",
-            api::testing::day(0),
-        )
-        .await
-        .unwrap();
+        crate::access::testing::make_organizer(&instance.pool, &mail, "Clara", "Grün", "de").await;
         assert_eq!(
             instance.standing(second, clara).await,
             Some((true, true, None))

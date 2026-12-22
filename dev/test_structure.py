@@ -72,10 +72,6 @@ class Structure(unittest.TestCase):
         self.problem("roster-domain depends on roster-adapters")
 
     def test_an_adapter_crate_against_the_context_map_fails(self):
-        self.replace("server/Cargo.toml", '"kernel",', '"kernel", "access/application",')
-        (self.root / "server/access/application/src").mkdir(parents=True)
-        (self.root / "server/access/application/src/lib.rs").write_text("")
-        (self.root / "server/access/application/Cargo.toml").write_text('[package]\nname = "access-application"\nversion = "0.0.0"\n')
         self.replace("server/roster/adapters/Cargo.toml", "roster-domain.workspace = true", "roster-domain.workspace = true\naccess-application.workspace = true")
         problem = self.problem("roster-adapters depends on access-application")
         self.assertIn("in the direction of the context map", problem)
@@ -84,6 +80,16 @@ class Structure(unittest.TestCase):
         self.replace("server/roster/application/Cargo.toml", "roster-domain.workspace = true", "roster-domain.workspace = true\nsqlx.workspace = true")
         problem = self.problem("roster-application depends on the library sqlx")
         self.assertIn("implement it with sqlx in roster-adapters", problem)
+
+    def test_a_domain_that_depends_on_the_types_of_use_cases_fails(self):
+        self.append("server/roster/domain/Cargo.toml", "\n[dev-dependencies]\nuse-case.workspace = true\n")
+        problem = self.problem("roster-domain depends on use-case")
+        self.assertIn("into roster-application", problem)
+
+    def test_an_application_crate_may_depend_on_the_types_of_use_cases(self):
+        application = next(crate for crate in structure.crates(self.root) if crate.name == "roster-application")
+        self.assertIn("use-case", application.dependencies)
+        self.assertEqual(structure.check_dependencies(structure.crates(self.root)), [])
 
     def test_an_adapter_that_names_the_schema_of_another_context_fails(self):
         self.append("server/roster/adapters/src/postgres.rs", '\npub const GATHERINGS: &str = "SELECT id FROM planning.gatherings";\n')

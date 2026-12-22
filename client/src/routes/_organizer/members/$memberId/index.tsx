@@ -1,5 +1,5 @@
 import { createFileRoute, Navigate, redirect } from '@tanstack/react-router'
-import { getListMembersQueryOptions, useListMembers } from '@/api/generated/api'
+import { getListMembersQueryOptions, getListOrganizersQueryOptions, useListMembers, useListOrganizers } from '@/api/generated/api'
 import { PageTitle } from '@/components/PageTitle'
 import { useTranslate } from '@/l10n/translate'
 import { dataOf } from '@/lib/dataOf'
@@ -7,7 +7,11 @@ import { MemberForm } from '../-components/MemberForm'
 
 export const Route = createFileRoute('/_organizer/members/$memberId/')({
   loader: async ({ context: { queryClient }, params: { memberId } }) => {
-    const members = await queryClient.query(getListMembersQueryOptions())
+    const [members, organizers] = await Promise.all([
+      queryClient.query(getListMembersQueryOptions()),
+      queryClient.query(getListOrganizersQueryOptions()),
+    ])
+    dataOf(organizers)
     const list = dataOf(members)
     if (list && !list.some((member) => String(member.id) === memberId)) throw redirect({ to: '/members' })
   },
@@ -19,14 +23,16 @@ function EditMemberPage() {
   const translate = useTranslate()
   const { memberId } = Route.useParams()
   const members = useListMembers()
+  const organizers = useListOrganizers()
   const list = dataOf(members.data)
-  if (!list) return null
+  const organizerIds = dataOf(organizers.data)
+  if (!list || !organizerIds) return null
   const member = list.find((candidate) => String(candidate.id) === memberId)
   if (!member) return <Navigate to="/members" />
   return (
     <>
       <PageTitle title={translate('member-edit-title', { name: `${member.firstName} ${member.lastName}` })} />
-      <MemberForm member={member} />
+      <MemberForm member={member} organizer={organizerIds.includes(member.id)} />
     </>
   )
 }

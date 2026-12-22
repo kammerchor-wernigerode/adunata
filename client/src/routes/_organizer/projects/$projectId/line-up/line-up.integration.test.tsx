@@ -33,12 +33,12 @@ const server = setupApiServer()
 const german = createBundle('de', readFileSync(path.join(import.meta.dirname, '../../../../../../../server/locales/de.ftl'), 'utf8'))
 const deutsch: Translate = (id, args) => formatMessage([german], id, args)
 
-const ada: Member = { id: 1, firstName: 'Ada', lastName: 'Lovelace', mail: 'ada@example.org', language: 'en', active: true, organizer: true, sectionId: null }
-const clara: Member = { ...ada, id: 2, firstName: 'Clara', lastName: 'Schumann', organizer: false, sectionId: 1 }
-const ben: Member = { ...ada, id: 3, firstName: 'Ben', lastName: 'Grün', organizer: false }
-const dora: Member = { ...ada, id: 4, firstName: 'Dora', lastName: 'Weiss', organizer: false, active: false }
-const erik: Member = { ...ada, id: 5, firstName: 'Erik', lastName: 'Berg', organizer: false, active: false }
-const hannah: Member = { ...ada, id: 6, firstName: 'Hannah', lastName: 'Grünewald', organizer: false, sectionId: 1 }
+const ada: Member = { id: 1, firstName: 'Ada', lastName: 'Lovelace', mail: 'ada@example.org', language: 'en', active: true, sectionId: null }
+const clara: Member = { ...ada, id: 2, firstName: 'Clara', lastName: 'Schumann', sectionId: 1 }
+const ben: Member = { ...ada, id: 3, firstName: 'Ben', lastName: 'Grün' }
+const dora: Member = { ...ada, id: 4, firstName: 'Dora', lastName: 'Weiss', active: false }
+const erik: Member = { ...ada, id: 5, firstName: 'Erik', lastName: 'Berg', active: false }
+const hannah: Member = { ...ada, id: 6, firstName: 'Hannah', lastName: 'Grünewald', sectionId: 1 }
 
 function inLineUp(member: Member): LineUpMember {
   return { memberId: member.id, firstName: member.firstName, lastName: member.lastName, sectionId: member.sectionId ?? null, active: member.active, counts: { accepted: 0, tentative: 0, declined: 0, pending: 0, notified: 0 }, lapsingAcceptances: 0, remindable: false, linkActive: false }

@@ -12,6 +12,7 @@ CONTEXT_MAP = {
 }
 ALLOWED_LIBRARIES = {
     "kernel": set(),
+    "use-case": set(),
     "domain": set(),
     "application": set(),
 }
@@ -51,7 +52,7 @@ class Crate:
     def kind(self):
         if self.name == "adunata":
             return "binary"
-        if self.name in ("kernel", "web"):
+        if self.name in ("kernel", "use-case", "web"):
             return self.name
         return self.ring
 
@@ -78,18 +79,20 @@ def crates(root):
 def allowed_crates(crate, names):
     if crate.kind == "binary":
         return names
-    if crate.kind in ("kernel", "web"):
+    if crate.kind in ("kernel", "use-case", "web"):
         return set()
     own = {f"{crate.context}-{ring}" for ring in RINGS}
     if crate.ring == "domain":
         return {"kernel"}
     if crate.ring == "application":
-        return {"kernel", f"{crate.context}-domain"}
+        return {"kernel", "use-case", f"{crate.context}-domain"}
     suppliers = {f"{supplier}-application" for supplier in CONTEXT_MAP.get(crate.context, set())}
-    return {"kernel", "web"} | (own - {crate.name}) | suppliers
+    return {"kernel", "use-case", "web"} | (own - {crate.name}) | suppliers
 
 
 def way_for(crate, dependency, names):
+    if dependency == "use-case":
+        return f"Move the code that needs a transaction or a technical error into {crate.context}-application." if crate.context else "Move the code that needs a transaction or a technical error into the application crate of a context."
     if dependency in names and dependency.endswith("-adapters"):
         return f"Let the binary wire {dependency} instead."
     if dependency in names and crate.ring in ("domain", "application"):

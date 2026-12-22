@@ -35,7 +35,7 @@ const server = setupApiServer()
 const german = createBundle('de', readFileSync(path.join(import.meta.dirname, '../../../../../server/locales/de.ftl'), 'utf8'))
 const deutsch: Translate = (id, args) => formatMessage([german], id, args)
 
-const ada: Member = { id: 1, firstName: 'Ada', lastName: 'Lovelace', mail: 'ada@example.org', language: 'en', active: true, organizer: true }
+const ada: Member = { id: 1, firstName: 'Ada', lastName: 'Lovelace', mail: 'ada@example.org', language: 'en', active: true }
 
 /** What a project without a gathering carries besides id, name and description. */
 const unspanned = { firstDay: null, lastDay: null, gatheringCount: 0, past: false, activeLineUpCount: 0 }

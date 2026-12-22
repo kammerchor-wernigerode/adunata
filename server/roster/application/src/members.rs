@@ -1,11 +1,11 @@
 use roster_domain::{
     Language, MailAddress, Member, MemberDetails, MemberId, PersonName, SectionId,
 };
+use use_case::{Failure, Transactions, finish};
 
-use crate::transaction::finish;
 use crate::{
-    Failure, MemberConflict, MemberEvents, MemberQueries, MemberRepository, OrganizerProof,
-    Refused, SupportedLanguages, Transactions,
+    MemberConflict, MemberEvents, MemberQueries, MemberRepository, OrganizerProof, Refused,
+    SupportedLanguages,
 };
 
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -314,6 +314,14 @@ pub async fn member_in<C: Send, Q: MemberQueries<C>>(
     Ok(queries.members_by_id(connection, &[id]).await?.pop())
 }
 
+pub async fn hold_member_in<C: Send, Q: MemberQueries<C>>(
+    queries: &Q,
+    connection: &mut C,
+    id: MemberId,
+) -> Result<Option<MemberView>, Failure> {
+    queries.hold_member(connection, id).await
+}
+
 pub async fn members_in<C: Send, Q: MemberQueries<C>>(
     queries: &Q,
     connection: &mut C,
@@ -391,7 +399,8 @@ mod tests {
     use roster_domain::{Language, MailAddress, MemberId, PersonName};
 
     use super::*;
-    use crate::testing::{Journal, Ports, details, run};
+    use crate::testing::{Ports, details};
+    use use_case::testing::{Journal, run};
 
     fn proof() -> OrganizerProof {
         OrganizerProof::issued_by_access()

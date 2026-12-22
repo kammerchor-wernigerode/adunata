@@ -11,7 +11,7 @@
 |0007|[Modular monolith](../decisions/0007-modular-monolith.md)|Superseded|
 |0008|[Client libraries](../decisions/0008-client-libraries.md)|Accepted|
 |0009|[Optional tooling for parallel worktrees](../decisions/0009-optional-worktree-tooling.md)|Deprecated|
-|0010|[Sign-in by mail link](../decisions/0010-sign-in-by-mail-link.md)|Accepted|
+|0010|[Sign-in by mail link](../decisions/0010-sign-in-by-mail-link.md)|Accepted, partly superseded|
 |0011|[Personal links in the URL fragment](../decisions/0011-personal-links-in-the-url-fragment.md)|Accepted|
 |0012|[Wall-clock times in the instance time zone](../decisions/0012-wall-clock-times-in-the-instance-time-zone.md)|Accepted|
 |0013|[Mail loses its content once its delivery ends](../decisions/0013-mail-loses-its-content-once-its-delivery-ends.md)|Accepted|
@@ -31,3 +31,4 @@
 |0027|[Nonce for style elements of the client](../decisions/0027-nonce-for-style-elements-of-the-client.md)|Accepted|
 |0028|[One process and one database for all contexts](../decisions/0028-one-process-and-one-database-for-all-contexts.md)|Accepted|
 |0029|[Records for decisions without a place in arc42](../decisions/0029-records-for-decisions-without-a-place-in-arc42.md)|Accepted|
+|0030|[Sign-in link and sessions follow their aggregates](../decisions/0030-sign-in-link-and-sessions-follow-their-aggregates.md)|Accepted|

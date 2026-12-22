@@ -1,6 +1,5 @@
 use std::fmt::Write;
 
-use axum::http::{HeaderMap, header};
 use sha2::{Digest, Sha256};
 
 const SECRET_BYTES: usize = 32;
@@ -23,17 +22,6 @@ pub fn hash(secret: &str) -> Vec<u8> {
 
 pub fn hex_sha256(text: &str) -> String {
     hex(&hash(text))
-}
-
-/// The secret that a client sends as `Authorization: Bearer <secret>`. Personal links carry it in the fragment, which never reaches the server on its own.
-pub fn from_authorization(headers: &HeaderMap) -> Option<&str> {
-    headers
-        .get(header::AUTHORIZATION)?
-        .to_str()
-        .ok()?
-        .strip_prefix("Bearer ")
-        .map(str::trim)
-        .filter(|secret| !secret.is_empty())
 }
 
 fn hex(bytes: &[u8]) -> String {

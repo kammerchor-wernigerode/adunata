@@ -1,9 +1,10 @@
 use roster_application::{
-    Failure, Language, MailAddress, MemberConflict, MemberDetails, MemberId, MemberQueries,
+    Language, MailAddress, MemberConflict, MemberDetails, MemberId, MemberQueries,
     MemberRepository, MemberView, PersonName, SectionId,
 };
 use roster_domain::Member;
 use sqlx::{Acquire, PgConnection};
+use use_case::Failure;
 
 use crate::Tables;
 use crate::postgres::{is_foreign_key_violation, is_unique_violation};
@@ -259,6 +260,20 @@ impl MemberQueries<PgConnection> for Tables {
         .fetch_all(connection)
         .await?;
         Ok(rows.into_iter().map(view).collect())
+    }
+
+    async fn hold_member(
+        &self,
+        connection: &mut PgConnection,
+        id: MemberId,
+    ) -> Result<Option<MemberView>, Failure> {
+        let row: Option<Row> = sqlx::query_as(
+            "SELECT id, first_name, last_name, mail, language, active, section_id FROM roster.members WHERE id = $1 FOR SHARE",
+        )
+        .bind(id.0)
+        .fetch_optional(connection)
+        .await?;
+        Ok(row.map(view))
     }
 
     async fn member_by_mail(

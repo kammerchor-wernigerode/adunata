@@ -157,7 +157,7 @@ async function labelGaps(page: Page): Promise<number[]> {
   )
 }
 
-type Member = { id: number; firstName: string; lastName: string; mail: string; language: string; active: boolean; organizer: boolean; sectionId?: number | null }
+type Member = { id: number; firstName: string; lastName: string; mail: string; language: string; active: boolean; sectionId?: number | null }
 
 /** Checks the staffing block: three columns in a wide page, folded with more than 6 sections on a phone at 200 %, no name that overflows, a section of more than 25 members on one page width and the boxes in forced colours. */
 async function checkStaffing(page: Page, count: number): Promise<void> {

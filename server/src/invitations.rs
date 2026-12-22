@@ -50,7 +50,7 @@ impl FromRequestParts<AppState> for PersonalLink {
         parts: &mut Parts,
         state: &AppState,
     ) -> Result<Self, Self::Rejection> {
-        let secret = secret::from_authorization(&parts.headers).ok_or(StatusCode::NOT_FOUND)?;
+        let secret = web::bearer_secret(&parts.headers).ok_or(StatusCode::NOT_FOUND)?;
         let mut connection = state
             .pool
             .acquire()
@@ -4326,18 +4326,14 @@ mod tests {
             line_up(&pool, &cookie, project, &[dora]).await;
             put_gathering(&pool, &cookie, voice_test, project).await;
             set_active(&pool, clara, false).await;
-            let mut connection = pool.acquire().await.unwrap();
-            crate::access::grant_organizer(
-                &mut connection,
+            crate::access::testing::make_organizer(
+                &pool,
                 "Clara@example.org",
                 "Clara",
                 "Tester",
                 "de",
-                api::testing::day(0),
             )
-            .await
-            .unwrap();
-            drop(connection);
+            .await;
             assert_eq!(
                 taken_out(&pool, voice_test, clara).await.as_deref(),
                 Some("gathering")

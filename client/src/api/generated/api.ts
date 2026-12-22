@@ -57,6 +57,7 @@ import type {
   Section,
   SectionChange,
   SignInRequest,
+  SignedInOrganizer,
   ValidationErrors
 } from './model';
 
@@ -3227,6 +3228,329 @@ const {mutation: mutationOptions, fetch: fetchOptions} = options ?
       return useMutation(getDeleteMemberMutationOptions(options), queryClient);
     }
 
+export type listOrganizersResponse200 = {
+  data: number[]
+  status: 200
+}
+
+export type listOrganizersResponse401 = {
+  data: void
+  status: 401
+}
+
+export type listOrganizersResponseSuccess = (listOrganizersResponse200) & {
+  headers: Headers;
+};
+export type listOrganizersResponseError = (listOrganizersResponse401) & {
+  headers: Headers;
+};
+
+export type listOrganizersResponse = (listOrganizersResponseSuccess | listOrganizersResponseError)
+
+export const getListOrganizersUrl = () => {
+
+
+
+
+  return `/api/organizers`
+}
+
+export const listOrganizers = async ( options?: RequestInit): Promise<listOrganizersResponse> => {
+
+  const res = await fetch(getListOrganizersUrl(),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+)
+
+
+  const body = [204, 205, 304].includes(res.status) ? null : await res.text();
+
+  const data: listOrganizersResponse['data'] = body ? JSON.parse(body) : {}
+  return { data, status: res.status, headers: res.headers } as listOrganizersResponse
+}
+
+
+
+
+
+export const getListOrganizersQueryKey = () => {
+    return [
+    `/api/organizers`
+    ] as const;
+    }
+
+
+export const getListOrganizersQueryOptions = <TData = Awaited<ReturnType<typeof listOrganizers>>, TError = void>( options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listOrganizers>>, TError, TData>>, fetch?: RequestInit}
+) => {
+
+const {query: queryOptions, fetch: fetchOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getListOrganizersQueryKey();
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof listOrganizers>>> = ({ signal }) => listOrganizers({ signal, ...fetchOptions });
+
+
+
+
+
+   return  { queryKey, queryFn, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof listOrganizers>>, TError, TData> & { queryKey: DataTag<QueryKey, TData, TError> }
+}
+
+export type ListOrganizersQueryResult = NonNullable<Awaited<ReturnType<typeof listOrganizers>>>
+export type ListOrganizersQueryError = void
+
+
+export function useListOrganizers<TData = Awaited<ReturnType<typeof listOrganizers>>, TError = void>(
+  options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof listOrganizers>>, TError, TData>> & Pick<
+        DefinedInitialDataOptions<
+          Awaited<ReturnType<typeof listOrganizers>>,
+          TError,
+          Awaited<ReturnType<typeof listOrganizers>>
+        > , 'initialData'
+      >, fetch?: RequestInit}
+ , queryClient?: QueryClient
+  ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+export function useListOrganizers<TData = Awaited<ReturnType<typeof listOrganizers>>, TError = void>(
+  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listOrganizers>>, TError, TData>> & Pick<
+        UndefinedInitialDataOptions<
+          Awaited<ReturnType<typeof listOrganizers>>,
+          TError,
+          Awaited<ReturnType<typeof listOrganizers>>
+        > , 'initialData'
+      >, fetch?: RequestInit}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+export function useListOrganizers<TData = Awaited<ReturnType<typeof listOrganizers>>, TError = void>(
+  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listOrganizers>>, TError, TData>>, fetch?: RequestInit}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+export function useListOrganizers<TData = Awaited<ReturnType<typeof listOrganizers>>, TError = void>(
+  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listOrganizers>>, TError, TData>>, fetch?: RequestInit}
+ , queryClient?: QueryClient
+ ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
+
+  const queryOptions = getListOrganizersQueryOptions(options)
+
+  const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+
+
+
+
+
+
+export type grantRoleResponse204 = {
+  data: void
+  status: 204
+}
+
+export type grantRoleResponse401 = {
+  data: void
+  status: 401
+}
+
+export type grantRoleResponse404 = {
+  data: void
+  status: 404
+}
+
+export type grantRoleResponse422 = {
+  data: ValidationErrors
+  status: 422
+}
+
+export type grantRoleResponseSuccess = (grantRoleResponse204) & {
+  headers: Headers;
+};
+export type grantRoleResponseError = (grantRoleResponse401 | grantRoleResponse404 | grantRoleResponse422) & {
+  headers: Headers;
+};
+
+export type grantRoleResponse = (grantRoleResponseSuccess | grantRoleResponseError)
+
+export const getGrantRoleUrl = (memberId: number,) => {
+
+
+
+
+  return `/api/organizers/${memberId}`
+}
+
+export const grantRole = async (memberId: number, options?: RequestInit): Promise<grantRoleResponse> => {
+
+  const res = await fetch(getGrantRoleUrl(memberId),
+  {
+    ...options,
+    method: 'PUT'
+
+
+  }
+)
+
+
+  const body = [204, 205, 304].includes(res.status) ? null : await res.text();
+
+  const data: grantRoleResponse['data'] = body ? JSON.parse(body) : undefined
+  return { data, status: res.status, headers: res.headers } as grantRoleResponse
+}
+
+
+
+
+
+export const getGrantRoleMutationKey = () => ['grantRole'] as const;
+
+export const getGrantRoleMutationOptions = <TError = void | ValidationErrors,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof grantRole>>, TError,GrantRoleMutationVariables, TContext>, fetch?: RequestInit}
+): UseMutationOptions<Awaited<ReturnType<typeof grantRole>>, TError,GrantRoleMutationVariables, TContext> => {
+
+const mutationKey = getGrantRoleMutationKey();
+const {mutation: mutationOptions, fetch: fetchOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, fetch: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof grantRole>>, GrantRoleMutationVariables> = (props) => {
+          const {memberId} = props ?? {};
+
+          return  grantRole(memberId,fetchOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type GrantRoleMutationResult = NonNullable<Awaited<ReturnType<typeof grantRole>>>
+
+    export type GrantRoleMutationError = void | ValidationErrors
+    export type GrantRoleMutationVariables = {memberId: number}
+
+    export const useGrantRole = <TError = void | ValidationErrors,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof grantRole>>, TError,GrantRoleMutationVariables, TContext>, fetch?: RequestInit}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof grantRole>>,
+        TError,
+        GrantRoleMutationVariables,
+        TContext
+      > => {
+      return useMutation(getGrantRoleMutationOptions(options), queryClient);
+    }
+
+export type revokeRoleResponse204 = {
+  data: void
+  status: 204
+}
+
+export type revokeRoleResponse401 = {
+  data: void
+  status: 401
+}
+
+export type revokeRoleResponse422 = {
+  data: ValidationErrors
+  status: 422
+}
+
+export type revokeRoleResponseSuccess = (revokeRoleResponse204) & {
+  headers: Headers;
+};
+export type revokeRoleResponseError = (revokeRoleResponse401 | revokeRoleResponse422) & {
+  headers: Headers;
+};
+
+export type revokeRoleResponse = (revokeRoleResponseSuccess | revokeRoleResponseError)
+
+export const getRevokeRoleUrl = (memberId: number,) => {
+
+
+
+
+  return `/api/organizers/${memberId}`
+}
+
+export const revokeRole = async (memberId: number, options?: RequestInit): Promise<revokeRoleResponse> => {
+
+  const res = await fetch(getRevokeRoleUrl(memberId),
+  {
+    ...options,
+    method: 'DELETE'
+
+
+  }
+)
+
+
+  const body = [204, 205, 304].includes(res.status) ? null : await res.text();
+
+  const data: revokeRoleResponse['data'] = body ? JSON.parse(body) : undefined
+  return { data, status: res.status, headers: res.headers } as revokeRoleResponse
+}
+
+
+
+
+
+export const getRevokeRoleMutationKey = () => ['revokeRole'] as const;
+
+export const getRevokeRoleMutationOptions = <TError = void | ValidationErrors,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof revokeRole>>, TError,RevokeRoleMutationVariables, TContext>, fetch?: RequestInit}
+): UseMutationOptions<Awaited<ReturnType<typeof revokeRole>>, TError,RevokeRoleMutationVariables, TContext> => {
+
+const mutationKey = getRevokeRoleMutationKey();
+const {mutation: mutationOptions, fetch: fetchOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, fetch: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof revokeRole>>, RevokeRoleMutationVariables> = (props) => {
+          const {memberId} = props ?? {};
+
+          return  revokeRole(memberId,fetchOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type RevokeRoleMutationResult = NonNullable<Awaited<ReturnType<typeof revokeRole>>>
+
+    export type RevokeRoleMutationError = void | ValidationErrors
+    export type RevokeRoleMutationVariables = {memberId: number}
+
+    export const useRevokeRole = <TError = void | ValidationErrors,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof revokeRole>>, TError,RevokeRoleMutationVariables, TContext>, fetch?: RequestInit}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof revokeRole>>,
+        TError,
+        RevokeRoleMutationVariables,
+        TContext
+      > => {
+      return useMutation(getRevokeRoleMutationOptions(options), queryClient);
+    }
+
 export type projectPageResponse200 = {
   data: ProjectPage
   status: 200
@@ -5672,7 +5996,7 @@ const {mutation: mutationOptions, fetch: fetchOptions} = options ?
     }
 
 export type currentSessionResponse200 = {
-  data: Member
+  data: SignedInOrganizer
   status: 200
 }
 
@@ -5879,7 +6203,7 @@ const {mutation: mutationOptions, fetch: fetchOptions} = options ?
     }
 
 export type signInResponse201 = {
-  data: Member
+  data: SignedInOrganizer
   status: 201
 }
 

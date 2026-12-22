@@ -64,7 +64,7 @@ function lineUpPage(lineUp: GatheringLineUpMember[] = [ben, clara, dora], gather
   const changes: unknown[] = []
   server.use(
     getLegalLinksMockHandler({}),
-    getCurrentSessionMockHandler({ id: 9, firstName: 'Ada', lastName: 'Lovelace', mail: 'ada@example.org', language: 'en', active: true, organizer: true }),
+    getCurrentSessionMockHandler({ id: 9, firstName: 'Ada', lastName: 'Lovelace' }),
     getGetGatheringMockHandler(gathering),
     getListSectionsMockHandler([
       { id: 1, name: 'Soprano' },

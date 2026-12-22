@@ -31,7 +31,7 @@ function signedIn() {
   server.use(
     getLegalLinksMockHandler({}),
     getListProjectsMockHandler([]),
-    getCurrentSessionMockHandler({ id: 9, firstName: 'Ada', lastName: 'Lovelace', mail: 'ada@example.org', language: 'en', active: true, organizer: true }),
+    getCurrentSessionMockHandler({ id: 9, firstName: 'Ada', lastName: 'Lovelace' }),
   )
 }
 

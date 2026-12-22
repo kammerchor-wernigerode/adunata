@@ -1,18 +1,13 @@
-use axum::extract::Request;
-use axum::http::StatusCode;
-use axum::middleware::Next;
-use axum::response::{IntoResponse, Response};
-use roster_adapters::Tables;
+use access_adapters::RosterEvents;
+use roster_adapters::{MemberPorts, Tables};
 use roster_application::{
-    Failure, Language, MemberEvent, MemberEvents, MemberId, MemberView, Refused, SupportedLanguages,
+    Language, MemberEvent, MemberEvents, MemberId, MemberView, Refused, SupportedLanguages,
 };
 use sqlx::PgConnection;
+use use_case::Failure;
 
-use web::UseCase;
-
-use crate::{access, database, invitations, localization, mail, project_links, projects, secret};
-
-pub const LAST_ORGANIZER: Refused = Refused("last organizer");
+use crate::api::AppState;
+use crate::{access, database, invitations, localization, mail, project_links, projects};
 
 pub struct Catalogs;
 
@@ -40,25 +35,32 @@ impl Receivers {
     }
 }
 
+impl MemberPorts for AppState {
+    type Events = Receivers;
+    type Languages = Catalogs;
+
+    fn events(&self) -> Receivers {
+        Receivers::on(self.time_zone.today())
+    }
+
+    fn languages(&self) -> Catalogs {
+        Catalogs
+    }
+}
+
 impl MemberEvents<PgConnection> for Receivers {
     async fn announce(
         &self,
         connection: &mut PgConnection,
         event: MemberEvent,
     ) -> Result<Result<(), Refused>, Failure> {
+        let access = RosterEvents::new(access_adapters::Tables, access::members(self.today()));
+        if let Err(refused) = access.announce(connection, event).await? {
+            return Ok(Err(refused));
+        }
         match event {
-            MemberEvent::AboutToBeDeactivated(MemberId(id)) => {
-                Ok(access::member_about_to_be_deactivated(connection, id)
-                    .await?
-                    .map_err(|_| LAST_ORGANIZER))
-            }
+            MemberEvent::AboutToBeDeactivated(_) => Ok(Ok(())),
             MemberEvent::AboutToBeDeleted(MemberId(id)) => {
-                if access::member_about_to_be_deleted(connection, id)
-                    .await?
-                    .is_err()
-                {
-                    return Ok(Err(LAST_ORGANIZER));
-                }
                 mail::withdraw_of_member(connection, id).await?;
                 invitations::delete_of_member(connection, id).await?;
                 project_links::delete_of_member(connection, id).await?;
@@ -71,40 +73,6 @@ impl MemberEvents<PgConnection> for Receivers {
             }
         }
     }
-}
-
-pub async fn log_action(request: Request, next: Next) -> Response {
-    let mut response = next.run(request).await;
-    let Some(UseCase(use_case)) = response.extensions_mut().remove::<UseCase>() else {
-        return response;
-    };
-    let Some(failure) = response.extensions_mut().remove::<Failure>() else {
-        tracing::info!(
-            use_case,
-            status = response.status().as_u16(),
-            "action finished"
-        );
-        return response;
-    };
-    let error_id = secret::try_generate().map_or_else(
-        |_| "unavailable".to_owned(),
-        |secret| secret[..16].to_owned(),
-    );
-    if let Some(database) = failure
-        .cause::<sqlx::Error>()
-        .and_then(sqlx::Error::as_database_error)
-    {
-        tracing::error!(
-            error_id,
-            use_case,
-            code = database.code().as_deref(),
-            constraint = database.constraint(),
-            "action failed in the database"
-        );
-    } else {
-        tracing::error!(error_id, use_case, cause = %failure, "action failed");
-    }
-    (StatusCode::INTERNAL_SERVER_ERROR, error_id).into_response()
 }
 
 fn into_sqlx(failure: &Failure) -> sqlx::Error {
@@ -127,25 +95,6 @@ pub async fn member(
         .map_err(|failure| into_sqlx(&failure))
 }
 
-pub async fn members(
-    connection: &mut PgConnection,
-    ids: &[i64],
-) -> Result<Vec<MemberView>, sqlx::Error> {
-    let ids: Vec<MemberId> = ids.iter().copied().map(MemberId).collect();
-    roster_application::members_in(&Tables, connection, &ids)
-        .await
-        .map_err(|failure| into_sqlx(&failure))
-}
-
-pub async fn member_by_mail(
-    connection: &mut PgConnection,
-    mail: &str,
-) -> Result<Option<MemberView>, sqlx::Error> {
-    roster_application::member_by_mail_in(&Tables, connection, mail)
-        .await
-        .map_err(|failure| into_sqlx(&failure))
-}
-
 pub async fn active_members(connection: &mut PgConnection) -> Result<Vec<MemberView>, sqlx::Error> {
     roster_application::active_members_in(&Tables, connection)
         .await
@@ -162,7 +111,7 @@ pub async fn sections(
 
 #[cfg(test)]
 mod tests {
-    use roster_application::Failure;
+    use use_case::Failure;
 
     use super::into_sqlx;
     use crate::database;

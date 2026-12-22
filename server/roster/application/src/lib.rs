@@ -1,23 +1,20 @@
-mod failure;
 mod members;
 mod organizer;
 mod ports;
 mod sections;
 #[cfg(test)]
 mod testing;
-mod transaction;
 
-pub use failure::Failure;
 pub use members::{
     Applicant, MemberOutcome, MemberRefusal, MemberView, active_members, active_members_in,
     add_member, add_member_in, admit_member, admit_member_in, all_members, all_members_in,
-    change_member, change_member_in, delete_member, delete_member_in, member, member_by_mail,
-    member_by_mail_in, member_in, members, members_in,
+    change_member, change_member_in, delete_member, delete_member_in, hold_member_in, member,
+    member_by_mail, member_by_mail_in, member_in, members, members_in,
 };
 pub use organizer::OrganizerProof;
 pub use ports::{
     MemberConflict, MemberEvents, MemberQueries, MemberRepository, NameTaken, Refused,
-    SectionRepository, SupportedLanguages, Transactions,
+    SectionRepository, SupportedLanguages,
 };
 pub use roster_domain::{
     Direction, Language, MailAddress, MemberDetails, MemberEvent, MemberId, PersonName, Refusal,

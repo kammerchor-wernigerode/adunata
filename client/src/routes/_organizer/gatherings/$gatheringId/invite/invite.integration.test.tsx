@@ -23,11 +23,11 @@ import { setupApiServer } from '@/testing/server'
 
 const server = setupApiServer()
 
-const member: Member = { id: 1, firstName: 'Miriam', lastName: 'Çelik', mail: 'm@example.org', language: 'en', active: true, organizer: true, sectionId: 1 }
+const member: Member = { id: 1, firstName: 'Miriam', lastName: 'Çelik', mail: 'm@example.org', language: 'en', active: true, sectionId: 1 }
 const miriam = member
-const hannah: Member = { ...member, id: 2, firstName: 'Hannah', lastName: 'Grünewald', mail: 'h@example.org', organizer: false }
-const ada: Member = { ...member, id: 3, firstName: 'Ada', lastName: 'Lovelace', mail: 'a@example.org', organizer: false, sectionId: null }
-const clara: Member = { ...member, id: 4, firstName: 'Clara', lastName: 'Schumann', mail: 'c@example.org', organizer: false, active: false }
+const hannah: Member = { ...member, id: 2, firstName: 'Hannah', lastName: 'Grünewald', mail: 'h@example.org' }
+const ada: Member = { ...member, id: 3, firstName: 'Ada', lastName: 'Lovelace', mail: 'a@example.org', sectionId: null }
+const clara: Member = { ...member, id: 4, firstName: 'Clara', lastName: 'Schumann', mail: 'c@example.org', active: false }
 const members = [miriam, hannah, ada, clara]
 const weekend: Gathering = {
   id: 5,

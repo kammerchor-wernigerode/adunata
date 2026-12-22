@@ -71,7 +71,7 @@ const withResponses: JoinCheck = { invitedCount: 27, projects: [joined()], leavi
 function signedIn(projects: Project[] = [oratorio, passion], gathering: Gathering = advent) {
   server.use(
     getLegalLinksMockHandler({}),
-    getCurrentSessionMockHandler({ id: 9, firstName: 'Ada', lastName: 'Lovelace', mail: 'ada@example.org', language: 'en', active: true, organizer: true }),
+    getCurrentSessionMockHandler({ id: 9, firstName: 'Ada', lastName: 'Lovelace' }),
     getListProjectsMockHandler(projects),
     getGetGatheringMockHandler(gathering),
     getListLineUpMockHandler([]),

@@ -3,9 +3,42 @@
 version = 4
 
 [[package]]
+name = "access-adapters"
+version = "0.0.0"
+dependencies = [
+ "access-application",
+ "axum",
+ "roster-application",
+ "serde",
+ "sqlx",
+ "time",
+ "use-case",
+ "utoipa",
+ "utoipa-axum",
+ "web",
+]
+
+[[package]]
+name = "access-application"
+version = "0.0.0"
+dependencies = [
+ "access-domain",
+ "use-case",
+]
+
+[[package]]
+name = "access-domain"
+version = "0.0.0"
+dependencies = [
+ "kernel",
+]
+
+[[package]]
 name = "adunata"
 version = "0.0.0"
 dependencies = [
+ "access-adapters",
+ "access-application",
  "axum",
  "clap",
  "fluent-bundle",
@@ -27,6 +60,7 @@ dependencies = [
  "tracing-subscriber",
  "unic-langid",
  "url",
+ "use-case",
  "utoipa",
  "utoipa-axum",
  "uuid",
@@ -1375,6 +1409,7 @@ dependencies = [
  "roster-domain",
  "serde",
  "sqlx",
+ "use-case",
  "utoipa",
  "utoipa-axum",
  "web",
@@ -1385,6 +1420,7 @@ name = "roster-application"
 version = "0.0.0"
 dependencies = [
  "roster-domain",
+ "use-case",
 ]
 
 [[package]]
@@ -2300,6 +2336,10 @@ dependencies = [
  "percent-encoding",
  "serde",
 ]
+
+[[package]]
+name = "use-case"
+version = "0.0.0"
 
 [[package]]
 name = "utf8_iter"

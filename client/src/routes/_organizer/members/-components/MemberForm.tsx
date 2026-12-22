@@ -1,8 +1,8 @@
-import { useQueryClient } from '@tanstack/react-query'
+import { useQueryClient, type Query } from '@tanstack/react-query'
 import { useNavigate } from '@tanstack/react-router'
 import { useId, useState, type BaseSyntheticEvent, type ComponentProps } from 'react'
 import { Controller, useForm, type FieldPath } from 'react-hook-form'
-import { addMember, changeMember, getListMembersQueryKey, getListSectionsQueryKey, useListSections } from '@/api/generated/api'
+import { addMember, changeMember, getListMembersQueryKey, getListSectionsQueryKey, grantRole, revokeRole, useListSections } from '@/api/generated/api'
 import type { FieldError as ServerFieldError, Member, MemberChange } from '@/api/generated/model'
 import { Section } from '@/components/Section'
 import { Alert } from '@/components/ui/alert'
@@ -20,30 +20,39 @@ import { memberErrorMessage } from './memberErrorMessage'
 
 const fields = ['firstName', 'lastName', 'mail', 'language', 'active', 'organizer', 'sectionId'] as const
 
-export function MemberForm({ member }: { member?: Member }) {
+type MemberValues = MemberChange & { organizer: boolean }
+
+type MemberFormProps = { member?: Member; organizer?: boolean }
+
+function changesWithMember({ queryKey }: Query) {
+  return /^\/api\/(organizers|projects|gatherings)(\/|$)/.test(String(queryKey[0]))
+}
+
+export function MemberForm({ member, organizer = false }: MemberFormProps) {
   const id = useId()
   const translate = useTranslate()
   const navigate = useNavigate()
   const queryClient = useQueryClient()
   const [refusal, setRefusal] = useState('')
   const [deleting, setDeleting] = useState(false)
+  const [shownRole] = useState(organizer)
   const sections = dataOf(useListSections().data) ?? []
-  const form = useForm<MemberChange>({
-    defaultValues: member ?? { firstName: '', lastName: '', mail: '', language: 'de', active: true, organizer: false, sectionId: null },
+  const form = useForm<MemberValues>({
+    defaultValues: { firstName: '', lastName: '', mail: '', language: 'de', active: true, sectionId: null, ...member, organizer: shownRole },
   })
   const { errors, isSubmitting } = form.formState
   const focusAfterSave = useFocusAfterSave(isSubmitting)
 
   async function done(state?: { deleted: string }) {
+    await queryClient.invalidateQueries({ predicate: changesWithMember })
     await queryClient.invalidateQueries({ queryKey: getListMembersQueryKey() })
-    await queryClient.invalidateQueries({ predicate: ({ queryKey }) => /^\/api\/(projects|gatherings)(\/|$)/.test(String(queryKey[0])) })
     await navigate({ to: '/members', state, replace: state !== undefined })
   }
 
   function report(serverErrors: ServerFieldError[]) {
     if (serverErrors.some((error) => error.field === 'sectionId')) form.setValue('sectionId', null)
     for (const error of serverErrors) {
-      const field = (fields as readonly string[]).includes(error.field) ? (error.field as FieldPath<MemberChange>) : null
+      const field = (fields as readonly string[]).includes(error.field) ? (error.field as FieldPath<MemberValues>) : null
       if (field) form.setError(field, { type: 'server', message: memberErrorMessage(translate, error) })
       else setRefusal(memberErrorMessage(translate, error))
     }
@@ -64,20 +73,33 @@ export function MemberForm({ member }: { member?: Member }) {
     return form.handleSubmit(saveOrRefuse)(event)
   }
 
-  async function saveOrRefuse(values: MemberChange) {
+  async function saveOrRefuse(values: MemberValues) {
     if (!(await finished(() => save(values)))) refuseUnexpectedly()
   }
 
-  async function save(values: MemberChange) {
+  async function save(values: MemberValues) {
     setRefusal('')
-    const result = member ? await changeMember(member.id, values) : await addMember(values)
-    if (result.status === 200 || result.status === 201) return done()
+    if (values.organizer && !values.active) return report([{ field: 'organizer', code: 'invalid' }])
+    const { organizer: chosen, ...change } = values
+    const result = member ? await changeMember(member.id, change) : await addMember(change)
+    if (result.status === 422) return report(result.data.errors)
+    if (result.status === 401) return navigate({ to: '/sign-in' })
+    if (result.status !== 200 && result.status !== 201) return refuseUnexpectedly()
+    if (member && chosen !== shownRole) return saveRole(member.id, chosen)
+    return done()
+  }
+
+  async function saveRole(memberId: number, chosen: boolean) {
+    await queryClient.invalidateQueries({ predicate: changesWithMember, refetchType: 'none' })
+    await queryClient.invalidateQueries({ queryKey: getListMembersQueryKey(), refetchType: 'none' })
+    const result = await (chosen ? grantRole(memberId) : revokeRole(memberId))
+    if (result.status === 204) return done()
     if (result.status === 422) return report(result.data.errors)
     if (result.status === 401) return navigate({ to: '/sign-in' })
     refuseUnexpectedly()
   }
 
-  function described(field: FieldPath<MemberChange>) {
+  function described(field: FieldPath<MemberValues>) {
     return {
       'aria-invalid': errors[field] ? true : undefined,
       'aria-describedby': errors[field] ? `${id}-${field}-error` : undefined,
@@ -102,7 +124,7 @@ export function MemberForm({ member }: { member?: Member }) {
     )
   }
 
-  function errorOf(field: FieldPath<MemberChange>) {
+  function errorOf(field: FieldPath<MemberValues>) {
     const error = errors[field]
     return <FieldError id={`${id}-${field}-error`} errors={error ? [{ message: error.message }] : []} />
   }

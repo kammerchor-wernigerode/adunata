@@ -25,7 +25,6 @@ const ada: Member = {
   mail: 'ada@example.org',
   language: 'en',
   active: true,
-  organizer: true,
 }
 
 afterEach(() => {
@@ -38,6 +37,7 @@ function signedIn() {
     getLegalLinksMockHandler({}),
     getCurrentSessionMockHandler(ada),
     http.get('*/api/members', () => HttpResponse.json([ada])),
+    http.get('*/api/organizers', () => HttpResponse.json([])),
     http.get('*/api/members/1', () => HttpResponse.json(ada)),
     http.get('*/api/sections', () => HttpResponse.json([])),
   )

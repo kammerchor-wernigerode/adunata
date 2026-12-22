@@ -48,7 +48,7 @@ function numbered(count: number) {
 function signedIn(projects: Project[], gathering: Gathering = rehearsal) {
   server.use(
     getLegalLinksMockHandler({}),
-    getCurrentSessionMockHandler({ id: 9, firstName: 'Ada', lastName: 'Lovelace', mail: 'ada@example.org', language: 'en', active: true, organizer: true }),
+    getCurrentSessionMockHandler({ id: 9, firstName: 'Ada', lastName: 'Lovelace' }),
     getListProjectsMockHandler(projects),
     getGetGatheringMockHandler(gathering),
     getListLineUpMockHandler([]),

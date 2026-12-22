@@ -32,9 +32,9 @@ The API is the only interface between client and server. The server describes it
 
 ### White box server
 
-The server is cut into five bounded contexts, a shared kernel and a binary. This is the target architecture. [State of the migration](11-risks-and-technical-debt.md#state-of-the-migration) says which part of the code follows it. All contexts run in one process, share one database and complete an action in one transaction, as [ADR 0028](../decisions/0028-one-process-and-one-database-for-all-contexts.md) records. The inner structure that every context shares is described once in [Structure of a context](08-cross-cutting-concepts.md#structure-of-a-context).
+The server is cut into five bounded contexts, a shared kernel, two technical building blocks and a binary. This is the target architecture. [State of the migration](11-risks-and-technical-debt.md#state-of-the-migration) says which part of the code follows it. All contexts run in one process, share one database and complete an action in one transaction, as [ADR 0028](../decisions/0028-one-process-and-one-database-for-all-contexts.md) records. The inner structure that every context shares is described once in [Structure of a context](08-cross-cutting-concepts.md#structure-of-a-context).
 
-The diagram shows the contexts as the context map. A solid arrow points from the context that uses to the context that offers. A dashed arrow points from the context that is notified to the context that raises the domain event. Every context also uses the shared kernel, and the binary wires every context. The diagram leaves out both sets of arrows.
+The diagram shows the contexts as the context map. A solid arrow points from the context that uses to the context that offers. A dashed arrow points from the context that is notified to the context that raises the domain event. Every context also uses the shared kernel and the technical building blocks, and the binary wires every context. The diagram leaves out these arrows.
 
 ```mermaid
 flowchart TB
@@ -45,6 +45,8 @@ flowchart TB
     access[Access]
     delivery[Delivery]
     kernel[Shared kernel]
+    useCase[Use case]
+    web[Web]
     binary[Binary]
   end
   participation --> planning
@@ -63,9 +65,9 @@ flowchart TB
 |Solid|The context at the tail uses the use cases of the context at the head.|
 |Dashed|The context at the tail is notified by the context at the head through a domain event.|
 
-The elements are the five contexts Roster, Planning, Participation, Access and Delivery, the shared kernel and the binary. The solid arrows follow the table of relations below. The dashed arrows are the domain events. Participation is notified by Planning and by Roster. Access is notified by Roster. Delivery is notified by Roster about a member about to be deleted, so that it deletes every mail of that member. The solid arrows hold no cycle.
+The elements are the five contexts Roster, Planning, Participation, Access and Delivery, the shared kernel, the technical building blocks use case and web and the binary. The solid arrows follow the table of relations below. The dashed arrows are the domain events. Participation is notified by Planning and by Roster. Access is notified by Roster. Delivery is notified by Roster about a member about to be deleted, so that it deletes every mail of that member. The solid arrows hold no cycle.
 
-The technical building block [web](#web) holds what the HTTP adapters of all contexts share. It belongs to no context and knows none, so only adapter crates and the binary use it. The diagram leaves it out.
+The technical building block [web](#web) holds what the HTTP adapters of all contexts share. It belongs to no context and knows none, so only adapter crates and the binary use it. The technical building block [use case](#use-case) holds what the application rings of all contexts share. It knows no context either. Application crates, adapter crates and the binary use it.
 
 #### Reason for the cut
 
@@ -112,7 +114,7 @@ The list of events is a draft like the cut of the aggregates. Where it differs f
 
 #### Place in the source code
 
-The target is one folder per context under `server/` with one crate per ring. For a context `<context>` the crates are `<context>-domain`, `<context>-application` and `<context>-adapters` in the folders `server/<context>/domain`, `server/<context>/application` and `server/<context>/adapters`. The shared kernel is `server/kernel` and the technical building block `web` is `server/web`. The binary is the crate `adunata` in `server/`. Where the code does not follow the target yet, the black box names the files under `server/src/`. `dev/structure.py` compares the crates with the places that the black boxes name.
+The target is one folder per context under `server/` with one crate per ring. For a context `<context>` the crates are `<context>-domain`, `<context>-application` and `<context>-adapters` in the folders `server/<context>/domain`, `server/<context>/application` and `server/<context>/adapters`. The shared kernel is `server/kernel`. The technical building blocks are `server/use-case` and `server/web`. The binary is the crate `adunata` in `server/`. Where the code does not follow the target yet, the black box names the files under `server/src/`. `dev/structure.py` compares the crates with the places that the black boxes name.
 
 #### Roster
 
@@ -121,7 +123,7 @@ The target is one folder per context under `server/` with one crate per ring. Fo
 |Responsibility|Keeps the people who belong to the ensemble and the sections they stand in.|
 |Interface|Use cases to keep members and sections and to read them, and the domain events about a member who leaves or returns.|
 |Place in the source code|`server/roster/`|
-|Open points|The routes of members still answer in the old shape with the organizer role. A translating layer in the binary serves them until Access moves, see [transitional structures](11-risks-and-technical-debt.md#transitional-structures).|
+|Open points|None.|
 
 #### Planning
 
@@ -146,9 +148,9 @@ The target is one folder per context under `server/` with one crate per ring. Fo
 |Part|Content|
 |-|-|
 |Responsibility|Decides who may use organizer functions and keeps their sessions.|
-|Interface|Use cases to sign in, to sign out and to grant or revoke the role, the check that issues the proof of an organizer to the context that defines it, and the refusal of a domain event of Roster.|
-|Place in the source code|Target `server/access/`. Today `access.rs`, which keeps the role in the table `organizers`.|
-|Open points|`access.rs` builds the mail of a sign-in link itself, which the sending context does in an adapter of its own. Sign-in reads a member through the queries of Roster. The command that grants the role and the first organizer call the command of Roster that admits a member without a proof, as [authentication and authorization](08-cross-cutting-concepts.md#authentication-and-authorization) says.|
+|Interface|Use cases to sign in, to sign out and to list, grant or revoke the role, the check of a session with which the binary issues the proof of each context, and the refusal of a domain event of Roster.|
+|Place in the source code|`server/access/`|
+|Open points|The adapter that builds the mail with the sign-in link lies in the binary until Delivery moves, see [transitional structures](11-risks-and-technical-debt.md#transitional-structures).|
 
 #### Delivery
 
@@ -168,11 +170,20 @@ The target is one folder per context under `server/` with one crate per ring. Fo
 |Place in the source code|`server/kernel`. It holds the identifier of a member. Gathering and project are plain integers until Planning moves.|
 |Open points|Nothing else may enter the kernel without a decision, because each addition couples every context.|
 
+#### Use case
+
+|Part|Content|
+|-|-|
+|Responsibility|Holds what the application rings of every context share, which is the opaque technical error, the port for transactions and the commit after a success.|
+|Interface|The type of the technical error, the port for transactions and one function that commits a transaction once its use case succeeded.|
+|Place in the source code|`server/use-case`|
+|Open points|None.|
+
 #### Web
 
 |Part|Content|
 |-|-|
-|Responsibility|Holds what the HTTP adapters of every context share, which is the field error, its answer with status 422, the codes of errors, the name of a use case in an answer and the check for control characters in a text field.|
+|Responsibility|Holds what the HTTP adapters of every context share, which is the field error, its answer with status 422, the codes of errors, the name of a use case in an answer, the secret that a request carries in its header and the check for control characters in a text field.|
 |Interface|Types and functions of the web framework that an adapter returns.|
 |Place in the source code|`server/web`|
 |Open points|Its check for control characters is a copy of the check of Roster. It serves the old code and the names from the configuration until their contexts move, see [transitional structures](11-risks-and-technical-debt.md#transitional-structures).|
@@ -183,8 +194,8 @@ The target is one folder per context under `server/` with one crate per ring. Fo
 |-|-|
 |Responsibility|Holds what belongs to no context, which is reading the configuration, wiring adapters to ports, serving the client, health, the legal links, the timers for background work and the one place that handles a technical error.|
 |Interface|The commands of the binary, which the [installation guide](../operating/installation.md#commands) lists.|
-|Place in the source code|`server/`. `roster.rs` wires Roster, `main.rs`, `api.rs`, `serving.rs`, `client.rs`, `configuration.rs`, `database.rs`, `health.rs` and `legal.rs` hold the rest, and `localization.rs` and `secret.rs` have no home yet.|
-|Open points|Localization is open. The adapters of several contexts need it for mail and for error codes, and the architecture names no home for it. The same holds for the creation and hashing of secrets, which lie in `secret.rs` today.|
+|Place in the source code|`server/`. `roster.rs` wires Roster, `access.rs` gives Access its members, secrets, clock and mail, `actions.rs` logs each action and handles a technical error, `main.rs`, `api.rs`, `serving.rs`, `client.rs`, `configuration.rs`, `database.rs`, `health.rs` and `legal.rs` hold the rest, and `localization.rs` and `secret.rs` have no home yet.|
+|Open points|Localization is open. The adapters of several contexts need it for mail and for error codes, and the architecture names no home for it. The same holds for the creation and hashing of secrets, which lie in `secret.rs` today. The routes of the old modules check a session through an extractor in `access.rs`, see [transitional structures](11-risks-and-technical-debt.md#transitional-structures).|
 
 ### White box client
 
@@ -245,5 +256,5 @@ The other contexts have no level 3 for these reasons.
 
 - Roster has two small aggregates, member and section, with no entity inside and no rule that spans them.
 - Planning has two small aggregates, gathering and project, whose rules each touch one root.
-- Access has three aggregates that share no rule except the one that the events of Roster trigger.
+- Access has three small aggregates, organizer role, sign-in link and session. None refers to another one. The only rule that spans them is that a loss of the role ends the sessions and the unused sign-in links.
 - Delivery has one aggregate, the mail of the outbox, and no rule of the domain.

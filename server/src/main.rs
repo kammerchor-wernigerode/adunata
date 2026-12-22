@@ -1,4 +1,5 @@
 mod access;
+mod actions;
 mod api;
 mod calendar;
 mod client;
@@ -25,8 +26,9 @@ mod validation;
 use std::net::SocketAddr;
 use std::time::Duration;
 
+use access_application::Applicant;
 use clap::{CommandFactory, Parser, Subcommand};
-use configuration::{Configuration, FirstOrganizer, PublicUrl};
+use configuration::{Configuration, FirstOrganizer, InstanceTimeZone, PublicUrl, Retention};
 use tokio::net::TcpListener;
 
 const INVALID_CONFIGURATION: i32 = 78;
@@ -170,20 +172,13 @@ async fn grant_organizer(
     last_name: &str,
 ) {
     let pool = connect(&configuration).await;
-    let mut connection = pool.acquire().await.unwrap_or_else(|error| {
-        tracing::error!(%error, "database is not ready");
-        std::process::exit(database::exit_status(&error));
-    });
-    match access::grant_organizer(
-        &mut connection,
-        mail,
-        first_name,
-        last_name,
-        &configuration.default_language,
-        configuration.time_zone.today(),
-    )
-    .await
-    {
+    let applicant = Applicant {
+        mail: mail.to_owned(),
+        first_name: first_name.to_owned(),
+        last_name: last_name.to_owned(),
+        language: configuration.default_language.clone(),
+    };
+    match access::make_organizer(&pool, &applicant, configuration.time_zone.today()).await {
         Ok(member) => println!(
             "{} is an active organizer and can request a sign-in link",
             member.mail
@@ -192,6 +187,23 @@ async fn grant_organizer(
             tracing::error!(%error, "organizer role could not be granted");
             std::process::exit(exit_status_of(&error));
         }
+    }
+}
+
+async fn delete_expired_data(
+    pool: sqlx::PgPool,
+    retention: Retention,
+    time_zone: InstanceTimeZone,
+    interval: Duration,
+) {
+    loop {
+        if let Err(error) = responses::expire(&pool, retention, time_zone.today()).await {
+            tracing::error!(%error, "expired personal data could not be deleted");
+        }
+        if let Err(error) = access::delete_expired(&pool).await {
+            tracing::error!(%error, "ended sessions and sign-in links could not be deleted");
+        }
+        tokio::time::sleep(interval).await;
     }
 }
 
@@ -223,7 +235,7 @@ async fn serve(configuration: Configuration, local_mode: bool, dev: bool) {
         confine_to: configuration.mail_confinement.redirect,
     };
     tokio::spawn(mail::run(pool.clone(), delivery, Duration::from_secs(2)));
-    tokio::spawn(responses::run_retention(
+    tokio::spawn(delete_expired_data(
         pool.clone(),
         configuration.retention,
         configuration.time_zone.clone(),
@@ -255,7 +267,7 @@ async fn serve(configuration: Configuration, local_mode: bool, dev: bool) {
         contact_mail: configuration.contact_mail,
         ensemble_name: configuration.ensemble_name,
         trusted_proxies: configuration.trusted_proxies,
-        sign_in_limiter: access::SignInLimiter::default(),
+        sign_in_limiter: access_adapters::SignInLimiter::default(),
         time_zone: configuration.time_zone,
         local_mode,
     };
@@ -282,11 +294,11 @@ async fn create_first_organizer(
     first_organizer: Option<&FirstOrganizer>,
     language: &str,
     today: time::Date,
-) -> Result<(), roster_application::Failure> {
+) -> Result<(), use_case::Failure> {
     match access::ensure_first_organizer(pool, first_organizer, language, today).await? {
-        access::FirstOrganizerOutcome::Created => tracing::info!("first organizer created"),
-        access::FirstOrganizerOutcome::AlreadyPresent => {}
-        access::FirstOrganizerOutcome::NobodyCanSignIn => tracing::warn!(
+        access_application::FirstOrganizer::Created => tracing::info!("first organizer created"),
+        access_application::FirstOrganizer::AlreadyPresent => {}
+        access_application::FirstOrganizer::NobodyCanSignIn => tracing::warn!(
             "the instance has no active organizer, so nobody can sign in. Set ADNT_BOOTSTRAP_ORGANIZER_MAIL with both names or run adunata grant-organizer"
         ),
     }
@@ -301,7 +313,7 @@ async fn prepare_organizers(
     public_url: &PublicUrl,
     local_mode: bool,
     today: time::Date,
-) -> Result<Option<String>, roster_application::Failure> {
+) -> Result<Option<String>, use_case::Failure> {
     if !local_mode {
         create_first_organizer(pool, first_organizer.as_ref(), language, today).await?;
         return Ok(None);
@@ -309,12 +321,12 @@ async fn prepare_organizers(
     tracing::warn!("local mode is on, so the log contains sign-in links");
     let first_organizer = first_organizer.unwrap_or_else(access::local_organizer);
     create_first_organizer(pool, Some(&first_organizer), language, today).await?;
-    let link = access::local_sign_in_link(pool, public_url).await?;
+    let link = access::local_sign_in_link(pool, public_url, today).await?;
     tracing::info!(link, "sign-in link for local mode");
     Ok(Some(link))
 }
 
-fn exit_status_of(failure: &roster_application::Failure) -> i32 {
+fn exit_status_of(failure: &use_case::Failure) -> i32 {
     failure
         .cause::<sqlx::Error>()
         .map_or(1, database::exit_status)
@@ -445,7 +457,7 @@ mod integration {
         }
 
         async fn organizers(pool: &PgPool) -> Vec<String> {
-            sqlx::query_scalar("SELECT members.mail FROM members JOIN organizers ON organizers.member_id = members.id WHERE members.active ORDER BY members.id")
+            sqlx::query_scalar("SELECT members.mail FROM members JOIN access.organizers ON organizers.member_id = members.id WHERE members.active ORDER BY members.id")
                 .fetch_all(pool)
                 .await
                 .unwrap()
@@ -512,7 +524,7 @@ mod integration {
         async fn instance_already_has_an_organizer() {
             let database = fresh_database().await;
             let pool = database.pool();
-            sqlx::query("WITH member AS (INSERT INTO members (first_name, last_name, mail, language) VALUES ('Clara', 'Schumann', 'clara@example.org', 'en') RETURNING id) INSERT INTO organizers (member_id) SELECT id FROM member")
+            sqlx::query("WITH member AS (INSERT INTO members (first_name, last_name, mail, language) VALUES ('Clara', 'Schumann', 'clara@example.org', 'en') RETURNING id) INSERT INTO access.organizers (member_id) SELECT id FROM member")
                 .execute(&pool)
                 .await
                 .unwrap();
@@ -533,7 +545,7 @@ mod integration {
                     .unwrap();
             assert_eq!(link, None);
             assert_eq!(organizers(&pool).await, Vec::<String>::new());
-            assert_eq!(count(&pool, "sign_in_links").await, 0);
+            assert_eq!(count(&pool, "access.sign_in_links").await, 0);
         }
     }
 

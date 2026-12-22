@@ -3,13 +3,14 @@ use axum::http::StatusCode;
 use axum::response::{IntoResponse, Response};
 use axum::{Extension, Json};
 use roster_application::{
-    Failure, MemberId, SectionId, SectionName, SectionOutcome, SectionRefusal, SectionView,
+    MemberId, SectionId, SectionName, SectionOutcome, SectionRefusal, SectionView,
 };
 use serde::{Deserialize, Serialize};
+use use_case::Failure;
 use utoipa::ToSchema;
 use utoipa_axum::router::OpenApiRouter;
 use utoipa_axum::routes;
-use web::{ErrorCode, FieldError, UseCase, field_error, invalid};
+use web::{ErrorCode, FieldError, action, field_error, invalid};
 
 use crate::{Database, Organizer, OrganizerCheck, Tables, refusal_code};
 
@@ -77,7 +78,7 @@ pub struct Move {
     pub direction: Direction,
 }
 
-pub fn router<S>() -> OpenApiRouter<S>
+pub fn section_router<S>() -> OpenApiRouter<S>
 where
     S: OrganizerCheck + Clone + Send + Sync + 'static,
     Database: FromRef<S>,
@@ -88,11 +89,7 @@ where
         .routes(routes!(move_section))
 }
 
-fn action(use_case: &'static str, response: Response) -> Response {
-    (Extension(UseCase(use_case)), response).into_response()
-}
-
-fn failed(failure: Failure) -> Response {
+pub fn failed(failure: Failure) -> Response {
     (StatusCode::INTERNAL_SERVER_ERROR, Extension(failure)).into_response()
 }
 

@@ -1,274 +1,219 @@
-use std::collections::{HashMap, VecDeque};
-use std::net::{IpAddr, SocketAddr};
-use std::sync::{Arc, Mutex};
-use std::time::{Duration, Instant};
+use std::net::IpAddr;
+use std::time::SystemTime;
 
-use axum::extract::{ConnectInfo, FromRequestParts, Request, State};
+use access_adapters::{RosterMembers, SignInLimiter, Tables, Wiring};
+use access_application::{
+    Applicant, Clock, FirstOrganizer, LimitPerAddress, NotAdmitted, Person, Secret, Secrets,
+    SignInMail,
+};
+use axum::extract::FromRequestParts;
 use axum::http::request::Parts;
-use axum::http::{HeaderMap, HeaderValue, Method, StatusCode, header};
-use axum::middleware::{Next, from_fn_with_state};
-use axum::response::{IntoResponse, Response};
-use axum::{Json, Router};
+use axum::response::Response;
 use fluent_bundle::FluentArgs;
-use roster_adapters::{MemberInput, Tables};
-use roster_application::{Failure, MemberRefusal, OrganizerProof};
-use serde::Deserialize;
-use sqlx::{Connection, PgConnection};
-use utoipa::ToSchema;
-use utoipa_axum::router::OpenApiRouter;
-use utoipa_axum::routes;
+use roster_adapters::{Database, MemberInput};
+use roster_application::OrganizerProof;
+use sqlx::{PgConnection, PgPool};
+use use_case::Failure;
 
 use crate::api::AppState;
-use crate::configuration::{FirstOrganizer, Network, PublicUrl};
+use crate::configuration::{self, PublicUrl};
 use crate::mail::{self, Mail};
-use crate::members::Member;
-use crate::roster::{self, Catalogs, Receivers};
+use crate::roster::{Catalogs, Receivers};
 use crate::{localization, secret};
 
-const SESSION_DAYS: i32 = 14;
-const LINKS_PER_ADDRESS_AND_HOUR: i64 = 3;
-const REQUESTS_PER_NETWORK_ADDRESS_AND_HOUR: usize = 20;
-const HOUR: Duration = Duration::from_hours(1);
-const SECURE_COOKIE_NAME: &str = "__Host-adunata_session";
+pub struct SystemSecrets;
 
-pub fn with_origin_check(api: Router, public_url: &PublicUrl) -> Router {
-    api.layer(from_fn_with_state(public_url.origin(), check_origin))
-}
-
-async fn check_origin(State(origin): State<String>, request: Request, next: Next) -> Response {
-    let safe = matches!(*request.method(), Method::GET | Method::HEAD);
-    let foreign = request
-        .headers()
-        .get(header::ORIGIN)
-        .is_some_and(|sent| sent.as_bytes() != origin.as_bytes());
-    if !safe && foreign {
-        return StatusCode::FORBIDDEN.into_response();
+impl Secrets for SystemSecrets {
+    fn create(&self) -> Result<Secret, Failure> {
+        let text = secret::try_generate()?;
+        Ok(Secret {
+            hash: secret::hash(&text),
+            text,
+        })
     }
-    next.run(request).await
+
+    fn hash(&self, secret: &str) -> Vec<u8> {
+        secret::hash(secret)
+    }
 }
 
-#[derive(Clone, Debug, Deserialize, ToSchema)]
-pub struct SignInRequest {
-    pub mail: String,
+pub struct SystemClock;
+
+impl Clock for SystemClock {
+    fn now(&self) -> SystemTime {
+        SystemTime::now()
+    }
 }
 
-#[derive(Debug, PartialEq, Eq)]
-pub enum FirstOrganizerOutcome {
-    Created,
-    AlreadyPresent,
-    NobodyCanSignIn,
+pub type Members = RosterMembers<roster_adapters::Tables, Receivers>;
+
+pub fn members(today: time::Date) -> Members {
+    RosterMembers::new(roster_adapters::Tables, Receivers::on(today), to_roster)
+}
+
+fn to_roster(applicant: &Applicant) -> Result<roster_application::Applicant, NotAdmitted> {
+    let input = MemberInput {
+        first_name: applicant.first_name.clone(),
+        last_name: applicant.last_name.clone(),
+        mail: applicant.mail.clone(),
+        language: applicant.language.clone(),
+    };
+    roster_adapters::applicant(&input, &Catalogs).map_err(|errors| {
+        let fields: Vec<String> = errors.into_iter().map(|error| error.field).collect();
+        NotAdmitted(format!("invalid {}", fields.join(", ")))
+    })
+}
+
+#[deprecated(
+    note = "transitional adapter that sends the sign-in link with the old code of Delivery, moved into access-adapters by the change that moves Delivery"
+)]
+pub struct SignInMails {
+    public_url: PublicUrl,
+    instance: mail::Instance,
+    local_mode: bool,
+}
+
+#[expect(deprecated, reason = "the transitional adapter implements its port")]
+impl SignInMail<PgConnection> for SignInMails {
+    async fn send(
+        &self,
+        connection: &mut PgConnection,
+        person: &Person,
+        secret: &str,
+    ) -> Result<(), Failure> {
+        let link = sign_in_link(&self.public_url, secret);
+        mail::enqueue(connection, &sign_in_mail(person, &link, &self.instance)).await?;
+        if self.local_mode {
+            tracing::info!(link, "sign-in link for local mode");
+        }
+        Ok(())
+    }
+}
+
+fn sign_in_link(public_url: &PublicUrl, secret: &str) -> String {
+    public_url.link(&format!("/sign-in#{secret}"))
+}
+
+impl Wiring for AppState {
+    type Transactions = Database;
+    type Members = Members;
+    type Mails = SignInMails;
+    type Secrets = SystemSecrets;
+    type Clock = SystemClock;
+
+    fn transactions(&self) -> Database {
+        Database::new(self.pool.clone())
+    }
+
+    fn members(&self) -> Members {
+        members(self.time_zone.today())
+    }
+
+    fn mails(&self) -> SignInMails {
+        SignInMails {
+            public_url: self.public_url.clone(),
+            instance: self.mail_instance(),
+            local_mode: self.local_mode,
+        }
+    }
+
+    fn secrets(&self) -> SystemSecrets {
+        SystemSecrets
+    }
+
+    fn clock(&self) -> SystemClock {
+        SystemClock
+    }
+
+    fn limit_per_address(&self) -> LimitPerAddress {
+        if self.local_mode {
+            LimitPerAddress::Lifted
+        } else {
+            LimitPerAddress::Applies
+        }
+    }
+
+    fn limiter(&self) -> &SignInLimiter {
+        &self.sign_in_limiter
+    }
+
+    fn trusts_proxy(&self, address: IpAddr) -> bool {
+        self.trusted_proxies
+            .iter()
+            .any(|network| network.contains(address))
+    }
+
+    fn localhost_port(&self) -> Option<u16> {
+        self.public_url.localhost_port()
+    }
+}
+
+#[deprecated(
+    note = "transitional extractor for the routes of the old modules, replaced by the proof of each context for its routes when the context moves"
+)]
+pub struct Organizer;
+
+#[expect(deprecated, reason = "the transitional extractor builds itself")]
+impl FromRequestParts<AppState> for Organizer {
+    type Rejection = Response;
+
+    async fn from_request_parts(
+        parts: &mut Parts,
+        state: &AppState,
+    ) -> Result<Self, Self::Rejection> {
+        access_adapters::check(parts, state).await.map(|_| Self)
+    }
+}
+
+impl roster_adapters::OrganizerCheck for AppState {
+    async fn organizer(&self, parts: &mut Parts) -> Result<OrganizerProof, Response> {
+        access_adapters::check(parts, self)
+            .await
+            .map(|_| OrganizerProof::issued_by_access())
+    }
 }
 
 /// Creates the first organizer from the settings if the instance has no active organizer yet.
 pub async fn ensure_first_organizer(
-    pool: &sqlx::PgPool,
-    first: Option<&FirstOrganizer>,
+    pool: &PgPool,
+    first: Option<&configuration::FirstOrganizer>,
     language: &str,
     today: time::Date,
-) -> Result<FirstOrganizerOutcome, Failure> {
-    let mut connection = pool.acquire().await?;
-    if oldest_active_organizer(&mut connection).await?.is_some() {
-        return Ok(FirstOrganizerOutcome::AlreadyPresent);
-    }
-    let Some(first) = first else {
-        return Ok(FirstOrganizerOutcome::NobodyCanSignIn);
-    };
-    grant_organizer(
-        &mut connection,
-        &first.mail,
-        &first.first_name,
-        &first.last_name,
-        language,
-        today,
-    )
-    .await?;
-    Ok(FirstOrganizerOutcome::Created)
-}
-
-#[derive(Debug)]
-pub struct OrganizerNotAdmitted(String);
-
-impl std::fmt::Display for OrganizerNotAdmitted {
-    fn fmt(&self, formatter: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        formatter.write_str(&self.0)
-    }
-}
-
-impl std::error::Error for OrganizerNotAdmitted {}
-
-pub async fn grant_organizer(
-    connection: &mut PgConnection,
-    mail: &str,
-    first_name: &str,
-    last_name: &str,
-    language: &str,
-    today: time::Date,
-) -> Result<Member, Failure> {
-    let input = MemberInput {
-        first_name: first_name.to_owned(),
-        last_name: last_name.to_owned(),
-        mail: mail.to_owned(),
+) -> Result<FirstOrganizer, Failure> {
+    let first = first.map(|first| Applicant {
+        mail: first.mail.clone(),
+        first_name: first.first_name.clone(),
+        last_name: first.last_name.clone(),
         language: language.to_owned(),
-    };
-    let applicant = roster_adapters::applicant(&input, &Catalogs).map_err(|errors| {
-        let fields: Vec<String> = errors.into_iter().map(|error| error.field).collect();
-        OrganizerNotAdmitted(format!("invalid {}", fields.join(", ")))
-    })?;
-    let mut transaction = connection.begin().await?;
-    let admitted = roster_application::admit_member_in(
+    });
+    access_application::ensure_first_organizer(
+        &Database::new(pool.clone()),
         &Tables,
-        &Receivers::on(today),
-        &mut transaction,
+        &members(today),
+        first.as_ref(),
+    )
+    .await?
+    .map_err(Failure::new)
+}
+
+pub async fn make_organizer(
+    pool: &PgPool,
+    applicant: &Applicant,
+    today: time::Date,
+) -> Result<Person, Failure> {
+    access_application::make_organizer(
+        &Database::new(pool.clone()),
+        &Tables,
+        &members(today),
         applicant,
     )
     .await?
-    .map_err(|refusal: MemberRefusal| OrganizerNotAdmitted(format!("{refusal:?}")))?;
-    grant_role(&mut transaction, admitted.id.0).await?;
-    transaction.commit().await?;
-    Ok(Member::of(admitted, true))
-}
-
-#[derive(Debug, PartialEq, Eq)]
-pub struct LastOrganizer;
-
-#[must_use]
-pub fn may_hold_role(active: bool) -> bool {
-    active
-}
-
-async fn holds_role(connection: &mut PgConnection, member_id: i64) -> Result<bool, sqlx::Error> {
-    sqlx::query_scalar("SELECT EXISTS (SELECT 1 FROM organizers WHERE member_id = $1)")
-        .bind(member_id)
-        .fetch_one(connection)
-        .await
-}
-
-async fn role_holders(connection: &mut PgConnection) -> Result<Vec<i64>, sqlx::Error> {
-    sqlx::query_scalar("SELECT member_id FROM organizers ORDER BY member_id")
-        .fetch_all(connection)
-        .await
-}
-
-pub async fn organizer_ids(
-    connection: &mut PgConnection,
-) -> Result<std::collections::HashSet<i64>, sqlx::Error> {
-    Ok(role_holders(connection).await?.into_iter().collect())
-}
-
-async fn is_last_organizer(
-    connection: &mut PgConnection,
-    member_id: i64,
-) -> Result<bool, sqlx::Error> {
-    let others: Vec<i64> =
-        sqlx::query_scalar("SELECT member_id FROM organizers ORDER BY member_id FOR UPDATE")
-            .fetch_all(&mut *connection)
-            .await?
-            .into_iter()
-            .filter(|holder| *holder != member_id)
-            .collect();
-    let members = roster::members(connection, &others).await?;
-    Ok(!members.iter().any(|member| member.active))
-}
-
-pub async fn grant_role(connection: &mut PgConnection, member_id: i64) -> Result<(), sqlx::Error> {
-    sqlx::query("INSERT INTO organizers (member_id) VALUES ($1) ON CONFLICT DO NOTHING")
-        .bind(member_id)
-        .execute(connection)
-        .await
-        .map(|_| ())
-}
-
-pub async fn revoke_role(
-    connection: &mut PgConnection,
-    member_id: i64,
-) -> Result<Result<(), LastOrganizer>, sqlx::Error> {
-    if !holds_role(connection, member_id).await? {
-        return Ok(Ok(()));
-    }
-    let active = roster::member(connection, member_id)
-        .await?
-        .is_some_and(|member| member.active);
-    if active && is_last_organizer(connection, member_id).await? {
-        return Ok(Err(LastOrganizer));
-    }
-    sqlx::query("DELETE FROM organizers WHERE member_id = $1")
-        .bind(member_id)
-        .execute(connection)
-        .await?;
-    Ok(Ok(()))
-}
-
-#[deprecated(
-    note = "transitional receiver of a Roster event in the old code of Access, removed by the change that moves Access"
-)]
-pub async fn member_about_to_be_deactivated(
-    connection: &mut PgConnection,
-    member_id: i64,
-) -> Result<Result<(), LastOrganizer>, sqlx::Error> {
-    revoke_role(connection, member_id).await
-}
-
-#[deprecated(
-    note = "transitional receiver of a Roster event in the old code of Access, removed by the change that moves Access"
-)]
-pub async fn member_about_to_be_deleted(
-    connection: &mut PgConnection,
-    member_id: i64,
-) -> Result<Result<(), LastOrganizer>, sqlx::Error> {
-    if let Err(last) = revoke_role(connection, member_id).await? {
-        return Ok(Err(last));
-    }
-    sqlx::query("DELETE FROM sessions WHERE member_id = $1")
-        .bind(member_id)
-        .execute(&mut *connection)
-        .await?;
-    sqlx::query("DELETE FROM sign_in_links WHERE member_id = $1")
-        .bind(member_id)
-        .execute(connection)
-        .await
-        .map(|_| Ok(()))
-}
-
-pub async fn active_organizer(
-    connection: &mut PgConnection,
-    member_id: i64,
-) -> Result<Option<Member>, sqlx::Error> {
-    if !holds_role(connection, member_id).await? {
-        return Ok(None);
-    }
-    Ok(roster::member(connection, member_id)
-        .await?
-        .filter(|member| member.active)
-        .map(|member| Member::of(member, true)))
-}
-
-async fn active_organizer_by_mail(
-    connection: &mut PgConnection,
-    mail: &str,
-) -> Result<Option<Member>, sqlx::Error> {
-    let Some(member) = roster::member_by_mail(connection, mail).await? else {
-        return Ok(None);
-    };
-    if !member.active || !holds_role(connection, member.id.0).await? {
-        return Ok(None);
-    }
-    Ok(Some(Member::of(member, true)))
-}
-
-async fn oldest_active_organizer(
-    connection: &mut PgConnection,
-) -> Result<Option<Member>, sqlx::Error> {
-    let holders = role_holders(connection).await?;
-    Ok(roster::members(connection, &holders)
-        .await?
-        .into_iter()
-        .find(|member| member.active)
-        .map(|member| Member::of(member, true)))
+    .map_err(Failure::new)
 }
 
 /// The member that local mode makes first organizer when the settings name none.
-pub fn local_organizer() -> FirstOrganizer {
-    FirstOrganizer {
+pub fn local_organizer() -> configuration::FirstOrganizer {
+    configuration::FirstOrganizer {
         mail: "organizer@example.org".to_owned(),
         first_name: "Ada".to_owned(),
         last_name: "Lovelace".to_owned(),
@@ -277,216 +222,28 @@ pub fn local_organizer() -> FirstOrganizer {
 
 /// Creates a sign-in link for the oldest active organizer, for a run in local mode. It sends no mail and ignores the limit per address, so frequent restarts keep working.
 pub async fn local_sign_in_link(
-    pool: &sqlx::PgPool,
+    pool: &PgPool,
     public_url: &PublicUrl,
-) -> Result<String, sqlx::Error> {
-    let mut transaction = pool.begin().await?;
-    let organizer = oldest_active_organizer(&mut transaction)
-        .await?
-        .ok_or(sqlx::Error::RowNotFound)?;
-    let link = store_sign_in_link(&mut transaction, public_url, organizer.id).await?;
-    transaction.commit().await?;
-    Ok(link)
+    today: time::Date,
+) -> Result<String, Failure> {
+    let secret = access_application::create_local_link(
+        &Database::new(pool.clone()),
+        &Tables,
+        &members(today),
+        &SystemSecrets,
+        &SystemClock,
+    )
+    .await?
+    .ok_or(sqlx::Error::RowNotFound)?;
+    Ok(sign_in_link(public_url, &secret))
 }
 
 /// Deletes sessions that have ended and sign-in links that are used or expired.
-pub async fn delete_expired(connection: &mut PgConnection) -> Result<(), sqlx::Error> {
-    sqlx::query("DELETE FROM sessions WHERE expires_at <= now()")
-        .execute(&mut *connection)
-        .await?;
-    sqlx::query("DELETE FROM sign_in_links WHERE used_at IS NOT NULL OR expires_at <= now()")
-        .execute(connection)
-        .await
-        .map(|_| ())
+pub async fn delete_expired(pool: &PgPool) -> Result<(), Failure> {
+    access_application::delete_expired(&Database::new(pool.clone()), &Tables, &SystemClock).await
 }
 
-#[derive(Clone, Default)]
-pub struct SignInLimiter {
-    requests: Arc<Mutex<HashMap<IpAddr, VecDeque<Instant>>>>,
-}
-
-impl SignInLimiter {
-    /// Records a request and tells whether the address stays within its limit for the past hour.
-    fn allow(&self, address: IpAddr, now: Instant) -> bool {
-        let mut requests = self
-            .requests
-            .lock()
-            .expect("no thread panics while holding the limiter");
-        requests.retain(|_, times| {
-            while times
-                .front()
-                .is_some_and(|time| now.duration_since(*time) >= HOUR)
-            {
-                times.pop_front();
-            }
-            !times.is_empty()
-        });
-        let times = requests.entry(address).or_default();
-        if times.len() >= REQUESTS_PER_NETWORK_ADDRESS_AND_HOUR {
-            return false;
-        }
-        times.push_back(now);
-        true
-    }
-}
-
-pub struct ClientAddress(pub Option<IpAddr>);
-
-impl FromRequestParts<AppState> for ClientAddress {
-    type Rejection = StatusCode;
-
-    fn from_request_parts(
-        parts: &mut Parts,
-        state: &AppState,
-    ) -> impl Future<Output = Result<Self, Self::Rejection>> + Send {
-        let peer = parts
-            .extensions
-            .get::<ConnectInfo<SocketAddr>>()
-            .map(|ConnectInfo(address)| address.ip());
-        std::future::ready(Ok(Self(
-            peer.map(|peer| client_address(peer, &parts.headers, &state.trusted_proxies)),
-        )))
-    }
-}
-
-fn client_address(peer: IpAddr, headers: &HeaderMap, trusted: &[Network]) -> IpAddr {
-    let is_trusted = |address: IpAddr| trusted.iter().any(|network| network.contains(address));
-    if !is_trusted(peer) {
-        return peer;
-    }
-    let forwarded: Vec<IpAddr> = headers
-        .get_all("x-forwarded-for")
-        .iter()
-        .filter_map(|value| value.to_str().ok())
-        .flat_map(|value| value.split(','))
-        .map(|entry| entry.trim().parse::<IpAddr>().ok())
-        .collect::<Option<_>>()
-        .unwrap_or_default();
-    forwarded
-        .into_iter()
-        .rev()
-        .find(|address| !is_trusted(*address))
-        .unwrap_or(peer)
-}
-
-/// The signed-in organizer. Organizer routes take it as an argument and so reject every request without a valid session with status 401. The session counts only while its member is active and holds the organizer role.
-pub struct Organizer(pub Member);
-
-impl FromRequestParts<AppState> for Organizer {
-    type Rejection = StatusCode;
-
-    async fn from_request_parts(
-        parts: &mut Parts,
-        state: &AppState,
-    ) -> Result<Self, Self::Rejection> {
-        let cookie = session_cookie_name(&state.public_url);
-        let Some(secret) = cookie_value(&parts.headers, &cookie) else {
-            return Err(StatusCode::UNAUTHORIZED);
-        };
-        let mut connection = state
-            .pool
-            .acquire()
-            .await
-            .map_err(|_| StatusCode::INTERNAL_SERVER_ERROR)?;
-        session_organizer(&mut connection, secret)
-            .await
-            .map_err(|_| StatusCode::INTERNAL_SERVER_ERROR)?
-            .map(Organizer)
-            .ok_or(StatusCode::UNAUTHORIZED)
-    }
-}
-
-impl roster_adapters::OrganizerCheck for AppState {
-    async fn organizer(&self, parts: &mut Parts) -> Result<OrganizerProof, StatusCode> {
-        Organizer::from_request_parts(parts, self)
-            .await
-            .map(|_| OrganizerProof::issued_by_access())
-    }
-}
-
-pub fn router() -> OpenApiRouter<AppState> {
-    OpenApiRouter::new()
-        .routes(routes!(request_sign_in))
-        .routes(routes!(sign_in))
-        .routes(routes!(current_session, sign_out))
-}
-
-#[utoipa::path(
-    post,
-    path = "/api/sign-in-requests",
-    request_body = SignInRequest,
-    responses((status = 202, description = "Same answer whether or not the address belongs to an organizer"))
-)]
-async fn request_sign_in(
-    State(state): State<AppState>,
-    ClientAddress(client): ClientAddress,
-    Json(request): Json<SignInRequest>,
-) -> StatusCode {
-    if let Some(client) = client
-        && !state.sign_in_limiter.allow(client, Instant::now())
-    {
-        return StatusCode::ACCEPTED;
-    }
-    if let Err(error) = send_sign_in_link(&state, &request.mail).await {
-        tracing::error!(%error, "sign-in link could not be stored");
-    }
-    StatusCode::ACCEPTED
-}
-
-async fn send_sign_in_link(state: &AppState, mail_address: &str) -> Result<(), sqlx::Error> {
-    let mut transaction = state.pool.begin().await?;
-    let Some(organizer) = active_organizer_by_mail(&mut transaction, mail_address).await? else {
-        return Ok(());
-    };
-    if !state.local_mode
-        && links_of_the_past_hour(&mut transaction, organizer.id).await?
-            >= LINKS_PER_ADDRESS_AND_HOUR
-    {
-        return Ok(());
-    }
-    let link = store_sign_in_link(&mut transaction, &state.public_url, organizer.id).await?;
-    mail::enqueue(
-        &mut transaction,
-        &sign_in_mail(&organizer, &link, &state.mail_instance()),
-    )
-    .await?;
-    transaction.commit().await?;
-    if state.local_mode {
-        tracing::info!(link, "sign-in link for local mode");
-    }
-    Ok(())
-}
-
-async fn links_of_the_past_hour(
-    connection: &mut PgConnection,
-    member_id: i64,
-) -> Result<i64, sqlx::Error> {
-    sqlx::query_scalar(
-        "SELECT count(*) FROM sign_in_links WHERE member_id = $1 AND created_at > now() - interval '1 hour'",
-    )
-    .bind(member_id)
-    .fetch_one(connection)
-    .await
-}
-
-/// Stores a sign-in link for a member that works once within one hour and returns the link.
-async fn store_sign_in_link(
-    connection: &mut PgConnection,
-    public_url: &PublicUrl,
-    member_id: i64,
-) -> Result<String, sqlx::Error> {
-    let secret = secret::generate();
-    sqlx::query(
-        "INSERT INTO sign_in_links (member_id, secret_hash, expires_at) VALUES ($1, $2, now() + interval '1 hour')",
-    )
-    .bind(member_id)
-    .bind(secret::hash(&secret))
-    .execute(connection)
-    .await?;
-    Ok(public_url.link(&format!("/sign-in#{secret}")))
-}
-
-fn sign_in_mail(organizer: &Member, link: &str, instance: &mail::Instance) -> Mail {
+fn sign_in_mail(organizer: &Person, link: &str, instance: &mail::Instance) -> Mail {
     let localizer = localization::localizer();
     let mut args = FluentArgs::new();
     args.set("firstName", organizer.first_name.clone());
@@ -511,7 +268,7 @@ fn sign_in_mail(organizer: &Member, link: &str, instance: &mail::Instance) -> Ma
     let (footer_text, footer_html) = mail::legal_footer(&instance.legal_links, language);
     Mail {
         recipient: organizer.mail.clone(),
-        member_id: Some(organizer.id),
+        member_id: Some(organizer.id.0),
         invitation_id: None,
         project_id: None,
         text: format!("{greeting}\n\n{body}\n\n{link}\n\n{ignore}\n{footer_text}"),
@@ -531,184 +288,61 @@ fn sign_in_mail(organizer: &Member, link: &str, instance: &mail::Instance) -> Ma
     }
 }
 
-/// Expects the secret of a sign-in link as `Authorization: Bearer <secret>`.
-#[utoipa::path(
-    post,
-    path = "/api/sessions",
-    responses(
-        (status = 201, description = "Session started, its cookie is set", body = Member),
-        (status = 401, description = "The link is unknown, used or expired"),
-    )
-)]
-async fn sign_in(State(state): State<AppState>, headers: HeaderMap) -> Response {
-    let Some(link_secret) = secret::from_authorization(&headers) else {
-        return StatusCode::UNAUTHORIZED.into_response();
-    };
-    match start_session(&state, link_secret).await {
-        Ok(Some((organizer, session_secret))) => {
-            let cookie = session_cookie(
-                &state.public_url,
-                &session_secret,
-                SESSION_DAYS * 24 * 60 * 60,
-            );
-            (
-                StatusCode::CREATED,
-                [(header::SET_COOKIE, cookie)],
-                Json(organizer),
-            )
-                .into_response()
-        }
-        Ok(None) => StatusCode::UNAUTHORIZED.into_response(),
-        Err(_) => StatusCode::INTERNAL_SERVER_ERROR.into_response(),
-    }
-}
-
-/// Redeems a sign-in link in one statement, so two clicks cannot both succeed, and starts a session for its organizer.
-async fn start_session(
-    state: &AppState,
-    link_secret: &str,
-) -> Result<Option<(Member, String)>, sqlx::Error> {
-    let mut transaction = state.pool.begin().await?;
-    let member_id: Option<i64> = sqlx::query_scalar(
-        "UPDATE sign_in_links SET used_at = now() WHERE secret_hash = $1 AND used_at IS NULL AND expires_at > now() RETURNING member_id",
-    )
-    .bind(secret::hash(link_secret))
-    .fetch_optional(&mut *transaction)
-    .await?;
-    let Some(member_id) = member_id else {
-        return Ok(None);
-    };
-    let Some(organizer) = active_organizer(&mut transaction, member_id).await? else {
-        return Ok(None);
-    };
-    let session_secret = secret::generate();
-    sqlx::query("INSERT INTO sessions (member_id, secret_hash, expires_at) VALUES ($1, $2, now() + make_interval(days => $3))")
-        .bind(member_id)
-        .bind(secret::hash(&session_secret))
-        .bind(SESSION_DAYS)
-        .execute(&mut *transaction)
-        .await?;
-    transaction.commit().await?;
-    Ok(Some((organizer, session_secret)))
-}
-
-#[utoipa::path(
-    get,
-    path = "/api/session",
-    responses(
-        (status = 200, description = "The signed-in organizer", body = Member),
-        (status = 401, description = "No valid session"),
-    )
-)]
-async fn current_session(Organizer(organizer): Organizer) -> Json<Member> {
-    Json(organizer)
-}
-
-#[utoipa::path(
-    delete,
-    path = "/api/session",
-    responses((status = 204, description = "Session ended and its cookie removed"))
-)]
-async fn sign_out(State(state): State<AppState>, headers: HeaderMap) -> Response {
-    let name = session_cookie_name(&state.public_url);
-    if let Some(secret) = cookie_value(&headers, &name) {
-        let deleted = sqlx::query("DELETE FROM sessions WHERE secret_hash = $1")
-            .bind(secret::hash(secret))
-            .execute(&state.pool)
-            .await;
-        if deleted.is_err() {
-            return StatusCode::INTERNAL_SERVER_ERROR.into_response();
-        }
-    }
-    (
-        StatusCode::NO_CONTENT,
-        [(header::SET_COOKIE, session_cookie(&state.public_url, "", 0))],
-    )
-        .into_response()
-}
-
-async fn session_organizer(
-    connection: &mut PgConnection,
-    secret: &str,
-) -> Result<Option<Member>, sqlx::Error> {
-    let member_id: Option<i64> = sqlx::query_scalar(
-        "SELECT member_id FROM sessions WHERE secret_hash = $1 AND expires_at > now()",
-    )
-    .bind(secret::hash(secret))
-    .fetch_optional(&mut *connection)
-    .await?;
-    match member_id {
-        Some(member_id) => active_organizer(connection, member_id).await,
-        None => Ok(None),
-    }
-}
-
-fn session_cookie_name(public_url: &PublicUrl) -> String {
-    match public_url.localhost_port() {
-        Some(port) => format!("adunata_session_{port}"),
-        None => SECURE_COOKIE_NAME.to_owned(),
-    }
-}
-
-fn session_cookie(public_url: &PublicUrl, value: &str, max_age_seconds: i32) -> HeaderValue {
-    let secure = if public_url.localhost_port().is_some() {
-        ""
-    } else {
-        "; Secure"
-    };
-    let cookie = format!(
-        "{}={value}; Max-Age={max_age_seconds}; Path=/; HttpOnly; SameSite=Strict{secure}",
-        session_cookie_name(public_url)
-    );
-    HeaderValue::from_str(&cookie).expect("cookie holds only hexadecimal characters and fixed text")
-}
-
-fn cookie_value<'a>(headers: &'a HeaderMap, name: &str) -> Option<&'a str> {
-    headers
-        .get_all(header::COOKIE)
-        .iter()
-        .filter_map(|value| value.to_str().ok())
-        .flat_map(|value| value.split(';'))
-        .filter_map(|pair| pair.trim().split_once('='))
-        .find(|(key, _)| *key == name)
-        .map(|(_, value)| value)
-        .filter(|value| !value.is_empty())
-}
-
 #[cfg(test)]
 pub mod testing {
+    use access_application::Applicant;
     use sqlx::PgPool;
 
-    use super::SESSION_DAYS;
-    use crate::secret;
+    use crate::{api, secret};
 
     /// Starts a session for a member and returns the `Cookie` header that carries it for an instance at `https://adunata.example.org`.
     pub async fn session_cookie(pool: &PgPool, member_id: i64) -> String {
         let secret = secret::generate();
-        sqlx::query("INSERT INTO sessions (member_id, secret_hash, expires_at) VALUES ($1, $2, now() + make_interval(days => $3))")
+        sqlx::query("INSERT INTO access.sessions (member_id, secret_hash, expires_at) VALUES ($1, $2, now() + interval '14 days')")
             .bind(member_id)
             .bind(secret::hash(&secret))
-            .bind(SESSION_DAYS)
             .execute(pool)
             .await
             .unwrap();
-        format!("{}={secret}", super::SECURE_COOKIE_NAME)
+        format!("__Host-adunata_session={secret}")
+    }
+
+    pub async fn make_organizer(
+        pool: &PgPool,
+        mail: &str,
+        first_name: &str,
+        last_name: &str,
+        language: &str,
+    ) -> i64 {
+        let applicant = Applicant {
+            mail: mail.to_owned(),
+            first_name: first_name.to_owned(),
+            last_name: last_name.to_owned(),
+            language: language.to_owned(),
+        };
+        super::make_organizer(pool, &applicant, api::testing::day(0))
+            .await
+            .unwrap()
+            .id
+            .0
     }
 
     /// Stores an active organizer named Root Organizer and returns the member's id with a session cookie.
     pub async fn signed_in_organizer(pool: &PgPool) -> (i64, String) {
-        let id: i64 = sqlx::query_scalar(
-            "WITH member AS (INSERT INTO members (first_name, last_name, mail, language) VALUES ('Root', 'Organizer', 'root@example.org', 'en') RETURNING id) INSERT INTO organizers (member_id) SELECT id FROM member RETURNING member_id",
-        )
-        .fetch_one(pool)
-        .await
-        .unwrap();
+        let id = make_organizer(pool, "root@example.org", "Root", "Organizer", "en").await;
         (id, session_cookie(pool, id).await)
     }
 }
 
 #[cfg(test)]
 mod tests {
+    use std::net::SocketAddr;
+
+    use axum::Router;
+    use axum::extract::ConnectInfo;
+    use axum::http::{Request, StatusCode, header};
+    use roster_application::MemberId;
+
     use super::*;
 
     #[test]
@@ -730,33 +364,14 @@ mod tests {
         use super::*;
         use crate::configuration::LegalLinks;
 
-        #[test]
-        fn client_address_behind_proxies() {
-            let trusted = [Network::parse("10.0.0.0/8").unwrap()];
-            let headers = |value: &str| {
-                let mut headers = HeaderMap::new();
-                headers.insert("x-forwarded-for", value.parse().unwrap());
-                headers
-            };
-            let proxy: IpAddr = "10.0.0.2".parse().unwrap();
-            assert_eq!(
-                client_address(proxy, &headers("1.1.1.1, 2.2.2.2, 10.0.0.3"), &trusted),
-                "2.2.2.2".parse::<IpAddr>().unwrap()
-            );
-            assert_eq!(client_address(proxy, &HeaderMap::new(), &trusted), proxy);
-            assert_eq!(client_address(proxy, &headers("garbage"), &trusted), proxy);
-        }
-
-        fn organizer() -> Member {
-            Member {
-                id: 5,
+        fn organizer() -> Person {
+            Person {
+                id: MemberId(5),
                 first_name: "Ada".to_owned(),
                 last_name: "Lovelace".to_owned(),
                 mail: "ada@example.org".to_owned(),
                 language: "de".to_owned(),
                 active: true,
-                organizer: true,
-                section_id: None,
             }
         }
 
@@ -882,23 +497,11 @@ mod tests {
             );
         }
 
-        #[test]
-        fn limit_frees_up_after_an_hour() {
-            let limiter = SignInLimiter::default();
-            let address: IpAddr = "203.0.113.1".parse().unwrap();
-            let start = Instant::now();
-            for _ in 0..20 {
-                assert!(limiter.allow(address, start));
-            }
-            assert!(!limiter.allow(address, start + Duration::from_mins(59)));
-            assert!(limiter.allow(address, start + HOUR));
-        }
-
         mod integration {
             use super::*;
             use crate::api;
-            use crate::configuration::FirstOrganizer;
-            use crate::database::testing::fresh_database;
+            use crate::database::testing::{fresh_database, until_requests_wait};
+            use access_application::Members as _;
             use axum::body::{Body, to_bytes};
             use axum::http::Response as HttpResponse;
             use serde_json::{Value, json};
@@ -911,7 +514,7 @@ mod tests {
 
             async fn organizer(pool: &PgPool) -> i64 {
                 sqlx::query_scalar(
-                            "WITH member AS (INSERT INTO members (first_name, last_name, mail, language) VALUES ('Ada', 'Lovelace', 'ada@example.org', 'de') RETURNING id) INSERT INTO organizers (member_id) SELECT id FROM member RETURNING member_id",
+                            "WITH member AS (INSERT INTO members (first_name, last_name, mail, language) VALUES ('Ada', 'Lovelace', 'ada@example.org', 'de') RETURNING id) INSERT INTO access.organizers (member_id) SELECT id FROM member RETURNING member_id",
                         )
                         .fetch_one(pool)
                         .await
@@ -1058,7 +661,10 @@ mod tests {
                     redeem(state, &secret).await.status(),
                     StatusCode::UNAUTHORIZED
                 );
-                assert_eq!(count(&pool, "SELECT count(*) FROM sessions").await, 1);
+                assert_eq!(
+                    count(&pool, "SELECT count(*) FROM access.sessions").await,
+                    1
+                );
             }
 
             #[tokio::test]
@@ -1075,11 +681,14 @@ mod tests {
                     .unwrap();
                 assert_eq!(page.status(), StatusCode::OK);
                 assert!(!page.headers().contains_key(header::SET_COOKIE));
-                assert_eq!(count(&pool, "SELECT count(*) FROM sessions").await, 0);
+                assert_eq!(
+                    count(&pool, "SELECT count(*) FROM access.sessions").await,
+                    0
+                );
                 assert_eq!(
                     count(
                         &pool,
-                        "SELECT count(*) FROM sign_in_links WHERE used_at IS NULL"
+                        "SELECT count(*) FROM access.sign_in_links WHERE used_at IS NULL"
                     )
                     .await,
                     1
@@ -1099,17 +708,22 @@ mod tests {
                 organizer(&pool).await;
                 request_link(&pool, "ada@example.org").await;
                 let secret = link_secret(&pool).await;
-                sqlx::query("UPDATE sign_in_links SET expires_at = now() - interval '1 second'")
-                    .execute(&pool)
-                    .await
-                    .unwrap();
+                sqlx::query(
+                    "UPDATE access.sign_in_links SET expires_at = now() - interval '1 second'",
+                )
+                .execute(&pool)
+                .await
+                .unwrap();
                 assert_eq!(
                     redeem(api::testing::state(pool.clone()), &secret)
                         .await
                         .status(),
                     StatusCode::UNAUTHORIZED
                 );
-                assert_eq!(count(&pool, "SELECT count(*) FROM sessions").await, 0);
+                assert_eq!(
+                    count(&pool, "SELECT count(*) FROM access.sessions").await,
+                    0
+                );
             }
 
             #[tokio::test]
@@ -1119,7 +733,7 @@ mod tests {
                 organizer(&pool).await;
                 request_link(&pool, "ada@example.org").await;
                 let seconds: f64 = sqlx::query_scalar(
-                    "SELECT EXTRACT(EPOCH FROM expires_at - created_at)::float8 FROM sign_in_links",
+                    "SELECT EXTRACT(EPOCH FROM expires_at - created_at)::float8 FROM access.sign_in_links",
                 )
                 .fetch_one(&pool)
                 .await
@@ -1140,7 +754,10 @@ mod tests {
                     assert_eq!(request_link(&pool, mail).await, StatusCode::ACCEPTED);
                 }
                 assert_eq!(count(&pool, "SELECT count(*) FROM mail_outbox").await, 0);
-                assert_eq!(count(&pool, "SELECT count(*) FROM sign_in_links").await, 0);
+                assert_eq!(
+                    count(&pool, "SELECT count(*) FROM access.sign_in_links").await,
+                    0
+                );
             }
 
             async fn signed_in(pool: &PgPool) -> (AppState, String) {
@@ -1172,7 +789,10 @@ mod tests {
                     session_status(state, &cookie).await,
                     StatusCode::UNAUTHORIZED
                 );
-                assert_eq!(count(&pool, "SELECT count(*) FROM sessions").await, 0);
+                assert_eq!(
+                    count(&pool, "SELECT count(*) FROM access.sessions").await,
+                    0
+                );
             }
 
             #[tokio::test]
@@ -1180,10 +800,10 @@ mod tests {
                 let database = fresh_database().await;
                 let pool = database.pool();
                 let (state, cookie) = signed_in(&pool).await;
-                sqlx::query("UPDATE sessions SET created_at = now() - interval '14 days 1 minute', expires_at = now() - interval '1 minute'")
-                            .execute(&pool)
-                            .await
-                            .unwrap();
+                sqlx::query("UPDATE access.sessions SET expires_at = now() - interval '1 minute'")
+                    .execute(&pool)
+                    .await
+                    .unwrap();
                 assert_eq!(
                     session_status(state, &cookie).await,
                     StatusCode::UNAUTHORIZED
@@ -1205,7 +825,7 @@ mod tests {
                         .contains("Max-Age=1209600")
                 );
                 let days: f64 = sqlx::query_scalar(
-                            "SELECT EXTRACT(EPOCH FROM expires_at - created_at)::float8 / 86400 FROM sessions",
+                            "SELECT EXTRACT(EPOCH FROM expires_at - now())::float8 / 86400 FROM access.sessions",
                         )
                         .fetch_one(&pool)
                         .await
@@ -1214,12 +834,40 @@ mod tests {
             }
 
             #[tokio::test]
+            async fn ended_sessions_and_used_links_are_gone() {
+                let database = fresh_database().await;
+                let pool = database.pool();
+                let (organizer, _) = testing::signed_in_organizer(&pool).await;
+                testing::session_cookie(&pool, organizer).await;
+                sqlx::query("UPDATE access.sessions SET expires_at = now() - interval '1 second' WHERE id = (SELECT min(id) FROM access.sessions)").execute(&pool).await.unwrap();
+                for (expires, used) in [
+                    ("now() + interval '1 hour'", "NULL"),
+                    ("now() + interval '1 hour'", "now()"),
+                    ("now() - interval '1 second'", "NULL"),
+                ] {
+                    sqlx::query(sqlx::AssertSqlSafe(format!("INSERT INTO access.sign_in_links (member_id, secret_hash, created_at, expires_at, used_at) VALUES ($1, gen_random_uuid()::text::bytea, now(), {expires}, {used})")))
+                .bind(organizer)
+                .execute(&pool)
+                .await
+                .unwrap();
+                }
+                delete_expired(&pool).await.unwrap();
+                let (sessions, links): (i64, i64) = sqlx::query_as(
+            "SELECT (SELECT count(*) FROM access.sessions), (SELECT count(*) FROM access.sign_in_links)",
+        )
+        .fetch_one(&pool)
+        .await
+        .unwrap();
+                assert_eq!((sessions, links), (1, 1));
+            }
+
+            #[tokio::test]
             async fn role_revoked() {
                 let database = fresh_database().await;
                 let pool = database.pool();
                 let (state, cookie) = signed_in(&pool).await;
                 assert_eq!(session_status(state.clone(), &cookie).await, StatusCode::OK);
-                sqlx::query("DELETE FROM organizers")
+                sqlx::query("DELETE FROM access.organizers")
                     .execute(&pool)
                     .await
                     .unwrap();
@@ -1265,7 +913,7 @@ mod tests {
             }
 
             async fn links(pool: &PgPool) -> i64 {
-                count(pool, "SELECT count(*) FROM sign_in_links").await
+                count(pool, "SELECT count(*) FROM access.sign_in_links").await
             }
 
             #[tokio::test]
@@ -1398,8 +1046,277 @@ mod tests {
                 assert_eq!(links(&pool).await, 0);
             }
 
-            fn ada() -> FirstOrganizer {
-                FirstOrganizer {
+            fn answer_fields(records: &[Value]) -> &Value {
+                assert_eq!(records.len(), 1, "{records:?}");
+                &records[0]["fields"]
+            }
+
+            async fn body_of(response: HttpResponse<Body>) -> String {
+                let bytes = to_bytes(response.into_body(), usize::MAX).await.unwrap();
+                String::from_utf8(bytes.to_vec()).unwrap()
+            }
+
+            #[tokio::test]
+            async fn two_sign_ins_with_one_link_at_the_same_time_start_one_session() {
+                let database = fresh_database().await;
+                let pool = database.pool();
+                organizer(&pool).await;
+                request_link(&pool, "ada@example.org").await;
+                let secret = link_secret(&pool).await;
+                let mut holding = pool.begin().await.unwrap();
+                sqlx::query("SELECT 1 FROM access.sign_in_links FOR UPDATE")
+                    .execute(&mut *holding)
+                    .await
+                    .unwrap();
+                let click = || {
+                    let state = api::testing::state(pool.clone());
+                    let secret = secret.clone();
+                    tokio::spawn(async move { redeem(state, &secret).await.status() })
+                };
+                let (first, second) = (click(), click());
+                until_requests_wait(&pool, 2).await;
+                holding.rollback().await.unwrap();
+                let mut statuses = [first.await.unwrap(), second.await.unwrap()];
+                statuses.sort();
+                assert_eq!(statuses, [StatusCode::CREATED, StatusCode::UNAUTHORIZED]);
+                assert_eq!(
+                    count(&pool, "SELECT count(*) FROM access.sessions").await,
+                    1
+                );
+            }
+
+            #[tokio::test]
+            async fn a_sign_in_and_the_deletion_of_its_member_do_not_block_each_other() {
+                let database = fresh_database().await;
+                let pool = database.pool();
+                let ada = organizer(&pool).await;
+                let (_, cookie) = testing::signed_in_organizer(&pool).await;
+                request_link(&pool, "ada@example.org").await;
+                let secret = link_secret(&pool).await;
+                let mut holding = pool.begin().await.unwrap();
+                sqlx::query("SELECT 1 FROM access.sign_in_links FOR UPDATE")
+                    .execute(&mut *holding)
+                    .await
+                    .unwrap();
+                let state = api::testing::state(pool.clone());
+                let signing_in = tokio::spawn({
+                    let state = state.clone();
+                    async move { redeem(state, &secret).await.status() }
+                });
+                until_requests_wait(&pool, 1).await;
+                let deletion = Request::delete(format!("/api/members/{ada}"))
+                    .header(header::COOKIE, cookie)
+                    .body(Body::empty())
+                    .unwrap();
+                let deleting = tokio::spawn(async move { call(state, deletion).await.status() });
+                until_requests_wait(&pool, 2).await;
+                holding.rollback().await.unwrap();
+                assert_eq!(signing_in.await.unwrap(), StatusCode::CREATED);
+                assert_eq!(deleting.await.unwrap(), StatusCode::NO_CONTENT);
+            }
+
+            #[tokio::test]
+            async fn a_sign_in_that_ends_during_the_loss_of_the_role_leaves_no_session() {
+                let database = fresh_database().await;
+                let pool = database.pool();
+                let ada = organizer(&pool).await;
+                testing::signed_in_organizer(&pool).await;
+                request_link(&pool, "ada@example.org").await;
+                sqlx::query("DELETE FROM access.sessions")
+                    .execute(&pool)
+                    .await
+                    .unwrap();
+                let mut signing_in = pool.begin().await.unwrap();
+                for statement in [
+                    "UPDATE access.sign_in_links SET used_at = now()",
+                    "INSERT INTO access.sessions (member_id, secret_hash, expires_at) SELECT member_id, '\\x01', now() + interval '14 days' FROM access.sign_in_links",
+                ] {
+                    sqlx::query(statement)
+                        .execute(&mut *signing_in)
+                        .await
+                        .unwrap();
+                }
+                let losing = tokio::spawn({
+                    let pool = pool.clone();
+                    async move {
+                        let mut transaction = pool.begin().await.unwrap();
+                        access_application::take_role_in(
+                            &Tables,
+                            &members(api::testing::day(0)),
+                            &mut *transaction,
+                            MemberId(ada),
+                        )
+                        .await
+                        .unwrap()
+                        .unwrap();
+                        transaction.commit().await.unwrap();
+                    }
+                });
+                until_requests_wait(&pool, 1).await;
+                signing_in.commit().await.unwrap();
+                losing.await.unwrap();
+                assert_eq!(
+                    count(&pool, "SELECT count(*) FROM access.sessions").await,
+                    0
+                );
+            }
+
+            #[tokio::test]
+            async fn roster_answers_for_active_and_inactive_members() {
+                let database = fresh_database().await;
+                let pool = database.pool();
+                let ada = MemberId(organizer(&pool).await);
+                let ben: i64 = sqlx::query_scalar("INSERT INTO members (first_name, last_name, mail, language, active) VALUES ('Ben', 'Adler', 'ben@example.org', 'de', false) RETURNING id")
+                    .fetch_one(&pool)
+                    .await
+                    .unwrap();
+                let members = members(api::testing::day(0));
+                let mut connection = pool.acquire().await.unwrap();
+                for (id, active) in [(ada, true), (MemberId(ben), false)] {
+                    let person = members.person(&mut connection, id).await.unwrap().unwrap();
+                    let held = members.hold_person(&mut connection, id).await.unwrap();
+                    assert_eq!((person.id, person.active), (id, active));
+                    assert_eq!(held, Some(person));
+                }
+                let active = members
+                    .active_among(&mut connection, &[MemberId(ben), ada, MemberId(999)])
+                    .await
+                    .unwrap();
+                assert_eq!(active, [ada]);
+            }
+
+            #[tokio::test]
+            async fn an_admission_with_an_invalid_mail_address_stores_nobody() {
+                let database = fresh_database().await;
+                let pool = database.pool();
+                let applicant = Applicant {
+                    mail: "no address".to_owned(),
+                    first_name: "Ada".to_owned(),
+                    last_name: "Lovelace".to_owned(),
+                    language: "de".to_owned(),
+                };
+                let refused = make_organizer(&pool, &applicant, api::testing::day(0))
+                    .await
+                    .unwrap_err();
+                assert_eq!(refused.to_string(), "invalid mail");
+                assert_eq!(count(&pool, "SELECT count(*) FROM members").await, 0);
+            }
+
+            #[tokio::test]
+            async fn a_failed_request_for_a_link_answers_like_an_unknown_address_and_is_logged() {
+                let database = fresh_database().await;
+                let pool = database.pool();
+                organizer(&pool).await;
+                sqlx::raw_sql("CREATE FUNCTION refuse_link() RETURNS trigger LANGUAGE plpgsql AS $$ BEGIN RAISE EXCEPTION 'no link for ada@example.org'; END $$; CREATE TRIGGER refuse_link BEFORE INSERT ON access.sign_in_links FOR EACH ROW EXECUTE FUNCTION refuse_link();")
+                    .execute(&pool)
+                    .await
+                    .unwrap();
+                let answer = |mail: &str| {
+                    let request = Request::post("/api/sign-in-requests")
+                        .header(header::CONTENT_TYPE, "application/json")
+                        .body(Body::from(json!({ "mail": mail }).to_string()))
+                        .unwrap();
+                    crate::test_logs::logged_while(call(api::testing::state(pool.clone()), request))
+                };
+                let (failed, records) = answer("ada@example.org").await;
+                let (unknown, _) = answer("nobody@example.org").await;
+                assert_eq!(failed.status(), StatusCode::ACCEPTED);
+                assert_eq!(failed.headers(), unknown.headers());
+                assert_eq!(body_of(failed).await, body_of(unknown).await);
+
+                let fields = answer_fields(&records);
+                assert_eq!(fields["use_case"], "request a sign-in link");
+                assert_eq!(fields["error_id"].as_str().unwrap().len(), 16);
+                assert!(!records[0].to_string().contains("ada@"), "{records:?}");
+                assert_eq!(links(&pool).await, 0);
+                assert_eq!(count(&pool, "SELECT count(*) FROM mail_outbox").await, 0);
+            }
+
+            #[tokio::test]
+            async fn a_check_of_a_session_that_fails_answers_with_an_identifier_on_every_route() {
+                let database = fresh_database().await;
+                let pool = database.pool();
+                let (state, cookie) = signed_in(&pool).await;
+                sqlx::query("DROP TABLE access.sessions")
+                    .execute(&pool)
+                    .await
+                    .unwrap();
+                for (path, use_case) in [
+                    ("/api/session", "read the current session"),
+                    ("/api/sections", "check a session"),
+                    ("/api/gatherings", "check a session"),
+                ] {
+                    let request = Request::get(path)
+                        .header(header::COOKIE, &cookie)
+                        .body(Body::empty())
+                        .unwrap();
+                    let (response, records) =
+                        crate::test_logs::logged_while(call(state.clone(), request)).await;
+                    assert_eq!(
+                        response.status(),
+                        StatusCode::INTERNAL_SERVER_ERROR,
+                        "{path}"
+                    );
+                    let fields = answer_fields(&records);
+                    assert_eq!(fields["use_case"], use_case, "{path}");
+                    let body: Value = serde_json::from_str(&body_of(response).await).unwrap();
+                    assert_eq!(fields["error_id"], body, "{path}");
+                }
+            }
+
+            #[tokio::test]
+            async fn a_sign_in_is_logged_once_without_address_and_secret() {
+                let database = fresh_database().await;
+                let pool = database.pool();
+                organizer(&pool).await;
+                request_link(&pool, "ada@example.org").await;
+                let secret = link_secret(&pool).await;
+                let state = api::testing::state(pool.clone());
+                let (_, records) = crate::test_logs::logged_while(redeem(state, &secret)).await;
+                let fields = answer_fields(&records);
+                assert_eq!(fields["use_case"], "sign in");
+                assert_eq!(fields["status"], 201);
+                let entry = records[0].to_string();
+                assert!(
+                    !entry.contains(&secret) && !entry.contains("ada@"),
+                    "{entry}"
+                );
+            }
+
+            #[tokio::test]
+            async fn a_request_without_a_session_and_one_beyond_the_limit_are_logged_once() {
+                let database = fresh_database().await;
+                let pool = database.pool();
+                let state = api::testing::state(pool.clone());
+                let (status, records) =
+                    crate::test_logs::logged_while(session_status(state.clone(), "none=1")).await;
+                assert_eq!(status, StatusCode::UNAUTHORIZED);
+                let fields = answer_fields(&records);
+                assert_eq!(fields["use_case"], "read the current session");
+                assert_eq!(fields["status"], 401);
+
+                for _ in 0..20 {
+                    request_from(&state, "203.0.113.7", None, "nobody@example.org").await;
+                }
+                let (_, records) = crate::test_logs::logged_while(request_from(
+                    &state,
+                    "203.0.113.7",
+                    None,
+                    "ada@example.org",
+                ))
+                .await;
+                let fields = answer_fields(&records);
+                assert_eq!(fields["use_case"], "request a sign-in link");
+                assert_eq!(fields["status"], 202);
+                let entry = records[0].to_string();
+                assert!(
+                    !entry.contains("ada@") && !entry.contains("203.0.113.7"),
+                    "{entry}"
+                );
+            }
+
+            fn ada() -> configuration::FirstOrganizer {
+                configuration::FirstOrganizer {
                     mail: "ada@example.org".to_owned(),
                     first_name: "Ada".to_owned(),
                     last_name: "Lovelace".to_owned(),
@@ -1408,7 +1325,7 @@ mod tests {
 
             async fn organizers(pool: &PgPool) -> Vec<(String, String)> {
                 sqlx::query_as(
-                    "SELECT members.mail, members.language FROM members JOIN organizers ON organizers.member_id = members.id WHERE members.active ORDER BY members.id",
+                    "SELECT members.mail, members.language FROM members JOIN access.organizers ON organizers.member_id = members.id WHERE members.active ORDER BY members.id",
                 )
                 .fetch_all(pool)
                 .await
@@ -1423,7 +1340,7 @@ mod tests {
                     ensure_first_organizer(&pool, Some(&ada()), "de", api::testing::day(0))
                         .await
                         .unwrap();
-                assert_eq!(outcome, FirstOrganizerOutcome::Created);
+                assert_eq!(outcome, FirstOrganizer::Created);
                 assert_eq!(
                     organizers(&pool).await,
                     vec![("ada@example.org".to_owned(), "de".to_owned())]
@@ -1437,7 +1354,7 @@ mod tests {
                 let outcome = ensure_first_organizer(&pool, None, "de", api::testing::day(0))
                     .await
                     .unwrap();
-                assert_eq!(outcome, FirstOrganizerOutcome::NobodyCanSignIn);
+                assert_eq!(outcome, FirstOrganizer::NobodyCanSignIn);
                 assert_eq!(organizers(&pool).await, Vec::new());
             }
 
@@ -1445,7 +1362,7 @@ mod tests {
             async fn instance_already_has_an_organizer() {
                 let database = fresh_database().await;
                 let pool = database.pool();
-                sqlx::query("WITH member AS (INSERT INTO members (first_name, last_name, mail, language) VALUES ('Clara', 'Schumann', 'clara@example.org', 'en') RETURNING id) INSERT INTO organizers (member_id) SELECT id FROM member")
+                sqlx::query("WITH member AS (INSERT INTO members (first_name, last_name, mail, language) VALUES ('Clara', 'Schumann', 'clara@example.org', 'en') RETURNING id) INSERT INTO access.organizers (member_id) SELECT id FROM member")
                             .execute(&pool)
                             .await
                             .unwrap();
@@ -1453,7 +1370,7 @@ mod tests {
                     ensure_first_organizer(&pool, Some(&ada()), "de", api::testing::day(0))
                         .await
                         .unwrap();
-                assert_eq!(outcome, FirstOrganizerOutcome::AlreadyPresent);
+                assert_eq!(outcome, FirstOrganizer::AlreadyPresent);
                 assert_eq!(
                     organizers(&pool).await,
                     vec![("clara@example.org".to_owned(), "en".to_owned())]
@@ -1475,17 +1392,19 @@ mod tests {
             async fn local_link_signs_in_the_oldest_active_organizer() {
                 let database = fresh_database().await;
                 let pool = database.pool();
-                sqlx::query("WITH member AS (INSERT INTO members (first_name, last_name, mail, language, active) VALUES ('Clara', 'Schumann', 'clara@example.org', 'en', false) RETURNING id) INSERT INTO organizers (member_id) SELECT id FROM member")
+                sqlx::query("WITH member AS (INSERT INTO members (first_name, last_name, mail, language, active) VALUES ('Clara', 'Schumann', 'clara@example.org', 'en', false) RETURNING id) INSERT INTO access.organizers (member_id) SELECT id FROM member")
                             .execute(&pool)
                             .await
                             .unwrap();
                 organizer(&pool).await;
-                sqlx::query("WITH member AS (INSERT INTO members (first_name, last_name, mail, language) VALUES ('Grace', 'Hopper', 'grace@example.org', 'en') RETURNING id) INSERT INTO organizers (member_id) SELECT id FROM member")
+                sqlx::query("WITH member AS (INSERT INTO members (first_name, last_name, mail, language) VALUES ('Grace', 'Hopper', 'grace@example.org', 'en') RETURNING id) INSERT INTO access.organizers (member_id) SELECT id FROM member")
                             .execute(&pool)
                             .await
                             .unwrap();
 
-                let link = local_sign_in_link(&pool, &localhost()).await.unwrap();
+                let link = local_sign_in_link(&pool, &localhost(), api::testing::day(0))
+                    .await
+                    .unwrap();
                 assert!(link.starts_with("http://localhost:8080/sign-in#"), "{link}");
                 let response = redeem(api::testing::state(pool.clone()), secret_of(&link)).await;
                 assert_eq!(response.status(), StatusCode::CREATED);
@@ -1493,7 +1412,7 @@ mod tests {
                     &to_bytes(response.into_body(), usize::MAX).await.unwrap(),
                 )
                 .unwrap();
-                assert_eq!(body["mail"], "ada@example.org");
+                assert_eq!(body["firstName"], "Ada");
                 assert_eq!(count(&pool, "SELECT count(*) FROM mail_outbox").await, 0);
             }
 
@@ -1503,7 +1422,9 @@ mod tests {
                 let pool = database.pool();
                 organizer(&pool).await;
                 for _ in 0..4 {
-                    local_sign_in_link(&pool, &localhost()).await.unwrap();
+                    local_sign_in_link(&pool, &localhost(), api::testing::day(0))
+                        .await
+                        .unwrap();
                 }
                 assert_eq!(links(&pool).await, 4);
             }
@@ -1512,32 +1433,12 @@ mod tests {
             async fn every_organizer_mailbox_lost() {
                 let database = fresh_database().await;
                 let pool = database.pool();
-                sqlx::query("WITH member AS (INSERT INTO members (first_name, last_name, mail, language, active) VALUES ('Clara', 'Schumann', 'clara@example.org', 'en', false) RETURNING id) INSERT INTO organizers (member_id) SELECT id FROM member")
+                sqlx::query("WITH member AS (INSERT INTO members (first_name, last_name, mail, language, active) VALUES ('Clara', 'Schumann', 'clara@example.org', 'en', false) RETURNING id) INSERT INTO access.organizers (member_id) SELECT id FROM member")
                             .execute(&pool)
                             .await
                             .unwrap();
-                let mut connection = pool.acquire().await.unwrap();
-                grant_organizer(
-                    &mut connection,
-                    "CLARA@example.org",
-                    "C",
-                    "S",
-                    "de",
-                    api::testing::day(0),
-                )
-                .await
-                .unwrap();
-                grant_organizer(
-                    &mut connection,
-                    "new@example.org",
-                    "New",
-                    "Organizer",
-                    "de",
-                    api::testing::day(0),
-                )
-                .await
-                .unwrap();
-                drop(connection);
+                testing::make_organizer(&pool, "CLARA@example.org", "C", "S", "de").await;
+                testing::make_organizer(&pool, "new@example.org", "New", "Organizer", "de").await;
                 assert_eq!(
                     organizers(&pool).await,
                     vec![
@@ -1592,12 +1493,12 @@ mod tests {
 
         fn app() -> Router {
             let public_url = PublicUrl::parse("https://adunata.example.org/").unwrap();
-            with_origin_check(
+            access_adapters::with_origin_check(
                 Router::new().route(
                     "/api/things",
                     post(|| async { "changed" }).get(|| async { "read" }),
                 ),
-                &public_url,
+                public_url.origin(),
             )
         }
 

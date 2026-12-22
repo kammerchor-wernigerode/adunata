@@ -2026,18 +2026,14 @@ mod integration {
         assert_eq!(instance.standing(second).await, not_notified(&["Clara"]));
         let third = instance.gathering_in(project, 7, 8).await;
         instance.set_active(clara, false).await;
-        let mut connection = instance.pool.acquire().await.unwrap();
-        crate::access::grant_organizer(
-            &mut connection,
+        crate::access::testing::make_organizer(
+            &instance.pool,
             "clara@example.org",
             "Clara",
             "Tester",
             "de",
-            api::testing::day(0),
         )
-        .await
-        .unwrap();
-        drop(connection);
+        .await;
         assert_eq!(instance.standing(third).await, not_notified(&["Clara"]));
         assert_eq!(instance.mails().await, 0);
     }

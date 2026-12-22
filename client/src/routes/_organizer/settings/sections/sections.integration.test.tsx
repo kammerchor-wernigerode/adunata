@@ -19,7 +19,7 @@ const server = setupApiServer()
 const german = createBundle('de', readFileSync(path.join(import.meta.dirname, '../../../../../../server/locales/de.ftl'), 'utf8'))
 const deutsch: Translate = (id, args) => formatMessage([german], id, args)
 
-const ada: Member = { id: 1, firstName: 'Ada', lastName: 'Lovelace', mail: 'ada@example.org', language: 'en', active: true, organizer: true }
+const ada: Member = { id: 1, firstName: 'Ada', lastName: 'Lovelace', mail: 'ada@example.org', language: 'en', active: true }
 
 const choir = (): Section[] => [
   { id: 1, name: 'Soprano' },
@@ -35,7 +35,6 @@ function membersOf(sectionId: number | undefined, count: number, inactive = fals
     id: 1000 * (sectionId ?? 0) + index + 2,
     lastName: `Member ${sectionId ?? 'none'} ${index}`,
     mail: `m${sectionId ?? 0}-${index}@example.org`,
-    organizer: false,
     active: !(inactive && index === 0),
     sectionId,
   }))
@@ -57,6 +56,7 @@ function signedIn(initial: Section[] = choir(), initialMembers: Member[] = [{ ..
     getLegalLinksMockHandler({}),
     getCurrentSessionMockHandler(ada),
     http.get('*/api/members', () => HttpResponse.json(members)),
+    http.get('*/api/organizers', () => HttpResponse.json([])),
     http.get('*/api/sections', () => HttpResponse.json(sections)),
     http.post('*/api/sections', async ({ request }) => {
       const change = (await request.json()) as Change
@@ -257,6 +257,7 @@ describe('list of sections', () => {
     signedIn(choir(), [...membersOf(2, 22)])
     server.use(
       http.get('*/api/members', () => new HttpResponse(null, { status: 500 }), { once: true }),
+      http.get('*/api/organizers', () => HttpResponse.json([])),
       http.get('*/api/sections', () => new HttpResponse(null, { status: 500 }), { once: true }),
     )
     renderApp('/settings/sections')
@@ -772,7 +773,6 @@ function rosterMember(id: number, firstName: string, lastName: string, sectionId
     firstName,
     lastName,
     mail: `${firstName.toLowerCase()}@example.org`,
-    organizer: false,
     active,
     sectionId,
   }

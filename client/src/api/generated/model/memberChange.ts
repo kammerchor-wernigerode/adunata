@@ -11,7 +11,6 @@ export interface MemberChange {
   mail: string;
   language: string;
   active: boolean;
-  organizer: boolean;
   /** @nullable */
   sectionId?: number | null;
 }

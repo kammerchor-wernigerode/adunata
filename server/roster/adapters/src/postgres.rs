@@ -1,5 +1,5 @@
-use roster_application::{Failure, Transactions};
 use sqlx::{PgConnection, PgPool, Postgres};
+use use_case::{Failure, Transactions};
 
 #[derive(Clone)]
 pub struct Database {

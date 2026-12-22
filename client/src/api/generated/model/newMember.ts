@@ -6,7 +6,7 @@
  */
 
 /**
- * What an organizer enters for a new member. A new member is active and holds no role.
+ * What an organizer enters for a new member. A new member is active.
  */
 export interface NewMember {
   firstName: string;

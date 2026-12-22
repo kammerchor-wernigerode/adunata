@@ -1,6 +1,10 @@
-use axum::Json;
-use axum::http::StatusCode;
+use axum::http::{HeaderMap, StatusCode, header};
 use axum::response::{IntoResponse, Response};
+use std::convert::Infallible;
+
+use axum::extract::FromRequestParts;
+use axum::http::request::Parts;
+use axum::{Extension, Json};
 use serde::{Deserialize, Serialize};
 use utoipa::ToSchema;
 
@@ -44,9 +48,27 @@ pub struct FieldError {
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct UseCase(pub &'static str);
 
+#[must_use]
+pub fn action(use_case: &'static str, response: Response) -> Response {
+    (Extension(UseCase(use_case)), response).into_response()
+}
+
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, ToSchema)]
 pub struct ValidationErrors {
     pub errors: Vec<FieldError>,
+}
+
+pub struct Wired<S>(pub S);
+
+impl<S: Clone + Send + Sync> FromRequestParts<S> for Wired<S> {
+    type Rejection = Infallible;
+
+    fn from_request_parts(
+        _: &mut Parts,
+        state: &S,
+    ) -> impl Future<Output = Result<Self, Self::Rejection>> + Send {
+        std::future::ready(Ok(Self(state.clone())))
+    }
 }
 
 #[deprecated(
@@ -66,6 +88,17 @@ pub fn field_error(field: &str, code: ErrorCode) -> FieldError {
         code,
         conflict: None,
     }
+}
+
+#[must_use]
+pub fn bearer_secret(headers: &HeaderMap) -> Option<&str> {
+    headers
+        .get(header::AUTHORIZATION)?
+        .to_str()
+        .ok()?
+        .strip_prefix("Bearer ")
+        .map(str::trim)
+        .filter(|secret| !secret.is_empty())
 }
 
 #[must_use]

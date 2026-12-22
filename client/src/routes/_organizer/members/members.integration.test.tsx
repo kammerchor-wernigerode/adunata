@@ -4,14 +4,15 @@ import path from 'node:path'
 import { createMemoryHistory } from '@tanstack/react-router'
 import { act, fireEvent, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
-import { http, HttpResponse } from 'msw'
+import { delay, http, HttpResponse } from 'msw'
 import { afterEach, describe, expect, it, onTestFinished, vi } from 'vitest'
-import { getListMembersQueryKey } from '@/api/generated/api'
+import { getListMembersQueryKey, getListOrganizersQueryKey } from '@/api/generated/api'
 import {
   getCurrentSessionMockHandler,
   getLegalLinksMockHandler,
   getListGatheringsMockHandler,
   getListMembersMockHandler,
+  getListOrganizersMockHandler,
   getListSectionsMockHandler,
 } from '@/api/generated/api.msw'
 import type { Member, MemberChange, Section } from '@/api/generated/model'
@@ -34,9 +35,8 @@ const ada: Member = {
   mail: 'ada@example.org',
   language: 'en',
   active: true,
-  organizer: true,
 }
-const clara: Member = { ...ada, id: 2, firstName: 'Clara', lastName: 'Schumann', mail: 'clara@example.org', organizer: false }
+const clara: Member = { ...ada, id: 2, firstName: 'Clara', lastName: 'Schumann', mail: 'clara@example.org' }
 const johannes: Member = {
   ...ada,
   id: 3,
@@ -44,7 +44,6 @@ const johannes: Member = {
   lastName: 'Brahms',
   mail: 'jb@example.org',
   active: false,
-  organizer: false,
 }
 
 const voices: Section[] = [
@@ -54,11 +53,12 @@ const voices: Section[] = [
   { id: 14, name: 'Bass' },
 ]
 
-function signedIn(members: Member[] = [johannes, ada, clara], sections: Section[] = []) {
+function signedIn(members: Member[] = [johannes, ada, clara], sections: Section[] = [], organizerIds: number[] = [ada.id]) {
   server.use(
     getLegalLinksMockHandler({}),
     getCurrentSessionMockHandler(ada),
     getListMembersMockHandler(members),
+    getListOrganizersMockHandler(organizerIds),
     getListSectionsMockHandler(sections),
   )
 }
@@ -258,7 +258,7 @@ describe('member list', () => {
   })
 
   it('names a failed load of the list instead of showing an empty list', async () => {
-    server.use(getLegalLinksMockHandler({}), getCurrentSessionMockHandler(ada), getListSectionsMockHandler([]), http.get('*/api/members', () => new HttpResponse(null, { status: 500 })))
+    server.use(getLegalLinksMockHandler({}), getCurrentSessionMockHandler(ada), getListOrganizersMockHandler([]), getListSectionsMockHandler([]), http.get('*/api/members', () => new HttpResponse(null, { status: 500 })))
     renderApp('/members')
     const alert = (await screen.findByText('Something went wrong. Try again.')).closest('[data-slot="alert"]')!
     expect(alert.getAttribute('data-variant')).toBe('error')
@@ -368,21 +368,6 @@ describe('member form', () => {
     await waitFor(() => expect(document.activeElement).toBe(mail))
     const message = document.getElementById(mail.getAttribute('aria-describedby') ?? '')
     expect(message?.textContent).toBe('The address Ada@Example.org is already taken.')
-    expect(await violations(container)).toEqual([])
-  })
-
-  it('explains why the last organizer cannot lose the role', async () => {
-    signedIn()
-    server.use(
-      http.put('*/api/members/1', () =>
-        HttpResponse.json({ errors: [{ field: 'organizer', code: 'lastOrganizer' }] }, { status: 422 }),
-      ),
-    )
-    const { container } = renderApp('/members/1')
-    await userEvent.click(await screen.findByLabelText('Organizer'))
-    await userEvent.click(screen.getByRole('button', { name: 'Save' }))
-    expect(await screen.findByText('The instance needs at least one active organizer.')).toBeTruthy()
-    await waitFor(() => expect(document.activeElement).toBe(screen.getByRole('checkbox', { name: 'Organizer' })))
     expect(await violations(container)).toEqual([])
   })
 
@@ -669,9 +654,17 @@ describe('member form', () => {
       expect(deutsch('members-deleted', { name: 'Anna Bergmann' })).toBe('Anna Bergmann ist gelöscht.')
     })
 
-    it('leaves the form out of the history, so "Back" opens the member list before it', async () => {
+    it('leaves the form out of the history, so "Back" opens the member list before it, also when the roles answer last', async () => {
       signedIn()
       deleting()
+      let answers = 0
+      server.use(
+        http.get('*/api/organizers', async () => {
+          answers += 1
+          if (answers > 1) await delay(50)
+          return HttpResponse.json([ada.id])
+        }),
+      )
       server.use(getListGatheringsMockHandler({ upcoming: [], past: [], projects: [] }))
       const { router } = renderApp(createMemoryHistory({ initialEntries: ['/gatherings', '/members', '/members/2'], initialIndex: 2 }))
       await pressDelete()
@@ -817,10 +810,176 @@ function many(count = 97): Member[] {
     firstName: 'Member',
     lastName: `M${String(index + 1).padStart(3, '0')}`,
     mail: `m${index + 1}@example.org`,
-    organizer: false,
     active: index % 2 === 0,
   }))
 }
+
+function recordingSaves(role: () => Response = () => new HttpResponse(null, { status: 204 })) {
+  const requests: string[] = []
+  const changes: MemberChange[] = []
+  const answerRole = ({ request }: { request: Request }) => {
+    requests.push(`${request.method} ${new URL(request.url).pathname}`)
+    return role()
+  }
+  server.use(
+    http.put('*/api/members/:id', async ({ request }) => {
+      requests.push(`${request.method} ${new URL(request.url).pathname}`)
+      const change = (await request.json()) as MemberChange
+      changes.push(change)
+      return HttpResponse.json(change)
+    }),
+    http.put('*/api/organizers/:id', answerRole),
+    http.delete('*/api/organizers/:id', answerRole),
+  )
+  return { requests, changes }
+}
+
+function refusedRole(code: string) {
+  return HttpResponse.json({ errors: [{ field: 'organizer', code }] }, { status: 422 })
+}
+
+async function rename(field: string, name: string) {
+  const input = await screen.findByLabelText(field)
+  await userEvent.clear(input)
+  await userEvent.type(input, name)
+}
+
+function descriptionOf(element: HTMLElement): string {
+  const ids = element.getAttribute('aria-describedby')?.split(' ') ?? []
+  return ids.map((id) => document.getElementById(id)?.textContent ?? '').join(' ')
+}
+
+describe('organizer role in the member form', () => {
+  it('saves the name first and the role after it', async () => {
+    signedIn()
+    const { requests, changes } = recordingSaves()
+    const { router } = renderApp('/members/2')
+    await rename('Last name', 'Wieck')
+    await userEvent.click(screen.getByRole('checkbox', { name: 'Organizer' }))
+    await userEvent.click(screen.getByRole('button', { name: 'Save' }))
+    await waitFor(() => expect(router.state.location.pathname).toBe('/members'))
+    expect(requests).toEqual(['PUT /api/members/2', 'PUT /api/organizers/2'])
+    expect(changes[0]).toMatchObject({ lastName: 'Wieck', active: true })
+    expect(changes[0]).not.toHaveProperty('organizer')
+  })
+
+  it('sends no request for a role that did not change', async () => {
+    signedIn()
+    const { requests } = recordingSaves()
+    const { router } = renderApp('/members/1')
+    await rename('Last name', 'King')
+    await userEvent.click(screen.getByRole('button', { name: 'Save' }))
+    await waitFor(() => expect(router.state.location.pathname).toBe('/members'))
+    expect(requests).toEqual(['PUT /api/members/1'])
+  })
+
+  it('leaves the role alone when somebody else changed it while the form was open', async () => {
+    signedIn()
+    const { requests } = recordingSaves()
+    const { router, queryClient } = renderApp('/members/1')
+    await rename('Last name', 'King')
+    server.use(getListOrganizersMockHandler([clara.id]))
+    await act(() => queryClient.refetchQueries({ queryKey: getListOrganizersQueryKey() }))
+    await userEvent.click(screen.getByRole('button', { name: 'Save' }))
+    await waitFor(() => expect(router.state.location.pathname).toBe('/members'))
+    expect(requests).toEqual(['PUT /api/members/1'])
+  })
+
+  it('keeps the saved name and explains why the last organizer cannot lose the role', async () => {
+    signedIn()
+    const { requests, changes } = recordingSaves(() => refusedRole('lastOrganizer'))
+    const { container, router } = renderApp('/members/1')
+    await rename('First name', 'Augusta')
+    const role = screen.getByRole('checkbox', { name: 'Organizer' })
+    await userEvent.click(role)
+    await userEvent.click(screen.getByRole('button', { name: 'Save' }))
+    await waitFor(() => expect(document.activeElement).toBe(role))
+    expect(requests).toEqual(['PUT /api/members/1', 'DELETE /api/organizers/1'])
+    expect(changes[0]).toMatchObject({ firstName: 'Augusta' })
+    expect(descriptionOf(role)).toContain('The instance needs at least one active organizer.')
+    expect(deutsch('error-last-organizer')).toBe('Die Instanz braucht mindestens einen aktiven Organisator.')
+    expect(router.state.location.pathname).toBe('/members/1')
+    expect(await violations(container)).toEqual([])
+  })
+
+  it('sends nothing while the role is on and the member is inactive', async () => {
+    signedIn()
+    const { requests } = recordingSaves()
+    renderApp('/members/1')
+    await userEvent.click(await screen.findByRole('checkbox', { name: 'Active' }))
+    await userEvent.click(screen.getByRole('button', { name: 'Save' }))
+    const role = screen.getByRole('checkbox', { name: 'Organizer' })
+    await waitFor(() => expect(document.activeElement).toBe(role))
+    expect(requests).toEqual([])
+    expect(descriptionOf(role)).toContain('Only active members can be organizers.')
+    expect(deutsch('error-organizer-inactive')).toBe('Nur aktive Mitglieder können Organisatoren sein.')
+  })
+
+  it('shows at the checkbox that the server refused the role of a member deactivated meanwhile', async () => {
+    signedIn()
+    recordingSaves(() => refusedRole('invalid'))
+    renderApp('/members/2')
+    const role = await screen.findByRole('checkbox', { name: 'Organizer' })
+    await userEvent.click(role)
+    await userEvent.click(screen.getByRole('button', { name: 'Save' }))
+    await waitFor(() => expect(document.activeElement).toBe(role))
+    expect(descriptionOf(role)).toContain('Only active members can be organizers.')
+  })
+
+  it('keeps the form open when the request for the role fails', async () => {
+    signedIn()
+    const { requests } = recordingSaves(() => HttpResponse.json('0123456789abcdef', { status: 500 }))
+    const { router } = renderApp('/members/2')
+    await userEvent.click(await screen.findByRole('checkbox', { name: 'Organizer' }))
+    await userEvent.click(screen.getByRole('button', { name: 'Save' }))
+    expect(await screen.findByText('Something went wrong. Try again.')).toBeTruthy()
+    expect(deutsch('error-unexpected')).toBe('Etwas ist schiefgegangen. Versuch es noch einmal.')
+    expect(requests).toEqual(['PUT /api/members/2', 'PUT /api/organizers/2'])
+    expect(router.state.location.pathname).toBe('/members/2')
+  })
+
+  it('shows the new name in the list after a refused role and "Cancel"', async () => {
+    signedIn()
+    recordingSaves(() => refusedRole('lastOrganizer'))
+    renderApp('/members/1')
+    await userEvent.click(await screen.findByRole('checkbox', { name: 'Organizer' }))
+    await userEvent.click(screen.getByRole('button', { name: 'Save' }))
+    await screen.findByText('The instance needs at least one active organizer.')
+    server.use(getListMembersMockHandler([{ ...ada, firstName: 'Augusta' }]))
+    await userEvent.click(screen.getByRole('button', { name: 'Cancel' }))
+    expect(await screen.findByRole('link', { name: 'Augusta Lovelace' })).toBeTruthy()
+  })
+
+  it('shows an error and no form when the roles cannot be read', async () => {
+    silenceProvokedErrors('The API answered with status 500')
+    signedIn()
+    server.use(http.get('*/api/organizers', () => new HttpResponse(null, { status: 500 })))
+    renderApp('/members/2')
+    expect(await screen.findByRole('button', { name: 'Try again' })).toBeTruthy()
+    expect(screen.queryByRole('checkbox')).toBeNull()
+  })
+})
+
+describe('roles in the member list', () => {
+  it('labels only the members who hold the role', async () => {
+    signedIn()
+    renderApp('/members')
+    const row = (await screen.findByRole('link', { name: 'Ada Lovelace' })).closest('li')!
+    expect(within(row).getByText('Organizer')).toBeTruthy()
+    expect(screen.getAllByText('Organizer')).toHaveLength(1)
+    expect(deutsch('member-organizer')).toBe('Organisator')
+  })
+
+  it('shows an error and no row when the roles cannot be read, until a retry reads them', async () => {
+    signedIn()
+    server.use(http.get('*/api/organizers', () => new HttpResponse(null, { status: 500 }), { once: true }))
+    renderApp('/members')
+    const retry = await screen.findByRole('button', { name: 'Try again' })
+    expect(screen.queryByRole('link', { name: 'Ada Lovelace' })).toBeNull()
+    await userEvent.click(retry)
+    expect(await screen.findByRole('link', { name: 'Ada Lovelace' })).toBeTruthy()
+  })
+})
 
 describe('rows and pages of the member list', () => {
   afterEach(() => {
@@ -828,7 +987,7 @@ describe('rows and pages of the member list', () => {
   })
 
   it('shows the name, the labels and the mail address in a row', async () => {
-    signedIn([{ ...johannes, organizer: true }])
+    signedIn([johannes], [], [johannes.id])
     const { container } = renderApp('/members')
     const row = (await screen.findByRole('link', { name: 'Johannes Brahms' })).closest('li')!
     expect(within(row).getByText('Inactive').className).toContain('border-dashed')
