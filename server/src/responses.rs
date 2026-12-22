@@ -1,1454 +1,61 @@
-use axum::Json;
-use axum::extract::{Path, Query, State};
-use axum::http::{StatusCode, header};
-use axum::response::{IntoResponse, Response};
-use fluent_bundle::FluentArgs;
-use serde::{Deserialize, Serialize};
-use sqlx::PgConnection;
-use time::{Date, PrimitiveDateTime};
-use utoipa::{IntoParams, ToSchema};
-use utoipa_axum::router::OpenApiRouter;
-use utoipa_axum::routes;
-
-use crate::access::Organizer;
-use crate::api::AppState;
-use crate::calendar;
-use crate::configuration::{Retention, RetentionPeriod};
-use crate::invitations::{self, MailState, PersonalLink};
-use crate::line_ups;
-use crate::localization;
-use crate::planning;
-use crate::project_links::{self, Decline, ProjectLink};
-use crate::roster;
-use crate::validation::{ErrorCode, FieldError, field_error, holds_control_character, invalid};
-use planning_adapters::Gathering;
-use roster_adapters::Section;
-
-time::serde::format_description!(iso_date, Date, "[year]-[month]-[day]");
-time::serde::format_description!(
-    wall_clock,
-    PrimitiveDateTime,
-    "[year]-[month]-[day]T[hour]:[minute]"
-);
-
-const MAX_BEDS: i16 = 20;
-const MAX_FREE_SEATS: i16 = 8;
-const MAX_COMMENT_LENGTH: usize = 2000;
-const STEP_MINUTES: u8 = 30;
-
-/// Whether a member comes. An invitation without a response is pending.
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize, ToSchema, sqlx::Type)]
-#[serde(rename_all = "camelCase")]
-#[sqlx(type_name = "text", rename_all = "lowercase")]
-pub enum ResponseStatus {
-    Accepted,
-    Tentative,
-    Declined,
-}
-
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize, ToSchema, sqlx::Type)]
-#[serde(rename_all = "camelCase")]
-#[sqlx(type_name = "text", rename_all = "lowercase")]
-pub enum Beds {
-    Need,
-    Offer,
-    None,
-}
-
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize, ToSchema, sqlx::Type)]
-#[serde(rename_all = "camelCase")]
-#[sqlx(type_name = "text", rename_all = "lowercase")]
-pub enum Car {
-    Drive,
-    None,
-    Ride,
-}
-
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize, ToSchema, sqlx::Type)]
-#[serde(rename_all = "camelCase")]
-#[sqlx(type_name = "text", rename_all = "lowercase")]
-pub enum ChangedBy {
-    Member,
-    Organizer,
-}
-
-/// The answer to an invitation. Times are wall-clock times of the instance without an offset, such as 2027-03-14T18:00.
-#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, ToSchema, sqlx::FromRow)]
-#[serde(rename_all = "camelCase")]
-pub struct ResponseValues {
-    pub status: ResponseStatus,
-    #[serde(default, with = "wall_clock::option")]
-    #[schema(value_type = Option<String>, example = "2027-03-14T18:00")]
-    pub arrival: Option<PrimitiveDateTime>,
-    #[serde(default, with = "wall_clock::option")]
-    #[schema(value_type = Option<String>, example = "2027-03-16T15:00")]
-    pub departure: Option<PrimitiveDateTime>,
-    #[serde(default)]
-    pub beds: Option<Beds>,
-    #[serde(default)]
-    #[schema(minimum = 1, maximum = 20)]
-    pub bed_count: Option<i16>,
-    /// Whether the member comes by car, without one or looks for a ride. Null when the response holds no statement.
-    #[serde(default)]
-    pub car: Option<Car>,
-    /// Free seats in the car, not counting the driver.
-    #[serde(default)]
-    #[schema(minimum = 0, maximum = 8)]
-    pub free_seats: Option<i16>,
-    #[serde(default)]
-    #[schema(max_length = 2000)]
-    pub comment: Option<String>,
-}
-
-impl ResponseValues {
-    /// Clears what a decline makes meaningless and trims the comment.
-    fn normalized(&self) -> Self {
-        let declined = self.status == ResponseStatus::Declined;
-        let counted = matches!(self.beds, Some(Beds::Need | Beds::Offer));
-        Self {
-            status: self.status,
-            arrival: if declined { None } else { self.arrival },
-            departure: if declined { None } else { self.departure },
-            beds: if declined { None } else { self.beds },
-            bed_count: if declined || !counted {
-                None
-            } else {
-                self.bed_count
-            },
-            car: if declined { None } else { self.car },
-            free_seats: if declined || self.car != Some(Car::Drive) {
-                None
-            } else {
-                self.free_seats
-            },
-            comment: self
-                .comment
-                .as_deref()
-                .map(str::trim)
-                .filter(|comment| !comment.is_empty())
-                .map(str::to_owned),
-        }
-    }
-
-    fn validate(&self, gathering: &Gathering) -> Vec<FieldError> {
-        let mut errors = Vec::new();
-        if self.status != ResponseStatus::Declined {
-            for (field, time) in [("arrival", self.arrival), ("departure", self.departure)] {
-                if let Some(time) = time
-                    && !(on_a_step(time) && within(time, gathering))
-                {
-                    errors.push(field_error(field, ErrorCode::Invalid));
-                }
-            }
-            if let (Some(arrival), Some(departure)) = (self.arrival, self.departure)
-                && departure < arrival
-                && !errors.iter().any(|error| error.field == "departure")
-            {
-                errors.push(field_error("departure", ErrorCode::BeforeArrival));
-            }
-            match (self.beds, self.bed_count) {
-                (None, _) => errors.push(field_error("beds", ErrorCode::Required)),
-                (Some(Beds::Need | Beds::Offer), None) => {
-                    errors.push(field_error("bedCount", ErrorCode::Required));
-                }
-                (Some(Beds::Need | Beds::Offer), Some(count))
-                    if !(1..=MAX_BEDS).contains(&count) =>
-                {
-                    errors.push(field_error("bedCount", ErrorCode::TooLarge));
-                }
-                _ => {}
-            }
-            match (self.car, self.free_seats) {
-                (None, _) => errors.push(field_error("car", ErrorCode::Required)),
-                (Some(Car::Drive), None) => {
-                    errors.push(field_error("freeSeats", ErrorCode::Required));
-                }
-                (Some(Car::Drive), Some(seats)) if !(0..=MAX_FREE_SEATS).contains(&seats) => {
-                    errors.push(field_error("freeSeats", ErrorCode::Invalid));
-                }
-                _ => {}
-            }
-        }
-        if let Some(comment) = self.comment.as_deref().map(str::trim) {
-            if comment.chars().count() > MAX_COMMENT_LENGTH {
-                errors.push(field_error("comment", ErrorCode::TooLong));
-            } else if holds_control_character(comment, true) {
-                errors.push(field_error("comment", ErrorCode::Invalid));
-            }
-        }
-        errors
-    }
-}
-
-fn on_a_step(time: PrimitiveDateTime) -> bool {
-    time.minute().is_multiple_of(STEP_MINUTES) && time.second() == 0 && time.nanosecond() == 0
-}
-
-fn within(time: PrimitiveDateTime, gathering: &Gathering) -> bool {
-    (gathering.first_day..=gathering.last_day).contains(&time.date())
-}
-
-/// The first day that a period of retention still keeps, counted from the last day of a gathering.
-fn kept_since(period: RetentionPeriod, today: Date) -> Option<Date> {
-    match period {
-        RetentionPeriod::Never => None,
-        RetentionPeriod::Days(days) => Some(today - time::Duration::days(i64::from(days))),
-    }
-}
-
-pub async fn expire(
-    pool: &sqlx::PgPool,
-    retention: Retention,
-    today: Date,
-) -> Result<(), sqlx::Error> {
-    let mut transaction = pool.begin().await?;
-    let responses_kept_since = kept_since(retention.responses, today);
-    let expired = match responses_kept_since {
-        Some(since) => line_ups::lock_ended_before(&mut transaction, since).await?,
-        None => Vec::new(),
-    };
-    if let Some(since) = kept_since(retention.comments, today) {
-        sqlx::query(
-            "UPDATE responses SET comment = NULL FROM invitations JOIN gatherings ON gatherings.id = invitations.gathering_id WHERE invitations.id = responses.invitation_id AND responses.comment IS NOT NULL AND gatherings.last_day < $1",
-        )
-        .bind(since)
-        .execute(&mut *transaction)
-        .await?;
-        project_links::clear_comments_ended_before(&mut transaction, since).await?;
-    }
-    if let Some(since) = responses_kept_since {
-        invitations::delete_of_gatherings_ended_before(&mut transaction, since).await?;
-        project_links::delete_of_projects(&mut transaction, &expired).await?;
-        project_links::delete_declines_ended_before(&mut transaction, since).await?;
-        project_links::delete_named_ended_before(&mut transaction, since).await?;
-        project_links::delete_old_links_ended_before(&mut transaction, since).await?;
-    }
-    transaction.commit().await
-}
-
-/// Stores a response for an invitation in place of the earlier one, unless the member is taken out at the gathering. A response through a personal link passes the hash of the secret that opened it and stores only while the invitation still carries that hash, so a link that the invitation no longer carries stores nothing. Waits for a change of the invitation in progress, so a response never stays behind at a member who was just taken out. Returns whether it stored the response.
-async fn store(
-    connection: &mut PgConnection,
-    invitation_id: i64,
-    values: &ResponseValues,
-    changed_by: ChangedBy,
-    secret_hash: Option<&[u8]>,
-) -> Result<bool, sqlx::Error> {
-    sqlx::query(
-        "INSERT INTO responses (invitation_id, status, arrival, departure, beds, bed_count, car, needs_ride, free_seats, comment, changed_by, changed_at) SELECT id, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, now() FROM invitations WHERE id = $1 AND taken_out IS NULL AND ($11 = 'organizer' OR notified) AND ($12::bytea IS NULL OR secret_hash = $12) FOR SHARE ON CONFLICT (invitation_id) DO UPDATE SET status = $2, arrival = $3, departure = $4, beds = $5, bed_count = $6, car = $7, needs_ride = $8, free_seats = $9, comment = $10, changed_by = $11, changed_at = now()",
-    )
-    .bind(invitation_id)
-    .bind(values.status)
-    .bind(values.arrival)
-    .bind(values.departure)
-    .bind(values.beds)
-    .bind(values.bed_count)
-    .bind(values.car.map(|car| car == Car::Drive))
-    .bind(values.car == Some(Car::Ride))
-    .bind(values.free_seats)
-    .bind(&values.comment)
-    .bind(changed_by)
-    .bind(secret_hash)
-    .execute(connection)
-    .await
-    .map(|result| result.rows_affected() > 0)
-}
-
-pub async fn delete_of(
-    connection: &mut PgConnection,
-    invitation_ids: &[i64],
-) -> Result<(), sqlx::Error> {
-    sqlx::query("DELETE FROM responses WHERE invitation_id = ANY($1)")
-        .bind(invitation_ids)
-        .execute(connection)
-        .await
-        .map(|_| ())
-}
-
-/// Stores a decline that a member made while asked for a project as the response of the invitation, unless the invitation holds a response already.
-pub async fn store_handed_over_decline(
-    connection: &mut PgConnection,
-    invitation_id: i64,
-    decline: &Decline,
-) -> Result<(), sqlx::Error> {
-    sqlx::query("INSERT INTO responses (invitation_id, status, comment, changed_by, changed_at) VALUES ($1, 'declined', $2, 'member', $3) ON CONFLICT (invitation_id) DO NOTHING")
-        .bind(invitation_id)
-        .bind(&decline.comment)
-        .bind(decline.changed_at)
-        .execute(connection)
-        .await
-        .map(|_| ())
-}
-
-async fn stored(
-    connection: &mut PgConnection,
-    invitation_id: i64,
-) -> Result<Option<ResponseValues>, sqlx::Error> {
-    sqlx::query_as(
-        "SELECT status, arrival, departure, beds, bed_count, CASE WHEN car THEN 'drive' WHEN needs_ride THEN 'ride' WHEN NOT car THEN 'none' END AS car, free_seats, comment FROM responses WHERE invitation_id = $1",
-    )
-    .bind(invitation_id)
-    .fetch_optional(connection)
-    .await
-}
-
-/// Whether a member can still answer through the personal link.
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize, ToSchema)]
-#[serde(rename_all = "camelCase")]
-pub enum LinkState {
-    /// The gathering has not begun, so the member answers or changes the answer.
-    Open,
-    /// The first day has begun. The member sees the answer without a form.
-    Begun,
-    /// The deadline for responses has passed before the first day. The member can only decline.
-    DeadlinePassed,
-    /// The last day has passed. The member sees the gathering and the own answer only.
-    Ended,
-    /// Organizers cancelled the gathering. The member sees that and no form.
-    Cancelled,
-    /// Organizers took the member out at the gathering. The member sees the gathering only, without a form, a response or attendees.
-    TakenOut,
-}
-
-#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, ToSchema)]
-#[serde(rename_all = "camelCase")]
-pub struct InvitedGathering {
-    pub title: String,
-    /// The places in the order the organizer entered them.
-    pub places: Vec<String>,
-    pub description: Option<String>,
-    #[serde(with = "iso_date")]
-    #[schema(value_type = String, format = Date)]
-    pub first_day: Date,
-    #[serde(with = "iso_date")]
-    #[schema(value_type = String, format = Date)]
-    pub last_day: Date,
-    /// The last day on which the member can answer, or null without a deadline.
-    #[serde(with = "iso_date::option")]
-    #[schema(value_type = Option<String>, format = Date)]
-    pub last_day_to_answer: Option<Date>,
-    /// The names of the projects the gathering lies in, by name ignoring case.
-    pub project_names: Vec<String>,
-}
-
-#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, ToSchema)]
-#[serde(rename_all = "camelCase")]
-pub struct InvitationPage {
-    pub first_name: String,
-    pub gathering: InvitedGathering,
-    pub state: LinkState,
-    pub response: Option<ResponseValues>,
-    /// Who comes. Absent once the gathering has ended or when it is cancelled.
-    pub attendees: Option<Attendees>,
-    /// Whether the page offers the calendar file of the gathering.
-    pub calendar: bool,
-}
-
-/// A member who accepted or accepted tentatively, as other invited members see them.
-#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, ToSchema, sqlx::FromRow)]
-#[serde(rename_all = "camelCase")]
-pub struct Attendee {
-    pub name: String,
-    pub status: ResponseStatus,
-}
-
-/// What invited members see of each other. Names and status for those who come, counts for everyone else, and never a period, beds, car, free seats, comment or mail address.
-#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, ToSchema)]
-#[serde(rename_all = "camelCase")]
-pub struct Attendees {
-    pub coming: Vec<Attendee>,
-    pub declined: i64,
-    pub pending: i64,
-}
-
-async fn attendees(
-    connection: &mut PgConnection,
-    gathering_id: i64,
-) -> Result<Attendees, sqlx::Error> {
-    let coming = sqlx::query_as(
-        "SELECT members.first_name || ' ' || members.last_name AS name, responses.status FROM invitations JOIN members ON members.id = invitations.member_id JOIN responses ON responses.invitation_id = invitations.id WHERE invitations.gathering_id = $1 AND invitations.taken_out IS NULL AND responses.status IN ('accepted', 'tentative') ORDER BY responses.status, lower(members.first_name), lower(members.last_name)",
-    )
-    .bind(gathering_id)
-    .fetch_all(&mut *connection)
-    .await?;
-    let (declined, pending): (i64, i64) = sqlx::query_as(
-        "SELECT count(*) FILTER (WHERE responses.status = 'declined'), count(*) FILTER (WHERE responses.invitation_id IS NULL) FROM invitations LEFT JOIN responses ON responses.invitation_id = invitations.id WHERE invitations.gathering_id = $1 AND invitations.taken_out IS NULL",
-    )
-    .bind(gathering_id)
-    .fetch_one(connection)
-    .await?;
-    Ok(Attendees {
-        coming,
-        declined,
-        pending,
-    })
-}
-
-pub fn router() -> OpenApiRouter<AppState> {
-    OpenApiRouter::new()
-        .routes(routes!(invitation_page))
-        .routes(routes!(calendar_file))
-        .routes(routes!(answer))
-        .routes(routes!(answer_for_member))
-        .routes(routes!(project_page))
-        .routes(routes!(answer_in_project))
-        .routes(routes!(project_calendar_file))
-        .routes(routes!(overview))
-        .routes(routes!(overview_csv))
-}
-
-/// Where an invitation stands. Without a response it is pending.
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize, ToSchema, sqlx::Type)]
-#[serde(rename_all = "camelCase")]
-#[sqlx(type_name = "text", rename_all = "lowercase")]
-pub enum InvitationStatus {
-    Pending,
-    Accepted,
-    Tentative,
-    Declined,
-}
-
-#[expect(
-    clippy::struct_excessive_bools,
-    reason = "each flag is a separate field of the API contract"
-)]
-#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, ToSchema)]
-#[serde(rename_all = "camelCase")]
-pub struct OverviewRow {
-    pub invitation_id: i64,
-    pub first_name: String,
-    pub last_name: String,
-    /// Id of the section of the member, absent for a member without one.
-    pub section_id: Option<i64>,
-    pub status: InvitationStatus,
-    #[serde(with = "wall_clock::option")]
-    #[schema(value_type = Option<String>, example = "2027-03-14T18:00")]
-    pub arrival: Option<PrimitiveDateTime>,
-    #[serde(with = "wall_clock::option")]
-    #[schema(value_type = Option<String>, example = "2027-03-16T15:00")]
-    pub departure: Option<PrimitiveDateTime>,
-    pub beds: Option<Beds>,
-    pub bed_count: Option<i16>,
-    pub car: Option<Car>,
-    pub free_seats: Option<i16>,
-    pub comment: Option<String>,
-    pub changed_by: Option<ChangedBy>,
-    /// When the response changed last, as wall-clock time of the instance.
-    #[serde(with = "wall_clock::option")]
-    #[schema(value_type = Option<String>, example = "2027-02-20T09:30")]
-    pub changed_at: Option<PrimitiveDateTime>,
-    /// Whether the stated period lies partly or wholly outside the days of the gathering, after organizers changed them.
-    pub outside_span: bool,
-    pub link_active: bool,
-    /// Whether the member was notified, by a mail about the gathering or by answering it through a link to a project.
-    pub notified: bool,
-    pub active: bool,
-    pub mail: Option<MailState>,
-}
-
-/// Counts per status, the beds that attending members need and offer, their cars with free seats and the members who look for a ride.
-#[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize, ToSchema)]
-#[serde(rename_all = "camelCase")]
-pub struct Totals {
-    pub accepted: i64,
-    pub tentative: i64,
-    pub declined: i64,
-    pub pending: i64,
-    pub beds_needed: i64,
-    pub beds_offered: i64,
-    pub cars: i64,
-    pub free_seats: i64,
-    pub rides: i64,
-}
-
-#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, ToSchema)]
-pub struct Overview {
-    pub rows: Vec<OverviewRow>,
-    pub totals: Totals,
-    /// Every section of the ensemble in its order.
-    pub sections: Vec<Section>,
-    /// How many members get the cancellation mail when the gathering is deleted now. 0 for a gathering that is cancelled or has ended.
-    #[serde(rename = "cancellationMails")]
-    pub cancellation_mails: usize,
-}
-
-#[derive(sqlx::FromRow)]
-struct StoredResponse {
-    invitation_id: i64,
-    status: ResponseStatus,
-    arrival: Option<PrimitiveDateTime>,
-    departure: Option<PrimitiveDateTime>,
-    beds: Option<Beds>,
-    bed_count: Option<i16>,
-    car: Option<Car>,
-    free_seats: Option<i16>,
-    comment: Option<String>,
-    changed_by: ChangedBy,
-    changed_at: time::OffsetDateTime,
-}
-
-#[utoipa::path(
-    get,
-    path = "/api/gatherings/{id}/overview",
-    params(("id" = i64, Path, description = "Id of the gathering")),
-    responses(
-        (status = 200, description = "Every invitation with its response and the totals", body = Overview),
-        (status = 401, description = "No valid organizer session"),
-        (status = 404, description = "No such gathering"),
-    )
-)]
-async fn overview(_: Organizer, State(state): State<AppState>, Path(id): Path<i64>) -> Response {
-    match snapshot_overview(&state, id).await {
-        Ok(Some(overview)) => Json(overview).into_response(),
-        Ok(None) => StatusCode::NOT_FOUND.into_response(),
-        Err(_) => StatusCode::INTERNAL_SERVER_ERROR.into_response(),
-    }
-}
-
-/// Builds the overview from one snapshot, so that every section a row names is among the listed sections.
-async fn snapshot_overview(
-    state: &AppState,
-    gathering_id: i64,
-) -> Result<Option<Overview>, sqlx::Error> {
-    let mut transaction = state.pool.begin().await?;
-    sqlx::query("SET TRANSACTION ISOLATION LEVEL REPEATABLE READ, READ ONLY")
-        .execute(&mut *transaction)
-        .await?;
-    let overview = build_overview(&mut transaction, state, gathering_id).await?;
-    transaction.commit().await?;
-    Ok(overview)
-}
-
-async fn build_overview(
-    connection: &mut PgConnection,
-    state: &AppState,
-    gathering_id: i64,
-) -> Result<Option<Overview>, sqlx::Error> {
-    let Some(gathering) =
-        planning::gathering(connection, gathering_id, state.time_zone.today()).await?
-    else {
-        return Ok(None);
-    };
-    let invitations = invitations::of_gathering(connection, gathering_id).await?;
-    let responses: std::collections::HashMap<i64, StoredResponse> = sqlx::query_as::<_, StoredResponse>(
-        "SELECT responses.invitation_id, status, arrival, departure, beds, bed_count, CASE WHEN car THEN 'drive' WHEN needs_ride THEN 'ride' WHEN NOT car THEN 'none' END AS car, free_seats, comment, changed_by, changed_at FROM responses JOIN invitations ON invitations.id = responses.invitation_id WHERE invitations.gathering_id = $1 AND invitations.taken_out IS NULL",
-    )
-    .bind(gathering_id)
-    .fetch_all(&mut *connection)
-    .await?
-    .into_iter()
-    .map(|response| (response.invitation_id, response))
-    .collect();
-    let members: std::collections::HashMap<i64, (Option<i64>, bool)> = sqlx::query_as(
-        "SELECT invitations.id, members.section_id, members.active FROM invitations JOIN members ON members.id = invitations.member_id WHERE invitations.gathering_id = $1 AND invitations.taken_out IS NULL",
-    )
-    .bind(gathering_id)
-    .fetch_all(&mut *connection)
-    .await?
-    .into_iter()
-    .map(|(id, section_id, active)| (id, (section_id, active)))
-    .collect();
-    let sections: Vec<Section> = roster::sections(connection)
-        .await?
-        .into_iter()
-        .map(Section::from)
-        .collect();
-    let cancellation_mails = if gathering.cancelled || gathering.ended {
-        0
-    } else {
-        invitations::cancellation_recipients(connection, gathering_id)
-            .await?
-            .len()
-    };
-    let mut totals = Totals::default();
-    let rows = invitations
-        .into_iter()
-        .map(|invitation| {
-            let response = responses.get(&invitation.id);
-            let (section_id, active) = members.get(&invitation.id).copied().unwrap_or_default();
-            let row = OverviewRow {
-                invitation_id: invitation.id,
-                first_name: invitation.first_name,
-                last_name: invitation.last_name,
-                section_id,
-                status: response.map_or(InvitationStatus::Pending, |response| {
-                    match response.status {
-                        ResponseStatus::Accepted => InvitationStatus::Accepted,
-                        ResponseStatus::Tentative => InvitationStatus::Tentative,
-                        ResponseStatus::Declined => InvitationStatus::Declined,
-                    }
-                }),
-                arrival: response.and_then(|response| response.arrival),
-                departure: response.and_then(|response| response.departure),
-                beds: response.and_then(|response| response.beds),
-                bed_count: response.and_then(|response| response.bed_count),
-                car: response.and_then(|response| response.car),
-                free_seats: response.and_then(|response| response.free_seats),
-                comment: response.and_then(|response| response.comment.clone()),
-                changed_by: response.map(|response| response.changed_by),
-                changed_at: response
-                    .map(|response| state.time_zone.wall_clock(response.changed_at)),
-                outside_span: response.is_some_and(|response| {
-                    [response.arrival, response.departure]
-                        .into_iter()
-                        .flatten()
-                        .any(|time| !within(time, &gathering))
-                }),
-                link_active: invitation.link_active,
-                notified: invitation.notified,
-                active,
-                mail: invitation.mail,
-            };
-            count(&mut totals, &row);
-            row
-        })
-        .collect();
-    Ok(Some(Overview {
-        rows,
-        totals,
-        sections,
-        cancellation_mails,
-    }))
-}
-
-#[derive(Deserialize, IntoParams)]
-#[into_params(parameter_in = Query)]
-struct CsvLanguage {
-    /// Language of headings and statuses, such as de. Missing or unsupported languages yield English.
-    language: Option<String>,
-}
-
-const CSV_HEADINGS: [&str; 11] = [
-    "overview-csv-last-name",
-    "overview-csv-first-name",
-    "overview-csv-section",
-    "overview-csv-status",
-    "overview-csv-arrival",
-    "overview-csv-departure",
-    "overview-csv-beds-needed",
-    "overview-csv-beds-offered",
-    "overview-csv-free-seats",
-    "overview-csv-seats-needed",
-    "overview-csv-comment",
-];
-
-#[utoipa::path(
-    get,
-    path = "/api/gatherings/{id}/overview.csv",
-    params(("id" = i64, Path, description = "Id of the gathering"), CsvLanguage),
-    responses(
-        (status = 200, description = "Every invitation with its response as CSV file", content_type = "text/csv", body = String),
-        (status = 401, description = "No valid organizer session"),
-        (status = 404, description = "No such gathering"),
-    )
-)]
-async fn overview_csv(
-    _: Organizer,
-    State(state): State<AppState>,
-    Path(id): Path<i64>,
-    Query(query): Query<CsvLanguage>,
-) -> Response {
-    let Ok(mut connection) = state.pool.acquire().await else {
-        return StatusCode::INTERNAL_SERVER_ERROR.into_response();
-    };
-    let gathering = match planning::gathering(&mut connection, id, state.time_zone.today()).await {
-        Ok(Some(gathering)) => gathering,
-        Ok(None) => return StatusCode::NOT_FOUND.into_response(),
-        Err(_) => return StatusCode::INTERNAL_SERVER_ERROR.into_response(),
-    };
-    drop(connection);
-    match snapshot_overview(&state, id).await {
-        Ok(Some(overview)) => (
-            [
-                (header::CONTENT_TYPE, "text/csv; charset=utf-8".to_owned()),
-                (
-                    header::CONTENT_DISPOSITION,
-                    content_disposition(&gathering.title, gathering.first_day),
-                ),
-            ],
-            csv(
-                &overview.rows,
-                &overview.sections,
-                query.language.as_deref().unwrap_or("en"),
-            ),
-        )
-            .into_response(),
-        Ok(None) => StatusCode::NOT_FOUND.into_response(),
-        Err(_) => StatusCode::INTERNAL_SERVER_ERROR.into_response(),
-    }
-}
-
-/// Renders the rows as RFC 4180 CSV with a byte order mark, headings and statuses in the given language.
-fn csv(rows: &[OverviewRow], sections: &[Section], language: &str) -> String {
-    let localizer = localization::localizer();
-    let text = |id: &str| localizer.message(language, id, &FluentArgs::new());
-    let mut file = String::from("\u{feff}");
-    push_record(&mut file, CSV_HEADINGS.map(text));
-    for row in rows {
-        let beds = |kind: Beds| {
-            if row.beds == Some(kind) {
-                row.bed_count
-                    .map(|count| count.to_string())
-                    .unwrap_or_default()
-            } else {
-                String::new()
-            }
-        };
-        push_record(
-            &mut file,
-            [
-                row.last_name.clone(),
-                row.first_name.clone(),
-                section_name(sections, row.section_id),
-                text(status_message(row)),
-                csv_time(row.arrival),
-                csv_time(row.departure),
-                beds(Beds::Need),
-                beds(Beds::Offer),
-                row.free_seats
-                    .map(|seats| seats.to_string())
-                    .unwrap_or_default(),
-                if row.car == Some(Car::Ride) {
-                    "1".to_owned()
-                } else {
-                    String::new()
-                },
-                row.comment.clone().unwrap_or_default(),
-            ],
-        );
-    }
-    file
-}
-
-fn section_name(sections: &[Section], section_id: Option<i64>) -> String {
-    sections
-        .iter()
-        .find(|section| Some(section.id) == section_id)
-        .map(|section| section.name.clone())
-        .unwrap_or_default()
-}
-
-fn status_message(row: &OverviewRow) -> &'static str {
-    match row.status {
-        InvitationStatus::Pending if !row.notified => "notify-not-notified",
-        InvitationStatus::Pending => "status-pending",
-        InvitationStatus::Accepted => "status-accepted",
-        InvitationStatus::Tentative => "status-tentative",
-        InvitationStatus::Declined => "status-declined",
-    }
-}
-
-fn csv_time(time: Option<PrimitiveDateTime>) -> String {
-    time.map(|time| {
-        time.format(time::macros::format_description!(
-            "[year]-[month]-[day] [hour]:[minute]"
-        ))
-        .expect("a wall-clock time must format")
-    })
-    .unwrap_or_default()
-}
-
-fn push_record(file: &mut String, cells: [String; 11]) {
-    let cells = cells.map(|cell| csv_cell(&cell));
-    file.push_str(&cells.join(","));
-    file.push_str("\r\n");
-}
-
-fn csv_cell(value: &str) -> String {
-    let guarded = if value.starts_with(['=', '+', '-', '@', '\t', '\r']) {
-        format!("'{value}")
-    } else {
-        value.to_owned()
-    };
-    if guarded.contains([',', '"', '\r', '\n']) {
-        format!("\"{}\"", guarded.replace('"', "\"\""))
-    } else {
-        guarded
-    }
-}
-
-/// Names the file after title and first day, with an ASCII fallback and the full name as UTF-8 (RFC 6266).
-fn content_disposition(title: &str, first_day: Date) -> String {
-    let name: String = title
-        .chars()
-        .map(|character| {
-            if character.is_control() || r#"/\:*?"<>|"#.contains(character) {
-                '_'
-            } else {
-                character
-            }
-        })
-        .collect();
-    let name = format!("{name} {first_day}.csv");
-    let fallback: String = name
-        .chars()
-        .map(|character| if character.is_ascii() { character } else { '_' })
-        .collect();
-    let encoded: String = name
-        .bytes()
-        .map(|byte| {
-            if byte.is_ascii_alphanumeric() || b"-._~".contains(&byte) {
-                char::from(byte).to_string()
-            } else {
-                format!("%{byte:02X}")
-            }
-        })
-        .collect();
-    format!("attachment; filename=\"{fallback}\"; filename*=UTF-8''{encoded}")
-}
-
-fn count(totals: &mut Totals, row: &OverviewRow) {
-    match row.status {
-        InvitationStatus::Pending => totals.pending += 1,
-        InvitationStatus::Accepted => totals.accepted += 1,
-        InvitationStatus::Tentative => totals.tentative += 1,
-        InvitationStatus::Declined => totals.declined += 1,
-    }
-    let count = i64::from(row.bed_count.unwrap_or(0));
-    match row.beds {
-        Some(Beds::Need) => totals.beds_needed += count,
-        Some(Beds::Offer) => totals.beds_offered += count,
-        _ => {}
-    }
-    match row.car {
-        Some(Car::Drive) => {
-            totals.cars += 1;
-            totals.free_seats += i64::from(row.free_seats.unwrap_or(0));
-        }
-        Some(Car::Ride) => totals.rides += 1,
-        _ => {}
-    }
-}
-
-#[utoipa::path(
-    put,
-    path = "/api/invitations/{id}/response",
-    params(("id" = i64, Path, description = "Id of the invitation")),
-    request_body = ResponseValues,
-    responses(
-        (status = 200, description = "Response stored on the member's behalf", body = ResponseValues),
-        (status = 401, description = "No valid organizer session"),
-        (status = 404, description = "No such invitation, or its member is taken out at the gathering"),
-        (status = 422, description = "Response invalid", body = crate::validation::ValidationErrors),
-    )
-)]
-async fn answer_for_member(
-    _: Organizer,
-    State(state): State<AppState>,
-    Path(id): Path<i64>,
-    Json(values): Json<ResponseValues>,
-) -> Response {
-    let Ok(mut connection) = state.pool.acquire().await else {
-        return StatusCode::INTERNAL_SERVER_ERROR.into_response();
-    };
-    match invitations::gathering_of(&mut connection, id, state.time_zone.today()).await {
-        Ok(Some(gathering)) => {
-            save(&state, id, &gathering, &values, ChangedBy::Organizer, None).await
-        }
-        Ok(None) => StatusCode::NOT_FOUND.into_response(),
-        Err(_) => StatusCode::INTERNAL_SERVER_ERROR.into_response(),
-    }
-}
-
-fn link_state(gathering: &Gathering, taken_out: bool) -> LinkState {
-    if gathering.cancelled {
-        LinkState::Cancelled
-    } else if taken_out {
-        LinkState::TakenOut
-    } else if gathering.ended {
-        LinkState::Ended
-    } else if gathering.begun {
-        LinkState::Begun
-    } else if gathering.deadline_passed {
-        LinkState::DeadlinePassed
-    } else {
-        LinkState::Open
-    }
-}
-
-/// Why a member cannot answer through a personal link in this state, or `None` when the answer passes. After the deadline only a decline passes, and only when `late_decline` allows it.
-fn refusal(state: LinkState, status: ResponseStatus, late_decline: bool) -> Option<ErrorCode> {
-    match state {
-        LinkState::Open => None,
-        LinkState::DeadlinePassed if late_decline && status == ResponseStatus::Declined => None,
-        LinkState::DeadlinePassed => Some(ErrorCode::DeadlinePassed),
-        LinkState::Begun => Some(ErrorCode::Begun),
-        LinkState::Ended => Some(ErrorCode::Ended),
-        LinkState::Cancelled => Some(ErrorCode::Cancelled),
-        LinkState::TakenOut => Some(ErrorCode::TakenOut),
-    }
-}
-
-/// Expects the secret of the personal link as `Authorization: Bearer <secret>`.
-#[utoipa::path(
-    put,
-    path = "/api/invitation/response",
-    request_body = ResponseValues,
-    responses(
-        (status = 200, description = "Response stored, as the page shows it now", body = ResponseValues),
-        (status = 404, description = "The link is unknown or revoked, or its invitation was deleted or the link was replaced meanwhile"),
-        (status = 422, description = "Response invalid, or the gathering has begun, ended or was cancelled, or the member is taken out there, or its deadline has passed and the status is not declined", body = crate::validation::ValidationErrors),
-    )
-)]
-async fn answer(
-    State(state): State<AppState>,
-    link: PersonalLink,
-    Json(values): Json<ResponseValues>,
-) -> Response {
-    if let Some(code) = refusal(
-        link_state(&link.gathering, link.taken_out),
-        values.status,
-        true,
-    ) {
-        return invalid(vec![field_error("gathering", code)]);
-    }
-    save(
-        &state,
-        link.invitation_id,
-        &link.gathering,
-        &values,
-        ChangedBy::Member,
-        Some(&link.secret_hash),
-    )
-    .await
-}
-
-async fn save(
-    state: &AppState,
-    invitation_id: i64,
-    gathering: &Gathering,
-    values: &ResponseValues,
-    changed_by: ChangedBy,
-    secret_hash: Option<&[u8]>,
-) -> Response {
-    let values = values.normalized();
-    let errors = values.validate(gathering);
-    if !errors.is_empty() {
-        return invalid(errors);
-    }
-    let Ok(mut connection) = state.pool.acquire().await else {
-        return StatusCode::INTERNAL_SERVER_ERROR.into_response();
-    };
-    match store(
-        &mut connection,
-        invitation_id,
-        &values,
-        changed_by,
-        secret_hash,
-    )
-    .await
-    {
-        Ok(true) => Json(values).into_response(),
-        Ok(false) => refused(&mut connection, invitation_id, changed_by, secret_hash)
-            .await
-            .unwrap_or_else(|_| StatusCode::INTERNAL_SERVER_ERROR.into_response()),
-        Err(_) => StatusCode::INTERNAL_SERVER_ERROR.into_response(),
-    }
-}
-
-/// The answer to a response that `store` refused. A member taken out at the gathering learns that through the link while the invitation still carries its hash, while a replaced link and an invitation that no longer exists are unknown like any other, and organizers find neither.
-async fn refused(
-    connection: &mut PgConnection,
-    invitation_id: i64,
-    changed_by: ChangedBy,
-    secret_hash: Option<&[u8]>,
-) -> Result<Response, sqlx::Error> {
-    let (ChangedBy::Member, Some(secret_hash)) = (changed_by, secret_hash) else {
-        return Ok(StatusCode::NOT_FOUND.into_response());
-    };
-    let taken_out: Option<bool> = sqlx::query_scalar(
-        "SELECT taken_out IS NOT NULL AND secret_hash IS NOT DISTINCT FROM $2 FROM invitations WHERE id = $1",
-    )
-    .bind(invitation_id)
-    .bind(secret_hash)
-    .fetch_optional(connection)
-    .await?;
-    Ok(if taken_out == Some(true) {
-        invalid(vec![field_error("gathering", ErrorCode::TakenOut)])
-    } else {
-        StatusCode::NOT_FOUND.into_response()
-    })
-}
-
-/// Expects the secret of the personal link as `Authorization: Bearer <secret>`.
-#[utoipa::path(
-    get,
-    path = "/api/invitation",
-    responses(
-        (status = 200, description = "The gathering and the state of the link", body = InvitationPage),
-        (status = 404, description = "The link is unknown or revoked"),
-    )
-)]
-async fn invitation_page(State(state): State<AppState>, link: PersonalLink) -> Response {
-    let Ok(mut connection) = state.pool.acquire().await else {
-        return StatusCode::INTERNAL_SERVER_ERROR.into_response();
-    };
-    let Ok(response) = stored(&mut connection, link.invitation_id).await else {
-        return StatusCode::INTERNAL_SERVER_ERROR.into_response();
-    };
-    let response = response.filter(|_| !link.taken_out);
-    let gathering = link.gathering;
-    let link_state = link_state(&gathering, link.taken_out);
-    let attendees = if matches!(
-        link_state,
-        LinkState::Open | LinkState::DeadlinePassed | LinkState::Begun
-    ) {
-        match attendees(&mut connection, gathering.id).await {
-            Ok(attendees) => Some(attendees),
-            Err(_) => return StatusCode::INTERNAL_SERVER_ERROR.into_response(),
-        }
-    } else {
-        None
-    };
-    let calendar = offers_calendar(&gathering, link.taken_out, response.as_ref());
-    Json(InvitationPage {
-        first_name: link.member.first_name,
-        state: link_state,
-        gathering: InvitedGathering {
-            title: gathering.title,
-            places: gathering.places,
-            description: gathering.description,
-            first_day: gathering.first_day,
-            last_day: gathering.last_day,
-            last_day_to_answer: gathering.last_day_to_answer,
-            project_names: gathering
-                .projects
-                .into_iter()
-                .map(|project| project.name)
-                .collect(),
-        },
-        calendar,
-        response,
-        attendees,
-    })
-    .into_response()
-}
-
-/// Whether a member who comes or may come can still add the gathering to a calendar, also when it is cancelled. A member taken out at the gathering cannot.
-fn offers_calendar(
-    gathering: &Gathering,
-    taken_out: bool,
-    response: Option<&ResponseValues>,
-) -> bool {
-    !gathering.ended
-        && !taken_out
-        && response.is_some_and(|response| {
-            matches!(
-                response.status,
-                ResponseStatus::Accepted | ResponseStatus::Tentative
-            )
-        })
-}
-
-/// Expects the secret of the personal link as `Authorization: Bearer <secret>`.
-#[utoipa::path(
-    get,
-    path = "/api/invitation/calendar",
-    responses(
-        (status = 200, description = "The calendar file of the gathering", body = String, content_type = "text/calendar"),
-        (status = 404, description = "The link is unknown or revoked, or the page offers no calendar file"),
-    )
-)]
-async fn calendar_file(State(state): State<AppState>, link: PersonalLink) -> Response {
-    let Ok(mut connection) = state.pool.acquire().await else {
-        return StatusCode::INTERNAL_SERVER_ERROR.into_response();
-    };
-    let Ok(response) = stored(&mut connection, link.invitation_id).await else {
-        return StatusCode::INTERNAL_SERVER_ERROR.into_response();
-    };
-    let Ok(Some((gathering, revision))) = planning::gathering_with_revision(
-        &mut connection,
-        link.gathering.id,
-        state.time_zone.today(),
-    )
-    .await
-    else {
-        return StatusCode::INTERNAL_SERVER_ERROR.into_response();
-    };
-    if !offers_calendar(&gathering, link.taken_out, response.as_ref()) {
-        return StatusCode::NOT_FOUND.into_response();
-    }
-    calendar_response(&gathering, &revision)
-}
-
-fn calendar_response(gathering: &Gathering, revision: &planning_application::Revision) -> Response {
-    (
-        [
-            (header::CONTENT_TYPE, "text/calendar; charset=utf-8"),
-            (
-                header::CONTENT_DISPOSITION,
-                "attachment; filename=\"gathering.ics\"",
-            ),
-        ],
-        calendar::file(gathering, revision),
-    )
-        .into_response()
-}
-
-#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, ToSchema)]
-#[serde(rename_all = "camelCase")]
-pub struct ProjectPageGathering {
-    pub id: i64,
-    pub title: String,
-    /// The places in the order the organizer entered them.
-    pub places: Vec<String>,
-    #[serde(with = "iso_date")]
-    #[schema(value_type = String, format = Date)]
-    pub first_day: Date,
-    #[serde(with = "iso_date")]
-    #[schema(value_type = String, format = Date)]
-    pub last_day: Date,
-    /// The last day on which the member can answer, or null without a deadline.
-    #[serde(with = "iso_date::option")]
-    #[schema(value_type = Option<String>, format = Date)]
-    pub last_day_to_answer: Option<Date>,
-    pub state: LinkState,
-    /// The names of the other projects the gathering lies in, by name ignoring case.
-    pub other_projects: Vec<String>,
-    /// The member's own answer: the response at the gathering or, for an asked member, the stored decline.
-    pub response: Option<ResponseValues>,
-    /// Who comes. Only a member of the line-up sees it, and not once the gathering has ended or when it is cancelled.
-    pub attendees: Option<Attendees>,
-    /// Whether the page offers the calendar file of the gathering.
-    pub calendar: bool,
-}
-
-#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, ToSchema)]
-#[serde(rename_all = "camelCase")]
-pub struct ProjectPage {
-    pub name: String,
-    pub description: Option<String>,
-    pub first_name: String,
-    /// Whether the member is in the line-up. Otherwise the member is asked and sees every gathering of the project.
-    pub in_line_up: bool,
-    /// The gatherings the link opens, by first day.
-    pub gatherings: Vec<ProjectPageGathering>,
-    /// The title of the gathering whose old link opened the page, while that gathering lies in the project.
-    pub moved_gathering: Option<String>,
-}
-
-/// Expects the secret of the link to a project as `Authorization: Bearer <secret>`.
-#[utoipa::path(
-    get,
-    path = "/api/project",
-    responses(
-        (status = 200, description = "The project and the gatherings the link opens", body = ProjectPage),
-        (status = 404, description = "The link is unknown, revoked, replaced or expired, or its member is neither asked nor in the line-up"),
-    )
-)]
-async fn project_page(State(state): State<AppState>, link: ProjectLink) -> Response {
-    match snapshot_project_page(&state, &link).await {
-        Ok(Some(page)) => Json(page).into_response(),
-        Ok(None) => StatusCode::NOT_FOUND.into_response(),
-        Err(_) => StatusCode::INTERNAL_SERVER_ERROR.into_response(),
-    }
-}
-
-/// Builds the page of a project from one snapshot, which also reads the link again, so the state of the member, the gatherings and the answers agree.
-async fn snapshot_project_page(
-    state: &AppState,
-    link: &ProjectLink,
-) -> Result<Option<ProjectPage>, sqlx::Error> {
-    let mut transaction = state.pool.begin().await?;
-    sqlx::query("SET TRANSACTION ISOLATION LEVEL REPEATABLE READ, READ ONLY")
-        .execute(&mut *transaction)
-        .await?;
-    let today = state.time_zone.today();
-    let page = match link.current(&mut transaction, today).await? {
-        Some(link) => build_project_page(&mut transaction, &link, today).await?,
-        None => None,
-    };
-    transaction.commit().await?;
-    Ok(page)
-}
-
-async fn build_project_page(
-    connection: &mut PgConnection,
-    link: &ProjectLink,
-    today: Date,
-) -> Result<Option<ProjectPage>, sqlx::Error> {
-    let Some(project) = planning::project(connection, link.project_id, today).await? else {
-        return Ok(None);
-    };
-    let declines = if link.in_line_up {
-        Vec::new()
-    } else {
-        project_links::declines(connection, link.project_id, link.member.id.0).await?
-    };
-    let mut shown = Vec::new();
-    let mut moved_gathering = None;
-    for gathering in planning::gatherings_of_project(connection, link.project_id, today).await? {
-        if link.old_gathering_id == Some(gathering.id) {
-            moved_gathering = Some(gathering.title.clone());
-        }
-        if invitations::taken_off_at(connection, gathering.id, link.member.id.0).await? {
-            continue;
-        }
-        let response =
-            match invitations::id_of(connection, gathering.id, link.member.id.0).await? {
-                Some(invitation_id) => stored(connection, invitation_id).await?,
-                None if link.in_line_up => continue,
-                None => None,
-            }
-            .or_else(|| {
-                declines
-                    .iter()
-                    .find(|decline| decline.gathering_id == gathering.id)
-                    .map(declined)
-            });
-        let state = link_state(&gathering, false);
-        let attendees = if link.in_line_up
-            && matches!(
-                state,
-                LinkState::Open | LinkState::DeadlinePassed | LinkState::Begun
-            ) {
-            Some(attendees(connection, gathering.id).await?)
-        } else {
-            None
-        };
-        shown.push(ProjectPageGathering {
-            calendar: offers_calendar(&gathering, false, response.as_ref()),
-            id: gathering.id,
-            other_projects: gathering
-                .projects
-                .into_iter()
-                .filter(|project| project.id != link.project_id)
-                .map(|project| project.name)
-                .collect(),
-            title: gathering.title,
-            places: gathering.places,
-            first_day: gathering.first_day,
-            last_day: gathering.last_day,
-            last_day_to_answer: gathering.last_day_to_answer,
-            state,
-            response,
-            attendees,
-        });
-    }
-    Ok(Some(ProjectPage {
-        name: project.name,
-        description: project.description,
-        first_name: link.member.first_name.clone(),
-        in_line_up: link.in_line_up,
-        gatherings: shown,
-        moved_gathering,
-    }))
-}
-
-fn declined(decline: &Decline) -> ResponseValues {
-    ResponseValues {
-        status: ResponseStatus::Declined,
-        arrival: None,
-        departure: None,
-        beds: None,
-        bed_count: None,
-        car: None,
-        free_seats: None,
-        comment: decline.comment.clone(),
-    }
-}
-
-/// Expects the secret of the link to a project as `Authorization: Bearer <secret>`. The first Yes or Maybe of an asked member puts the member in the line-up. A decline of an asked member stays stored without an invitation.
-#[utoipa::path(
-    put,
-    path = "/api/project/gatherings/{id}/response",
-    params(("id" = i64, Path, description = "Id of the gathering")),
-    request_body = ResponseValues,
-    responses(
-        (status = 200, description = "Response stored, as the page shows it now", body = ResponseValues),
-        (status = 404, description = "The link is unknown, revoked, replaced or expired, or it does not open the gathering"),
-        (status = 422, description = "Response invalid, or the gathering has begun, ended or was cancelled, or its deadline has passed and the member is asked or the status is not declined", body = crate::validation::ValidationErrors),
-    )
-)]
-async fn answer_in_project(
-    State(state): State<AppState>,
-    link: ProjectLink,
-    Path(id): Path<i64>,
-    Json(values): Json<ResponseValues>,
-) -> Response {
-    save_in_project(&state, &link, id, &values)
-        .await
-        .unwrap_or_else(|_| StatusCode::INTERNAL_SERVER_ERROR.into_response())
-}
-
-/// Stores an answer through a link to a project in one transaction under the lock of the project, so that two answers of the same member never join the line-up twice or store a decline beside a join. An answer that passes the checks then locks the gatherings of the project that have not ended and checks again under that lock, so a cancellation or a placement at the same moment either comes first and the answer sees it, or waits and then sees the answer. A refused answer takes no lock of a gathering.
-async fn save_in_project(
-    state: &AppState,
-    link: &ProjectLink,
-    gathering_id: i64,
-    values: &ResponseValues,
-) -> Result<Response, sqlx::Error> {
-    let today = state.time_zone.today();
-    let mut transaction = state.pool.begin().await?;
-    if !line_ups::lock_project(&mut transaction, link.project_id).await? {
-        return Ok(StatusCode::NOT_FOUND.into_response());
-    }
-    let Some(link) = link.current(&mut transaction, today).await? else {
-        return Ok(StatusCode::NOT_FOUND.into_response());
-    };
-    let values = values.normalized();
-    if let Some(refused) =
-        refused_in_project(&mut transaction, gathering_id, &link, &values, today).await?
-    {
-        return Ok(refused);
-    }
-    line_ups::lock_unended_in_projects(&mut transaction, &[link.project_id], today).await?;
-    if let Some(refused) =
-        refused_in_project(&mut transaction, gathering_id, &link, &values, today).await?
-    {
-        return Ok(refused);
-    }
-    let invitation = invitations::id_of(&mut transaction, gathering_id, link.member.id.0).await?;
-    let declines = values.status == ResponseStatus::Declined;
-    if !link.in_line_up && declines && invitation.is_none() {
-        project_links::store_decline(
-            &mut transaction,
-            link.project_id,
-            link.member.id.0,
-            gathering_id,
-            values.comment.as_deref(),
-        )
-        .await?;
-    } else {
-        if !link.in_line_up && !declines {
-            line_ups::join_line_up(
-                &mut transaction,
-                link.project_id,
-                &[link.member.id.0],
-                today,
-            )
-            .await?;
-        }
-        let Some(invitation_id) = invitations::answered_through_project_link(
-            &mut transaction,
-            gathering_id,
-            link.member.id.0,
-        )
-        .await?
-        else {
-            return Ok(StatusCode::NOT_FOUND.into_response());
-        };
-        if !store(
-            &mut transaction,
-            invitation_id,
-            &values,
-            ChangedBy::Member,
-            None,
-        )
-        .await?
-        {
-            return Ok(StatusCode::NOT_FOUND.into_response());
-        }
-    }
-    transaction.commit().await?;
-    Ok(Json(values).into_response())
-}
-
-/// Why an answer through a link to a project cannot be stored, or `None` when it can: a gathering the link does not open answers 404, a closed gathering or invalid values 422. An asked member cannot decline after the deadline.
-async fn refused_in_project(
-    connection: &mut PgConnection,
-    gathering_id: i64,
-    link: &ProjectLink,
-    values: &ResponseValues,
-    today: Date,
-) -> Result<Option<Response>, sqlx::Error> {
-    let Some(gathering) = planning::gathering(connection, gathering_id, today)
-        .await?
-        .filter(|gathering| gathering.project_ids.contains(&link.project_id))
-    else {
-        return Ok(Some(StatusCode::NOT_FOUND.into_response()));
-    };
-    if invitations::taken_off_at(connection, gathering_id, link.member.id.0).await?
-        || link.in_line_up
-            && invitations::id_of(connection, gathering_id, link.member.id.0)
-                .await?
-                .is_none()
-    {
-        return Ok(Some(StatusCode::NOT_FOUND.into_response()));
-    }
-    if let Some(code) = refusal(
-        link_state(&gathering, false),
-        values.status,
-        link.in_line_up,
-    ) {
-        return Ok(Some(invalid(vec![field_error("gathering", code)])));
-    }
-    let errors = values.validate(&gathering);
-    Ok((!errors.is_empty()).then(|| invalid(errors)))
-}
-
-/// Expects the secret of the link to a project as `Authorization: Bearer <secret>`.
-#[utoipa::path(
-    get,
-    path = "/api/project/gatherings/{id}/calendar",
-    params(("id" = i64, Path, description = "Id of the gathering")),
-    responses(
-        (status = 200, description = "The calendar file of the gathering", body = String, content_type = "text/calendar"),
-        (status = 404, description = "The link is unknown, revoked, replaced or expired, it does not open the gathering, or the page offers no calendar file for it"),
-    )
-)]
-async fn project_calendar_file(
-    State(state): State<AppState>,
-    link: ProjectLink,
-    Path(id): Path<i64>,
-) -> Response {
-    let Ok(mut connection) = state.pool.acquire().await else {
-        return StatusCode::INTERNAL_SERVER_ERROR.into_response();
-    };
-    let Ok(found) =
-        planning::gathering_with_revision(&mut connection, id, state.time_zone.today()).await
-    else {
-        return StatusCode::INTERNAL_SERVER_ERROR.into_response();
-    };
-    let Some((gathering, revision)) =
-        found.filter(|(gathering, _)| gathering.project_ids.contains(&link.project_id))
-    else {
-        return StatusCode::NOT_FOUND.into_response();
-    };
-    let response = match invitations::id_of(&mut connection, id, link.member.id.0).await {
-        Ok(Some(invitation_id)) => stored(&mut connection, invitation_id).await,
-        Ok(None) => Ok(None),
-        Err(error) => Err(error),
-    };
-    let Ok(response) = response else {
-        return StatusCode::INTERNAL_SERVER_ERROR.into_response();
-    };
-    if !offers_calendar(&gathering, false, response.as_ref()) {
-        return StatusCode::NOT_FOUND.into_response();
-    }
-    calendar_response(&gathering, &revision)
-}
-
 #[cfg(test)]
 mod tests {
-    use time::macros::{date, datetime};
+    use time::macros::datetime;
 
-    use super::{
-        Beds, Car, InvitationStatus, OverviewRow, Section, content_disposition, csv, csv_cell,
+    use participation_adapters::csv;
+    use participation_application::{
+        Answer, Beds, Car, ChangedBy, GatheringId, InvitationId, Member, MemberId, OverviewRow,
+        Period, Response, ResponseStatus, Section, SectionId, Standing,
     };
+
+    use crate::roster::Catalogs;
 
     fn row(last_name: &str, first_name: &str) -> OverviewRow {
         OverviewRow {
-            invitation_id: 1,
-            first_name: first_name.to_owned(),
-            last_name: last_name.to_owned(),
-            section_id: None,
-            status: InvitationStatus::Pending,
-            arrival: None,
-            departure: None,
-            beds: None,
-            bed_count: None,
-            car: None,
-            free_seats: None,
-            comment: None,
-            changed_by: None,
+            member: Member {
+                id: MemberId(1),
+                first_name: first_name.to_owned(),
+                last_name: last_name.to_owned(),
+                mail: "member@example.org".to_owned(),
+                language: "en".to_owned(),
+                section: None,
+                active: true,
+            },
+            standing: Standing {
+                id: Some(InvitationId(1)),
+                gathering: GatheringId(1),
+                member: MemberId(1),
+                link_active: true,
+                notified: true,
+                taken_out: None,
+                answer: None,
+            },
             changed_at: None,
             outside_span: false,
-            link_active: true,
-            notified: true,
-            active: true,
             mail: None,
         }
+    }
+
+    fn in_section(id: i64, mut row: OverviewRow) -> OverviewRow {
+        row.member.section = Some(SectionId(id));
+        row
+    }
+
+    fn accepting(
+        (period, beds, car, comment): (Period, Option<Beds>, Option<Car>, Option<&str>),
+        mut row: OverviewRow,
+    ) -> OverviewRow {
+        let comment = comment.map(str::to_owned);
+        row.standing.answer = Some(Answer {
+            response: Response::restored(ResponseStatus::Accepted, period, beds, car, comment),
+            changed_by: ChangedBy::Member,
+            changed_at: datetime!(2027-02-20 09:30 UTC),
+        });
+        row
+    }
+
+    fn plainly_accepting(row: OverviewRow) -> OverviewRow {
+        accepting((Period::default(), None, None, None), row)
     }
 
     fn records(rows: &[OverviewRow], language: &str) -> Vec<String> {
@@ -1456,7 +63,7 @@ mod tests {
     }
 
     fn records_with(rows: &[OverviewRow], sections: &[Section], language: &str) -> Vec<String> {
-        csv(rows, sections, language)
+        csv(rows, sections, &Catalogs, language)
             .trim_start_matches('\u{feff}')
             .split_terminator("\r\n")
             .map(str::to_owned)
@@ -1465,17 +72,12 @@ mod tests {
 
     #[test]
     fn member_needs_beds() {
-        let anna = OverviewRow {
-            status: InvitationStatus::Accepted,
+        let period = Period {
             arrival: Some(datetime!(2027-03-14 18:00)),
             departure: Some(datetime!(2027-03-16 15:00)),
-            section_id: Some(1),
-            beds: Some(Beds::Need),
-            bed_count: Some(2),
-            car: Some(Car::None),
-            comment: Some("vegan".to_owned()),
-            ..row("Becker", "Anna")
         };
+        let answer = (period, Some(Beds::Need(2)), Some(Car::None), Some("vegan"));
+        let anna = accepting(answer, in_section(1, row("Becker", "Anna")));
         assert_eq!(
             records_with(&[anna], &sections(), "en")[1],
             "Becker,Anna,Alto,Accepted,2027-03-14 18:00,2027-03-16 15:00,2,,,,vegan"
@@ -1485,11 +87,11 @@ mod tests {
     fn sections() -> Vec<Section> {
         vec![
             Section {
-                id: 1,
+                id: SectionId(1),
                 name: "Alto".to_owned(),
             },
             Section {
-                id: 2,
+                id: SectionId(2),
                 name: "=Bass".to_owned(),
             },
         ]
@@ -1497,10 +99,7 @@ mod tests {
 
     #[test]
     fn pending_member_with_a_section() {
-        let sophie = OverviewRow {
-            section_id: Some(1),
-            ..row("Graf", "Sophie")
-        };
+        let sophie = in_section(1, row("Graf", "Sophie"));
         assert_eq!(
             records_with(&[sophie], &sections(), "en")[1],
             "Graf,Sophie,Alto,Pending,,,,,,,"
@@ -1517,10 +116,7 @@ mod tests {
 
     #[test]
     fn section_name_that_looks_like_a_formula() {
-        let ben = OverviewRow {
-            section_id: Some(2),
-            ..row("Kraus", "Ben")
-        };
+        let ben = in_section(2, row("Kraus", "Ben"));
         assert_eq!(
             records_with(&[ben], &sections(), "en")[1],
             "Kraus,Ben,'=Bass,Pending,,,,,,,"
@@ -1529,35 +125,23 @@ mod tests {
 
     #[test]
     fn member_offers_beds() {
-        let felix = OverviewRow {
-            status: InvitationStatus::Accepted,
-            beds: Some(Beds::Offer),
-            bed_count: Some(3),
-            ..row("Kraus", "Felix")
-        };
+        let answer = (Period::default(), Some(Beds::Offer(3)), None, None);
+        let felix = accepting(answer, row("Kraus", "Felix"));
         assert_eq!(records(&[felix], "en")[1], "Kraus,Felix,,Accepted,,,,3,,,");
     }
 
     #[test]
     fn full_car() {
-        let lena = OverviewRow {
-            status: InvitationStatus::Accepted,
-            beds: Some(Beds::None),
-            car: Some(Car::Drive),
-            free_seats: Some(0),
-            ..row("Vogt", "Lena")
-        };
+        let car = Some(Car::Drive { free_seats: 0 });
+        let answer = (Period::default(), Some(Beds::None), car, None);
+        let lena = accepting(answer, row("Vogt", "Lena"));
         assert_eq!(records(&[lena], "en")[1], "Vogt,Lena,,Accepted,,,,,0,,");
     }
 
     #[test]
     fn member_looks_for_a_ride() {
-        let jonas = OverviewRow {
-            status: InvitationStatus::Accepted,
-            beds: Some(Beds::None),
-            car: Some(Car::Ride),
-            ..row("Weber", "Jonas")
-        };
+        let answer = (Period::default(), Some(Beds::None), Some(Car::Ride), None);
+        let jonas = accepting(answer, row("Weber", "Jonas"));
         assert_eq!(records(&[jonas], "en")[1], "Weber,Jonas,,Accepted,,,,,,1,");
     }
 
@@ -1571,11 +155,8 @@ mod tests {
 
     #[test]
     fn member_not_notified_yet() {
-        let anna = OverviewRow {
-            section_id: Some(1),
-            notified: false,
-            ..row("Becker", "Anna")
-        };
+        let mut anna = in_section(1, row("Becker", "Anna"));
+        anna.standing.notified = false;
         assert_eq!(
             records_with(std::slice::from_ref(&anna), &sections(), "en")[1],
             "Becker,Anna,Alto,not notified yet,,,,,,,"
@@ -1584,10 +165,7 @@ mod tests {
             records_with(std::slice::from_ref(&anna), &sections(), "de")[1],
             "Becker,Anna,Alto,noch nicht benachrichtigt,,,,,,,"
         );
-        let answered = OverviewRow {
-            status: InvitationStatus::Accepted,
-            ..anna
-        };
+        let answered = plainly_accepting(anna);
         assert_eq!(
             records_with(&[answered], &sections(), "en")[1],
             "Becker,Anna,Alto,Accepted,,,,,,,"
@@ -1596,12 +174,12 @@ mod tests {
 
     #[test]
     fn only_an_arrival_stated() {
-        let ben = OverviewRow {
-            status: InvitationStatus::Accepted,
+        let period = Period {
             arrival: Some(datetime!(2027-03-14 18:00)),
-            beds: Some(Beds::None),
-            ..row("Kraus", "Ben")
+            departure: None,
         };
+        let answer = (period, Some(Beds::None), None, None);
+        let ben = accepting(answer, row("Kraus", "Ben"));
         assert_eq!(
             records(&[ben], "en")[1],
             "Kraus,Ben,,Accepted,2027-03-14 18:00,,,,,,"
@@ -1610,10 +188,7 @@ mod tests {
 
     #[test]
     fn headings_per_language() {
-        let accepted = OverviewRow {
-            status: InvitationStatus::Accepted,
-            ..row("Becker", "Anna")
-        };
+        let accepted = plainly_accepting(row("Becker", "Anna"));
         assert_eq!(
             records(std::slice::from_ref(&accepted), "de"),
             [
@@ -1631,41 +206,10 @@ mod tests {
 
     #[test]
     fn byte_order_mark_and_line_ends() {
-        let file = csv(&[row("Graf", "Sophie")], &[], "en");
+        let file = csv(&[row("Graf", "Sophie")], &[], &Catalogs, "en");
         assert_eq!(&file.as_bytes()[..3], [0xEF, 0xBB, 0xBF]);
         assert!(file.ends_with(",Pending,,,,,,,\r\n"), "{file}");
         assert_eq!(file.matches("\r\n").count(), 2);
-    }
-
-    #[test]
-    fn comment_with_special_characters() {
-        assert_eq!(
-            csv_cell("Late, \"maybe\"\nBring a tent"),
-            "\"Late, \"\"maybe\"\"\nBring a tent\""
-        );
-    }
-
-    #[test]
-    fn formula_in_a_comment() {
-        assert_eq!(csv_cell("=HYPERLINK(\"x\")"), "\"'=HYPERLINK(\"\"x\"\")\"");
-    }
-
-    #[test]
-    fn guarded_starts() {
-        assert_eq!(csv_cell("-Smith"), "'-Smith");
-        assert_eq!(csv_cell("+1"), "'+1");
-        assert_eq!(csv_cell("@sum"), "'@sum");
-        assert_eq!(csv_cell("\tnote"), "'\tnote");
-        assert_eq!(csv_cell("\rnote"), "\"'\rnote\"");
-        assert_eq!(csv_cell("Smith-Jones"), "Smith-Jones");
-    }
-
-    #[test]
-    fn title_with_umlaut_slash_and_quote() {
-        assert_eq!(
-            content_disposition("Rehearsal \"Süd\"/Nord", date!(2027 - 03 - 14)),
-            "attachment; filename=\"Rehearsal _S_d__Nord 2027-03-14.csv\"; filename*=UTF-8''Rehearsal%20_S%C3%BCd__Nord%202027-03-14.csv"
-        );
     }
 }
 
@@ -1679,12 +223,12 @@ mod integration {
 
     use time::Date;
 
-    use super::expire;
     use crate::access::testing::{session_cookie, signed_in_organizer};
     use crate::api;
     use crate::configuration::{Retention, RetentionPeriod};
     use crate::database::testing::{fresh_database, until_requests_wait};
-    use crate::invitations::testing::{gathering, member, notify, send, take_back, take_off};
+    use crate::invitations::testing::{gathering, member, send};
+    use crate::participation::testing::{expire, notify_within, take_back_within, take_off_within};
     use crate::secret;
 
     /// Invites one member to a gathering through the API and returns the secret from the queued mail.
@@ -3965,39 +2509,18 @@ mod integration {
         let database = fresh_database().await;
         let pool = database.pool();
         let secret = invited(&pool, 10, 12).await;
-        let (invitation, gathering_id): (i64, i64) =
-            sqlx::query_as("SELECT id, gathering_id FROM invitations")
-                .fetch_one(&pool)
-                .await
-                .unwrap();
-        let mut connection = pool.acquire().await.unwrap();
-        let gathering =
-            crate::planning::gathering(&mut connection, gathering_id, api::testing::day(0))
-                .await
-                .unwrap()
-                .unwrap();
-        drop(connection);
-        sqlx::query("DELETE FROM invitations")
-            .execute(&pool)
-            .await
-            .unwrap();
-        let values: super::ResponseValues =
-            serde_json::from_value(json!({ "status": "declined" })).unwrap();
-        let answer = super::save(
-            &api::testing::state(pool.clone()),
-            invitation,
-            &gathering,
-            &values,
-            super::ChangedBy::Member,
-            Some(&secret::hash(&secret)),
-        )
-        .await;
-        assert_eq!(answer.status(), StatusCode::NOT_FOUND);
-        let stored: i64 = sqlx::query_scalar("SELECT count(*) FROM responses")
+        let invitation: i64 = sqlx::query_scalar("SELECT id FROM invitations")
             .fetch_one(&pool)
             .await
             .unwrap();
-        assert_eq!(stored, 0);
+        let (mut holder, declining) = decline_waiting_for(&pool, invitation, &secret).await;
+        sqlx::query("DELETE FROM invitations")
+            .execute(&mut *holder)
+            .await
+            .unwrap();
+        holder.commit().await.unwrap();
+        assert_eq!(declining.await.unwrap().0, StatusCode::NOT_FOUND);
+        assert_eq!(stored_responses(&pool).await, 0);
     }
 
     #[tokio::test]
@@ -4010,13 +2533,6 @@ mod integration {
                 .fetch_one(&pool)
                 .await
                 .unwrap();
-        let mut connection = pool.acquire().await.unwrap();
-        let gathering =
-            crate::planning::gathering(&mut connection, gathering_id, api::testing::day(0))
-                .await
-                .unwrap()
-                .unwrap();
-        drop(connection);
         let (cookie, _) = organizer_and_gathering(&pool).await;
         let (project, clara): (i64, i64) = sqlx::query_as("WITH project AS (INSERT INTO projects (name) VALUES ('Weihnachtsoratorium') RETURNING id) SELECT project.id, members.id FROM project, members WHERE members.first_name = 'Clara'")
             .fetch_one(&pool)
@@ -4046,33 +2562,13 @@ mod integration {
             let (status, answer) = send(state.clone(), &cookie, "POST", &path, &body).await;
             assert!(status.is_success(), "{path} {answer}");
         }
-        let values: super::ResponseValues =
-            serde_json::from_value(json!({ "status": "declined" })).unwrap();
-        let answer = super::save(
-            &state,
-            invitation,
-            &gathering,
-            &values,
-            super::ChangedBy::Member,
-            Some(&secret::hash(&secret)),
-        )
-        .await;
-        assert_eq!(answer.status(), StatusCode::NOT_FOUND);
-        let stored: i64 = sqlx::query_scalar("SELECT count(*) FROM responses")
-            .fetch_one(&pool)
-            .await
-            .unwrap();
-        assert_eq!(stored, 0);
-        let answer = super::save(
-            &state,
-            invitation,
-            &gathering,
-            &values,
-            super::ChangedBy::Organizer,
-            None,
-        )
-        .await;
-        assert_eq!(answer.status(), StatusCode::OK);
+        let declined = json!({ "status": "declined" });
+        let (status, _) = answer(&pool, &secret, &declined).await;
+        assert_eq!(status, StatusCode::NOT_FOUND);
+        assert_eq!(stored_responses(&pool).await, 0);
+        let path = format!("/api/invitations/{invitation}/response");
+        let (status, _) = send(state, &cookie, "PUT", &path, &declined).await;
+        assert_eq!(status, StatusCode::OK);
     }
 
     async fn in_line_up(pool: &PgPool) -> (i64, i64) {
@@ -4138,7 +2634,10 @@ mod integration {
         let secret = invited(&pool, 10, 12).await;
         let (invitation, gathering_id) = in_line_up(&pool).await;
         let (mut holder, declining) = decline_waiting_for(&pool, invitation, &secret).await;
-        assert_eq!(take_off(&mut holder, gathering_id, &[invitation]).await, 1);
+        assert_eq!(
+            take_off_within(&mut holder, gathering_id, &[invitation]).await,
+            1
+        );
         holder.commit().await.unwrap();
         let (status, body) = declining.await.unwrap();
         assert_eq!(status, StatusCode::UNPROCESSABLE_ENTITY);
@@ -4160,8 +2659,14 @@ mod integration {
         let secret = invited(&pool, 10, 12).await;
         let (invitation, gathering_id) = in_line_up(&pool).await;
         let (mut holder, declining) = decline_waiting_for(&pool, invitation, &secret).await;
-        assert_eq!(take_off(&mut holder, gathering_id, &[invitation]).await, 1);
-        assert_eq!(take_back(&mut holder, gathering_id, &[invitation]).await, 1);
+        assert_eq!(
+            take_off_within(&mut holder, gathering_id, &[invitation]).await,
+            1
+        );
+        assert_eq!(
+            take_back_within(&mut holder, gathering_id, &[invitation]).await,
+            1
+        );
         holder.commit().await.unwrap();
         assert_eq!(declining.await.unwrap().0, StatusCode::NOT_FOUND);
         assert_eq!(stored_responses(&pool).await, 0);
@@ -4175,12 +2680,7 @@ mod integration {
         let secret = invited(&pool, 10, 12).await;
         let (invitation, gathering_id) = in_line_up(&pool).await;
         let (mut holder, declining) = decline_waiting_for(&pool, invitation, &secret).await;
-        let notified = notify(
-            &mut holder,
-            &api::testing::state(pool.clone()),
-            gathering_id,
-        )
-        .await;
+        let notified = notify_within(&mut holder, gathering_id).await;
         assert_eq!(notified, 0);
         holder.commit().await.unwrap();
         assert_eq!(declining.await.unwrap().0, StatusCode::OK);
@@ -4197,14 +2697,15 @@ mod integration {
         let secret = invited(&pool, 10, 12).await;
         let (invitation, gathering_id) = in_line_up(&pool).await;
         let (mut holder, declining) = decline_waiting_for(&pool, invitation, &secret).await;
-        assert_eq!(take_off(&mut holder, gathering_id, &[invitation]).await, 1);
-        assert_eq!(take_back(&mut holder, gathering_id, &[invitation]).await, 1);
-        let notified = notify(
-            &mut holder,
-            &api::testing::state(pool.clone()),
-            gathering_id,
-        )
-        .await;
+        assert_eq!(
+            take_off_within(&mut holder, gathering_id, &[invitation]).await,
+            1
+        );
+        assert_eq!(
+            take_back_within(&mut holder, gathering_id, &[invitation]).await,
+            1
+        );
+        let notified = notify_within(&mut holder, gathering_id).await;
         assert_eq!(notified, 1);
         holder.commit().await.unwrap();
         assert_eq!(declining.await.unwrap().0, StatusCode::NOT_FOUND);
@@ -4250,67 +2751,34 @@ mod integration {
     async fn refused_response_tells_a_taken_out_link_from_a_gone_one() {
         let database = fresh_database().await;
         let pool = database.pool();
-        invited(&pool, 10, 12).await;
+        let secret = invited(&pool, 10, 12).await;
+        let (cookie, _) = organizer_and_gathering(&pool).await;
         take_out(&pool, "gathering").await;
         let invitation: i64 = sqlx::query_scalar("SELECT id FROM invitations")
             .fetch_one(&pool)
             .await
             .unwrap();
-        let hash: Vec<u8> = sqlx::query_scalar("SELECT secret_hash FROM invitations")
-            .fetch_one(&pool)
-            .await
-            .unwrap();
-        let replaced = b"replaced".to_vec();
-        let mut connection = pool.acquire().await.unwrap();
-        for (id, changed_by, secret_hash, expected) in [
-            (
-                invitation,
-                super::ChangedBy::Member,
-                &hash,
-                StatusCode::UNPROCESSABLE_ENTITY,
-            ),
-            (
-                invitation,
-                super::ChangedBy::Member,
-                &replaced,
-                StatusCode::NOT_FOUND,
-            ),
-            (
-                invitation,
-                super::ChangedBy::Organizer,
-                &hash,
-                StatusCode::NOT_FOUND,
-            ),
-            (
-                invitation + 1,
-                super::ChangedBy::Member,
-                &hash,
-                StatusCode::NOT_FOUND,
-            ),
-        ] {
-            let answer = super::refused(
-                &mut connection,
-                id,
-                changed_by,
-                Some(secret_hash.as_slice()),
-            )
-            .await
-            .unwrap();
-            assert_eq!(answer.status(), expected, "{id} {changed_by:?}");
+        let declined = json!({ "status": "declined" });
+        let (status, refused) = answer(&pool, &secret, &declined).await;
+        assert_eq!(status, StatusCode::UNPROCESSABLE_ENTITY);
+        assert_eq!(
+            refused,
+            json!({ "errors": [{ "field": "gathering", "code": "takenOut" }] })
+        );
+        let (status, _) = answer(&pool, "replaced", &declined).await;
+        assert_eq!(status, StatusCode::NOT_FOUND);
+        for id in [invitation, invitation + 1] {
+            let state = api::testing::state(pool.clone());
+            let path = format!("/api/invitations/{id}/response");
+            let (status, _) = send(state, &cookie, "PUT", &path, &declined).await;
+            assert_eq!(status, StatusCode::NOT_FOUND, "{id}");
         }
         sqlx::query("UPDATE invitations SET secret_hash = NULL")
-            .execute(&mut *connection)
+            .execute(&pool)
             .await
             .unwrap();
-        let answer = super::refused(
-            &mut connection,
-            invitation,
-            super::ChangedBy::Member,
-            Some(hash.as_slice()),
-        )
-        .await
-        .unwrap();
-        assert_eq!(answer.status(), StatusCode::NOT_FOUND);
+        let (status, _) = answer(&pool, &secret, &declined).await;
+        assert_eq!(status, StatusCode::NOT_FOUND);
     }
 
     #[tokio::test]
@@ -4334,10 +2802,14 @@ mod integration {
                 .unwrap();
             invitations.push(invitation);
         }
-        let mut connection = pool.acquire().await.unwrap();
-        super::delete_of(&mut connection, &invitations[..1])
+        sqlx::query("WITH project AS (INSERT INTO projects (name) VALUES ('Weihnachtsoratorium') RETURNING id), joined AS (INSERT INTO gathering_projects (gathering_id, project_id) SELECT $1, id FROM project) INSERT INTO line_ups (project_id, member_id) SELECT project.id, invitations.member_id FROM project, invitations")
+            .bind(weekend)
+            .execute(&pool)
             .await
             .unwrap();
+        let mut connection = pool.acquire().await.unwrap();
+        let taken_off = take_off_within(&mut connection, weekend, &invitations[..1]).await;
+        assert_eq!(taken_off, 1);
         let left: Vec<i64> = sqlx::query_scalar("SELECT invitation_id FROM responses")
             .fetch_all(&pool)
             .await

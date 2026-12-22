@@ -33,45 +33,8 @@ impl StartupError {
     }
 }
 
-pub fn is_temporary_error(error: &sqlx::Error) -> bool {
-    is_temporary(&Cause::of(error))
-}
-
-#[derive(Debug)]
-struct FailedUseCase(Failure);
-
-impl fmt::Display for FailedUseCase {
-    fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
-        fmt::Display::fmt(&self.0, formatter)
-    }
-}
-
-impl std::error::Error for FailedUseCase {}
-
-pub fn sqlx_error(failure: Failure) -> sqlx::Error {
-    let temporary = failure
-        .cause::<sqlx::Error>()
-        .is_some_and(is_temporary_error);
-    if temporary {
-        sqlx::Error::Io(io::Error::other(FailedUseCase(failure)))
-    } else {
-        sqlx::Error::Decode(Box::new(FailedUseCase(failure)))
-    }
-}
-
 pub fn database_error_behind(failure: &Failure) -> Option<&dyn DatabaseError> {
-    let error = failure.cause::<sqlx::Error>()?;
-    let wrapped = match error {
-        sqlx::Error::Io(error) => error
-            .get_ref()
-            .and_then(|source| source.downcast_ref::<FailedUseCase>()),
-        sqlx::Error::Decode(source) => source.downcast_ref::<FailedUseCase>(),
-        _ => None,
-    };
-    match wrapped {
-        Some(FailedUseCase(original)) => database_error_behind(original),
-        None => error.as_database_error(),
-    }
+    failure.cause::<sqlx::Error>()?.as_database_error()
 }
 
 /// The exit status for a database error outside a migration: 75 if it is temporary, 1 otherwise.
@@ -266,17 +229,6 @@ mod tests {
             assert!(!is_temporary(&database(code)), "{code}");
         }
         assert!(!is_temporary(&Cause::Database(None)));
-    }
-
-    #[test]
-    fn a_temporary_database_error_stays_temporary_for_the_exit_status() {
-        let lost = Failure::new(sqlx::Error::Io(io::ErrorKind::ConnectionReset.into()));
-        assert_eq!(exit_status(&sqlx_error(lost)), 75);
-        let refused = Failure::new(sqlx::Error::RowNotFound);
-        assert_eq!(
-            exit_status(&sqlx_error(refused)),
-            exit_status(&sqlx::Error::RowNotFound)
-        );
     }
 
     #[test]
@@ -795,7 +747,7 @@ mod integration {
         roster_application::delete_member(
             &roster_adapters::Database::new(pool.clone()),
             &roster_adapters::Tables,
-            &crate::roster::Receivers::on(crate::api::testing::day(0)),
+            &crate::roster::Receivers::new(crate::api::testing::settings()),
             &roster_application::OrganizerProof::issued_by_access(),
             roster_application::MemberId(clara),
         )
@@ -1050,14 +1002,14 @@ mod integration {
         .await
         .unwrap();
         let expected = [
-            ("asked_declines", "a"),
-            ("invitations", "a"),
-            ("line_ups", "a"),
+            ("participation.asked_declines", "a"),
+            ("participation.invitations", "a"),
+            ("participation.line_ups", "a"),
+            ("participation.project_link_old_links", "a"),
+            ("participation.project_links", "a"),
+            ("participation.project_mail_gatherings", "a"),
             ("planning.gathering_projects", "c"),
             ("planning.gathering_projects", "c"),
-            ("project_link_old_links", "a"),
-            ("project_links", "a"),
-            ("project_mail_gatherings", "a"),
         ]
         .map(|(table, on_delete)| (table.to_owned(), on_delete.to_owned()));
         assert_eq!(foreign_keys, expected);
@@ -1140,6 +1092,65 @@ mod integration {
         );
     }
 
+    const TABLES_OF_PARTICIPATION: [&str; 7] = [
+        "invitations",
+        "responses",
+        "line_ups",
+        "project_links",
+        "asked_declines",
+        "project_mail_gatherings",
+        "project_link_old_links",
+    ];
+
+    #[tokio::test]
+    async fn participation_moves_into_its_schema_and_still_protects_what_it_names() {
+        let database = empty_database().await;
+        let options = database.options();
+        let older = PgPoolOptions::new()
+            .connect_with(options.clone())
+            .await
+            .unwrap();
+        MIGRATOR.run_to(23, &older).await.unwrap();
+        sqlx::raw_sql(sqlx::AssertSqlSafe(
+            [
+                "INSERT INTO roster.members (first_name, last_name, mail, language) VALUES ('Clara', 'Schumann', 'clara@example.org', 'de');",
+                "INSERT INTO planning.projects (name) VALUES ('Passion');",
+                "INSERT INTO planning.gatherings (title, places, first_day, last_day) VALUES ('Probe', ARRAY['Köln'], '2027-03-12', '2027-03-14');",
+                "INSERT INTO invitations (gathering_id, member_id, secret_hash, notified, taken_out) SELECT gatherings.id, members.id, 'link', true, 'line_up' FROM planning.gatherings, roster.members;",
+                "INSERT INTO responses (invitation_id, status, arrival, departure, beds, bed_count, car, needs_ride, comment, changed_by) SELECT id, 'accepted', '2027-03-12 18:00', '2027-03-14 15:00', 'need', 2, false, true, 'vegan', 'member' FROM invitations;",
+                "INSERT INTO line_ups (project_id, member_id) SELECT projects.id, members.id FROM planning.projects, roster.members;",
+                "INSERT INTO project_links (project_id, member_id, secret_hash, asked) SELECT projects.id, members.id, 'project', true FROM planning.projects, roster.members;",
+                "INSERT INTO asked_declines (project_id, member_id, gathering_id, comment) SELECT project_id, member_id, gatherings.id, 'ill' FROM project_links, planning.gatherings;",
+                "INSERT INTO project_mail_gatherings (project_id, member_id, gathering_id) SELECT project_id, member_id, gatherings.id FROM project_links, planning.gatherings;",
+                "INSERT INTO project_link_old_links (project_id, member_id, gathering_id, secret_hash, link_hash) SELECT project_id, member_id, gatherings.id, 'old', 'project' FROM project_links, planning.gatherings;",
+            ]
+            .join("\n"),
+        ))
+        .execute(&older)
+        .await
+        .unwrap();
+        let mut before = Vec::new();
+        for table in TABLES_OF_PARTICIPATION {
+            before.push(rows_of(&older, table).await);
+        }
+        older.close().await;
+
+        let pool = connect(options).await.unwrap();
+        for (table, before) in TABLES_OF_PARTICIPATION.iter().zip(before) {
+            let moved = rows_of(&pool, &format!("participation.{table}")).await;
+            assert_eq!(moved, before, "{table}");
+            assert_eq!(rows_of(&pool, table).await, before, "{table}");
+        }
+        for owner in ["roster.members", "planning.gatherings", "planning.projects"] {
+            let refused = sqlx::query(sqlx::AssertSqlSafe(format!("DELETE FROM {owner}")))
+                .execute(&pool)
+                .await
+                .unwrap_err();
+            let refused = refused.as_database_error().unwrap();
+            assert!(refused.is_foreign_key_violation(), "{owner}: {refused}");
+        }
+    }
+
     async fn rows_of(pool: &PgPool, table: &str) -> Vec<String> {
         let rows: Vec<String> = sqlx::query_scalar(sqlx::AssertSqlSafe(format!(
             "SELECT to_jsonb(stored)::text FROM {table} AS stored"
@@ -1152,13 +1163,16 @@ mod integration {
     }
 
     #[tokio::test]
-    async fn a_view_of_planning_shows_every_column_of_its_table() {
+    async fn a_view_of_another_schema_shows_every_column_of_its_table() {
         let database = fresh_database().await;
         let pool = database.pool();
         let columns = "SELECT column_name::text FROM information_schema.columns WHERE table_schema = $1 AND table_name = $2 ORDER BY ordinal_position";
-        for table in ["gatherings", "projects", "gathering_projects"] {
+        let of_planning =
+            ["gatherings", "projects", "gathering_projects"].map(|table| ("planning", table));
+        let of_participation = TABLES_OF_PARTICIPATION.map(|table| ("participation", table));
+        for (schema, table) in of_planning.into_iter().chain(of_participation) {
             let of_table: Vec<String> = sqlx::query_scalar(columns)
-                .bind("planning")
+                .bind(schema)
                 .bind(table)
                 .fetch_all(&pool)
                 .await

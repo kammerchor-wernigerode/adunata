@@ -151,6 +151,11 @@ class Structure(unittest.TestCase):
         problem = self.problem("planning-adapters", "constructs the proof of an organizer of Planning")
         self.assertIn("the extractor of planning-adapters", problem)
 
+    def test_an_adapter_that_issues_the_proof_of_participation_fails(self):
+        self.append("server/participation/adapters/src/organizer.rs", "\npub fn forged() -> OrganizerProof {\n    OrganizerProof::issued_by_access()\n}\n")
+        problem = self.problem("participation-adapters", "constructs the proof of an organizer of Participation")
+        self.assertIn("the extractor of participation-adapters", problem)
+
     def test_the_proof_names_its_owner_and_not_the_crate_that_issues_it(self):
         self.append("server/roster/adapters/src/postgres.rs", "\npub fn forged() {\n    planning_application::OrganizerProof::issued_by_access();\n}\n")
         self.problem("roster-adapters", "constructs the proof of an organizer of Planning")
@@ -184,6 +189,11 @@ class Structure(unittest.TestCase):
         self.append("server/src/delivery.rs", '\nconst WRITE: &str = "DELETE FROM mail_outbox";\n')
         problem = self.problem("the binary", "the view mail_outbox of Delivery")
         self.assertIn("Call a command of Delivery", problem)
+
+    def test_the_binary_that_writes_through_a_view_of_participation_fails(self):
+        self.append("server/src/participation.rs", '\nconst WRITE: &str = "DELETE FROM responses";\n')
+        problem = self.problem("the binary", "the view responses of Participation")
+        self.assertIn("Call a command of Participation", problem)
 
     def test_every_way_to_write_through_a_view_fails(self):
         for statement in ("TRUNCATE projects", "MERGE INTO projects USING x", "DELETE FROM public.projects", "UPDATE public . projects SET name = 1", 'UPDATE \\"projects\\" SET name = 1'):

@@ -24,6 +24,7 @@ pub struct Member {
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum MemberOrder {
+    Identifier,
     LastNameFirst,
     FirstNameFirst,
 }

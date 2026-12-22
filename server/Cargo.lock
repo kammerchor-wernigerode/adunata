@@ -49,6 +49,8 @@ dependencies = [
  "getrandom 0.4.4",
  "jiff",
  "lettre",
+ "participation-adapters",
+ "participation-application",
  "planning-adapters",
  "planning-application",
  "roster-adapters",
@@ -69,7 +71,6 @@ dependencies = [
  "use-case",
  "utoipa",
  "utoipa-axum",
- "uuid",
  "web",
 ]
 
@@ -1309,6 +1310,25 @@ dependencies = [
  "redox_syscall",
  "smallvec",
  "windows-link",
+]
+
+[[package]]
+name = "participation-adapters"
+version = "0.0.0"
+dependencies = [
+ "axum",
+ "delivery-application",
+ "participation-application",
+ "planning-application",
+ "roster-application",
+ "serde",
+ "sqlx",
+ "time",
+ "use-case",
+ "utoipa",
+ "utoipa-axum",
+ "uuid",
+ "web",
 ]
 
 [[package]]

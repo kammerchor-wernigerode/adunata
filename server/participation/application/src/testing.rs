@@ -701,14 +701,19 @@ impl Members<Connection> for Ports {
         order: MemberOrder,
     ) -> Result<Vec<Member>, Failure> {
         self.called(match order {
+            MemberOrder::Identifier => "members by identifier",
             MemberOrder::LastNameFirst => "members by last name",
             MemberOrder::FirstNameFirst => "members by first name",
         });
         let named = self.members.iter().rev();
-        Ok(named
+        let mut found: Vec<Member> = named
             .filter(|member| ids.contains(&member.id))
             .cloned()
-            .collect())
+            .collect();
+        if order == MemberOrder::Identifier {
+            found.sort_unstable_by_key(|member| member.id);
+        }
+        Ok(found)
     }
 
     async fn active_members(&self, _: &mut Connection) -> Result<Vec<Member>, Failure> {

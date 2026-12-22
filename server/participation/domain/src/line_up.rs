@@ -53,6 +53,7 @@ pub struct LineUp {
     project: ProjectId,
     members: BTreeSet<MemberId>,
     links: BTreeMap<MemberId, ProjectLink>,
+    restored_links: BTreeMap<MemberId, ProjectLink>,
     changed: BTreeSet<MemberId>,
 }
 
@@ -71,6 +72,7 @@ impl LineUp {
         Self {
             project,
             members,
+            restored_links: links.clone(),
             links,
             changed: BTreeSet::new(),
         }
@@ -89,6 +91,11 @@ impl LineUp {
     #[must_use]
     pub fn links(&self) -> &BTreeMap<MemberId, ProjectLink> {
         &self.links
+    }
+
+    #[must_use]
+    pub fn restored_link(&self, member: MemberId) -> Option<&ProjectLink> {
+        self.restored_links.get(&member)
     }
 
     #[must_use]

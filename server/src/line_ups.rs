@@ -1,422 +1,3 @@
-use axum::Json;
-use axum::extract::{Path, State};
-use axum::http::StatusCode;
-use axum::response::{IntoResponse, Response};
-use serde::{Deserialize, Serialize};
-use sqlx::{PgConnection, PgPool};
-use time::Date;
-use utoipa::ToSchema;
-use utoipa_axum::router::OpenApiRouter;
-use utoipa_axum::routes;
-
-use crate::access::Organizer;
-use crate::api::AppState;
-use crate::gathering_lists::{RESPONSE_COUNTS, ResponseCounts};
-use crate::invitations::{self, MemberGathering};
-use crate::project_links::{self, AskedDecline, ProjectLinkState};
-use crate::responses;
-use crate::validation;
-
-const LAST_DAY: &str = "(SELECT max(gatherings.last_day) FROM gathering_projects JOIN gatherings ON gatherings.id = gathering_projects.gathering_id WHERE gathering_projects.project_id = projects.id)";
-
-#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, ToSchema, sqlx::FromRow)]
-#[serde(rename_all = "camelCase")]
-pub struct LineUpMember {
-    pub member_id: i64,
-    pub first_name: String,
-    pub last_name: String,
-    pub section_id: Option<i64>,
-    pub active: bool,
-    /// The answers of the member at the gatherings of the project that are neither cancelled nor ended and where the member stands.
-    #[sqlx(flatten)]
-    pub counts: ResponseCounts,
-    /// The accepted and tentative responses that lapse when the member leaves the line-up: those at gatherings of the project that are neither cancelled nor ended and lie in no other project whose line-up holds the member. Leaving also deletes the responses at a cancelled gathering, which lapsed with the cancellation already.
-    #[sqlx(default)]
-    pub lapsing_acceptances: i64,
-    /// Whether the member receives the reminder of the project: the member is active and has no response at one or more gatherings of the project that take responses, without being taken out there.
-    #[sqlx(default)]
-    pub remindable: bool,
-    /// Whether the link of the member to the project works now.
-    #[sqlx(default)]
-    pub link_active: bool,
-}
-
-/// How many members saving the line-up of a project placed and left not notified at one gathering or more, and how many it took out.
-#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, ToSchema)]
-#[serde(rename_all = "camelCase")]
-pub struct LineUpSaved {
-    /// The added members who gained an invitation that is not notified, at one gathering or more.
-    pub count: usize,
-    pub removed: usize,
-}
-
-#[derive(Clone, Debug, Deserialize, ToSchema)]
-#[serde(rename_all = "camelCase")]
-pub struct LineUpChange {
-    #[serde(default)]
-    pub member_ids: Vec<i64>,
-    #[serde(default)]
-    pub removed_member_ids: Vec<i64>,
-}
-
-/// One member of the line-up of a project, or one member asked for it, with the link of the member to the project. A member of the line-up has the gatherings of the project at which the member stands or is taken out, an asked member the stored declines at gatherings that still lie in the project.
-#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, ToSchema)]
-#[serde(rename_all = "camelCase")]
-pub struct LineUpEntry {
-    pub member_id: i64,
-    pub first_name: String,
-    pub last_name: String,
-    pub active: bool,
-    pub asked: bool,
-    pub link: Option<ProjectLinkState>,
-    pub gatherings: Vec<MemberGathering>,
-    pub declines: Vec<AskedDecline>,
-    /// Whether the member receives the reminder of the project, as in the line-up.
-    pub remindable: bool,
-}
-
-pub fn router() -> OpenApiRouter<AppState> {
-    OpenApiRouter::new()
-        .routes(routes!(list_line_up, change_line_up))
-        .routes(routes!(get_line_up_entry))
-}
-
-#[utoipa::path(
-    get,
-    path = "/api/projects/{id}/line-up",
-    params(("id" = i64, Path, description = "Id of the project")),
-    responses(
-        (status = 200, description = "The line-up of the project, sorted by last name", body = Vec<LineUpMember>),
-        (status = 401, description = "No valid organizer session"),
-        (status = 404, description = "No such project"),
-    )
-)]
-async fn list_line_up(
-    _: Organizer,
-    State(state): State<AppState>,
-    Path(id): Path<i64>,
-) -> Response {
-    match line_up(&state.pool, id, state.time_zone.today()).await {
-        Ok(Some(members)) => Json(members).into_response(),
-        Ok(None) => StatusCode::NOT_FOUND.into_response(),
-        Err(_) => StatusCode::INTERNAL_SERVER_ERROR.into_response(),
-    }
-}
-
-/// Locks the projects whose line-up holds the member, in the order of their ids, and returns their ids.
-pub async fn lock_of_line_up_member(
-    connection: &mut PgConnection,
-    member_id: i64,
-) -> Result<Vec<i64>, sqlx::Error> {
-    sqlx::query_scalar("SELECT id FROM projects WHERE id IN (SELECT project_id FROM line_ups WHERE member_id = $1) ORDER BY id FOR UPDATE")
-        .bind(member_id)
-        .fetch_all(connection)
-        .await
-}
-
-/// The members of the line-up of the project with this id with their answers judged against the given date and the acceptances that would lapse, read from one snapshot, or `None` when no project has it.
-async fn line_up(
-    pool: &PgPool,
-    id: i64,
-    today: Date,
-) -> Result<Option<Vec<LineUpMember>>, sqlx::Error> {
-    let mut transaction = pool.begin().await?;
-    sqlx::query("SET TRANSACTION ISOLATION LEVEL REPEATABLE READ, READ ONLY")
-        .execute(&mut *transaction)
-        .await?;
-    let exists: bool = sqlx::query_scalar("SELECT EXISTS (SELECT 1 FROM projects WHERE id = $1)")
-        .bind(id)
-        .fetch_one(&mut *transaction)
-        .await?;
-    if !exists {
-        transaction.rollback().await?;
-        return Ok(None);
-    }
-    let query = format!(
-        "SELECT members.id AS member_id, members.first_name, members.last_name, members.section_id, members.active, counts.* FROM line_ups JOIN members ON members.id = line_ups.member_id LEFT JOIN LATERAL (SELECT {RESPONSE_COUNTS} FROM invitations JOIN gathering_projects ON gathering_projects.gathering_id = invitations.gathering_id JOIN gatherings ON gatherings.id = invitations.gathering_id LEFT JOIN responses ON responses.invitation_id = invitations.id WHERE invitations.member_id = members.id AND invitations.taken_out IS NULL AND gathering_projects.project_id = $1 AND gatherings.cancelled_at IS NULL AND gatherings.last_day >= $2) counts ON true WHERE line_ups.project_id = $1 ORDER BY lower(members.last_name), lower(members.first_name), members.id"
-    );
-    let mut members: Vec<LineUpMember> = sqlx::query_as(sqlx::AssertSqlSafe(query))
-        .bind(id)
-        .bind(today)
-        .fetch_all(&mut *transaction)
-        .await?;
-    let lapsing = invitations::lapsing_acceptances(&mut transaction, id, today).await?;
-    let recipients = project_links::reminder_recipients(&mut transaction, id, today).await?;
-    let working_links = project_links::working_links(&mut transaction, id, today).await?;
-    transaction.commit().await?;
-    for member in &mut members {
-        member.lapsing_acceptances = lapsing
-            .iter()
-            .find(|(member_id, _)| *member_id == member.member_id)
-            .map_or(0, |(_, count)| *count);
-        member.remindable = recipients
-            .iter()
-            .any(|(member_id, _)| *member_id == member.member_id);
-        member.link_active = working_links.contains(&member.member_id);
-    }
-    Ok(Some(members))
-}
-
-#[utoipa::path(
-    get,
-    path = "/api/projects/{id}/line-up/{memberId}",
-    params(
-        ("id" = i64, Path, description = "Id of the project"),
-        ("memberId" = i64, Path, description = "Id of the member"),
-    ),
-    responses(
-        (status = 200, description = "The member of the line-up or the asked member with the link to the project, which is null when the member never had one. A member of the line-up has the gatherings of the project at which the member stands or is taken out, by first day, and no declines. An asked member has the stored declines at gatherings that still lie in the project, with title and days of each gathering, by first day, and no gatherings", body = LineUpEntry),
-        (status = 401, description = "No valid organizer session"),
-        (status = 404, description = "No such project, or the member is neither in its line-up nor asked for it"),
-    )
-)]
-async fn get_line_up_entry(
-    _: Organizer,
-    State(state): State<AppState>,
-    Path((id, member_id)): Path<(i64, i64)>,
-) -> Response {
-    match line_up_entry(&state, id, member_id).await {
-        Ok(Some(entry)) => Json(entry).into_response(),
-        Ok(None) => StatusCode::NOT_FOUND.into_response(),
-        Err(_) => StatusCode::INTERNAL_SERVER_ERROR.into_response(),
-    }
-}
-
-/// The member of the line-up of the project or the member asked for it, read from one snapshot, or `None` when the member is neither.
-async fn line_up_entry(
-    state: &AppState,
-    id: i64,
-    member_id: i64,
-) -> Result<Option<LineUpEntry>, sqlx::Error> {
-    let mut transaction = state.pool.begin().await?;
-    sqlx::query("SET TRANSACTION ISOLATION LEVEL REPEATABLE READ, READ ONLY")
-        .execute(&mut *transaction)
-        .await?;
-    let member: Option<(String, String, bool, bool)> = sqlx::query_as("SELECT members.first_name, members.last_name, members.active, EXISTS (SELECT 1 FROM project_links WHERE project_links.project_id = $1 AND project_links.member_id = $2 AND project_links.asked) AND NOT EXISTS (SELECT 1 FROM line_ups WHERE line_ups.project_id = $1 AND line_ups.member_id = $2) FROM members WHERE members.id = $2 AND (EXISTS (SELECT 1 FROM line_ups WHERE line_ups.project_id = $1 AND line_ups.member_id = $2) OR EXISTS (SELECT 1 FROM project_links WHERE project_links.project_id = $1 AND project_links.member_id = $2 AND project_links.asked))")
-        .bind(id)
-        .bind(member_id)
-        .fetch_optional(&mut *transaction)
-        .await?;
-    let Some((first_name, last_name, active, asked)) = member else {
-        transaction.rollback().await?;
-        return Ok(None);
-    };
-    let link =
-        project_links::link_state(&mut transaction, id, member_id, state.time_zone.today()).await?;
-    let remindable =
-        project_links::reminder_recipients(&mut transaction, id, state.time_zone.today())
-            .await?
-            .iter()
-            .any(|(recipient, _)| *recipient == member_id);
-    let (gatherings, declines) = if asked {
-        (
-            Vec::new(),
-            project_links::declines_with_gatherings(&mut transaction, id, member_id).await?,
-        )
-    } else {
-        (
-            invitations::gatherings_of_member(
-                &mut transaction,
-                id,
-                member_id,
-                state.time_zone.today(),
-            )
-            .await?,
-            Vec::new(),
-        )
-    };
-    transaction.commit().await?;
-    Ok(Some(LineUpEntry {
-        member_id,
-        first_name,
-        last_name,
-        active,
-        asked,
-        link,
-        gatherings,
-        declines,
-        remindable,
-    }))
-}
-
-#[utoipa::path(
-    post,
-    path = "/api/projects/{id}/line-up",
-    params(("id" = i64, Path, description = "Id of the project")),
-    request_body = LineUpChange,
-    responses(
-        (status = 201, description = "Active members added to the line-up and placed at every gathering of the project that is neither cancelled nor ended, not notified yet unless a mail of a project named the gathering to the member. Each invitation at a gathering that a mail of a project named to the member is notified at once, without a mail. So is each invitation at a gathering that the member declined through the link of the project before joining, and the decline becomes the response there. Removed members taken out of the line-up and taken out at every gathering of the project that has not ended, unless another line-up of a project of the gathering holds them, with their responses there deleted. A member in both lists is neither added nor taken out. No mail goes out. The answer counts the added members who gained an invitation that is not notified at one gathering or more and the members taken out of the line-up", body = LineUpSaved),
-        (status = 401, description = "No valid organizer session"),
-        (status = 404, description = "No such project"),
-    )
-)]
-async fn change_line_up(
-    _: Organizer,
-    State(state): State<AppState>,
-    Path(id): Path<i64>,
-    Json(change): Json<LineUpChange>,
-) -> Response {
-    match save_line_up(&state, id, &change).await {
-        Ok(Some(saved)) => (StatusCode::CREATED, Json(saved)).into_response(),
-        Ok(None) => StatusCode::NOT_FOUND.into_response(),
-        Err(_) => StatusCode::INTERNAL_SERVER_ERROR.into_response(),
-    }
-}
-
-async fn save_line_up(
-    state: &AppState,
-    id: i64,
-    change: &LineUpChange,
-) -> Result<Option<LineUpSaved>, sqlx::Error> {
-    let mut transaction = state.pool.begin().await?;
-    let saved = write_line_up(&mut transaction, id, change, state.time_zone.today()).await?;
-    if saved.is_some() {
-        transaction.commit().await?;
-    }
-    Ok(saved)
-}
-
-/// Takes the removed members out of the line-up and out at the gatherings of the project that have not ended, ends the link of each removed member, then adds the active members among the ids and places them at the open gatherings of the project. Locks the project, then its gatherings that have not ended, then writes, so a gathering that joins the project meanwhile waits and draws the new members itself. Deletes the rows of the line-up before taking members out, so the check for another line-up sees the line-ups as they end up. It reads which members are active only under these locks. An asked member who joins leaves the asked state, and the stored declines become the response No. An id in both lists changes nothing. Returns the number of added members who gained an invitation that is not notified, at one gathering or more, and of members taken out, or `None` without such a project.
-async fn write_line_up(
-    transaction: &mut PgConnection,
-    id: i64,
-    change: &LineUpChange,
-    today: Date,
-) -> Result<Option<LineUpSaved>, sqlx::Error> {
-    if !lock_project(&mut *transaction, id).await? {
-        return Ok(None);
-    }
-    lock_unended_in_projects(&mut *transaction, &[id], today).await?;
-    let removed: Vec<i64> = sqlx::query_scalar(
-        "DELETE FROM line_ups WHERE project_id = $1 AND member_id = ANY($2) RETURNING member_id",
-    )
-    .bind(id)
-    .bind(validation::only_in(
-        &change.removed_member_ids,
-        &change.member_ids,
-    ))
-    .fetch_all(&mut *transaction)
-    .await?;
-    invitations::take_out_of_line_up(&mut *transaction, id, &removed, today).await?;
-    project_links::end_links(&mut *transaction, id, &removed).await?;
-    let active: Vec<i64> =
-        sqlx::query_scalar("SELECT id FROM members WHERE id = ANY($1) AND active ORDER BY id")
-            .bind(validation::only_in(
-                &change.member_ids,
-                &change.removed_member_ids,
-            ))
-            .fetch_all(&mut *transaction)
-            .await?;
-    let not_notified = join_line_up(&mut *transaction, id, &active, today).await?;
-    Ok(Some(LineUpSaved {
-        count: not_notified.len(),
-        removed: removed.len(),
-    }))
-}
-
-pub async fn lock_ended_before(
-    connection: &mut PgConnection,
-    date: Date,
-) -> Result<Vec<i64>, sqlx::Error> {
-    let locked: Vec<i64> = sqlx::query_scalar(sqlx::AssertSqlSafe(format!(
-        "SELECT id FROM projects WHERE {LAST_DAY} < $1 AND (EXISTS (SELECT 1 FROM line_ups WHERE project_id = projects.id) OR EXISTS (SELECT 1 FROM project_links WHERE project_id = projects.id) OR EXISTS (SELECT 1 FROM mail_outbox WHERE project_id = projects.id)) ORDER BY id FOR UPDATE"
-    )))
-    .bind(date)
-    .fetch_all(&mut *connection)
-    .await?;
-    sqlx::query_scalar(sqlx::AssertSqlSafe(format!(
-        "SELECT id FROM projects WHERE id = ANY($2) AND {LAST_DAY} < $1 ORDER BY id"
-    )))
-    .bind(date)
-    .bind(&locked)
-    .fetch_all(connection)
-    .await
-}
-
-#[deprecated(
-    note = "transitional receiver of an event of Planning in the old code of Participation, removed by the change that moves Participation"
-)]
-pub async fn project_about_to_be_deleted(
-    connection: &mut PgConnection,
-    project_id: i64,
-) -> Result<(), sqlx::Error> {
-    project_links::delete_of_projects(connection, &[project_id]).await
-}
-
-pub async fn lock_project(connection: &mut PgConnection, id: i64) -> Result<bool, sqlx::Error> {
-    sqlx::query_scalar::<_, i64>("SELECT id FROM projects WHERE id = $1 FOR UPDATE")
-        .bind(id)
-        .fetch_optional(connection)
-        .await
-        .map(|found| found.is_some())
-}
-
-pub async fn lock_unended_in_projects(
-    connection: &mut PgConnection,
-    project_ids: &[i64],
-    today: Date,
-) -> Result<Vec<i64>, sqlx::Error> {
-    sqlx::query_scalar("SELECT id FROM gatherings WHERE id IN (SELECT gathering_id FROM gathering_projects WHERE project_id = ANY($1)) AND last_day >= $2 ORDER BY id FOR UPDATE")
-        .bind(project_ids)
-        .bind(today)
-        .fetch_all(connection)
-        .await
-}
-
-pub async fn delete_line_ups(
-    connection: &mut PgConnection,
-    project_ids: &[i64],
-) -> Result<(), sqlx::Error> {
-    sqlx::query("DELETE FROM line_ups WHERE project_id = ANY($1)")
-        .bind(project_ids)
-        .execute(connection)
-        .await
-        .map(|_| ())
-}
-
-/// Puts the given members in the line-up of a project and places them at its open gatherings, without a mail. Ends the asked state of each member who joins, and each stored decline at an open gathering of the project becomes the response No. Each invitation at a gathering that a mail of a project named to the member and that is neither cancelled nor ended is notified. The caller holds the lock of the project. Locks its gatherings that have not ended, cancelled ones included, then writes, in the order of every writer of a line-up. A caller that locked them already loses no time, because the transaction holds those locks. Returns the ids of the members who gained an invitation from the line-up that is still not notified when the join ends, at one gathering or more.
-pub async fn join_line_up(
-    connection: &mut PgConnection,
-    id: i64,
-    member_ids: &[i64],
-    today: Date,
-) -> Result<Vec<i64>, sqlx::Error> {
-    let gathering_ids = lock_unended_in_projects(connection, &[id], today).await?;
-    let added: Vec<i64> = sqlx::query_scalar("INSERT INTO line_ups (project_id, member_id) SELECT $1, member_id FROM unnest($2::bigint[]) AS member_id ORDER BY member_id ON CONFLICT DO NOTHING RETURNING member_id")
-        .bind(id)
-        .bind(member_ids)
-        .fetch_all(&mut *connection)
-        .await?;
-    let (_, placed) =
-        invitations::place_line_ups(connection, &gathering_ids, Some(&added), today).await?;
-    for decline in project_links::leave_asked(connection, id, &added, today).await? {
-        if let Some(invitation_id) = invitations::answered_through_project_link(
-            connection,
-            decline.gathering_id,
-            decline.member_id,
-        )
-        .await?
-        {
-            responses::store_handed_over_decline(connection, invitation_id, &decline).await?;
-        }
-    }
-    invitations::members_not_notified_at(connection, &placed).await
-}
-
-#[deprecated(
-    note = "transitional receiver of a Roster event in the old code of Participation, removed by the change that moves Participation"
-)]
-pub async fn leave_line_ups(
-    connection: &mut PgConnection,
-    member_id: i64,
-) -> Result<(), sqlx::Error> {
-    sqlx::query("DELETE FROM line_ups WHERE member_id = $1")
-        .bind(member_id)
-        .execute(connection)
-        .await
-        .map(|_| ())
-}
-
 #[cfg(test)]
 pub mod testing {
     use axum::body::{Body, to_bytes};
@@ -717,14 +298,17 @@ pub mod testing {
 #[cfg(test)]
 mod integration {
     use axum::body::Body;
-    use axum::http::{Request, header};
+    use axum::http::{Request, StatusCode, header};
     use serde_json::{Value, json};
+    use sqlx::PgPool;
     use tower::ServiceExt;
 
     use super::testing::{Instance, day, gathering_with, instance, join, not_notified, started};
-    use super::*;
     use crate::api;
+    use crate::configuration::{Retention, RetentionPeriod};
     use crate::database::testing::until_requests_wait;
+    use crate::invitations;
+    use crate::participation::testing::{change_line_up_within, expire};
 
     fn counts(accepted: i64, tentative: i64, declined: i64, pending: i64) -> Value {
         json!({ "accepted": accepted, "tentative": tentative, "declined": declined, "pending": pending, "notified": 0 })
@@ -1476,11 +1060,18 @@ mod integration {
             }
             projects.push(project);
         }
-        let mut connection = instance.pool.acquire().await.unwrap();
-        let ended = lock_ended_before(&mut connection, api::testing::day(-5))
+        let retention = Retention {
+            comments: RetentionPeriod::Never,
+            responses: RetentionPeriod::Days(5),
+        };
+        expire(&instance.pool, retention, api::testing::day(0))
             .await
             .unwrap();
-        assert_eq!(ended, [projects[0], projects[4], projects[5]]);
+        let kept: Vec<i64> = sqlx::query_scalar("SELECT project_id FROM line_ups UNION SELECT project_id FROM project_links UNION SELECT project_id FROM mail_outbox WHERE project_id IS NOT NULL ORDER BY 1")
+            .fetch_all(&instance.pool)
+            .await
+            .unwrap();
+        assert_eq!(kept, projects[1..4]);
     }
 
     async fn remover_of_line_up(
@@ -1489,12 +1080,7 @@ mod integration {
         members: &[i64],
     ) -> sqlx::Transaction<'static, sqlx::Postgres> {
         let mut remover = pool.begin().await.unwrap();
-        let change: LineUpChange =
-            serde_json::from_value(json!({ "removedMemberIds": members })).unwrap();
-        let saved = write_line_up(&mut remover, project, &change, api::testing::day(0))
-            .await
-            .unwrap()
-            .unwrap();
+        let saved = change_line_up_within(&mut remover, project, &[], members).await;
         assert_eq!(saved.removed, members.len());
         remover
     }

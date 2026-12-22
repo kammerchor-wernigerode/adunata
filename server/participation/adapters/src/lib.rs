@@ -1,0 +1,53 @@
+mod answers;
+mod calendar_file;
+mod contexts;
+mod gathering_head;
+mod identifiers;
+mod invitation_letter;
+mod invitation_store;
+mod invitations;
+mod joins;
+mod letters;
+mod line_up_store;
+mod line_ups;
+mod lists;
+mod members;
+mod messages;
+mod organizer;
+mod overview;
+mod overview_file;
+mod personal_link;
+mod planning_events;
+mod project_letter;
+mod representation;
+mod roster_events;
+mod schedule;
+mod snapshot;
+mod texts;
+mod wiring;
+
+pub use calendar_file::calendar_with;
+pub use contexts::Contexts;
+pub use letters::Letters;
+pub use organizer::{Organizer, OrganizerCheck};
+pub use overview_file::csv;
+pub use planning_events::PlanningEvents;
+pub use roster_events::RosterEvents;
+pub use snapshot::Snapshots;
+pub use texts::{TextValue, Texts};
+pub use wiring::Wiring;
+
+use utoipa_axum::router::OpenApiRouter;
+
+#[must_use]
+pub fn router<S: Wiring>() -> OpenApiRouter<S> {
+    lists::router()
+        .merge(joins::router())
+        .merge(invitations::router())
+        .merge(answers::router())
+        .merge(overview::router())
+        .merge(line_ups::router())
+}
+
+#[derive(Clone, Copy, Default)]
+pub struct Tables;

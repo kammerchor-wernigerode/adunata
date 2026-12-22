@@ -1,38 +1,31 @@
+use participation_application::PlannedGathering;
 use time::{Date, OffsetDateTime, UtcOffset};
 use uuid::Uuid;
 
-use planning_adapters::Gathering;
-use planning_application::Revision;
-
-/// The namespace of the UIDs of gatherings. Changing it duplicates every entry in the calendars of members.
 const NAMESPACE: Uuid = Uuid::from_u128(0x81aa_7074_4fe3_41aa_8af7_5d34_430b_dd9d);
 const MAX_LINE_OCTETS: usize = 75;
 
-/// The calendar file of a gathering as RFC 5545 describes it, with whole days and a UID that stays the same across every download.
-pub fn file(gathering: &Gathering, revision: &Revision) -> String {
-    file_of_all(&[(gathering.clone(), *revision)])
-}
-
-/// The calendar file with one event per gathering, in the given order. Each event equals the event of the file of that single gathering.
-pub fn file_of_all(gatherings: &[(Gathering, Revision)]) -> String {
+#[must_use]
+pub fn calendar_with(gatherings: &[PlannedGathering]) -> String {
     let mut lines = vec![
         "BEGIN:VCALENDAR".to_owned(),
         "VERSION:2.0".to_owned(),
         "PRODID:-//Adunata//Adunata//EN".to_owned(),
         "CALSCALE:GREGORIAN".to_owned(),
     ];
-    for (gathering, revision) in gatherings {
-        lines.extend(event(gathering, revision));
+    for gathering in gatherings {
+        lines.extend(event(gathering));
     }
     lines.push("END:VCALENDAR".to_owned());
     lines.iter().map(|line| folded(line)).collect()
 }
 
-fn event(gathering: &Gathering, revision: &Revision) -> Vec<String> {
+fn event(planned: &PlannedGathering) -> Vec<String> {
+    let (gathering, revision) = (&planned.gathering, planned.revision);
     let changed = timestamp(revision.changed_at);
     let mut lines = vec![
         "BEGIN:VEVENT".to_owned(),
-        format!("UID:{}", uid(gathering.id, revision.created_at)),
+        format!("UID:{}", uid(gathering.id.0, revision.created_at)),
         format!("DTSTAMP:{changed}"),
         format!("DTSTART;VALUE=DATE:{}", day(gathering.first_day)),
         format!(
@@ -42,10 +35,10 @@ fn event(gathering: &Gathering, revision: &Revision) -> Vec<String> {
                 .next_day()
                 .expect("validation keeps a day after the last day"))
         ),
-        format!("SUMMARY:{}", escaped(&gathering.title)),
-        format!("LOCATION:{}", escaped(&gathering.places.join(", "))),
+        format!("SUMMARY:{}", escaped(&planned.title)),
+        format!("LOCATION:{}", escaped(&planned.places.join(", "))),
     ];
-    if let Some(description) = &gathering.description {
+    if let Some(description) = &planned.description {
         lines.push(format!("DESCRIPTION:{}", escaped(description)));
     }
     let status = if gathering.cancelled {
@@ -63,8 +56,6 @@ fn event(gathering: &Gathering, revision: &Revision) -> Vec<String> {
     ]);
     lines
 }
-
-/// The UUID of version 5 for the name `gathering:<id>:<created>`, with the creation time in microseconds since the Unix epoch.
 fn uid(id: i64, created_at: OffsetDateTime) -> String {
     let microseconds = created_at.unix_timestamp_nanos() / 1000;
     uuid_v5(&format!("gathering:{id}:{microseconds}"))
@@ -93,8 +84,6 @@ fn timestamp(instant: OffsetDateTime) -> String {
         utc.second()
     )
 }
-
-/// Text as RFC 5545 section 3.3.11 escapes it.
 fn escaped(text: &str) -> String {
     text.replace('\\', "\\\\")
         .replace(';', "\\;")
@@ -102,8 +91,6 @@ fn escaped(text: &str) -> String {
         .replace("\r\n", "\\n")
         .replace(['\r', '\n'], "\\n")
 }
-
-/// The line with CRLF, folded after at most 75 octets without splitting a character.
 fn folded(line: &str) -> String {
     let mut result = String::with_capacity(line.len() + 2);
     let mut width = 0;
@@ -123,43 +110,45 @@ fn folded(line: &str) -> String {
 mod tests {
     use time::macros::{date, datetime};
 
+    use participation_application::{Gathering, GatheringId, Phase, Revision};
+
     use super::*;
 
-    fn rehearsal_weekend() -> Gathering {
-        Gathering {
-            id: 7,
+    fn rehearsal_weekend() -> PlannedGathering {
+        PlannedGathering {
+            gathering: Gathering {
+                id: GatheringId(7),
+                first_day: date!(2027 - 03 - 12),
+                last_day: date!(2027 - 03 - 14),
+                cancelled: false,
+                phase: Phase::Open,
+                projects: vec![],
+            },
             title: "Rehearsal weekend".to_owned(),
             places: vec![
                 "Music academy".to_owned(),
                 "Town hall Springfield".to_owned(),
             ],
             description: Some("Please bring your scores.\nWe start with dinner.".to_owned()),
-            first_day: date!(2027 - 03 - 12),
-            last_day: date!(2027 - 03 - 14),
-            response_deadline_days: None,
+            deadline_days: None,
             last_day_to_answer: None,
             deadline_passed: false,
-            cancelled: false,
-            begun: false,
-            ended: false,
-            project_ids: vec![],
-            projects: vec![],
+            projects_by_name: vec![],
+            cancelled_at: None,
+            revision: Revision {
+                created_at: datetime!(2027-01-10 09:00:00.123456 UTC),
+                changed_at: datetime!(2027-02-20 19:00:00 +01:00),
+                version: 2,
+            },
         }
     }
 
-    fn changed_twice() -> Revision {
-        Revision {
-            created_at: datetime!(2027-01-10 09:00:00.123456 UTC),
-            changed_at: datetime!(2027-02-20 19:00:00 +01:00),
-            version: 2,
-        }
+    fn file(gathering: &PlannedGathering) -> String {
+        calendar_with(std::slice::from_ref(gathering))
     }
 
-    fn lines(gathering: &Gathering) -> Vec<String> {
-        file(gathering, &changed_twice())
-            .split("\r\n")
-            .map(str::to_owned)
-            .collect()
+    fn lines(gathering: &PlannedGathering) -> Vec<String> {
+        file(gathering).split("\r\n").map(str::to_owned).collect()
     }
 
     #[test]
@@ -179,7 +168,7 @@ mod tests {
 
     #[test]
     fn gathering_over_three_days() {
-        let text = file(&rehearsal_weekend(), &changed_twice());
+        let text = file(&rehearsal_weekend());
         let expected = [
             "BEGIN:VCALENDAR",
             "VERSION:2.0",
@@ -219,7 +208,7 @@ mod tests {
     #[test]
     fn gathering_of_one_day() {
         let mut gathering = rehearsal_weekend();
-        gathering.last_day = gathering.first_day;
+        gathering.gathering.last_day = gathering.gathering.first_day;
         let lines = lines(&gathering);
         assert!(lines.contains(&"DTSTART;VALUE=DATE:20270312".to_owned()));
         assert!(lines.contains(&"DTEND;VALUE=DATE:20270313".to_owned()));
@@ -239,7 +228,7 @@ mod tests {
     #[test]
     fn cancelled_gathering() {
         let mut gathering = rehearsal_weekend();
-        gathering.cancelled = true;
+        gathering.gathering.cancelled = true;
         assert!(lines(&gathering).contains(&"STATUS:CANCELLED".to_owned()));
     }
 
@@ -256,7 +245,7 @@ mod tests {
             .chars()
             .take(200)
             .collect();
-        let text = file(&gathering, &changed_twice());
+        let text = file(&gathering);
         assert!(text.ends_with("\r\n"));
         for line in text.trim_end_matches("\r\n").split("\r\n") {
             assert!(line.len() <= MAX_LINE_OCTETS, "{line}");
@@ -275,22 +264,20 @@ mod tests {
     fn file_of_several_gatherings_holds_the_event_of_each_single_file() {
         let first = rehearsal_weekend();
         let mut second = rehearsal_weekend();
-        second.id = 8;
+        second.gathering.id = GatheringId(8);
         second.title = "Concert".to_owned();
         second.description = None;
         let mut third = rehearsal_weekend();
-        third.id = 9;
-        third.cancelled = true;
-        let revision = changed_twice();
-        let mut later = changed_twice();
-        later.version = 5;
-        let gatherings = [(first, revision), (second, later), (third, revision)];
-        let text = file_of_all(&gatherings);
+        third.gathering.id = GatheringId(9);
+        third.gathering.cancelled = true;
+        second.revision.version = 5;
+        let gatherings = [first, second, third];
+        let text = calendar_with(&gatherings);
         let header = "BEGIN:VCALENDAR\r\nVERSION:2.0\r\nPRODID:-//Adunata//Adunata//EN\r\nCALSCALE:GREGORIAN\r\n";
         let events: String = gatherings
             .iter()
-            .map(|(gathering, revision)| {
-                file(gathering, revision)
+            .map(|gathering| {
+                file(gathering)
                     .strip_prefix(header)
                     .unwrap()
                     .strip_suffix("END:VCALENDAR\r\n")

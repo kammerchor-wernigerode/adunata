@@ -5,7 +5,6 @@ use access_adapters::{RosterMembers, SignInLimiter, SignInMails, Tables, Texts, 
 use access_application::{
     Applicant, Clock, FirstOrganizer, LimitPerAddress, NotAdmitted, Person, Secret, Secrets,
 };
-use axum::extract::FromRequestParts;
 use axum::http::request::Parts;
 use axum::response::Response;
 use fluent_bundle::FluentArgs;
@@ -16,6 +15,7 @@ use use_case::Failure;
 
 use crate::api::AppState;
 use crate::configuration::{self, PublicUrl};
+use crate::participation::Settings;
 use crate::roster::{Catalogs, Receivers};
 use crate::{localization, secret};
 
@@ -45,8 +45,9 @@ impl Clock for SystemClock {
 
 pub type Members = RosterMembers<roster_adapters::Tables, Receivers>;
 
-pub fn members(today: time::Date) -> Members {
-    RosterMembers::new(roster_adapters::Tables, Receivers::on(today), to_roster)
+pub fn members(settings: &Settings) -> Members {
+    let events = Receivers::new(settings.clone());
+    RosterMembers::new(roster_adapters::Tables, events, to_roster)
 }
 
 fn to_roster(applicant: &Applicant) -> Result<roster_application::Applicant, NotAdmitted> {
@@ -90,7 +91,7 @@ impl Wiring for AppState {
     }
 
     fn members(&self) -> Members {
-        members(self.time_zone.today())
+        members(&self.participation())
     }
 
     fn mails(&self) -> Mails {
@@ -136,23 +137,6 @@ impl Wiring for AppState {
     }
 }
 
-#[deprecated(
-    note = "transitional extractor for the routes of the old modules, replaced by the proof of each context for its routes when the context moves"
-)]
-pub struct Organizer;
-
-#[expect(deprecated, reason = "the transitional extractor builds itself")]
-impl FromRequestParts<AppState> for Organizer {
-    type Rejection = Response;
-
-    async fn from_request_parts(
-        parts: &mut Parts,
-        state: &AppState,
-    ) -> Result<Self, Self::Rejection> {
-        access_adapters::check(parts, state).await.map(|_| Self)
-    }
-}
-
 impl roster_adapters::OrganizerCheck for AppState {
     async fn organizer(&self, parts: &mut Parts) -> Result<OrganizerProof, Response> {
         access_adapters::check(parts, self)
@@ -166,7 +150,7 @@ pub async fn ensure_first_organizer(
     pool: &PgPool,
     first: Option<&configuration::FirstOrganizer>,
     language: &str,
-    today: time::Date,
+    settings: &Settings,
 ) -> Result<FirstOrganizer, Failure> {
     let first = first.map(|first| Applicant {
         mail: first.mail.clone(),
@@ -177,7 +161,7 @@ pub async fn ensure_first_organizer(
     access_application::ensure_first_organizer(
         &Database::new(pool.clone()),
         &Tables,
-        &members(today),
+        &members(settings),
         first.as_ref(),
     )
     .await?
@@ -187,12 +171,12 @@ pub async fn ensure_first_organizer(
 pub async fn make_organizer(
     pool: &PgPool,
     applicant: &Applicant,
-    today: time::Date,
+    settings: &Settings,
 ) -> Result<Person, Failure> {
     access_application::make_organizer(
         &Database::new(pool.clone()),
         &Tables,
-        &members(today),
+        &members(settings),
         applicant,
     )
     .await?
@@ -209,21 +193,17 @@ pub fn local_organizer() -> configuration::FirstOrganizer {
 }
 
 /// Creates a sign-in link for the oldest active organizer, for a run in local mode. It sends no mail and ignores the limit per address, so frequent restarts keep working.
-pub async fn local_sign_in_link(
-    pool: &PgPool,
-    public_url: &PublicUrl,
-    today: time::Date,
-) -> Result<String, Failure> {
+pub async fn local_sign_in_link(pool: &PgPool, settings: &Settings) -> Result<String, Failure> {
     let secret = access_application::create_local_link(
         &Database::new(pool.clone()),
         &Tables,
-        &members(today),
+        &members(settings),
         &SystemSecrets,
         &SystemClock,
     )
     .await?
     .ok_or(sqlx::Error::RowNotFound)?;
-    Ok(sign_in_link(public_url, &secret))
+    Ok(sign_in_link(&settings.public_url, &secret))
 }
 
 /// Deletes sessions that have ended and sign-in links that are used or expired.
@@ -263,7 +243,7 @@ pub mod testing {
             last_name: last_name.to_owned(),
             language: language.to_owned(),
         };
-        super::make_organizer(pool, &applicant, api::testing::day(0))
+        super::make_organizer(pool, &applicant, &api::testing::settings())
             .await
             .unwrap()
             .id
@@ -1113,7 +1093,7 @@ mod tests {
                         let mut transaction = pool.begin().await.unwrap();
                         access_application::take_role_in(
                             &Tables,
-                            &members(api::testing::day(0)),
+                            &members(&api::testing::settings()),
                             &mut *transaction,
                             MemberId(ada),
                         )
@@ -1141,7 +1121,7 @@ mod tests {
                     .fetch_one(&pool)
                     .await
                     .unwrap();
-                let members = members(api::testing::day(0));
+                let members = members(&api::testing::settings());
                 let mut connection = pool.acquire().await.unwrap();
                 for (id, active) in [(ada, true), (MemberId(ben), false)] {
                     let person = members.person(&mut connection, id).await.unwrap().unwrap();
@@ -1166,7 +1146,7 @@ mod tests {
                     last_name: "Lovelace".to_owned(),
                     language: "de".to_owned(),
                 };
-                let refused = make_organizer(&pool, &applicant, api::testing::day(0))
+                let refused = make_organizer(&pool, &applicant, &api::testing::settings())
                     .await
                     .unwrap_err();
                 assert_eq!(refused.to_string(), "invalid mail");
@@ -1308,7 +1288,7 @@ mod tests {
                 let database = fresh_database().await;
                 let pool = database.pool();
                 let outcome =
-                    ensure_first_organizer(&pool, Some(&ada()), "de", api::testing::day(0))
+                    ensure_first_organizer(&pool, Some(&ada()), "de", &api::testing::settings())
                         .await
                         .unwrap();
                 assert_eq!(outcome, FirstOrganizer::Created);
@@ -1322,7 +1302,7 @@ mod tests {
             async fn instance_without_any_organizer() {
                 let database = fresh_database().await;
                 let pool = database.pool();
-                let outcome = ensure_first_organizer(&pool, None, "de", api::testing::day(0))
+                let outcome = ensure_first_organizer(&pool, None, "de", &api::testing::settings())
                     .await
                     .unwrap();
                 assert_eq!(outcome, FirstOrganizer::NobodyCanSignIn);
@@ -1338,7 +1318,7 @@ mod tests {
                             .await
                             .unwrap();
                 let outcome =
-                    ensure_first_organizer(&pool, Some(&ada()), "de", api::testing::day(0))
+                    ensure_first_organizer(&pool, Some(&ada()), "de", &api::testing::settings())
                         .await
                         .unwrap();
                 assert_eq!(outcome, FirstOrganizer::AlreadyPresent);
@@ -1349,8 +1329,8 @@ mod tests {
                 assert_eq!(count(&pool, "SELECT count(*) FROM members").await, 1);
             }
 
-            fn localhost() -> PublicUrl {
-                PublicUrl::parse("http://localhost:8080").unwrap()
+            fn localhost() -> Settings {
+                api::testing::settings_at("http://localhost:8080")
             }
 
             fn secret_of(link: &str) -> &str {
@@ -1373,9 +1353,7 @@ mod tests {
                             .await
                             .unwrap();
 
-                let link = local_sign_in_link(&pool, &localhost(), api::testing::day(0))
-                    .await
-                    .unwrap();
+                let link = local_sign_in_link(&pool, &localhost()).await.unwrap();
                 assert!(link.starts_with("http://localhost:8080/sign-in#"), "{link}");
                 let response = redeem(api::testing::state(pool.clone()), secret_of(&link)).await;
                 assert_eq!(response.status(), StatusCode::CREATED);
@@ -1393,9 +1371,7 @@ mod tests {
                 let pool = database.pool();
                 organizer(&pool).await;
                 for _ in 0..4 {
-                    local_sign_in_link(&pool, &localhost(), api::testing::day(0))
-                        .await
-                        .unwrap();
+                    local_sign_in_link(&pool, &localhost()).await.unwrap();
                 }
                 assert_eq!(links(&pool).await, 4);
             }

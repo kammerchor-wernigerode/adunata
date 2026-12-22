@@ -1,7 +1,6 @@
 mod access;
 mod actions;
 mod api;
-mod calendar;
 mod client;
 mod configuration;
 mod database;
@@ -15,6 +14,7 @@ mod legal;
 mod line_ups;
 mod localization;
 mod members;
+mod participation;
 mod planning;
 mod project_links;
 mod projects;
@@ -25,14 +25,13 @@ mod sections;
 mod serving;
 #[cfg(test)]
 mod test_logs;
-mod validation;
 
 use std::net::SocketAddr;
 use std::time::Duration;
 
 use access_application::Applicant;
 use clap::{CommandFactory, Parser, Subcommand};
-use configuration::{Configuration, FirstOrganizer, InstanceTimeZone, PublicUrl, Retention};
+use configuration::{Configuration, FirstOrganizer, Retention};
 use tokio::net::TcpListener;
 
 const INVALID_CONFIGURATION: i32 = 78;
@@ -182,7 +181,7 @@ async fn grant_organizer(
         last_name: last_name.to_owned(),
         language: configuration.default_language.clone(),
     };
-    match access::make_organizer(&pool, &applicant, configuration.time_zone.today()).await {
+    match access::make_organizer(&pool, &applicant, &participation_of(&configuration)).await {
         Ok(member) => println!(
             "{} is an active organizer and can request a sign-in link",
             member.mail
@@ -194,14 +193,25 @@ async fn grant_organizer(
     }
 }
 
+fn participation_of(configuration: &Configuration) -> participation::Settings {
+    participation::Settings {
+        time_zone: configuration.time_zone.clone(),
+        public_url: configuration.public_url.clone(),
+        legal_links: configuration.legal_links.clone(),
+        ensemble_name: configuration.ensemble_name.clone(),
+    }
+}
+
 async fn delete_expired_data(
     pool: sqlx::PgPool,
     retention: Retention,
-    time_zone: InstanceTimeZone,
+    settings: participation::Settings,
     interval: Duration,
 ) {
     loop {
-        if let Err(error) = responses::expire(&pool, retention, time_zone.today()).await {
+        let today = settings.today();
+        if let Err(error) = participation::delete_expired(&pool, &settings, retention, today).await
+        {
             tracing::error!(%error, "expired personal data could not be deleted");
         }
         if let Err(error) = access::delete_expired(&pool).await {
@@ -229,6 +239,7 @@ async fn serve(configuration: Configuration, local_mode: bool, dev: bool) {
         tracing::warn!("mail confinement is on, so every mail goes to the redirect address");
     }
     let pool = connect(&configuration).await;
+    let settings = participation_of(&configuration);
     let delivery = delivery::Delivery::new(
         &configuration.smtp,
         configuration.mail_sender,
@@ -247,7 +258,7 @@ async fn serve(configuration: Configuration, local_mode: bool, dev: bool) {
     tokio::spawn(delete_expired_data(
         pool.clone(),
         configuration.retention,
-        configuration.time_zone.clone(),
+        settings.clone(),
         Duration::from_hours(1),
     ));
     let listener = listen(configuration.listen_address)
@@ -260,9 +271,8 @@ async fn serve(configuration: Configuration, local_mode: bool, dev: bool) {
         &pool,
         configuration.first_organizer.clone(),
         &configuration.default_language,
-        &configuration.public_url,
         local_mode,
-        configuration.time_zone.today(),
+        &settings,
     )
     .await
     .unwrap_or_else(|error| {
@@ -302,9 +312,9 @@ async fn create_first_organizer(
     pool: &sqlx::PgPool,
     first_organizer: Option<&FirstOrganizer>,
     language: &str,
-    today: time::Date,
+    settings: &participation::Settings,
 ) -> Result<(), use_case::Failure> {
-    match access::ensure_first_organizer(pool, first_organizer, language, today).await? {
+    match access::ensure_first_organizer(pool, first_organizer, language, settings).await? {
         access_application::FirstOrganizer::Created => tracing::info!("first organizer created"),
         access_application::FirstOrganizer::AlreadyPresent => {}
         access_application::FirstOrganizer::NobodyCanSignIn => tracing::warn!(
@@ -319,18 +329,17 @@ async fn prepare_organizers(
     pool: &sqlx::PgPool,
     first_organizer: Option<FirstOrganizer>,
     language: &str,
-    public_url: &PublicUrl,
     local_mode: bool,
-    today: time::Date,
+    settings: &participation::Settings,
 ) -> Result<Option<String>, use_case::Failure> {
     if !local_mode {
-        create_first_organizer(pool, first_organizer.as_ref(), language, today).await?;
+        create_first_organizer(pool, first_organizer.as_ref(), language, settings).await?;
         return Ok(None);
     }
     tracing::warn!("local mode is on, so the log contains sign-in links");
     let first_organizer = first_organizer.unwrap_or_else(access::local_organizer);
-    create_first_organizer(pool, Some(&first_organizer), language, today).await?;
-    let link = access::local_sign_in_link(pool, public_url, today).await?;
+    create_first_organizer(pool, Some(&first_organizer), language, settings).await?;
+    let link = access::local_sign_in_link(pool, settings).await?;
     tracing::info!(link, "sign-in link for local mode");
     Ok(Some(link))
 }
@@ -461,8 +470,8 @@ mod integration {
         use crate::database::testing::fresh_database;
         use crate::test_logs::captured_logs;
 
-        fn localhost() -> PublicUrl {
-            PublicUrl::parse("http://localhost:8080").unwrap()
+        fn localhost() -> participation::Settings {
+            api::testing::settings_at("http://localhost:8080")
         }
 
         async fn organizers(pool: &PgPool) -> Vec<String> {
@@ -485,11 +494,10 @@ mod integration {
             let database = fresh_database().await;
             let pool = database.pool();
 
-            let link =
-                prepare_organizers(&pool, None, "en", &localhost(), true, api::testing::day(0))
-                    .await
-                    .unwrap()
-                    .expect("local mode must create a link");
+            let link = prepare_organizers(&pool, None, "en", true, &localhost())
+                .await
+                .unwrap()
+                .expect("local mode must create a link");
             assert_eq!(organizers(&pool).await, ["organizer@example.org"]);
             let secret = link.split_once("/sign-in#").unwrap().1;
             assert!(logs.text().contains(secret), "{}", logs.text());
@@ -516,16 +524,9 @@ mod integration {
                 first_name: "Grace".to_owned(),
                 last_name: "Hopper".to_owned(),
             };
-            prepare_organizers(
-                &pool,
-                Some(grace),
-                "en",
-                &localhost(),
-                true,
-                api::testing::day(0),
-            )
-            .await
-            .unwrap();
+            prepare_organizers(&pool, Some(grace), "en", true, &localhost())
+                .await
+                .unwrap();
             assert_eq!(organizers(&pool).await, ["grace@example.org"]);
         }
 
@@ -537,7 +538,7 @@ mod integration {
                 .execute(&pool)
                 .await
                 .unwrap();
-            prepare_organizers(&pool, None, "en", &localhost(), true, api::testing::day(0))
+            prepare_organizers(&pool, None, "en", true, &localhost())
                 .await
                 .unwrap();
             assert_eq!(organizers(&pool).await, ["clara@example.org"]);
@@ -548,10 +549,9 @@ mod integration {
         async fn start_without_local_mode_creates_no_link() {
             let database = fresh_database().await;
             let pool = database.pool();
-            let link =
-                prepare_organizers(&pool, None, "en", &localhost(), false, api::testing::day(0))
-                    .await
-                    .unwrap();
+            let link = prepare_organizers(&pool, None, "en", false, &localhost())
+                .await
+                .unwrap();
             assert_eq!(link, None);
             assert_eq!(organizers(&pool).await, Vec::<String>::new());
             assert_eq!(count(&pool, "access.sign_in_links").await, 0);

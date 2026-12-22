@@ -72,7 +72,7 @@ impl<S: Clone + Send + Sync> FromRequestParts<S> for Wired<S> {
 }
 
 #[deprecated(
-    note = "copy of the check of Roster for the old code and the names from the configuration, removed by the change that moves the last context whose old code uses it"
+    note = "copy of the check of Roster for the names from the configuration, removed once the configuration uses the rule of Roster"
 )]
 #[must_use]
 pub fn holds_control_character(text: &str, several_lines: bool) -> bool {
