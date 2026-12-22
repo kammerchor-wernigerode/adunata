@@ -1,4 +1,4 @@
-use delivery_domain::{Frame, MemberId, Message, MessageId, NewMessage, Reference};
+use delivery_domain::{Frame, MemberId, MessageId, NewMessage, Reference};
 use time::OffsetDateTime;
 use use_case::Failure;
 
@@ -22,11 +22,11 @@ pub async fn withdraw_messages_in<C: Send, R: MessageRepository<C>>(
     connection: &mut C,
     references: &[Reference],
 ) -> Result<(), Failure> {
-    let mut found = messages
-        .load_by_reference_for_change(connection, references)
+    let waiting = messages
+        .load_waiting_by_reference_for_change(connection, references)
         .await?;
-    found.retain(Message::is_waiting);
-    messages.delete(connection, &ids_of(&found)).await
+    let ids: Vec<MessageId> = waiting.iter().map(|message| message.id).collect();
+    messages.delete(connection, &ids).await
 }
 
 pub async fn release_messages_in<C: Send, R: MessageRepository<C>>(
@@ -36,7 +36,7 @@ pub async fn release_messages_in<C: Send, R: MessageRepository<C>>(
     queued_at: OffsetDateTime,
 ) -> Result<(), Failure> {
     for mut message in messages
-        .load_by_reference_for_change(connection, references)
+        .load_waiting_by_reference_for_change(connection, references)
         .await?
     {
         if message.release(queued_at) {
@@ -51,10 +51,8 @@ pub async fn remove_messages_in<C: Send, R: MessageRepository<C>>(
     connection: &mut C,
     references: &[Reference],
 ) -> Result<(), Failure> {
-    let found = messages
-        .load_by_reference_for_change(connection, references)
-        .await?;
-    messages.delete(connection, &ids_of(&found)).await
+    let ids = messages.lock_by_reference(connection, references).await?;
+    messages.delete(connection, &ids).await
 }
 
 pub async fn remove_messages_of_member_in<C: Send, R: MessageRepository<C>>(
@@ -62,10 +60,8 @@ pub async fn remove_messages_of_member_in<C: Send, R: MessageRepository<C>>(
     connection: &mut C,
     member: MemberId,
 ) -> Result<(), Failure> {
-    let found = messages
-        .load_of_member_for_change(connection, member)
-        .await?;
-    messages.delete(connection, &ids_of(&found)).await
+    let ids = messages.lock_of_member(connection, member).await?;
+    messages.delete(connection, &ids).await
 }
 
 pub async fn correct_recipient_in<C: Send, R: MessageRepository<C>>(
@@ -76,7 +72,7 @@ pub async fn correct_recipient_in<C: Send, R: MessageRepository<C>>(
     name: &str,
 ) -> Result<(), Failure> {
     for mut message in messages
-        .load_of_member_for_change(connection, member)
+        .load_waiting_of_member_for_change(connection, member)
         .await?
     {
         if message.correct_recipient(address, name) {
@@ -84,10 +80,6 @@ pub async fn correct_recipient_in<C: Send, R: MessageRepository<C>>(
         }
     }
     Ok(())
-}
-
-fn ids_of(messages: &[Message]) -> Vec<MessageId> {
-    messages.iter().map(|message| message.id).collect()
 }
 
 #[cfg(test)]
@@ -122,7 +114,7 @@ mod tests {
         .unwrap();
         assert_eq!(
             ports.journal(),
-            Journal::of(&["lock invitation/42", "delete 1"])
+            Journal::of(&["lock waiting invitation/42", "delete 1"])
         );
     }
 
@@ -153,7 +145,10 @@ mod tests {
         .unwrap();
         assert_eq!(
             ports.journal(),
-            Journal::of(&["lock invitation/42", "store 2 waiting for 4@example.org -"])
+            Journal::of(&[
+                "lock waiting invitation/42",
+                "store 2 waiting for 4@example.org -"
+            ])
         );
     }
 
@@ -172,7 +167,7 @@ mod tests {
         assert_eq!(
             ports.journal(),
             Journal::of(&[
-                "lock messages of 4",
+                "lock waiting messages of 4",
                 "store 1 waiting for new@example.org invitation/42"
             ])
         );

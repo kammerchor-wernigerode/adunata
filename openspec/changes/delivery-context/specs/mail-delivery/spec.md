@@ -3,7 +3,7 @@
 ## ADDED Requirements
 
 ### Requirement: Waiting mail follows the member
-While a mail to a member waits in the outbox, Adunata SHALL send it to the address and with the name that the member has at the time of the delivery. A mail that the mail server accepted or that Adunata marked as failed SHALL stay as it is.
+While a mail to a member waits in the outbox, Adunata SHALL send it to the address and with the name that the member has at the time of the delivery. A mail that the mail server accepted or that Adunata marked as failed SHALL stay as it is. A mail that an action queues in the same moment in which the address or the name changes MAY keep the old one.
 
 #### Scenario: Address changed while the mail server is down
 - **WHEN** an invitation mail to a member waits because the mail server is unreachable, an organizer changes the mail address of the member and the mail server comes back

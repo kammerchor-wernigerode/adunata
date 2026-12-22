@@ -38,5 +38,5 @@ Before this group, measure the duration of `factory/checks.sh` with the two new 
 
 ## 7. Checks
 
-- [ ] 7.1 Run `/openspec-update-change`, `/openspec-verify-change` and `openspec validate delivery-context --strict`. Verify that nothing is open.
+- [x] 7.1 Run `/openspec-update-change`, `/openspec-verify-change` and `openspec validate delivery-context --strict`. Verify that nothing is open.
 - [ ] 7.2 Run `factory/checks.sh` and the end-to-end tests. Verify exit status 0, that the pull request changes at most 100 files that `.coderabbit.yaml` does not exclude and that its text reports the duration of the checks.

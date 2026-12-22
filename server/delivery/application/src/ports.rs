@@ -19,17 +19,29 @@ pub trait MessageRepository<C>: Sync {
         now: OffsetDateTime,
     ) -> impl Future<Output = Result<Option<Message>, Failure>> + Send;
 
-    fn load_by_reference_for_change(
+    fn load_waiting_by_reference_for_change(
         &self,
         connection: &mut C,
         references: &[Reference],
     ) -> impl Future<Output = Result<Vec<Message>, Failure>> + Send;
 
-    fn load_of_member_for_change(
+    fn load_waiting_of_member_for_change(
         &self,
         connection: &mut C,
         member: MemberId,
     ) -> impl Future<Output = Result<Vec<Message>, Failure>> + Send;
+
+    fn lock_by_reference(
+        &self,
+        connection: &mut C,
+        references: &[Reference],
+    ) -> impl Future<Output = Result<Vec<MessageId>, Failure>> + Send;
+
+    fn lock_of_member(
+        &self,
+        connection: &mut C,
+        member: MemberId,
+    ) -> impl Future<Output = Result<Vec<MessageId>, Failure>> + Send;
 
     fn store(
         &self,

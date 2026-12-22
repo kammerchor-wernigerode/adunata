@@ -381,6 +381,29 @@ mod integration {
     }
 
     #[tokio::test]
+    async fn a_new_address_waits_for_no_finished_mail_that_the_retention_holds() {
+        let instance = instance().await;
+        let mut change = instance.add(&ada()).await;
+        sqlx::query("INSERT INTO delivery.messages (member_id, sent_at) VALUES ($1, now())")
+            .bind(change["id"].as_i64().unwrap())
+            .execute(&instance.pool)
+            .await
+            .unwrap();
+        let mut retention = instance.pool.begin().await.unwrap();
+        sqlx::query("SELECT 1 FROM delivery.messages FOR UPDATE")
+            .execute(&mut *retention)
+            .await
+            .unwrap();
+        change["mail"] = json!("countess@example.org");
+        let limit = std::time::Duration::from_secs(10);
+        let (status, _) = tokio::time::timeout(limit, instance.change(&change))
+            .await
+            .expect("the change must not wait");
+        assert_eq!(status, StatusCode::OK);
+        retention.rollback().await.unwrap();
+    }
+
+    #[tokio::test]
     async fn an_action_whose_event_reaches_a_receiver_writes_one_entry() {
         let instance = instance().await;
         let mut change = instance.organizer("clara").await;

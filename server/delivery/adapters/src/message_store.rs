@@ -61,6 +61,10 @@ fn restored(rows: Vec<Row>) -> Result<Vec<Message>, Failure> {
     rows.into_iter().map(Message::try_from).collect()
 }
 
+fn names_of(references: &[Reference]) -> Vec<&str> {
+    references.iter().map(|known| known.0.as_str()).collect()
+}
+
 impl MessageRepository<PgConnection> for Tables {
     async fn insert(
         &self,
@@ -95,33 +99,60 @@ impl MessageRepository<PgConnection> for Tables {
         row.map(Message::try_from).transpose()
     }
 
-    async fn load_by_reference_for_change(
+    async fn load_waiting_by_reference_for_change(
         &self,
         connection: &mut PgConnection,
         references: &[Reference],
     ) -> Result<Vec<Message>, Failure> {
-        let names: Vec<&str> = references.iter().map(|known| known.0.as_str()).collect();
         let rows: Vec<Row> = sqlx::query_as(
-            "SELECT * FROM delivery.messages WHERE reference = ANY($1) ORDER BY id FOR UPDATE",
+            "SELECT * FROM delivery.messages WHERE reference = ANY($1) AND sent_at IS NULL AND failed_at IS NULL ORDER BY id FOR UPDATE",
         )
-        .bind(names)
+        .bind(names_of(references))
         .fetch_all(connection)
         .await?;
         restored(rows)
     }
 
-    async fn load_of_member_for_change(
+    async fn load_waiting_of_member_for_change(
         &self,
         connection: &mut PgConnection,
         member: MemberId,
     ) -> Result<Vec<Message>, Failure> {
         let rows: Vec<Row> = sqlx::query_as(
-            "SELECT * FROM delivery.messages WHERE member_id = $1 ORDER BY id FOR UPDATE",
+            "SELECT * FROM delivery.messages WHERE member_id = $1 AND sent_at IS NULL AND failed_at IS NULL ORDER BY id FOR UPDATE",
         )
         .bind(member.0)
         .fetch_all(connection)
         .await?;
         restored(rows)
+    }
+
+    async fn lock_by_reference(
+        &self,
+        connection: &mut PgConnection,
+        references: &[Reference],
+    ) -> Result<Vec<MessageId>, Failure> {
+        let ids: Vec<i64> = sqlx::query_scalar(
+            "SELECT id FROM delivery.messages WHERE reference = ANY($1) ORDER BY id FOR UPDATE",
+        )
+        .bind(names_of(references))
+        .fetch_all(connection)
+        .await?;
+        Ok(ids.into_iter().map(MessageId).collect())
+    }
+
+    async fn lock_of_member(
+        &self,
+        connection: &mut PgConnection,
+        member: MemberId,
+    ) -> Result<Vec<MessageId>, Failure> {
+        let ids: Vec<i64> = sqlx::query_scalar(
+            "SELECT id FROM delivery.messages WHERE member_id = $1 ORDER BY id FOR UPDATE",
+        )
+        .bind(member.0)
+        .fetch_all(connection)
+        .await?;
+        Ok(ids.into_iter().map(MessageId).collect())
     }
 
     async fn store(&self, connection: &mut PgConnection, message: &Message) -> Result<(), Failure> {

@@ -83,6 +83,36 @@ impl Ports {
     pub fn journal(&self) -> Journal {
         self.recorder.journal()
     }
+
+    fn about(&self, references: &[Reference]) -> Vec<Message> {
+        self.messages
+            .iter()
+            .map(|(_, message)| message.clone())
+            .filter(|message| {
+                message
+                    .reference
+                    .as_ref()
+                    .is_some_and(|reference| references.contains(reference))
+            })
+            .collect()
+    }
+
+    fn of(&self, member: MemberId) -> Vec<Message> {
+        self.messages
+            .iter()
+            .filter(|(recipient, _)| *recipient == member)
+            .map(|(_, message)| message.clone())
+            .collect()
+    }
+}
+
+fn names_of(references: &[Reference]) -> String {
+    let names: Vec<&str> = references.iter().map(|known| known.0.as_str()).collect();
+    names.join(",")
+}
+
+fn ids_of(messages: &[Message]) -> Vec<MessageId> {
+    messages.iter().map(|message| message.id).collect()
 }
 
 impl Transactions for Ports {
@@ -138,38 +168,44 @@ impl MessageRepository<Connection> for Ports {
             .find(Message::is_waiting))
     }
 
-    async fn load_by_reference_for_change(
+    async fn load_waiting_by_reference_for_change(
         &self,
         connection: &mut Connection,
         references: &[Reference],
     ) -> Result<Vec<Message>, Failure> {
-        let names: Vec<&str> = references.iter().map(|known| known.0.as_str()).collect();
-        connection.write(format!("lock {}", names.join(",")))?;
-        Ok(self
-            .messages
-            .iter()
-            .map(|(_, message)| message.clone())
-            .filter(|message| {
-                message
-                    .reference
-                    .as_ref()
-                    .is_some_and(|reference| references.contains(reference))
-            })
-            .collect())
+        connection.write(format!("lock waiting {}", names_of(references)))?;
+        let mut found = self.about(references);
+        found.retain(Message::is_waiting);
+        Ok(found)
     }
 
-    async fn load_of_member_for_change(
+    async fn load_waiting_of_member_for_change(
         &self,
         connection: &mut Connection,
         member: MemberId,
     ) -> Result<Vec<Message>, Failure> {
+        connection.write(format!("lock waiting messages of {}", member.0))?;
+        let mut found = self.of(member);
+        found.retain(Message::is_waiting);
+        Ok(found)
+    }
+
+    async fn lock_by_reference(
+        &self,
+        connection: &mut Connection,
+        references: &[Reference],
+    ) -> Result<Vec<MessageId>, Failure> {
+        connection.write(format!("lock {}", names_of(references)))?;
+        Ok(ids_of(&self.about(references)))
+    }
+
+    async fn lock_of_member(
+        &self,
+        connection: &mut Connection,
+        member: MemberId,
+    ) -> Result<Vec<MessageId>, Failure> {
         connection.write(format!("lock messages of {}", member.0))?;
-        Ok(self
-            .messages
-            .iter()
-            .filter(|(recipient, _)| *recipient == member)
-            .map(|(_, message)| message.clone())
-            .collect())
+        Ok(ids_of(&self.of(member)))
     }
 
     async fn store(&self, connection: &mut Connection, message: &Message) -> Result<(), Failure> {
