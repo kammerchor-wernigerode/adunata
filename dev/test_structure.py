@@ -12,9 +12,8 @@ ROOT = Path(__file__).resolve().parent.parent
 
 
 def copy_of_the_tree(target):
-    for document in ("05-building-block-view.md", "11-risks-and-technical-debt.md"):
-        (target / "docs/arc42").mkdir(parents=True, exist_ok=True)
-        shutil.copy(ROOT / "docs/arc42" / document, target / "docs/arc42" / document)
+    (target / "docs/arc42").mkdir(parents=True)
+    shutil.copy(ROOT / "docs/arc42/05-building-block-view.md", target / "docs/arc42/05-building-block-view.md")
     server = ROOT / "server"
     for manifest in server.rglob("Cargo.toml"):
         if "target" in manifest.relative_to(server).parts:
@@ -136,7 +135,7 @@ class Structure(unittest.TestCase):
         problem = self.problem("stray", "server/stray")
         self.assertIn("Add the building block with its place", problem)
 
-    def test_a_moved_building_block_without_its_folder_fails(self):
+    def test_a_building_block_without_its_folder_fails(self):
         self.replace("docs/arc42/05-building-block-view.md", "`server/roster/`", "`server/rooster/`")
         problem = self.problem("Roster", "server/rooster")
         self.assertIn("Create the crate there", problem)
@@ -168,52 +167,6 @@ class Structure(unittest.TestCase):
         self.append("server/roster/adapters/src/members.rs", "\npub async fn sneak() {\n    let _ = roster_application::admit_member_in(&(), &(), &mut (), todo!()).await;\n}\n")
         problem = self.problem("roster-adapters", "admits a member")
         self.assertIn("Call add_member with the proof", problem)
-
-    def test_the_binary_that_writes_through_the_view_fails(self):
-        self.append("server/src/roster.rs", '\nconst WRITE: &str = "UPDATE members SET active = false";\n')
-        problem = self.problem("the binary", "view members")
-        self.assertIn("Call a command of Roster", problem)
-
-    def test_the_binary_that_writes_through_a_view_of_planning_fails(self):
-        for view, statement in {
-            "gatherings": "UPDATE gatherings SET title = 'x'",
-            "projects": "DELETE FROM projects",
-            "gathering_projects": "INSERT INTO gathering_projects VALUES (1, 2)",
-        }.items():
-            with self.subTest(view):
-                self.append("server/src/planning.rs", f'\nconst WRITE_{view.upper()}: &str = "{statement}";\n')
-                problem = self.problem("the binary", f"the view {view} of Planning")
-                self.assertIn("Call a command of Planning", problem)
-
-    def test_the_binary_that_writes_through_the_view_of_delivery_fails(self):
-        self.append("server/src/delivery.rs", '\nconst WRITE: &str = "DELETE FROM mail_outbox";\n')
-        problem = self.problem("the binary", "the view mail_outbox of Delivery")
-        self.assertIn("Call a command of Delivery", problem)
-
-    def test_the_binary_that_writes_through_a_view_of_participation_fails(self):
-        self.append("server/src/participation.rs", '\nconst WRITE: &str = "DELETE FROM responses";\n')
-        problem = self.problem("the binary", "the view responses of Participation")
-        self.assertIn("Call a command of Participation", problem)
-
-    def test_every_way_to_write_through_a_view_fails(self):
-        for statement in ("TRUNCATE projects", "MERGE INTO projects USING x", "DELETE FROM public.projects", "UPDATE public . projects SET name = 1", 'UPDATE \\"projects\\" SET name = 1'):
-            with self.subTest(statement):
-                original = (self.root / "server/src/planning.rs").read_text(encoding="utf-8")
-                self.append("server/src/planning.rs", f'\nconst WRITE: &str = "{statement}";\n')
-                self.problem("the binary", "the view projects of Planning")
-                (self.root / "server/src/planning.rs").write_text(original, encoding="utf-8")
-
-    def test_an_adapter_that_writes_through_a_view_fails(self):
-        self.append("server/access/adapters/src/wiring.rs", '\nconst WRITE: &str = "UPDATE gatherings SET title = 1";\n')
-        self.problem("access-adapters", "the view gatherings of Planning")
-
-    def test_a_lock_through_a_view_is_no_write(self):
-        self.append("server/src/planning.rs", '\nconst LOCK: &str = "SELECT 1 FROM gatherings WHERE id = $1 FOR UPDATE";\n')
-        self.assertEqual(structure.problems_of(self.root), [])
-
-    def test_a_test_module_may_write_through_the_view(self):
-        self.append("server/src/roster.rs", '\n#[cfg(test)]\nmod writes {\n    const WRITE: &str = "UPDATE members SET active = false";\n}\n')
-        self.assertEqual(structure.problems_of(self.root), [])
 
 
 if __name__ == "__main__":

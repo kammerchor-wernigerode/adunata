@@ -27,29 +27,12 @@ CONNECTIONS = "docs/arc42/08-cross-cutting-concepts.md#how-contexts-connect"
 TABLES = "docs/arc42/08-cross-cutting-concepts.md#ownership-of-tables"
 PLACES = "docs/arc42/05-building-block-view.md#place-in-the-source-code"
 AUTHORIZATION = "docs/arc42/08-cross-cutting-concepts.md#authentication-and-authorization"
-TRANSITIONS = "docs/arc42/11-risks-and-technical-debt.md#transitional-structures"
-OWNERS_OF_VIEWS = {
-    "members": "Roster",
-    "gatherings": "Planning",
-    "projects": "Planning",
-    "gathering_projects": "Planning",
-    "mail_outbox": "Delivery",
-    "invitations": "Participation",
-    "responses": "Participation",
-    "line_ups": "Participation",
-    "project_links": "Participation",
-    "asked_declines": "Participation",
-    "project_mail_gatherings": "Participation",
-    "project_link_old_links": "Participation",
-}
-VIEW_WRITE = re.compile(r"\b(?:INSERT\s+INTO|MERGE\s+INTO|UPDATE|DELETE\s+FROM|TRUNCATE(?:\s+TABLE)?)\s+(?:ONLY\s+)?(?:\"?public\"?\s*\.\s*)?\"?(" + "|".join(OWNERS_OF_VIEWS) + r")\b(?!\.)", re.IGNORECASE)
 PROOF = re.compile(r"\b(?:(\w+)_application::)?OrganizerProof::issued_by_access")
 IMPORTED_PROOF = re.compile(r"\buse\s+(\w+)_application::(?:\{[^}]*\b)?OrganizerProof\b")
 NAMES_OF_APPLICATION = re.compile(r"\b(\w+)_application::(?:\{([^}]*)\}|(\w+))")
 NAME_FOR_EVENTS = re.compile(r"\w+Events?|Refused")
 SCHEMA_NAME = re.compile(r"\b(" + "|".join(CONTEXTS) + r")\.[a-z_]+")
 PLACE_ROW = re.compile(r"^\|Place in the source code\|(.*)\|$")
-STATE_ROW = re.compile(r"^\|\[([^\]]+)\]\([^)]*\)\|([^|]+)\|$")
 SERVER_PATH = re.compile(r"`(server(?:/[a-z0-9_-]+)*)/?`")
 
 
@@ -299,27 +282,6 @@ def check_proof_and_admission(root, all_crates):
     return problems
 
 
-def views_written_by(crate):
-    for file, text in production_files(crate):
-        for literal in strings_of(text):
-            for view in sorted({match.group(1).lower() for match in VIEW_WRITE.finditer(literal.replace('\\"', '"'))}):
-                yield file, view
-
-
-def check_view_writes(root, all_crates):
-    problems = []
-    for crate in all_crates:
-        if crate.kind not in ("binary", "adapters"):
-            continue
-        writer = "the binary" if crate.kind == "binary" else crate.name
-        for file, view in views_written_by(crate):
-            owner = OWNERS_OF_VIEWS[view]
-            problems.append(
-                f"{relative(root, file)} of {writer} writes through the view {view} of {owner}. The view is a transitional structure for reading only, see {TRANSITIONS}. Call a command of {owner} instead."
-            )
-    return problems
-
-
 def black_boxes(root):
     places = {}
     name = None
@@ -334,18 +296,8 @@ def black_boxes(root):
     return places
 
 
-def migration_states(root):
-    states = {}
-    for line in (root / "docs/arc42/11-risks-and-technical-debt.md").read_text(encoding="utf-8").splitlines():
-        match = STATE_ROW.match(line)
-        if match:
-            states[match.group(1)] = match.group(2).strip()
-    return states
-
-
 def check_places(root, all_crates):
     places = black_boxes(root)
-    states = migration_states(root)
     named = set(places.values())
     problems = []
     for crate in all_crates:
@@ -360,10 +312,9 @@ def check_places(root, all_crates):
                 f"The crate {crate.name} in {folder} is no ring of {crate.context.capitalize()}. A context has the crates {', '.join(f'{crate.context}-{ring}' for ring in RINGS)}, see {PLACES}. Move the code into one of them."
             )
     for name, place in sorted(places.items()):
-        state = states.get(name, "not started")
-        if state != "not started" and not (root / place).is_dir():
+        if not (root / place).is_dir():
             problems.append(
-                f"The building block view places {name} in {place}, and the state of the migration says {state}, yet the folder is missing, see {PLACES}. Create the crate there or correct the place in docs/arc42/05-building-block-view.md."
+                f"The building block view places {name} in {place}, yet the folder is missing, see {PLACES}. Create the crate there or correct the place in docs/arc42/05-building-block-view.md."
             )
     return problems
 
@@ -375,7 +326,6 @@ def problems_of(root):
         + check_schemas(root, all_crates)
         + check_notifications(root, all_crates)
         + check_proof_and_admission(root, all_crates)
-        + check_view_writes(root, all_crates)
         + check_places(root, all_crates)
     )
 
