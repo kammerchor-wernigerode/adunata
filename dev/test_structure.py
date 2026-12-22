@@ -128,7 +128,7 @@ class Structure(unittest.TestCase):
         self.assertIn("through a port of roster-application", problem)
 
     def test_a_schema_after_an_escaped_quote_fails(self):
-        self.append("server/roster/adapters/src/postgres.rs", '\npub const GATHERINGS: &str = "SELECT \\"id\\" FROM planning.gatherings";\n')
+        self.append("server/roster/adapters/src/postgres.rs", '\npub const GATHERINGS: &str = "SELECT \\" planning.gatherings";\n')
         self.problem("roster-adapters", "planning.gatherings")
 
     def test_the_binary_that_names_a_schema_fails(self):
