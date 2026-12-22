@@ -1,3 +1,4 @@
+use access_adapters::SignInLimiter;
 use axum::Router;
 use axum::extract::FromRef;
 use axum::middleware::from_fn;
@@ -6,11 +7,10 @@ use utoipa::OpenApi;
 use utoipa::openapi::OpenApi as Document;
 use utoipa_axum::router::OpenApiRouter;
 
-use crate::access::SignInLimiter;
 use crate::configuration::{InstanceTimeZone, LegalLinks, Network, PublicUrl};
 use crate::{
-    access, actions, gatherings, health, invitations, legal, localization, mail, members,
-    project_links, projects, responses, serving,
+    actions, gatherings, health, invitations, legal, localization, mail, members, project_links,
+    projects, responses, serving,
 };
 
 #[derive(Clone)]
@@ -51,7 +51,7 @@ fn routes() -> OpenApiRouter<AppState> {
         .merge(localization::router())
         .merge(legal::router())
         .merge(members::router())
-        .merge(access::router())
+        .merge(access_adapters::router())
         .merge(gatherings::router())
         .merge(invitations::router())
         .merge(responses::router())
@@ -67,7 +67,7 @@ pub fn router(state: AppState) -> Router {
         .0
         .layer(from_fn(actions::log_action))
         .with_state(state);
-    serving::without_caching(access::with_origin_check(api, &public_url))
+    serving::without_caching(access_adapters::with_origin_check(api, public_url.origin()))
 }
 
 pub fn document() -> Document {
@@ -80,8 +80,8 @@ pub mod testing {
     use time::{Date, Duration};
 
     use super::AppState;
-    use crate::access::SignInLimiter;
     use crate::configuration::{InstanceTimeZone, LegalLinks, Network, PublicUrl};
+    use access_adapters::SignInLimiter;
 
     pub const PUBLIC_URL: &str = "https://adunata.example.org";
 

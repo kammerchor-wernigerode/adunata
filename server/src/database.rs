@@ -847,15 +847,15 @@ mod integration {
             ]
         );
         let organizers: Vec<String> = sqlx::query_scalar(
-            "SELECT members.first_name FROM organizers JOIN members ON members.id = organizers.member_id",
+            "SELECT members.first_name FROM access.organizers JOIN members ON members.id = organizers.member_id",
         )
         .fetch_all(&pool)
         .await
         .unwrap();
         assert_eq!(organizers, ["Clara"]);
         for table in [
-            "sign_in_links",
-            "sessions",
+            "access.sign_in_links",
+            "access.sessions",
             "invitations",
             "line_ups",
             "project_links",
@@ -871,6 +871,45 @@ mod integration {
         assert_eq!(
             count_of(&pool, "SELECT count(*) FROM roster.sections").await,
             1
+        );
+    }
+
+    #[tokio::test]
+    async fn access_moves_into_its_schema_with_its_rows_and_foreign_keys() {
+        let database = empty_database().await;
+        let options = database.options();
+        let older = PgPoolOptions::new()
+            .connect_with(options.clone())
+            .await
+            .unwrap();
+        MIGRATOR.run_to(18, &older).await.unwrap();
+        sqlx::raw_sql(
+            "INSERT INTO roster.members (first_name, last_name, mail, language) VALUES ('Clara', 'Schumann', 'clara@example.org', 'de'); INSERT INTO organizers (member_id) SELECT id FROM roster.members; INSERT INTO sign_in_links (member_id, secret_hash, expires_at) SELECT id, '\\x01', now() FROM roster.members; INSERT INTO sessions (member_id, secret_hash, expires_at) SELECT id, '\\x02', now() FROM roster.members;",
+        )
+        .execute(&older)
+        .await
+        .unwrap();
+        older.close().await;
+
+        let pool = connect(options).await.unwrap();
+        for table in ["organizers", "sign_in_links", "sessions"] {
+            let rows = format!("SELECT count(*) FROM access.{table}");
+            assert_eq!(count_of(&pool, &rows).await, 1, "{table}");
+            let foreign_keys = format!(
+                "SELECT count(*) FROM pg_constraint WHERE conrelid = 'access.{table}'::regclass AND confrelid = 'roster.members'::regclass AND confdeltype = 'a'"
+            );
+            assert_eq!(count_of(&pool, &foreign_keys).await, 1, "{table}");
+        }
+        let without_instant = sqlx::query("INSERT INTO access.sign_in_links (member_id, secret_hash, expires_at) SELECT id, '\\x03', now() FROM roster.members")
+            .execute(&pool)
+            .await
+            .unwrap_err();
+        assert_eq!(
+            without_instant
+                .as_database_error()
+                .and_then(|error| error.code())
+                .as_deref(),
+            Some("23502")
         );
     }
 
@@ -900,7 +939,7 @@ mod integration {
             [
                 ("app".to_owned(), "v".to_owned()),
                 ("roster".to_owned(), "r".to_owned()),
-                ("app".to_owned(), "r".to_owned())
+                ("access".to_owned(), "r".to_owned())
             ]
         );
     }

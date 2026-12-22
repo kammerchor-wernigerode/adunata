@@ -262,6 +262,20 @@ impl MemberQueries<PgConnection> for Tables {
         Ok(rows.into_iter().map(view).collect())
     }
 
+    async fn hold_member(
+        &self,
+        connection: &mut PgConnection,
+        id: MemberId,
+    ) -> Result<Option<MemberView>, Failure> {
+        let row: Option<Row> = sqlx::query_as(
+            "SELECT id, first_name, last_name, mail, language, active, section_id FROM roster.members WHERE id = $1 FOR SHARE",
+        )
+        .bind(id.0)
+        .fetch_optional(connection)
+        .await?;
+        Ok(row.map(view))
+    }
+
     async fn member_by_mail(
         &self,
         connection: &mut PgConnection,

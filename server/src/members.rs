@@ -1,3 +1,4 @@
+use access_application::{LastOrganizer, OrganizerRole, RoleRepository, take_role_in};
 use axum::Extension;
 use axum::Json;
 use axum::extract::{FromRef, Path, State};
@@ -11,7 +12,7 @@ use utoipa::ToSchema;
 use utoipa_axum::router::OpenApiRouter;
 use utoipa_axum::routes;
 
-use crate::access::{self, LastOrganizer};
+use crate::access;
 use crate::api::AppState;
 use crate::roster::{Catalogs, Receivers};
 use crate::validation::{ErrorCode, FieldError, field_error, invalid};
@@ -102,12 +103,12 @@ async fn listed(pool: &PgPool) -> Result<Vec<Member>, use_case::Failure> {
         .execute(&mut *transaction)
         .await?;
     let members = roster_application::all_members_in(&Tables, &mut transaction).await?;
-    let organizers = access::organizer_ids(&mut transaction).await?;
+    let organizers = access_adapters::Tables.holders(&mut transaction).await?;
     transaction.commit().await?;
     Ok(members
         .into_iter()
         .map(|member| {
-            let organizer = organizers.contains(&member.id.0);
+            let organizer = organizers.contains(&member.id);
             Member::of(member, organizer)
         })
         .collect())
@@ -281,7 +282,7 @@ fn details_of(change: &MemberChange) -> Result<MemberDetails, Vec<FieldError>> {
     };
     let details = roster_adapters::member_details(&input, change.section_id, &Catalogs);
     let mut errors = details.as_ref().err().cloned().unwrap_or_default();
-    if change.organizer && !access::may_hold_role(change.active) {
+    if change.organizer && !change.active {
         errors.push(field_error("organizer", ErrorCode::Invalid));
     }
     match details {
@@ -318,15 +319,33 @@ async fn change_guarded(
         Err(refusal) => return Ok(refusal.into()),
     };
     let role = if change.organizer {
-        access::grant_role(&mut transaction, id).await.map(Ok)?
+        grant_role(&mut transaction, id).await?
     } else {
-        access::revoke_role(&mut transaction, id).await?
+        take_role_in(
+            &access_adapters::Tables,
+            &access::members(today),
+            &mut transaction,
+            MemberId(id),
+        )
+        .await?
     };
     if role == Err(LastOrganizer) {
         return Ok(Outcome::LastOrganizer);
     }
     transaction.commit().await?;
     Ok(Outcome::Done(Member::of(member, change.organizer)))
+}
+
+async fn grant_role(
+    connection: &mut sqlx::PgConnection,
+    id: i64,
+) -> Result<Result<(), LastOrganizer>, use_case::Failure> {
+    if let Ok(role) = OrganizerRole::granted_to(MemberId(id), true) {
+        access_adapters::Tables
+            .store_role(connection, &role)
+            .await?;
+    }
+    Ok(Ok(()))
 }
 
 async fn delete_guarded(
@@ -441,7 +460,7 @@ mod integration {
         }
 
         async fn active_organizers(&self) -> i64 {
-            sqlx::query_scalar("SELECT count(*) FROM organizers JOIN members ON members.id = organizers.member_id WHERE members.active")
+            sqlx::query_scalar("SELECT count(*) FROM access.organizers JOIN members ON members.id = organizers.member_id WHERE members.active")
                 .fetch_one(&self.pool)
                 .await
                 .unwrap()
@@ -754,11 +773,12 @@ mod integration {
         let second_id = second["id"].as_i64().unwrap();
 
         let mut transaction = pool.begin().await.unwrap();
-        let locked: Vec<i64> =
-            sqlx::query_scalar("SELECT member_id FROM organizers ORDER BY member_id FOR UPDATE")
-                .fetch_all(&mut *transaction)
-                .await
-                .unwrap();
+        let locked: Vec<i64> = sqlx::query_scalar(
+            "SELECT member_id FROM access.organizers ORDER BY member_id FOR UPDATE",
+        )
+        .fetch_all(&mut *transaction)
+        .await
+        .unwrap();
         assert_eq!(locked.len(), 2);
         let other = tokio::spawn({
             let pool = pool.clone();
@@ -768,7 +788,7 @@ mod integration {
             }
         });
         until_requests_wait(&instance.pool, 1).await;
-        sqlx::query("DELETE FROM organizers WHERE member_id = $1")
+        sqlx::query("DELETE FROM access.organizers WHERE member_id = $1")
             .bind(instance.root)
             .execute(&mut *transaction)
             .await
@@ -859,7 +879,7 @@ mod integration {
             .unwrap()
             .unwrap();
         assert!(!deactivated.active);
-        let roles: Vec<i64> = sqlx::query_scalar("SELECT member_id FROM organizers")
+        let roles: Vec<i64> = sqlx::query_scalar("SELECT member_id FROM access.organizers")
             .fetch_all(&instance.pool)
             .await
             .unwrap();
@@ -888,7 +908,10 @@ mod integration {
             (&root["firstName"], &root["active"], &root["organizer"]),
             (&json!("Root"), &json!(true), &json!(true))
         );
-        assert_eq!(count(&instance.pool, "sessions", instance.root).await, 1);
+        assert_eq!(
+            count(&instance.pool, "access.sessions", instance.root).await,
+            1
+        );
     }
 
     #[tokio::test]
@@ -1024,7 +1047,7 @@ mod integration {
             .await
             .unwrap();
         let mut holding = instance.pool.begin().await.unwrap();
-        sqlx::query("SELECT member_id FROM organizers FOR UPDATE")
+        sqlx::query("SELECT member_id FROM access.organizers FOR UPDATE")
             .execute(&mut *holding)
             .await
             .unwrap();
@@ -1065,7 +1088,7 @@ mod integration {
             async move { change_guarded(&pool, &proof(), id, &change, api::testing::day(0)).await }
         });
         until_requests_wait(&instance.pool, 1).await;
-        sqlx::query("INSERT INTO sign_in_links (member_id, secret_hash, expires_at) VALUES ($1, '\\x03', now())")
+        sqlx::query("INSERT INTO access.sign_in_links (member_id, secret_hash, created_at, expires_at) VALUES ($1, '\\x03', now(), now())")
             .bind(id)
             .execute(&mut *writer)
             .await
@@ -1089,12 +1112,12 @@ mod integration {
             .execute(&mut *promoting)
             .await
             .unwrap();
-        sqlx::query("INSERT INTO organizers (member_id) VALUES ($1)")
+        sqlx::query("INSERT INTO access.organizers (member_id) VALUES ($1)")
             .bind(id)
             .execute(&mut *promoting)
             .await
             .unwrap();
-        sqlx::query("DELETE FROM organizers WHERE member_id = $1")
+        sqlx::query("DELETE FROM access.organizers WHERE member_id = $1")
             .bind(instance.root)
             .execute(&mut *promoting)
             .await
@@ -1381,7 +1404,7 @@ mod integration {
             .await
             .unwrap();
         crate::access::testing::session_cookie(pool, id).await;
-        sqlx::query("INSERT INTO sign_in_links (member_id, secret_hash, expires_at) VALUES ($1, '\\x01', now())")
+        sqlx::query("INSERT INTO access.sign_in_links (member_id, secret_hash, created_at, expires_at) VALUES ($1, '\\x01', now(), now())")
             .bind(id)
             .execute(pool)
             .await
@@ -1431,12 +1454,12 @@ mod integration {
         );
         for table in [
             "mail_outbox",
-            "sessions",
-            "sign_in_links",
+            "access.sessions",
+            "access.sign_in_links",
             "invitations",
             "line_ups",
             "project_links",
-            "organizers",
+            "access.organizers",
         ] {
             assert_eq!(count(pool, table, id).await, 0, "{table}");
         }

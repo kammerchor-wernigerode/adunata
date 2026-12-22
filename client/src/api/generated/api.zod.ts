@@ -1100,13 +1100,8 @@ export const MoveSectionResponse = zod.array(MoveSectionResponseItem)
 export const CurrentSessionResponse = zod.object({
   "id": zod.int(),
   "firstName": zod.string(),
-  "lastName": zod.string(),
-  "mail": zod.string(),
-  "language": zod.string().describe('Language of the member\'s mail, `de` or `en`.'),
-  "active": zod.boolean(),
-  "organizer": zod.boolean(),
-  "sectionId": zod.int().nullish().describe('The section the member belongs to, if any. Only organizers see it.')
-}).describe('A person in the ensemble whom organizers can invite.')
+  "lastName": zod.string()
+}).describe('The organizer to whom a session belongs.')
 
 
 export const SignOutResponse = zod.void()
@@ -1118,13 +1113,8 @@ export const SignOutResponse = zod.void()
 export const SignInResponse = zod.object({
   "id": zod.int(),
   "firstName": zod.string(),
-  "lastName": zod.string(),
-  "mail": zod.string(),
-  "language": zod.string().describe('Language of the member\'s mail, `de` or `en`.'),
-  "active": zod.boolean(),
-  "organizer": zod.boolean(),
-  "sectionId": zod.int().nullish().describe('The section the member belongs to, if any. Only organizers see it.')
-}).describe('A person in the ensemble whom organizers can invite.')
+  "lastName": zod.string()
+}).describe('The organizer to whom a session belongs.')
 
 
 export const RequestSignInBody = zod.object({

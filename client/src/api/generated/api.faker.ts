@@ -43,7 +43,8 @@ import type {
   ProjectLinkState,
   ProjectPage,
   ResponseValues,
-  Section
+  Section,
+  SignedInOrganizer
 } from './model';
 
 
@@ -139,7 +140,7 @@ export const getChangeSectionResponseMock = (overrideResponse: Partial<Extract<S
 
 export const getMoveSectionResponseMock = (overrideResponse?: Section[]): Section[] => (overrideResponse ?? Array.from({ length: faker.number.int({min: 1, max: 10}) }, (_, i) => i + 1).map(() => ({id: faker.number.int(), name: faker.string.alpha({length: {min: 10, max: 20}})})))
 
-export const getCurrentSessionResponseMock = (overrideResponse: Partial<Extract<Member, object>> = {}): Member => ({id: faker.number.int(), firstName: faker.string.alpha({length: {min: 10, max: 20}}), lastName: faker.string.alpha({length: {min: 10, max: 20}}), mail: faker.string.alpha({length: {min: 10, max: 20}}), language: faker.string.alpha({length: {min: 10, max: 20}}), active: faker.datatype.boolean(), organizer: faker.datatype.boolean(), sectionId: faker.helpers.arrayElement([faker.number.int(), null]), ...overrideResponse})
+export const getCurrentSessionResponseMock = (overrideResponse: Partial<Extract<SignedInOrganizer, object>> = {}): SignedInOrganizer => ({id: faker.number.int(), firstName: faker.string.alpha({length: {min: 10, max: 20}}), lastName: faker.string.alpha({length: {min: 10, max: 20}}), ...overrideResponse})
 
-export const getSignInResponseMock = (overrideResponse: Partial<Extract<Member, object>> = {}): Member => ({id: faker.number.int(), firstName: faker.string.alpha({length: {min: 10, max: 20}}), lastName: faker.string.alpha({length: {min: 10, max: 20}}), mail: faker.string.alpha({length: {min: 10, max: 20}}), language: faker.string.alpha({length: {min: 10, max: 20}}), active: faker.datatype.boolean(), organizer: faker.datatype.boolean(), sectionId: faker.helpers.arrayElement([faker.number.int(), null]), ...overrideResponse})
+export const getSignInResponseMock = (overrideResponse: Partial<Extract<SignedInOrganizer, object>> = {}): SignedInOrganizer => ({id: faker.number.int(), firstName: faker.string.alpha({length: {min: 10, max: 20}}), lastName: faker.string.alpha({length: {min: 10, max: 20}}), ...overrideResponse})
 

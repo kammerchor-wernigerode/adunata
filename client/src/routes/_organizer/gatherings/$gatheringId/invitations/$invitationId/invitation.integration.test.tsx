@@ -46,7 +46,7 @@ const sophie: OverviewRow = {
 function invitationPage() {
   server.use(
     getLegalLinksMockHandler({}),
-    getCurrentSessionMockHandler({ id: 9, firstName: 'Ada', lastName: 'Lovelace', mail: 'ada@example.org', language: 'en', active: true, organizer: true }),
+    getCurrentSessionMockHandler({ id: 9, firstName: 'Ada', lastName: 'Lovelace' }),
     getGetGatheringMockHandler({
       id: 5,
       title: 'Rehearsal weekend',
@@ -281,7 +281,7 @@ describe('section "This gathering"', () => {
     let taken = false
     server.use(
       getLegalLinksMockHandler({}),
-      getCurrentSessionMockHandler({ id: 9, firstName: 'Ada', lastName: 'Lovelace', mail: 'ada@example.org', language: 'en', active: true, organizer: true }),
+      getCurrentSessionMockHandler({ id: 9, firstName: 'Ada', lastName: 'Lovelace' }),
       getGetGatheringMockHandler(gathering),
       getListInvitationsMockHandler([]),
       getListSectionsMockHandler([]),

@@ -10,10 +10,10 @@ use utoipa::{IntoParams, ToSchema};
 use utoipa_axum::router::OpenApiRouter;
 use utoipa_axum::routes;
 
-use crate::access::{self, Organizer};
+use crate::access::Organizer;
 use crate::api::AppState;
 use crate::calendar;
-use crate::configuration::{InstanceTimeZone, Retention, RetentionPeriod};
+use crate::configuration::{Retention, RetentionPeriod};
 use crate::gatherings;
 use crate::gatherings::Gathering;
 use crate::invitations::{self, MailState, PersonalLink};
@@ -188,21 +188,6 @@ fn within(time: PrimitiveDateTime, gathering: &Gathering) -> bool {
     (gathering.first_day..=gathering.last_day).contains(&time.date())
 }
 
-/// Applies the retention periods once per interval: deletes the line-ups, asked members and links of long past projects, clears comments, deletes the invitations and responses of long past gatherings and lets `access` delete ended sessions and used sign-in links.
-pub async fn run_retention(
-    pool: sqlx::PgPool,
-    retention: Retention,
-    time_zone: InstanceTimeZone,
-    interval: std::time::Duration,
-) {
-    loop {
-        if let Err(error) = expire(&pool, retention, time_zone.today()).await {
-            tracing::error!(%error, "expired personal data could not be deleted");
-        }
-        tokio::time::sleep(interval).await;
-    }
-}
-
 /// The first day that a period of retention still keeps, counted from the last day of a gathering.
 fn kept_since(period: RetentionPeriod, today: Date) -> Option<Date> {
     match period {
@@ -211,7 +196,11 @@ fn kept_since(period: RetentionPeriod, today: Date) -> Option<Date> {
     }
 }
 
-async fn expire(pool: &sqlx::PgPool, retention: Retention, today: Date) -> Result<(), sqlx::Error> {
+pub async fn expire(
+    pool: &sqlx::PgPool,
+    retention: Retention,
+    today: Date,
+) -> Result<(), sqlx::Error> {
     let mut transaction = pool.begin().await?;
     let responses_kept_since = kept_since(retention.responses, today);
     let expired = match responses_kept_since {
@@ -234,7 +223,6 @@ async fn expire(pool: &sqlx::PgPool, retention: Retention, today: Date) -> Resul
         project_links::delete_named_ended_before(&mut transaction, since).await?;
         project_links::delete_old_links_ended_before(&mut transaction, since).await?;
     }
-    access::delete_expired(&mut transaction).await?;
     transaction.commit().await
 }
 
@@ -2067,7 +2055,7 @@ mod integration {
     }
 
     async fn answer_as_organizer(pool: &PgPool, body: &Value) -> (StatusCode, Value) {
-        let organizer: i64 = sqlx::query_scalar("SELECT member_id FROM organizers")
+        let organizer: i64 = sqlx::query_scalar("SELECT member_id FROM access.organizers")
             .fetch_one(pool)
             .await
             .unwrap();
@@ -2287,7 +2275,7 @@ mod integration {
     }
 
     async fn overview_of(pool: &PgPool) -> Value {
-        let organizer: i64 = sqlx::query_scalar("SELECT member_id FROM organizers")
+        let organizer: i64 = sqlx::query_scalar("SELECT member_id FROM access.organizers")
             .fetch_one(pool)
             .await
             .unwrap();
@@ -2317,7 +2305,7 @@ mod integration {
             "/api/gatherings/{gathering_id}/overview.csv{query}"
         ));
         if signed_in {
-            let organizer: i64 = sqlx::query_scalar("SELECT member_id FROM organizers")
+            let organizer: i64 = sqlx::query_scalar("SELECT member_id FROM access.organizers")
                 .fetch_one(pool)
                 .await
                 .unwrap();
@@ -2947,7 +2935,7 @@ mod integration {
             &json!({ "status": "accepted", "arrival": format!("{day}T18:00"), "beds": "none", "car": "none" }),
         )
         .await;
-        let organizer: i64 = sqlx::query_scalar("SELECT member_id FROM organizers")
+        let organizer: i64 = sqlx::query_scalar("SELECT member_id FROM access.organizers")
             .fetch_one(&pool)
             .await
             .unwrap();
@@ -3403,40 +3391,6 @@ mod integration {
     }
 
     #[tokio::test]
-    async fn ended_sessions_and_used_links_are_gone() {
-        let database = fresh_database().await;
-        let pool = database.pool();
-        let (organizer, _) = signed_in_organizer(&pool).await;
-        session_cookie(&pool, organizer).await;
-        sqlx::query("UPDATE sessions SET expires_at = now() - interval '1 second' WHERE id = (SELECT min(id) FROM sessions)").execute(&pool).await.unwrap();
-        for (expires, used) in [
-            ("now() + interval '1 hour'", "NULL"),
-            ("now() + interval '1 hour'", "now()"),
-            ("now() - interval '1 second'", "NULL"),
-        ] {
-            sqlx::query(sqlx::AssertSqlSafe(format!("INSERT INTO sign_in_links (member_id, secret_hash, expires_at, used_at) VALUES ($1, gen_random_uuid()::text::bytea, {expires}, {used})")))
-                .bind(organizer)
-                .execute(&pool)
-                .await
-                .unwrap();
-        }
-        expire(
-            &pool,
-            retention(RetentionPeriod::Never, RetentionPeriod::Never),
-            today(),
-        )
-        .await
-        .unwrap();
-        let (sessions, links): (i64, i64) = sqlx::query_as(
-            "SELECT (SELECT count(*) FROM sessions), (SELECT count(*) FROM sign_in_links)",
-        )
-        .fetch_one(&pool)
-        .await
-        .unwrap();
-        assert_eq!((sessions, links), (1, 1));
-    }
-
-    #[tokio::test]
     async fn open_a_valid_link() {
         let database = fresh_database().await;
         let pool = database.pool();
@@ -3575,7 +3529,7 @@ mod integration {
     /// A session of the organizer that `invited` stored and the id of its gathering.
     async fn organizer_and_gathering(pool: &PgPool) -> (String, i64) {
         let (organizer, gathering): (i64, i64) = sqlx::query_as(
-            "SELECT (SELECT member_id FROM organizers), (SELECT id FROM gatherings)",
+            "SELECT (SELECT member_id FROM access.organizers), (SELECT id FROM gatherings)",
         )
         .fetch_one(pool)
         .await

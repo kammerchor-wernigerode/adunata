@@ -314,6 +314,14 @@ pub async fn member_in<C: Send, Q: MemberQueries<C>>(
     Ok(queries.members_by_id(connection, &[id]).await?.pop())
 }
 
+pub async fn hold_member_in<C: Send, Q: MemberQueries<C>>(
+    queries: &Q,
+    connection: &mut C,
+    id: MemberId,
+) -> Result<Option<MemberView>, Failure> {
+    queries.hold_member(connection, id).await
+}
+
 pub async fn members_in<C: Send, Q: MemberQueries<C>>(
     queries: &Q,
     connection: &mut C,

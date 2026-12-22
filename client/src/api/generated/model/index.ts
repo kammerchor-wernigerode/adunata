@@ -63,6 +63,7 @@ export * from './responseStatus';
 export * from './responseValues';
 export * from './section';
 export * from './sectionChange';
+export * from './signedInOrganizer';
 export * from './signInRequest';
 export * from './status';
 export * from './totals';

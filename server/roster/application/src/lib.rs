@@ -8,8 +8,8 @@ mod testing;
 pub use members::{
     Applicant, MemberOutcome, MemberRefusal, MemberView, active_members, active_members_in,
     add_member, add_member_in, admit_member, admit_member_in, all_members, all_members_in,
-    change_member, change_member_in, delete_member, delete_member_in, member, member_by_mail,
-    member_by_mail_in, member_in, members, members_in,
+    change_member, change_member_in, delete_member, delete_member_in, hold_member_in, member,
+    member_by_mail, member_by_mail_in, member_in, members, members_in,
 };
 pub use organizer::OrganizerProof;
 pub use ports::{

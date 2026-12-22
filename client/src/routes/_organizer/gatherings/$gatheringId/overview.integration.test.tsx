@@ -103,7 +103,7 @@ const overview = overviewOf(rows)
 function organizerHandlers(gathering: Gathering = weekend, shown: Overview = overview) {
   server.use(
     getLegalLinksMockHandler({}),
-    getCurrentSessionMockHandler({ id: 9, firstName: 'Ada', lastName: 'Lovelace', mail: 'ada@example.org', language: 'en', active: true, organizer: true }),
+    getCurrentSessionMockHandler({ id: 9, firstName: 'Ada', lastName: 'Lovelace' }),
     getGetGatheringMockHandler(gathering),
     getListMembersMockHandler([]),
     getListInvitationsMockHandler([]),

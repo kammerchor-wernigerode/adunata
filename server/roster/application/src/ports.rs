@@ -82,6 +82,12 @@ pub trait MemberQueries<C>: Sync {
         ids: &[MemberId],
     ) -> impl Future<Output = Result<Vec<MemberView>, Failure>> + Send;
 
+    fn hold_member(
+        &self,
+        connection: &mut C,
+        id: MemberId,
+    ) -> impl Future<Output = Result<Option<MemberView>, Failure>> + Send;
+
     fn member_by_mail(
         &self,
         connection: &mut C,

@@ -1,3 +1,4 @@
+use access_adapters::RosterEvents;
 use roster_adapters::Tables;
 use roster_application::{
     Language, MemberEvent, MemberEvents, MemberId, MemberView, Refused, SupportedLanguages,
@@ -6,8 +7,6 @@ use sqlx::PgConnection;
 use use_case::Failure;
 
 use crate::{access, database, invitations, localization, mail, project_links, projects};
-
-pub const LAST_ORGANIZER: Refused = Refused("last organizer");
 
 pub struct Catalogs;
 
@@ -41,19 +40,13 @@ impl MemberEvents<PgConnection> for Receivers {
         connection: &mut PgConnection,
         event: MemberEvent,
     ) -> Result<Result<(), Refused>, Failure> {
+        let access = RosterEvents::new(access_adapters::Tables, access::members(self.today()));
+        if let Err(refused) = access.announce(connection, event).await? {
+            return Ok(Err(refused));
+        }
         match event {
-            MemberEvent::AboutToBeDeactivated(MemberId(id)) => {
-                Ok(access::member_about_to_be_deactivated(connection, id)
-                    .await?
-                    .map_err(|_| LAST_ORGANIZER))
-            }
+            MemberEvent::AboutToBeDeactivated(_) => Ok(Ok(())),
             MemberEvent::AboutToBeDeleted(MemberId(id)) => {
-                if access::member_about_to_be_deleted(connection, id)
-                    .await?
-                    .is_err()
-                {
-                    return Ok(Err(LAST_ORGANIZER));
-                }
                 mail::withdraw_of_member(connection, id).await?;
                 invitations::delete_of_member(connection, id).await?;
                 project_links::delete_of_member(connection, id).await?;
@@ -84,25 +77,6 @@ pub async fn member(
     id: i64,
 ) -> Result<Option<MemberView>, sqlx::Error> {
     roster_application::member_in(&Tables, connection, MemberId(id))
-        .await
-        .map_err(|failure| into_sqlx(&failure))
-}
-
-pub async fn members(
-    connection: &mut PgConnection,
-    ids: &[i64],
-) -> Result<Vec<MemberView>, sqlx::Error> {
-    let ids: Vec<MemberId> = ids.iter().copied().map(MemberId).collect();
-    roster_application::members_in(&Tables, connection, &ids)
-        .await
-        .map_err(|failure| into_sqlx(&failure))
-}
-
-pub async fn member_by_mail(
-    connection: &mut PgConnection,
-    mail: &str,
-) -> Result<Option<MemberView>, sqlx::Error> {
-    roster_application::member_by_mail_in(&Tables, connection, mail)
         .await
         .map_err(|failure| into_sqlx(&failure))
 }

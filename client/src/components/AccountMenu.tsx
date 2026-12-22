@@ -3,7 +3,7 @@ import { Link, useMatchRoute, useNavigate } from '@tanstack/react-router'
 import { ChevronDownIcon } from 'lucide-react'
 import { useId, useRef, useState } from 'react'
 import { getCurrentSessionQueryKey, signOut } from '@/api/generated/api'
-import type { Member } from '@/api/generated/model'
+import type { SignedInOrganizer } from '@/api/generated/model'
 import { Button } from '@/components/ui/button'
 import {
   DropdownMenu,
@@ -19,7 +19,7 @@ import { useSubmission } from '@/hooks/useSubmission'
 import { isLocale, supportedLocales } from '@/l10n/bundle'
 import { useLocale, useTranslate } from '@/l10n/translate'
 
-type AccountMenuProps = { organizer: Member }
+type AccountMenuProps = { organizer: SignedInOrganizer }
 
 /** The signed-in organizer's menu with the own member entry, the language and sign-out. Names a failed sign-out next to its trigger, so the message outlasts the menu. */
 export function AccountMenu({ organizer }: AccountMenuProps) {

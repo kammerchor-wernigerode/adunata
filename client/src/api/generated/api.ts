@@ -57,6 +57,7 @@ import type {
   Section,
   SectionChange,
   SignInRequest,
+  SignedInOrganizer,
   ValidationErrors
 } from './model';
 
@@ -5672,7 +5673,7 @@ const {mutation: mutationOptions, fetch: fetchOptions} = options ?
     }
 
 export type currentSessionResponse200 = {
-  data: Member
+  data: SignedInOrganizer
   status: 200
 }
 
@@ -5879,7 +5880,7 @@ const {mutation: mutationOptions, fetch: fetchOptions} = options ?
     }
 
 export type signInResponse201 = {
-  data: Member
+  data: SignedInOrganizer
   status: 201
 }
 

@@ -3,6 +3,22 @@
 version = 4
 
 [[package]]
+name = "access-adapters"
+version = "0.0.0"
+dependencies = [
+ "access-application",
+ "axum",
+ "roster-application",
+ "serde",
+ "sqlx",
+ "time",
+ "use-case",
+ "utoipa",
+ "utoipa-axum",
+ "web",
+]
+
+[[package]]
 name = "access-application"
 version = "0.0.0"
 dependencies = [
@@ -21,6 +37,8 @@ dependencies = [
 name = "adunata"
 version = "0.0.0"
 dependencies = [
+ "access-adapters",
+ "access-application",
  "axum",
  "clap",
  "fluent-bundle",
