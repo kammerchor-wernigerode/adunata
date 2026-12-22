@@ -24,7 +24,7 @@ PLACES = "docs/arc42/05-building-block-view.md#place-in-the-source-code"
 AUTHORIZATION = "docs/arc42/08-cross-cutting-concepts.md#authentication-and-authorization"
 TRANSITIONS = "docs/arc42/11-risks-and-technical-debt.md#transitional-structures"
 OWNERS_OF_VIEWS = {"members": "Roster", "gatherings": "Planning", "projects": "Planning", "gathering_projects": "Planning"}
-VIEW_WRITE = re.compile(r"\b(?:INSERT\s+INTO|MERGE\s+INTO|UPDATE|DELETE\s+FROM|TRUNCATE(?:\s+TABLE)?)\s+(?:ONLY\s+)?(?:\"?public\"?\.)?\"?(" + "|".join(OWNERS_OF_VIEWS) + r")\b(?!\.)", re.IGNORECASE)
+VIEW_WRITE = re.compile(r"\b(?:INSERT\s+INTO|MERGE\s+INTO|UPDATE|DELETE\s+FROM|TRUNCATE(?:\s+TABLE)?)\s+(?:ONLY\s+)?(?:\"?public\"?\s*\.\s*)?\"?(" + "|".join(OWNERS_OF_VIEWS) + r")\b(?!\.)", re.IGNORECASE)
 PROOF = re.compile(r"\b(?:(\w+)_application::)?OrganizerProof::issued_by_access")
 IMPORTED_PROOF = re.compile(r"\buse\s+(\w+)_application::(?:\{[^}]*\b)?OrganizerProof\b")
 SCHEMA_NAME = re.compile(r"\b(" + "|".join(CONTEXTS) + r")\.[a-z_]+")
@@ -230,9 +230,11 @@ def check_schemas(root, all_crates):
 
 
 def owners_of_issued_proofs(crate, text):
-    imported = IMPORTED_PROOF.search(text)
-    default = imported.group(1) if imported else crate.context or crate.name
-    return {match.group(1) or default for match in PROOF.finditer(text)}
+    imported = {match.group(1) for match in IMPORTED_PROOF.finditer(text)} or {crate.context or crate.name}
+    owners = set()
+    for match in PROOF.finditer(text):
+        owners |= {match.group(1)} if match.group(1) else imported
+    return owners
 
 
 def check_proof_and_admission(root, all_crates):

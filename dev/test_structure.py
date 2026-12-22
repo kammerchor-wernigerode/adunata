@@ -123,6 +123,10 @@ class Structure(unittest.TestCase):
         self.append("server/roster/adapters/src/postgres.rs", "\npub fn forged() {\n    planning_application::OrganizerProof::issued_by_access();\n}\n")
         self.problem("roster-adapters", "constructs the proof of an organizer of Planning")
 
+    def test_a_bare_proof_names_every_imported_owner(self):
+        self.append("server/roster/adapters/src/postgres.rs", "\nuse roster_application::OrganizerProof;\nuse planning_application::OrganizerProof as Planned;\npub fn forged() {\n    OrganizerProof::issued_by_access();\n}\n")
+        self.problem("roster-adapters", "constructs the proof of an organizer of Planning")
+
     def test_an_adapter_that_admits_a_member_without_an_organizer_fails(self):
         self.append("server/roster/adapters/src/members.rs", "\npub async fn sneak() {\n    let _ = roster_application::admit_member_in(&(), &(), &mut (), todo!()).await;\n}\n")
         problem = self.problem("roster-adapters", "admits a member")
@@ -145,7 +149,7 @@ class Structure(unittest.TestCase):
                 self.assertIn("Call a command of Planning", problem)
 
     def test_every_way_to_write_through_a_view_fails(self):
-        for statement in ("TRUNCATE projects", "MERGE INTO projects USING x", "DELETE FROM public.projects", 'UPDATE \\"projects\\" SET name = 1'):
+        for statement in ("TRUNCATE projects", "MERGE INTO projects USING x", "DELETE FROM public.projects", "UPDATE public . projects SET name = 1", 'UPDATE \\"projects\\" SET name = 1'):
             with self.subTest(statement):
                 original = (self.root / "server/src/planning.rs").read_text(encoding="utf-8")
                 self.append("server/src/planning.rs", f'\nconst WRITE: &str = "{statement}";\n')
