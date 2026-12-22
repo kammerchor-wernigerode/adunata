@@ -6,7 +6,7 @@
 - [x] 1.2 Add the token `--destructive-hover` to `client/src/index.css`, the variant `destructive` to `client/src/components/ui/button.tsx` and the pairs of its label against `--destructive` and `--destructive-hover` to `client/e2e/contrast.e2e.ts`, and verify that the contrast test passes in the light and in the dark scheme
 - [x] 1.3 Build `client/src/components/DestructiveQuestion.tsx` on `alert-dialog` and `useDialogSubmission` as design.md describes, with "Back" as the cancel button and a plain button with the variant `destructive` as the confirming button
 - [x] 1.4 Write an integration test of the component that fails on an assertion for each of these: the press sends no request, the focus starts on "Back", Enter there sends nothing, Escape closes and returns the focus to the trigger, a press outside keeps the question open, two quick presses send one request, Escape during the request keeps it open, status 500 keeps it open with the alert and the focus on the confirming button, a new opening shows no alert, the text stays when the props change while it is open, Tab keeps the focus on one of the two buttons, the dialog has the title as its accessible name and the description as its accessible description, and a question without a sentence of consequence has no description
-- [ ] 1.5 Add the titles of the eight actions and the two descriptions of the cancellation to `server/locales/en.ftl` and `server/locales/de.ftl` with the wording of the delta specs, and verify that the tests of the catalogs pass
+- [x] 1.5 Add the titles of the eight actions and the two descriptions of the cancellation to `server/locales/en.ftl` and `server/locales/de.ftl` with the wording of the delta specs, and verify that the tests of the catalogs pass
 
 ## 2. Members
 
