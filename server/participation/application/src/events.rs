@@ -194,6 +194,9 @@ where
         return Ok(Err(OutcomeChanged));
     }
     store_placement(store, connection, &place.placement).await?;
+    if confirmation.is_some() && !all_active(suppliers, connection, &placed).await? {
+        return Ok(Err(OutcomeChanged));
+    }
     if !leaving.is_empty() {
         store.delete_invitations(connection, &leaving).await?;
         suppliers
@@ -201,6 +204,15 @@ where
             .await?;
     }
     Ok(Ok(()))
+}
+
+async fn all_active<C: Send, P: Suppliers<C>>(
+    suppliers: &P,
+    connection: &mut C,
+    members: &[MemberId],
+) -> Result<bool, Failure> {
+    let active = active_among(suppliers, connection, members).await?;
+    Ok(members.iter().all(|member| active.contains(member)))
 }
 
 pub async fn project_about_to_be_deleted_in<C: Send, S: Store<C>, P: Suppliers<C>>(
