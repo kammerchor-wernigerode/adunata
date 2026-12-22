@@ -9,7 +9,7 @@ use use_case::Failure;
 
 use crate::Tables;
 
-const SELECT: &str = "SELECT id, title, places, description, first_day, last_day, response_deadline_days, cancelled_at IS NOT NULL AS cancelled, created_at, changed_at, version, ARRAY(SELECT projects.id FROM planning.gathering_projects JOIN planning.projects ON projects.id = gathering_projects.project_id WHERE gathering_projects.gathering_id = gatherings.id ORDER BY lower(projects.name), projects.id) AS project_ids, ARRAY(SELECT projects.name FROM planning.gathering_projects JOIN planning.projects ON projects.id = gathering_projects.project_id WHERE gathering_projects.gathering_id = gatherings.id ORDER BY lower(projects.name), projects.id) AS project_names FROM planning.gatherings";
+const SELECT: &str = "SELECT id, title, places, description, first_day, last_day, response_deadline_days, cancelled_at, created_at, changed_at, version, ARRAY(SELECT projects.id FROM planning.gathering_projects JOIN planning.projects ON projects.id = gathering_projects.project_id WHERE gathering_projects.gathering_id = gatherings.id ORDER BY lower(projects.name), projects.id) AS project_ids, ARRAY(SELECT projects.name FROM planning.gathering_projects JOIN planning.projects ON projects.id = gathering_projects.project_id WHERE gathering_projects.gathering_id = gatherings.id ORDER BY lower(projects.name), projects.id) AS project_names FROM planning.gatherings";
 
 #[derive(sqlx::FromRow)]
 struct Row {
@@ -20,7 +20,7 @@ struct Row {
     first_day: Date,
     last_day: Date,
     response_deadline_days: Option<i32>,
-    cancelled: bool,
+    cancelled_at: Option<OffsetDateTime>,
     created_at: OffsetDateTime,
     changed_at: OffsetDateTime,
     version: i32,
@@ -42,7 +42,7 @@ impl From<Row> for GatheringRecord {
                 days: Days::restored(row.first_day, row.last_day),
                 deadline: row.response_deadline_days.map(ResponseDeadline::restored),
             },
-            cancelled: row.cancelled,
+            cancelled_at: row.cancelled_at,
             projects: row
                 .project_ids
                 .into_iter()
@@ -70,8 +70,9 @@ async fn load(
     id: GatheringId,
 ) -> Result<Option<Gathering>, Failure> {
     Ok(Tables.gathering(connection, id).await?.map(|record| {
+        let cancelled = record.is_cancelled();
         let projects = record.projects.iter().map(|project| project.id).collect();
-        Gathering::restored(record.id, record.details, record.cancelled, projects)
+        Gathering::restored(record.id, record.details, cancelled, projects)
     }))
 }
 
@@ -150,6 +151,20 @@ impl GatheringRepository<PgConnection> for Tables {
             .execute(&mut *connection)
             .await?;
         load(connection, id).await
+    }
+
+    async fn lock_unended_of(
+        &self,
+        connection: &mut PgConnection,
+        projects: &[ProjectId],
+        today: Date,
+    ) -> Result<Vec<GatheringId>, Failure> {
+        let ids: Vec<i64> = sqlx::query_scalar("SELECT id FROM planning.gatherings WHERE id IN (SELECT gathering_id FROM planning.gathering_projects WHERE project_id = ANY($1)) AND last_day >= $2 ORDER BY id FOR UPDATE")
+            .bind(plain(projects))
+            .bind(today)
+            .fetch_all(connection)
+            .await?;
+        Ok(ids.into_iter().map(GatheringId).collect())
     }
 
     async fn store(
@@ -232,5 +247,33 @@ impl GatheringQueries<PgConnection> for Tables {
             .fetch_all(connection)
             .await?;
         Ok(rows.into_iter().map(GatheringRecord::from).collect())
+    }
+
+    async fn gatherings_by_id(
+        &self,
+        connection: &mut PgConnection,
+        ids: &[GatheringId],
+    ) -> Result<Vec<GatheringRecord>, Failure> {
+        let ids: Vec<i64> = ids.iter().map(|id| id.0).collect();
+        let query = format!("{SELECT} WHERE id = ANY($1) ORDER BY first_day, id");
+        let rows: Vec<Row> = sqlx::query_as(sqlx::AssertSqlSafe(query))
+            .bind(ids)
+            .fetch_all(connection)
+            .await?;
+        Ok(rows.into_iter().map(GatheringRecord::from).collect())
+    }
+
+    async fn gatherings_ended_before(
+        &self,
+        connection: &mut PgConnection,
+        day: Date,
+    ) -> Result<Vec<GatheringId>, Failure> {
+        let ids: Vec<i64> = sqlx::query_scalar(
+            "SELECT id FROM planning.gatherings WHERE last_day < $1 ORDER BY id",
+        )
+        .bind(day)
+        .fetch_all(connection)
+        .await?;
+        Ok(ids.into_iter().map(GatheringId).collect())
     }
 }

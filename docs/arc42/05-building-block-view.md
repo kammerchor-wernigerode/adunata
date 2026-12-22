@@ -130,7 +130,7 @@ The target is one folder per context under `server/` with one crate per ring. Fo
 |Part|Content|
 |-|-|
 |Responsibility|Keeps what takes place when, which means gatherings and the projects that collect them.|
-|Interface|Use cases to keep gatherings and projects and to read them, and the domain events about a gathering that changes its state or its projects.|
+|Interface|Use cases to keep gatherings and projects and to read them, to hold them under a lock for a context that writes data about them and to find those that ended before a day, and the domain events about a gathering that changes its state or its projects.|
 |Place in the source code|`server/planning/`|
 |Open points|None.|
 

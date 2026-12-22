@@ -18,9 +18,16 @@ pub struct Revision {
 pub struct GatheringRecord {
     pub id: GatheringId,
     pub details: GatheringDetails,
-    pub cancelled: bool,
+    pub cancelled_at: Option<OffsetDateTime>,
     pub projects: Vec<NamedProject>,
     pub revision: Revision,
+}
+
+impl GatheringRecord {
+    #[must_use]
+    pub fn is_cancelled(&self) -> bool {
+        self.cancelled_at.is_some()
+    }
 }
 
 #[derive(Clone, Debug, PartialEq, Eq)]

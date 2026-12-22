@@ -185,6 +185,27 @@ pub async fn all_projects_in<C: Send, Q: ProjectQueries<C>>(
         .collect())
 }
 
+pub async fn projects_in<C: Send, Q: ProjectQueries<C>>(
+    queries: &Q,
+    connection: &mut C,
+    ids: &[ProjectId],
+    today: Date,
+) -> Result<Vec<ProjectView>, Failure> {
+    let found = queries.projects_by_id(connection, ids, today).await?;
+    Ok(found
+        .into_iter()
+        .map(|record| ProjectView::on(today, record))
+        .collect())
+}
+
+pub async fn projects_past_on_in<C: Send, Q: ProjectQueries<C>>(
+    queries: &Q,
+    connection: &mut C,
+    day: Date,
+) -> Result<Vec<ProjectId>, Failure> {
+    queries.projects_past_on(connection, day).await
+}
+
 #[cfg(test)]
 mod tests {
     use planning_domain::ProjectName;
