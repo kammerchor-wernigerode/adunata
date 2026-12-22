@@ -2,7 +2,7 @@
 
 ## Why
 
-The [target architecture](../../../docs/arc42/05-building-block-view.md#white-box-server) cuts the server into five bounded contexts. Roster and Access follow it, and Planning is the next context, because Participation uses Planning and cannot move before it. Today `gatherings.rs` and `projects.rs` hold Planning and Participation in the same functions and in the same SQL, so a change of a rule about a gathering also touches invitations, line-ups and mails.
+The [target architecture](../../../../docs/arc42/05-building-block-view.md#white-box-server) cuts the server into five bounded contexts. Roster and Access follow it, and Planning is the next context, because Participation uses Planning and cannot move before it. Today `gatherings.rs` and `projects.rs` hold Planning and Participation in the same functions and in the same SQL, so a change of a rule about a gathering also touches invitations, line-ups and mails.
 
 ## What Changes
 
@@ -44,5 +44,5 @@ None.
 - Client: the generated API, the form of a gathering with its preview and their tests.
 - HTTP API: the two breaking changes above and the new read. Every other path stays, and every other answer stays besides the gatherings inside the lists.
 - Database: the schema `planning`, three views in the old schema for the old code of Participation, seven foreign keys without a cascade.
-- Build: three more crates. The pull request of step two reports the duration of the checks against the limit of 12 minutes in the [quality requirements](../../../docs/arc42/10-quality-requirements.md).
+- Build: three more crates. The pull request of step two reports the duration of the checks against the limit of 12 minutes in the [quality requirements](../../../../docs/arc42/10-quality-requirements.md).
 - Documentation: `docs/arc42/` sections 5, 8 and 11. No new dependency.

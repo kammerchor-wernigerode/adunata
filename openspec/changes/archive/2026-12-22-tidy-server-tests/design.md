@@ -18,12 +18,12 @@ Shared test helpers of a module live in a module `testing` behind `#[cfg(test)]`
 **Non-Goals:**
 
 - A change of behavior of the server.
-- A move of tests towards the levels of the [testing concept](../../../docs/arc42/08-cross-cutting-concepts.md#testing). The migration of each context does that.
+- A move of tests towards the levels of the [testing concept](../../../../docs/arc42/08-cross-cutting-concepts.md#testing). The migration of each context does that.
 - Other tests of the server than the ones the issue names and the two of decision 10.
 
 ## Decisions
 
-No decision of this change needs a record under [ADR 0029](../../../docs/decisions/0029-records-for-decisions-without-a-place-in-arc42.md), because all of them are about tests, which are no architecture. The change affects no section of `docs/arc42/`.
+No decision of this change needs a record under [ADR 0029](../../../../docs/decisions/0029-records-for-decisions-without-a-place-in-arc42.md), because all of them are about tests, which are no architecture. The change affects no section of `docs/arc42/`.
 
 ### 1. One lock helper that takes a count
 

@@ -50,7 +50,7 @@ Roster raises a new domain event when a change of a member alters the first name
 
 A port from Delivery to Roster that reads address and name at the time of sending was rejected. It adds a use relation to the context map for a context that the map shows as a pure supplier, and every delivery would then depend on a second context. Sending to the address of the time of queuing was rejected, because a mail that waits through an outage of the mail server would go to an address that the organizer already corrected.
 
-The copy of name and address in Delivery lives only while the mail waits. The statement that ends a delivery removes it together with the content, as [ADR 0013](../../../docs/decisions/0013-mail-loses-its-content-once-its-delivery-ends.md) says. The body of a waiting mail holds the first name already, so the copy adds no new kind of personal data. Section 8 rejects a copy of names that events keep current for Participation, because that copy would live as long as the invitation. The copy in Delivery ends with the delivery, and section 8 says so after this change.
+The copy of name and address in Delivery lives only while the mail waits. The statement that ends a delivery removes it together with the content, as [ADR 0013](../../../../docs/decisions/0013-mail-loses-its-content-once-its-delivery-ends.md) says. The body of a waiting mail holds the first name already, so the copy adds no new kind of personal data. Section 8 rejects a copy of names that events keep current for Participation, because that copy would live as long as the invitation. The copy in Delivery ends with the delivery, and section 8 says so after this change.
 
 ### 3. One opaque reference per message
 
@@ -66,7 +66,7 @@ Typed columns per kind of sender were rejected, because Delivery would then name
 
 ### 4. No foreign key from Delivery to a sender
 
-The foreign keys from the outbox to invitations and to projects go, because a reference is no identifier that the database can check. The foreign key of the recipient member into `roster.members` stays without a cascade, as the [ownership of tables](../../../docs/arc42/08-cross-cutting-concepts.md#ownership-of-tables) says.
+The foreign keys from the outbox to invitations and to projects go, because a reference is no identifier that the database can check. The foreign key of the recipient member into `roster.members` stays without a cascade, as the [ownership of tables](../../../../docs/arc42/08-cross-cutting-concepts.md#ownership-of-tables) says.
 
 The cascade from invitations removed mails without code in four places. Each now calls Delivery before it deletes its invitations.
 
@@ -151,16 +151,16 @@ A message is locked last, after invitations. Only the delivery and the commands 
 
 |Section|Change|
 |-|-|
-|[5 Building block view](../../../docs/arc42/05-building-block-view.md)|Black box of Delivery with its interface, its place and no open point. The black box of the binary names `delivery.rs`. The table of notifications gets the changed name or address of a member. The open point of Access about the sign-in mail goes. The line about Delivery under level 3 names the rule for attempts.|
-|[8 Cross-cutting concepts](../../../docs/arc42/08-cross-cutting-concepts.md)|Mail delivery says where frame and building blocks live and why, what a reference is and how a waiting mail follows its member. Concurrency names the place of a message in the order of locks. Retention of personal data says that the sender removes its messages by reference. Ownership of tables states the exception for a reference, which the database cannot check, and its reason. How contexts connect says why the copy of name and address in Delivery is allowed.|
-|[10 Quality requirements](../../../docs/arc42/10-quality-requirements.md)|Places of the tests that the scenarios name, where they move.|
-|[9 Architecture decisions](../../../docs/arc42/09-architecture-decisions.md)|The new record. ADR 0013 stays accepted and its status names the two superseded sentences, as ADR 0010 does for ADR 0030.|
-|[11 Risks and technical debt](../../../docs/arc42/11-risks-and-technical-debt.md)|Delivery is done and the binary wires it. The transitional adapter for the sign-in mail goes. New rows for the view `mail_outbox`, which is also the one reader of the parts of a reference, and for the bridge. The row about the receivers of Roster loses Delivery. A new risk names the mail that is queued while its address changes.|
-|[12 Glossary](../../../docs/arc42/12-glossary.md)|Message and reference as terms of Delivery. The outbox names its table.|
+|[5 Building block view](../../../../docs/arc42/05-building-block-view.md)|Black box of Delivery with its interface, its place and no open point. The black box of the binary names `delivery.rs`. The table of notifications gets the changed name or address of a member. The open point of Access about the sign-in mail goes. The line about Delivery under level 3 names the rule for attempts.|
+|[8 Cross-cutting concepts](../../../../docs/arc42/08-cross-cutting-concepts.md)|Mail delivery says where frame and building blocks live and why, what a reference is and how a waiting mail follows its member. Concurrency names the place of a message in the order of locks. Retention of personal data says that the sender removes its messages by reference. Ownership of tables states the exception for a reference, which the database cannot check, and its reason. How contexts connect says why the copy of name and address in Delivery is allowed.|
+|[10 Quality requirements](../../../../docs/arc42/10-quality-requirements.md)|Places of the tests that the scenarios name, where they move.|
+|[9 Architecture decisions](../../../../docs/arc42/09-architecture-decisions.md)|The new record. ADR 0013 stays accepted and its status names the two superseded sentences, as ADR 0010 does for ADR 0030.|
+|[11 Risks and technical debt](../../../../docs/arc42/11-risks-and-technical-debt.md)|Delivery is done and the binary wires it. The transitional adapter for the sign-in mail goes. New rows for the view `mail_outbox`, which is also the one reader of the parts of a reference, and for the bridge. The row about the receivers of Roster loses Delivery. A new risk names the mail that is queued while its address changes.|
+|[12 Glossary](../../../../docs/arc42/12-glossary.md)|Message and reference as terms of Delivery. The outbox names its table.|
 
-The home of the layout, the event for a changed recipient and the missing foreign keys are subjects of sections 5 and 8 and need no record. [ADR 0006](../../../docs/decisions/0006-outbox-for-mail.md) stays as it is.
+The home of the layout, the event for a changed recipient and the missing foreign keys are subjects of sections 5 and 8 and need no record. [ADR 0006](../../../../docs/decisions/0006-outbox-for-mail.md) stays as it is.
 
-Decisions 2 and 3 change two sentences of [ADR 0013](../../../docs/decisions/0013-mail-loses-its-content-once-its-delivery-ends.md), so they get a record, as [ADR 0029](../../../docs/decisions/0029-records-for-decisions-without-a-place-in-arc42.md) asks.
+Decisions 2 and 3 change two sentences of [ADR 0013](../../../../docs/decisions/0013-mail-loses-its-content-once-its-delivery-ends.md), so they get a record, as [ADR 0029](../../../../docs/decisions/0029-records-for-decisions-without-a-place-in-arc42.md) asks.
 
 ### Draft of ADR 0031: A message carries the name of its recipient and one reference
 
