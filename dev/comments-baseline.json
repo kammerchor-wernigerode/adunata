@@ -202,7 +202,7 @@
   "server/src/gathering_lists.rs": 3,
   "server/src/gatherings.rs": 19,
   "server/src/health.rs": 2,
-  "server/src/invitations.rs": 46,
+  "server/src/invitations.rs": 45,
   "server/src/joins.rs": 6,
   "server/src/line_ups.rs": 10,
   "server/src/localization.rs": 4,

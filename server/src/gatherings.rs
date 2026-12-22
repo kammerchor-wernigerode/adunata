@@ -164,6 +164,7 @@ pub fn router() -> OpenApiRouter<AppState> {
     OpenApiRouter::new()
         .routes(routes!(create_gathering))
         .routes(routes!(get_gathering, change_gathering, delete_gathering))
+        .routes(routes!(cancel_gathering))
 }
 
 #[utoipa::path(
@@ -390,6 +391,45 @@ async fn change(
 }
 
 #[utoipa::path(
+    post,
+    path = "/api/gatherings/{id}/cancellation",
+    operation_id = "cancel",
+    params(("id" = i64, Path, description = "Id of the gathering")),
+    responses(
+        (status = 204, description = "Gathering cancelled and a mail queued for every notified member and every member a mail of a project named it to, unless taken out there"),
+        (status = 401, description = "No valid organizer session"),
+        (status = 404, description = "No such gathering"),
+        (status = 422, description = "The gathering is cancelled already or has ended", body = crate::validation::ValidationErrors),
+    )
+)]
+async fn cancel_gathering(
+    _: Organizer,
+    State(state): State<AppState>,
+    Path(id): Path<i64>,
+) -> Response {
+    cancel_and_mail(&state, id)
+        .await
+        .unwrap_or_else(|_| StatusCode::INTERNAL_SERVER_ERROR.into_response())
+}
+
+async fn cancel_and_mail(state: &AppState, id: i64) -> Result<Response, sqlx::Error> {
+    let today = state.time_zone.today();
+    let mut transaction = state.pool.begin().await?;
+    if cancel(&mut transaction, id, today).await?.is_none() {
+        return Ok(match find(&mut transaction, id, today).await? {
+            None => StatusCode::NOT_FOUND.into_response(),
+            Some(gathering) if gathering.cancelled => {
+                invalid(vec![field_error("gathering", ErrorCode::Cancelled)])
+            }
+            Some(_) => invalid(vec![field_error("gathering", ErrorCode::Ended)]),
+        });
+    }
+    invitations::gathering_cancelled(&mut transaction, id, today, &state.mail_instance()).await?;
+    transaction.commit().await?;
+    Ok(StatusCode::NO_CONTENT.into_response())
+}
+
+#[utoipa::path(
     delete,
     path = "/api/gatherings/{id}",
     params(("id" = i64, Path, description = "Id of the gathering")),
@@ -421,8 +461,15 @@ async fn delete(state: &AppState, id: i64) -> Result<bool, sqlx::Error> {
     {
         return Ok(false);
     }
-    invitations::cancel_before_deletion(&mut transaction, id, today, &state.mail_instance())
-        .await?;
+    let cancelled_by_deletion = cancel(&mut transaction, id, today).await?.is_some();
+    invitations::gathering_about_to_be_deleted(
+        &mut transaction,
+        id,
+        cancelled_by_deletion,
+        today,
+        &state.mail_instance(),
+    )
+    .await?;
     sqlx::query("DELETE FROM gatherings WHERE id = $1")
         .bind(id)
         .execute(&mut *transaction)

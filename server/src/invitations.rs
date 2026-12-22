@@ -311,7 +311,6 @@ pub fn router() -> OpenApiRouter<AppState> {
         .routes(routes!(list_line_up_at, change_line_up_at))
         .routes(routes!(resend))
         .routes(routes!(revoke))
-        .routes(routes!(cancel))
         .routes(routes!(remind))
         .routes(routes!(notify))
 }
@@ -623,74 +622,55 @@ async fn notify_waiting(
     Ok(Outcome::Done(count))
 }
 
-#[utoipa::path(
-    post,
-    path = "/api/gatherings/{id}/cancellation",
-    params(("id" = i64, Path, description = "Id of the gathering")),
-    responses(
-        (status = 204, description = "Gathering cancelled and a mail queued for every notified member and every member a mail of a project named it to, unless taken out there"),
-        (status = 401, description = "No valid organizer session"),
-        (status = 404, description = "No such gathering"),
-        (status = 422, description = "The gathering is cancelled already or has ended", body = validation::ValidationErrors),
-    )
-)]
-async fn cancel(_: Organizer, State(state): State<AppState>, Path(id): Path<i64>) -> Response {
-    match cancel_gathering(&state, id).await {
-        Ok(Outcome::Done(())) => StatusCode::NO_CONTENT.into_response(),
-        Ok(Outcome::NotFound) => StatusCode::NOT_FOUND.into_response(),
-        Ok(Outcome::Closed(code)) => invalid(vec![field_error("gathering", code)]),
-        Err(_) => StatusCode::INTERNAL_SERVER_ERROR.into_response(),
-    }
-}
-
-/// Cancels a gathering and queues the cancellation mail for its recipients in one transaction. This module owns the action, because it knows the recipients.
-async fn cancel_gathering(state: &AppState, id: i64) -> Result<Outcome<()>, sqlx::Error> {
-    let today = state.time_zone.today();
-    let mut transaction = state.pool.begin().await?;
-    let Some(gathering) = gatherings::cancel(&mut transaction, id, today).await? else {
-        return Ok(match gatherings::find(&mut transaction, id, today).await? {
-            None => Outcome::NotFound,
-            Some(gathering) if gathering.cancelled => Outcome::Closed(ErrorCode::Cancelled),
-            Some(_) => Outcome::Closed(ErrorCode::Ended),
-        });
-    };
-    queue_cancellation_mails(
-        &mut transaction,
-        &gathering,
-        today,
-        &state.mail_instance(),
-        Belonging::Invitation,
-    )
-    .await?;
-    transaction.commit().await?;
-    Ok(Outcome::Done(()))
-}
-
-/// Cancels a gathering that is about to be deleted, unless it is cancelled already or has ended, and queues the cancellation mail for every member a cancellation would reach. Each mail belongs to its member alone, so it stays in the outbox once the gathering and its invitations are gone. At a gathering cancelled earlier, the cancellation mails that still wait come loose from their invitations the same way. Only the waiting mails queued at `cancelled_at`, in the transaction that cancelled the gathering, come loose. A waiting mail queued later, such as a reminder, stays with its invitation and goes with the cascade. The invitations are locked before their mails, in the order a deletion of a member takes them, so the two deletions never wait on each other in a circle. The caller holds the lock of the gathering and deletes it in the same transaction.
-pub async fn cancel_before_deletion(
+pub async fn gathering_cancelled(
     connection: &mut PgConnection,
-    id: i64,
+    gathering_id: i64,
     today: Date,
     instance: &mail::Instance,
 ) -> Result<(), sqlx::Error> {
+    queue_cancellation_mails(
+        connection,
+        gathering_id,
+        today,
+        instance,
+        Belonging::Invitation,
+    )
+    .await
+}
+
+/// Queues the cancellation mail for every member a cancellation would reach when the deletion cancelled the gathering. Each mail belongs to its member alone, so it stays in the outbox once the gathering and its invitations are gone. At a gathering cancelled earlier, the cancellation mails that still wait come loose from their invitations the same way. Only the waiting mails queued at `cancelled_at`, in the transaction that cancelled the gathering, come loose. A waiting mail queued later, such as a reminder, stays with its invitation and goes with the cascade. The invitations are locked before their mails, in the order a deletion of a member takes them, so the two deletions never wait on each other in a circle. The caller holds the lock of the gathering and deletes it in the same transaction.
+pub async fn gathering_about_to_be_deleted(
+    connection: &mut PgConnection,
+    gathering_id: i64,
+    cancelled_by_deletion: bool,
+    today: Date,
+    instance: &mail::Instance,
+) -> Result<(), sqlx::Error> {
+    if cancelled_by_deletion {
+        return queue_cancellation_mails(
+            connection,
+            gathering_id,
+            today,
+            instance,
+            Belonging::Member,
+        )
+        .await;
+    }
     let cancelled_at: Option<time::OffsetDateTime> =
         sqlx::query_scalar("SELECT cancelled_at FROM gatherings WHERE id = $1")
-            .bind(id)
+            .bind(gathering_id)
             .fetch_one(&mut *connection)
             .await?;
-    if let Some(cancelled_at) = cancelled_at {
-        let invitation_ids: Vec<i64> = sqlx::query_scalar(
-            "SELECT id FROM invitations WHERE gathering_id = $1 ORDER BY id FOR UPDATE",
-        )
-        .bind(id)
-        .fetch_all(&mut *connection)
-        .await?;
-        mail::detach_waiting_queued_at(connection, &invitation_ids, cancelled_at).await?;
-    }
-    let Some(gathering) = gatherings::cancel(connection, id, today).await? else {
+    let Some(cancelled_at) = cancelled_at else {
         return Ok(());
     };
-    queue_cancellation_mails(connection, &gathering, today, instance, Belonging::Member).await
+    let invitation_ids: Vec<i64> = sqlx::query_scalar(
+        "SELECT id FROM invitations WHERE gathering_id = $1 ORDER BY id FOR UPDATE",
+    )
+    .bind(gathering_id)
+    .fetch_all(&mut *connection)
+    .await?;
+    mail::detach_waiting_queued_at(connection, &invitation_ids, cancelled_at).await
 }
 
 /// Whether a cancellation mail belongs to the invitation it is about or to the member alone.
@@ -717,19 +697,22 @@ pub async fn cancellation_recipients(
 
 async fn queue_cancellation_mails(
     connection: &mut PgConnection,
-    gathering: &Gathering,
+    gathering_id: i64,
     today: Date,
     instance: &mail::Instance,
     belonging: Belonging,
 ) -> Result<(), sqlx::Error> {
-    let recipients = cancellation_recipients(connection, gathering.id).await?;
-    let calendar = calendar_file(connection, gathering.id, today).await?;
+    let recipients = cancellation_recipients(connection, gathering_id).await?;
+    let (gathering, revision) = gatherings::find_with_revision(connection, gathering_id, today)
+        .await?
+        .ok_or(sqlx::Error::RowNotFound)?;
+    let calendar = calendar::file(&gathering, &revision);
     for (member_id, invitation_id) in recipients {
         if let Some(member) = roster::member(connection, member_id).await? {
             let invitation_id = invitation_id.filter(|_| belonging == Belonging::Invitation);
             mail::enqueue(
                 connection,
-                &cancellation_mail(&member, gathering, invitation_id, &calendar, instance),
+                &cancellation_mail(&member, &gathering, invitation_id, &calendar, instance),
             )
             .await?;
         }
@@ -3277,7 +3260,7 @@ mod tests {
         async fn cancellation_waits_for_an_invitation_in_progress() {
             let database = fresh_database().await;
             let pool = database.pool();
-            signed_in_organizer(&pool).await;
+            let (_, cookie) = signed_in_organizer(&pool).await;
             let clara = member(&pool, "Clara", "de").await;
             let weekend = gathering(&pool, "Rehearsal weekend", 10, 12).await;
             let state = api::testing::state(pool.clone());
@@ -3291,7 +3274,8 @@ mod tests {
             );
             let cancellation = tokio::spawn({
                 let state = state.clone();
-                async move { cancel_gathering(&state, weekend).await }
+                let path = format!("/api/gatherings/{weekend}/cancellation");
+                async move { send(state, &cookie, "POST", &path, &Value::Null).await.0 }
             });
             until_requests_wait(&pool, 1).await;
             sqlx::query(
@@ -3303,10 +3287,7 @@ mod tests {
             .await
             .unwrap();
             transaction.commit().await.unwrap();
-            assert!(matches!(
-                cancellation.await.unwrap().unwrap(),
-                Outcome::Done(())
-            ));
+            assert_eq!(cancellation.await.unwrap(), StatusCode::NO_CONTENT);
 
             let cancellation_mails: i64 = sqlx::query_scalar(
                 "SELECT count(*) FROM mail_outbox WHERE subject LIKE 'Abgesagt%'",
