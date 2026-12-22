@@ -142,7 +142,7 @@ Links are relative and must resolve. Link to another section by file, such as `[
 
 GitHub builds an anchor from a heading. It lowercases the text, removes punctuation except hyphens and spaces. Then it replaces each space with a hyphen. A repeated heading in the same file gets the suffix `-1`, `-2` and so on. Keep headings stable once other files link to them.
 
-Link to a decision record as `[ADR 0002](../decisions/0002-postgresql-as-database.md)` and to a capability as `[member invitations](../../openspec/specs/<capability>/spec.md)`.
+Link to a decision record as `[ADR 0004](../decisions/0004-postgresql-as-database.md)` and to a capability as `[member invitations](../../openspec/specs/<capability>/spec.md)`.
 
 ## Diagrams
 

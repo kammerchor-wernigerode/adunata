@@ -23,7 +23,7 @@ Your prompt gives the job's worktree: a checkout of the job branch in `.worktree
 
 ## Look at it
 
-If the change shows up on a page, look at it. Start Adunata in the worktree as `AGENTS.md` describes for factory jobs. Take screenshots at desktop and phone widths with the browser tool your harness gives you, or with `pnpm exec playwright screenshot` in `client/`. Don't submit forms. When you're done, stop every process you started, by its PID, never by process name: other jobs run servers too. The worktree can run Adunata when it has the root `.env` that the plugin of the README writes, as AGENTS.md describes. Without it the worktree shares the services of the main checkout, so start no services and judge from the code.
+If the change shows up on a page, look at it. Start Adunata in the worktree as `AGENTS.md` describes for factory jobs. Take screenshots at desktop and phone widths with the browser tool your harness gives you, or with `pnpm exec playwright screenshot` in `client/`. Don't submit forms. When you're done, stop every process you started, by its PID, never by process name: other jobs run servers too. The worktree can run Adunata when it has the root `.env` that the plugin of the contributing guide writes, as AGENTS.md describes. Without it the worktree shares the services of the main checkout, so start no services and judge from the code.
 
 ## What to look for
 
