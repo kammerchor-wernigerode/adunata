@@ -18,7 +18,7 @@ use crate::invitations;
 use crate::line_ups;
 use crate::project_links;
 use crate::secret;
-use crate::validation::{ErrorCode, FieldError, field_error, invalid};
+use crate::validation::invalid;
 
 time::serde::format_description!(iso_date, Date, "[year]-[month]-[day]");
 
@@ -443,25 +443,12 @@ async fn join_check(
     sqlx::query("SET TRANSACTION ISOLATION LEVEL REPEATABLE READ, READ ONLY")
         .execute(&mut *transaction)
         .await?;
-    let existing: Vec<i64> = sqlx::query_scalar("SELECT id FROM projects WHERE id = ANY($1)")
-        .bind(project_ids)
-        .fetch_all(&mut *transaction)
-        .await?;
-    let deleted = gatherings::deleted_errors(project_ids, &existing);
-    let Some(stored) = gatherings::find(&mut transaction, id, today).await? else {
-        return Ok(StatusCode::NOT_FOUND.into_response());
-    };
-    if stored.ended {
-        return Ok(invalid(vec![field_error("gathering", ErrorCode::Ended)]));
-    }
-    let mut errors: Vec<FieldError> = gatherings::join_error(project_ids, &stored)
-        .into_iter()
-        .collect();
-    errors.extend(deleted);
-    if !errors.is_empty() {
-        return Ok(invalid(errors));
-    }
-    let joining = gatherings::joining(project_ids, &stored);
+    let joining =
+        match gatherings::projects_to_join(&mut transaction, id, project_ids, today).await? {
+            None => return Ok(StatusCode::NOT_FOUND.into_response()),
+            Some(Err(errors)) => return Ok(invalid(errors)),
+            Some(Ok(joining)) => joining,
+        };
     let outcome = Outcome::read(&mut transaction, id, project_ids, &joining, days, today).await?;
     transaction.rollback().await?;
     Ok(Json(outcome.check()).into_response())

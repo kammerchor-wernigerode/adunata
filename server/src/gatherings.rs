@@ -234,7 +234,7 @@ async fn lock_with_unended_in_projects(
         .map(|_| ())
 }
 
-pub fn deleted_errors(project_ids: &[i64], existing: &[i64]) -> Vec<FieldError> {
+fn deleted_errors(project_ids: &[i64], existing: &[i64]) -> Vec<FieldError> {
     let mut named = project_ids.to_vec();
     named.sort_unstable();
     named.dedup();
@@ -269,7 +269,7 @@ async fn write_projects(
 }
 
 /// The distinct projects among the given ones that the gathering does not lie in yet, in ascending order.
-pub fn joining(project_ids: &[i64], stored: &Gathering) -> Vec<i64> {
+fn joining(project_ids: &[i64], stored: &Gathering) -> Vec<i64> {
     let mut joining: Vec<i64> = project_ids
         .iter()
         .copied()
@@ -280,8 +280,32 @@ pub fn joining(project_ids: &[i64], stored: &Gathering) -> Vec<i64> {
     joining
 }
 
+pub async fn projects_to_join(
+    connection: &mut PgConnection,
+    id: i64,
+    project_ids: &[i64],
+    today: Date,
+) -> Result<Option<Result<Vec<i64>, Vec<FieldError>>>, sqlx::Error> {
+    let existing: Vec<i64> = sqlx::query_scalar("SELECT id FROM projects WHERE id = ANY($1)")
+        .bind(project_ids)
+        .fetch_all(&mut *connection)
+        .await?;
+    let Some(stored) = find(connection, id, today).await? else {
+        return Ok(None);
+    };
+    if stored.ended {
+        return Ok(Some(Err(vec![field_error("gathering", ErrorCode::Ended)])));
+    }
+    let mut errors: Vec<FieldError> = join_error(project_ids, &stored).into_iter().collect();
+    errors.extend(deleted_errors(project_ids, &existing));
+    if !errors.is_empty() {
+        return Ok(Some(Err(errors)));
+    }
+    Ok(Some(Ok(joining(project_ids, &stored))))
+}
+
 /// Refuses a join of a cancelled gathering. Leaving a project is always allowed.
-pub fn join_error(project_ids: &[i64], stored: &Gathering) -> Option<FieldError> {
+fn join_error(project_ids: &[i64], stored: &Gathering) -> Option<FieldError> {
     (stored.cancelled && !joining(project_ids, stored).is_empty())
         .then(|| field_error("projectIds", ErrorCode::Cancelled))
 }
@@ -508,7 +532,7 @@ pub async fn cancel(
         .map(|row| Gathering::from_row(row, today)))
 }
 
-/// The gathering with this id, judged against the given date. Locks its row until the transaction ends, so a cancellation, an invitation and a change of the same gathering cannot interleave. Reads the gathering only after the lock is held, so its invitations and projects include what the previous holder of the lock committed.
+/// The gathering with this id, judged against the given date. Locks its row until the transaction ends, so a cancellation, an invitation and a change of the same gathering cannot interleave. Reads the gathering only after the lock is held, so its projects include what the previous holder of the lock committed.
 pub async fn find_for_update(
     connection: &mut PgConnection,
     id: i64,
