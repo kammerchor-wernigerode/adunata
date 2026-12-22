@@ -1,6 +1,7 @@
 use access_application::{GrantRefusal, LastOrganizer, MemberId};
 use axum::Json;
 use axum::extract::Path;
+use axum::extract::rejection::PathRejection;
 use axum::http::StatusCode;
 use axum::response::{IntoResponse, Response};
 use utoipa_axum::router::OpenApiRouter;
@@ -56,10 +57,12 @@ async fn list_organizers<S: Wiring>(
 async fn grant_role<S: Wiring>(
     organizer: Result<SignedIn, Response>,
     Wired(state): Wired<S>,
-    Path(member): Path<i64>,
+    member: Result<Path<i64>, PathRejection>,
 ) -> Response {
-    let response = match organizer {
-        Ok(SignedIn(organizer)) => {
+    let response = match (organizer, member) {
+        (Err(refused), _) => refused,
+        (Ok(_), Err(malformed)) => malformed.into_response(),
+        (Ok(SignedIn(organizer)), Ok(Path(member))) => {
             let granted = access_application::grant_role(
                 &state.transactions(),
                 &Tables,
@@ -77,7 +80,6 @@ async fn grant_role<S: Wiring>(
                 Err(failure) => failed(failure),
             }
         }
-        Err(refused) => refused,
     };
     action("grant the organizer role", response)
 }
@@ -95,10 +97,12 @@ async fn grant_role<S: Wiring>(
 async fn revoke_role<S: Wiring>(
     organizer: Result<SignedIn, Response>,
     Wired(state): Wired<S>,
-    Path(member): Path<i64>,
+    member: Result<Path<i64>, PathRejection>,
 ) -> Response {
-    let response = match organizer {
-        Ok(SignedIn(organizer)) => {
+    let response = match (organizer, member) {
+        (Err(refused), _) => refused,
+        (Ok(_), Err(malformed)) => malformed.into_response(),
+        (Ok(SignedIn(organizer)), Ok(Path(member))) => {
             let revoked = access_application::revoke_role(
                 &state.transactions(),
                 &Tables,
@@ -115,7 +119,6 @@ async fn revoke_role<S: Wiring>(
                 Err(failure) => failed(failure),
             }
         }
-        Err(refused) => refused,
     };
     action("revoke the organizer role", response)
 }

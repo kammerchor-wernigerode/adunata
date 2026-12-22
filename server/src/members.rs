@@ -1096,6 +1096,23 @@ mod integration {
     }
 
     #[tokio::test]
+    async fn a_malformed_id_without_a_session_answers_like_every_request_without_one() {
+        let instance = instance().await;
+        for method in ["PUT", "DELETE"] {
+            let ((status, _), records) = crate::test_logs::logged_while(send(
+                instance.pool.clone(),
+                String::new(),
+                method,
+                "/api/organizers/abc".to_owned(),
+                Value::Null,
+            ))
+            .await;
+            assert_eq!(status, StatusCode::UNAUTHORIZED, "{method}");
+            assert_eq!(records.len(), 1, "{method} {records:?}");
+        }
+    }
+
+    #[tokio::test]
     async fn a_role_that_returns_brings_neither_session_nor_link_back() {
         let instance = instance().await;
         let clara = instance.organizer("clara").await;
