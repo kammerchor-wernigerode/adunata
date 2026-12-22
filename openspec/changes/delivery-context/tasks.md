@@ -10,7 +10,7 @@ Every command for `cargo` and `pnpm` runs in the development shell. Each group l
 
 - [x] 2.1 Create `server/delivery/domain` with the message, its states, the reference, the rule for the next attempt and the final failure, the frame and the building blocks of content. Move the unit tests of the frame and of the building blocks from `mail.rs`. Add unit tests for the delay after attempts 1, 2 and 10, for the attempt that reaches the maximum and for the content that a finished delivery drops, the name of the recipient included. Verify that the crate depends only on `kernel` and `time`.
 - [x] 2.2 Create `server/delivery/application` with the ports and the seven use cases of decision 7 and with mocks that write a journal. Add tests for a delivery that succeeds, one that fails with attempts left, one that fails for good, a pass with no due message, a withdrawal that leaves sent messages, a release that leaves a message queued at another instant and a correction that leaves the messages of other members and finished messages alone. Verify that the crate names neither sqlx nor lettre.
-- [ ] 2.3 Add the three crates to `server/Cargo.toml` and to `.idea/adunata.iml`. Verify with `python3 dev/structure.py`.
+- [x] 2.3 Add the three crates to `server/Cargo.toml` and to `.idea/adunata.iml`. Verify with `python3 dev/structure.py`.
 
 ## 3. Adapters and schema
 

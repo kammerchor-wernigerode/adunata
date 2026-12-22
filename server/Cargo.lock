@@ -416,6 +416,18 @@ dependencies = [
 ]
 
 [[package]]
+name = "delivery-adapters"
+version = "0.0.0"
+dependencies = [
+ "delivery-application",
+ "lettre",
+ "roster-application",
+ "sqlx",
+ "time",
+ "use-case",
+]
+
+[[package]]
 name = "delivery-application"
 version = "0.0.0"
 dependencies = [
