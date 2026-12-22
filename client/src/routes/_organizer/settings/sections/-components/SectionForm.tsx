@@ -42,7 +42,6 @@ export function SectionForm({ section, onDeleted }: { section?: EnsembleSection;
   const navigate = useNavigate()
   const queryClient = useQueryClient()
   const [refusal, setRefusal] = useState('')
-  const [deleting, setDeleting] = useState(false)
   const [ticks, setTicks] = useState<Ticks>({})
   const form = useForm<SectionChange>({ defaultValues: { name: section?.name ?? '' } })
   const { errors, isSubmitting } = form.formState
@@ -103,7 +102,7 @@ export function SectionForm({ section, onDeleted }: { section?: EnsembleSection;
   return (
     <>
       <form noValidate data-slot={failed ? undefined : 'sections'} className="flex flex-col gap-4" onSubmit={submit}>
-        <fieldset disabled={isSubmitting || deleting} className="contents">
+        <fieldset disabled={isSubmitting} className="contents">
           <div className="flex flex-col">
             <div className="flex flex-col gap-4">
               <Section endedByBar={!showsMembers} className={cn(!showsMembers && 'pb-4')}>
@@ -141,7 +140,6 @@ export function SectionForm({ section, onDeleted }: { section?: EnsembleSection;
           section={section}
           locked={isSubmitting}
           unsaved={changed.length > 0}
-          onCountdown={setDeleting}
           onDeleted={(count) => {
             onDeleted?.()
             return done({ deleted: section.name, deletedMembers: count })

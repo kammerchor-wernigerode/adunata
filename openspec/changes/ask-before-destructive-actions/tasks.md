@@ -15,8 +15,8 @@
 
 ## 3. Sections
 
-- [ ] 3.1 Change `DeleteSection.tsx` to the question with the text about the members and the hint about unsaved ticks as its description, and remove `onCountdown` from `SectionForm.tsx`
-- [ ] 3.2 Replace the tests of the period in `sections.integration.test.tsx` by tests of the question, unsaved ticks, ticks back as stored and members that fail to load while the question is open, with the focus on "Try again" after "Back", and verify that they pass
+- [x] 3.1 Change `DeleteSection.tsx` to the question with the text about the members and the hint about unsaved ticks as its description, and remove `onCountdown` from `SectionForm.tsx`
+- [x] 3.2 Replace the tests of the period in `sections.integration.test.tsx` by tests of the question, unsaved ticks, ticks back as stored and members that fail to load while the question is open, with the focus on "Try again" after "Back", and verify that they pass
 
 ## 4. Projects
 
