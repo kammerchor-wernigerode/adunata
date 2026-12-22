@@ -65,6 +65,8 @@ The outcome of a join check is a value of the domain, and the domain builds its 
 
 A repository loads the whole aggregate through its root and locks it. An action on many invitations, such as placing a line-up at several gatherings, loads these invitations in one call, lets the domain decide and stores them in one call. The adapter may write them in one statement. A statement that decides in SQL was rejected, because the rule would then live in the adapter.
 
+The domain service loads only the invitations of the members whom the action concerns, because every loaded invitation is locked. A change of a line-up concerns the members who join and leave, and an answer concerns one member. A line-up names the members whose rows changed, and the repository writes the rows of these members only. Writing every row was rejected, because the use case holds a lock on the changed members alone. A deletion of another member at the same time would then bring back rows of a member who is gone.
+
 A line-up is loaded as a whole also when one member changes. An ensemble has tens of members per project, so the cost is small. An aggregate per member of a project was rejected, because the rules about the line-up as a set would then span aggregates.
 
 The record is not needed. The white box of Participation holds the cut.
@@ -76,10 +78,12 @@ Participation defines each port in its own words in `participation-application`.
 |Port|Supplier|What Participation needs|
 |-|-|-|
 |Members|Roster|Name, address, language, section and active state of many members in one call, in an order that the caller names. All active members. All sections. A key-share lock on several members in ascending order, before a join locks their invitations.|
-|Gatherings and projects|Planning|One gathering with its revision, many gatherings, the gatherings of a project, all gatherings and all projects for the lists, the projects of a gathering, the gatherings that ended before a day, the projects whose last gathering ended before a day and the projects that a gathering would join with the refusals of Planning. The locks of decision 4.|
-|Messages|Delivery|Queue a message. Withdraw, release and remove by reference. The state of the newest message for each pair of reference and member among the given references.|
+|Gatherings and projects|Planning|One gathering with its revision and the instant of its cancellation, many gatherings, many projects by name, the gatherings of a project, all gatherings and all projects for the lists, the projects of a gathering, the gatherings that ended before a day, the projects whose last gathering ended before a day and the projects that a gathering would join with the refusals of Planning. The locks of decision 4.|
+|Messages|Delivery|Withdraw, release and remove by reference. The state of the newest message for each pair of reference and member among the given references.|
 
 Roster already answers for many members, for the active members and for the sections. It gains one use case that takes the key-share lock. Its answer for many members comes by identifier today, so it gains the two orders that the lists of Participation show, which are last name before first name and first name before last name, each by the lowered name and then by identifier.
+
+Planning names the instant of a cancellation, because Delivery releases the mails queued at that instant when a cancelled gathering is deleted. It answers for many projects by name, ignoring case. A join needs that order, because the old link leads to the first project by name among those that begin on the same day.
 
 The join check asks Planning which projects a gathering would join. Planning may refuse the named projects. The port returns such a refusal in the words of Participation, and the inbound adapter of Participation turns it into the field errors of today. `participation-adapters` cannot use the mapping in `planning-adapters`, because an adapter crate depends only on the application crate of a supplier.
 
@@ -115,11 +119,17 @@ A use case that takes a lock for another context exists already. Access asks Ros
 
 The order of locks does not change. The use cases of Participation take the locks in the order that [concurrency](../../../docs/arc42/08-cross-cutting-concepts.md#concurrency) names, and the tests with `until_requests_wait` that hold this order today stay.
 
+Every use case that locks invitations and then writes a reference to their members first takes the key-share lock on these members, as a join does today. An aggregate is locked when it is loaded, which is earlier than the statements of today that decide in SQL. Without the lock on the member the use case could hold an invitation while it waits for the deletion of its member, and the deletion would wait for that invitation. The lock on a member after the lock on a gathering is safe, because the deletion of a member takes no lock on a project or a gathering.
+
 The record is not needed. The section on concurrency and the section on retention hold the subject and lose their open points.
 
 ### 5. Use cases, the proof and the links
 
 Each of the 30 routes calls one use case. A command and a query are separate use cases.
+
+A use case takes its ports in three groups, which are the store with the repositories and queries, the suppliers with the ports of decision 3 and the port for mails, and the instance with clock and secrets. Each group is a trait that holds for every type that implements its ports. One argument per port was rejected, because most use cases need seven ports or more. The price is that the signature of a use case no longer names each port it uses.
+
+A query reads line-ups through the repository and turns them into its read model. The rules about a link, about who is asked and about who gets a reminder belong to the aggregate, and loading a line-up takes no lock, because its lock is the lock on the project. A second model of the line-up for reading was rejected, because it repeats these rules.
 
 A query that asks more than one port runs in a snapshot. Seven reads set a read-only transaction with repeatable read today. Other reads are consistent only because they are one statement across the views, such as the list of invitations. After the move each of them asks Participation, Roster, Planning or Delivery in separate statements, and a member deleted in between would leave an invitation without a name. The port for transactions knows only how to begin and to commit, so `participation-adapters` gets a second adapter for it that begins a read-only transaction with repeatable read. The wiring gives it to every such query. An adapter test proves the snapshot, because a test without a service cannot.
 
@@ -154,11 +164,13 @@ The record is not needed. [Mail delivery](../../../docs/arc42/08-cross-cutting-c
 |Event|Use case of Participation|
 |-|-|
 |Gathering cancelled|Queue the cancellation mails|
-|Gathering about to be deleted|Queue or release the cancellation mails, then delete the invitations, the declines, the named gatherings and the old links of the gathering and remove their messages|
+|Gathering about to be deleted|Queue the cancellation mails, then lock and delete the invitations and delete the declines, the named gatherings and the old links of the gathering. Release the cancellation mails of an earlier cancellation and remove the other messages last|
 |Projects of a gathering changed|Run the join that the confirmation stands for, refuse a stale confirmation and place the line-ups|
 |Project about to be deleted|Delete the line-up, the asked members and the links and remove their messages|
 |Member about to be deleted|Delete every row of the member|
 |Member became active again|Place the member at the gatherings of the line-ups|
+
+Every reaction and the retention touch messages last, after the rows of Participation. The deletion of a member deletes its rows in Participation before Delivery removes its messages, so the other order could block both. The mails of a cancellation are the exception, because they are queued before any invitation is locked. Their recipients are held against deletion first, so a mail never names a member who is gone.
 
 The only refusal is the stale confirmation of a join. Every other failure is a technical error.
 
@@ -168,7 +180,9 @@ The record is not needed. The table of notifications in the building block view 
 
 ### 8. Retention
 
-`participation-application` gets one use case that deletes what has expired among the data of Participation. It takes the two periods as values. It holds the projects whose last gathering ended before the second period, checks again under the lock, clears the comments, deletes the invitations of ended gatherings, the line-ups, the asked members with what hangs on a link, the declines, the named gatherings and the old links, and removes the messages by reference.
+`participation-application` gets one use case that deletes what has expired among the data of Participation. It takes the two periods as values. It holds the projects whose last gathering ended before the second period, checks again under the lock, deletes the invitations of ended gatherings, the line-ups, the asked members with what hangs on a link, the declines, the named gatherings and the old links, clears the comments and removes the messages by reference. The comments come after the invitations, because the deletion of a member locks its invitations before their responses.
+
+The declines, the named gatherings and the old links of an ended gathering also go in a project that has not ended. This needs no lock on that project, as today. A change of its line-up at the same moment may keep one of them, and the next run deletes it.
 
 The timer in the binary calls this use case and then the use case of Access, once per hour as today. `responses::expire` goes.
 
@@ -223,7 +237,7 @@ Each pull request reports the duration of the job `Build (x86_64-linux)` against
 |5|3|The white box of the server no longer points to a state of the migration. The open point of `web` goes, and its responsibility no longer names the check for control characters.|
 |[6 Runtime view](../../../docs/arc42/06-runtime-view.md)|2|The scenario "A member answers an invitation" names the steps as built, if they differ, and no step calls a decided point open.|
 |6|3|The first paragraph no longer points to a state of the migration.|
-|[8 Cross-cutting concepts](../../../docs/arc42/08-cross-cutting-concepts.md)|2|Concurrency names the place of the line-up, the locks that Participation holds through its port and the reaction to a deleted member that holds no project. Transactions name the snapshot of a query that asks more than one port. Retention names the lock on the project and loses its open point. Authentication loses the extractor of the old routes.|
+|[8 Cross-cutting concepts](../../../docs/arc42/08-cross-cutting-concepts.md)|2|Concurrency names the place of the line-up, the locks that Participation holds through its port, the key-share lock on members before every lock on their invitations and the reaction to a deleted member that holds no project. Transactions name the snapshot of a query that asks more than one port. Retention names the lock on the project and loses its open point. Authentication loses the extractor of the old routes.|
 |8|3|The first paragraph, validation and testing lose their references to old code and to the transitional structures.|
 |[10 Quality requirements](../../../docs/arc42/10-quality-requirements.md)|3|Scenarios whose check exists after the move name it.|
 |[11 Risks and technical debt](../../../docs/arc42/11-risks-and-technical-debt.md)|2|Participation is done. The rows of the structures that step 2 removes go.|
