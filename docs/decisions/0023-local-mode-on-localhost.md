@@ -18,7 +18,7 @@ This record supersedes ADR 0018.
 
 ## Status
 
-Accepted. [ADR 0024](0024-mail-confinement-behind-serve-dev.md) supersedes the sentence that `serve --dev` turns on nothing.
+Accepted. [ADR 0024](0024-mail-confinement-behind-serve-dev.md) supersedes the two sentences that `serve --dev` is accepted without effect and turns on nothing.
 
 ## Consequences
 

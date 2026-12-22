@@ -190,7 +190,7 @@ Each context has one folder under `server/` with one crate per ring. For a conte
 
 |Part|Content|
 |-|-|
-|Responsibility|Holds what belongs to no context, which is reading the configuration, wiring adapters to ports, serving the client, health, the legal links, the timers for background work, the catalogs, the creation and hashing of secrets and the one place that handles a technical error of a request.|
+|Responsibility|Holds what belongs to no context, which is reading the configuration, wiring adapters to ports, serving the client, health, the legal links, the timers for background work, the catalogs, the creation and hashing of secrets and the one place that handles a technical error of a request to the API.|
 |Interface|The commands of the binary, which the [installation guide](../operating/installation.md#commands) lists.|
 |Place in the source code|`server/`. `roster.rs` wires Roster, `planning.rs` wires Planning, `access.rs` gives Access its members, secrets, clock and texts, `participation.rs` gives Participation its suppliers, clock, secrets and texts, `delivery.rs` wires Delivery and holds the timer of its delivery, `actions.rs` logs each action and handles a technical error, `main.rs`, `api.rs`, `serving.rs`, `client.rs`, `configuration.rs`, `database.rs`, `health.rs` and `legal.rs` hold the rest, `localization.rs` holds the catalogs and `secret.rs` creates and hashes secrets.|
 |Open points|None.|
@@ -235,7 +235,7 @@ flowchart TB
 |`lib`|Holds helpers without a user interface, such as the query client and the reaction to an expired session.|Functions.|
 |`api/generated`|Calls the API. Orval generates this code and the mocks for tests from the OpenAPI document of the server.|One function per operation, with a query hook for a read and a mutation hook for a write.|
 
-Besides the two places named under [important interfaces](#important-interfaces), only `api/generated` depends on the API of the server. A change to the API reaches the client as a change of generated code. The [contract checks](08-cross-cutting-concepts.md#testing) fail until document and code match the server.
+Besides the two places named under [important interfaces](#important-interfaces), only `api/generated` sends requests to the API of the server. Some pages name a path of the API again to find the cached answers that a change makes stale. A change to the API reaches the client as a change of generated code. The [contract checks](08-cross-cutting-concepts.md#testing) fail until document and code match the server.
 
 ## Level 3
 
@@ -257,4 +257,4 @@ The other contexts have no level 3 for these reasons.
 - Roster has two small aggregates, member and section, with no entity inside and no rule that spans them.
 - Planning has two small aggregates, gathering and project, whose rules each touch one root. The membership of a gathering in projects belongs to the gathering.
 - Access has three small aggregates, organizer role, sign-in link and session. None refers to another one. The only rule that spans them is that a loss of the role ends the sessions and the unused sign-in links.
-- Delivery has one aggregate, the message of the outbox. Its rules say when the next attempt follows a failed one, which attempt is the last and that only a waiting message is released or gets another recipient.
+- Delivery has one aggregate, the message of the outbox. Its rules say when the next attempt follows a failed one, which attempt is the last and what may still change while a message waits.
