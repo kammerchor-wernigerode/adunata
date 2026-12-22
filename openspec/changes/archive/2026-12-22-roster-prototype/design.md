@@ -2,7 +2,7 @@
 
 ## Context
 
-See [proposal.md](proposal.md) for the motivation. The target is described in the [building block view](../../../docs/arc42/05-building-block-view.md#white-box-server) and in the [structure of a context](../../../docs/arc42/08-cross-cutting-concepts.md#structure-of-a-context). This design says how Roster reaches it while every other context stays in the old structure.
+See [proposal.md](proposal.md) for the motivation. The target is described in the [building block view](../../../../docs/arc42/05-building-block-view.md#white-box-server) and in the [structure of a context](../../../../docs/arc42/08-cross-cutting-concepts.md#structure-of-a-context). This design says how Roster reaches it while every other context stays in the old structure.
 
 The code of today, as far as it shapes the approach:
 
@@ -52,7 +52,7 @@ Versions of libraries, the edition, the license and the lints move to the worksp
 
 The alternative was a manifest that holds only the workspace, with the binary in a folder of its own. It moves every file of the old code and breaks the path to `../client/dist`, the version that the flake and the release workflow read from `server/Cargo.toml` and the working directory of the tests. The building block view already places the binary in `server/`.
 
-No record. The [building block view](../../../docs/arc42/05-building-block-view.md#place-in-the-source-code) holds the place of each crate.
+No record. The [building block view](../../../../docs/arc42/05-building-block-view.md#place-in-the-source-code) holds the place of each crate.
 
 ### 2. A use case owns its transaction through an opaque type
 
@@ -65,7 +65,7 @@ This decision answers the risk "One transaction has to pass through the ports of
 - A technical error travels through the application as one opaque error type of the application ring. The adapter puts the error of the library into it. Decision 13 says how it reaches the log.
 - A port is a trait with generic parameters. Its functions return `impl Future<Output = ...> + Send`, as the extractor in `access.rs` already does, because a handler of the web framework needs a future that may move between threads. An implementation may still write `async fn`. No `dyn` and no library for async traits is added. A port that answers from memory, such as the supported languages, is a plain function without a future.
 
-The first task group builds one use case this way before anything else. If the type cannot stay opaque without a lifetime parameter on a struct of the application, the fallback is a port that runs a closure inside a transaction and hands it the handle. The [concept of transactions](../../../docs/arc42/08-cross-cutting-concepts.md#transactions) records the form that holds.
+The first task group builds one use case this way before anything else. If the type cannot stay opaque without a lifetime parameter on a struct of the application, the fallback is a port that runs a closure inside a transaction and hands it the handle. The [concept of transactions](../../../../docs/arc42/08-cross-cutting-concepts.md#transactions) records the form that holds.
 
 The spike showed that the form holds without the fallback. The port for transactions declares the connection and the transaction as associated types, and the transaction dereferences to the connection. Every other port is generic over the connection. The adapter for PostgreSQL binds the transaction to a transaction of the database library with the lifetime `'static`, which a pool hands out, so no type of the application carries a lifetime. The first entry of a use case hands the dereferenced transaction to the second, and the old code hands in the connection it holds. The first entry takes the port for transactions and the repositories as separate arguments, so the adapter splits them into a type that holds the pool and a type without state for the repositories. Old code that holds only a connection then reaches the queries of Roster without a pool. The tests of the application run the futures of the mocks with a small executor of the standard library, so the crate needs no runtime.
 
@@ -80,7 +80,7 @@ The domain crate holds two aggregates.
 - Member with the value objects name, mail address and language, the active state and the reference to a section. It holds no organizer role.
 - Section with the value object name and its position.
 
-A value object checks itself when it is created. The length limits, the refusal of control characters and the basic shape of a mail address are rules of the domain. Whether the mail library accepts the address is an error of format, which the [concept](../../../docs/arc42/08-cross-cutting-concepts.md#validation-and-error-handling) assigns to the inbound adapter. The book places checks of syntax and format at the entry interfaces (Starke 7.9.2, p. 255). The inbound adapter of Roster therefore parses the address with the mail library as the code does today, and the caller of the command without an organizer does the same. The behavior of the API then stays exactly as it is. The alternatives were a parser of its own in the domain, which matches the library only on the cases that a test lists, and a port "is a valid address", after which the value object no longer checks itself.
+A value object checks itself when it is created. The length limits, the refusal of control characters and the basic shape of a mail address are rules of the domain. Whether the mail library accepts the address is an error of format, which the [concept](../../../../docs/arc42/08-cross-cutting-concepts.md#validation-and-error-handling) assigns to the inbound adapter. The book places checks of syntax and format at the entry interfaces (Starke 7.9.2, p. 255). The inbound adapter of Roster therefore parses the address with the mail library as the code does today, and the caller of the command without an organizer does the same. The behavior of the API then stays exactly as it is. The alternatives were a parser of its own in the domain, which matches the library only on the cases that a test lists, and a port "is a valid address", after which the value object no longer checks itself.
 
 The domain owns its check for control characters. The copy in `web` serves the old code and the names from the configuration until their contexts move. One test compares both on the same inputs.
 
@@ -94,7 +94,7 @@ The application crate holds one use case per action.
 |Command without an organizer|admit a member by mail address, which creates the member or makes it active again|
 |Queries|all members, the active members, one member by identifier, members by identifier, one member by mail address, the sections in order|
 
-The command without an organizer serves the first organizer and the command `grant-organizer` of the binary. Only the binary and the code of Access call it, as the [concept](../../../docs/arc42/08-cross-cutting-concepts.md#authentication-and-authorization) says for the two callers without a session. The structure check of decision 9 fails on any other caller. This answers the open point "which use cases of Roster Access calls".
+The command without an organizer serves the first organizer and the command `grant-organizer` of the binary. Only the binary and the code of Access call it, as the [concept](../../../../docs/arc42/08-cross-cutting-concepts.md#authentication-and-authorization) says for the two callers without a session. The structure check of decision 9 fails on any other caller. This answers the open point "which use cases of Roster Access calls".
 
 The repositories lock as follows. A member is loaded for a change with `FOR NO KEY UPDATE` on its row, so a writer of another context that references the member never waits for it. A member is loaded for its deletion with `FOR UPDATE`. That lock waits for every writer that references the member, so the receivers of the event see every such row and the foreign key cannot refuse the deletion afterwards. Today the `DELETE` itself waits and the cascade removes the rows. The members of a section are locked in ascending order of their identifier. Section commands take the lock of the order of sections first.
 
@@ -194,7 +194,7 @@ The receivers react as the table shows.
 |Member about to be deleted|Refuses when the member is the last active organizer. Otherwise deletes the role, the sessions and the sign-in links.|Deletes the invitations, the line-up entries and the links to projects of the member.|Deletes every mail of the member in the outbox, also a sent and a failed one, which keep the reference to the member after they lose their content.|
 |Member became active again|Nothing|Places the member in the line-ups, as `members.rs` does today.|Nothing|
 
-For the last active organizer, the code of Access locks the rows of its table in ascending order and asks Roster which of these members are active. It leaves out the member that the event names, as the [concurrency concept](../../../docs/arc42/08-cross-cutting-concepts.md#concurrency) describes.
+For the last active organizer, the code of Access locks the rows of its table in ascending order and asks Roster which of these members are active. It leaves out the member that the event names, as the [concurrency concept](../../../../docs/arc42/08-cross-cutting-concepts.md#concurrency) describes.
 
 Other old modules call the queries of Roster through their adapter entry with the connection they hold. The functions of `members.rs` that look for an organizer move to `access.rs`, which joins its table with a query of Roster.
 
@@ -233,7 +233,7 @@ No record. Checks belong to the development environment.
 
 The unit check runs the crates `kernel`, `web`, `roster-domain` and `roster-application` and the tests of the binary outside a module named `integration`. The integration check runs the rest with the services.
 
-No record. Tests belong to the development environment, and the [testing concept](../../../docs/arc42/08-cross-cutting-concepts.md#testing) already names the levels.
+No record. Tests belong to the development environment, and the [testing concept](../../../../docs/arc42/08-cross-cutting-concepts.md#testing) already names the levels.
 
 ### 11. The build runs for the whole workspace
 
@@ -245,7 +245,7 @@ No record. Tests belong to the development environment, and the [testing concept
 - `CONTRIBUTING.md` and `docs/maintenance/releases.md` name the changed commands.
 - The workflows under `.github/workflows/` do not change.
 
-The change measures before and after: the duration of the job `Build (x86_64-linux)`, the duration of `factory/checks.sh` with a warm and a cold cache, and the number of tests of Roster with and without a service. The pull request reports the numbers. They are the basis for the limit that the [risks](../../../docs/arc42/11-risks-and-technical-debt.md#risks) ask for before a second context starts.
+The change measures before and after: the duration of the job `Build (x86_64-linux)`, the duration of `factory/checks.sh` with a warm and a cold cache, and the number of tests of Roster with and without a service. The pull request reports the numbers. They are the basis for the limit that the [risks](../../../../docs/arc42/11-risks-and-technical-debt.md#risks) ask for before a second context starts.
 
 No record. The build belongs to the development environment.
 
@@ -259,10 +259,10 @@ No record. It is a rule of work.
 
 ### 13. One place in the binary handles a technical error and logs each action
 
-Roster follows the target in every ring, so its routes get the handling of the [concept](../../../docs/arc42/08-cross-cutting-concepts.md#validation-and-error-handling). Today a route answers a technical error with status 500 and writes no log entry.
+Roster follows the target in every ring, so its routes get the handling of the [concept](../../../../docs/arc42/08-cross-cutting-concepts.md#validation-and-error-handling). Today a route answers a technical error with status 500 and writes no log entry.
 
 - An inbound adapter returns the opaque error of decision 2 and the name of the use case with its answer and never calls the binary. It puts both into the extensions of the response.
-- One layer of the binary around the routes of Roster reads them. The routes of the translating layer for members stand under the same layer, so every action on a member or a section has its entry. For a technical error it writes one log entry with a unique identifier and gives the person only that identifier. For an error of the database the entry names its code and constraint and never its message, which may repeat a value. For every action it writes one entry with the name of the use case and the outcome, as the [logging concept](../../../docs/arc42/08-cross-cutting-concepts.md#logging) says. The entries hold no personal data.
+- One layer of the binary around the routes of Roster reads them. The routes of the translating layer for members stand under the same layer, so every action on a member or a section has its entry. For a technical error it writes one log entry with a unique identifier and gives the person only that identifier. For an error of the database the entry names its code and constraint and never its message, which may repeat a value. For every action it writes one entry with the name of the use case and the outcome, as the [logging concept](../../../../docs/arc42/08-cross-cutting-concepts.md#logging) says. The entries hold no personal data.
 - A use case that an adapter for events calls inside the action gets no entry of its own.
 - The answer of status 500 carries the identifier as its body. The OpenAPI document does not describe this answer, so it stays as it is. How the client shows the identifier is not part of this change.
 - An integration test makes a port fail in the middle of an action and expects that nothing is stored, that the log holds one entry with the identifier and that the answer holds only the identifier. It fills "Verified by" for the scenario "Technical error in an action".
@@ -282,7 +282,7 @@ No record. Section 8 holds validation and error handling and logging.
 |10 Quality requirements|The column "Verified by" names the checks of decision 9 and the tests that now exist for the scenarios they cover.|
 |11 Risks and technical debt|State of the migration: Roster, the shared kernel and the binary get their new state. The risk about the transaction and the risk about the workspace get their answer or go, and the number of crates of the target becomes 18. The mitigation of the risk about Rust that is hard to change no longer names warnings as errors. A table of the transitional structures of decision 8 with the change that removes each.|
 
-Sections 6 and 12 stay as they are. The runtime view already shows the event with a refusal between Roster and Access, and no term changes its meaning. Outside `docs/arc42/`, the [installation guide](../../../docs/operating/installation.md) names the right to create a schema.
+Sections 6 and 12 stay as they are. The runtime view already shows the event with a refusal between Roster and Access, and no term changes its meaning. Outside `docs/arc42/`, the [installation guide](../../../../docs/operating/installation.md) names the right to create a schema.
 
 ## Risks / Trade-offs
 

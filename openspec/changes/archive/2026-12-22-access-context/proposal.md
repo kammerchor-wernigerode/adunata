@@ -2,7 +2,7 @@
 
 ## Why
 
-Access is the second context that moves to the [target architecture](../../../docs/arc42/05-building-block-view.md#white-box-server). Roster is not done while the routes of members answer through a translating layer in the binary, and that layer stays until Access owns the organizer role in every ring. `access.rs` holds routes, rules and SQL in one file, builds a mail itself and is the old module that every other old module calls for the check of a session.
+Access is the second context that moves to the [target architecture](../../../../docs/arc42/05-building-block-view.md#white-box-server). Roster is not done while the routes of members answer through a translating layer in the binary, and that layer stays until Access owns the organizer role in every ring. `access.rs` holds routes, rules and SQL in one file, builds a mail itself and is the old module that every other old module calls for the check of a session.
 
 ## What Changes
 

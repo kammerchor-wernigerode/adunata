@@ -21,7 +21,7 @@ Roster and Access set the pattern that this change reuses without a new mechanis
 
 **Goals:**
 
-- Planning follows the [structure of a context](../../../docs/arc42/08-cross-cutting-concepts.md#structure-of-a-context) and knows no other context.
+- Planning follows the [structure of a context](../../../../docs/arc42/08-cross-cutting-concepts.md#structure-of-a-context) and knows no other context.
 - Every rule about a gathering or a project has one place in the domain of Planning and a test without a service.
 - Each of the two steps passes the checks alone and stays reviewable.
 
@@ -63,7 +63,7 @@ A list entry of a project is the project of Planning with `activeLineUpCount` ne
 
 The form of a gathering with its preview is the only reader of `invited` and `invitationCount`. It reads them in two places. Before a save it decides with them whether the step "Check the change" opens and which sentence the preview shows. After a save it puts the number into the notice that the page of a project shows. Both read the counts of the gathering from the new route. The four counts of answers sum to the number of invitations, which the spec of the gathering list already states. After a save that returns to the page of a project the form fetches the counts of the saved gathering once. No other page shows the number. When that read fails, the save still counts and the notice shows only its first sentence. The page that shows the notice reading the counts itself was rejected, because the notice would then appear in two steps under the focus it gets on arrival. The counts have a query key of their own, so every place that invalidates the gathering after a save, a cancellation or a change of invitations invalidates the counts too.
 
-This follows the [relations between contexts](../../../docs/arc42/05-building-block-view.md#relations-between-contexts), which make such a list a query of Participation. Keeping the fields in the answers of Planning was rejected, because Planning would have to ask Participation, which closes a cycle. A layer in the binary that joins both answers was rejected by the concept already.
+This follows the [relations between contexts](../../../../docs/arc42/05-building-block-view.md#relations-between-contexts), which make such a list a query of Participation. Keeping the fields in the answers of Planning was rejected, because Planning would have to ask Participation, which closes a cycle. A layer in the binary that joins both answers was rejected by the concept already.
 
 No record. Section 5 documents it.
 
@@ -111,7 +111,7 @@ The confirmation is a text that the client got from the check of a join and send
 
 The events carry identifiers and what changed. A receiver that needs more reads it through the queries of Planning in the same transaction. The row of a gathering or a project about to be deleted is still there.
 
-No record. [How contexts connect](../../../docs/arc42/08-cross-cutting-concepts.md#how-contexts-connect) holds the rules for events and gains one sentence about a value that the raising context hands on unread.
+No record. [How contexts connect](../../../../docs/arc42/08-cross-cutting-concepts.md#how-contexts-connect) holds the rules for events and gains one sentence about a value that the raising context hands on unread.
 
 ### 6. Locks
 
@@ -119,7 +119,7 @@ A use case that creates or changes a gathering first locks every project that th
 
 A cancellation holds no lock on the projects of its gathering, so the repository stores it with a write of its own that leaves the memberships alone. Writing the memberships again would wait for a deletion of one of the projects and then break the foreign key.
 
-Locking the projects that the gathering has in its row was rejected. The row is read before its lock, so a second save could add a project in between, and the use case would then hold the gathering while it waits for that project, which [concurrency](../../../docs/arc42/08-cross-cutting-concepts.md#concurrency) rules out.
+Locking the projects that the gathering has in its row was rejected. The row is read before its lock, so a second save could add a project in between, and the use case would then hold the gathering while it waits for that project, which [concurrency](../../../../docs/arc42/08-cross-cutting-concepts.md#concurrency) rules out.
 
 The receiver of a join then takes a key-share lock on the invited members and locks the invitations of the gathering. A deletion of a member holds the member and waits for its invitations, so the receiver asks for the member first. Writing the line-up asks again for the gatherings of the project, which the transaction holds already.
 
@@ -133,7 +133,7 @@ No record. Section 8 documents the order and gains the lock of a change on the n
 
 ### 7. Foreign keys into Planning lose their cascade
 
-The migration of step two recreates the seven foreign keys without a cascade, as [ownership of tables](../../../docs/arc42/08-cross-cutting-concepts.md#ownership-of-tables) says. The receivers of the two deletion events delete their rows. A receiver that forgets a table makes the deletion fail. The cascade from `gathering_projects` to its two tables stays, because all three belong to Planning.
+The migration of step two recreates the seven foreign keys without a cascade, as [ownership of tables](../../../../docs/arc42/08-cross-cutting-concepts.md#ownership-of-tables) says. The receivers of the two deletion events delete their rows. A receiver that forgets a table makes the deletion fail. The cascade from `gathering_projects` to its two tables stays, because all three belong to Planning.
 
 No record. Section 8 documents it.
 
@@ -147,7 +147,7 @@ No record. The transitional structures list the views.
 
 ### 9. How the binary wires Planning
 
-- `planning-application` defines the proof of an organizer in its own words. `planning-adapters` defines the trait for the check and the extractor, and the binary issues the proof from the check of Access, as [authentication and authorization](../../../docs/arc42/08-cross-cutting-concepts.md#authentication-and-authorization) says. `dev/structure.py` limits who may issue the proof of Roster today. Its message names Roster for every proof, so it learns to name the context that owns the proof.
+- `planning-application` defines the proof of an organizer in its own words. `planning-adapters` defines the trait for the check and the extractor, and the binary issues the proof from the check of Access, as [authentication and authorization](../../../../docs/arc42/08-cross-cutting-concepts.md#authentication-and-authorization) says. `dev/structure.py` limits who may issue the proof of Roster today. Its message names Roster for every proof, so it learns to name the context that owns the proof.
 - `planning-adapters` defines one trait for what its routes need, which is the transactions, the receivers of events and the clock. The binary fixes the day once per request and gives it to the clock and to the receivers, so both judge a gathering by the same day. The binary implements it for its state in a new module `server/src/planning.rs`.
 - The same module holds the adapter that hands the events of Planning to the old code. It is marked `#[deprecated]` and named in the transitional structures.
 - The same module holds the functions through which the old code reads a gathering or a project. They call the entries of the queries of Planning that take a connection and turn a technical error back into the error of the database library, like the functions for Roster. They return the gathering and the project as the API shows them, with plain integers, so the old code keeps its types. The two row locks that the old code takes on a project and on its gatherings move to `line_ups.rs`.
@@ -185,12 +185,12 @@ No record. Section 5 documents the kernel.
 
 |Section|Change|
 |-|-|
-|[5 Building block view](../../../docs/arc42/05-building-block-view.md)|Planning gets its place `server/planning/` and loses its open points. The table of notifications names the four events as decision 5 fixes them. Participation names its files of today. The kernel holds three identifiers. The binary names `planning.rs`. The reasons why Planning has no level 3 name the membership as part of the gathering.|
-|[8 Cross-cutting concepts](../../../docs/arc42/08-cross-cutting-concepts.md)|Concurrency says that a save of a gathering takes the lock of a change on the projects that the request names, in place of the shared lock on the projects of the gathering, and that a change locks the gatherings of these projects with its own in one ascending order. How contexts connect gains the value that a raising context hands on unread.|
-|[10 Quality requirements](../../../docs/arc42/10-quality-requirements.md)|The number of crates in the scenario "Duration of the build" stays the target. No change unless the measured duration breaks the limit.|
-|[11 Risks and technical debt](../../../docs/arc42/11-risks-and-technical-debt.md)|Planning is "done". The kernel is "done". The transitional structures gain the three views and the receivers of the events of Planning, and the row of the extractor loses the routes of Planning. The row of the receivers says that the receiver of a deleted project also deletes rows of the outbox, which belongs to Delivery.|
+|[5 Building block view](../../../../docs/arc42/05-building-block-view.md)|Planning gets its place `server/planning/` and loses its open points. The table of notifications names the four events as decision 5 fixes them. Participation names its files of today. The kernel holds three identifiers. The binary names `planning.rs`. The reasons why Planning has no level 3 name the membership as part of the gathering.|
+|[8 Cross-cutting concepts](../../../../docs/arc42/08-cross-cutting-concepts.md)|Concurrency says that a save of a gathering takes the lock of a change on the projects that the request names, in place of the shared lock on the projects of the gathering, and that a change locks the gatherings of these projects with its own in one ascending order. How contexts connect gains the value that a raising context hands on unread.|
+|[10 Quality requirements](../../../../docs/arc42/10-quality-requirements.md)|The number of crates in the scenario "Duration of the build" stays the target. No change unless the measured duration breaks the limit.|
+|[11 Risks and technical debt](../../../../docs/arc42/11-risks-and-technical-debt.md)|Planning is "done". The kernel is "done". The transitional structures gain the three views and the receivers of the events of Planning, and the row of the extractor loses the routes of Planning. The row of the receivers says that the receiver of a deleted project also deletes rows of the outbox, which belongs to Delivery.|
 
-The [runtime view](../../../docs/arc42/06-runtime-view.md) keeps its three scenarios. They show the pattern with Roster and Access, and Planning adds no new flow.
+The [runtime view](../../../../docs/arc42/06-runtime-view.md) keeps its three scenarios. They show the pattern with Roster and Access, and Planning adds no new flow.
 
 No decision of this change needs a record, so the change drafts none.
 

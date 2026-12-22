@@ -2,7 +2,7 @@
 
 ## Why
 
-The architecture documentation describes a target that no code follows yet. The state of the migration says "not started" for every building block. Three risks of that section wait for a prototype: whether one transaction can pass through the ports of several contexts in Rust without much code, how long a workspace of many crates builds and which share of the tests then runs without a service. Several open points of the [building block view](../../../docs/arc42/05-building-block-view.md#white-box-server) also say that the prototype needs their answer.
+The architecture documentation describes a target that no code follows yet. The state of the migration says "not started" for every building block. Three risks of that section wait for a prototype: whether one transaction can pass through the ports of several contexts in Rust without much code, how long a workspace of many crates builds and which share of the tests then runs without a service. Several open points of the [building block view](../../../../docs/arc42/05-building-block-view.md#white-box-server) also say that the prototype needs their answer.
 
 This change is the second step of the migration that issue #408 started. The first step, issue #345, repaired the tests that secure it. Roster is the first context, because it is small and still needs every part of the structure: aggregate, repository, use case, HTTP adapter, domain event and transaction.
 

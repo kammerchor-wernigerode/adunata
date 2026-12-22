@@ -52,7 +52,7 @@ Step 1 leaves crates on `main` that nothing calls. The time span is short, and t
 
 ### 2. Aggregates and the domain service
 
-The domain follows the [white box of Participation](../../../docs/arc42/05-building-block-view.md#white-box-participation), which this change turns from a draft into the description of the code.
+The domain follows the [white box of Participation](../../../../docs/arc42/05-building-block-view.md#white-box-participation), which this change turns from a draft into the description of the code.
 
 |Aggregate|Holds|Decides|
 |-|-|-|
@@ -61,7 +61,7 @@ The domain follows the [white box of Participation](../../../docs/arc42/05-build
 
 The response stays a value object with every rule that the constraints of the table `responses` hold today. The domain service places a line-up at the gatherings of its project. It takes the line-up, the invitations at these gatherings and the gatherings and returns the invitations to create, to take out and to take back. The join of a gathering with invited members uses the same service together with the rule about who leaves.
 
-The outcome of a join check is a value of the domain, and the domain builds its canonical text. The confirmation is the SHA-256 of that text, as today. The application hashes the text through the port for secrets, so the value on the wire stays the same and the domain needs no library. A library for hashes in the domain was rejected, because it changes the rule of [structure of a context](../../../docs/arc42/08-cross-cutting-concepts.md#structure-of-a-context) for one call. The plain text as confirmation was rejected, because it grows with the number of members and shows their identifiers. Planning hands the confirmation on unread, as [how contexts connect](../../../docs/arc42/08-cross-cutting-concepts.md#how-contexts-connect) says.
+The outcome of a join check is a value of the domain, and the domain builds its canonical text. The confirmation is the SHA-256 of that text, as today. The application hashes the text through the port for secrets, so the value on the wire stays the same and the domain needs no library. A library for hashes in the domain was rejected, because it changes the rule of [structure of a context](../../../../docs/arc42/08-cross-cutting-concepts.md#structure-of-a-context) for one call. The plain text as confirmation was rejected, because it grows with the number of members and shows their identifiers. Planning hands the confirmation on unread, as [how contexts connect](../../../../docs/arc42/08-cross-cutting-concepts.md#how-contexts-connect) says.
 
 A repository loads the whole aggregate through its root and locks it. An action on many invitations, such as placing a line-up at several gatherings, loads these invitations in one call, lets the domain decide and stores them in one call. The adapter may write them in one statement. A statement that decides in SQL was rejected, because the rule would then live in the adapter.
 
@@ -89,7 +89,7 @@ Planning names the instant of a cancellation, because Delivery releases the mail
 
 The join check asks Planning which projects a gathering would join. Planning may refuse the named projects. The port returns such a refusal in the words of Participation, and the inbound adapter of Participation turns it into the field errors of today. `participation-adapters` cannot use the mapping in `planning-adapters`, because an adapter crate depends only on the application crate of a supplier.
 
-Planning gains the use cases for the locks and for the two sets by a day. The rule "ended before a day" is a rule about a set, so the domain of Planning states it and its adapter writes the query, as [business rules](../../../docs/arc42/08-cross-cutting-concepts.md#business-rules) say.
+Planning gains the use cases for the locks and for the two sets by a day. The rule "ended before a day" is a rule about a set, so the domain of Planning states it and its adapter writes the query, as [business rules](../../../../docs/arc42/08-cross-cutting-concepts.md#business-rules) say.
 
 Delivery gains one query. It returns waiting, sent or failed for the newest message of each pair of reference and member. The list of invitations, the list of asked members and the page of a member in a project read it. The retention reads it to find a project that has nothing left but messages. An index on reference, member and identifier serves it and replaces the index `messages_reference`, whose columns it starts with, because the list of invitations asks for every invitation of a gathering. The move of Delivery measured about 12 instead of 0.1 milliseconds for 100 invitations and 7,800 messages without an index. Delivery still does not read a reference.
 
@@ -97,7 +97,7 @@ A list keeps the order in which Roster answers. The old SQL sorts in PostgreSQL,
 
 The reference of a message stays `invitation/<id>` and `project/<id>`. The outbound adapter of Participation builds it.
 
-The record is not needed. [How contexts connect](../../../docs/arc42/08-cross-cutting-concepts.md#how-contexts-connect) and the black boxes of the suppliers hold the subject.
+The record is not needed. [How contexts connect](../../../../docs/arc42/08-cross-cutting-concepts.md#how-contexts-connect) and the black boxes of the suppliers hold the subject.
 
 ### 4. Locks on rows of Planning
 
@@ -123,7 +123,7 @@ A use case that mails many members reads their addresses again once it holds the
 
 A stored answer is written only when it is another one, which its instant tells. The retention clears a comment without a lock on the invitation, and a revocation at the same moment would otherwise write the comment back.
 
-The order of locks does not change. The use cases of Participation take the locks in the order that [concurrency](../../../docs/arc42/08-cross-cutting-concepts.md#concurrency) names, and the tests with `until_requests_wait` that hold this order today stay.
+The order of locks does not change. The use cases of Participation take the locks in the order that [concurrency](../../../../docs/arc42/08-cross-cutting-concepts.md#concurrency) names, and the tests with `until_requests_wait` that hold this order today stay.
 
 Every use case that locks invitations and then writes a reference to their members first takes the key-share lock on these members, as a join does today. An aggregate is locked when it is loaded, which is earlier than the statements of today that decide in SQL. Without the lock on the member the use case could hold an invitation while it waits for the deletion of its member, and the deletion would wait for that invitation. The lock on a member after the lock on a gathering is safe, because the deletion of a member takes no lock on a project or a gathering.
 
@@ -141,7 +141,7 @@ A query that asks more than one port runs in a snapshot. Seven reads set a read-
 
 `participation-application` defines its own proof of an organizer. `participation-adapters` defines the trait for the check with its extractor, and the binary implements it with the check of Access. `dev/structure.py` covers the new proof. The extractor `access::Organizer` in the binary then has no user and goes.
 
-The routes behind a link to a gathering and behind a link to a project take no proof. Their use case takes the secret and resolves it through the repository, as [personal links](../../../docs/arc42/08-cross-cutting-concepts.md#personal-links) say. The inbound adapter only reads the header. An old link of a gathering that follows a link to a project resolves in the same use case.
+The routes behind a link to a gathering and behind a link to a project take no proof. Their use case takes the secret and resolves it through the repository, as [personal links](../../../../docs/arc42/08-cross-cutting-concepts.md#personal-links) say. The inbound adapter only reads the header. An old link of a gathering that follows a link to a project resolves in the same use case.
 
 The secret resolves in the use case, so a request with an unknown link and a body that is no valid JSON is refused for its body. Before the move the link was resolved first and answered with status 404. Neither answer tells whether a link exists, and the client never sends such a body.
 
@@ -149,9 +149,9 @@ The adapters of Participation describe a gathering, a project and a section of t
 
 Ports for the clock and for secrets follow Access. The clock answers with the day and the wall-clock time of the instance. The port for secrets creates a secret with its hash and hashes a given one.
 
-The lists of gatherings and projects with their counts are queries of Participation, as the [building block view](../../../docs/arc42/05-building-block-view.md#relations-between-contexts) says. So are the counts of one gathering, the overview and the join check.
+The lists of gatherings and projects with their counts are queries of Participation, as the [building block view](../../../../docs/arc42/05-building-block-view.md#relations-between-contexts) says. So are the counts of one gathering, the overview and the join check.
 
-The record is not needed. [Authentication and authorization](../../../docs/arc42/08-cross-cutting-concepts.md#authentication-and-authorization) holds the proof.
+The record is not needed. [Authentication and authorization](../../../../docs/arc42/08-cross-cutting-concepts.md#authentication-and-authorization) holds the proof.
 
 ### 6. Mail, the calendar file and the CSV file
 
@@ -165,7 +165,7 @@ The tests of the texts of the mails stay in the binary, because they read the re
 
 Composing a mail in the application was rejected, because HTML and texts of a catalog are presentation.
 
-The record is not needed. [Mail delivery](../../../docs/arc42/08-cross-cutting-concepts.md#mail-delivery) and [calendar file](../../../docs/arc42/08-cross-cutting-concepts.md#calendar-file) hold the subject.
+The record is not needed. [Mail delivery](../../../../docs/arc42/08-cross-cutting-concepts.md#mail-delivery) and [calendar file](../../../../docs/arc42/08-cross-cutting-concepts.md#calendar-file) hold the subject.
 
 ### 7. Events
 
@@ -198,7 +198,7 @@ The declines, the named gatherings and the old links of an ended gathering also 
 
 The timer in the binary calls this use case and then the use case of Access, once per hour as today. `responses::expire` goes.
 
-The record is not needed. [Retention of personal data](../../../docs/arc42/08-cross-cutting-concepts.md#retention-of-personal-data) holds the subject.
+The record is not needed. [Retention of personal data](../../../../docs/arc42/08-cross-cutting-concepts.md#retention-of-personal-data) holds the subject.
 
 ### 9. Schema and views
 
@@ -216,7 +216,7 @@ Moving the tables in step 3 was rejected. The adapters of step 2 would then name
 
 The project is not stable, so the migrations aim at a correct result and not at a short lock.
 
-The record is not needed. [Ownership of tables](../../../docs/arc42/08-cross-cutting-concepts.md#ownership-of-tables) holds the subject.
+The record is not needed. [Ownership of tables](../../../../docs/arc42/08-cross-cutting-concepts.md#ownership-of-tables) holds the subject.
 
 ### 10. Wiring and the end of the transitional structures
 
@@ -241,7 +241,7 @@ Step 3 also removes what exists only for the migration outside the code. These a
 
 `dev/structure.py` reads the state of the migration today and requires the folder of a building block only when its state is not "not started". Without the table every block would count as not started and the check would never fire. Step 3 therefore removes the reading of the table and requires the folder of every black box.
 
-The check for writes through a view was the only one that read the SQL of the binary. Without it the binary could name a table of any context unnoticed, although [ownership of tables](../../../docs/arc42/08-cross-cutting-concepts.md#ownership-of-tables) says that only the adapters of a context name its schema. The check for schemas therefore covers the binary too, whose production code names none.
+The check for writes through a view was the only one that read the SQL of the binary. Without it the binary could name a table of any context unnoticed, although [ownership of tables](../../../../docs/arc42/08-cross-cutting-concepts.md#ownership-of-tables) says that only the adapters of a context name its schema. The check for schemas therefore covers the binary too, whose production code names none.
 
 The tests of the copy of the check for control characters go with the copy. These are the tests of the copy in `server/web/src/lib.rs` and the test in `server/roster/adapters/src/control_characters.rs` that compares the copy with the rule of the domain. They have no subject once the copy is gone, and the rule of the domain keeps its own tests.
 
@@ -253,18 +253,18 @@ Each pull request reports the duration of the job `Build (x86_64-linux)` against
 
 |Section|Step|What changes|
 |-|-|-|
-|[5 Building block view](../../../docs/arc42/05-building-block-view.md)|1|The interfaces of Roster, Planning and Delivery name the new use cases.|
-|[11 Risks and technical debt](../../../docs/arc42/11-risks-and-technical-debt.md)|1|Participation is started.|
+|[5 Building block view](../../../../docs/arc42/05-building-block-view.md)|1|The interfaces of Roster, Planning and Delivery name the new use cases.|
+|[11 Risks and technical debt](../../../../docs/arc42/11-risks-and-technical-debt.md)|1|Participation is started.|
 |5|2|The black box of Participation names `server/participation/` and no file of the binary. Its open points go. The white box of Participation describes the aggregates as built and loses the word draft. The black boxes of Delivery and of the binary lose the bridge and the extractor, and the binary names `participation.rs`.|
 |5|3|The white box of the server no longer points to a state of the migration. The open point of `web` goes, and its responsibility no longer names the check for control characters.|
-|[6 Runtime view](../../../docs/arc42/06-runtime-view.md)|2|The scenario "A member answers an invitation" names the steps as built, if they differ, and no step calls a decided point open.|
+|[6 Runtime view](../../../../docs/arc42/06-runtime-view.md)|2|The scenario "A member answers an invitation" names the steps as built, if they differ, and no step calls a decided point open.|
 |6|3|The first paragraph no longer points to a state of the migration.|
-|[8 Cross-cutting concepts](../../../docs/arc42/08-cross-cutting-concepts.md)|2|Concurrency names the place of the line-up, the locks that Participation holds through its port, the key-share lock on members before every lock on their invitations and the reaction to a deleted member that holds no project. Transactions name the snapshot of a query that asks more than one port. Retention names the lock on the project and loses its open point. Authentication loses the extractor of the old routes.|
+|[8 Cross-cutting concepts](../../../../docs/arc42/08-cross-cutting-concepts.md)|2|Concurrency names the place of the line-up, the locks that Participation holds through its port, the key-share lock on members before every lock on their invitations and the reaction to a deleted member that holds no project. Transactions name the snapshot of a query that asks more than one port. Retention names the lock on the project and loses its open point. Authentication loses the extractor of the old routes.|
 |8|3|The first paragraph, validation and testing lose their references to old code and to the transitional structures.|
-|[10 Quality requirements](../../../docs/arc42/10-quality-requirements.md)|3|Scenarios whose check exists after the move name it.|
-|[11 Risks and technical debt](../../../docs/arc42/11-risks-and-technical-debt.md)|2|Participation is done. The rows of the structures that step 2 removes go.|
+|[10 Quality requirements](../../../../docs/arc42/10-quality-requirements.md)|3|Scenarios whose check exists after the move name it.|
+|[11 Risks and technical debt](../../../../docs/arc42/11-risks-and-technical-debt.md)|2|Participation is done. The rows of the structures that step 2 removes go.|
 |11|3|The state of the migration and the transitional structures go. The risks about the target that the code does not follow, about SQL across modules, about the pause of feature work and about the tests that secure the migration go. The risk about locks names the scenario that lists the tests. The risk about the mail during a change of the address names the issue of the change that closes it. The risk about the duration of the build names the measured duration.|
-|[12 Glossary](../../../docs/arc42/12-glossary.md)|2|Only where a term of the code differs from its entry.|
+|[12 Glossary](../../../../docs/arc42/12-glossary.md)|2|Only where a term of the code differs from its entry.|
 
 No decision of this change needs a record. Each has a section that holds its subject, and none changes an existing record.
 

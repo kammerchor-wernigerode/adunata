@@ -78,15 +78,15 @@ An organizer SHALL be able to cancel a gathering that has not ended. A cancelled
 
 #### Scenario: Asked member gets the cancellation
 - **WHEN** a mail of the project "Weihnachtsoratorium 2027" named the gathering "Probenwochenende" to the asked member Clara, who has no invitation there, and an organizer cancels "Probenwochenende"
-- **THEN** the outbox holds one new mail for Clara with her `member_id`, an empty `invitation_id`, an empty `project_id`, the subject "Cancelled: Probenwochenende, <span>", in German "Abgesagt: Probenwochenende, <span>", the content of a cancellation mail and the calendar file that the cancellation mail of a notified member at the gathering carries
+- **THEN** the outbox holds one new mail for Clara that belongs to her as a member and carries no reference, the subject "Cancelled: Probenwochenende, <span>", in German "Abgesagt: Probenwochenende, <span>", the content of a cancellation mail and the calendar file that the cancellation mail of a notified member at the gathering carries
 
 #### Scenario: Named member with an invitation that is not notified
 - **WHEN** a mail of a project named the gathering to Clara, her invitation there is not notified and not taken out, and an organizer cancels the gathering
-- **THEN** the outbox holds one new cancellation mail for Clara with an empty `invitation_id`
+- **THEN** the outbox holds one new cancellation mail for Clara without a reference
 
 #### Scenario: One mail per member
 - **WHEN** mails of two projects named the gathering to Clara, a mail of a project named it to Mia, who also has a notified invitation there, and an organizer cancels the gathering
-- **THEN** the outbox holds exactly one new cancellation mail for Clara and exactly one for Mia, and Mia's mail carries the id of her invitation as before
+- **THEN** the outbox holds exactly one new cancellation mail for Clara and exactly one for Mia, and Mia's mail carries the reference of her invitation
 
 #### Scenario: Taken out member gets no cancellation
 - **WHEN** a mail of a project named the gathering to Clara, she is taken out at the gathering, whether by hand or by leaving a line-up, and an organizer cancels the gathering
@@ -556,7 +556,7 @@ The number, the unit and the calendar of the deadline SHALL be shadcn components
 - **THEN** the form keeps the number and the unit of the deadline
 
 ### Requirement: Counts in the gathering list API
-The response of `GET /api/gatherings` SHALL carry for each gathering in `upcoming` and `past` the gathering and its counts `accepted`, `tentative`, `declined` and `pending`. An invitation without a response SHALL count as pending, as in the totals of the overview. The sum of the four counts SHALL be the number of invitations of the gathering. Reading, creating and changing a single gathering SHALL keep their response.
+The response of `GET /api/gatherings` SHALL carry for each gathering in `upcoming` and `past` the gathering and its counts `accepted`, `tentative`, `declined` and `pending`. An invitation without a response SHALL count as pending, as in the totals of the overview. The sum of the four counts SHALL be the number of invitations of the gathering.
 
 #### Scenario: Counts match the overview
 - **WHEN** a gathering has 5 accepted, 2 tentative, 2 declined and 5 invitations without a response
@@ -566,9 +566,16 @@ The response of `GET /api/gatherings` SHALL carry for each gathering in `upcomin
 - **WHEN** a gathering has no invitations
 - **THEN** its entry carries four counts of 0
 
-#### Scenario: Single gathering unchanged
+### Requirement: Data of a gathering in the API
+A gathering in a list and in the answers of reading, creating and changing a single gathering SHALL carry the data of the gathering and the ids and names of its projects, and neither whether members are invited nor how many.
+
+#### Scenario: Single gathering carries no counts
 - **WHEN** an organizer reads a gathering with `GET /api/gatherings/{id}`
 - **THEN** the response carries no counts
+
+#### Scenario: Gathering with invited members
+- **WHEN** an organizer reads a gathering with three invited members with `GET /api/gatherings/{id}` and in `GET /api/gatherings`
+- **THEN** the gathering holds neither `invited` nor `invitationCount` in either response
 
 ### Requirement: Places of a gathering
 The API SHALL carry the places of a gathering as the list of texts `places` in `Gathering`, `GatheringInput` and `InvitedGathering`, in the order the organizer entered them. Adunata SHALL trim each place and SHALL neither drop nor reorder a place.
@@ -1109,18 +1116,18 @@ When an organizer deletes a gathering, Adunata SHALL delete every mail about its
 
 #### Scenario: Waiting cancellation mail of a cancelled gathering stays
 - **WHEN** an organizer cancels a gathering, deletes it before the cancellation mail is sent, and the cancellation mail to a notified member and the one to an asked member still wait
-- **THEN** both cancellation mails stay in the outbox with an empty `invitation_id`, the delivery sends both, and the deletion queues no other mail
+- **THEN** both cancellation mails stay in the outbox without a reference, the delivery sends both, and the deletion queues no other mail
 
 ### Requirement: Mail on deleting an open gathering
 Deleting a gathering that is neither cancelled nor ended SHALL queue the cancellation mail for every member a cancellation of the gathering would reach, with the texts and the calendar file a cancellation of the gathering would send. The calendar file SHALL carry `STATUS:CANCELLED` and a `SEQUENCE` one higher than before. The mail SHALL belong to the member and to no invitation, so it stays in the outbox after the gathering is gone and is delivered.
 
 #### Scenario: Notified members get the cancellation mail
 - **WHEN** an organizer deletes an open, never changed gathering "Probenwochenende" with two notified invitations, one invitation not notified yet and one member taken out, and no mail of a project named it
-- **THEN** the outbox holds exactly two new mails, one for each notified member, each with an empty `invitation_id`, the member's `member_id`, the subject "Cancelled: Probenwochenende, <span>", in German "Abgesagt: Probenwochenende, <span>", the content of a cancellation mail and a calendar file with the `UID` of the gathering, `STATUS:CANCELLED` and `SEQUENCE:1`
+- **THEN** the outbox holds exactly two new mails, one for each notified member, each belonging to its member and without a reference, with the subject "Cancelled: Probenwochenende, <span>", in German "Abgesagt: Probenwochenende, <span>", the content of a cancellation mail and a calendar file with the `UID` of the gathering, `STATUS:CANCELLED` and `SEQUENCE:1`
 
 #### Scenario: Asked members get the cancellation mail
 - **WHEN** an organizer deletes an open gathering with one notified invitation of Mia, where mails of two projects named the gathering to the asked member Clara and a mail of a project named it to Mia too
-- **THEN** the outbox holds exactly two new mails, one for Mia and one for Clara, each with an empty `invitation_id` and a calendar file with `STATUS:CANCELLED`
+- **THEN** the outbox holds exactly two new mails, one for Mia and one for Clara, each without a reference and with a calendar file with `STATUS:CANCELLED`
 
 #### Scenario: Mail survives the deletion and is sent
 - **WHEN** the deletion of an open gathering has queued a cancellation mail and the delivery runs afterwards
@@ -1366,3 +1373,63 @@ Adunata SHALL refuse a gathering whose description, after trimming, holds a cont
 #### Scenario: Escape character in the description
 - **WHEN** an organizer saves a gathering whose description holds U+001B between two words
 - **THEN** Adunata answers with status 422 and the code `invalid` at the field `description`
+
+### Requirement: Counts of one gathering in the API
+`GET /api/gatherings/{id}/counts` SHALL return the counts `accepted`, `tentative`, `declined`, `pending` and `notified` of that gathering, with the same values as its entry in `GET /api/gatherings`. Only an organizer with a session SHALL read them. An unknown gathering SHALL answer with status 404.
+
+#### Scenario: Counts of a gathering with invitations
+- **WHEN** an organizer reads the counts of a gathering with 5 accepted, 2 tentative, 2 declined and 5 invitations without a response, of which 9 are notified
+- **THEN** the response carries the counts 5, 2, 2 and 5 and `notified` 9, the same as the entry of the gathering in `GET /api/gatherings`
+
+#### Scenario: Gathering without invitations
+- **WHEN** an organizer reads the counts of a gathering that has no invitation
+- **THEN** every count is 0
+
+#### Scenario: Member taken out
+- **WHEN** an organizer reads the counts of a gathering where one of three invited members is taken out
+- **THEN** the four counts of answers sum to 2
+
+#### Scenario: Unknown gathering
+- **WHEN** an organizer reads the counts of a gathering that does not exist
+- **THEN** Adunata answers with status 404
+
+#### Scenario: No organizer session
+- **WHEN** the request comes without a valid organizer session
+- **THEN** Adunata answers with status 401
+
+### Requirement: Form of a gathering reads the counts
+The form of a stored gathering SHALL take whether members are invited and how many from the counts of that gathering. While the counts load, Save and "Save & add another", in German "Speichern & Weiter", SHALL wait for them, as they wait for the list of projects. When the counts fail to load, the form SHALL treat the save as a save without a usable list of projects.
+
+#### Scenario: Join of a gathering with invited members
+- **WHEN** an organizer ticks a project in the form of a gathering whose counts sum to 3 and presses Save
+- **THEN** the step "Check the change" opens, as it does for a gathering with invited members
+
+#### Scenario: Gathering without invitations
+- **WHEN** an organizer ticks a project in the form of a gathering whose counts are all 0 and presses Save
+- **THEN** the gathering is saved without the step
+
+#### Scenario: Counts fail to load
+- **WHEN** the counts of the gathering fail to load and the organizer presses Save
+- **THEN** the form saves nothing and shows what it shows for a save without a usable list of projects
+
+### Requirement: Preview below the field of projects while the counts load
+The preview below the field of projects of a stored gathering SHALL show no sentence until the counts of the gathering are there. When the counts arrive without an action of the organizer, the preview SHALL show its sentence and its live region SHALL announce nothing. When the counts fail to load, the preview SHALL show no sentence.
+
+#### Scenario: Counts still loading
+- **WHEN** an organizer opens the form of a stored gathering and ticks a project before the counts arrived
+- **THEN** the preview shows no sentence and announces nothing
+
+#### Scenario: Counts arrive
+- **WHEN** the counts arrive while a project is ticked
+- **THEN** the preview shows the sentence for that tick and the live region stays silent until the organizer changes a tick
+
+### Requirement: Counts in the notice after a save
+After a successful save that returns to the page of a project the form SHALL read the counts of the saved gathering and build the notice of the save from them. When that read fails, the save SHALL count as done and the notice SHALL show only its first sentence. After a save, a cancellation and a change of invitations, the client SHALL read the counts of the gathering again where it shows them.
+
+#### Scenario: New gathering in a project with a line-up
+- **WHEN** an organizer creates a gathering from the page of a project whose line-up has three active members
+- **THEN** the page of the project shows "3 members of the line-up stand at it, not notified yet." in the notice, in German "3 Mitwirkende stehen daran, noch nicht benachrichtigt."
+
+#### Scenario: Counts fail after the save
+- **WHEN** the gathering is saved and the read of its counts fails
+- **THEN** the page of the project opens with the notice of `gathering-saved` and without a second sentence
