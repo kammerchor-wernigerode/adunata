@@ -63,7 +63,7 @@ Each group leaves a state in which `factory/checks.sh` passes, so one commit or 
 ## 8. Check of the whole
 
 - [ ] 8.1 Measure the checks of a push in CI and `factory/checks.sh` with a warm and a cold cache, and count the tests of Access with and without a service, before and after. Verify that the pull request reports the numbers against the limit of 12 minutes.
-- [ ] 8.2 Run `factory/checks.sh` and `openspec validate access-context --strict`. Verify that both pass and that a merge with `origin/main` has no conflict.
+- [x] 8.2 Run `factory/checks.sh` and `openspec validate access-context --strict`. Verify that both pass and that a merge with `origin/main` has no conflict.
 
 ## Workflow follow-up
 
