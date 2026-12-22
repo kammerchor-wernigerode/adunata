@@ -22,6 +22,7 @@ fn member(view: MemberView) -> Member {
 
 fn order_of_roster(order: MemberOrder) -> roster_application::MemberOrder {
     match order {
+        MemberOrder::Identifier => roster_application::MemberOrder::Identifier,
         MemberOrder::LastNameFirst => roster_application::MemberOrder::LastNameFirst,
         MemberOrder::FirstNameFirst => roster_application::MemberOrder::FirstNameFirst,
     }

@@ -67,11 +67,9 @@ pub async fn members_as_held<C: Send, P: Suppliers<C>>(
     connection: &mut C,
     held: &[MemberId],
 ) -> Result<Vec<Member>, Failure> {
-    let mut members = suppliers
-        .members(connection, held, MemberOrder::LastNameFirst)
-        .await?;
-    members.sort_unstable_by_key(|member| member.id);
-    Ok(members)
+    suppliers
+        .members(connection, held, MemberOrder::Identifier)
+        .await
 }
 
 pub struct Place {
