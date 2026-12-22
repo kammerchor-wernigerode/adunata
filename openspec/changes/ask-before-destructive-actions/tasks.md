@@ -42,5 +42,5 @@
 ## 7. Documentation and checks
 
 - [x] 7.1 Update the two rows of the table of the rules of the client in `docs/arc42/08-cross-cutting-concepts.md` as design.md names them, and verify that `python3 dev/markdown_links.py` prints nothing
-- [ ] 7.2 Run `factory/checks.sh` in the root of the checkout and verify that it passes
-- [ ] 7.3 Run `openspec validate ask-before-destructive-actions --strict` and verify that the change is valid
+- [x] 7.2 Run `factory/checks.sh` in the root of the checkout and verify that it passes
+- [x] 7.3 Run `openspec validate ask-before-destructive-actions --strict` and verify that the change is valid
