@@ -11,6 +11,7 @@ import {
   getCurrentSessionMockHandler,
   getGetGatheringMockHandler,
   getLegalLinksMockHandler,
+  getListGatheringsMockHandler,
   getListInvitationsMockHandler,
   getListLineUpAtMockHandler,
   getListMembersMockHandler,
@@ -22,7 +23,7 @@ import { createBundle, formatMessage } from '@/l10n/bundle'
 import type { Translate } from '@/l10n/translate'
 import { closeQuestion, confirmQuestion, expectFailureInQuestion, openQuestion, pressWithFocusOnBody, renderApp, violations } from '@/testing/app'
 import { pendingInvitations } from '@/testing/pendingInvitations'
-import { setupApiServer } from '@/testing/server'
+import { recordRequests, setupApiServer } from '@/testing/server'
 
 const server = setupApiServer()
 
@@ -188,18 +189,33 @@ describe('invitation actions', () => {
     await waitFor(() => expect(document.activeElement).toBe(statement))
   })
 
-  it('leads to "Cancelled" without an error when the server refuses to cancel a gathering that was cancelled meanwhile', async () => {
+  it.each([
+    ['cancelled', { cancelled: true }, () => screen.findByText('Cancelled')],
+    ['ended', { ended: true }, () => screen.findByRole('heading', { level: 1, name: 'Rehearsal weekend' })],
+  ])('closes the question without an error when the gathering is %s meanwhile', async (_, change, focused) => {
     organizerPage()
     const question = await openQuestion('Cancel gathering')
     server.use(
       http.post('*/api/gatherings/5/cancellation', () => HttpResponse.json({ errors: [] }, { status: 422 })),
-      getGetGatheringMockHandler({ ...weekend, cancelled: true }),
+      getGetGatheringMockHandler({ ...weekend, ...change }),
     )
+    const requests = recordRequests(server)
     await userEvent.click(within(question).getByRole('button', { name: 'Cancel gathering' }))
-    const statement = await screen.findByText('Cancelled')
-    await waitFor(() => expect(document.activeElement).toBe(statement))
-    expect(screen.queryByRole('alertdialog')).toBeNull()
+    await waitFor(() => expect(screen.queryByRole('alertdialog')).toBeNull())
+    const target = await focused()
+    await waitFor(() => expect(document.activeElement).toBe(target))
     expect(screen.queryByText('Something went wrong. Try again.')).toBeNull()
+    expect(requests).toContain('GET /api/gatherings/5/overview')
+  })
+
+  it('opens the gathering list when the gathering to cancel is deleted meanwhile', async () => {
+    const { router } = organizerPage()
+    server.use(
+      http.post('*/api/gatherings/5/cancellation', () => new HttpResponse(null, { status: 404 })),
+      getListGatheringsMockHandler({ upcoming: [], past: [], projects: [] }),
+    )
+    await confirmQuestion('Cancel gathering')
+    await waitFor(() => expect(router.state.location.pathname).toBe('/gatherings'))
   })
 
   it('closes the question when the organizer moves to another gathering', async () => {

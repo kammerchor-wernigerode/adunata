@@ -1,4 +1,6 @@
-import { cancel } from '@/api/generated/api'
+import { useQueryClient } from '@tanstack/react-query'
+import { useNavigate } from '@tanstack/react-router'
+import { cancel, getListGatheringsQueryKey } from '@/api/generated/api'
 import type { Gathering } from '@/api/generated/model'
 import { DestructiveQuestion } from '@/components/DestructiveQuestion'
 import { useTranslate } from '@/l10n/translate'
@@ -12,9 +14,16 @@ type CancelGatheringProps = {
 
 export function CancelGathering({ gathering, mailNotCertain, onCancelled, onQuestionChange }: CancelGatheringProps) {
   const translate = useTranslate()
+  const queryClient = useQueryClient()
+  const navigate = useNavigate()
 
   async function confirm() {
     const { status } = await cancel(gathering.id)
+    if (status === 404) {
+      await queryClient.invalidateQueries({ queryKey: getListGatheringsQueryKey() })
+      await navigate({ to: '/gatherings' })
+      return true
+    }
     const cancelledOrEndedMeanwhile = status === 422
     if (status !== 204 && !cancelledOrEndedMeanwhile) return false
     await onCancelled()

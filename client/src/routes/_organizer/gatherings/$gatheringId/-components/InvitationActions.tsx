@@ -5,7 +5,9 @@ import {
   getGetGatheringCountsQueryKey,
   getGetGatheringQueryKey,
   getListGatheringsQueryKey,
+  getListInvitationsQueryKey,
   getListProjectsQueryKey,
+  getOverviewQueryKey,
   useListInvitations,
   useListMembers,
   useOverview,
@@ -136,6 +138,8 @@ export function InvitationActions({ gathering }: { gathering: Gathering }) {
           onCancelled={async () => {
             focusAfterCancellation.focus(cancelledStatementId)
             await queryClient.invalidateQueries({ queryKey: getGetGatheringQueryKey(gathering.id) })
+            await queryClient.invalidateQueries({ queryKey: getOverviewQueryKey(gathering.id) })
+            await queryClient.invalidateQueries({ queryKey: getListInvitationsQueryKey(gathering.id) })
             await queryClient.invalidateQueries({ queryKey: getGetGatheringCountsQueryKey(gathering.id) })
             await queryClient.invalidateQueries({ queryKey: getListGatheringsQueryKey() })
             await queryClient.invalidateQueries({ predicate: ({ queryKey }) => String(queryKey[0]).startsWith(getListProjectsQueryKey()[0]) })
