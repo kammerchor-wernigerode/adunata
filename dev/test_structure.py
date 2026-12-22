@@ -114,6 +114,15 @@ class Structure(unittest.TestCase):
         problem = self.problem("roster-adapters", "constructs the proof")
         self.assertIn("Take the proof as an argument", problem)
 
+    def test_an_adapter_that_issues_the_proof_of_planning_fails(self):
+        self.append("server/planning/adapters/src/organizer.rs", "\npub fn forged() -> OrganizerProof {\n    OrganizerProof::issued_by_access()\n}\n")
+        problem = self.problem("planning-adapters", "constructs the proof of an organizer of Planning")
+        self.assertIn("the extractor of planning-adapters", problem)
+
+    def test_the_proof_names_its_owner_and_not_the_crate_that_issues_it(self):
+        self.append("server/roster/adapters/src/postgres.rs", "\npub fn forged() {\n    planning_application::OrganizerProof::issued_by_access();\n}\n")
+        self.problem("roster-adapters", "constructs the proof of an organizer of Planning")
+
     def test_an_adapter_that_admits_a_member_without_an_organizer_fails(self):
         self.append("server/roster/adapters/src/members.rs", "\npub async fn sneak() {\n    let _ = roster_application::admit_member_in(&(), &(), &mut (), todo!()).await;\n}\n")
         problem = self.problem("roster-adapters", "admits a member")
@@ -123,6 +132,21 @@ class Structure(unittest.TestCase):
         self.append("server/src/roster.rs", '\nconst WRITE: &str = "UPDATE members SET active = false";\n')
         problem = self.problem("the binary", "view members")
         self.assertIn("Call a command of Roster", problem)
+
+    def test_the_binary_that_writes_through_a_view_of_planning_fails(self):
+        for view, statement in {
+            "gatherings": "UPDATE gatherings SET title = 'x'",
+            "projects": "DELETE FROM projects",
+            "gathering_projects": "INSERT INTO gathering_projects VALUES (1, 2)",
+        }.items():
+            with self.subTest(view):
+                self.append("server/src/planning.rs", f'\nconst WRITE_{view.upper()}: &str = "{statement}";\n')
+                problem = self.problem("the binary", f"the view {view} of Planning")
+                self.assertIn("Call a command of Planning", problem)
+
+    def test_a_lock_through_a_view_is_no_write(self):
+        self.append("server/src/planning.rs", '\nconst LOCK: &str = "SELECT 1 FROM gatherings WHERE id = $1 FOR UPDATE";\n')
+        self.assertEqual(structure.problems_of(self.root), [])
 
     def test_a_test_module_may_write_through_the_view(self):
         self.append("server/src/roster.rs", '\n#[cfg(test)]\nmod writes {\n    const WRITE: &str = "UPDATE members SET active = false";\n}\n')

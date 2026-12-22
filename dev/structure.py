@@ -23,7 +23,10 @@ TABLES = "docs/arc42/08-cross-cutting-concepts.md#ownership-of-tables"
 PLACES = "docs/arc42/05-building-block-view.md#place-in-the-source-code"
 AUTHORIZATION = "docs/arc42/08-cross-cutting-concepts.md#authentication-and-authorization"
 TRANSITIONS = "docs/arc42/11-risks-and-technical-debt.md#transitional-structures"
-VIEW_WRITE = re.compile(r"\b(INSERT\s+INTO|UPDATE|DELETE\s+FROM)\s+members\b", re.IGNORECASE)
+OWNERS_OF_VIEWS = {"members": "Roster", "gatherings": "Planning", "projects": "Planning", "gathering_projects": "Planning"}
+VIEW_WRITE = re.compile(r"\b(?:INSERT\s+INTO|UPDATE|DELETE\s+FROM)\s+(?:ONLY\s+)?(" + "|".join(OWNERS_OF_VIEWS) + r")\b", re.IGNORECASE)
+PROOF = re.compile(r"\b(?:(\w+)_application::)?OrganizerProof::issued_by_access")
+IMPORTED_PROOF = re.compile(r"\buse\s+(\w+)_application::(?:\{[^}]*\b)?OrganizerProof\b")
 SCHEMA_NAME = re.compile(r"\b(" + "|".join(CONTEXTS) + r")\.[a-z_]+")
 PLACE_ROW = re.compile(r"^\|Place in the source code\|(.*)\|$")
 STATE_ROW = re.compile(r"^\|\[([^\]]+)\]\([^)]*\)\|([^|]+)\|$")
@@ -226,17 +229,23 @@ def check_schemas(root, all_crates):
     return problems
 
 
+def owners_of_issued_proofs(crate, text):
+    imported = IMPORTED_PROOF.search(text)
+    default = imported.group(1) if imported else crate.context or crate.name
+    return {match.group(1) or default for match in PROOF.finditer(text)}
+
+
 def check_proof_and_admission(root, all_crates):
     problems = []
     for crate in all_crates:
-        if crate.name in CALLERS_WITHOUT_SESSION or crate.name == "roster-application":
+        if crate.name in CALLERS_WITHOUT_SESSION:
             continue
         for file, text in production_files(crate):
-            if "OrganizerProof::issued_by_access" in text:
+            for owner in sorted(owners_of_issued_proofs(crate, text)):
                 problems.append(
-                    f"{relative(root, file)} of {crate.name} constructs the proof of an organizer of Roster. Only the binary and Access issue it, see {AUTHORIZATION}. Take the proof as an argument, which the extractor of roster-adapters asks the binary for."
+                    f"{relative(root, file)} of {crate.name} constructs the proof of an organizer of {owner.capitalize()}. Only the binary and Access issue it, see {AUTHORIZATION}. Take the proof as an argument, which the extractor of {owner}-adapters asks the binary for."
                 )
-            if re.search(r"\badmit_member(_in)?\s*\(", text):
+            if crate.name != "roster-application" and re.search(r"\badmit_member(_in)?\s*\(", text):
                 problems.append(
                     f"{relative(root, file)} of {crate.name} calls the command of Roster that admits a member without an organizer. Only the binary and Access call it, see {AUTHORIZATION}. Call add_member with the proof of an organizer instead."
                 )
@@ -248,9 +257,10 @@ def check_view_writes(root, all_crates):
     binary = next(crate for crate in all_crates if crate.kind == "binary")
     for file, text in production_files(binary):
         for literal in strings_of(text):
-            if VIEW_WRITE.search(literal):
+            for view in sorted({match.group(1).lower() for match in VIEW_WRITE.finditer(literal)}):
+                owner = OWNERS_OF_VIEWS[view]
                 problems.append(
-                    f"{relative(root, file)} of the binary writes through the view members of Roster. The view is a transitional structure for reading only, see {TRANSITIONS}. Call a command of Roster instead."
+                    f"{relative(root, file)} of the binary writes through the view {view} of {owner}. The view is a transitional structure for reading only, see {TRANSITIONS}. Call a command of {owner} instead."
                 )
     return problems
 
