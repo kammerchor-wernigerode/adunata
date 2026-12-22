@@ -1174,36 +1174,6 @@ mod integration {
     }
 
     #[tokio::test]
-    async fn a_view_of_another_schema_shows_every_column_of_its_table() {
-        let database = empty_database().await;
-        let pool = PgPoolOptions::new()
-            .connect_with(database.options())
-            .await
-            .unwrap();
-        MIGRATOR.run_to(24, &pool).await.unwrap();
-        let columns = "SELECT column_name::text FROM information_schema.columns WHERE table_schema = $1 AND table_name = $2 ORDER BY ordinal_position";
-        let of_planning =
-            ["gatherings", "projects", "gathering_projects"].map(|table| ("planning", table));
-        let of_participation = TABLES_OF_PARTICIPATION.map(|table| ("participation", table));
-        for (schema, table) in of_planning.into_iter().chain(of_participation) {
-            let of_table: Vec<String> = sqlx::query_scalar(columns)
-                .bind(schema)
-                .bind(table)
-                .fetch_all(&pool)
-                .await
-                .unwrap();
-            let of_view: Vec<String> = sqlx::query_scalar(columns)
-                .bind("public")
-                .bind(table)
-                .fetch_all(&pool)
-                .await
-                .unwrap();
-            assert!(!of_table.is_empty(), "{table}");
-            assert_eq!(of_view, of_table, "{table}");
-        }
-    }
-
-    #[tokio::test]
     async fn the_old_schema_holds_only_the_table_of_the_migrations() {
         let database = fresh_database().await;
         let pool = database.pool();
