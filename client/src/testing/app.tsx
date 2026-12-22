@@ -95,7 +95,7 @@ export async function closeQuestion() {
 export async function expectFailureInQuestion(trigger: string, label = trigger) {
   const question = await openQuestion(trigger)
   const confirming = within(question).getByRole<HTMLButtonElement>('button', { name: label })
-  await pressWithFocusOnBody(confirming)
+  await userEvent.click(confirming)
   const error = await within(question).findByText('Something went wrong. Try again.')
   expect(error.closest('[role="alert"]')).toBeTruthy()
   expect(confirming.disabled).toBe(false)

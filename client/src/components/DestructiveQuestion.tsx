@@ -1,4 +1,4 @@
-import { useEffect, useId, useState, type ComponentProps } from 'react'
+import { useEffect, useId, useRef, useState, type ComponentProps } from 'react'
 import { Alert } from '@/components/ui/alert'
 import {
   AlertDialog,
@@ -36,11 +36,16 @@ export function DestructiveQuestion({ label, accessibleLabel, title, description
   const [refusal, setRefusal] = useState<Refusal>()
   const backId = useId()
   const confirmId = useId()
+  const content = useRef<HTMLDivElement>(null)
   const failure = refusal?.reason ?? (dialog.failed ? translate('error-unexpected') : undefined)
 
   useEffect(() => {
     if (refusal) document.getElementById(backId)?.focus()
   }, [refusal, backId])
+
+  useEffect(() => {
+    if (dialog.pending) content.current?.focus()
+  }, [dialog.pending])
 
   function openOrClose(open: boolean) {
     if (dialog.pending) return
@@ -72,7 +77,7 @@ export function DestructiveQuestion({ label, accessibleLabel, title, description
           {label}
         </Button>
       </AlertDialogTrigger>
-      <AlertDialogContent onCloseAutoFocus={onCloseAutoFocus}>
+      <AlertDialogContent ref={content} onCloseAutoFocus={onCloseAutoFocus}>
         <AlertDialogHeader>
           <AlertDialogTitle>{asked.title}</AlertDialogTitle>
           {asked.description && <AlertDialogDescription>{asked.description}</AlertDialogDescription>}

@@ -5,7 +5,6 @@ import userEvent from '@testing-library/user-event'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { EnglishLocalization } from '@/l10n/testing'
 import { createQueryClient } from '@/lib/queryClient'
-import { pressWithFocusOnBody } from '@/testing/app'
 import { DestructiveQuestion } from './DestructiveQuestion'
 
 type Answer = Awaited<ReturnType<Parameters<typeof DestructiveQuestion>[0]['onConfirm']>>
@@ -102,11 +101,15 @@ describe('question before a destructive action', () => {
     expect(onConfirm).toHaveBeenCalledOnce()
   })
 
-  it('ignores Escape while the request runs and closes after its success', async () => {
+  it('keeps the focus inside and ignores Escape while the request runs, then closes after its success', async () => {
     const { answer } = renderQuestion()
     await open()
     await userEvent.click(confirming())
     expect([back().disabled, confirming().disabled]).toEqual([true, true])
+    for (const shift of [false, true]) {
+      await userEvent.tab({ shift })
+      expect(question().contains(document.activeElement)).toBe(true)
+    }
     await userEvent.keyboard('{Escape}')
     expect(question().getAttribute('data-state')).toBe('open')
     await answer(true)
@@ -116,7 +119,7 @@ describe('question before a destructive action', () => {
   it('shows a failure inside, returns the focus to the confirming button and forgets it with a new opening', async () => {
     const { answer, onConfirm } = renderQuestion()
     await open()
-    await pressWithFocusOnBody(confirming())
+    await userEvent.click(confirming())
     await answer(false)
     expect(question().querySelector('[role="alert"]')!.textContent).toBe('Something went wrong. Try again.')
     expect(confirming().disabled).toBe(false)
