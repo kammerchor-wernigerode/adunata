@@ -52,7 +52,7 @@ The [context map](05-building-block-view.md#white-box-server) fixes the directio
 
 ## Ownership of tables
 
-Each context has its own schema in PostgreSQL, and only its adapters name that schema. Another context holds only identifiers of the data and reads it through a port, see [how contexts connect](#how-contexts-connect). A check of the build lets each adapter crate name only the schema of its context.
+Each context has its own schema in PostgreSQL, and only its adapters name that schema. Another context holds only identifiers of the data and reads it through a port, see [how contexts connect](#how-contexts-connect). A check of the build lets each adapter crate name only the schema of its context and the binary none.
 
 A foreign key from a table of one context into a table of another stays, without a cascade. The database then refuses to delete a row that another context still names. The owner of the row raises a domain event before it deletes the row, and each receiver deletes its own rows in the same transaction. A receiver that forgets a table makes the deletion fail instead of leaving personal data behind, which fits the rank of reliability above maintainability. The price is that the migration of one context names the schema of another. No constraint across schemas was rejected, because it gives up a protection that costs nothing at runtime in one database. A cascade was rejected, because it deletes rows of a context without its code.
 

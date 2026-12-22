@@ -66,8 +66,8 @@ Groups 1 to 4 are step one and form the first pull request. Groups 5 to 9 are st
 ## 10. Views
 
 - [x] 10.1 Add the migration that drops the twelve views and the indexes `messages_invitation_of_view` and `messages_project_of_view`. Extend the migration tests in `database.rs`. Verify that the old schema holds no table and no view besides the table of the migrations.
-- [ ] 10.2 Let every test name the tables with their schema, and let `nix/test.nix` update `delivery.messages` instead of the view `mail_outbox`. Verify that no test was removed, that every integration test and every end-to-end test passes and that no SQL in `server/`, `client/e2e/` or `nix/` names a table without its schema, apart from the migrations that exist already, which never change.
-- [x] 10.3 Remove the check for writes through a view, the list of views, the reading of the state of the migration and the constant for the transitional structures from `dev/structure.py`, and let it require the folder of every black box. Adapt `dev/test_structure.py`. Verify with a test that a black box whose folder is missing fails and with `python3 -m unittest discover --start-directory dev --pattern 'test_*.py'`.
+- [x] 10.2 Let every test name the tables with their schema, and let `nix/test.nix` update `delivery.messages` instead of the view `mail_outbox`. Verify that no test was removed, that every integration test and every end-to-end test passes and that no SQL in `server/`, `client/e2e/` or `nix/` names a table without its schema, apart from the migrations that exist already, which never change.
+- [x] 10.3 Remove the check for writes through a view, the list of views, the reading of the state of the migration and the constant for the transitional structures from `dev/structure.py`, let it require the folder of every black box and let the check for schemas cover the production code of the binary. Adapt `dev/test_structure.py`. Verify with a test that a black box whose folder is missing fails and with `python3 -m unittest discover --start-directory dev --pattern 'test_*.py'`.
 
 ## 11. Last transitional structures and documentation
 
@@ -78,5 +78,5 @@ Groups 1 to 4 are step one and form the first pull request. Groups 5 to 9 are st
 
 ## 12. Checks of step three
 
-- [ ] 12.1 Run `/openspec-update-change`, `/openspec-verify-change` and `openspec validate participation-context --strict`. Verify that nothing is open.
-- [ ] 12.2 Run `factory/checks.sh` and the end-to-end tests. Verify exit status 0.
+- [x] 12.1 Run `/openspec-update-change`, `/openspec-verify-change` and `openspec validate participation-context --strict`. Verify that nothing is open.
+- [x] 12.2 Run `factory/checks.sh` and the end-to-end tests. Verify exit status 0.

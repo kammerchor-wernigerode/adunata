@@ -221,14 +221,16 @@ def relative(root, file):
 def check_schemas(root, all_crates):
     problems = []
     for crate in all_crates:
-        if crate.ring != "adapters":
+        if crate.kind not in ("adapters", "binary"):
             continue
+        rule = "An adapter crate names only the schema of its own context" if crate.context else "The binary names no schema"
+        way = f" through a port of {crate.context}-application" if crate.context else ""
         for file, text in production_files(crate):
             for literal in strings_of(text):
                 for match in SCHEMA_NAME.finditer(literal):
                     if match.group(1) != crate.context:
                         problems.append(
-                            f"{relative(root, file)} of {crate.name} names {match.group(0)} of the context {match.group(1).capitalize()}. An adapter crate names only the schema of its own context, see {TABLES}. Call a use case of {match.group(1).capitalize()} through a port of {crate.context}-application instead."
+                            f"{relative(root, file)} of {crate.name} names {match.group(0)} of the context {match.group(1).capitalize()}. {rule}, see {TABLES}. Call a use case of {match.group(1).capitalize()}{way} instead."
                         )
     return problems
 

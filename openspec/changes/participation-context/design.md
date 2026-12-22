@@ -241,6 +241,8 @@ Step 3 also removes what exists only for the migration outside the code. These a
 
 `dev/structure.py` reads the state of the migration today and requires the folder of a building block only when its state is not "not started". Without the table every block would count as not started and the check would never fire. Step 3 therefore removes the reading of the table and requires the folder of every black box.
 
+The check for writes through a view was the only one that read the SQL of the binary. Without it the binary could name a table of any context unnoticed, although [ownership of tables](../../../docs/arc42/08-cross-cutting-concepts.md#ownership-of-tables) says that only the adapters of a context name its schema. The check for schemas therefore covers the binary too, whose production code names none.
+
 The tests of the copy of the check for control characters go with the copy. These are the tests of the copy in `server/web/src/lib.rs` and the test in `server/roster/adapters/src/control_characters.rs` that compares the copy with the rule of the domain. They have no subject once the copy is gone, and the rule of the domain keeps its own tests.
 
 ### 11. Duration of the build

@@ -127,6 +127,19 @@ class Structure(unittest.TestCase):
         problem = self.problem("roster-adapters", "planning.gatherings", "Planning")
         self.assertIn("through a port of roster-application", problem)
 
+    def test_a_schema_after_an_escaped_quote_fails(self):
+        self.append("server/roster/adapters/src/postgres.rs", '\npub const GATHERINGS: &str = "SELECT \\"id\\" FROM planning.gatherings";\n')
+        self.problem("roster-adapters", "planning.gatherings")
+
+    def test_the_binary_that_names_a_schema_fails(self):
+        self.append("server/src/roster.rs", '\nconst WRITE: &str = "UPDATE roster.members SET active = false";\n')
+        problem = self.problem("adunata", "roster.members", "The binary names no schema")
+        self.assertIn("Call a use case of Roster instead", problem)
+
+    def test_a_test_module_of_the_binary_may_name_a_schema(self):
+        self.append("server/src/roster.rs", '\n#[cfg(test)]\nmod writes {\n    const WRITE: &str = "UPDATE roster.members SET active = false";\n}\n')
+        self.assertEqual(structure.problems_of(self.root), [])
+
     def test_a_crate_outside_the_building_block_view_fails(self):
         self.replace("server/Cargo.toml", '"kernel",', '"kernel", "stray",')
         (self.root / "server/stray/src").mkdir(parents=True)

@@ -53,7 +53,7 @@ The goal covers the sub-characteristics modularity, modifiability, testability a
 |-|-|-|-|-|-|
 |Forbidden dependency|A contributor works on the server.|A change adds a dependency in a forbidden direction or a cycle.|The build fails and names both building blocks. No cycle and no forbidden dependency passes any build.|A|[`dev/structure.py`](../../dev/structure.py), and Cargo refuses a cycle|
 |Infrastructure in the domain|A contributor works on a building block of the domain.|The building block uses the database, HTTP or mail.|The build fails. The domain imports none of them.|A|[`dev/structure.py`](../../dev/structure.py)|
-|Foreign table|A contributor works on a context.|The context reads or writes a table that it does not own.|The build fails. Each table has one owner and no other context accesses it.|A|[`dev/structure.py`](../../dev/structure.py) for the schemas that an adapter crate names.|
+|Foreign table|A contributor works on a context.|The context reads or writes a table that it does not own.|The build fails. Each table has one owner and no other context accesses it.|A|[`dev/structure.py`](../../dev/structure.py) for the schemas that an adapter crate and the binary name.|
 |Change of a domain rule|A rule of the domain changes, such as the deadline for responses.|A contributor implements the change.|The change lies in one building block of the domain. No adapter changes.|A|No check yet.|
 |New action in a context|A context gets an action.|A contributor implements it.|No other context changes. One context is touched.|A|No check yet.|
 |Other delivery or sign-in|An operator needs another way of delivery or of sign-in.|A contributor adds it.|An adapter appears and the domain stays as it is.|B|No check yet.|
