@@ -40,7 +40,7 @@ Groups 1 to 4 are step one and form the first pull request. Groups 5 to 10 are s
 - [x] 6.1 Create `server/planning/application` with the proof of an organizer, the ports for the repositories of gathering and project, the queries, the events and the clock, and a mock with a journal in the style of the moved contexts.
 - [x] 6.2 Add the use cases that create, change, cancel and delete a gathering. Verify with tests without a service that each announces its event at the point that decision 5 names, that a refused event stores and commits nothing, that a technical error of a port commits nothing and that the deletion of an open gathering stores the cancellation and says so in its event.
 - [x] 6.3 Add the use cases that create, change and delete a project. Verify with tests without a service for the taken name, the unknown project and the event before the deletion.
-- [x] 6.4 Add the queries for one gathering, one gathering with its revision, all gatherings, the gatherings of a project, one project and all projects in their order, each with an entry that takes a connection. Verify with tests without a service that the derived values follow the day of the clock.
+- [x] 6.4 Add the queries for one gathering with its revision, all gatherings, the gatherings of a project, the projects that a gathering would join, one project and all projects in their order, each with an entry that takes a connection. Verify with tests without a service that the derived values follow the day of the clock.
 
 ## 7. Adapters of Planning and the schema
 
@@ -52,13 +52,13 @@ Groups 1 to 4 are step one and form the first pull request. Groups 5 to 10 are s
 
 - [x] 8.1 Create `server/src/planning.rs` with the wiring, the check that issues the proof and the functions through which the old code reads gatherings and projects. Replace every call of the old code into `gatherings.rs` and `projects.rs` with them. Verify that the workspace builds.
 - [x] 8.2 Add the adapter for the events of Planning to `planning.rs`, marked `#[deprecated]` with a note that names the move of Participation. It calls the functions of `joins.rs`, `invitations.rs`, `line_ups.rs`, `project_links.rs` and `mail.rs` that groups 2 and 3 prepared, and the receivers of the two deletion events delete every row that the cascades removed. Verify with integration tests that delete a gathering and a project with a row in each of the seven tables, and with the scenario "Database fails in the middle of a deletion".
-- [x] 8.3 Delete `gatherings.rs` and `projects.rs` and merge the router of Planning in `api.rs`. Keep their integration tests in the binary, one module per subject, against the new routes. Verify that every integration test of step one still passes and that no test was removed.
+- [x] 8.3 Remove the production code from `gatherings.rs` and `projects.rs` and merge the router of Planning in `api.rs`. Keep their integration tests in these two modules of the binary against the new routes. Verify that every integration test of step one still passes and that no test was removed.
 - [x] 8.4 Add integration tests for the scenarios of the two requirements in the delta of `service-operation`. Verify that they pass.
 
 ## 9. Documentation
 
-- [ ] 9.1 Update `docs/arc42/05-building-block-view.md`, `docs/arc42/08-cross-cutting-concepts.md` and `docs/arc42/11-risks-and-technical-debt.md` as the table "Affected sections of the architecture documentation" in the design says, following the skill `arc42`. Verify with `python3 dev/markdown_links.py` and `python3 dev/structure.py`.
-- [ ] 9.2 Update `.idea/adunata.iml` for the three new crates. Verify that the file lists a source folder for each.
+- [x] 9.1 Update `docs/arc42/05-building-block-view.md`, `docs/arc42/08-cross-cutting-concepts.md` and `docs/arc42/11-risks-and-technical-debt.md` as the table "Affected sections of the architecture documentation" in the design says, following the skill `arc42`. Verify with `python3 dev/markdown_links.py` and `python3 dev/structure.py`.
+- [x] 9.2 Update `.idea/adunata.iml` for the three new crates. Verify that the file lists a source folder for each.
 
 ## 10. Checks of step two
 

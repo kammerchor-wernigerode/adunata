@@ -9,6 +9,9 @@
       <sourceFolder url="file://$MODULE_DIR$/server/roster/application/src" isTestSource="false" />
       <sourceFolder url="file://$MODULE_DIR$/server/roster/domain/src" isTestSource="false" />
       <sourceFolder url="file://$MODULE_DIR$/server/web/src" isTestSource="false" />
+      <sourceFolder url="file://$MODULE_DIR$/server/planning/adapters/src" isTestSource="false" />
+      <sourceFolder url="file://$MODULE_DIR$/server/planning/application/src" isTestSource="false" />
+      <sourceFolder url="file://$MODULE_DIR$/server/planning/domain/src" isTestSource="false" />
       <sourceFolder url="file://$MODULE_DIR$/server/access/adapters/src" isTestSource="false" />
       <sourceFolder url="file://$MODULE_DIR$/server/access/application/src" isTestSource="false" />
       <sourceFolder url="file://$MODULE_DIR$/server/access/domain/src" isTestSource="false" />

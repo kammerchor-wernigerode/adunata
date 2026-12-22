@@ -7,23 +7,25 @@ Sections [4](04-solution-strategy.md), [5](05-building-block-view.md#white-box-s
 |Building block|State|
 |-|-|
 |[Roster](05-building-block-view.md#roster)|done|
-|[Planning](05-building-block-view.md#planning)|not started|
+|[Planning](05-building-block-view.md#planning)|done|
 |[Participation](05-building-block-view.md#participation)|not started|
 |[Access](05-building-block-view.md#access)|done|
 |[Delivery](05-building-block-view.md#delivery)|not started|
-|[Shared kernel](05-building-block-view.md#shared-kernel)|started, holds the identifier of a member|
+|[Shared kernel](05-building-block-view.md#shared-kernel)|done|
 |[Use case](05-building-block-view.md#use-case)|done|
-|[Binary](05-building-block-view.md#binary)|started, wires Roster and Access and handles the technical errors of both in one place|
+|[Binary](05-building-block-view.md#binary)|started, wires Roster, Planning and Access and handles their technical errors in one place|
 
 A change that moves a context updates its row. The table goes once every row says "done".
 
 ## Transitional structures
 
-The old code reaches the moved contexts through structures that exist only during the migration. Each item of Rust in them carries `#[deprecated]` with a note that names the change that removes it, so every build warns at each use. The view is SQL, so only this table and `dev/structure.py` watch it.
+The old code reaches the moved contexts through structures that exist only during the migration. Each item of Rust in them carries `#[deprecated]` with a note that names the change that removes it, so every build warns at each use. The views are SQL, so only this table and `dev/structure.py` watch them.
 
 |Structure|What it does|Removed by|
 |-|-|-|
 |View `members` in the old schema|Shows the columns of `roster.members` under the old name for the joins of the old code and its tests. Production code never writes through it.|The change that moves the last context that still joins it. Each change removes the joins of its context.|
+|Views `gatherings`, `projects` and `gathering_projects` in the old schema|Show the tables of the schema `planning` under their old names for the joins and row locks of the old code and for its tests. Production code never writes through them.|The change that moves Participation.|
+|Old modules as receivers of the events of Planning|One adapter in the binary implements the port for the events of Planning and calls functions of the old modules of Participation. The receiver of a deleted project also deletes rows of the outbox, which belongs to Delivery.|The change that moves Participation. Its adapter takes over the port.|
 |Old modules as receivers of the events of Roster|One adapter in the binary implements the port for the events of Roster and calls the adapter of Access and then one function per old module of Participation and Delivery for the tables of that module.|Context by context. The adapter of each moved context takes over its part.|
 |Adapter in the binary for the mail with the sign-in link|Implements the port of Access with the old code of Delivery and the catalogs.|The change that moves Delivery. It moves the adapter into `access-adapters`, where it calls the use case of Delivery.|
 |Extractor in the binary for the check of a session|Lets the routes of the old modules take a signed-in organizer without a proof of their context.|Context by context. Each change replaces it in the routes of its context with the proof of that context.|

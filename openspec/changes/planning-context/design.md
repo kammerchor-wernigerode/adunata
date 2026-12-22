@@ -74,9 +74,13 @@ No record. Section 5 documents it.
 |Gathering|Title, places, description, first and last day, days of the deadline, cancelled at, the ids of its projects, revision|Validation of each value, no change once ended, no join once cancelled, cancel only while open and not ended|
 |Project|Name, description|Validation of each value, unique name ignoring case|
 
-The membership of a gathering in projects belongs to the gathering. The form of a gathering edits it, and the gathering is the root that changes. A project stays a name with a description. Title, places, description, the days and the deadline are value objects that check themselves. A rule that needs the current day takes it as an argument, so the domain reads no clock.
+The membership of a gathering in projects belongs to the gathering. The form of a gathering edits it, and the gathering is the root that changes. A project stays a name with a description. Title, places, description, the days and the deadline are value objects that check themselves. A rule that needs the current day takes it as an argument, so the domain reads no clock. Days are values of the library `time`, which the workspace uses already and which does no I/O, so `dev/structure.py` allows it in a domain and in an application. An own type for a day was rejected, because it repeats the arithmetic of the library.
 
-The read model of a gathering carries the revision that the calendar file needs, the names of its projects and the derived values last day to answer, deadline passed, begun and ended. The read model of a project carries its span, the number of its gatherings and whether it is past. The order of projects is a function of the domain, because it is a rule with edge cases. A port for queries returns the read models. A port for the clock gives the current day of the instance.
+The adapter hands the input of a gathering to the use case as a proposal of plain values, and the aggregate creates the value objects. An unknown gathering answers with status 404 and an ended one with `ended` before any value is refused, a first day in the past is fine when it is the stored one, and one answer names every refused value. Value objects from the adapter cannot give these answers. The input of a project needs no stored data, so its adapter creates the value objects.
+
+The aggregate knows whether it is cancelled and not when. The repository writes the instant of the cancellation and the revision with the clock of the database, as the old code does, because the outbox finds the mails of a cancellation by the instant of its transaction.
+
+The read model of a gathering always carries the revision that the calendar file needs, the names of its projects and the derived values last day to answer, deadline passed, begun and ended. The read model of a project carries its span, the number of its gatherings and whether it is past. The order of projects is a function of the domain, because it is a rule with edge cases. A port for queries returns the read models. A port for the clock gives the current day of the instance.
 
 No record. Section 5 names the aggregates of Planning as two small ones, and this fills that draft.
 
@@ -111,7 +115,9 @@ No record. [How contexts connect](../../../docs/arc42/08-cross-cutting-concepts.
 
 ### 6. Locks
 
-A use case that creates or changes a gathering first locks every project that the request names, in ascending order of the identifier and with the lock of a change. A use case that changes a gathering then locks it together with the gatherings of these projects that have not ended, in one statement and in ascending order of the identifier. The request names the projects, so the set is known before any row is read. A use case that cancels or deletes a gathering locks only the gathering, as today. A use case that deletes a project locks the project.
+A use case that creates or changes a gathering first locks every project that the request names, in ascending order of the identifier and with the lock of a change. A use case that changes a gathering then locks it together with the gatherings of these projects that have not ended, in one statement and in ascending order of the identifier. The request names the projects, so the set is known before any row is read. A use case that cancels or deletes a gathering locks only the gathering, as today. A use case that deletes a project locks the project. A use case that changes a project locks it too before it writes.
+
+A cancellation holds no lock on the projects of its gathering, so the repository stores it with a write of its own that leaves the memberships alone. Writing the memberships again would wait for a deletion of one of the projects and then break the foreign key.
 
 Locking the projects that the gathering has in its row was rejected. The row is read before its lock, so a second save could add a project in between, and the use case would then hold the gathering while it waits for that project, which [concurrency](../../../docs/arc42/08-cross-cutting-concepts.md#concurrency) rules out.
 
@@ -133,7 +139,7 @@ No record. Section 8 documents it.
 
 ### 8. Schema `planning` and three views for the old code
 
-The three tables move into the schema `planning`. The old schema gets the views `gatherings`, `projects` and `gathering_projects`, each over the table of the same name with every column. The old code of Participation reads them in its joins and takes row locks through them, which PostgreSQL applies to the rows of the table. No production code writes through them. The tests of the old modules keep seeding rows through them, which a simple view accepts. `dev/structure.py` extends its check for writes through the view `members` to these names.
+The three tables move into the schema `planning`. The old schema gets the views `gatherings`, `projects` and `gathering_projects`, each over the table of the same name with every column. The old code of Participation reads them in its joins and takes row locks through them, which PostgreSQL applies to the rows of the table. No production code writes through them. A view knows no primary key, so a query that groups by the identifier of a project names the other columns it reads. The tests of the old modules keep seeding rows through them, which a simple view accepts. `dev/structure.py` extends its check for writes through the view `members` to these names.
 
 Rewriting the about 20 statements of the old code to calls of Planning was rejected for this change. Each of them is a query of Participation that the move of Participation rewrites against its own port, so the work would be done twice. The old code naming `planning.gatherings` directly was rejected, because only the adapters of Planning name that schema and the check for schemas would need an exception.
 
@@ -141,10 +147,10 @@ No record. The [transitional structures](../../../docs/arc42/11-risks-and-techni
 
 ### 9. How the binary wires Planning
 
-- `planning-application` defines the proof of an organizer in its own words. `planning-adapters` defines the trait for the check and the extractor, and the binary issues the proof from the check of Access, as [authentication and authorization](../../../docs/arc42/08-cross-cutting-concepts.md#authentication-and-authorization) says. `dev/structure.py` limits who may issue the proof of Roster today. Its check exempts only `roster-application` and its message names Roster, so it learns the proof of Planning with a message of its own.
-- `planning-adapters` defines one trait for what its routes need, which is the transactions, the receivers of events and the clock. The binary implements it for its state in a new module `server/src/planning.rs`.
+- `planning-application` defines the proof of an organizer in its own words. `planning-adapters` defines the trait for the check and the extractor, and the binary issues the proof from the check of Access, as [authentication and authorization](../../../docs/arc42/08-cross-cutting-concepts.md#authentication-and-authorization) says. `dev/structure.py` limits who may issue the proof of Roster today. Its message names Roster for every proof, so it learns to name the context that owns the proof.
+- `planning-adapters` defines one trait for what its routes need, which is the transactions, the receivers of events and the clock. The binary fixes the day once per request and gives it to the clock and to the receivers, so both judge a gathering by the same day. The binary implements it for its state in a new module `server/src/planning.rs`.
 - The same module holds the adapter that hands the events of Planning to the old code. It is marked `#[deprecated]` and named in the transitional structures.
-- The same module holds the functions through which the old code reads a gathering or a project. They call the entries of the queries of Planning that take a connection and turn a technical error back into the error of the database library, like the functions for Roster.
+- The same module holds the functions through which the old code reads a gathering or a project. They call the entries of the queries of Planning that take a connection and turn a technical error back into the error of the database library, like the functions for Roster. They return the gathering and the project as the API shows them, with plain integers, so the old code keeps its types. The two row locks that the old code takes on a project and on its gatherings move to `line_ups.rs`.
 - The receivers of Roster events in the binary lose nothing. None of them calls Planning.
 
 No record. Sections 5 and 8 document the wiring of a context.
@@ -159,7 +165,7 @@ Step one gives the half of Participation homes in the old code, so that `gatheri
 |`joins.rs`|The join with invited members, its check with the route and the confirmation, from `gatherings.rs`|
 |`gathering_lists.rs`|The lists with counts, the counts of one gathering and the list of projects with the size of the line-up|
 
-In step one `gatherings.rs` and `projects.rs` call these modules at the four points that become events in step two. The deletion of a project deletes the line-up, the links and the mails through `project_links::delete_of_projects`, which the retention already uses, so the receiver of step two exists and the cascade finds nothing left. The deletion of a gathering still relies on the cascades for the rows of invitations, declines, records of project mails and old links. In step two the two files go. The integration tests of Planning stay in the binary, in a module per subject, as the tests of Roster and Access did.
+In step one `gatherings.rs` and `projects.rs` call these modules at the four points that become events in step two. The deletion of a project deletes the line-up, the links and the mails through `project_links::delete_of_projects`, which the retention already uses, so the receiver of step two exists and the cascade finds nothing left. The deletion of a gathering still relies on the cascades for the rows of invitations, declines, records of project mails and old links. In step two the two files lose their production code. The integration tests of Planning stay in the binary, in a module per subject, as the tests of Roster and Access did. These modules keep the names `gatherings.rs` and `projects.rs` and hold nothing but tests.
 
 No record. Section 5 names the files of Participation, and section 11 the transitional structures.
 

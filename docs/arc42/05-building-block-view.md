@@ -105,7 +105,7 @@ A list that shows data of Planning together with data of Participation, such as 
 
 |Notified context|Raising context|Events|
 |-|-|-|
-|Participation|Planning|A cancelled gathering, a deleted gathering, a gathering that joined or left a project, a deleted project|
+|Participation|Planning|A cancelled gathering, a gathering about to be deleted, a gathering whose projects changed, a project about to be deleted|
 |Participation|Roster|A member about to be deleted, a member who became active again|
 |Access|Roster|A member about to be deactivated, a member about to be deleted|
 |Delivery|Roster|A member about to be deleted|
@@ -131,8 +131,8 @@ The target is one folder per context under `server/` with one crate per ring. Fo
 |-|-|
 |Responsibility|Keeps what takes place when, which means gatherings and the projects that collect them.|
 |Interface|Use cases to keep gatherings and projects and to read them, and the domain events about a gathering that changes its state or its projects.|
-|Place in the source code|Target `server/planning/`. Today `gatherings.rs` and `projects.rs`.|
-|Open points|`gatherings.rs` and `projects.rs` call functions of Participation directly where Planning announces a domain event in the target. The deletion of a gathering still relies on cascades of the database for the rows of Participation.|
+|Place in the source code|`server/planning/`|
+|Open points|None.|
 
 #### Participation
 
@@ -141,7 +141,7 @@ The target is one folder per context under `server/` with one crate per ring. Fo
 |Responsibility|Decides who is invited to which gathering and keeps their answers.|
 |Interface|Use cases to invite, remind, answer and place line-ups and to read the overview, and the use cases that react to the events of Planning and Roster.|
 |Place in the source code|Target `server/participation/`. Today `invitations.rs`, `responses.rs`, `project_links.rs`, `line_ups.rs`, `joins.rs`, `gathering_lists.rs` and `calendar.rs`.|
-|Open points|The cut of the aggregates is a draft, see [White box Participation](#white-box-participation). `calendar.rs` reads the type `Gathering` of Planning and needs its data through a port. `responses.rs` also runs the retention of every context, which each context takes over for its own data. Today these files depend on each other and on `gatherings.rs` and `projects.rs` in both directions, and several of them read the tables of Planning in SQL.|
+|Open points|The cut of the aggregates is a draft, see [White box Participation](#white-box-participation). `calendar.rs` and several other files read the type `Gathering` of the adapters of Planning and need its data through a port. `responses.rs` also runs the retention of every context, which each context takes over for its own data. Today these files depend on each other in both directions, and several of them read and lock the tables of Planning through views, see [transitional structures](11-risks-and-technical-debt.md#transitional-structures).|
 
 #### Access
 
@@ -167,7 +167,7 @@ The target is one folder per context under `server/` with one crate per ring. Fo
 |-|-|
 |Responsibility|Holds the identifiers of member, gathering and project.|
 |Interface|The identifier types.|
-|Place in the source code|`server/kernel`. It holds the identifier of a member. Gathering and project are plain integers until Planning moves.|
+|Place in the source code|`server/kernel`|
 |Open points|Nothing else may enter the kernel without a decision, because each addition couples every context.|
 
 #### Use case
@@ -194,7 +194,7 @@ The target is one folder per context under `server/` with one crate per ring. Fo
 |-|-|
 |Responsibility|Holds what belongs to no context, which is reading the configuration, wiring adapters to ports, serving the client, health, the legal links, the timers for background work and the one place that handles a technical error.|
 |Interface|The commands of the binary, which the [installation guide](../operating/installation.md#commands) lists.|
-|Place in the source code|`server/`. `roster.rs` wires Roster, `access.rs` gives Access its members, secrets, clock and mail, `actions.rs` logs each action and handles a technical error, `main.rs`, `api.rs`, `serving.rs`, `client.rs`, `configuration.rs`, `database.rs`, `health.rs` and `legal.rs` hold the rest, and `localization.rs` and `secret.rs` have no home yet.|
+|Place in the source code|`server/`. `roster.rs` wires Roster, `planning.rs` wires Planning, `access.rs` gives Access its members, secrets, clock and mail, `actions.rs` logs each action and handles a technical error, `main.rs`, `api.rs`, `serving.rs`, `client.rs`, `configuration.rs`, `database.rs`, `health.rs` and `legal.rs` hold the rest, and `localization.rs` and `secret.rs` have no home yet.|
 |Open points|Localization is open. The adapters of several contexts need it for mail and for error codes, and the architecture names no home for it. The same holds for the creation and hashing of secrets, which lie in `secret.rs` today. The routes of the old modules check a session through an extractor in `access.rs`, see [transitional structures](11-risks-and-technical-debt.md#transitional-structures).|
 
 ### White box client
@@ -255,6 +255,6 @@ The cut of the aggregates is a draft from the glossary. Where it differs from th
 The other contexts have no level 3 for these reasons.
 
 - Roster has two small aggregates, member and section, with no entity inside and no rule that spans them.
-- Planning has two small aggregates, gathering and project, whose rules each touch one root.
+- Planning has two small aggregates, gathering and project, whose rules each touch one root. The membership of a gathering in projects belongs to the gathering.
 - Access has three small aggregates, organizer role, sign-in link and session. None refers to another one. The only rule that spans them is that a loss of the role ends the sessions and the unused sign-in links.
 - Delivery has one aggregate, the mail of the outbox, and no rule of the domain.
