@@ -20,7 +20,7 @@
 
 ## 4. Projects
 
-- [ ] 4.1 Change `DeleteProject.tsx` to the question and remove `onCountdown` from `ProjectForm.tsx`, and replace the tests of the period in `projects.integration.test.tsx`
+- [x] 4.1 Change `DeleteProject.tsx` to the question and remove `onCountdown` from `ProjectForm.tsx`, and replace the tests of the period in `projects.integration.test.tsx`
 - [ ] 4.2 Change `RemoveFromLineUp.tsx` to the question and remove its region for the failure, and replace its tests in `member.integration.test.tsx`
 - [ ] 4.3 Change `AskedLineUp.tsx` to the question, keep it mounted while the question is open and close it when the member joined the line-up meanwhile, and replace its tests in `member.integration.test.tsx`, including status 404, after which the page shows the view of a member of the line-up without an error and with the focus on the main heading
 - [ ] 4.4 Verify that the integration tests of the projects pass

@@ -26,7 +26,7 @@ import type { AskedMember, Gathering, LineUpMember, ListedProject, Member, Proje
 import { createBundle, formatMessage } from '@/l10n/bundle'
 import { hasFailed } from '@/lib/dataOf'
 import type { Translate } from '@/l10n/translate'
-import { pressWithFocusOnBody, renderApp, violations, withdrawWarning } from '@/testing/app'
+import { closeQuestion, confirmQuestion, expectFailureInQuestion, openQuestion, pressWithFocusOnBody, renderApp, violations } from '@/testing/app'
 import { forgetLineUpOpenInMemory } from './-components/lineUpStorage'
 import { pendingInvitations } from '@/testing/pendingInvitations'
 import { setupApiServer } from '@/testing/server'
@@ -205,14 +205,6 @@ function groupTriggers(section: HTMLElement) {
     .queryAllByRole('button')
     .filter((button) => button.hasAttribute('aria-expanded'))
     .map((button) => `${button.textContent} ${button.getAttribute('aria-expanded')}`)
-}
-
-/** Presses the button of the deletion with fake timers that the test advances. */
-async function pressDelete() {
-  vi.useFakeTimers({ shouldAdvanceTime: true })
-  const user = userEvent.setup({ advanceTimers: vi.advanceTimersByTime })
-  await user.click(await screen.findByRole('button', { name: 'Delete project' }))
-  return user
 }
 
 describe('gathering list', () => {
@@ -522,10 +514,6 @@ describe('form of a project', () => {
 })
 
 describe('deletion of a project', () => {
-  afterEach(() => {
-    vi.useRealTimers()
-  })
-
   it('names what goes with the project and how many gatherings stay', async () => {
     signedIn([spanned(4), { ...spanned(1), id: 8, name: 'Passion' }, { ...oratorio, id: 9, name: 'Johannespassion' }])
     const { router } = renderApp('/projects/7/edit')
@@ -540,49 +528,32 @@ describe('deletion of a project', () => {
     expect(deutsch('project-delete-consequence', { count: 1 })).toBe('Das Treffen bleibt mit allen, die daran stehen.')
   })
 
-  it('warns and withdraws', async () => {
-    const requests = signedIn()
+  it('asks with the sentence of the section and sends nothing before the confirmation', async () => {
+    const requests = signedIn([oratorio])
     renderApp('/projects/7/edit')
-    const user = await pressDelete()
-    const withdraw = screen.getByRole('button', { name: 'Withdraw deletion' })
-    expect(withdraw.getAttribute('data-variant')).toBe('outline')
-    expect(document.activeElement).toBe(withdraw)
-    const status = screen.getAllByRole('status').find((region) => region.querySelector('[data-variant="warning"]'))!
-    expect(status.textContent).toBe('Weihnachtsoratorium will be deleted shortly. Press the button again to withdraw it. The list of gatherings opens afterwards.')
-    await user.click(withdraw)
-    await act(() => vi.advanceTimersByTimeAsync(15000))
+    await openQuestion('Delete project')
+    expect(
+      screen.getByRole('alertdialog', { name: 'Delete Weihnachtsoratorium?', description: 'This also removes the line-up, the asked members and the links to the project.' }),
+    ).toBeTruthy()
+    await closeQuestion()
     expect(requests).toEqual([])
-    expect(screen.getByText('Weihnachtsoratorium stays.')).toBeTruthy()
+    const trigger = screen.getByRole('button', { name: 'Delete project' })
+    expect(trigger.getAttribute('data-variant')).toBe('outline')
+    await waitFor(() => expect(document.activeElement).toBe(trigger))
     expect(deutsch('project-delete')).toBe('Projekt löschen')
-    expect(deutsch('project-delete-pending', { name: 'Weihnachtsoratorium' })).toBe(
-      'Weihnachtsoratorium wird gleich gelöscht. Drücke den Knopf noch einmal, um das zu widerrufen. Danach geht es zur Liste der Treffen.',
-    )
+    expect(deutsch('project-delete-title', { name: 'Weihnachtsoratorium' })).toBe('Weihnachtsoratorium löschen?')
   })
 
-  it('says while the time stands that nothing happens', async () => {
-    signedIn()
-    renderApp('/projects/7/edit')
-    const user = await pressDelete()
-    await user.click(screen.getByRole('button', { name: 'Pause the time' }))
-    expect(withdrawWarning()).toBe('Weihnachtsoratorium is not deleted while the time stands still. Press the button again to withdraw it. The list of gatherings opens afterwards.')
-    await user.click(screen.getByRole('button', { name: 'Let the time run' }))
-    expect(withdrawWarning()).toBe('Weihnachtsoratorium will be deleted shortly. Press the button again to withdraw it. The list of gatherings opens afterwards.')
-    expect(deutsch('project-delete-paused', { name: 'Weihnachtsoratorium' })).toBe(
-      'Weihnachtsoratorium wird nicht gelöscht, solange die Zeit steht. Drücke den Knopf noch einmal, um das zu widerrufen. Danach geht es zur Liste der Treffen.',
-    )
-  })
-  it('deletes after ten seconds and confirms it on the gathering list', async () => {
+  it('deletes after the confirmation and reports it on the gathering list', async () => {
     const requests = signedIn()
     const { router } = renderApp('/projects/7/edit')
-    await pressDelete()
-    await act(() => vi.advanceTimersByTimeAsync(10000))
+    await confirmQuestion('Delete project')
     await waitFor(() => expect(router.state.location.pathname).toBe('/gatherings'))
     expect(requests).toEqual(['delete'])
     const alert = await screen.findByText('Weihnachtsoratorium was deleted.')
     await waitFor(() => expect(alert.closest('[data-slot="alert"]')).toBe(document.activeElement))
     expect(router.state.location.href).toBe('/gatherings')
     expect(deutsch('gatherings-deleted', { name: 'Weihnachtsoratorium' })).toBe('Weihnachtsoratorium ist gelöscht.')
-    vi.useRealTimers()
     await act(() => router.navigate({ to: '/projects/new' }))
     await screen.findByRole('heading', { level: 1, name: 'Create project' })
     act(() => router.history.back())
@@ -595,29 +566,23 @@ describe('deletion of a project', () => {
     server.use(http.delete('*/api/projects/:id', () => new HttpResponse(null, { status: 404 })))
     const { router, queryClient } = renderApp('/projects/7/edit')
     queryClient.setQueryData(['/api/projects/8/gatherings'], { status: 200, data: { upcoming: [], pastAndCancelled: [] } })
-    await pressDelete()
-    await act(() => vi.advanceTimersByTimeAsync(10000))
+    await confirmQuestion('Delete project')
     await waitFor(() => expect(router.state.location.pathname).toBe('/gatherings'))
     expect(queryClient.getQueryData(['/api/projects/7'])).toBeUndefined()
     expect(queryClient.getQueryState(['/api/projects/8/gatherings'])?.isInvalidated).toBe(true)
   })
 
-  it('keeps the form open when the deletion fails', async () => {
+  it('keeps the form behind the question when the deletion fails', async () => {
     signedIn()
     server.use(http.delete('*/api/projects/:id', () => new HttpResponse(null, { status: 500 })))
     const { router } = renderApp('/projects/7/edit')
-    await pressDelete()
-    await act(() => vi.advanceTimersByTimeAsync(10000))
-    const alert = await screen.findByText('Something went wrong. Try again.')
-    expect(alert.closest('section')?.querySelector('h2')?.textContent).toBe('Delete project')
-    expect(alert.closest('[role="alert"]')).toBeTruthy()
+    await expectFailureInQuestion('Delete project')
     expect(router.state.location.pathname).toBe('/projects/7/edit')
   })
   it('leaves the form out of the history, so "Back" opens the gathering list it came from', async () => {
     signedIn()
     const { router } = renderApp(createMemoryHistory({ initialEntries: ['/gatherings', '/projects/7/edit'], initialIndex: 1 }))
-    await pressDelete()
-    await act(() => vi.advanceTimersByTimeAsync(10000))
+    await confirmQuestion('Delete project')
     await screen.findByText('Weihnachtsoratorium was deleted.')
     const requested: string[] = []
     server.use(
@@ -637,8 +602,7 @@ describe('deletion of a project', () => {
   it('opens the gathering list when "Back" reaches the page of the deleted project', async () => {
     signedIn()
     const { router } = renderApp(createMemoryHistory({ initialEntries: ['/gatherings', '/projects/7', '/projects/7/edit'], initialIndex: 2 }))
-    await pressDelete()
-    await act(() => vi.advanceTimersByTimeAsync(10000))
+    await confirmQuestion('Delete project')
     await screen.findByText('Weihnachtsoratorium was deleted.')
     const requested: string[] = []
     server.use(
@@ -654,16 +618,6 @@ describe('deletion of a project', () => {
     expect(await screen.findByRole('heading', { level: 1, name: 'Gatherings' })).toBeTruthy()
     expect(screen.queryByRole('heading', { level: 1, name: 'Edit Weihnachtsoratorium' })).toBeNull()
     expect(screen.queryByText('Something went wrong. Try again.')).toBeNull()
-  })
-
-  it('wraps a name of 100 characters in the warning and the withdrawn message', async () => {
-    const name = 'N'.repeat(100)
-    signedIn([{ ...oratorio, name }])
-    renderApp('/projects/7/edit')
-    const user = await pressDelete()
-    expect(screen.getByText(new RegExp(`^${name} will be deleted shortly`)).closest('[data-slot="alert"]')!.className).toContain('wrap-anywhere')
-    await user.click(screen.getByRole('button', { name: 'Withdraw deletion' }))
-    expect(screen.getByText(`${name} stays.`).className).toContain('wrap-anywhere')
   })
 })
 
