@@ -33,7 +33,7 @@ The client ships an SVG for current browsers, an ICO of 32 px for programs that 
 
 ### Places in the architecture documentation
 
-[Cross-cutting concepts, user interface](../../../docs/arc42/08-cross-cutting-concepts.md#user-interface) gets a row for the name of the product and its icon. No decision needs a record, because this section holds their subject.
+[Cross-cutting concepts, user interface](../../../../docs/arc42/08-cross-cutting-concepts.md#user-interface) gets a row for the name of the product and its icon. No decision needs a record, because this section holds their subject.
 
 ## Risks / Trade-offs
 
