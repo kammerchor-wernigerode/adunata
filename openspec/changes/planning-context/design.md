@@ -171,7 +171,7 @@ No record. Section 5 names the files of Participation, and section 11 the transi
 
 ### 11. Technical errors and log entries
 
-The routes of Planning name their use case in the answer and hand a technical error to the layer of the binary, like the routes of Roster and Access. An error inside a receiver reaches the layer through the port for events. The routes that stay with Participation keep their plain status 500 until Participation moves. A request without a session writes no log entry, as for Roster. The extractor answers with status 401 before the route names its use case, and a log entry for it would be a new mechanism for every context.
+The routes of Planning name their use case in the answer and hand a technical error to the layer of the binary, like the routes of Roster and Access. An error inside a receiver reaches the layer through the port for events. The old code there reads Planning and Roster through functions that return an error of the database library, so that error keeps the original one inside, and the layer logs its code and never its message. The routes that stay with Participation keep their plain status 500 until Participation moves. A request without a session writes no log entry, as for Roster. The extractor answers with status 401 before the route names its use case, and a log entry for it would be a new mechanism for every context.
 
 No record. Section 8 documents it.
 

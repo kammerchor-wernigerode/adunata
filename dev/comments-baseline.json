@@ -204,7 +204,7 @@
   "server/src/health.rs": 2,
   "server/src/invitations.rs": 45,
   "server/src/joins.rs": 6,
-  "server/src/line_ups.rs": 11,
+  "server/src/line_ups.rs": 10,
   "server/src/localization.rs": 4,
   "server/src/mail.rs": 22,
   "server/src/main.rs": 3,

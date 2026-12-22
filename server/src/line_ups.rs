@@ -351,7 +351,6 @@ pub async fn lock_project(connection: &mut PgConnection, id: i64) -> Result<bool
         .map(|found| found.is_some())
 }
 
-/// Locks the gatherings of the given projects that have not ended on the given date, cancelled ones included, in the order of their ids, and returns their ids. Saving a line-up, joining it through a link to a project and an activation lock this set, so that two of them that share a cancelled gathering see the rows of the line-up the other left when one checks whether another line-up holds the member.
 pub async fn lock_unended_in_projects(
     connection: &mut PgConnection,
     project_ids: &[i64],

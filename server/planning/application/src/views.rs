@@ -33,7 +33,8 @@ pub struct GatheringView {
 }
 
 impl GatheringView {
-    pub(crate) fn on(today: Date, record: GatheringRecord) -> Self {
+    #[must_use]
+    pub fn on(today: Date, record: GatheringRecord) -> Self {
         let details = &record.details;
         Self {
             last_day_to_answer: details.last_day_to_answer(),
@@ -60,7 +61,8 @@ pub struct ProjectView {
 }
 
 impl ProjectView {
-    pub(crate) fn on(today: Date, record: ProjectRecord) -> Self {
+    #[must_use]
+    pub fn on(today: Date, record: ProjectRecord) -> Self {
         Self {
             past: record.standing.is_past(today),
             record,

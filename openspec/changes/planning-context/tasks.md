@@ -62,5 +62,5 @@ Groups 1 to 4 are step one and form the first pull request. Groups 5 to 10 are s
 
 ## 10. Checks of step two
 
-- [ ] 10.1 Run `/openspec-update-change`, `/openspec-verify-change` and `openspec validate planning-context --strict`. Verify that nothing is open.
+- [x] 10.1 Run `/openspec-update-change`, `/openspec-verify-change` and `openspec validate planning-context --strict`. Verify that nothing is open.
 - [ ] 10.2 Run `factory/checks.sh` and the end-to-end tests. Verify exit status 0, and report the duration of the checks of the push in the pull request against the limit of 12 minutes.
