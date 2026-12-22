@@ -642,7 +642,7 @@ pub async fn gathering_cancelled(
     .await
 }
 
-/// Queues the cancellation mail for every member a cancellation would reach when the deletion cancelled the gathering. Each mail belongs to its member alone, so it stays in the outbox once the gathering and its invitations are gone. At a gathering cancelled earlier, the cancellation mails that still wait come loose from their invitations the same way. Only the waiting mails queued at `cancelled_at`, in the transaction that cancelled the gathering, come loose. A waiting mail queued later, such as a reminder, stays with its invitation and goes with it. At a gathering cancelled earlier the invitations are locked in the order of their identifiers before their mails, in the order a deletion of a member takes them, so the two deletions never wait on each other in a circle. In every case this function then deletes the invitations of the gathering itself, with their responses and the mails that still belong to them, because no foreign key does it any more. That statement locks the invitations in no fixed order. The caller holds the lock of the gathering and deletes it in the same transaction.
+/// Queues the cancellation mail when the deletion cancelled the gathering, or detaches the waiting cancellation mails of a gathering cancelled earlier, and then deletes the invitations of the gathering.
 #[deprecated(
     note = "transitional receiver of an event of Planning in the old code of Participation, removed by the change that moves Participation"
 )]
@@ -659,6 +659,10 @@ pub async fn gathering_about_to_be_deleted(
     } else {
         detach_cancellation_mails(connection, gathering_id).await?;
     }
+    sqlx::query("SELECT 1 FROM invitations WHERE gathering_id = $1 ORDER BY id FOR UPDATE")
+        .bind(gathering_id)
+        .execute(&mut *connection)
+        .await?;
     sqlx::query("DELETE FROM invitations WHERE gathering_id = $1")
         .bind(gathering_id)
         .execute(connection)
