@@ -4,7 +4,7 @@ import path from 'node:path'
 import { act, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { http, HttpResponse } from 'msw'
-import { afterEach, describe, expect, it, vi } from 'vitest'
+import { describe, expect, it } from 'vitest'
 import {
   getCurrentSessionMockHandler,
   getGetGatheringMockHandler,
@@ -16,7 +16,7 @@ import {
 import type { Gathering, GatheringLineUpMember, OverviewRow } from '@/api/generated/model'
 import { createBundle, formatMessage } from '@/l10n/bundle'
 import type { Translate } from '@/l10n/translate'
-import { pressWithFocusOnBody, renderApp, violations, withdrawWarning } from '@/testing/app'
+import { closeQuestion, confirmQuestion, expectFailureInQuestion, openQuestion, pressWithFocusOnBody, renderApp, violations } from '@/testing/app'
 import { setupApiServer } from '@/testing/server'
 
 const server = setupApiServer()
@@ -241,18 +241,9 @@ describe('invitation that is not notified', () => {
   })
 })
 
-async function pressTakeOff() {
-  vi.useFakeTimers({ shouldAdvanceTime: true })
-  const user = userEvent.setup({ advanceTimers: vi.advanceTimersByTime })
-  await user.click(await screen.findByRole('button', { name: 'Take off this gathering: Clara Grün' }))
-  return user
-}
+const takeOff = 'Take off this gathering: Clara Grün'
 
 describe('section "This gathering"', () => {
-  afterEach(() => {
-    vi.useRealTimers()
-  })
-
   const clara: OverviewRow = { ...sophie, invitationId: 41, firstName: 'Clara', lastName: 'Grün', status: 'accepted', notified: true, mail: 'sent' }
   const inProject: Gathering = {
     id: 5,
@@ -332,49 +323,36 @@ describe('section "This gathering"', () => {
     expect(within(section).getByText('not notified yet').textContent).toBe('not notified yet')
   })
 
-  it('offers to withdraw instead of asking', async () => {
+  it('asks with the sentence of the section and sends nothing before the confirmation', async () => {
     const { changes } = serve()
-    await pressTakeOff()
-    const undo = screen.getByRole('button', { name: 'Withdraw removal' })
-    expect(undo.querySelector('[aria-hidden="true"]')!.textContent).toBe('(10)')
-    expect(undo.getAttribute('data-variant')).toBe('outline')
-    expect(document.activeElement).toBe(undo)
-    expect(screen.getByRole('button', { name: 'Pause the time' })).toBeTruthy()
-    const status = screen.getAllByRole('status').find((region) => region.querySelector('[data-variant="warning"]'))!
-    expect(status.textContent).toBe('Clara Grün will be taken off this gathering shortly. Press the button again to withdraw it. The overview of the gathering opens afterwards.')
-    await act(() => vi.advanceTimersByTimeAsync(3000))
+    const question = await openQuestion(takeOff)
+    expect(
+      screen.getByRole('alertdialog', {
+        name: 'Take Clara Grün off this gathering?',
+        description: 'The response lapses and the link to this gathering stops working. Clara Grün stays in the line-up.',
+      }),
+    ).toBe(question)
+    expect(within(question).getAllByRole('button').map((button) => button.textContent)).toEqual(['Back', 'Take off this gathering'])
+    await closeQuestion()
     expect(changes).toEqual([])
-    expect(deutsch('taken-out-take-off-pending', { name: 'Clara Grün' })).toBe(
-      'Clara Grün wird gleich von diesem Treffen genommen. Drücke den Knopf noch einmal, um das zu widerrufen. Danach geht es zur Übersicht des Treffens.',
-    )
+    await waitFor(() => expect(document.activeElement).toBe(screen.getByRole('button', { name: takeOff })))
+    expect(deutsch('taken-out-take-off-title', { name: 'Clara Grün' })).toBe('Clara Grün von diesem Treffen nehmen?')
   })
 
-  it('says while the time stands that nothing happens', async () => {
-    serve()
-    const user = await pressTakeOff()
-    await user.click(screen.getByRole('button', { name: 'Pause the time' }))
-    expect(withdrawWarning()).toBe('Clara Grün is not taken off this gathering while the time stands still. Press the button again to withdraw it. The overview of the gathering opens afterwards.')
-    await user.click(screen.getByRole('button', { name: 'Let the time run' }))
-    expect(withdrawWarning()).toBe('Clara Grün will be taken off this gathering shortly. Press the button again to withdraw it. The overview of the gathering opens afterwards.')
-    expect(deutsch('taken-out-take-off-paused', { name: 'Clara Grün' })).toBe(
-      'Clara Grün wird nicht von diesem Treffen genommen, solange die Zeit steht. Drücke den Knopf noch einmal, um das zu widerrufen. Danach geht es zur Übersicht des Treffens.',
-    )
-  })
-  it('withdraws taking off', async () => {
-    const { changes } = serve()
-    const user = await pressTakeOff()
-    await user.click(screen.getByRole('button', { name: 'Withdraw removal' }))
-    await act(() => vi.advanceTimersByTimeAsync(15000))
-    expect(changes).toEqual([])
-    expect(screen.getByText('Clara Grün stays at Probe.').closest('[role="status"]')).toBeTruthy()
-    expect(screen.getByRole('button', { name: 'Take off this gathering: Clara Grün' }).textContent).toBe('Take off this gathering')
-    expect(deutsch('taken-out-take-off-withdrawn', { name: 'Clara Grün', title: 'Probe' })).toBe('Clara Grün steht weiter an Probe.')
+  it('keeps the question open when the member leaves the line-up behind it and closes the section with "Back"', async () => {
+    const { queryClient } = serve()
+    await openQuestion(takeOff)
+    server.use(http.get('*/api/gatherings/5/line-up', () => HttpResponse.json([])))
+    await act(() => queryClient.refetchQueries({ queryKey: ['/api/gatherings/5/line-up'] }))
+    expect(screen.getByRole('alertdialog', { name: 'Take Clara Grün off this gathering?' })).toBeTruthy()
+    await closeQuestion()
+    expect(screen.queryByRole('heading', { level: 2, name: 'This gathering' })).toBeNull()
+    await waitFor(() => expect(document.activeElement).toBe(screen.getByRole('heading', { level: 1, name: 'Invitation of Clara Grün' })))
   })
 
-  it('takes off after ten seconds and opens the overview with the notice in focus', async () => {
+  it('takes off after the confirmation and opens the overview with the notice in focus', async () => {
     const { changes, router } = serve()
-    await pressTakeOff()
-    await act(() => vi.advanceTimersByTimeAsync(10000))
+    await confirmQuestion(takeOff, 'Take off this gathering')
     await waitFor(() => expect(router.state.location.pathname).toBe('/gatherings/5'))
     expect(changes).toEqual([{ takeOff: [41] }])
     const alert = await screen.findByText('Clara Grün was taken off this gathering.')
@@ -387,22 +365,16 @@ describe('section "This gathering"', () => {
   it('names nobody taken off when the server took nobody off', async () => {
     const { router } = serve()
     server.use(http.post('*/api/gatherings/5/line-up', () => HttpResponse.json({ takenOff: 0, takenBack: 0 })))
-    await pressTakeOff()
-    await act(() => vi.advanceTimersByTimeAsync(10000))
+    await confirmQuestion(takeOff, 'Take off this gathering')
     await waitFor(() => expect(router.state.location.pathname).toBe('/gatherings/5'))
     await screen.findByRole('heading', { level: 2, name: 'At this gathering' })
     expect(screen.queryByText(/was taken off this gathering/)).toBeNull()
   })
 
-  it('names a failed take off and keeps the member', async () => {
+  it('names a failed take off in the question and keeps the member', async () => {
     const { router } = serve()
     server.use(http.post('*/api/gatherings/5/line-up', () => new HttpResponse(null, { status: 500 })))
-    await pressTakeOff()
-    await act(() => vi.advanceTimersByTimeAsync(10000))
-    const error = await screen.findByText('Something went wrong. Try again.')
-    expect(error.closest('[role="alert"]')).toBeTruthy()
+    await expectFailureInQuestion(takeOff, 'Take off this gathering')
     expect(router.state.location.pathname).toBe('/gatherings/5/invitations/41')
-    await userEvent.click(screen.getByRole('button', { name: 'Take off this gathering: Clara Grün' }))
-    expect(screen.queryByText('Something went wrong. Try again.')).toBeNull()
   })
 })
