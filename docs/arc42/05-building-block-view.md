@@ -131,8 +131,8 @@ The target is one folder per context under `server/` with one crate per ring. Fo
 |-|-|
 |Responsibility|Keeps what takes place when, which means gatherings and the projects that collect them.|
 |Interface|Use cases to keep gatherings and projects and to read them, and the domain events about a gathering that changes its state or its projects.|
-|Place in the source code|Target `server/planning/`. Today `gatherings.rs` and the part of `projects.rs` that keeps name, description and gatherings.|
-|Open points|`gatherings.rs` also counts responses and places line-ups, which belong to Participation. `projects.rs` holds both halves of the project in one file and in one query, which joins the line-up to the gatherings. Both lists become queries of Participation.|
+|Place in the source code|Target `server/planning/`. Today `gatherings.rs` and `projects.rs`.|
+|Open points|`gatherings.rs` and `projects.rs` call functions of Participation directly where Planning announces a domain event in the target. The deletion of a gathering still relies on cascades of the database for the rows of Participation.|
 
 #### Participation
 
@@ -140,8 +140,8 @@ The target is one folder per context under `server/` with one crate per ring. Fo
 |-|-|
 |Responsibility|Decides who is invited to which gathering and keeps their answers.|
 |Interface|Use cases to invite, remind, answer and place line-ups and to read the overview, and the use cases that react to the events of Planning and Roster.|
-|Place in the source code|Target `server/participation/`. Today `invitations.rs`, `responses.rs`, `project_links.rs`, `calendar.rs` and the part of `projects.rs` that keeps the line-up.|
-|Open points|The cut of the aggregates is a draft, see [White box Participation](#white-box-participation). `calendar.rs` reads the type `Gathering` of Planning and needs its data through a port. `responses.rs` also runs the retention of every context, which each context takes over for its own data. Today these files depend on each other and on `gatherings.rs` in both directions.|
+|Place in the source code|Target `server/participation/`. Today `invitations.rs`, `responses.rs`, `project_links.rs`, `line_ups.rs`, `joins.rs`, `gathering_lists.rs` and `calendar.rs`.|
+|Open points|The cut of the aggregates is a draft, see [White box Participation](#white-box-participation). `calendar.rs` reads the type `Gathering` of Planning and needs its data through a port. `responses.rs` also runs the retention of every context, which each context takes over for its own data. Today these files depend on each other and on `gatherings.rs` and `projects.rs` in both directions, and several of them read the tables of Planning in SQL.|
 
 #### Access
 

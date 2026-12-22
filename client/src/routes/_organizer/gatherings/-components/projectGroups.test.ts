@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import type { Gathering, ListedGathering, Project } from '@/api/generated/model'
+import type { Gathering, ListedGathering, ListedProject } from '@/api/generated/model'
 import { projectSections } from './projectGroups'
 
 const counts = { accepted: 0, tentative: 0, declined: 0, pending: 0, notified: 0 }
@@ -16,15 +16,13 @@ const base: Gathering = {
   ended: false,
   projectIds: [],
   projects: [],
-  invited: false,
-  invitationCount: 0,
 }
 
 function listed(id: number, firstDay: string, lastDay: string, projectIds: number[], ended = false): ListedGathering {
   return { gathering: { ...base, id, title: `Gathering ${id}`, firstDay, lastDay, projectIds, ended }, counts }
 }
 
-function project(id: number, name: string, past = false, lastDay: string | null = null): Project {
+function project(id: number, name: string, past = false, lastDay: string | null = null): ListedProject {
   return { id, name, description: null, firstDay: lastDay, lastDay, gatheringCount: 0, past, activeLineUpCount: 0 }
 }
 

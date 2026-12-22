@@ -6,7 +6,7 @@ import { screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { http, HttpResponse } from 'msw'
 import { describe, expect, it } from 'vitest'
-import { getListProjectGatheringsQueryKey } from '@/api/generated/api'
+import { getGetGatheringCountsQueryKey, getListProjectGatheringsQueryKey } from '@/api/generated/api'
 import {
   getCurrentSessionMockHandler,
   getGetGatheringMockHandler,
@@ -21,6 +21,7 @@ import type { Gathering, GatheringLineUpMember, Invitation, Member, OverviewRow 
 import { createBundle, formatMessage } from '@/l10n/bundle'
 import type { Translate } from '@/l10n/translate'
 import { pressWithFocusOnBody, renderApp, violations } from '@/testing/app'
+import { pendingInvitations } from '@/testing/pendingInvitations'
 import { setupApiServer } from '@/testing/server'
 
 const server = setupApiServer()
@@ -44,8 +45,6 @@ const weekend: Gathering = {
   ended: false,
   projectIds: [],
   projects: [],
-  invited: false,
-  invitationCount: 0,
 }
 const adaInvited: Invitation = { id: 40, memberId: 1, firstName: 'Ada', lastName: 'Lovelace', linkActive: true, notified: true, mail: 'failed' }
 
@@ -118,6 +117,7 @@ describe('invitation actions', () => {
     )
     const { queryClient } = organizerPage()
     queryClient.setQueryData(getListProjectGatheringsQueryKey(7), { status: 200, data: { upcoming: [], pastAndCancelled: [] } })
+    queryClient.setQueryData(getGetGatheringCountsQueryKey(5), { status: 200, data: pendingInvitations(0) })
     await screen.findByRole('heading', { level: 2, name: 'Nobody invited yet' })
     await userEvent.click(screen.getByRole('button', { name: 'Cancel gathering' }))
     expect(screen.getByText('Cancel Rehearsal weekend and inform every invited member by mail?')).toBeTruthy()
@@ -125,6 +125,7 @@ describe('invitation actions', () => {
     await userEvent.click(screen.getAllByRole('button', { name: 'Cancel gathering' })[0]!)
     await waitFor(() => expect(cancelled).toBe(true))
     await waitFor(() => expect(queryClient.getQueryState(getListProjectGatheringsQueryKey(7))?.isInvalidated).toBe(true))
+    expect(queryClient.getQueryState(getGetGatheringCountsQueryKey(5))?.isInvalidated).toBe(true)
   })
 
   it('shows a gathering without invitations as nobody invited yet, without summary', async () => {
@@ -204,7 +205,7 @@ function withTakenOut(members: GatheringLineUpMember[]) {
 }
 
 describe('gathering in a project', () => {
-  const inProject: Gathering = { ...weekend, projectIds: [7], projects: [{ id: 7, name: 'Weihnachtsoratorium' }], invited: true, invitationCount: 1 }
+  const inProject: Gathering = { ...weekend, projectIds: [7], projects: [{ id: 7, name: 'Weihnachtsoratorium' }] }
   const inTwo: Partial<Gathering> = { projectIds: [7, 8], projects: [{ id: 8, name: 'Passion' }, { id: 7, name: 'Weihnachtsoratorium' }] }
   const claraRow: OverviewRow = {
     invitationId: 41,

@@ -32,9 +32,7 @@ export const ListGatheringsResponse = zod.object({
   "projects": zod.array(zod.object({
   "id": zod.int(),
   "name": zod.string()
-})).describe('The projects the gathering lies in, by name ignoring case.'),
-  "invited": zod.boolean().describe('Whether any member stands at the gathering. A member taken out there does not.'),
-  "invitationCount": zod.int().describe('The number of members who stand at the gathering, through a line-up or not.')
+})).describe('The projects the gathering lies in, by name ignoring case.')
 }).describe('A span of days on which the ensemble meets, as organizers see it.'),
   "counts": zod.object({
   "accepted": zod.int(),
@@ -62,9 +60,7 @@ export const ListGatheringsResponse = zod.object({
   "projects": zod.array(zod.object({
   "id": zod.int(),
   "name": zod.string()
-})).describe('The projects the gathering lies in, by name ignoring case.'),
-  "invited": zod.boolean().describe('Whether any member stands at the gathering. A member taken out there does not.'),
-  "invitationCount": zod.int().describe('The number of members who stand at the gathering, through a line-up or not.')
+})).describe('The projects the gathering lies in, by name ignoring case.')
 }).describe('A span of days on which the ensemble meets, as organizers see it.'),
   "counts": zod.object({
   "accepted": zod.int(),
@@ -81,9 +77,10 @@ export const ListGatheringsResponse = zod.object({
   "firstDay": zod.iso.date().nullish().describe('The first day of the first gathering, or null without a gathering.'),
   "lastDay": zod.iso.date().nullish().describe('The last day of the last gathering, or null without a gathering.'),
   "gatheringCount": zod.int(),
-  "past": zod.boolean().describe('Whether the last day has passed in the time zone of the instance. A project without a gathering is never past.'),
+  "past": zod.boolean().describe('Whether the last day has passed in the time zone of the instance. A project without a gathering is never past.')
+}).describe('A collection of gatherings with a name and a description. It spans from the first day of its first gathering to the last day of its last one, counting cancelled gatherings.').and(zod.object({
   "activeLineUpCount": zod.int().describe('The number of active members in the line-up.')
-}).describe('A collection of gatherings with a name and a description. It spans from the first day of its first gathering to the last day of its last one, counting cancelled gatherings.'))
+})).describe('A project with the size of its line-up.'))
 }).describe('Gatherings split at the present. Upcoming ones come first, ordered by first day. Past ones follow with the latest first. Every project follows in the order of the projects, so each id a gathering names stands among them.')
 
 
@@ -99,7 +96,7 @@ export const CreateGatheringBody = zod.object({
   "lastDay": zod.iso.date(),
   "responseDeadlineDays": zod.int().min(createGatheringBodyResponseDeadlineDaysMin).nullish().describe('Days before the first day at which responses close. Null or absent means no deadline.'),
   "projectIds": zod.array(zod.int()).optional().describe('The projects the gathering lies in. Absent means none.'),
-  "joinConfirmation": zod.string().nullish().describe('The confirmation of a check of the join, which a save that lets a gathering with invited members join a project carries. Its presence selects the locks of a join.')
+  "joinConfirmation": zod.string().nullish().describe('The confirmation of a check of the join, which a save that lets a gathering with invited members join a project carries.')
 })
 
 export const CreateGatheringResponse = zod.object({
@@ -119,9 +116,7 @@ export const CreateGatheringResponse = zod.object({
   "projects": zod.array(zod.object({
   "id": zod.int(),
   "name": zod.string()
-})).describe('The projects the gathering lies in, by name ignoring case.'),
-  "invited": zod.boolean().describe('Whether any member stands at the gathering. A member taken out there does not.'),
-  "invitationCount": zod.int().describe('The number of members who stand at the gathering, through a line-up or not.')
+})).describe('The projects the gathering lies in, by name ignoring case.')
 }).describe('A span of days on which the ensemble meets, as organizers see it.')
 
 
@@ -146,9 +141,7 @@ export const GetGatheringResponse = zod.object({
   "projects": zod.array(zod.object({
   "id": zod.int(),
   "name": zod.string()
-})).describe('The projects the gathering lies in, by name ignoring case.'),
-  "invited": zod.boolean().describe('Whether any member stands at the gathering. A member taken out there does not.'),
-  "invitationCount": zod.int().describe('The number of members who stand at the gathering, through a line-up or not.')
+})).describe('The projects the gathering lies in, by name ignoring case.')
 }).describe('A span of days on which the ensemble meets, as organizers see it.')
 
 
@@ -168,7 +161,7 @@ export const ChangeGatheringBody = zod.object({
   "lastDay": zod.iso.date(),
   "responseDeadlineDays": zod.int().min(changeGatheringBodyResponseDeadlineDaysMin).nullish().describe('Days before the first day at which responses close. Null or absent means no deadline.'),
   "projectIds": zod.array(zod.int()).optional().describe('The projects the gathering lies in. Absent means none.'),
-  "joinConfirmation": zod.string().nullish().describe('The confirmation of a check of the join, which a save that lets a gathering with invited members join a project carries. Its presence selects the locks of a join.')
+  "joinConfirmation": zod.string().nullish().describe('The confirmation of a check of the join, which a save that lets a gathering with invited members join a project carries.')
 })
 
 export const ChangeGatheringResponse = zod.object({
@@ -188,9 +181,7 @@ export const ChangeGatheringResponse = zod.object({
   "projects": zod.array(zod.object({
   "id": zod.int(),
   "name": zod.string()
-})).describe('The projects the gathering lies in, by name ignoring case.'),
-  "invited": zod.boolean().describe('Whether any member stands at the gathering. A member taken out there does not.'),
-  "invitationCount": zod.int().describe('The number of members who stand at the gathering, through a line-up or not.')
+})).describe('The projects the gathering lies in, by name ignoring case.')
 }).describe('A span of days on which the ensemble meets, as organizers see it.')
 
 
@@ -206,6 +197,19 @@ export const CancelParams = zod.object({
 })
 
 export const CancelResponse = zod.void()
+
+
+export const GetGatheringCountsParams = zod.object({
+  "id": zod.int().describe('Id of the gathering')
+})
+
+export const GetGatheringCountsResponse = zod.object({
+  "accepted": zod.int(),
+  "tentative": zod.int(),
+  "declined": zod.int(),
+  "pending": zod.int(),
+  "notified": zod.int().describe('The invitations whose member received a mail about the gathering, the ones a cancellation reaches.')
+}).describe('Invitations per status, either of one gathering or of one member across the open gatherings of a project. An invitation without a response is pending.')
 
 
 export const ListInvitationsParams = zod.object({
@@ -768,9 +772,10 @@ export const ListProjectsResponseItem = zod.object({
   "firstDay": zod.iso.date().nullish().describe('The first day of the first gathering, or null without a gathering.'),
   "lastDay": zod.iso.date().nullish().describe('The last day of the last gathering, or null without a gathering.'),
   "gatheringCount": zod.int(),
-  "past": zod.boolean().describe('Whether the last day has passed in the time zone of the instance. A project without a gathering is never past.'),
+  "past": zod.boolean().describe('Whether the last day has passed in the time zone of the instance. A project without a gathering is never past.')
+}).describe('A collection of gatherings with a name and a description. It spans from the first day of its first gathering to the last day of its last one, counting cancelled gatherings.').and(zod.object({
   "activeLineUpCount": zod.int().describe('The number of active members in the line-up.')
-}).describe('A collection of gatherings with a name and a description. It spans from the first day of its first gathering to the last day of its last one, counting cancelled gatherings.')
+})).describe('A project with the size of its line-up.')
 export const ListProjectsResponse = zod.array(ListProjectsResponseItem)
 
 
@@ -786,8 +791,7 @@ export const CreateProjectResponse = zod.object({
   "firstDay": zod.iso.date().nullish().describe('The first day of the first gathering, or null without a gathering.'),
   "lastDay": zod.iso.date().nullish().describe('The last day of the last gathering, or null without a gathering.'),
   "gatheringCount": zod.int(),
-  "past": zod.boolean().describe('Whether the last day has passed in the time zone of the instance. A project without a gathering is never past.'),
-  "activeLineUpCount": zod.int().describe('The number of active members in the line-up.')
+  "past": zod.boolean().describe('Whether the last day has passed in the time zone of the instance. A project without a gathering is never past.')
 }).describe('A collection of gatherings with a name and a description. It spans from the first day of its first gathering to the last day of its last one, counting cancelled gatherings.')
 
 
@@ -802,8 +806,7 @@ export const GetProjectResponse = zod.object({
   "firstDay": zod.iso.date().nullish().describe('The first day of the first gathering, or null without a gathering.'),
   "lastDay": zod.iso.date().nullish().describe('The last day of the last gathering, or null without a gathering.'),
   "gatheringCount": zod.int(),
-  "past": zod.boolean().describe('Whether the last day has passed in the time zone of the instance. A project without a gathering is never past.'),
-  "activeLineUpCount": zod.int().describe('The number of active members in the line-up.')
+  "past": zod.boolean().describe('Whether the last day has passed in the time zone of the instance. A project without a gathering is never past.')
 }).describe('A collection of gatherings with a name and a description. It spans from the first day of its first gathering to the last day of its last one, counting cancelled gatherings.')
 
 
@@ -823,8 +826,7 @@ export const ChangeProjectResponse = zod.object({
   "firstDay": zod.iso.date().nullish().describe('The first day of the first gathering, or null without a gathering.'),
   "lastDay": zod.iso.date().nullish().describe('The last day of the last gathering, or null without a gathering.'),
   "gatheringCount": zod.int(),
-  "past": zod.boolean().describe('Whether the last day has passed in the time zone of the instance. A project without a gathering is never past.'),
-  "activeLineUpCount": zod.int().describe('The number of active members in the line-up.')
+  "past": zod.boolean().describe('Whether the last day has passed in the time zone of the instance. A project without a gathering is never past.')
 }).describe('A collection of gatherings with a name and a description. It spans from the first day of its first gathering to the last day of its last one, counting cancelled gatherings.')
 
 
@@ -881,9 +883,7 @@ export const ListProjectGatheringsResponse = zod.object({
   "projects": zod.array(zod.object({
   "id": zod.int(),
   "name": zod.string()
-})).describe('The projects the gathering lies in, by name ignoring case.'),
-  "invited": zod.boolean().describe('Whether any member stands at the gathering. A member taken out there does not.'),
-  "invitationCount": zod.int().describe('The number of members who stand at the gathering, through a line-up or not.')
+})).describe('The projects the gathering lies in, by name ignoring case.')
 }).describe('A span of days on which the ensemble meets, as organizers see it.'),
   "counts": zod.object({
   "accepted": zod.int(),
@@ -912,9 +912,7 @@ export const ListProjectGatheringsResponse = zod.object({
   "projects": zod.array(zod.object({
   "id": zod.int(),
   "name": zod.string()
-})).describe('The projects the gathering lies in, by name ignoring case.'),
-  "invited": zod.boolean().describe('Whether any member stands at the gathering. A member taken out there does not.'),
-  "invitationCount": zod.int().describe('The number of members who stand at the gathering, through a line-up or not.')
+})).describe('The projects the gathering lies in, by name ignoring case.')
 }).describe('A span of days on which the ensemble meets, as organizers see it.'),
   "counts": zod.object({
   "accepted": zod.int(),

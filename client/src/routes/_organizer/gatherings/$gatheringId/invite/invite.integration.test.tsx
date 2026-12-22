@@ -5,9 +5,10 @@ import userEvent from '@testing-library/user-event'
 import { format, subMonths } from 'date-fns'
 import { http, HttpResponse } from 'msw'
 import { describe, expect, it } from 'vitest'
-import { getGetGatheringQueryKey, getListProjectGatheringsQueryOptions } from '@/api/generated/api'
+import { getGetGatheringCountsQueryKey, getGetGatheringCountsQueryOptions, getListProjectGatheringsQueryOptions } from '@/api/generated/api'
 import {
   getCurrentSessionMockHandler,
+  getGetGatheringCountsMockHandler,
   getGetGatheringMockHandler,
   getLegalLinksMockHandler,
   getListGatheringsMockHandler,
@@ -17,8 +18,9 @@ import {
   getListSectionsMockHandler,
   getOverviewMockHandler,
 } from '@/api/generated/api.msw'
-import type { Gathering, GatheringList, Invitation, LineUpMember, Member, Project } from '@/api/generated/model'
+import type { Gathering, GatheringList, Invitation, LineUpMember, ListedProject, Member } from '@/api/generated/model'
 import { pressWithFocusOnBody, renderApp, violations } from '@/testing/app'
+import { pendingInvitations } from '@/testing/pendingInvitations'
 import { setupApiServer } from '@/testing/server'
 
 const server = setupApiServer()
@@ -42,8 +44,6 @@ const weekend: Gathering = {
   ended: false,
   projectIds: [],
   projects: [],
-  invited: false,
-  invitationCount: 0,
 }
 const counts = (pending: number) => ({ accepted: 0, tentative: 0, declined: 0, pending, notified: pending })
 const monthsAgo = (months: number) => format(subMonths(new Date(), months), 'yyyy-MM-dd')
@@ -65,7 +65,7 @@ function invitation(gatheringId: number, invitee: Member): Invitation {
   return { id: gatheringId * 100 + invitee.id, memberId: invitee.id, firstName: invitee.firstName, lastName: invitee.lastName, linkActive: true, notified: true, mail: 'sent' }
 }
 
-function project(id: number, name: string, activeLineUpCount: number, past = false): Project {
+function project(id: number, name: string, activeLineUpCount: number, past = false): ListedProject {
   return { id, name, description: null, firstDay: null, lastDay: null, gatheringCount: 0, past, activeLineUpCount }
 }
 
@@ -83,7 +83,7 @@ function inLineUp(person: Member): LineUpMember {
   }
 }
 
-type Setup = { invited?: Member[]; list?: Member[]; gathering?: Gathering; summerInvitees?: Member[]; projects?: Project[]; lineUp?: Member[] }
+type Setup = { invited?: Member[]; list?: Member[]; gathering?: Gathering; summerInvitees?: Member[]; projects?: ListedProject[]; lineUp?: Member[] }
 
 function handlers({ invited = [], list = members, gathering = weekend, summerInvitees = [hannah, ada], projects = [], lineUp = [] }: Setup) {
   server.use(
@@ -434,11 +434,13 @@ describe('choice of members to invite', () => {
     await queryClient.prefetchQuery(getListProjectGatheringsQueryOptions(7))
     await userEvent.click(await screen.findByRole('checkbox', { name: /Ada Lovelace/ }))
     await continueToCheck()
-    server.use(getGetGatheringMockHandler({ ...weekend, invited: true }))
+    server.use(getGetGatheringCountsMockHandler(pendingInvitations(0)))
+    await queryClient.prefetchQuery(getGetGatheringCountsQueryOptions(5))
+    server.use(getGetGatheringCountsMockHandler(pendingInvitations(1)))
     await userEvent.click(screen.getByRole('button', { name: 'Send invitation' }))
     await screen.findByText('One member invited.')
     await waitFor(() => expect(fetched).toEqual(['project', 'project']))
-    await waitFor(() => expect(queryClient.getQueryData<{ data: Gathering }>(getGetGatheringQueryKey(5))?.data.invited).toBe(true))
+    await waitFor(() => expect(queryClient.getQueryData(getGetGatheringCountsQueryKey(5))).toMatchObject({ data: { pending: 1 } }))
   })
 
   it.each([500, 422])('keeps the check with every tick when sending answers %i', async (status) => {

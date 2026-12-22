@@ -7,6 +7,7 @@ import { http, HttpResponse } from 'msw'
 import { describe, expect, it, onTestFinished, vi } from 'vitest'
 import {
   getCurrentSessionMockHandler,
+  getGetGatheringCountsMockHandler,
   getGetGatheringMockHandler,
   getLegalLinksMockHandler,
   getListInvitationsMockHandler,
@@ -15,10 +16,11 @@ import {
   getListProjectsMockHandler,
   getOverviewMockHandler,
 } from '@/api/generated/api.msw'
-import type { Gathering, GatheringInput, JoinCheck, JoinCheckInput, JoinedProject, Project } from '@/api/generated/model'
+import type { Gathering, GatheringInput, JoinCheck, JoinCheckInput, JoinedProject, ListedProject } from '@/api/generated/model'
 import { createBundle, formatMessage } from '@/l10n/bundle'
 import type { Translate } from '@/l10n/translate'
 import { pressWithFocusOnBody, renderApp, violations } from '@/testing/app'
+import { pendingInvitations } from '@/testing/pendingInvitations'
 import { recordRequests, setupApiServer } from '@/testing/server'
 
 const server = setupApiServer()
@@ -39,11 +41,9 @@ const advent: Gathering = {
   ended: false,
   projectIds: [],
   projects: [],
-  invited: true,
-  invitationCount: 27,
 }
 
-function project(id: number, name: string): Project {
+function project(id: number, name: string): ListedProject {
   return { id, name, description: null, firstDay: null, lastDay: null, gatheringCount: 0, past: false, activeLineUpCount: 0 }
 }
 
@@ -68,12 +68,13 @@ function joined(changes: Partial<JoinedProject> = {}): JoinedProject {
 
 const withResponses: JoinCheck = { invitedCount: 27, projects: [joined()], leaving, confirmation: 'first' }
 
-function signedIn(projects: Project[] = [oratorio, passion], gathering: Gathering = advent) {
+function signedIn(projects: ListedProject[] = [oratorio, passion], gathering: Gathering = advent, invited = 27) {
   server.use(
     getLegalLinksMockHandler({}),
     getCurrentSessionMockHandler({ id: 9, firstName: 'Ada', lastName: 'Lovelace' }),
     getListProjectsMockHandler(projects),
     getGetGatheringMockHandler(gathering),
+    getGetGatheringCountsMockHandler(pendingInvitations(invited)),
     getListLineUpMockHandler([]),
   )
 }
@@ -321,7 +322,7 @@ describe('step "Check the change"', () => {
   })
 
   it('opens the step when members were invited after the form opened', async () => {
-    signedIn(undefined, { ...advent, invited: false, invitationCount: 0 })
+    signedIn(undefined, undefined, 0)
     const checks = checking(checked(withResponses))
     const sent = answering(changed)
     renderApp('/gatherings/1/edit')
@@ -330,6 +331,38 @@ describe('step "Check the change"', () => {
     expect(sent.map((body) => body.joinConfirmation ?? null)).toEqual([null])
     expect(checks).toEqual([{ projectIds: [1], firstDay: '2027-12-06', lastDay: '2027-12-07' }])
     expect(within(step()).getByRole('alert').textContent).toBe('Something changed at Adventssingen in the meantime. Check the change again.')
+  })
+
+  it('opens the step at the next "Save" without a refused save when members were invited after the form opened', async () => {
+    signedIn(undefined, undefined, 0)
+    let reads = 0
+    server.use(
+      http.get('*/api/gatherings/:id/counts', () => {
+        reads += 1
+        return HttpResponse.json(pendingInvitations(reads === 1 ? 0 : 5))
+      }),
+    )
+    const checks = checking(checked(withResponses))
+    const sent = answering(changed)
+    renderApp('/gatherings/1/edit')
+    await join('Weihnachtsoratorium')
+    await userEvent.click(await screen.findByRole('button', { name: 'Back to the form' }))
+    await userEvent.click(await screen.findByRole('button', { name: 'Save' }))
+    await screen.findByRole('heading', { level: 1, name: 'Check the change' })
+    expect(checks).toHaveLength(2)
+    expect(sent).toHaveLength(1)
+  })
+
+  it('saves a gathering without invitations without the step', async () => {
+    signedIn(undefined, undefined, 0)
+    overviewOfTheGathering()
+    const checks = checking(checked(withResponses))
+    const sent = storing()
+    const { router } = renderApp('/gatherings/1/edit')
+    await join('Weihnachtsoratorium')
+    await waitFor(() => expect(router.state.location.pathname).toBe('/gatherings/1'))
+    expect(sent.map(({ projectIds, joinConfirmation }) => ({ projectIds, joinConfirmation }))).toEqual([{ projectIds: [1], joinConfirmation: undefined }])
+    expect(checks).toEqual([])
   })
 
   it('checks the join with the days of the form', async () => {

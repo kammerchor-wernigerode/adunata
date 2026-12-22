@@ -7,7 +7,7 @@ use sqlx::PgConnection;
 use use_case::Failure;
 
 use crate::api::AppState;
-use crate::{access, database, invitations, localization, mail, project_links, projects};
+use crate::{access, database, invitations, line_ups, localization, mail, project_links};
 
 pub struct Catalogs;
 
@@ -61,10 +61,10 @@ impl MemberEvents<PgConnection> for Receivers {
         match event {
             MemberEvent::AboutToBeDeactivated(_) => Ok(Ok(())),
             MemberEvent::AboutToBeDeleted(MemberId(id)) => {
-                mail::withdraw_of_member(connection, id).await?;
                 invitations::delete_of_member(connection, id).await?;
+                mail::withdraw_of_member(connection, id).await?;
                 project_links::delete_of_member(connection, id).await?;
-                projects::leave_line_ups(connection, id).await?;
+                line_ups::leave_line_ups(connection, id).await?;
                 Ok(Ok(()))
             }
             MemberEvent::BecameActive(MemberId(id)) => {

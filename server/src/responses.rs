@@ -17,6 +17,7 @@ use crate::configuration::{Retention, RetentionPeriod};
 use crate::gatherings;
 use crate::gatherings::Gathering;
 use crate::invitations::{self, MailState, PersonalLink};
+use crate::line_ups;
 use crate::localization;
 use crate::project_links::{self, Decline, ProjectLink};
 use crate::projects;
@@ -204,7 +205,7 @@ pub async fn expire(
     let mut transaction = pool.begin().await?;
     let responses_kept_since = kept_since(retention.responses, today);
     let expired = match responses_kept_since {
-        Some(since) => projects::lock_ended_before(&mut transaction, since).await?,
+        Some(since) => line_ups::lock_ended_before(&mut transaction, since).await?,
         None => Vec::new(),
     };
     if let Some(since) = kept_since(retention.comments, today) {
@@ -1176,8 +1177,7 @@ async fn build_project_page(
     };
     let mut shown = Vec::new();
     let mut moved_gathering = None;
-    for listed in gatherings::list_in_project(connection, link.project_id, today).await? {
-        let gathering = listed.gathering;
+    for gathering in gatherings::list_in_project(connection, link.project_id, today).await? {
         if link.old_gathering_id == Some(gathering.id) {
             moved_gathering = Some(gathering.title.clone());
         }
@@ -1311,7 +1311,7 @@ async fn save_in_project(
         .await?;
     } else {
         if !link.in_line_up && !declines {
-            projects::join_line_up(
+            line_ups::join_line_up(
                 &mut transaction,
                 link.project_id,
                 &[link.member.id.0],

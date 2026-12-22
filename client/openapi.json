@@ -251,6 +251,41 @@
         }
       }
     },
+    "/api/gatherings/{id}/counts": {
+      "get": {
+        "operationId": "get_gathering_counts",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "description": "Id of the gathering",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int64"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The counts of the gathering, as the list of gatherings carries them",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ResponseCounts"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "No valid organizer session"
+          },
+          "404": {
+            "description": "No such gathering"
+          }
+        }
+      }
+    },
     "/api/gatherings/{id}/invitations": {
       "get": {
         "operationId": "list_invitations",
@@ -1267,7 +1302,7 @@
                 "schema": {
                   "type": "array",
                   "items": {
-                    "$ref": "#/components/schemas/Project"
+                    "$ref": "#/components/schemas/ListedProject"
                   }
                 }
               }
@@ -2283,9 +2318,7 @@
           "begun",
           "ended",
           "projectIds",
-          "projects",
-          "invited",
-          "invitationCount"
+          "projects"
         ],
         "properties": {
           "id": {
@@ -2361,15 +2394,6 @@
               "$ref": "#/components/schemas/GatheringProject"
             },
             "description": "The projects the gathering lies in, by name ignoring case."
-          },
-          "invited": {
-            "type": "boolean",
-            "description": "Whether any member stands at the gathering. A member taken out there does not."
-          },
-          "invitationCount": {
-            "type": "integer",
-            "format": "int64",
-            "description": "The number of members who stand at the gathering, through a line-up or not."
           }
         }
       },
@@ -2428,7 +2452,7 @@
               "string",
               "null"
             ],
-            "description": "The confirmation of a check of the join, which a save that lets a gathering with invited members join a project carries. Its presence selects the locks of a join."
+            "description": "The confirmation of a check of the join, which a save that lets a gathering with invited members join a project carries."
           }
         }
       },
@@ -2544,7 +2568,7 @@
           "projects": {
             "type": "array",
             "items": {
-              "$ref": "#/components/schemas/Project"
+              "$ref": "#/components/schemas/ListedProject"
             }
           }
         }
@@ -3103,6 +3127,27 @@
           }
         }
       },
+      "ListedProject": {
+        "allOf": [
+          {
+            "$ref": "#/components/schemas/Project"
+          },
+          {
+            "type": "object",
+            "required": [
+              "activeLineUpCount"
+            ],
+            "properties": {
+              "activeLineUpCount": {
+                "type": "integer",
+                "format": "int64",
+                "description": "The number of active members in the line-up."
+              }
+            }
+          }
+        ],
+        "description": "A project with the size of its line-up."
+      },
       "MailState": {
         "type": "string",
         "enum": [
@@ -3462,8 +3507,7 @@
           "id",
           "name",
           "gatheringCount",
-          "past",
-          "activeLineUpCount"
+          "past"
         ],
         "properties": {
           "id": {
@@ -3502,11 +3546,6 @@
           "past": {
             "type": "boolean",
             "description": "Whether the last day has passed in the time zone of the instance. A project without a gathering is never past."
-          },
-          "activeLineUpCount": {
-            "type": "integer",
-            "format": "int64",
-            "description": "The number of active members in the line-up."
           }
         }
       },

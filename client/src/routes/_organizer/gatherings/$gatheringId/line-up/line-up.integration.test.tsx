@@ -39,8 +39,6 @@ const voiceTest: Gathering = {
   ended: false,
   projectIds: [7],
   projects: [{ id: 7, name: 'Weihnachtsoratorium' }],
-  invited: true,
-  invitationCount: 3,
 }
 
 function member(invitationId: number, firstName: string, lastName: string, changes: Partial<GatheringLineUpMember> = {}): GatheringLineUpMember {

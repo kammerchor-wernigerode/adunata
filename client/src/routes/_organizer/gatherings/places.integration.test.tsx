@@ -3,9 +3,10 @@ import { screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { http, HttpResponse } from 'msw'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { getCurrentSessionMockHandler, getGetGatheringMockHandler, getLegalLinksMockHandler, getListProjectsMockHandler } from '@/api/generated/api.msw'
+import { getCurrentSessionMockHandler, getGetGatheringCountsMockHandler, getGetGatheringMockHandler, getLegalLinksMockHandler, getListProjectsMockHandler } from '@/api/generated/api.msw'
 import type { Gathering, GatheringInput } from '@/api/generated/model'
 import { renderApp, violations } from '@/testing/app'
+import { pendingInvitations } from '@/testing/pendingInvitations'
 import { setupApiServer } from '@/testing/server'
 
 const server = setupApiServer()
@@ -23,14 +24,13 @@ const twoPlaces: Gathering = {
   ended: false,
   projectIds: [],
   projects: [],
-  invited: false,
-  invitationCount: 0,
 }
 
 function signedIn() {
   server.use(
     getLegalLinksMockHandler({}),
     getListProjectsMockHandler([]),
+    getGetGatheringCountsMockHandler(pendingInvitations(0)),
     getCurrentSessionMockHandler({ id: 9, firstName: 'Ada', lastName: 'Lovelace' }),
   )
 }

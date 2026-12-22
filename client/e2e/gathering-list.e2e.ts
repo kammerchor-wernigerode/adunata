@@ -13,7 +13,6 @@ const gathering = {
   description: null,
   cancelled: false,
   deadlinePassed: false,
-  invited: false,
 }
 const list = {
   upcoming: [{ gathering: { ...gathering, id: 1, firstDay: '2099-12-04', lastDay: '2099-12-06', begun: false, ended: false, projectIds: [1], projects: [{ id: 1, name: longName }] }, counts }],

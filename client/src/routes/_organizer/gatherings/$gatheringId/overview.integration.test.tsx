@@ -46,8 +46,6 @@ const weekend: Gathering = {
   ended: false,
   projectIds: [],
   projects: [],
-  invited: false,
-  invitationCount: 0,
 }
 const base: OverviewRow = {
   invitationId: 1,
@@ -1180,7 +1178,7 @@ function notifyCalls(status = 201) {
 }
 
 describe('notify members', () => {
-  const inProject: Gathering = { ...weekend, projectIds: [7], projects: [{ id: 7, name: 'Weihnachtsoratorium' }], invited: true, invitationCount: 6 }
+  const inProject: Gathering = { ...weekend, projectIds: [7], projects: [{ id: 7, name: 'Weihnachtsoratorium' }] }
   const waiting = { ...base, ...silent, status: 'pending' as const, changedBy: null, changedAt: null, linkActive: false, notified: false, mail: null }
   const people = [
     ['Clara', 'Schmidt'],

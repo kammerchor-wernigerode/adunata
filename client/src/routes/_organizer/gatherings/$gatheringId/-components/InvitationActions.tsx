@@ -1,6 +1,7 @@
 import { useQueryClient } from '@tanstack/react-query'
 import { Link, useRouterState } from '@tanstack/react-router'
 import {
+  getGetGatheringCountsQueryKey,
   getGetGatheringQueryKey,
   getListGatheringsQueryKey,
   getListProjectsQueryKey,
@@ -124,6 +125,7 @@ export function InvitationActions({ gathering }: { gathering: Gathering }) {
           mailNotCertain={overviewData === undefined || overviewData.rows.some((row) => !row.notified) || overviewData.cancellationMails > overviewData.rows.length}
           onCancelled={async () => {
             await queryClient.invalidateQueries({ queryKey: getGetGatheringQueryKey(gathering.id) })
+            await queryClient.invalidateQueries({ queryKey: getGetGatheringCountsQueryKey(gathering.id) })
             await queryClient.invalidateQueries({ queryKey: getListGatheringsQueryKey() })
             await queryClient.invalidateQueries({ predicate: ({ queryKey }) => String(queryKey[0]).startsWith(getListProjectsQueryKey()[0]) })
           }}

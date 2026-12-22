@@ -1,5 +1,6 @@
 import { subMonths } from 'date-fns'
-import type { Gathering, GatheringList, Member, ResponseCounts, Section } from '@/api/generated/model'
+import type { Gathering, GatheringList, Member, Section } from '@/api/generated/model'
+import { invitationCount } from '@/lib/invitationCount'
 
 /** The span of a gathering without weekdays, such as "July 3 – 5, 2027". */
 export function shortSpan(gathering: Gathering, locale: string): string {
@@ -10,10 +11,6 @@ export function shortSpan(gathering: Gathering, locale: string): string {
 }
 
 export type GatheringOption = { gathering: Gathering; count: number }
-
-function invitationCount(counts: ResponseCounts): number {
-  return counts.accepted + counts.tentative + counts.declined + counts.pending
-}
 
 /** The gatherings whose invitees can be applied: upcoming ones by first day, then those of the last twelve months newest first, each with at least one invitation and never the own one, if any. */
 export function gatheringOptions(list: GatheringList, own?: number, today = new Date()): GatheringOption[] {

@@ -8,6 +8,7 @@ import { http, HttpResponse } from 'msw'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import {
   getCurrentSessionMockHandler,
+  getGetGatheringCountsMockHandler,
   getGetGatheringMockHandler,
   getGetProjectMockHandler,
   getLegalLinksMockHandler,
@@ -21,10 +22,11 @@ import {
   getListSectionsMockHandler,
   getOverviewMockHandler,
 } from '@/api/generated/api.msw'
-import type { Gathering, GatheringInput, ListedGathering, Project, ResponseCounts } from '@/api/generated/model'
+import type { Gathering, GatheringInput, ListedGathering, ListedProject, ResponseCounts } from '@/api/generated/model'
 import { createBundle, formatMessage } from '@/l10n/bundle'
 import type { Translate } from '@/l10n/translate'
 import { pressWithFocusOnBody, renderApp, silenceProvokedErrors, violations } from '@/testing/app'
+import { pendingInvitations } from '@/testing/pendingInvitations'
 import { recordRequests, setupApiServer } from '@/testing/server'
 
 const server = setupApiServer()
@@ -58,8 +60,6 @@ const march: Gathering = {
   ended: false,
   projectIds: [],
   projects: [],
-  invited: false,
-  invitationCount: 0,
 }
 const april: Gathering = { ...march, id: 2, title: 'Concert in April', firstDay: '2027-04-30', lastDay: '2027-05-02' }
 const autumn: Gathering = { ...march, id: 3, title: 'Autumn camp', firstDay: '2026-10-01', lastDay: '2026-10-04', begun: true, ended: true }
@@ -82,6 +82,7 @@ function signedIn() {
   server.use(
     getLegalLinksMockHandler({}),
     getListProjectsMockHandler([]),
+    getGetGatheringCountsMockHandler(pendingInvitations(0)),
     getCurrentSessionMockHandler({
       id: 9,
       firstName: 'Ada',
@@ -247,7 +248,7 @@ function storing() {
   server.use(
     http.post('*/api/gatherings', async ({ request }) => {
       const input = (await request.json()) as Omit<Gathering, 'id' | 'cancelled' | 'ended'>
-      const gathering = { ...input, id: 20 + stored.length, cancelled: false, ended: false, projects: [], invited: false }
+      const gathering = { ...input, id: 20 + stored.length, cancelled: false, ended: false, projects: [] }
       stored.push(gathering)
       return HttpResponse.json(gathering, { status: 201 })
     }),
@@ -998,12 +999,12 @@ describe('rows of the gathering list', () => {
 
 const unspanned = { description: null, firstDay: null, lastDay: null, gatheringCount: 0, past: false, activeLineUpCount: 0 }
 
-function projectNamed(id: number, name: string, span: Partial<Project> = {}): Project {
+function projectNamed(id: number, name: string, span: Partial<ListedProject> = {}): ListedProject {
   return { ...unspanned, id, name, ...span }
 }
 
 /** The project as a gathering names it. */
-function named({ id, name }: Project) {
+function named({ id, name }: ListedProject) {
   return { id, name }
 }
 
@@ -1015,11 +1016,11 @@ function failingStorage(): never {
   throw new Error('storage unavailable')
 }
 
-function pastProject(id: number, name: string, firstDay: string, lastDay: string): Project {
+function pastProject(id: number, name: string, firstDay: string, lastDay: string): ListedProject {
   return projectNamed(id, name, { firstDay, lastDay, gatheringCount: 1, past: true })
 }
 
-function byProject(upcoming: Gathering[], past: Gathering[], projects: Project[]) {
+function byProject(upcoming: Gathering[], past: Gathering[], projects: ListedProject[]) {
   signedIn()
   server.use(getListGatheringsMockHandler({ upcoming: upcoming.map((gathering) => listed(gathering)), past: past.map((gathering) => listed(gathering)), projects }))
 }

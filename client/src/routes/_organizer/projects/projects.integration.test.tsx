@@ -9,6 +9,7 @@ import { http, HttpResponse } from 'msw'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import {
   getCurrentSessionMockHandler,
+  getGetGatheringCountsMockHandler,
   getGetLineUpEntryMockHandler,
   getLegalLinksMockHandler,
   getListInvitationsMockHandler,
@@ -21,12 +22,13 @@ import {
   getListSectionsMockHandler,
   getOverviewMockHandler,
 } from '@/api/generated/api.msw'
-import type { AskedMember, Gathering, LineUpMember, Member, Project, ProjectGathering, ProjectGatherings, Section } from '@/api/generated/model'
+import type { AskedMember, Gathering, LineUpMember, ListedProject, Member, ProjectGathering, ProjectGatherings, Section } from '@/api/generated/model'
 import { createBundle, formatMessage } from '@/l10n/bundle'
 import { hasFailed } from '@/lib/dataOf'
 import type { Translate } from '@/l10n/translate'
 import { pressWithFocusOnBody, renderApp, violations, withdrawWarning } from '@/testing/app'
 import { forgetLineUpOpenInMemory } from './-components/lineUpStorage'
+import { pendingInvitations } from '@/testing/pendingInvitations'
 import { setupApiServer } from '@/testing/server'
 import { measuredWidth } from '@/testing/wideContainers'
 
@@ -40,10 +42,10 @@ const ada: Member = { id: 1, firstName: 'Ada', lastName: 'Lovelace', mail: 'ada@
 /** What a project without a gathering carries besides id, name and description. */
 const unspanned = { firstDay: null, lastDay: null, gatheringCount: 0, past: false, activeLineUpCount: 0 }
 
-const oratorio: Project = { id: 7, name: 'Weihnachtsoratorium', description: null, ...unspanned }
+const oratorio: ListedProject = { id: 7, name: 'Weihnachtsoratorium', description: null, ...unspanned }
 
 /** Serves the projects like the server does and records every request that changes them. */
-function signedIn(initial: Project[] = [oratorio]) {
+function signedIn(initial: ListedProject[] = [oratorio]) {
   let projects = [...initial]
   const requests: string[] = []
   function taken(name: string, id?: number) {
@@ -102,8 +104,6 @@ const rehearsal: Gathering = {
   ended: false,
   projectIds: [7],
   projects: [{ id: 7, name: 'Weihnachtsoratorium' }],
-  invited: false,
-  invitationCount: 0,
 }
 
 /** A gathering of the project on the given day of December 2026, with the names of its other projects. */
@@ -121,7 +121,7 @@ function withGatherings(gatherings: ProjectGatherings) {
 }
 
 /** The project Weihnachtsoratorium with the given number of gatherings in December 2026. */
-function spanned(count: number): Project {
+function spanned(count: number): ListedProject {
   return { ...oratorio, firstDay: '2026-12-01', lastDay: '2026-12-24', gatheringCount: count }
 }
 
@@ -833,7 +833,7 @@ describe('gatherings of a project', () => {
 
   it('creates a gathering in the project and returns to it', async () => {
     signedIn()
-    server.use(getListProjectsMockHandler([oratorio]))
+    server.use(getListProjectsMockHandler([oratorio]), getGetGatheringCountsMockHandler(pendingInvitations(0)))
     let sent: unknown
     server.use(
       http.post('*/api/gatherings', async ({ request }) => {
@@ -1108,7 +1108,7 @@ describe('line-up of a project', () => {
     signedIn()
     server.use(getListProjectsMockHandler([oratorio]))
     withLineUp(lineUp(3))
-    server.use(http.post('*/api/gatherings', () => HttpResponse.json({ ...rehearsal, invited: true, invitationCount: 3 }, { status: 201 })))
+    server.use(getGetGatheringCountsMockHandler(pendingInvitations(3)), http.post('*/api/gatherings', () => HttpResponse.json(rehearsal, { status: 201 })))
     const { router } = renderApp('/gatherings/new?project=7')
     expect(await screen.findByText('3 members of the line-up of Weihnachtsoratorium stand at this gathering after saving.')).toBeTruthy()
     await userEvent.type(await screen.findByLabelText('Title'), 'Probe')
@@ -1117,6 +1117,20 @@ describe('line-up of a project', () => {
     const alert = await screen.findByText('Probe, Sat, December 5, 2026 saved. 3 members of the line-up stand at it, not notified yet.')
     await waitFor(() => expect(alert.closest('[data-slot="alert"]')).toBe(document.activeElement))
     expect(deutsch('line-up-gathering-saved', { count: 3 })).toBe('3 Mitwirkende stehen daran, noch nicht benachrichtigt.')
+  })
+
+  it('names only the saved gathering when its counts fail to load after the save', async () => {
+    signedIn()
+    server.use(
+      getListProjectsMockHandler([oratorio]),
+      http.get('*/api/gatherings/:id/counts', () => new HttpResponse(null, { status: 500 })),
+      http.post('*/api/gatherings', () => HttpResponse.json(rehearsal, { status: 201 })),
+    )
+    const { router } = renderApp('/gatherings/new?project=7')
+    await userEvent.type(await screen.findByLabelText('Title'), 'Probe')
+    await userEvent.click(screen.getByRole('button', { name: 'Save' }))
+    await waitFor(() => expect(router.state.location.pathname).toBe('/projects/7'))
+    expect(await screen.findByText('Probe, Sat, December 5, 2026 saved.')).toBeTruthy()
   })
 
   it('names the saved line-up on arrival', async () => {

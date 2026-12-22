@@ -1,4 +1,4 @@
-import { useQueryClient } from '@tanstack/react-query'
+import { useQueryClient, type UseQueryResult } from '@tanstack/react-query'
 import { Link, useNavigate, useRouter } from '@tanstack/react-router'
 import { addDays, differenceInCalendarDays, format, parseISO } from 'date-fns'
 import { useEffect, useId, useLayoutEffect, useRef, useState, type BaseSyntheticEvent, type ReactNode } from 'react'
@@ -7,6 +7,8 @@ import {
   changeGathering,
   checkJoin,
   createGathering,
+  getGetGatheringCountsQueryKey,
+  getGetGatheringCountsQueryOptions,
   getGetGatheringQueryKey,
   type changeGatheringResponse,
   type checkJoinResponse,
@@ -14,6 +16,7 @@ import {
   getListGatheringsQueryKey,
   getListProjectsQueryKey,
   getListProjectsQueryOptions,
+  useGetGatheringCounts,
   useListProjects,
 } from '@/api/generated/api'
 import type { Gathering, GatheringInput, JoinCheck, Project, FieldError as ServerFieldError, ValidationErrors } from '@/api/generated/model'
@@ -31,6 +34,7 @@ import { useFocusAfterSave } from '@/hooks/useFocusAfterSave'
 import { formatDay, formatSpan } from '@/l10n/dates'
 import { useLocale, useTranslate } from '@/l10n/translate'
 import { dataOf, failedToLoad, statusOf } from '@/lib/dataOf'
+import { invitationCount } from '@/lib/invitationCount'
 import { finished, orFallback } from '@/lib/succeeded'
 import { JoinCheckStep } from './JoinCheckStep'
 import { PlacesField, type PlacesFieldHandle } from './PlacesField'
@@ -67,6 +71,9 @@ export function GatheringForm({ gathering, project, onStepChange }: Props) {
   const formPath = useRef('')
   const projectsQuery = useListProjects()
   const projects = failedToLoad(projectsQuery) ? undefined : dataOf(projectsQuery.data)
+  const countsQuery = useGetGatheringCounts(gathering?.id ?? 0, { query: { enabled: gathering !== undefined } })
+  const counts = failedToLoad(countsQuery) ? undefined : dataOf(countsQuery.data)
+  const invited = gathering ? counts && invitationCount(counts) : 0
   const [settledOrigin, setSettledOrigin] = useState(() => originIn(projects, project))
   if (settledOrigin === undefined && projects !== undefined) {
     setSettledOrigin(originIn(projects, project))
@@ -91,6 +98,7 @@ export function GatheringForm({ gathering, project, onStepChange }: Props) {
   const chosenFirstDay = useWatch({ control: form.control, name: 'firstDay' })
   const chosenLastDay = useWatch({ control: form.control, name: 'lastDay' })
   const [tickChanged, setTickChanged] = useState(false)
+  if (tickChanged && invited === undefined) setTickChanged(false)
   const [today] = useState(() => format(new Date(), 'yyyy-MM-dd'))
   const [deadlineAmount, setDeadlineAmount] = useState(gathering?.responseDeadlineDays ? String(gathering.responseDeadlineDays) : '')
   const [deadlineUnit, setDeadlineUnit] = useState<DeadlineUnit>('days')
@@ -137,22 +145,35 @@ export function GatheringForm({ gathering, project, onStepChange }: Props) {
 
   async function saveWithTicks(values: GatheringInput, responseDeadlineDays: GatheringInput['responseDeadlineDays'], addAnother: boolean) {
     const projectIds = await ticksToSend(values.projectIds ?? [])
-    if (projectIds !== undefined) await save({ ...values, projectIds, responseDeadlineDays }, addAnother)
+    if (projectIds === undefined) return
+    const invitations = await invitationsBeforeSave()
+    if (invitations !== undefined) await save({ ...values, projectIds, responseDeadlineDays }, addAnother, invitations > 0)
   }
 
   /** The ticks to save. A new gathering from a project waits for a list of projects that still loads and adds the project of origin when that list holds it. Undefined when the form was left, when the session ended or when no usable list came, which names the failure and loads the list again. */
   async function ticksToSend(ticked: number[]) {
     if (gathering || project === undefined || settledOrigin !== undefined) return ticked
-    const list = projectsQuery.isFetching ? await projectsQuery.refetch({ cancelRefetch: false }) : projectsQuery
-    if (wasLeft() || statusOf(list.data) === 401) return undefined
-    const loaded = failedToLoad(list) ? undefined : dataOf(list.data)
-    if (loaded === undefined) {
-      refuseUnexpectedly()
-      void projectsQuery.refetch()
-      return undefined
-    }
-    const holdsOrigin = loaded.some((candidate) => candidate.id === project)
+    const list = await usableData(projectsQuery)
+    if (list === undefined) return undefined
+    const holdsOrigin = list.some((candidate) => candidate.id === project)
     return !holdsOrigin || ticked.includes(project) ? ticked : [...ticked, project]
+  }
+
+  async function invitationsBeforeSave() {
+    if (!gathering) return 0
+    const current = await usableData(countsQuery)
+    return current && invitationCount(current)
+  }
+
+  async function usableData<R extends { status: number; data: unknown }>(query: UseQueryResult<R, unknown>) {
+    const answer = query.isFetching ? await query.refetch({ cancelRefetch: false }) : query
+    if (wasLeft() || statusOf(answer.data) === 401) return undefined
+    const data = failedToLoad(answer) ? undefined : dataOf(answer.data)
+    if (data === undefined) {
+      refuseUnexpectedly()
+      void query.refetch()
+    }
+    return data
   }
 
   function wasLeft() {
@@ -175,12 +196,19 @@ export function GatheringForm({ gathering, project, onStepChange }: Props) {
     }
   }
 
-  async function save(values: GatheringInput, addAnother: boolean) {
+  async function save(values: GatheringInput, addAnother: boolean, membersInvited: boolean) {
     setSaved(undefined)
-    if (gathering?.invited && joins(values)) return openStep(values)
+    if (membersInvited && joins(values)) return openStep(values)
     const result = gathering ? await changeGathering(gathering.id, values) : await createGathering(values)
-    if (result.status === 422 && refusedAsChanged(result.data)) return openStep(values, translate('join-check-changed', { title: values.title }))
+    if (result.status === 422 && refusedAsChanged(result.data)) {
+      await refreshCounts()
+      return openStep(values, translate('join-check-changed', { title: values.title }))
+    }
     await settle(result, values, addAnother, false)
+  }
+
+  async function refreshCounts() {
+    if (gathering) await queryClient.invalidateQueries({ queryKey: getGetGatheringCountsQueryKey(gathering.id) })
   }
 
   function joins(values: GatheringInput) {
@@ -197,7 +225,10 @@ export function GatheringForm({ gathering, project, onStepChange }: Props) {
     if (!changesNobody) return showStep({ values, check, error, pending: false })
     if (wasLeft()) return
     const answer = await changeGathering(gathering.id, { ...values, joinConfirmation: check.confirmation })
-    if (answer.status === 422 && refusedAsChanged(answer.data)) return checkAgain(values)
+    if (answer.status === 422 && refusedAsChanged(answer.data)) {
+      await refreshCounts()
+      return checkAgain(values)
+    }
     await settle(answer, values, false, false)
   }
 
@@ -212,7 +243,10 @@ export function GatheringForm({ gathering, project, onStepChange }: Props) {
       return
     }
     const done = await finished(async () => {
-      if (result?.status === 422 && refusedAsChanged(result.data)) return checkAgain(values, joinSaveId)
+      if (result?.status === 422 && refusedAsChanged(result.data)) {
+        await refreshCounts()
+        return checkAgain(values, joinSaveId)
+      }
       if (result?.status === 401 || result?.status === 422) {
         showStep(result.status === 422 ? undefined : { ...step, pending: false })
         return settle(result, values, false, true)
@@ -265,16 +299,23 @@ export function GatheringForm({ gathering, project, onStepChange }: Props) {
       await queryClient.invalidateQueries({ queryKey: getListProjectsQueryKey() })
       await queryClient.invalidateQueries({ predicate: ({ queryKey }) => String(queryKey[0]).startsWith('/api/projects/') })
       await queryClient.invalidateQueries({ predicate: ({ queryKey }) => String(queryKey[0]).startsWith(`/api/gatherings/${result.data.id}/`) })
+      const { title, firstDay, lastDay } = result.data
+      const savedGathering = { title, firstDay, lastDay }
+      const returnsTo = !addAnother && returnTo !== undefined && result.data.projectIds.includes(returnTo) ? returnTo : undefined
+      const invitations = returnsTo === undefined ? undefined : await invitationsAfterSave(result.data.id)
       if (wasLeft()) return showStoredOnReturn(result.data)
       if (addAnother) return startNext(result.data)
-      const { title, firstDay, lastDay, invitationCount } = result.data
-      const savedGathering = { title, firstDay, lastDay, invitationCount }
-      if (returnTo !== undefined && result.data.projectIds.includes(returnTo)) return navigate({ to: '/projects/$projectId', params: { projectId: String(returnTo) }, state: { savedGathering } })
+      if (returnsTo !== undefined) return navigate({ to: '/projects/$projectId', params: { projectId: String(returnsTo) }, state: { savedGathering: { ...savedGathering, invitationCount: invitations } } })
       return navigate({ to: '/gatherings/$gatheringId', params: { gatheringId: String(result.data.id) }, state: fromStep ? { savedGathering } : undefined })
     }
     if (result.status === 401) return signIn()
     if (result.status !== 422) return refuseUnexpectedly()
     refuseFields(values, result.data.errors)
+  }
+
+  async function invitationsAfterSave(gatheringId: number) {
+    const answer = await orFallback(() => queryClient.fetchQuery(getGetGatheringCountsQueryOptions(gatheringId)), undefined)
+    return answer?.status === 200 ? invitationCount(answer.data) : undefined
   }
 
   async function signIn() {
@@ -507,7 +548,7 @@ export function GatheringForm({ gathering, project, onStepChange }: Props) {
                         onChange(projectIds)
                       }}
                       error={errors.projectIds?.message}
-                      preview={<ProjectsPreview ticked={value ?? []} projects={projects ?? []} gathering={gathering} lastDay={chosenLastDay} today={today} announce={tickChanged} />}
+                      preview={<ProjectsPreview ticked={value ?? []} projects={projects ?? []} gathering={gathering} invited={invited} lastDay={chosenLastDay} today={today} announce={tickChanged} />}
                     />
                   )}
                 />

@@ -6,12 +6,13 @@ import userEvent from '@testing-library/user-event'
 import { onlineManager, QueryObserver, type QueryClient } from '@tanstack/react-query'
 import { http, HttpResponse } from 'msw'
 import { describe, expect, it, onTestFinished } from 'vitest'
-import { getListLineUpQueryKey, getListProjectsQueryKey, getListProjectsQueryOptions } from '@/api/generated/api'
-import { getCurrentSessionMockHandler, getGetGatheringMockHandler, getLegalLinksMockHandler, getListGatheringsMockHandler, getListInvitationsMockHandler, getListLineUpMockHandler, getListMembersMockHandler, getListProjectsMockHandler } from '@/api/generated/api.msw'
-import type { Gathering, GatheringInput, LineUpMember, Project } from '@/api/generated/model'
+import { getGetGatheringCountsQueryKey, getListLineUpQueryKey, getListProjectsQueryKey, getListProjectsQueryOptions } from '@/api/generated/api'
+import { getCurrentSessionMockHandler, getGetGatheringCountsMockHandler, getGetGatheringMockHandler, getLegalLinksMockHandler, getListGatheringsMockHandler, getListInvitationsMockHandler, getListLineUpMockHandler, getListMembersMockHandler, getListProjectsMockHandler } from '@/api/generated/api.msw'
+import type { Gathering, GatheringInput, LineUpMember, ListedProject } from '@/api/generated/model'
 import { createBundle, formatMessage } from '@/l10n/bundle'
 import type { Translate } from '@/l10n/translate'
 import { pressWithFocusOnBody, renderApp, violations } from '@/testing/app'
+import { pendingInvitations } from '@/testing/pendingInvitations'
 import { recordRequests, setupApiServer } from '@/testing/server'
 
 const server = setupApiServer()
@@ -32,11 +33,9 @@ const rehearsal: Gathering = {
   ended: false,
   projectIds: [],
   projects: [],
-  invited: false,
-  invitationCount: 0,
 }
 
-function project(id: number, name: string, changes: Partial<Project> = {}): Project {
+function project(id: number, name: string, changes: Partial<ListedProject> = {}): ListedProject {
   return { id, name, description: null, firstDay: null, lastDay: null, gatheringCount: 0, past: false, activeLineUpCount: 0, ...changes }
 }
 
@@ -45,12 +44,13 @@ function numbered(count: number) {
   return Array.from({ length: count }, (_, index) => project(index + 1, `Project ${index + 1}`))
 }
 
-function signedIn(projects: Project[], gathering: Gathering = rehearsal) {
+function signedIn(projects: ListedProject[], gathering: Gathering = rehearsal, invited = 0) {
   server.use(
     getLegalLinksMockHandler({}),
     getCurrentSessionMockHandler({ id: 9, firstName: 'Ada', lastName: 'Lovelace' }),
     getListProjectsMockHandler(projects),
     getGetGatheringMockHandler(gathering),
+    getGetGatheringCountsMockHandler(pendingInvitations(invited)),
     getListLineUpMockHandler([]),
   )
 }
@@ -79,11 +79,17 @@ function failingProjectPage() {
 
 /** Fails the first request of the list of projects and holds back the next one until the returned answer is called with a list. */
 function heldBackProjects() {
-  const pending: ((projects: Project[]) => void)[] = []
+  const pending: ((projects: ListedProject[]) => void)[] = []
   server.use(
     http.get('*/api/projects', () => HttpResponse.error(), { once: true }),
-    http.get('*/api/projects', async () => HttpResponse.json(await new Promise<Project[]>((resolve) => pending.push(resolve))), { once: true }),
+    http.get('*/api/projects', async () => HttpResponse.json(await new Promise<ListedProject[]>((resolve) => pending.push(resolve))), { once: true }),
   )
+  return pending
+}
+
+function heldBackCounts() {
+  const pending: ((invited: number) => void)[] = []
+  server.use(http.get('*/api/gatherings/:id/counts', async () => HttpResponse.json(pendingInvitations(await new Promise<number>((resolve) => pending.push(resolve)))), { once: true }))
   return pending
 }
 
@@ -206,7 +212,7 @@ describe('field of the projects', () => {
   })
 
   it('names no invited members for a cancelled gathering that has them', async () => {
-    signedIn([project(1, 'Weihnachtsoratorium'), project(2, 'Passion')], { ...rehearsal, projectIds: [1], cancelled: true, invited: true })
+    signedIn([project(1, 'Weihnachtsoratorium'), project(2, 'Passion')], { ...rehearsal, projectIds: [1], cancelled: true }, 3)
     renderApp('/gatherings/1/edit')
     await screen.findByRole('checkbox', { name: 'Weihnachtsoratorium' })
     expect(ticks()).toEqual(['[x] Weihnachtsoratorium'])
@@ -264,7 +270,7 @@ describe('field of the projects', () => {
     await screen.findByRole('checkbox', { name: 'Passion' })
     server.use(getListProjectsMockHandler([project(1, 'Passion'), project(7, 'Sommer', { past: true })]))
     await queryClient.invalidateQueries({ queryKey: getListProjectsQueryKey() })
-    expect(queryClient.getQueryData<{ data: Project[] }>(getListProjectsQueryKey())?.data.map(({ name }) => name)).toEqual(['Passion', 'Sommer'])
+    expect(queryClient.getQueryData<{ data: ListedProject[] }>(getListProjectsQueryKey())?.data.map(({ name }) => name)).toEqual(['Passion', 'Sommer'])
     expect(ticks()).toEqual(['[ ] Passion'])
     await userEvent.type(screen.getByLabelText('Title'), 'Probe')
     await userEvent.click(screen.getByRole('button', { name: 'Save' }))
@@ -319,7 +325,7 @@ describe('field of the projects', () => {
     await screen.findByRole('checkbox', { name: 'Sommer', checked: true })
     server.use(getListProjectsMockHandler([project(1, 'Passion')]))
     await queryClient.invalidateQueries({ queryKey: getListProjectsQueryKey() })
-    expect(queryClient.getQueryData<{ data: Project[] }>(getListProjectsQueryKey())?.data.map(({ name }) => name)).toEqual(['Passion'])
+    expect(queryClient.getQueryData<{ data: ListedProject[] }>(getListProjectsQueryKey())?.data.map(({ name }) => name)).toEqual(['Passion'])
     await waitFor(() => expect(within(field()).queryByRole('checkbox', { name: 'Sommer' })).toBeNull())
     await userEvent.type(screen.getByLabelText('Title'), 'Probe')
     await userEvent.click(screen.getByRole('button', { name: 'Save' }))
@@ -366,8 +372,8 @@ describe('field of the projects', () => {
     const { queryClient, router } = renderApp('/gatherings/new?project=7')
     await userEvent.type(await screen.findByLabelText('Title'), 'Probe')
     await waitFor(() => expect(queryClient.getQueryState(getListProjectsQueryKey())).toMatchObject({ status: 'error', fetchStatus: 'idle' }))
-    const pending: ((projects: Project[]) => void)[] = []
-    server.use(http.get('*/api/projects', async () => HttpResponse.json(await new Promise<Project[]>((resolve) => pending.push(resolve))), { once: true }))
+    const pending: ((projects: ListedProject[]) => void)[] = []
+    server.use(http.get('*/api/projects', async () => HttpResponse.json(await new Promise<ListedProject[]>((resolve) => pending.push(resolve))), { once: true }))
     await pressWithFocusOnBody(save())
     expect(await screen.findByText('Something went wrong. Try again.')).toBeTruthy()
     await waitFor(() => expect(save().disabled).toBe(false))
@@ -382,6 +388,38 @@ describe('field of the projects', () => {
     await userEvent.click(screen.getByRole('button', { name: 'Save' }))
     await waitFor(() => expect(router.state.location.pathname).toBe('/projects/7'))
     expect(sent.map(({ projectIds }) => projectIds)).toEqual([[7]])
+  })
+
+  it('waits for the counts before it saves a stored gathering', async () => {
+    signedIn([])
+    const pending = heldBackCounts()
+    const sent = answering(() => HttpResponse.json({ errors: [{ field: 'title', code: 'required' }] }, { status: 422 }))
+    renderApp('/gatherings/1/edit')
+    await waitFor(() => expect(pending).toHaveLength(1))
+    await userEvent.click(save())
+    await waitFor(() => expect(save().disabled).toBe(true))
+    expect(sent).toEqual([])
+    pending[0]!(0)
+    await waitFor(() => expect(sent).toHaveLength(1))
+  })
+
+  it('saves nothing after the counts failed and loads them again', async () => {
+    signedIn([])
+    server.use(http.get('*/api/gatherings/1/counts', () => new HttpResponse(null, { status: 500 })))
+    const sent = answering(() => HttpResponse.json({ errors: [{ field: 'title', code: 'required' }] }, { status: 422 }))
+    const { queryClient, router } = renderApp('/gatherings/1/edit')
+    await waitFor(() => expect(queryClient.getQueryData(getGetGatheringCountsQueryKey(1))).toMatchObject({ status: 500 }))
+    const pending = heldBackCounts()
+    await pressWithFocusOnBody(save())
+    expect(await screen.findByText('Something went wrong. Try again.')).toBeTruthy()
+    await waitFor(() => expect(document.activeElement).toBe(save()))
+    expect(sent).toEqual([])
+    expect(router.state.location.pathname).toBe('/gatherings/1/edit')
+    await waitFor(() => expect(pending).toHaveLength(1))
+    pending[0]!(0)
+    await waitFor(() => expect(queryClient.getQueryData(getGetGatheringCountsQueryKey(1))).toMatchObject({ status: 200 }))
+    await userEvent.click(save())
+    await waitFor(() => expect(sent).toHaveLength(1))
   })
 
   it('saves and adds nothing after the list of projects failed', async () => {
@@ -672,14 +710,14 @@ describe('field of the projects', () => {
   })
 
   it('lists every project for a gathering with invited members', async () => {
-    signedIn([project(1, 'Weihnachtsoratorium'), project(2, 'Passion')], { ...rehearsal, projectIds: [1], invited: true })
+    signedIn([project(1, 'Weihnachtsoratorium'), project(2, 'Passion')], { ...rehearsal, projectIds: [1] }, 3)
     renderApp('/gatherings/1/edit')
     await screen.findByRole('checkbox', { name: 'Passion' })
     expect(ticks()).toEqual(['[x] Weihnachtsoratorium', '[ ] Passion'])
   })
 
   it('lists the projects for a gathering with invited members in no project', async () => {
-    signedIn([project(1, 'Weihnachtsoratorium')], { ...rehearsal, invited: true })
+    signedIn([project(1, 'Weihnachtsoratorium')], rehearsal, 3)
     renderApp('/gatherings/1/edit')
     await screen.findByRole('checkbox', { name: 'Weihnachtsoratorium' })
     expect(ticks()).toEqual(['[ ] Weihnachtsoratorium'])
@@ -728,7 +766,7 @@ describe('field of the projects', () => {
   })
 
   it('sends the projects a changed gathering keeps', async () => {
-    signedIn([project(1, 'Weihnachtsoratorium'), project(2, 'Passion')], { ...rehearsal, projectIds: [1, 2], invited: true })
+    signedIn([project(1, 'Weihnachtsoratorium'), project(2, 'Passion')], { ...rehearsal, projectIds: [1, 2] }, 3)
     const sent = answering(() => new HttpResponse(null, { status: 500 }))
     renderApp('/gatherings/1/edit')
     await userEvent.click(await screen.findByRole('checkbox', { name: 'Passion' }))
@@ -919,7 +957,7 @@ describe('preview below the field of the projects', () => {
   })
 
   it('shows no preview while a tick joins a project for a gathering with invited members', async () => {
-    signedIn([oratorio, passion], { ...rehearsal, invited: true, invitationCount: 3 })
+    signedIn([oratorio, passion], rehearsal, 3)
     withLineUps({ 2: members(100, 25) })
     renderApp('/gatherings/1/edit')
     await tick('Passion')
@@ -931,7 +969,7 @@ describe('preview below the field of the projects', () => {
     { invitationCount: 25, text: 'All 25 stay at this gathering.' },
     { invitationCount: 1, text: 'One member stays at this gathering.' },
   ])('says that $invitationCount invited stay when the gathering leaves a project', async ({ invitationCount, text }) => {
-    signedIn([oratorio], { ...rehearsal, projectIds: [1], invited: true, invitationCount })
+    signedIn([oratorio], { ...rehearsal, projectIds: [1] }, invitationCount)
     renderApp('/gatherings/1/edit')
     expect(preview()).toBeNull()
     await tick('Weihnachtsoratorium')
@@ -942,8 +980,50 @@ describe('preview below the field of the projects', () => {
     expect(announced()).toBe('')
   })
 
+  it('stays silent until the organizer changes a tick after the counts arrived', async () => {
+    signedIn([oratorio, passion])
+    withLineUps({ 1: members(100, 3), 2: members(200, 2) })
+    const pending = heldBackCounts()
+    renderApp('/gatherings/1/edit')
+    await tick('Weihnachtsoratorium')
+    await waitFor(() => expect(pending).toHaveLength(1))
+    expect(preview()).toBeNull()
+    expect(announced()).toBe('')
+    pending[0]!(0)
+    await waitFor(() => expect(previewText()).toBe('3 members of the line-up of Weihnachtsoratorium stand at this gathering after saving.'))
+    expect(announced()).toBe('')
+    await tick('Passion')
+    await waitFor(() => expect(announced()).toBe('5 members of the line-up of Weihnachtsoratorium and Passion stand at this gathering after saving.'))
+  })
+
+  it('stays silent when the counts come back after a failed reload', async () => {
+    signedIn([oratorio])
+    withLineUps({ 1: members(100, 3) })
+    const { queryClient } = renderApp('/gatherings/1/edit')
+    const sentence = '3 members of the line-up of Weihnachtsoratorium stand at this gathering after saving.'
+    await waitFor(() => expect(queryClient.getQueryData(getGetGatheringCountsQueryKey(1))).toMatchObject({ status: 200 }))
+    await tick('Weihnachtsoratorium')
+    await waitFor(() => expect(announced()).toBe(sentence))
+    server.use(http.get('*/api/gatherings/1/counts', () => new HttpResponse(null, { status: 500 }), { once: true }))
+    await act(() => queryClient.refetchQueries({ queryKey: getGetGatheringCountsQueryKey(1) }))
+    await waitFor(() => expect(preview()).toBeNull())
+    await act(() => queryClient.refetchQueries({ queryKey: getGetGatheringCountsQueryKey(1) }))
+    await waitFor(() => expect(previewText()).toBe(sentence))
+    expect(announced()).toBe('')
+  })
+
+  it('shows no preview when the counts of the gathering fail to load', async () => {
+    signedIn([oratorio], { ...rehearsal, projectIds: [1] })
+    server.use(http.get('*/api/gatherings/1/counts', () => new HttpResponse(null, { status: 500 })))
+    const { queryClient } = renderApp('/gatherings/1/edit')
+    await waitFor(() => expect(queryClient.getQueryData(getGetGatheringCountsQueryKey(1))).toMatchObject({ status: 500 }))
+    await tick('Weihnachtsoratorium')
+    expect(preview()).toBeNull()
+    expect(announced()).toBe('')
+  })
+
   it('says nothing about members who stay when the gathering leaves one project and joins another', async () => {
-    signedIn([oratorio, passion], { ...rehearsal, projectIds: [2], invited: true, invitationCount: 25 })
+    signedIn([oratorio, passion], { ...rehearsal, projectIds: [2] }, 25)
     withLineUps({ 1: members(100, 3) })
     renderApp('/gatherings/1/edit')
     await tick('Passion')
@@ -963,7 +1043,7 @@ describe('preview below the field of the projects', () => {
   })
 
   it('shows no preview when an ended gathering leaves a project', async () => {
-    signedIn([oratorio], { ...rehearsal, projectIds: [1], invited: true, invitationCount: 25, ended: true })
+    signedIn([oratorio], { ...rehearsal, projectIds: [1], ended: true }, 25)
     renderApp('/gatherings/1/edit')
     await tick('Weihnachtsoratorium')
     expect(screen.getByRole('checkbox', { name: 'Weihnachtsoratorium' }).getAttribute('aria-checked')).toBe('false')

@@ -34,8 +34,8 @@ declare module '@tanstack/react-router' {
     deletedMembers?: number
     /** The name of a section or project just saved, which the page it opens names in its alert. */
     saved?: string
-    /** The gathering just created from the page of a project or saved from the step "Check the change", with the number of members who stand at it, which the page of the project or the overview of the gathering names in its alert. */
-    savedGathering?: { title: string; firstDay: string; lastDay: string; invitationCount: number }
+    /** The gathering just created from the page of a project or saved from the step "Check the change", which the page of the project or the overview of the gathering names in its alert. The page of the project also names the number of members who stand at it, if that number is known. */
+    savedGathering?: { title: string; firstDay: string; lastDay: string; invitationCount?: number }
     /** The ticks, search and view of the choice of members to invite, kept across the steps, the Back key and a reload. */
     invite?: { ticked: string[]; search: string; view: 'all' | 'selected' }
     /** Whether the step "Check" of the invitation was opened from the step "Choice", so that going back returns to that entry. */
