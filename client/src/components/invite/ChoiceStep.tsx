@@ -1,7 +1,7 @@
 import type { HistoryState } from '@tanstack/react-router'
 import { type ReactElement, useEffect, useRef, useState } from 'react'
 import { listInvitations, listLineUp } from '@/api/generated/api'
-import type { Member, Project } from '@/api/generated/model'
+import type { ListedProject, Member } from '@/api/generated/model'
 import { ActionBar } from '@/components/ActionBar'
 import { SearchField } from '@/components/SearchField'
 import { Section } from '@/components/Section'
@@ -30,7 +30,7 @@ type ChoiceStepProps = {
   /** The sentence about the given count of members of `reinvitable` that a preselection named but left unticked, which follows the sentence about the applied members, or nothing. */
   skipped?: (count: number) => string
   sectionNames: Map<number, string>
-  projects: Project[]
+  projects: ListedProject[]
   options: GatheringOption[]
   choice: Choice
   onChange: (update: (current: Choice) => Choice) => void

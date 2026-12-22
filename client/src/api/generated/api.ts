@@ -43,6 +43,7 @@ import type {
   LineUpEntry,
   LineUpMember,
   LineUpSaved,
+  ListedProject,
   Member,
   MemberChange,
   Move,
@@ -3910,7 +3911,7 @@ export const useAnswerInProject = <TError = void | ValidationErrors,
     }
 
 export type listProjectsResponse200 = {
-  data: Project[]
+  data: ListedProject[]
   status: 200
 }
 

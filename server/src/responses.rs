@@ -1176,8 +1176,7 @@ async fn build_project_page(
     };
     let mut shown = Vec::new();
     let mut moved_gathering = None;
-    for listed in gatherings::list_in_project(connection, link.project_id, today).await? {
-        let gathering = listed.gathering;
+    for gathering in gatherings::list_in_project(connection, link.project_id, today).await? {
         if link.old_gathering_id == Some(gathering.id) {
             moved_gathering = Some(gathering.title.clone());
         }

@@ -8,7 +8,7 @@ import { http, HttpResponse } from 'msw'
 import { describe, expect, it, onTestFinished } from 'vitest'
 import { getListLineUpQueryKey, getListProjectsQueryKey, getListProjectsQueryOptions } from '@/api/generated/api'
 import { getCurrentSessionMockHandler, getGetGatheringMockHandler, getLegalLinksMockHandler, getListGatheringsMockHandler, getListInvitationsMockHandler, getListLineUpMockHandler, getListMembersMockHandler, getListProjectsMockHandler } from '@/api/generated/api.msw'
-import type { Gathering, GatheringInput, LineUpMember, Project } from '@/api/generated/model'
+import type { Gathering, GatheringInput, LineUpMember, ListedProject } from '@/api/generated/model'
 import { createBundle, formatMessage } from '@/l10n/bundle'
 import type { Translate } from '@/l10n/translate'
 import { pressWithFocusOnBody, renderApp, violations } from '@/testing/app'
@@ -36,7 +36,7 @@ const rehearsal: Gathering = {
   invitationCount: 0,
 }
 
-function project(id: number, name: string, changes: Partial<Project> = {}): Project {
+function project(id: number, name: string, changes: Partial<ListedProject> = {}): ListedProject {
   return { id, name, description: null, firstDay: null, lastDay: null, gatheringCount: 0, past: false, activeLineUpCount: 0, ...changes }
 }
 
@@ -45,7 +45,7 @@ function numbered(count: number) {
   return Array.from({ length: count }, (_, index) => project(index + 1, `Project ${index + 1}`))
 }
 
-function signedIn(projects: Project[], gathering: Gathering = rehearsal) {
+function signedIn(projects: ListedProject[], gathering: Gathering = rehearsal) {
   server.use(
     getLegalLinksMockHandler({}),
     getCurrentSessionMockHandler({ id: 9, firstName: 'Ada', lastName: 'Lovelace' }),
@@ -79,10 +79,10 @@ function failingProjectPage() {
 
 /** Fails the first request of the list of projects and holds back the next one until the returned answer is called with a list. */
 function heldBackProjects() {
-  const pending: ((projects: Project[]) => void)[] = []
+  const pending: ((projects: ListedProject[]) => void)[] = []
   server.use(
     http.get('*/api/projects', () => HttpResponse.error(), { once: true }),
-    http.get('*/api/projects', async () => HttpResponse.json(await new Promise<Project[]>((resolve) => pending.push(resolve))), { once: true }),
+    http.get('*/api/projects', async () => HttpResponse.json(await new Promise<ListedProject[]>((resolve) => pending.push(resolve))), { once: true }),
   )
   return pending
 }
@@ -264,7 +264,7 @@ describe('field of the projects', () => {
     await screen.findByRole('checkbox', { name: 'Passion' })
     server.use(getListProjectsMockHandler([project(1, 'Passion'), project(7, 'Sommer', { past: true })]))
     await queryClient.invalidateQueries({ queryKey: getListProjectsQueryKey() })
-    expect(queryClient.getQueryData<{ data: Project[] }>(getListProjectsQueryKey())?.data.map(({ name }) => name)).toEqual(['Passion', 'Sommer'])
+    expect(queryClient.getQueryData<{ data: ListedProject[] }>(getListProjectsQueryKey())?.data.map(({ name }) => name)).toEqual(['Passion', 'Sommer'])
     expect(ticks()).toEqual(['[ ] Passion'])
     await userEvent.type(screen.getByLabelText('Title'), 'Probe')
     await userEvent.click(screen.getByRole('button', { name: 'Save' }))
@@ -319,7 +319,7 @@ describe('field of the projects', () => {
     await screen.findByRole('checkbox', { name: 'Sommer', checked: true })
     server.use(getListProjectsMockHandler([project(1, 'Passion')]))
     await queryClient.invalidateQueries({ queryKey: getListProjectsQueryKey() })
-    expect(queryClient.getQueryData<{ data: Project[] }>(getListProjectsQueryKey())?.data.map(({ name }) => name)).toEqual(['Passion'])
+    expect(queryClient.getQueryData<{ data: ListedProject[] }>(getListProjectsQueryKey())?.data.map(({ name }) => name)).toEqual(['Passion'])
     await waitFor(() => expect(within(field()).queryByRole('checkbox', { name: 'Sommer' })).toBeNull())
     await userEvent.type(screen.getByLabelText('Title'), 'Probe')
     await userEvent.click(screen.getByRole('button', { name: 'Save' }))
@@ -366,8 +366,8 @@ describe('field of the projects', () => {
     const { queryClient, router } = renderApp('/gatherings/new?project=7')
     await userEvent.type(await screen.findByLabelText('Title'), 'Probe')
     await waitFor(() => expect(queryClient.getQueryState(getListProjectsQueryKey())).toMatchObject({ status: 'error', fetchStatus: 'idle' }))
-    const pending: ((projects: Project[]) => void)[] = []
-    server.use(http.get('*/api/projects', async () => HttpResponse.json(await new Promise<Project[]>((resolve) => pending.push(resolve))), { once: true }))
+    const pending: ((projects: ListedProject[]) => void)[] = []
+    server.use(http.get('*/api/projects', async () => HttpResponse.json(await new Promise<ListedProject[]>((resolve) => pending.push(resolve))), { once: true }))
     await pressWithFocusOnBody(save())
     expect(await screen.findByText('Something went wrong. Try again.')).toBeTruthy()
     await waitFor(() => expect(save().disabled).toBe(false))

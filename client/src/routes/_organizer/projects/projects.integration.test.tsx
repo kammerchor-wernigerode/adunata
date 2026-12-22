@@ -21,7 +21,7 @@ import {
   getListSectionsMockHandler,
   getOverviewMockHandler,
 } from '@/api/generated/api.msw'
-import type { AskedMember, Gathering, LineUpMember, Member, Project, ProjectGathering, ProjectGatherings, Section } from '@/api/generated/model'
+import type { AskedMember, Gathering, LineUpMember, ListedProject, Member, ProjectGathering, ProjectGatherings, Section } from '@/api/generated/model'
 import { createBundle, formatMessage } from '@/l10n/bundle'
 import { hasFailed } from '@/lib/dataOf'
 import type { Translate } from '@/l10n/translate'
@@ -40,10 +40,10 @@ const ada: Member = { id: 1, firstName: 'Ada', lastName: 'Lovelace', mail: 'ada@
 /** What a project without a gathering carries besides id, name and description. */
 const unspanned = { firstDay: null, lastDay: null, gatheringCount: 0, past: false, activeLineUpCount: 0 }
 
-const oratorio: Project = { id: 7, name: 'Weihnachtsoratorium', description: null, ...unspanned }
+const oratorio: ListedProject = { id: 7, name: 'Weihnachtsoratorium', description: null, ...unspanned }
 
 /** Serves the projects like the server does and records every request that changes them. */
-function signedIn(initial: Project[] = [oratorio]) {
+function signedIn(initial: ListedProject[] = [oratorio]) {
   let projects = [...initial]
   const requests: string[] = []
   function taken(name: string, id?: number) {
@@ -121,7 +121,7 @@ function withGatherings(gatherings: ProjectGatherings) {
 }
 
 /** The project Weihnachtsoratorium with the given number of gatherings in December 2026. */
-function spanned(count: number): Project {
+function spanned(count: number): ListedProject {
   return { ...oratorio, firstDay: '2026-12-01', lastDay: '2026-12-24', gatheringCount: count }
 }
 

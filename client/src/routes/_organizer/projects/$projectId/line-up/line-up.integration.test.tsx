@@ -22,7 +22,7 @@ import {
   getListSectionsMockHandler,
   getOverviewMockHandler,
 } from '@/api/generated/api.msw'
-import type { Gathering, LineUpMember, Member, Project, ProjectGathering } from '@/api/generated/model'
+import type { Gathering, LineUpMember, ListedProject, Member, ProjectGathering } from '@/api/generated/model'
 import { createBundle, formatMessage } from '@/l10n/bundle'
 import type { Translate } from '@/l10n/translate'
 import { pressWithFocusOnBody, renderApp, silenceProvokedErrors, violations } from '@/testing/app'
@@ -44,7 +44,7 @@ function inLineUp(member: Member): LineUpMember {
   return { memberId: member.id, firstName: member.firstName, lastName: member.lastName, sectionId: member.sectionId ?? null, active: member.active, counts: { accepted: 0, tentative: 0, declined: 0, pending: 0, notified: 0 }, lapsingAcceptances: 0, remindable: false, linkActive: false }
 }
 
-const oratorio: Project = { id: 7, name: 'Weihnachtsoratorium', description: null, firstDay: '2027-03-12', lastDay: '2027-04-02', gatheringCount: 4, past: false, activeLineUpCount: 0 }
+const oratorio: ListedProject = { id: 7, name: 'Weihnachtsoratorium', description: null, firstDay: '2027-03-12', lastDay: '2027-04-02', gatheringCount: 4, past: false, activeLineUpCount: 0 }
 
 const weekend: Gathering = {
   id: 5,

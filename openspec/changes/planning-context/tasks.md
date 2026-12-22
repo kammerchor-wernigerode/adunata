@@ -4,7 +4,7 @@ Groups 1 to 4 are step one and form the first pull request. Groups 5 to 10 are s
 
 ## 1. Reads without data of Participation
 
-- [ ] 1.1 Create `server/src/gathering_lists.rs` with `GET /api/gatherings`, `GET /api/projects` and `GET /api/projects/{id}/gatherings`, moved from `gatherings.rs` and `projects.rs` with their SQL for counts and the size of the line-up. A list entry of a project is the project with `activeLineUpCount` flattened next to its fields. Verify that the existing integration tests of the three lists pass unchanged.
+- [x] 1.1 Create `server/src/gathering_lists.rs` with `GET /api/gatherings`, `GET /api/projects` and `GET /api/projects/{id}/gatherings`, moved from `gatherings.rs` and `projects.rs` with their SQL for counts and the size of the line-up. A list entry of a project is the project with `activeLineUpCount` flattened next to its fields. Verify that the existing integration tests of the three lists pass unchanged.
 - [ ] 1.2 Add `GET /api/gatherings/{id}/counts` to `gathering_lists.rs` and integration tests for the five scenarios of "Counts of one gathering in the API". Verify that the tests pass and that the test of the routes without a session covers the new route.
 
 ## 2. Line-up out of `projects.rs`

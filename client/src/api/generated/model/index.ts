@@ -41,6 +41,7 @@ export * from './lineUpMember';
 export * from './lineUpSaved';
 export * from './linkState';
 export * from './listedGathering';
+export * from './listedProject';
 export * from './mailState';
 export * from './member';
 export * from './memberChange';

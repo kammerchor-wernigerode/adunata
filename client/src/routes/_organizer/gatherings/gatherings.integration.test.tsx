@@ -21,7 +21,7 @@ import {
   getListSectionsMockHandler,
   getOverviewMockHandler,
 } from '@/api/generated/api.msw'
-import type { Gathering, GatheringInput, ListedGathering, Project, ResponseCounts } from '@/api/generated/model'
+import type { Gathering, GatheringInput, ListedGathering, ListedProject, ResponseCounts } from '@/api/generated/model'
 import { createBundle, formatMessage } from '@/l10n/bundle'
 import type { Translate } from '@/l10n/translate'
 import { pressWithFocusOnBody, renderApp, silenceProvokedErrors, violations } from '@/testing/app'
@@ -998,12 +998,12 @@ describe('rows of the gathering list', () => {
 
 const unspanned = { description: null, firstDay: null, lastDay: null, gatheringCount: 0, past: false, activeLineUpCount: 0 }
 
-function projectNamed(id: number, name: string, span: Partial<Project> = {}): Project {
+function projectNamed(id: number, name: string, span: Partial<ListedProject> = {}): ListedProject {
   return { ...unspanned, id, name, ...span }
 }
 
 /** The project as a gathering names it. */
-function named({ id, name }: Project) {
+function named({ id, name }: ListedProject) {
   return { id, name }
 }
 
@@ -1015,11 +1015,11 @@ function failingStorage(): never {
   throw new Error('storage unavailable')
 }
 
-function pastProject(id: number, name: string, firstDay: string, lastDay: string): Project {
+function pastProject(id: number, name: string, firstDay: string, lastDay: string): ListedProject {
   return projectNamed(id, name, { firstDay, lastDay, gatheringCount: 1, past: true })
 }
 
-function byProject(upcoming: Gathering[], past: Gathering[], projects: Project[]) {
+function byProject(upcoming: Gathering[], past: Gathering[], projects: ListedProject[]) {
   signedIn()
   server.use(getListGatheringsMockHandler({ upcoming: upcoming.map((gathering) => listed(gathering)), past: past.map((gathering) => listed(gathering)), projects }))
 }

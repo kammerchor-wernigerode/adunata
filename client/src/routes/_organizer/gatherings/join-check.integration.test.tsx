@@ -15,7 +15,7 @@ import {
   getListProjectsMockHandler,
   getOverviewMockHandler,
 } from '@/api/generated/api.msw'
-import type { Gathering, GatheringInput, JoinCheck, JoinCheckInput, JoinedProject, Project } from '@/api/generated/model'
+import type { Gathering, GatheringInput, JoinCheck, JoinCheckInput, JoinedProject, ListedProject } from '@/api/generated/model'
 import { createBundle, formatMessage } from '@/l10n/bundle'
 import type { Translate } from '@/l10n/translate'
 import { pressWithFocusOnBody, renderApp, violations } from '@/testing/app'
@@ -43,7 +43,7 @@ const advent: Gathering = {
   invitationCount: 27,
 }
 
-function project(id: number, name: string): Project {
+function project(id: number, name: string): ListedProject {
   return { id, name, description: null, firstDay: null, lastDay: null, gatheringCount: 0, past: false, activeLineUpCount: 0 }
 }
 
@@ -68,7 +68,7 @@ function joined(changes: Partial<JoinedProject> = {}): JoinedProject {
 
 const withResponses: JoinCheck = { invitedCount: 27, projects: [joined()], leaving, confirmation: 'first' }
 
-function signedIn(projects: Project[] = [oratorio, passion], gathering: Gathering = advent) {
+function signedIn(projects: ListedProject[] = [oratorio, passion], gathering: Gathering = advent) {
   server.use(
     getLegalLinksMockHandler({}),
     getCurrentSessionMockHandler({ id: 9, firstName: 'Ada', lastName: 'Lovelace' }),

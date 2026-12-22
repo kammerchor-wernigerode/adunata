@@ -15,7 +15,7 @@ use crate::access::Organizer;
 use crate::api::AppState;
 use crate::invitations;
 use crate::project_links;
-use crate::projects::{self, Project};
+use crate::projects;
 use crate::secret;
 use crate::validation::{ErrorCode, FieldError, field_error, holds_control_character, invalid};
 
@@ -26,15 +26,6 @@ const MAX_PLACE_LENGTH: usize = 200;
 const MAX_PLACES: usize = 20;
 const MAX_DESCRIPTION_LENGTH: usize = 5000;
 const COLUMNS: &str = "id, title, places, description, first_day, last_day, response_deadline_days, cancelled_at IS NOT NULL AS cancelled, ARRAY(SELECT project_id FROM gathering_projects WHERE gathering_id = gatherings.id ORDER BY project_id) AS project_ids, ARRAY(SELECT projects.id FROM gathering_projects JOIN projects ON projects.id = gathering_projects.project_id WHERE gathering_projects.gathering_id = gatherings.id ORDER BY lower(projects.name), projects.id) AS project_link_ids, ARRAY(SELECT projects.name FROM gathering_projects JOIN projects ON projects.id = gathering_projects.project_id WHERE gathering_projects.gathering_id = gatherings.id ORDER BY lower(projects.name), projects.id) AS project_names, EXISTS (SELECT 1 FROM invitations WHERE gathering_id = gatherings.id AND taken_out IS NULL) AS invited, (SELECT count(*) FROM invitations WHERE gathering_id = gatherings.id AND taken_out IS NULL) AS invitation_count";
-/// The counts of the responses per status as columns, for a query over `invitations` joined with `responses`. An invitation without a response is pending. The query leaves out taken out invitations itself.
-pub const RESPONSE_COUNTS: &str = "count(*) FILTER (WHERE responses.status = 'accepted') AS accepted, count(*) FILTER (WHERE responses.status = 'tentative') AS tentative, count(*) FILTER (WHERE responses.status = 'declined') AS declined, count(*) FILTER (WHERE responses.invitation_id IS NULL) AS pending, count(*) FILTER (WHERE invitations.notified) AS notified";
-
-/// Joins the counts of the responses of each gathering as `counts`.
-fn listed() -> String {
-    format!(
-        "LEFT JOIN LATERAL (SELECT {RESPONSE_COUNTS} FROM invitations LEFT JOIN responses ON responses.invitation_id = invitations.id WHERE invitations.gathering_id = gatherings.id AND invitations.taken_out IS NULL) counts ON true"
-    )
-}
 
 #[derive(sqlx::FromRow)]
 struct Row {
@@ -230,111 +221,11 @@ pub struct JoinCheck {
     pub confirmation: String,
 }
 
-/// Invitations per status, either of one gathering or of one member across the open gatherings of a project. An invitation without a response is pending.
-#[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize, ToSchema, FromRow)]
-pub struct ResponseCounts {
-    pub accepted: i64,
-    pub tentative: i64,
-    pub declined: i64,
-    pub pending: i64,
-    /// The invitations whose member received a mail about the gathering, the ones a cancellation reaches.
-    pub notified: i64,
-}
-
-#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, ToSchema)]
-pub struct ListedGathering {
-    pub gathering: Gathering,
-    pub counts: ResponseCounts,
-}
-
-#[derive(sqlx::FromRow)]
-struct ListedRow {
-    #[sqlx(flatten)]
-    row: Row,
-    #[sqlx(flatten)]
-    counts: ResponseCounts,
-}
-
-/// Gatherings split at the present. Upcoming ones come first, ordered by first day. Past ones follow with the latest first. Every project follows in the order of the projects, so each id a gathering names stands among them.
-#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, ToSchema)]
-pub struct GatheringList {
-    pub upcoming: Vec<ListedGathering>,
-    pub past: Vec<ListedGathering>,
-    pub projects: Vec<Project>,
-}
-
 pub fn router() -> OpenApiRouter<AppState> {
     OpenApiRouter::new()
-        .routes(routes!(list_gatherings, create_gathering))
+        .routes(routes!(create_gathering))
         .routes(routes!(get_gathering, change_gathering, delete_gathering))
         .routes(routes!(check_join))
-}
-
-#[utoipa::path(
-    get,
-    path = "/api/gatherings",
-    responses(
-        (status = 200, description = "Upcoming and past gatherings with every project", body = GatheringList),
-        (status = 401, description = "No valid organizer session"),
-    )
-)]
-async fn list_gatherings(_: Organizer, State(state): State<AppState>) -> Response {
-    match gathering_list(&state).await {
-        Ok(list) => Json(list).into_response(),
-        Err(_) => StatusCode::INTERNAL_SERVER_ERROR.into_response(),
-    }
-}
-
-/// Every gathering and every project, read from one snapshot so the projects name each id the gatherings name.
-async fn gathering_list(state: &AppState) -> Result<GatheringList, sqlx::Error> {
-    let today = state.time_zone.today();
-    let mut transaction = state.pool.begin().await?;
-    sqlx::query("SET TRANSACTION ISOLATION LEVEL REPEATABLE READ, READ ONLY")
-        .execute(&mut *transaction)
-        .await?;
-    let listed = listed();
-    let query =
-        format!("SELECT {COLUMNS}, counts.* FROM gatherings {listed} ORDER BY first_day, id");
-    let rows = sqlx::query_as::<_, ListedRow>(sqlx::AssertSqlSafe(query))
-        .fetch_all(&mut *transaction)
-        .await?;
-    let projects = projects::list(&mut transaction, today).await?;
-    transaction.commit().await?;
-    let (past, upcoming): (Vec<ListedGathering>, Vec<ListedGathering>) = rows
-        .into_iter()
-        .map(|listed| listed_gathering(listed, today))
-        .partition(|listed| listed.gathering.ended);
-    Ok(GatheringList {
-        upcoming,
-        past: past.into_iter().rev().collect(),
-        projects,
-    })
-}
-
-fn listed_gathering(listed: ListedRow, today: Date) -> ListedGathering {
-    ListedGathering {
-        gathering: Gathering::from_row(listed.row, today),
-        counts: listed.counts,
-    }
-}
-
-/// The gatherings of a project with the counts of their responses, ordered by first day.
-pub async fn list_in_project(
-    connection: &mut PgConnection,
-    project_id: i64,
-    today: Date,
-) -> Result<Vec<ListedGathering>, sqlx::Error> {
-    let listed = listed();
-    let query = format!(
-        "SELECT {COLUMNS}, counts.* FROM gatherings {listed} WHERE gatherings.id IN (SELECT gathering_id FROM gathering_projects WHERE project_id = $1) ORDER BY first_day, id"
-    );
-    Ok(sqlx::query_as::<_, ListedRow>(sqlx::AssertSqlSafe(query))
-        .bind(project_id)
-        .fetch_all(connection)
-        .await?
-        .into_iter()
-        .map(|listed| listed_gathering(listed, today))
-        .collect())
 }
 
 #[utoipa::path(
@@ -987,6 +878,36 @@ pub async fn find_for_update(
         .execute(&mut *connection)
         .await?;
     find(connection, id, today).await
+}
+
+pub async fn list(
+    connection: &mut PgConnection,
+    today: Date,
+) -> Result<Vec<Gathering>, sqlx::Error> {
+    let query = format!("SELECT {COLUMNS} FROM gatherings ORDER BY first_day, id");
+    Ok(sqlx::query_as::<_, Row>(sqlx::AssertSqlSafe(query))
+        .fetch_all(connection)
+        .await?
+        .into_iter()
+        .map(|row| Gathering::from_row(row, today))
+        .collect())
+}
+
+pub async fn list_in_project(
+    connection: &mut PgConnection,
+    project_id: i64,
+    today: Date,
+) -> Result<Vec<Gathering>, sqlx::Error> {
+    let query = format!(
+        "SELECT {COLUMNS} FROM gatherings WHERE id IN (SELECT gathering_id FROM gathering_projects WHERE project_id = $1) ORDER BY first_day, id"
+    );
+    Ok(sqlx::query_as::<_, Row>(sqlx::AssertSqlSafe(query))
+        .bind(project_id)
+        .fetch_all(connection)
+        .await?
+        .into_iter()
+        .map(|row| Gathering::from_row(row, today))
+        .collect())
 }
 
 /// The gathering with this id, judged against the given date.

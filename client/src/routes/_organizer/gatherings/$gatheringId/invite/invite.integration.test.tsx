@@ -17,7 +17,7 @@ import {
   getListSectionsMockHandler,
   getOverviewMockHandler,
 } from '@/api/generated/api.msw'
-import type { Gathering, GatheringList, Invitation, LineUpMember, Member, Project } from '@/api/generated/model'
+import type { Gathering, GatheringList, Invitation, LineUpMember, ListedProject, Member } from '@/api/generated/model'
 import { pressWithFocusOnBody, renderApp, violations } from '@/testing/app'
 import { setupApiServer } from '@/testing/server'
 
@@ -65,7 +65,7 @@ function invitation(gatheringId: number, invitee: Member): Invitation {
   return { id: gatheringId * 100 + invitee.id, memberId: invitee.id, firstName: invitee.firstName, lastName: invitee.lastName, linkActive: true, notified: true, mail: 'sent' }
 }
 
-function project(id: number, name: string, activeLineUpCount: number, past = false): Project {
+function project(id: number, name: string, activeLineUpCount: number, past = false): ListedProject {
   return { id, name, description: null, firstDay: null, lastDay: null, gatheringCount: 0, past, activeLineUpCount }
 }
 
@@ -83,7 +83,7 @@ function inLineUp(person: Member): LineUpMember {
   }
 }
 
-type Setup = { invited?: Member[]; list?: Member[]; gathering?: Gathering; summerInvitees?: Member[]; projects?: Project[]; lineUp?: Member[] }
+type Setup = { invited?: Member[]; list?: Member[]; gathering?: Gathering; summerInvitees?: Member[]; projects?: ListedProject[]; lineUp?: Member[] }
 
 function handlers({ invited = [], list = members, gathering = weekend, summerInvitees = [hannah, ada], projects = [], lineUp = [] }: Setup) {
   server.use(

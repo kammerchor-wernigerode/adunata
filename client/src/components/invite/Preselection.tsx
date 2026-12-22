@@ -4,12 +4,12 @@ import { Button } from '@/components/ui/button'
 import { defaultFilter } from 'cmdk'
 import { Command, CommandEmpty, CommandGroup, CommandInput, CommandItem, CommandList, CommandSeparator } from '@/components/ui/command'
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover'
-import type { Project } from '@/api/generated/model'
+import type { ListedProject } from '@/api/generated/model'
 import { useLocale, useTranslate } from '@/l10n/translate'
 import { type GatheringOption, shortSpan } from './choice'
 
 type PreselectionProps = {
-  projects: Project[]
+  projects: ListedProject[]
   options: GatheringOption[]
   activeCount: number
   onProject: (id: number) => void

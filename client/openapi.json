@@ -1267,7 +1267,7 @@
                 "schema": {
                   "type": "array",
                   "items": {
-                    "$ref": "#/components/schemas/Project"
+                    "$ref": "#/components/schemas/ListedProject"
                   }
                 }
               }
@@ -2544,7 +2544,7 @@
           "projects": {
             "type": "array",
             "items": {
-              "$ref": "#/components/schemas/Project"
+              "$ref": "#/components/schemas/ListedProject"
             }
           }
         }
@@ -3103,6 +3103,27 @@
           }
         }
       },
+      "ListedProject": {
+        "allOf": [
+          {
+            "$ref": "#/components/schemas/Project"
+          },
+          {
+            "type": "object",
+            "required": [
+              "activeLineUpCount"
+            ],
+            "properties": {
+              "activeLineUpCount": {
+                "type": "integer",
+                "format": "int64",
+                "description": "The number of active members in the line-up."
+              }
+            }
+          }
+        ],
+        "description": "A project with the size of its line-up."
+      },
       "MailState": {
         "type": "string",
         "enum": [
@@ -3462,8 +3483,7 @@
           "id",
           "name",
           "gatheringCount",
-          "past",
-          "activeLineUpCount"
+          "past"
         ],
         "properties": {
           "id": {
@@ -3502,11 +3522,6 @@
           "past": {
             "type": "boolean",
             "description": "Whether the last day has passed in the time zone of the instance. A project without a gathering is never past."
-          },
-          "activeLineUpCount": {
-            "type": "integer",
-            "format": "int64",
-            "description": "The number of active members in the line-up."
           }
         }
       },

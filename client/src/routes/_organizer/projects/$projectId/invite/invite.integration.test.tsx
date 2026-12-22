@@ -13,7 +13,7 @@ import {
   getListProjectsMockHandler,
   getListSectionsMockHandler,
 } from '@/api/generated/api.msw'
-import type { Gathering, LineUpMember, Member, Project, ProjectGathering } from '@/api/generated/model'
+import type { Gathering, LineUpMember, ListedProject, Member, ProjectGathering } from '@/api/generated/model'
 import { createBundle, formatMessage } from '@/l10n/bundle'
 import { formatSpan } from '@/l10n/dates'
 import type { Translate } from '@/l10n/translate'
@@ -58,7 +58,7 @@ function entry(id: number, title: string, firstDay: string, lastDay = firstDay, 
 
 const three = [entry(31, 'Probenwochenende', '2027-03-12', '2027-03-14'), entry(32, 'Generalprobe', '2027-12-16'), entry(33, 'Konzert', '2027-12-17')]
 
-function project(id: number, name: string, activeLineUpCount: number): Project {
+function project(id: number, name: string, activeLineUpCount: number): ListedProject {
   return { id, name, description: null, firstDay: '2027-03-12', lastDay: '2027-12-17', gatheringCount: 3, past: false, activeLineUpCount }
 }
 
@@ -66,7 +66,7 @@ function inLineUp(person: Member): LineUpMember {
   return { memberId: person.id, firstName: person.firstName, lastName: person.lastName, sectionId: null, active: person.active, counts, lapsingAcceptances: 0, remindable: false, linkActive: false }
 }
 
-type Setup = { name?: string; upcoming?: ProjectGathering[]; lineUp?: Member[]; asked?: Member[]; projects?: Project[]; invitees?: Member[] }
+type Setup = { name?: string; upcoming?: ProjectGathering[]; lineUp?: Member[]; asked?: Member[]; projects?: ListedProject[]; invitees?: Member[] }
 
 function openChoice({ name = 'Weihnachtsoratorium', upcoming = three, lineUp = [clara], asked = [ben], projects = [], invitees = [] }: Setup = {}) {
   server.use(

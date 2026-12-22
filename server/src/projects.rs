@@ -12,7 +12,8 @@ use utoipa_axum::routes;
 
 use crate::access::Organizer;
 use crate::api::AppState;
-use crate::gatherings::{self, Gathering, RESPONSE_COUNTS, ResponseCounts};
+use crate::gathering_lists::{RESPONSE_COUNTS, ResponseCounts};
+use crate::gatherings;
 use crate::invitations::{self, MemberGathering};
 use crate::project_links::{self, AskedDecline, ProjectLinkState};
 use crate::responses;
@@ -24,8 +25,8 @@ time::serde::format_description!(iso_date, Date, "[year]-[month]-[day]");
 
 const MAX_NAME_LENGTH: usize = 100;
 const MAX_DESCRIPTION_LENGTH: usize = 2000;
-/// Each project with its span, the number of its gatherings, the first day of its next gathering and the number of active members in its line-up. `$1` is today.
-const SUMMARY: &str = "SELECT projects.id, projects.name, projects.description, projects.created_at, min(gatherings.first_day) AS first_day, max(gatherings.last_day) AS last_day, count(gatherings.id) AS gathering_count, min(gatherings.first_day) FILTER (WHERE gatherings.cancelled_at IS NULL AND gatherings.last_day >= $1) AS next_day, (SELECT count(*) FROM line_ups JOIN members ON members.id = line_ups.member_id WHERE line_ups.project_id = projects.id AND members.active) AS active_line_up_count FROM projects LEFT JOIN gathering_projects ON gathering_projects.project_id = projects.id LEFT JOIN gatherings ON gatherings.id = gathering_projects.gathering_id";
+/// Each project with its span, the number of its gatherings and the first day of its next gathering. `$1` is today.
+const SUMMARY: &str = "SELECT projects.id, projects.name, projects.description, projects.created_at, min(gatherings.first_day) AS first_day, max(gatherings.last_day) AS last_day, count(gatherings.id) AS gathering_count, min(gatherings.first_day) FILTER (WHERE gatherings.cancelled_at IS NULL AND gatherings.last_day >= $1) AS next_day FROM projects LEFT JOIN gathering_projects ON gathering_projects.project_id = projects.id LEFT JOIN gatherings ON gatherings.id = gathering_projects.gathering_id";
 /// How often a write runs again when the name it collided with is gone by the time the conflict is looked up.
 const ATTEMPTS: usize = 3;
 const LAST_DAY: &str = "(SELECT max(gatherings.last_day) FROM gathering_projects JOIN gatherings ON gatherings.id = gathering_projects.gathering_id WHERE gathering_projects.project_id = projects.id)";
@@ -40,7 +41,6 @@ struct Row {
     last_day: Option<Date>,
     gathering_count: i64,
     next_day: Option<Date>,
-    active_line_up_count: i64,
 }
 
 /// A collection of gatherings with a name and a description. It spans from the first day of its first gathering to the last day of its last one, counting cancelled gatherings.
@@ -61,8 +61,6 @@ pub struct Project {
     pub gathering_count: i64,
     /// Whether the last day has passed in the time zone of the instance. A project without a gathering is never past.
     pub past: bool,
-    /// The number of active members in the line-up.
-    pub active_line_up_count: i64,
 }
 
 impl Project {
@@ -75,7 +73,6 @@ impl Project {
             last_day: row.last_day,
             gathering_count: row.gathering_count,
             past: row.last_day.is_some_and(|day| day < today),
-            active_line_up_count: row.active_line_up_count,
         }
     }
 }
@@ -112,23 +109,6 @@ fn compare(a: &Row, b: &Row, today: Date) -> Ordering {
             Group::Past => b.last_day.cmp(&a.last_day),
         })
         .then(a.id.cmp(&b.id))
-}
-
-#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, ToSchema)]
-#[serde(rename_all = "camelCase")]
-pub struct ProjectGathering {
-    pub gathering: Gathering,
-    pub counts: ResponseCounts,
-    /// The names of the other projects of the gathering, by name.
-    pub other_projects: Vec<String>,
-}
-
-/// The gatherings of a project. Upcoming ones are neither cancelled nor ended and come by first day. The others follow with the latest first day first.
-#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, ToSchema)]
-#[serde(rename_all = "camelCase")]
-pub struct ProjectGatherings {
-    pub upcoming: Vec<ProjectGathering>,
-    pub past_and_cancelled: Vec<ProjectGathering>,
 }
 
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, ToSchema)]
@@ -197,9 +177,8 @@ pub struct LineUpEntry {
 
 pub fn router() -> OpenApiRouter<AppState> {
     OpenApiRouter::new()
-        .routes(routes!(list_projects, create_project))
+        .routes(routes!(create_project))
         .routes(routes!(get_project, change_project, delete_project))
-        .routes(routes!(list_project_gatherings))
         .routes(routes!(list_line_up, change_line_up))
         .routes(routes!(get_line_up_entry))
 }
@@ -515,24 +494,6 @@ pub async fn name_and_description(
         .await
 }
 
-#[utoipa::path(
-    get,
-    path = "/api/projects",
-    responses(
-        (status = 200, description = "Current projects in their order, then past projects with the latest last day first", body = Vec<Project>),
-        (status = 401, description = "No valid organizer session"),
-    )
-)]
-async fn list_projects(_: Organizer, State(state): State<AppState>) -> Response {
-    let Ok(mut connection) = state.pool.acquire().await else {
-        return StatusCode::INTERNAL_SERVER_ERROR.into_response();
-    };
-    match list(&mut connection, state.time_zone.today()).await {
-        Ok(projects) => Json(projects).into_response(),
-        Err(_) => StatusCode::INTERNAL_SERVER_ERROR.into_response(),
-    }
-}
-
 /// Every project judged against the given date, current projects in their order, then past projects with the latest last day first.
 pub async fn list(connection: &mut PgConnection, today: Date) -> Result<Vec<Project>, sqlx::Error> {
     let query = format!("{SUMMARY} GROUP BY projects.id");
@@ -545,72 +506,6 @@ pub async fn list(connection: &mut PgConnection, today: Date) -> Result<Vec<Proj
         .into_iter()
         .map(|row| Project::from_row(row, today))
         .collect())
-}
-
-#[utoipa::path(
-    get,
-    path = "/api/projects/{id}/gatherings",
-    params(("id" = i64, Path, description = "Id of the project")),
-    responses(
-        (status = 200, description = "The gatherings of the project", body = ProjectGatherings),
-        (status = 401, description = "No valid organizer session"),
-        (status = 404, description = "No such project"),
-    )
-)]
-async fn list_project_gatherings(
-    _: Organizer,
-    State(state): State<AppState>,
-    Path(id): Path<i64>,
-) -> Response {
-    match project_gatherings(&state, id).await {
-        Ok(Some(found)) => Json(found).into_response(),
-        Ok(None) => StatusCode::NOT_FOUND.into_response(),
-        Err(_) => StatusCode::INTERNAL_SERVER_ERROR.into_response(),
-    }
-}
-
-/// The gatherings of the project with this id, read from one snapshot so the gatherings and the other projects they name agree.
-async fn project_gatherings(
-    state: &AppState,
-    id: i64,
-) -> Result<Option<ProjectGatherings>, sqlx::Error> {
-    let mut transaction = state.pool.begin().await?;
-    sqlx::query("SET TRANSACTION ISOLATION LEVEL REPEATABLE READ, READ ONLY")
-        .execute(&mut *transaction)
-        .await?;
-    let exists: bool = sqlx::query_scalar("SELECT EXISTS (SELECT 1 FROM projects WHERE id = $1)")
-        .bind(id)
-        .fetch_one(&mut *transaction)
-        .await?;
-    if !exists {
-        transaction.rollback().await?;
-        return Ok(None);
-    }
-    let listed = gatherings::list_in_project(&mut transaction, id, state.time_zone.today()).await?;
-    let ids: Vec<i64> = listed.iter().map(|listed| listed.gathering.id).collect();
-    let others: Vec<(i64, String)> = sqlx::query_as("SELECT gathering_projects.gathering_id, projects.name FROM gathering_projects JOIN projects ON projects.id = gathering_projects.project_id WHERE gathering_projects.gathering_id = ANY($1) AND projects.id <> $2 ORDER BY lower(projects.name)")
-        .bind(&ids)
-        .bind(id)
-        .fetch_all(&mut *transaction)
-        .await?;
-    transaction.commit().await?;
-    let (upcoming, mut past_and_cancelled): (Vec<ProjectGathering>, Vec<ProjectGathering>) = listed
-        .into_iter()
-        .map(|listed| ProjectGathering {
-            other_projects: others
-                .iter()
-                .filter(|(gathering_id, _)| *gathering_id == listed.gathering.id)
-                .map(|(_, name)| name.clone())
-                .collect(),
-            gathering: listed.gathering,
-            counts: listed.counts,
-        })
-        .partition(|entry| !entry.gathering.cancelled && !entry.gathering.ended);
-    past_and_cancelled.reverse();
-    Ok(Some(ProjectGatherings {
-        upcoming,
-        past_and_cancelled,
-    }))
 }
 
 /// The project with this id with its span, judged against the given date.
@@ -859,7 +754,6 @@ mod tests {
                 .filter(|&&(_, last, cancelled)| !cancelled && last >= 0)
                 .map(|&(first, _, _)| day(first))
                 .min(),
-            active_line_up_count: 0,
         }
     }
 
@@ -1046,7 +940,7 @@ mod integration {
         let id = created["id"].as_i64().unwrap();
         assert_eq!(
             created,
-            json!({ "id": id, "name": "Weihnachtsoratorium", "description": "Bach, BWV 248", "firstDay": null, "lastDay": null, "gatheringCount": 0, "past": false, "activeLineUpCount": 0 })
+            json!({ "id": id, "name": "Weihnachtsoratorium", "description": "Bach, BWV 248", "firstDay": null, "lastDay": null, "gatheringCount": 0, "past": false })
         );
         let (status, changed) = instance
             .send(
@@ -1058,7 +952,7 @@ mod integration {
         assert_eq!(status, StatusCode::OK);
         assert_eq!(
             changed,
-            json!({ "id": id, "name": "Passion", "description": null, "firstDay": null, "lastDay": null, "gatheringCount": 0, "past": false, "activeLineUpCount": 0 })
+            json!({ "id": id, "name": "Passion", "description": null, "firstDay": null, "lastDay": null, "gatheringCount": 0, "past": false })
         );
         let (status, read) = instance
             .send("GET", &format!("/api/projects/{id}"), &Value::Null)
@@ -1597,7 +1491,10 @@ mod integration {
         let (_, single) = instance
             .send("GET", &format!("/api/projects/{sooner}"), &Value::Null)
             .await;
-        assert_eq!(single, projects[1]);
+        assert_eq!(single["activeLineUpCount"], Value::Null);
+        let mut listed = projects[1].clone();
+        listed.as_object_mut().unwrap().remove("activeLineUpCount");
+        assert_eq!(single, listed);
         let (_, listed) = instance
             .send(
                 "GET",

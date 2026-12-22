@@ -440,7 +440,7 @@ describe('history after deleting a gathering', () => {
     const history = createMemoryHistory({ initialEntries: ['/projects/7', '/gatherings/5'], initialIndex: 1 })
     const { router } = organizerPage(weekend, [row(1, 'pending')], history)
     server.use(
-      getGetProjectMockHandler({ id: 7, name: 'Weihnachtsoratorium', gatheringCount: 1, past: false, activeLineUpCount: 0 }),
+      getGetProjectMockHandler({ id: 7, name: 'Weihnachtsoratorium', gatheringCount: 1, past: false }),
       getListProjectGatheringsMockHandler({ upcoming: [], pastAndCancelled: [] }),
       getListLineUpMockHandler([]),
       getListAskedMockHandler([]),

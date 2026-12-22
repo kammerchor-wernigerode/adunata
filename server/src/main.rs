@@ -5,6 +5,7 @@ mod calendar;
 mod client;
 mod configuration;
 mod database;
+mod gathering_lists;
 mod gatherings;
 mod health;
 mod invitations;
