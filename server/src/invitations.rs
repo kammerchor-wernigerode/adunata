@@ -18,15 +18,16 @@ use crate::access::Organizer;
 use crate::api::AppState;
 use crate::calendar;
 use crate::configuration::PublicUrl;
+use crate::delivery;
 use crate::line_ups;
 use crate::localization;
-use crate::mail::{self, Mail};
 use crate::planning;
 use crate::project_links;
 use crate::responses::{self, InvitationStatus};
 use crate::roster;
 use crate::secret;
 use crate::validation::{self, ErrorCode, field_error, invalid};
+use delivery_application::NewMessage;
 use planning_adapters::Gathering;
 use roster_application::MemberView;
 
@@ -98,16 +99,24 @@ pub async fn delete_of_gatherings_ended_before(
     connection: &mut PgConnection,
     date: Date,
 ) -> Result<(), sqlx::Error> {
-    sqlx::query("DELETE FROM invitations USING gatherings WHERE gatherings.id = invitations.gathering_id AND gatherings.last_day < $1")
+    let ids: Vec<i64> = sqlx::query_scalar("SELECT invitations.id FROM invitations JOIN gatherings ON gatherings.id = invitations.gathering_id WHERE gatherings.last_day < $1 ORDER BY invitations.id FOR UPDATE OF invitations")
         .bind(date)
-        .execute(connection)
-        .await
-        .map(|_| ())
+        .fetch_all(&mut *connection)
+        .await?;
+    delete_with_mails(connection, &ids).await
 }
 
-/// Deletes the given invitations with their responses and records of mail, after dropping the mail about them that waits in the outbox. Their links stop opening the invitations.
+/// Deletes the given invitations with their responses and all mail about them. Their links stop opening the invitations.
 pub async fn delete(connection: &mut PgConnection, ids: &[i64]) -> Result<(), sqlx::Error> {
-    mail::drop_waiting(connection, ids).await?;
+    sqlx::query("SELECT 1 FROM invitations WHERE id = ANY($1) ORDER BY id FOR UPDATE")
+        .bind(ids)
+        .execute(&mut *connection)
+        .await?;
+    delete_with_mails(connection, ids).await
+}
+
+async fn delete_with_mails(connection: &mut PgConnection, ids: &[i64]) -> Result<(), sqlx::Error> {
+    delivery::remove_of_invitations(connection, ids).await?;
     sqlx::query("DELETE FROM invitations WHERE id = ANY($1)")
         .bind(ids)
         .execute(connection)
@@ -428,7 +437,7 @@ async fn lapse(
     mail_invitation_ids: &[i64],
 ) -> Result<(), sqlx::Error> {
     responses::delete_of(connection, invitation_ids).await?;
-    mail::drop_waiting(connection, mail_invitation_ids).await
+    delivery::withdraw_of_invitations(connection, mail_invitation_ids).await
 }
 
 /// Per member, the accepted and tentative responses that lapse when the member leaves the line-up of the project: those at gatherings of the project that are neither cancelled nor ended, where the member stands and no other line-up of a project of the gathering holds the member. Leaving also deletes the responses at a cancelled gathering, which lapsed with the cancellation already.
@@ -630,7 +639,7 @@ pub async fn gathering_cancelled(
     connection: &mut PgConnection,
     gathering_id: i64,
     today: Date,
-    instance: &mail::Instance,
+    instance: &delivery::Instance,
 ) -> Result<(), sqlx::Error> {
     queue_cancellation_mails(
         connection,
@@ -651,7 +660,7 @@ pub async fn gathering_about_to_be_deleted(
     gathering_id: i64,
     cancelled_by_deletion: bool,
     today: Date,
-    instance: &mail::Instance,
+    instance: &delivery::Instance,
 ) -> Result<(), sqlx::Error> {
     if cancelled_by_deletion {
         queue_cancellation_mails(connection, gathering_id, today, instance, Belonging::Member)
@@ -659,15 +668,13 @@ pub async fn gathering_about_to_be_deleted(
     } else {
         detach_cancellation_mails(connection, gathering_id).await?;
     }
-    sqlx::query("SELECT 1 FROM invitations WHERE gathering_id = $1 ORDER BY id FOR UPDATE")
-        .bind(gathering_id)
-        .execute(&mut *connection)
-        .await?;
-    sqlx::query("DELETE FROM invitations WHERE gathering_id = $1")
-        .bind(gathering_id)
-        .execute(connection)
-        .await
-        .map(|_| ())
+    let ids: Vec<i64> = sqlx::query_scalar(
+        "SELECT id FROM invitations WHERE gathering_id = $1 ORDER BY id FOR UPDATE",
+    )
+    .bind(gathering_id)
+    .fetch_all(&mut *connection)
+    .await?;
+    delete_with_mails(connection, &ids).await
 }
 
 async fn detach_cancellation_mails(
@@ -688,7 +695,7 @@ async fn detach_cancellation_mails(
     .bind(gathering_id)
     .fetch_all(&mut *connection)
     .await?;
-    mail::detach_waiting_queued_at(connection, &invitation_ids, cancelled_at).await
+    delivery::release_of_invitations(connection, &invitation_ids, cancelled_at).await
 }
 
 /// Whether a cancellation mail belongs to the invitation it is about or to the member alone.
@@ -717,7 +724,7 @@ async fn queue_cancellation_mails(
     connection: &mut PgConnection,
     gathering_id: i64,
     today: Date,
-    instance: &mail::Instance,
+    instance: &delivery::Instance,
     belonging: Belonging,
 ) -> Result<(), sqlx::Error> {
     let recipients = cancellation_recipients(connection, gathering_id).await?;
@@ -728,8 +735,9 @@ async fn queue_cancellation_mails(
     for (member_id, invitation_id) in recipients {
         if let Some(member) = roster::member(connection, member_id).await? {
             let invitation_id = invitation_id.filter(|_| belonging == Belonging::Invitation);
-            mail::enqueue(
+            delivery::queue(
                 connection,
+                instance,
                 &cancellation_mail(&member, &gathering, invitation_id, &calendar, instance),
             )
             .await?;
@@ -755,8 +763,8 @@ fn cancellation_mail(
     gathering: &Gathering,
     invitation_id: Option<i64>,
     calendar: &str,
-    instance: &mail::Instance,
-) -> Mail {
+    instance: &delivery::Instance,
+) -> NewMessage {
     let localizer = localization::localizer();
     let language = member.language.as_str();
     let mut args = FluentArgs::new();
@@ -774,12 +782,10 @@ fn cancellation_mail(
     let greeting = localizer.message(language, "invitation-mail-greeting", &args);
     let body = localizer.message(language, "cancellation-mail-body", &args);
     let attached = localizer.message(language, "cancellation-mail-calendar", &args);
-    let (footer_text, footer_html) = mail::legal_footer(&instance.legal_links, language);
-    Mail {
-        recipient: member.mail.clone(),
-        member_id: Some(member.id.0),
-        invitation_id,
-        project_id: None,
+    let (footer_text, footer_html) = delivery::legal_footer(&instance.legal_links, language);
+    NewMessage {
+        recipient: delivery::recipient(member),
+        reference: invitation_id.map(delivery::about_invitation),
         subject: localizer.message(language, "cancellation-mail-subject", &args),
         preheader: localizer.message(language, "cancellation-mail-preheader", &args),
         text: format!(
@@ -789,13 +795,12 @@ fn cancellation_mail(
         html: format!(
             "{}<p style=\"margin: 20px 0 12px;\">{}</p><p style=\"margin: 0 0 12px;\">{}</p>{}{footer_html}",
             html_head(gathering, &heading, language, Strip::Cancelled),
-            mail::escape_html(&greeting),
-            mail::escape_html(&body),
-            mail::muted(&attached, "0")
+            delivery_application::escape_html(&greeting),
+            delivery_application::escape_html(&body),
+            delivery_application::muted(&attached, "0")
         ),
         language: member.language.clone(),
         calendar: Some(calendar.to_owned()),
-        ensemble_name: instance.ensemble_name.clone(),
     }
 }
 
@@ -825,15 +830,15 @@ fn html_head(gathering: &Gathering, heading: &str, language: &str, strip: Strip)
     let place = localizer.place(language, &gathering.places, gathering.first_day);
     let full_date = localizer.full_date(language, gathering.first_day, gathering.last_day);
     let projects = part_of(gathering, language)
-        .map(|line| mail::muted(&line, "4px 0 0"))
+        .map(|line| delivery_application::muted(&line, "4px 0 0"))
         .unwrap_or_default();
     format!(
         "<p class=\"muted\" style=\"margin: 0 0 4px; color: {}; font-family: Georgia, serif; font-style: italic;\">{}</p>{}{}{}{projects}",
-        mail::MUTED.0,
-        mail::escape_html(&place),
-        mail::heading(heading),
+        delivery_application::MUTED.0,
+        delivery_application::escape_html(&place),
+        delivery_application::heading(heading),
         day_strip(gathering, language, strip),
-        mail::muted(&full_date, "6px 0 0")
+        delivery_application::muted(&full_date, "6px 0 0")
     )
 }
 
@@ -865,8 +870,8 @@ fn day_strip(gathering: &Gathering, language: &str, strip: Strip) -> String {
             day_cell(first, language, strip),
             format!(
                 "<span class=\"muted\" style=\"color: {};\">{}</span>",
-                mail::MUTED.0,
-                mail::escape_html(&length)
+                delivery_application::MUTED.0,
+                delivery_application::escape_html(&length)
             ),
             day_cell(last, language, strip),
         ]
@@ -877,7 +882,7 @@ fn day_strip(gathering: &Gathering, language: &str, strip: Strip) -> String {
             .collect()
     };
     let width = 100 / cells.len();
-    let separator = mail::SEPARATOR.0;
+    let separator = delivery_application::SEPARATOR.0;
     let mut row = String::new();
     for (index, cell) in cells.iter().enumerate() {
         let border = if index == 0 {
@@ -896,12 +901,12 @@ fn day_strip(gathering: &Gathering, language: &str, strip: Strip) -> String {
         Strip::Cancelled => (
             "strip muted",
             "dashed",
-            format!(" color: {};", mail::MUTED.0),
+            format!(" color: {};", delivery_application::MUTED.0),
         ),
     };
     format!(
         "<table role=\"presentation\" aria-hidden=\"true\" class=\"{class}\" width=\"100%\" cellpadding=\"0\" cellspacing=\"0\" border=\"0\" style=\"margin-top: 16px; border: 1px {edge} {}; border-radius: 8px; table-layout: fixed; text-align: center;{color}\"><tr>{row}</tr></table>",
-        mail::STRIP_EDGE.0
+        delivery_application::STRIP_EDGE.0
     )
 }
 
@@ -911,7 +916,7 @@ fn day_cell(day: Date, language: &str, strip: Strip) -> String {
     let mut args = FluentArgs::new();
     args.set("day", day.day());
     let number = localizer.message(language, "day-of-month", &args);
-    let weekday = mail::escape_html(&localizer.short_weekday(language, day));
+    let weekday = delivery_application::escape_html(&localizer.short_weekday(language, day));
     let strike = if strip == Strip::Cancelled {
         " text-decoration: line-through;"
     } else {
@@ -920,7 +925,7 @@ fn day_cell(day: Date, language: &str, strip: Strip) -> String {
     let weekday = format!("<span style=\"white-space: nowrap;{strike}\">{weekday}</span>");
     format!(
         "{weekday}<br><span style=\"font-family: Georgia, serif; font-weight: 700; font-size: 24px; line-height: 1.1; white-space: nowrap;{strike}\">{}</span>",
-        mail::escape_html(&number)
+        delivery_application::escape_html(&number)
     )
 }
 
@@ -1041,13 +1046,15 @@ async fn rotate_and_enqueue(
         .execute(&mut *connection)
         .await?;
     let link = personal_link(&state.public_url, &secret);
-    mail::enqueue(
+    let instance = state.mail_instance();
+    delivery::queue(
         connection,
+        &instance,
         &invitation_mail(
             member,
             gathering,
             &link,
-            &state.mail_instance(),
+            &instance,
             invitation_id,
             calendar,
             kind,
@@ -1225,6 +1232,7 @@ async fn invite_members(
         .await?
         .into_iter()
         .filter(|member| chosen.is_none_or(|ids| ids.contains(&member.id.0)));
+    let instance = state.mail_instance();
     let mut count = 0;
     for member in candidates {
         let secret = secret::generate();
@@ -1244,12 +1252,12 @@ async fn invite_members(
             &member,
             &gathering,
             &link,
-            &state.mail_instance(),
+            &instance,
             invitation_id,
             &calendar,
             MailKind::Invitation,
         );
-        mail::enqueue(&mut transaction, &mail).await?;
+        delivery::queue(&mut transaction, &instance, &mail).await?;
         count += 1;
     }
     transaction.commit().await?;
@@ -1270,11 +1278,11 @@ fn invitation_mail(
     member: &MemberView,
     gathering: &Gathering,
     link: &str,
-    instance: &mail::Instance,
+    instance: &delivery::Instance,
     invitation_id: i64,
     calendar: &str,
     kind: MailKind,
-) -> Mail {
+) -> NewMessage {
     let localizer = localization::localizer();
     let language = member.language.as_str();
     let mut args = FluentArgs::new();
@@ -1303,7 +1311,7 @@ fn invitation_mail(
     let mut html = format!(
         "{}<p style=\"margin: 20px 0 12px;\">{}</p>",
         html_head(gathering, &gathering.title, language, Strip::Planned),
-        mail::escape_html(&greeting)
+        delivery_application::escape_html(&greeting)
     );
     if kind == MailKind::Reminder {
         let suffix = if instance.ensemble_name.is_some() {
@@ -1325,15 +1333,15 @@ fn invitation_mail(
         write!(
             html,
             "<p style=\"margin: 0 0 12px;\">{}</p><p style=\"margin: 0 0 20px;\">{}</p>",
-            mail::escape_html(&request),
-            mail::escape_html(&by_button)
+            delivery_application::escape_html(&request),
+            delivery_application::escape_html(&by_button)
         )
         .expect("writing to a string cannot fail");
     } else {
         write!(
             html,
             "<p style=\"margin: 0 0 20px;\">{}</p>",
-            mail::escape_html(&request)
+            delivery_application::escape_html(&request)
         )
         .expect("writing to a string cannot fail");
     }
@@ -1341,8 +1349,8 @@ fn invitation_mail(
     write!(
         html,
         "{}{}<hr style=\"margin: 24px 0 16px;\">",
-        mail::button(link, &button),
-        mail::muted(&personal, "16px 0 0")
+        delivery_application::button(link, &button),
+        delivery_application::muted(&personal, "16px 0 0")
     )
     .expect("writing to a string cannot fail");
     if let Some(description) = &gathering.description {
@@ -1350,27 +1358,24 @@ fn invitation_mail(
         write!(
             html,
             "<p style=\"margin: 0 0 12px;\">{}</p>",
-            mail::escape_html(description).replace('\n', "<br>")
+            delivery_application::escape_html(description).replace('\n', "<br>")
         )
         .expect("writing to a string cannot fail");
     }
     writeln!(text, "{attached}").expect("writing to a string cannot fail");
-    html.push_str(&mail::muted(&attached, "0"));
-    let (footer_text, footer_html) = mail::legal_footer(&instance.legal_links, language);
+    html.push_str(&delivery_application::muted(&attached, "0"));
+    let (footer_text, footer_html) = delivery::legal_footer(&instance.legal_links, language);
     text.push_str(&footer_text);
     html.push_str(&footer_html);
-    Mail {
-        recipient: member.mail.clone(),
-        member_id: Some(member.id.0),
-        invitation_id: Some(invitation_id),
-        project_id: None,
+    NewMessage {
+        recipient: delivery::recipient(member),
+        reference: Some(delivery::about_invitation(invitation_id)),
         subject,
         preheader,
         text,
         html,
         language: member.language.clone(),
         calendar: Some(calendar.to_owned()),
-        ensemble_name: instance.ensemble_name.clone(),
     }
 }
 
@@ -1488,6 +1493,27 @@ pub mod testing {
 
     use crate::api::{self, AppState};
 
+    pub async fn store_mails_about(pool: &PgPool, invitation_id: i64) {
+        for statement in [
+            "INSERT INTO delivery.messages (reference, recipient, subject, text_body, html_body) VALUES ('invitation/' || $1::bigint, 'anna@example.org', 's', 't', 'h')",
+            "INSERT INTO delivery.messages (reference, sent_at) VALUES ('invitation/' || $1::bigint, now())",
+            "INSERT INTO delivery.messages (reference, failed_at) VALUES ('invitation/' || $1::bigint, now())",
+        ] {
+            sqlx::query(statement)
+                .bind(invitation_id)
+                .execute(pool)
+                .await
+                .unwrap();
+        }
+    }
+
+    pub async fn invitations_with_mails(pool: &PgPool) -> Vec<(i64, i64)> {
+        sqlx::query_as("SELECT invitation_id, count(*) FROM mail_outbox GROUP BY invitation_id ORDER BY invitation_id")
+            .fetch_all(pool)
+            .await
+            .unwrap()
+    }
+
     pub async fn take_off(
         connection: &mut sqlx::PgConnection,
         gathering_id: i64,
@@ -1602,17 +1628,17 @@ mod tests {
 
     const LINK: &str = "https://adunata.example.org/invitation#abc";
 
-    fn links(legal: &LegalLinks) -> mail::Instance {
-        mail::Instance {
+    fn links(legal: &LegalLinks) -> delivery::Instance {
+        delivery::Instance {
             legal_links: legal.clone(),
             ensemble_name: None,
         }
     }
 
-    fn named() -> mail::Instance {
-        mail::Instance {
+    fn named() -> delivery::Instance {
+        delivery::Instance {
             ensemble_name: Some("Vocal Ensemble Lindenhall".to_owned()),
-            ..mail::Instance::default()
+            ..delivery::Instance::default()
         }
     }
 
@@ -1641,14 +1667,10 @@ mod tests {
             mail.text
         );
         assert!(!mail.html.contains("Adunata") && !mail.text.contains("Adunata"));
-        assert_eq!(
-            mail.ensemble_name.as_deref(),
-            Some("Vocal Ensemble Lindenhall")
-        );
     }
 
     #[test]
-    fn invitation_subject_and_cancellation_with_the_name_of_the_ensemble() {
+    fn invitation_subject_with_the_name_of_the_ensemble() {
         let (member, gathering) = sample();
         let without = invitation(&member, &gathering, MailKind::Invitation);
         let with = invitation_mail(
@@ -1661,15 +1683,6 @@ mod tests {
             MailKind::Invitation,
         );
         assert_eq!(with.subject, without.subject);
-        assert_eq!(
-            with.ensemble_name.as_deref(),
-            Some("Vocal Ensemble Lindenhall")
-        );
-        let cancellation = cancellation_mail(&member, &gathering, Some(11), CALENDAR, &named());
-        assert_eq!(
-            cancellation.ensemble_name.as_deref(),
-            Some("Vocal Ensemble Lindenhall")
-        );
     }
 
     #[test]
@@ -1753,7 +1766,7 @@ mod tests {
                         &gathering,
                         Some(11),
                         CALENDAR,
-                        &mail::Instance::default(),
+                        &delivery::Instance::default(),
                     ),
                     texts[4],
                     0,
@@ -1770,11 +1783,14 @@ mod tests {
         }
     }
 
-    fn assert_preheader(mail: &Mail, text: &str, body_repeats_preheader: usize, case: &str) {
+    fn assert_preheader(mail: &NewMessage, text: &str, body_repeats_preheader: usize, case: &str) {
         assert_eq!(mail.preheader, text, "{case}");
         assert_ne!(mail.preheader, mail.subject, "{case}");
         for (part, preheader) in [
-            (&mail.html, mail::escape_html(&mail.preheader)),
+            (
+                &mail.html,
+                delivery_application::escape_html(&mail.preheader),
+            ),
             (&mail.text, mail.preheader.clone()),
         ] {
             assert_eq!(
@@ -1787,12 +1803,12 @@ mod tests {
         }
     }
 
-    fn invitation(member: &MemberView, gathering: &Gathering, kind: MailKind) -> Mail {
+    fn invitation(member: &MemberView, gathering: &Gathering, kind: MailKind) -> NewMessage {
         invitation_mail(
             member,
             gathering,
             LINK,
-            &mail::Instance::default(),
+            &delivery::Instance::default(),
             11,
             CALENDAR,
             kind,
@@ -1819,7 +1835,7 @@ mod tests {
             &gathering,
             Some(11),
             CALENDAR,
-            &mail::Instance::default(),
+            &delivery::Instance::default(),
         );
         assert_eq!(
             mail.subject,
@@ -1839,7 +1855,7 @@ mod tests {
             imprint: Some("https://ensemble.example.org/imprint".to_owned()),
         };
         let mail = cancellation_mail(&member, &gathering, Some(11), CALENDAR, &links(&legal));
-        let (footer_text, footer_html) = mail::legal_footer(&legal, &member.language);
+        let (footer_text, footer_html) = delivery::legal_footer(&legal, &member.language);
         assert!(footer_text.contains("Datenschutzerklärung: https://ensemble.example.org/privacy"));
         assert!(
             mail.text
@@ -1863,7 +1879,7 @@ mod tests {
             &gathering,
             Some(11),
             CALENDAR,
-            &mail::Instance::default(),
+            &delivery::Instance::default(),
         );
         assert!(!mail.text.contains("\n--\n"), "{}", mail.text);
         assert!(!mail.html.contains("<hr>"), "{}", mail.html);
@@ -1877,7 +1893,7 @@ mod tests {
             &gathering,
             Some(11),
             CALENDAR,
-            &mail::Instance::default(),
+            &delivery::Instance::default(),
         );
         assert!(
             mail.html
@@ -1919,7 +1935,7 @@ mod tests {
             &gathering,
             Some(11),
             CALENDAR,
-            &mail::Instance::default(),
+            &delivery::Instance::default(),
         );
         assert!(!mail.html.contains("<a "), "{}", mail.html);
         assert!(!mail.html.contains("button"), "{}", mail.html);
@@ -2012,7 +2028,7 @@ mod tests {
                 &gathering,
                 Some(11),
                 CALENDAR,
-                &mail::Instance::default(),
+                &delivery::Instance::default(),
             );
             assert!(
                 mail.text.ends_with(&format!("\n\n{sentence}\n")),
@@ -2102,7 +2118,8 @@ mod tests {
         assert!(mail.text.ends_with(
             "\n\n--\nDatenschutzerklärung: https://ensemble.example.org/privacy\nImpressum: https://ensemble.example.org/imprint\n"
         ), "{}", mail.text);
-        assert_eq!((mail.member_id, mail.invitation_id), (Some(7), Some(11)));
+        assert_eq!(mail.recipient.member.0, 7);
+        assert_eq!(mail.reference, Some(delivery::about_invitation(11)));
     }
 
     #[test]
@@ -2149,7 +2166,7 @@ mod tests {
     }
 
     /// The invitation, the reminder and the cancellation of a gathering, each with its heading.
-    fn mails_about(member: &MemberView, gathering: &Gathering) -> [(Mail, String); 3] {
+    fn mails_about(member: &MemberView, gathering: &Gathering) -> [(NewMessage, String); 3] {
         let cancelled = if member.language == "de" {
             "Abgesagt"
         } else {
@@ -2170,7 +2187,7 @@ mod tests {
                     gathering,
                     Some(11),
                     CALENDAR,
-                    &mail::Instance::default(),
+                    &delivery::Instance::default(),
                 ),
                 format!("{cancelled}: {}", gathering.title),
             ),
@@ -2381,7 +2398,7 @@ mod tests {
             &gathering,
             Some(11),
             CALENDAR,
-            &mail::Instance::default(),
+            &delivery::Instance::default(),
         );
         let sentence = "Rehearsal weekend in Köln und Düsseldorf, 12.–14. März 2027, findet nicht statt. Du musst nichts weiter tun.";
         assert!(
@@ -2420,7 +2437,7 @@ mod tests {
                 &gathering,
                 Some(11),
                 CALENDAR,
-                &mail::Instance::default(),
+                &delivery::Instance::default(),
             ),
         ] {
             assert!(
@@ -2717,7 +2734,8 @@ mod tests {
         gathering.begun = true;
         let mail = invitation(&member, &gathering, MailKind::Invitation);
         assert!(
-            mail.html.contains(&mail::button(LINK, "Treffen ansehen")),
+            mail.html
+                .contains(&delivery_application::button(LINK, "Treffen ansehen")),
             "{}",
             mail.html
         );
@@ -2725,7 +2743,8 @@ mod tests {
         member.language = "en".to_owned();
         let mail = invitation(&member, &gathering, MailKind::Invitation);
         assert!(
-            mail.html.contains(&mail::button(LINK, "View gathering")),
+            mail.html
+                .contains(&delivery_application::button(LINK, "View gathering")),
             "{}",
             mail.html
         );
@@ -2788,6 +2807,56 @@ mod tests {
                 .unwrap()
         }
 
+        #[tokio::test]
+        async fn invitation_and_cancellation_carry_the_name_of_the_ensemble() {
+            let database = fresh_database().await;
+            let pool = database.pool();
+            let (_, cookie) = signed_in_organizer(&pool).await;
+            let weekend = gathering(&pool, "Probe", 3, 4).await;
+            for action in ["invitations", "cancellation"] {
+                let state = AppState {
+                    ensemble_name: Some("Vocal Ensemble Lindenhall".to_owned()),
+                    ..api::testing::state(pool.clone())
+                };
+                let path = format!("/api/gatherings/{weekend}/{action}");
+                let (status, _) = send(state, &cookie, "POST", &path, &json!({})).await;
+                assert!(status.is_success(), "{action}: {status}");
+            }
+            let mails: Vec<(String, String)> =
+                sqlx::query_as("SELECT text_body, html_body FROM mail_outbox ORDER BY id")
+                    .fetch_all(&pool)
+                    .await
+                    .unwrap();
+            assert_eq!(mails.len(), 2);
+            for (text, html) in mails {
+                assert!(text.starts_with("Vocal Ensemble Lindenhall\n\n"), "{text}");
+                assert!(html.contains(">Vocal Ensemble Lindenhall</p>"), "{html}");
+            }
+        }
+
+        #[tokio::test]
+        async fn deleted_invitations_take_every_mail_about_them_along() {
+            let database = fresh_database().await;
+            let pool = database.pool();
+            let weekend = gathering(&pool, "Probe", 3, 4).await;
+            let mut ids = Vec::new();
+            for first_name in ["Clara", "Ben"] {
+                let member = member(&pool, first_name, "de").await;
+                let id: i64 = sqlx::query_scalar("INSERT INTO invitations (gathering_id, member_id, notified) VALUES ($1, $2, true) RETURNING id")
+                    .bind(weekend)
+                    .bind(member)
+                    .fetch_one(&pool)
+                    .await
+                    .unwrap();
+                testing::store_mails_about(&pool, id).await;
+                ids.push(id);
+            }
+            let mut connection = pool.acquire().await.unwrap();
+            delete(&mut connection, &ids[..1]).await.unwrap();
+            assert_eq!(testing::invitations_with_mails(&pool).await, [(ids[1], 3)]);
+            assert_eq!(invitations(&pool, weekend).await, ["Ben"]);
+        }
+
         async fn mails(pool: &PgPool) -> i64 {
             sqlx::query_scalar("SELECT count(*) FROM mail_outbox WHERE invitation_id IS NOT NULL")
                 .fetch_one(pool)
@@ -2842,20 +2911,8 @@ mod tests {
             let weekend = gathering(&pool, "Rehearsal weekend", 10, 12).await;
             let (status, _) = invite(&pool, &cookie, weekend, json!({})).await;
             assert_eq!(status, StatusCode::CREATED);
-            let unreachable = mail::Delivery {
-                transport: mail::transport(&crate::configuration::Smtp {
-                    host: "127.0.0.1".to_owned(),
-                    port: 1,
-                    encryption: crate::configuration::Encryption::None,
-                    username: None,
-                    password: None,
-                })
-                .unwrap(),
-                sender: "Adunata <adunata@example.org>".parse().unwrap(),
-                max_attempts: 8,
-                confine_to: None,
-            };
-            mail::deliver_due(&pool, &unreachable).await.unwrap();
+            let unreachable = delivery::testing::delivery(1);
+            delivery::deliver_due(&pool, &unreachable).await.unwrap();
             let waiting: i64 = sqlx::query_scalar("SELECT count(*) FROM mail_outbox WHERE sent_at IS NULL AND failed_at IS NULL AND recipient IS NOT NULL")
                     .fetch_one(&pool)
                     .await
@@ -3523,7 +3580,7 @@ mod tests {
                 .await
                 .unwrap();
             sqlx::query(
-                "UPDATE mail_outbox SET failed_at = now(), recipient = NULL, subject = NULL, text_body = NULL, html_body = NULL, calendar = NULL WHERE member_id = (SELECT id FROM members WHERE first_name = 'Johannes')",
+                "UPDATE delivery.messages SET failed_at = now(), recipient = NULL, recipient_name = NULL, subject = NULL, text_body = NULL, html_body = NULL, calendar = NULL WHERE member_id = (SELECT id FROM members WHERE first_name = 'Johannes')",
             )
             .execute(&pool)
             .await
@@ -3835,7 +3892,7 @@ mod tests {
             let (_, cookie) = signed_in_organizer(&pool).await;
             let (weekend, _) = one_invitation(&pool, &cookie).await;
             assert!(notified(&pool, weekend, "Clara").await);
-            sqlx::query("UPDATE mail_outbox SET failed_at = now(), recipient = NULL, subject = NULL, text_body = NULL, html_body = NULL, calendar = NULL")
+            sqlx::query("UPDATE delivery.messages SET failed_at = now(), recipient = NULL, recipient_name = NULL, subject = NULL, text_body = NULL, html_body = NULL, calendar = NULL")
                 .execute(&pool)
                 .await
                 .unwrap();

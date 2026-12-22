@@ -12,7 +12,7 @@ use use_case::Failure;
 use crate::api::AppState;
 use crate::database::sqlx_error;
 use crate::validation::FieldError;
-use crate::{invitations, joins, line_ups, mail, project_links};
+use crate::{delivery, invitations, joins, line_ups, project_links};
 
 #[derive(Clone, Copy)]
 pub struct Today(Date);
@@ -28,12 +28,12 @@ impl Clock for Today {
 )]
 pub struct Receivers {
     today: Date,
-    instance: mail::Instance,
+    instance: delivery::Instance,
 }
 
 #[expect(deprecated, reason = "the transitional adapter builds itself")]
 impl Receivers {
-    pub fn on(today: Date, instance: mail::Instance) -> Self {
+    pub fn on(today: Date, instance: delivery::Instance) -> Self {
         Self { today, instance }
     }
 }

@@ -76,6 +76,38 @@ class Structure(unittest.TestCase):
         problem = self.problem("roster-adapters depends on access-application")
         self.assertIn("in the direction of the context map", problem)
 
+    def test_the_adapters_of_a_notified_context_may_implement_the_port_of_the_raising_one(self):
+        all_crates = structure.crates(self.root)
+        crate = next(crate for crate in all_crates if crate.name == "delivery-adapters")
+        allowed = structure.allowed_crates(crate, {known.name for known in all_crates})
+        self.assertIn("roster-application", allowed)
+        self.assertNotIn("planning-application", allowed)
+
+    def test_a_notified_adapter_that_calls_a_use_case_of_the_raising_context_fails(self):
+        self.append("server/delivery/adapters/src/member_events.rs", "\npub async fn ask() {\n    let _ = roster_application::member_in(&(), &mut (), todo!()).await;\n}\n")
+        problem = self.problem("delivery-adapters", "takes member_in from roster-application")
+        self.assertIn("Let the event of Roster carry", problem)
+
+    def test_a_notified_adapter_may_rename_an_event_it_imports(self):
+        self.append("server/delivery/adapters/src/member_events.rs", "\nuse roster_application::{MemberEvent as RosterEvent, Refused};\n")
+        self.assertEqual(structure.problems_of(self.root), [])
+
+    def test_a_notified_adapter_that_imports_every_name_of_the_raising_context_fails(self):
+        self.append("server/delivery/adapters/src/lib.rs", "\nuse roster_application::*;\n")
+        self.problem("delivery-adapters", "takes every name from roster-application")
+
+    def test_a_notified_adapter_that_renames_the_crate_of_the_raising_context_fails(self):
+        self.append("server/delivery/adapters/src/lib.rs", "\nuse roster_application as roster;\n")
+        self.problem("delivery-adapters", "takes every name from roster-application")
+
+    def test_a_notified_adapter_that_takes_the_crate_inside_a_group_fails(self):
+        self.append("server/delivery/adapters/src/lib.rs", "\nuse roster_application::{self as roster, Refused};\n")
+        self.problem("delivery-adapters", "takes every name from roster-application")
+
+    def test_a_notified_adapter_with_a_glob_inside_a_group_fails(self):
+        self.append("server/delivery/adapters/src/lib.rs", "\nuse roster_application::{*};\n")
+        self.problem("delivery-adapters", "takes every name from roster-application")
+
     def test_an_application_crate_with_a_database_library_fails(self):
         self.replace("server/roster/application/Cargo.toml", "roster-domain.workspace = true", "roster-domain.workspace = true\nsqlx.workspace = true")
         problem = self.problem("roster-application depends on the library sqlx")
@@ -147,6 +179,11 @@ class Structure(unittest.TestCase):
                 self.append("server/src/planning.rs", f'\nconst WRITE_{view.upper()}: &str = "{statement}";\n')
                 problem = self.problem("the binary", f"the view {view} of Planning")
                 self.assertIn("Call a command of Planning", problem)
+
+    def test_the_binary_that_writes_through_the_view_of_delivery_fails(self):
+        self.append("server/src/delivery.rs", '\nconst WRITE: &str = "DELETE FROM mail_outbox";\n')
+        problem = self.problem("the binary", "the view mail_outbox of Delivery")
+        self.assertIn("Call a command of Delivery", problem)
 
     def test_every_way_to_write_through_a_view_fails(self):
         for statement in ("TRUNCATE projects", "MERGE INTO projects USING x", "DELETE FROM public.projects", "UPDATE public . projects SET name = 1", 'UPDATE \\"projects\\" SET name = 1'):

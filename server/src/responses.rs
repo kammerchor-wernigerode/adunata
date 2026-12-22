@@ -2965,7 +2965,7 @@ mod integration {
         let database = fresh_database().await;
         let pool = database.pool();
         invited(&pool, 10, 12).await;
-        sqlx::query("UPDATE mail_outbox SET failed_at = now(), attempts = 8, recipient = NULL, subject = NULL, text_body = NULL, html_body = NULL, calendar = NULL")
+        sqlx::query("UPDATE delivery.messages SET failed_at = now(), attempts = 8, recipient = NULL, recipient_name = NULL, subject = NULL, text_body = NULL, html_body = NULL, calendar = NULL")
             .execute(&pool)
             .await
             .unwrap();
@@ -3024,6 +3024,30 @@ mod integration {
         .await
         .unwrap();
         assert_eq!(left(&pool).await, (1, 1, 1, 0));
+    }
+
+    #[tokio::test]
+    async fn mails_about_expired_invitations_expire_with_them() {
+        let database = fresh_database().await;
+        let pool = database.pool();
+        ended_with_comment(&pool, 366).await;
+        let expired: i64 = sqlx::query_scalar("SELECT id FROM invitations")
+            .fetch_one(&pool)
+            .await
+            .unwrap();
+        let recent = gathering(&pool, "Herbstcamp", -33, -31).await;
+        let kept: i64 = sqlx::query_scalar("INSERT INTO invitations (gathering_id, member_id, notified) SELECT $1, member_id, true FROM invitations RETURNING id")
+            .bind(recent)
+            .fetch_one(&pool)
+            .await
+            .unwrap();
+        crate::invitations::testing::store_mails_about(&pool, expired).await;
+        crate::invitations::testing::store_mails_about(&pool, kept).await;
+        run_default_retention(&pool).await;
+        assert_eq!(
+            crate::invitations::testing::invitations_with_mails(&pool).await,
+            [(kept, 3)]
+        );
     }
 
     #[tokio::test]
@@ -3223,7 +3247,7 @@ mod integration {
         let database = fresh_database().await;
         let pool = database.pool();
         let (project, secret) = project_with_line_up(&pool, &[(366, false)]).await;
-        sqlx::query("INSERT INTO mail_outbox (recipient, member_id, subject, text_body, html_body, project_id, sent_at) SELECT NULL, member_id, NULL, NULL, NULL, project_id, now() FROM project_links WHERE project_id = $1")
+        sqlx::query("INSERT INTO delivery.messages (recipient, member_id, subject, text_body, html_body, reference, sent_at) SELECT NULL, member_id, NULL, NULL, NULL, 'project/' || project_id, now() FROM project_links WHERE project_id = $1")
             .bind(project)
             .execute(&pool)
             .await

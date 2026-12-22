@@ -28,7 +28,9 @@
 |Link to a project|Participation|The personal link of one member to one project. It opens every gathering of the project for an asked member and the own gatherings for a member of the line-up, until the last day of the last gathering of the project has passed. An organizer can revoke it. Stopping to ask the member and taking the member out of the line-up end it.|
 |Instance|all|One installation of Adunata, run by one ensemble.|
 |Operator|all|The person who installs, configures and updates an instance.|
-|Outbox|Delivery|The table in which Adunata stores each mail before a background task sends it.|
+|Message|Delivery|A finished mail with its recipient, its content and at most one reference. It waits, is sent or has failed for good, and it keeps recipient and content only while it waits.|
+|Reference|Delivery|A short text that the sender of a message chooses to find the message again. Delivery compares it and never reads its parts.|
+|Outbox|Delivery|The table `delivery.messages`, in which Adunata stores each message before a background task sends it.|
 |First organizer|Access|The organizer whom the operator names in the configuration, so that someone can sign in to a new instance.|
 |Reminder|Participation|The mail that an organizer sends to every member of a gathering who has not answered. It carries a new personal link. The reminder of a project goes to every active member of the line-up who has not answered one or more gatherings of the project that take responses, names those gatherings in one mail and carries a new link to the project.|
 |Cancellation|Planning|The act of an organizer that marks a gathering as cancelled. A cancelled gathering stays visible to organizers until one of them deletes it.|

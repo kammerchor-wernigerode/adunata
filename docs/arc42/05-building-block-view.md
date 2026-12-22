@@ -65,7 +65,7 @@ flowchart TB
 |Solid|The context at the tail uses the use cases of the context at the head.|
 |Dashed|The context at the tail is notified by the context at the head through a domain event.|
 
-The elements are the five contexts Roster, Planning, Participation, Access and Delivery, the shared kernel, the technical building blocks use case and web and the binary. The solid arrows follow the table of relations below. The dashed arrows are the domain events. Participation is notified by Planning and by Roster. Access is notified by Roster. Delivery is notified by Roster about a member about to be deleted, so that it deletes every mail of that member. The solid arrows hold no cycle.
+The elements are the five contexts Roster, Planning, Participation, Access and Delivery, the shared kernel, the technical building blocks use case and web and the binary. The solid arrows follow the table of relations below. The dashed arrows are the domain events. Participation is notified by Planning and by Roster. Access is notified by Roster. Delivery is notified by Roster about a member about to be deleted, so that it deletes every mail of that member, and about a member whose name or address changed, so that it corrects the mails that wait. The solid arrows hold no cycle.
 
 The technical building block [web](#web) holds what the HTTP adapters of all contexts share. It belongs to no context and knows none, so only adapter crates and the binary use it. The technical building block [use case](#use-case) holds what the application rings of all contexts share. It knows no context either. Application crates, adapter crates and the binary use it.
 
@@ -108,7 +108,7 @@ A list that shows data of Planning together with data of Participation, such as 
 |Participation|Planning|A cancelled gathering, a gathering about to be deleted, a gathering whose projects changed, a project about to be deleted|
 |Participation|Roster|A member about to be deleted, a member who became active again|
 |Access|Roster|A member about to be deactivated, a member about to be deleted|
-|Delivery|Roster|A member about to be deleted|
+|Delivery|Roster|A member about to be deleted, a member whose name or address changed|
 
 The list of events is a draft like the cut of the aggregates. Where it differs from the specs of a context, the specs hold.
 
@@ -121,7 +121,7 @@ The target is one folder per context under `server/` with one crate per ring. Fo
 |Part|Content|
 |-|-|
 |Responsibility|Keeps the people who belong to the ensemble and the sections they stand in.|
-|Interface|Use cases to keep members and sections and to read them, and the domain events about a member who leaves or returns.|
+|Interface|Use cases to keep members and sections and to read them, and the domain events about a member who leaves, returns or gets another name or address.|
 |Place in the source code|`server/roster/`|
 |Open points|None.|
 
@@ -150,16 +150,16 @@ The target is one folder per context under `server/` with one crate per ring. Fo
 |Responsibility|Decides who may use organizer functions and keeps their sessions.|
 |Interface|Use cases to sign in, to sign out and to list, grant or revoke the role, the check of a session with which the binary issues the proof of each context, and the refusal of a domain event of Roster.|
 |Place in the source code|`server/access/`|
-|Open points|The adapter that builds the mail with the sign-in link lies in the binary until Delivery moves, see [transitional structures](11-risks-and-technical-debt.md#transitional-structures).|
+|Open points|None.|
 
 #### Delivery
 
 |Part|Content|
 |-|-|
 |Responsibility|Brings a finished message to its recipient.|
-|Interface|Use cases to queue, withdraw and deliver a message, and no domain event.|
-|Place in the source code|Target `server/delivery/`. Today `mail.rs`.|
-|Open points|`mail.rs` also holds helpers for the content of a mail, such as the footer with the legal links. The sending context builds subject and body, so these helpers move to the contexts or to the kernel. The outbox keeps the recipient member, so the event of a deleted member removes every mail of that member, also a sent and a failed one. Today the outbox sends a waiting mail to the address that the member has at the time of sending. A finished message with a fixed address would lose that, so how Delivery learns of a changed address is open. How a sending context finds its waiting mails again is open too. It needs that to withdraw the mails of a deleted gathering, invitation or project and to show the newest state of a mail per invitation, which the code does today through references in the outbox. A key that Delivery returns when a message is queued is the candidate.|
+|Interface|Use cases to queue a message, to withdraw, release or remove messages by the reference that their sender chose and to deliver the next one, the building blocks for the content of a mail, and the reaction to the events of Roster. It raises no domain event.|
+|Place in the source code|`server/delivery/`|
+|Open points|None. A view with the old columns of the outbox and a bridge in the binary serve the old code of Participation, see [transitional structures](11-risks-and-technical-debt.md#transitional-structures).|
 
 #### Shared kernel
 
@@ -194,7 +194,7 @@ The target is one folder per context under `server/` with one crate per ring. Fo
 |-|-|
 |Responsibility|Holds what belongs to no context, which is reading the configuration, wiring adapters to ports, serving the client, health, the legal links, the timers for background work and the one place that handles a technical error.|
 |Interface|The commands of the binary, which the [installation guide](../operating/installation.md#commands) lists.|
-|Place in the source code|`server/`. `roster.rs` wires Roster, `planning.rs` wires Planning, `access.rs` gives Access its members, secrets, clock and mail, `actions.rs` logs each action and handles a technical error, `main.rs`, `api.rs`, `serving.rs`, `client.rs`, `configuration.rs`, `database.rs`, `health.rs` and `legal.rs` hold the rest, and `localization.rs` and `secret.rs` have no home yet.|
+|Place in the source code|`server/`. `roster.rs` wires Roster, `planning.rs` wires Planning, `access.rs` gives Access its members, secrets, clock and texts, `delivery.rs` wires Delivery and holds the timer of its delivery, `actions.rs` logs each action and handles a technical error, `main.rs`, `api.rs`, `serving.rs`, `client.rs`, `configuration.rs`, `database.rs`, `health.rs` and `legal.rs` hold the rest, and `localization.rs` and `secret.rs` have no home yet.|
 |Open points|Localization is open. The adapters of several contexts need it for mail and for error codes, and the architecture names no home for it. The same holds for the creation and hashing of secrets, which lie in `secret.rs` today. The routes of the old modules check a session through an extractor in `access.rs`, see [transitional structures](11-risks-and-technical-debt.md#transitional-structures).|
 
 ### White box client
@@ -257,4 +257,4 @@ The other contexts have no level 3 for these reasons.
 - Roster has two small aggregates, member and section, with no entity inside and no rule that spans them.
 - Planning has two small aggregates, gathering and project, whose rules each touch one root. The membership of a gathering in projects belongs to the gathering.
 - Access has three small aggregates, organizer role, sign-in link and session. None refers to another one. The only rule that spans them is that a loss of the role ends the sessions and the unused sign-in links.
-- Delivery has one aggregate, the mail of the outbox, and no rule of the domain.
+- Delivery has one aggregate, the message of the outbox. Its one rule says when the next attempt follows a failed one and which attempt is the last.

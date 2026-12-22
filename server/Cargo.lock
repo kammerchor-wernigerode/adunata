@@ -8,10 +8,12 @@ version = "0.0.0"
 dependencies = [
  "access-application",
  "axum",
+ "delivery-application",
  "roster-application",
  "serde",
  "sqlx",
  "time",
+ "tracing",
  "use-case",
  "utoipa",
  "utoipa-axum",
@@ -41,6 +43,8 @@ dependencies = [
  "access-application",
  "axum",
  "clap",
+ "delivery-adapters",
+ "delivery-application",
  "fluent-bundle",
  "getrandom 0.4.4",
  "jiff",
@@ -413,6 +417,36 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "261af4dc7a06ea8a527a8717d8cbba3417530d6ea14e1edb3de6b67806be474f"
 dependencies = [
  "cmov",
+]
+
+[[package]]
+name = "delivery-adapters"
+version = "0.0.0"
+dependencies = [
+ "delivery-application",
+ "lettre",
+ "roster-application",
+ "sqlx",
+ "time",
+ "tokio",
+ "use-case",
+]
+
+[[package]]
+name = "delivery-application"
+version = "0.0.0"
+dependencies = [
+ "delivery-domain",
+ "time",
+ "use-case",
+]
+
+[[package]]
+name = "delivery-domain"
+version = "0.0.0"
+dependencies = [
+ "kernel",
+ "time",
 ]
 
 [[package]]

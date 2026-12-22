@@ -20,7 +20,7 @@ We considered keeping the content of failed mail for diagnosis, keeping content 
 
 ## Status
 
-Accepted
+Accepted. [ADR 0031](0031-message-carries-name-of-recipient-and-one-reference.md) supersedes the sentence about the display name and the sentence about the nullable columns for member and invitation.
 
 ## Consequences
 

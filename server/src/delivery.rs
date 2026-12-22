@@ -1,411 +1,237 @@
-use std::fmt::Write;
 use std::time::Duration;
 
-use lettre::message::header::ContentType;
-use lettre::message::header::{HeaderName, HeaderValue};
-use lettre::message::{Attachment, Mailbox, MultiPart};
-use lettre::transport::smtp::authentication::Credentials;
-use lettre::{AsyncSmtpTransport, AsyncTransport, Message, Tokio1Executor};
+use delivery_adapters::{RosterEvents, SmtpMailer, SmtpServer, Tables};
+use delivery_application::{Frame, NewMessage, Recipient, Reference};
+use fluent_bundle::FluentArgs;
+use lettre::message::Mailbox;
+use roster_adapters::Database;
+use roster_application::MemberView;
 use sqlx::{PgConnection, PgPool};
 use time::OffsetDateTime;
-
-use fluent_bundle::FluentArgs;
+use use_case::Failure;
 
 use crate::configuration::{Encryption, LegalLinks, Smtp};
+use crate::database::sqlx_error;
 use crate::localization;
 
 const BATCH_SIZE: usize = 10;
 
-pub type Transport = AsyncSmtpTransport<Tokio1Executor>;
-
-pub struct Mail {
-    /// The bare mail address. Delivery adds the display name of the member.
-    pub recipient: String,
-    pub member_id: Option<i64>,
-    pub invitation_id: Option<i64>,
-    /// The project whose mail this is, so the mail state of a member in a project can be read from its newest mail.
-    pub project_id: Option<i64>,
-    pub subject: String,
-    /// The hidden text a mail client shows next to the subject in the inbox. Only the HTML part carries it.
-    pub preheader: String,
-    pub text: String,
-    /// The content of the HTML part. `enqueue` puts it into the frame after the preheader.
-    pub html: String,
-    /// The language of the recipient, such as `de`, which the HTML part declares.
-    pub language: String,
-    /// The calendar file sent as the attachment `gathering.ics`.
-    pub calendar: Option<String>,
-    /// The name of the ensemble, which `enqueue` puts above the card and at the start of the plain text.
-    pub ensemble_name: Option<String>,
-}
-
-/// What every mail of the instance shows besides its content: the legal links of the footer and the name of the ensemble.
+#[deprecated(
+    note = "transitional bridge from the old code of Participation to Delivery, removed by the change that moves Participation"
+)]
 #[derive(Clone, Debug, Default)]
 pub struct Instance {
     pub legal_links: LegalLinks,
     pub ensemble_name: Option<String>,
 }
 
-pub struct Delivery {
-    pub transport: Transport,
-    pub sender: Mailbox,
-    pub max_attempts: i32,
-    /// While mail confinement is on, the address that receives every mail instead of its recipient.
-    pub confine_to: Option<lettre::Address>,
-}
-
-#[derive(sqlx::FromRow)]
-struct PendingMail {
-    id: i64,
-    recipient: String,
-    recipient_name: Option<String>,
-    subject: String,
-    text_body: String,
-    html_body: String,
-    calendar: Option<String>,
-    attempts: i32,
-}
-
-/// Escapes a text for the HTML part of a mail. Every value that people entered passes through it.
-pub fn escape_html(text: &str) -> String {
-    text.replace('&', "&amp;")
-        .replace('<', "&lt;")
-        .replace('>', "&gt;")
-        .replace('"', "&quot;")
-        .replace('\'', "&#39;")
-}
-
-const PAGE: (&str, &str) = ("#eef1f2", "#10161a");
-const SURFACE: (&str, &str) = ("#ffffff", "#1a2329");
-const TEXT: (&str, &str) = ("#17232b", "#f1f4f5");
-pub const SEPARATOR: (&str, &str) = ("#c9d1d6", "#36434b");
-/// Colour of muted text, such as notes and dates, in the light and in the dark scheme.
-pub const MUTED: (&str, &str) = ("#55646d", "#a9b6bd");
-pub const STRIP_EDGE: (&str, &str) = ("#7c8a93", "#7f8d96");
-const BUTTON: (&str, &str) = ("#2f4a5a", "#9cc3d5");
-const BUTTON_LABEL: (&str, &str) = ("#ffffff", "#0d1b22");
-/// The fonts of the device, so that the mail loads nothing.
-const FONTS: &str = "-apple-system, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif";
-
-/// The style element of the frame: links in the text colour, the dark scheme for mail clients that honour it and a surface from edge to edge on screens up to 480 px. No rule for the text colour reaches the button or muted text, which have their own colours in each scheme.
-fn frame_style() -> String {
-    let (page_light, page_dark) = PAGE;
-    let (surface_dark, separator_dark) = (SURFACE.1, SEPARATOR.1);
-    let (text_light, text_dark) = TEXT;
-    let separator_light = SEPARATOR.0;
-    let (muted_dark, edge_dark) = (MUTED.1, STRIP_EDGE.1);
-    let (button_dark, label_dark) = (BUTTON.1, BUTTON_LABEL.1);
-    format!(
-        "a {{ color: {text_light}; text-decoration: underline; }} hr {{ border: 0; border-top: 1px solid {separator_light}; }} @media (prefers-color-scheme: dark) {{ .letterhead {{ color: {text_dark} !important; }} body, .page {{ background: {page_dark} !important; }} .surface {{ background: {surface_dark} !important; border-color: {separator_dark} !important; }} .content, .content p:not(.muted), a:not(.button) {{ color: {text_dark} !important; }} .content .muted {{ color: {muted_dark} !important; }} .content a.button {{ background: {button_dark} !important; color: {label_dark} !important; }} .content .strip {{ border-color: {edge_dark} !important; }} .content .strip td {{ border-color: {separator_dark} !important; }} hr {{ border-top-color: {separator_dark} !important; }} }} @media (max-width: 480px) {{ .letterhead {{ padding: 16px 20px 0 !important; font-size: 16px !important; line-height: 22px !important; }} .gutter {{ padding: 0 !important; }} .surface {{ border-left: 0 !important; border-right: 0 !important; border-radius: 0 !important; }} }} body {{ margin: 0; background: {page_light}; }}"
-    )
-}
-
-/// The main action of a mail: a link styled as a button. Inline styles carry the light scheme, the style element the dark one.
-pub fn button(link: &str, label: &str) -> String {
-    let (background, color) = (BUTTON.0, BUTTON_LABEL.0);
-    format!(
-        "<a class=\"button\" href=\"{}\" style=\"display: inline-block; background: {background}; color: {color}; font-weight: 600; text-decoration: none; padding: 13px 28px; border-radius: 8px;\">{}</a>",
-        escape_html(link),
-        escape_html(label)
-    )
-}
-
-pub fn heading(text: &str) -> String {
-    format!(
-        "<h1 style=\"margin: 0; font-family: Georgia, 'Times New Roman', serif; font-size: 26px; line-height: 1.2; font-weight: 700;\">{}</h1>",
-        escape_html(text)
-    )
-}
-
-pub fn muted(text: &str, margin: &str) -> String {
-    let color = MUTED.0;
-    format!(
-        "<p class=\"muted\" style=\"margin: {margin}; color: {color}; font-size: 14px; line-height: 20px;\">{}</p>",
-        escape_html(text)
-    )
-}
-
-/// The footer that links the privacy notice and the imprint, labelled in the given language, as plain text and as HTML. Both are empty when neither address is set.
-pub fn legal_footer(legal_links: &LegalLinks, language: &str) -> (String, String) {
-    let localizer = localization::localizer();
-    let links: Vec<(String, &String)> = [
-        ("privacy-notice", &legal_links.privacy),
-        ("imprint", &legal_links.imprint),
-    ]
-    .into_iter()
-    .filter_map(|(id, url)| {
-        url.as_ref()
-            .map(|url| (localizer.message(language, id, &FluentArgs::new()), url))
-    })
-    .collect();
-    if links.is_empty() {
-        return (String::new(), String::new());
-    }
-    let mut text = String::from("\n--\n");
-    let mut html = String::from("<hr>");
-    for (label, url) in links {
-        writeln!(text, "{label}: {url}").expect("writing to a string cannot fail");
-        write!(
-            html,
-            "<p><a href=\"{}\">{}</a></p>",
-            escape_html(url),
-            escape_html(&label)
-        )
-        .expect("writing to a string cannot fail");
-    }
-    (text, html)
-}
-
-fn letterhead(ensemble_name: Option<&str>) -> String {
-    let color = TEXT.0;
-    ensemble_name.map_or_else(String::new, |name| {
-        format!(
-            "<p class=\"letterhead\" style=\"max-width: 560px; margin: 0 auto 12px; padding: 0 4px; text-align: left; color: {color}; font-family: Georgia, 'Times New Roman', serif; font-size: 18px; line-height: 24px; font-weight: 700;\">{}</p>",
-            escape_html(name)
-        )
-    })
-}
-
-/// Puts the HTML part of a mail into a complete document with the language of the recipient and the escaped subject as its title, and starts its body with the hidden escaped preheader. Inline styles carry the light scheme, so a mail client that drops the style element still shows the surface as a card. The surface is at most 560 px wide, and the tables of the frame are marked as presentation.
-fn framed(
-    html: &str,
-    subject: &str,
-    preheader: &str,
-    language: &str,
-    ensemble_name: Option<&str>,
-) -> String {
-    let preheader = escape_html(preheader);
-    let letterhead = letterhead(ensemble_name);
-    let title = escape_html(subject);
-    let language = escape_html(language);
-    let style = frame_style();
-    let (page, surface, text, separator) = (PAGE.0, SURFACE.0, TEXT.0, SEPARATOR.0);
-    format!(
-        "<!DOCTYPE html><html lang=\"{language}\"><head><meta charset=\"utf-8\"><meta name=\"viewport\" content=\"width=device-width, initial-scale=1\"><meta name=\"color-scheme\" content=\"light dark\"><meta name=\"supported-color-schemes\" content=\"light dark\"><title>{title}</title><style>{style}</style></head><body style=\"margin: 0; padding: 0; background: {page};\"><div style=\"display:none; mso-hide:all;\">{preheader}</div><table role=\"presentation\" class=\"page\" width=\"100%\" cellpadding=\"0\" cellspacing=\"0\" border=\"0\" style=\"background: {page};\"><tr><td class=\"gutter\" align=\"center\" style=\"padding: 24px 16px;\">{letterhead}<table role=\"presentation\" class=\"surface\" width=\"100%\" cellpadding=\"0\" cellspacing=\"0\" border=\"0\" style=\"max-width: 560px; background: {surface}; border: 1px solid {separator}; border-radius: 12px;\"><tr><td class=\"content\" style=\"padding: 20px; font-family: {FONTS}; font-size: 16px; line-height: 24px; color: {text}; text-align: left; overflow-wrap: anywhere; word-break: break-word;\">{html}</td></tr></table></td></tr></table></body></html>"
-    )
-}
-
-pub fn transport(smtp: &Smtp) -> Result<Transport, lettre::transport::smtp::Error> {
-    let builder = match smtp.encryption {
-        Encryption::StartTls => Transport::starttls_relay(&smtp.host)?,
-        Encryption::Tls => Transport::relay(&smtp.host)?,
-        Encryption::None => Transport::builder_dangerous(&smtp.host),
-    }
-    .port(smtp.port);
-    let builder = match (&smtp.username, &smtp.password) {
-        (Some(username), Some(password)) => {
-            builder.credentials(Credentials::new(username.clone(), password.clone()))
+#[expect(deprecated, reason = "the transitional value reads itself")]
+impl Instance {
+    fn frame(&self) -> Frame {
+        Frame {
+            ensemble_name: self.ensemble_name.clone(),
         }
-        _ => builder,
-    };
-    Ok(builder.build())
+    }
 }
 
-/// Adds a mail to the outbox. The HTML part goes in inside the frame with its preheader, and the plain text starts with the name of the ensemble if it is set.
-pub async fn enqueue(connection: &mut PgConnection, mail: &Mail) -> Result<(), sqlx::Error> {
-    let ensemble_name = mail.ensemble_name.as_deref();
-    sqlx::query("INSERT INTO mail_outbox (recipient, member_id, invitation_id, subject, text_body, html_body, calendar, project_id) VALUES ($1, $2, $3, $4, $5, $6, $7, $8)")
-        .bind(&mail.recipient)
-        .bind(mail.member_id)
-        .bind(mail.invitation_id)
-        .bind(&mail.subject)
-        .bind(plain_text(&mail.text, ensemble_name))
-        .bind(framed(
-            &mail.html,
-            &mail.subject,
-            &mail.preheader,
-            &mail.language,
-            ensemble_name,
-        ))
-        .bind(&mail.calendar)
-        .bind(mail.project_id)
-        .execute(connection)
-        .await
-        .map(|_| ())
+pub struct Delivery {
+    pub mailer: SmtpMailer,
+    pub max_attempts: u32,
 }
 
-/// Deletes every mail about the given invitations that still waits in the outbox. Sent and failed mail stays as the record of the newest mail. A mail that is being delivered is waited for and stays once it is sent.
-pub async fn drop_waiting(
-    connection: &mut PgConnection,
-    invitation_ids: &[i64],
-) -> Result<(), sqlx::Error> {
-    sqlx::query("DELETE FROM mail_outbox WHERE invitation_id = ANY($1) AND sent_at IS NULL AND failed_at IS NULL")
-        .bind(invitation_ids)
-        .execute(connection)
-        .await
-        .map(|_| ())
+impl Delivery {
+    pub fn new(
+        smtp: &Smtp,
+        sender: Mailbox,
+        max_attempts: u32,
+        confine_to: Option<lettre::Address>,
+    ) -> Result<Self, lettre::transport::smtp::Error> {
+        let mailer = SmtpMailer {
+            transport: delivery_adapters::transport(&server_of(smtp))?,
+            sender,
+            confine_to,
+            time_limit: delivery_adapters::TIME_LIMIT,
+        };
+        Ok(Self {
+            mailer,
+            max_attempts,
+        })
+    }
 }
 
-pub async fn delete_of_projects(
-    connection: &mut PgConnection,
-    project_ids: &[i64],
-) -> Result<(), sqlx::Error> {
-    sqlx::query("DELETE FROM mail_outbox WHERE project_id = ANY($1)")
-        .bind(project_ids)
-        .execute(connection)
-        .await
-        .map(|_| ())
-}
-
-pub async fn detach_waiting_queued_at(
-    connection: &mut PgConnection,
-    invitation_ids: &[i64],
-    queued_at: OffsetDateTime,
-) -> Result<(), sqlx::Error> {
-    sqlx::query("UPDATE mail_outbox SET invitation_id = NULL WHERE invitation_id = ANY($1) AND created_at = $2 AND sent_at IS NULL AND failed_at IS NULL")
-        .bind(invitation_ids)
-        .bind(queued_at)
-        .execute(connection)
-        .await
-        .map(|_| ())
-}
-
-fn plain_text(text: &str, ensemble_name: Option<&str>) -> String {
-    ensemble_name.map_or_else(|| text.to_owned(), |name| format!("{name}\n\n{text}"))
+fn server_of(smtp: &Smtp) -> SmtpServer {
+    SmtpServer {
+        host: smtp.host.clone(),
+        port: smtp.port,
+        encryption: match smtp.encryption {
+            Encryption::StartTls => delivery_adapters::Encryption::StartTls,
+            Encryption::Tls => delivery_adapters::Encryption::Tls,
+            Encryption::None => delivery_adapters::Encryption::None,
+        },
+        credentials: smtp.username.clone().zip(smtp.password.clone()),
+    }
 }
 
 pub async fn run(pool: PgPool, delivery: Delivery, interval: Duration) {
     loop {
         if let Err(error) = deliver_due(&pool, &delivery).await {
-            tracing::error!(error = %error, "mail outbox could not be processed");
+            tracing::error!(%error, "mail outbox could not be processed");
         }
         tokio::time::sleep(interval).await;
     }
 }
 
-/// Delivers due mail, each in its own transaction, so a mail the server accepted stays marked as sent whatever happens to the next one.
-pub async fn deliver_due(pool: &PgPool, delivery: &Delivery) -> Result<(), sqlx::Error> {
+pub async fn deliver_due(pool: &PgPool, delivery: &Delivery) -> Result<(), Failure> {
+    let database = Database::new(pool.clone());
     for _ in 0..BATCH_SIZE {
-        let mut transaction = pool.begin().await?;
-        let pending: Option<PendingMail> = sqlx::query_as(
-            "SELECT outbox.id, COALESCE(members.mail, outbox.recipient) AS recipient, members.first_name || ' ' || members.last_name AS recipient_name, outbox.subject, outbox.text_body, outbox.html_body, outbox.calendar, outbox.attempts FROM mail_outbox outbox LEFT JOIN members ON members.id = outbox.member_id WHERE outbox.sent_at IS NULL AND outbox.failed_at IS NULL AND outbox.next_attempt_at <= now() ORDER BY outbox.id LIMIT 1 FOR UPDATE OF outbox SKIP LOCKED",
+        let attempt = delivery_application::deliver_next_message(
+            &database,
+            &Tables,
+            &delivery.mailer,
+            delivery.max_attempts,
         )
-        .fetch_optional(&mut *transaction)
         .await?;
-        let Some(mail) = pending else {
-            return transaction.commit().await;
+        let Some(attempt) = attempt else {
+            return Ok(());
         };
-        if let Err(failure) = send(delivery, &mail).await {
+        if let Err(failure) = attempt.outcome {
             tracing::warn!(
-                outbox_id = mail.id,
-                attempt = mail.attempts + 1,
+                outbox_id = attempt.message.0,
+                attempt = attempt.number,
                 %failure,
                 "mail delivery failed"
             );
-            schedule_retry(&mut transaction, &mail, delivery.max_attempts).await?;
-        } else {
-            mark_sent(&mut transaction, mail.id).await?;
         }
-        transaction.commit().await?;
+        attempt.stored?;
     }
     Ok(())
 }
 
-/// Sends one mail, to the redirect address while mail confinement is on. A failure names only its kind, because messages from mail servers often repeat the recipient.
-async fn send(delivery: &Delivery, mail: &PendingMail) -> Result<(), String> {
-    let address: lettre::Address = mail
-        .recipient
-        .parse()
-        .map_err(|_| "invalid recipient".to_owned())?;
-    let builder = Message::builder().from(delivery.sender.clone());
-    let builder = match &delivery.confine_to {
-        Some(redirect) => {
-            builder
-                .to(Mailbox::new(None, redirect.clone()))
-                .raw_header(HeaderValue::new(
-                    HeaderName::new_from_ascii_str("X-Original-To"),
-                    address.to_string(),
-                ))
-        }
-        None => builder.to(Mailbox::new(mail.recipient_name.clone(), address)),
-    };
-    let alternative =
-        MultiPart::alternative_plain_html(mail.text_body.clone(), mail.html_body.clone());
-    let body = match &mail.calendar {
-        Some(calendar) => MultiPart::mixed().multipart(alternative).singlepart(
-            Attachment::new("gathering.ics".to_owned()).body(
-                calendar.clone(),
-                ContentType::parse("text/calendar; charset=utf-8")
-                    .expect("the content type is valid"),
-            ),
-        ),
-        None => alternative,
-    };
-    let message = builder
-        .subject(&mail.subject)
-        .multipart(body)
-        .map_err(|_| "invalid message".to_owned())?;
-    delivery
-        .transport
-        .send(message)
-        .await
-        .map(|_| ())
-        .map_err(|error| failure_kind(&error))
-}
-
-/// Describes a failed delivery without data from the mail server. Client errors are fixed texts of lettre and therefore safe to log.
-fn failure_kind(error: &lettre::transport::smtp::Error) -> String {
-    if error.is_client() {
-        error.to_string()
-    } else if error.is_permanent() {
-        "permanent rejection".to_owned()
-    } else if error.is_transient() {
-        "temporary rejection".to_owned()
-    } else if error.is_tls() || failed_handshake(error) {
-        "encryption".to_owned()
-    } else if error.is_timeout() {
-        "timeout".to_owned()
-    } else {
-        "connection".to_owned()
-    }
-}
-
-/// lettre reports a failed TLS handshake, such as a rejected certificate, as a connection error. tokio-rustls hands the error of rustls on inside an I/O error of kind `InvalidData`. An I/O error of that kind without an inner error, such as invalid UTF-8 in a reply of the mail server, is no handshake.
-fn failed_handshake(error: &(dyn std::error::Error + 'static)) -> bool {
-    std::iter::successors(error.source(), |cause| cause.source()).any(|cause| {
-        cause.downcast_ref::<std::io::Error>().is_some_and(|io| {
-            io.kind() == std::io::ErrorKind::InvalidData && io.get_ref().is_some()
-        })
-    })
-}
-
-async fn mark_sent(connection: &mut PgConnection, id: i64) -> Result<(), sqlx::Error> {
-    sqlx::query("UPDATE mail_outbox SET sent_at = now(), attempts = attempts + 1, recipient = NULL, subject = NULL, text_body = NULL, html_body = NULL, calendar = NULL WHERE id = $1")
-        .bind(id)
-        .execute(connection)
-        .await
-        .map(|_| ())
-}
-
-async fn schedule_retry(
-    connection: &mut PgConnection,
-    mail: &PendingMail,
-    max_attempts: i32,
-) -> Result<(), sqlx::Error> {
-    let attempts = mail.attempts + 1;
-    sqlx::query(
-        "UPDATE mail_outbox SET attempts = $2, next_attempt_at = now() + make_interval(secs => LEAST(10 * power(2, $2 - 1), 3600)), failed_at = CASE WHEN $2 >= $3 THEN now() END, recipient = CASE WHEN $2 < $3 THEN recipient END, subject = CASE WHEN $2 < $3 THEN subject END, text_body = CASE WHEN $2 < $3 THEN text_body END, html_body = CASE WHEN $2 < $3 THEN html_body END, calendar = CASE WHEN $2 < $3 THEN calendar END WHERE id = $1",
-    )
-    .bind(mail.id)
-    .bind(attempts)
-    .bind(max_attempts)
-    .execute(connection)
-    .await
-    .map(|_| ())
+pub fn roster_events() -> RosterEvents<Tables> {
+    RosterEvents::new(Tables)
 }
 
 #[deprecated(
-    note = "transitional receiver of a Roster event in the old code of Delivery, removed by the change that moves Delivery"
+    note = "transitional bridge from the old code of Participation to Delivery, removed by the change that moves Participation"
 )]
-pub async fn withdraw_of_member(
+pub fn about_invitation(id: i64) -> Reference {
+    Reference(format!("invitation/{id}"))
+}
+
+#[deprecated(
+    note = "transitional bridge from the old code of Participation to Delivery, removed by the change that moves Participation"
+)]
+pub fn about_project(id: i64) -> Reference {
+    Reference(format!("project/{id}"))
+}
+
+fn about_invitations(ids: &[i64]) -> Vec<Reference> {
+    ids.iter().copied().map(about_invitation).collect()
+}
+
+#[deprecated(
+    note = "transitional bridge from the old code of Participation to Delivery, removed by the change that moves Participation"
+)]
+pub fn recipient(member: &MemberView) -> Recipient {
+    Recipient {
+        member: member.id,
+        address: member.mail.clone(),
+        name: format!("{} {}", member.first_name, member.last_name),
+    }
+}
+
+#[deprecated(
+    note = "transitional bridge from the old code of Participation to Delivery, removed by the change that moves Participation"
+)]
+pub fn legal_footer(legal_links: &LegalLinks, language: &str) -> (String, String) {
+    let localizer = localization::localizer();
+    let links: Vec<(String, String)> = [
+        ("privacy-notice", &legal_links.privacy),
+        ("imprint", &legal_links.imprint),
+    ]
+    .into_iter()
+    .filter_map(|(id, url)| {
+        let label = localizer.message(language, id, &FluentArgs::new());
+        url.clone().map(|url| (label, url))
+    })
+    .collect();
+    delivery_application::legal_footer(&links)
+}
+
+#[deprecated(
+    note = "transitional bridge from the old code of Participation to Delivery, removed by the change that moves Participation"
+)]
+pub async fn queue(
     connection: &mut PgConnection,
-    member_id: i64,
+    instance: &Instance,
+    message: &NewMessage,
 ) -> Result<(), sqlx::Error> {
-    sqlx::query("DELETE FROM mail_outbox WHERE member_id = $1")
-        .bind(member_id)
-        .execute(connection)
+    delivery_application::queue_message_in(&Tables, connection, &instance.frame(), message)
         .await
-        .map(|_| ())
+        .map_err(sqlx_error)
+}
+
+#[deprecated(
+    note = "transitional bridge from the old code of Participation to Delivery, removed by the change that moves Participation"
+)]
+pub async fn withdraw_of_invitations(
+    connection: &mut PgConnection,
+    invitation_ids: &[i64],
+) -> Result<(), sqlx::Error> {
+    delivery_application::withdraw_messages_in(
+        &Tables,
+        connection,
+        &about_invitations(invitation_ids),
+    )
+    .await
+    .map_err(sqlx_error)
+}
+
+#[deprecated(
+    note = "transitional bridge from the old code of Participation to Delivery, removed by the change that moves Participation"
+)]
+pub async fn release_of_invitations(
+    connection: &mut PgConnection,
+    invitation_ids: &[i64],
+    queued_at: OffsetDateTime,
+) -> Result<(), sqlx::Error> {
+    delivery_application::release_messages_in(
+        &Tables,
+        connection,
+        &about_invitations(invitation_ids),
+        queued_at,
+    )
+    .await
+    .map_err(sqlx_error)
+}
+
+#[deprecated(
+    note = "transitional bridge from the old code of Participation to Delivery, removed by the change that moves Participation"
+)]
+pub async fn remove_of_invitations(
+    connection: &mut PgConnection,
+    invitation_ids: &[i64],
+) -> Result<(), sqlx::Error> {
+    delivery_application::remove_messages_in(
+        &Tables,
+        connection,
+        &about_invitations(invitation_ids),
+    )
+    .await
+    .map_err(sqlx_error)
+}
+
+#[deprecated(
+    note = "transitional bridge from the old code of Participation to Delivery, removed by the change that moves Participation"
+)]
+pub async fn remove_of_projects(
+    connection: &mut PgConnection,
+    project_ids: &[i64],
+) -> Result<(), sqlx::Error> {
+    let references: Vec<Reference> = project_ids.iter().copied().map(about_project).collect();
+    delivery_application::remove_messages_in(&Tables, connection, &references)
+        .await
+        .map_err(sqlx_error)
 }
 
 #[cfg(test)]
@@ -423,7 +249,7 @@ pub mod testing {
             .unwrap_or_else(|| panic!("{name} must name the port of the test Mailpit"))
     }
 
-    pub fn smtp(port: u16, encryption: Encryption) -> Smtp {
+    fn smtp(port: u16, encryption: Encryption) -> Smtp {
         Smtp {
             host: "127.0.0.1".to_owned(),
             port,
@@ -434,12 +260,16 @@ pub mod testing {
     }
 
     pub fn delivery(port: u16) -> Delivery {
-        Delivery {
-            transport: transport(&smtp(port, Encryption::None)).unwrap(),
-            sender: "Adunata <adunata@example.org>".parse().unwrap(),
-            max_attempts: 3,
-            confine_to: None,
-        }
+        delivery_with(port, Encryption::None, None)
+    }
+
+    pub fn delivery_with(
+        port: u16,
+        encryption: Encryption,
+        confine_to: Option<lettre::Address>,
+    ) -> Delivery {
+        let sender = "Adunata <adunata@example.org>".parse().unwrap();
+        Delivery::new(&smtp(port, encryption), sender, 3, confine_to).unwrap()
     }
 
     pub fn unique_token() -> String {
@@ -554,252 +384,48 @@ mod tests {
         assert!(html.contains("href=\"https://a.example/?a=1&amp;b=&quot;2&quot;\""));
     }
 
-    #[test]
-    fn escape_every_character_with_meaning_in_html() {
-        assert_eq!(
-            escape_html(r#"<a href="x" title='y'>&</a>"#),
-            "&lt;a href=&quot;x&quot; title=&#39;y&#39;&gt;&amp;&lt;/a&gt;"
-        );
-    }
-
-    #[test]
-    fn frame_states_the_language() {
-        assert!(
-            framed("<p>Hallo</p>", "Einladung", "Preheader", "de", None)
-                .contains("<html lang=\"de\">")
-        );
-    }
-
-    #[test]
-    fn frame_escapes_the_subject_in_its_title() {
-        let document = framed("<p>Text</p>", "<b>Rehearsal</b>", "Preheader", "en", None);
-        assert!(
-            document.contains("<title>&lt;b&gt;Rehearsal&lt;/b&gt;</title>"),
-            "{document}"
-        );
-        assert!(!document.contains("<b>"), "{document}");
-    }
-
-    #[test]
-    fn frame_marks_its_tables_as_presentation() {
-        let document = framed("<p>Text</p>", "Subject", "Preheader", "en", None);
-        assert_eq!(document.matches("<table").count(), 2);
-        assert_eq!(document.matches("<table role=\"presentation\"").count(), 2);
-    }
-
-    #[test]
-    fn frame_colours_links_in_each_scheme() {
-        let style = frame_style();
-        let (light, dark) = style
-            .split_once("@media (prefers-color-scheme: dark)")
-            .unwrap();
-        assert!(
-            light.contains(&format!("a {{ color: {};", TEXT.0)),
-            "{style}"
-        );
-        assert!(
-            dark.contains(&format!("a:not(.button) {{ color: {} !important;", TEXT.1)),
-            "{style}"
-        );
-    }
-
-    #[test]
-    fn rules_of_the_style() {
-        let style = frame_style();
-        let (light, rest) = style
-            .split_once("@media (prefers-color-scheme: dark)")
-            .unwrap();
-        let (dark, narrow) = rest.split_once("@media (max-width: 480px)").unwrap();
-        assert!(
-            dark.contains(
-                ".content a.button { background: #9cc3d5 !important; color: #0d1b22 !important; }"
-            ),
-            "{style}"
-        );
-        assert!(
-            dark.contains(".content .muted { color: #a9b6bd !important; }"),
-            "{style}"
-        );
-        assert!(!light.contains("#9cc3d5") && !narrow.contains("#9cc3d5"));
-        assert!(!narrow.contains("button"), "{narrow}");
-        for rule in style
-            .split('}')
-            .filter(|rule| rule.contains("color:") && rule.contains("!important"))
-        {
-            let selectors = rule.split('{').next().unwrap();
-            for selector in selectors.split(',').map(str::trim) {
-                let reaches_button =
-                    selector == "a" || selector == ".content a" || selector.ends_with(" a");
-                let reaches_muted = selector == ".content p" || selector == "p";
-                assert!(!reaches_button && !reaches_muted, "{rule}");
-            }
-        }
-    }
-
-    #[test]
-    fn button_carries_the_light_scheme_inline() {
-        let button = button(
-            "https://adunata.example.org/invitation#1",
-            "Jetzt antworten",
-        );
-        assert!(
-            button.starts_with(
-                "<a class=\"button\" href=\"https://adunata.example.org/invitation#1\""
-            )
-        );
-        assert!(button.contains(
-            "background: #2f4a5a; color: #ffffff; font-weight: 600; text-decoration: none;"
-        ));
-        assert!(button.contains("border-radius: 8px;"));
-        assert!(button.ends_with(">Jetzt antworten</a>"));
-    }
-
-    #[test]
-    fn frame_loads_nothing_from_a_network() {
-        let document = framed("", "Subject", "Preheader", "en", None);
-        assert!(!document.contains("http"), "{document}");
-        assert!(!document.contains("url("), "{document}");
-    }
-
-    #[test]
-    fn frame_breaks_long_links() {
-        assert!(
-            framed("", "Subject", "Preheader", "en", None).contains("overflow-wrap: anywhere;")
-        );
-    }
-
-    #[test]
-    fn frame_keeps_the_content() {
-        let content =
-            "<p>Answer <a href=\"https://adunata.example.org/invitation#1\">here</a>.</p>";
-        assert!(framed(content, "Subject", "Preheader", "en", None).contains(content));
-    }
-
-    #[test]
-    fn frame_shows_the_escaped_name_above_the_surface() {
-        let document = framed(
-            "<p>Text</p>",
-            "Subject",
-            "Preheader",
-            "en",
-            Some("<b>Lindenhall</b> & Friends"),
-        );
-        let (_, rest) = document.split_once("<td class=\"gutter\"").unwrap();
-        let (between, _) = rest.split_once("<table").unwrap();
-        assert!(
-            between.contains(">&lt;b&gt;Lindenhall&lt;/b&gt; &amp; Friends</p>"),
-            "{between}"
-        );
-        assert!(between.contains("class=\"letterhead\""), "{between}");
-        assert!(
-            between.contains("font-family: Georgia, 'Times New Roman', serif; font-size: 18px;"),
-            "{between}"
-        );
-        assert!(!document.contains("<b>"), "{document}");
-    }
-
-    #[test]
-    fn frame_without_a_name_holds_nothing_above_the_surface() {
-        let document = framed("<p>Text</p>", "Subject", "Preheader", "en", None);
-        assert!(
-            document.contains(
-                "style=\"padding: 24px 16px;\"><table role=\"presentation\" class=\"surface\""
-            ),
-            "{document}"
-        );
-    }
-
-    #[test]
-    fn frame_starts_the_body_with_the_hidden_escaped_preheader() {
-        let document = framed("<p>Text</p>", "Subject", "Come & <b>see</b>", "en", None);
-        let (_, body) = document.split_once("<body").unwrap();
-        let (_, body) = body.split_once('>').unwrap();
-        assert!(
-            body.starts_with(
-                "<div style=\"display:none; mso-hide:all;\">Come &amp; &lt;b&gt;see&lt;/b&gt;</div><table role=\"presentation\" class=\"page\""
-            ),
-            "{body}"
-        );
-    }
-
-    #[test]
-    fn letterhead_in_the_dark_scheme_and_on_narrow_screens() {
-        let style = frame_style();
-        let (_, rest) = style
-            .split_once("@media (prefers-color-scheme: dark)")
-            .unwrap();
-        let (dark, narrow) = rest.split_once("@media (max-width: 480px)").unwrap();
-        assert!(
-            dark.contains(&format!(".letterhead {{ color: {} !important; }}", TEXT.1)),
-            "{style}"
-        );
-        assert!(
-            narrow.contains(
-                ".letterhead { padding: 16px 20px 0 !important; font-size: 16px !important;"
-            ),
-            "{style}"
-        );
-    }
-
-    #[test]
-    fn plain_text_starts_with_the_name() {
-        assert_eq!(
-            plain_text("Hello", Some("Vocal Ensemble Lindenhall")),
-            "Vocal Ensemble Lindenhall\n\nHello"
-        );
-        assert_eq!(plain_text("Hello", None), "Hello");
-    }
-
-    #[derive(Debug)]
-    struct Wrapped(std::io::Error);
-
-    impl std::fmt::Display for Wrapped {
-        fn fmt(&self, formatter: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-            formatter.write_str("wrapped")
-        }
-    }
-
-    impl std::error::Error for Wrapped {
-        fn source(&self) -> Option<&(dyn std::error::Error + 'static)> {
-            Some(&self.0)
-        }
-    }
-
-    #[test]
-    fn invalid_data_below_the_error_is_a_failed_handshake() {
-        let rejected = Wrapped(std::io::Error::new(
-            std::io::ErrorKind::InvalidData,
-            "invalid peer certificate",
-        ));
-        assert!(failed_handshake(&rejected));
-    }
-
-    #[test]
-    fn invalid_data_without_inner_error_is_no_failed_handshake() {
-        let garbled = Wrapped(std::io::Error::from(std::io::ErrorKind::InvalidData));
-        assert!(!failed_handshake(&garbled));
-    }
-
-    #[test]
-    fn refused_connection_is_no_failed_handshake() {
-        let refused = Wrapped(std::io::Error::from(std::io::ErrorKind::ConnectionRefused));
-        assert!(!failed_handshake(&refused));
-    }
-
     mod integration {
         use super::*;
         use crate::database::testing::fresh_database;
-        use crate::mail::testing::{
-            delivery, mailpit_get, mailpit_message, mailpit_raw, setting_port, smtp, unique_token,
+        use crate::delivery::testing::{
+            delivery, delivery_with, mailpit_get, mailpit_message, mailpit_raw, setting_port,
+            unique_token,
         };
         use crate::test_logs::captured_logs;
         use tokio::io::{AsyncReadExt, AsyncWriteExt};
 
         fn confined_delivery() -> Delivery {
-            Delivery {
-                confine_to: Some("test@example.org".parse().unwrap()),
-                ..delivery(setting_port("ADNT_SMTP_PORT"))
+            let redirect = "test@example.org".parse().unwrap();
+            let port = setting_port("ADNT_SMTP_PORT");
+            delivery_with(port, Encryption::None, Some(redirect))
+        }
+
+        async fn recipient_at(pool: &PgPool, address: &str) -> Recipient {
+            sqlx::query("INSERT INTO members (first_name, last_name, mail, language) SELECT 'Olga', 'Organizer', $1, 'en' WHERE NOT EXISTS (SELECT 1 FROM members WHERE lower(mail) = lower($1))")
+                .bind(address)
+                .execute(pool)
+                .await
+                .unwrap();
+            let (id, name): (i64, String) = sqlx::query_as(
+                "SELECT id, first_name || ' ' || last_name FROM members WHERE lower(mail) = lower($1)",
+            )
+            .bind(address)
+            .fetch_one(pool)
+            .await
+            .unwrap();
+            Recipient {
+                member: roster_application::MemberId(id),
+                address: address.to_owned(),
+                name,
             }
+        }
+
+        async fn mark_sent(connection: &mut PgConnection, id: i64) -> Result<(), sqlx::Error> {
+            sqlx::query("UPDATE delivery.messages SET sent_at = now(), recipient = NULL, recipient_name = NULL, subject = NULL, text_body = NULL, html_body = NULL WHERE id = $1")
+                .bind(id)
+                .execute(connection)
+                .await
+                .map(|_| ())
         }
 
         async fn mailpit_headers(token: &str) -> serde_json::Value {
@@ -812,27 +438,26 @@ mod tests {
         }
 
         async fn enqueue_member_mail(pool: &PgPool, token: &str) {
-            let member_id: i64 = sqlx::query_scalar(
-                    "INSERT INTO members (first_name, last_name, mail, language) VALUES ('Ada', 'Lovelace', 'ada@example.org', 'en') RETURNING id",
+            sqlx::query(
+                    "INSERT INTO members (first_name, last_name, mail, language) VALUES ('Ada', 'Lovelace', 'ada@example.org', 'en')",
                 )
-                .fetch_one(pool)
+                .execute(pool)
                 .await
                 .unwrap();
             let mut connection = pool.acquire().await.unwrap();
-            let mail = Mail {
-                recipient: "ada@example.org".to_owned(),
-                member_id: Some(member_id),
-                invitation_id: None,
-                project_id: None,
+            let mail = NewMessage {
+                recipient: recipient_at(pool, "ada@example.org").await,
+                reference: None,
                 preheader: "Preheader".to_owned(),
                 subject: format!("Invitation {token}"),
                 text: format!("Plain {token}"),
                 html: format!("<p>Rich {token}</p>"),
                 language: "en".to_owned(),
                 calendar: None,
-                ensemble_name: None,
             };
-            enqueue(&mut connection, &mail).await.unwrap();
+            queue(&mut connection, &Instance::default(), &mail)
+                .await
+                .unwrap();
         }
 
         #[tokio::test]
@@ -845,20 +470,19 @@ mod tests {
                     .await
                     .unwrap();
             let mut connection = pool.acquire().await.unwrap();
-            let mail = Mail {
-                recipient: "clara@example.org".to_owned(),
-                member_id: None,
-                invitation_id: None,
-                project_id: Some(project),
+            let mail = NewMessage {
+                recipient: recipient_at(&pool, "clara@example.org").await,
+                reference: Some(about_project(project)),
                 preheader: String::new(),
                 subject: "Einladung".to_owned(),
                 text: String::new(),
                 html: String::new(),
                 language: "de".to_owned(),
                 calendar: None,
-                ensemble_name: None,
             };
-            enqueue(&mut connection, &mail).await.unwrap();
+            queue(&mut connection, &Instance::default(), &mail)
+                .await
+                .unwrap();
             let id: i64 = sqlx::query_scalar("SELECT id FROM mail_outbox")
                 .fetch_one(&pool)
                 .await
@@ -893,32 +517,31 @@ mod tests {
                 (Some(projects[1]), "other project"),
                 (None, "invitation"),
             ] {
-                let mail = Mail {
-                    recipient: "clara@example.org".to_owned(),
-                    member_id: None,
-                    invitation_id: None,
-                    project_id,
+                let mail = NewMessage {
+                    recipient: recipient_at(&pool, "clara@example.org").await,
+                    reference: project_id.map(about_project),
                     preheader: String::new(),
                     subject: subject.to_owned(),
                     text: String::new(),
                     html: String::new(),
                     language: "de".to_owned(),
                     calendar: None,
-                    ensemble_name: None,
                 };
-                enqueue(&mut connection, &mail).await.unwrap();
+                queue(&mut connection, &Instance::default(), &mail)
+                    .await
+                    .unwrap();
             }
             let ids: Vec<i64> = sqlx::query_scalar("SELECT id FROM mail_outbox ORDER BY id")
                 .fetch_all(&pool)
                 .await
                 .unwrap();
             mark_sent(&mut connection, ids[0]).await.unwrap();
-            sqlx::query("UPDATE mail_outbox SET failed_at = now(), recipient = NULL, subject = NULL, text_body = NULL, html_body = NULL WHERE id = $1")
+            sqlx::query("UPDATE delivery.messages SET failed_at = now(), recipient = NULL, recipient_name = NULL, subject = NULL, text_body = NULL, html_body = NULL WHERE id = $1")
                 .bind(ids[1])
                 .execute(&pool)
                 .await
                 .unwrap();
-            delete_of_projects(&mut connection, &projects[..1])
+            remove_of_projects(&mut connection, &projects[..1])
                 .await
                 .unwrap();
             let left: Vec<i64> = sqlx::query_scalar("SELECT id FROM mail_outbox ORDER BY id")
@@ -950,27 +573,26 @@ mod tests {
                 (invitation_ids[0], "waiting"),
                 (invitation_ids[1], "other"),
             ] {
-                let mail = Mail {
-                    recipient: "clara@example.org".to_owned(),
-                    member_id: None,
-                    invitation_id: Some(invitation_id),
-                    project_id: None,
+                let mail = NewMessage {
+                    recipient: recipient_at(&pool, "clara@example.org").await,
+                    reference: Some(about_invitation(invitation_id)),
                     preheader: String::new(),
                     subject: subject.to_owned(),
                     text: String::new(),
                     html: String::new(),
                     language: "de".to_owned(),
                     calendar: None,
-                    ensemble_name: None,
                 };
-                enqueue(&mut connection, &mail).await.unwrap();
+                queue(&mut connection, &Instance::default(), &mail)
+                    .await
+                    .unwrap();
             }
             let sent: i64 = sqlx::query_scalar("SELECT id FROM mail_outbox WHERE subject = 'sent'")
                 .fetch_one(&pool)
                 .await
                 .unwrap();
             mark_sent(&mut connection, sent).await.unwrap();
-            drop_waiting(&mut connection, &invitation_ids[..1])
+            withdraw_of_invitations(&mut connection, &invitation_ids[..1])
                 .await
                 .unwrap();
             let left: Vec<(i64, Option<String>)> =
@@ -1070,20 +692,19 @@ mod tests {
 
         async fn enqueue_test_mail(pool: &PgPool, token: &str) {
             let mut connection = pool.acquire().await.unwrap();
-            let mail = Mail {
-                recipient: "organizer@example.org".to_owned(),
-                member_id: None,
-                invitation_id: None,
-                project_id: None,
+            let mail = NewMessage {
+                recipient: recipient_at(pool, "organizer@example.org").await,
+                reference: None,
                 preheader: "Preheader".to_owned(),
                 subject: format!("Response {token}"),
                 text: format!("Plain {token}"),
                 html: format!("<p>Rich {token}</p>"),
                 language: "en".to_owned(),
                 calendar: None,
-                ensemble_name: None,
             };
-            enqueue(&mut connection, &mail).await.unwrap();
+            queue(&mut connection, &Instance::default(), &mail)
+                .await
+                .unwrap();
         }
 
         async fn state(pool: &PgPool) -> (i32, bool, bool) {
@@ -1093,6 +714,21 @@ mod tests {
             .fetch_one(pool)
             .await
             .unwrap()
+        }
+
+        #[tokio::test]
+        async fn silent_mail_server_ends_the_attempt() {
+            let database = fresh_database().await;
+            let pool = database.pool();
+            enqueue_test_mail(&pool, &unique_token()).await;
+            let silent = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
+            let mut delivery = delivery(silent.local_addr().unwrap().port());
+            delivery.mailer.time_limit = Duration::from_millis(100);
+            tokio::time::timeout(Duration::from_secs(30), deliver_due(&pool, &delivery))
+                .await
+                .expect("the delivery must end by itself")
+                .unwrap();
+            assert_eq!(state(&pool).await, (1, false, false));
         }
 
         #[tokio::test]
@@ -1175,10 +811,7 @@ mod tests {
             let token = unique_token();
             enqueue_test_mail(&pool, &token).await;
             let port = setting_port("ADNT_SMTP_PORT");
-            let encrypted = Delivery {
-                transport: transport(&smtp(port, Encryption::StartTls)).unwrap(),
-                ..delivery(port)
-            };
+            let encrypted = delivery_with(port, Encryption::StartTls, None);
             let logs = captured_logs();
             deliver_due(&pool, &encrypted).await.unwrap();
             assert_eq!(state(&pool).await, (1, false, false));
@@ -1245,7 +878,7 @@ mod tests {
 
         async fn content_left(pool: &PgPool) -> bool {
             sqlx::query_scalar(
-                    "SELECT recipient IS NOT NULL OR subject IS NOT NULL OR text_body IS NOT NULL OR html_body IS NOT NULL OR calendar IS NOT NULL FROM mail_outbox",
+                    "SELECT recipient IS NOT NULL OR recipient_name IS NOT NULL OR subject IS NOT NULL OR text_body IS NOT NULL OR html_body IS NOT NULL OR calendar IS NOT NULL FROM delivery.messages",
                 )
                 .fetch_one(pool)
                 .await
@@ -1303,20 +936,19 @@ mod tests {
             let token = unique_token();
             let link = format!("https://adunata.example.org/invitations/{token}");
             let mut connection = pool.acquire().await.unwrap();
-            let mail = Mail {
-                recipient: "organizer@example.org".to_owned(),
-                member_id: None,
-                invitation_id: None,
-                project_id: None,
+            let mail = NewMessage {
+                recipient: recipient_at(&pool, "organizer@example.org").await,
+                reference: None,
                 preheader: "Preheader".to_owned(),
                 subject: format!("Links {token}"),
                 text: format!("Answer here: {link}"),
                 html: format!("<p>Answer <a href=\"{link}\">here</a>.</p>"),
                 language: "en".to_owned(),
                 calendar: None,
-                ensemble_name: None,
             };
-            enqueue(&mut connection, &mail).await.unwrap();
+            queue(&mut connection, &Instance::default(), &mail)
+                .await
+                .unwrap();
             drop(connection);
             deliver_due(&pool, &delivery(setting_port("ADNT_SMTP_PORT")))
                 .await
@@ -1332,20 +964,19 @@ mod tests {
             let pool = database.pool();
             let token = unique_token();
             let mut connection = pool.acquire().await.unwrap();
-            let mail = Mail {
-                recipient: "organizer@example.org".to_owned(),
-                member_id: None,
-                invitation_id: None,
-                project_id: None,
+            let mail = NewMessage {
+                recipient: recipient_at(&pool, "organizer@example.org").await,
+                reference: None,
                 preheader: "Preheader".to_owned(),
                 subject: format!("Frame {token}"),
                 text: format!("Plain {token}"),
                 html: format!("<p>Rich {token}</p>"),
                 language: "de".to_owned(),
                 calendar: None,
-                ensemble_name: None,
             };
-            enqueue(&mut connection, &mail).await.unwrap();
+            queue(&mut connection, &Instance::default(), &mail)
+                .await
+                .unwrap();
             drop(connection);
             deliver_due(&pool, &delivery(setting_port("ADNT_SMTP_PORT")))
                 .await
@@ -1370,20 +1001,19 @@ mod tests {
             let token = unique_token();
             let title = format!("<b>Rehearsal</b> {token}");
             let mut connection = pool.acquire().await.unwrap();
-            let mail = Mail {
-                recipient: "organizer@example.org".to_owned(),
-                member_id: None,
-                invitation_id: None,
-                project_id: None,
+            let mail = NewMessage {
+                recipient: recipient_at(&pool, "organizer@example.org").await,
+                reference: None,
                 preheader: "Preheader".to_owned(),
                 subject: title.clone(),
                 text: title.clone(),
-                html: format!("<p>{}</p>", escape_html(&title)),
+                html: format!("<p>{}</p>", delivery_application::escape_html(&title)),
                 language: "en".to_owned(),
                 calendar: None,
-                ensemble_name: None,
             };
-            enqueue(&mut connection, &mail).await.unwrap();
+            queue(&mut connection, &Instance::default(), &mail)
+                .await
+                .unwrap();
             drop(connection);
             deliver_due(&pool, &delivery(setting_port("ADNT_SMTP_PORT")))
                 .await
@@ -1401,27 +1031,26 @@ mod tests {
             let database = fresh_database().await;
             let pool = database.pool();
             let token = unique_token();
-            let member_id: i64 = sqlx::query_scalar(
-                    "INSERT INTO members (first_name, last_name, mail, language) VALUES ('Ada', 'Lovelace', 'ada@example.org', 'en') RETURNING id",
+            sqlx::query(
+                    "INSERT INTO members (first_name, last_name, mail, language) VALUES ('Ada', 'Lovelace', 'ada@example.org', 'en')",
                 )
-                .fetch_one(&pool)
+                .execute(&pool)
                 .await
                 .unwrap();
             let mut connection = pool.acquire().await.unwrap();
-            let mail = Mail {
-                recipient: "ada@example.org".to_owned(),
-                member_id: Some(member_id),
-                invitation_id: None,
-                project_id: None,
+            let mail = NewMessage {
+                recipient: recipient_at(&pool, "ada@example.org").await,
+                reference: None,
                 preheader: "Preheader".to_owned(),
                 subject: format!("Named {token}"),
                 text: token.clone(),
                 html: format!("<p>{token}</p>"),
                 language: "en".to_owned(),
                 calendar: None,
-                ensemble_name: None,
             };
-            enqueue(&mut connection, &mail).await.unwrap();
+            queue(&mut connection, &Instance::default(), &mail)
+                .await
+                .unwrap();
             drop(connection);
             deliver_due(&pool, &delivery(setting_port("ADNT_SMTP_PORT")))
                 .await
@@ -1432,64 +1061,23 @@ mod tests {
         }
 
         #[tokio::test]
-        async fn mail_waiting_for_a_member_goes_to_the_current_address() {
-            let database = fresh_database().await;
-            let pool = database.pool();
-            let token = unique_token();
-            let member_id: i64 = sqlx::query_scalar(
-                    "INSERT INTO members (first_name, last_name, mail, language) VALUES ('Ada', 'Lovelace', 'old@example.org', 'en') RETURNING id",
-                )
-                .fetch_one(&pool)
-                .await
-                .unwrap();
-            let mut connection = pool.acquire().await.unwrap();
-            let mail = Mail {
-                recipient: "old@example.org".to_owned(),
-                member_id: Some(member_id),
-                invitation_id: None,
-                project_id: None,
-                preheader: "Preheader".to_owned(),
-                subject: format!("Moved {token}"),
-                text: token.clone(),
-                html: format!("<p>{token}</p>"),
-                language: "en".to_owned(),
-                calendar: None,
-                ensemble_name: None,
-            };
-            enqueue(&mut connection, &mail).await.unwrap();
-            drop(connection);
-            sqlx::query("UPDATE members SET mail = 'new@example.org'")
-                .execute(&pool)
-                .await
-                .unwrap();
-            deliver_due(&pool, &delivery(setting_port("ADNT_SMTP_PORT")))
-                .await
-                .unwrap();
-            assert_eq!(
-                mailpit_message(&token).await["To"][0]["Address"],
-                "new@example.org"
-            );
-        }
-
-        #[tokio::test]
         async fn action_fails_after_its_mail_was_added() {
             let database = fresh_database().await;
             let pool = database.pool();
             let mut transaction = pool.begin().await.unwrap();
-            let mail = Mail {
-                recipient: "organizer@example.org".to_owned(),
-                member_id: None,
-                invitation_id: None,
-                project_id: None,
+            let mail = NewMessage {
+                recipient: recipient_at(&pool, "organizer@example.org").await,
+                reference: None,
                 preheader: "Preheader".to_owned(),
                 subject: "Rolled back".to_owned(),
                 text: "Rolled back".to_owned(),
                 html: "<p>Rolled back</p>".to_owned(),
                 language: "en".to_owned(),
                 calendar: None,
-                ensemble_name: None,
             };
-            enqueue(&mut transaction, &mail).await.unwrap();
+            queue(&mut transaction, &Instance::default(), &mail)
+                .await
+                .unwrap();
             transaction.rollback().await.unwrap();
             let mails: i64 = sqlx::query_scalar("SELECT count(*) FROM mail_outbox")
                 .fetch_one(&pool)
@@ -1502,20 +1090,19 @@ mod tests {
 
         async fn enqueue_calendar_mail(pool: &PgPool, token: &str) {
             let mut connection = pool.acquire().await.unwrap();
-            let mail = Mail {
-                recipient: "organizer@example.org".to_owned(),
-                member_id: None,
-                invitation_id: None,
-                project_id: None,
+            let mail = NewMessage {
+                recipient: recipient_at(pool, "organizer@example.org").await,
+                reference: None,
                 preheader: "Preheader".to_owned(),
                 subject: format!("Calendar {token}"),
                 text: format!("Plain {token}"),
                 html: format!("<p>Rich {token}</p>"),
                 language: "en".to_owned(),
                 calendar: Some(CALENDAR.to_owned()),
-                ensemble_name: None,
             };
-            enqueue(&mut connection, &mail).await.unwrap();
+            queue(&mut connection, &Instance::default(), &mail)
+                .await
+                .unwrap();
         }
 
         async fn assert_calendar_attachment(token: &str) {
@@ -1604,14 +1191,19 @@ mod tests {
         }
 
         #[tokio::test]
-        async fn finished_mail_cannot_keep_its_calendar_file() {
+        async fn finished_mail_cannot_keep_its_calendar_file_or_the_name() {
             let database = fresh_database().await;
             let pool = database.pool();
             enqueue_calendar_mail(&pool, &unique_token()).await;
-            let refused = sqlx::query("UPDATE mail_outbox SET sent_at = now(), recipient = NULL, subject = NULL, text_body = NULL, html_body = NULL")
-                .execute(&pool)
-                .await;
-            assert!(refused.is_err());
+            for (calendar, name) in [("calendar", "NULL"), ("NULL", "recipient_name")] {
+                let finish = format!(
+                    "UPDATE delivery.messages SET sent_at = now(), recipient = NULL, subject = NULL, text_body = NULL, html_body = NULL, calendar = {calendar}, recipient_name = {name}"
+                );
+                let refused = sqlx::query(sqlx::AssertSqlSafe(finish))
+                    .execute(&pool)
+                    .await;
+                assert!(refused.is_err(), "{calendar} {name}");
+            }
         }
 
         #[tokio::test]

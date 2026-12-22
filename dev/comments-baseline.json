@@ -206,7 +206,6 @@
   "server/src/joins.rs": 6,
   "server/src/line_ups.rs": 10,
   "server/src/localization.rs": 4,
-  "server/src/mail.rs": 22,
   "server/src/main.rs": 3,
   "server/src/members.rs": 4,
   "server/src/project_links.rs": 35,

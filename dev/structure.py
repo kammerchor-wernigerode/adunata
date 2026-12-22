@@ -10,6 +10,11 @@ CONTEXT_MAP = {
     "participation": {"planning", "roster", "delivery"},
     "access": {"roster", "delivery"},
 }
+NOTIFICATIONS = {
+    "participation": {"planning", "roster"},
+    "access": {"roster"},
+    "delivery": {"roster"},
+}
 ALLOWED_LIBRARIES = {
     "kernel": set(),
     "use-case": set(),
@@ -23,10 +28,12 @@ TABLES = "docs/arc42/08-cross-cutting-concepts.md#ownership-of-tables"
 PLACES = "docs/arc42/05-building-block-view.md#place-in-the-source-code"
 AUTHORIZATION = "docs/arc42/08-cross-cutting-concepts.md#authentication-and-authorization"
 TRANSITIONS = "docs/arc42/11-risks-and-technical-debt.md#transitional-structures"
-OWNERS_OF_VIEWS = {"members": "Roster", "gatherings": "Planning", "projects": "Planning", "gathering_projects": "Planning"}
+OWNERS_OF_VIEWS = {"members": "Roster", "gatherings": "Planning", "projects": "Planning", "gathering_projects": "Planning", "mail_outbox": "Delivery"}
 VIEW_WRITE = re.compile(r"\b(?:INSERT\s+INTO|MERGE\s+INTO|UPDATE|DELETE\s+FROM|TRUNCATE(?:\s+TABLE)?)\s+(?:ONLY\s+)?(?:\"?public\"?\s*\.\s*)?\"?(" + "|".join(OWNERS_OF_VIEWS) + r")\b(?!\.)", re.IGNORECASE)
 PROOF = re.compile(r"\b(?:(\w+)_application::)?OrganizerProof::issued_by_access")
 IMPORTED_PROOF = re.compile(r"\buse\s+(\w+)_application::(?:\{[^}]*\b)?OrganizerProof\b")
+NAMES_OF_APPLICATION = re.compile(r"\b(\w+)_application::(?:\{([^}]*)\}|(\w+))")
+NAME_FOR_EVENTS = re.compile(r"\w+Events?|Refused")
 SCHEMA_NAME = re.compile(r"\b(" + "|".join(CONTEXTS) + r")\.[a-z_]+")
 PLACE_ROW = re.compile(r"^\|Place in the source code\|(.*)\|$")
 STATE_ROW = re.compile(r"^\|\[([^\]]+)\]\([^)]*\)\|([^|]+)\|$")
@@ -89,8 +96,9 @@ def allowed_crates(crate, names):
         return {"kernel"}
     if crate.ring == "application":
         return {"kernel", "use-case", f"{crate.context}-domain"}
-    suppliers = {f"{supplier}-application" for supplier in CONTEXT_MAP.get(crate.context, set())}
-    return {"kernel", "use-case", "web"} | (own - {crate.name}) | suppliers
+    connected = CONTEXT_MAP.get(crate.context, set()) | NOTIFICATIONS.get(crate.context, set())
+    connected_applications = {f"{context}-application" for context in connected}
+    return {"kernel", "use-case", "web"} | (own - {crate.name}) | connected_applications
 
 
 def way_for(crate, dependency, names):
@@ -229,6 +237,30 @@ def check_schemas(root, all_crates):
     return problems
 
 
+def names_taken_from(context, text):
+    for match in NAMES_OF_APPLICATION.finditer(text):
+        if match.group(1) == context:
+            yield from re.findall(r"\w+", re.sub(r"\bas\s+\w+", "", match.group(2) or match.group(3)))
+    if re.search(rf"\b{context}_application(?:::\*|\s+as\b|::\{{[^}}]*(?:\*|\bself\b))", text):
+        yield "every name"
+
+
+def check_notifications(root, all_crates):
+    problems = []
+    for crate in all_crates:
+        if crate.ring != "adapters":
+            continue
+        only_notified_by = NOTIFICATIONS.get(crate.context, set()) - CONTEXT_MAP.get(crate.context, set())
+        for file, text in production_files(crate):
+            for raising in sorted(only_notified_by):
+                for name in sorted(set(names_taken_from(raising, text))):
+                    if not NAME_FOR_EVENTS.fullmatch(name):
+                        problems.append(
+                            f"{relative(root, file)} of {crate.name} takes {name} from {raising}-application. {crate.context.capitalize()} is only notified by {raising.capitalize()} and uses none of its use cases, see {CONNECTIONS}. Let the event of {raising.capitalize()} carry what the receiver needs."
+                        )
+    return problems
+
+
 def owners_of_issued_proofs(crate, text):
     imported = {match.group(1) for match in IMPORTED_PROOF.finditer(text)} or {crate.context or crate.name}
     owners = set()
@@ -328,6 +360,7 @@ def problems_of(root):
     return (
         check_dependencies(all_crates)
         + check_schemas(root, all_crates)
+        + check_notifications(root, all_crates)
         + check_proof_and_admission(root, all_crates)
         + check_view_writes(root, all_crates)
         + check_places(root, all_crates)

@@ -507,7 +507,7 @@ mod integration {
             "INSERT INTO asked_declines (project_id, member_id, gathering_id) VALUES ($1, $2, $3)",
             "INSERT INTO project_mail_gatherings (project_id, member_id, gathering_id) VALUES ($1, $2, $3)",
             "INSERT INTO project_link_old_links (project_id, member_id, gathering_id, secret_hash, link_hash) VALUES ($1, $2, $3, 'old', 'link')",
-            "INSERT INTO mail_outbox (recipient, subject, text_body, html_body, project_id, member_id) SELECT 'clara@example.org', 's', 't', 'h', $1, $2 WHERE $3 > 0",
+            "INSERT INTO delivery.messages (recipient, subject, text_body, html_body, reference, member_id) SELECT 'clara@example.org', 's', 't', 'h', 'project/' || $1::bigint, $2 WHERE $3 > 0",
         ] {
             sqlx::query(statement)
                 .bind(project)
