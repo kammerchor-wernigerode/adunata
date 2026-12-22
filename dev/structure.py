@@ -13,8 +13,8 @@ CONTEXT_MAP = {
 ALLOWED_LIBRARIES = {
     "kernel": set(),
     "use-case": set(),
-    "domain": set(),
-    "application": set(),
+    "domain": {"time"},
+    "application": {"time"},
 }
 CALLERS_WITHOUT_SESSION = {"adunata", "access-adapters", "access-application"}
 STRUCTURE = "docs/arc42/08-cross-cutting-concepts.md#structure-of-a-context"

@@ -31,9 +31,9 @@ Groups 1 to 4 are step one and form the first pull request. Groups 5 to 10 are s
 ## 5. Domain of Planning
 
 - [x] 5.1 Add the identifiers of gathering and project to `server/kernel`. Verify that the workspace builds.
-- [ ] 5.2 Create `server/planning/domain` with the value objects and the aggregate of a gathering, as decision 3 of the design lists them, and move the unit tests of the validation from `gatherings.rs`. Add tests for cancel only while open and not ended, no change once ended and no join once cancelled. Verify with `cargo test --package planning-domain`.
-- [ ] 5.3 Add the aggregate of a project with its value objects and the function for the order of projects, with the unit tests of the order from `projects.rs`. Verify with `cargo test --package planning-domain`.
-- [ ] 5.4 Add the domain events of decision 5 of the design as values that the aggregates return. Verify with a test per event that the aggregate returns it and returns none for a refused action.
+- [x] 5.2 Create `server/planning/domain` with the value objects and the aggregate of a gathering, as decision 3 of the design lists them, and move the unit tests of the validation from `gatherings.rs`. Add tests for cancel only while open and not ended, no change once ended and no join once cancelled. Verify with `cargo test --package planning-domain`.
+- [x] 5.3 Add the aggregate of a project with its value objects and the function for the order of projects, with the unit tests of the order from `projects.rs`. Verify with `cargo test --package planning-domain`.
+- [x] 5.4 Add the domain events of decision 5 of the design as values that the aggregates return. Verify with a test per event that the aggregate returns it and returns none for a refused action.
 
 ## 6. Application of Planning
 

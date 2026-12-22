@@ -1,5 +1,5 @@
 [workspace]
-members = ["kernel", "use-case", "web", "roster/domain", "roster/application", "roster/adapters", "access/domain", "access/application", "access/adapters"]
+members = ["kernel", "use-case", "web", "roster/domain", "roster/application", "roster/adapters", "access/domain", "access/application", "access/adapters", "planning/domain"]
 resolver = "3"
 
 [workspace.package]
@@ -17,6 +17,7 @@ roster-adapters = { path = "roster/adapters" }
 access-domain = { path = "access/domain" }
 access-application = { path = "access/application" }
 access-adapters = { path = "access/adapters" }
+planning-domain = { path = "planning/domain" }
 axum = "0.8.9"
 fluent-bundle = "0.16.0"
 lettre = { version = "0.11.26", default-features = false, features = ["builder", "hostname", "smtp-transport", "tokio1", "tokio1-rustls", "ring", "rustls-native-certs"] }
