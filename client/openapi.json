@@ -251,6 +251,41 @@
         }
       }
     },
+    "/api/gatherings/{id}/counts": {
+      "get": {
+        "operationId": "get_gathering_counts",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "description": "Id of the gathering",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int64"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The counts of the gathering, as the list of gatherings carries them",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ResponseCounts"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "No valid organizer session"
+          },
+          "404": {
+            "description": "No such gathering"
+          }
+        }
+      }
+    },
     "/api/gatherings/{id}/invitations": {
       "get": {
         "operationId": "list_invitations",

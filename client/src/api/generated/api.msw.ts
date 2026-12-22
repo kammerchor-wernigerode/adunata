@@ -62,6 +62,7 @@ import type {
   ProjectGatherings,
   ProjectLinkState,
   ProjectPage,
+  ResponseCounts,
   ResponseValues,
   Section,
   SectionChange,
@@ -79,6 +80,8 @@ export const getCreateGatheringResponseMock = (overrideResponse: Partial<Extract
 export const getGetGatheringResponseMock = (overrideResponse: Partial<Extract<Gathering, object>> = {}): Gathering => ({id: faker.number.int(), title: faker.string.alpha({length: {min: 10, max: 20}}), places: Array.from({ length: faker.number.int({min: 1, max: 10}) }, (_, i) => i + 1).map(() => (faker.string.alpha({length: {min: 10, max: 20}}))), description: faker.helpers.arrayElement([faker.string.alpha({length: {min: 10, max: 20}}), null]), firstDay: faker.date.past().toISOString().slice(0, 10), lastDay: faker.date.past().toISOString().slice(0, 10), responseDeadlineDays: faker.helpers.arrayElement([faker.number.int(), null]), lastDayToAnswer: faker.helpers.arrayElement([faker.date.past().toISOString().slice(0, 10), null]), deadlinePassed: faker.datatype.boolean(), cancelled: faker.datatype.boolean(), begun: faker.datatype.boolean(), ended: faker.datatype.boolean(), projectIds: Array.from({ length: faker.number.int({min: 1, max: 10}) }, (_, i) => i + 1).map(() => (faker.number.int())), projects: Array.from({ length: faker.number.int({min: 1, max: 10}) }, (_, i) => i + 1).map(() => ({id: faker.number.int(), name: faker.string.alpha({length: {min: 10, max: 20}})})), invited: faker.datatype.boolean(), invitationCount: faker.number.int(), ...overrideResponse})
 
 export const getChangeGatheringResponseMock = (overrideResponse: Partial<Extract<Gathering, object>> = {}): Gathering => ({id: faker.number.int(), title: faker.string.alpha({length: {min: 10, max: 20}}), places: Array.from({ length: faker.number.int({min: 1, max: 10}) }, (_, i) => i + 1).map(() => (faker.string.alpha({length: {min: 10, max: 20}}))), description: faker.helpers.arrayElement([faker.string.alpha({length: {min: 10, max: 20}}), null]), firstDay: faker.date.past().toISOString().slice(0, 10), lastDay: faker.date.past().toISOString().slice(0, 10), responseDeadlineDays: faker.helpers.arrayElement([faker.number.int(), null]), lastDayToAnswer: faker.helpers.arrayElement([faker.date.past().toISOString().slice(0, 10), null]), deadlinePassed: faker.datatype.boolean(), cancelled: faker.datatype.boolean(), begun: faker.datatype.boolean(), ended: faker.datatype.boolean(), projectIds: Array.from({ length: faker.number.int({min: 1, max: 10}) }, (_, i) => i + 1).map(() => (faker.number.int())), projects: Array.from({ length: faker.number.int({min: 1, max: 10}) }, (_, i) => i + 1).map(() => ({id: faker.number.int(), name: faker.string.alpha({length: {min: 10, max: 20}})})), invited: faker.datatype.boolean(), invitationCount: faker.number.int(), ...overrideResponse})
+
+export const getGetGatheringCountsResponseMock = (overrideResponse: Partial<Extract<ResponseCounts, object>> = {}): ResponseCounts => ({accepted: faker.number.int(), tentative: faker.number.int(), declined: faker.number.int(), pending: faker.number.int(), notified: faker.number.int(), ...overrideResponse})
 
 export const getListInvitationsResponseMock = (overrideResponse?: Invitation[]): Invitation[] => (overrideResponse ?? Array.from({ length: faker.number.int({min: 1, max: 10}) }, (_, i) => i + 1).map(() => ({id: faker.number.int(), memberId: faker.number.int(), firstName: faker.string.alpha({length: {min: 10, max: 20}}), lastName: faker.string.alpha({length: {min: 10, max: 20}}), linkActive: faker.datatype.boolean(), notified: faker.datatype.boolean(), mail: faker.helpers.arrayElement([faker.helpers.arrayElement(Object.values(MailState)),null,])})))
 
@@ -246,6 +249,18 @@ export const getCancelMockHandler = (overrideResponse?: void | ((info: Parameter
 
     return new HttpResponse(null,
       { status: 204
+      })
+  }, options)
+}
+
+export const getGetGatheringCountsMockHandler = (overrideResponse?: ResponseCounts | ((info: Parameters<HttpResponseResolver<{ id: string }>>[0]) => Promise<ResponseCounts> | ResponseCounts), options?: RequestHandlerOptions) => {
+  return http.get<{ id: string }>('*/api/gatherings/:id/counts', async (info: Parameters<HttpResponseResolver<{ id: string }>>[0]) => {
+
+
+    return HttpResponse.json(overrideResponse !== undefined
+    ? (typeof overrideResponse === "function" ? await overrideResponse(info) : overrideResponse)
+    : getGetGatheringCountsResponseMock(),
+      { status: 200
       })
   }, options)
 }
@@ -838,6 +853,7 @@ export const getAdunataMock = () => [
   getChangeGatheringMockHandler(),
   getDeleteGatheringMockHandler(),
   getCancelMockHandler(),
+  getGetGatheringCountsMockHandler(),
   getListInvitationsMockHandler(),
   getInviteMockHandler(),
   getCheckJoinMockHandler(),

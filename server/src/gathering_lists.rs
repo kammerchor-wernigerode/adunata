@@ -74,6 +74,7 @@ pub struct ProjectGatherings {
 pub fn router() -> OpenApiRouter<AppState> {
     OpenApiRouter::new()
         .routes(routes!(list_gatherings))
+        .routes(routes!(get_gathering_counts))
         .routes(routes!(list_projects))
         .routes(routes!(list_project_gatherings))
 }
@@ -93,22 +94,30 @@ struct GatheringCounts {
     counts: ResponseCounts,
 }
 
+async fn counts_of(
+    connection: &mut PgConnection,
+    gathering_ids: &[i64],
+) -> Result<HashMap<i64, ResponseCounts>, sqlx::Error> {
+    let query = format!(
+        "SELECT invitations.gathering_id, {RESPONSE_COUNTS} FROM invitations LEFT JOIN responses ON responses.invitation_id = invitations.id WHERE invitations.gathering_id = ANY($1) AND invitations.taken_out IS NULL GROUP BY invitations.gathering_id"
+    );
+    Ok(
+        sqlx::query_as::<_, GatheringCounts>(sqlx::AssertSqlSafe(query))
+            .bind(gathering_ids)
+            .fetch_all(connection)
+            .await?
+            .into_iter()
+            .map(|found| (found.gathering_id, found.counts))
+            .collect(),
+    )
+}
+
 async fn with_counts(
     connection: &mut PgConnection,
     gatherings: Vec<Gathering>,
 ) -> Result<Vec<ListedGathering>, sqlx::Error> {
     let ids: Vec<i64> = gatherings.iter().map(|gathering| gathering.id).collect();
-    let query = format!(
-        "SELECT invitations.gathering_id, {RESPONSE_COUNTS} FROM invitations LEFT JOIN responses ON responses.invitation_id = invitations.id WHERE invitations.gathering_id = ANY($1) AND invitations.taken_out IS NULL GROUP BY invitations.gathering_id"
-    );
-    let mut counts: HashMap<i64, ResponseCounts> =
-        sqlx::query_as::<_, GatheringCounts>(sqlx::AssertSqlSafe(query))
-            .bind(ids)
-            .fetch_all(connection)
-            .await?
-            .into_iter()
-            .map(|found| (found.gathering_id, found.counts))
-            .collect();
+    let mut counts = counts_of(connection, &ids).await?;
     Ok(gatherings
         .into_iter()
         .map(|gathering| ListedGathering {
@@ -149,6 +158,39 @@ async fn gathering_list(state: &AppState) -> Result<GatheringList, sqlx::Error> 
         past: past.into_iter().rev().collect(),
         projects,
     })
+}
+
+#[utoipa::path(
+    get,
+    path = "/api/gatherings/{id}/counts",
+    params(("id" = i64, Path, description = "Id of the gathering")),
+    responses(
+        (status = 200, description = "The counts of the gathering, as the list of gatherings carries them", body = ResponseCounts),
+        (status = 401, description = "No valid organizer session"),
+        (status = 404, description = "No such gathering"),
+    )
+)]
+async fn get_gathering_counts(
+    _: Organizer,
+    State(state): State<AppState>,
+    Path(id): Path<i64>,
+) -> Response {
+    match gathering_counts(&state, id).await {
+        Ok(Some(counts)) => Json(counts).into_response(),
+        Ok(None) => StatusCode::NOT_FOUND.into_response(),
+        Err(_) => StatusCode::INTERNAL_SERVER_ERROR.into_response(),
+    }
+}
+
+async fn gathering_counts(
+    state: &AppState,
+    id: i64,
+) -> Result<Option<ResponseCounts>, sqlx::Error> {
+    let mut snapshot = read_snapshot(&state.pool).await?;
+    let gathering = gatherings::find(&mut snapshot, id, state.time_zone.today()).await?;
+    let mut counts = counts_of(&mut snapshot, &[id]).await?;
+    snapshot.commit().await?;
+    Ok(gathering.map(|_| counts.remove(&id).unwrap_or_default()))
 }
 
 #[utoipa::path(
@@ -257,4 +299,122 @@ async fn project_gatherings(
         upcoming,
         past_and_cancelled,
     }))
+}
+
+#[cfg(test)]
+mod integration {
+    use serde_json::{Value, json};
+
+    use super::*;
+    use crate::access::testing::signed_in_organizer;
+    use crate::api;
+    use crate::database::testing::fresh_database;
+    use crate::invitations::testing::{gathering, member, send};
+
+    async fn read(pool: &PgPool, cookie: &str, path: &str) -> (StatusCode, Value) {
+        let state = api::testing::state(pool.clone());
+        send(state, cookie, "GET", path, &Value::Null).await
+    }
+
+    async fn invite(
+        pool: &PgPool,
+        gathering_id: i64,
+        status: Option<&str>,
+        notified: bool,
+        taken_out: Option<&str>,
+    ) {
+        let member_id = member(pool, &crate::secret::generate(), "en").await;
+        let invitation_id: i64 = sqlx::query_scalar("INSERT INTO invitations (gathering_id, member_id, notified, taken_out) VALUES ($1, $2, $3, $4) RETURNING id")
+            .bind(gathering_id)
+            .bind(member_id)
+            .bind(notified)
+            .bind(taken_out)
+            .fetch_one(pool)
+            .await
+            .unwrap();
+        sqlx::query("INSERT INTO responses (invitation_id, status, changed_by) SELECT $1, $2, 'member' WHERE $2 IS NOT NULL")
+            .bind(invitation_id)
+            .bind(status)
+            .execute(pool)
+            .await
+            .unwrap();
+    }
+
+    #[tokio::test]
+    async fn counts_of_one_gathering_match_its_entry_in_the_list() {
+        let database = fresh_database().await;
+        let pool = database.pool();
+        let (_, cookie) = signed_in_organizer(&pool).await;
+        let weekend = gathering(&pool, "Rehearsal weekend", 10, 12).await;
+        let other = gathering(&pool, "Sommerfest", 20, 20).await;
+        invite(&pool, other, Some("accepted"), true, None).await;
+        for (status, notified, count) in [
+            (Some("accepted"), true, 5),
+            (Some("tentative"), true, 2),
+            (Some("declined"), true, 2),
+            (None, false, 5),
+        ] {
+            for _ in 0..count {
+                invite(&pool, weekend, status, notified, None).await;
+            }
+        }
+        let path = format!("/api/gatherings/{weekend}/counts");
+        let (status, counts) = read(&pool, &cookie, &path).await;
+        assert_eq!(status, StatusCode::OK);
+        assert_eq!(
+            counts,
+            json!({ "accepted": 5, "tentative": 2, "declined": 2, "pending": 5, "notified": 9 })
+        );
+        let (_, list) = read(&pool, &cookie, "/api/gatherings").await;
+        assert_eq!(list["upcoming"][0]["gathering"]["id"], weekend);
+        assert_eq!(list["upcoming"][0]["counts"], counts);
+    }
+
+    #[tokio::test]
+    async fn counts_of_a_gathering_without_invitations_are_zero() {
+        let database = fresh_database().await;
+        let pool = database.pool();
+        let (_, cookie) = signed_in_organizer(&pool).await;
+        let weekend = gathering(&pool, "Rehearsal weekend", 10, 12).await;
+        let path = format!("/api/gatherings/{weekend}/counts");
+        assert_eq!(
+            read(&pool, &cookie, &path).await,
+            (
+                StatusCode::OK,
+                json!({ "accepted": 0, "tentative": 0, "declined": 0, "pending": 0, "notified": 0 })
+            )
+        );
+    }
+
+    #[tokio::test]
+    async fn counts_leave_out_a_member_taken_out() {
+        let database = fresh_database().await;
+        let pool = database.pool();
+        let (_, cookie) = signed_in_organizer(&pool).await;
+        let weekend = gathering(&pool, "Rehearsal weekend", 10, 12).await;
+        invite(&pool, weekend, Some("accepted"), true, None).await;
+        invite(&pool, weekend, None, true, None).await;
+        invite(&pool, weekend, None, true, Some("gathering")).await;
+        let path = format!("/api/gatherings/{weekend}/counts");
+        let (_, counts) = read(&pool, &cookie, &path).await;
+        assert_eq!(
+            counts,
+            json!({ "accepted": 1, "tentative": 0, "declined": 0, "pending": 1, "notified": 2 })
+        );
+    }
+
+    #[tokio::test]
+    async fn counts_of_an_unknown_gathering_or_without_a_session_are_refused() {
+        let database = fresh_database().await;
+        let pool = database.pool();
+        let (_, cookie) = signed_in_organizer(&pool).await;
+        let weekend = gathering(&pool, "Rehearsal weekend", 10, 12).await;
+        let unknown = format!("/api/gatherings/{}/counts", weekend + 1);
+        assert_eq!(
+            read(&pool, &cookie, &unknown).await.0,
+            StatusCode::NOT_FOUND
+        );
+        let known = format!("/api/gatherings/{weekend}/counts");
+        assert_eq!(read(&pool, "", &known).await.0, StatusCode::UNAUTHORIZED);
+    }
 }

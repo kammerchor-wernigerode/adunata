@@ -209,6 +209,19 @@ export const CancelParams = zod.object({
 export const CancelResponse = zod.void()
 
 
+export const GetGatheringCountsParams = zod.object({
+  "id": zod.int().describe('Id of the gathering')
+})
+
+export const GetGatheringCountsResponse = zod.object({
+  "accepted": zod.int(),
+  "tentative": zod.int(),
+  "declined": zod.int(),
+  "pending": zod.int(),
+  "notified": zod.int().describe('The invitations whose member received a mail about the gathering, the ones a cancellation reaches.')
+}).describe('Invitations per status, either of one gathering or of one member across the open gatherings of a project. An invitation without a response is pending.')
+
+
 export const ListInvitationsParams = zod.object({
   "id": zod.int().describe('Id of the gathering')
 })

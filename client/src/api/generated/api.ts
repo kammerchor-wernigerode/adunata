@@ -54,6 +54,7 @@ import type {
   ProjectChange,
   ProjectGatherings,
   ProjectPage,
+  ResponseCounts,
   ResponseValues,
   Section,
   SectionChange,
@@ -869,6 +870,131 @@ const {mutation: mutationOptions, fetch: fetchOptions} = options ?
       > => {
       return useMutation(getCancelMutationOptions(options), queryClient);
     }
+
+export type getGatheringCountsResponse200 = {
+  data: ResponseCounts
+  status: 200
+}
+
+export type getGatheringCountsResponse401 = {
+  data: void
+  status: 401
+}
+
+export type getGatheringCountsResponse404 = {
+  data: void
+  status: 404
+}
+
+export type getGatheringCountsResponseSuccess = (getGatheringCountsResponse200) & {
+  headers: Headers;
+};
+export type getGatheringCountsResponseError = (getGatheringCountsResponse401 | getGatheringCountsResponse404) & {
+  headers: Headers;
+};
+
+export type getGatheringCountsResponse = (getGatheringCountsResponseSuccess | getGatheringCountsResponseError)
+
+export const getGetGatheringCountsUrl = (id: number,) => {
+
+
+
+
+  return `/api/gatherings/${id}/counts`
+}
+
+export const getGatheringCounts = async (id: number, options?: RequestInit): Promise<getGatheringCountsResponse> => {
+
+  const res = await fetch(getGetGatheringCountsUrl(id),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+)
+
+
+  const body = [204, 205, 304].includes(res.status) ? null : await res.text();
+
+  const data: getGatheringCountsResponse['data'] = body ? JSON.parse(body) : {}
+  return { data, status: res.status, headers: res.headers } as getGatheringCountsResponse
+}
+
+
+
+
+
+export const getGetGatheringCountsQueryKey = (id: number,) => {
+    return [
+    `/api/gatherings/${id}/counts`
+    ] as const;
+    }
+
+
+export const getGetGatheringCountsQueryOptions = <TData = Awaited<ReturnType<typeof getGatheringCounts>>, TError = void>(id: number, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getGatheringCounts>>, TError, TData>>, fetch?: RequestInit}
+) => {
+
+const {query: queryOptions, fetch: fetchOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getGetGatheringCountsQueryKey(id);
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof getGatheringCounts>>> = ({ signal }) => getGatheringCounts(id, { signal, ...fetchOptions });
+
+
+
+
+
+   return  { queryKey, queryFn, enabled: id !== null && id !== undefined, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof getGatheringCounts>>, TError, TData> & { queryKey: DataTag<QueryKey, TData, TError> }
+}
+
+export type GetGatheringCountsQueryResult = NonNullable<Awaited<ReturnType<typeof getGatheringCounts>>>
+export type GetGatheringCountsQueryError = void
+
+
+export function useGetGatheringCounts<TData = Awaited<ReturnType<typeof getGatheringCounts>>, TError = void>(
+ id: number, options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof getGatheringCounts>>, TError, TData>> & Pick<
+        DefinedInitialDataOptions<
+          Awaited<ReturnType<typeof getGatheringCounts>>,
+          TError,
+          Awaited<ReturnType<typeof getGatheringCounts>>
+        > , 'initialData'
+      >, fetch?: RequestInit}
+ , queryClient?: QueryClient
+  ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+export function useGetGatheringCounts<TData = Awaited<ReturnType<typeof getGatheringCounts>>, TError = void>(
+ id: number, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getGatheringCounts>>, TError, TData>> & Pick<
+        UndefinedInitialDataOptions<
+          Awaited<ReturnType<typeof getGatheringCounts>>,
+          TError,
+          Awaited<ReturnType<typeof getGatheringCounts>>
+        > , 'initialData'
+      >, fetch?: RequestInit}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+export function useGetGatheringCounts<TData = Awaited<ReturnType<typeof getGatheringCounts>>, TError = void>(
+ id: number, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getGatheringCounts>>, TError, TData>>, fetch?: RequestInit}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+export function useGetGatheringCounts<TData = Awaited<ReturnType<typeof getGatheringCounts>>, TError = void>(
+ id: number, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getGatheringCounts>>, TError, TData>>, fetch?: RequestInit}
+ , queryClient?: QueryClient
+ ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
+
+  const queryOptions = getGetGatheringCountsQueryOptions(id,options)
+
+  const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+
+
+
+
+
 
 export type listInvitationsResponse200 = {
   data: Invitation[]
