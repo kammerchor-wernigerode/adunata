@@ -17,7 +17,7 @@ Every command for `cargo` and `pnpm` runs in the development shell. Each group l
 Before this group, measure the duration of `factory/checks.sh` with the two new crates. Report the number in the pull request and go on, also when the checks pass 12 minutes.
 
 - [x] 3.1 Add the migration of decision 8 with the schema `delivery`, the table `delivery.messages` with the name of the recipient and the reference, both filled from the old rows, and the view `mail_outbox`. The check constraint covers the name of the recipient. Add an integration test that migrates one waiting, one sent and one failed row with an invitation, one with a project, one with neither and one waiting row whose stored address differs from the address of its member, and reads each through the view. Update the test in `server/src/database.rs` that lists the expected actions of foreign keys, and move the test that puts a row trigger on the outbox to `delivery.messages`. Verify that they pass.
-- [x] 3.2 Create `server/delivery/adapters` with the repository over sqlx and the mailer over lettre with transport, sender and mail confinement. A command that touches several messages locks them in ascending order first. Move the integration tests of delivery, retry, confinement and the kinds of failure with their helpers for Mailpit. `mail_waiting_for_a_member_goes_to_the_current_address` changes the address with SQL and cannot move as it is, so task 4.2 replaces it. Verify that the moved tests pass and that the crate names only the schema `delivery`.
+- [x] 3.2 Create `server/delivery/adapters` with the repository over sqlx and the mailer over lettre with transport, sender and mail confinement. A command that touches several messages locks them in ascending order first. Move the integration tests of delivery, retry and confinement with their helpers for Mailpit to `server/src/delivery.rs` and the unit tests for the kinds of failure into the crate. `mail_waiting_for_a_member_goes_to_the_current_address` changes the address with SQL and cannot move as it is, so task 4.2 replaces it. Verify that the moved tests pass and that the crate names only the schema `delivery`.
 - [x] 3.3 Add the map of notifications to `dev/structure.py` and the view `mail_outbox` to its owners of views, with script tests for a notified adapter that may depend on the raising application crate and for a write through the view. Verify with the script tests and `python3 dev/structure.py`.
 
 ## 4. Event for a changed recipient
@@ -33,8 +33,8 @@ Before this group, measure the duration of `factory/checks.sh` with the two new 
 
 ## 6. Documentation
 
-- [ ] 6.1 Write `docs/decisions/0031-message-carries-name-of-recipient-and-one-reference.md` from the draft in the design, following `docs/decisions/_decision_template.md`, and set the status of ADR 0013 to superseded in part. Verify with `python3 dev/markdown_links.py`.
-- [ ] 6.2 Update sections 5, 8, 9, 10, 11 and 12 of `docs/arc42/` as the table in the design says, with the skill `arc42`. Verify with `python3 dev/markdown_links.py` and `python3 dev/structure.py`.
+- [x] 6.1 Write `docs/decisions/0031-message-carries-name-of-recipient-and-one-reference.md` from the draft in the design, following `docs/decisions/_decision_template.md`, and name the two superseded sentences in the status of ADR 0013. Verify with `python3 dev/markdown_links.py`.
+- [x] 6.2 Update sections 5, 8, 9, 10, 11 and 12 of `docs/arc42/` as the table in the design says, with the skill `arc42`. Verify with `python3 dev/markdown_links.py` and `python3 dev/structure.py`.
 
 ## 7. Checks
 

@@ -46,7 +46,7 @@ Two pull requests from the start were rejected, because the second would be smal
 
 A sender hands Delivery a message with the address and the name of the recipient, the identifier of the recipient member, the subject, the preheader, the plain text, the HTML content, the language, an optional calendar file and an optional reference. Delivery stores the address and the name and reads no table of Roster.
 
-Roster raises a new domain event when a change of a member alters the first name, the last name or the address. The event carries the identifier, the new address and the new full name. The use case of Roster announces it after it stored the member, as it does for a member who became active again. The adapter of Delivery receives it and calls a use case that corrects the messages of that member that still wait. A failure of the correction rolls the change of the member back. Access and the old receivers of Participation ignore the event. A waiting mail therefore still reaches the new address, which the new requirement of `mail-delivery` states.
+Roster raises a new domain event when a change of a member alters the first name, the last name or the address. The event carries the identifier, the new address and the new full name. The use case of Roster announces it after it stored the member, as it does for a member who became active again. It comes after the event of the return, because the receiver of that event locks projects, gatherings and invitations, and a message is locked last. The adapter of Delivery receives it and calls a use case that corrects the messages of that member that still wait. A failure of the correction rolls the change of the member back. Access and the old receivers of Participation ignore the event. A waiting mail therefore still reaches the new address, which the new requirement of `mail-delivery` states.
 
 A port from Delivery to Roster that reads address and name at the time of sending was rejected. It adds a use relation to the context map for a context that the map shows as a pure supplier, and every delivery would then depend on a second context. Sending to the address of the time of queuing was rejected, because a mail that waits through an outage of the mail server would go to an address that the organizer already corrected.
 
@@ -85,11 +85,11 @@ A deletion that forgets the call leaves rows without personal content behind onc
 
 ### 5. The frame and the building blocks of content belong to the domain of Delivery
 
-The frame, the letterhead, the plain text with the name of the ensemble, the building blocks `heading`, `button`, `muted`, `escape_html` and `legal_footer` and the colours move into `delivery-domain`. They are pure functions over text and need no library. `delivery-application` exports them again, so the adapter of a sender reaches them through the one crate of Delivery that it may use. Delivery applies the frame when a message is queued, as `enqueue` does today. The name of the ensemble is a value that Delivery gets at start-up.
+The frame, the letterhead, the plain text with the name of the ensemble, the building blocks `heading`, `button`, `muted`, `escape_html` and `legal_footer` and the colours move into `delivery-domain`. They are pure functions over text and need no library. `delivery-application` exports them again, so the adapter of a sender reaches them through the one crate of Delivery that it may use. Delivery applies the frame when a message is queued, as `enqueue` does today. The name of the ensemble is part of the frame, a value that the caller hands to the use case with each message. The wiring builds it from the settings. A value held by the adapters since start-up was the first idea. It would need a second object besides the repository in every place that queues a message, and the state of the API holds the name already.
 
 The reason is that frame and building blocks are one layout. The building blocks emit classes, and the style element of the frame gives these classes their dark colours. Two homes would separate a class from its style.
 
-`legal_footer` takes the two labels as text, already translated by the sender, so Delivery needs no catalog.
+`legal_footer` takes each link with its label as text, already translated by the sender, so Delivery needs no catalog and does not know which links exist.
 
 A copy of the building blocks in each sending context, which the building block view named, was rejected for the reason above. The kernel was rejected, because it holds only identifiers. A technical crate of its own was rejected, because every sender already depends on `delivery-application` and a fourth crate lengthens the build for nothing.
 
@@ -115,9 +115,15 @@ The repository loads the next due message with `FOR UPDATE SKIP LOCKED` in ascen
 |Correct the recipient of the waiting messages of a member|takes a connection|receiver of the event of Roster|
 |Deliver the next due message|owns the transaction|timer|
 
+The commands load the messages with a lock and the aggregate decides which of them change, so the rules are tested without PostgreSQL. A withdrawal therefore locks the finished messages of its references too. It waits for nothing more than before, because only a delivery and another command hold such a lock.
+
 Each use case that takes a connection has no entry that owns a transaction, because no route and no job calls it alone.
 
-The ports are the repository of messages, the mailer that sends one message and answers with success or the kind of failure, and the clock. `delivery-adapters` implements the repository with sqlx and the mailer with lettre, with the transport, the sender address and the mail confinement. The kind of failure keeps the fixed texts of today, so no message of a mail server reaches the log.
+The ports are the repository of messages, the mailer that sends one message and answers with success or the kind of failure, and the clock. The clock takes the connection and answers with the time of the database, because the database stamps the instant at which a message is queued. A second clock on the host could disagree with it and delay a message or its next attempt. `delivery-adapters` implements the repository with sqlx and the mailer with lettre, with the transport, the sender address and the mail confinement. The kind of failure keeps the fixed texts of today, so no message of a mail server reaches the log.
+
+The use case for a delivery answers with the message, the number of the attempt and its outcome, and the timer writes the log entry, because an application crate knows no library for logs.
+
+The integration tests of the adapters lie in the binary, in `server/src/delivery.rs`, as those of the other contexts do. They need the migrations, which belong to the binary. The unit tests for the kinds of failure move with the code.
 
 The timer stays in the binary, in `server/src/delivery.rs`. It calls the use case every two seconds until no message is due or ten were handled, and logs a failed pass as today.
 
@@ -125,17 +131,17 @@ The timer stays in the binary, in `server/src/delivery.rs`. It calls the use cas
 
 A migration creates the schema `delivery` and moves `mail_outbox` into it as `delivery.messages`. It adds the columns for the name of the recipient and for the reference, fills the reference from `invitation_id` and `project_id`, sets the address and the name of each waiting row from `roster.members`, because the stored address of such a row may be older than the address of its member, drops the two old columns with their foreign keys and indexes and adds an index on the reference.
 
-A view `mail_outbox` in the old schema shows the table under its old column names and derives `invitation_id` and `project_id` from the reference. The three reads of the old code of Participation and its tests keep working through it. Production code never writes through it, and `dev/structure.py` checks that. A test that inserts a row with an invitation or a project writes into `delivery.messages`, because a derived column takes no value. So does the test that puts a row trigger on the outbox, because PostgreSQL allows no such trigger on a view. The end-to-end test that stores a failed mail of a project does the same.
+A view `mail_outbox` in the old schema shows the table under its old column names and derives `invitation_id` and `project_id` from the reference. The three reads of the old code of Participation and its tests keep working through it. Production code never writes through it, and `dev/structure.py` checks that. A test that inserts a row with an invitation or a project writes into `delivery.messages`, because a derived column takes no value. So does the test that puts a row trigger on the outbox, because PostgreSQL allows no such trigger on a view. The end-to-end test that stores a failed mail of a project does the same. A test that marks a mail as sent or failed with SQL also writes into the table, because it has to clear the name of the recipient, which the view does not show.
 
 The join on a derived column uses no index. The outbox of an ensemble holds a few thousand rows, and the view goes with the change that moves Participation.
 
 ### 9. Wiring, the bridge and the receivers
 
-`server/src/delivery.rs` builds the adapters of Delivery from the settings and holds the timer. It also holds the bridge for the old code of Participation, with one function each to queue a message, to withdraw by invitation, to remove by invitation and to remove by project. Each builds the reference and calls the use case. Each carries `#[deprecated]` with a note that names the change that moves Participation.
+`server/src/delivery.rs` builds the adapters of Delivery from the settings and holds the timer. It also holds the bridge for the old code of Participation, with one function each to queue a message, to withdraw, to release and to remove by invitation and to remove by project. Each builds the reference and calls the use case. Small helpers next to them build a reference, a recipient and the footer with the labels of the catalogs. Each of these items carries `#[deprecated]` with a note that names the change that moves Participation.
 
 `delivery-adapters` implements the port for the events of Roster. The receivers in `server/src/roster.rs` call it where they call `mail::withdraw_of_member` today, and it also handles the new event. `dev/structure.py` gets a map of notifications next to the context map, so that the adapter crate of a notified context may depend on the application crate of the context that raises the event. Without it the check would name a border that the target does not have.
 
-The adapter for the mail with the sign-in link moves into `access-adapters`. It builds the message with the building blocks of Delivery and calls the use case to queue it. The wiring of Access hands it the public address of the instance, the legal links, the name of the ensemble and whether local mode is on. It gets the texts of the catalogs through a trait in the wiring that the binary implements, as `roster-adapters` gets the supported languages. The name of the ensemble has two readers after this change. Delivery prints it in the frame, and a sender picks its texts by it. The log entry with the link for local mode moves with the adapter, so `access-adapters` depends on `tracing`. The tests of the texts of the sign-in mail stay in the binary, because they read the real catalogs.
+The adapter for the mail with the sign-in link moves into `access-adapters`. It builds the message with the building blocks of Delivery and calls the use case to queue it. The wiring of Access hands it the public address of the instance, the legal links, the name of the ensemble and whether local mode is on. It gets the texts of the catalogs through a trait in the wiring that the binary implements, as `roster-adapters` gets the supported languages. The name of the ensemble has two readers after this change. Delivery prints it in the frame, and a sender picks its texts by it. The log entry with the link for local mode moves with the adapter, so `access-adapters` depends on `tracing`. The tests of the texts of the sign-in mail stay in the binary, because they read the real catalogs. A single mail no longer holds the name of the ensemble, so integration tests of the queued mails replace the assertions on that field.
 
 ### 10. Order of locks
 
@@ -148,8 +154,8 @@ A message is locked last, after invitations. Only the delivery and the commands 
 |[5 Building block view](../../../docs/arc42/05-building-block-view.md)|Black box of Delivery with its interface, its place and no open point. The black box of the binary names `delivery.rs`. The table of notifications gets the changed name or address of a member. The open point of Access about the sign-in mail goes. The line about Delivery under level 3 names the rule for attempts.|
 |[8 Cross-cutting concepts](../../../docs/arc42/08-cross-cutting-concepts.md)|Mail delivery says where frame and building blocks live and why, what a reference is and how a waiting mail follows its member. Concurrency names the place of a message in the order of locks. Retention of personal data says that the sender removes its messages by reference. Ownership of tables states the exception for a reference, which the database cannot check, and its reason. How contexts connect says why the copy of name and address in Delivery is allowed.|
 |[10 Quality requirements](../../../docs/arc42/10-quality-requirements.md)|Places of the tests that the scenarios name, where they move.|
-|[9 Architecture decisions](../../../docs/arc42/09-architecture-decisions.md)|The new record and the new status of ADR 0013.|
-|[11 Risks and technical debt](../../../docs/arc42/11-risks-and-technical-debt.md)|Delivery is done and the binary wires it. The transitional adapter for the sign-in mail goes. New rows for the view `mail_outbox`, which is also the one reader of the parts of a reference, and for the bridge. The row about the receivers of Roster loses Delivery.|
+|[9 Architecture decisions](../../../docs/arc42/09-architecture-decisions.md)|The new record. ADR 0013 stays accepted and its status names the two superseded sentences, as ADR 0010 does for ADR 0030.|
+|[11 Risks and technical debt](../../../docs/arc42/11-risks-and-technical-debt.md)|Delivery is done and the binary wires it. The transitional adapter for the sign-in mail goes. New rows for the view `mail_outbox`, which is also the one reader of the parts of a reference, and for the bridge. The row about the receivers of Roster loses Delivery. A new risk names the mail that is queued while its address changes.|
 |[12 Glossary](../../../docs/arc42/12-glossary.md)|Message and reference as terms of Delivery. The outbox names its table.|
 
 The home of the layout, the event for a changed recipient and the missing foreign keys are subjects of sections 5 and 8 and need no record. [ADR 0006](../../../docs/decisions/0006-outbox-for-mail.md) stays as it is.
@@ -174,9 +180,11 @@ Decisions 2 and 3 change two sentences of [ADR 0013](../../../docs/decisions/001
 - A test writes through the view into a derived column and fails with a message of PostgreSQL that names the view → the build thread moves these inserts to the table in the same group that creates the view.
 - Three more crates lengthen the checks → the build thread measures the checks after group 2, reports the number in the pull request and goes on, also when they pass 12 minutes. The risks name the count of crates per context as the first thing to reduce. The job took 9 minutes 19 seconds on `main` with a warm cache and 11 minutes 35 seconds on a pull request with a cold one, against a limit of 12 minutes.
 
+- A mail that is being queued in the same moment in which the address of its member changes keeps the old address. Neither transaction sees the other, and the correction finds only messages that are stored already. Today the join at the time of sending covers this case → accepted and named in section 11. A shared lock on the member when a mail is queued would close the gap. It can block a change of the member that waits for a gathering while the sender holds that gathering, and section 8 rules out such a lock for this reason.
+
 ## Migration Plan
 
-One migration, applied at start-up as every other. A waiting mail survives it with its content, its recipient and its reference. A downgrade needs a backup from before the update, as for every migration of this rework.
+Two migrations, applied at start-up as every other. The first drops the foreign key from the outbox to invitations, the second moves the table. A waiting mail survives it with its content, its recipient and its reference. A downgrade needs a backup from before the update, as for every migration of this rework.
 
 ## Open Questions
 

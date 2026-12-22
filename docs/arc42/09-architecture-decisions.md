@@ -32,3 +32,4 @@
 |0028|[One process and one database for all contexts](../decisions/0028-one-process-and-one-database-for-all-contexts.md)|Accepted|
 |0029|[Records for decisions without a place in arc42](../decisions/0029-records-for-decisions-without-a-place-in-arc42.md)|Accepted|
 |0030|[Sign-in link and sessions follow their aggregates](../decisions/0030-sign-in-link-and-sessions-follow-their-aggregates.md)|Accepted|
+|0031|[Message carries the name of its recipient and one reference](../decisions/0031-message-carries-name-of-recipient-and-one-reference.md)|Accepted|
