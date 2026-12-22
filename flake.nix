@@ -23,6 +23,7 @@
       version = (fromTOML (builtins.readFile ./server/Cargo.toml)).package.version;
 
       nixpkgsOnlyLicenses = [
+        "GPL-2.0-only"
         "GPL-2.0-or-later"
         "GPL-3.0-or-later"
         "LGPL-2.0-or-later"
@@ -38,6 +39,7 @@
           cargo-deny
           clippy
           editorconfig-checker
+          git
           mailpit
           nixfmt
           nodejs_26
@@ -761,7 +763,7 @@
                 {
                   nativeBuildInputs = [
                     tools.python3
-                    pkgs.git
+                    tools.git
                   ];
                 }
                 ''

@@ -69,4 +69,4 @@ Archiving moves `openspec/changes/<name>/` one level deeper to `openspec/changes
 
 ## Where it runs
 
-`factory/checks.sh` runs the script, so the gate of the software factory fails on a broken link. With Nix the check is `markdownLinks` of the flake target `lint`. The gate does not run the tests of the script in `dev/test_markdown_links.py`. [Tests and lints](../../../CONTRIBUTING.md#tests-and-lints) names the command for them.
+`factory/checks.sh` runs the script, so the gate of the software factory fails on a broken link. With Nix the check is `markdownLinks` of the flake target `lint`. The gate also runs the tests of the script in `dev/test_markdown_links.py`, as the check `scriptTests` of the same target. [Tests and lints](../../../CONTRIBUTING.md#tests-and-lints) names the command for them.
