@@ -53,9 +53,7 @@ license.workspace = true
 publish.workspace = true
 
 [dependencies]
-kernel.workspace = true
 web.workspace = true
-roster-domain.workspace = true
 roster-application.workspace = true
 roster-adapters.workspace = true
 axum.workspace = true

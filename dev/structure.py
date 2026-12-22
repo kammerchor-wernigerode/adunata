@@ -35,7 +35,13 @@ class Crate:
         manifest = tomllib.loads((server / folder / "Cargo.toml").read_text(encoding="utf-8"))
         self.name = manifest["package"]["name"]
         sections = ("dependencies", "dev-dependencies", "build-dependencies")
-        self.dependencies = {name for section in sections for name in manifest.get(section, {})}
+        tables = [manifest, *manifest.get("target", {}).values()]
+        self.dependencies = {
+            spec.get("package", name) if isinstance(spec, dict) else name
+            for table in tables
+            for section in sections
+            for name, spec in table.get(section, {}).items()
+        }
         self.source = server / folder / "src" if folder != "." else server / "src"
         parts = Path(folder).parts
         self.context = parts[0] if len(parts) == 2 and parts[0] in CONTEXTS else None

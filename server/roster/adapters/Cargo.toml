@@ -8,7 +8,6 @@ publish.workspace = true
 [dependencies]
 roster-application.workspace = true
 roster-domain.workspace = true
-kernel.workspace = true
 web.workspace = true
 axum.workspace = true
 lettre.workspace = true

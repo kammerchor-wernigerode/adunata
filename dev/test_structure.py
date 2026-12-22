@@ -58,17 +58,25 @@ class Structure(unittest.TestCase):
         problem = self.problem("roster-domain depends on roster-adapters")
         self.assertIn("Let the binary wire roster-adapters", problem)
 
+    def test_a_dependency_under_another_name_fails(self):
+        self.append("server/roster/domain/Cargo.toml", '\n[dev-dependencies]\nstore = { package = "roster-adapters", path = "../adapters" }\n')
+        self.problem("roster-domain depends on roster-adapters")
+
+    def test_a_dependency_for_one_target_fails(self):
+        self.append("server/roster/domain/Cargo.toml", "\n[target.'cfg(unix)'.dependencies]\nroster-adapters.workspace = true\n")
+        self.problem("roster-domain depends on roster-adapters")
+
     def test_an_adapter_crate_against_the_context_map_fails(self):
         self.replace("server/Cargo.toml", '"kernel",', '"kernel", "access/application",')
         (self.root / "server/access/application/src").mkdir(parents=True)
         (self.root / "server/access/application/src/lib.rs").write_text("")
         (self.root / "server/access/application/Cargo.toml").write_text('[package]\nname = "access-application"\nversion = "0.0.0"\n')
-        self.replace("server/roster/adapters/Cargo.toml", "kernel.workspace = true", "kernel.workspace = true\naccess-application.workspace = true")
+        self.replace("server/roster/adapters/Cargo.toml", "roster-domain.workspace = true", "roster-domain.workspace = true\naccess-application.workspace = true")
         problem = self.problem("roster-adapters depends on access-application")
         self.assertIn("in the direction of the context map", problem)
 
     def test_an_application_crate_with_a_database_library_fails(self):
-        self.replace("server/roster/application/Cargo.toml", "kernel.workspace = true", "kernel.workspace = true\nsqlx.workspace = true")
+        self.replace("server/roster/application/Cargo.toml", "roster-domain.workspace = true", "roster-domain.workspace = true\nsqlx.workspace = true")
         problem = self.problem("roster-application depends on the library sqlx")
         self.assertIn("implement it with sqlx in roster-adapters", problem)
 
