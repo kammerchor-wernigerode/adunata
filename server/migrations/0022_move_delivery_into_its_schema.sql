@@ -34,6 +34,9 @@ CREATE INDEX messages_reference ON delivery.messages (reference);
 CREATE INDEX messages_invitation_of_view ON delivery.messages (
     (CASE WHEN reference LIKE 'invitation/%' THEN split_part(reference, '/', 2)::bigint END), id
 );
+CREATE INDEX messages_project_of_view ON delivery.messages (
+    (CASE WHEN reference LIKE 'project/%' THEN split_part(reference, '/', 2)::bigint END), member_id, id
+);
 
 CREATE VIEW mail_outbox AS
     SELECT id, recipient, subject, text_body, html_body, attempts, next_attempt_at, sent_at, failed_at, created_at, calendar, member_id,
