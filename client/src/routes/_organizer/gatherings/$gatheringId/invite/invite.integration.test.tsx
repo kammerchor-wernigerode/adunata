@@ -5,9 +5,10 @@ import userEvent from '@testing-library/user-event'
 import { format, subMonths } from 'date-fns'
 import { http, HttpResponse } from 'msw'
 import { describe, expect, it } from 'vitest'
-import { getGetGatheringQueryKey, getListProjectGatheringsQueryOptions } from '@/api/generated/api'
+import { getGetGatheringCountsQueryKey, getGetGatheringCountsQueryOptions, getListProjectGatheringsQueryOptions } from '@/api/generated/api'
 import {
   getCurrentSessionMockHandler,
+  getGetGatheringCountsMockHandler,
   getGetGatheringMockHandler,
   getLegalLinksMockHandler,
   getListGatheringsMockHandler,
@@ -19,6 +20,7 @@ import {
 } from '@/api/generated/api.msw'
 import type { Gathering, GatheringList, Invitation, LineUpMember, ListedProject, Member } from '@/api/generated/model'
 import { pressWithFocusOnBody, renderApp, violations } from '@/testing/app'
+import { pendingInvitations } from '@/testing/pendingInvitations'
 import { setupApiServer } from '@/testing/server'
 
 const server = setupApiServer()
@@ -434,11 +436,13 @@ describe('choice of members to invite', () => {
     await queryClient.prefetchQuery(getListProjectGatheringsQueryOptions(7))
     await userEvent.click(await screen.findByRole('checkbox', { name: /Ada Lovelace/ }))
     await continueToCheck()
-    server.use(getGetGatheringMockHandler({ ...weekend, invited: true }))
+    server.use(getGetGatheringCountsMockHandler(pendingInvitations(0)))
+    await queryClient.prefetchQuery(getGetGatheringCountsQueryOptions(5))
+    server.use(getGetGatheringCountsMockHandler(pendingInvitations(1)))
     await userEvent.click(screen.getByRole('button', { name: 'Send invitation' }))
     await screen.findByText('One member invited.')
     await waitFor(() => expect(fetched).toEqual(['project', 'project']))
-    await waitFor(() => expect(queryClient.getQueryData<{ data: Gathering }>(getGetGatheringQueryKey(5))?.data.invited).toBe(true))
+    await waitFor(() => expect(queryClient.getQueryData(getGetGatheringCountsQueryKey(5))).toMatchObject({ data: { pending: 1 } }))
   })
 
   it.each([500, 422])('keeps the check with every tick when sending answers %i', async (status) => {

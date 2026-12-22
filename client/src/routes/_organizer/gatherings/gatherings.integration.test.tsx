@@ -8,6 +8,7 @@ import { http, HttpResponse } from 'msw'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import {
   getCurrentSessionMockHandler,
+  getGetGatheringCountsMockHandler,
   getGetGatheringMockHandler,
   getGetProjectMockHandler,
   getLegalLinksMockHandler,
@@ -25,6 +26,7 @@ import type { Gathering, GatheringInput, ListedGathering, ListedProject, Respons
 import { createBundle, formatMessage } from '@/l10n/bundle'
 import type { Translate } from '@/l10n/translate'
 import { pressWithFocusOnBody, renderApp, silenceProvokedErrors, violations } from '@/testing/app'
+import { pendingInvitations } from '@/testing/pendingInvitations'
 import { recordRequests, setupApiServer } from '@/testing/server'
 
 const server = setupApiServer()
@@ -82,6 +84,7 @@ function signedIn() {
   server.use(
     getLegalLinksMockHandler({}),
     getListProjectsMockHandler([]),
+    getGetGatheringCountsMockHandler(pendingInvitations(0)),
     getCurrentSessionMockHandler({
       id: 9,
       firstName: 'Ada',

@@ -53,7 +53,7 @@ function ProjectPage() {
 
   function gatheringNotice({ title, firstDay, lastDay, invitationCount }: NonNullable<typeof savedGathering>) {
     const first = translate('gathering-saved', { title, span: formatSpan(firstDay, lastDay, locale) })
-    return invitationCount > 0 ? `${first} ${translate('line-up-gathering-saved', { count: invitationCount })}` : first
+    return invitationCount ? `${first} ${translate('line-up-gathering-saved', { count: invitationCount })}` : first
   }
 
   async function remind(message: string) {

@@ -2,6 +2,7 @@ import { useQueryClient } from '@tanstack/react-query'
 import { createFileRoute, Link, redirect, useRouter, useRouterState } from '@tanstack/react-router'
 import { useEffect, useRef } from 'react'
 import {
+  getGetGatheringCountsQueryKey,
   getGetGatheringQueryKey,
   getGetGatheringQueryOptions,
   getListGatheringsQueryKey,
@@ -120,7 +121,7 @@ function InvitePage() {
       if (result.status !== 201) return false
       await navigate({ to: '/gatherings/$gatheringId', params: { gatheringId }, state: { invited: result.data.count } })
       await Promise.all([
-        ...[getListInvitationsQueryKey(id), getOverviewQueryKey(id), getListGatheringsQueryKey(), getGetGatheringQueryKey(id)].map((queryKey) =>
+        ...[getListInvitationsQueryKey(id), getOverviewQueryKey(id), getListGatheringsQueryKey(), getGetGatheringQueryKey(id), getGetGatheringCountsQueryKey(id)].map((queryKey) =>
           queryClient.invalidateQueries({ queryKey, refetchType: 'all' }),
         ),
         queryClient.invalidateQueries({ predicate: ({ queryKey }) => String(queryKey[0]).startsWith(getListProjectsQueryKey()[0]), refetchType: 'all' }),

@@ -9,6 +9,7 @@ type Props = {
   ticked: number[]
   projects: Project[]
   gathering?: Gathering
+  invited: number | undefined
   /** The last day of the form as an ISO date, or empty while none is chosen. */
   lastDay: string
   today: string
@@ -17,15 +18,14 @@ type Props = {
 }
 
 /** Below the check boxes of the field "Projects", what saving does to the members of the gathering: how many members of the ticked line-ups stand at it, or that everyone stays when it leaves a project and joins none. A tick that also joins a project shows no such sentence, because the step "Check the change" speaks for it. Left out when nothing changes. */
-export function ProjectsPreview({ ticked, projects, gathering, lastDay, today, announce }: Props) {
+export function ProjectsPreview({ ticked, projects, gathering, invited, lastDay, today, announce }: Props) {
   const translate = useTranslate()
   const { locale } = useLocale()
   const stored = gathering?.projectIds ?? []
-  const canJoin = (gathering === undefined || (!gathering.invited && !gathering.cancelled)) && !(lastDay && lastDay < today)
+  const canJoin = invited === 0 && !gathering?.cancelled && !(lastDay && lastDay < today)
   const joining = canJoin ? projects.filter((project) => ticked.includes(project.id)) : []
   const lineUps = useQueries({ queries: joining.map((project) => getListLineUpQueryOptions(project.id)) })
-  const invitations = gathering?.invitationCount ?? 0
-  const leaving = !gathering?.ended && invitations > 0 && stored.some((projectId) => !ticked.includes(projectId)) && ticked.every((projectId) => stored.includes(projectId))
+  const leaving = !gathering?.ended && invited !== undefined && invited > 0 && stored.some((projectId) => !ticked.includes(projectId)) && ticked.every((projectId) => stored.includes(projectId))
 
   function joiningSentences(): string[] {
     const loaded = joining.map((project, index) => {
@@ -46,7 +46,7 @@ export function ProjectsPreview({ ticked, projects, gathering, lastDay, today, a
     return inactive > 0 ? [first, translate('projects-preview-inactive', { count: inactive })] : [first]
   }
 
-  const sentences = leaving ? [translate('projects-preview-leave', { count: invitations })] : joiningSentences()
+  const sentences = leaving ? [translate('projects-preview-leave', { count: invited })] : joiningSentences()
 
   return (
     <>

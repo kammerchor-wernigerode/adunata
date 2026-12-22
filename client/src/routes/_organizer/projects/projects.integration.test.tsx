@@ -9,6 +9,7 @@ import { http, HttpResponse } from 'msw'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import {
   getCurrentSessionMockHandler,
+  getGetGatheringCountsMockHandler,
   getGetLineUpEntryMockHandler,
   getLegalLinksMockHandler,
   getListInvitationsMockHandler,
@@ -27,6 +28,7 @@ import { hasFailed } from '@/lib/dataOf'
 import type { Translate } from '@/l10n/translate'
 import { pressWithFocusOnBody, renderApp, violations, withdrawWarning } from '@/testing/app'
 import { forgetLineUpOpenInMemory } from './-components/lineUpStorage'
+import { pendingInvitations } from '@/testing/pendingInvitations'
 import { setupApiServer } from '@/testing/server'
 import { measuredWidth } from '@/testing/wideContainers'
 
@@ -833,7 +835,7 @@ describe('gatherings of a project', () => {
 
   it('creates a gathering in the project and returns to it', async () => {
     signedIn()
-    server.use(getListProjectsMockHandler([oratorio]))
+    server.use(getListProjectsMockHandler([oratorio]), getGetGatheringCountsMockHandler(pendingInvitations(0)))
     let sent: unknown
     server.use(
       http.post('*/api/gatherings', async ({ request }) => {
@@ -1108,7 +1110,7 @@ describe('line-up of a project', () => {
     signedIn()
     server.use(getListProjectsMockHandler([oratorio]))
     withLineUp(lineUp(3))
-    server.use(http.post('*/api/gatherings', () => HttpResponse.json({ ...rehearsal, invited: true, invitationCount: 3 }, { status: 201 })))
+    server.use(getGetGatheringCountsMockHandler(pendingInvitations(3)), http.post('*/api/gatherings', () => HttpResponse.json(rehearsal, { status: 201 })))
     const { router } = renderApp('/gatherings/new?project=7')
     expect(await screen.findByText('3 members of the line-up of Weihnachtsoratorium stand at this gathering after saving.')).toBeTruthy()
     await userEvent.type(await screen.findByLabelText('Title'), 'Probe')
@@ -1117,6 +1119,20 @@ describe('line-up of a project', () => {
     const alert = await screen.findByText('Probe, Sat, December 5, 2026 saved. 3 members of the line-up stand at it, not notified yet.')
     await waitFor(() => expect(alert.closest('[data-slot="alert"]')).toBe(document.activeElement))
     expect(deutsch('line-up-gathering-saved', { count: 3 })).toBe('3 Mitwirkende stehen daran, noch nicht benachrichtigt.')
+  })
+
+  it('names only the saved gathering when its counts fail to load after the save', async () => {
+    signedIn()
+    server.use(
+      getListProjectsMockHandler([oratorio]),
+      http.get('*/api/gatherings/:id/counts', () => new HttpResponse(null, { status: 500 })),
+      http.post('*/api/gatherings', () => HttpResponse.json(rehearsal, { status: 201 })),
+    )
+    const { router } = renderApp('/gatherings/new?project=7')
+    await userEvent.type(await screen.findByLabelText('Title'), 'Probe')
+    await userEvent.click(screen.getByRole('button', { name: 'Save' }))
+    await waitFor(() => expect(router.state.location.pathname).toBe('/projects/7'))
+    expect(await screen.findByText('Probe, Sat, December 5, 2026 saved.')).toBeTruthy()
   })
 
   it('names the saved line-up on arrival', async () => {
