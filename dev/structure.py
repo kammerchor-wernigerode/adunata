@@ -30,14 +30,14 @@ SERVER_PATH = re.compile(r"`(server(?:/[a-z0-9_-]+)*)/?`")
 
 
 class Crate:
-    def __init__(self, server, folder):
+    def __init__(self, server, folder, shared):
         self.folder = folder
         manifest = tomllib.loads((server / folder / "Cargo.toml").read_text(encoding="utf-8"))
         self.name = manifest["package"]["name"]
         sections = ("dependencies", "dev-dependencies", "build-dependencies")
         tables = [manifest, *manifest.get("target", {}).values()]
         self.dependencies = {
-            spec.get("package", name) if isinstance(spec, dict) else name
+            package_of(name, spec, shared)
             for table in tables
             for section in sections
             for name, spec in table.get(section, {}).items()
@@ -60,11 +60,19 @@ class Crate:
         return "server" if self.folder == "." else f"server/{self.folder}"
 
 
+def package_of(name, spec, shared):
+    if not isinstance(spec, dict):
+        return name
+    if spec.get("workspace"):
+        return package_of(name, shared.get(name, name), {})
+    return spec.get("package", name)
+
+
 def crates(root):
     server = root / "server"
-    manifest = tomllib.loads((server / "Cargo.toml").read_text(encoding="utf-8"))
-    folders = ["."] + manifest.get("workspace", {}).get("members", [])
-    return [Crate(server, folder) for folder in folders]
+    workspace = tomllib.loads((server / "Cargo.toml").read_text(encoding="utf-8")).get("workspace", {})
+    folders = ["."] + workspace.get("members", [])
+    return [Crate(server, folder, workspace.get("dependencies", {})) for folder in folders]
 
 
 def allowed_crates(crate, names):

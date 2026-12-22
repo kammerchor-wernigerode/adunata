@@ -62,6 +62,11 @@ class Structure(unittest.TestCase):
         self.append("server/roster/domain/Cargo.toml", '\n[dev-dependencies]\nstore = { package = "roster-adapters", path = "../adapters" }\n')
         self.problem("roster-domain depends on roster-adapters")
 
+    def test_a_dependency_that_the_workspace_names_otherwise_fails(self):
+        self.replace("server/Cargo.toml", 'roster-adapters = { path = "roster/adapters" }', 'roster-adapters = { path = "roster/adapters" }\nstore = { path = "roster/adapters", package = "roster-adapters" }')
+        self.append("server/roster/domain/Cargo.toml", "\n[dev-dependencies]\nstore.workspace = true\n")
+        self.problem("roster-domain depends on roster-adapters")
+
     def test_a_dependency_for_one_target_fails(self):
         self.append("server/roster/domain/Cargo.toml", "\n[target.'cfg(unix)'.dependencies]\nroster-adapters.workspace = true\n")
         self.problem("roster-domain depends on roster-adapters")
