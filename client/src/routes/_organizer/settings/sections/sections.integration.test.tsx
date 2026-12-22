@@ -578,6 +578,17 @@ describe('deletion of a section', () => {
     expect(await screen.findByText('Alto was deleted. 22 members now have no section.')).toBeTruthy()
   })
 
+  it('fills the form with the other section after a move between two forms with the question open', async () => {
+    signedIn()
+    const { router } = renderApp(createMemoryHistory({ initialEntries: ['/settings/sections/3', '/settings/sections/2'], initialIndex: 1 }))
+    await screen.findByText(/^Alto has no member/)
+    await openQuestion('Delete section')
+    act(() => router.history.back())
+    expect(await screen.findByRole('heading', { level: 1, name: 'Edit Tenor' })).toBeTruthy()
+    expect(screen.queryByRole('alertdialog')).toBeNull()
+    expect(screen.getByLabelText<HTMLInputElement>('Name').value).toBe('Tenor')
+  })
+
   it('names one former member in the alert', async () => {
     signedIn(choir(), [...membersOf(1, 3), ...membersOf(2, 1)])
     const { router } = renderApp('/settings/sections/2')

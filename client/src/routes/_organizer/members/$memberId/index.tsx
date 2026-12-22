@@ -18,6 +18,7 @@ export const Route = createFileRoute('/_organizer/members/$memberId/')({
     if (list && !list.some((member) => String(member.id) === memberId)) throw redirect({ to: '/members' })
   },
   staticData: { width: 'reading' },
+  remountDeps: ({ params }) => params,
   component: EditMemberPage,
 })
 
@@ -30,7 +31,7 @@ function EditMemberPage() {
   const list = dataOf(members.data)
   const organizerIds = dataOf(organizers.data)
   if (!list || !organizerIds) return null
-  const member = [...list, ...(asked ? [asked] : [])].find((candidate) => String(candidate.id) === memberId)
+  const member = list.find((candidate) => String(candidate.id) === memberId) ?? asked
   if (!member) return <Navigate to="/members" />
   return (
     <>

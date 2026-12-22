@@ -666,6 +666,16 @@ describe('member form', () => {
       expect(router.state.location.pathname).toBe('/members')
     })
 
+    it('fills the form with the other member after a move between two forms with the question open', async () => {
+      signedIn()
+      const { router } = renderApp(createMemoryHistory({ initialEntries: ['/members/3', '/members/2'], initialIndex: 1 }))
+      await openQuestion('Delete member')
+      act(() => router.history.back())
+      expect(await screen.findByRole('heading', { level: 1, name: 'Edit Johannes Brahms' })).toBeTruthy()
+      expect(screen.queryByRole('alertdialog')).toBeNull()
+      expect(screen.getByLabelText<HTMLInputElement>('First name').value).toBe('Johannes')
+    })
+
     it('names the refusal of the last organizer in the question until it closes', async () => {
       signedIn()
       const { router } = renderApp('/members/2')
