@@ -260,6 +260,17 @@ describe('page of one member in a project', () => {
     expect(router.state.location.pathname).toBe('/projects/7/members/2')
   })
 
+  it('opens the page of the project without a request when the member leaves the line-up behind the question', async () => {
+    const changes = serve()
+    const { queryClient, router } = renderApp('/projects/7/members/2')
+    await openQuestion('Remove from the line-up')
+    server.use(http.get('*/api/projects/7/line-up/2', () => new HttpResponse(null, { status: 404 })))
+    await act(() => queryClient.refetchQueries({ queryKey: ['/api/projects/7/line-up/2'] }))
+    await waitFor(() => expect(router.state.location.pathname).toBe('/projects/7'))
+    expect(screen.queryByRole('alertdialog')).toBeNull()
+    expect(changes).toEqual([])
+  })
+
   it('names nobody removed when the server removed nobody, because the member left the line-up meanwhile', async () => {
     serve()
     server.use(http.post('*/api/projects/7/line-up', () => HttpResponse.json({ count: 0, removed: 0 }, { status: 201 })))
