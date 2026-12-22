@@ -30,7 +30,7 @@ function EditMemberPage() {
   const list = dataOf(members.data)
   const organizerIds = dataOf(organizers.data)
   if (!list || !organizerIds) return null
-  const member = list.find((candidate) => String(candidate.id) === memberId) ?? asked
+  const member = [...list, ...(asked ? [asked] : [])].find((candidate) => String(candidate.id) === memberId)
   if (!member) return <Navigate to="/members" />
   return (
     <>

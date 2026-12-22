@@ -24,7 +24,7 @@ function EditSectionPage() {
   const [asked, setAsked] = useState<Section>()
   const list = dataOf(sections.data)
   if (!list) return null
-  const section = list.find((candidate) => String(candidate.id) === sectionId) ?? asked
+  const section = [...list, ...(asked ? [asked] : [])].find((candidate) => String(candidate.id) === sectionId)
   if (!section) return <Navigate to="/settings/sections" />
   return (
     <>
