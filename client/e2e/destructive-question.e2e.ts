@@ -104,6 +104,7 @@ test('confirming button carries the error colour and both buttons keep their edg
   }
   await page.emulateMedia({ colorScheme: 'light', forcedColors: 'active' })
   for (const button of await question.getByRole('button').all()) {
+    await expect(button, 'visible edge in forced colours').not.toHaveCSS('border-top-color', /, 0\)$/)
     const look = await button.evaluate((element) => {
       const { borderTopWidth, borderTopColor, backgroundColor, color } = getComputedStyle(element)
       return { borderTopWidth, edgeStandsOut: borderTopColor !== backgroundColor, labelStandsOut: color !== backgroundColor }
