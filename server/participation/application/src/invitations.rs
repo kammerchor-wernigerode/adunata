@@ -330,7 +330,11 @@ async fn resend<C: Send, S: Store<C>, P: Suppliers<C>, I: Instance>(
         .await?;
     let recipients: Vec<(Member, Invitation)> = members
         .into_iter()
-        .zip(invitations.into_iter().filter(Invitation::stands))
+        .zip(
+            invitations
+                .into_iter()
+                .filter(|invitation| invitation.stands() && invitation.id() == Some(id)),
+        )
         .collect();
     if recipients.is_empty() {
         return Ok(Err(InvitationRefusal::NotFound));
