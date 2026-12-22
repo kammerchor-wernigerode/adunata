@@ -21,7 +21,7 @@ const MAX_TITLE_LENGTH: usize = 200;
 const MAX_PLACE_LENGTH: usize = 200;
 const MAX_PLACES: usize = 20;
 const MAX_DESCRIPTION_LENGTH: usize = 5000;
-const COLUMNS: &str = "id, title, places, description, first_day, last_day, response_deadline_days, cancelled_at IS NOT NULL AS cancelled, ARRAY(SELECT project_id FROM gathering_projects WHERE gathering_id = gatherings.id ORDER BY project_id) AS project_ids, ARRAY(SELECT projects.id FROM gathering_projects JOIN projects ON projects.id = gathering_projects.project_id WHERE gathering_projects.gathering_id = gatherings.id ORDER BY lower(projects.name), projects.id) AS project_link_ids, ARRAY(SELECT projects.name FROM gathering_projects JOIN projects ON projects.id = gathering_projects.project_id WHERE gathering_projects.gathering_id = gatherings.id ORDER BY lower(projects.name), projects.id) AS project_names, EXISTS (SELECT 1 FROM invitations WHERE gathering_id = gatherings.id AND taken_out IS NULL) AS invited, (SELECT count(*) FROM invitations WHERE gathering_id = gatherings.id AND taken_out IS NULL) AS invitation_count";
+const COLUMNS: &str = "id, title, places, description, first_day, last_day, response_deadline_days, cancelled_at IS NOT NULL AS cancelled, ARRAY(SELECT project_id FROM gathering_projects WHERE gathering_id = gatherings.id ORDER BY project_id) AS project_ids, ARRAY(SELECT projects.id FROM gathering_projects JOIN projects ON projects.id = gathering_projects.project_id WHERE gathering_projects.gathering_id = gatherings.id ORDER BY lower(projects.name), projects.id) AS project_link_ids, ARRAY(SELECT projects.name FROM gathering_projects JOIN projects ON projects.id = gathering_projects.project_id WHERE gathering_projects.gathering_id = gatherings.id ORDER BY lower(projects.name), projects.id) AS project_names";
 
 #[derive(sqlx::FromRow)]
 struct Row {
@@ -36,8 +36,6 @@ struct Row {
     project_ids: Vec<i64>,
     project_link_ids: Vec<i64>,
     project_names: Vec<String>,
-    invited: bool,
-    invitation_count: i64,
 }
 
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, ToSchema)]
@@ -82,10 +80,6 @@ pub struct Gathering {
     pub project_ids: Vec<i64>,
     /// The projects the gathering lies in, by name ignoring case.
     pub projects: Vec<GatheringProject>,
-    /// Whether any member stands at the gathering. A member taken out there does not.
-    pub invited: bool,
-    /// The number of members who stand at the gathering, through a line-up or not.
-    pub invitation_count: i64,
 }
 
 impl Gathering {
@@ -114,8 +108,6 @@ impl Gathering {
                 .zip(row.project_names)
                 .map(|(id, name)| GatheringProject { id, name })
                 .collect(),
-            invited: row.invited,
-            invitation_count: row.invitation_count,
         }
     }
 }
@@ -730,8 +722,6 @@ mod tests {
             project_ids: vec![],
             project_link_ids: vec![],
             project_names: vec![],
-            invited: false,
-            invitation_count: 0,
         }
     }
 

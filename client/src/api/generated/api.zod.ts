@@ -32,9 +32,7 @@ export const ListGatheringsResponse = zod.object({
   "projects": zod.array(zod.object({
   "id": zod.int(),
   "name": zod.string()
-})).describe('The projects the gathering lies in, by name ignoring case.'),
-  "invited": zod.boolean().describe('Whether any member stands at the gathering. A member taken out there does not.'),
-  "invitationCount": zod.int().describe('The number of members who stand at the gathering, through a line-up or not.')
+})).describe('The projects the gathering lies in, by name ignoring case.')
 }).describe('A span of days on which the ensemble meets, as organizers see it.'),
   "counts": zod.object({
   "accepted": zod.int(),
@@ -62,9 +60,7 @@ export const ListGatheringsResponse = zod.object({
   "projects": zod.array(zod.object({
   "id": zod.int(),
   "name": zod.string()
-})).describe('The projects the gathering lies in, by name ignoring case.'),
-  "invited": zod.boolean().describe('Whether any member stands at the gathering. A member taken out there does not.'),
-  "invitationCount": zod.int().describe('The number of members who stand at the gathering, through a line-up or not.')
+})).describe('The projects the gathering lies in, by name ignoring case.')
 }).describe('A span of days on which the ensemble meets, as organizers see it.'),
   "counts": zod.object({
   "accepted": zod.int(),
@@ -120,9 +116,7 @@ export const CreateGatheringResponse = zod.object({
   "projects": zod.array(zod.object({
   "id": zod.int(),
   "name": zod.string()
-})).describe('The projects the gathering lies in, by name ignoring case.'),
-  "invited": zod.boolean().describe('Whether any member stands at the gathering. A member taken out there does not.'),
-  "invitationCount": zod.int().describe('The number of members who stand at the gathering, through a line-up or not.')
+})).describe('The projects the gathering lies in, by name ignoring case.')
 }).describe('A span of days on which the ensemble meets, as organizers see it.')
 
 
@@ -147,9 +141,7 @@ export const GetGatheringResponse = zod.object({
   "projects": zod.array(zod.object({
   "id": zod.int(),
   "name": zod.string()
-})).describe('The projects the gathering lies in, by name ignoring case.'),
-  "invited": zod.boolean().describe('Whether any member stands at the gathering. A member taken out there does not.'),
-  "invitationCount": zod.int().describe('The number of members who stand at the gathering, through a line-up or not.')
+})).describe('The projects the gathering lies in, by name ignoring case.')
 }).describe('A span of days on which the ensemble meets, as organizers see it.')
 
 
@@ -189,9 +181,7 @@ export const ChangeGatheringResponse = zod.object({
   "projects": zod.array(zod.object({
   "id": zod.int(),
   "name": zod.string()
-})).describe('The projects the gathering lies in, by name ignoring case.'),
-  "invited": zod.boolean().describe('Whether any member stands at the gathering. A member taken out there does not.'),
-  "invitationCount": zod.int().describe('The number of members who stand at the gathering, through a line-up or not.')
+})).describe('The projects the gathering lies in, by name ignoring case.')
 }).describe('A span of days on which the ensemble meets, as organizers see it.')
 
 
@@ -893,9 +883,7 @@ export const ListProjectGatheringsResponse = zod.object({
   "projects": zod.array(zod.object({
   "id": zod.int(),
   "name": zod.string()
-})).describe('The projects the gathering lies in, by name ignoring case.'),
-  "invited": zod.boolean().describe('Whether any member stands at the gathering. A member taken out there does not.'),
-  "invitationCount": zod.int().describe('The number of members who stand at the gathering, through a line-up or not.')
+})).describe('The projects the gathering lies in, by name ignoring case.')
 }).describe('A span of days on which the ensemble meets, as organizers see it.'),
   "counts": zod.object({
   "accepted": zod.int(),
@@ -924,9 +912,7 @@ export const ListProjectGatheringsResponse = zod.object({
   "projects": zod.array(zod.object({
   "id": zod.int(),
   "name": zod.string()
-})).describe('The projects the gathering lies in, by name ignoring case.'),
-  "invited": zod.boolean().describe('Whether any member stands at the gathering. A member taken out there does not.'),
-  "invitationCount": zod.int().describe('The number of members who stand at the gathering, through a line-up or not.')
+})).describe('The projects the gathering lies in, by name ignoring case.')
 }).describe('A span of days on which the ensemble meets, as organizers see it.'),
   "counts": zod.object({
   "accepted": zod.int(),

@@ -47,8 +47,6 @@ const rehearsal: Gathering = {
   ended: false,
   projectIds: [7],
   projects: [{ id: 7, name: 'Weihnachtsoratorium' }],
-  invited: false,
-  invitationCount: 0,
 }
 const counts = { accepted: 0, tentative: 0, declined: 0, pending: 0, notified: 0 }
 

@@ -524,7 +524,10 @@ mod integration {
         assert_eq!(body, refused("changed"));
         let (_, stored) = instance.send("GET", &path, &Value::Null).await;
         assert_eq!(stored["projectIds"], json!([]));
-        assert_eq!(stored["invited"], true);
+        assert_eq!(
+            instance.standing(gathering).await,
+            vec![("Clara".to_owned(), true)]
+        );
     }
 
     #[tokio::test]
@@ -619,7 +622,10 @@ mod integration {
             .await;
         assert_eq!(status, StatusCode::OK, "{left}");
         assert_eq!(left["projectIds"], json!([]));
-        assert_eq!(left["invited"], true);
+        assert_eq!(
+            instance.standing(gathering).await,
+            vec![("Clara".to_owned(), true)]
+        );
         assert_eq!(instance.mails().await, 0);
     }
 
@@ -642,7 +648,6 @@ mod integration {
             )
             .await;
         assert_eq!(status, StatusCode::CREATED, "{created}");
-        assert_eq!(created["invitationCount"], 2);
         let id = created["id"].as_i64().unwrap();
         assert_eq!(instance.standing(id).await, not_notified(&["Ben", "Clara"]));
         let (_, both) = instance
@@ -652,7 +657,6 @@ mod integration {
                 &gathering_with(5, 6, &[oratorio, passion]),
             )
             .await;
-        assert_eq!(both["invitationCount"], 2);
         let both = both["id"].as_i64().unwrap();
         assert_eq!(
             instance.standing(both).await,
@@ -676,8 +680,6 @@ mod integration {
             )
             .await;
         assert_eq!(status, StatusCode::OK, "{joined}");
-        assert_eq!(joined["invitationCount"], 1);
-        assert_eq!(joined["invited"], true);
         assert_eq!(instance.standing(gathering).await, not_notified(&["Clara"]));
         assert_eq!(instance.mails().await, 0);
     }

@@ -2028,8 +2028,6 @@ mod tests {
             ended: false,
             project_ids: vec![],
             projects: vec![],
-            invited: false,
-            invitation_count: 0,
         };
         (member, gathering)
     }
@@ -4389,7 +4387,6 @@ mod tests {
                 list["upcoming"][0]["counts"],
                 json!({ "accepted": 0, "tentative": 0, "declined": 0, "pending": 1, "notified": 1 })
             );
-            assert_eq!(list["upcoming"][0]["gathering"]["invitationCount"], 1);
             let (_, listed) = send(
                 state.clone(),
                 &cookie,
@@ -4507,11 +4504,11 @@ mod tests {
                 api::testing::state(pool.clone()),
                 &cookie,
                 "GET",
-                &format!("/api/gatherings/{weekend}"),
+                &format!("/api/gatherings/{weekend}/counts"),
                 &Value::Null,
             )
             .await;
-            assert_eq!(stored["invitationCount"], 1);
+            assert_eq!(stored["pending"], 1);
         }
 
         #[tokio::test]

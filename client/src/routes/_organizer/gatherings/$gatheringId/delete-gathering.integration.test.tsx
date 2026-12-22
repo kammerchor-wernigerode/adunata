@@ -45,8 +45,6 @@ const weekend: Gathering = {
   ended: false,
   projectIds: [],
   projects: [],
-  invited: true,
-  invitationCount: 1,
 }
 
 function row(invitationId: number, status: OverviewRow['status'], notified = true): OverviewRow {

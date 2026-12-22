@@ -1017,8 +1017,6 @@ mod tests {
                 ended: false,
                 project_ids: vec![1],
                 projects: vec![],
-                invited: false,
-                invitation_count: 0,
             },
             Revision {
                 created_at: datetime!(2027-01-10 09:00:00 UTC),

@@ -33,8 +33,6 @@ const rehearsal: Gathering = {
   ended: false,
   projectIds: [],
   projects: [],
-  invited: false,
-  invitationCount: 0,
 }
 
 function project(id: number, name: string, changes: Partial<ListedProject> = {}): ListedProject {

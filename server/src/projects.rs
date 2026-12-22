@@ -722,7 +722,6 @@ mod integration {
             .await;
         assert_eq!(status, StatusCode::CREATED, "{created}");
         assert_eq!(created["projectIds"], json!([oratorio, passion]));
-        assert_eq!(created["invited"], false);
         let (status, listed) = instance
             .send(
                 "GET",

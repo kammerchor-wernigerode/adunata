@@ -2318,9 +2318,7 @@
           "begun",
           "ended",
           "projectIds",
-          "projects",
-          "invited",
-          "invitationCount"
+          "projects"
         ],
         "properties": {
           "id": {
@@ -2396,15 +2394,6 @@
               "$ref": "#/components/schemas/GatheringProject"
             },
             "description": "The projects the gathering lies in, by name ignoring case."
-          },
-          "invited": {
-            "type": "boolean",
-            "description": "Whether any member stands at the gathering. A member taken out there does not."
-          },
-          "invitationCount": {
-            "type": "integer",
-            "format": "int64",
-            "description": "The number of members who stand at the gathering, through a line-up or not."
           }
         }
       },

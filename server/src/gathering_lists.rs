@@ -371,6 +371,24 @@ mod integration {
     }
 
     #[tokio::test]
+    async fn gathering_with_invited_members_carries_nothing_about_them() {
+        let database = fresh_database().await;
+        let pool = database.pool();
+        let (_, cookie) = signed_in_organizer(&pool).await;
+        let weekend = gathering(&pool, "Rehearsal weekend", 10, 12).await;
+        for _ in 0..3 {
+            invite(&pool, weekend, None, true, None).await;
+        }
+        let (_, single) = read(&pool, &cookie, &format!("/api/gatherings/{weekend}")).await;
+        let (_, list) = read(&pool, &cookie, "/api/gatherings").await;
+        assert_eq!(single["id"], weekend);
+        assert_eq!(list["upcoming"][0]["gathering"], single);
+        for field in ["invited", "invitationCount"] {
+            assert!(single.get(field).is_none(), "{field} in {single}");
+        }
+    }
+
+    #[tokio::test]
     async fn counts_of_a_gathering_without_invitations_are_zero() {
         let database = fresh_database().await;
         let pool = database.pool();

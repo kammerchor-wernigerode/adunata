@@ -60,8 +60,6 @@ function invitationPage() {
       ended: false,
       projectIds: [],
       projects: [],
-      invited: false,
-      invitationCount: 0,
     }),
     getOverviewMockHandler({
       rows: [sophie],
@@ -269,8 +267,6 @@ describe('section "This gathering"', () => {
     ended: false,
     projectIds: [7],
     projects: [{ id: 7, name: 'Weihnachtsoratorium' }],
-    invited: true,
-    invitationCount: 1,
   }
   const inLineUp: GatheringLineUpMember = { invitationId: 41, memberId: 2, firstName: 'Clara', lastName: 'Grün', sectionId: null, active: true, status: 'accepted', notified: true, takenOut: false }
   const totals = { accepted: 1, tentative: 0, declined: 0, pending: 0, bedsNeeded: 0, bedsOffered: 0, cars: 0, freeSeats: 0, rides: 0 }

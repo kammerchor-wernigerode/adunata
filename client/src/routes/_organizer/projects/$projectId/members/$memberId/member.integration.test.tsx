@@ -322,8 +322,6 @@ const probe: Gathering = {
   ended: false,
   projectIds: [7],
   projects: [{ id: 7, name: 'Weihnachtsoratorium' }],
-  invited: false,
-  invitationCount: 0,
 }
 
 const mia: LineUpEntry = {

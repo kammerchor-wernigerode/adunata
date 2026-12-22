@@ -16,8 +16,6 @@ const base: Gathering = {
   ended: false,
   projectIds: [],
   projects: [],
-  invited: false,
-  invitationCount: 0,
 }
 
 function listed(id: number, firstDay: string, lastDay: string, projectIds: number[], ended = false): ListedGathering {

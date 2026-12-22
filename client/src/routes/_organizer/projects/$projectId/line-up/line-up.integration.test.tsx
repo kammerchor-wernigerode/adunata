@@ -59,8 +59,6 @@ const weekend: Gathering = {
   ended: false,
   projectIds: [7],
   projects: [{ id: 7, name: 'Weihnachtsoratorium' }],
-  invited: true,
-  invitationCount: 2,
 }
 
 function upcoming(count: number): ProjectGathering[] {

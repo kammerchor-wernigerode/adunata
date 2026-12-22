@@ -41,8 +41,6 @@ const advent: Gathering = {
   ended: false,
   projectIds: [],
   projects: [],
-  invited: true,
-  invitationCount: 27,
 }
 
 function project(id: number, name: string): ListedProject {
