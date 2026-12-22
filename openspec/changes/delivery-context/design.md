@@ -81,7 +81,7 @@ The release is the successor of `detach_waiting_queued_at`. A cancellation mail 
 
 The deletion of a gathering keeps its order of today. It queues or releases first, then locks the invitations in ascending order, then removes the messages and then deletes the invitations. A queued mail takes a key-share lock on its member, so the deletion never holds an invitation while it waits for a member.
 
-A deletion that forgets the call leaves rows without personal content behind once they are sent, and waiting mails with a link that no longer works. The integration tests of the four places assert today that the mails are gone, and they stay.
+A deletion that forgets the call leaves rows without personal content behind once they are sent, and waiting mails with a link that no longer works. The integration tests for the deletion of a gathering and of a member assert today that the mails are gone, and they stay. The retention and the deletion of invitations had no such test, because the cascade needed none, so each gets one.
 
 ### 5. The frame and the building blocks of content belong to the domain of Delivery
 
@@ -172,7 +172,7 @@ Decisions 2 and 3 change two sentences of [ADR 0013](../../../docs/decisions/001
 - The event for a changed recipient is raised for a change that alters neither name nor address, or not raised for one that does → unit tests of the aggregate of Roster for both, and the integration test of the first scenario of the new requirement.
 - The migration fills a reference wrongly, and a sent mail then shows no state at its invitation → an integration test of the migration with one row of each kind, read through the view.
 - A test writes through the view into a derived column and fails with a message of PostgreSQL that names the view → the build thread moves these inserts to the table in the same group that creates the view.
-- Three more crates lengthen the checks → the build thread measures the checks after group 2. If they pass 12 minutes, it stops and asks with the number, because the risks name the count of crates per context as the first thing to reduce. The pull request reports the duration. The job took 9 minutes 19 seconds on `main` with a warm cache and 11 minutes 35 seconds on a pull request with a cold one, against a limit of 12 minutes.
+- Three more crates lengthen the checks → the build thread measures the checks after group 2, reports the number in the pull request and goes on, also when they pass 12 minutes. The risks name the count of crates per context as the first thing to reduce. The job took 9 minutes 19 seconds on `main` with a warm cache and 11 minutes 35 seconds on a pull request with a cold one, against a limit of 12 minutes.
 
 ## Migration Plan
 

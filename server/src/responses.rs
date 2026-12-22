@@ -3027,6 +3027,30 @@ mod integration {
     }
 
     #[tokio::test]
+    async fn mails_about_expired_invitations_expire_with_them() {
+        let database = fresh_database().await;
+        let pool = database.pool();
+        ended_with_comment(&pool, 366).await;
+        let expired: i64 = sqlx::query_scalar("SELECT id FROM invitations")
+            .fetch_one(&pool)
+            .await
+            .unwrap();
+        let recent = gathering(&pool, "Herbstcamp", -33, -31).await;
+        let kept: i64 = sqlx::query_scalar("INSERT INTO invitations (gathering_id, member_id, notified) SELECT $1, member_id, true FROM invitations RETURNING id")
+            .bind(recent)
+            .fetch_one(&pool)
+            .await
+            .unwrap();
+        crate::invitations::testing::store_mails_about(&pool, expired).await;
+        crate::invitations::testing::store_mails_about(&pool, kept).await;
+        run_default_retention(&pool).await;
+        assert_eq!(
+            crate::invitations::testing::invitations_with_mails(&pool).await,
+            [(kept, 3)]
+        );
+    }
+
+    #[tokio::test]
     async fn gatherings_named_by_a_mail_of_the_project_expire_with_the_invitations() {
         let database = fresh_database().await;
         let pool = database.pool();

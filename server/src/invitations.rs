@@ -98,16 +98,24 @@ pub async fn delete_of_gatherings_ended_before(
     connection: &mut PgConnection,
     date: Date,
 ) -> Result<(), sqlx::Error> {
-    sqlx::query("DELETE FROM invitations USING gatherings WHERE gatherings.id = invitations.gathering_id AND gatherings.last_day < $1")
+    let ids: Vec<i64> = sqlx::query_scalar("SELECT invitations.id FROM invitations JOIN gatherings ON gatherings.id = invitations.gathering_id WHERE gatherings.last_day < $1 ORDER BY invitations.id FOR UPDATE OF invitations")
         .bind(date)
-        .execute(connection)
-        .await
-        .map(|_| ())
+        .fetch_all(&mut *connection)
+        .await?;
+    delete_with_mails(connection, &ids).await
 }
 
-/// Deletes the given invitations with their responses and records of mail, after dropping the mail about them that waits in the outbox. Their links stop opening the invitations.
+/// Deletes the given invitations with their responses and all mail about them. Their links stop opening the invitations.
 pub async fn delete(connection: &mut PgConnection, ids: &[i64]) -> Result<(), sqlx::Error> {
-    mail::drop_waiting(connection, ids).await?;
+    sqlx::query("SELECT 1 FROM invitations WHERE id = ANY($1) ORDER BY id FOR UPDATE")
+        .bind(ids)
+        .execute(&mut *connection)
+        .await?;
+    delete_with_mails(connection, ids).await
+}
+
+async fn delete_with_mails(connection: &mut PgConnection, ids: &[i64]) -> Result<(), sqlx::Error> {
+    mail::delete_of_invitations(connection, ids).await?;
     sqlx::query("DELETE FROM invitations WHERE id = ANY($1)")
         .bind(ids)
         .execute(connection)
@@ -659,15 +667,13 @@ pub async fn gathering_about_to_be_deleted(
     } else {
         detach_cancellation_mails(connection, gathering_id).await?;
     }
-    sqlx::query("SELECT 1 FROM invitations WHERE gathering_id = $1 ORDER BY id FOR UPDATE")
-        .bind(gathering_id)
-        .execute(&mut *connection)
-        .await?;
-    sqlx::query("DELETE FROM invitations WHERE gathering_id = $1")
-        .bind(gathering_id)
-        .execute(connection)
-        .await
-        .map(|_| ())
+    let ids: Vec<i64> = sqlx::query_scalar(
+        "SELECT id FROM invitations WHERE gathering_id = $1 ORDER BY id FOR UPDATE",
+    )
+    .bind(gathering_id)
+    .fetch_all(&mut *connection)
+    .await?;
+    delete_with_mails(connection, &ids).await
 }
 
 async fn detach_cancellation_mails(
@@ -1487,6 +1493,27 @@ pub mod testing {
     use tower::ServiceExt;
 
     use crate::api::{self, AppState};
+
+    pub async fn store_mails_about(pool: &PgPool, invitation_id: i64) {
+        for statement in [
+            "INSERT INTO mail_outbox (invitation_id, recipient, subject, text_body, html_body) VALUES ($1, 'anna@example.org', 's', 't', 'h')",
+            "INSERT INTO mail_outbox (invitation_id, sent_at) VALUES ($1, now())",
+            "INSERT INTO mail_outbox (invitation_id, failed_at) VALUES ($1, now())",
+        ] {
+            sqlx::query(statement)
+                .bind(invitation_id)
+                .execute(pool)
+                .await
+                .unwrap();
+        }
+    }
+
+    pub async fn invitations_with_mails(pool: &PgPool) -> Vec<(i64, i64)> {
+        sqlx::query_as("SELECT invitation_id, count(*) FROM mail_outbox GROUP BY invitation_id ORDER BY invitation_id")
+            .fetch_all(pool)
+            .await
+            .unwrap()
+    }
 
     pub async fn take_off(
         connection: &mut sqlx::PgConnection,
@@ -2786,6 +2813,29 @@ mod tests {
                 .fetch_all(pool)
                 .await
                 .unwrap()
+        }
+
+        #[tokio::test]
+        async fn deleted_invitations_take_every_mail_about_them_along() {
+            let database = fresh_database().await;
+            let pool = database.pool();
+            let weekend = gathering(&pool, "Probe", 3, 4).await;
+            let mut ids = Vec::new();
+            for first_name in ["Clara", "Ben"] {
+                let member = member(&pool, first_name, "de").await;
+                let id: i64 = sqlx::query_scalar("INSERT INTO invitations (gathering_id, member_id, notified) VALUES ($1, $2, true) RETURNING id")
+                    .bind(weekend)
+                    .bind(member)
+                    .fetch_one(&pool)
+                    .await
+                    .unwrap();
+                testing::store_mails_about(&pool, id).await;
+                ids.push(id);
+            }
+            let mut connection = pool.acquire().await.unwrap();
+            delete(&mut connection, &ids[..1]).await.unwrap();
+            assert_eq!(testing::invitations_with_mails(&pool).await, [(ids[1], 3)]);
+            assert_eq!(invitations(&pool, weekend).await, ["Ben"]);
         }
 
         async fn mails(pool: &PgPool) -> i64 {

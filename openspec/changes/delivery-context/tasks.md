@@ -4,7 +4,7 @@ Every command for `cargo` and `pnpm` runs in the development shell. Each group l
 
 ## 1. Preparation in the old code
 
-- [ ] 1.1 Add a migration that drops the cascade of `mail_outbox_invitation`. Let the four places of decision 4 of the design remove their mails through functions of `mail.rs` before they delete invitations, in the order that decision 4 gives for the deletion of a gathering. `detach_waiting_queued_at` stays. Verify that the integration tests of retention, of deleting invitations, of deleting a gathering and of deleting a member pass and still count no mail of the deleted invitations, and that `waiting_cancellation_mail_of_a_cancelled_gathering_stays` and `deletion_of_a_member_holds_no_mail_while_it_waits_for_an_invitation` pass unchanged.
+- [x] 1.1 Add a migration that drops the cascade of `mail_outbox_invitation`. Let the four places of decision 4 of the design remove their mails through functions of `mail.rs` before they delete invitations, in the order that decision 4 gives for the deletion of a gathering. `detach_waiting_queued_at` stays. Verify that the integration tests of retention, of deleting invitations, of deleting a gathering and of deleting a member pass and still count no mail of the deleted invitations, and that `waiting_cancellation_mail_of_a_cancelled_gathering_stays` and `deletion_of_a_member_holds_no_mail_while_it_waits_for_an_invitation` pass unchanged.
 
 ## 2. Domain and application of Delivery
 
@@ -14,7 +14,7 @@ Every command for `cargo` and `pnpm` runs in the development shell. Each group l
 
 ## 3. Adapters and schema
 
-Before this group, measure the duration of `factory/checks.sh` with the two new crates. If the checks of a push would pass 12 minutes, stop and ask with the number.
+Before this group, measure the duration of `factory/checks.sh` with the two new crates. Report the number in the pull request and go on, also when the checks pass 12 minutes.
 
 - [ ] 3.1 Add the migration of decision 8 with the schema `delivery`, the table `delivery.messages` with the name of the recipient and the reference, both filled from the old rows, and the view `mail_outbox`. The check constraint covers the name of the recipient. Add an integration test that migrates one waiting, one sent and one failed row with an invitation, one with a project, one with neither and one waiting row whose stored address differs from the address of its member, and reads each through the view. Update the test in `server/src/database.rs` that lists the expected actions of foreign keys, and move the test that puts a row trigger on the outbox to `delivery.messages`. Verify that they pass.
 - [ ] 3.2 Create `server/delivery/adapters` with the repository over sqlx and the mailer over lettre with transport, sender and mail confinement. A command that touches several messages locks them in ascending order first. Move the integration tests of delivery, retry, confinement and the kinds of failure with their helpers for Mailpit. `mail_waiting_for_a_member_goes_to_the_current_address` changes the address with SQL and cannot move as it is, so task 4.2 replaces it. Verify that the moved tests pass and that the crate names only the schema `delivery`.

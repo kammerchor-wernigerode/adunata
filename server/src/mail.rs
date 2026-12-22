@@ -236,6 +236,17 @@ pub async fn drop_waiting(
         .map(|_| ())
 }
 
+pub async fn delete_of_invitations(
+    connection: &mut PgConnection,
+    invitation_ids: &[i64],
+) -> Result<(), sqlx::Error> {
+    sqlx::query("DELETE FROM mail_outbox WHERE invitation_id = ANY($1)")
+        .bind(invitation_ids)
+        .execute(connection)
+        .await
+        .map(|_| ())
+}
+
 pub async fn delete_of_projects(
     connection: &mut PgConnection,
     project_ids: &[i64],
