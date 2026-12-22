@@ -109,6 +109,14 @@ Adunata SHALL show organizers the members sorted by last name, with a filter for
 - **WHEN** an organizer searches for part of a last name
 - **THEN** the list shows only members whose name or mail address contains that text, ignoring case
 
+#### Scenario: Row of an inactive member
+- **WHEN** the list shows an inactive member
+- **THEN** the first line of the row shows the name and "Inactive", in German "Inaktiv", with a dashed edge and a gap between name and label at 390 px
+
+#### Scenario: Row of an organizer
+- **WHEN** the list shows a member who is an organizer
+- **THEN** the first line of the row shows the name and "Organizer", in German "Organisator", with a gap between name and label at 390 px
+
 #### Scenario: Count with a filter
 - **WHEN** the filter "Active", in German "Aktive", is on and 40 members are active
 - **THEN** the count reads "1 to 25 of 40 active members", in German "1 bis 25 von 40 aktiven Mitgliedern"
