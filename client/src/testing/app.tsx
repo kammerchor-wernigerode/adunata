@@ -1,9 +1,9 @@
 import { type QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { createMemoryHistory, type RouterHistory, RouterProvider } from '@tanstack/react-router'
-import { act, render, screen } from '@testing-library/react'
+import { act, render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import axe from 'axe-core'
-import { onTestFinished, vi } from 'vitest'
+import { expect, onTestFinished, vi } from 'vitest'
 import { EnglishLocalization } from '@/l10n/testing'
 import { createQueryClient } from '@/lib/queryClient'
 import { createAppRouter } from '@/router'
@@ -69,13 +69,35 @@ export async function violations(container: HTMLElement): Promise<string[]> {
   )
 }
 
-export function withdrawWarning() {
-  return screen.getAllByRole('status').find((region) => region.querySelector('[data-variant="warning"]'))?.textContent
-}
-
 export async function pressWithFocusOnBody(button: HTMLElement) {
   const user = userEvent.setup()
   await user.pointer({ keys: '[MouseLeft>]', target: button })
   act(() => button.blur())
   await user.pointer({ keys: '[/MouseLeft]', target: button })
+}
+
+export async function openQuestion(trigger: string) {
+  await userEvent.click(await screen.findByRole('button', { name: trigger }))
+  return screen.findByRole('alertdialog')
+}
+
+export async function confirmQuestion(trigger: string, label = trigger) {
+  const question = await openQuestion(trigger)
+  await userEvent.click(within(question).getByRole('button', { name: label }))
+  return question
+}
+
+export async function closeQuestion() {
+  await userEvent.click(within(screen.getByRole('alertdialog')).getByRole('button', { name: 'Back' }))
+  await waitFor(() => expect(screen.queryByRole('alertdialog')).toBeNull())
+}
+
+export async function expectFailureInQuestion(trigger: string, label = trigger) {
+  const question = await openQuestion(trigger)
+  const confirming = within(question).getByRole<HTMLButtonElement>('button', { name: label })
+  await userEvent.click(confirming)
+  const error = await within(question).findByText('Something went wrong. Try again.')
+  expect(error.closest('[role="alert"]')).toBeTruthy()
+  expect(confirming.disabled).toBe(false)
+  await waitFor(() => expect(document.activeElement).toBe(confirming))
 }

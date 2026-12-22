@@ -35,14 +35,13 @@ function nameErrorMessage(translate: Translate, error: ServerFieldError): string
   }
 }
 
-/** The form that adds a section or, given one, renames it, and stores the members ticked in its list "Members" with the name. While the list does not show, a save stores only the name, and the ticks return with the list. `onDeleted` learns that the server deleted the section, before the list opens. */
-export function SectionForm({ section, onDeleted }: { section?: EnsembleSection; onDeleted?: () => void }) {
+/** The form that adds a section or, given one, renames it, and stores the members ticked in its list "Members" with the name. While the list does not show, a save stores only the name, and the ticks return with the list. */
+export function SectionForm({ section, onDeleteQuestionChange }: { section?: EnsembleSection; onDeleteQuestionChange?: (open: boolean) => void }) {
   const id = useId()
   const translate = useTranslate()
   const navigate = useNavigate()
   const queryClient = useQueryClient()
   const [refusal, setRefusal] = useState('')
-  const [deleting, setDeleting] = useState(false)
   const [ticks, setTicks] = useState<Ticks>({})
   const form = useForm<SectionChange>({ defaultValues: { name: section?.name ?? '' } })
   const { errors, isSubmitting } = form.formState
@@ -103,7 +102,7 @@ export function SectionForm({ section, onDeleted }: { section?: EnsembleSection;
   return (
     <>
       <form noValidate data-slot={failed ? undefined : 'sections'} className="flex flex-col gap-4" onSubmit={submit}>
-        <fieldset disabled={isSubmitting || deleting} className="contents">
+        <fieldset disabled={isSubmitting} className="contents">
           <div className="flex flex-col">
             <div className="flex flex-col gap-4">
               <Section endedByBar={!showsMembers} className={cn(!showsMembers && 'pb-4')}>
@@ -141,11 +140,8 @@ export function SectionForm({ section, onDeleted }: { section?: EnsembleSection;
           section={section}
           locked={isSubmitting}
           unsaved={changed.length > 0}
-          onCountdown={setDeleting}
-          onDeleted={(count) => {
-            onDeleted?.()
-            return done({ deleted: section.name, deletedMembers: count })
-          }}
+          onDeleted={(count) => done({ deleted: section.name, deletedMembers: count })}
+          onQuestionChange={onDeleteQuestionChange}
         />
       )}
     </>

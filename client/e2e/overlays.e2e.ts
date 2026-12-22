@@ -1,6 +1,7 @@
 /// <reference lib="dom" />
 import { created, isoDay } from './data.ts'
-import { expect, test, type Page } from './fixtures.ts'
+import { tokenColour } from './fill.ts'
+import { expect, test, type Locator, type Page } from './fixtures.ts'
 import { session } from './session.ts'
 
 test.use({ locale: 'en-US', storageState: session })
@@ -25,6 +26,32 @@ async function gatheringWithBothDialogs(page: Page): Promise<number> {
 async function nextFrames(page: Page): Promise<void> {
   await page.evaluate(() => new Promise((settled) => requestAnimationFrame(() => requestAnimationFrame(settled))))
 }
+
+async function expectLayer(page: Page, dialog: Locator, overlay: Locator) {
+  for (const colorScheme of ['light', 'dark'] as const) {
+    await page.emulateMedia({ colorScheme })
+    await expect(overlay, `backdrop in ${colorScheme} mode`).toHaveCSS('background-color', /^(rgba\(0, 0, 0, 0\.5\)|oklab\(0 0 0 \/ 0\.5\))$/)
+    await expect(dialog, `edge in ${colorScheme} mode`).toHaveCSS('border-top-color', await tokenColour(page, '--input'))
+    await expect(dialog, `edge in ${colorScheme} mode`).toHaveCSS('border-top-width', '1px')
+  }
+  await page.emulateMedia({ colorScheme: 'light' })
+}
+
+test('every dialog darkens the page behind it and stands out by its edge in both colour schemes', async ({ page }) => {
+  const { id } = await created<{ id: number }>(
+    page.request.post('/api/gatherings', { data: { title: 'Layer', places: ['Wernigerode'], firstDay: isoDay(22), lastDay: isoDay(22), projectIds: [] } }),
+  )
+  const member = await created<{ id: number }>(
+    page.request.post('/api/members', { data: { firstName: 'Layer', lastName: 'Pending', mail: 'overlays-layer@example.org', language: 'en' } }),
+  )
+  await created(page.request.post(`/api/gatherings/${id}/invitations`, { data: { memberIds: [member.id] } }))
+  await page.goto(`/gatherings/${id}`)
+  await page.getByRole('button', { name: 'Remind one member' }).click()
+  await expectLayer(page, page.getByRole('dialog'), page.locator('[data-slot="dialog-overlay"]'))
+  await page.keyboard.press('Escape')
+  await page.getByRole('button', { name: 'Delete gathering' }).click()
+  await expectLayer(page, page.getByRole('alertdialog'), page.locator('[data-slot="alert-dialog-overlay"]'))
+})
 
 test('dialogs, popovers and the account menu keep the Content Security Policy and a dialog locks the page behind it', async ({ page }) => {
   const gatheringId = await gatheringWithBothDialogs(page)

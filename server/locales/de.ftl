@@ -298,16 +298,16 @@ invitation-revoke = Link widerrufen
 invitation-resent = Neuen Link an { $name } gesendet.
 invitation-revoked = Link von { $name } widerrufen.
 gathering-cancel = Treffen absagen
-gathering-cancel-confirm = { $title } absagen und alle Eingeladenen per Mail informieren?
-gathering-cancel-yes = Treffen absagen
+gathering-cancel-title = { $title } absagen?
+gathering-cancel-consequence = Alle Eingeladenen werden per Mail informiert.
+line-up-cancel-consequence = Alle, die eine Mail dazu haben, werden per Mail informiert.
 gathering-delete = Treffen löschen
+gathering-delete-title = { $title } löschen?
 gathering-delete-mails = { $count ->
         [one] Ein Mitglied bekommt die Mail zur Absage.
        *[other] { $count } Mitglieder bekommen die Mail zur Absage.
     }
 gathering-delete-responses = Alle Rückmeldungen gehen verloren.
-gathering-delete-pending = { $title } wird gleich gelöscht. Drücke den Knopf noch einmal, um das zu widerrufen. Danach geht es zur Liste der Treffen.
-gathering-delete-paused = { $title } wird nicht gelöscht, solange die Zeit steht. Drücke den Knopf noch einmal, um das zu widerrufen. Danach geht es zur Liste der Treffen.
 
 day-strip-length = { $count ->
         [one] ein Tag
@@ -637,15 +637,8 @@ member-edit-title = { $name } bearbeiten
 member-save = Speichern
 member-saved = Gespeichert.
 member-delete = Mitglied löschen
+member-delete-title = { $name } löschen?
 member-delete-consequence = Das entfernt auch alle Einladungen, Rückmeldungen und wartenden Mails von { $name }.
-member-delete-undo = Löschen widerrufen
-member-delete-pending = { $name } wird gleich gelöscht. Drücke den Knopf noch einmal, um das zu widerrufen. Danach geht es zur Mitgliederliste.
-member-delete-paused = { $name } wird nicht gelöscht, solange die Zeit steht. Drücke den Knopf noch einmal, um das zu widerrufen. Danach geht es zur Mitgliederliste.
-member-delete-withdrawn = { $name } bleibt.
-withdraw-pause = Zeit anhalten
-withdraw-resume = Zeit weiterlaufen lassen
-withdraw-paused = Die Zeit steht. Nichts geschieht, bis du sie weiterlaufen lässt.
-withdraw-resumed = Die Zeit läuft weiter.
 member-cancel = Abbrechen
 
 sections-title = Register
@@ -677,13 +670,12 @@ section-new-title = Register hinzufügen
 section-edit-title = { $name } bearbeiten
 section-name = Name
 section-delete = Register löschen
+section-delete-title = { $name } löschen?
 section-delete-consequence = { $count ->
         [0] { $name } hat kein Mitglied.
         [one] { $name } hat ein Mitglied. Es steht danach ohne Register da. Seine Einladungen und Rückmeldungen bleiben.
        *[other] { $name } hat { $count } Mitglieder. Sie stehen danach ohne Register da. Ihre Einladungen und Rückmeldungen bleiben.
     }
-section-delete-pending = { $name } wird gleich gelöscht. Drücke den Knopf noch einmal, um das zu widerrufen. Danach geht es zur Liste der Register. Das Löschen lässt sich dann nicht mehr widerrufen.
-section-delete-paused = { $name } wird nicht gelöscht, solange die Zeit steht. Drücke den Knopf noch einmal, um das zu widerrufen. Danach geht es zur Liste der Register. Das Löschen lässt sich dann nicht mehr widerrufen.
 section-delete-unsaved = Deine Änderungen an den Mitgliedern gehen dabei verloren.
 section-members = Mitglieder
 section-members-hint = Ein Mitglied steht in höchstens einem Register. Wer hier ein Häkchen bekommt, verlässt sein bisheriges Register. Wer das Häkchen verliert, steht ohne Register da.
@@ -716,8 +708,7 @@ project-create-title = Projekt anlegen
 project-edit-title = { $name } bearbeiten
 project-saved = { $name } ist gespeichert.
 project-delete = Projekt löschen
-project-delete-pending = { $name } wird gleich gelöscht. Drücke den Knopf noch einmal, um das zu widerrufen. Danach geht es zur Liste der Treffen.
-project-delete-paused = { $name } wird nicht gelöscht, solange die Zeit steht. Drücke den Knopf noch einmal, um das zu widerrufen. Danach geht es zur Liste der Treffen.
+project-delete-title = { $name } löschen?
 project-no-gatherings = Noch keine Treffen
 project-edit = Projekt bearbeiten
 project-full-description = Ganze Beschreibung
@@ -792,7 +783,6 @@ line-up-add-member-to = Mitglied zu { $name } hinzufügen
 line-up-nobody-title = Noch niemand an diesem Treffen
 line-up-nobody-text = Wer in { $names } mitwirkt, steht hier.
 line-up-to-project = Zum Projekt
-line-up-cancel-confirm = { $title } absagen und alle, die eine Mail dazu haben, per Mail informieren?
 line-up-member-title = { $name } in { $project }
 line-up-member-inactive = wirkt mit, inaktiv
 line-up-member-section = Mitwirkung
@@ -803,10 +793,7 @@ line-up-member-lapse = { $count ->
     }
 line-up-member-stays = { $name } bleibt an { $title }, denn { $name } wirkt auch in { $others } mit.
 line-up-member-remove = Aus den Mitwirkenden nehmen
-line-up-member-remove-undo = Herausnehmen widerrufen
-line-up-member-remove-pending = { $name } wird gleich herausgenommen. Drücke den Knopf noch einmal, um das zu widerrufen. Danach geht es zur Seite des Projekts.
-line-up-member-remove-paused = { $name } wird nicht herausgenommen, solange die Zeit steht. Drücke den Knopf noch einmal, um das zu widerrufen. Danach geht es zur Seite des Projekts.
-line-up-member-remove-withdrawn = { $name } wirkt weiter mit.
+line-up-member-remove-title = { $name } aus den Mitwirkenden nehmen?
 line-up-member-removed = { $name } ist aus den Mitwirkenden genommen.
 line-up-member-link = Der Link zum Projekt gilt danach nicht mehr.
 project-link-title = Link zum Projekt
@@ -824,11 +811,8 @@ asked-add = Von Hand eintragen
 asked-add-consequence = Von Hand eingetragen steht { $firstName } an jedem Treffen.
 asked-added = { $name } wirkt jetzt mit.
 asked-stop = Nicht mehr anfragen
+asked-stop-title = { $name } nicht mehr anfragen?
 asked-stop-consequence = Der Link zum Projekt gilt danach nicht mehr.
-asked-stop-undo = Nicht mehr anfragen widerrufen
-asked-stop-pending = { $name } ist gleich nicht mehr angefragt. Drücke den Knopf noch einmal, um das zu widerrufen. Danach geht es zur Seite des Projekts.
-asked-stop-paused = { $name } bleibt angefragt, solange die Zeit steht. Drücke den Knopf noch einmal, um das zu widerrufen. Danach geht es zur Seite des Projekts.
-asked-stop-withdrawn = { $name } bleibt angefragt.
 asked-stopped = { $name } ist nicht mehr angefragt.
 line-up-removed = wird herausgenommen
 line-up-removed-lapsing = { $count ->
@@ -854,10 +838,8 @@ line-up-saved-removed = { $count ->
 taken-out-section = Dieses Treffen
 taken-out-consequence = Die Antwort verfällt und der Link zu diesem Treffen gilt nicht mehr. { $name } wirkt weiter im Projekt mit.
 taken-out-take-off = Von diesem Treffen nehmen
+taken-out-take-off-title = { $name } von diesem Treffen nehmen?
 taken-out-take-off-name = { $name } von diesem Treffen nehmen
-taken-out-take-off-pending = { $name } wird gleich von diesem Treffen genommen. Drücke den Knopf noch einmal, um das zu widerrufen. Danach geht es zur Übersicht des Treffens.
-taken-out-take-off-paused = { $name } wird nicht von diesem Treffen genommen, solange die Zeit steht. Drücke den Knopf noch einmal, um das zu widerrufen. Danach geht es zur Übersicht des Treffens.
-taken-out-take-off-withdrawn = { $name } steht weiter an { $title }.
 taken-out-taken-off = { $name } ist von diesem Treffen genommen.
 taken-out-edit = Mitwirkende an diesem Treffen bearbeiten
 taken-out-list = Herausgenommen ({ $count })

@@ -1,5 +1,7 @@
 import { createFileRoute, Navigate, redirect } from '@tanstack/react-router'
+import { useState } from 'react'
 import { getListMembersQueryOptions, getListOrganizersQueryOptions, useListMembers, useListOrganizers } from '@/api/generated/api'
+import type { Member } from '@/api/generated/model'
 import { PageTitle } from '@/components/PageTitle'
 import { useTranslate } from '@/l10n/translate'
 import { dataOf } from '@/lib/dataOf'
@@ -16,6 +18,7 @@ export const Route = createFileRoute('/_organizer/members/$memberId/')({
     if (list && !list.some((member) => String(member.id) === memberId)) throw redirect({ to: '/members' })
   },
   staticData: { width: 'reading' },
+  remountDeps: ({ params }) => params,
   component: EditMemberPage,
 })
 
@@ -24,15 +27,16 @@ function EditMemberPage() {
   const { memberId } = Route.useParams()
   const members = useListMembers()
   const organizers = useListOrganizers()
+  const [asked, setAsked] = useState<Member>()
   const list = dataOf(members.data)
   const organizerIds = dataOf(organizers.data)
   if (!list || !organizerIds) return null
-  const member = list.find((candidate) => String(candidate.id) === memberId)
+  const member = list.find((candidate) => String(candidate.id) === memberId) ?? asked
   if (!member) return <Navigate to="/members" />
   return (
     <>
       <PageTitle title={translate('member-edit-title', { name: `${member.firstName} ${member.lastName}` })} />
-      <MemberForm member={member} organizer={organizerIds.includes(member.id)} />
+      <MemberForm member={member} organizer={organizerIds.includes(member.id)} onDeleteQuestionChange={(open) => setAsked(open ? member : undefined)} />
     </>
   )
 }

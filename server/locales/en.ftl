@@ -301,16 +301,16 @@ invitation-revoke = Revoke link
 invitation-resent = New link resent to { $name }.
 invitation-revoked = Link of { $name } revoked.
 gathering-cancel = Cancel gathering
-gathering-cancel-confirm = Cancel { $title } and inform every invited member by mail?
-gathering-cancel-yes = Cancel gathering
+gathering-cancel-title = Cancel { $title }?
+gathering-cancel-consequence = Every invited member is informed by mail.
+line-up-cancel-consequence = Everyone who has a mail about it is informed by mail.
 gathering-delete = Delete gathering
+gathering-delete-title = Delete { $title }?
 gathering-delete-mails = { $count ->
         [one] One member gets the cancellation mail.
        *[other] { $count } members get the cancellation mail.
     }
 gathering-delete-responses = All responses are lost.
-gathering-delete-pending = { $title } will be deleted shortly. Press the button again to withdraw it. The list of gatherings opens afterwards.
-gathering-delete-paused = { $title } is not deleted while the time stands still. Press the button again to withdraw it. The list of gatherings opens afterwards.
 
 day-strip-length = { $count ->
         [one] one day
@@ -640,15 +640,8 @@ member-edit-title = Edit { $name }
 member-save = Save
 member-saved = Saved.
 member-delete = Delete member
+member-delete-title = Delete { $name }?
 member-delete-consequence = This also removes all invitations, responses and waiting mail of { $name }.
-member-delete-undo = Withdraw deletion
-member-delete-pending = { $name } will be deleted shortly. Press the button again to withdraw it. The member list opens afterwards.
-member-delete-paused = { $name } is not deleted while the time stands still. Press the button again to withdraw it. The member list opens afterwards.
-member-delete-withdrawn = { $name } stays.
-withdraw-pause = Pause the time
-withdraw-resume = Let the time run
-withdraw-paused = The time stands still. Nothing happens until you let it run.
-withdraw-resumed = The time runs again.
 member-cancel = Cancel
 
 sections-title = Sections
@@ -680,13 +673,12 @@ section-new-title = Add section
 section-edit-title = Edit { $name }
 section-name = Name
 section-delete = Delete section
+section-delete-title = Delete { $name }?
 section-delete-consequence = { $count ->
         [0] { $name } has no member.
         [one] { $name } has one member. That member has no section afterwards. Its invitations and responses stay.
        *[other] { $name } has { $count } members. They have no section afterwards. Their invitations and responses stay.
     }
-section-delete-pending = { $name } will be deleted shortly. Press the button again to withdraw it. The list of sections opens afterwards. The deletion cannot be withdrawn then.
-section-delete-paused = { $name } is not deleted while the time stands still. Press the button again to withdraw it. The list of sections opens afterwards. The deletion cannot be withdrawn then.
 section-delete-unsaved = Your changes to the members are lost then.
 section-members = Members
 section-members-hint = A member is in one section at most. Whoever gets a tick here leaves the section they had. Whoever loses the tick has no section.
@@ -719,8 +711,7 @@ project-create-title = Create project
 project-edit-title = Edit { $name }
 project-saved = { $name } was saved.
 project-delete = Delete project
-project-delete-pending = { $name } will be deleted shortly. Press the button again to withdraw it. The list of gatherings opens afterwards.
-project-delete-paused = { $name } is not deleted while the time stands still. Press the button again to withdraw it. The list of gatherings opens afterwards.
+project-delete-title = Delete { $name }?
 project-no-gatherings = No gatherings yet
 project-edit = Edit project
 project-full-description = Full description
@@ -795,7 +786,6 @@ line-up-add-member-to = Add member to { $name }
 line-up-nobody-title = Nobody at this gathering yet
 line-up-nobody-text = Whoever is in the line-up of { $names } stands here.
 line-up-to-project = To the project
-line-up-cancel-confirm = Cancel { $title } and inform everyone who has a mail about it by mail?
 line-up-member-title = { $name } in { $project }
 line-up-member-inactive = in the line-up, inactive
 line-up-member-section = Line-up
@@ -806,10 +796,7 @@ line-up-member-lapse = { $count ->
     }
 line-up-member-stays = { $name } stays at { $title }, because { $name } is also in the line-up of { $others }.
 line-up-member-remove = Remove from the line-up
-line-up-member-remove-undo = Withdraw removal
-line-up-member-remove-pending = { $name } will be removed shortly. Press the button again to withdraw it. The page of the project opens afterwards.
-line-up-member-remove-paused = { $name } is not removed while the time stands still. Press the button again to withdraw it. The page of the project opens afterwards.
-line-up-member-remove-withdrawn = { $name } stays in the line-up.
+line-up-member-remove-title = Remove { $name } from the line-up?
 line-up-member-removed = { $name } was removed from the line-up.
 line-up-member-link = The link to the project stops working then.
 project-link-title = Link to the project
@@ -830,11 +817,8 @@ asked-add = Add to the line-up
 asked-add-consequence = Added by hand, { $firstName } stands at every gathering.
 asked-added = { $name } is in the line-up now.
 asked-stop = Stop asking
+asked-stop-title = Stop asking { $name }?
 asked-stop-consequence = The link to the project stops working then.
-asked-stop-undo = Withdraw stop asking
-asked-stop-pending = { $name } will no longer be asked shortly. Press the button again to withdraw it. The page of the project opens afterwards.
-asked-stop-paused = { $name } stays asked while the time stands still. Press the button again to withdraw it. The page of the project opens afterwards.
-asked-stop-withdrawn = { $name } stays asked.
 asked-stopped = { $name } is no longer asked.
 line-up-removed = is removed
 line-up-removed-lapsing = { $count ->
@@ -860,10 +844,8 @@ line-up-saved-removed = { $count ->
 taken-out-section = This gathering
 taken-out-consequence = The response lapses and the link to this gathering stops working. { $name } stays in the line-up.
 taken-out-take-off = Take off this gathering
+taken-out-take-off-title = Take { $name } off this gathering?
 taken-out-take-off-name = Take off this gathering: { $name }
-taken-out-take-off-pending = { $name } will be taken off this gathering shortly. Press the button again to withdraw it. The overview of the gathering opens afterwards.
-taken-out-take-off-paused = { $name } is not taken off this gathering while the time stands still. Press the button again to withdraw it. The overview of the gathering opens afterwards.
-taken-out-take-off-withdrawn = { $name } stays at { $title }.
 taken-out-taken-off = { $name } was taken off this gathering.
 taken-out-edit = Edit the line-up at this gathering
 taken-out-list = Taken out ({ $count })

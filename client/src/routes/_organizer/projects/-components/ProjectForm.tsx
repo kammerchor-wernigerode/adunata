@@ -55,7 +55,6 @@ export function ProjectForm({ project }: { project?: Project }) {
   const navigate = useNavigate()
   const queryClient = useQueryClient()
   const [refusal, setRefusal] = useState('')
-  const [deleting, setDeleting] = useState(false)
   const form = useForm<Values>({ defaultValues: { name: project?.name ?? '', description: project?.description ?? '' } })
   const { errors, isSubmitting } = form.formState
   const focusAfterSave = useFocusAfterSave(isSubmitting)
@@ -137,7 +136,7 @@ export function ProjectForm({ project }: { project?: Project }) {
     <>
       <Section>
         <form noValidate onSubmit={submit}>
-          <fieldset disabled={isSubmitting || deleting} className="contents">
+          <fieldset disabled={isSubmitting} className="contents">
             <FieldGroup>
               <div role="alert" className="empty:hidden">
                 {refusal && <Alert variant="error">{refusal}</Alert>}
@@ -161,7 +160,6 @@ export function ProjectForm({ project }: { project?: Project }) {
           key={project.id}
           project={project}
           locked={isSubmitting}
-          onCountdown={setDeleting}
           onDeleted={() => {
             forget(project)
             return navigate({ to: '/gatherings', state: { deleted: project.name }, replace: true })

@@ -19,13 +19,6 @@
     --container-overview-side: 26rem;
     --overview-side-share: 40%;
     --font-weight-title: 650;
-    --animate-drain: drain 10s linear forwards;
-
-    @keyframes drain {
-        to {
-            transform: scaleX(0);
-        }
-    }
 }
 
 @theme inline {
@@ -35,6 +28,7 @@
     --color-input: var(--input);
     --color-border: var(--border);
     --color-destructive: var(--destructive);
+    --color-destructive-hover: var(--destructive-hover);
     --color-destructive-soft: var(--destructive-soft);
     --color-warning: var(--warning);
     --color-warning-soft: var(--warning-soft);
@@ -81,6 +75,7 @@
     --accent: var(--selected);
     --accent-foreground: var(--foreground);
     --destructive: oklch(0.5 0.2 29);
+    --destructive-hover: oklch(0.44 0.18 29);
     --destructive-soft: oklch(0.95 0.03 29);
     --warning: oklch(0.52 0.12 75);
     --warning-soft: oklch(0.95 0.05 85);
@@ -101,6 +96,7 @@
     --primary-foreground: #0d1b22;
     --muted-foreground: #a9b6bd;
     --destructive: oklch(0.66 0.21 29);
+    --destructive-hover: oklch(0.73 0.17 29);
     --destructive-soft: oklch(0.27 0.06 29);
     --warning: oklch(0.8 0.13 80);
     --warning-soft: oklch(0.3 0.05 80);

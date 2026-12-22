@@ -9,6 +9,7 @@ import { GatheringForm } from '../../-components/GatheringForm'
 export const Route = createFileRoute('/_organizer/gatherings/$gatheringId/edit/')({
   loader: ({ context: { queryClient } }) => queryClient.prefetchQuery(getListProjectsQueryOptions()),
   staticData: { width: 'reading' },
+  remountDeps: ({ params }) => params,
   component: EditGatheringPage,
 })
 

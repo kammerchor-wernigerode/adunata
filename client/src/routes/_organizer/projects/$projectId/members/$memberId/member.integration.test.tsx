@@ -4,7 +4,7 @@ import path from 'node:path'
 import { act, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { http, HttpResponse } from 'msw'
-import { afterEach, describe, expect, it, vi } from 'vitest'
+import { describe, expect, it, vi } from 'vitest'
 import {
   getCurrentSessionMockHandler,
   getGetLineUpEntryMockHandler,
@@ -18,7 +18,7 @@ import {
 import type { Gathering, LineUpEntry, Member, MemberGathering, Project } from '@/api/generated/model'
 import { createBundle, formatMessage } from '@/l10n/bundle'
 import type { Translate } from '@/l10n/translate'
-import { pressWithFocusOnBody, renderApp, silenceProvokedErrors, violations, withdrawWarning } from '@/testing/app'
+import { closeQuestion, confirmQuestion, expectFailureInQuestion, openQuestion, pressWithFocusOnBody, renderApp, silenceProvokedErrors, violations } from '@/testing/app'
 import { setupApiServer } from '@/testing/server'
 
 const server = setupApiServer()
@@ -76,7 +76,7 @@ function serve(entry: LineUpEntry = clara) {
     getListProjectGatheringsMockHandler({ upcoming: [], pastAndCancelled: [] }),
     http.post('*/api/projects/7/line-up', async ({ request }) => {
       changes.push(await request.json())
-      return HttpResponse.json({ count: 0 }, { status: 201 })
+      return HttpResponse.json({ count: 0, removed: 1 }, { status: 201 })
     }),
   )
   return changes
@@ -86,18 +86,7 @@ function consequence() {
   return within(screen.getByRole('heading', { level: 2, name: 'Line-up' }).closest('section')!).getAllByText(/then stands at no/)[0]!
 }
 
-async function pressRemove() {
-  vi.useFakeTimers({ shouldAdvanceTime: true })
-  const user = userEvent.setup({ advanceTimers: vi.advanceTimersByTime })
-  await user.click(await screen.findByRole('button', { name: 'Remove from the line-up' }))
-  return user
-}
-
 describe('page of one member in a project', () => {
-  afterEach(() => {
-    vi.useRealTimers()
-  })
-
   it('names the member and the project and lists the sections in order', async () => {
     serve()
     const { container } = renderApp('/projects/7/members/2')
@@ -118,8 +107,6 @@ describe('page of one member in a project', () => {
     expect(screen.getByRole('banner').firstElementChild!.className).toContain('max-w-listing')
     const block = screen.getByRole('region', { name: 'Line-up' })
     expect(block.querySelector('p')!.className).toContain('max-w-reading')
-    expect(block.querySelector(':scope > [role="status"]:not(.sr-only)')!.className).toContain('max-w-reading')
-    expect(block.querySelector(':scope > [role="alert"]')!.className).toContain('max-w-reading')
   })
 
   it('names an inactive member', async () => {
@@ -234,58 +221,30 @@ describe('page of one member in a project', () => {
     expect(await screen.findByText('The page is not loading right now')).toBeTruthy()
   })
 
-  it('offers to withdraw the removal instead of asking', async () => {
-    const changes = serve()
-    const { container } = renderApp('/projects/7/members/2')
-    await pressRemove()
-    const undo = screen.getByRole('button', { name: 'Withdraw removal' })
-    expect(undo.textContent).toBe('Withdraw removal (10)')
-    expect(undo.querySelector('[aria-hidden="true"]')!.textContent).toBe('(10)')
-    expect(undo.querySelector('.forced-colors\\:hidden')).toBeTruthy()
-    expect(undo.getAttribute('data-variant')).toBe('outline')
-    expect(document.activeElement).toBe(undo)
-    expect(screen.getByRole('button', { name: 'Pause the time' })).toBeTruthy()
-    const status = screen.getAllByRole('status').find((region) => region.querySelector('[data-variant="warning"]'))!
-    expect(status.textContent).toBe('Clara Grün will be removed shortly. Press the button again to withdraw it. The page of the project opens afterwards.')
-    await act(() => vi.advanceTimersByTimeAsync(3000))
-    expect(changes).toEqual([])
-    expect(await violations(container)).toEqual([])
-    expect(deutsch('line-up-member-remove-undo')).toBe('Herausnehmen widerrufen')
-    expect(deutsch('line-up-member-remove-pending', { name: 'Clara Grün' })).toBe(
-      'Clara Grün wird gleich herausgenommen. Drücke den Knopf noch einmal, um das zu widerrufen. Danach geht es zur Seite des Projekts.',
-    )
-  })
-
-  it('says while the time stands that nothing happens', async () => {
-    serve()
-    renderApp('/projects/7/members/2')
-    const user = await pressRemove()
-    await user.click(screen.getByRole('button', { name: 'Pause the time' }))
-    expect(withdrawWarning()).toBe('Clara Grün is not removed while the time stands still. Press the button again to withdraw it. The page of the project opens afterwards.')
-    await user.click(screen.getByRole('button', { name: 'Let the time run' }))
-    expect(withdrawWarning()).toBe('Clara Grün will be removed shortly. Press the button again to withdraw it. The page of the project opens afterwards.')
-    expect(deutsch('line-up-member-remove-paused', { name: 'Clara Grün' })).toBe(
-      'Clara Grün wird nicht herausgenommen, solange die Zeit steht. Drücke den Knopf noch einmal, um das zu widerrufen. Danach geht es zur Seite des Projekts.',
-    )
-  })
-  it('withdraws the removal', async () => {
+  it('asks with the sentences of the section and sends nothing before the confirmation', async () => {
     const changes = serve()
     renderApp('/projects/7/members/2')
-    const user = await pressRemove()
-    await user.click(screen.getByRole('button', { name: 'Withdraw removal' }))
-    await act(() => vi.advanceTimersByTimeAsync(15000))
+    const question = await openQuestion('Remove from the line-up')
+    expect(
+      screen.getByRole('alertdialog', {
+        name: 'Remove Clara Grün from the line-up?',
+        description: 'Clara Grün then stands at no upcoming gathering of the project. One acceptance lapses.',
+      }),
+    ).toBe(question)
+    expect(within(question).getAllByRole('button').map((button) => button.textContent)).toEqual(['Back', 'Remove from the line-up'])
+    await closeQuestion()
     expect(changes).toEqual([])
-    expect(screen.getByText('Clara Grün stays in the line-up.').closest('[role="status"]')).toBeTruthy()
-    expect(deutsch('line-up-member-remove-withdrawn', { name: 'Clara Grün' })).toBe('Clara Grün wirkt weiter mit.')
+    const trigger = screen.getByRole('button', { name: 'Remove from the line-up' })
+    expect(trigger.getAttribute('data-variant')).toBe('outline')
+    await waitFor(() => expect(document.activeElement).toBe(trigger))
+    expect(deutsch('line-up-member-remove-title', { name: 'Clara Grün' })).toBe('Clara Grün aus den Mitwirkenden nehmen?')
+    expect(deutsch('line-up-member-remove')).toBe('Aus den Mitwirkenden nehmen')
   })
 
-  it('removes after ten seconds and opens the page of the project with the notice in focus', async () => {
+  it('removes after the confirmation and opens the page of the project with the notice in focus', async () => {
     const changes = serve()
     const { router } = renderApp('/projects/7/members/2')
-    await pressRemove()
-    await act(() => vi.advanceTimersByTimeAsync(9000))
-    expect(changes).toEqual([])
-    await act(() => vi.advanceTimersByTimeAsync(1000))
+    await confirmQuestion('Remove from the line-up')
     await waitFor(() => expect(router.state.location.pathname).toBe('/projects/7'))
     expect(changes).toEqual([{ removedMemberIds: [2] }])
     const alert = await screen.findByText('Clara Grün was removed from the line-up.')
@@ -293,19 +252,45 @@ describe('page of one member in a project', () => {
     await waitFor(() => expect(alert.closest('[data-slot="alert"]')).toBe(document.activeElement))
   })
 
-  it('names a failed removal and keeps the member', async () => {
+  it('names a failed removal in the question and keeps the member', async () => {
     serve()
     server.use(http.post('*/api/projects/7/line-up', () => new HttpResponse(null, { status: 500 })))
     const { router } = renderApp('/projects/7/members/2')
-    await pressRemove()
-    await act(() => vi.advanceTimersByTimeAsync(10000))
-    const error = await screen.findByText('Something went wrong. Try again.')
-    expect(error.closest('[role="alert"]')).toBeTruthy()
-    expect(error.closest('[data-slot="alert"]')!.getAttribute('data-variant')).toBe('error')
+    await expectFailureInQuestion('Remove from the line-up')
     expect(router.state.location.pathname).toBe('/projects/7/members/2')
-    expect(screen.getByRole('button', { name: 'Remove from the line-up' })).toBeTruthy()
-    await userEvent.click(screen.getByRole('button', { name: 'Remove from the line-up' }))
-    expect(screen.queryByText('Something went wrong. Try again.')).toBeNull()
+  })
+
+  it('opens the page of the project without a request when the member leaves the line-up behind the question', async () => {
+    const changes = serve()
+    const { queryClient, router } = renderApp('/projects/7/members/2')
+    await openQuestion('Remove from the line-up')
+    server.use(http.get('*/api/projects/7/line-up/2', () => new HttpResponse(null, { status: 404 })))
+    await act(() => queryClient.refetchQueries({ queryKey: ['/api/projects/7/line-up/2'] }))
+    await waitFor(() => expect(router.state.location.pathname).toBe('/projects/7'))
+    expect(screen.queryByRole('alertdialog')).toBeNull()
+    expect(changes).toEqual([])
+  })
+
+  it('names nobody removed when the server removed nobody, because the member left the line-up meanwhile', async () => {
+    serve()
+    server.use(http.post('*/api/projects/7/line-up', () => HttpResponse.json({ count: 0, removed: 0 }, { status: 201 })))
+    const { router } = renderApp('/projects/7/members/2')
+    await confirmQuestion('Remove from the line-up')
+    await screen.findByRole('heading', { level: 1, name: 'Weihnachtsoratorium' })
+    expect(router.state.location.pathname).toBe('/projects/7')
+    expect(screen.queryByText(/was removed from the line-up/)).toBeNull()
+  })
+
+  it('keeps the question of the removal open when the member is asked again behind it and changes the view with "Back"', async () => {
+    serve()
+    const { queryClient } = renderApp('/projects/7/members/2')
+    await openQuestion('Remove from the line-up')
+    server.use(getGetLineUpEntryMockHandler({ ...clara, asked: true, gatherings: [] }))
+    await act(() => queryClient.refetchQueries({ queryKey: ['/api/projects/7/line-up/2'] }))
+    expect(screen.getByRole('alertdialog', { name: 'Remove Clara Grün from the line-up?' })).toBeTruthy()
+    await closeQuestion()
+    expect(screen.getByRole('button', { name: 'Stop asking' })).toBeTruthy()
+    await waitFor(() => expect(document.activeElement).toBe(screen.getByRole('heading', { level: 1, name: 'Clara Grün in Weihnachtsoratorium' })))
   })
 })
 
@@ -375,18 +360,23 @@ function linkSection() {
   return screen.getByRole('region', { name: 'Link to the project' })
 }
 
-async function pressStop() {
-  vi.useFakeTimers({ shouldAdvanceTime: true })
-  const user = userEvent.setup({ advanceTimers: vi.advanceTimersByTime })
-  await user.click(await screen.findByRole('button', { name: 'Stop asking' }))
-  return user
+function joinsMeanwhile() {
+  server.use(
+    http.delete('*/api/projects/7/asked/4', () => new HttpResponse(null, { status: 404 })),
+    http.get('*/api/projects/7/line-up/4', () => HttpResponse.json({ ...mia, asked: false, declines: [], gatherings: [gathering(6, 'Probe')] })),
+  )
+}
+
+async function headingOfLineUpView() {
+  await screen.findByRole('button', { name: 'Remove from the line-up' })
+  const heading = screen.getByRole('heading', { level: 1, name: 'Mia Zander in Weihnachtsoratorium' })
+  expect(heading.nextElementSibling!.textContent).toBe('in the line-up')
+  expect(screen.queryByRole('alertdialog')).toBeNull()
+  expect(screen.queryByText('Something went wrong. Try again.')).toBeNull()
+  return heading
 }
 
 describe('page of an asked member in a project', () => {
-  afterEach(() => {
-    vi.useRealTimers()
-  })
-
   it('names the asked member, the declines, the link and the actions', async () => {
     serveAsked()
     const { container } = renderApp('/projects/7/members/4')
@@ -643,35 +633,24 @@ describe('page of an asked member in a project', () => {
     expect(screen.getByRole<HTMLButtonElement>('button', { name: 'Stop asking' }).disabled).toBe(false)
   })
 
-  it('offers to withdraw "Stop asking", pauses and withdraws it', async () => {
+  it('asks before "Stop asking" and sends nothing before the confirmation', async () => {
     const requests = serveAsked()
-    const { container } = renderApp('/projects/7/members/4')
-    const user = await pressStop()
-    const undo = screen.getByRole('button', { name: 'Withdraw stop asking' })
-    expect(undo.textContent).toBe('Withdraw stop asking (10)')
-    expect(undo.getAttribute('data-variant')).toBe('outline')
-    expect(document.activeElement).toBe(undo)
-    expect(withdrawWarning()).toBe('Mia Zander will no longer be asked shortly. Press the button again to withdraw it. The page of the project opens afterwards.')
-    expect(await violations(container)).toEqual([])
-    await user.click(screen.getByRole('button', { name: 'Pause the time' }))
-    expect(withdrawWarning()).toBe('Mia Zander stays asked while the time stands still. Press the button again to withdraw it. The page of the project opens afterwards.')
-    await user.click(screen.getByRole('button', { name: 'Withdraw stop asking' }))
-    await act(() => vi.advanceTimersByTimeAsync(15000))
+    renderApp('/projects/7/members/4')
+    await openQuestion('Stop asking')
+    expect(screen.getByRole('alertdialog', { name: 'Stop asking Mia Zander?', description: 'The link to the project stops working then.' })).toBeTruthy()
+    await closeQuestion()
     expect(requests).toEqual([])
-    expect(screen.getByText('Mia Zander stays asked.').closest('[role="status"]')).toBeTruthy()
-    expect(deutsch('asked-stop-undo')).toBe('Nicht mehr anfragen widerrufen')
-    expect(deutsch('asked-stop-pending', { name: 'Mia Zander' })).toBe('Mia Zander ist gleich nicht mehr angefragt. Drücke den Knopf noch einmal, um das zu widerrufen. Danach geht es zur Seite des Projekts.')
-    expect(deutsch('asked-stop-paused', { name: 'Mia Zander' })).toBe('Mia Zander bleibt angefragt, solange die Zeit steht. Drücke den Knopf noch einmal, um das zu widerrufen. Danach geht es zur Seite des Projekts.')
-    expect(deutsch('asked-stop-withdrawn', { name: 'Mia Zander' })).toBe('Mia Zander bleibt angefragt.')
+    const trigger = screen.getByRole('button', { name: 'Stop asking' })
+    expect(trigger.getAttribute('data-variant')).toBe('outline')
+    await waitFor(() => expect(document.activeElement).toBe(trigger))
+    expect(deutsch('asked-stop-title', { name: 'Mia Zander' })).toBe('Mia Zander nicht mehr anfragen?')
+    expect(deutsch('asked-stop-consequence')).toBe('Der Link zum Projekt gilt danach nicht mehr.')
   })
 
-  it('stops asking after ten seconds and opens the page of the project with the notice in focus', async () => {
+  it('stops asking after the confirmation and opens the page of the project with the notice in focus', async () => {
     const requests = serveAsked()
     const { router } = renderApp('/projects/7/members/4')
-    await pressStop()
-    await act(() => vi.advanceTimersByTimeAsync(9000))
-    expect(requests).toEqual([])
-    await act(() => vi.advanceTimersByTimeAsync(1000))
+    await confirmQuestion('Stop asking')
     await waitFor(() => expect(router.state.location.pathname).toBe('/projects/7'))
     expect(requests).toEqual(['stop'])
     const alert = await screen.findByText('Mia Zander is no longer asked.')
@@ -680,30 +659,45 @@ describe('page of an asked member in a project', () => {
     expect(deutsch('asked-stopped', { name: 'Mia Zander' })).toBe('Mia Zander ist nicht mehr angefragt.')
   })
 
-  it('names a failed "Stop asking" and keeps the member asked', async () => {
+  it('names a failed "Stop asking" in the question and keeps the member asked', async () => {
     serveAsked()
     server.use(http.delete('*/api/projects/7/asked/4', () => new HttpResponse(null, { status: 500 })))
     const { router } = renderApp('/projects/7/members/4')
-    await pressStop()
-    await act(() => vi.advanceTimersByTimeAsync(10000))
-    const error = await screen.findByText('Something went wrong. Try again.')
-    expect(error.closest('[role="alert"]')).toBeTruthy()
+    await expectFailureInQuestion('Stop asking')
     expect(router.state.location.pathname).toBe('/projects/7/members/4')
-    expect(screen.getByRole('button', { name: 'Stop asking' })).toBeTruthy()
   })
 
-  it('reads the member again when "Stop asking" finds her in the line-up meanwhile', async () => {
+  it('drops the error of a failed addition once "Stop asking" opens its question', async () => {
+    serveAsked()
+    server.use(http.post('*/api/projects/7/line-up', () => new HttpResponse(null, { status: 500 })))
+    renderApp('/projects/7/members/4')
+    await userEvent.click(await screen.findByRole('button', { name: 'Add to the line-up' }))
+    await screen.findByText('Something went wrong. Try again.')
+    await waitFor(() => expect(screen.getByRole<HTMLButtonElement>('button', { name: 'Stop asking' }).disabled).toBe(false))
+    await openQuestion('Stop asking')
+    expect(screen.queryByText('Something went wrong. Try again.')).toBeNull()
+  })
+
+  it('shows the view of the line-up without an error when "Stop asking" finds the member there meanwhile', async () => {
     serveAsked()
     renderApp('/projects/7/members/4')
-    await screen.findByRole('button', { name: 'Stop asking' })
-    server.use(
-      http.delete('*/api/projects/7/asked/4', () => new HttpResponse(null, { status: 404 })),
-      http.get('*/api/projects/7/line-up/4', () => HttpResponse.json({ ...mia, asked: false, declines: [], gatherings: [gathering(6, 'Probe')] })),
-    )
-    await pressStop()
-    await act(() => vi.advanceTimersByTimeAsync(10000))
-    expect(await screen.findByRole('button', { name: 'Remove from the line-up' })).toBeTruthy()
-    expect(screen.getByRole('heading', { level: 1, name: 'Mia Zander in Weihnachtsoratorium' }).nextElementSibling!.textContent).toBe('in the line-up')
+    await openQuestion('Stop asking')
+    joinsMeanwhile()
+    await userEvent.click(within(screen.getByRole('alertdialog')).getByRole('button', { name: 'Stop asking' }))
+    const heading = await headingOfLineUpView()
+    await waitFor(() => expect(document.activeElement).toBe(heading))
+  })
+
+  it('keeps the question open when the member joins the line-up behind it and changes the view with "Back"', async () => {
+    serveAsked()
+    const { queryClient } = renderApp('/projects/7/members/4')
+    await openQuestion('Stop asking')
+    joinsMeanwhile()
+    await act(() => queryClient.refetchQueries({ queryKey: ['/api/projects/7/line-up/4'] }))
+    expect(screen.getByRole('alertdialog', { name: 'Stop asking Mia Zander?', description: 'The link to the project stops working then.' })).toBeTruthy()
+    await closeQuestion()
+    const heading = await headingOfLineUpView()
+    await waitFor(() => expect(document.activeElement).toBe(heading))
   })
 })
 

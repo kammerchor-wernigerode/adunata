@@ -293,6 +293,18 @@ describe('gathering form', () => {
     expect(save.compareDocumentPosition(next) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
   })
 
+  it('fills the form with the other gathering after a move between two forms', async () => {
+    signedIn()
+    server.use(http.get('*/api/gatherings/:id', ({ params }) => HttpResponse.json(params.id === '1' ? march : april)))
+    const { router } = renderApp('/gatherings/1/edit')
+    await screen.findByRole('heading', { level: 1, name: 'Edit Rehearsal weekend in March' })
+    await act(() => router.navigate({ to: '/gatherings/$gatheringId/edit', params: { gatheringId: '2' } }))
+    await screen.findByRole('heading', { level: 1, name: 'Edit Concert in April' })
+    act(() => router.history.back())
+    await screen.findByRole('heading', { level: 1, name: 'Edit Rehearsal weekend in March' })
+    expect(screen.getByLabelText<HTMLInputElement>('Title').value).toBe('Rehearsal weekend in March')
+  })
+
   it('offers no save and add another when changing a gathering', async () => {
     signedIn()
     server.use(getGetGatheringMockHandler(march))
@@ -717,7 +729,6 @@ describe('gathering form', () => {
     await pickDay('First day', '12')
     expect(screen.getByLabelText('Last day').textContent).toBe('Sun, March 14, 2027')
   })
-
 
   it('converts weeks to days and shows the last day to answer', async () => {
     vi.setSystemTime(new Date(2027, 1, 20, 12))

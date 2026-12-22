@@ -22,19 +22,18 @@ const fields = ['firstName', 'lastName', 'mail', 'language', 'active', 'organize
 
 type MemberValues = MemberChange & { organizer: boolean }
 
-type MemberFormProps = { member?: Member; organizer?: boolean }
+type MemberFormProps = { member?: Member; organizer?: boolean; onDeleteQuestionChange?: (open: boolean) => void }
 
 function changesWithMember({ queryKey }: Query) {
   return /^\/api\/(organizers|projects|gatherings)(\/|$)/.test(String(queryKey[0]))
 }
 
-export function MemberForm({ member, organizer = false }: MemberFormProps) {
+export function MemberForm({ member, organizer = false, onDeleteQuestionChange }: MemberFormProps) {
   const id = useId()
   const translate = useTranslate()
   const navigate = useNavigate()
   const queryClient = useQueryClient()
   const [refusal, setRefusal] = useState('')
-  const [deleting, setDeleting] = useState(false)
   const [shownRole] = useState(organizer)
   const sections = dataOf(useListSections().data) ?? []
   const form = useForm<MemberValues>({
@@ -133,7 +132,7 @@ export function MemberForm({ member, organizer = false }: MemberFormProps) {
     <>
       <Section>
         <form noValidate onSubmit={submit}>
-          <fieldset disabled={isSubmitting || deleting} className="contents">
+          <fieldset disabled={isSubmitting} className="contents">
             <FieldGroup>
               <div className="grid gap-4 @field/field-group:grid-cols-2">
                 <Field data-invalid={errors.firstName ? true : undefined}>
@@ -222,9 +221,8 @@ export function MemberForm({ member, organizer = false }: MemberFormProps) {
           key={member.id}
           member={member}
           locked={isSubmitting}
-          onCountdown={setDeleting}
           onDeleted={() => done({ deleted: `${member.firstName} ${member.lastName}` })}
-          onRefused={setRefusal}
+          onQuestionChange={onDeleteQuestionChange}
         />
       )}
     </>

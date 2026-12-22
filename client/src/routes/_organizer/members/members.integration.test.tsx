@@ -19,7 +19,7 @@ import type { Member, MemberChange, Section } from '@/api/generated/model'
 import { sessionQueryOptions } from '@/hooks/useOrganizer'
 import { createBundle, formatMessage } from '@/l10n/bundle'
 import type { Translate } from '@/l10n/translate'
-import { pressWithFocusOnBody, renderApp, silenceProvokedErrors, violations, withdrawWarning } from '@/testing/app'
+import { closeQuestion, confirmQuestion, expectFailureInQuestion, openQuestion, pressWithFocusOnBody, renderApp, silenceProvokedErrors, violations } from '@/testing/app'
 import { setupApiServer } from '@/testing/server'
 import { wideContainers } from '@/testing/wideContainers'
 
@@ -327,14 +327,6 @@ function deleting(status = 204) {
   return requests
 }
 
-/** Presses the button of the deletion with fake timers that the test advances. */
-async function pressDelete() {
-  vi.useFakeTimers({ shouldAdvanceTime: true })
-  const user = userEvent.setup({ advanceTimers: vi.advanceTimersByTime })
-  await user.click(await screen.findByRole('button', { name: 'Delete member' }))
-  return user
-}
-
 function saved(): Promise<MemberChange> {
   return new Promise((resolve) => {
     server.use(
@@ -586,64 +578,28 @@ describe('member form', () => {
   })
 
   describe('deletion', () => {
-    afterEach(() => {
-      vi.useRealTimers()
-    })
-
-    it('offers to withdraw instead of asking', async () => {
-      signedIn()
-      const requests = deleting()
-      const { container } = renderApp('/members/2')
-      await pressDelete()
-      expect(screen.queryByRole('dialog')).toBeNull()
-      const undo = screen.getByRole('button', { name: 'Withdraw deletion' })
-      expect(undo.getAttribute('data-variant')).toBe('outline')
-      const status = screen.getAllByRole('status').find((region) => region.querySelector('[data-variant="warning"]'))!
-      expect(status.textContent).toBe('Clara Schumann will be deleted shortly. Press the button again to withdraw it. The member list opens afterwards.')
-      expect(deutsch('member-delete-pending', { name: 'Anna Bergmann' })).toBe(
-        'Anna Bergmann wird gleich gelöscht. Drücke den Knopf noch einmal, um das zu widerrufen. Danach geht es zur Mitgliederliste.',
-      )
-      await act(() => vi.advanceTimersByTimeAsync(3000))
-      expect(status.textContent).not.toMatch(/\d/)
-      expect(requests).toEqual([])
-      expect(screen.getByRole('button', { name: 'Save' }).matches(':disabled')).toBe(true)
-      expect(await violations(container)).toEqual([])
-    })
-
-    it('says while the time stands that nothing happens', async () => {
-      signedIn()
-      deleting()
-      renderApp('/members/2')
-      const user = await pressDelete()
-      await user.click(screen.getByRole('button', { name: 'Pause the time' }))
-      expect(withdrawWarning()).toBe('Clara Schumann is not deleted while the time stands still. Press the button again to withdraw it. The member list opens afterwards.')
-      await user.click(screen.getByRole('button', { name: 'Let the time run' }))
-      expect(withdrawWarning()).toBe('Clara Schumann will be deleted shortly. Press the button again to withdraw it. The member list opens afterwards.')
-      expect(deutsch('member-delete-paused', { name: 'Anna Bergmann' })).toBe(
-        'Anna Bergmann wird nicht gelöscht, solange die Zeit steht. Drücke den Knopf noch einmal, um das zu widerrufen. Danach geht es zur Mitgliederliste.',
-      )
-    })
-    it('withdraws the deletion', async () => {
+    it('asks with the sentence of the form and sends nothing before the confirmation', async () => {
       signedIn()
       const requests = deleting()
       renderApp('/members/2')
-      const user = await pressDelete()
-      await user.click(screen.getByRole('button', { name: 'Withdraw deletion' }))
-      await act(() => vi.advanceTimersByTimeAsync(15000))
+      const question = await openQuestion('Delete member')
+      expect(screen.getByRole('alertdialog', { name: 'Delete Clara Schumann?', description: 'This also removes all invitations, responses and waiting mail of Clara Schumann.' })).toBe(question)
+      expect(within(question).getAllByRole('button').map((button) => button.textContent)).toEqual(['Back', 'Delete member'])
+      expect(await violations(question)).toEqual([])
+      await closeQuestion()
       expect(requests).toEqual([])
-      expect(screen.getByRole('button', { name: 'Delete member' }).getAttribute('data-variant')).toBe('outline')
-      expect(screen.getByText('Clara Schumann stays.')).toBeTruthy()
-      expect(deutsch('member-delete-withdrawn', { name: 'Anna Bergmann' })).toBe('Anna Bergmann bleibt.')
+      const trigger = screen.getByRole('button', { name: 'Delete member' })
+      expect(trigger.getAttribute('data-variant')).toBe('outline')
+      await waitFor(() => expect(document.activeElement).toBe(trigger))
+      expect(deutsch('member-delete-title', { name: 'Anna Bergmann' })).toBe('Anna Bergmann löschen?')
+      expect(deutsch('overview-remind-back')).toBe('Zurück')
     })
 
-    it('deletes after ten seconds and opens the member list', async () => {
+    it('deletes after the confirmation and opens the member list', async () => {
       signedIn()
       const requests = deleting()
       const { router } = renderApp('/members/2')
-      await pressDelete()
-      await act(() => vi.advanceTimersByTimeAsync(9000))
-      expect(requests).toEqual([])
-      await act(() => vi.advanceTimersByTimeAsync(1000))
+      await confirmQuestion('Delete member')
       await waitFor(() => expect(router.state.location.pathname).toBe('/members'))
       expect(requests).toEqual(['delete'])
       const alert = await screen.findByText('Clara Schumann was deleted.')
@@ -667,8 +623,7 @@ describe('member form', () => {
       )
       server.use(getListGatheringsMockHandler({ upcoming: [], past: [], projects: [] }))
       const { router } = renderApp(createMemoryHistory({ initialEntries: ['/gatherings', '/members', '/members/2'], initialIndex: 2 }))
-      await pressDelete()
-      await act(() => vi.advanceTimersByTimeAsync(10000))
+      await confirmQuestion('Delete member')
       await screen.findByText('Clara Schumann was deleted.')
       act(() => router.history.back())
       await waitFor(() => expect(router.state.location.state.deleted).toBeUndefined())
@@ -678,119 +633,70 @@ describe('member form', () => {
       await waitFor(() => expect(router.state.location.pathname).toBe('/gatherings'))
     })
 
-    it('wraps a name of 100 characters in the sentence of consequence, the warning and the withdrawn message', async () => {
-      const lastName = 'L'.repeat(100)
-      signedIn([johannes, ada, { ...clara, lastName }])
-      deleting()
-      renderApp('/members/2')
-      const name = `Clara ${lastName}`
-      expect((await screen.findByText(`This also removes all invitations, responses and waiting mail of ${name}.`)).className).toContain('wrap-anywhere')
-      const user = await pressDelete()
-      expect(screen.getByText(new RegExp(`^${name} will be deleted shortly`)).closest('[data-slot="alert"]')!.className).toContain('wrap-anywhere')
-      await user.click(screen.getByRole('button', { name: 'Withdraw deletion' }))
-      expect(screen.getByText(`${name} stays.`).className).toContain('wrap-anywhere')
-    })
-
-    it('sends nothing when the organizer leaves the page', async () => {
+    it('sends nothing when the organizer leaves the page with the question open', async () => {
       signedIn()
       const requests = deleting()
       const { router } = renderApp('/members/2')
-      await pressDelete()
+      await openQuestion('Delete member')
       await act(() => router.navigate({ to: '/members' }))
-      await act(() => vi.advanceTimersByTimeAsync(15000))
+      await waitFor(() => expect(screen.queryByRole('alertdialog')).toBeNull())
       expect(requests).toEqual([])
     })
 
-    it('stops the time and lets it run on from the rest', async () => {
+    it('counts a member that is already gone as deleted', async () => {
       signedIn()
-      const requests = deleting()
-      const { container } = renderApp('/members/2')
-      const user = await pressDelete()
-      const announcement = container.querySelector('[role="status"].sr-only')!
-      const pause = screen.getByRole('button', { name: 'Pause the time' })
-      expect(pause.getAttribute('data-variant')).toBe('outline')
-      expect(pause.hasAttribute('aria-pressed')).toBe(false)
-      expect(announcement.textContent).toBe('')
-      await act(() => vi.advanceTimersByTimeAsync(3000))
-      pause.focus()
-      await user.keyboard('{Enter}')
-      const resume = screen.getByRole('button', { name: 'Let the time run' })
-      expect(resume).toBe(document.activeElement)
-      expect(announcement.textContent).toBe('The time stands still. Nothing happens until you let it run.')
-      await act(() => vi.advanceTimersByTimeAsync(60000))
-      expect(requests).toEqual([])
-      const undo = screen.getByRole('button', { name: 'Withdraw deletion' })
-      expect(undo.textContent).toBe('Withdraw deletion (7)')
-      expect(undo.querySelector<HTMLElement>('.animate-drain')!.style.animationPlayState).toBe('paused')
-      expect(screen.getByRole('button', { name: 'Save' }).matches(':disabled')).toBe(true)
-      await user.keyboard('{Enter}')
-      expect(screen.getByRole('button', { name: 'Pause the time' })).toBe(document.activeElement)
-      expect(announcement.textContent).toBe('The time runs again.')
-      expect(undo.querySelector<HTMLElement>('.animate-drain')!.style.animationPlayState).toBe('running')
-      await act(() => vi.advanceTimersByTimeAsync(3000))
-      expect(announcement.textContent).toBe('The time runs again.')
-      await act(() => vi.advanceTimersByTimeAsync(3000))
-      expect(requests).toEqual([])
-      await act(() => vi.advanceTimersByTimeAsync(1000))
-      await waitFor(() => expect(requests).toEqual(['delete']))
-      expect(deutsch('withdraw-pause')).toBe('Zeit anhalten')
-      expect(deutsch('withdraw-resume')).toBe('Zeit weiterlaufen lassen')
-      expect(deutsch('withdraw-paused')).toBe('Die Zeit steht. Nichts geschieht, bis du sie weiterlaufen lässt.')
-      expect(deutsch('withdraw-resumed')).toBe('Die Zeit läuft weiter.')
-    })
-
-    it('keeps the part of a second that passed before a pause', async () => {
-      signedIn()
-      const requests = deleting()
-      renderApp('/members/2')
-      const user = await pressDelete()
-      await act(() => vi.advanceTimersByTimeAsync(3500))
-      await user.click(screen.getByRole('button', { name: 'Pause the time' }))
-      await act(() => vi.advanceTimersByTimeAsync(60000))
-      expect(screen.getByRole('button', { name: 'Withdraw deletion' }).textContent).toBe('Withdraw deletion (7)')
-      await user.click(screen.getByRole('button', { name: 'Let the time run' }))
-      await act(() => vi.advanceTimersByTimeAsync(500))
-      expect(screen.getByRole('button', { name: 'Withdraw deletion' }).textContent).toBe('Withdraw deletion (6)')
-      await act(() => vi.advanceTimersByTimeAsync(5000))
-      expect(requests).toEqual([])
-      await act(() => vi.advanceTimersByTimeAsync(1000))
-      await waitFor(() => expect(requests).toEqual(['delete']))
-    })
-
-    it('withdraws while the time stands', async () => {
-      signedIn()
-      const requests = deleting()
-      renderApp('/members/2')
-      const user = await pressDelete()
-      await user.click(screen.getByRole('button', { name: 'Pause the time' }))
-      await user.click(screen.getByRole('button', { name: 'Withdraw deletion' }))
-      await act(() => vi.advanceTimersByTimeAsync(15000))
-      expect(requests).toEqual([])
-      expect(screen.queryByRole('button', { name: /the time/ })).toBeNull()
-      expect(screen.getByText('Clara Schumann stays.')).toBeTruthy()
-    })
-
-    it('sends nothing when the organizer leaves the page while the time stands', async () => {
-      signedIn()
-      const requests = deleting()
+      deleting(404)
       const { router } = renderApp('/members/2')
-      const user = await pressDelete()
-      await user.click(screen.getByRole('button', { name: 'Pause the time' }))
-      await act(() => router.navigate({ to: '/members' }))
-      await act(() => vi.advanceTimersByTimeAsync(60000))
-      expect(requests).toEqual([])
+      await confirmQuestion('Delete member')
+      await waitFor(() => expect(router.state.location.pathname).toBe('/members'))
+      expect(await screen.findByText('Clara Schumann was deleted.')).toBeTruthy()
+      expect(screen.queryByText('Something went wrong. Try again.')).toBeNull()
     })
 
-    it('returns the button and names a refused deletion', async () => {
+    it('keeps the question open when the member disappears from the list behind it', async () => {
+      signedIn()
+      deleting(404)
+      const { queryClient, router } = renderApp('/members/2')
+      const question = await openQuestion('Delete member')
+      server.use(http.get('*/api/members', () => HttpResponse.json([johannes, ada])))
+      await act(() => queryClient.refetchQueries({ queryKey: getListMembersQueryKey() }))
+      expect(screen.getByRole('alertdialog', { name: 'Delete Clara Schumann?' })).toBe(question)
+      await userEvent.click(within(question).getByRole('button', { name: 'Delete member' }))
+      expect(await screen.findByText('Clara Schumann was deleted.')).toBeTruthy()
+      expect(router.state.location.pathname).toBe('/members')
+    })
+
+    it('fills the form with the other member after a move between two forms with the question open', async () => {
+      signedIn()
+      const { router } = renderApp(createMemoryHistory({ initialEntries: ['/members/3', '/members/2'], initialIndex: 1 }))
+      await openQuestion('Delete member')
+      act(() => router.history.back())
+      expect(await screen.findByRole('heading', { level: 1, name: 'Edit Johannes Brahms' })).toBeTruthy()
+      expect(screen.queryByRole('alertdialog')).toBeNull()
+      expect(screen.getByLabelText<HTMLInputElement>('First name').value).toBe('Johannes')
+    })
+
+    it('names the refusal of the last organizer in the question until it closes', async () => {
+      signedIn()
+      const { router } = renderApp('/members/2')
+      server.use(http.delete('*/api/members/2', () => refusedRole('lastOrganizer')))
+      const question = await confirmQuestion('Delete member')
+      const reason = await within(question).findByText('The instance needs at least one active organizer.')
+      expect(reason.closest('[role="alert"]')).toBeTruthy()
+      await waitFor(() => expect(document.activeElement).toBe(within(question).getByRole('button', { name: 'Back' })))
+      expect(router.state.location.pathname).toBe('/members/2')
+      await closeQuestion()
+      expect(screen.queryByText('The instance needs at least one active organizer.')).toBeNull()
+      const reopened = await openQuestion('Delete member')
+      expect(reopened.querySelector('[data-slot="alert"]')).toBeNull()
+    })
+
+    it('names a failed deletion in the question', async () => {
       signedIn()
       deleting(500)
-      renderApp('/members/2')
-      await pressDelete()
-      await act(() => vi.advanceTimersByTimeAsync(10000))
-      expect(await screen.findByRole('button', { name: 'Delete member' })).toBeTruthy()
-      const alert = await screen.findByText('Something went wrong. Try again.')
-      expect(alert.closest('[data-slot="alert"]')?.getAttribute('data-variant')).toBe('error')
-      expect(alert.closest('[role="alert"]')).toBeTruthy()
+      const { router } = renderApp('/members/2')
+      await expectFailureInQuestion('Delete member')
+      expect(router.state.location.pathname).toBe('/members/2')
     })
   })
 

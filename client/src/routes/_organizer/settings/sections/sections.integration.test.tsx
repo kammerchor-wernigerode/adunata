@@ -11,7 +11,7 @@ import { getCurrentSessionMockHandler, getLegalLinksMockHandler, getListGatherin
 import type { Member, Section } from '@/api/generated/model'
 import { createBundle, formatMessage } from '@/l10n/bundle'
 import type { Translate } from '@/l10n/translate'
-import { pressWithFocusOnBody, renderApp, violations, withdrawWarning } from '@/testing/app'
+import { closeQuestion, confirmQuestion, expectFailureInQuestion, openQuestion, pressWithFocusOnBody, renderApp, violations } from '@/testing/app'
 import { setupApiServer } from '@/testing/server'
 
 const server = setupApiServer()
@@ -113,14 +113,6 @@ function names(): string[] {
 
 function moveStatus(): HTMLElement {
   return [...screen.getAllByRole('status')].find((region) => region.classList.contains('sr-only'))!
-}
-
-/** Presses the button of the deletion with fake timers that the test advances. */
-async function pressDelete() {
-  vi.useFakeTimers({ shouldAdvanceTime: true })
-  const user = userEvent.setup({ advanceTimers: vi.advanceTimersByTime })
-  await user.click(await screen.findByRole('button', { name: 'Delete section' }))
-  return user
 }
 
 describe('list of sections', () => {
@@ -371,17 +363,12 @@ describe('form of a section', () => {
 })
 
 describe('deletion of a section', () => {
-  afterEach(() => {
-    vi.useRealTimers()
-  })
-
   it('leaves the form out of the history, so "Back" opens the list of sections before it', async () => {
     signedIn()
     server.use(getListGatheringsMockHandler({ upcoming: [], past: [], projects: [] }))
     const { router } = renderApp(createMemoryHistory({ initialEntries: ['/gatherings', '/settings/sections', '/settings/sections/2'], initialIndex: 2 }))
     await screen.findByText(/^Alto has no member/)
-    await pressDelete()
-    await act(() => vi.advanceTimersByTimeAsync(10000))
+    await confirmQuestion('Delete section')
     await screen.findByText(/^Alto was deleted/)
     act(() => router.history.back())
     await waitFor(() => expect(router.state.location.state.deleted).toBeUndefined())
@@ -389,17 +376,6 @@ describe('deletion of a section', () => {
     expect(screen.queryByRole('heading', { level: 1, name: 'Edit Alto' })).toBeNull()
     act(() => router.history.back())
     await waitFor(() => expect(router.state.location.pathname).toBe('/gatherings'))
-  })
-
-  it('wraps a name of 100 characters in the warning and the withdrawn message', async () => {
-    const name = 'A'.repeat(100)
-    signedIn([{ id: 2, name }])
-    renderApp('/settings/sections/2')
-    await screen.findByText(new RegExp(`^${name} has`))
-    const user = await pressDelete()
-    expect(screen.getByText(new RegExp(`^${name} will be deleted shortly`)).closest('[data-slot="alert"]')!.className).toContain('wrap-anywhere')
-    await user.click(screen.getByRole('button', { name: 'Withdraw deletion' }))
-    expect(screen.getByText(`${name} stays.`).className).toContain('wrap-anywhere')
   })
 
   it('names the members of the section below the heading', async () => {
@@ -438,8 +414,7 @@ describe('deletion of a section', () => {
     signedIn(choir(), [...membersOf(1, 3), ...membersOf(2, 22)])
     const { router } = renderApp('/settings/sections/2')
     await screen.findByText(/^Alto has 22 members/)
-    await pressDelete()
-    await act(() => vi.advanceTimersByTimeAsync(10000))
+    await confirmQuestion('Delete section')
     await waitFor(() => expect(router.state.location.pathname).toBe('/settings/sections'))
     const alert = await screen.findByText('Alto was deleted. 22 members now have no section.')
     await waitFor(() => expect(alert.closest('[data-slot="alert"]')).toBe(document.activeElement))
@@ -447,17 +422,17 @@ describe('deletion of a section', () => {
     expect(deutsch('sections-deleted', { name: 'Alto', count: 22 })).toBe('Alto ist gelöscht. 22 Mitglieder haben jetzt kein Register.')
   })
 
-  it('deletes when the members fail to load during the period and opens the list once', async () => {
+  it('deletes when the members fail to load behind the question and opens the list once', async () => {
     const requests = signedIn(choir(), [...membersOf(1, 3), ...membersOf(2, 22)])
     const { router, queryClient } = renderApp('/settings/sections/2')
     await screen.findByText(/^Alto has 22 members/)
     const entries = router.history.length
     const replaced = vi.spyOn(router.history, 'replace')
-    await pressDelete()
+    const question = await openQuestion('Delete section')
     server.use(http.get('*/api/members', () => new HttpResponse(null, { status: 500 })))
     await act(() => queryClient.refetchQueries({ queryKey: ['/api/members'] }))
-    expect(screen.getByText(/^Alto has 22 members/)).toBeTruthy()
-    await act(() => vi.advanceTimersByTimeAsync(10000))
+    expect(within(question).getByText(/^Alto has 22 members/)).toBeTruthy()
+    await userEvent.click(within(question).getByRole('button', { name: 'Delete section' }))
     await waitFor(() => expect(router.state.location.pathname).toBe('/settings/sections'))
     expect(requests).toEqual(['delete'])
     expect(await screen.findByText('Alto was deleted. 22 members now have no section.')).toBeTruthy()
@@ -465,21 +440,20 @@ describe('deletion of a section', () => {
     expect(replaced).toHaveBeenCalledTimes(1)
   })
 
-  it('disables the deletion when it is withdrawn while the members fail to load', async () => {
+  it('leads from "Back" to "Try again" when the members failed to load behind the question', async () => {
     const requests = signedIn(choir(), [...membersOf(1, 3), ...membersOf(2, 22)])
     const { queryClient } = renderApp('/settings/sections/2')
     await screen.findByText(/^Alto has 22 members/)
-    const user = await pressDelete()
+    await openQuestion('Delete section')
     server.use(http.get('*/api/members', () => new HttpResponse(null, { status: 500 })))
     await act(() => queryClient.refetchQueries({ queryKey: getListMembersQueryKey() }))
-    await user.click(screen.getByRole('button', { name: 'Withdraw deletion' }))
-    await act(() => vi.advanceTimersByTimeAsync(15000))
+    await closeQuestion()
     const deletion = screen.getByRole('heading', { level: 2, name: 'Delete section' }).closest('section')!
-    expect(within(deletion).getByRole('button', { name: 'Try again' })).toBeTruthy()
+    const retry = within(deletion).getByRole('button', { name: 'Try again' })
+    await waitFor(() => expect(document.activeElement).toBe(retry))
     expect(within(deletion).queryByText(/^Alto has/)).toBeNull()
     expect(within(deletion).getByRole('button', { name: 'Delete section' }).matches(':disabled')).toBe(true)
     expect(requests).toEqual([])
-    expect(deutsch('member-delete-undo')).toBe('Löschen widerrufen')
     expect(deutsch('error-retry')).toBe('Erneut versuchen')
   })
 
@@ -489,7 +463,6 @@ describe('deletion of a section', () => {
     await screen.findByText(/^Alto has 22 members/)
     const entries = router.history.length
     const replaced = vi.spyOn(router.history, 'replace')
-    await pressDelete()
     const late: (() => void)[] = []
     const lateSections: (() => void)[] = []
     let answering = false
@@ -502,10 +475,9 @@ describe('deletion of a section', () => {
         if (!sectionsAnswering) await new Promise<void>((resolve) => lateSections.push(resolve))
       }),
     )
-    await act(() => vi.advanceTimersByTimeAsync(10000))
+    await confirmQuestion('Delete section')
     await waitFor(() => expect(late.length).toBeGreaterThan(0))
     await waitFor(() => expect(lateSections.length).toBeGreaterThan(0))
-    await act(() => vi.advanceTimersByTimeAsync(500))
     expect(screen.queryByText('Alto has no member.')).toBeNull()
     answering = true
     for (const answer of late) answer()
@@ -515,7 +487,7 @@ describe('deletion of a section', () => {
       expect(membersOf(2, 22).map((member) => sectionOf.get(member.id))).toEqual(membersOf(2, 22).map(() => null))
     })
     expect(router.state.location.pathname).toBe('/settings/sections/2')
-    expect(screen.getByText(/^Alto has 22 members\./)).toBeTruthy()
+    expect(within(screen.getByRole('main', { hidden: true })).getByText(/^Alto has 22 members\./)).toBeTruthy()
     expect(screen.queryByText('Alto has no member.')).toBeNull()
     sectionsAnswering = true
     for (const answer of lateSections) answer()
@@ -532,7 +504,6 @@ describe('deletion of a section', () => {
     await screen.findByText(/^Alto has 22 members/)
     const entries = router.history.length
     const replaced = vi.spyOn(router.history, 'replace')
-    await pressDelete()
     const late: (() => void)[] = []
     let answering = false
     server.use(
@@ -540,12 +511,12 @@ describe('deletion of a section', () => {
         if (!answering) await new Promise<void>((resolve) => late.push(resolve))
       }),
     )
-    await act(() => vi.advanceTimersByTimeAsync(10000))
+    await confirmQuestion('Delete section')
     await waitFor(() => expect(late.length).toBeGreaterThan(0))
     await act(() => queryClient.refetchQueries({ queryKey: ['/api/sections'] }))
     expect(JSON.stringify(queryClient.getQueryData(['/api/sections']))).not.toContain('Alto')
-    expect(screen.getByText(/^Alto has 22 members/)).toBeTruthy()
-    expect(screen.getByRole('button', { name: 'Delete section' }).matches(':disabled')).toBe(true)
+    expect(within(screen.getByRole('main', { hidden: true })).getByText(/^Alto has 22 members/)).toBeTruthy()
+    expect(within(screen.getByRole('alertdialog')).getByRole('button', { name: 'Delete section' }).matches(':disabled')).toBe(true)
     answering = true
     for (const answer of late) answer()
     await waitFor(() => expect(router.state.location.pathname).toBe('/settings/sections'))
@@ -560,7 +531,6 @@ describe('deletion of a section', () => {
     await screen.findByText(/^Alto has 22 members/)
     const entries = router.history.length
     const replaced = vi.spyOn(router.history, 'replace')
-    await pressDelete()
     const late: (() => void)[] = []
     let failed = false
     let answering = false
@@ -574,9 +544,8 @@ describe('deletion of a section', () => {
         return undefined
       }),
     )
-    await act(() => vi.advanceTimersByTimeAsync(10000))
+    await confirmQuestion('Delete section')
     await waitFor(() => expect(late.length).toBeGreaterThan(0))
-    await act(() => vi.advanceTimersByTimeAsync(500))
     expect(screen.queryByText('Alto has no member.')).toBeNull()
     answering = true
     for (const answer of late) answer()
@@ -591,66 +560,73 @@ describe('deletion of a section', () => {
     server.use(http.delete('*/api/sections/:id', () => new HttpResponse(null, { status: 404 })))
     const { router } = renderApp('/settings/sections/2')
     await screen.findByText(/^Alto has 22 members/)
-    await pressDelete()
-    await act(() => vi.advanceTimersByTimeAsync(10000))
+    await confirmQuestion('Delete section')
     await waitFor(() => expect(router.state.location.pathname).toBe('/settings/sections'))
     expect(await screen.findByText('Alto was deleted. 22 members now have no section.')).toBeTruthy()
+  })
+
+  it('keeps the question open when the section disappears from the list behind it', async () => {
+    signedIn(choir(), [...membersOf(1, 3), ...membersOf(2, 22)])
+    server.use(http.delete('*/api/sections/:id', () => new HttpResponse(null, { status: 404 })))
+    const { queryClient } = renderApp('/settings/sections/2')
+    await screen.findByText(/^Alto has 22 members/)
+    const question = await openQuestion('Delete section')
+    server.use(http.get('*/api/sections', () => HttpResponse.json([{ id: 1, name: 'Soprano' }])))
+    await act(() => queryClient.refetchQueries({ queryKey: ['/api/sections'] }))
+    expect(screen.getByRole('alertdialog', { name: 'Delete Alto?' })).toBe(question)
+    await userEvent.click(within(question).getByRole('button', { name: 'Delete section' }))
+    expect(await screen.findByText('Alto was deleted. 22 members now have no section.')).toBeTruthy()
+  })
+
+  it('fills the form with the other section after a move between two forms with the question open', async () => {
+    signedIn()
+    const { router } = renderApp(createMemoryHistory({ initialEntries: ['/settings/sections/3', '/settings/sections/2'], initialIndex: 1 }))
+    await screen.findByText(/^Alto has no member/)
+    await openQuestion('Delete section')
+    act(() => router.history.back())
+    expect(await screen.findByRole('heading', { level: 1, name: 'Edit Tenor' })).toBeTruthy()
+    expect(screen.queryByRole('alertdialog')).toBeNull()
+    expect(screen.getByLabelText<HTMLInputElement>('Name').value).toBe('Tenor')
   })
 
   it('names one former member in the alert', async () => {
     signedIn(choir(), [...membersOf(1, 3), ...membersOf(2, 1)])
     const { router } = renderApp('/settings/sections/2')
     await screen.findByText(/^Alto has one member/)
-    await pressDelete()
-    await act(() => vi.advanceTimersByTimeAsync(10000))
+    await confirmQuestion('Delete section')
     await waitFor(() => expect(router.state.location.pathname).toBe('/settings/sections'))
     expect(await screen.findByText('Alto was deleted. One member now has no section.')).toBeTruthy()
     expect(deutsch('sections-deleted', { name: 'Alto', count: 1 })).toBe('Alto ist gelöscht. Ein Mitglied hat jetzt kein Register.')
   })
 
-  it('offers to withdraw and warns', async () => {
-    const requests = signedIn()
+  it('asks with the text about the members and sends nothing before the confirmation', async () => {
+    const requests = signedIn(choir(), membersOf(2, 22))
     renderApp('/settings/sections/2')
-    await pressDelete()
-    expect(screen.getByRole('button', { name: 'Withdraw deletion' })).toBeTruthy()
-    const status = screen.getAllByRole('status').find((region) => region.querySelector('[data-variant="warning"]'))!
-    expect(status.textContent).toBe('Alto will be deleted shortly. Press the button again to withdraw it. The list of sections opens afterwards. The deletion cannot be withdrawn then.')
-    expect(deutsch('section-delete-pending', { name: 'Alto' })).toBe(
-      'Alto wird gleich gelöscht. Drücke den Knopf noch einmal, um das zu widerrufen. Danach geht es zur Liste der Register. Das Löschen lässt sich dann nicht mehr widerrufen.',
-    )
+    await screen.findByText(/^Alto has 22 members/)
+    await openQuestion('Delete section')
+    expect(
+      screen.getByRole('alertdialog', { name: 'Delete Alto?', description: 'Alto has 22 members. They have no section afterwards. Their invitations and responses stay.' }),
+    ).toBeTruthy()
+    await closeQuestion()
     expect(requests).toEqual([])
+    await waitFor(() => expect(document.activeElement).toBe(screen.getByRole('button', { name: 'Delete section' })))
+    expect(deutsch('section-delete-title', { name: 'Alto' })).toBe('Alto löschen?')
   })
 
-  it('says while the time stands that nothing happens', async () => {
+  it('names a failed deletion in the question', async () => {
     signedIn()
-    renderApp('/settings/sections/2')
-    const user = await pressDelete()
-    await user.click(screen.getByRole('button', { name: 'Pause the time' }))
-    expect(withdrawWarning()).toBe('Alto is not deleted while the time stands still. Press the button again to withdraw it. The list of sections opens afterwards. The deletion cannot be withdrawn then.')
-    await user.click(screen.getByRole('button', { name: 'Let the time run' }))
-    expect(withdrawWarning()).toBe('Alto will be deleted shortly. Press the button again to withdraw it. The list of sections opens afterwards. The deletion cannot be withdrawn then.')
-    expect(deutsch('section-delete-paused', { name: 'Alt' })).toBe(
-      'Alt wird nicht gelöscht, solange die Zeit steht. Drücke den Knopf noch einmal, um das zu widerrufen. Danach geht es zur Liste der Register. Das Löschen lässt sich dann nicht mehr widerrufen.',
-    )
-  })
-  it('withdraws the deletion', async () => {
-    const requests = signedIn()
-    renderApp('/settings/sections/2')
-    const user = await pressDelete()
-    await user.click(screen.getByRole('button', { name: 'Withdraw deletion' }))
-    await act(() => vi.advanceTimersByTimeAsync(15000))
-    expect(requests).toEqual([])
-    expect(screen.getByRole('button', { name: 'Delete section' })).toBeTruthy()
-    expect(screen.getByText('Alto stays.')).toBeTruthy()
+    server.use(http.delete('*/api/sections/:id', () => new HttpResponse(null, { status: 500 })))
+    const { router } = renderApp('/settings/sections/2')
+    await screen.findByText(/^Alto has no member/)
+    await expectFailureInQuestion('Delete section')
+    expect(router.state.location.pathname).toBe('/settings/sections/2')
   })
 
-  it('deletes after ten seconds and confirms it on the list', async () => {
+  it('deletes after the confirmation and reports it on the list', async () => {
     const requests = signedIn()
     const { router } = renderApp('/settings/sections/2')
-    await pressDelete()
-    await act(() => vi.advanceTimersByTimeAsync(9000))
-    expect(requests).toEqual([])
-    await act(() => vi.advanceTimersByTimeAsync(1000))
+    await screen.findByText(/^Alto has no member/)
+    await confirmQuestion('Delete section')
     await waitFor(() => expect(router.state.location.pathname).toBe('/settings/sections'))
     expect(requests).toEqual(['delete'])
     const alert = await screen.findByText('Alto was deleted.')
@@ -664,104 +640,18 @@ describe('deletion of a section', () => {
     signedIn()
     const { router, queryClient } = renderApp('/settings/sections/2')
     for (const queryKey of projectAndGatheringKeys) queryClient.setQueryData(queryKey, {})
-    await pressDelete()
-    await act(() => vi.advanceTimersByTimeAsync(10000))
+    await confirmQuestion('Delete section')
     await waitFor(() => expect(router.state.location.pathname).toBe('/settings/sections'))
     expect(projectAndGatheringKeys.map((queryKey) => queryClient.getQueryState(queryKey)?.isInvalidated)).toEqual([true, true, true, true])
   })
 
-  it('offers no withdrawal once the deletion is sent', async () => {
-    signedIn()
-    const pending: (() => void)[] = []
-    server.use(
-      http.delete('*/api/sections/:id', async () => {
-        await new Promise<void>((resolve) => pending.push(resolve))
-        return new HttpResponse(null, { status: 204 })
-      }),
-    )
-    const { router } = renderApp('/settings/sections/2')
-    await pressDelete()
-    await act(() => vi.advanceTimersByTimeAsync(10000))
-    await waitFor(() => expect(pending).toHaveLength(1))
-    expect(screen.queryByRole('button', { name: 'Withdraw deletion' })).toBeNull()
-    expect(screen.getByRole('button', { name: 'Delete section' }).matches(':disabled')).toBe(true)
-    expect(screen.getByLabelText('Name').matches(':disabled')).toBe(true)
-    expect(screen.getByRole('main').querySelector('[data-variant="warning"]')).toBeNull()
-    for (const answer of pending) answer()
-    await waitFor(() => expect(router.state.location.pathname).toBe('/settings/sections'))
-  })
-
-  it('stops the time and lets it run on from the rest', async () => {
-    const requests = signedIn()
-    renderApp('/settings/sections/2')
-    const user = await pressDelete()
-    const announcement = screen.getByRole('heading', { level: 2, name: 'Delete section' }).closest('section')!.querySelector('[role="status"].sr-only')!
-    await act(() => vi.advanceTimersByTimeAsync(3000))
-    const pause = screen.getByRole('button', { name: 'Pause the time' })
-    pause.focus()
-    await user.keyboard('{Enter}')
-    expect(screen.getByRole('button', { name: 'Let the time run' })).toBe(document.activeElement)
-    expect(announcement.textContent).toBe('The time stands still. Nothing happens until you let it run.')
-    await act(() => vi.advanceTimersByTimeAsync(60000))
-    expect(requests).toEqual([])
-    const undo = screen.getByRole('button', { name: 'Withdraw deletion' })
-    expect(undo.textContent).toBe('Withdraw deletion (7)')
-    expect(undo.querySelector<HTMLElement>('.animate-drain')!.style.animationPlayState).toBe('paused')
-    await user.keyboard('{Enter}')
-    expect(screen.getByRole('button', { name: 'Pause the time' })).toBe(document.activeElement)
-    expect(announcement.textContent).toBe('The time runs again.')
-    await act(() => vi.advanceTimersByTimeAsync(6000))
-    expect(requests).toEqual([])
-    expect(announcement.textContent).toBe('The time runs again.')
-    await act(() => vi.advanceTimersByTimeAsync(1000))
-    await waitFor(() => expect(requests).toEqual(['delete']))
-  })
-
-  it('keeps the part of a second that passed before a pause', async () => {
-    const requests = signedIn()
-    renderApp('/settings/sections/2')
-    const user = await pressDelete()
-    await act(() => vi.advanceTimersByTimeAsync(3500))
-    await user.click(screen.getByRole('button', { name: 'Pause the time' }))
-    await act(() => vi.advanceTimersByTimeAsync(60000))
-    expect(screen.getByRole('button', { name: 'Withdraw deletion' }).textContent).toBe('Withdraw deletion (7)')
-    await user.click(screen.getByRole('button', { name: 'Let the time run' }))
-    await act(() => vi.advanceTimersByTimeAsync(500))
-    expect(screen.getByRole('button', { name: 'Withdraw deletion' }).textContent).toBe('Withdraw deletion (6)')
-    await act(() => vi.advanceTimersByTimeAsync(5000))
-    expect(requests).toEqual([])
-    await act(() => vi.advanceTimersByTimeAsync(1000))
-    await waitFor(() => expect(requests).toEqual(['delete']))
-  })
-
-  it('withdraws while the time stands', async () => {
-    const requests = signedIn()
-    renderApp('/settings/sections/2')
-    const user = await pressDelete()
-    await user.click(screen.getByRole('button', { name: 'Pause the time' }))
-    await user.click(screen.getByRole('button', { name: 'Withdraw deletion' }))
-    await act(() => vi.advanceTimersByTimeAsync(15000))
-    expect(requests).toEqual([])
-    expect(screen.queryByRole('button', { name: /the time/ })).toBeNull()
-    expect(screen.getByText('Alto stays.')).toBeTruthy()
-  })
-
-  it('sends nothing when the organizer leaves the page while the time stands', async () => {
+  it('sends nothing when the organizer leaves the page with the question open', async () => {
     const requests = signedIn()
     const { router } = renderApp('/settings/sections/2')
-    const user = await pressDelete()
-    await user.click(screen.getByRole('button', { name: 'Pause the time' }))
+    await screen.findByText(/^Alto has no member/)
+    await openQuestion('Delete section')
     await act(() => router.navigate({ to: '/settings/sections' }))
-    await act(() => vi.advanceTimersByTimeAsync(60000))
-    expect(requests).toEqual([])
-  })
-
-  it('sends nothing when the organizer leaves the page', async () => {
-    const requests = signedIn()
-    const { router } = renderApp('/settings/sections/2')
-    await pressDelete()
-    await act(() => router.navigate({ to: '/settings/sections' }))
-    await act(() => vi.advanceTimersByTimeAsync(15000))
+    await waitFor(() => expect(screen.queryByRole('alertdialog')).toBeNull())
     expect(requests).toEqual([])
   })
 })
@@ -1102,29 +992,16 @@ describe('saving the members of a section', () => {
     expect((await screen.findByRole('checkbox', { name: /^Ben Tenor/ })).getAttribute('aria-checked')).toBe('true')
   })
 
-  it('warns that unsaved ticks are lost by the deletion', async () => {
+  it('says in the question that unsaved ticks are lost by the deletion', async () => {
     await openAlto()
     await userEvent.click(checkbox('Emil Frei'))
-    const user = await pressDelete()
-    expect(withdrawWarning()).toBe(
-      'Alto will be deleted shortly. Press the button again to withdraw it. The list of sections opens afterwards. The deletion cannot be withdrawn then. Your changes to the members are lost then.',
-    )
-    await user.click(screen.getByRole('button', { name: 'Pause the time' }))
-    expect(withdrawWarning()).toBe(
-      'Alto is not deleted while the time stands still. Press the button again to withdraw it. The list of sections opens afterwards. The deletion cannot be withdrawn then. Your changes to the members are lost then.',
-    )
+    await openQuestion('Delete section')
+    expect(
+      screen.getByRole('alertdialog', {
+        description: 'Alto has 3 members. They have no section afterwards. Their invitations and responses stay. Your changes to the members are lost then.',
+      }),
+    ).toBeTruthy()
     expect(deutsch('section-delete-unsaved')).toBe('Deine Änderungen an den Mitgliedern gehen dabei verloren.')
-  })
-
-  it('stops warning about ticks once the list no longer shows them', async () => {
-    const { queryClient } = await openAlto()
-    await userEvent.click(checkbox('Ben Tenor'))
-    await pressDelete()
-    expect(withdrawWarning()).toContain('Your changes to the members are lost then.')
-    server.use(http.get('*/api/members', () => new HttpResponse(null, { status: 500 })))
-    await act(() => queryClient.refetchQueries({ queryKey: ['/api/members'] }))
-    await waitFor(() => expect(screen.queryByRole('group', { name: 'Members' })).toBeNull())
-    expect(withdrawWarning()).not.toContain('Your changes to the members are lost then.')
   })
 
   it('does not warn about a tick that another organizer saved meanwhile', async () => {
@@ -1134,15 +1011,15 @@ describe('saving the members of a section', () => {
     meanwhile.find((member) => member.id === 21)!.sectionId = 2
     server.use(http.get('*/api/members', () => HttpResponse.json(meanwhile)))
     await act(() => queryClient.refetchQueries({ queryKey: ['/api/members'] }))
-    await pressDelete()
-    expect(withdrawWarning()).not.toContain('Your changes to the members are lost then.')
+    const question = await openQuestion('Delete section')
+    expect(within(question).getByText(/^Alto has/).textContent).not.toContain('Your changes to the members are lost then.')
   })
 
   it('does not warn about ticks that are back as stored', async () => {
     await openAlto()
     await userEvent.click(checkbox('Emil Frei'))
     await userEvent.click(checkbox('Emil Frei'))
-    await pressDelete()
-    expect(withdrawWarning()).not.toContain('Your changes to the members are lost then.')
+    const question = await openQuestion('Delete section')
+    expect(within(question).getByText(/^Alto has/).textContent).not.toContain('Your changes to the members are lost then.')
   })
 })
