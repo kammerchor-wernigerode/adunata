@@ -1,0 +1,182 @@
+#![allow(
+    clippy::unused_async_trait_impl,
+    reason = "mocks implement ports whose futures are ready at once"
+)]
+
+use delivery_domain::{Letter, MemberId, Message, MessageId, Reference, State};
+use time::{Duration, OffsetDateTime};
+use use_case::testing::{Connection, Journal, Recorder, Transaction};
+use use_case::{Failure, Transactions};
+
+use crate::{Clock, DeliveryFailure, Mailer, MessageRepository};
+
+pub const QUEUED_AT: OffsetDateTime = OffsetDateTime::UNIX_EPOCH;
+
+#[derive(Default)]
+pub struct Ports {
+    recorder: Recorder,
+    messages: Vec<(MemberId, Message)>,
+    unreachable: bool,
+}
+
+impl Ports {
+    fn with(mut self, id: i64, member: i64, reference: Option<&str>, state: State) -> Self {
+        let message = Message {
+            id: MessageId(id),
+            reference: reference.map(|text| Reference(text.to_owned())),
+            queued_at: QUEUED_AT,
+            attempts: 0,
+            state,
+        };
+        self.messages.push((MemberId(member), message));
+        self
+    }
+
+    pub fn with_waiting(self, id: i64, member: i64, reference: Option<&str>) -> Self {
+        let letter = Letter {
+            address: format!("{member}@example.org"),
+            name: Some("Anna Adler".to_owned()),
+            subject: "Subject".to_owned(),
+            text: "Text".to_owned(),
+            html: "HTML".to_owned(),
+            calendar: None,
+        };
+        let state = State::Waiting {
+            letter,
+            next_attempt: QUEUED_AT,
+        };
+        self.with(id, member, reference, state)
+    }
+
+    pub fn with_sent(self, id: i64, member: i64, reference: Option<&str>) -> Self {
+        self.with(id, member, reference, State::Sent(QUEUED_AT))
+    }
+
+    pub fn after_attempts(mut self, attempts: u32) -> Self {
+        for (_, message) in &mut self.messages {
+            message.attempts = attempts;
+        }
+        self
+    }
+
+    pub fn queued_later(mut self, delay: Duration) -> Self {
+        for (_, message) in &mut self.messages {
+            message.queued_at += delay;
+        }
+        self
+    }
+
+    pub fn with_unreachable_mail_server(self) -> Self {
+        Self {
+            unreachable: true,
+            ..self
+        }
+    }
+
+    pub fn journal(&self) -> Journal {
+        self.recorder.journal()
+    }
+}
+
+impl Transactions for Ports {
+    type Connection = Connection;
+    type Transaction = Transaction;
+
+    async fn begin(&self) -> Result<Transaction, Failure> {
+        Ok(self.recorder.begin())
+    }
+
+    async fn commit(&self, mut transaction: Transaction) -> Result<(), Failure> {
+        transaction.write("commit".to_owned())
+    }
+}
+
+impl Clock<Connection> for Ports {
+    async fn now(&self, _: &mut Connection) -> Result<OffsetDateTime, Failure> {
+        Ok(QUEUED_AT)
+    }
+}
+
+impl Mailer for Ports {
+    async fn send(&self, _: &Letter) -> Result<(), DeliveryFailure> {
+        if self.unreachable {
+            Err(DeliveryFailure("connection".to_owned()))
+        } else {
+            Ok(())
+        }
+    }
+}
+
+impl MessageRepository<Connection> for Ports {
+    async fn insert(
+        &self,
+        connection: &mut Connection,
+        recipient: MemberId,
+        _: Option<&Reference>,
+        letter: &Letter,
+    ) -> Result<(), Failure> {
+        connection.write(format!("insert {} for {}", letter.subject, recipient.0))
+    }
+
+    async fn load_next_due(
+        &self,
+        connection: &mut Connection,
+        _: OffsetDateTime,
+    ) -> Result<Option<Message>, Failure> {
+        connection.write("load next due".to_owned())?;
+        Ok(self
+            .messages
+            .iter()
+            .map(|(_, message)| message.clone())
+            .find(Message::is_waiting))
+    }
+
+    async fn load_by_reference_for_change(
+        &self,
+        connection: &mut Connection,
+        references: &[Reference],
+    ) -> Result<Vec<Message>, Failure> {
+        let names: Vec<&str> = references.iter().map(|known| known.0.as_str()).collect();
+        connection.write(format!("lock {}", names.join(",")))?;
+        Ok(self
+            .messages
+            .iter()
+            .map(|(_, message)| message.clone())
+            .filter(|message| {
+                message
+                    .reference
+                    .as_ref()
+                    .is_some_and(|reference| references.contains(reference))
+            })
+            .collect())
+    }
+
+    async fn load_of_member_for_change(
+        &self,
+        connection: &mut Connection,
+        member: MemberId,
+    ) -> Result<Vec<Message>, Failure> {
+        connection.write(format!("lock messages of {}", member.0))?;
+        Ok(self
+            .messages
+            .iter()
+            .filter(|(recipient, _)| *recipient == member)
+            .map(|(_, message)| message.clone())
+            .collect())
+    }
+
+    async fn store(&self, connection: &mut Connection, message: &Message) -> Result<(), Failure> {
+        let state = match &message.state {
+            State::Waiting { letter, .. } => format!("waiting for {}", letter.address),
+            State::Sent(_) => "sent".to_owned(),
+            State::Failed(_) => "failed".to_owned(),
+        };
+        let reference = message.reference.as_ref().map_or("-", |known| &known.0);
+        connection.write(format!("store {} {state} {reference}", message.id.0))
+    }
+
+    async fn delete(&self, connection: &mut Connection, ids: &[MessageId]) -> Result<(), Failure> {
+        let ids: Vec<String> = ids.iter().map(|id| id.0.to_string()).collect();
+        connection.write(format!("delete {}", ids.join(",")))
+    }
+}

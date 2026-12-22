@@ -1,0 +1,65 @@
+use std::fmt;
+
+use delivery_domain::{Letter, MemberId, Message, MessageId, Reference};
+use time::OffsetDateTime;
+use use_case::Failure;
+
+pub trait MessageRepository<C>: Sync {
+    fn insert(
+        &self,
+        connection: &mut C,
+        recipient: MemberId,
+        reference: Option<&Reference>,
+        letter: &Letter,
+    ) -> impl Future<Output = Result<(), Failure>> + Send;
+
+    fn load_next_due(
+        &self,
+        connection: &mut C,
+        now: OffsetDateTime,
+    ) -> impl Future<Output = Result<Option<Message>, Failure>> + Send;
+
+    fn load_by_reference_for_change(
+        &self,
+        connection: &mut C,
+        references: &[Reference],
+    ) -> impl Future<Output = Result<Vec<Message>, Failure>> + Send;
+
+    fn load_of_member_for_change(
+        &self,
+        connection: &mut C,
+        member: MemberId,
+    ) -> impl Future<Output = Result<Vec<Message>, Failure>> + Send;
+
+    fn store(
+        &self,
+        connection: &mut C,
+        message: &Message,
+    ) -> impl Future<Output = Result<(), Failure>> + Send;
+
+    fn delete(
+        &self,
+        connection: &mut C,
+        ids: &[MessageId],
+    ) -> impl Future<Output = Result<(), Failure>> + Send;
+}
+
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct DeliveryFailure(pub String);
+
+impl fmt::Display for DeliveryFailure {
+    fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
+        formatter.write_str(&self.0)
+    }
+}
+
+pub trait Mailer: Sync {
+    fn send(&self, letter: &Letter) -> impl Future<Output = Result<(), DeliveryFailure>> + Send;
+}
+
+pub trait Clock<C>: Sync {
+    fn now(
+        &self,
+        connection: &mut C,
+    ) -> impl Future<Output = Result<OffsetDateTime, Failure>> + Send;
+}
