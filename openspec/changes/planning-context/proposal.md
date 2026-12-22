@@ -12,7 +12,7 @@ Step one separates the two halves inside the old code.
 
 - **BREAKING** A gathering no longer carries `invited` and `invitationCount`, neither in `GET /api/gatherings/{id}`, in the answers of creating and changing a gathering nor inside a list. A new read `GET /api/gatherings/{id}/counts` returns the counts of one gathering, as the gathering list carries them.
 - **BREAKING** `GET /api/projects/{id}` and the answers of creating and changing a project no longer carry `activeLineUpCount`. The lists `GET /api/projects` and `GET /api/gatherings` keep it for each project.
-- The form of a gathering reads the counts of its gathering from the new read, before a save for the step "Check the change" and after a save for the notice. A page shows what it showed, except that the preview below the field of projects waits for the counts and the notice after a save loses its second sentence when the counts fail to load.
+- The form of a gathering reads the counts of its gathering from the new read, before a save for the step "Check the change" and after a save for the notice on the page of a project. A page shows what it showed, except that the preview below the field of projects waits for the counts and the notice after a save loses its second sentence when the counts fail to load.
 - `gatherings.rs` and `projects.rs` keep only what Planning owns. The join of a gathering with invited members, the check of a join, the lists with counts and the line-up move to modules of Participation in the old code.
 - Cancelling a gathering becomes an action of the gathering. The module of Participation queues the cancellation mails when it is told.
 

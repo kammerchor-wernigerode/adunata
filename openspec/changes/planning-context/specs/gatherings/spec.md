@@ -73,7 +73,7 @@ The preview below the field of projects of a stored gathering SHALL show no sent
 - **THEN** the preview shows the sentence for that tick and the live region stays silent until the organizer changes a tick
 
 ### Requirement: Counts in the notice after a save
-After a successful save the form SHALL read the counts of the saved gathering and build the notice of the save from them. When that read fails, the save SHALL count as done and the notice SHALL show only its first sentence. After a save, a cancellation and a change of invitations, the client SHALL read the counts of the gathering again where it shows them.
+After a successful save that returns to the page of a project the form SHALL read the counts of the saved gathering and build the notice of the save from them. When that read fails, the save SHALL count as done and the notice SHALL show only its first sentence. After a save, a cancellation and a change of invitations, the client SHALL read the counts of the gathering again where it shows them.
 
 #### Scenario: New gathering in a project with a line-up
 - **WHEN** an organizer creates a gathering from the page of a project whose line-up has three active members
