@@ -35,10 +35,13 @@ where
 {
     let mut transaction = transactions.begin().await?;
     let connection = &mut *transaction;
-    let Some(person) = members.person_by_mail(connection, mail).await? else {
+    let Some(found) = members.person_by_mail(connection, mail).await? else {
         return Ok(());
     };
-    if !person.active || !store.holds_role(connection, person.id).await? {
+    let Some(person) = members.hold_person(connection, found.id).await? else {
+        return Ok(());
+    };
+    if !person.active || !store.hold_role(connection, person.id).await? {
         return Ok(());
     }
     let now = clock.now();
@@ -169,7 +172,13 @@ mod tests {
         request(&ports, LimitPerAddress::Applies, 4).unwrap();
         assert_eq!(
             ports.journal(),
-            Journal::of(&["insert link of 4", "send secret-1 to 4", "commit"])
+            Journal::of(&[
+                "hold 4",
+                "hold role of 4",
+                "insert link of 4",
+                "send secret-1 to 4",
+                "commit"
+            ])
         );
     }
 
@@ -185,7 +194,8 @@ mod tests {
             ("inactive", 6),
         ] {
             request(&ports, LimitPerAddress::Applies, member).unwrap();
-            assert_eq!(ports.journal(), Journal::default(), "{case}");
+            assert_eq!(ports.links_of(member), 0, "{case}");
+            assert!(!ports.journal().holds("commit"), "{case}");
         }
     }
 
@@ -204,7 +214,10 @@ mod tests {
     fn a_mail_that_fails_commits_no_link() {
         let ports = Ports::with_organizer(4).failing_at("send secret-1 to 4");
         assert!(request(&ports, LimitPerAddress::Applies, 4).is_err());
-        assert_eq!(ports.journal(), Journal::of(&["insert link of 4"]));
+        assert_eq!(
+            ports.journal(),
+            Journal::of(&["hold 4", "hold role of 4", "insert link of 4"])
+        );
     }
 
     #[test]

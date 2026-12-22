@@ -34,6 +34,20 @@ impl RoleRepository<PgConnection> for Tables {
             .map_err(Failure::new)
     }
 
+    async fn hold_role(
+        &self,
+        connection: &mut PgConnection,
+        member: MemberId,
+    ) -> Result<bool, Failure> {
+        let held: Option<i64> = sqlx::query_scalar(
+            "SELECT member_id FROM access.organizers WHERE member_id = $1 FOR SHARE",
+        )
+        .bind(member.0)
+        .fetch_optional(connection)
+        .await?;
+        Ok(held.is_some())
+    }
+
     async fn store_role(
         &self,
         connection: &mut PgConnection,

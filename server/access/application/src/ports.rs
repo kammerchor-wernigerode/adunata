@@ -83,6 +83,12 @@ pub trait RoleRepository<C>: Sync {
         member: MemberId,
     ) -> impl Future<Output = Result<bool, Failure>> + Send;
 
+    fn hold_role(
+        &self,
+        connection: &mut C,
+        member: MemberId,
+    ) -> impl Future<Output = Result<bool, Failure>> + Send;
+
     fn store_role(
         &self,
         connection: &mut C,

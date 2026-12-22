@@ -253,6 +253,15 @@ impl RoleRepository<Connection> for Ports {
         Ok(self.stored.lock().unwrap().roles.contains(&member))
     }
 
+    async fn hold_role(
+        &self,
+        connection: &mut Connection,
+        member: MemberId,
+    ) -> Result<bool, Failure> {
+        connection.write(format!("hold role of {}", member.0))?;
+        Ok(self.stored.lock().unwrap().roles.contains(&member))
+    }
+
     async fn store_role(
         &self,
         connection: &mut Connection,

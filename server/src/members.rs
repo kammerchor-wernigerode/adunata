@@ -1065,6 +1065,37 @@ mod integration {
     }
 
     #[tokio::test]
+    async fn a_link_requested_during_a_revocation_does_not_survive_it() {
+        let instance = instance().await;
+        let clara = instance.organizer("clara").await;
+        let id = clara["id"].as_i64().unwrap();
+        let mut revoking = instance.pool.begin().await.unwrap();
+        sqlx::query("DELETE FROM access.organizers WHERE member_id = $1")
+            .bind(id)
+            .execute(&mut *revoking)
+            .await
+            .unwrap();
+        let requesting = tokio::spawn(send(
+            instance.pool.clone(),
+            String::new(),
+            "POST",
+            "/api/sign-in-requests".to_owned(),
+            json!({ "mail": "clara@example.org" }),
+        ));
+        until_requests_wait(&instance.pool, 1).await;
+        revoking.commit().await.unwrap();
+        let (status, _) = requesting.await.unwrap();
+        assert_eq!(status, StatusCode::ACCEPTED);
+        let links: i64 =
+            sqlx::query_scalar("SELECT count(*) FROM access.sign_in_links WHERE member_id = $1")
+                .bind(id)
+                .fetch_one(&instance.pool)
+                .await
+                .unwrap();
+        assert_eq!(links, 0);
+    }
+
+    #[tokio::test]
     async fn a_role_that_returns_brings_neither_session_nor_link_back() {
         let instance = instance().await;
         let clara = instance.organizer("clara").await;

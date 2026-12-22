@@ -110,6 +110,8 @@ The rule for the last organizer keeps the locks of the [concurrency](../../../do
 
 A grant reads the active state of the member and then stores the role. Today both run in the transaction that changed the member, which holds a lock on its row. As a request of its own, a grant could read "active", and a deactivation could commit before the grant does. The member would then be inactive with the role. So Roster offers a query that reads one member with a share lock and takes the connection of the caller, and the port of Access uses it for a grant. The share lock waits for a change or a deletion of the member, and a change waits for it. The order stays the one of the concept, the member first and then the roles. The concept says today that another context takes only a key-share lock on a member, and it gets the grant and the sign-in as its two exceptions. A lock on every role in the grant and in the receiver was rejected, because it can block a deletion that holds the member while the foreign key of the grant waits for that member.
 
+A request for a sign-in link holds the member with the same share lock and then takes a share lock on the role of the member. A revocation or a deactivation that runs at the same time then waits for the request and deletes its link, so no link outlives the role.
+
 No record. Section 5 holds the relation and section 8 the rule and the lock.
 
 ### 5. An adapter of Access receives the events of Roster
