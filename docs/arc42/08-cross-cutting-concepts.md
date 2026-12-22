@@ -265,7 +265,7 @@ Each mail has a plain text part and an HTML part with the same visible content a
 
 The connection to the mail server is encrypted with STARTTLS unless the operator chooses implicit TLS or, explicitly, no encryption. Adunata checks the server certificate against the certificate authorities in the trust store of the host, see [ADR 0016](../decisions/0016-trust-store-of-the-host-for-mail-server-certificates.md). The [configuration reference](../operating/configuration.md#certificate-authorities) names the store each way of running Adunata uses.
 
-A failed delivery is logged with the outbox entry and the kind of failure, as [logging](#logging) describes. Mail that failed for good stays in the outbox with its failure time.
+A failed delivery is logged with the outbox entry and the kind of failure, as [logging](#logging) describes. Mail that failed for good stays in the outbox with its failure time. One attempt has a time limit of two minutes, so a mail server that stops answering never holds a message for good. An attempt that ends at the limit counts as failed, although the mail server may have accepted the mail in that moment. The next attempt then sends the mail a second time. A second copy is less harmful than none, as [ADR 0006](../decisions/0006-outbox-for-mail.md) says for a stop of the process.
 
 A mail loses the address and the name of its recipient, its subject, both bodies and its calendar file in the statement that marks it as sent or as failed for good, see [ADR 0013](../decisions/0013-mail-loses-its-content-once-its-delivery-ends.md). Personal links therefore stay in the database only while their mail waits.
 
