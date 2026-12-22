@@ -216,7 +216,7 @@ No record. Section 11 holds transitional structures as technical debt.
 
 The check of places treats a building block as moved once its row in the state of the migration no longer says "not started". `dev/structure.py` also fails when a crate other than the binary or a crate of Access constructs the proof of decision 5 or calls the command without an organizer of decision 3, and when code outside a test module writes through the view of decision 8. Each failure names the two building blocks, the rule with its place in the architecture documentation and the way that works, such as the port to define or the use case to call. A contributor or a coding agent then fixes it in one round. Its tests live in `dev/test_structure.py`, as for the other scripts in `dev/`. Each test breaks one rule in a copy of the tree and expects the failure with both names.
 
-`dev/structure.py` joins the target `lint` of the flake and the path without Nix in `factory/checks.sh`, next to the check of the links. It needs only Python and reads files, so it runs for a pull request that changes only documentation through `factory/checks.sh`, as the target design says.
+`dev/structure.py` joins the target `lint` of the flake and the path without Nix in `factory/checks.sh`, next to the check of the links. It reads the manifests with the TOML parser of the standard library, so the path without Nix needs Python 3.11, which `README.md` names. It needs only Python and reads files, so it runs for a pull request that changes only documentation through `factory/checks.sh`, as the target design says.
 
 The alternative was a library for architecture tests. Nothing here needs a rule inside one crate, so no dependency is added.
 
@@ -253,7 +253,7 @@ No record. The build belongs to the development environment.
 
 Every rule that this change adds to `AGENTS.md` says what the wanted way gains and what the other way costs, and none is worded as a ban. The rule about new features says that a feature built in the old structure is built twice, once now and once when its context moves, and that an issue therefore waits for its context.
 
-`AGENTS.md` gets the rule that the server takes no new feature until the last context follows the target, as the strategy of the target design says. It names `dev/structure.py` among the checks and `web` among the crates that may use an infrastructure library. Two rules for Rust go, because nobody asked for them. One says that any warning fails the build. The other says that a trait or a generic parameter needs two real implementations. The second one also contradicts the ports of the target, which the book puts before it (Starke 4.4.2, p. 93). The risk about Rust that is hard to change in section 11 names strict lints as a mitigation and gets the new wording.
+`AGENTS.md` gets the rule that the server takes no new feature until the last context follows the target, as the strategy of the target design says. It names `dev/structure.py` among the checks and `web` among the crates that may use an infrastructure library. Two rules for Rust go, because nobody asked for them. One says that any warning fails the build. The other says that a trait or a generic parameter needs two real implementations. The second one also contradicts the ports of the target, which the book puts before it (Starke 4.4.2, p. 93). The risk about Rust that is hard to change in section 11 names strict lints as a mitigation and gets the new wording. ADR 0002 words both rules too. Its status says that the rules for plain Rust live in `AGENTS.md` alone, so the record and the rules cannot differ.
 
 No record. It is a rule of work.
 
@@ -262,14 +262,14 @@ No record. It is a rule of work.
 Roster follows the target in every ring, so its routes get the handling of the [concept](../../../docs/arc42/08-cross-cutting-concepts.md#validation-and-error-handling). Today a route answers a technical error with status 500 and writes no log entry.
 
 - An inbound adapter returns the opaque error of decision 2 and the name of the use case with its answer and never calls the binary. It puts both into the extensions of the response.
-- One layer of the binary around the routes of Roster reads them. For a technical error it writes one log entry with a unique identifier and gives the person only that identifier. For an error of the database the entry names its code and constraint and never its message, which may repeat a value. For every action it writes one entry with the name of the use case and the outcome, as the [logging concept](../../../docs/arc42/08-cross-cutting-concepts.md#logging) says. The entries hold no personal data.
+- One layer of the binary around the routes of Roster reads them. The routes of the translating layer for members stand under the same layer, so every action on a member or a section has its entry. For a technical error it writes one log entry with a unique identifier and gives the person only that identifier. For an error of the database the entry names its code and constraint and never its message, which may repeat a value. For every action it writes one entry with the name of the use case and the outcome, as the [logging concept](../../../docs/arc42/08-cross-cutting-concepts.md#logging) says. The entries hold no personal data.
 - A use case that an adapter for events calls inside the action gets no entry of its own.
 - The answer of status 500 carries the identifier as its body. The OpenAPI document does not describe this answer, so it stays as it is. How the client shows the identifier is not part of this change.
 - An integration test makes a port fail in the middle of an action and expects that nothing is stored, that the log holds one entry with the identifier and that the answer holds only the identifier. It fills "Verified by" for the scenario "Technical error in an action".
 
 The book asks for one uniform interface for technical errors (Starke 7.9.3, p. 257) and keeps their handling out of the building blocks of the domain (Starke 7.9.2, p. 255).
 
-The alternative was to leave it to a later change. The form in which an adapter hands an error to the binary shapes every adapter, and the second context would then invent it. The routes of the old code keep their answer until their context moves.
+The alternative was to leave it to a later change. The form in which an adapter hands an error to the binary shapes every adapter, and the second context would then invent it. The routes of the other old modules keep their answer until their context moves.
 
 No record. Section 8 holds validation and error handling and logging.
 

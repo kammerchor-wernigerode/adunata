@@ -11,10 +11,10 @@ This change is the second step of the migration that issue #408 started. The fir
 - `server/` becomes a Cargo workspace. The binary stays the crate `adunata` at its root. New crates are the shared kernel, the three rings of Roster and one technical building block for the HTTP adapters.
 - Roster follows the target. Members and sections are aggregates of a domain crate, each action is a use case of an application crate with ports, and an adapter crate holds SQL and HTTP. The tables `members` and `sections` move into the schema `roster`.
 - The organizer role leaves the member. It moves into a table of its own that the code of Access in `access.rs` keeps. The rule about the last active organizer runs as a domain event of Roster that Access may refuse.
-- The API keeps its shape. A translating layer in the old code answers `/api/members` with the field `organizer` as before, so the client does not change. No spec changes.
+- The API keeps its shape. A translating layer in the old code answers `/api/members` with the field `organizer` as before, so the client does not change.
 - A foreign key into `members` stays and no longer deletes rows by itself. Roster announces that a member is about to be deleted, and each receiver deletes its own rows in the same transaction.
 - The old code keeps working through three transitional structures, each with the change that removes it: the translating layer for `/api/members`, a view `members` in the old schema for the joins of the old code and the old modules as receivers of the events of Roster.
-- The routes of Roster hand a technical error to one place in the binary, which logs it with an identifier, and each action gets one log entry.
+- The routes of members and sections hand a technical error to one place in the binary, which logs it with an identifier, and each action gets one log entry.
 - The transitional code carries `#[deprecated]`, so the compiler warns at every use. Clippy therefore no longer turns a warning into an error.
 - The build checks the structure. It fails on a dependency between crates that the rules forbid, on a library in a domain or application crate that a list does not allow, on an adapter that names the schema of another context and on a crate that the building block view does not name.
 - The flake, `factory/checks.sh` and the guides run every check for the whole workspace. The tests of the kernel, the domain and the application run without a service.
@@ -29,7 +29,9 @@ None.
 
 ### Modified Capabilities
 
-None. The behavior that the specs `member-roster`, `ensemble-sections` and `organizer-access` describe stays as it is, so the change sets `skip_specs: true`.
+- `service-operation`: an action on members or sections writes one log entry, and a technical error in such an action answers with an identifier that the log entry names.
+
+The behavior that the specs `member-roster`, `ensemble-sections` and `organizer-access` describe stays as it is. The delta for `user-interface` waits for the change of the client that shows the identifier.
 
 ## Impact
 

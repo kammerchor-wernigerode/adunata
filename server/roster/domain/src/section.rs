@@ -1,3 +1,5 @@
+use std::collections::HashSet;
+
 use kernel::MemberId;
 
 use crate::text::{Refusal, line_of_text};
@@ -42,6 +44,7 @@ pub fn membership_change(
     leaving: &[MemberId],
 ) -> (Vec<MemberId>, Vec<MemberId>) {
     let only_in = |ids: &[MemberId], other: &[MemberId]| -> Vec<MemberId> {
+        let other: HashSet<&MemberId> = other.iter().collect();
         ids.iter()
             .copied()
             .filter(|id| !other.contains(id))

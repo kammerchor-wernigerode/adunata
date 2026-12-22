@@ -1,3 +1,4 @@
+use axum::Extension;
 use axum::Json;
 use axum::extract::{FromRef, Path, State};
 use axum::http::StatusCode;
@@ -14,6 +15,7 @@ use crate::access::{self, LastOrganizer};
 use crate::api::AppState;
 use crate::roster::{Catalogs, Receivers};
 use crate::validation::{ErrorCode, FieldError, field_error, invalid};
+use web::UseCase;
 
 /// A person in the ensemble whom organizers can invite.
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, ToSchema)]
@@ -87,14 +89,18 @@ pub fn router() -> OpenApiRouter<AppState> {
     )
 )]
 async fn list_members(_: Organizer, State(state): State<AppState>) -> Response {
-    match listed(&state.pool).await {
+    let response = match listed(&state.pool).await {
         Ok(members) => Json(members).into_response(),
-        Err(_) => StatusCode::INTERNAL_SERVER_ERROR.into_response(),
-    }
+        Err(failure) => failed(failure),
+    };
+    action("list the members", response)
 }
 
 async fn listed(pool: &PgPool) -> Result<Vec<Member>, roster_application::Failure> {
     let mut transaction = pool.begin().await?;
+    sqlx::query("SET TRANSACTION ISOLATION LEVEL REPEATABLE READ, READ ONLY")
+        .execute(&mut *transaction)
+        .await?;
     let members = roster_application::all_members_in(&Tables, &mut transaction).await?;
     let organizers = access::organizer_ids(&mut transaction).await?;
     transaction.commit().await?;
@@ -140,11 +146,12 @@ async fn add_member(
         details,
     )
     .await;
-    match added {
+    let response = match added {
         Ok(Ok(member)) => (StatusCode::CREATED, Json(Member::of(member, false))).into_response(),
         Ok(Err(refusal)) => refused(refusal, "member"),
-        Err(_) => StatusCode::INTERNAL_SERVER_ERROR.into_response(),
-    }
+        Err(failure) => failed(failure),
+    };
+    action("add a member", response)
 }
 
 #[utoipa::path(
@@ -178,7 +185,8 @@ async fn change_member(
         state.time_zone.today(),
     )
     .await;
-    answer(changed, field, |member| Json(member).into_response())
+    let response = answer(changed, field, |member| Json(member).into_response());
+    action("change a member", response)
 }
 
 #[utoipa::path(
@@ -198,9 +206,10 @@ async fn delete_member(
     Path(id): Path<i64>,
 ) -> Response {
     let deleted = delete_guarded(&state.pool, &organizer, id, state.time_zone.today()).await;
-    answer(deleted, "member", |()| {
+    let response = answer(deleted, "member", |()| {
         StatusCode::NO_CONTENT.into_response()
-    })
+    });
+    action("delete a member", response)
 }
 
 enum Outcome<T> {
@@ -235,8 +244,16 @@ fn answer<T>(
             ErrorCode::LastOrganizer,
         )]),
         Ok(Outcome::Rejected(errors)) => invalid(errors),
-        Err(_) => StatusCode::INTERNAL_SERVER_ERROR.into_response(),
+        Err(failure) => failed(failure),
     }
+}
+
+fn action(use_case: &'static str, response: Response) -> Response {
+    (Extension(UseCase(use_case)), response).into_response()
+}
+
+fn failed(failure: roster_application::Failure) -> Response {
+    (StatusCode::INTERNAL_SERVER_ERROR, Extension(failure)).into_response()
 }
 
 fn refused(refusal: MemberRefusal, field_of_last_organizer: &str) -> Response {
@@ -504,6 +521,19 @@ mod integration {
         let addresses = instance.active_mail_addresses().await;
         assert!(addresses.contains(&"countess@example.org".to_owned()));
         assert!(!addresses.contains(&"Ada@Example.org".to_owned()));
+    }
+
+    #[tokio::test]
+    async fn an_action_whose_event_reaches_a_receiver_writes_one_entry() {
+        let instance = instance().await;
+        let mut change = instance.organizer("clara").await;
+        change["active"] = json!(false);
+        change["organizer"] = json!(false);
+        let ((status, _), records) = crate::test_logs::logged_while(instance.change(&change)).await;
+        assert_eq!(status, StatusCode::OK);
+        assert_eq!(records.len(), 1, "{records:?}");
+        assert_eq!(records[0]["fields"]["use_case"], "change a member");
+        assert_eq!(records[0]["fields"]["status"], 200);
     }
 
     #[tokio::test]

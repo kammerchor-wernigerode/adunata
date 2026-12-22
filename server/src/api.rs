@@ -49,7 +49,7 @@ fn routes() -> OpenApiRouter<AppState> {
         .merge(health::router())
         .merge(localization::router())
         .merge(legal::router())
-        .merge(members::router())
+        .merge(members::router().layer(axum::middleware::from_fn(roster::log_action)))
         .merge(access::router())
         .merge(gatherings::router())
         .merge(invitations::router())

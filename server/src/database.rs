@@ -31,11 +31,11 @@ impl StartupError {
     }
 }
 
-/// The exit status for a database error outside a migration: 75 if it is temporary, 1 otherwise.
 pub fn is_temporary_error(error: &sqlx::Error) -> bool {
     is_temporary(&Cause::of(error))
 }
 
+/// The exit status for a database error outside a migration: 75 if it is temporary, 1 otherwise.
 pub fn exit_status(error: &sqlx::Error) -> i32 {
     if is_temporary(&Cause::of(error)) {
         TEMPORARY_FAILURE

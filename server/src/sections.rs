@@ -717,19 +717,6 @@ mod integration {
         assert_eq!(instance.names().await, ["Soprano", "Alto", "Tenor", "Bass"]);
     }
 
-    async fn logged_while<F: Future>(future: F) -> (F::Output, Vec<Value>) {
-        use tracing::instrument::WithSubscriber;
-        crate::test_logs::captured_logs();
-        let logs = crate::test_logs::CapturedLogs::default();
-        let writer = logs.clone();
-        let subscriber = tracing_subscriber::fmt()
-            .json()
-            .with_writer(move || writer.clone())
-            .finish();
-        let output = future.with_subscriber(subscriber).await;
-        (output, logs.records())
-    }
-
     #[tokio::test]
     async fn a_port_that_fails_in_the_middle_stores_nothing_and_logs_one_identifier() {
         let instance = instance().await;
@@ -750,9 +737,10 @@ mod integration {
                 json!({ "name": "Alto", "memberIds": [anna] }).to_string(),
             ))
             .unwrap();
-        let (response, records) =
-            logged_while(api::router(api::testing::state(instance.pool.clone())).oneshot(request))
-                .await;
+        let (response, records) = crate::test_logs::logged_while(
+            api::router(api::testing::state(instance.pool.clone())).oneshot(request),
+        )
+        .await;
         let response = response.unwrap();
         assert_eq!(response.status(), StatusCode::INTERNAL_SERVER_ERROR);
         let body = to_bytes(response.into_body(), usize::MAX).await.unwrap();
@@ -776,7 +764,8 @@ mod integration {
     async fn an_action_of_roster_writes_one_entry_with_its_use_case() {
         let instance = instance().await;
         let ids = instance.choir().await;
-        let ((status, _), records) = logged_while(instance.shift(ids[1], "up")).await;
+        let ((status, _), records) =
+            crate::test_logs::logged_while(instance.shift(ids[1], "up")).await;
         assert_eq!(status, StatusCode::OK);
         assert_eq!(records.len(), 1, "{records:?}");
         assert_eq!(records[0]["fields"]["use_case"], "move a section");
@@ -788,7 +777,7 @@ mod integration {
         let instance = instance().await;
         let ids = instance.choir().await;
         let mut transaction = instance.pool.begin().await.unwrap();
-        let (moved, records) = logged_while(move_section_in(
+        let (moved, records) = crate::test_logs::logged_while(move_section_in(
             &Tables,
             &mut transaction,
             &OrganizerProof::issued_by_access(),

@@ -86,7 +86,10 @@ pub async fn log_action(request: Request, next: Next) -> Response {
         );
         return response;
     };
-    let error_id = secret::generate()[..16].to_owned();
+    let error_id = secret::try_generate().map_or_else(
+        |_| "unavailable".to_owned(),
+        |secret| secret[..16].to_owned(),
+    );
     if let Some(database) = failure
         .cause::<sqlx::Error>()
         .and_then(sqlx::Error::as_database_error)
