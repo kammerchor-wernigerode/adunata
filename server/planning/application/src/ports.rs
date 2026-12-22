@@ -87,6 +87,12 @@ pub trait ProjectRepository<C>: Sync {
         id: ProjectId,
     ) -> impl Future<Output = Result<Option<Project>, Failure>> + Send;
 
+    fn load_for_deletion(
+        &self,
+        connection: &mut C,
+        id: ProjectId,
+    ) -> impl Future<Output = Result<Option<Project>, Failure>> + Send;
+
     fn store(
         &self,
         connection: &mut C,

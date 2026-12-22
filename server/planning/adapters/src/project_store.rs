@@ -49,6 +49,18 @@ impl From<Row> for ProjectRecord {
     }
 }
 
+async fn load(
+    connection: &mut PgConnection,
+    statement: &'static str,
+    id: ProjectId,
+) -> Result<Option<Project>, Failure> {
+    let stored: Option<(String, Option<String>)> = sqlx::query_as(statement)
+        .bind(id.0)
+        .fetch_optional(connection)
+        .await?;
+    Ok(stored.map(|(name, description)| Project::new(id, restored(&name, description.as_deref()))))
+}
+
 impl ProjectRepository<PgConnection> for Tables {
     async fn lock_known(
         &self,
@@ -57,7 +69,7 @@ impl ProjectRepository<PgConnection> for Tables {
     ) -> Result<Vec<ProjectId>, Failure> {
         known(
             connection,
-            "SELECT id FROM planning.projects WHERE id = ANY($1) ORDER BY id FOR UPDATE",
+            "SELECT id FROM planning.projects WHERE id = ANY($1) ORDER BY id FOR NO KEY UPDATE",
             ids,
         )
         .await
@@ -76,14 +88,25 @@ impl ProjectRepository<PgConnection> for Tables {
         connection: &mut PgConnection,
         id: ProjectId,
     ) -> Result<Option<Project>, Failure> {
-        let stored: Option<(String, Option<String>)> = sqlx::query_as(
-            "SELECT name, description FROM planning.projects WHERE id = $1 FOR UPDATE",
+        load(
+            connection,
+            "SELECT name, description FROM planning.projects WHERE id = $1 FOR NO KEY UPDATE",
+            id,
         )
-        .bind(id.0)
-        .fetch_optional(connection)
-        .await?;
-        Ok(stored
-            .map(|(name, description)| Project::new(id, restored(&name, description.as_deref()))))
+        .await
+    }
+
+    async fn load_for_deletion(
+        &self,
+        connection: &mut PgConnection,
+        id: ProjectId,
+    ) -> Result<Option<Project>, Failure> {
+        load(
+            connection,
+            "SELECT name, description FROM planning.projects WHERE id = $1 FOR UPDATE",
+            id,
+        )
+        .await
     }
 
     async fn store(

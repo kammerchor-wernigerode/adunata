@@ -135,7 +135,7 @@ async fn delete<C: Send, S: ProjectRepository<C>, E: PlanningEvents<C>>(
     connection: &mut C,
     id: ProjectId,
 ) -> Outcome<()> {
-    let Some(project) = store.load_for_change(connection, id).await? else {
+    let Some(project) = store.load_for_deletion(connection, id).await? else {
         return Ok(Err(ProjectRefusal::NotFound));
     };
     if let Err(refused) = events.announce(connection, project.delete()).await? {
@@ -244,7 +244,7 @@ mod tests {
         assert_eq!(deleted(&ports).unwrap(), Err(ProjectRefusal::NotFound));
         assert_eq!(
             ports.journal(),
-            Journal::of(&["load project 2", "load project 2"])
+            Journal::of(&["load project 2", "load project 2 for deletion"])
         );
     }
 
@@ -255,7 +255,7 @@ mod tests {
         assert_eq!(
             ports.journal(),
             Journal::of(&[
-                "load project 2",
+                "load project 2 for deletion",
                 "announce ProjectAboutToBeDeleted(ProjectId(2))",
                 "delete project 2",
                 "commit",
@@ -267,7 +267,10 @@ mod tests {
     fn a_refused_or_failed_deletion_commits_nothing() {
         let refusing = Ports::default().with_projects(&[2]).refusing_events();
         assert_eq!(deleted(&refusing).unwrap(), Err(ProjectRefusal::Refused));
-        assert_eq!(refusing.journal(), Journal::of(&["load project 2"]));
+        assert_eq!(
+            refusing.journal(),
+            Journal::of(&["load project 2 for deletion"])
+        );
         let failing = Ports::default()
             .with_projects(&[2])
             .failing_at("delete project 2");

@@ -330,6 +330,18 @@ impl ProjectRepository<Connection> for Ports {
             .map(|id| Project::new(*id, project_details())))
     }
 
+    async fn load_for_deletion(
+        &self,
+        connection: &mut Connection,
+        id: ProjectId,
+    ) -> Result<Option<Project>, Failure> {
+        connection.write(format!("load project {} for deletion", id.0))?;
+        Ok(self
+            .known(&[id])
+            .first()
+            .map(|id| Project::new(*id, project_details())))
+    }
+
     async fn store(
         &self,
         connection: &mut Connection,
