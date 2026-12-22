@@ -19,13 +19,6 @@
     --container-overview-side: 26rem;
     --overview-side-share: 40%;
     --font-weight-title: 650;
-    --animate-drain: drain 10s linear forwards;
-
-    @keyframes drain {
-        to {
-            transform: scaleX(0);
-        }
-    }
 }
 
 @theme inline {

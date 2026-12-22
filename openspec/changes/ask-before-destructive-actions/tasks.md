@@ -34,10 +34,10 @@
 
 ## 6. Removal of the withdraw period
 
-- [ ] 6.1 Delete `useWithdrawPeriod.ts`, its integration test and `WithdrawButtons.tsx`, and verify with `grep -ri withdraw client/src` that no use is left
-- [ ] 6.2 Remove the keys of the period and of the old question of the cancellation from both catalogs as design.md lists them, and verify that the tests of the catalogs pass and that no component reads a removed key
-- [ ] 6.3 Replace `client/e2e/withdraw.e2e.ts` by an end-to-end test of the question that covers a deletion from press to the alert on the list, the focus on "Back" and Enter there, the forced colours, a name of 100 characters at 320 px and at 390 px with text at 200 %, and a question that opens and closes without a `securitypolicyviolation` event
-- [ ] 6.4 Change the steps of `client/e2e/line-up.e2e.ts` that use the pause button to the question and verify that the end-to-end tests pass
+- [x] 6.1 Delete `useWithdrawPeriod.ts`, its integration test and `WithdrawButtons.tsx`, and verify with `grep -ri withdraw client/src` that no use is left
+- [x] 6.2 Remove the keys of the period and of the old question of the cancellation from both catalogs as design.md lists them, and verify that the tests of the catalogs pass and that no component reads a removed key
+- [x] 6.3 Replace `client/e2e/withdraw.e2e.ts` by an end-to-end test of the question that covers a deletion from press to the alert on the list, the focus on "Back" and Enter there, the forced colours, a name of 100 characters at 320 px and at 390 px with text at 200 %, and a question that opens and closes without a `securitypolicyviolation` event
+- [x] 6.4 Change the steps of `client/e2e/line-up.e2e.ts` that use the pause button to the question and verify that the end-to-end tests pass
 
 ## 7. Documentation and checks
 

@@ -69,10 +69,6 @@ export async function violations(container: HTMLElement): Promise<string[]> {
   )
 }
 
-export function withdrawWarning() {
-  return screen.getAllByRole('status').find((region) => region.querySelector('[data-variant="warning"]'))?.textContent
-}
-
 export async function pressWithFocusOnBody(button: HTMLElement) {
   const user = userEvent.setup()
   await user.pointer({ keys: '[MouseLeft>]', target: button })
