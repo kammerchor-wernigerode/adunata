@@ -37,7 +37,7 @@ Alternative: the existing `dialog`, as "Notify members?" uses it. It closes on a
 
 ### The confirming button is a plain button
 
-`AlertDialogAction` closes the dialog on the press. The question has to stay open while the request runs and after a failure. The confirming button is therefore a `Button` with the variant `destructive`, and "Back" is `AlertDialogCancel`. The hook `useDialogSubmission` supplies the open state, the pending state and the failure, as it does for the other dialogs. It ignores a close while the request runs and puts the focus on the confirming button after a failure. Both buttons are disabled while the request runs, so the focus lies on the body for that time, as it does in the three existing dialogs. It never moves to an element outside the dialog.
+`AlertDialogAction` closes the dialog on the press. The question has to stay open while the request runs and after a failure. The confirming button is therefore a `Button` with the variant `destructive`, and "Back" is `AlertDialogCancel`. The hook `useDialogSubmission` supplies the open state, the pending state and the failure, as it does for the other dialogs. It ignores a close while the request runs and puts the focus on the confirming button after a failure. Both buttons are disabled while the request runs, so the question moves the focus to the dialog itself for that time. With the focus on the body, Tab would reach the page behind the dialog, because Radix hides that page only from assistive technology.
 
 Alternative: `AlertDialogAction` with `preventDefault`. It works, but it hides that the button never closes the dialog by itself.
 
@@ -59,11 +59,11 @@ Only the confirming button uses the variant. The buttons on the pages keep `outl
 
 ### The locks of the period go without a replacement
 
-`onCountdown` in the three forms and `deletingId` on the overview of a gathering go. An open modal dialog makes the page behind it inert, so no other control can start a request while the question is open or its request runs.
+`onCountdown` in the three forms and `deletingId` on the overview of a gathering go. An open modal dialog keeps the focus and every press inside, so no other control can start a request while the question is open or its request runs.
 
 ### A refusal and status 404 of the deletion of a member
 
-The function that sends the request answers with success, with failure or with the reason of a refusal. `DeleteMember.tsx` answers with that reason, so it shows inside the dialog and no longer in the alert of the form. After a refusal the focus goes to "Back", because a new try cannot succeed, and closing the question clears the reason. Status 404 runs the same path as status 204. The page of the member keeps the deleted member until the list opens, as the page of a section does. Otherwise the reload of the members sends it to the list without the alert.
+The function that sends the request answers with success, with failure or with the reason of a refusal. `DeleteMember.tsx` answers with that reason, so it shows inside the dialog and no longer in the alert of the form. After a refusal the focus goes to "Back", because a new try cannot succeed, and closing the question clears the reason. Status 404 runs the same path as status 204. The pages of a member and of a section keep the member and the section while the question is open. Otherwise a reload of the list without them sends the organizer to the list without the alert.
 
 ### Focus after a cancellation
 
@@ -81,7 +81,7 @@ The catalogs lose these keys: `member-delete-undo`, `asked-stop-undo` and `line-
 
 ## Risks / Trade-offs
 
-- [A disabled confirming button loses the focus while the request runs] → `useDialogSubmission` puts the focus on the confirming button after a failure. An integration test checks it for each action.
+- [A disabled confirming button loses the focus while the request runs] → the focus waits on the dialog and `useDialogSubmission` puts the focus on the confirming button after a failure. An integration test checks it for each action.
 - [The focus returns to a trigger that is disabled or gone] → the deletion of a section with members that fail to load puts the focus on "Try again", and the cancellation puts it on "Cancelled".
 - [The contrast of the variant `destructive` is only calculated] → the contrast test decides before any caller uses the variant.
 - [Two kinds of dialog exist side by side] → the three dialogs that send mail lose nothing for good, so they keep the lighter kind. The row in section 8 names the difference.
