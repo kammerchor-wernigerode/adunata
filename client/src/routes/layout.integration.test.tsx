@@ -7,7 +7,7 @@ import {
   createRouter,
   RouterProvider,
 } from '@tanstack/react-router'
-import { act, render, screen, waitFor } from '@testing-library/react'
+import { act, render, screen, waitFor, within } from '@testing-library/react'
 import axe from 'axe-core'
 import { http, HttpResponse } from 'msw'
 import { describe, expect, it } from 'vitest'
@@ -99,7 +99,7 @@ describe('root layout', () => {
     const { history } = renderLayout()
     await screen.findByRole('heading', { level: 1, name: 'Gatherings' })
     await waitFor(() => expect(document.title).toBe('Gatherings · Adunata'))
-    expect(screen.getByRole('banner').textContent).toContain('Adunata')
+    expect(within(screen.getByRole('banner')).getByText('Adunata').className).toContain('lowercase')
     act(() => history.push('/members'))
     const heading = await screen.findByRole('heading', { level: 1, name: 'Members' })
     await waitFor(() => expect(document.activeElement).toBe(heading))
@@ -112,8 +112,15 @@ describe('root layout', () => {
     await screen.findByRole('heading', { level: 1, name: 'Members' })
     await waitFor(() => expect(document.title).toBe('Members · Vocal Ensemble Lindenhall'))
     const banner = screen.getByRole('banner')
-    expect(banner.textContent).toContain('Vocal Ensemble Lindenhall')
+    expect(within(banner).getByText('Vocal Ensemble Lindenhall').className).not.toContain('lowercase')
     expect(banner.textContent).not.toContain('Adunata')
+  })
+
+  it('keeps the capital of an ensemble that bears the name of the product', async () => {
+    server.use(getLegalLinksMockHandler({ ensembleName: 'Adunata' }))
+    renderLayout('/members')
+    const name = await within(await screen.findByRole('banner')).findByText('Adunata')
+    expect(name.className).not.toContain('lowercase')
   })
 
   it('shows neither name while the instance has not answered', async () => {
@@ -129,6 +136,6 @@ describe('root layout', () => {
     renderLayout('/members')
     await screen.findByRole('heading', { level: 1, name: 'Members' })
     await waitFor(() => expect(document.title).toBe('Members · Adunata'), { timeout: 500 })
-    expect(screen.getByRole('banner').textContent).toContain('Adunata')
+    expect(within(screen.getByRole('banner')).getByText('Adunata').className).toContain('lowercase')
   })
 })

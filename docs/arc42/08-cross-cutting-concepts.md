@@ -239,6 +239,7 @@ The client holds no logic of the domain except the doubled check of input, see [
 |Every page has one of two named widths, one for reading and filling in and one for lists.|Lines of text stay readable, and lists get room for their columns.|
 |Layout follows the width of its container and never the width of the screen.|Enlarged text and narrow containers get the layout that fits them.|
 |Every layout that follows its container gets the width from the hook `useWidthInRem`. It measures the container before the first paint and again when the container or the root font size changes.|Content does not jump. The capability `user-interface` holds what each layout shows.|
+|The header shows the name of the ensemble as the operator wrote it. Without one it shows the name of the product in small letters like the wordmark. The icon of the client belongs to the product and stays the same in every instance.|An instance looks like that of its ensemble, and the product stays recognizable where no ensemble is named.|
 |The binary serves the fonts with their licenses.|The Content Security Policy allows no other origin, see [security headers](#security-headers).|
 |A state such as a chosen option or a status shows through shape or text and never through color alone.|People who do not see the color still read the state.|
 |Every route sets its page title through the main heading. Focus moves there after a route change.|A screen reader announces the new page.|

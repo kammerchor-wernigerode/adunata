@@ -93,6 +93,26 @@ mod integration {
     }
 
     #[tokio::test]
+    async fn every_icon_of_the_entry_page_is_a_picture() {
+        let index = Assets::get(INDEX).unwrap();
+        let html = String::from_utf8_lossy(&index.data).into_owned();
+        let icons: Vec<&str> = html
+            .split("<link ")
+            .filter(|link| {
+                link.contains(r#"rel="icon""#) || link.contains(r#"rel="apple-touch-icon""#)
+            })
+            .filter_map(|link| link.split(r#"href=""#).nth(1)?.split('"').next())
+            .collect();
+        assert_eq!(icons.len(), 3, "{html}");
+        for icon in icons {
+            let response = get(icon).await;
+            assert_eq!(response.status(), StatusCode::OK, "{icon}");
+            let mime = response.headers()[header::CONTENT_TYPE].to_str().unwrap();
+            assert!(mime.starts_with("image/"), "{icon} is served as {mime}");
+        }
+    }
+
+    #[tokio::test]
     async fn client_route_serves_the_client() {
         let response = get("/gatherings/42").await;
         assert_eq!(response.status(), StatusCode::OK);

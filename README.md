@@ -1,3 +1,5 @@
+<picture><source media="(prefers-color-scheme: dark)" srcset="docs/images/wordmark-dark.svg"><img src="docs/images/wordmark.svg" alt="Adunata" width="320"></picture>
+
 # Adunata
 
 /a.duˈna.ta/, Italian for gathering.
