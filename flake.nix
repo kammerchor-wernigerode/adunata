@@ -23,6 +23,7 @@
       version = (fromTOML (builtins.readFile ./server/Cargo.toml)).package.version;
 
       nixpkgsOnlyLicenses = [
+        "GPL-2.0-only"
         "GPL-2.0-or-later"
         "GPL-3.0-or-later"
         "LGPL-2.0-or-later"
@@ -38,6 +39,7 @@
           cargo-deny
           clippy
           editorconfig-checker
+          git
           mailpit
           nixfmt
           nodejs_26
@@ -755,6 +757,23 @@
               python3 dev/structure.py
               touch $out
             '';
+
+            scriptTests =
+              pkgs.runCommand "check-script-tests"
+                {
+                  nativeBuildInputs = [
+                    tools.python3
+                    tools.git
+                  ];
+                }
+                ''
+                  cp --recursive ${self} source
+                  chmod --recursive u+w source
+                  cd source
+                  export HOME=$TMPDIR
+                  python3 -B -m unittest discover --start-directory dev --pattern 'test_*.py'
+                  touch $out
+                '';
 
             editorconfig =
               pkgs.runCommand "check-editorconfig" { nativeBuildInputs = [ tools.editorconfig-checker ]; }

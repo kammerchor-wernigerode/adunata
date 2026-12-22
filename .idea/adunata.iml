@@ -4,6 +4,15 @@
     <content url="file://$MODULE_DIR$">
       <sourceFolder url="file://$MODULE_DIR$/server/src" isTestSource="false" />
       <sourceFolder url="file://$MODULE_DIR$/server/tests" isTestSource="true" />
+      <sourceFolder url="file://$MODULE_DIR$/server/kernel/src" isTestSource="false" />
+      <sourceFolder url="file://$MODULE_DIR$/server/roster/adapters/src" isTestSource="false" />
+      <sourceFolder url="file://$MODULE_DIR$/server/roster/application/src" isTestSource="false" />
+      <sourceFolder url="file://$MODULE_DIR$/server/roster/domain/src" isTestSource="false" />
+      <sourceFolder url="file://$MODULE_DIR$/server/web/src" isTestSource="false" />
+      <sourceFolder url="file://$MODULE_DIR$/server/access/adapters/src" isTestSource="false" />
+      <sourceFolder url="file://$MODULE_DIR$/server/access/application/src" isTestSource="false" />
+      <sourceFolder url="file://$MODULE_DIR$/server/access/domain/src" isTestSource="false" />
+      <sourceFolder url="file://$MODULE_DIR$/server/use-case/src" isTestSource="false" />
       <excludeFolder url="file://$MODULE_DIR$/.claude/worktrees" />
       <excludeFolder url="file://$MODULE_DIR$/.direnv" />
       <excludeFolder url="file://$MODULE_DIR$/client/dist" />
