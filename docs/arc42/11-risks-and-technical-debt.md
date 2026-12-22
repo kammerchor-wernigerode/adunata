@@ -8,29 +8,26 @@ Sections [4](04-solution-strategy.md), [5](05-building-block-view.md#white-box-s
 |-|-|
 |[Roster](05-building-block-view.md#roster)|done|
 |[Planning](05-building-block-view.md#planning)|done|
-|[Participation](05-building-block-view.md#participation)|started, domain and application stand next to the old code|
+|[Participation](05-building-block-view.md#participation)|done|
 |[Access](05-building-block-view.md#access)|done|
 |[Delivery](05-building-block-view.md#delivery)|done|
 |[Shared kernel](05-building-block-view.md#shared-kernel)|done|
 |[Use case](05-building-block-view.md#use-case)|done|
-|[Binary](05-building-block-view.md#binary)|started, wires Roster, Planning, Access and Delivery and handles their technical errors in one place|
+|[Binary](05-building-block-view.md#binary)|done|
 
 A change that moves a context updates its row. The table goes once every row says "done".
 
 ## Transitional structures
 
-The old code reaches the moved contexts through structures that exist only during the migration. Each item of Rust in them carries `#[deprecated]` with a note that names the change that removes it, so every build warns at each use. The views are SQL, so only this table and `dev/structure.py` watch them.
+These structures exist only until the end of the migration. The copy in `web` carries `#[deprecated]` with a note that names what removes it, so a new use shows in every build. The views are SQL and serve only tests, so only this table and `dev/structure.py` watch them. No production code reads or writes through a view.
 
 |Structure|What it does|Removed by|
 |-|-|-|
-|View `members` in the old schema|Shows the columns of `roster.members` under the old name for the joins of the old code and its tests. Production code never writes through it.|The change that moves the last context that still joins it. Each change removes the joins of its context.|
-|Views `gatherings`, `projects` and `gathering_projects` in the old schema|Show the tables of the schema `planning` under their old names for the joins and row locks of the old code and for its tests. Production code never writes through them.|The change that moves Participation.|
-|Old modules as receivers of the events of Planning|One adapter in the binary implements the port for the events of Planning and calls functions of the old modules of Participation.|The change that moves Participation. Its adapter takes over the port.|
-|Old modules as receivers of the events of Roster|One adapter in the binary implements the port for the events of Roster and calls the adapters of Access and Delivery and one function per old module of Participation for the tables of that module.|The change that moves Participation. Its adapter takes over the last part.|
-|View `mail_outbox` in the old schema|Shows the messages of Delivery under the old names of their columns for the joins of the old code of Participation and for its tests. It is the one reader of the parts of a reference, from which it derives invitation and project. Production code never writes through it. An index on the expression for the invitation belongs to it.|The change that moves Participation.|
-|Bridge in the binary from the old code to Delivery|Holds one function per command of Delivery that the old code of Participation needs. Each builds the reference and calls the use case.|The change that moves Participation. Its adapter calls the use cases itself.|
-|Extractor in the binary for the check of a session|Lets the routes of the old modules take a signed-in organizer without a proof of their context.|Context by context. Each change replaces it in the routes of its context with the proof of that context.|
-|Copy of the check for control characters in `web`|Serves the old code and the names from the configuration with the rule that the domain of Roster holds.|The change that moves the last context whose old code uses it.|
+|View `members` in the old schema|Shows the columns of `roster.members` without the name of the schema for tests.|The change that lets every test name the schema.|
+|Views `gatherings`, `projects` and `gathering_projects` in the old schema|Show the tables of the schema `planning` without the name of the schema for tests.|The change that lets every test name the schema.|
+|Views `invitations`, `responses`, `line_ups`, `project_links`, `asked_declines`, `project_mail_gatherings` and `project_link_old_links` in the old schema|Show the tables of the schema `participation` without the name of the schema for tests.|The change that lets every test name the schema.|
+|View `mail_outbox` in the old schema|Shows the messages of Delivery for tests with an invitation and a project, which it derives from the reference. Two indexes on `delivery.messages` belong to it.|The change that lets every test name the schema.|
+|Copy of the check for control characters in `web`|Serves the names from the configuration with the rule that the domain of Roster holds.|The change that lets the configuration use the rule of Roster.|
 
 ## Risks
 
@@ -48,7 +45,7 @@ The risks are ordered by priority.
 |Coding agents write Rust that compiles but is hard to change. The maintainer is new to Rust and reviews structure rather than individual lines.|The rules for plain Rust in [`AGENTS.md`](../../AGENTS.md), strict lints whose warnings show in every build, the structure checks of `dev/structure.py` and the [target structure](05-building-block-view.md#white-box-server), whose boundaries the compiler checks once a context is migrated.|
 |The quality goal efficiency has no measurable scenario and no check. A change that raises the memory use of the server goes unnoticed.|Define a limit for the memory of an idle instance as a scenario in the [quality requirements](10-quality-requirements.md) and measure it in a check.|
 |The operating documentation describes no backup and no restore, although a downgrade needs a backup from before the update.|Describe both in the [installation guide](../operating/installation.md) for each way to run Adunata.|
-|A mail that is being queued in the same moment in which the address of its member changes keeps the old address. Neither transaction sees the other, and the correction finds only messages that are stored already.|Accepted for now. The time span is the duration of one action, and the organizer sends the mail again. The cost is that a personal link can reach a mailbox that the organizer just replaced. A shared lock on the member when a mail is queued was rejected, because the old senders lock a gathering before they read a member and would then block a change of the member that waits for that gathering. The change that moves Participation can close the gap, because its port to Roster can read the members it addresses under a shared lock, first in the [order of locks](08-cross-cutting-concepts.md#concurrency).|
+|A mail that is being queued in the same moment in which the address of its member changes keeps the old address. Neither transaction sees the other, and the correction finds only messages that are stored already.|Accepted for now. The time span is the duration of one action, and the organizer sends the mail again. The cost is that a personal link can reach a mailbox that the organizer just replaced. A shared lock on the member when a mail is queued was rejected, because a sender locks a gathering before they read a member and would then block a change of the member that waits for that gathering. A change of its own can close the gap, because the port of Participation to Roster can read the members it addresses under a shared lock, first in the [order of locks](08-cross-cutting-concepts.md#concurrency).|
 |A domain event with a refusal is a course of action that the code does not show at first sight.|Each event is an arrow "is notified by" in the [building block view](05-building-block-view.md#white-box-server).|
 |Lists that show data of two contexts, such as names from Roster or gatherings from Planning next to answers, need calls across a port.|The port answers for many entries in one call.|
 |A rule about a set exists in the domain and in SQL.|The test of the adapter checks the edge cases against the rule of the domain.|

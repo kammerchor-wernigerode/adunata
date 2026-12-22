@@ -4,7 +4,7 @@ The scenarios show the target architecture, and the [state of the migration](11-
 
 ## A use case from request to commit
 
-The scenario "A member answers an invitation" shows how one action passes the rings of [Participation](05-building-block-view.md#participation), where input becomes value objects and where the transaction begins and ends.
+The scenario "A member answers an invitation" shows how one action passes the rings of [Participation](05-building-block-view.md#participation), where the secret of the link finds its invitation and where the transaction begins and ends.
 
 ```mermaid
 sequenceDiagram
@@ -18,10 +18,10 @@ sequenceDiagram
   participant Database as PostgreSQL
   Member->>Client: answers the invitation
   Client->>Http: request with the personal link and the answer
-  Http->>Http: turns the input into value objects
-  Http->>UseCase: calls the use case with the value objects
+  Http->>Http: reads the secret and the answer
+  Http->>UseCase: calls the use case with secret and answer
   UseCase->>Port: begins the transaction
-  UseCase->>Port: loads the invitation for a change
+  UseCase->>Port: loads the invitation of the link for a change
   Port->>Repo: is implemented by
   Repo->>Database: reads and locks the invitation
   Repo-->>UseCase: invitation
@@ -42,10 +42,10 @@ sequenceDiagram
   end
 ```
 
-1. Participation, HTTP adapter receives the request and turns the input into value objects. A value that breaks its format is refused here, before any use case runs, see [validation and error handling](08-cross-cutting-concepts.md#validation-and-error-handling).
-2. Participation, use case begins the transaction through a port, because the application knows no database, see [transactions](08-cross-cutting-concepts.md#transactions). The transaction covers everything until the use case returns. How one transaction passes through the ports of several contexts is open, see [risks](11-risks-and-technical-debt.md#risks).
-3. Participation, repository port is the trait that the use case knows. Participation, PostgreSQL adapter implements it, loads the invitation as a whole aggregate and locks it, see [concurrency](08-cross-cutting-concepts.md#concurrency).
-4. Participation, domain holds the invitation, the aggregate that decides. It accepts the answer or ends with an error of the domain.
+1. Participation, HTTP adapter receives the request, reads the secret from the header and turns the answer into the words of the application. A body that breaks its format is refused here, before any use case runs, see [validation and error handling](08-cross-cutting-concepts.md#validation-and-error-handling).
+2. Participation, use case begins the transaction through a port, because the application knows no database, see [transactions](08-cross-cutting-concepts.md#transactions). The transaction covers everything until the use case returns.
+3. Participation, repository port is the trait that the use case knows. Participation, PostgreSQL adapter implements it, locks the invitation of the link and loads it as a whole aggregate, see [concurrency](08-cross-cutting-concepts.md#concurrency).
+4. The use case asks [Planning](05-building-block-view.md#planning) through a port for the gathering of the invitation. Participation, domain holds the invitation and decides with this gathering whether the answer is valid. It accepts the answer or ends with an error of the domain.
 5. After an accepted answer, Participation, use case stores the invitation through the port and commits. Only then does the HTTP adapter answer. After an error of the domain it rolls back and stores nothing.
 
 ## A domain event across two contexts with a refusal

@@ -110,8 +110,6 @@ A list that shows data of Planning together with data of Participation, such as 
 |Access|Roster|A member about to be deactivated, a member about to be deleted|
 |Delivery|Roster|A member about to be deleted, a member whose name or address changed|
 
-The list of events is a draft like the cut of the aggregates. Where it differs from the specs of a context, the specs hold.
-
 #### Place in the source code
 
 The target is one folder per context under `server/` with one crate per ring. For a context `<context>` the crates are `<context>-domain`, `<context>-application` and `<context>-adapters` in the folders `server/<context>/domain`, `server/<context>/application` and `server/<context>/adapters`. The shared kernel is `server/kernel`. The technical building blocks are `server/use-case` and `server/web`. The binary is the crate `adunata` in `server/`. Where the code does not follow the target yet, the black box names the files under `server/src/`. `dev/structure.py` compares the crates with the places that the black boxes name.
@@ -140,8 +138,8 @@ The target is one folder per context under `server/` with one crate per ring. Fo
 |-|-|
 |Responsibility|Decides who is invited to which gathering and keeps their answers.|
 |Interface|Use cases to invite, remind, answer and place line-ups and to read the overview, and the use cases that react to the events of Planning and Roster.|
-|Place in the source code|Target `server/participation/`. Today `invitations.rs`, `responses.rs`, `project_links.rs`, `line_ups.rs`, `joins.rs`, `gathering_lists.rs` and `calendar.rs`.|
-|Open points|The cut of the aggregates is a draft, see [White box Participation](#white-box-participation). `calendar.rs` and several other files read the type `Gathering` of the adapters of Planning and need its data through a port. `responses.rs` also runs the retention of every context, which each context takes over for its own data. Today these files depend on each other in both directions, and several of them read and lock the tables of Planning through views, see [transitional structures](11-risks-and-technical-debt.md#transitional-structures).|
+|Place in the source code|`server/participation/`|
+|Open points|None.|
 
 #### Access
 
@@ -159,7 +157,7 @@ The target is one folder per context under `server/` with one crate per ring. Fo
 |Responsibility|Brings a finished message to its recipient.|
 |Interface|Use cases to queue a message, to withdraw, release or remove messages by the reference that their sender chose, to read how far the newest one per reference and member got and to deliver the next one, the building blocks for the content of a mail, and the reaction to the events of Roster. It raises no domain event.|
 |Place in the source code|`server/delivery/`|
-|Open points|None. A view with the old columns of the outbox and a bridge in the binary serve the old code of Participation, see [transitional structures](11-risks-and-technical-debt.md#transitional-structures).|
+|Open points|None. A view with other names for the columns of the outbox serves tests, see [transitional structures](11-risks-and-technical-debt.md#transitional-structures).|
 
 #### Shared kernel
 
@@ -186,7 +184,7 @@ The target is one folder per context under `server/` with one crate per ring. Fo
 |Responsibility|Holds what the HTTP adapters of every context share, which is the field error, its answer with status 422, the codes of errors, the name of a use case in an answer, the secret that a request carries in its header and the check for control characters in a text field.|
 |Interface|Types and functions of the web framework that an adapter returns.|
 |Place in the source code|`server/web`|
-|Open points|Its check for control characters is a copy of the check of Roster. It serves the old code and the names from the configuration until their contexts move, see [transitional structures](11-risks-and-technical-debt.md#transitional-structures).|
+|Open points|Its check for control characters is a copy of the check of Roster. It serves the names from the configuration, see [transitional structures](11-risks-and-technical-debt.md#transitional-structures).|
 
 #### Binary
 
@@ -194,8 +192,8 @@ The target is one folder per context under `server/` with one crate per ring. Fo
 |-|-|
 |Responsibility|Holds what belongs to no context, which is reading the configuration, wiring adapters to ports, serving the client, health, the legal links, the timers for background work and the one place that handles a technical error.|
 |Interface|The commands of the binary, which the [installation guide](../operating/installation.md#commands) lists.|
-|Place in the source code|`server/`. `roster.rs` wires Roster, `planning.rs` wires Planning, `access.rs` gives Access its members, secrets, clock and texts, `delivery.rs` wires Delivery and holds the timer of its delivery, `actions.rs` logs each action and handles a technical error, `main.rs`, `api.rs`, `serving.rs`, `client.rs`, `configuration.rs`, `database.rs`, `health.rs` and `legal.rs` hold the rest, and `localization.rs` and `secret.rs` have no home yet.|
-|Open points|Localization is open. The adapters of several contexts need it for mail and for error codes, and the architecture names no home for it. The same holds for the creation and hashing of secrets, which lie in `secret.rs` today. The routes of the old modules check a session through an extractor in `access.rs`, see [transitional structures](11-risks-and-technical-debt.md#transitional-structures).|
+|Place in the source code|`server/`. `roster.rs` wires Roster, `planning.rs` wires Planning, `access.rs` gives Access its members, secrets, clock and texts, `participation.rs` gives Participation its suppliers, clock, secrets and texts, `delivery.rs` wires Delivery and holds the timer of its delivery, `actions.rs` logs each action and handles a technical error, `main.rs`, `api.rs`, `serving.rs`, `client.rs`, `configuration.rs`, `database.rs`, `health.rs` and `legal.rs` hold the rest, and `localization.rs` and `secret.rs` have no home yet.|
+|Open points|Localization is open. The adapters of several contexts need it for mail and for error codes, and the architecture names no home for it. The same holds for the creation and hashing of secrets, which lie in `secret.rs` today.|
 
 ### White box client
 
@@ -245,12 +243,12 @@ Participation is the core domain and the most complex context. The table lists i
 
 |Aggregate and root entity|Further entities inside|Value objects inside|
 |-|-|-|
-|Invitation|Personal link, which is issued, replaced, revoked and expires|References to member and gathering, notified, taken out, response with status, period of presence, beds, car and comment|
-|Line-up, one per project|Member of the line-up, asked member, link to the project|Declines of an asked member, reference to the project|
+|Invitation|None|References to member and gathering, hash of the personal link, notified, taken out, response with status, period of presence, beds, car and comment|
+|Line-up, one per project|Link of a member to the project, which says whether the member is asked|References to the project and to the members of the line-up, hash of the link, declines of an asked member, gatherings that a mail named, old links of gatherings that joined|
 
-A response is a value object. It has no identity besides its invitation, and a later answer replaces it as a whole. One domain service places a line-up at the gatherings of its project. This rule joins line-up and invitation and belongs to neither root. Participation reacts to the domain events of Planning and Roster listed in the table of notifications above.
+A response is a value object. It has no identity besides its invitation, and a later answer replaces it as a whole. One domain service places a line-up at the gatherings of its project. This rule joins line-up and invitation and belongs to neither root. The join of a gathering with invited members uses the same service. Participation reacts to the domain events of Planning and Roster listed in the table of notifications above.
 
-The cut of the aggregates is a draft from the glossary. Where it differs from the specs, the specs hold.
+A line-up is loaded as a whole and names the members whose rows a change touches, and the repository writes only the differences of these members. Writing every row was rejected, because a deletion of another member or of a gathering at the same time would then bring back rows that name something gone. An aggregate per member of a project was rejected, because the rules about the line-up as a set would then span aggregates.
 
 The other contexts have no level 3 for these reasons.
 
