@@ -15,6 +15,7 @@ test('organizer changes the name of a member and grants the role in one save', a
   await page.getByRole('checkbox', { name: 'Organizer' }).check()
   await page.getByRole('button', { name: 'Save', exact: true }).click()
 
+  await page.getByRole('searchbox', { name: 'Search by name or mail address' }).fill('clara-wieck@example.org')
   const row = page.getByRole('listitem').filter({ has: page.getByRole('link', { name: 'Clara Schumann' }) })
   await expect(row.getByText('Organizer', { exact: true })).toBeVisible()
 })
