@@ -67,6 +67,8 @@ A repository loads the whole aggregate through its root and locks it. An action 
 
 The domain service loads only the invitations of the members whom the action concerns, because every loaded invitation is locked. A change of a line-up concerns the members who join and leave, and an answer concerns one member. A line-up names the members whose rows changed, and the repository writes the rows of these members only. Writing every row was rejected, because the use case holds a lock on the changed members alone. A deletion of another member at the same time would then bring back rows of a member who is gone.
 
+A line-up also keeps each link as it was loaded, and the repository writes only what differs from it. Writing every decline, named gathering and old link of a changed member was rejected. A revocation and "Stop asking" hold no gathering, so a gathering deleted at the same moment would come back in these rows and its foreign key would fail the action. A new row always names a gathering that the use case holds.
+
 A line-up is loaded as a whole also when one member changes. An ensemble has tens of members per project, so the cost is small. An aggregate per member of a project was rejected, because the rules about the line-up as a set would then span aggregates.
 
 The record is not needed. The white box of Participation holds the cut.
@@ -117,6 +119,10 @@ A lock of its own for the line-up was rejected. It adds a second lock for the sa
 
 A use case that takes a lock for another context exists already. Access asks Roster for a member with a share lock.
 
+A use case that mails many members reads their addresses again once it holds them. The wait for the lock on one member could otherwise be long enough for another one to get a new address. The short moment that the non-goals name stays.
+
+A stored answer is written only when it is another one, which its instant tells. The retention clears a comment without a lock on the invitation, and a revocation at the same moment would otherwise write the comment back.
+
 The order of locks does not change. The use cases of Participation take the locks in the order that [concurrency](../../../docs/arc42/08-cross-cutting-concepts.md#concurrency) names, and the tests with `until_requests_wait` that hold this order today stay.
 
 Every use case that locks invitations and then writes a reference to their members first takes the key-share lock on these members, as a join does today. An aggregate is locked when it is loaded, which is earlier than the statements of today that decide in SQL. Without the lock on the member the use case could hold an invitation while it waits for the deletion of its member, and the deletion would wait for that invitation. The lock on a member after the lock on a gathering is safe, because the deletion of a member takes no lock on a project or a gathering.
@@ -136,6 +142,10 @@ A query that asks more than one port runs in a snapshot. Seven reads set a read-
 `participation-application` defines its own proof of an organizer. `participation-adapters` defines the trait for the check with its extractor, and the binary implements it with the check of Access. `dev/structure.py` covers the new proof. The extractor `access::Organizer` in the binary then has no user and goes.
 
 The routes behind a link to a gathering and behind a link to a project take no proof. Their use case takes the secret and resolves it through the repository, as [personal links](../../../docs/arc42/08-cross-cutting-concepts.md#personal-links) say. The inbound adapter only reads the header. An old link of a gathering that follows a link to a project resolves in the same use case.
+
+The secret resolves in the use case, so a request with an unknown link and a body that is no valid JSON is refused for its body. Before the move the link was resolved first and answered with status 404. Neither answer tells whether a link exists, and the client never sends such a body.
+
+The adapters of Participation describe a gathering, a project and a section of their answers in types of their own, because an adapter crate cannot use the types of another one. The OpenAPI document holds one schema per name, so a test in the binary compares the schemas that two contexts name alike.
 
 Ports for the clock and for secrets follow Access. The clock answers with the day and the wall-clock time of the instance. The port for secrets creates a secret with its hash and hashes a given one.
 
@@ -172,6 +182,8 @@ The record is not needed. [Mail delivery](../../../docs/arc42/08-cross-cutting-c
 
 Every reaction and the retention touch messages last, after the rows of Participation. The deletion of a member deletes its rows in Participation before Delivery removes its messages, so the other order could block both. The mails of a cancellation are the exception, because they are queued before any invitation is locked. Their recipients are held against deletion first, so a mail never names a member who is gone.
 
+A confirmed join reads twice who is active, once before the domain decides and once after the writes. A member who is deactivated while the join waits for a row then makes the confirmation stale, as before the move. One read was rejected, because an inactive member would then come to a new gathering.
+
 The only refusal is the stale confirmation of a join. Every other failure is a technical error.
 
 The binary still gives each port every adapter. `server/src/roster.rs` calls Access, then Participation and then Delivery for the events of Roster, and `server/src/planning.rs` hands the events of Planning to Participation. This is wiring, so it loses `#[deprecated]`. Participation stands before Delivery, because a message of the outbox comes last in the order of locks. Delivery removes every message of the member itself.
@@ -205,6 +217,10 @@ The record is not needed. [Ownership of tables](../../../docs/arc42/08-cross-cut
 ### 10. Wiring and the end of the transitional structures
 
 A new `server/src/participation.rs` implements the wiring trait of `participation-adapters` for the state of the binary. It gives the context its transactions, clock, secrets, texts, the adapters for the three suppliers, the public address, the legal links, the name of the ensemble and the two periods.
+
+The adapters for the events need the suppliers with the public address, the legal links and the name of the ensemble, also where the binary has no state for HTTP, such as in the command that grants the organizer role. One value holds these settings with the time zone, and the binary passes it instead of a day. An event of Planning keeps the day of the use case that raises it.
+
+A test that holds a lock in an open transaction lends its connection to the use case through an adapter for transactions of its own, so the tests for concurrency run the code of production.
 
 |Structure|Step|What happens|
 |-|-|-|

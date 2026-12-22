@@ -32,7 +32,7 @@ None.
 
 - New crates `participation-domain`, `participation-application` and `participation-adapters`. The workspace then has the 19 crates of the target.
 - New use cases in `planning-application`, `roster-application` and `delivery-application` with their adapters.
-- `server/src/invitations.rs`, `responses.rs`, `project_links.rs`, `line_ups.rs`, `joins.rs` and `gathering_lists.rs` keep only their integration tests. `calendar.rs` goes. `planning.rs`, `roster.rs`, `delivery.rs`, `access.rs`, `api.rs` and `main.rs` lose every `#[deprecated]` item, and a new `participation.rs` wires the context.
+- `server/src/invitations.rs`, `responses.rs`, `project_links.rs`, `line_ups.rs`, `joins.rs` and `gathering_lists.rs` keep only their integration tests. `calendar.rs` and `validation.rs` go. `planning.rs`, `roster.rs`, `delivery.rs`, `access.rs`, `api.rs` and `main.rs` lose every `#[deprecated]` item, and a new `participation.rs` wires the context.
 - Three migrations. The first replaces the index on the reference of a message. The second moves the seven tables into the schema `participation`. The third drops the views.
 - `dev/structure.py` loses the checks that exist only for the views and for the state of the migration, and it requires the folder of every building block. `nix/test.nix` names the table of Delivery instead of the view.
 - `docs/arc42/` sections 5, 6, 8, 10, 11 and 12, `AGENTS.md` and `.idea/adunata.iml`.
