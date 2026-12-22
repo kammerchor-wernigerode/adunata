@@ -1,0 +1,69 @@
+use planning_domain::{GatheringDetails, GatheringId, ProjectDetails, ProjectId, ProjectStanding};
+use time::{Date, OffsetDateTime};
+
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct NamedProject {
+    pub id: ProjectId,
+    pub name: String,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct Revision {
+    pub created_at: OffsetDateTime,
+    pub changed_at: OffsetDateTime,
+    pub version: i32,
+}
+
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct GatheringRecord {
+    pub id: GatheringId,
+    pub details: GatheringDetails,
+    pub cancelled: bool,
+    pub projects: Vec<NamedProject>,
+    pub revision: Revision,
+}
+
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct GatheringView {
+    pub record: GatheringRecord,
+    pub last_day_to_answer: Option<Date>,
+    pub deadline_passed: bool,
+    pub begun: bool,
+    pub ended: bool,
+}
+
+impl GatheringView {
+    pub(crate) fn on(today: Date, record: GatheringRecord) -> Self {
+        let details = &record.details;
+        Self {
+            last_day_to_answer: details.last_day_to_answer(),
+            deadline_passed: details
+                .deadline
+                .is_some_and(|deadline| deadline.has_passed(details.days.first(), today)),
+            begun: details.days.have_begun(today),
+            ended: details.days.have_ended(today),
+            record,
+        }
+    }
+}
+
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct ProjectRecord {
+    pub details: ProjectDetails,
+    pub standing: ProjectStanding,
+}
+
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct ProjectView {
+    pub record: ProjectRecord,
+    pub past: bool,
+}
+
+impl ProjectView {
+    pub(crate) fn on(today: Date, record: ProjectRecord) -> Self {
+        Self {
+            past: record.standing.is_past(today),
+            record,
+        }
+    }
+}

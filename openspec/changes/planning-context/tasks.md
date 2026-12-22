@@ -37,10 +37,10 @@ Groups 1 to 4 are step one and form the first pull request. Groups 5 to 10 are s
 
 ## 6. Application of Planning
 
-- [ ] 6.1 Create `server/planning/application` with the proof of an organizer, the ports for the repositories of gathering and project, the queries, the events and the clock, and a mock with a journal in the style of the moved contexts.
-- [ ] 6.2 Add the use cases that create, change, cancel and delete a gathering. Verify with tests without a service that each announces its event at the point that decision 5 names, that a refused event stores and commits nothing, that a technical error of a port commits nothing and that the deletion of an open gathering stores the cancellation and says so in its event.
-- [ ] 6.3 Add the use cases that create, change and delete a project. Verify with tests without a service for the taken name, the unknown project and the event before the deletion.
-- [ ] 6.4 Add the queries for one gathering, one gathering with its revision, all gatherings, the gatherings of a project, one project and all projects in their order, each with an entry that takes a connection. Verify with tests without a service that the derived values follow the day of the clock.
+- [x] 6.1 Create `server/planning/application` with the proof of an organizer, the ports for the repositories of gathering and project, the queries, the events and the clock, and a mock with a journal in the style of the moved contexts.
+- [x] 6.2 Add the use cases that create, change, cancel and delete a gathering. Verify with tests without a service that each announces its event at the point that decision 5 names, that a refused event stores and commits nothing, that a technical error of a port commits nothing and that the deletion of an open gathering stores the cancellation and says so in its event.
+- [x] 6.3 Add the use cases that create, change and delete a project. Verify with tests without a service for the taken name, the unknown project and the event before the deletion.
+- [x] 6.4 Add the queries for one gathering, one gathering with its revision, all gatherings, the gatherings of a project, one project and all projects in their order, each with an entry that takes a connection. Verify with tests without a service that the derived values follow the day of the clock.
 
 ## 7. Adapters of Planning and the schema
 
