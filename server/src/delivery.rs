@@ -16,12 +16,16 @@ use crate::localization;
 
 const BATCH_SIZE: usize = 10;
 
+#[deprecated(
+    note = "transitional bridge from the old code of Participation to Delivery, removed by the change that moves Participation"
+)]
 #[derive(Clone, Debug, Default)]
 pub struct Instance {
     pub legal_links: LegalLinks,
     pub ensemble_name: Option<String>,
 }
 
+#[expect(deprecated, reason = "the transitional value reads itself")]
 impl Instance {
     fn frame(&self) -> Frame {
         Frame {
@@ -105,10 +109,16 @@ pub fn roster_events() -> RosterEvents<Tables> {
     RosterEvents::new(Tables)
 }
 
+#[deprecated(
+    note = "transitional bridge from the old code of Participation to Delivery, removed by the change that moves Participation"
+)]
 pub fn about_invitation(id: i64) -> Reference {
     Reference(format!("invitation/{id}"))
 }
 
+#[deprecated(
+    note = "transitional bridge from the old code of Participation to Delivery, removed by the change that moves Participation"
+)]
 pub fn about_project(id: i64) -> Reference {
     Reference(format!("project/{id}"))
 }
@@ -117,6 +127,9 @@ fn about_invitations(ids: &[i64]) -> Vec<Reference> {
     ids.iter().copied().map(about_invitation).collect()
 }
 
+#[deprecated(
+    note = "transitional bridge from the old code of Participation to Delivery, removed by the change that moves Participation"
+)]
 pub fn recipient(member: &MemberView) -> Recipient {
     Recipient {
         member: member.id,
@@ -125,6 +138,9 @@ pub fn recipient(member: &MemberView) -> Recipient {
     }
 }
 
+#[deprecated(
+    note = "transitional bridge from the old code of Participation to Delivery, removed by the change that moves Participation"
+)]
 pub fn legal_footer(legal_links: &LegalLinks, language: &str) -> (String, String) {
     let localizer = localization::localizer();
     let links: Vec<(String, String)> = [
@@ -428,7 +444,7 @@ mod tests {
                 .unwrap();
             let mut connection = pool.acquire().await.unwrap();
             let mail = NewMessage {
-                recipient: recipient_at(&pool, "ada@example.org").await,
+                recipient: recipient_at(pool, "ada@example.org").await,
                 reference: None,
                 preheader: "Preheader".to_owned(),
                 subject: format!("Invitation {token}"),
@@ -675,7 +691,7 @@ mod tests {
         async fn enqueue_test_mail(pool: &PgPool, token: &str) {
             let mut connection = pool.acquire().await.unwrap();
             let mail = NewMessage {
-                recipient: recipient_at(&pool, "organizer@example.org").await,
+                recipient: recipient_at(pool, "organizer@example.org").await,
                 reference: None,
                 preheader: "Preheader".to_owned(),
                 subject: format!("Response {token}"),
@@ -1058,7 +1074,7 @@ mod tests {
         async fn enqueue_calendar_mail(pool: &PgPool, token: &str) {
             let mut connection = pool.acquire().await.unwrap();
             let mail = NewMessage {
-                recipient: recipient_at(&pool, "organizer@example.org").await,
+                recipient: recipient_at(pool, "organizer@example.org").await,
                 reference: None,
                 preheader: "Preheader".to_owned(),
                 subject: format!("Calendar {token}"),

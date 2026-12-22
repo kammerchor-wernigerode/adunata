@@ -1,10 +1,9 @@
 use std::net::IpAddr;
 use std::time::SystemTime;
 
-use access_adapters::{RosterMembers, SignInLimiter, Tables, Wiring};
+use access_adapters::{RosterMembers, SignInLimiter, SignInMails, Tables, Texts, Wiring};
 use access_application::{
     Applicant, Clock, FirstOrganizer, LimitPerAddress, NotAdmitted, Person, Secret, Secrets,
-    SignInMail,
 };
 use axum::extract::FromRequestParts;
 use axum::http::request::Parts;
@@ -12,15 +11,13 @@ use axum::response::Response;
 use fluent_bundle::FluentArgs;
 use roster_adapters::{Database, MemberInput};
 use roster_application::OrganizerProof;
-use sqlx::{PgConnection, PgPool};
+use sqlx::PgPool;
 use use_case::Failure;
 
 use crate::api::AppState;
 use crate::configuration::{self, PublicUrl};
-use crate::delivery;
 use crate::roster::{Catalogs, Receivers};
 use crate::{localization, secret};
-use delivery_application::{NewMessage, Recipient};
 
 pub struct SystemSecrets;
 
@@ -65,32 +62,17 @@ fn to_roster(applicant: &Applicant) -> Result<roster_application::Applicant, Not
     })
 }
 
-#[deprecated(
-    note = "transitional adapter that sends the sign-in link with the old code of Delivery, moved into access-adapters by the change that moves Delivery"
-)]
-pub struct SignInMails {
-    public_url: PublicUrl,
-    instance: delivery::Instance,
-    local_mode: bool,
-}
-
-#[expect(deprecated, reason = "the transitional adapter implements its port")]
-impl SignInMail<PgConnection> for SignInMails {
-    async fn send(
-        &self,
-        connection: &mut PgConnection,
-        person: &Person,
-        secret: &str,
-    ) -> Result<(), Failure> {
-        let link = sign_in_link(&self.public_url, secret);
-        let message = sign_in_mail(person, &link, &self.instance);
-        delivery::queue(connection, &self.instance, &message).await?;
-        if self.local_mode {
-            tracing::info!(link, "sign-in link for local mode");
+impl Texts for Catalogs {
+    fn text(&self, language: &str, id: &str, values: &[(&str, &str)]) -> String {
+        let mut args = FluentArgs::new();
+        for (name, value) in values {
+            args.set(*name, *value);
         }
-        Ok(())
+        localization::localizer().message(language, id, &args)
     }
 }
+
+type Mails = SignInMails<delivery_adapters::Tables, Catalogs>;
 
 fn sign_in_link(public_url: &PublicUrl, secret: &str) -> String {
     public_url.link(&format!("/sign-in#{secret}"))
@@ -99,7 +81,7 @@ fn sign_in_link(public_url: &PublicUrl, secret: &str) -> String {
 impl Wiring for AppState {
     type Transactions = Database;
     type Members = Members;
-    type Mails = SignInMails;
+    type Mails = Mails;
     type Secrets = SystemSecrets;
     type Clock = SystemClock;
 
@@ -111,10 +93,14 @@ impl Wiring for AppState {
         members(self.time_zone.today())
     }
 
-    fn mails(&self) -> SignInMails {
+    fn mails(&self) -> Mails {
         SignInMails {
-            public_url: self.public_url.clone(),
-            instance: self.mail_instance(),
+            messages: delivery_adapters::Tables,
+            texts: Catalogs,
+            sign_in_page: self.public_url.link("/sign-in"),
+            privacy_notice: self.legal_links.privacy.clone(),
+            imprint: self.legal_links.imprint.clone(),
+            ensemble_name: self.ensemble_name.clone(),
             local_mode: self.local_mode,
         }
     }
@@ -245,52 +231,6 @@ pub async fn delete_expired(pool: &PgPool) -> Result<(), Failure> {
     access_application::delete_expired(&Database::new(pool.clone()), &Tables, &SystemClock).await
 }
 
-fn sign_in_mail(organizer: &Person, link: &str, instance: &delivery::Instance) -> NewMessage {
-    let localizer = localization::localizer();
-    let mut args = FluentArgs::new();
-    args.set("firstName", organizer.first_name.clone());
-    let suffix = if let Some(name) = &instance.ensemble_name {
-        args.set("ensemble", name.clone());
-        "-ensemble"
-    } else {
-        ""
-    };
-    let language = organizer.language.as_str();
-    let text = |id: &str| localizer.message(language, &format!("{id}{suffix}"), &args);
-    let subject = text("sign-in-mail-subject");
-    let heading = if instance.ensemble_name.is_some() {
-        text("sign-in-mail-heading")
-    } else {
-        subject.clone()
-    };
-    let body = text("sign-in-mail-body");
-    let button = text("sign-in-mail-button");
-    let greeting = localizer.message(language, "invitation-mail-greeting", &args);
-    let ignore = localizer.message(language, "sign-in-mail-ignore", &args);
-    let (footer_text, footer_html) = delivery::legal_footer(&instance.legal_links, language);
-    NewMessage {
-        recipient: Recipient {
-            member: organizer.id,
-            address: organizer.mail.clone(),
-            name: format!("{} {}", organizer.first_name, organizer.last_name),
-        },
-        reference: None,
-        text: format!("{greeting}\n\n{body}\n\n{link}\n\n{ignore}\n{footer_text}"),
-        html: format!(
-            "{}<p style=\"margin: 20px 0 12px;\">{}</p><p style=\"margin: 0 0 20px;\">{}</p>{}{}{footer_html}",
-            delivery_application::heading(&heading),
-            delivery_application::escape_html(&greeting),
-            delivery_application::escape_html(&body),
-            delivery_application::button(link, &button),
-            delivery_application::muted(&ignore, "16px 0 0")
-        ),
-        subject,
-        preheader: localizer.message(language, "sign-in-mail-preheader", &args),
-        language: organizer.language.clone(),
-        calendar: None,
-    }
-}
-
 #[cfg(test)]
 pub mod testing {
     use access_application::Applicant;
@@ -366,6 +306,7 @@ mod tests {
     mod sign_in {
         use super::*;
         use crate::configuration::LegalLinks;
+        use delivery_application::NewMessage;
 
         fn organizer() -> Person {
             Person {
@@ -380,9 +321,26 @@ mod tests {
 
         const LINK: &str = "https://adunata.example.org/sign-in#abc";
 
+        fn sign_in_mail(
+            person: &Person,
+            ensemble_name: Option<&str>,
+            legal_links: LegalLinks,
+        ) -> NewMessage {
+            SignInMails {
+                messages: delivery_adapters::Tables,
+                texts: Catalogs,
+                sign_in_page: String::new(),
+                privacy_notice: legal_links.privacy,
+                imprint: legal_links.imprint,
+                ensemble_name: ensemble_name.map(str::to_owned),
+                local_mode: false,
+            }
+            .message(person, LINK)
+        }
+
         #[test]
         fn content_of_the_sign_in_mail() {
-            let html = sign_in_mail(&organizer(), LINK, &delivery::Instance::default()).html;
+            let html = sign_in_mail(&organizer(), None, LegalLinks::default()).html;
             for part in [
                 ">Dein Anmeldelink für Adunata</h1>",
                 ">Hallo Ada,</p>",
@@ -398,18 +356,14 @@ mod tests {
 
         #[test]
         fn preheader_of_the_sign_in_mail() {
-            let named = delivery::Instance {
-                ensemble_name: Some("Vocal Ensemble Lindenhall".to_owned()),
-                ..delivery::Instance::default()
-            };
             for (language, preheader) in [
                 ("en", "The link works for one hour and only once."),
                 ("de", "Der Link gilt eine Stunde und funktioniert einmal."),
             ] {
                 let mut organizer = organizer();
                 organizer.language = language.to_owned();
-                for instance in [&delivery::Instance::default(), &named] {
-                    let mail = sign_in_mail(&organizer, LINK, instance);
+                for ensemble_name in [None, Some("Vocal Ensemble Lindenhall")] {
+                    let mail = sign_in_mail(&organizer, ensemble_name, LegalLinks::default());
                     assert_eq!(mail.preheader, preheader);
                     assert_ne!(mail.preheader, mail.subject);
                     let preheader = preheader.to_lowercase();
@@ -422,7 +376,7 @@ mod tests {
 
         #[test]
         fn plain_text_of_the_sign_in_mail() {
-            let text = sign_in_mail(&organizer(), LINK, &delivery::Instance::default()).text;
+            let text = sign_in_mail(&organizer(), None, LegalLinks::default()).text;
             assert_eq!(
                 text,
                 format!(
@@ -435,11 +389,11 @@ mod tests {
         fn sign_in_mail_with_the_name_of_the_ensemble() {
             let mut organizer = organizer();
             organizer.language = "en".to_owned();
-            let instance = delivery::Instance {
-                ensemble_name: Some("Vocal Ensemble Lindenhall".to_owned()),
-                ..delivery::Instance::default()
-            };
-            let mail = sign_in_mail(&organizer, LINK, &instance);
+            let mail = sign_in_mail(
+                &organizer,
+                Some("Vocal Ensemble Lindenhall"),
+                LegalLinks::default(),
+            );
             assert_eq!(
                 mail.subject,
                 "Your sign-in link · Vocal Ensemble Lindenhall"
@@ -463,7 +417,7 @@ mod tests {
         fn sign_in_mail_without_the_name_of_the_ensemble() {
             let mut organizer = organizer();
             organizer.language = "en".to_owned();
-            let mail = sign_in_mail(&organizer, LINK, &delivery::Instance::default());
+            let mail = sign_in_mail(&organizer, None, LegalLinks::default());
             assert_eq!(mail.subject, "Your sign-in link for Adunata");
             assert!(
                 mail.html.contains(">Sign in to Adunata</a>"),
@@ -478,11 +432,7 @@ mod tests {
                 privacy: Some("https://ensemble.example.org/privacy".to_owned()),
                 imprint: Some("https://ensemble.example.org/imprint".to_owned()),
             };
-            let instance = delivery::Instance {
-                legal_links: legal,
-                ensemble_name: None,
-            };
-            let mail = sign_in_mail(&organizer(), LINK, &instance);
+            let mail = sign_in_mail(&organizer(), None, legal);
             assert!(
                 mail.text.ends_with("ignoriere diese Mail.\n\n--\nDatenschutzerklärung: https://ensemble.example.org/privacy\nImpressum: https://ensemble.example.org/imprint\n"),
                 "{}",

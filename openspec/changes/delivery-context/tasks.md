@@ -28,7 +28,7 @@ Before this group, measure the duration of `factory/checks.sh` with the two new 
 ## 5. Wiring and senders
 
 - [x] 5.1 Create `server/src/delivery.rs` with the wiring, the timer and the deprecated bridge of decision 9. Let `invitations.rs`, `project_links.rs`, `line_ups.rs`, `joins.rs`, `planning.rs` and `roster.rs` queue, withdraw and remove through it and build their content with the building blocks of Delivery. Move the test inserts with an invitation or a project to `delivery.messages`, also in `client/e2e/project.e2e.ts`. Verify that the server tests pass with no test removed and that the count of tests is not lower than before.
-- [ ] 5.2 Move the adapter for the sign-in mail into `access-adapters` with the trait for the texts in the wiring of Access. Verify that the integration tests of the sign-in mail pass, the one for local mode included.
+- [x] 5.2 Move the adapter for the sign-in mail into `access-adapters` with the trait for the texts in the wiring of Access. Verify that the integration tests of the sign-in mail pass, the one for local mode included.
 - [x] 5.3 Delete `server/src/mail.rs`. Verify with a search that no file names `mail::` as a module and that no production code outside `delivery-adapters` names `delivery.messages`.
 
 ## 6. Documentation

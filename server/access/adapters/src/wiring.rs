@@ -6,6 +6,10 @@ use use_case::Transactions;
 
 use crate::SignInLimiter;
 
+pub trait Texts: Sync {
+    fn text(&self, language: &str, id: &str, values: &[(&str, &str)]) -> String;
+}
+
 pub trait Wiring: Clone + Send + Sync + 'static {
     type Transactions: Transactions<Connection = PgConnection> + Send;
     type Members: Members<PgConnection> + Send;

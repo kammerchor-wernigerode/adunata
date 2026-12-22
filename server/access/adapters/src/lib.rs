@@ -9,6 +9,7 @@ mod role_store;
 mod session_store;
 mod sign_in;
 mod sign_in_link_store;
+mod sign_in_mail;
 mod wiring;
 
 pub use check::check;
@@ -17,7 +18,8 @@ pub use member_events::{LAST_ORGANIZER, RosterEvents};
 pub use members::RosterMembers;
 pub use origin::with_origin_check;
 pub use sign_in::{SignInRequest, SignedInOrganizer};
-pub use wiring::Wiring;
+pub use sign_in_mail::SignInMails;
+pub use wiring::{Texts, Wiring};
 
 use utoipa_axum::router::OpenApiRouter;
 

@@ -8,10 +8,12 @@ version = "0.0.0"
 dependencies = [
  "access-application",
  "axum",
+ "delivery-application",
  "roster-application",
  "serde",
  "sqlx",
  "time",
+ "tracing",
  "use-case",
  "utoipa",
  "utoipa-axum",

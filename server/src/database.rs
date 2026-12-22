@@ -1063,6 +1063,16 @@ mod integration {
         assert_eq!(foreign_keys, expected);
     }
 
+    type Shown = (
+        Option<i64>,
+        Option<i64>,
+        Option<String>,
+        Option<String>,
+        i32,
+        bool,
+        bool,
+    );
+
     #[tokio::test]
     async fn delivery_moves_into_its_schema_and_the_view_shows_the_old_columns() {
         let database = empty_database().await;
@@ -1085,15 +1095,6 @@ mod integration {
             .fetch_one(&pool)
             .await
             .unwrap();
-        type Shown = (
-            Option<i64>,
-            Option<i64>,
-            Option<String>,
-            Option<String>,
-            i32,
-            bool,
-            bool,
-        );
         let shown: Vec<Shown> = sqlx::query_as(
             "SELECT invitation_id, project_id, recipient, calendar, attempts, sent_at IS NOT NULL, failed_at IS NOT NULL FROM mail_outbox ORDER BY id",
         )
