@@ -24,6 +24,7 @@
       <sourceFolder url="file://$MODULE_DIR$/server/use-case/src" isTestSource="false" />
       <excludeFolder url="file://$MODULE_DIR$/.claude/worktrees" />
       <excludeFolder url="file://$MODULE_DIR$/.direnv" />
+      <excludeFolder url="file://$MODULE_DIR$/.worktrees" />
       <excludeFolder url="file://$MODULE_DIR$/client/dist" />
       <excludeFolder url="file://$MODULE_DIR$/client/playwright-report" />
       <excludeFolder url="file://$MODULE_DIR$/client/test-results" />
