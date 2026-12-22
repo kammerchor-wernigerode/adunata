@@ -133,7 +133,7 @@ A migration creates the schema `delivery` and moves `mail_outbox` into it as `de
 
 A view `mail_outbox` in the old schema shows the table under its old column names and derives `invitation_id` and `project_id` from the reference. The three reads of the old code of Participation and its tests keep working through it. Production code never writes through it, and `dev/structure.py` checks that. A test that inserts a row with an invitation or a project writes into `delivery.messages`, because a derived column takes no value. So does the test that puts a row trigger on the outbox, because PostgreSQL allows no such trigger on a view. The end-to-end test that stores a failed mail of a project does the same. A test that marks a mail as sent or failed with SQL also writes into the table, because it has to clear the name of the recipient, which the view does not show.
 
-The list of invitations asks the view for the newest mail once per invitation. An index on the expression of the view keeps this fast, about 0.2 instead of 110 milliseconds for 100 invitations and 7,800 messages. It goes together with the view.
+The list of invitations asks the view for the newest mail once per invitation. An index on the expression of the view keeps this fast, about 0.1 instead of 12 milliseconds for 100 invitations and 7,800 messages. It goes together with the view.
 
 ### 9. Wiring, the bridge and the receivers
 
