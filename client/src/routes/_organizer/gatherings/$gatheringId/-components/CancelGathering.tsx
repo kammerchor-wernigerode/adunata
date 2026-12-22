@@ -14,7 +14,9 @@ export function CancelGathering({ gathering, mailNotCertain, onCancelled, onQues
   const translate = useTranslate()
 
   async function confirm() {
-    if ((await cancel(gathering.id)).status !== 204) return false
+    const { status } = await cancel(gathering.id)
+    const cancelledOrEndedMeanwhile = status === 422
+    if (status !== 204 && !cancelledOrEndedMeanwhile) return false
     await onCancelled()
     return true
   }

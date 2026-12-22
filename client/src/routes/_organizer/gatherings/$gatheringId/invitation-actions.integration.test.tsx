@@ -188,6 +188,20 @@ describe('invitation actions', () => {
     await waitFor(() => expect(document.activeElement).toBe(statement))
   })
 
+  it('leads to "Cancelled" without an error when the server refuses to cancel a gathering that was cancelled meanwhile', async () => {
+    organizerPage()
+    const question = await openQuestion('Cancel gathering')
+    server.use(
+      http.post('*/api/gatherings/5/cancellation', () => HttpResponse.json({ errors: [] }, { status: 422 })),
+      getGetGatheringMockHandler({ ...weekend, cancelled: true }),
+    )
+    await userEvent.click(within(question).getByRole('button', { name: 'Cancel gathering' }))
+    const statement = await screen.findByText('Cancelled')
+    await waitFor(() => expect(document.activeElement).toBe(statement))
+    expect(screen.queryByRole('alertdialog')).toBeNull()
+    expect(screen.queryByText('Something went wrong. Try again.')).toBeNull()
+  })
+
   it('closes the question when the organizer moves to another gathering', async () => {
     const { router } = organizerPage([adaInvited], createMemoryHistory({ initialEntries: ['/gatherings/6', '/gatherings/5'], initialIndex: 1 }))
     server.use(http.get('*/api/gatherings/6', () => HttpResponse.json({ ...weekend, id: 6, title: 'Concert' })))
