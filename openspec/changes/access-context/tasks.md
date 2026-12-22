@@ -11,9 +11,9 @@ Each group leaves a state in which `factory/checks.sh` passes, so one commit or 
 
 ## 2. Domain of Access
 
-- [ ] 2.1 Create `access-domain` at `server/access/domain` with the organizer role and its two rules of decision 3. Verify with unit tests that an inactive member gets no role and that the last active organizer keeps it, also when other holders exist who are all inactive.
-- [ ] 2.2 Add the sign-in link with its rules. Verify with unit tests that a link works once, that it fails at the instant of its end and works right before it, and that the fourth link of a member within one hour is refused while a link older than one hour does not count.
-- [ ] 2.3 Add the session. Verify with unit tests that it counts right before its end and no longer at its end.
+- [x] 2.1 Create `access-domain` at `server/access/domain` with the organizer role and its two rules of decision 3. Verify with unit tests that an inactive member gets no role and that the last active organizer keeps it, also when other holders exist who are all inactive.
+- [x] 2.2 Add the sign-in link with its rules. Verify with unit tests that a link works once, that it fails at the instant of its end and works right before it, and that the fourth link of a member within one hour is refused while a link older than one hour does not count.
+- [x] 2.3 Add the session. Verify with unit tests that it counts right before its end and no longer at its end.
 
 ## 3. Use cases of Access
 
