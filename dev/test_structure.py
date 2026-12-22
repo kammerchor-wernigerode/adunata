@@ -76,6 +76,14 @@ class Structure(unittest.TestCase):
         problem = self.problem("roster-adapters depends on access-application")
         self.assertIn("in the direction of the context map", problem)
 
+    def test_the_adapters_of_a_notified_context_may_implement_the_port_of_the_raising_one(self):
+        crate = next(crate for crate in structure.crates(self.root) if crate.name == "delivery-domain")
+        crate.name, crate.ring = "delivery-adapters", "adapters"
+        names = {known.name for known in structure.crates(self.root)}
+        allowed = structure.allowed_crates(crate, names)
+        self.assertIn("roster-application", allowed)
+        self.assertNotIn("planning-application", allowed)
+
     def test_an_application_crate_with_a_database_library_fails(self):
         self.replace("server/roster/application/Cargo.toml", "roster-domain.workspace = true", "roster-domain.workspace = true\nsqlx.workspace = true")
         problem = self.problem("roster-application depends on the library sqlx")

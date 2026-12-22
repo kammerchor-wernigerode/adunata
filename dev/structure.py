@@ -10,6 +10,11 @@ CONTEXT_MAP = {
     "participation": {"planning", "roster", "delivery"},
     "access": {"roster", "delivery"},
 }
+NOTIFICATIONS = {
+    "participation": {"planning", "roster"},
+    "access": {"roster"},
+    "delivery": {"roster"},
+}
 ALLOWED_LIBRARIES = {
     "kernel": set(),
     "use-case": set(),
@@ -89,8 +94,9 @@ def allowed_crates(crate, names):
         return {"kernel"}
     if crate.ring == "application":
         return {"kernel", "use-case", f"{crate.context}-domain"}
-    suppliers = {f"{supplier}-application" for supplier in CONTEXT_MAP.get(crate.context, set())}
-    return {"kernel", "use-case", "web"} | (own - {crate.name}) | suppliers
+    connected = CONTEXT_MAP.get(crate.context, set()) | NOTIFICATIONS.get(crate.context, set())
+    connected_applications = {f"{context}-application" for context in connected}
+    return {"kernel", "use-case", "web"} | (own - {crate.name}) | connected_applications
 
 
 def way_for(crate, dependency, names):
