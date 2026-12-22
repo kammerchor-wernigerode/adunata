@@ -200,14 +200,15 @@ export function GatheringForm({ gathering, project, onStepChange }: Props) {
     setSaved(undefined)
     if (membersInvited && joins(values)) return openStep(values)
     const result = gathering ? await changeGathering(gathering.id, values) : await createGathering(values)
-    if (result.status === 422 && countsChanged(result.data)) return openStep(values, translate('join-check-changed', { title: values.title }))
+    if (result.status === 422 && refusedAsChanged(result.data)) {
+      await refreshCounts()
+      return openStep(values, translate('join-check-changed', { title: values.title }))
+    }
     await settle(result, values, addAnother, false)
   }
 
-  function countsChanged(answered: ValidationErrors) {
-    const changed = refusedAsChanged(answered)
-    if (changed && gathering) void queryClient.invalidateQueries({ queryKey: getGetGatheringCountsQueryKey(gathering.id) })
-    return changed
+  async function refreshCounts() {
+    if (gathering) await queryClient.invalidateQueries({ queryKey: getGetGatheringCountsQueryKey(gathering.id) })
   }
 
   function joins(values: GatheringInput) {
@@ -224,7 +225,10 @@ export function GatheringForm({ gathering, project, onStepChange }: Props) {
     if (!changesNobody) return showStep({ values, check, error, pending: false })
     if (wasLeft()) return
     const answer = await changeGathering(gathering.id, { ...values, joinConfirmation: check.confirmation })
-    if (answer.status === 422 && countsChanged(answer.data)) return checkAgain(values)
+    if (answer.status === 422 && refusedAsChanged(answer.data)) {
+      await refreshCounts()
+      return checkAgain(values)
+    }
     await settle(answer, values, false, false)
   }
 
@@ -239,7 +243,10 @@ export function GatheringForm({ gathering, project, onStepChange }: Props) {
       return
     }
     const done = await finished(async () => {
-      if (result?.status === 422 && countsChanged(result.data)) return checkAgain(values, joinSaveId)
+      if (result?.status === 422 && refusedAsChanged(result.data)) {
+        await refreshCounts()
+        return checkAgain(values, joinSaveId)
+      }
       if (result?.status === 401 || result?.status === 422) {
         showStep(result.status === 422 ? undefined : { ...step, pending: false })
         return settle(result, values, false, true)
