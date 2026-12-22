@@ -45,7 +45,7 @@ Alternative: `AlertDialogAction` with `preventDefault`. It works, but it hides t
 
 The component stores the title and the description in state when it opens and shows that state until it closes. A caller that would render nothing because its data is gone keeps the component mounted while the question is open. `CancelGathering.tsx` already keeps its wording this way.
 
-After a failure of "Stop asking" the page reads the member again, as today. When the member joined the line-up meanwhile, the page swaps the component, so the question closes with it. The page then shows the view of a member of the line-up without an error and puts the focus on the main heading. The page of the member owns that focus, because `AskedLineUp.tsx` is gone by then.
+After a failure of "Stop asking" the page reads the member again, as today. When the member joined the line-up meanwhile, the page swaps the component, so the question closes with it. The page then shows the view of a member of the line-up without an error and puts the focus on the main heading. The component `MemberLineUp.tsx` chooses between the two views and owns that focus, because `AskedLineUp.tsx` is gone by then. `TakeOffGathering.tsx` focuses the main heading the same way when its section is gone after "Back". Both use the hook `useFocusAfterQuestion`.
 
 Alternative: a description that follows the data. The organizer would confirm a sentence that changed after they read it.
 
@@ -63,7 +63,7 @@ Only the confirming button uses the variant. The buttons on the pages keep `outl
 
 ### A refusal and status 404 of the deletion of a member
 
-The component takes an optional text for the failure. `DeleteMember.tsx` passes the reason of a refusal, so it shows inside the dialog and no longer in the alert of the form. After a refusal the focus goes to "Back", because a new try cannot succeed, and closing the question clears the reason. Status 404 runs the same path as status 204.
+The function that sends the request answers with success, with failure or with the reason of a refusal. `DeleteMember.tsx` answers with that reason, so it shows inside the dialog and no longer in the alert of the form. After a refusal the focus goes to "Back", because a new try cannot succeed, and closing the question clears the reason. Status 404 runs the same path as status 204. The page of the member keeps the deleted member until the list opens, as the page of a section does. Otherwise the reload of the members sends it to the list without the alert.
 
 ### Focus after a cancellation
 

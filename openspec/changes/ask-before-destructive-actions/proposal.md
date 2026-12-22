@@ -35,6 +35,7 @@ None.
 
 - Client: `useWithdrawPeriod`, `WithdrawButtons` and their tests go. `DeleteMember.tsx`, `DeleteSection.tsx`, `DeleteProject.tsx`, `DeleteGathering.tsx`, `RemoveFromLineUp.tsx`, `AskedLineUp.tsx`, `TakeOffGathering.tsx` and `CancelGathering.tsx` open the dialog. A new shadcn component `alert-dialog` and a variant `destructive` of the button come.
 - Catalogs: the texts of the period go in `server/locales/en.ftl` and `server/locales/de.ftl`, and the titles and the two descriptions of the cancellation come.
+- Page of a member: it keeps the deleted member until the list opens, so the alert about the deletion never gets lost.
 - Tests: `client/e2e/withdraw.e2e.ts`, the part of `client/e2e/line-up.e2e.ts` that uses the pause button, `client/e2e/contrast.e2e.ts` and the integration tests of the eight components.
 - Server and API: no change.
 - Dependencies: none. The package `radix-ui`, which the client already uses, holds the alert dialog.

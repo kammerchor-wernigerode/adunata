@@ -25,14 +25,14 @@ The title of the question SHALL be a question that names the person or the thing
 - **THEN** the dialog shows its title and its two buttons and has no description
 
 ### Requirement: Text of an open question
-The title and the description of an open question SHALL keep the text they opened with, also when the data of the page loads again, changes or is gone, so the organizer confirms what they read.
+The title and the description of an open question SHALL keep the text they opened with, also when the data of the page loads again, changes or is gone, so the organizer confirms what they read. A page that shows "Page that does not load" or opens another page because its data answers with an error closes the question with it.
 
 #### Scenario: Data changes behind the question
 - **WHEN** an organizer presses "Delete gathering" on a gathering whose sentence of consequence reads "12 members get the cancellation mail. All responses are lost." and the overview then loads again with 11 such members
 - **THEN** the description of the open question still reads "12 members get the cancellation mail. All responses are lost."
 
 #### Scenario: Data goes behind the question
-- **WHEN** the question of a deletion is open and a new load of the data of the page fails
+- **WHEN** the question of a deletion is open and a new load of the data of the page gets no answer from the server
 - **THEN** the question stays open with its title and its description
 
 ### Requirement: Buttons of the question
