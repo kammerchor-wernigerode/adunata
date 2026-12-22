@@ -12,7 +12,8 @@ pub struct RetentionPeriods {
 }
 
 fn kept_since(days: Option<u32>, today: Date) -> Option<Date> {
-    today.checked_sub(Duration::days(i64::from(days?)))
+    let period = Duration::days(i64::from(days?));
+    Some(today.checked_sub(period).unwrap_or(Date::MIN))
 }
 
 pub async fn delete_expired<T, S, P>(
@@ -105,6 +106,13 @@ mod tests {
 
     fn expire(ports: &Ports, periods: RetentionPeriods) -> Result<(), Failure> {
         run(delete_expired(ports, ports, ports, ports, periods))
+    }
+
+    #[test]
+    fn a_period_longer_than_the_calendar_still_deletes() {
+        let today = time::macros::date!(2027 - 03 - 14);
+        assert_eq!(kept_since(Some(u32::MAX), today), Some(Date::MIN));
+        assert_eq!(kept_since(None, today), None);
     }
 
     #[test]
