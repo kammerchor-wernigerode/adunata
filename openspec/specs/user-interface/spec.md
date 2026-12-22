@@ -482,11 +482,26 @@ The header SHALL stand on the page colour and show, in the serif typeface, the n
 
 #### Scenario: No name set
 - **WHEN** the operator set no name and anyone opens any page
-- **THEN** the header shows "Adunata" as today
+- **THEN** the header shows "Adunata"
 
 #### Scenario: Long name without navigation
 - **WHEN** the operator set the name `Project Ensemble for Early Music Elbaue` and a person without a session opens the sign-in page at 320 px
 - **THEN** the name wraps, the language select stays in the header and the page scrolls only vertically
+
+### Requirement: Letters of the name in the header
+The header SHALL set the name of the product in small letters through its style, so that the text stays "Adunata". The name of an ensemble SHALL keep its letters as the operator wrote them.
+
+#### Scenario: Capitals of an ensemble
+- **WHEN** the operator set the name `Vocal Ensemble Lindenhall` and anyone opens any page
+- **THEN** the header shows the name with its capitals
+
+#### Scenario: Small letters of the product
+- **WHEN** the operator set no name and anyone opens any page
+- **THEN** the header shows "Adunata", set in small letters
+
+#### Scenario: Ensemble with the name of the product
+- **WHEN** the operator set the name `Adunata` and anyone opens any page
+- **THEN** the header shows "Adunata" with its capital
 
 ### Requirement: Navigation in the header
 The navigation of organizers SHALL show the entries "Gatherings", "Members" and "Settings", in German "Treffen", "Mitglieder" and "Einstellungen", in this order. The current entry of the navigation SHALL have the weight 600 and an underline of 2 px in the primary colour. The entries SHALL wrap to a further line before they leave the screen.
@@ -968,3 +983,13 @@ A press while the request of a button runs SHALL start no second request.
 - **WHEN** an organizer presses "Notify" in the dialog of the overview of a gathering and presses it again before the button is disabled
 - **THEN** exactly one `POST` of the notification goes out
 
+### Requirement: Icon of the client
+Every page SHALL name an icon for the browser tab and one for the home screen of a phone. The icon SHALL show a white, small "a" of the serif typeface on the primary colour of the light colour scheme, in both colour schemes. The server SHALL serve both without a sign-in.
+
+#### Scenario: Browser tab
+- **WHEN** a person without a session opens the sign-in page
+- **THEN** the browser tab shows the icon
+
+#### Scenario: Home screen of a phone
+- **WHEN** a person adds a page of Adunata to the home screen of a phone
+- **THEN** the home screen shows the icon and no picture of the page
