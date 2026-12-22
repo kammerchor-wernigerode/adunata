@@ -22,7 +22,7 @@ mod integration {
         taken_out: Option<&str>,
     ) {
         let member_id = member(pool, &crate::secret::generate(), "en").await;
-        let invitation_id: i64 = sqlx::query_scalar("INSERT INTO invitations (gathering_id, member_id, notified, taken_out) VALUES ($1, $2, $3, $4) RETURNING id")
+        let invitation_id: i64 = sqlx::query_scalar("INSERT INTO participation.invitations (gathering_id, member_id, notified, taken_out) VALUES ($1, $2, $3, $4) RETURNING id")
             .bind(gathering_id)
             .bind(member_id)
             .bind(notified)
@@ -30,7 +30,7 @@ mod integration {
             .fetch_one(pool)
             .await
             .unwrap();
-        sqlx::query("INSERT INTO responses (invitation_id, status, changed_by) SELECT $1, $2, 'member' WHERE $2 IS NOT NULL")
+        sqlx::query("INSERT INTO participation.responses (invitation_id, status, changed_by) SELECT $1, $2, 'member' WHERE $2 IS NOT NULL")
             .bind(invitation_id)
             .bind(status)
             .execute(pool)

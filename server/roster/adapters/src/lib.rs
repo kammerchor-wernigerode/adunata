@@ -1,5 +1,3 @@
-#[cfg(test)]
-mod control_characters;
 mod member_routes;
 mod member_store;
 mod members;

@@ -11,7 +11,7 @@ The code crosses the border of its context in four ways.
 - It reaches Delivery through the bridge in `server/src/delivery.rs`.
 - It receives the events of Planning and Roster through receivers in `server/src/planning.rs` and `server/src/roster.rs`.
 
-Every one of these structures carries `#[deprecated]` or stands in the table of [transitional structures](../../../docs/arc42/11-risks-and-technical-debt.md#transitional-structures). The seven tables `invitations`, `responses`, `line_ups`, `project_links`, `asked_declines`, `project_mail_gatherings` and `project_link_old_links` are the last tables of the old schema. Their foreign keys into Roster and Planning already have no cascade.
+Every one of these structures carries `#[deprecated]` or stands in the table of transitional structures. The seven tables `invitations`, `responses`, `line_ups`, `project_links`, `asked_declines`, `project_mail_gatherings` and `project_link_old_links` are the last tables of the old schema. Their foreign keys into Roster and Planning already have no cascade.
 
 The architecture documentation leaves three points about Participation open. It does not say where the line-up stands in the order of locks, which aggregate a join of Planning and the retention of Participation both lock and through which port.
 
@@ -208,6 +208,10 @@ The same migration creates one view per moved table in the old schema, under the
 
 Step 3 adds a migration that drops all twelve views and the two indexes on `delivery.messages` that serve only the view `mail_outbox`. The tests then name the tables with their schema. This pull request changes names and no logic.
 
+The view `mail_outbox` split the reference of a message into the identifiers of an invitation and of a project. A test that needs one of them reads it from the reference in its own statement, so what it compares stays the same.
+
+The seeds of the migration tests write into tables of an older version, which lie in the old schema. They name the schema `public`, so a search for a table without its schema finds nothing. The test that compares the columns of each view with its table migrates to the last version that has the views, because no test is removed. The test of the move of Delivery reads the old columns from the reference and carries a new name, because its old name spoke of the view.
+
 Moving the tables in step 3 was rejected. The adapters of step 2 would then name tables without a schema, and step 3 would change every statement again.
 
 The project is not stable, so the migrations aim at a correct result and not at a short lock.
@@ -229,13 +233,15 @@ A test that holds a lock in an open transaction lends its connection to the use 
 |Extractor for the check of a session|2|Goes with its last route.|
 |Views `members`, `gatherings`, `projects`, `gathering_projects`, `mail_outbox`|3|Go, with the two indexes of the last one.|
 |Views of the seven tables of Participation|3|Go.|
-|Copy of the check for control characters in `web`|3|Goes. The names of the first organizer are names of a member, so the configuration checks them with the rule of the domain of Roster.|
+|Copy of the check for control characters in `web`|3|Goes. The names of the first organizer are names of a member, so the configuration checks them with the rule of the domain of Roster. `roster-application` passes the rule on, as it does with the types of its domain, so the binary needs no dependency on a domain crate. The type for a name of a person was rejected, because it also limits the length, and the configuration would then refuse a name with a message about control characters.|
 
 The old modules keep their integration tests in the binary, against the new routes, as the moved contexts do. Their unit tests move with the rule they test. A helper of a test that calls a function of the old production code calls the route or the use case instead.
 
 Step 3 also removes what exists only for the migration outside the code. These are the state of the migration and the transitional structures in section 11, the sentences in sections 5, 6, 8 and 10 that point to them, the two passages of the skill `arc42` that name the table of the migration, the check for writes through a view in `dev/structure.py` and the two rules in `AGENTS.md` about features during the migration and about code that does not follow the target.
 
 `dev/structure.py` reads the state of the migration today and requires the folder of a building block only when its state is not "not started". Without the table every block would count as not started and the check would never fire. Step 3 therefore removes the reading of the table and requires the folder of every black box.
+
+The check for writes through a view was the only one that read the SQL of the binary. Without it the binary could name a table of any context unnoticed, although [ownership of tables](../../../docs/arc42/08-cross-cutting-concepts.md#ownership-of-tables) says that only the adapters of a context name its schema. The check for schemas therefore covers the binary too, whose production code names none.
 
 The tests of the copy of the check for control characters go with the copy. These are the tests of the copy in `server/web/src/lib.rs` and the test in `server/roster/adapters/src/control_characters.rs` that compares the copy with the rule of the domain. They have no subject once the copy is gone, and the rule of the domain keeps its own tests.
 
@@ -257,7 +263,7 @@ Each pull request reports the duration of the job `Build (x86_64-linux)` against
 |8|3|The first paragraph, validation and testing lose their references to old code and to the transitional structures.|
 |[10 Quality requirements](../../../docs/arc42/10-quality-requirements.md)|3|Scenarios whose check exists after the move name it.|
 |[11 Risks and technical debt](../../../docs/arc42/11-risks-and-technical-debt.md)|2|Participation is done. The rows of the structures that step 2 removes go.|
-|11|3|The state of the migration and the transitional structures go. The risks about the target that the code does not follow, about SQL across modules and about the pause of feature work go. The risk about the mail during a change of the address names the issue of the change that closes it. The risk about the duration of the build names the measured duration.|
+|11|3|The state of the migration and the transitional structures go. The risks about the target that the code does not follow, about SQL across modules, about the pause of feature work and about the tests that secure the migration go. The risk about locks names the scenario that lists the tests. The risk about the mail during a change of the address names the issue of the change that closes it. The risk about the duration of the build names the measured duration.|
 |[12 Glossary](../../../docs/arc42/12-glossary.md)|2|Only where a term of the code differs from its entry.|
 
 No decision of this change needs a record. Each has a section that holds its subject, and none changes an existing record.

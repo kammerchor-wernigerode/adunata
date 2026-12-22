@@ -1,7 +1,5 @@
 # Cross-cutting concepts
 
-This file describes the target architecture for the structure of the server. The [state of the migration](11-risks-and-technical-debt.md#state-of-the-migration) says which part of the code follows it.
-
 ## Structure of a context
 
 Every context has the same four rings. This concept is the one place that describes them, and the [white box of the server](05-building-block-view.md#white-box-server) links here. Source code dependencies point inward. The diagram shows the rings that Adunata writes, and the arrows mean "depends on".
@@ -54,7 +52,7 @@ The [context map](05-building-block-view.md#white-box-server) fixes the directio
 
 ## Ownership of tables
 
-Each context has its own schema in PostgreSQL, and only its adapters name that schema. Another context holds only identifiers of the data and reads it through a port, see [how contexts connect](#how-contexts-connect). A check of the build lets each adapter crate name only the schema of its context.
+Each context has its own schema in PostgreSQL, and only its adapters name that schema. Another context holds only identifiers of the data and reads it through a port, see [how contexts connect](#how-contexts-connect). A check of the build lets each adapter crate name only the schema of its context and the binary none.
 
 A foreign key from a table of one context into a table of another stays, without a cascade. The database then refuses to delete a row that another context still names. The owner of the row raises a domain event before it deletes the row, and each receiver deletes its own rows in the same transaction. A receiver that forgets a table makes the deletion fail instead of leaving personal data behind, which fits the rank of reliability above maintainability. The price is that the migration of one context names the schema of another. No constraint across schemas was rejected, because it gives up a protection that costs nothing at runtime in one database. A cascade was rejected, because it deletes rows of a context without its code.
 
@@ -118,7 +116,7 @@ Errors fall into three categories.
 
 A value object checks itself when it is created, so a value of the domain is valid by construction. The inbound adapter turns input into value objects. Where a rule compares the input with stored data, such as a first day in the past that stays allowed when it did not change, the adapter hands on the plain input and the aggregate creates the value objects. The person then gets every error in one answer. The client checks the same input before, and the server checks again whatever the client checked. A handler answers a rejected value with status 422 and a list of field errors. Each error names the field and a code, never a text. The client turns the code into a message from the catalog and shows it at the field, so the text of an error lives in the catalog like every other text.
 
-Text fields of the HTTP API refuse control characters with the code `invalid`. Each domain checks its own text by this rule. The names from the configuration use the copy in `web`, see [transitional structures](11-risks-and-technical-debt.md#transitional-structures). A field of one line, such as a name or a title, allows none. A field of several lines, such as a description or a comment, allows only line breaks and tabs. The names of the first organizer come from the configuration and refuse control characters through the same check as a field of one line. The name of the ensemble comes from the configuration too and refuses control characters through a rule of its own.
+Text fields of the HTTP API refuse control characters with the code `invalid`. Each domain checks its own text by this rule. A field of one line, such as a name or a title, allows none. A field of several lines, such as a description or a comment, allows only line breaks and tabs. The names of the first organizer come from the configuration and refuse control characters through the rule of the domain of Roster, because they are names of a member. The name of the ensemble comes from the configuration too and refuses control characters through a rule of its own.
 
 The field error, its answer and the codes live in [web](05-building-block-view.md#web), and an inbound adapter turns an error of the domain into a field error.
 
@@ -301,7 +299,7 @@ Tests run at several levels. Each level checks what the level below cannot see.
 |End to end|A few complete flows work in a browser against the real binary, PostgreSQL and a mail server for tests. This level checks what needs computed colors and a layout, which are contrast, both color schemes and reflow on a narrow screen with enlarged text. It also checks the Content Security Policy, because every test fails once a page reports a violation of it. [`invitation.e2e.ts`](../../client/e2e/invitation.e2e.ts) is an example.|
 |Installation|Each supported way to run Adunata starts in a virtual machine, migrates the database, reports healthy and serves the client. [`nix/test.nix`](../../nix/test.nix) defines it.|
 
-A unit test has no input or output. It uses no database, no mail server, no socket, no file and no router. The domain and the application have no input or output either, so their tests run without a service. The tests of the adapters and of the binary need services. Every test with a service is an integration test. In server code that does not follow the target yet, every test that is no unit test is an integration test and lives in a module named `integration`, which the build uses to tell the two apart. On the client an integration test lives in a file named `*.integration.test.ts` or `*.integration.test.tsx`.
+A unit test has no input or output. It uses no database, no mail server, no socket, no file and no router. The domain and the application have no input or output either, so their tests run without a service. The tests of the adapters and of the binary need services. Every test with a service is an integration test. On the server an integration test lives in a module named `integration` or in `server/tests/`, which the build uses to tell the two apart. On the client an integration test lives in a file named `*.integration.test.ts` or `*.integration.test.tsx`.
 
 The structure checks enforce the rings of [the structure of a context](#structure-of-a-context). The scenarios for [maintainability](10-quality-requirements.md#maintainability) and [reliability](10-quality-requirements.md#reliability) name the checks that verify each one.
 

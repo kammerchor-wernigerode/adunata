@@ -2,7 +2,7 @@
 
 ## Why
 
-Several tests of the server miss what they are there to prove, and one test helper exists in three copies. A later change can then break a rule without a failing test. The migration to the [target architecture](../../../docs/arc42/11-risks-and-technical-debt.md#state-of-the-migration) moves this code into new crates and relies on these tests to show a mistake, so they get tidied first. Issue #345 lists the findings.
+Several tests of the server miss what they are there to prove, and one test helper exists in three copies. A later change can then break a rule without a failing test. The migration to the target architecture moves this code into new crates and relies on these tests to show a mistake, so they get tidied first. Issue #345 lists the findings.
 
 ## What Changes
 

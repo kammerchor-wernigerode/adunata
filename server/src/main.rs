@@ -475,7 +475,7 @@ mod integration {
         }
 
         async fn organizers(pool: &PgPool) -> Vec<String> {
-            sqlx::query_scalar("SELECT members.mail FROM members JOIN access.organizers ON organizers.member_id = members.id WHERE members.active ORDER BY members.id")
+            sqlx::query_scalar("SELECT members.mail FROM roster.members JOIN access.organizers ON organizers.member_id = members.id WHERE members.active ORDER BY members.id")
                 .fetch_all(pool)
                 .await
                 .unwrap()
@@ -512,7 +512,7 @@ mod integration {
                 .await
                 .unwrap();
             assert_eq!(response.status(), StatusCode::CREATED);
-            assert_eq!(count(&pool, "mail_outbox").await, 0);
+            assert_eq!(count(&pool, "delivery.messages").await, 0);
         }
 
         #[tokio::test]
@@ -534,7 +534,7 @@ mod integration {
         async fn instance_already_has_an_organizer() {
             let database = fresh_database().await;
             let pool = database.pool();
-            sqlx::query("WITH member AS (INSERT INTO members (first_name, last_name, mail, language) VALUES ('Clara', 'Schumann', 'clara@example.org', 'en') RETURNING id) INSERT INTO access.organizers (member_id) SELECT id FROM member")
+            sqlx::query("WITH member AS (INSERT INTO roster.members (first_name, last_name, mail, language) VALUES ('Clara', 'Schumann', 'clara@example.org', 'en') RETURNING id) INSERT INTO access.organizers (member_id) SELECT id FROM member")
                 .execute(&pool)
                 .await
                 .unwrap();
@@ -542,7 +542,7 @@ mod integration {
                 .await
                 .unwrap();
             assert_eq!(organizers(&pool).await, ["clara@example.org"]);
-            assert_eq!(count(&pool, "members").await, 1);
+            assert_eq!(count(&pool, "roster.members").await, 1);
         }
 
         #[tokio::test]

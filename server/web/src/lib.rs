@@ -71,16 +71,6 @@ impl<S: Clone + Send + Sync> FromRequestParts<S> for Wired<S> {
     }
 }
 
-#[deprecated(
-    note = "copy of the check of Roster for the names from the configuration, removed once the configuration uses the rule of Roster"
-)]
-#[must_use]
-pub fn holds_control_character(text: &str, several_lines: bool) -> bool {
-    text.chars().any(|character| {
-        character.is_control() && !(several_lines && matches!(character, '\n' | '\r' | '\t'))
-    })
-}
-
 #[must_use]
 pub fn field_error(field: &str, code: ErrorCode) -> FieldError {
     FieldError {
@@ -108,30 +98,4 @@ pub fn invalid(errors: Vec<FieldError>) -> Response {
         Json(ValidationErrors { errors }),
     )
         .into_response()
-}
-
-#[cfg(test)]
-#[expect(deprecated, reason = "tests of the transitional copy itself")]
-mod tests {
-    use super::holds_control_character;
-
-    #[test]
-    fn one_line_refuses_every_control_character() {
-        for text in ["a\0b", "a\u{1b}b", "a\u{7f}b", "a\u{85}b", "a\nb"] {
-            assert!(holds_control_character(text, false), "{text:?}");
-        }
-    }
-
-    #[test]
-    fn several_lines_allow_line_breaks_and_tabs_only() {
-        assert!(!holds_control_character("a\r\n\tb", true));
-        assert!(holds_control_character("a\0b", true));
-        assert!(holds_control_character("a\u{7}b", true));
-    }
-
-    #[test]
-    fn format_characters_stay_allowed() {
-        assert!(!holds_control_character("a\u{200d}b", false));
-        assert!(!holds_control_character("a\u{200d}b", true));
-    }
 }

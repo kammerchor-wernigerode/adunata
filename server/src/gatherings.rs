@@ -175,7 +175,7 @@ mod integration {
         let pool = database.pool();
         let (_, cookie) = signed_in_organizer(&pool).await;
         let id = invitations::testing::gathering(&pool, "Rehearsal weekend", 7, 9).await;
-        sqlx::query("UPDATE gatherings SET response_deadline_days = 7 WHERE id = $1")
+        sqlx::query("UPDATE planning.gatherings SET response_deadline_days = 7 WHERE id = $1")
             .bind(id)
             .execute(&pool)
             .await
@@ -209,10 +209,11 @@ mod integration {
         let database = fresh_database().await;
         let pool = database.pool();
         invitations::testing::gathering(&pool, "Rehearsal weekend", 7, 9).await;
-        let days: Option<i32> = sqlx::query_scalar("SELECT response_deadline_days FROM gatherings")
-            .fetch_one(&pool)
-            .await
-            .unwrap();
+        let days: Option<i32> =
+            sqlx::query_scalar("SELECT response_deadline_days FROM planning.gatherings")
+                .fetch_one(&pool)
+                .await
+                .unwrap();
         assert_eq!(days, None);
     }
 
@@ -279,7 +280,7 @@ mod integration {
             let member_id =
                 invitations::testing::member(pool, &format!("Member{index}"), "de").await;
             let invitation_id: i64 = sqlx::query_scalar(
-                "INSERT INTO invitations (gathering_id, member_id, notified) VALUES ($1, $2, true) RETURNING id",
+                "INSERT INTO participation.invitations (gathering_id, member_id, notified) VALUES ($1, $2, true) RETURNING id",
             )
             .bind(gathering_id)
             .bind(member_id)
@@ -287,7 +288,7 @@ mod integration {
             .await
             .unwrap();
             if let Some(status) = status {
-                sqlx::query("INSERT INTO responses (invitation_id, status, changed_by) VALUES ($1, $2, 'member')")
+                sqlx::query("INSERT INTO participation.responses (invitation_id, status, changed_by) VALUES ($1, $2, 'member')")
                     .bind(invitation_id)
                     .bind(status)
                     .execute(pool)
@@ -427,7 +428,7 @@ mod integration {
     }
 
     async fn version(pool: &sqlx::PgPool) -> (i32, bool) {
-        sqlx::query_as("SELECT version, changed_at > created_at FROM gatherings")
+        sqlx::query_as("SELECT version, changed_at > created_at FROM planning.gatherings")
             .fetch_one(pool)
             .await
             .unwrap()
@@ -519,7 +520,7 @@ mod integration {
     ) -> (i64, i64) {
         let member_id = invitations::testing::member(pool, first_name, "en").await;
         let invitation_id = sqlx::query_scalar(
-            "INSERT INTO invitations (gathering_id, member_id, notified, taken_out, secret_hash) VALUES ($1, $2, $3, $4, $5) RETURNING id",
+            "INSERT INTO participation.invitations (gathering_id, member_id, notified, taken_out, secret_hash) VALUES ($1, $2, $3, $4, $5) RETURNING id",
         )
         .bind(gathering_id)
         .bind(member_id)
@@ -549,7 +550,7 @@ mod integration {
         pool: &sqlx::PgPool,
     ) -> Vec<(Option<i64>, Option<i64>, String, Option<String>)> {
         sqlx::query_as(
-            "SELECT member_id, invitation_id, subject, calendar FROM mail_outbox ORDER BY id",
+            "SELECT member_id, substring(reference FROM '^invitation/(.*)$')::bigint, subject, calendar FROM delivery.messages ORDER BY id",
         )
         .fetch_all(pool)
         .await
@@ -565,18 +566,19 @@ mod integration {
 
     /// Puts the gathering in a new project, with the member in its line-up and asked there, a stored decline, a record of a project mail and an old link that name the gathering.
     async fn in_a_project(pool: &sqlx::PgPool, gathering_id: i64, member_id: i64) {
-        let project: i64 =
-            sqlx::query_scalar("INSERT INTO projects (name) VALUES ('Passion') RETURNING id")
-                .fetch_one(pool)
-                .await
-                .unwrap();
+        let project: i64 = sqlx::query_scalar(
+            "INSERT INTO planning.projects (name) VALUES ('Passion') RETURNING id",
+        )
+        .fetch_one(pool)
+        .await
+        .unwrap();
         for query in [
-            "INSERT INTO gathering_projects (gathering_id, project_id) VALUES ($2, $1)",
-            "INSERT INTO line_ups (project_id, member_id) VALUES ($1, $3)",
-            "INSERT INTO project_links (project_id, member_id, asked) VALUES ($1, $3, true)",
-            "INSERT INTO asked_declines (project_id, gathering_id, member_id) VALUES ($1, $2, $3)",
-            "INSERT INTO project_mail_gatherings (project_id, gathering_id, member_id) VALUES ($1, $2, $3)",
-            "INSERT INTO project_link_old_links (project_id, gathering_id, member_id, secret_hash, link_hash) VALUES ($1, $2, $3, 'old', 'link')",
+            "INSERT INTO planning.gathering_projects (gathering_id, project_id) VALUES ($2, $1)",
+            "INSERT INTO participation.line_ups (project_id, member_id) VALUES ($1, $3)",
+            "INSERT INTO participation.project_links (project_id, member_id, asked) VALUES ($1, $3, true)",
+            "INSERT INTO participation.asked_declines (project_id, gathering_id, member_id) VALUES ($1, $2, $3)",
+            "INSERT INTO participation.project_mail_gatherings (project_id, gathering_id, member_id) VALUES ($1, $2, $3)",
+            "INSERT INTO participation.project_link_old_links (project_id, gathering_id, member_id, secret_hash, link_hash) VALUES ($1, $2, $3, 'old', 'link')",
         ] {
             sqlx::query(query)
                 .bind(project)
@@ -602,13 +604,13 @@ mod integration {
         let (clara, _) = invitation(&pool, weekend, "Clara", true, None).await;
         let (lena, lena_invitation) = invitation(&pool, weekend, "Lena", false, None).await;
         let (paul, _) = invitation(&pool, weekend, "Paul", true, Some("gathering")).await;
-        sqlx::query("INSERT INTO responses (invitation_id, status, changed_by) VALUES ($1, 'accepted', 'member')")
+        sqlx::query("INSERT INTO participation.responses (invitation_id, status, changed_by) VALUES ($1, 'accepted', 'member')")
             .bind(anna_invitation)
             .execute(&pool)
             .await
             .unwrap();
         in_a_project(&pool, weekend, paul).await;
-        sqlx::query("INSERT INTO line_ups (project_id, member_id) SELECT id, $1 FROM projects")
+        sqlx::query("INSERT INTO participation.line_ups (project_id, member_id) SELECT id, $1 FROM planning.projects")
             .bind(lena)
             .execute(&pool)
             .await
@@ -631,12 +633,12 @@ mod integration {
         let (status, _) = send(&pool, &cookie, "GET", &path, &Value::Null).await;
         assert_eq!(status, StatusCode::NOT_FOUND);
         for table in [
-            "invitations",
-            "responses",
-            "gathering_projects",
-            "asked_declines",
-            "project_mail_gatherings",
-            "project_link_old_links",
+            "participation.invitations",
+            "participation.responses",
+            "planning.gathering_projects",
+            "participation.asked_declines",
+            "participation.project_mail_gatherings",
+            "participation.project_link_old_links",
         ] {
             assert_eq!(
                 count(&pool, &format!("SELECT count(*) FROM {table}")).await,
@@ -645,7 +647,7 @@ mod integration {
             );
         }
         assert_eq!(
-            count(&pool, "SELECT count(*) FROM projects").await,
+            count(&pool, "SELECT count(*) FROM planning.projects").await,
             1,
             "the project stays"
         );
@@ -682,7 +684,7 @@ mod integration {
             "ADNT_SMTP_PORT",
         ));
         crate::delivery::deliver_due(pool, &delivery).await.unwrap();
-        sqlx::query_as("SELECT member_id, sent_at IS NOT NULL FROM mail_outbox ORDER BY id")
+        sqlx::query_as("SELECT member_id, sent_at IS NOT NULL FROM delivery.messages ORDER BY id")
             .fetch_all(pool)
             .await
             .unwrap()
@@ -817,7 +819,10 @@ mod integration {
             StatusCode::NO_CONTENT
         );
         assert_eq!(outbox(&pool).await, vec![]);
-        assert_eq!(count(&pool, "SELECT count(*) FROM gatherings").await, 0);
+        assert_eq!(
+            count(&pool, "SELECT count(*) FROM planning.gatherings").await,
+            0
+        );
     }
 
     #[tokio::test]
@@ -830,7 +835,10 @@ mod integration {
             delete_gathering(&pool, "", weekend).await,
             StatusCode::UNAUTHORIZED
         );
-        assert_eq!(count(&pool, "SELECT count(*) FROM gatherings").await, 1);
+        assert_eq!(
+            count(&pool, "SELECT count(*) FROM planning.gatherings").await,
+            1
+        );
         assert_eq!(
             delete_gathering(&pool, &cookie, weekend + 1).await,
             StatusCode::NOT_FOUND
@@ -875,7 +883,7 @@ mod integration {
         let (status, _) = send(&pool, &cookie, "POST", &path, &Value::Null).await;
         assert_eq!(status, StatusCode::NO_CONTENT);
         let mut deletion_of_gathering = pool.begin().await.unwrap();
-        sqlx::query("SELECT 1 FROM invitations WHERE gathering_id = $1 FOR UPDATE")
+        sqlx::query("SELECT 1 FROM participation.invitations WHERE gathering_id = $1 FOR UPDATE")
             .bind(weekend)
             .execute(&mut *deletion_of_gathering)
             .await
@@ -888,7 +896,7 @@ mod integration {
             }
         });
         until_requests_wait(&pool, 1).await;
-        sqlx::query("SELECT 1 FROM mail_outbox WHERE member_id = $1 FOR UPDATE NOWAIT")
+        sqlx::query("SELECT 1 FROM delivery.messages WHERE member_id = $1 FOR UPDATE NOWAIT")
             .bind(anna)
             .execute(&mut *deletion_of_gathering)
             .await
@@ -905,7 +913,7 @@ mod integration {
         let (_, cookie) = signed_in_organizer(&pool).await;
         let weekend = invitations::testing::gathering(&pool, "Probenwochenende", 10, 12).await;
         let mut holder = pool.begin().await.unwrap();
-        sqlx::query("SELECT 1 FROM gatherings WHERE id = $1 FOR UPDATE")
+        sqlx::query("SELECT 1 FROM planning.gatherings WHERE id = $1 FOR UPDATE")
             .bind(weekend)
             .execute(&mut *holder)
             .await
@@ -928,7 +936,7 @@ mod integration {
         let (_, cookie) = signed_in_organizer(&pool).await;
         let id = invitations::testing::gathering(&pool, "Probenwochenende", 10, 12).await;
         let mut deletion = pool.begin().await.unwrap();
-        sqlx::query("SELECT 1 FROM gatherings WHERE id = $1 FOR UPDATE")
+        sqlx::query("SELECT 1 FROM planning.gatherings WHERE id = $1 FOR UPDATE")
             .bind(id)
             .execute(&mut *deletion)
             .await
@@ -942,7 +950,7 @@ mod integration {
         });
         until_requests_wait(&pool, 1).await;
         assert!(!change.is_finished(), "the change waits for the deletion");
-        sqlx::query("DELETE FROM gatherings WHERE id = $1")
+        sqlx::query("DELETE FROM planning.gatherings WHERE id = $1")
             .bind(id)
             .execute(&mut *deletion)
             .await
@@ -1024,7 +1032,7 @@ mod integration {
         let (_, cookie) = signed_in_organizer(&pool).await;
         let id = invitations::testing::gathering(&pool, "Probenwochenende", 10, 12).await;
         invitation(&pool, id, "Anna", true, None).await;
-        sqlx::raw_sql("CREATE FUNCTION rename_column() RETURNS trigger LANGUAGE plpgsql AS $$ BEGIN DROP VIEW projects; ALTER TABLE planning.projects RENAME COLUMN name TO gone; RETURN NULL; END $$; CREATE TRIGGER rename_column AFTER UPDATE ON planning.gatherings FOR EACH STATEMENT EXECUTE FUNCTION rename_column();")
+        sqlx::raw_sql("CREATE FUNCTION rename_column() RETURNS trigger LANGUAGE plpgsql AS $$ BEGIN ALTER TABLE planning.projects RENAME COLUMN name TO gone; RETURN NULL; END $$; CREATE TRIGGER rename_column AFTER UPDATE ON planning.gatherings FOR EACH STATEMENT EXECUTE FUNCTION rename_column();")
             .execute(&pool)
             .await
             .unwrap();

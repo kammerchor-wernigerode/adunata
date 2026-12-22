@@ -71,7 +71,7 @@ mod integration {
 
     use crate::database::testing::{fresh_database, until_requests_wait};
 
-    const MEMBERS: &str = "INSERT INTO members (first_name, last_name, mail, language, active) VALUES ('Ben', 'adler', 'Ben@Example.org', 'de', true), ('Anna', 'Adler', 'anna@example.org', 'de', false), ('Clara', 'Berg', 'clara@example.org', 'en', true), ('Aaron', 'Adler', 'aaron@example.org', 'de', true)";
+    const MEMBERS: &str = "INSERT INTO roster.members (first_name, last_name, mail, language, active) VALUES ('Ben', 'adler', 'Ben@Example.org', 'de', true), ('Anna', 'Adler', 'anna@example.org', 'de', false), ('Clara', 'Berg', 'clara@example.org', 'en', true), ('Aaron', 'Adler', 'aaron@example.org', 'de', true)";
 
     fn names(members: &[roster_application::MemberView]) -> Vec<&str> {
         members

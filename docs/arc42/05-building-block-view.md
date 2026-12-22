@@ -32,7 +32,7 @@ The API is the only interface between client and server. The server describes it
 
 ### White box server
 
-The server is cut into five bounded contexts, a shared kernel, two technical building blocks and a binary. This is the target architecture. [State of the migration](11-risks-and-technical-debt.md#state-of-the-migration) says which part of the code follows it. All contexts run in one process, share one database and complete an action in one transaction, as [ADR 0028](../decisions/0028-one-process-and-one-database-for-all-contexts.md) records. The inner structure that every context shares is described once in [Structure of a context](08-cross-cutting-concepts.md#structure-of-a-context).
+The server is cut into five bounded contexts, a shared kernel, two technical building blocks and a binary. All contexts run in one process, share one database and complete an action in one transaction, as [ADR 0028](../decisions/0028-one-process-and-one-database-for-all-contexts.md) records. The inner structure that every context shares is described once in [Structure of a context](08-cross-cutting-concepts.md#structure-of-a-context).
 
 The diagram shows the contexts as the context map. A solid arrow points from the context that uses to the context that offers. A dashed arrow points from the context that is notified to the context that raises the domain event. Every context also uses the shared kernel and the technical building blocks, and the binary wires every context. The diagram leaves out these arrows.
 
@@ -112,7 +112,7 @@ A list that shows data of Planning together with data of Participation, such as 
 
 #### Place in the source code
 
-The target is one folder per context under `server/` with one crate per ring. For a context `<context>` the crates are `<context>-domain`, `<context>-application` and `<context>-adapters` in the folders `server/<context>/domain`, `server/<context>/application` and `server/<context>/adapters`. The shared kernel is `server/kernel`. The technical building blocks are `server/use-case` and `server/web`. The binary is the crate `adunata` in `server/`. Where the code does not follow the target yet, the black box names the files under `server/src/`. `dev/structure.py` compares the crates with the places that the black boxes name.
+Each context has one folder under `server/` with one crate per ring. For a context `<context>` the crates are `<context>-domain`, `<context>-application` and `<context>-adapters` in the folders `server/<context>/domain`, `server/<context>/application` and `server/<context>/adapters`. The shared kernel is `server/kernel`. The technical building blocks are `server/use-case` and `server/web`. The binary is the crate `adunata` in `server/`. `dev/structure.py` compares the crates with the places that the black boxes name.
 
 #### Roster
 
@@ -157,7 +157,7 @@ The target is one folder per context under `server/` with one crate per ring. Fo
 |Responsibility|Brings a finished message to its recipient.|
 |Interface|Use cases to queue a message, to withdraw, release or remove messages by the reference that their sender chose, to read how far the newest one per reference and member got and to deliver the next one, the building blocks for the content of a mail, and the reaction to the events of Roster. It raises no domain event.|
 |Place in the source code|`server/delivery/`|
-|Open points|None. A view with other names for the columns of the outbox serves tests, see [transitional structures](11-risks-and-technical-debt.md#transitional-structures).|
+|Open points|None.|
 
 #### Shared kernel
 
@@ -181,10 +181,10 @@ The target is one folder per context under `server/` with one crate per ring. Fo
 
 |Part|Content|
 |-|-|
-|Responsibility|Holds what the HTTP adapters of every context share, which is the field error, its answer with status 422, the codes of errors, the name of a use case in an answer, the secret that a request carries in its header and the check for control characters in a text field.|
+|Responsibility|Holds what the HTTP adapters of every context share, which is the field error, its answer with status 422, the codes of errors, the name of a use case in an answer and the secret that a request carries in its header.|
 |Interface|Types and functions of the web framework that an adapter returns.|
 |Place in the source code|`server/web`|
-|Open points|Its check for control characters is a copy of the check of Roster. It serves the names from the configuration, see [transitional structures](11-risks-and-technical-debt.md#transitional-structures).|
+|Open points|None.|
 
 #### Binary
 

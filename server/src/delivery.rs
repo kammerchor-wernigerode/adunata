@@ -276,13 +276,13 @@ mod tests {
         }
 
         async fn recipient_at(pool: &PgPool, address: &str) -> Recipient {
-            sqlx::query("INSERT INTO members (first_name, last_name, mail, language) SELECT 'Olga', 'Organizer', $1, 'en' WHERE NOT EXISTS (SELECT 1 FROM members WHERE lower(mail) = lower($1))")
+            sqlx::query("INSERT INTO roster.members (first_name, last_name, mail, language) SELECT 'Olga', 'Organizer', $1, 'en' WHERE NOT EXISTS (SELECT 1 FROM roster.members WHERE lower(mail) = lower($1))")
                 .bind(address)
                 .execute(pool)
                 .await
                 .unwrap();
             let (id, name): (i64, String) = sqlx::query_as(
-                "SELECT id, first_name || ' ' || last_name FROM members WHERE lower(mail) = lower($1)",
+                "SELECT id, first_name || ' ' || last_name FROM roster.members WHERE lower(mail) = lower($1)",
             )
             .bind(address)
             .fetch_one(pool)
@@ -314,7 +314,7 @@ mod tests {
 
         async fn enqueue_member_mail(pool: &PgPool, token: &str) {
             sqlx::query(
-                    "INSERT INTO members (first_name, last_name, mail, language) VALUES ('Ada', 'Lovelace', 'ada@example.org', 'en')",
+                    "INSERT INTO roster.members (first_name, last_name, mail, language) VALUES ('Ada', 'Lovelace', 'ada@example.org', 'en')",
                 )
                 .execute(pool)
                 .await
@@ -390,11 +390,12 @@ mod tests {
         async fn mail_of_a_project_keeps_its_project_after_delivery() {
             let database = fresh_database().await;
             let pool = database.pool();
-            let project: i64 =
-                sqlx::query_scalar("INSERT INTO projects (name) VALUES ('Passion') RETURNING id")
-                    .fetch_one(&pool)
-                    .await
-                    .unwrap();
+            let project: i64 = sqlx::query_scalar(
+                "INSERT INTO planning.projects (name) VALUES ('Passion') RETURNING id",
+            )
+            .fetch_one(&pool)
+            .await
+            .unwrap();
             let mut connection = pool.acquire().await.unwrap();
             let mail = NewMessage {
                 recipient: recipient_at(&pool, "clara@example.org").await,
@@ -407,15 +408,17 @@ mod tests {
                 calendar: None,
             };
             queue(&mut connection, &mail).await.unwrap();
-            let id: i64 = sqlx::query_scalar("SELECT id FROM mail_outbox")
+            let id: i64 = sqlx::query_scalar("SELECT id FROM delivery.messages")
                 .fetch_one(&pool)
                 .await
                 .unwrap();
             mark_sent(&mut connection, id).await.unwrap();
-            let stored: Option<i64> = sqlx::query_scalar("SELECT project_id FROM mail_outbox")
-                .fetch_one(&pool)
-                .await
-                .unwrap();
+            let stored: Option<i64> = sqlx::query_scalar(
+                "SELECT substring(reference FROM '^project/(.*)$')::bigint FROM delivery.messages",
+            )
+            .fetch_one(&pool)
+            .await
+            .unwrap();
             assert_eq!(stored, Some(project));
         }
 
@@ -425,12 +428,13 @@ mod tests {
             let pool = database.pool();
             let mut projects = Vec::new();
             for name in ["Passion", "Requiem"] {
-                let id: i64 =
-                    sqlx::query_scalar("INSERT INTO projects (name) VALUES ($1) RETURNING id")
-                        .bind(name)
-                        .fetch_one(&pool)
-                        .await
-                        .unwrap();
+                let id: i64 = sqlx::query_scalar(
+                    "INSERT INTO planning.projects (name) VALUES ($1) RETURNING id",
+                )
+                .bind(name)
+                .fetch_one(&pool)
+                .await
+                .unwrap();
                 projects.push(id);
             }
             let mut connection = pool.acquire().await.unwrap();
@@ -453,7 +457,7 @@ mod tests {
                 };
                 queue(&mut connection, &mail).await.unwrap();
             }
-            let ids: Vec<i64> = sqlx::query_scalar("SELECT id FROM mail_outbox ORDER BY id")
+            let ids: Vec<i64> = sqlx::query_scalar("SELECT id FROM delivery.messages ORDER BY id")
                 .fetch_all(&pool)
                 .await
                 .unwrap();
@@ -470,7 +474,7 @@ mod tests {
                 )
                 .await
                 .unwrap();
-            let left: Vec<i64> = sqlx::query_scalar("SELECT id FROM mail_outbox ORDER BY id")
+            let left: Vec<i64> = sqlx::query_scalar("SELECT id FROM delivery.messages ORDER BY id")
                 .fetch_all(&pool)
                 .await
                 .unwrap();
@@ -485,7 +489,7 @@ mod tests {
             let mut invitation_ids = Vec::new();
             for first_name in ["Clara", "Ben"] {
                 let member = crate::invitations::testing::member(&pool, first_name, "de").await;
-                let id: i64 = sqlx::query_scalar("INSERT INTO invitations (gathering_id, member_id, notified) VALUES ($1, $2, true) RETURNING id")
+                let id: i64 = sqlx::query_scalar("INSERT INTO participation.invitations (gathering_id, member_id, notified) VALUES ($1, $2, true) RETURNING id")
                     .bind(gathering)
                     .bind(member)
                     .fetch_one(&pool)
@@ -511,10 +515,11 @@ mod tests {
                 };
                 queue(&mut connection, &mail).await.unwrap();
             }
-            let sent: i64 = sqlx::query_scalar("SELECT id FROM mail_outbox WHERE subject = 'sent'")
-                .fetch_one(&pool)
-                .await
-                .unwrap();
+            let sent: i64 =
+                sqlx::query_scalar("SELECT id FROM delivery.messages WHERE subject = 'sent'")
+                    .fetch_one(&pool)
+                    .await
+                    .unwrap();
             mark_sent(&mut connection, sent).await.unwrap();
             suppliers()
                 .withdraw(
@@ -524,7 +529,7 @@ mod tests {
                 .await
                 .unwrap();
             let left: Vec<(i64, Option<String>)> =
-                sqlx::query_as("SELECT invitation_id, subject FROM mail_outbox ORDER BY id")
+                sqlx::query_as("SELECT substring(reference FROM '^invitation/(.*)$')::bigint, subject FROM delivery.messages ORDER BY id")
                     .fetch_all(&pool)
                     .await
                     .unwrap();
@@ -635,7 +640,7 @@ mod tests {
 
         async fn state(pool: &PgPool) -> (i32, bool, bool) {
             sqlx::query_as(
-                "SELECT attempts, sent_at IS NOT NULL, failed_at IS NOT NULL FROM mail_outbox",
+                "SELECT attempts, sent_at IS NOT NULL, failed_at IS NOT NULL FROM delivery.messages",
             )
             .fetch_one(pool)
             .await
@@ -668,7 +673,7 @@ mod tests {
             assert_eq!(state(&pool).await, (1, false, false));
             assert_eq!(mailpit_count(&token).await, 0);
 
-            sqlx::query("UPDATE mail_outbox SET next_attempt_at = now()")
+            sqlx::query("UPDATE delivery.messages SET next_attempt_at = now()")
                 .execute(&pool)
                 .await
                 .unwrap();
@@ -686,7 +691,7 @@ mod tests {
             let pool = database.pool();
             let token = unique_token();
             enqueue_test_mail(&pool, &token).await;
-            let outbox_id: i64 = sqlx::query_scalar("SELECT id FROM mail_outbox")
+            let outbox_id: i64 = sqlx::query_scalar("SELECT id FROM delivery.messages")
                 .fetch_one(&pool)
                 .await
                 .unwrap();
@@ -757,7 +762,7 @@ mod tests {
 
         async fn retry_delay_seconds(pool: &PgPool) -> f64 {
             sqlx::query_scalar(
-                "SELECT EXTRACT(EPOCH FROM next_attempt_at - now())::float8 FROM mail_outbox",
+                "SELECT EXTRACT(EPOCH FROM next_attempt_at - now())::float8 FROM delivery.messages",
             )
             .fetch_one(pool)
             .await
@@ -765,7 +770,7 @@ mod tests {
         }
 
         async fn make_due(pool: &PgPool) {
-            sqlx::query("UPDATE mail_outbox SET next_attempt_at = now()")
+            sqlx::query("UPDATE delivery.messages SET next_attempt_at = now()")
                 .execute(pool)
                 .await
                 .unwrap();
@@ -952,7 +957,7 @@ mod tests {
             let pool = database.pool();
             let token = unique_token();
             sqlx::query(
-                    "INSERT INTO members (first_name, last_name, mail, language) VALUES ('Ada', 'Lovelace', 'ada@example.org', 'en')",
+                    "INSERT INTO roster.members (first_name, last_name, mail, language) VALUES ('Ada', 'Lovelace', 'ada@example.org', 'en')",
                 )
                 .execute(&pool)
                 .await
@@ -995,7 +1000,7 @@ mod tests {
             };
             queue(&mut transaction, &mail).await.unwrap();
             transaction.rollback().await.unwrap();
-            let mails: i64 = sqlx::query_scalar("SELECT count(*) FROM mail_outbox")
+            let mails: i64 = sqlx::query_scalar("SELECT count(*) FROM delivery.messages")
                 .fetch_one(&pool)
                 .await
                 .unwrap();
@@ -1078,7 +1083,7 @@ mod tests {
             let token = unique_token();
             enqueue_calendar_mail(&pool, &token).await;
             deliver_due(&pool, &delivery(1)).await.unwrap();
-            let kept: Option<String> = sqlx::query_scalar("SELECT calendar FROM mail_outbox")
+            let kept: Option<String> = sqlx::query_scalar("SELECT calendar FROM delivery.messages")
                 .fetch_one(&pool)
                 .await
                 .unwrap();
@@ -1126,7 +1131,7 @@ mod tests {
             let pool = database.pool();
             enqueue_test_mail(&pool, &unique_token()).await;
             for _ in 0..3 {
-                sqlx::query("UPDATE mail_outbox SET next_attempt_at = now()")
+                sqlx::query("UPDATE delivery.messages SET next_attempt_at = now()")
                     .execute(&pool)
                     .await
                     .unwrap();

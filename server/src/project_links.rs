@@ -632,7 +632,7 @@ pub mod testing {
     /// Creates the link of a member to a project and returns its secret. A newer link replaces the older. The member is asked unless the member is in the line-up.
     pub async fn create(pool: &PgPool, project_id: i64, member_id: i64) -> String {
         let secret = secret::generate();
-        sqlx::query("INSERT INTO project_links (project_id, member_id, secret_hash, asked) VALUES ($1, $2, $3, NOT EXISTS (SELECT 1 FROM line_ups WHERE project_id = $1 AND member_id = $2)) ON CONFLICT (project_id, member_id) DO UPDATE SET secret_hash = EXCLUDED.secret_hash, asked = EXCLUDED.asked")
+        sqlx::query("INSERT INTO participation.project_links (project_id, member_id, secret_hash, asked) VALUES ($1, $2, $3, NOT EXISTS (SELECT 1 FROM participation.line_ups WHERE project_id = $1 AND member_id = $2)) ON CONFLICT (project_id, member_id) DO UPDATE SET secret_hash = EXCLUDED.secret_hash, asked = EXCLUDED.asked")
             .bind(project_id)
             .bind(member_id)
             .bind(secret::hash(&secret))
@@ -645,7 +645,7 @@ pub mod testing {
     /// Revokes the link of a member to a project without a mail.
     pub async fn revoke(pool: &PgPool, project_id: i64, member_id: i64) {
         sqlx::query(
-            "UPDATE project_links SET secret_hash = NULL WHERE project_id = $1 AND member_id = $2",
+            "UPDATE participation.project_links SET secret_hash = NULL WHERE project_id = $1 AND member_id = $2",
         )
         .bind(project_id)
         .bind(member_id)
@@ -743,7 +743,7 @@ pub mod testing {
         }
 
         pub async fn project(&self, name: &str) -> i64 {
-            sqlx::query_scalar("INSERT INTO projects (name) VALUES ($1) RETURNING id")
+            sqlx::query_scalar("INSERT INTO planning.projects (name) VALUES ($1) RETURNING id")
                 .bind(name)
                 .fetch_one(&self.pool)
                 .await
@@ -758,7 +758,7 @@ pub mod testing {
 
         pub async fn join(&self, gathering: i64, project: i64) {
             sqlx::query(
-                "INSERT INTO gathering_projects (gathering_id, project_id) VALUES ($1, $2)",
+                "INSERT INTO planning.gathering_projects (gathering_id, project_id) VALUES ($1, $2)",
             )
             .bind(gathering)
             .bind(project)
@@ -809,7 +809,7 @@ pub mod testing {
         }
 
         pub async fn mails(&self) -> i64 {
-            sqlx::query_scalar("SELECT count(*) FROM mail_outbox")
+            sqlx::query_scalar("SELECT count(*) FROM delivery.messages")
                 .fetch_one(&self.pool)
                 .await
                 .unwrap()
@@ -817,7 +817,7 @@ pub mod testing {
 
         pub async fn asked(&self, project: i64, member: i64) -> bool {
             sqlx::query_scalar(
-                "SELECT asked FROM project_links WHERE project_id = $1 AND member_id = $2",
+                "SELECT asked FROM participation.project_links WHERE project_id = $1 AND member_id = $2",
             )
             .bind(project)
             .bind(member)
@@ -839,7 +839,7 @@ pub mod testing {
 
         pub async fn line_up(&self, project: i64) -> Vec<i64> {
             sqlx::query_scalar(
-                "SELECT member_id FROM line_ups WHERE project_id = $1 ORDER BY member_id",
+                "SELECT member_id FROM participation.line_ups WHERE project_id = $1 ORDER BY member_id",
             )
             .bind(project)
             .fetch_all(&self.pool)
@@ -853,7 +853,7 @@ pub mod testing {
             gathering: i64,
             member: i64,
         ) -> Option<(bool, bool, Option<String>)> {
-            sqlx::query_as("SELECT invitations.notified, invitations.secret_hash IS NOT NULL, responses.status FROM invitations LEFT JOIN responses ON responses.invitation_id = invitations.id WHERE invitations.gathering_id = $1 AND invitations.member_id = $2")
+            sqlx::query_as("SELECT invitations.notified, invitations.secret_hash IS NOT NULL, responses.status FROM participation.invitations LEFT JOIN participation.responses ON responses.invitation_id = invitations.id WHERE invitations.gathering_id = $1 AND invitations.member_id = $2")
                 .bind(gathering)
                 .bind(member)
                 .fetch_optional(&self.pool)
@@ -862,7 +862,7 @@ pub mod testing {
         }
 
         pub async fn declines(&self) -> i64 {
-            sqlx::query_scalar("SELECT count(*) FROM asked_declines")
+            sqlx::query_scalar("SELECT count(*) FROM participation.asked_declines")
                 .fetch_one(&self.pool)
                 .await
                 .unwrap()
@@ -871,7 +871,7 @@ pub mod testing {
         /// Gives the invitation of a member at a gathering a link with a known secret and returns it.
         pub async fn invitation_link(&self, gathering: i64, member: i64) -> String {
             let secret = secret::generate();
-            sqlx::query("INSERT INTO invitations (gathering_id, member_id, secret_hash, notified) VALUES ($1, $2, $3, true) ON CONFLICT (gathering_id, member_id) DO UPDATE SET secret_hash = $3, notified = true")
+            sqlx::query("INSERT INTO participation.invitations (gathering_id, member_id, secret_hash, notified) VALUES ($1, $2, $3, true) ON CONFLICT (gathering_id, member_id) DO UPDATE SET secret_hash = $3, notified = true")
                 .bind(gathering)
                 .bind(member)
                 .bind(secret::hash(&secret))
@@ -898,7 +898,7 @@ pub mod testing {
 
         /// Subject, plain text, HTML part, calendar file and project of each mail in the outbox, in the order they were queued.
         pub async fn outbox(&self) -> Vec<Queued> {
-            sqlx::query_as("SELECT member_id, subject, text_body, html_body, calendar, project_id FROM mail_outbox ORDER BY id")
+            sqlx::query_as("SELECT member_id, subject, text_body, html_body, calendar, substring(reference FROM '^project/(.*)$')::bigint AS project_id FROM delivery.messages ORDER BY id")
                 .fetch_all(&self.pool)
                 .await
                 .unwrap()
@@ -938,7 +938,7 @@ pub mod testing {
 
         pub async fn check(&self, gathering: i64, projects: &[i64]) -> Answer {
             let days: Option<(time::Date, time::Date)> =
-                sqlx::query_as("SELECT first_day, last_day FROM gatherings WHERE id = $1")
+                sqlx::query_as("SELECT first_day, last_day FROM planning.gatherings WHERE id = $1")
                     .bind(gathering)
                     .fetch_optional(&self.pool)
                     .await
@@ -980,7 +980,7 @@ pub mod testing {
             member: i64,
             gathering: i64,
         ) -> Option<String> {
-            sqlx::query_scalar("SELECT comment FROM asked_declines WHERE project_id = $1 AND member_id = $2 AND gathering_id = $3")
+            sqlx::query_scalar("SELECT comment FROM participation.asked_declines WHERE project_id = $1 AND member_id = $2 AND gathering_id = $3")
                 .bind(project)
                 .bind(member)
                 .bind(gathering)
@@ -990,7 +990,7 @@ pub mod testing {
         }
 
         pub async fn has_link_row(&self, project: i64, member: i64) -> bool {
-            sqlx::query_scalar("SELECT EXISTS (SELECT 1 FROM project_links WHERE project_id = $1 AND member_id = $2)")
+            sqlx::query_scalar("SELECT EXISTS (SELECT 1 FROM participation.project_links WHERE project_id = $1 AND member_id = $2)")
                 .bind(project)
                 .bind(member)
                 .fetch_one(&self.pool)
@@ -1004,7 +1004,7 @@ pub mod testing {
         }
 
         pub async fn take_out(&self, gathering: i64, member: i64) {
-            sqlx::query("UPDATE invitations SET taken_out = 'gathering' WHERE gathering_id = $1 AND member_id = $2")
+            sqlx::query("UPDATE participation.invitations SET taken_out = 'gathering' WHERE gathering_id = $1 AND member_id = $2")
                 .bind(gathering)
                 .bind(member)
                 .execute(&self.pool)
@@ -1036,7 +1036,7 @@ pub mod testing {
         }
 
         pub async fn set_deadline(&self, gathering: i64, days: i32) {
-            sqlx::query("UPDATE gatherings SET response_deadline_days = $2 WHERE id = $1")
+            sqlx::query("UPDATE planning.gatherings SET response_deadline_days = $2 WHERE id = $1")
                 .bind(gathering)
                 .bind(days)
                 .execute(&self.pool)
@@ -1114,16 +1114,18 @@ mod integration {
                 .chars()
                 .all(|character| character.is_ascii_hexdigit())
         );
-        let stored: Vec<u8> = sqlx::query_scalar("SELECT secret_hash FROM project_links")
-            .fetch_one(&instance.pool)
-            .await
-            .unwrap();
-        assert_eq!(stored, secret::hash(&secret));
-        let dump: String =
-            sqlx::query_scalar("SELECT row_to_json(project_links)::text FROM project_links")
+        let stored: Vec<u8> =
+            sqlx::query_scalar("SELECT secret_hash FROM participation.project_links")
                 .fetch_one(&instance.pool)
                 .await
                 .unwrap();
+        assert_eq!(stored, secret::hash(&secret));
+        let dump: String = sqlx::query_scalar(
+            "SELECT row_to_json(project_links)::text FROM participation.project_links",
+        )
+        .fetch_one(&instance.pool)
+        .await
+        .unwrap();
         assert!(!dump.contains(&secret), "{dump}");
         assert!(instance.asked(project, clara).await);
         assert_eq!(instance.standing(first, clara).await, None);
@@ -1218,7 +1220,7 @@ mod integration {
         instance.add(project, &[clara, anna]).await;
         instance
             .execute(
-                &format!("DELETE FROM invitations WHERE member_id = {clara} AND gathering_id = $1"),
+                &format!("DELETE FROM participation.invitations WHERE member_id = {clara} AND gathering_id = $1"),
                 third,
             )
             .await;
@@ -1260,11 +1262,13 @@ mod integration {
         let rehearsal = instance.gathering_in(project, 7, 8).await;
         let clara = instance.member("Clara").await;
         instance.add(project, &[clara]).await;
-        sqlx::query("UPDATE invitations SET taken_out = 'gathering' WHERE gathering_id = $1")
-            .bind(voice_test)
-            .execute(&instance.pool)
-            .await
-            .unwrap();
+        sqlx::query(
+            "UPDATE participation.invitations SET taken_out = 'gathering' WHERE gathering_id = $1",
+        )
+        .bind(voice_test)
+        .execute(&instance.pool)
+        .await
+        .unwrap();
         let secret = create(&instance.pool, project, clara).await;
         let page = instance.page(&secret).await;
         assert_eq!(ids(&page.json), vec![rehearsal]);
@@ -1280,7 +1284,7 @@ mod integration {
             let answer = instance.with_secret(method, &path, &secret, &yes()).await;
             assert_eq!(answer.status, StatusCode::NOT_FOUND, "{path}");
         }
-        let stored: i64 = sqlx::query_scalar("SELECT count(*) FROM responses")
+        let stored: i64 = sqlx::query_scalar("SELECT count(*) FROM participation.responses")
             .fetch_one(&instance.pool)
             .await
             .unwrap();
@@ -1296,7 +1300,7 @@ mod integration {
         let clara = instance.member("Clara").await;
         instance.add(project, &[clara]).await;
         let invitation: i64 = sqlx::query_scalar(
-            "SELECT id FROM invitations WHERE gathering_id = $1 AND member_id = $2",
+            "SELECT id FROM participation.invitations WHERE gathering_id = $1 AND member_id = $2",
         )
         .bind(voice_test)
         .bind(clara)
@@ -1322,7 +1326,7 @@ mod integration {
         let refused = instance.answer(&secret, voice_test, &no("")).await;
         assert_eq!(refused.status, StatusCode::NOT_FOUND);
         sqlx::query(
-            "INSERT INTO asked_declines (project_id, member_id, gathering_id) VALUES ($1, $2, $3)",
+            "INSERT INTO participation.asked_declines (project_id, member_id, gathering_id) VALUES ($1, $2, $3)",
         )
         .bind(project)
         .bind(clara)
@@ -1337,7 +1341,7 @@ mod integration {
             instance.standing(voice_test, clara).await,
             Some((false, false, None))
         );
-        let marks: Vec<(i64, Option<String>)> = sqlx::query_as("SELECT gathering_id, taken_out FROM invitations WHERE member_id = $1 ORDER BY gathering_id")
+        let marks: Vec<(i64, Option<String>)> = sqlx::query_as("SELECT gathering_id, taken_out FROM participation.invitations WHERE member_id = $1 ORDER BY gathering_id")
             .bind(clara)
             .fetch_all(&instance.pool)
             .await
@@ -1410,7 +1414,7 @@ mod integration {
         let cancelled = instance.gathering_in(project, -3, 0).await;
         instance
             .execute(
-                "UPDATE gatherings SET cancelled_at = now() WHERE id = $1",
+                "UPDATE planning.gatherings SET cancelled_at = now() WHERE id = $1",
                 cancelled,
             )
             .await;
@@ -1418,7 +1422,7 @@ mod integration {
         assert_eq!(instance.page(&secret).await.status, StatusCode::OK);
         instance
             .execute(
-                "UPDATE gatherings SET first_day = CURRENT_DATE - 3, last_day = CURRENT_DATE - 2 WHERE id = $1",
+                "UPDATE planning.gatherings SET first_day = CURRENT_DATE - 3, last_day = CURRENT_DATE - 2 WHERE id = $1",
                 cancelled,
             )
             .await;
@@ -1451,7 +1455,7 @@ mod integration {
         assert_eq!(instance.page(&secret).await.status, StatusCode::OK);
         instance
             .execute(
-                "UPDATE gatherings SET first_day = CURRENT_DATE - 2, last_day = CURRENT_DATE - 1 WHERE id = $1",
+                "UPDATE planning.gatherings SET first_day = CURRENT_DATE - 2, last_day = CURRENT_DATE - 1 WHERE id = $1",
                 last,
             )
             .await;
@@ -1460,13 +1464,13 @@ mod integration {
         let cancelled = instance.gathering_in(project, 0, 1).await;
         instance
             .execute(
-                "UPDATE gatherings SET cancelled_at = now() WHERE id = $1",
+                "UPDATE planning.gatherings SET cancelled_at = now() WHERE id = $1",
                 cancelled,
             )
             .await;
         instance
             .execute(
-                "UPDATE gatherings SET first_day = CURRENT_DATE - 8, last_day = CURRENT_DATE - 7 WHERE id = $1",
+                "UPDATE planning.gatherings SET first_day = CURRENT_DATE - 8, last_day = CURRENT_DATE - 7 WHERE id = $1",
                 last,
             )
             .await;
@@ -1474,7 +1478,7 @@ mod integration {
         assert_eq!(instance.page(&secret).await.status, StatusCode::OK);
         instance
             .execute(
-                "UPDATE gatherings SET first_day = CURRENT_DATE - 2, last_day = CURRENT_DATE - 1 WHERE id = $1",
+                "UPDATE planning.gatherings SET first_day = CURRENT_DATE - 2, last_day = CURRENT_DATE - 1 WHERE id = $1",
                 cancelled,
             )
             .await;
@@ -1529,7 +1533,7 @@ mod integration {
         create(&instance.pool, project, eva).await;
         instance
             .execute(
-                "UPDATE gatherings SET first_day = CURRENT_DATE - 2, last_day = CURRENT_DATE - 1 WHERE id = $1",
+                "UPDATE planning.gatherings SET first_day = CURRENT_DATE - 2, last_day = CURRENT_DATE - 1 WHERE id = $1",
                 probe,
             )
             .await;
@@ -1584,7 +1588,10 @@ mod integration {
         let gathering_secret = instance.invitation_link(probe, ben).await;
         let secret = create(&instance.pool, project, ben).await;
         instance
-            .execute("DELETE FROM line_ups WHERE project_id = $1", project)
+            .execute(
+                "DELETE FROM participation.line_ups WHERE project_id = $1",
+                project,
+            )
             .await;
         for (method, path) in [
             ("GET", "/api/project".to_owned()),
@@ -1608,7 +1615,10 @@ mod integration {
         let clara = instance.member("Clara").await;
         let secret = create(&instance.pool, project, clara).await;
         instance
-            .execute("UPDATE members SET active = false WHERE id = $1", clara)
+            .execute(
+                "UPDATE roster.members SET active = false WHERE id = $1",
+                clara,
+            )
             .await;
         assert_eq!(instance.page(&secret).await.status, StatusCode::OK);
     }
@@ -1671,7 +1681,7 @@ mod integration {
         let gathering_secret = instance.invitation_link(probe, clara).await;
         instance
             .execute(
-                "UPDATE invitations SET notified = false WHERE gathering_id = $1",
+                "UPDATE participation.invitations SET notified = false WHERE gathering_id = $1",
                 probe,
             )
             .await;
@@ -1933,7 +1943,7 @@ mod integration {
         );
         instance
             .execute(
-                "UPDATE gatherings SET cancelled_at = now() WHERE id = $1",
+                "UPDATE planning.gatherings SET cancelled_at = now() WHERE id = $1",
                 first,
             )
             .await;
@@ -2000,7 +2010,10 @@ mod integration {
         let clara = instance.member("Clara").await;
         let secret = create(&instance.pool, project, clara).await;
         instance
-            .execute("UPDATE members SET active = false WHERE id = $1", clara)
+            .execute(
+                "UPDATE roster.members SET active = false WHERE id = $1",
+                clara,
+            )
             .await;
         assert_eq!(
             instance.answer(&secret, first, &no("")).await.status,
@@ -2086,7 +2099,7 @@ mod integration {
             )
             .await;
         assert_eq!(cancelled.status, StatusCode::NO_CONTENT);
-        let recipients: Vec<String> = sqlx::query_scalar("SELECT recipient FROM mail_outbox")
+        let recipients: Vec<String> = sqlx::query_scalar("SELECT recipient FROM delivery.messages")
             .fetch_all(&instance.pool)
             .await
             .unwrap();
@@ -2102,7 +2115,7 @@ mod integration {
         instance.add(project, &[ben]).await;
         let secret = create(&instance.pool, project, ben).await;
         let mut cancelling = instance.pool.begin().await.unwrap();
-        sqlx::query("UPDATE gatherings SET cancelled_at = now() WHERE id = $1")
+        sqlx::query("UPDATE planning.gatherings SET cancelled_at = now() WHERE id = $1")
             .bind(probe)
             .execute(&mut *cancelling)
             .await
@@ -2131,7 +2144,7 @@ mod integration {
         let clara = instance.member("Clara").await;
         let secret = create(&instance.pool, project, clara).await;
         let mut cancelling = instance.pool.begin().await.unwrap();
-        sqlx::query("UPDATE gatherings SET cancelled_at = now() WHERE id = $1")
+        sqlx::query("UPDATE planning.gatherings SET cancelled_at = now() WHERE id = $1")
             .bind(probe)
             .execute(&mut *cancelling)
             .await
@@ -2181,7 +2194,7 @@ mod integration {
         instance.add(project, &[ben]).await;
         let secret = create(&instance.pool, project, ben).await;
         let mut holding = instance.pool.begin().await.unwrap();
-        sqlx::query("SELECT 1 FROM invitations WHERE gathering_id = $1 FOR UPDATE")
+        sqlx::query("SELECT 1 FROM participation.invitations WHERE gathering_id = $1 FOR UPDATE")
             .bind(probe)
             .execute(&mut *holding)
             .await
@@ -2203,7 +2216,7 @@ mod integration {
         );
         assert_eq!(answered.status, StatusCode::OK, "{}", answered.text);
         assert_eq!(cancelled.status, StatusCode::NO_CONTENT);
-        let recipients: Vec<String> = sqlx::query_scalar("SELECT recipient FROM mail_outbox")
+        let recipients: Vec<String> = sqlx::query_scalar("SELECT recipient FROM delivery.messages")
             .fetch_all(&instance.pool)
             .await
             .unwrap();
@@ -2220,7 +2233,7 @@ mod integration {
         instance.invitation_link(probe, ben).await;
         instance
             .execute(
-                "UPDATE invitations SET secret_hash = NULL, notified = true WHERE gathering_id = $1",
+                "UPDATE participation.invitations SET secret_hash = NULL, notified = true WHERE gathering_id = $1",
                 probe,
             )
             .await;
@@ -2254,7 +2267,7 @@ mod integration {
             .as_organizer("DELETE", &format!("/api/projects/{project}"), &Value::Null)
             .await;
         assert_eq!(deleted.status, StatusCode::NO_CONTENT);
-        let links: i64 = sqlx::query_scalar("SELECT count(*) FROM project_links")
+        let links: i64 = sqlx::query_scalar("SELECT count(*) FROM participation.project_links")
             .fetch_one(&instance.pool)
             .await
             .unwrap();
@@ -2458,7 +2471,7 @@ mod integration {
         assert_eq!(instance.declines().await, 0);
         assert_eq!(instance.mails().await, 1);
         let named: i64 = sqlx::query_scalar(
-            "SELECT count(*) FROM project_mail_gatherings WHERE project_id = $1 AND member_id = $2",
+            "SELECT count(*) FROM participation.project_mail_gatherings WHERE project_id = $1 AND member_id = $2",
         )
         .bind(project)
         .bind(mia)
@@ -2697,7 +2710,7 @@ mod integration {
             )
             .await;
         assert_eq!(entry.json["declines"].as_array().unwrap().len(), 1);
-        sqlx::query("DELETE FROM gathering_projects WHERE gathering_id = $1")
+        sqlx::query("DELETE FROM planning.gathering_projects WHERE gathering_id = $1")
             .bind(probe)
             .execute(&instance.pool)
             .await
@@ -2766,7 +2779,7 @@ mod integration {
         let cancelled = instance.gathering_in(project, 5, 6).await;
         instance
             .execute(
-                "UPDATE gatherings SET cancelled_at = now() WHERE id = $1",
+                "UPDATE planning.gatherings SET cancelled_at = now() WHERE id = $1",
                 cancelled,
             )
             .await;
@@ -2780,7 +2793,7 @@ mod integration {
             refused.json,
             json!({ "errors": [{ "field": "project", "code": "noOpenGathering" }] })
         );
-        let links: i64 = sqlx::query_scalar("SELECT count(*) FROM project_links")
+        let links: i64 = sqlx::query_scalar("SELECT count(*) FROM participation.project_links")
             .fetch_one(&instance.pool)
             .await
             .unwrap();
@@ -2794,7 +2807,10 @@ mod integration {
         instance.gathering_in(project, 5, 6).await;
         let inactive = instance.member("Tom").await;
         instance
-            .execute("UPDATE members SET active = false WHERE id = $1", inactive)
+            .execute(
+                "UPDATE roster.members SET active = false WHERE id = $1",
+                inactive,
+            )
             .await;
         let clara = instance.member("Clara").await;
         instance.add(project, &[clara]).await;
@@ -2864,7 +2880,7 @@ mod integration {
         let cancelled = instance.titled_in(project, "Abgesagt", 3, 4).await;
         instance
             .execute(
-                "UPDATE gatherings SET cancelled_at = now() WHERE id = $1",
+                "UPDATE planning.gatherings SET cancelled_at = now() WHERE id = $1",
                 cancelled,
             )
             .await;
@@ -2911,7 +2927,7 @@ mod integration {
         );
         assert!(!mail.text_body.contains("Wirkst du mit?"));
         let recorded: Vec<i64> = sqlx::query_scalar(
-            "SELECT gathering_id FROM project_mail_gatherings ORDER BY gathering_id",
+            "SELECT gathering_id FROM participation.project_mail_gatherings ORDER BY gathering_id",
         )
         .fetch_all(&instance.pool)
         .await
@@ -2930,7 +2946,7 @@ mod integration {
         let clara = instance.member("Clara").await;
         instance.add(project, &[clara]).await;
         let invitation: i64 = sqlx::query_scalar(
-            "SELECT id FROM invitations WHERE gathering_id = $1 AND member_id = $2",
+            "SELECT id FROM participation.invitations WHERE gathering_id = $1 AND member_id = $2",
         )
         .bind(voice_test)
         .bind(clara)
@@ -2986,12 +3002,15 @@ mod integration {
         instance.add(project, &[clara]).await;
         instance
             .execute(
-                "UPDATE invitations SET taken_out = 'gathering' WHERE gathering_id = $1",
+                "UPDATE participation.invitations SET taken_out = 'gathering' WHERE gathering_id = $1",
                 voice_test,
             )
             .await;
         instance
-            .execute("DELETE FROM line_ups WHERE project_id = $1", project)
+            .execute(
+                "DELETE FROM participation.line_ups WHERE project_id = $1",
+                project,
+            )
             .await;
         assert_eq!(
             instance.invite(project, &[clara]).await.json,
@@ -3243,7 +3262,7 @@ mod integration {
         instance.add(passion, &[mia]).await;
         instance.invite(oratorio, &[mia]).await;
         let invitation: i64 = sqlx::query_scalar(
-            "SELECT id FROM invitations WHERE gathering_id = $1 AND member_id = $2",
+            "SELECT id FROM participation.invitations WHERE gathering_id = $1 AND member_id = $2",
         )
         .bind(concert)
         .bind(mia)
@@ -3280,7 +3299,7 @@ mod integration {
         instance.invite(project, &[mia]).await;
         instance
             .execute(
-                "UPDATE gatherings SET cancelled_at = now() WHERE id = $1",
+                "UPDATE planning.gatherings SET cancelled_at = now() WHERE id = $1",
                 rehearsal,
             )
             .await;
@@ -3302,7 +3321,7 @@ mod integration {
         instance.invite(project, &[mia]).await;
         instance
             .execute(
-                "UPDATE gatherings SET first_day = CURRENT_DATE - 3, last_day = CURRENT_DATE - 2 WHERE id = $1",
+                "UPDATE planning.gatherings SET first_day = CURRENT_DATE - 3, last_day = CURRENT_DATE - 2 WHERE id = $1",
                 rehearsal,
             )
             .await;
@@ -3349,11 +3368,14 @@ mod integration {
         let mia = instance.member("Mia").await;
         instance.invite(oratorio, &[mia]).await;
         instance
-            .execute("UPDATE members SET active = false WHERE id = $1", mia)
+            .execute(
+                "UPDATE roster.members SET active = false WHERE id = $1",
+                mia,
+            )
             .await;
         instance
             .execute(
-                &format!("INSERT INTO line_ups (project_id, member_id) VALUES ({passion}, $1)"),
+                &format!("INSERT INTO participation.line_ups (project_id, member_id) VALUES ({passion}, $1)"),
                 mia,
             )
             .await;
@@ -3375,7 +3397,10 @@ mod integration {
         instance.invite(project, &[clara]).await;
         let secret = instance.outbox().await[0].secret();
         instance
-            .execute("UPDATE members SET active = false WHERE id = $1", clara)
+            .execute(
+                "UPDATE roster.members SET active = false WHERE id = $1",
+                clara,
+            )
             .await;
         assert_eq!(
             instance.answer(&secret, first, &yes()).await.status,
@@ -3401,14 +3426,17 @@ mod integration {
         instance.invite(project, &[clara]).await;
         let secret = instance.outbox().await[0].secret();
         instance
-            .execute("UPDATE members SET active = false WHERE id = $1", clara)
+            .execute(
+                "UPDATE roster.members SET active = false WHERE id = $1",
+                clara,
+            )
             .await;
         assert_eq!(
             instance.answer(&secret, first, &yes()).await.status,
             StatusCode::OK
         );
         assert_eq!(instance.standing(second, clara).await, None);
-        let mail: String = sqlx::query_scalar("SELECT mail FROM members WHERE id = $1")
+        let mail: String = sqlx::query_scalar("SELECT mail FROM roster.members WHERE id = $1")
             .bind(clara)
             .fetch_one(&instance.pool)
             .await
@@ -3434,7 +3462,7 @@ mod integration {
         instance.invitation_link(concert, mia).await;
         instance
             .execute(
-                "UPDATE invitations SET secret_hash = NULL WHERE gathering_id = $1",
+                "UPDATE participation.invitations SET secret_hash = NULL WHERE gathering_id = $1",
                 concert,
             )
             .await;
@@ -3465,7 +3493,10 @@ mod integration {
         create(&instance.pool, project, clara).await;
         revoke(&instance.pool, project, clara).await;
         instance
-            .execute("UPDATE members SET active = false WHERE id = $1", dora)
+            .execute(
+                "UPDATE roster.members SET active = false WHERE id = $1",
+                dora,
+            )
             .await;
         instance.take_out(probe, emil).await;
         instance.invite(project, &[mia]).await;
@@ -3522,13 +3553,13 @@ mod integration {
         );
         instance
             .execute(
-                "UPDATE gatherings SET cancelled_at = now() WHERE id = $1",
+                "UPDATE planning.gatherings SET cancelled_at = now() WHERE id = $1",
                 cancelled,
             )
             .await;
         instance
             .execute(
-                "UPDATE gatherings SET first_day = CURRENT_DATE - 1 WHERE id = $1",
+                "UPDATE planning.gatherings SET first_day = CURRENT_DATE - 1 WHERE id = $1",
                 begun,
             )
             .await;
@@ -3577,7 +3608,10 @@ mod integration {
             StatusCode::OK
         );
         instance
-            .execute("UPDATE members SET active = false WHERE id = $1", dora)
+            .execute(
+                "UPDATE roster.members SET active = false WHERE id = $1",
+                dora,
+            )
             .await;
         instance.take_out(probe, emil).await;
         instance.invite(project, &[mia]).await;
@@ -3672,7 +3706,7 @@ mod integration {
         );
         instance
             .execute(
-                "UPDATE gatherings SET cancelled_at = now() WHERE id = $1",
+                "UPDATE planning.gatherings SET cancelled_at = now() WHERE id = $1",
                 stimmprobe,
             )
             .await;
@@ -3852,16 +3886,18 @@ mod integration {
         let clara = instance.member("Clara").await;
         for project in [passion, requiem] {
             create(&instance.pool, project, clara).await;
-            sqlx::query("INSERT INTO line_ups (project_id, member_id) VALUES ($1, $2)")
-                .bind(project)
-                .bind(clara)
-                .execute(&instance.pool)
-                .await
-                .unwrap();
+            sqlx::query(
+                "INSERT INTO participation.line_ups (project_id, member_id) VALUES ($1, $2)",
+            )
+            .bind(project)
+            .bind(clara)
+            .execute(&instance.pool)
+            .await
+            .unwrap();
             for statement in [
-                "INSERT INTO asked_declines (project_id, member_id, gathering_id) VALUES ($1, $2, $3)",
-                "INSERT INTO project_mail_gatherings (project_id, member_id, gathering_id) VALUES ($1, $2, $3)",
-                "INSERT INTO project_link_old_links (project_id, member_id, gathering_id, secret_hash, link_hash) SELECT project_id, member_id, $3, project_id::text::bytea, secret_hash FROM project_links WHERE project_id = $1 AND member_id = $2",
+                "INSERT INTO participation.asked_declines (project_id, member_id, gathering_id) VALUES ($1, $2, $3)",
+                "INSERT INTO participation.project_mail_gatherings (project_id, member_id, gathering_id) VALUES ($1, $2, $3)",
+                "INSERT INTO participation.project_link_old_links (project_id, member_id, gathering_id, secret_hash, link_hash) SELECT project_id, member_id, $3, project_id::text::bytea, secret_hash FROM participation.project_links WHERE project_id = $1 AND member_id = $2",
             ] {
                 sqlx::query(statement)
                     .bind(project)
@@ -3872,7 +3908,7 @@ mod integration {
                     .unwrap();
             }
         }
-        sqlx::query("INSERT INTO delivery.messages (recipient, subject, text_body, html_body, member_id, reference) SELECT 'clara@example.org', 's', 't', 'h', member_id, 'project/' || project_id FROM project_links")
+        sqlx::query("INSERT INTO delivery.messages (recipient, subject, text_body, html_body, member_id, reference) SELECT 'clara@example.org', 's', 't', 'h', member_id, 'project/' || project_id FROM participation.project_links")
             .execute(&instance.pool)
             .await
             .unwrap();
@@ -3880,7 +3916,7 @@ mod integration {
             .as_organizer("DELETE", &format!("/api/projects/{passion}"), &Value::Null)
             .await;
         assert_eq!(deleted.status, StatusCode::NO_CONTENT, "{}", deleted.text);
-        let left: Vec<(i64, i64, i64, i64)> = sqlx::query_as("SELECT projects.id, (SELECT count(*) FROM project_links WHERE project_id = projects.id), (SELECT count(*) FROM line_ups WHERE project_id = projects.id) + (SELECT count(*) FROM asked_declines WHERE project_id = projects.id) + (SELECT count(*) FROM project_mail_gatherings WHERE project_id = projects.id), (SELECT count(*) FROM project_link_old_links WHERE project_id = projects.id) + (SELECT count(*) FROM mail_outbox WHERE project_id = projects.id) FROM unnest($1::bigint[]) AS projects (id) ORDER BY id")
+        let left: Vec<(i64, i64, i64, i64)> = sqlx::query_as("SELECT projects.id, (SELECT count(*) FROM participation.project_links WHERE project_id = projects.id), (SELECT count(*) FROM participation.line_ups WHERE project_id = projects.id) + (SELECT count(*) FROM participation.asked_declines WHERE project_id = projects.id) + (SELECT count(*) FROM participation.project_mail_gatherings WHERE project_id = projects.id), (SELECT count(*) FROM participation.project_link_old_links WHERE project_id = projects.id) + (SELECT count(*) FROM delivery.messages WHERE reference = 'project/' || projects.id) FROM unnest($1::bigint[]) AS projects (id) ORDER BY id")
             .bind([passion, requiem])
             .fetch_all(&instance.pool)
             .await

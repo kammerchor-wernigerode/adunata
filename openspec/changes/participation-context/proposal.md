@@ -11,7 +11,7 @@ Participation is the core domain and the last context that does not follow the t
 - The seven tables of Participation move into the schema `participation`.
 - The adapters of Participation receive the domain events of Planning and Roster. The receivers in the old code, the bridge to Delivery and the extractor for the session of an organizer go.
 - Each context runs the retention of its own data. One timer of the binary calls the use case of Participation and the use case of Access.
-- The views `members`, `gatherings`, `projects`, `gathering_projects` and `mail_outbox` go, together with the two indexes that serve only the view of the outbox and the copy of the check for control characters in `web`.
+- The views `members`, `gatherings`, `projects`, `gathering_projects` and `mail_outbox` and the views of the seven tables of Participation go, together with the two indexes that serve only the view of the outbox and the copy of the check for control characters in `web`.
 - The architecture documentation drops the state of the migration and the transitional structures, and `AGENTS.md` drops the two rules that exist only for the migration.
 - Six scenarios of `gatherings` name columns of the outbox that no longer exist. They name the reference of a message instead.
 - The API, the mails, the calendar file and the pages do not change.

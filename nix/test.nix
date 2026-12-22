@@ -287,7 +287,7 @@ pkgs.testers.runNixOSTest {
         container.wait_until_succeeds("podman logs untrusting 2>&1 | grep 'mail delivery failed' | grep --quiet 'encryption'", timeout=60)
         container.succeed("curl --fail --silent http://127.0.0.1:8025/api/v1/messages | grep --quiet '\"total\":0'")
         container.succeed("podman stop untrusting")
-        container.succeed("sudo -u postgres psql -d adunata -c 'UPDATE mail_outbox SET next_attempt_at = now()'")
+        container.succeed("sudo -u postgres psql -d adunata -c 'UPDATE delivery.messages SET next_attempt_at = now()'")
 
     with subtest("Image trusts the bundle that SSL_CERT_FILE names"):
         container.succeed(

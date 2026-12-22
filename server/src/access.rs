@@ -442,7 +442,7 @@ mod tests {
 
             async fn organizer(pool: &PgPool) -> i64 {
                 sqlx::query_scalar(
-                            "WITH member AS (INSERT INTO members (first_name, last_name, mail, language) VALUES ('Ada', 'Lovelace', 'ada@example.org', 'de') RETURNING id) INSERT INTO access.organizers (member_id) SELECT id FROM member RETURNING member_id",
+                            "WITH member AS (INSERT INTO roster.members (first_name, last_name, mail, language) VALUES ('Ada', 'Lovelace', 'ada@example.org', 'de') RETURNING id) INSERT INTO access.organizers (member_id) SELECT id FROM member RETURNING member_id",
                         )
                         .fetch_one(pool)
                         .await
@@ -461,7 +461,7 @@ mod tests {
 
             async fn link_secret(pool: &PgPool) -> String {
                 let text: String = sqlx::query_scalar(
-                    "SELECT text_body FROM mail_outbox ORDER BY id DESC LIMIT 1",
+                    "SELECT text_body FROM delivery.messages ORDER BY id DESC LIMIT 1",
                 )
                 .fetch_one(pool)
                 .await
@@ -508,14 +508,14 @@ mod tests {
                     ("de", "Der Link gilt eine Stunde und funktioniert einmal."),
                     ("en", "The link works for one hour and only once."),
                 ] {
-                    sqlx::query("UPDATE members SET language = $1")
+                    sqlx::query("UPDATE roster.members SET language = $1")
                         .bind(language)
                         .execute(&pool)
                         .await
                         .unwrap();
                     request_link(&pool, "ada@example.org").await;
                     let (subject, html): (String, String) = sqlx::query_as(
-                        "SELECT subject, html_body FROM mail_outbox ORDER BY id DESC LIMIT 1",
+                        "SELECT subject, html_body FROM delivery.messages ORDER BY id DESC LIMIT 1",
                     )
                     .fetch_one(&pool)
                     .await
@@ -548,7 +548,7 @@ mod tests {
                     .unwrap();
                 assert_eq!(call(state, request).await.status(), StatusCode::ACCEPTED);
                 let (text, html): (String, String) =
-                    sqlx::query_as("SELECT text_body, html_body FROM mail_outbox")
+                    sqlx::query_as("SELECT text_body, html_body FROM delivery.messages")
                         .fetch_one(&pool)
                         .await
                         .unwrap();
@@ -566,7 +566,7 @@ mod tests {
                     StatusCode::ACCEPTED
                 );
                 let secret = link_secret(&pool).await;
-                let text: String = sqlx::query_scalar("SELECT text_body FROM mail_outbox")
+                let text: String = sqlx::query_scalar("SELECT text_body FROM delivery.messages")
                     .fetch_one(&pool)
                     .await
                     .unwrap();
@@ -697,14 +697,17 @@ mod tests {
                 let database = fresh_database().await;
                 let pool = database.pool();
                 organizer(&pool).await;
-                sqlx::query("INSERT INTO members (first_name, last_name, mail, language) VALUES ('Clara', 'Schumann', 'clara@example.org', 'de')")
+                sqlx::query("INSERT INTO roster.members (first_name, last_name, mail, language) VALUES ('Clara', 'Schumann', 'clara@example.org', 'de')")
                             .execute(&pool)
                             .await
                             .unwrap();
                 for mail in ["nobody@example.org", "clara@example.org"] {
                     assert_eq!(request_link(&pool, mail).await, StatusCode::ACCEPTED);
                 }
-                assert_eq!(count(&pool, "SELECT count(*) FROM mail_outbox").await, 0);
+                assert_eq!(
+                    count(&pool, "SELECT count(*) FROM delivery.messages").await,
+                    0
+                );
                 assert_eq!(
                     count(&pool, "SELECT count(*) FROM access.sign_in_links").await,
                     0
@@ -833,7 +836,7 @@ mod tests {
                 let database = fresh_database().await;
                 let pool = database.pool();
                 let (state, cookie) = signed_in(&pool).await;
-                sqlx::query("UPDATE members SET active = false")
+                sqlx::query("UPDATE roster.members SET active = false")
                     .execute(&pool)
                     .await
                     .unwrap();
@@ -879,7 +882,10 @@ mod tests {
                     );
                 }
                 assert_eq!(links(&pool).await, 3);
-                assert_eq!(count(&pool, "SELECT count(*) FROM mail_outbox").await, 3);
+                assert_eq!(
+                    count(&pool, "SELECT count(*) FROM delivery.messages").await,
+                    3
+                );
             }
 
             async fn request_link_in_local_mode(pool: &PgPool) {
@@ -919,7 +925,10 @@ mod tests {
                     request_link_in_local_mode(&pool).await;
                 }
                 assert_eq!(links(&pool).await, 4);
-                assert_eq!(count(&pool, "SELECT count(*) FROM mail_outbox").await, 4);
+                assert_eq!(
+                    count(&pool, "SELECT count(*) FROM delivery.messages").await,
+                    4
+                );
             }
 
             #[tokio::test]
@@ -1117,7 +1126,7 @@ mod tests {
                 let database = fresh_database().await;
                 let pool = database.pool();
                 let ada = MemberId(organizer(&pool).await);
-                let ben: i64 = sqlx::query_scalar("INSERT INTO members (first_name, last_name, mail, language, active) VALUES ('Ben', 'Adler', 'ben@example.org', 'de', false) RETURNING id")
+                let ben: i64 = sqlx::query_scalar("INSERT INTO roster.members (first_name, last_name, mail, language, active) VALUES ('Ben', 'Adler', 'ben@example.org', 'de', false) RETURNING id")
                     .fetch_one(&pool)
                     .await
                     .unwrap();
@@ -1150,7 +1159,7 @@ mod tests {
                     .await
                     .unwrap_err();
                 assert_eq!(refused.to_string(), "invalid mail");
-                assert_eq!(count(&pool, "SELECT count(*) FROM members").await, 0);
+                assert_eq!(count(&pool, "SELECT count(*) FROM roster.members").await, 0);
             }
 
             #[tokio::test]
@@ -1180,7 +1189,10 @@ mod tests {
                 assert_eq!(fields["error_id"].as_str().unwrap().len(), 16);
                 assert!(!records[0].to_string().contains("ada@"), "{records:?}");
                 assert_eq!(links(&pool).await, 0);
-                assert_eq!(count(&pool, "SELECT count(*) FROM mail_outbox").await, 0);
+                assert_eq!(
+                    count(&pool, "SELECT count(*) FROM delivery.messages").await,
+                    0
+                );
             }
 
             #[tokio::test]
@@ -1276,7 +1288,7 @@ mod tests {
 
             async fn organizers(pool: &PgPool) -> Vec<(String, String)> {
                 sqlx::query_as(
-                    "SELECT members.mail, members.language FROM members JOIN access.organizers ON organizers.member_id = members.id WHERE members.active ORDER BY members.id",
+                    "SELECT members.mail, members.language FROM roster.members JOIN access.organizers ON organizers.member_id = members.id WHERE members.active ORDER BY members.id",
                 )
                 .fetch_all(pool)
                 .await
@@ -1313,7 +1325,7 @@ mod tests {
             async fn instance_already_has_an_organizer() {
                 let database = fresh_database().await;
                 let pool = database.pool();
-                sqlx::query("WITH member AS (INSERT INTO members (first_name, last_name, mail, language) VALUES ('Clara', 'Schumann', 'clara@example.org', 'en') RETURNING id) INSERT INTO access.organizers (member_id) SELECT id FROM member")
+                sqlx::query("WITH member AS (INSERT INTO roster.members (first_name, last_name, mail, language) VALUES ('Clara', 'Schumann', 'clara@example.org', 'en') RETURNING id) INSERT INTO access.organizers (member_id) SELECT id FROM member")
                             .execute(&pool)
                             .await
                             .unwrap();
@@ -1326,7 +1338,7 @@ mod tests {
                     organizers(&pool).await,
                     vec![("clara@example.org".to_owned(), "en".to_owned())]
                 );
-                assert_eq!(count(&pool, "SELECT count(*) FROM members").await, 1);
+                assert_eq!(count(&pool, "SELECT count(*) FROM roster.members").await, 1);
             }
 
             fn localhost() -> Settings {
@@ -1343,12 +1355,12 @@ mod tests {
             async fn local_link_signs_in_the_oldest_active_organizer() {
                 let database = fresh_database().await;
                 let pool = database.pool();
-                sqlx::query("WITH member AS (INSERT INTO members (first_name, last_name, mail, language, active) VALUES ('Clara', 'Schumann', 'clara@example.org', 'en', false) RETURNING id) INSERT INTO access.organizers (member_id) SELECT id FROM member")
+                sqlx::query("WITH member AS (INSERT INTO roster.members (first_name, last_name, mail, language, active) VALUES ('Clara', 'Schumann', 'clara@example.org', 'en', false) RETURNING id) INSERT INTO access.organizers (member_id) SELECT id FROM member")
                             .execute(&pool)
                             .await
                             .unwrap();
                 organizer(&pool).await;
-                sqlx::query("WITH member AS (INSERT INTO members (first_name, last_name, mail, language) VALUES ('Grace', 'Hopper', 'grace@example.org', 'en') RETURNING id) INSERT INTO access.organizers (member_id) SELECT id FROM member")
+                sqlx::query("WITH member AS (INSERT INTO roster.members (first_name, last_name, mail, language) VALUES ('Grace', 'Hopper', 'grace@example.org', 'en') RETURNING id) INSERT INTO access.organizers (member_id) SELECT id FROM member")
                             .execute(&pool)
                             .await
                             .unwrap();
@@ -1362,7 +1374,10 @@ mod tests {
                 )
                 .unwrap();
                 assert_eq!(body["firstName"], "Ada");
-                assert_eq!(count(&pool, "SELECT count(*) FROM mail_outbox").await, 0);
+                assert_eq!(
+                    count(&pool, "SELECT count(*) FROM delivery.messages").await,
+                    0
+                );
             }
 
             #[tokio::test]
@@ -1380,7 +1395,7 @@ mod tests {
             async fn every_organizer_mailbox_lost() {
                 let database = fresh_database().await;
                 let pool = database.pool();
-                sqlx::query("WITH member AS (INSERT INTO members (first_name, last_name, mail, language, active) VALUES ('Clara', 'Schumann', 'clara@example.org', 'en', false) RETURNING id) INSERT INTO access.organizers (member_id) SELECT id FROM member")
+                sqlx::query("WITH member AS (INSERT INTO roster.members (first_name, last_name, mail, language, active) VALUES ('Clara', 'Schumann', 'clara@example.org', 'en', false) RETURNING id) INSERT INTO access.organizers (member_id) SELECT id FROM member")
                             .execute(&pool)
                             .await
                             .unwrap();

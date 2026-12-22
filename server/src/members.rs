@@ -156,7 +156,7 @@ mod integration {
         }
 
         async fn active_organizers(&self) -> i64 {
-            sqlx::query_scalar("SELECT count(*) FROM access.organizers JOIN members ON members.id = organizers.member_id WHERE members.active")
+            sqlx::query_scalar("SELECT count(*) FROM access.organizers JOIN roster.members ON members.id = organizers.member_id WHERE members.active")
                 .fetch_one(&self.pool)
                 .await
                 .unwrap()
@@ -183,7 +183,7 @@ mod integration {
         .await;
         assert_eq!(status, StatusCode::ACCEPTED);
         let text: String =
-            sqlx::query_scalar("SELECT text_body FROM mail_outbox ORDER BY id DESC LIMIT 1")
+            sqlx::query_scalar("SELECT text_body FROM delivery.messages ORDER BY id DESC LIMIT 1")
                 .fetch_one(pool)
                 .await
                 .unwrap();
@@ -694,7 +694,7 @@ mod integration {
     #[tokio::test]
     async fn a_member_stored_under_older_rules_can_still_be_changed_and_deleted() {
         let instance = instance().await;
-        let id: i64 = sqlx::query_scalar("INSERT INTO members (first_name, last_name, mail, language) VALUES (E'Ad\\u0007a', 'Lovelace', 'ada', 'en') RETURNING id")
+        let id: i64 = sqlx::query_scalar("INSERT INTO roster.members (first_name, last_name, mail, language) VALUES (E'Ad\\u0007a', 'Lovelace', 'ada', 'en') RETURNING id")
             .fetch_one(&instance.pool)
             .await
             .unwrap();
@@ -782,13 +782,12 @@ mod integration {
         let organizer_id = organizer["id"].as_i64().unwrap();
         let gathering = invitations::testing::gathering(&instance.pool, "Probe", 3, 4).await;
         let mut writer = instance.pool.begin().await.unwrap();
-        sqlx::query("SELECT 1 FROM gatherings WHERE id = $1 FOR UPDATE")
+        sqlx::query("SELECT 1 FROM planning.gatherings WHERE id = $1 FOR UPDATE")
             .bind(gathering)
             .execute(&mut *writer)
             .await
             .unwrap();
-        let invite =
-            "INSERT INTO invitations (gathering_id, member_id, notified) VALUES ($1, $2, false)";
+        let invite = "INSERT INTO participation.invitations (gathering_id, member_id, notified) VALUES ($1, $2, false)";
         sqlx::query(invite)
             .bind(gathering)
             .bind(id)
@@ -805,17 +804,18 @@ mod integration {
             .expect("the writer must reference the organizer while the deletion waits");
         writer.commit().await.unwrap();
         assert_eq!(deleting.await.unwrap().0, StatusCode::NO_CONTENT);
-        let invited: Vec<i64> =
-            sqlx::query_scalar("SELECT member_id FROM invitations WHERE gathering_id = $1")
-                .bind(gathering)
-                .fetch_all(&instance.pool)
-                .await
-                .unwrap();
+        let invited: Vec<i64> = sqlx::query_scalar(
+            "SELECT member_id FROM participation.invitations WHERE gathering_id = $1",
+        )
+        .bind(gathering)
+        .fetch_all(&instance.pool)
+        .await
+        .unwrap();
         assert_eq!(invited, vec![organizer_id]);
     }
 
     async fn project(pool: &PgPool) -> i64 {
-        sqlx::query_scalar("INSERT INTO projects (name) VALUES ('Passion') RETURNING id")
+        sqlx::query_scalar("INSERT INTO planning.projects (name) VALUES ('Passion') RETURNING id")
             .fetch_one(pool)
             .await
             .unwrap()
@@ -838,13 +838,15 @@ mod integration {
         let id = member["id"].as_i64().unwrap();
         let project = project(&instance.pool).await;
         let gathering = invitations::testing::gathering(&instance.pool, "Probe", 3, 4).await;
-        sqlx::query("INSERT INTO gathering_projects (gathering_id, project_id) VALUES ($1, $2)")
-            .bind(gathering)
-            .bind(project)
-            .execute(&instance.pool)
-            .await
-            .unwrap();
-        sqlx::query("INSERT INTO line_ups (project_id, member_id) VALUES ($1, $2)")
+        sqlx::query(
+            "INSERT INTO planning.gathering_projects (gathering_id, project_id) VALUES ($1, $2)",
+        )
+        .bind(gathering)
+        .bind(project)
+        .execute(&instance.pool)
+        .await
+        .unwrap();
+        sqlx::query("INSERT INTO participation.line_ups (project_id, member_id) VALUES ($1, $2)")
             .bind(project)
             .bind(id)
             .execute(&instance.pool)
@@ -854,7 +856,7 @@ mod integration {
     }
 
     async fn invited(instance: &Instance, gathering: i64) -> i64 {
-        sqlx::query_scalar("SELECT count(*) FROM invitations WHERE gathering_id = $1")
+        sqlx::query_scalar("SELECT count(*) FROM participation.invitations WHERE gathering_id = $1")
             .bind(gathering)
             .fetch_one(&instance.pool)
             .await
@@ -867,7 +869,7 @@ mod integration {
         let (member, gathering) = member_missing_from_a_gathering(&instance).await;
         let id = member["id"].as_i64().unwrap();
         let mut deactivating = instance.pool.begin().await.unwrap();
-        sqlx::query("UPDATE members SET active = false WHERE id = $1")
+        sqlx::query("UPDATE roster.members SET active = false WHERE id = $1")
             .bind(id)
             .execute(&mut *deactivating)
             .await
@@ -884,7 +886,7 @@ mod integration {
         let instance = instance().await;
         let (mut member, gathering) = member_missing_from_a_gathering(&instance).await;
         let id = member["id"].as_i64().unwrap();
-        sqlx::query("UPDATE members SET active = false WHERE id = $1")
+        sqlx::query("UPDATE roster.members SET active = false WHERE id = $1")
             .bind(id)
             .execute(&instance.pool)
             .await
@@ -909,13 +911,13 @@ mod integration {
         let instance = instance().await;
         let (mut member, gathering) = member_missing_from_a_gathering(&instance).await;
         let id = member["id"].as_i64().unwrap();
-        sqlx::query("UPDATE members SET active = false WHERE id = $1")
+        sqlx::query("UPDATE roster.members SET active = false WHERE id = $1")
             .bind(id)
             .execute(&instance.pool)
             .await
             .unwrap();
         let mut writer = instance.pool.begin().await.unwrap();
-        sqlx::query("SELECT 1 FROM gatherings WHERE id = $1 FOR UPDATE")
+        sqlx::query("SELECT 1 FROM planning.gatherings WHERE id = $1 FOR UPDATE")
             .bind(gathering)
             .execute(&mut *writer)
             .await
@@ -975,19 +977,21 @@ mod integration {
         change_line_up_within(&mut writer, project, &[organizer_id], &[]).await;
         writer.commit().await.unwrap();
         assert_eq!(deleting.await.unwrap().0, StatusCode::NO_CONTENT);
-        let line_up: Vec<i64> =
-            sqlx::query_scalar("SELECT member_id FROM line_ups WHERE project_id = $1")
-                .bind(project)
-                .fetch_all(&instance.pool)
+        let line_up: Vec<i64> = sqlx::query_scalar(
+            "SELECT member_id FROM participation.line_ups WHERE project_id = $1",
+        )
+        .bind(project)
+        .fetch_all(&instance.pool)
+        .await
+        .unwrap();
+        assert_eq!(line_up, vec![organizer_id]);
+        assert_eq!(count(&instance.pool, "participation.line_ups", id).await, 0);
+        let remaining: i64 =
+            sqlx::query_scalar("SELECT count(*) FROM roster.members WHERE id = $1")
+                .bind(id)
+                .fetch_one(&instance.pool)
                 .await
                 .unwrap();
-        assert_eq!(line_up, vec![organizer_id]);
-        assert_eq!(count(&instance.pool, "line_ups", id).await, 0);
-        let remaining: i64 = sqlx::query_scalar("SELECT count(*) FROM members WHERE id = $1")
-            .bind(id)
-            .fetch_one(&instance.pool)
-            .await
-            .unwrap();
         assert_eq!(remaining, 0);
     }
 
@@ -1003,12 +1007,13 @@ mod integration {
         change_line_up_within(&mut writer, project, &[instance.root], &[]).await;
         writer.commit().await.unwrap();
         assert_eq!(deleting.await.unwrap().0, StatusCode::NO_CONTENT);
-        let line_up: Vec<i64> =
-            sqlx::query_scalar("SELECT member_id FROM line_ups WHERE project_id = $1")
-                .bind(project)
-                .fetch_all(&instance.pool)
-                .await
-                .unwrap();
+        let line_up: Vec<i64> = sqlx::query_scalar(
+            "SELECT member_id FROM participation.line_ups WHERE project_id = $1",
+        )
+        .bind(project)
+        .fetch_all(&instance.pool)
+        .await
+        .unwrap();
         assert_eq!(line_up, vec![instance.root]);
         assert_eq!(instance.active_organizers().await, 1);
     }
@@ -1038,7 +1043,7 @@ mod integration {
             writer.commit().await.unwrap();
             assert_eq!(instance.active_organizers().await, 1, "{case}");
             let line_up: Vec<i64> = sqlx::query_scalar(
-                "SELECT member_id FROM line_ups WHERE project_id = $1 ORDER BY member_id",
+                "SELECT member_id FROM participation.line_ups WHERE project_id = $1 ORDER BY member_id",
             )
             .bind(project)
             .fetch_all(&instance.pool)
@@ -1049,7 +1054,7 @@ mod integration {
     }
 
     async fn standing_at(instance: &Instance, gathering: i64) -> (Option<String>, bool, bool) {
-        sqlx::query_as("SELECT taken_out, notified, secret_hash IS NOT NULL FROM invitations WHERE gathering_id = $1")
+        sqlx::query_as("SELECT taken_out, notified, secret_hash IS NOT NULL FROM participation.invitations WHERE gathering_id = $1")
             .bind(gathering)
             .fetch_one(&instance.pool)
             .await
@@ -1065,19 +1070,19 @@ mod integration {
         let taken_off = invitations::testing::gathering(&instance.pool, "Stimmprobe", 3, 4).await;
         let left = invitations::testing::gathering(&instance.pool, "Probe", 5, 6).await;
         let answered = invitations::testing::gathering(&instance.pool, "Konzert", 7, 8).await;
-        sqlx::query("INSERT INTO gathering_projects (gathering_id, project_id) SELECT unnest($1::bigint[]), $2")
+        sqlx::query("INSERT INTO planning.gathering_projects (gathering_id, project_id) SELECT unnest($1::bigint[]), $2")
             .bind([taken_off, left, answered])
             .bind(project)
             .execute(&instance.pool)
             .await
             .unwrap();
-        sqlx::query("INSERT INTO line_ups (project_id, member_id) VALUES ($1, $2)")
+        sqlx::query("INSERT INTO participation.line_ups (project_id, member_id) VALUES ($1, $2)")
             .bind(project)
             .bind(id)
             .execute(&instance.pool)
             .await
             .unwrap();
-        sqlx::query("INSERT INTO invitations (gathering_id, member_id, notified, secret_hash, taken_out) VALUES ($1, $4, true, '\\x01', 'gathering'), ($2, $4, true, '\\x02', 'line_up'), ($3, $4, true, '\\x03', NULL)")
+        sqlx::query("INSERT INTO participation.invitations (gathering_id, member_id, notified, secret_hash, taken_out) VALUES ($1, $4, true, '\\x01', 'gathering'), ($2, $4, true, '\\x02', 'line_up'), ($3, $4, true, '\\x03', NULL)")
             .bind(taken_off)
             .bind(left)
             .bind(answered)
@@ -1085,12 +1090,12 @@ mod integration {
             .execute(&instance.pool)
             .await
             .unwrap();
-        sqlx::query("INSERT INTO responses (invitation_id, status, changed_by) SELECT id, 'accepted', 'member' FROM invitations WHERE gathering_id = $1")
+        sqlx::query("INSERT INTO participation.responses (invitation_id, status, changed_by) SELECT id, 'accepted', 'member' FROM participation.invitations WHERE gathering_id = $1")
             .bind(answered)
             .execute(&instance.pool)
             .await
             .unwrap();
-        sqlx::query("UPDATE members SET active = false WHERE id = $1")
+        sqlx::query("UPDATE roster.members SET active = false WHERE id = $1")
             .bind(id)
             .execute(&instance.pool)
             .await
@@ -1103,7 +1108,7 @@ mod integration {
         );
         assert_eq!(standing_at(&instance, left).await, (None, false, false));
         assert_eq!(standing_at(&instance, answered).await, (None, true, true));
-        let responses: i64 = sqlx::query_scalar("SELECT count(*) FROM responses")
+        let responses: i64 = sqlx::query_scalar("SELECT count(*) FROM participation.responses")
             .fetch_one(&instance.pool)
             .await
             .unwrap();
@@ -1115,23 +1120,23 @@ mod integration {
         let instance = instance().await;
         let (mut member, _) = member_missing_from_a_gathering(&instance).await;
         let id = member["id"].as_i64().unwrap();
-        sqlx::query("UPDATE members SET active = false WHERE id = $1")
+        sqlx::query("UPDATE roster.members SET active = false WHERE id = $1")
             .bind(id)
             .execute(&instance.pool)
             .await
             .unwrap();
         let mut joining = instance.pool.begin().await.unwrap();
-        sqlx::query("SELECT 1 FROM projects FOR SHARE")
+        sqlx::query("SELECT 1 FROM planning.projects FOR SHARE")
             .execute(&mut *joining)
             .await
             .unwrap();
-        let joined: i64 = sqlx::query_scalar("INSERT INTO gatherings (title, places, first_day, last_day) VALUES ('Konzert', ARRAY['Wernigerode'], $1, $1) RETURNING id")
+        let joined: i64 = sqlx::query_scalar("INSERT INTO planning.gatherings (title, places, first_day, last_day) VALUES ('Konzert', ARRAY['Wernigerode'], $1, $1) RETURNING id")
             .bind(api::testing::day(6))
             .fetch_one(&mut *joining)
             .await
             .unwrap();
         sqlx::query(
-            "INSERT INTO gathering_projects (gathering_id, project_id) SELECT $1, id FROM projects",
+            "INSERT INTO planning.gathering_projects (gathering_id, project_id) SELECT $1, id FROM planning.projects",
         )
         .bind(joined)
         .execute(&mut *joining)
@@ -1359,7 +1364,7 @@ mod integration {
         let clara = instance.organizer("clara").await;
         let id = clara["id"].as_i64().unwrap();
         let pool = &instance.pool;
-        sqlx::query("INSERT INTO mail_outbox (recipient, member_id, subject, text_body, html_body) VALUES ('clara@example.org', $1, 's', 't', 'h')")
+        sqlx::query("INSERT INTO delivery.messages (recipient, member_id, subject, text_body, html_body) VALUES ('clara@example.org', $1, 's', 't', 'h')")
             .bind(id)
             .execute(pool)
             .await
@@ -1372,27 +1377,27 @@ mod integration {
             .unwrap();
 
         let gathering = invitations::testing::gathering(pool, "Rehearsal weekend", 10, 12).await;
-        sqlx::query("INSERT INTO invitations (gathering_id, member_id, secret_hash, notified) VALUES ($1, $2, '\\x02', true)")
+        sqlx::query("INSERT INTO participation.invitations (gathering_id, member_id, secret_hash, notified) VALUES ($1, $2, '\\x02', true)")
             .bind(gathering)
             .bind(id)
             .execute(pool)
             .await
             .unwrap();
-        sqlx::query("INSERT INTO responses (invitation_id, status, beds, changed_by) SELECT id, 'accepted', 'none', 'member' FROM invitations WHERE member_id = $1")
+        sqlx::query("INSERT INTO participation.responses (invitation_id, status, beds, changed_by) SELECT id, 'accepted', 'none', 'member' FROM participation.invitations WHERE member_id = $1")
             .bind(id)
             .execute(pool)
             .await
             .unwrap();
         for statement in [
-            "INSERT INTO mail_outbox (member_id, sent_at) VALUES ($1, now())",
-            "INSERT INTO mail_outbox (member_id, failed_at) VALUES ($1, now())",
+            "INSERT INTO delivery.messages (member_id, sent_at) VALUES ($1, now())",
+            "INSERT INTO delivery.messages (member_id, failed_at) VALUES ($1, now())",
         ] {
             sqlx::query(statement).bind(id).execute(pool).await.unwrap();
         }
         let project = project(pool).await;
         for statement in [
-            "INSERT INTO line_ups (project_id, member_id) VALUES ($2, $1)",
-            "INSERT INTO project_links (project_id, member_id, asked) VALUES ($2, $1, true)",
+            "INSERT INTO participation.line_ups (project_id, member_id) VALUES ($2, $1)",
+            "INSERT INTO participation.project_links (project_id, member_id, asked) VALUES ($2, $1, true)",
         ] {
             sqlx::query(statement)
                 .bind(id)
@@ -1414,17 +1419,17 @@ mod integration {
                 .all(|member| member["id"] != id)
         );
         for table in [
-            "mail_outbox",
+            "delivery.messages",
             "access.sessions",
             "access.sign_in_links",
-            "invitations",
-            "line_ups",
-            "project_links",
+            "participation.invitations",
+            "participation.line_ups",
+            "participation.project_links",
             "access.organizers",
         ] {
             assert_eq!(count(pool, table, id).await, 0, "{table}");
         }
-        let responses: i64 = sqlx::query_scalar("SELECT count(*) FROM responses")
+        let responses: i64 = sqlx::query_scalar("SELECT count(*) FROM participation.responses")
             .fetch_one(pool)
             .await
             .unwrap();

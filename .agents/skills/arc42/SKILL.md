@@ -173,7 +173,6 @@ A change to the development environment alone affects no section and needs no de
 |makes, changes or reverses a decision|the place that "Where a decision is documented" names, and 9 only when a record is written or superseded|
 |adds or changes a quality goal or scenario|1, 10|
 |creates, resolves or changes a risk|11|
-|moves a context toward the target architecture|5 and the table of the migration in 11|
 |introduces a domain or technical term|12|
 
 ## Checklist
@@ -183,7 +182,7 @@ Before you finish an edit in `docs/arc42/`, check that:
 - each new fact sits in the section the tables above name and nowhere else
 - each new sentence passes the three questions under "What belongs in arc42"
 - section 5 keeps its levels apart, the white box of the server shows the bounded contexts, each diagram has about a dozen elements at most and a legend for its arrows, and each black box of the server names responsibility, interface, place in the source code and open points
-- every name and every arrow of section 5 matches the code, or the table of the migration in section 11 says that the code does not follow the target yet
+- every name and every arrow of section 5 matches the code
 - each decision sits in the place that "Where a decision is documented" names, with its reason and its rejected alternatives
 - no sentence describes something that no longer holds
 - facts owned by specs or decision records appear only as links
