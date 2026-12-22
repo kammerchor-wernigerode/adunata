@@ -1599,8 +1599,16 @@ mod tests {
 
 #[cfg(test)]
 pub mod testing {
+    use axum::body::{Body, to_bytes};
+    use axum::http::{Request, StatusCode, header};
+    use serde_json::{Value, json};
     use sqlx::PgPool;
+    use tower::ServiceExt;
 
+    use crate::access::testing::signed_in_organizer;
+    use crate::api;
+    use crate::database::testing::{FreshDatabase, fresh_database};
+    use crate::invitations::testing::{gathering, member};
     use crate::secret;
 
     /// Creates the link of a member to a project and returns its secret. A newer link replaces the older. The member is asked unless the member is in the line-up.
@@ -1627,30 +1635,14 @@ pub mod testing {
         .await
         .unwrap();
     }
-}
 
-#[cfg(test)]
-mod integration {
-    use axum::body::{Body, to_bytes};
-    use axum::http::{Request, StatusCode, header};
-    use serde_json::{Value, json};
-    use sqlx::PgPool;
-    use tower::ServiceExt;
-
-    use super::testing::{create, revoke};
-    use crate::access::testing::signed_in_organizer;
-    use crate::api;
-    use crate::database::testing::{FreshDatabase, fresh_database, until_requests_wait};
-    use crate::invitations::testing::{gathering, member};
-    use crate::secret;
-
-    struct Instance {
+    pub struct Instance {
         _database: FreshDatabase,
-        pool: PgPool,
-        cookie: String,
+        pub pool: PgPool,
+        pub cookie: String,
     }
 
-    async fn instance() -> Instance {
+    pub async fn instance() -> Instance {
         let database = fresh_database().await;
         let pool = database.pool();
         let (_, cookie) = signed_in_organizer(&pool).await;
@@ -1662,14 +1654,14 @@ mod integration {
     }
 
     /// Status, body as JSON and body as text of a response.
-    struct Answer {
-        status: StatusCode,
-        json: Value,
-        text: String,
+    pub struct Answer {
+        pub status: StatusCode,
+        pub json: Value,
+        pub text: String,
     }
 
     impl Instance {
-        async fn request(&self, request: Request<Body>) -> Answer {
+        pub async fn request(&self, request: Request<Body>) -> Answer {
             let response = api::router(api::testing::state(self.pool.clone()))
                 .oneshot(request)
                 .await
@@ -1685,7 +1677,7 @@ mod integration {
         }
 
         /// Sends a request with a secret in `Authorization: Bearer` and no session.
-        async fn with_secret(
+        pub async fn with_secret(
             &self,
             method: &str,
             path: &str,
@@ -1704,7 +1696,7 @@ mod integration {
             .await
         }
 
-        async fn as_organizer(&self, method: &str, path: &str, body: &Value) -> Answer {
+        pub async fn as_organizer(&self, method: &str, path: &str, body: &Value) -> Answer {
             self.request(
                 Request::builder()
                     .method(method)
@@ -1717,12 +1709,12 @@ mod integration {
             .await
         }
 
-        async fn page(&self, secret: &str) -> Answer {
+        pub async fn page(&self, secret: &str) -> Answer {
             self.with_secret("GET", "/api/project", secret, &Value::Null)
                 .await
         }
 
-        async fn answer(&self, secret: &str, gathering: i64, body: &Value) -> Answer {
+        pub async fn answer(&self, secret: &str, gathering: i64, body: &Value) -> Answer {
             self.with_secret(
                 "PUT",
                 &format!("/api/project/gatherings/{gathering}/response"),
@@ -1732,7 +1724,7 @@ mod integration {
             .await
         }
 
-        async fn project(&self, name: &str) -> i64 {
+        pub async fn project(&self, name: &str) -> i64 {
             sqlx::query_scalar("INSERT INTO projects (name) VALUES ($1) RETURNING id")
                 .bind(name)
                 .fetch_one(&self.pool)
@@ -1740,13 +1732,13 @@ mod integration {
                 .unwrap()
         }
 
-        async fn gathering_in(&self, project: i64, first: i32, last: i32) -> i64 {
+        pub async fn gathering_in(&self, project: i64, first: i32, last: i32) -> i64 {
             let id = gathering(&self.pool, "Probe", first, last).await;
             self.join(id, project).await;
             id
         }
 
-        async fn join(&self, gathering: i64, project: i64) {
+        pub async fn join(&self, gathering: i64, project: i64) {
             sqlx::query(
                 "INSERT INTO gathering_projects (gathering_id, project_id) VALUES ($1, $2)",
             )
@@ -1757,11 +1749,11 @@ mod integration {
             .unwrap();
         }
 
-        async fn member(&self, first_name: &str) -> i64 {
+        pub async fn member(&self, first_name: &str) -> i64 {
             member(&self.pool, first_name, "de").await
         }
 
-        async fn add(&self, project: i64, members: &[i64]) {
+        pub async fn add(&self, project: i64, members: &[i64]) {
             let added = self
                 .as_organizer(
                     "POST",
@@ -1773,7 +1765,7 @@ mod integration {
         }
 
         /// Makes the member active through the form of the member.
-        async fn activate(&self, member_id: i64) {
+        pub async fn activate(&self, member_id: i64) {
             let members = self.as_organizer("GET", "/api/members", &Value::Null).await;
             let mut member = members
                 .json
@@ -1790,7 +1782,7 @@ mod integration {
             assert_eq!(changed.status, StatusCode::OK, "{}", changed.text);
         }
 
-        async fn execute(&self, statement: &str, id: i64) {
+        pub async fn execute(&self, statement: &str, id: i64) {
             sqlx::query(sqlx::AssertSqlSafe(statement.to_owned()))
                 .bind(id)
                 .execute(&self.pool)
@@ -1798,14 +1790,14 @@ mod integration {
                 .unwrap();
         }
 
-        async fn mails(&self) -> i64 {
+        pub async fn mails(&self) -> i64 {
             sqlx::query_scalar("SELECT count(*) FROM mail_outbox")
                 .fetch_one(&self.pool)
                 .await
                 .unwrap()
         }
 
-        async fn asked(&self, project: i64, member: i64) -> bool {
+        pub async fn asked(&self, project: i64, member: i64) -> bool {
             sqlx::query_scalar(
                 "SELECT asked FROM project_links WHERE project_id = $1 AND member_id = $2",
             )
@@ -1816,7 +1808,7 @@ mod integration {
             .unwrap()
         }
 
-        async fn link_state(&self, project: i64, member: i64) -> Value {
+        pub async fn link_state(&self, project: i64, member: i64) -> Value {
             let entry = self
                 .as_organizer(
                     "GET",
@@ -1827,7 +1819,7 @@ mod integration {
             entry.json["link"]["state"].clone()
         }
 
-        async fn line_up(&self, project: i64) -> Vec<i64> {
+        pub async fn line_up(&self, project: i64) -> Vec<i64> {
             sqlx::query_scalar(
                 "SELECT member_id FROM line_ups WHERE project_id = $1 ORDER BY member_id",
             )
@@ -1838,7 +1830,7 @@ mod integration {
         }
 
         /// The invitation of a member at a gathering with whether it is notified, whether its link is active and its status, if any.
-        async fn standing(
+        pub async fn standing(
             &self,
             gathering: i64,
             member: i64,
@@ -1851,7 +1843,7 @@ mod integration {
                 .unwrap()
         }
 
-        async fn declines(&self) -> i64 {
+        pub async fn declines(&self) -> i64 {
             sqlx::query_scalar("SELECT count(*) FROM asked_declines")
                 .fetch_one(&self.pool)
                 .await
@@ -1859,7 +1851,7 @@ mod integration {
         }
 
         /// Gives the invitation of a member at a gathering a link with a known secret and returns it.
-        async fn invitation_link(&self, gathering: i64, member: i64) -> String {
+        pub async fn invitation_link(&self, gathering: i64, member: i64) -> String {
             let secret = secret::generate();
             sqlx::query("INSERT INTO invitations (gathering_id, member_id, secret_hash, notified) VALUES ($1, $2, $3, true) ON CONFLICT (gathering_id, member_id) DO UPDATE SET secret_hash = $3, notified = true")
                 .bind(gathering)
@@ -1871,13 +1863,13 @@ mod integration {
             secret
         }
 
-        async fn titled_in(&self, project: i64, title: &str, first: i32, last: i32) -> i64 {
+        pub async fn titled_in(&self, project: i64, title: &str, first: i32, last: i32) -> i64 {
             let id = gathering(&self.pool, title, first, last).await;
             self.join(id, project).await;
             id
         }
 
-        async fn invite(&self, project: i64, members: &[i64]) -> Answer {
+        pub async fn invite(&self, project: i64, members: &[i64]) -> Answer {
             self.as_organizer(
                 "POST",
                 &format!("/api/projects/{project}/invitations"),
@@ -1887,14 +1879,14 @@ mod integration {
         }
 
         /// Subject, plain text, HTML part, calendar file and project of each mail in the outbox, in the order they were queued.
-        async fn outbox(&self) -> Vec<Queued> {
+        pub async fn outbox(&self) -> Vec<Queued> {
             sqlx::query_as("SELECT member_id, subject, text_body, html_body, calendar, project_id FROM mail_outbox ORDER BY id")
                 .fetch_all(&self.pool)
                 .await
                 .unwrap()
         }
 
-        async fn respond(&self, secret: &str, body: &Value) {
+        pub async fn respond(&self, secret: &str, body: &Value) {
             let answer = self
                 .with_secret("PUT", "/api/invitation/response", secret, body)
                 .await;
@@ -1902,7 +1894,7 @@ mod integration {
         }
 
         /// The form of a gathering as it is stored, with the given projects ticked.
-        async fn form(&self, gathering: i64, projects: &[i64]) -> Value {
+        pub async fn form(&self, gathering: i64, projects: &[i64]) -> Value {
             let stored = self
                 .as_organizer("GET", &format!("/api/gatherings/{gathering}"), &Value::Null)
                 .await
@@ -1918,7 +1910,7 @@ mod integration {
             })
         }
 
-        async fn stored_projects(&self, gathering: i64) -> Value {
+        pub async fn stored_projects(&self, gathering: i64) -> Value {
             let stored = self
                 .as_organizer("GET", &format!("/api/gatherings/{gathering}"), &Value::Null)
                 .await;
@@ -1926,7 +1918,7 @@ mod integration {
             stored.json["projectIds"].clone()
         }
 
-        async fn check(&self, gathering: i64, projects: &[i64]) -> Answer {
+        pub async fn check(&self, gathering: i64, projects: &[i64]) -> Answer {
             let days: Option<(time::Date, time::Date)> =
                 sqlx::query_as("SELECT first_day, last_day FROM gatherings WHERE id = $1")
                     .bind(gathering)
@@ -1939,7 +1931,7 @@ mod integration {
                 .await
         }
 
-        async fn check_on(
+        pub async fn check_on(
             &self,
             gathering: i64,
             projects: &[i64],
@@ -1955,7 +1947,7 @@ mod integration {
         }
 
         /// Saves the form with the given projects ticked and the confirmation of a check just before, as the step "Check the change" does.
-        async fn join_from_step(&self, gathering: i64, projects: &[i64]) -> Answer {
+        pub async fn join_from_step(&self, gathering: i64, projects: &[i64]) -> Answer {
             let check = self.check(gathering, projects).await;
             assert_eq!(check.status, StatusCode::OK, "{}", check.text);
             let mut form = self.form(gathering, projects).await;
@@ -1964,7 +1956,7 @@ mod integration {
                 .await
         }
 
-        async fn decline_comment(
+        pub async fn decline_comment(
             &self,
             project: i64,
             member: i64,
@@ -1979,7 +1971,7 @@ mod integration {
                 .unwrap()
         }
 
-        async fn has_link_row(&self, project: i64, member: i64) -> bool {
+        pub async fn has_link_row(&self, project: i64, member: i64) -> bool {
             sqlx::query_scalar("SELECT EXISTS (SELECT 1 FROM project_links WHERE project_id = $1 AND member_id = $2)")
                 .bind(project)
                 .bind(member)
@@ -1988,12 +1980,12 @@ mod integration {
                 .unwrap()
         }
 
-        async fn remind(&self, project: i64, body: &Value) -> Answer {
+        pub async fn remind(&self, project: i64, body: &Value) -> Answer {
             self.as_organizer("POST", &format!("/api/projects/{project}/reminders"), body)
                 .await
         }
 
-        async fn take_out(&self, gathering: i64, member: i64) {
+        pub async fn take_out(&self, gathering: i64, member: i64) {
             sqlx::query("UPDATE invitations SET taken_out = 'gathering' WHERE gathering_id = $1 AND member_id = $2")
                 .bind(gathering)
                 .bind(member)
@@ -2002,7 +1994,7 @@ mod integration {
                 .unwrap();
         }
 
-        async fn remindable(&self, project: i64) -> Vec<(i64, bool)> {
+        pub async fn remindable(&self, project: i64) -> Vec<(i64, bool)> {
             let line_up = self
                 .as_organizer(
                     "GET",
@@ -2025,7 +2017,7 @@ mod integration {
                 .collect()
         }
 
-        async fn set_deadline(&self, gathering: i64, days: i32) {
+        pub async fn set_deadline(&self, gathering: i64, days: i32) {
             sqlx::query("UPDATE gatherings SET response_deadline_days = $2 WHERE id = $1")
                 .bind(gathering)
                 .bind(days)
@@ -2036,22 +2028,48 @@ mod integration {
     }
 
     #[derive(sqlx::FromRow)]
-    struct Queued {
-        member_id: i64,
-        subject: String,
-        text_body: String,
-        html_body: String,
-        calendar: Option<String>,
-        project_id: Option<i64>,
+    pub struct Queued {
+        pub member_id: i64,
+        pub subject: String,
+        pub text_body: String,
+        pub html_body: String,
+        pub calendar: Option<String>,
+        pub project_id: Option<i64>,
     }
 
     impl Queued {
         /// The secret of the link to the project that the mail carries.
-        fn secret(&self) -> String {
+        pub fn secret(&self) -> String {
             let start = self.text_body.find("/project#").unwrap() + "/project#".len();
             self.text_body[start..start + 64].to_owned()
         }
     }
+
+    pub fn yes() -> Value {
+        json!({ "status": "accepted", "beds": "none", "car": "none" })
+    }
+
+    pub fn maybe() -> Value {
+        json!({ "status": "tentative", "beds": "none", "car": "none" })
+    }
+
+    pub fn no(comment: &str) -> Value {
+        json!({ "status": "declined", "comment": comment })
+    }
+}
+
+#[cfg(test)]
+mod integration {
+    use axum::body::Body;
+    use axum::http::{Request, StatusCode, header};
+    use serde_json::{Value, json};
+    use tower::ServiceExt;
+
+    use super::testing::{Instance, create, instance, maybe, no, revoke, yes};
+    use crate::api;
+    use crate::database::testing::until_requests_wait;
+    use crate::invitations::testing::gathering;
+    use crate::secret;
 
     fn old_links(check: &Value) -> Vec<(i64, bool)> {
         check["projects"]
@@ -2065,18 +2083,6 @@ mod integration {
                 )
             })
             .collect()
-    }
-
-    fn yes() -> Value {
-        json!({ "status": "accepted", "beds": "none", "car": "none" })
-    }
-
-    fn maybe() -> Value {
-        json!({ "status": "tentative", "beds": "none", "car": "none" })
-    }
-
-    fn no(comment: &str) -> Value {
-        json!({ "status": "declined", "comment": comment })
     }
 
     fn ids(page: &Value) -> Vec<i64> {
