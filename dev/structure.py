@@ -241,7 +241,7 @@ def names_taken_from(context, text):
     for match in NAMES_OF_APPLICATION.finditer(text):
         if match.group(1) == context:
             yield from re.findall(r"\w+", re.sub(r"\bas\s+\w+", "", match.group(2) or match.group(3)))
-    if re.search(rf"\b{context}_application(?:::\*|\s+as\b)", text):
+    if re.search(rf"\b{context}_application(?:::\*|\s+as\b|::\{{[^}}]*(?:\*|\bself\b))", text):
         yield "every name"
 
 

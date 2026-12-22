@@ -100,6 +100,14 @@ class Structure(unittest.TestCase):
         self.append("server/delivery/adapters/src/lib.rs", "\nuse roster_application as roster;\n")
         self.problem("delivery-adapters", "takes every name from roster-application")
 
+    def test_a_notified_adapter_that_takes_the_crate_inside_a_group_fails(self):
+        self.append("server/delivery/adapters/src/lib.rs", "\nuse roster_application::{self as roster, Refused};\n")
+        self.problem("delivery-adapters", "takes every name from roster-application")
+
+    def test_a_notified_adapter_with_a_glob_inside_a_group_fails(self):
+        self.append("server/delivery/adapters/src/lib.rs", "\nuse roster_application::{*};\n")
+        self.problem("delivery-adapters", "takes every name from roster-application")
+
     def test_an_application_crate_with_a_database_library_fails(self):
         self.replace("server/roster/application/Cargo.toml", "roster-domain.workspace = true", "roster-domain.workspace = true\nsqlx.workspace = true")
         problem = self.problem("roster-application depends on the library sqlx")
