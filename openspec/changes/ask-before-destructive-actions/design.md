@@ -20,14 +20,14 @@ See [proposal.md](proposal.md) for the motivation. This change touches only the 
 **Non-Goals:**
 
 - No change of the server or of the API.
-- No change of the dialogs "Notify members?", "Remind members?" and "Remind the line-up?". They keep the component `dialog` and close on a press outside. Only their backdrop becomes darker.
+- No change of the dialogs "Notify members?", "Remind members?" and "Remind the line-up?". They keep the component `dialog` and close on a press outside. Only the look of the layer changes, which both kinds of dialog share.
 - No answer to the points of #389.
 
 ## Decisions
 
 ### One shared component on the shadcn `alert-dialog`
 
-A component `client/src/components/DestructiveQuestion.tsx` renders the trigger, the dialog and its two buttons. A caller gives it the label, the title, the description and the function that sends the request. An optional accessible name of the trigger keeps "Take off this gathering: {name}", which the requirement 'Button "Take off this gathering"' demands, so the key `taken-out-take-off-name` stays. The new file gets the look of `dialog.tsx`: an overlay of black at 50 % without blur, an edge instead of a shadow, text in the base size and footer buttons that wrap. The shadcn command line tool adds `alert-dialog.tsx`. The overlay of `dialog.tsx` gets the same 50 %, because the 10 % of before can hardly be seen in the dark scheme.
+A component `client/src/components/DestructiveQuestion.tsx` renders the trigger, the dialog and its two buttons. A caller gives it the label, the title, the description and the function that sends the request. An optional accessible name of the trigger keeps "Take off this gathering: {name}", which the requirement 'Button "Take off this gathering"' demands, so the key `taken-out-take-off-name` stays. The new file gets the look of `dialog.tsx`: an overlay of black at 50 % without blur, an edge instead of a shadow, text in the base size and footer buttons that wrap. The edge takes the colour of the edge of a control, because the surface of a dialog in the dark scheme reaches only 1.24:1 against the darkened page, while that edge reaches 5.8:1. The footer has no tint of its own, which left a rim of 4 px and looked like a second frame. The shadcn command line tool adds `alert-dialog.tsx`. The overlay of `dialog.tsx` gets the same 50 %, because the 10 % of before can hardly be seen in the dark scheme.
 
 The alert dialog of Radix gives the role `alertdialog`, ignores a press outside and puts the focus on its cancel button when it opens. The component therefore needs no `onOpenAutoFocus`, which the dialog "Notify members?" needs. The installed source of Radix shows this behaviour. It is not checked in a browser yet. The integration test of task 1.4 and the end-to-end test of task 6.3 check it.
 

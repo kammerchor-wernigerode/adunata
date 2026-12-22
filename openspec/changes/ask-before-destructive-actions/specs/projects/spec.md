@@ -49,6 +49,10 @@ After the confirmation of the question, Adunata SHALL take the member out of the
 - **WHEN** an organizer presses "Remove from the line-up" on the page of Clara Grün and confirms the question
 - **THEN** Clara is out of the line-up and the page of the project opens with the focus on "Clara Grün was removed from the line-up."
 
+#### Scenario: Member left while the question is open
+- **WHEN** another organizer takes Clara Grün out of the line-up while the question is open and the page of Clara loads again
+- **THEN** no request to remove goes out and the page of the project opens in place of the page with the question
+
 #### Scenario: Member left meanwhile
 - **WHEN** another organizer takes Clara Grün out of the line-up while the question is open and the organizer confirms it
 - **THEN** the page of the project opens without "Clara Grün was removed from the line-up."
