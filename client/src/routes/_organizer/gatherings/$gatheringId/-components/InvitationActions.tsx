@@ -1,5 +1,6 @@
 import { useQueryClient } from '@tanstack/react-query'
 import { Link, useRouterState } from '@tanstack/react-router'
+import { useState } from 'react'
 import {
   getGetGatheringCountsQueryKey,
   getGetGatheringQueryKey,
@@ -14,6 +15,7 @@ import { Section } from '@/components/Section'
 import { Alert } from '@/components/ui/alert'
 import { Button } from '@/components/ui/button'
 import { useArrivalNotice } from '@/hooks/useArrivalNotice'
+import { useFocusAfterQuestion } from '@/hooks/useFocusAfterQuestion'
 import { useFocusAfterSave } from '@/hooks/useFocusAfterSave'
 import { formatSpan } from '@/l10n/dates'
 import { joinPlaces } from '@/l10n/places'
@@ -24,6 +26,8 @@ import { AddMember } from './AddMember'
 import { CancelGathering } from './CancelGathering'
 import { EditLineUpAt } from './EditLineUpAt'
 import { TakenOutList } from './TakenOutList'
+
+const cancelledStatementId = 'gathering-cancelled'
 
 /** Row of links that stand side by side in a wide container and below each other in a narrow one. */
 const linkRow = 'mb-4 flex flex-col items-start gap-3 @columns/page:flex-row @columns/page:flex-wrap'
@@ -43,6 +47,9 @@ export function InvitationActions({ gathering }: { gathering: Gathering }) {
   const gatheringLineUpSaved = useArrivalNotice('gatheringLineUpSaved')
   const savedGathering = useArrivalNotice('savedGathering')
   const focusAfterCancellation = useFocusAfterSave(!gathering.cancelled)
+  const [asking, setAsking] = useState(false)
+  const offersCancellation = open || asking
+  useFocusAfterQuestion(asking, offersCancellation ? 'offered' : 'none', cancelledStatementId)
   const list = dataOf(invitations.data)
   const memberList = dataOf(members.data)
   const projects = inProject ? gathering.projects : undefined
@@ -121,12 +128,13 @@ export function InvitationActions({ gathering }: { gathering: Gathering }) {
           </Link>
         </Button>
       )}
-      {open && (
+      {offersCancellation && (
         <CancelGathering
+          onQuestionChange={setAsking}
           gathering={gathering}
           mailNotCertain={overviewData === undefined || overviewData.rows.some((row) => !row.notified) || overviewData.cancellationMails > overviewData.rows.length}
           onCancelled={async () => {
-            focusAfterCancellation.focus('gathering-cancelled')
+            focusAfterCancellation.focus(cancelledStatementId)
             await queryClient.invalidateQueries({ queryKey: getGetGatheringQueryKey(gathering.id) })
             await queryClient.invalidateQueries({ queryKey: getGetGatheringCountsQueryKey(gathering.id) })
             await queryClient.invalidateQueries({ queryKey: getListGatheringsQueryKey() })

@@ -2,7 +2,7 @@
 import { createMemoryHistory, type RouterHistory } from '@tanstack/react-router'
 import { readFileSync } from 'node:fs'
 import path from 'node:path'
-import { screen, waitFor, within } from '@testing-library/react'
+import { act, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { http, HttpResponse } from 'msw'
 import { describe, expect, it } from 'vitest'
@@ -174,6 +174,27 @@ describe('invitation actions', () => {
     await screen.findByRole('heading', { level: 2, name: 'Nobody invited yet' })
     await expectFailureInQuestion('Cancel gathering')
     expect(screen.getByRole('alertdialog', { name: 'Cancel Rehearsal weekend?', description: 'Every invited member is informed by mail.' })).toBeTruthy()
+  })
+
+  it('keeps the question open when the gathering is cancelled behind it and leads from "Back" to "Cancelled"', async () => {
+    const { queryClient } = organizerPage()
+    await openQuestion('Cancel gathering')
+    server.use(getGetGatheringMockHandler({ ...weekend, cancelled: true }))
+    await act(() => queryClient.refetchQueries({ queryKey: ['/api/gatherings/5'] }))
+    const statement = await screen.findByText('Cancelled')
+    expect(screen.getByRole('alertdialog', { name: 'Cancel Rehearsal weekend?' })).toBeTruthy()
+    await closeQuestion()
+    expect(screen.queryByRole('button', { name: 'Cancel gathering' })).toBeNull()
+    await waitFor(() => expect(document.activeElement).toBe(statement))
+  })
+
+  it('closes the question when the organizer moves to another gathering', async () => {
+    const { router } = organizerPage([adaInvited], createMemoryHistory({ initialEntries: ['/gatherings/6', '/gatherings/5'], initialIndex: 1 }))
+    server.use(http.get('*/api/gatherings/6', () => HttpResponse.json({ ...weekend, id: 6, title: 'Concert' })))
+    await openQuestion('Cancel gathering')
+    act(() => router.history.back())
+    expect(await screen.findByRole('heading', { level: 1, name: 'Concert' })).toBeTruthy()
+    expect(screen.queryByRole('alertdialog')).toBeNull()
   })
 })
 

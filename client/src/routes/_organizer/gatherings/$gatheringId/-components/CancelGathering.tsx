@@ -7,9 +7,10 @@ type CancelGatheringProps = {
   gathering: Gathering
   mailNotCertain: boolean
   onCancelled: () => Promise<void>
+  onQuestionChange: (open: boolean) => void
 }
 
-export function CancelGathering({ gathering, mailNotCertain, onCancelled }: CancelGatheringProps) {
+export function CancelGathering({ gathering, mailNotCertain, onCancelled, onQuestionChange }: CancelGatheringProps) {
   const translate = useTranslate()
 
   async function confirm() {
@@ -25,6 +26,7 @@ export function CancelGathering({ gathering, mailNotCertain, onCancelled }: Canc
         title={translate('gathering-cancel-title', { title: gathering.title })}
         description={translate(gathering.projectIds.length > 0 || mailNotCertain ? 'line-up-cancel-consequence' : 'gathering-cancel-consequence')}
         onConfirm={confirm}
+        onOpenChange={onQuestionChange}
       />
     </div>
   )
