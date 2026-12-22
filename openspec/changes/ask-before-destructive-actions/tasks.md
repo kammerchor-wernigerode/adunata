@@ -27,9 +27,9 @@
 
 ## 5. Gatherings
 
-- [ ] 5.1 Change `DeleteGathering.tsx` to the question and remove `deletingId` and its `fieldset` from the overview of a gathering
-- [ ] 5.2 Change `CancelGathering.tsx` to the question with the title "Cancel {title}?" and the two descriptions, keep its trigger on the page and move the focus to "Cancelled" after the cancellation
-- [ ] 5.3 Replace the tests of the period and of the lock in `delete-gathering.integration.test.tsx`, `invitation-actions.integration.test.tsx`, `overview.integration.test.tsx` and `gatherings.integration.test.tsx` by tests of both questions, including the description that keeps its text when the overview loads again and the focus on "Cancelled" after a cancellation, and verify that they pass
+- [x] 5.1 Change `DeleteGathering.tsx` to the question and remove `deletingId` and its `fieldset` from the overview of a gathering
+- [x] 5.2 Change `CancelGathering.tsx` to the question with the title "Cancel {title}?" and the two descriptions, keep its trigger on the page and move the focus to "Cancelled" after the cancellation
+- [x] 5.3 Replace the tests of the period and of the lock in `delete-gathering.integration.test.tsx`, `invitation-actions.integration.test.tsx`, `overview.integration.test.tsx` and `gatherings.integration.test.tsx` by tests of both questions, including the description that keeps its text when the overview loads again and the focus on "Cancelled" after a cancellation, and verify that they pass
 - [x] 5.4 Change `TakeOffGathering.tsx` to the question, keep it mounted while the question is open, keep the accessible name "Take off this gathering: {name}" of its trigger, replace its tests in `invitation.integration.test.tsx` and verify that they pass
 
 ## 6. Removal of the withdraw period

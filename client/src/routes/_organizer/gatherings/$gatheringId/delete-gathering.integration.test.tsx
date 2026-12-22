@@ -2,10 +2,9 @@
 import { readFileSync } from 'node:fs'
 import path from 'node:path'
 import { createMemoryHistory } from '@tanstack/react-router'
-import { act, screen, waitFor } from '@testing-library/react'
-import userEvent from '@testing-library/user-event'
+import { act, screen, waitFor, within } from '@testing-library/react'
 import { http, HttpResponse } from 'msw'
-import { afterEach, describe, expect, it, vi } from 'vitest'
+import { describe, expect, it } from 'vitest'
 import {
   getCurrentSessionMockHandler,
   getGetGatheringMockHandler,
@@ -24,7 +23,7 @@ import {
 import type { Gathering, OverviewRow } from '@/api/generated/model'
 import { createBundle, formatMessage } from '@/l10n/bundle'
 import type { Translate } from '@/l10n/translate'
-import { renderApp } from '@/testing/app'
+import { closeQuestion, confirmQuestion, expectFailureInQuestion, openQuestion, renderApp } from '@/testing/app'
 import { setupApiServer } from '@/testing/server'
 
 const server = setupApiServer()
@@ -91,45 +90,12 @@ function organizerPage(
   return { deletions, ...renderApp(at) }
 }
 
-/** Presses the button of the deletion with fake timers that the test advances. */
-async function pressDelete() {
-  vi.useFakeTimers({ shouldAdvanceTime: true })
-  const user = userEvent.setup({ advanceTimers: vi.advanceTimersByTime })
-  await user.click(await screen.findByRole('button', { name: 'Delete gathering' }))
-  return user
-}
-
-function warning(): string {
-  return screen.getAllByRole('status').find((region) => region.querySelector('[data-variant="warning"]'))!.textContent
-}
-
 function section(): HTMLElement {
-  return screen.getByRole('heading', { level: 2, name: 'Delete gathering' }).closest('section')!
-}
-
-function controls(): HTMLElement[] {
-  return [...document.querySelectorAll<HTMLElement>('button, input, select')].filter((control) => !section().contains(control) && control.closest('main'))
-}
-
-function lockedStates(): boolean[] {
-  const named = ['Cancel gathering', 'Notify one member', 'Remind one member', 'Resend mail to Member3 Tester', 'Take back Ben Adler', 'More filters'].map((name) =>
-    screen.getByRole('button', { name }),
-  )
-  const fields = [
-    screen.getByRole('radio', { name: 'All 3' }),
-    screen.getByRole('searchbox', { name: 'Search name' }),
-    screen.getByRole('combobox', { name: 'Sort by' }),
-    screen.getByRole('combobox', { name: 'Group by' }),
-  ]
-  return [...named, ...fields, ...controls()].map((control) => control.matches(':disabled'))
+  return screen.getByRole('heading', { level: 2, name: 'Delete gathering', hidden: true }).closest('section')!
 }
 
 const twelve = Array.from({ length: 12 }, (_, index) => row(index + 1, 'pending'))
 const twelveMails = '12 members get the cancellation mail. All responses are lost.'
-
-afterEach(() => {
-  vi.useRealTimers()
-})
 
 describe('section to delete a gathering', () => {
   it('shows in an open, a cancelled and an ended gathering, below the invitations', async () => {
@@ -145,12 +111,26 @@ describe('section to delete a gathering', () => {
     expect(deutsch('gathering-delete')).toBe('Treffen löschen')
   })
 
-  it('deletes after ten seconds without a dialog and confirms it on the gathering list with the focus', async () => {
+  it('asks with the sentence of the section and sends nothing before the confirmation', async () => {
+    const { deletions } = organizerPage(weekend, twelve)
+    await openQuestion('Delete gathering')
+    expect(screen.getByRole('alertdialog', { name: 'Delete Probenwochenende?', description: twelveMails })).toBeTruthy()
+    await closeQuestion()
+    expect(deletions).toEqual([])
+    await waitFor(() => expect(document.activeElement).toBe(screen.getByRole('button', { name: 'Delete gathering' })))
+    expect(deutsch('gathering-delete-title', { title: 'Probenwochenende' })).toBe('Probenwochenende löschen?')
+  })
+
+  it('asks without a description when nothing follows', async () => {
+    organizerPage(weekend, [row(1, 'pending', false)])
+    const question = await openQuestion('Delete gathering')
+    expect(question.getAttribute('aria-describedby')).toBeNull()
+    expect(question.querySelector('p')).toBeNull()
+  })
+
+  it('deletes after the confirmation and reports it on the gathering list with the focus', async () => {
     const { deletions, router } = organizerPage()
-    await pressDelete()
-    expect(screen.queryByRole('dialog')).toBeNull()
-    expect(screen.queryByRole('alertdialog')).toBeNull()
-    await act(() => vi.advanceTimersByTimeAsync(10000))
+    await confirmQuestion('Delete gathering')
     await waitFor(() => expect(router.state.location.pathname).toBe('/gatherings'))
     expect(deletions).toEqual(['5'])
     const alert = await screen.findByText('Probenwochenende was deleted.')
@@ -161,49 +141,34 @@ describe('section to delete a gathering', () => {
   it('opens the gathering list also for a gathering opened from a project', async () => {
     const history = createMemoryHistory({ initialEntries: ['/projects/7', '/gatherings/5'], initialIndex: 1 })
     const { router } = organizerPage(weekend, [row(1, 'pending')], history)
-    await pressDelete()
-    await act(() => vi.advanceTimersByTimeAsync(10000))
+    await confirmQuestion('Delete gathering')
     await waitFor(() => expect(router.state.location.pathname).toBe('/gatherings'))
     expect(await screen.findByText('Probenwochenende was deleted.')).toBeTruthy()
   })
 
-  it('withdraws when the organizer moves to another gathering', async () => {
+  it('closes the question when the organizer moves to another gathering', async () => {
     const history = createMemoryHistory({ initialEntries: ['/gatherings/6'] })
     const { deletions, router } = organizerPage(({ params }) => ({ ...weekend, id: Number(params.id) }), [row(1, 'pending')], history)
     await screen.findByRole('button', { name: 'Delete gathering' })
     await act(() => router.navigate({ to: '/gatherings/$gatheringId', params: { gatheringId: '5' } }))
-    await pressDelete()
+    await openQuestion('Delete gathering')
     act(() => router.history.back())
     await waitFor(() => expect(router.state.location.pathname).toBe('/gatherings/6'))
-    await act(() => vi.advanceTimersByTimeAsync(15000))
+    await waitFor(() => expect(screen.queryByRole('alertdialog')).toBeNull())
     expect(deletions).toEqual([])
   })
 
-  it('withdraws', async () => {
-    const { deletions } = organizerPage()
-    const user = await pressDelete()
-    await user.click(screen.getByRole('button', { name: 'Withdraw deletion' }))
-    await act(() => vi.advanceTimersByTimeAsync(15000))
-    expect(deletions).toEqual([])
-    expect(screen.getByText('Probenwochenende stays.')).toBeTruthy()
-  })
-
-  it('stays on the overview with an error when the deletion fails', async () => {
+  it('stays on the overview with the question open when the deletion fails', async () => {
     const { router } = organizerPage()
     server.use(http.delete('*/api/gatherings/:id', () => new HttpResponse(null, { status: 500 })))
-    await pressDelete()
-    await act(() => vi.advanceTimersByTimeAsync(10000))
-    const alert = await screen.findByText('Something went wrong. Try again.')
-    expect(alert.closest('section')).toBe(section())
-    expect(alert.closest('[role="alert"]')).toBeTruthy()
+    await expectFailureInQuestion('Delete gathering')
     expect(router.state.location.pathname).toBe('/gatherings/5')
   })
 
   it('opens the gathering list when the gathering is gone already', async () => {
     const { router, queryClient } = organizerPage()
     server.use(http.delete('*/api/gatherings/:id', () => new HttpResponse(null, { status: 404 })))
-    await pressDelete()
-    await act(() => vi.advanceTimersByTimeAsync(10000))
+    await confirmQuestion('Delete gathering')
     await waitFor(() => expect(router.state.location.pathname).toBe('/gatherings'))
     expect(queryClient.getQueryData(['/api/gatherings/5'])).toBeUndefined()
     expect(queryClient.getQueryData(['/api/gatherings/5/overview'])).toBeUndefined()
@@ -254,182 +219,37 @@ describe('sentence of consequence of a deletion', () => {
   })
 })
 
-describe('warning while a gathering is deleted', () => {
-  it('names the mails while the time runs and while it stands', async () => {
-    organizerPage(weekend, twelve)
-    const user = await pressDelete()
-    expect(warning()).toBe(`Probenwochenende will be deleted shortly. Press the button again to withdraw it. The list of gatherings opens afterwards. ${twelveMails}`)
-    expect(screen.getByText(twelveMails).className).toContain('max-w-reading')
-    expect(screen.getByText(/^Probenwochenende will be deleted shortly/).className).toContain('max-w-reading')
-    await user.click(screen.getByRole('button', { name: 'Pause the time' }))
-    expect(warning()).toBe(`Probenwochenende is not deleted while the time stands still. Press the button again to withdraw it. The list of gatherings opens afterwards. ${twelveMails}`)
-    expect(deutsch('gathering-delete-pending', { title: 'Probenwochenende' })).toBe(
-      'Probenwochenende wird gleich gelöscht. Drücke den Knopf noch einmal, um das zu widerrufen. Danach geht es zur Liste der Treffen.',
-    )
-    expect(deutsch('gathering-delete-paused', { title: 'Probenwochenende' })).toBe(
-      'Probenwochenende wird nicht gelöscht, solange die Zeit steht. Drücke den Knopf noch einmal, um das zu widerrufen. Danach geht es zur Liste der Treffen.',
-    )
+describe('question while the data behind it changes', () => {
+  it('keeps the sentence it opened with when the overview loads again with fewer members', async () => {
+    const { queryClient } = organizerPage(weekend, twelve)
+    const question = await openQuestion('Delete gathering')
+    server.use(getOverviewMockHandler({ rows: twelve.slice(1), totals: emptyTotals, sections: [], cancellationMails: 11 }))
+    await act(() => queryClient.refetchQueries({ queryKey: ['/api/gatherings/5/overview'] }))
+    await waitFor(() => expect(section().querySelector('p')!.textContent).toBe('11 members get the cancellation mail. All responses are lost.'))
+    expect(within(question).getByText(twelveMails)).toBeTruthy()
   })
 
-  it('warns plainly when nothing follows', async () => {
-    organizerPage(weekend, [row(1, 'pending', false)])
-    await pressDelete()
-    expect(warning()).toBe('Probenwochenende will be deleted shortly. Press the button again to withdraw it. The list of gatherings opens afterwards.')
-  })
-})
-
-describe('overview while a gathering is deleted', () => {
-  const inProject: Gathering = { ...weekend, projectIds: [7], projects: [{ id: 7, name: 'Weihnachtsoratorium' }] }
-  const busyRows = [row(1, 'pending'), row(2, 'pending', false), { ...row(3, 'accepted'), mail: 'failed' as const }]
-
-  function busyPage() {
-    const page = organizerPage(inProject, busyRows)
-    server.use(
-      getListLineUpAtMockHandler([
-        { invitationId: 42, memberId: 42, firstName: 'Ben', lastName: 'Adler', sectionId: null, active: true, status: 'pending', notified: false, takenOut: true },
-      ]),
-    )
-    return page
-  }
-
-  it('disables every control outside the section while the time runs and while it stands', async () => {
-    busyPage()
-    await screen.findByRole('button', { name: 'Take back Ben Adler' })
-    await screen.findByRole('button', { name: 'Resend mail to Member3 Tester' })
-    expect(lockedStates().every((disabled) => !disabled)).toBe(true)
-    const user = await pressDelete()
-    expect(lockedStates().every(Boolean)).toBe(true)
-    expect(screen.getByRole('link', { name: 'Member1 Tester' }).matches(':disabled')).toBe(false)
-    await user.click(screen.getByRole('button', { name: 'Pause the time' }))
-    expect(lockedStates().every(Boolean)).toBe(true)
-  })
-
-  it('disables the open question of the cancellation, so only the deletion goes out', async () => {
-    const { deletions } = organizerPage()
-    const cancellations: string[] = []
-    server.use(
-      http.post('*/api/gatherings/:id/cancellation', ({ params }) => {
-        cancellations.push(String(params.id))
-        return new HttpResponse(null, { status: 204 })
-      }),
-    )
-    const user = await pressDelete()
-    await user.click(screen.getByRole('button', { name: 'Withdraw deletion' }))
-    await user.click(screen.getByRole('button', { name: 'Cancel gathering' }))
-    await user.click(screen.getByRole('button', { name: 'Delete gathering' }))
-    const confirm = screen.getByRole('button', { name: 'Cancel gathering' })
-    expect(confirm.matches(':disabled')).toBe(true)
-    await user.click(confirm)
-    await act(() => vi.advanceTimersByTimeAsync(10000))
-    await waitFor(() => expect(deletions).toEqual(['5']))
-    expect(cancellations).toEqual([])
-  })
-
-  it('ends the lock with a withdrawal', async () => {
-    busyPage()
-    await screen.findByRole('button', { name: 'Take back Ben Adler' })
-    await screen.findByRole('button', { name: 'Resend mail to Member3 Tester' })
-    const user = await pressDelete()
-    await user.click(screen.getByRole('button', { name: 'Withdraw deletion' }))
-    expect(lockedStates().every((disabled) => !disabled)).toBe(true)
-  })
-
-  it('ends the lock when the deletion fails', async () => {
-    busyPage()
-    server.use(http.delete('*/api/gatherings/:id', () => new HttpResponse(null, { status: 500 })))
-    await screen.findByRole('button', { name: 'Take back Ben Adler' })
-    await screen.findByRole('button', { name: 'Resend mail to Member3 Tester' })
-    await pressDelete()
-    await act(() => vi.advanceTimersByTimeAsync(10000))
-    expect(await screen.findByText('Something went wrong. Try again.')).toBeTruthy()
-    expect(lockedStates().every((disabled) => !disabled)).toBe(true)
-  })
-
-  it('does not lock another gathering, nor the first one again', async () => {
-    const history = createMemoryHistory({ initialEntries: ['/gatherings/6'] })
-    const { deletions, router } = organizerPage(({ params }) => ({ ...weekend, id: Number(params.id) }), [row(1, 'pending')], history)
-    await screen.findByRole('button', { name: 'Delete gathering' })
-    await act(() => router.navigate({ to: '/gatherings/$gatheringId', params: { gatheringId: '5' } }))
-    await pressDelete()
-    expect(screen.getByRole('button', { name: 'Cancel gathering' }).matches(':disabled')).toBe(true)
-    act(() => router.history.back())
-    await waitFor(() => expect(router.state.location.pathname).toBe('/gatherings/6'))
-    await waitFor(() => expect(screen.getByRole('button', { name: 'Cancel gathering' }).matches(':disabled')).toBe(false))
-    expect(controls().some((control) => control.matches(':disabled'))).toBe(false)
-    act(() => router.history.forward())
-    await waitFor(() => expect(router.state.location.pathname).toBe('/gatherings/5'))
-    await waitFor(() => expect(screen.getByRole('button', { name: 'Cancel gathering' }).matches(':disabled')).toBe(false))
-    await act(() => vi.advanceTimersByTimeAsync(15000))
-    expect(deletions).toEqual([])
-  })
-
-  it('keeps the lock of a new period when the deletion of an earlier visit fails', async () => {
-    const history = createMemoryHistory({ initialEntries: ['/gatherings/6', '/gatherings/5'], initialIndex: 1 })
-    const { router } = organizerPage(({ params }) => ({ ...weekend, id: Number(params.id) }), [row(1, 'pending')], history)
-    let failFirst: (() => void) | undefined
-    server.use(
-      http.delete('*/api/gatherings/:id', () => new Promise<Response>((resolve) => (failFirst = () => resolve(new HttpResponse(null, { status: 500 })))), { once: true }),
-    )
-    const user = await pressDelete()
-    await act(() => vi.advanceTimersByTimeAsync(10000))
-    await waitFor(() => expect(failFirst).toBeDefined())
-    act(() => router.history.back())
-    await waitFor(() => expect(router.state.location.pathname).toBe('/gatherings/6'))
-    act(() => router.history.forward())
-    await waitFor(() => expect(router.state.location.pathname).toBe('/gatherings/5'))
-    await waitFor(() => expect(screen.getByRole('button', { name: 'Cancel gathering' }).matches(':disabled')).toBe(false))
-    await user.click(screen.getByRole('button', { name: 'Delete gathering' }))
-    expect(screen.getByRole('button', { name: 'Cancel gathering' }).matches(':disabled')).toBe(true)
-    await act(async () => failFirst!())
-    await act(() => vi.advanceTimersByTimeAsync(100))
-    expect(screen.getByRole('button', { name: 'Cancel gathering' }).matches(':disabled')).toBe(true)
-  })
-})
-
-describe('section while the rows of the overview go', () => {
-  it('keeps the warning with the last sentence it knew, withdraws without a request and starts again', async () => {
+  it('stays open and deletes when a new load of the page gets no answer', async () => {
     const { deletions, queryClient } = organizerPage(weekend, twelve)
-    const user = await pressDelete()
+    const question = await openQuestion('Delete gathering')
+    server.use(
+      http.get('*/api/gatherings/5', () => HttpResponse.error()),
+      http.get('*/api/gatherings/5/overview', () => HttpResponse.error()),
+    )
+    await act(() => queryClient.refetchQueries({ queryKey: ['/api/gatherings/5'] }))
+    await act(() => queryClient.refetchQueries({ queryKey: ['/api/gatherings/5/overview'] }))
+    expect(screen.getByRole('alertdialog', { name: 'Delete Probenwochenende?', description: twelveMails })).toBe(question)
+    within(question).getByRole('button', { name: 'Delete gathering' }).click()
+    await waitFor(() => expect(deletions).toEqual(['5']))
+  })
+
+  it('stays open while the rows of the overview are gone', async () => {
+    const { queryClient } = organizerPage(weekend, twelve)
+    await openQuestion('Delete gathering')
     server.use(http.get('*/api/gatherings/5/overview', () => new Promise(() => {})))
     act(() => void queryClient.resetQueries({ queryKey: ['/api/gatherings/5/overview'] }))
-    await waitFor(() => expect(screen.queryByRole('searchbox', { name: 'Search name' })).toBeNull())
-    expect(warning()).toBe(`Probenwochenende will be deleted shortly. Press the button again to withdraw it. The list of gatherings opens afterwards. ${twelveMails}`)
-    await user.click(screen.getByRole('button', { name: 'Withdraw deletion' }))
-    await act(() => vi.advanceTimersByTimeAsync(15000))
-    expect(deletions).toEqual([])
-    expect(screen.getByText('Probenwochenende stays.')).toBeTruthy()
-    await user.click(screen.getByRole('button', { name: 'Delete gathering' }))
-    expect(warning()).toBe(`Probenwochenende will be deleted shortly. Press the button again to withdraw it. The list of gatherings opens afterwards. ${twelveMails}`)
-  })
-
-  it('follows the rows that return during the period, as after a cancellation', async () => {
-    const { queryClient } = organizerPage(weekend, twelve)
-    await pressDelete()
-    expect(warning()).toContain(twelveMails)
-    server.use(getGetGatheringMockHandler({ ...weekend, cancelled: true }))
-    await act(() => queryClient.refetchQueries({ queryKey: ['/api/gatherings/5'] }))
-    await waitFor(() => expect(warning()).toBe('Probenwochenende will be deleted shortly. Press the button again to withdraw it. The list of gatherings opens afterwards.'))
-  })
-
-  it('shows the error when the deletion fails without the rows', async () => {
-    const { queryClient } = organizerPage(weekend, twelve)
-    server.use(http.delete('*/api/gatherings/:id', () => new HttpResponse(null, { status: 500 })))
-    await pressDelete()
-    server.use(http.get('*/api/gatherings/5/overview', () => new Promise(() => {})))
-    act(() => void queryClient.resetQueries({ queryKey: ['/api/gatherings/5/overview'] }))
-    await waitFor(() => expect(screen.queryByRole('searchbox', { name: 'Search name' })).toBeNull())
-    await act(() => vi.advanceTimersByTimeAsync(10000))
-    expect(await screen.findByText('Something went wrong. Try again.')).toBeTruthy()
-  })
-
-  it('withdraws when the gathering itself answers 401', async () => {
-    const { deletions, queryClient } = organizerPage()
-    await pressDelete()
-    server.use(http.get('*/api/gatherings/5', () => new HttpResponse(null, { status: 401 })))
-    await act(() => queryClient.refetchQueries({ queryKey: ['/api/gatherings/5'] }))
-    await waitFor(() => expect(screen.queryByRole('heading', { level: 2, name: 'Delete gathering' })).toBeNull())
-    await act(() => vi.advanceTimersByTimeAsync(15000))
-    expect(deletions).toEqual([])
+    await waitFor(() => expect(screen.queryByRole('searchbox', { name: 'Search name', hidden: true })).toBeNull())
+    expect(screen.getByRole('alertdialog', { name: 'Delete Probenwochenende?', description: twelveMails })).toBeTruthy()
   })
 })
 
@@ -444,8 +264,7 @@ describe('history after deleting a gathering', () => {
       getListAskedMockHandler([]),
     )
     const requested: string[] = []
-    await pressDelete()
-    await act(() => vi.advanceTimersByTimeAsync(10000))
+    await confirmQuestion('Delete gathering')
     await waitFor(() => expect(router.state.location.pathname).toBe('/gatherings'))
     server.use(
       http.get('*/api/gatherings/5', () => {
@@ -461,14 +280,3 @@ describe('history after deleting a gathering', () => {
   })
 })
 
-describe('long title in the texts of deleting a gathering', () => {
-  it('wraps a title of 100 characters in the warning and the withdrawn message', async () => {
-    const title = 'T'.repeat(100)
-    organizerPage({ ...weekend, title })
-    const user = await pressDelete()
-    const alert = screen.getByText(new RegExp(`^${title} will be deleted shortly`)).closest('[data-slot="alert"]')!
-    expect(alert.className).toContain('wrap-anywhere')
-    await user.click(screen.getByRole('button', { name: 'Withdraw deletion' }))
-    expect(screen.getByText(`${title} stays.`).className).toContain('wrap-anywhere')
-  })
-})

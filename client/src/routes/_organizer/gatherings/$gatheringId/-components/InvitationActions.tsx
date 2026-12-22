@@ -14,6 +14,7 @@ import { Section } from '@/components/Section'
 import { Alert } from '@/components/ui/alert'
 import { Button } from '@/components/ui/button'
 import { useArrivalNotice } from '@/hooks/useArrivalNotice'
+import { useFocusAfterSave } from '@/hooks/useFocusAfterSave'
 import { formatSpan } from '@/l10n/dates'
 import { joinPlaces } from '@/l10n/places'
 import { useLocale, useTranslate } from '@/l10n/translate'
@@ -41,6 +42,7 @@ export function InvitationActions({ gathering }: { gathering: Gathering }) {
   const takenOff = useArrivalNotice('takenOff')
   const gatheringLineUpSaved = useArrivalNotice('gatheringLineUpSaved')
   const savedGathering = useArrivalNotice('savedGathering')
+  const focusAfterCancellation = useFocusAfterSave(!gathering.cancelled)
   const list = dataOf(invitations.data)
   const memberList = dataOf(members.data)
   const projects = inProject ? gathering.projects : undefined
@@ -124,6 +126,7 @@ export function InvitationActions({ gathering }: { gathering: Gathering }) {
           gathering={gathering}
           mailNotCertain={overviewData === undefined || overviewData.rows.some((row) => !row.notified) || overviewData.cancellationMails > overviewData.rows.length}
           onCancelled={async () => {
+            focusAfterCancellation.focus('gathering-cancelled')
             await queryClient.invalidateQueries({ queryKey: getGetGatheringQueryKey(gathering.id) })
             await queryClient.invalidateQueries({ queryKey: getGetGatheringCountsQueryKey(gathering.id) })
             await queryClient.invalidateQueries({ queryKey: getListGatheringsQueryKey() })

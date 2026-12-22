@@ -1,6 +1,5 @@
 import { useQueryClient } from '@tanstack/react-query'
 import { createFileRoute, Link, useNavigate } from '@tanstack/react-router'
-import { useState } from 'react'
 import { getGetGatheringQueryKey, getListGatheringsQueryKey, getListProjectsQueryKey, useGetGathering } from '@/api/generated/api'
 import { DayStrip } from '@/components/DayStrip'
 import { PageTitle } from '@/components/PageTitle'
@@ -24,9 +23,7 @@ function GatheringPage() {
   const gathering = useGetGathering(Number(gatheringId))
   const queryClient = useQueryClient()
   const navigate = useNavigate()
-  const [deletingId, setDeletingId] = useState<number>()
   const data = dataOf(gathering.data)
-  if (deletingId !== undefined && deletingId !== data?.id) setDeletingId(undefined)
   if (!data) return null
   const { title, firstDay, lastDay, places, description, cancelled, ended, lastDayToAnswer, deadlinePassed } = data
 
@@ -51,7 +48,11 @@ function GatheringPage() {
         />
         <DayStrip firstDay={firstDay} lastDay={lastDay} cancelled={cancelled} />
         <PartOfProjects projects={data.projects} />
-        {cancelled && <p className="font-semibold">{translate('gathering-cancelled')}</p>}
+        {cancelled && (
+          <p id="gathering-cancelled" tabIndex={-1} className="font-semibold">
+            {translate('gathering-cancelled')}
+          </p>
+        )}
         {ended && <p className="font-semibold">{translate('gathering-ended')}</p>}
         {lastDayToAnswer && (
           <p className="text-muted-foreground">
@@ -62,14 +63,11 @@ function GatheringPage() {
         )}
         {description && <p className="max-w-reading whitespace-pre-line">{description}</p>}
       </div>
-      <fieldset disabled={deletingId === data.id} data-slot="sections" className="contents">
-        <Overview gathering={data} />
-        <InvitationActions gathering={data} />
-      </fieldset>
+      <Overview gathering={data} />
+      <InvitationActions gathering={data} />
       <DeleteGathering
         key={data.id}
         gathering={data}
-        onCountdown={(running) => setDeletingId(running ? data.id : undefined)}
         onDeleted={async () => {
           const path = getGetGatheringQueryKey(data.id)[0]
           await queryClient.invalidateQueries({ queryKey: getListGatheringsQueryKey() })
