@@ -15,7 +15,7 @@ use crate::access::{self, LastOrganizer};
 use crate::api::AppState;
 use crate::roster::{Catalogs, Receivers};
 use crate::validation::{ErrorCode, FieldError, field_error, invalid};
-use web::UseCase;
+use web::action;
 
 /// A person in the ensemble whom organizers can invite.
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, ToSchema)]
@@ -246,10 +246,6 @@ fn answer<T>(
         Ok(Outcome::Rejected(errors)) => invalid(errors),
         Err(failure) => failed(failure),
     }
-}
-
-fn action(use_case: &'static str, response: Response) -> Response {
-    (Extension(UseCase(use_case)), response).into_response()
 }
 
 fn failed(failure: use_case::Failure) -> Response {

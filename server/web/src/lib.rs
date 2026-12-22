@@ -1,6 +1,6 @@
-use axum::Json;
 use axum::http::StatusCode;
 use axum::response::{IntoResponse, Response};
+use axum::{Extension, Json};
 use serde::{Deserialize, Serialize};
 use utoipa::ToSchema;
 
@@ -43,6 +43,11 @@ pub struct FieldError {
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct UseCase(pub &'static str);
+
+#[must_use]
+pub fn action(use_case: &'static str, response: Response) -> Response {
+    (Extension(UseCase(use_case)), response).into_response()
+}
 
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, ToSchema)]
 pub struct ValidationErrors {

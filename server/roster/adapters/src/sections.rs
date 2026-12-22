@@ -10,7 +10,7 @@ use use_case::Failure;
 use utoipa::ToSchema;
 use utoipa_axum::router::OpenApiRouter;
 use utoipa_axum::routes;
-use web::{ErrorCode, FieldError, UseCase, field_error, invalid};
+use web::{ErrorCode, FieldError, action, field_error, invalid};
 
 use crate::{Database, Organizer, OrganizerCheck, Tables, refusal_code};
 
@@ -87,10 +87,6 @@ where
         .routes(routes!(list_sections, add_section))
         .routes(routes!(change_section, delete_section))
         .routes(routes!(move_section))
-}
-
-fn action(use_case: &'static str, response: Response) -> Response {
-    (Extension(UseCase(use_case)), response).into_response()
 }
 
 fn failed(failure: Failure) -> Response {

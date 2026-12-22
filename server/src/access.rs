@@ -398,10 +398,11 @@ impl FromRequestParts<AppState> for Organizer {
 }
 
 impl roster_adapters::OrganizerCheck for AppState {
-    async fn organizer(&self, parts: &mut Parts) -> Result<OrganizerProof, StatusCode> {
+    async fn organizer(&self, parts: &mut Parts) -> Result<OrganizerProof, Response> {
         Organizer::from_request_parts(parts, self)
             .await
             .map(|_| OrganizerProof::issued_by_access())
+            .map_err(IntoResponse::into_response)
     }
 }
 

@@ -1,5 +1,6 @@
 use axum::Router;
 use axum::extract::FromRef;
+use axum::middleware::from_fn;
 use sqlx::PgPool;
 use utoipa::OpenApi;
 use utoipa::openapi::OpenApi as Document;
@@ -8,8 +9,8 @@ use utoipa_axum::router::OpenApiRouter;
 use crate::access::SignInLimiter;
 use crate::configuration::{InstanceTimeZone, LegalLinks, Network, PublicUrl};
 use crate::{
-    access, gatherings, health, invitations, legal, localization, mail, members, project_links,
-    projects, responses, roster, serving,
+    access, actions, gatherings, health, invitations, legal, localization, mail, members,
+    project_links, projects, responses, serving,
 };
 
 #[derive(Clone)]
@@ -49,19 +50,23 @@ fn routes() -> OpenApiRouter<AppState> {
         .merge(health::router())
         .merge(localization::router())
         .merge(legal::router())
-        .merge(members::router().layer(axum::middleware::from_fn(roster::log_action)))
+        .merge(members::router())
         .merge(access::router())
         .merge(gatherings::router())
         .merge(invitations::router())
         .merge(responses::router())
-        .merge(roster_adapters::router().layer(axum::middleware::from_fn(roster::log_action)))
+        .merge(roster_adapters::router())
         .merge(projects::router())
         .merge(project_links::router())
 }
 
 pub fn router(state: AppState) -> Router {
     let public_url = state.public_url.clone();
-    let api = routes().split_for_parts().0.with_state(state);
+    let api = routes()
+        .split_for_parts()
+        .0
+        .layer(from_fn(actions::log_action))
+        .with_state(state);
     serving::without_caching(access::with_origin_check(api, &public_url))
 }
 
