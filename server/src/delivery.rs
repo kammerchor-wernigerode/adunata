@@ -724,7 +724,10 @@ mod tests {
             let silent = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
             let mut delivery = delivery(silent.local_addr().unwrap().port());
             delivery.mailer.time_limit = Duration::from_millis(100);
-            deliver_due(&pool, &delivery).await.unwrap();
+            tokio::time::timeout(Duration::from_secs(30), deliver_due(&pool, &delivery))
+                .await
+                .expect("the delivery must end by itself")
+                .unwrap();
             assert_eq!(state(&pool).await, (1, false, false));
         }
 
