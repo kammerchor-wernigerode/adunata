@@ -556,7 +556,7 @@ The number, the unit and the calendar of the deadline SHALL be shadcn components
 - **THEN** the form keeps the number and the unit of the deadline
 
 ### Requirement: Counts in the gathering list API
-The response of `GET /api/gatherings` SHALL carry for each gathering in `upcoming` and `past` the gathering and its counts `accepted`, `tentative`, `declined` and `pending`. An invitation without a response SHALL count as pending, as in the totals of the overview. The sum of the four counts SHALL be the number of invitations of the gathering. A gathering in a list and in the answers of reading, creating and changing a single gathering SHALL carry the data of the gathering and the ids and names of its projects, and neither whether members are invited nor how many.
+The response of `GET /api/gatherings` SHALL carry for each gathering in `upcoming` and `past` the gathering and its counts `accepted`, `tentative`, `declined` and `pending`. An invitation without a response SHALL count as pending, as in the totals of the overview. The sum of the four counts SHALL be the number of invitations of the gathering.
 
 #### Scenario: Counts match the overview
 - **WHEN** a gathering has 5 accepted, 2 tentative, 2 declined and 5 invitations without a response
@@ -566,7 +566,10 @@ The response of `GET /api/gatherings` SHALL carry for each gathering in `upcomin
 - **WHEN** a gathering has no invitations
 - **THEN** its entry carries four counts of 0
 
-#### Scenario: Single gathering unchanged
+### Requirement: Data of a gathering in the API
+A gathering in a list and in the answers of reading, creating and changing a single gathering SHALL carry the data of the gathering and the ids and names of its projects, and neither whether members are invited nor how many.
+
+#### Scenario: Single gathering carries no counts
 - **WHEN** an organizer reads a gathering with `GET /api/gatherings/{id}`
 - **THEN** the response carries no counts
 
