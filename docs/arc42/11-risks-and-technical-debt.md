@@ -8,7 +8,7 @@ Sections [4](04-solution-strategy.md), [5](05-building-block-view.md#white-box-s
 |-|-|
 |[Roster](05-building-block-view.md#roster)|done|
 |[Planning](05-building-block-view.md#planning)|done|
-|[Participation](05-building-block-view.md#participation)|not started|
+|[Participation](05-building-block-view.md#participation)|started, the domain stands next to the old code|
 |[Access](05-building-block-view.md#access)|done|
 |[Delivery](05-building-block-view.md#delivery)|done|
 |[Shared kernel](05-building-block-view.md#shared-kernel)|done|
