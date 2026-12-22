@@ -2,7 +2,8 @@
 mod integration {
     use axum::body::{Body, to_bytes};
     use axum::http::{Request, StatusCode, header};
-    use roster_adapters::{MemberInput, Tables, member_details};
+    use delivery_application::{Frame, Recipient, queue_message_in};
+    use roster_adapters::{Database, MemberInput, Tables, member_details};
     use roster_application::{
         MemberDetails, MemberId, MemberOutcome, MemberView, OrganizerProof, change_member_in,
     };
@@ -16,8 +17,9 @@ mod integration {
     use crate::database::testing::{FreshDatabase, fresh_database, until_requests_wait};
     use crate::delivery;
     use crate::delivery::testing::{mailpit_message, setting_port, unique_token};
+    use crate::invitations;
+    use crate::participation::testing::change_line_up_within;
     use crate::roster::{Catalogs, Receivers};
-    use crate::{invitations, line_ups};
 
     /// A test database with one signed-in organizer, Root Organizer, who sends every request.
     struct Instance {
@@ -161,8 +163,7 @@ mod integration {
         }
 
         async fn active_mail_addresses(&self) -> Vec<String> {
-            let mut connection = self.pool.acquire().await.unwrap();
-            crate::roster::active_members(&mut connection)
+            roster_application::active_members(&Database::new(self.pool.clone()), &Tables)
                 .await
                 .unwrap()
                 .into_iter()
@@ -272,13 +273,13 @@ mod integration {
 
     async fn queue_mail(pool: &PgPool, member: &Value, token: &str) {
         let mut connection = pool.acquire().await.unwrap();
-        let id = member["id"].as_i64().unwrap();
-        let member = crate::roster::member(&mut connection, id)
-            .await
-            .unwrap()
-            .unwrap();
+        let text = |field: &str| member[field].as_str().unwrap().to_owned();
         let message = delivery_application::NewMessage {
-            recipient: delivery::recipient(&member),
+            recipient: Recipient {
+                member: MemberId(member["id"].as_i64().unwrap()),
+                address: text("mail"),
+                name: format!("{} {}", text("firstName"), text("lastName")),
+            },
             reference: None,
             subject: format!("Waiting {token}"),
             preheader: String::new(),
@@ -287,9 +288,14 @@ mod integration {
             language: "en".to_owned(),
             calendar: None,
         };
-        delivery::queue(&mut connection, &delivery::Instance::default(), &message)
-            .await
-            .unwrap();
+        queue_message_in(
+            &delivery_adapters::Tables,
+            &mut *connection,
+            &Frame::default(),
+            &message,
+        )
+        .await
+        .unwrap();
     }
 
     async fn deliver(pool: &PgPool, port: u16) {
@@ -674,7 +680,7 @@ mod integration {
     ) -> MemberOutcome<MemberView> {
         change_member_in(
             &Tables,
-            &Receivers::on(api::testing::day(0)),
+            &Receivers::new(api::testing::settings()),
             &Catalogs,
             connection,
             &proof(),
@@ -822,10 +828,7 @@ mod integration {
         members: &[i64],
     ) -> sqlx::Transaction<'static, sqlx::Postgres> {
         let mut writer = pool.begin().await.unwrap();
-        assert!(line_ups::lock_project(&mut writer, project).await.unwrap());
-        line_ups::join_line_up(&mut writer, project, members, api::testing::day(0))
-            .await
-            .unwrap();
+        change_line_up_within(&mut writer, project, members, &[]).await;
         writer
     }
 
@@ -969,9 +972,7 @@ mod integration {
         let mut writer = writer_of_line_up(&instance.pool, project, &[id]).await;
         let deleting = instance.start_deletion(id);
         until_requests_wait(&instance.pool, 1).await;
-        line_ups::join_line_up(&mut writer, project, &[organizer_id], api::testing::day(0))
-            .await
-            .expect("the writer must reference the organizer while the deletion waits");
+        change_line_up_within(&mut writer, project, &[organizer_id], &[]).await;
         writer.commit().await.unwrap();
         assert_eq!(deleting.await.unwrap().0, StatusCode::NO_CONTENT);
         let line_up: Vec<i64> =
@@ -999,9 +1000,7 @@ mod integration {
         let mut writer = writer_of_line_up(&instance.pool, project, &[id]).await;
         let deleting = instance.start_deletion(id);
         until_requests_wait(&instance.pool, 1).await;
-        line_ups::join_line_up(&mut writer, project, &[instance.root], api::testing::day(0))
-            .await
-            .expect("the writer must reference the other organizer while the deletion waits");
+        change_line_up_within(&mut writer, project, &[instance.root], &[]).await;
         writer.commit().await.unwrap();
         assert_eq!(deleting.await.unwrap().0, StatusCode::NO_CONTENT);
         let line_up: Vec<i64> =

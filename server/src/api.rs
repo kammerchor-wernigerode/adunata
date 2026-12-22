@@ -8,10 +8,8 @@ use utoipa::openapi::OpenApi as Document;
 use utoipa_axum::router::OpenApiRouter;
 
 use crate::configuration::{InstanceTimeZone, LegalLinks, Network, PublicUrl};
-use crate::{
-    actions, delivery, gathering_lists, health, invitations, joins, legal, line_ups, localization,
-    project_links, responses, serving,
-};
+use crate::participation::Settings;
+use crate::{actions, health, legal, localization, serving};
 
 #[derive(Clone)]
 pub struct AppState {
@@ -33,8 +31,10 @@ impl FromRef<AppState> for roster_adapters::Database {
 }
 
 impl AppState {
-    pub fn mail_instance(&self) -> delivery::Instance {
-        delivery::Instance {
+    pub fn participation(&self) -> Settings {
+        Settings {
+            time_zone: self.time_zone.clone(),
+            public_url: self.public_url.clone(),
             legal_links: self.legal_links.clone(),
             ensemble_name: self.ensemble_name.clone(),
         }
@@ -52,13 +52,8 @@ fn routes() -> OpenApiRouter<AppState> {
         .merge(legal::router())
         .merge(access_adapters::router())
         .merge(planning_adapters::router())
-        .merge(gathering_lists::router())
-        .merge(joins::router())
-        .merge(invitations::router())
-        .merge(responses::router())
+        .merge(participation_adapters::router())
         .merge(roster_adapters::router())
-        .merge(line_ups::router())
-        .merge(project_links::router())
 }
 
 pub fn router(state: AppState) -> Router {
@@ -82,6 +77,7 @@ pub mod testing {
 
     use super::AppState;
     use crate::configuration::{InstanceTimeZone, LegalLinks, Network, PublicUrl};
+    use crate::participation::Settings;
     use access_adapters::SignInLimiter;
 
     pub const PUBLIC_URL: &str = "https://adunata.example.org";
@@ -97,6 +93,19 @@ pub mod testing {
             sign_in_limiter: SignInLimiter::default(),
             time_zone: time_zone(),
             local_mode: false,
+        }
+    }
+
+    pub fn settings() -> Settings {
+        settings_at(PUBLIC_URL)
+    }
+
+    pub fn settings_at(public_url: &str) -> Settings {
+        Settings {
+            time_zone: time_zone(),
+            public_url: PublicUrl::parse(public_url).expect("test URL must be valid"),
+            legal_links: LegalLinks::default(),
+            ensemble_name: None,
         }
     }
 
@@ -209,6 +218,32 @@ mod integration {
             committed == current,
             "{path} differs from the server from line {first_difference} on. Run in server/: cargo run -- openapi > ../client/openapi.json"
         );
+    }
+
+    #[test]
+    fn contexts_that_name_a_schema_alike_describe_it_alike() {
+        let schemas = |router: OpenApiRouter<AppState>| {
+            let components = router.split_for_parts().1.components;
+            components.map(|known| known.schemas).unwrap_or_default()
+        };
+        let others = [
+            schemas(planning_adapters::router()),
+            schemas(roster_adapters::router()),
+        ];
+        let mut shared = Vec::new();
+        for (name, schema) in schemas(participation_adapters::router()) {
+            for other in others.iter().filter_map(|known| known.get(&name)) {
+                assert_eq!(
+                    serde_json::to_value(&schema).unwrap(),
+                    serde_json::to_value(other).unwrap(),
+                    "{name}"
+                );
+                shared.push(name.clone());
+            }
+        }
+        for name in ["Gathering", "GatheringProject", "Project", "Section"] {
+            assert!(shared.iter().any(|known| known == name), "{name}");
+        }
     }
 
     #[utoipa::path(post, path = "/api/forgotten", responses((status = 204, description = "Changes data without asking who")))]

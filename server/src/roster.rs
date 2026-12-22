@@ -1,15 +1,14 @@
 use access_adapters::RosterEvents;
-use roster_adapters::{MemberPorts, Tables};
-use roster_application::{
-    Language, MemberEvent, MemberEvents, MemberId, MemberView, Refused, SupportedLanguages,
-};
+use roster_adapters::MemberPorts;
+use roster_application::{Language, MemberEvent, MemberEvents, Refused, SupportedLanguages};
 use sqlx::PgConnection;
 use use_case::Failure;
 
 use crate::api::AppState;
-use crate::database::sqlx_error;
-use crate::{access, delivery, invitations, line_ups, localization, project_links};
+use crate::participation::Settings;
+use crate::{access, delivery, localization};
 
+#[derive(Clone, Copy)]
 pub struct Catalogs;
 
 impl SupportedLanguages for Catalogs {
@@ -18,21 +17,13 @@ impl SupportedLanguages for Catalogs {
     }
 }
 
-#[deprecated(
-    note = "adapter that hands Roster events to receivers in the old code, removed context by context as each context takes over its part"
-)]
 pub struct Receivers {
-    today: time::Date,
+    settings: Settings,
 }
 
-#[expect(deprecated, reason = "the transitional adapter builds itself")]
 impl Receivers {
-    pub fn on(today: time::Date) -> Self {
-        Self { today }
-    }
-
-    fn today(&self) -> time::Date {
-        self.today
+    pub fn new(settings: Settings) -> Self {
+        Self { settings }
     }
 }
 
@@ -41,7 +32,7 @@ impl MemberPorts for AppState {
     type Languages = Catalogs;
 
     fn events(&self) -> Receivers {
-        Receivers::on(self.time_zone.today())
+        Receivers::new(self.participation())
     }
 
     fn languages(&self) -> Catalogs {
@@ -55,52 +46,17 @@ impl MemberEvents<PgConnection> for Receivers {
         connection: &mut PgConnection,
         event: MemberEvent,
     ) -> Result<Result<(), Refused>, Failure> {
-        let access = RosterEvents::new(access_adapters::Tables, access::members(self.today()));
+        let members = access::members(&self.settings);
+        let access = RosterEvents::new(access_adapters::Tables, members);
         if let Err(refused) = access.announce(connection, event.clone()).await? {
             return Ok(Err(refused));
         }
-        let delivery = delivery::roster_events();
-        match event {
-            MemberEvent::AboutToBeDeactivated(_) => Ok(Ok(())),
-            MemberEvent::ContactChanged { .. } => delivery.announce(connection, event).await,
-            MemberEvent::AboutToBeDeleted(MemberId(id)) => {
-                invitations::delete_of_member(connection, id).await?;
-                if let Err(refused) = delivery.announce(connection, event).await? {
-                    return Ok(Err(refused));
-                }
-                project_links::delete_of_member(connection, id).await?;
-                line_ups::leave_line_ups(connection, id).await?;
-                Ok(Ok(()))
-            }
-            MemberEvent::BecameActive(MemberId(id)) => {
-                invitations::place_returned_member(connection, id, self.today()).await?;
-                Ok(Ok(()))
-            }
+        let participation = self.settings.roster_events_on(self.settings.today());
+        if let Err(refused) = participation.announce(connection, event.clone()).await? {
+            return Ok(Err(refused));
         }
+        delivery::roster_events().announce(connection, event).await
     }
-}
-
-pub async fn member(
-    connection: &mut PgConnection,
-    id: i64,
-) -> Result<Option<MemberView>, sqlx::Error> {
-    roster_application::member_in(&Tables, connection, MemberId(id))
-        .await
-        .map_err(sqlx_error)
-}
-
-pub async fn active_members(connection: &mut PgConnection) -> Result<Vec<MemberView>, sqlx::Error> {
-    roster_application::active_members_in(&Tables, connection)
-        .await
-        .map_err(sqlx_error)
-}
-
-pub async fn sections(
-    connection: &mut PgConnection,
-) -> Result<Vec<roster_application::SectionView>, sqlx::Error> {
-    roster_application::sections_in(&Tables, connection)
-        .await
-        .map_err(sqlx_error)
 }
 
 #[cfg(test)]

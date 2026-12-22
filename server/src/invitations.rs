@@ -1,1488 +1,3 @@
-use std::collections::BTreeMap;
-use std::fmt::Write;
-
-use axum::Json;
-use axum::extract::{FromRequestParts, Path, State};
-use axum::http::StatusCode;
-use axum::http::request::Parts;
-use axum::response::{IntoResponse, Response};
-use fluent_bundle::FluentArgs;
-use serde::{Deserialize, Serialize};
-use sqlx::PgConnection;
-use time::Date;
-use utoipa::ToSchema;
-use utoipa_axum::router::OpenApiRouter;
-use utoipa_axum::routes;
-
-use crate::access::Organizer;
-use crate::api::AppState;
-use crate::calendar;
-use crate::configuration::PublicUrl;
-use crate::delivery;
-use crate::line_ups;
-use crate::localization;
-use crate::planning;
-use crate::project_links;
-use crate::responses::{self, InvitationStatus};
-use crate::roster;
-use crate::secret;
-use crate::validation::{self, ErrorCode, field_error, invalid};
-use delivery_application::NewMessage;
-use planning_adapters::Gathering;
-use roster_application::MemberView;
-
-time::serde::format_description!(iso_date, Date, "[year]-[month]-[day]");
-
-/// Whether a line-up of a project of the gathering of the invitation holds its member.
-const IN_LINE_UP: &str = "EXISTS (SELECT 1 FROM gathering_projects JOIN line_ups ON line_ups.project_id = gathering_projects.project_id WHERE gathering_projects.gathering_id = invitations.gathering_id AND line_ups.member_id = invitations.member_id)";
-
-/// An invitation opened through its personal link. The `responses` module takes it as an argument, so a request without a valid secret in `Authorization: Bearer` fails with status 404 before any handler runs. An unknown and a revoked secret fail alike and reveal no gathering or member.
-pub struct PersonalLink {
-    pub invitation_id: i64,
-    pub gathering: Gathering,
-    pub member: MemberView,
-    /// Whether organizers took the member out at the gathering. The link still opens, but accepts no response.
-    pub taken_out: bool,
-    pub secret_hash: Vec<u8>,
-}
-
-impl FromRequestParts<AppState> for PersonalLink {
-    type Rejection = StatusCode;
-
-    async fn from_request_parts(
-        parts: &mut Parts,
-        state: &AppState,
-    ) -> Result<Self, Self::Rejection> {
-        let secret = web::bearer_secret(&parts.headers).ok_or(StatusCode::NOT_FOUND)?;
-        let mut connection = state
-            .pool
-            .acquire()
-            .await
-            .map_err(|_| StatusCode::INTERNAL_SERVER_ERROR)?;
-        resolve(&mut connection, secret, state.time_zone.today())
-            .await
-            .map_err(|_| StatusCode::INTERNAL_SERVER_ERROR)?
-            .ok_or(StatusCode::NOT_FOUND)
-    }
-}
-
-async fn resolve(
-    connection: &mut PgConnection,
-    secret: &str,
-    today: Date,
-) -> Result<Option<PersonalLink>, sqlx::Error> {
-    let secret_hash = secret::hash(secret);
-    let found: Option<(i64, i64, i64, bool)> = sqlx::query_as(
-        "SELECT id, gathering_id, member_id, taken_out IS NOT NULL FROM invitations WHERE secret_hash = $1",
-    )
-    .bind(&secret_hash)
-    .fetch_optional(&mut *connection)
-    .await?;
-    let Some((invitation_id, gathering_id, member_id, taken_out)) = found else {
-        return Ok(None);
-    };
-    let gathering = planning::gathering(connection, gathering_id, today).await?;
-    let member = roster::member(connection, member_id).await?;
-    Ok(gathering
-        .zip(member)
-        .map(|(gathering, member)| PersonalLink {
-            invitation_id,
-            gathering,
-            member,
-            taken_out,
-            secret_hash,
-        }))
-}
-
-/// Deletes the invitations of every gathering whose last day lies before the given date, together with their responses through the foreign key. The gatherings stay.
-pub async fn delete_of_gatherings_ended_before(
-    connection: &mut PgConnection,
-    date: Date,
-) -> Result<(), sqlx::Error> {
-    let ids: Vec<i64> = sqlx::query_scalar("SELECT invitations.id FROM invitations JOIN gatherings ON gatherings.id = invitations.gathering_id WHERE gatherings.last_day < $1 ORDER BY invitations.id FOR UPDATE OF invitations")
-        .bind(date)
-        .fetch_all(&mut *connection)
-        .await?;
-    delete_with_mails(connection, &ids).await
-}
-
-/// Deletes the given invitations with their responses and all mail about them. Their links stop opening the invitations.
-pub async fn delete(connection: &mut PgConnection, ids: &[i64]) -> Result<(), sqlx::Error> {
-    sqlx::query("SELECT 1 FROM invitations WHERE id = ANY($1) ORDER BY id FOR UPDATE")
-        .bind(ids)
-        .execute(&mut *connection)
-        .await?;
-    delete_with_mails(connection, ids).await
-}
-
-async fn delete_with_mails(connection: &mut PgConnection, ids: &[i64]) -> Result<(), sqlx::Error> {
-    delivery::remove_of_invitations(connection, ids).await?;
-    sqlx::query("DELETE FROM invitations WHERE id = ANY($1)")
-        .bind(ids)
-        .execute(connection)
-        .await
-        .map(|_| ())
-}
-
-/// The gathering of an invitation whose member stands there, judged against the given date. `None` for an invitation whose member is taken out.
-pub async fn gathering_of(
-    connection: &mut PgConnection,
-    invitation_id: i64,
-    today: Date,
-) -> Result<Option<Gathering>, sqlx::Error> {
-    let gathering_id: Option<i64> = sqlx::query_scalar(
-        "SELECT gathering_id FROM invitations WHERE id = $1 AND taken_out IS NULL",
-    )
-    .bind(invitation_id)
-    .fetch_optional(&mut *connection)
-    .await?;
-    match gathering_id {
-        Some(id) => planning::gathering(connection, id, today).await,
-        None => Ok(None),
-    }
-}
-
-/// The id of the invitation of a member at a gathering, if the member stands there.
-pub async fn id_of(
-    connection: &mut PgConnection,
-    gathering_id: i64,
-    member_id: i64,
-) -> Result<Option<i64>, sqlx::Error> {
-    sqlx::query_scalar(
-        "SELECT id FROM invitations WHERE gathering_id = $1 AND member_id = $2 AND taken_out IS NULL",
-    )
-        .bind(gathering_id)
-        .bind(member_id)
-        .fetch_optional(connection)
-        .await
-}
-
-/// Records that a member answered a gathering through a link to a project. Inserts the invitation when the member stands nowhere there yet and marks it notified, without a mail. An invitation that was not notified yet gets a personal link of its own when it has none. A notified invitation keeps its link as it is, so a link that an organizer revoked stays revoked. Returns its id, or `None` and changes nothing when the member is taken out there.
-pub async fn answered_through_project_link(
-    connection: &mut PgConnection,
-    gathering_id: i64,
-    member_id: i64,
-) -> Result<Option<i64>, sqlx::Error> {
-    sqlx::query_scalar("INSERT INTO invitations (gathering_id, member_id, secret_hash, notified) VALUES ($1, $2, $3, true) ON CONFLICT (gathering_id, member_id) DO UPDATE SET notified = true, secret_hash = CASE WHEN invitations.notified THEN invitations.secret_hash ELSE COALESCE(invitations.secret_hash, EXCLUDED.secret_hash) END WHERE invitations.taken_out IS NULL RETURNING id")
-        .bind(gathering_id)
-        .bind(member_id)
-        .bind(secret::hash(&secret::generate()))
-        .fetch_optional(connection)
-        .await
-}
-
-/// Marks the invitations of a member at the given gatherings notified, because a mail of a project named these gatherings to the member. Each one that was not notified gets a personal link of its own when it has none, without a mail. Leaves taken out invitations and notified ones as they are, so a link that an organizer revoked stays revoked.
-pub async fn notified_by_project_mail(
-    connection: &mut PgConnection,
-    member_id: i64,
-    gathering_ids: &[i64],
-) -> Result<(), sqlx::Error> {
-    let not_notified: Vec<i64> = sqlx::query_scalar("SELECT id FROM invitations WHERE member_id = $1 AND gathering_id = ANY($2) AND taken_out IS NULL AND NOT notified ORDER BY id")
-        .bind(member_id)
-        .bind(gathering_ids)
-        .fetch_all(&mut *connection)
-        .await?;
-    for id in not_notified {
-        sqlx::query("UPDATE invitations SET notified = true, secret_hash = COALESCE(secret_hash, $2) WHERE id = $1")
-            .bind(id)
-            .bind(secret::hash(&secret::generate()))
-            .execute(&mut *connection)
-            .await?;
-    }
-    Ok(())
-}
-
-/// The pairs of gathering and member at the given gatherings where an organizer took the member off by hand, as `taken_off_at` counts them.
-pub async fn taken_off_at_any(
-    connection: &mut PgConnection,
-    gathering_ids: &[i64],
-) -> Result<Vec<(i64, i64)>, sqlx::Error> {
-    sqlx::query_as("SELECT gathering_id, member_id FROM invitations WHERE gathering_id = ANY($1) AND taken_out = 'gathering'")
-        .bind(gathering_ids)
-        .fetch_all(connection)
-        .await
-}
-
-/// Whether an organizer took the member off the gathering by hand. Leaving a line-up does not count, because joining a line-up again brings the member back there.
-pub async fn taken_off_at(
-    connection: &mut PgConnection,
-    gathering_id: i64,
-    member_id: i64,
-) -> Result<bool, sqlx::Error> {
-    sqlx::query_scalar("SELECT EXISTS (SELECT 1 FROM invitations WHERE gathering_id = $1 AND member_id = $2 AND taken_out = 'gathering')")
-        .bind(gathering_id)
-        .bind(member_id)
-        .fetch_one(connection)
-        .await
-}
-
-/// Which members the action reaches. Without ids it reaches every member the route picks, such as every active member who is not invited yet or every recipient of the reminder of a project.
-#[derive(Clone, Debug, Default, Deserialize, ToSchema)]
-#[serde(rename_all = "camelCase")]
-pub struct InvitationRequest {
-    #[serde(default)]
-    pub member_ids: Option<Vec<i64>>,
-}
-
-/// How many members the action reached. Each route that answers with it says which members it counts, such as the members invited, notified or placed from a line-up.
-#[derive(Clone, Debug, Serialize, Deserialize, ToSchema)]
-pub struct Invited {
-    pub count: usize,
-}
-
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize, ToSchema, sqlx::Type)]
-#[serde(rename_all = "camelCase")]
-#[sqlx(type_name = "text", rename_all = "lowercase")]
-pub enum MailState {
-    Waiting,
-    Sent,
-    Failed,
-}
-
-#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, ToSchema, sqlx::FromRow)]
-#[serde(rename_all = "camelCase")]
-pub struct Invitation {
-    pub id: i64,
-    pub member_id: i64,
-    pub first_name: String,
-    pub last_name: String,
-    /// Whether the personal link works. Revoking clears it until the next resend.
-    pub link_active: bool,
-    /// Whether the member was notified, by a mail about the gathering, by a mail of a project that named it or by answering it through a link to a project. An invitation from a line-up has none of these and no link until the members are notified.
-    pub notified: bool,
-    pub mail: Option<MailState>,
-}
-
-/// A member whom a line-up of a project of the gathering holds, as the line-up at the gathering lists the member.
-#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, ToSchema, sqlx::FromRow)]
-#[serde(rename_all = "camelCase")]
-pub struct GatheringLineUpMember {
-    pub invitation_id: i64,
-    pub member_id: i64,
-    pub first_name: String,
-    pub last_name: String,
-    pub section_id: Option<i64>,
-    pub active: bool,
-    /// The response at the gathering. A member taken out there has none.
-    pub status: InvitationStatus,
-    pub notified: bool,
-    pub taken_out: bool,
-}
-
-/// The invitations of a gathering whose members to take off it and to take back.
-#[derive(Clone, Debug, Default, Deserialize, ToSchema)]
-#[serde(rename_all = "camelCase")]
-pub struct GatheringLineUpChange {
-    #[serde(default)]
-    pub take_off: Vec<i64>,
-    #[serde(default)]
-    pub take_back: Vec<i64>,
-}
-
-/// How many members a change of the line-up at a gathering took off and took back.
-#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, ToSchema)]
-#[serde(rename_all = "camelCase")]
-pub struct GatheringLineUpChanged {
-    pub taken_off: usize,
-    pub taken_back: usize,
-}
-
-/// A gathering of a project as one member of its line-up stands there or is taken out.
-#[expect(
-    clippy::struct_excessive_bools,
-    reason = "each flag is a separate field of the API contract"
-)]
-#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, ToSchema, sqlx::FromRow)]
-#[serde(rename_all = "camelCase")]
-pub struct MemberGathering {
-    pub id: i64,
-    pub title: String,
-    #[serde(with = "iso_date")]
-    #[schema(value_type = String, format = Date)]
-    pub first_day: Date,
-    #[serde(with = "iso_date")]
-    #[schema(value_type = String, format = Date)]
-    pub last_day: Date,
-    pub cancelled: bool,
-    /// Whether the last day has passed in the time zone of the instance.
-    pub ended: bool,
-    pub invitation_id: i64,
-    /// The response at the gathering. A member taken out there has none.
-    pub status: InvitationStatus,
-    pub notified: bool,
-    pub taken_out: bool,
-    /// The names of the other projects of the gathering whose line-up holds the member, by name.
-    pub kept_by: Vec<String>,
-}
-
-pub fn router() -> OpenApiRouter<AppState> {
-    OpenApiRouter::new()
-        .routes(routes!(list_invitations, invite))
-        .routes(routes!(list_line_up_at, change_line_up_at))
-        .routes(routes!(resend))
-        .routes(routes!(revoke))
-        .routes(routes!(remind))
-        .routes(routes!(notify))
-}
-
-/// Gives every active member of a line-up of a project of the given gatherings an invitation, not notified yet and without a link, at each of them that is neither cancelled nor ended on the given date. With member ids it places only those members. A member taken out there by leaving a line-up stands there again, not notified yet and without a link. Skips every other pair that has an invitation, so a member taken off a gathering by hand stays taken out. Then marks each invitation it placed notified where a mail of a project named its gathering to its member. Returns the ids of the members it placed and, apart, the pairs of gathering and member it placed. The caller holds the locks of the gatherings.
-pub async fn place_line_ups(
-    connection: &mut PgConnection,
-    gathering_ids: &[i64],
-    member_ids: Option<&[i64]>,
-    today: Date,
-) -> Result<(Vec<i64>, Vec<(i64, i64)>), sqlx::Error> {
-    let placed: Vec<(i64, i64)> = sqlx::query_as(
-        "INSERT INTO invitations (gathering_id, member_id, notified) SELECT DISTINCT gathering_projects.gathering_id, line_ups.member_id, false FROM gathering_projects JOIN gatherings ON gatherings.id = gathering_projects.gathering_id JOIN line_ups ON line_ups.project_id = gathering_projects.project_id JOIN members ON members.id = line_ups.member_id WHERE gathering_projects.gathering_id = ANY($1) AND gatherings.cancelled_at IS NULL AND gatherings.last_day >= $2 AND members.active AND ($3::bigint[] IS NULL OR line_ups.member_id = ANY($3)) ORDER BY 1, 2 ON CONFLICT (gathering_id, member_id) DO UPDATE SET taken_out = NULL, notified = false, secret_hash = NULL WHERE invitations.taken_out = 'line_up' RETURNING gathering_id, member_id",
-    )
-    .bind(gathering_ids)
-    .bind(today)
-    .bind(member_ids)
-    .fetch_all(&mut *connection)
-    .await?;
-    let named_pairs = if placed.is_empty() {
-        Vec::new()
-    } else {
-        project_links::named_at(connection, &placed).await?
-    };
-    let mut named: BTreeMap<i64, Vec<i64>> = BTreeMap::new();
-    for &(gathering_id, member_id) in &named_pairs {
-        named.entry(member_id).or_default().push(gathering_id);
-    }
-    for (member_id, named_gathering_ids) in named {
-        notified_by_project_mail(connection, member_id, &named_gathering_ids).await?;
-    }
-    let mut members: Vec<i64> = placed.iter().map(|(_, member_id)| *member_id).collect();
-    members.sort_unstable();
-    members.dedup();
-    Ok((members, placed))
-}
-
-pub async fn members_not_notified_at(
-    connection: &mut PgConnection,
-    pairs: &[(i64, i64)],
-) -> Result<Vec<i64>, sqlx::Error> {
-    let (gathering_ids, member_ids): (Vec<i64>, Vec<i64>) = pairs.iter().copied().unzip();
-    sqlx::query_scalar("SELECT DISTINCT member_id FROM invitations WHERE (gathering_id, member_id) IN (SELECT * FROM unnest($1::bigint[], $2::bigint[])) AND NOT notified AND taken_out IS NULL ORDER BY member_id")
-        .bind(gathering_ids)
-        .bind(member_ids)
-        .fetch_all(connection)
-        .await
-}
-
-/// Takes the given members, who left the line-up of the project, out at every gathering of the project that has not ended, cancelled ones included, unless another line-up of a project of the gathering holds them. Deletes their responses there, cancelled gatherings included, and drops the mail about these invitations that waits in the outbox, except at a cancelled gathering, whose waiting mail tells of the cancellation. The caller has deleted the rows of the line-up and holds the locks of the gatherings.
-pub async fn take_out_of_line_up(
-    connection: &mut PgConnection,
-    project_id: i64,
-    member_ids: &[i64],
-    today: Date,
-) -> Result<(), sqlx::Error> {
-    let query = format!(
-        "UPDATE invitations SET taken_out = 'line_up' FROM gatherings WHERE gatherings.id = invitations.gathering_id AND gatherings.last_day >= $3 AND invitations.gathering_id IN (SELECT gathering_id FROM gathering_projects WHERE project_id = $1) AND invitations.member_id = ANY($2) AND invitations.taken_out IS NULL AND NOT {IN_LINE_UP} RETURNING invitations.id, gatherings.cancelled_at IS NOT NULL"
-    );
-    let taken_out: Vec<(i64, bool)> = sqlx::query_as(sqlx::AssertSqlSafe(query))
-        .bind(project_id)
-        .bind(member_ids)
-        .bind(today)
-        .fetch_all(&mut *connection)
-        .await?;
-    let all: Vec<i64> = taken_out.iter().map(|(id, _)| *id).collect();
-    let open: Vec<i64> = taken_out
-        .iter()
-        .filter(|(_, cancelled)| !cancelled)
-        .map(|(id, _)| *id)
-        .collect();
-    lapse(connection, &all, &open).await
-}
-
-/// Takes the members of the given invitations off their gathering where a line-up of a project of the gathering holds them and they stand there. Deletes their responses and drops the mail about these invitations that waits in the outbox. Returns how many it took off. The caller holds the lock of the gathering.
-async fn take_off(
-    connection: &mut PgConnection,
-    gathering_id: i64,
-    invitation_ids: &[i64],
-) -> Result<usize, sqlx::Error> {
-    let query = format!(
-        "UPDATE invitations SET taken_out = 'gathering' WHERE gathering_id = $1 AND id = ANY($2) AND taken_out IS NULL AND {IN_LINE_UP} RETURNING id"
-    );
-    let taken_off: Vec<i64> = sqlx::query_scalar(sqlx::AssertSqlSafe(query))
-        .bind(gathering_id)
-        .bind(invitation_ids)
-        .fetch_all(&mut *connection)
-        .await?;
-    lapse(connection, &taken_off, &taken_off).await?;
-    Ok(taken_off.len())
-}
-
-/// Lets the members of the given invitations who are taken out at their gathering stand there again, not notified yet and without a link, where a line-up of a project of the gathering holds them. Returns how many it took back. The caller holds the lock of the gathering.
-async fn take_back(
-    connection: &mut PgConnection,
-    gathering_id: i64,
-    invitation_ids: &[i64],
-) -> Result<usize, sqlx::Error> {
-    let query = format!(
-        "UPDATE invitations SET taken_out = NULL, notified = false, secret_hash = NULL WHERE gathering_id = $1 AND id = ANY($2) AND taken_out IS NOT NULL AND {IN_LINE_UP}"
-    );
-    sqlx::query(sqlx::AssertSqlSafe(query))
-        .bind(gathering_id)
-        .bind(invitation_ids)
-        .execute(connection)
-        .await
-        .map(|result| usize::try_from(result.rows_affected()).unwrap_or(usize::MAX))
-}
-
-/// Deletes the responses of the given invitations, whose members were just taken out, and drops the waiting mail about the invitations of `mail_invitation_ids`.
-async fn lapse(
-    connection: &mut PgConnection,
-    invitation_ids: &[i64],
-    mail_invitation_ids: &[i64],
-) -> Result<(), sqlx::Error> {
-    responses::delete_of(connection, invitation_ids).await?;
-    delivery::withdraw_of_invitations(connection, mail_invitation_ids).await
-}
-
-/// Per member, the accepted and tentative responses that lapse when the member leaves the line-up of the project: those at gatherings of the project that are neither cancelled nor ended, where the member stands and no other line-up of a project of the gathering holds the member. Leaving also deletes the responses at a cancelled gathering, which lapsed with the cancellation already.
-pub async fn lapsing_acceptances(
-    connection: &mut PgConnection,
-    project_id: i64,
-    today: Date,
-) -> Result<Vec<(i64, i64)>, sqlx::Error> {
-    sqlx::query_as("SELECT invitations.member_id, count(*) FROM invitations JOIN gatherings ON gatherings.id = invitations.gathering_id JOIN responses ON responses.invitation_id = invitations.id WHERE gatherings.last_day >= $2 AND gatherings.cancelled_at IS NULL AND invitations.gathering_id IN (SELECT gathering_id FROM gathering_projects WHERE project_id = $1) AND invitations.taken_out IS NULL AND responses.status IN ('accepted', 'tentative') AND NOT EXISTS (SELECT 1 FROM gathering_projects JOIN line_ups ON line_ups.project_id = gathering_projects.project_id WHERE gathering_projects.gathering_id = invitations.gathering_id AND gathering_projects.project_id <> $1 AND line_ups.member_id = invitations.member_id) GROUP BY invitations.member_id")
-        .bind(project_id)
-        .bind(today)
-        .fetch_all(connection)
-        .await
-}
-
-/// The gatherings of the project at which the member stands or is taken out, by first day, judged against the given date.
-pub async fn gatherings_of_member(
-    connection: &mut PgConnection,
-    project_id: i64,
-    member_id: i64,
-    today: Date,
-) -> Result<Vec<MemberGathering>, sqlx::Error> {
-    sqlx::query_as("SELECT gatherings.id, gatherings.title, gatherings.first_day, gatherings.last_day, gatherings.cancelled_at IS NOT NULL AS cancelled, gatherings.last_day < $3 AS ended, invitations.id AS invitation_id, COALESCE(responses.status, 'pending') AS status, invitations.notified, invitations.taken_out IS NOT NULL AS taken_out, ARRAY(SELECT projects.name FROM gathering_projects JOIN projects ON projects.id = gathering_projects.project_id JOIN line_ups ON line_ups.project_id = projects.id WHERE gathering_projects.gathering_id = gatherings.id AND projects.id <> $1 AND line_ups.member_id = $2 ORDER BY lower(projects.name), projects.id) AS kept_by FROM invitations JOIN gatherings ON gatherings.id = invitations.gathering_id LEFT JOIN responses ON responses.invitation_id = invitations.id WHERE invitations.member_id = $2 AND invitations.gathering_id IN (SELECT gathering_id FROM gathering_projects WHERE project_id = $1) ORDER BY gatherings.first_day, gatherings.id")
-        .bind(project_id)
-        .bind(member_id)
-        .bind(today)
-        .fetch_all(connection)
-        .await
-}
-
-/// The members whom a line-up of a project of the gathering holds and who stand or are taken out there, sorted by last name.
-async fn line_up_at(
-    connection: &mut PgConnection,
-    gathering_id: i64,
-) -> Result<Vec<GatheringLineUpMember>, sqlx::Error> {
-    let query = format!(
-        "SELECT invitations.id AS invitation_id, members.id AS member_id, members.first_name, members.last_name, members.section_id, members.active, COALESCE(responses.status, 'pending') AS status, invitations.notified, invitations.taken_out IS NOT NULL AS taken_out FROM invitations JOIN members ON members.id = invitations.member_id LEFT JOIN responses ON responses.invitation_id = invitations.id WHERE invitations.gathering_id = $1 AND {IN_LINE_UP} ORDER BY lower(members.last_name), lower(members.first_name), invitations.id"
-    );
-    sqlx::query_as(sqlx::AssertSqlSafe(query))
-        .bind(gathering_id)
-        .fetch_all(connection)
-        .await
-}
-
-#[utoipa::path(
-    get,
-    path = "/api/gatherings/{id}/line-up",
-    params(("id" = i64, Path, description = "Id of the gathering")),
-    responses(
-        (status = 200, description = "The members whom a line-up of a project of the gathering holds and who stand or are taken out there, sorted by last name", body = Vec<GatheringLineUpMember>),
-        (status = 401, description = "No valid organizer session"),
-        (status = 404, description = "No such gathering"),
-    )
-)]
-async fn list_line_up_at(
-    _: Organizer,
-    State(state): State<AppState>,
-    Path(id): Path<i64>,
-) -> Response {
-    let Ok(mut connection) = state.pool.acquire().await else {
-        return StatusCode::INTERNAL_SERVER_ERROR.into_response();
-    };
-    match planning::gathering(&mut connection, id, state.time_zone.today()).await {
-        Ok(Some(_)) => {}
-        Ok(None) => return StatusCode::NOT_FOUND.into_response(),
-        Err(_) => return StatusCode::INTERNAL_SERVER_ERROR.into_response(),
-    }
-    match line_up_at(&mut connection, id).await {
-        Ok(members) => Json(members).into_response(),
-        Err(_) => StatusCode::INTERNAL_SERVER_ERROR.into_response(),
-    }
-}
-
-#[utoipa::path(
-    post,
-    path = "/api/gatherings/{id}/line-up",
-    params(("id" = i64, Path, description = "Id of the gathering")),
-    request_body = GatheringLineUpChange,
-    responses(
-        (status = 200, description = "Members taken off the gathering, their responses deleted, and members taken back, not notified yet, without any mail. Ids of invitations that do not fit and ids in both lists are ignored", body = GatheringLineUpChanged),
-        (status = 401, description = "No valid organizer session"),
-        (status = 404, description = "No such gathering"),
-        (status = 422, description = "The gathering is cancelled or has ended", body = validation::ValidationErrors),
-    )
-)]
-async fn change_line_up_at(
-    _: Organizer,
-    State(state): State<AppState>,
-    Path(id): Path<i64>,
-    Json(change): Json<GatheringLineUpChange>,
-) -> Response {
-    match change_line_up(&state, id, &change).await {
-        Ok(Outcome::Done(changed)) => Json(changed).into_response(),
-        Ok(Outcome::NotFound) => StatusCode::NOT_FOUND.into_response(),
-        Ok(Outcome::Closed(code)) => invalid(vec![field_error("gathering", code)]),
-        Err(_) => StatusCode::INTERNAL_SERVER_ERROR.into_response(),
-    }
-}
-
-/// Takes members off a gathering and takes members back in one transaction. An id in both lists changes nothing. Locks the projects of the gathering for share before the gathering, so a change of one of their line-ups finishes first and a take off never acts on a membership that is being removed.
-async fn change_line_up(
-    state: &AppState,
-    gathering_id: i64,
-    change: &GatheringLineUpChange,
-) -> Result<Outcome<GatheringLineUpChanged>, sqlx::Error> {
-    let mut transaction = state.pool.begin().await?;
-    sqlx::query("SELECT id FROM projects WHERE id IN (SELECT project_id FROM gathering_projects WHERE gathering_id = $1) ORDER BY id FOR SHARE")
-        .bind(gathering_id)
-        .execute(&mut *transaction)
-        .await?;
-    match open_gathering(&mut transaction, gathering_id, state).await? {
-        Ok(_) => {}
-        Err(Outcome::Closed(code)) => return Ok(Outcome::Closed(code)),
-        Err(_) => return Ok(Outcome::NotFound),
-    }
-    let off = validation::only_in(&change.take_off, &change.take_back);
-    let back = validation::only_in(&change.take_back, &change.take_off);
-    let taken_off = take_off(&mut transaction, gathering_id, &off).await?;
-    let taken_back = take_back(&mut transaction, gathering_id, &back).await?;
-    transaction.commit().await?;
-    Ok(Outcome::Done(GatheringLineUpChanged {
-        taken_off,
-        taken_back,
-    }))
-}
-
-#[utoipa::path(
-    post,
-    path = "/api/gatherings/{id}/notifications",
-    params(("id" = i64, Path, description = "Id of the gathering")),
-    responses(
-        (status = 201, description = "A link created and the invitation mail queued for every active member who was not notified yet", body = Invited),
-        (status = 401, description = "No valid organizer session"),
-        (status = 404, description = "No such gathering"),
-        (status = 422, description = "The gathering is cancelled or has ended", body = validation::ValidationErrors),
-    )
-)]
-async fn notify(_: Organizer, State(state): State<AppState>, Path(id): Path<i64>) -> Response {
-    match notify_members(&state, id).await {
-        Ok(Outcome::Done(count)) => (StatusCode::CREATED, Json(Invited { count })).into_response(),
-        Ok(Outcome::NotFound) => StatusCode::NOT_FOUND.into_response(),
-        Ok(Outcome::Closed(code)) => invalid(vec![field_error("gathering", code)]),
-        Err(_) => StatusCode::INTERNAL_SERVER_ERROR.into_response(),
-    }
-}
-
-/// Sends the invitation mail with a new link to every active member at the gathering who is not notified yet, in one transaction.
-async fn notify_members(
-    state: &AppState,
-    gathering_id: i64,
-) -> Result<Outcome<usize>, sqlx::Error> {
-    let mut transaction = state.pool.begin().await?;
-    let outcome = notify_waiting(&mut transaction, state, gathering_id).await?;
-    if matches!(outcome, Outcome::Done(_)) {
-        transaction.commit().await?;
-    }
-    Ok(outcome)
-}
-
-async fn notify_waiting(
-    transaction: &mut PgConnection,
-    state: &AppState,
-    gathering_id: i64,
-) -> Result<Outcome<usize>, sqlx::Error> {
-    let gathering = match open_gathering(&mut *transaction, gathering_id, state).await? {
-        Ok(gathering) => gathering,
-        Err(outcome) => return Ok(outcome),
-    };
-    let calendar = calendar_file(&mut *transaction, gathering_id, state.time_zone.today()).await?;
-    let waiting: Vec<(i64, i64)> = sqlx::query_as(
-        "SELECT invitations.id, invitations.member_id FROM invitations JOIN members ON members.id = invitations.member_id WHERE invitations.gathering_id = $1 AND NOT invitations.notified AND invitations.taken_out IS NULL AND members.active ORDER BY invitations.id FOR UPDATE OF invitations",
-    )
-    .bind(gathering_id)
-    .fetch_all(&mut *transaction)
-    .await?;
-    let mut count = 0;
-    for (invitation_id, member_id) in waiting {
-        if let Some(member) = roster::member(&mut *transaction, member_id).await? {
-            rotate_and_enqueue(
-                &mut *transaction,
-                state,
-                invitation_id,
-                &member,
-                &gathering,
-                &calendar,
-                MailKind::Invitation,
-            )
-            .await?;
-            count += 1;
-        }
-    }
-    Ok(Outcome::Done(count))
-}
-
-#[deprecated(
-    note = "transitional receiver of an event of Planning in the old code of Participation, removed by the change that moves Participation"
-)]
-pub async fn gathering_cancelled(
-    connection: &mut PgConnection,
-    gathering_id: i64,
-    today: Date,
-    instance: &delivery::Instance,
-) -> Result<(), sqlx::Error> {
-    queue_cancellation_mails(
-        connection,
-        gathering_id,
-        today,
-        instance,
-        Belonging::Invitation,
-    )
-    .await
-}
-
-/// Queues the cancellation mail when the deletion cancelled the gathering, or detaches the waiting cancellation mails of a gathering cancelled earlier, and then deletes the invitations of the gathering.
-#[deprecated(
-    note = "transitional receiver of an event of Planning in the old code of Participation, removed by the change that moves Participation"
-)]
-pub async fn gathering_about_to_be_deleted(
-    connection: &mut PgConnection,
-    gathering_id: i64,
-    cancelled_by_deletion: bool,
-    today: Date,
-    instance: &delivery::Instance,
-) -> Result<(), sqlx::Error> {
-    if cancelled_by_deletion {
-        queue_cancellation_mails(connection, gathering_id, today, instance, Belonging::Member)
-            .await?;
-    } else {
-        detach_cancellation_mails(connection, gathering_id).await?;
-    }
-    let ids: Vec<i64> = sqlx::query_scalar(
-        "SELECT id FROM invitations WHERE gathering_id = $1 ORDER BY id FOR UPDATE",
-    )
-    .bind(gathering_id)
-    .fetch_all(&mut *connection)
-    .await?;
-    delete_with_mails(connection, &ids).await
-}
-
-async fn detach_cancellation_mails(
-    connection: &mut PgConnection,
-    gathering_id: i64,
-) -> Result<(), sqlx::Error> {
-    let cancelled_at: Option<time::OffsetDateTime> =
-        sqlx::query_scalar("SELECT cancelled_at FROM gatherings WHERE id = $1")
-            .bind(gathering_id)
-            .fetch_one(&mut *connection)
-            .await?;
-    let Some(cancelled_at) = cancelled_at else {
-        return Ok(());
-    };
-    let invitation_ids: Vec<i64> = sqlx::query_scalar(
-        "SELECT id FROM invitations WHERE gathering_id = $1 ORDER BY id FOR UPDATE",
-    )
-    .bind(gathering_id)
-    .fetch_all(&mut *connection)
-    .await?;
-    delivery::release_of_invitations(connection, &invitation_ids, cancelled_at).await
-}
-
-/// Whether a cancellation mail belongs to the invitation it is about or to the member alone.
-#[derive(Clone, Copy, PartialEq)]
-enum Belonging {
-    Invitation,
-    Member,
-}
-
-/// The members who get the cancellation mail of the gathering, each once: those with a notified invitation, paired with its id, and those to whom a mail of a project named the gathering, unless taken out there.
-pub async fn cancellation_recipients(
-    connection: &mut PgConnection,
-    gathering_id: i64,
-) -> Result<Vec<(i64, Option<i64>)>, sqlx::Error> {
-    let named = project_links::members_named(connection, gathering_id).await?;
-    sqlx::query_as(
-        "SELECT member_id, id FROM invitations WHERE gathering_id = $1 AND notified AND taken_out IS NULL UNION ALL SELECT named.member_id, NULL FROM unnest($2::bigint[]) AS named (member_id) WHERE NOT EXISTS (SELECT 1 FROM invitations WHERE gathering_id = $1 AND member_id = named.member_id AND (notified OR taken_out IS NOT NULL)) ORDER BY 1",
-    )
-    .bind(gathering_id)
-    .bind(named)
-    .fetch_all(connection)
-    .await
-}
-
-async fn queue_cancellation_mails(
-    connection: &mut PgConnection,
-    gathering_id: i64,
-    today: Date,
-    instance: &delivery::Instance,
-    belonging: Belonging,
-) -> Result<(), sqlx::Error> {
-    let recipients = cancellation_recipients(connection, gathering_id).await?;
-    let (gathering, revision) = planning::gathering_with_revision(connection, gathering_id, today)
-        .await?
-        .ok_or(sqlx::Error::RowNotFound)?;
-    let calendar = calendar::file(&gathering, &revision);
-    for (member_id, invitation_id) in recipients {
-        if let Some(member) = roster::member(connection, member_id).await? {
-            let invitation_id = invitation_id.filter(|_| belonging == Belonging::Invitation);
-            delivery::queue(
-                connection,
-                instance,
-                &cancellation_mail(&member, &gathering, invitation_id, &calendar, instance),
-            )
-            .await?;
-        }
-    }
-    Ok(())
-}
-
-/// The calendar file of a gathering as the response page serves it, read in the transaction that queues the mails about it.
-async fn calendar_file(
-    connection: &mut PgConnection,
-    id: i64,
-    today: Date,
-) -> Result<String, sqlx::Error> {
-    let (gathering, revision) = planning::gathering_with_revision(connection, id, today)
-        .await?
-        .ok_or(sqlx::Error::RowNotFound)?;
-    Ok(calendar::file(&gathering, &revision))
-}
-
-fn cancellation_mail(
-    member: &MemberView,
-    gathering: &Gathering,
-    invitation_id: Option<i64>,
-    calendar: &str,
-    instance: &delivery::Instance,
-) -> NewMessage {
-    let localizer = localization::localizer();
-    let language = member.language.as_str();
-    let mut args = FluentArgs::new();
-    args.set("firstName", member.first_name.clone());
-    args.set("title", gathering.title.clone());
-    args.set(
-        "location",
-        localization::joined_places(language, &gathering.places),
-    );
-    args.set(
-        "span",
-        localizer.date_span(language, gathering.first_day, gathering.last_day),
-    );
-    let heading = localizer.message(language, "invitation-cancelled-tab", &args);
-    let greeting = localizer.message(language, "invitation-mail-greeting", &args);
-    let body = localizer.message(language, "cancellation-mail-body", &args);
-    let attached = localizer.message(language, "cancellation-mail-calendar", &args);
-    let (footer_text, footer_html) = delivery::legal_footer(&instance.legal_links, language);
-    NewMessage {
-        recipient: delivery::recipient(member),
-        reference: invitation_id.map(delivery::about_invitation),
-        subject: localizer.message(language, "cancellation-mail-subject", &args),
-        preheader: localizer.message(language, "cancellation-mail-preheader", &args),
-        text: format!(
-            "{}{greeting}\n\n{body}\n\n{attached}\n{footer_text}",
-            text_head(gathering, &heading, language)
-        ),
-        html: format!(
-            "{}<p style=\"margin: 20px 0 12px;\">{}</p><p style=\"margin: 0 0 12px;\">{}</p>{}{footer_html}",
-            html_head(gathering, &heading, language, Strip::Cancelled),
-            delivery_application::escape_html(&greeting),
-            delivery_application::escape_html(&body),
-            delivery_application::muted(&attached, "0")
-        ),
-        language: member.language.clone(),
-        calendar: Some(calendar.to_owned()),
-    }
-}
-
-/// Whether the day strip of a mail shows a gathering that takes place or one that is cancelled.
-#[derive(Clone, Copy, PartialEq)]
-enum Strip {
-    Planned,
-    Cancelled,
-}
-
-/// The head of the plain text part of a mail about a gathering: place, heading, full date and the projects of the gathering if any, one per line.
-fn text_head(gathering: &Gathering, heading: &str, language: &str) -> String {
-    let localizer = localization::localizer();
-    let projects = part_of(gathering, language)
-        .map(|line| format!("{line}\n"))
-        .unwrap_or_default();
-    format!(
-        "{}\n{heading}\n{}\n{projects}\n",
-        localizer.place(language, &gathering.places, gathering.first_day),
-        localizer.full_date(language, gathering.first_day, gathering.last_day)
-    )
-}
-
-/// The head of the HTML part of a mail about a gathering: place in italics, heading, day strip, full date and the projects of the gathering if any.
-fn html_head(gathering: &Gathering, heading: &str, language: &str, strip: Strip) -> String {
-    let localizer = localization::localizer();
-    let place = localizer.place(language, &gathering.places, gathering.first_day);
-    let full_date = localizer.full_date(language, gathering.first_day, gathering.last_day);
-    let projects = part_of(gathering, language)
-        .map(|line| delivery_application::muted(&line, "4px 0 0"))
-        .unwrap_or_default();
-    format!(
-        "<p class=\"muted\" style=\"margin: 0 0 4px; color: {}; font-family: Georgia, serif; font-style: italic;\">{}</p>{}{}{}{projects}",
-        delivery_application::MUTED.0,
-        delivery_application::escape_html(&place),
-        delivery_application::heading(heading),
-        day_strip(gathering, language, strip),
-        delivery_application::muted(&full_date, "6px 0 0")
-    )
-}
-
-/// "Part of" with the names of the projects of the gathering, or `None` when it lies in no project.
-fn part_of(gathering: &Gathering, language: &str) -> Option<String> {
-    if gathering.projects.is_empty() {
-        return None;
-    }
-    let names: Vec<String> = gathering
-        .projects
-        .iter()
-        .map(|project| project.name.clone())
-        .collect();
-    let mut args = FluentArgs::new();
-    args.set("names", localization::joined_places(language, &names));
-    Some(localization::localizer().message(language, "gathering-part-of", &args))
-}
-
-/// The days of a gathering as a table of cells of equal width: one per day up to 7 days, else first day, number of days and last day. Screen readers skip it, because the full date follows as text.
-fn day_strip(gathering: &Gathering, language: &str, strip: Strip) -> String {
-    let localizer = localization::localizer();
-    let (first, last) = (gathering.first_day, gathering.last_day);
-    let days = (last - first).whole_days() + 1;
-    let cells: Vec<String> = if days > 7 {
-        let mut args = FluentArgs::new();
-        args.set("count", days);
-        let length = localizer.message(language, "day-strip-length", &args);
-        vec![
-            day_cell(first, language, strip),
-            format!(
-                "<span class=\"muted\" style=\"color: {};\">{}</span>",
-                delivery_application::MUTED.0,
-                delivery_application::escape_html(&length)
-            ),
-            day_cell(last, language, strip),
-        ]
-    } else {
-        std::iter::successors(Some(first), |day| day.next_day())
-            .take_while(|day| *day <= last)
-            .map(|day| day_cell(day, language, strip))
-            .collect()
-    };
-    let width = 100 / cells.len();
-    let separator = delivery_application::SEPARATOR.0;
-    let mut row = String::new();
-    for (index, cell) in cells.iter().enumerate() {
-        let border = if index == 0 {
-            String::new()
-        } else {
-            format!(" border-left: 1px solid {separator};")
-        };
-        write!(
-            row,
-            "<td width=\"{width}%\" style=\"padding: 8px 0;{border}\">{cell}</td>"
-        )
-        .expect("writing to a string cannot fail");
-    }
-    let (class, edge, color) = match strip {
-        Strip::Planned => ("strip", "solid", String::new()),
-        Strip::Cancelled => (
-            "strip muted",
-            "dashed",
-            format!(" color: {};", delivery_application::MUTED.0),
-        ),
-    };
-    format!(
-        "<table role=\"presentation\" aria-hidden=\"true\" class=\"{class}\" width=\"100%\" cellpadding=\"0\" cellspacing=\"0\" border=\"0\" style=\"margin-top: 16px; border: 1px {edge} {}; border-radius: 8px; table-layout: fixed; text-align: center;{color}\"><tr>{row}</tr></table>",
-        delivery_application::STRIP_EDGE.0
-    )
-}
-
-/// One day in the strip: the short weekday above the day of the month, each struck through on its own when the gathering is cancelled.
-fn day_cell(day: Date, language: &str, strip: Strip) -> String {
-    let localizer = localization::localizer();
-    let mut args = FluentArgs::new();
-    args.set("day", day.day());
-    let number = localizer.message(language, "day-of-month", &args);
-    let weekday = delivery_application::escape_html(&localizer.short_weekday(language, day));
-    let strike = if strip == Strip::Cancelled {
-        " text-decoration: line-through;"
-    } else {
-        ""
-    };
-    let weekday = format!("<span style=\"white-space: nowrap;{strike}\">{weekday}</span>");
-    format!(
-        "{weekday}<br><span style=\"font-family: Georgia, serif; font-weight: 700; font-size: 24px; line-height: 1.1; white-space: nowrap;{strike}\">{}</span>",
-        delivery_application::escape_html(&number)
-    )
-}
-
-#[utoipa::path(
-    get,
-    path = "/api/gatherings/{id}/invitations",
-    params(("id" = i64, Path, description = "Id of the gathering")),
-    responses(
-        (status = 200, description = "Every invitation of the gathering, sorted by last name", body = Vec<Invitation>),
-        (status = 401, description = "No valid organizer session"),
-    )
-)]
-async fn list_invitations(
-    _: Organizer,
-    State(state): State<AppState>,
-    Path(id): Path<i64>,
-) -> Response {
-    let Ok(mut connection) = state.pool.acquire().await else {
-        return StatusCode::INTERNAL_SERVER_ERROR.into_response();
-    };
-    match of_gathering(&mut connection, id).await {
-        Ok(invitations) => Json(invitations).into_response(),
-        Err(_) => StatusCode::INTERNAL_SERVER_ERROR.into_response(),
-    }
-}
-
-/// Every invitation of a gathering whose member stands there, with its member and the state of its newest mail.
-pub async fn of_gathering(
-    connection: &mut PgConnection,
-    gathering_id: i64,
-) -> Result<Vec<Invitation>, sqlx::Error> {
-    sqlx::query_as(
-        "SELECT invitations.id, members.id AS member_id, members.first_name, members.last_name, invitations.secret_hash IS NOT NULL AS link_active, invitations.notified, (SELECT CASE WHEN sent_at IS NOT NULL THEN 'sent' WHEN failed_at IS NOT NULL THEN 'failed' ELSE 'waiting' END FROM mail_outbox WHERE invitation_id = invitations.id ORDER BY id DESC LIMIT 1) AS mail FROM invitations JOIN members ON members.id = invitations.member_id WHERE gathering_id = $1 AND taken_out IS NULL ORDER BY lower(members.last_name), lower(members.first_name), invitations.id",
-    )
-    .bind(gathering_id)
-    .fetch_all(connection)
-    .await
-}
-
-#[utoipa::path(
-    post,
-    path = "/api/invitations/{id}/resend",
-    params(("id" = i64, Path, description = "Id of the invitation")),
-    responses(
-        (status = 204, description = "New link created, the old one revoked and the mail queued"),
-        (status = 401, description = "No valid organizer session"),
-        (status = 404, description = "No such invitation, or its member is taken out at the gathering"),
-        (status = 422, description = "The gathering is cancelled or has ended", body = validation::ValidationErrors),
-    )
-)]
-async fn resend(_: Organizer, State(state): State<AppState>, Path(id): Path<i64>) -> Response {
-    match resend_invitation(&state, id).await {
-        Ok(Outcome::Done(())) => StatusCode::NO_CONTENT.into_response(),
-        Ok(Outcome::NotFound) => StatusCode::NOT_FOUND.into_response(),
-        Ok(Outcome::Closed(code)) => invalid(vec![field_error("gathering", code)]),
-        Err(_) => StatusCode::INTERNAL_SERVER_ERROR.into_response(),
-    }
-}
-
-/// Stores the hash of a new secret in place of the old one, so the old link stops working in the same transaction, and queues a mail with the new link. It locks the gathering before the invitation, in the order of a reminder, so the two never deadlock.
-async fn resend_invitation(state: &AppState, id: i64) -> Result<Outcome<()>, sqlx::Error> {
-    let mut transaction = state.pool.begin().await?;
-    let gathering_id: Option<i64> = sqlx::query_scalar(
-        "SELECT gathering_id FROM invitations WHERE id = $1 AND taken_out IS NULL",
-    )
-    .bind(id)
-    .fetch_optional(&mut *transaction)
-    .await?;
-    let Some(gathering_id) = gathering_id else {
-        return Ok(Outcome::NotFound);
-    };
-    let gathering = match open_gathering(&mut transaction, gathering_id, state).await? {
-        Ok(gathering) => gathering,
-        Err(Outcome::Closed(code)) => return Ok(Outcome::Closed(code)),
-        Err(_) => return Ok(Outcome::NotFound),
-    };
-    let calendar = calendar_file(&mut transaction, gathering_id, state.time_zone.today()).await?;
-    let member_id: Option<i64> = sqlx::query_scalar(
-        "SELECT member_id FROM invitations WHERE id = $1 AND taken_out IS NULL FOR UPDATE",
-    )
-    .bind(id)
-    .fetch_optional(&mut *transaction)
-    .await?;
-    let Some(member_id) = member_id else {
-        return Ok(Outcome::NotFound);
-    };
-    let Some(member) = roster::member(&mut transaction, member_id).await? else {
-        return Ok(Outcome::NotFound);
-    };
-    rotate_and_enqueue(
-        &mut transaction,
-        state,
-        id,
-        &member,
-        &gathering,
-        &calendar,
-        MailKind::Invitation,
-    )
-    .await?;
-    transaction.commit().await?;
-    Ok(Outcome::Done(()))
-}
-
-/// Stores the hash of a new secret in place of the old one and queues a mail with the new link, which makes the invitation notified.
-async fn rotate_and_enqueue(
-    connection: &mut PgConnection,
-    state: &AppState,
-    invitation_id: i64,
-    member: &MemberView,
-    gathering: &Gathering,
-    calendar: &str,
-    kind: MailKind,
-) -> Result<(), sqlx::Error> {
-    let secret = secret::generate();
-    sqlx::query("UPDATE invitations SET secret_hash = $2, notified = true WHERE id = $1")
-        .bind(invitation_id)
-        .bind(secret::hash(&secret))
-        .execute(&mut *connection)
-        .await?;
-    let link = personal_link(&state.public_url, &secret);
-    let instance = state.mail_instance();
-    delivery::queue(
-        connection,
-        &instance,
-        &invitation_mail(
-            member,
-            gathering,
-            &link,
-            &instance,
-            invitation_id,
-            calendar,
-            kind,
-        ),
-    )
-    .await
-}
-
-#[utoipa::path(
-    post,
-    path = "/api/gatherings/{id}/reminders",
-    params(("id" = i64, Path, description = "Id of the gathering")),
-    responses(
-        (status = 201, description = "A new link created and a reminder queued for every pending member with an active link", body = Invited),
-        (status = 401, description = "No valid organizer session"),
-        (status = 404, description = "No such gathering"),
-        (status = 422, description = "The gathering is cancelled, has ended or has begun, or its deadline for responses has passed", body = validation::ValidationErrors),
-    )
-)]
-async fn remind(_: Organizer, State(state): State<AppState>, Path(id): Path<i64>) -> Response {
-    match remind_pending(&state, id).await {
-        Ok(Outcome::Done(count)) => (StatusCode::CREATED, Json(Invited { count })).into_response(),
-        Ok(Outcome::NotFound) => StatusCode::NOT_FOUND.into_response(),
-        Ok(Outcome::Closed(code)) => invalid(vec![field_error("gathering", code)]),
-        Err(_) => StatusCode::INTERNAL_SERVER_ERROR.into_response(),
-    }
-}
-
-/// Gives every pending notified invitation with an active link a new secret and queues a reminder, in one transaction. In a gathering of a project it skips inactive members.
-async fn remind_pending(
-    state: &AppState,
-    gathering_id: i64,
-) -> Result<Outcome<usize>, sqlx::Error> {
-    let mut transaction = state.pool.begin().await?;
-    let gathering = match open_gathering(&mut transaction, gathering_id, state).await? {
-        Ok(gathering) => gathering,
-        Err(outcome) => return Ok(outcome),
-    };
-    if gathering.begun {
-        return Ok(Outcome::Closed(ErrorCode::Begun));
-    }
-    if gathering.deadline_passed {
-        return Ok(Outcome::Closed(ErrorCode::DeadlinePassed));
-    }
-    let calendar = calendar_file(&mut transaction, gathering_id, state.time_zone.today()).await?;
-    let pending: Vec<(i64, i64)> = sqlx::query_as(
-        "SELECT invitations.id, invitations.member_id FROM invitations JOIN members ON members.id = invitations.member_id WHERE invitations.gathering_id = $1 AND invitations.notified AND invitations.secret_hash IS NOT NULL AND invitations.taken_out IS NULL AND ($2 OR members.active) AND NOT EXISTS (SELECT 1 FROM responses WHERE responses.invitation_id = invitations.id) ORDER BY invitations.id FOR UPDATE OF invitations",
-    )
-    .bind(gathering_id)
-    .bind(gathering.project_ids.is_empty())
-    .fetch_all(&mut *transaction)
-    .await?;
-    let mut count = 0;
-    for (invitation_id, member_id) in pending {
-        if let Some(member) = roster::member(&mut transaction, member_id).await? {
-            rotate_and_enqueue(
-                &mut transaction,
-                state,
-                invitation_id,
-                &member,
-                &gathering,
-                &calendar,
-                MailKind::Reminder,
-            )
-            .await?;
-            count += 1;
-        }
-    }
-    transaction.commit().await?;
-    Ok(Outcome::Done(count))
-}
-
-#[utoipa::path(
-    post,
-    path = "/api/invitations/{id}/revocation",
-    params(("id" = i64, Path, description = "Id of the invitation")),
-    responses(
-        (status = 204, description = "The link no longer works, and no mail goes out"),
-        (status = 401, description = "No valid organizer session"),
-        (status = 404, description = "No such invitation, or its member is taken out at the gathering"),
-    )
-)]
-async fn revoke(_: Organizer, State(state): State<AppState>, Path(id): Path<i64>) -> StatusCode {
-    match sqlx::query(
-        "UPDATE invitations SET secret_hash = NULL WHERE id = $1 AND taken_out IS NULL",
-    )
-    .bind(id)
-    .execute(&state.pool)
-    .await
-    {
-        Ok(result) if result.rows_affected() == 0 => StatusCode::NOT_FOUND,
-        Ok(_) => StatusCode::NO_CONTENT,
-        Err(_) => StatusCode::INTERNAL_SERVER_ERROR,
-    }
-}
-
-#[utoipa::path(
-    post,
-    path = "/api/gatherings/{id}/invitations",
-    params(("id" = i64, Path, description = "Id of the gathering")),
-    request_body = InvitationRequest,
-    responses(
-        (status = 201, description = "Members invited and their mail queued", body = Invited),
-        (status = 401, description = "No valid organizer session"),
-        (status = 404, description = "No such gathering"),
-        (status = 422, description = "The gathering is cancelled, has ended or lies in a project", body = validation::ValidationErrors),
-    )
-)]
-async fn invite(
-    _: Organizer,
-    State(state): State<AppState>,
-    Path(id): Path<i64>,
-    Json(request): Json<InvitationRequest>,
-) -> Response {
-    match invite_members(&state, id, request.member_ids.as_deref()).await {
-        Ok(Outcome::Done(count)) => (StatusCode::CREATED, Json(Invited { count })).into_response(),
-        Ok(Outcome::NotFound) => StatusCode::NOT_FOUND.into_response(),
-        Ok(Outcome::Closed(code)) => invalid(vec![field_error("gathering", code)]),
-        Err(_) => StatusCode::INTERNAL_SERVER_ERROR.into_response(),
-    }
-}
-
-enum Outcome<T> {
-    Done(T),
-    NotFound,
-    Closed(ErrorCode),
-}
-
-async fn lock_gathering(
-    connection: &mut PgConnection,
-    id: i64,
-    today: Date,
-) -> Result<Option<Gathering>, sqlx::Error> {
-    sqlx::query("SELECT 1 FROM gatherings WHERE id = $1 FOR UPDATE")
-        .bind(id)
-        .execute(&mut *connection)
-        .await?;
-    planning::gathering(connection, id, today).await
-}
-
-/// Finds and locks a gathering that still takes invitations, or tells why it does not.
-async fn open_gathering(
-    connection: &mut PgConnection,
-    id: i64,
-    state: &AppState,
-) -> Result<Result<Gathering, Outcome<usize>>, sqlx::Error> {
-    let Some(gathering) = lock_gathering(connection, id, state.time_zone.today()).await? else {
-        return Ok(Err(Outcome::NotFound));
-    };
-    if gathering.cancelled {
-        return Ok(Err(Outcome::Closed(ErrorCode::Cancelled)));
-    }
-    if gathering.ended {
-        return Ok(Err(Outcome::Closed(ErrorCode::Ended)));
-    }
-    Ok(Ok(gathering))
-}
-
-/// Invites the chosen active members who do not stand at the gathering yet, with a new link and the invitation mail. A member taken out there stands there again.
-async fn invite_members(
-    state: &AppState,
-    gathering_id: i64,
-    chosen: Option<&[i64]>,
-) -> Result<Outcome<usize>, sqlx::Error> {
-    let mut transaction = state.pool.begin().await?;
-    let gathering = match open_gathering(&mut transaction, gathering_id, state).await? {
-        Ok(gathering) => gathering,
-        Err(outcome) => return Ok(outcome),
-    };
-    if !gathering.project_ids.is_empty() {
-        return Ok(Outcome::Closed(ErrorCode::InProject));
-    }
-    let calendar = calendar_file(&mut transaction, gathering_id, state.time_zone.today()).await?;
-    let candidates = roster::active_members(&mut transaction)
-        .await?
-        .into_iter()
-        .filter(|member| chosen.is_none_or(|ids| ids.contains(&member.id.0)));
-    let instance = state.mail_instance();
-    let mut count = 0;
-    for member in candidates {
-        let secret = secret::generate();
-        let invitation_id: Option<i64> = sqlx::query_scalar(
-            "INSERT INTO invitations (gathering_id, member_id, secret_hash, notified) VALUES ($1, $2, $3, true) ON CONFLICT (gathering_id, member_id) DO UPDATE SET secret_hash = EXCLUDED.secret_hash, notified = true, taken_out = NULL WHERE invitations.taken_out IS NOT NULL RETURNING id",
-        )
-        .bind(gathering.id)
-        .bind(member.id.0)
-        .bind(secret::hash(&secret))
-        .fetch_optional(&mut *transaction)
-        .await?;
-        let Some(invitation_id) = invitation_id else {
-            continue;
-        };
-        let link = personal_link(&state.public_url, &secret);
-        let mail = invitation_mail(
-            &member,
-            &gathering,
-            &link,
-            &instance,
-            invitation_id,
-            &calendar,
-            MailKind::Invitation,
-        );
-        delivery::queue(&mut transaction, &instance, &mail).await?;
-        count += 1;
-    }
-    transaction.commit().await?;
-    Ok(Outcome::Done(count))
-}
-
-fn personal_link(public_url: &PublicUrl, secret: &str) -> String {
-    public_url.link(&format!("/invitation#{secret}"))
-}
-
-#[derive(Clone, Copy, PartialEq)]
-enum MailKind {
-    Invitation,
-    Reminder,
-}
-
-fn invitation_mail(
-    member: &MemberView,
-    gathering: &Gathering,
-    link: &str,
-    instance: &delivery::Instance,
-    invitation_id: i64,
-    calendar: &str,
-    kind: MailKind,
-) -> NewMessage {
-    let localizer = localization::localizer();
-    let language = member.language.as_str();
-    let mut args = FluentArgs::new();
-    args.set("firstName", member.first_name.clone());
-    args.set("title", gathering.title.clone());
-    args.set(
-        "span",
-        localizer.date_span(language, gathering.first_day, gathering.last_day),
-    );
-    let subject_id = match kind {
-        MailKind::Invitation => "invitation-mail-subject",
-        MailKind::Reminder => "reminder-mail-subject",
-    };
-    let subject = localizer.message(language, subject_id, &args);
-    let situation = situation(gathering, kind);
-    let preheader = localizer.message(language, preheader_id(situation), &args);
-    let greeting = localizer.message(language, "invitation-mail-greeting", &args);
-    let request = request(language, situation);
-    let button = localizer.message(language, button_label(situation), &args);
-    let personal = localizer.message(language, "invitation-mail-personal", &args);
-    let attached = localizer.message(language, calendar_sentence(situation), &args);
-    let mut text = format!(
-        "{}{greeting}\n\n{request}\n\n",
-        text_head(gathering, &gathering.title, language)
-    );
-    let mut html = format!(
-        "{}<p style=\"margin: 20px 0 12px;\">{}</p>",
-        html_head(gathering, &gathering.title, language, Strip::Planned),
-        delivery_application::escape_html(&greeting)
-    );
-    if kind == MailKind::Reminder {
-        let suffix = if instance.ensemble_name.is_some() {
-            "-ensemble"
-        } else {
-            ""
-        };
-        let by_button = localizer.message(
-            language,
-            &format!("reminder-mail-reply-button{suffix}"),
-            &args,
-        );
-        let by_link = localizer.message(
-            language,
-            &format!("reminder-mail-reply-link{suffix}"),
-            &args,
-        );
-        write!(text, "{by_link}\n\n").expect("writing to a string cannot fail");
-        write!(
-            html,
-            "<p style=\"margin: 0 0 12px;\">{}</p><p style=\"margin: 0 0 20px;\">{}</p>",
-            delivery_application::escape_html(&request),
-            delivery_application::escape_html(&by_button)
-        )
-        .expect("writing to a string cannot fail");
-    } else {
-        write!(
-            html,
-            "<p style=\"margin: 0 0 20px;\">{}</p>",
-            delivery_application::escape_html(&request)
-        )
-        .expect("writing to a string cannot fail");
-    }
-    write!(text, "{link}\n\n{personal}\n\n").expect("writing to a string cannot fail");
-    write!(
-        html,
-        "{}{}<hr style=\"margin: 24px 0 16px;\">",
-        delivery_application::button(link, &button),
-        delivery_application::muted(&personal, "16px 0 0")
-    )
-    .expect("writing to a string cannot fail");
-    if let Some(description) = &gathering.description {
-        write!(text, "{description}\n\n").expect("writing to a string cannot fail");
-        write!(
-            html,
-            "<p style=\"margin: 0 0 12px;\">{}</p>",
-            delivery_application::escape_html(description).replace('\n', "<br>")
-        )
-        .expect("writing to a string cannot fail");
-    }
-    writeln!(text, "{attached}").expect("writing to a string cannot fail");
-    html.push_str(&delivery_application::muted(&attached, "0"));
-    let (footer_text, footer_html) = delivery::legal_footer(&instance.legal_links, language);
-    text.push_str(&footer_text);
-    html.push_str(&footer_html);
-    NewMessage {
-        recipient: delivery::recipient(member),
-        reference: Some(delivery::about_invitation(invitation_id)),
-        subject,
-        preheader,
-        text,
-        html,
-        language: member.language.clone(),
-        calendar: Some(calendar.to_owned()),
-    }
-}
-
-/// The label of the button: neutral once the gathering has begun, because the link then takes no response.
-fn button_label(situation: Situation) -> &'static str {
-    match situation {
-        Situation::Begun => "invitation-mail-button-begun",
-        Situation::Reminder(_) | Situation::DeadlinePassed(_) | Situation::Open(_) => {
-            "invitation-mail-button"
-        }
-    }
-}
-
-/// The sentence about the calendar file: without the note that it does not answer once the gathering has begun, because the link then takes no response.
-fn calendar_sentence(situation: Situation) -> &'static str {
-    match situation {
-        Situation::Begun => "invitation-mail-calendar-begun",
-        Situation::Reminder(_) | Situation::DeadlinePassed(_) | Situation::Open(_) => {
-            "invitation-mail-calendar"
-        }
-    }
-}
-
-/// The state of an invitation or reminder mail that its preheader, request, button and calendar sentence follow, with the last day to answer where the request names it.
-#[derive(Clone, Copy)]
-enum Situation {
-    Reminder(Option<Date>),
-    Begun,
-    DeadlinePassed(Date),
-    Open(Option<Date>),
-}
-
-/// A deadline too far back to represent counts as passed without a last day to answer, so the invitation then asks as if it had none.
-fn situation(gathering: &Gathering, kind: MailKind) -> Situation {
-    match (kind, gathering.last_day_to_answer) {
-        (MailKind::Reminder, day) => Situation::Reminder(day),
-        (MailKind::Invitation, _) if gathering.begun => Situation::Begun,
-        (MailKind::Invitation, Some(day)) if gathering.deadline_passed => {
-            Situation::DeadlinePassed(day)
-        }
-        (MailKind::Invitation, day) => Situation::Open(day),
-    }
-}
-
-fn preheader_id(situation: Situation) -> &'static str {
-    match situation {
-        Situation::Reminder(_) => "reminder-mail-preheader",
-        Situation::Begun => "invitation-mail-preheader-begun",
-        Situation::DeadlinePassed(_) => "invitation-mail-preheader-deadline-passed",
-        Situation::Open(_) => "invitation-mail-preheader",
-    }
-}
-
-/// The sentence after the greeting: the request to answer with the last day to answer, the note that the gathering has begun or that the deadline passed, or in a reminder that no answer has arrived yet.
-fn request(language: &str, situation: Situation) -> String {
-    let localizer = localization::localizer();
-    let mut args = FluentArgs::new();
-    if let Situation::Reminder(Some(day))
-    | Situation::DeadlinePassed(day)
-    | Situation::Open(Some(day)) = situation
-    {
-        args.set("day", localizer.date_span(language, day, day));
-    }
-    let ask = |id: &str| localizer.message(language, id, &args);
-    match situation {
-        Situation::Reminder(Some(_)) => ask("reminder-mail-pending-deadline"),
-        Situation::Reminder(None) => ask("reminder-mail-pending"),
-        Situation::Begun => ask("invitation-mail-begun"),
-        Situation::DeadlinePassed(_) => ask("invitation-mail-deadline-passed"),
-        Situation::Open(Some(_)) => format!(
-            "{} {}",
-            ask("invitation-mail-ask"),
-            ask("invitation-mail-deadline")
-        ),
-        Situation::Open(None) => ask("invitation-mail-ask"),
-    }
-}
-
-#[deprecated(
-    note = "transitional receiver of a Roster event in the old code of Participation, removed by the change that moves Participation"
-)]
-pub async fn delete_of_member(
-    connection: &mut PgConnection,
-    member_id: i64,
-) -> Result<(), sqlx::Error> {
-    sqlx::query("DELETE FROM invitations WHERE member_id = $1")
-        .bind(member_id)
-        .execute(connection)
-        .await
-        .map(|_| ())
-}
-
-#[deprecated(
-    note = "transitional receiver of a Roster event in the old code of Participation, removed by the change that moves Participation"
-)]
-pub async fn place_returned_member(
-    connection: &mut PgConnection,
-    member_id: i64,
-    today: time::Date,
-) -> Result<(), sqlx::Error> {
-    let project_ids = line_ups::lock_of_line_up_member(connection, member_id).await?;
-    let gathering_ids = line_ups::lock_unended_in_projects(connection, &project_ids, today).await?;
-    place_line_ups(connection, &gathering_ids, Some(&[member_id]), today)
-        .await
-        .map(|_| ())
-}
-
 #[cfg(test)]
 pub mod testing {
     use axum::body::{Body, to_bytes};
@@ -1512,40 +27,6 @@ pub mod testing {
             .fetch_all(pool)
             .await
             .unwrap()
-    }
-
-    pub async fn take_off(
-        connection: &mut sqlx::PgConnection,
-        gathering_id: i64,
-        invitation_ids: &[i64],
-    ) -> usize {
-        super::take_off(connection, gathering_id, invitation_ids)
-            .await
-            .unwrap()
-    }
-
-    pub async fn take_back(
-        connection: &mut sqlx::PgConnection,
-        gathering_id: i64,
-        invitation_ids: &[i64],
-    ) -> usize {
-        super::take_back(connection, gathering_id, invitation_ids)
-            .await
-            .unwrap()
-    }
-
-    pub async fn notify(
-        connection: &mut sqlx::PgConnection,
-        state: &AppState,
-        gathering_id: i64,
-    ) -> usize {
-        match super::notify_waiting(connection, state, gathering_id)
-            .await
-            .unwrap()
-        {
-            super::Outcome::Done(count) => count,
-            _ => panic!("the gathering is open"),
-        }
     }
 
     pub async fn send(
@@ -1621,39 +102,72 @@ pub mod testing {
 
 #[cfg(test)]
 mod tests {
-    use super::*;
-    use crate::configuration::LegalLinks;
+    use axum::http::StatusCode;
+    use delivery_application::{NewMessage, Reference};
+    use participation_adapters::calendar_with;
+    use participation_application::{
+        Gathering, GatheringId, InvitationId, InvitationMailKind as MailKind, Mail, Member,
+        MemberId, NamedProject, Phase, PlannedGathering, ProjectId, Revision,
+    };
+    use time::Date;
 
-    const CALENDAR: &str = "BEGIN:VCALENDAR\r\nEND:VCALENDAR\r\n";
+    use super::testing;
+    use crate::api::{self, AppState};
+    use crate::configuration::LegalLinks;
+    use crate::participation::Settings;
+    use crate::{delivery, localization};
 
     const LINK: &str = "https://adunata.example.org/invitation#abc";
 
-    fn links(legal: &LegalLinks) -> delivery::Instance {
-        delivery::Instance {
+    fn links(legal: &LegalLinks) -> Settings {
+        Settings {
             legal_links: legal.clone(),
-            ensemble_name: None,
+            ..api::testing::settings()
         }
     }
 
-    fn named() -> delivery::Instance {
-        delivery::Instance {
+    fn named() -> Settings {
+        Settings {
             ensemble_name: Some("Vocal Ensemble Lindenhall".to_owned()),
-            ..delivery::Instance::default()
+            ..api::testing::settings()
         }
+    }
+
+    fn invitation_mail(
+        member: &Member,
+        gathering: &PlannedGathering,
+        settings: &Settings,
+        kind: MailKind,
+    ) -> NewMessage {
+        let mail = Mail::Invitation {
+            kind,
+            invitation: InvitationId(11),
+            gathering: gathering.clone(),
+            secret: "abc".to_owned(),
+        };
+        settings.letters().message(member, &mail)
+    }
+
+    fn cancellation_mail(
+        member: &Member,
+        gathering: &PlannedGathering,
+        settings: &Settings,
+    ) -> NewMessage {
+        let mail = Mail::Cancellation {
+            invitation: Some(InvitationId(11)),
+            gathering: gathering.clone(),
+        };
+        settings.letters().message(member, &mail)
+    }
+
+    fn calendar_of(gathering: &PlannedGathering) -> String {
+        calendar_with(std::slice::from_ref(gathering))
     }
 
     #[test]
     fn reminder_with_the_name_of_the_ensemble() {
         let (member, gathering) = sample();
-        let mail = invitation_mail(
-            &member,
-            &gathering,
-            LINK,
-            &named(),
-            11,
-            CALENDAR,
-            MailKind::Reminder,
-        );
+        let mail = invitation_mail(&member, &gathering, &named(), MailKind::Reminder);
         assert!(
             mail.html
                 .contains("Antworte über den Knopf. Eine Antwort auf diese Mail kommt nicht an."),
@@ -1673,15 +187,7 @@ mod tests {
     fn invitation_subject_with_the_name_of_the_ensemble() {
         let (member, gathering) = sample();
         let without = invitation(&member, &gathering, MailKind::Invitation);
-        let with = invitation_mail(
-            &member,
-            &gathering,
-            LINK,
-            &named(),
-            11,
-            CALENDAR,
-            MailKind::Invitation,
-        );
+        let with = invitation_mail(&member, &gathering, &named(), MailKind::Invitation);
         assert_eq!(with.subject, without.subject);
     }
 
@@ -1690,9 +196,9 @@ mod tests {
         let (mut member, gathering) = sample();
         let deadline_passed = with_deadline(gathering.clone(), true);
         let mut begun = gathering.clone();
-        begun.begun = true;
+        begun.gathering.phase = Phase::Begun;
         let mut begun_after_deadline = deadline_passed.clone();
-        begun_after_deadline.begun = true;
+        begun_after_deadline.gathering.phase = Phase::Begun;
         let mut passed_without_deadline = with_deadline(gathering.clone(), true);
         passed_without_deadline.last_day_to_answer = None;
         let open_with_deadline = with_deadline(gathering.clone(), false);
@@ -1761,13 +267,7 @@ mod tests {
                     1,
                 ),
                 (
-                    cancellation_mail(
-                        &member,
-                        &gathering,
-                        Some(11),
-                        CALENDAR,
-                        &delivery::Instance::default(),
-                    ),
+                    cancellation_mail(&member, &gathering, &api::testing::settings()),
                     texts[4],
                     0,
                 ),
@@ -1803,21 +303,13 @@ mod tests {
         }
     }
 
-    fn invitation(member: &MemberView, gathering: &Gathering, kind: MailKind) -> NewMessage {
-        invitation_mail(
-            member,
-            gathering,
-            LINK,
-            &delivery::Instance::default(),
-            11,
-            CALENDAR,
-            kind,
-        )
+    fn invitation(member: &Member, gathering: &PlannedGathering, kind: MailKind) -> NewMessage {
+        invitation_mail(member, gathering, &api::testing::settings(), kind)
     }
 
-    fn lasting(mut gathering: Gathering, first: Date, last: Date) -> Gathering {
-        gathering.first_day = first;
-        gathering.last_day = last;
+    fn lasting(mut gathering: PlannedGathering, first: Date, last: Date) -> PlannedGathering {
+        gathering.gathering.first_day = first;
+        gathering.gathering.last_day = last;
         gathering
     }
 
@@ -1830,13 +322,7 @@ mod tests {
     #[test]
     fn cancellation_mail_in_german() {
         let (member, gathering) = sample();
-        let mail = cancellation_mail(
-            &member,
-            &gathering,
-            Some(11),
-            CALENDAR,
-            &delivery::Instance::default(),
-        );
+        let mail = cancellation_mail(&member, &gathering, &api::testing::settings());
         assert_eq!(
             mail.subject,
             "Abgesagt: Rehearsal weekend, 12.–14. März 2027"
@@ -1854,9 +340,17 @@ mod tests {
             privacy: Some("https://ensemble.example.org/privacy".to_owned()),
             imprint: Some("https://ensemble.example.org/imprint".to_owned()),
         };
-        let mail = cancellation_mail(&member, &gathering, Some(11), CALENDAR, &links(&legal));
-        let (footer_text, footer_html) = delivery::legal_footer(&legal, &member.language);
-        assert!(footer_text.contains("Datenschutzerklärung: https://ensemble.example.org/privacy"));
+        let mail = cancellation_mail(&member, &gathering, &links(&legal));
+        let (footer_text, footer_html) = delivery_application::legal_footer(&[
+            (
+                "Datenschutzerklärung".to_owned(),
+                "https://ensemble.example.org/privacy".to_owned(),
+            ),
+            (
+                "Impressum".to_owned(),
+                "https://ensemble.example.org/imprint".to_owned(),
+            ),
+        ]);
         assert!(
             mail.text
                 .ends_with(&format!("als abgesagt.\n{footer_text}")),
@@ -1874,13 +368,7 @@ mod tests {
     #[test]
     fn cancellation_mail_has_no_footer_without_legal_links() {
         let (member, gathering) = sample();
-        let mail = cancellation_mail(
-            &member,
-            &gathering,
-            Some(11),
-            CALENDAR,
-            &delivery::Instance::default(),
-        );
+        let mail = cancellation_mail(&member, &gathering, &api::testing::settings());
         assert!(!mail.text.contains("\n--\n"), "{}", mail.text);
         assert!(!mail.html.contains("<hr>"), "{}", mail.html);
     }
@@ -1888,13 +376,7 @@ mod tests {
     #[test]
     fn content_of_the_cancellation_mail() {
         let (member, gathering) = sample();
-        let mail = cancellation_mail(
-            &member,
-            &gathering,
-            Some(11),
-            CALENDAR,
-            &delivery::Instance::default(),
-        );
+        let mail = cancellation_mail(&member, &gathering, &api::testing::settings());
         assert!(
             mail.html
                 .contains("font-style: italic;\">Drübeck Abbey, März 2027</p>"),
@@ -1930,13 +412,7 @@ mod tests {
     #[test]
     fn no_button_in_the_cancellation() {
         let (member, gathering) = sample();
-        let mail = cancellation_mail(
-            &member,
-            &gathering,
-            Some(11),
-            CALENDAR,
-            &delivery::Instance::default(),
-        );
+        let mail = cancellation_mail(&member, &gathering, &api::testing::settings());
         assert!(!mail.html.contains("<a "), "{}", mail.html);
         assert!(!mail.html.contains("button"), "{}", mail.html);
     }
@@ -1969,7 +445,7 @@ mod tests {
                     "{}",
                     mail.html
                 );
-                assert_eq!(mail.calendar.as_deref(), Some(CALENDAR));
+                assert_eq!(mail.calendar, Some(calendar_of(&gathering)));
             }
         }
     }
@@ -1977,7 +453,7 @@ mod tests {
     #[test]
     fn short_calendar_sentence_once_the_gathering_has_begun() {
         let (mut member, mut gathering) = sample();
-        gathering.begun = true;
+        gathering.gathering.phase = Phase::Begun;
         for (language, sentence, dropped) in [
             (
                 "de",
@@ -2023,13 +499,7 @@ mod tests {
             ),
         ] {
             member.language = language.to_owned();
-            let mail = cancellation_mail(
-                &member,
-                &gathering,
-                Some(11),
-                CALENDAR,
-                &delivery::Instance::default(),
-            );
+            let mail = cancellation_mail(&member, &gathering, &api::testing::settings());
             assert!(
                 mail.text.ends_with(&format!("\n\n{sentence}\n")),
                 "{}",
@@ -2042,13 +512,13 @@ mod tests {
             );
             assert!(!mail.text.contains("answer") && !mail.text.contains("beantwortet"));
             assert!(!mail.text.contains("antworte"), "{}", mail.text);
-            assert_eq!(mail.calendar.as_deref(), Some(CALENDAR));
+            assert_eq!(mail.calendar, Some(calendar_of(&gathering)));
         }
     }
 
-    fn sample() -> (MemberView, Gathering) {
-        let member = MemberView {
-            id: roster_application::MemberId(7),
+    fn sample() -> (Member, PlannedGathering) {
+        let member = Member {
+            id: MemberId(7),
             first_name: "Clara".to_owned(),
             last_name: "Schumann".to_owned(),
             mail: "clara@example.org".to_owned(),
@@ -2056,21 +526,28 @@ mod tests {
             active: true,
             section: None,
         };
-        let gathering = Gathering {
-            id: 3,
+        let gathering = PlannedGathering {
+            gathering: Gathering {
+                id: GatheringId(3),
+                first_day: time::macros::date!(2027 - 03 - 12),
+                last_day: time::macros::date!(2027 - 03 - 14),
+                cancelled: false,
+                phase: Phase::Open,
+                projects: vec![],
+            },
             title: "Rehearsal weekend".to_owned(),
             places: vec!["Drübeck Abbey".to_owned()],
             description: Some("We rehearse the programme\nfor April.".to_owned()),
-            first_day: time::macros::date!(2027 - 03 - 12),
-            last_day: time::macros::date!(2027 - 03 - 14),
-            response_deadline_days: None,
+            deadline_days: None,
             last_day_to_answer: None,
             deadline_passed: false,
-            cancelled: false,
-            begun: false,
-            ended: false,
-            project_ids: vec![],
-            projects: vec![],
+            projects_by_name: vec![],
+            cancelled_at: None,
+            revision: Revision {
+                created_at: time::macros::datetime!(2027-01-04 10:00 UTC),
+                changed_at: time::macros::datetime!(2027-01-04 10:00 UTC),
+                version: 0,
+            },
         };
         (member, gathering)
     }
@@ -2082,15 +559,7 @@ mod tests {
             privacy: Some("https://ensemble.example.org/privacy".to_owned()),
             imprint: Some("https://ensemble.example.org/imprint".to_owned()),
         };
-        let mail = invitation_mail(
-            &member,
-            &gathering,
-            LINK,
-            &links(&legal),
-            11,
-            CALENDAR,
-            MailKind::Invitation,
-        );
+        let mail = invitation_mail(&member, &gathering, &links(&legal), MailKind::Invitation);
         assert_eq!(
             mail.subject,
             "Einladung: Rehearsal weekend, 12.–14. März 2027"
@@ -2119,7 +588,7 @@ mod tests {
             "\n\n--\nDatenschutzerklärung: https://ensemble.example.org/privacy\nImpressum: https://ensemble.example.org/imprint\n"
         ), "{}", mail.text);
         assert_eq!(mail.recipient.member.0, 7);
-        assert_eq!(mail.reference, Some(delivery::about_invitation(11)));
+        assert_eq!(mail.reference, Some(Reference("invitation/11".to_owned())));
     }
 
     #[test]
@@ -2149,16 +618,16 @@ mod tests {
     }
 
     /// The gathering of the scenarios about projects, lying in the given projects in that order, and the member Mehmet in the given language.
-    fn in_projects(names: &[&str], language: &str) -> (MemberView, Gathering) {
+    fn in_projects(names: &[&str], language: &str) -> (Member, PlannedGathering) {
         let (mut member, mut gathering) = sample();
         member.first_name = "Mehmet".to_owned();
         member.language = language.to_owned();
         gathering.title = "Probenwochenende Frühjahr".to_owned();
         gathering.places = vec!["Kloster Drübeck".to_owned()];
-        gathering.projects = (1..)
+        gathering.projects_by_name = (1..)
             .zip(names)
-            .map(|(id, name)| planning_adapters::GatheringProject {
-                id,
+            .map(|(id, name)| NamedProject {
+                id: ProjectId(id),
                 name: (*name).to_owned(),
             })
             .collect();
@@ -2166,7 +635,7 @@ mod tests {
     }
 
     /// The invitation, the reminder and the cancellation of a gathering, each with its heading.
-    fn mails_about(member: &MemberView, gathering: &Gathering) -> [(NewMessage, String); 3] {
+    fn mails_about(member: &Member, gathering: &PlannedGathering) -> [(NewMessage, String); 3] {
         let cancelled = if member.language == "de" {
             "Abgesagt"
         } else {
@@ -2182,13 +651,7 @@ mod tests {
                 gathering.title.clone(),
             ),
             (
-                cancellation_mail(
-                    member,
-                    gathering,
-                    Some(11),
-                    CALENDAR,
-                    &delivery::Instance::default(),
-                ),
+                cancellation_mail(member, gathering, &api::testing::settings()),
                 format!("{cancelled}: {}", gathering.title),
             ),
         ]
@@ -2323,15 +786,7 @@ mod tests {
             assert_eq!(mail.subject, plain.subject);
             assert_eq!(mail.preheader, plain.preheader);
         }
-        let revision = planning_application::Revision {
-            created_at: time::macros::datetime!(2027-01-04 10:00 UTC),
-            changed_at: time::macros::datetime!(2027-01-04 10:00 UTC),
-            version: 0,
-        };
-        assert_eq!(
-            calendar::file(&with, &revision),
-            calendar::file(&without, &revision)
-        );
+        assert_eq!(calendar_of(&with), calendar_of(&without));
     }
 
     #[test]
@@ -2393,13 +848,7 @@ mod tests {
             "{}",
             mail.html
         );
-        let cancellation = cancellation_mail(
-            &member,
-            &gathering,
-            Some(11),
-            CALENDAR,
-            &delivery::Instance::default(),
-        );
+        let cancellation = cancellation_mail(&member, &gathering, &api::testing::settings());
         let sentence = "Rehearsal weekend in Köln und Düsseldorf, 12.–14. März 2027, findet nicht statt. Du musst nichts weiter tun.";
         assert!(
             cancellation.text.contains(sentence),
@@ -2432,13 +881,7 @@ mod tests {
         for mail in [
             invitation(&member, &gathering, MailKind::Invitation),
             invitation(&member, &gathering, MailKind::Reminder),
-            cancellation_mail(
-                &member,
-                &gathering,
-                Some(11),
-                CALENDAR,
-                &delivery::Instance::default(),
-            ),
+            cancellation_mail(&member, &gathering, &api::testing::settings()),
         ] {
             assert!(
                 mail.html.contains("&lt;b&gt;Rehearsal&lt;/b&gt;</h1>"),
@@ -2574,15 +1017,7 @@ mod tests {
             privacy: Some("https://ensemble.example.org/privacy".to_owned()),
             imprint: Some("https://ensemble.example.org/imprint".to_owned()),
         };
-        let mail = invitation_mail(
-            &member,
-            &gathering,
-            LINK,
-            &links(&legal),
-            11,
-            CALENDAR,
-            MailKind::Reminder,
-        );
+        let mail = invitation_mail(&member, &gathering, &links(&legal), MailKind::Reminder);
         for expected in [
             "noch keine Antwort",
             "Rehearsal weekend",
@@ -2638,8 +1073,8 @@ mod tests {
         );
     }
 
-    fn with_deadline(mut gathering: Gathering, passed: bool) -> Gathering {
-        gathering.response_deadline_days = Some(7);
+    fn with_deadline(mut gathering: PlannedGathering, passed: bool) -> PlannedGathering {
+        gathering.deadline_days = Some(7);
         gathering.last_day_to_answer = Some(time::macros::date!(2027 - 03 - 06));
         gathering.deadline_passed = passed;
         gathering
@@ -2731,7 +1166,7 @@ mod tests {
     #[test]
     fn button_once_the_gathering_has_begun() {
         let (mut member, mut gathering) = sample();
-        gathering.begun = true;
+        gathering.gathering.phase = Phase::Begun;
         let mail = invitation(&member, &gathering, MailKind::Invitation);
         assert!(
             mail.html
@@ -2754,7 +1189,7 @@ mod tests {
     #[test]
     fn begun_gathering_without_a_deadline() {
         let (member, mut gathering) = sample();
-        gathering.begun = true;
+        gathering.gathering.phase = Phase::Begun;
         let mail = invitation(&member, &gathering, MailKind::Invitation);
         let sentence = "das Treffen hat begonnen. Über deinen persönlichen Link kannst du deshalb nicht mehr antworten. Sprich mit den Leuten, die das Treffen planen.";
         for part in [&mail.text, &mail.html] {
@@ -2768,7 +1203,7 @@ mod tests {
         let (mut member, gathering) = sample();
         member.language = "en".to_owned();
         let mut gathering = with_deadline(gathering, true);
-        gathering.begun = true;
+        gathering.gathering.phase = Phase::Begun;
         let mail = invitation(&member, &gathering, MailKind::Invitation);
         let sentence = "the gathering has begun, so you can no longer respond through your personal link. Speak with the people who plan the gathering.";
         for part in [&mail.text, &mail.html] {
@@ -2793,9 +1228,14 @@ mod tests {
         use super::*;
         use crate::access::testing::signed_in_organizer;
         use crate::api;
+        use crate::configuration::{Retention, RetentionPeriod};
         use crate::database::testing::{fresh_database, until_requests_wait};
+        use crate::participation::testing::{calendar_file_of, expire, invite_within};
+        use axum::body::Body;
+        use axum::http::{Request, header};
         use serde_json::{Value, json};
         use sqlx::PgPool;
+        use tower::ServiceExt;
 
         async fn invitations(pool: &PgPool, gathering_id: i64) -> Vec<String> {
             sqlx::query_scalar(
@@ -2839,11 +1279,12 @@ mod tests {
             let database = fresh_database().await;
             let pool = database.pool();
             let weekend = gathering(&pool, "Probe", 3, 4).await;
+            let ended = gathering(&pool, "Probe", -10, -9).await;
             let mut ids = Vec::new();
-            for first_name in ["Clara", "Ben"] {
+            for (first_name, gathering) in [("Clara", ended), ("Ben", weekend)] {
                 let member = member(&pool, first_name, "de").await;
                 let id: i64 = sqlx::query_scalar("INSERT INTO invitations (gathering_id, member_id, notified) VALUES ($1, $2, true) RETURNING id")
-                    .bind(weekend)
+                    .bind(gathering)
                     .bind(member)
                     .fetch_one(&pool)
                     .await
@@ -2851,8 +1292,13 @@ mod tests {
                 testing::store_mails_about(&pool, id).await;
                 ids.push(id);
             }
-            let mut connection = pool.acquire().await.unwrap();
-            delete(&mut connection, &ids[..1]).await.unwrap();
+            let retention = Retention {
+                comments: RetentionPeriod::Never,
+                responses: RetentionPeriod::Days(1),
+            };
+            expire(&pool, retention, api::testing::day(0))
+                .await
+                .unwrap();
             assert_eq!(testing::invitations_with_mails(&pool).await, [(ids[1], 3)]);
             assert_eq!(invitations(&pool, weekend).await, ["Ben"]);
         }
@@ -2974,15 +1420,15 @@ mod tests {
         }
 
         async fn opens(pool: &PgPool, secret: &str) -> bool {
-            let mut connection = pool.acquire().await.unwrap();
-            resolve(
-                &mut connection,
-                secret,
-                time::OffsetDateTime::now_utc().date(),
-            )
-            .await
-            .unwrap()
-            .is_some()
+            let request = Request::get("/api/invitation")
+                .header(header::AUTHORIZATION, format!("Bearer {secret}"))
+                .body(Body::empty())
+                .unwrap();
+            let response = api::router(api::testing::state(pool.clone()))
+                .oneshot(request)
+                .await
+                .unwrap();
+            response.status() == StatusCode::OK
         }
 
         async fn one_invitation(pool: &PgPool, cookie: &str) -> (i64, Value) {
@@ -3182,16 +1628,7 @@ mod tests {
         }
 
         async fn expected_calendar(pool: &PgPool, gathering_id: i64) -> String {
-            let mut connection = pool.acquire().await.unwrap();
-            let (gathering, revision) = planning::gathering_with_revision(
-                &mut connection,
-                gathering_id,
-                api::testing::day(0),
-            )
-            .await
-            .unwrap()
-            .unwrap();
-            calendar::file(&gathering, &revision)
+            calendar_file_of(pool, gathering_id).await
         }
 
         async fn newest_calendar(pool: &PgPool, recipient: &str) -> String {
@@ -3351,26 +1788,13 @@ mod tests {
             let state = api::testing::state(pool.clone());
 
             let mut transaction = pool.begin().await.unwrap();
-            assert!(
-                open_gathering(&mut transaction, weekend, &state)
-                    .await
-                    .unwrap()
-                    .is_ok()
-            );
+            assert_eq!(invite_within(&mut transaction, weekend, &[clara]).await, 1);
             let cancellation = tokio::spawn({
                 let state = state.clone();
                 let path = format!("/api/gatherings/{weekend}/cancellation");
                 async move { send(state, &cookie, "POST", &path, &Value::Null).await.0 }
             });
             until_requests_wait(&pool, 1).await;
-            sqlx::query(
-                "INSERT INTO invitations (gathering_id, member_id, notified) VALUES ($1, $2, true)",
-            )
-            .bind(weekend)
-            .bind(clara)
-            .execute(&mut *transaction)
-            .await
-            .unwrap();
             transaction.commit().await.unwrap();
             assert_eq!(cancellation.await.unwrap(), StatusCode::NO_CONTENT);
 

@@ -49,6 +49,8 @@ dependencies = [
  "getrandom 0.4.4",
  "jiff",
  "lettre",
+ "participation-adapters",
+ "participation-application",
  "planning-adapters",
  "planning-application",
  "roster-adapters",
@@ -69,7 +71,6 @@ dependencies = [
  "use-case",
  "utoipa",
  "utoipa-axum",
- "uuid",
  "web",
 ]
 

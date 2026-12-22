@@ -76,6 +76,8 @@ planning-application.workspace = true
 planning-adapters.workspace = true
 delivery-application.workspace = true
 delivery-adapters.workspace = true
+participation-application.workspace = true
+participation-adapters.workspace = true
 axum.workspace = true
 fluent-bundle.workspace = true
 lettre.workspace = true
@@ -95,7 +97,6 @@ getrandom.workspace = true
 sha2.workspace = true
 clap.workspace = true
 toml.workspace = true
-uuid.workspace = true
 
 [lints]
 workspace = true

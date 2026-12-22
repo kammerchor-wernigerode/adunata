@@ -8,8 +8,6 @@ use lettre::message::Mailbox;
 use sqlx::postgres::PgConnectOptions;
 use time::{Date, Month, OffsetDateTime, PrimitiveDateTime, Time};
 
-use crate::validation::holds_control_character;
-
 const DEFAULT_LISTEN_ADDRESS: &str = "127.0.0.1:8080";
 const DEFAULT_SMTP_PORT: &str = "587";
 const DEFAULT_SMTP_ENCRYPTION: &str = "starttls";
@@ -957,6 +955,10 @@ fn is_web_address(value: &str) -> bool {
         .is_ok_and(|uri| matches!(uri.scheme_str(), Some("http" | "https")) && uri.host().is_some())
 }
 
+#[expect(
+    deprecated,
+    reason = "the names from the configuration use the transitional copy of the check"
+)]
 fn load_first_organizer(problems: &mut Vec<Problem>, variable: Source) -> Option<FirstOrganizer> {
     let mail = variable(FIRST_ORGANIZER_MAIL)?;
     let mail = parse(
@@ -985,7 +987,7 @@ fn load_first_organizer(problems: &mut Vec<Problem>, variable: Source) -> Option
             setting,
             "a name without control characters",
             Some(name.trim()),
-            |name| (!holds_control_character(name, false)).then(|| name.to_owned()),
+            |name| (!web::holds_control_character(name, false)).then(|| name.to_owned()),
         )
     };
     let first_name = name("ADNT_BOOTSTRAP_ORGANIZER_FIRST_NAME");

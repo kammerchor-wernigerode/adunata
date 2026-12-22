@@ -1,1062 +1,68 @@
-use std::collections::HashSet;
-use std::fmt::Write;
-
-use axum::Json;
-use axum::extract::{FromRequestParts, Path, State};
-use axum::http::StatusCode;
-use axum::http::request::Parts;
-use axum::response::{IntoResponse, Response};
-use fluent_bundle::FluentArgs;
-use serde::{Deserialize, Serialize};
-use sqlx::PgConnection;
-use time::{Date, OffsetDateTime};
-use utoipa::ToSchema;
-use utoipa_axum::router::OpenApiRouter;
-use utoipa_axum::routes;
-
-use crate::access::Organizer;
-use crate::api::AppState;
-use crate::calendar;
-use crate::delivery;
-use crate::invitations::{self, InvitationRequest, Invited, MailState};
-use crate::line_ups;
-use crate::localization;
-use crate::planning;
-use crate::roster;
-use crate::secret;
-use crate::validation::{ErrorCode, field_error, invalid};
-use delivery_application::NewMessage;
-use planning_adapters::Gathering;
-use planning_application::Revision;
-use roster_application::MemberView;
-
-time::serde::format_description!(iso_date, Date, "[year]-[month]-[day]");
-
-/// A member who opened a project through the link to it. The `responses` module takes it as an argument, so a request fails with status 404 before any handler runs unless its secret in `Authorization: Bearer` matches a link whose member is asked or in the line-up of a project that is not past. Every such case fails alike and reveals no project or member.
-pub struct ProjectLink {
-    pub project_id: i64,
-    pub member: MemberView,
-    /// Whether the member is in the line-up of the project. Otherwise the member is asked.
-    pub in_line_up: bool,
-    /// The gathering whose old link opened the project, when the secret was the link of the member to a gathering that joined the project.
-    pub old_gathering_id: Option<i64>,
-    secret_hash: Vec<u8>,
-}
-
-impl FromRequestParts<AppState> for ProjectLink {
-    type Rejection = StatusCode;
-
-    async fn from_request_parts(
-        parts: &mut Parts,
-        state: &AppState,
-    ) -> Result<Self, Self::Rejection> {
-        let secret = web::bearer_secret(&parts.headers).ok_or(StatusCode::NOT_FOUND)?;
-        let mut connection = state
-            .pool
-            .acquire()
-            .await
-            .map_err(|_| StatusCode::INTERNAL_SERVER_ERROR)?;
-        resolve(
-            &mut connection,
-            secret::hash(secret),
-            state.time_zone.today(),
-        )
-        .await
-        .map_err(|_| StatusCode::INTERNAL_SERVER_ERROR)?
-        .ok_or(StatusCode::NOT_FOUND)
-    }
-}
-
-impl ProjectLink {
-    /// The link as it stands now, or `None` once it stopped working. A caller that holds the lock of the project reads with it the state that the previous holder of the lock committed.
-    pub async fn current(
-        &self,
-        connection: &mut PgConnection,
-        today: Date,
-    ) -> Result<Option<Self>, sqlx::Error> {
-        resolve(connection, self.secret_hash.clone(), today).await
-    }
-}
-
-#[derive(sqlx::FromRow)]
-struct Found {
-    project_id: i64,
-    member_id: i64,
-    asked: bool,
-    in_line_up: bool,
-    works: bool,
-    old_gathering_id: Option<i64>,
-}
-
-async fn resolve(
-    connection: &mut PgConnection,
-    secret_hash: Vec<u8>,
-    today: Date,
-) -> Result<Option<ProjectLink>, sqlx::Error> {
-    let query = format!(
-        "WITH found AS (SELECT project_id, member_id, NULL::bigint AS old_gathering_id FROM project_links WHERE secret_hash = $1 UNION ALL SELECT old.project_id, old.member_id, old.gathering_id FROM project_link_old_links old JOIN project_links ON project_links.project_id = old.project_id AND project_links.member_id = old.member_id AND project_links.secret_hash = old.link_hash WHERE old.secret_hash = $1) SELECT project_links.project_id, project_links.member_id, project_links.asked, EXISTS (SELECT 1 FROM line_ups WHERE line_ups.project_id = project_links.project_id AND line_ups.member_id = project_links.member_id) AS in_line_up, {LINK_WORKS} AS works, found.old_gathering_id FROM found JOIN project_links ON project_links.project_id = found.project_id AND project_links.member_id = found.member_id"
-    );
-    let found: Option<Found> = sqlx::query_as(sqlx::AssertSqlSafe(query))
-        .bind(&secret_hash)
-        .bind(today)
-        .fetch_optional(&mut *connection)
-        .await?;
-    let Some(found) = found.filter(|found| (found.asked || found.in_line_up) && found.works) else {
-        return Ok(None);
-    };
-    Ok(roster::member(connection, found.member_id)
-        .await?
-        .map(|member| ProjectLink {
-            project_id: found.project_id,
-            member,
-            in_line_up: found.in_line_up,
-            old_gathering_id: found.old_gathering_id,
-            secret_hash,
-        }))
-}
-
-#[derive(Clone, Debug, PartialEq, Eq, sqlx::FromRow)]
-pub struct Decline {
-    pub member_id: i64,
-    pub gathering_id: i64,
-    pub comment: Option<String>,
-    pub changed_at: OffsetDateTime,
-}
-
-pub async fn declines(
-    connection: &mut PgConnection,
-    project_id: i64,
-    member_id: i64,
-) -> Result<Vec<Decline>, sqlx::Error> {
-    sqlx::query_as("SELECT member_id, gathering_id, comment, changed_at FROM asked_declines WHERE project_id = $1 AND member_id = $2")
-        .bind(project_id)
-        .bind(member_id)
-        .fetch_all(connection)
-        .await
-}
-
-/// Stores the decline of an asked member in place of an earlier one at the same gathering.
-pub async fn store_decline(
-    connection: &mut PgConnection,
-    project_id: i64,
-    member_id: i64,
-    gathering_id: i64,
-    comment: Option<&str>,
-) -> Result<(), sqlx::Error> {
-    sqlx::query("INSERT INTO asked_declines (project_id, member_id, gathering_id, comment) VALUES ($1, $2, $3, $4) ON CONFLICT (project_id, member_id, gathering_id) DO UPDATE SET comment = $4, changed_at = now()")
-        .bind(project_id)
-        .bind(member_id)
-        .bind(gathering_id)
-        .bind(comment)
-        .execute(connection)
-        .await
-        .map(|_| ())
-}
-
-/// Ends the asked state of the given members in a project and deletes their stored declines. Returns the declines at gatherings of the project that are neither cancelled nor ended on the given date, which become responses. The link of each member keeps working.
-pub async fn leave_asked(
-    connection: &mut PgConnection,
-    project_id: i64,
-    member_ids: &[i64],
-    today: Date,
-) -> Result<Vec<Decline>, sqlx::Error> {
-    sqlx::query("UPDATE project_links SET asked = false WHERE project_id = $1 AND member_id = ANY($2) AND asked")
-        .bind(project_id)
-        .bind(member_ids)
-        .execute(&mut *connection)
-        .await?;
-    sqlx::query_as("WITH gone AS (DELETE FROM asked_declines WHERE project_id = $1 AND member_id = ANY($2) RETURNING member_id, gathering_id, comment, changed_at) SELECT gone.member_id, gone.gathering_id, gone.comment, gone.changed_at FROM gone JOIN gatherings ON gatherings.id = gone.gathering_id JOIN gathering_projects ON gathering_projects.gathering_id = gone.gathering_id AND gathering_projects.project_id = $1 WHERE gatherings.cancelled_at IS NULL AND gatherings.last_day >= $3 ORDER BY gone.member_id, gone.gathering_id")
-        .bind(project_id)
-        .bind(member_ids)
-        .bind(today)
-        .fetch_all(connection)
-        .await
-}
-
-/// Ends the asked state of the given members in a project and makes their links to it stop working, keeping the rows, their declines and the record of named gatherings. The caller holds the lock of the project.
-pub async fn end_links(
-    connection: &mut PgConnection,
-    project_id: i64,
-    member_ids: &[i64],
-) -> Result<(), sqlx::Error> {
-    sqlx::query("UPDATE project_links SET asked = false, secret_hash = NULL WHERE project_id = $1 AND member_id = ANY($2)")
-        .bind(project_id)
-        .bind(member_ids)
-        .execute(connection)
-        .await
-        .map(|_| ())
-}
-
-/// Whether a link to a project works.
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize, ToSchema, sqlx::Type)]
-#[serde(rename_all = "camelCase")]
-#[sqlx(type_name = "text", rename_all = "lowercase")]
-pub enum ProjectLinkStatus {
-    /// The link opens the project.
-    Active,
-    /// Revoking, stopping to ask and taking out of the line-up ended the link until the next mail of the project.
-    Revoked,
-    /// The last day of the last gathering of the project, cancelled or not, has passed. A project without a gathering never expires a link.
-    Expired,
-}
-
-#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, ToSchema, sqlx::FromRow)]
-#[serde(rename_all = "camelCase")]
-pub struct ProjectLinkState {
-    pub state: ProjectLinkStatus,
-    /// Where the newest mail of the project to the member stands, if any.
-    pub mail: Option<MailState>,
-}
-
-/// The state of the link of a member to a project on the given date, or `None` when the member never had one.
-pub async fn link_state(
-    connection: &mut PgConnection,
-    project_id: i64,
-    member_id: i64,
-    today: Date,
-) -> Result<Option<ProjectLinkState>, sqlx::Error> {
-    let query = format!(
-        "SELECT CASE WHEN secret_hash IS NULL THEN 'revoked' WHEN {LINK_WORKS} THEN 'active' ELSE 'expired' END AS state, {NEWEST_MAIL} AS mail FROM project_links WHERE project_id = $1 AND member_id = $3"
-    );
-    sqlx::query_as(sqlx::AssertSqlSafe(query))
-        .bind(project_id)
-        .bind(today)
-        .bind(member_id)
-        .fetch_optional(connection)
-        .await
-}
-
-pub async fn working_links(
-    connection: &mut PgConnection,
-    project_id: i64,
-    today: Date,
-) -> Result<Vec<i64>, sqlx::Error> {
-    let query =
-        format!("SELECT member_id FROM project_links WHERE project_id = $1 AND {LINK_WORKS}");
-    sqlx::query_scalar(sqlx::AssertSqlSafe(query))
-        .bind(project_id)
-        .bind(today)
-        .fetch_all(connection)
-        .await
-}
-
-const LINK_WORKS: &str = "(project_links.secret_hash IS NOT NULL AND COALESCE((SELECT max(gatherings.last_day) FROM gathering_projects JOIN gatherings ON gatherings.id = gathering_projects.gathering_id WHERE gathering_projects.project_id = project_links.project_id) >= $2, true))";
-
-/// The state of the newest mail of the project `$1` to the member of the row of `project_links`.
-const NEWEST_MAIL: &str = "(SELECT CASE WHEN sent_at IS NOT NULL THEN 'sent' WHEN failed_at IS NOT NULL THEN 'failed' ELSE 'waiting' END FROM mail_outbox WHERE mail_outbox.project_id = $1 AND mail_outbox.member_id = project_links.member_id ORDER BY mail_outbox.id DESC LIMIT 1)";
-
-#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, ToSchema, sqlx::FromRow)]
-#[serde(rename_all = "camelCase")]
-pub struct AskedDecline {
-    pub gathering_id: i64,
-    pub title: String,
-    #[serde(with = "iso_date")]
-    #[schema(value_type = String, format = Date)]
-    pub first_day: Date,
-    #[serde(with = "iso_date")]
-    #[schema(value_type = String, format = Date)]
-    pub last_day: Date,
-    pub comment: Option<String>,
-}
-
-/// The stored declines of a member asked for a project at gatherings that still lie in it, with the title and days of each gathering, by first day.
-pub async fn declines_with_gatherings(
-    connection: &mut PgConnection,
-    project_id: i64,
-    member_id: i64,
-) -> Result<Vec<AskedDecline>, sqlx::Error> {
-    sqlx::query_as("SELECT gatherings.id AS gathering_id, gatherings.title, gatherings.first_day, gatherings.last_day, asked_declines.comment FROM asked_declines JOIN gatherings ON gatherings.id = asked_declines.gathering_id JOIN gathering_projects ON gathering_projects.gathering_id = asked_declines.gathering_id AND gathering_projects.project_id = asked_declines.project_id WHERE asked_declines.project_id = $1 AND asked_declines.member_id = $2 ORDER BY gatherings.first_day, gatherings.id")
-        .bind(project_id)
-        .bind(member_id)
-        .fetch_all(connection)
-        .await
-}
-
-pub async fn clear_comments_ended_before(
-    connection: &mut PgConnection,
-    date: Date,
-) -> Result<(), sqlx::Error> {
-    sqlx::query("UPDATE asked_declines SET comment = NULL FROM gatherings WHERE gatherings.id = asked_declines.gathering_id AND asked_declines.comment IS NOT NULL AND gatherings.last_day < $1")
-        .bind(date)
-        .execute(connection)
-        .await
-        .map(|_| ())
-}
-
-/// Deletes the stored declines at every gathering whose last day lies before the given date.
-pub async fn delete_declines_ended_before(
-    connection: &mut PgConnection,
-    date: Date,
-) -> Result<(), sqlx::Error> {
-    sqlx::query("DELETE FROM asked_declines USING gatherings WHERE gatherings.id = asked_declines.gathering_id AND gatherings.last_day < $1")
-        .bind(date)
-        .execute(connection)
-        .await
-        .map(|_| ())
-}
-
-pub async fn delete_old_links_ended_before(
-    connection: &mut PgConnection,
-    date: Date,
-) -> Result<(), sqlx::Error> {
-    sqlx::query("DELETE FROM project_link_old_links USING gatherings WHERE gatherings.id = project_link_old_links.gathering_id AND gatherings.last_day < $1")
-        .bind(date)
-        .execute(connection)
-        .await
-        .map(|_| ())
-}
-
-pub async fn delete_of_projects(
-    connection: &mut PgConnection,
-    project_ids: &[i64],
-) -> Result<(), sqlx::Error> {
-    delivery::remove_of_projects(&mut *connection, project_ids).await?;
-    sqlx::query("DELETE FROM project_links WHERE project_id = ANY($1)")
-        .bind(project_ids)
-        .execute(&mut *connection)
-        .await?;
-    line_ups::delete_line_ups(connection, project_ids).await
-}
-
-/// Makes a member asked for a project with the hash of a new secret in place of an old one and returns the secret. Revives a member whose row says the member is no longer asked. The caller holds the lock of the project and has checked that its line-up does not hold the member.
-pub async fn ask(
-    connection: &mut PgConnection,
-    project_id: i64,
-    member_id: i64,
-) -> Result<String, sqlx::Error> {
-    let secret = secret::generate();
-    sqlx::query("INSERT INTO project_links (project_id, member_id, secret_hash, asked) VALUES ($1, $2, $3, true) ON CONFLICT (project_id, member_id) DO UPDATE SET secret_hash = EXCLUDED.secret_hash, asked = true")
-        .bind(project_id)
-        .bind(member_id)
-        .bind(secret::hash(&secret))
-        .execute(connection)
-        .await?;
-    Ok(secret)
-}
-
-/// Makes a member asked for a project because a gathering with an invitation of the member joins it. A member asked with a link keeps it, and a member asked whose link was revoked stays without one. Any other member gets the hash of a new secret that no mail carries. With the hash of the link of the invitation, the link to the gathering then opens the project for as long as the link to the project stays as it is now. The caller holds the lock of the project and has checked that its line-up does not hold the member.
-pub async fn ask_through_join(
-    connection: &mut PgConnection,
-    project_id: i64,
-    member_id: i64,
-    old_link: Option<(i64, &[u8])>,
-) -> Result<(), sqlx::Error> {
-    sqlx::query("INSERT INTO project_links (project_id, member_id, secret_hash, asked) VALUES ($1, $2, $3, true) ON CONFLICT (project_id, member_id) DO UPDATE SET secret_hash = EXCLUDED.secret_hash, asked = true WHERE NOT project_links.asked")
-        .bind(project_id)
-        .bind(member_id)
-        .bind(secret::hash(&secret::generate()))
-        .execute(&mut *connection)
-        .await?;
-    let Some((gathering_id, secret_hash)) = old_link else {
-        return Ok(());
-    };
-    sqlx::query("INSERT INTO project_link_old_links (project_id, member_id, gathering_id, secret_hash, link_hash) SELECT project_id, member_id, $3, $4, secret_hash FROM project_links WHERE project_id = $1 AND member_id = $2 AND secret_hash IS NOT NULL ON CONFLICT (project_id, member_id, gathering_id) DO UPDATE SET secret_hash = EXCLUDED.secret_hash, link_hash = EXCLUDED.link_hash")
-        .bind(project_id)
-        .bind(member_id)
-        .bind(gathering_id)
-        .bind(secret_hash)
-        .execute(connection)
-        .await
-        .map(|_| ())
-}
-
-/// Records that a mail of the project named the given gatherings to the member. The member has a link to the project.
-pub async fn record_named(
-    connection: &mut PgConnection,
-    project_id: i64,
-    member_id: i64,
-    gathering_ids: &[i64],
-) -> Result<(), sqlx::Error> {
-    sqlx::query("INSERT INTO project_mail_gatherings (project_id, member_id, gathering_id) SELECT $1, $2, unnest($3::bigint[]) ON CONFLICT DO NOTHING")
-        .bind(project_id)
-        .bind(member_id)
-        .bind(gathering_ids)
-        .execute(connection)
-        .await
-        .map(|_| ())
-}
-
-/// The given pairs of gathering and member where a mail of a project named the gathering to the member and the gathering still lies in that project. A mail of any project counts, so the outcome does not depend on the order in which a member was mailed and placed. The caller passes only pairs at gatherings that are neither cancelled nor ended, as the insert of `invitations::place_line_ups` guarantees.
-pub async fn named_at(
-    connection: &mut PgConnection,
-    pairs: &[(i64, i64)],
-) -> Result<Vec<(i64, i64)>, sqlx::Error> {
-    let (gathering_ids, member_ids): (Vec<i64>, Vec<i64>) = pairs.iter().copied().unzip();
-    sqlx::query_as("SELECT DISTINCT named.gathering_id, named.member_id FROM project_mail_gatherings named JOIN gathering_projects ON gathering_projects.gathering_id = named.gathering_id AND gathering_projects.project_id = named.project_id WHERE (named.gathering_id, named.member_id) IN (SELECT * FROM unnest($1::bigint[], $2::bigint[])) ORDER BY 1, 2")
-        .bind(gathering_ids)
-        .bind(member_ids)
-        .fetch_all(connection)
-        .await
-}
-
-pub async fn members_named(
-    connection: &mut PgConnection,
-    gathering_id: i64,
-) -> Result<Vec<i64>, sqlx::Error> {
-    sqlx::query_scalar("SELECT DISTINCT member_id FROM project_mail_gatherings WHERE gathering_id = $1 ORDER BY member_id")
-        .bind(gathering_id)
-        .fetch_all(connection)
-        .await
-}
-
-/// Deletes the record of every gathering whose last day lies before the given date, which mails of projects named.
-pub async fn delete_named_ended_before(
-    connection: &mut PgConnection,
-    date: Date,
-) -> Result<(), sqlx::Error> {
-    sqlx::query("DELETE FROM project_mail_gatherings USING gatherings WHERE gatherings.id = project_mail_gatherings.gathering_id AND gatherings.last_day < $1")
-        .bind(date)
-        .execute(connection)
-        .await
-        .map(|_| ())
-}
-
-pub fn router() -> OpenApiRouter<AppState> {
-    OpenApiRouter::new()
-        .routes(routes!(list_asked))
-        .routes(routes!(invite_to_project))
-        .routes(routes!(revoke_link))
-        .routes(routes!(stop_asking))
-        .routes(routes!(remind_line_up))
-}
-
-#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, ToSchema, sqlx::FromRow)]
-#[serde(rename_all = "camelCase")]
-pub struct AskedMember {
-    pub member_id: i64,
-    pub first_name: String,
-    pub last_name: String,
-    pub active: bool,
-    /// The number of gatherings that still lie in the project and that the member declined as an asked member.
-    pub decline_count: i64,
-    /// Where the newest mail of the project to the member stands, if any.
-    pub mail: Option<MailState>,
-}
-
-#[utoipa::path(
-    get,
-    path = "/api/projects/{id}/asked",
-    params(("id" = i64, Path, description = "Id of the project")),
-    responses(
-        (status = 200, description = "The asked members of the project with the count of their stored declines at gatherings that still lie in the project and the state of the newest mail of the project, sorted by last name, then first name", body = Vec<AskedMember>),
-        (status = 401, description = "No valid organizer session"),
-        (status = 404, description = "No such project"),
-    )
-)]
-async fn list_asked(_: Organizer, State(state): State<AppState>, Path(id): Path<i64>) -> Response {
-    match asked_members(&state, id).await {
-        Ok(Some(members)) => Json(members).into_response(),
-        Ok(None) => StatusCode::NOT_FOUND.into_response(),
-        Err(_) => StatusCode::INTERNAL_SERVER_ERROR.into_response(),
-    }
-}
-
-/// The asked members of the project, read from one snapshot, or `None` without such a project.
-async fn asked_members(state: &AppState, id: i64) -> Result<Option<Vec<AskedMember>>, sqlx::Error> {
-    let mut transaction = state.pool.begin().await?;
-    sqlx::query("SET TRANSACTION ISOLATION LEVEL REPEATABLE READ, READ ONLY")
-        .execute(&mut *transaction)
-        .await?;
-    if planning::project(&mut transaction, id, state.time_zone.today())
-        .await?
-        .is_none()
-    {
-        transaction.rollback().await?;
-        return Ok(None);
-    }
-    let query = format!(
-        "SELECT members.id AS member_id, members.first_name, members.last_name, members.active, (SELECT count(*) FROM asked_declines JOIN gathering_projects ON gathering_projects.gathering_id = asked_declines.gathering_id AND gathering_projects.project_id = asked_declines.project_id WHERE asked_declines.project_id = $1 AND asked_declines.member_id = members.id) AS decline_count, {NEWEST_MAIL} AS mail FROM project_links JOIN members ON members.id = project_links.member_id WHERE project_links.project_id = $1 AND project_links.asked ORDER BY lower(members.last_name), lower(members.first_name), members.id"
-    );
-    let members = sqlx::query_as(sqlx::AssertSqlSafe(query))
-        .bind(id)
-        .fetch_all(&mut *transaction)
-        .await?;
-    transaction.commit().await?;
-    Ok(Some(members))
-}
-
-#[utoipa::path(
-    post,
-    path = "/api/projects/{id}/members/{memberId}/revocation",
-    params(
-        ("id" = i64, Path, description = "Id of the project"),
-        ("memberId" = i64, Path, description = "Id of the member"),
-    ),
-    responses(
-        (status = 204, description = "The link of the member to the project stopped working. The member stays asked or in the line-up, and no mail goes out"),
-        (status = 401, description = "No valid organizer session"),
-        (status = 404, description = "No such project, or the member is neither asked nor in the line-up or never had a link to the project"),
-    )
-)]
-async fn revoke_link(
-    _: Organizer,
-    State(state): State<AppState>,
-    Path((id, member_id)): Path<(i64, i64)>,
-) -> Response {
-    match revoke(&state, id, member_id).await {
-        Ok(true) => StatusCode::NO_CONTENT.into_response(),
-        Ok(false) => StatusCode::NOT_FOUND.into_response(),
-        Err(_) => StatusCode::INTERNAL_SERVER_ERROR.into_response(),
-    }
-}
-
-/// Clears the hash of the link of a member who is asked or in the line-up of the project, under the lock of the project. Tells whether such a link existed.
-async fn revoke(state: &AppState, project_id: i64, member_id: i64) -> Result<bool, sqlx::Error> {
-    let mut transaction = state.pool.begin().await?;
-    if !line_ups::lock_project(&mut transaction, project_id).await? {
-        return Ok(false);
-    }
-    let revoked = sqlx::query("UPDATE project_links SET secret_hash = NULL WHERE project_id = $1 AND member_id = $2 AND (asked OR EXISTS (SELECT 1 FROM line_ups WHERE line_ups.project_id = $1 AND line_ups.member_id = $2))")
-        .bind(project_id)
-        .bind(member_id)
-        .execute(&mut *transaction)
-        .await?
-        .rows_affected()
-        > 0;
-    transaction.commit().await?;
-    Ok(revoked)
-}
-
-#[utoipa::path(
-    delete,
-    path = "/api/projects/{id}/asked/{memberId}",
-    params(
-        ("id" = i64, Path, description = "Id of the project"),
-        ("memberId" = i64, Path, description = "Id of the member"),
-    ),
-    responses(
-        (status = 204, description = "The member is no longer asked, the link to the project stopped working and the declines the member stored as an asked member are deleted. No mail goes out"),
-        (status = 401, description = "No valid organizer session"),
-        (status = 404, description = "No such project, or the member is not asked for it"),
-    )
-)]
-async fn stop_asking(
-    _: Organizer,
-    State(state): State<AppState>,
-    Path((id, member_id)): Path<(i64, i64)>,
-) -> Response {
-    match stop(&state, id, member_id).await {
-        Ok(true) => StatusCode::NO_CONTENT.into_response(),
-        Ok(false) => StatusCode::NOT_FOUND.into_response(),
-        Err(_) => StatusCode::INTERNAL_SERVER_ERROR.into_response(),
-    }
-}
-
-/// Ends the asked state of a member, clears the link and deletes the stored declines, under the lock of the project. Keeps the record of named gatherings. Tells whether the member was asked.
-async fn stop(state: &AppState, project_id: i64, member_id: i64) -> Result<bool, sqlx::Error> {
-    let mut transaction = state.pool.begin().await?;
-    if !line_ups::lock_project(&mut transaction, project_id).await? {
-        return Ok(false);
-    }
-    let stopped = sqlx::query("UPDATE project_links SET asked = false, secret_hash = NULL WHERE project_id = $1 AND member_id = $2 AND asked")
-        .bind(project_id)
-        .bind(member_id)
-        .execute(&mut *transaction)
-        .await?
-        .rows_affected()
-        > 0;
-    if stopped {
-        sqlx::query("DELETE FROM asked_declines WHERE project_id = $1 AND member_id = $2")
-            .bind(project_id)
-            .bind(member_id)
-            .execute(&mut *transaction)
-            .await?;
-    }
-    transaction.commit().await?;
-    Ok(stopped)
-}
-
-#[utoipa::path(
-    post,
-    path = "/api/projects/{id}/invitations",
-    params(("id" = i64, Path, description = "Id of the project")),
-    request_body = InvitationRequest,
-    responses(
-        (status = 201, description = "Members asked for the project with a new link in place of an old one and their mail queued. An asked member gets the mail \"Invite again\", any other member the first mail of the project. Skips members who are inactive or in the line-up, and members taken off by hand at every gathering the mail would name. Without `memberIds` it also skips asked members. The answer counts the invited members of both kinds", body = Invited),
-        (status = 401, description = "No valid organizer session"),
-        (status = 404, description = "No such project"),
-        (status = 422, description = "No gathering of the project takes responses", body = crate::validation::ValidationErrors),
-    )
-)]
-async fn invite_to_project(
-    _: Organizer,
-    State(state): State<AppState>,
-    Path(id): Path<i64>,
-    Json(request): Json<InvitationRequest>,
-) -> Response {
-    match invite_members(&state, id, request.member_ids.as_deref()).await {
-        Ok(Outcome::Invited(count)) => {
-            (StatusCode::CREATED, Json(Invited { count })).into_response()
-        }
-        Ok(Outcome::NotFound) => StatusCode::NOT_FOUND.into_response(),
-        Ok(Outcome::NoOpenGathering) => {
-            invalid(vec![field_error("project", ErrorCode::NoOpenGathering)])
-        }
-        Err(_) => StatusCode::INTERNAL_SERVER_ERROR.into_response(),
-    }
-}
-
-enum Outcome {
-    Invited(usize),
-    NotFound,
-    NoOpenGathering,
-}
-
-/// Whether a gathering takes responses: it is not cancelled, has not begun and its deadline has not passed.
-fn takes_responses(gathering: &Gathering) -> bool {
-    !gathering.cancelled && !gathering.begun && !gathering.deadline_passed
-}
-
-/// Asks the chosen active members who are not in the line-up, with a new link and one mail each that names the gatherings of the project that have neither ended nor been cancelled, without those where the member was taken off by hand. An asked member gets the mail "Invite again". Without a choice it asks every active member who is neither asked nor in the line-up. Locks the project, then its gatherings that have not ended, in the order of every writer of a line-up, so a join and a save of the line-up wait until the commit.
-async fn invite_members(
-    state: &AppState,
-    project_id: i64,
-    chosen: Option<&[i64]>,
-) -> Result<Outcome, sqlx::Error> {
-    let today = state.time_zone.today();
-    let mut transaction = state.pool.begin().await?;
-    if !line_ups::lock_project(&mut transaction, project_id).await? {
-        return Ok(Outcome::NotFound);
-    }
-    let Some(project) = planning::project(&mut transaction, project_id, today).await? else {
-        return Ok(Outcome::NotFound);
-    };
-    let mut open = Vec::new();
-    for id in line_ups::lock_unended_in_projects(&mut transaction, &[project_id], today).await? {
-        if let Some((gathering, revision)) =
-            planning::gathering_with_revision(&mut transaction, id, today).await?
-            && !gathering.cancelled
-        {
-            open.push((gathering, revision));
-        }
-    }
-    open.sort_by_key(|(gathering, _)| (gathering.first_day, gathering.id));
-    if !open.iter().any(|(gathering, _)| takes_responses(gathering)) {
-        return Ok(Outcome::NoOpenGathering);
-    }
-    let in_line_up: Vec<i64> =
-        sqlx::query_scalar("SELECT member_id FROM line_ups WHERE project_id = $1")
-            .bind(project_id)
-            .fetch_all(&mut *transaction)
-            .await?;
-    let asked: Vec<i64> =
-        sqlx::query_scalar("SELECT member_id FROM project_links WHERE project_id = $1 AND asked")
-            .bind(project_id)
-            .fetch_all(&mut *transaction)
-            .await?;
-    let candidates = roster::active_members(&mut transaction)
-        .await?
-        .into_iter()
-        .filter(|member| !in_line_up.contains(&member.id.0))
-        .filter(|member| match chosen {
-            Some(ids) => ids.contains(&member.id.0),
-            None => !asked.contains(&member.id.0),
-        });
-    let open_ids: Vec<i64> = open.iter().map(|(gathering, _)| gathering.id).collect();
-    let taken_off: HashSet<(i64, i64)> = invitations::taken_off_at_any(&mut transaction, &open_ids)
-        .await?
-        .into_iter()
-        .collect();
-    let instance = state.mail_instance();
-    let mut count = 0;
-    for member in candidates {
-        let named: Vec<(Gathering, Revision)> = open
-            .iter()
-            .filter(|(gathering, _)| !taken_off.contains(&(gathering.id, member.id.0)))
-            .cloned()
-            .collect();
-        if named.is_empty() {
-            continue;
-        }
-        let gathering_ids: Vec<i64> = named.iter().map(|(gathering, _)| gathering.id).collect();
-        let secret = ask(&mut transaction, project_id, member.id.0).await?;
-        record_named(&mut transaction, project_id, member.id.0, &gathering_ids).await?;
-        invitations::notified_by_project_mail(&mut transaction, member.id.0, &gathering_ids)
-            .await?;
-        let link = state.public_url.link(&format!("/project#{secret}"));
-        let kind = if asked.contains(&member.id.0) {
-            MailKind::Again
-        } else {
-            MailKind::First
-        };
-        let mail = project_mail(
-            &member,
-            project_id,
-            &project.name,
-            &named,
-            &link,
-            &instance,
-            kind,
-        );
-        delivery::queue(&mut transaction, &instance, &mail).await?;
-        count += 1;
-    }
-    transaction.commit().await?;
-    Ok(Outcome::Invited(count))
-}
-
-pub async fn reminder_recipients(
-    connection: &mut PgConnection,
-    project_id: i64,
-    today: Date,
-) -> Result<Vec<(i64, Vec<(Gathering, Revision)>)>, sqlx::Error> {
-    let unended: Vec<i64> = sqlx::query_scalar("SELECT gatherings.id FROM gatherings JOIN gathering_projects ON gathering_projects.gathering_id = gatherings.id WHERE gathering_projects.project_id = $1 AND gatherings.last_day >= $2 ORDER BY gatherings.id")
-        .bind(project_id)
-        .bind(today)
-        .fetch_all(&mut *connection)
-        .await?;
-    let mut open = Vec::new();
-    for id in unended {
-        if let Some(found) = planning::gathering_with_revision(connection, id, today).await?
-            && takes_responses(&found.0)
-        {
-            open.push(found);
-        }
-    }
-    open.sort_by_key(|(gathering, _)| (gathering.first_day, gathering.id));
-    let open_ids: Vec<i64> = open.iter().map(|(gathering, _)| gathering.id).collect();
-    let unanswered: HashSet<(i64, i64)> = sqlx::query_as("SELECT invitations.member_id, invitations.gathering_id FROM invitations JOIN line_ups ON line_ups.project_id = $1 AND line_ups.member_id = invitations.member_id JOIN members ON members.id = invitations.member_id WHERE invitations.gathering_id = ANY($2) AND invitations.taken_out IS NULL AND members.active AND NOT EXISTS (SELECT 1 FROM responses WHERE responses.invitation_id = invitations.id)")
-        .bind(project_id)
-        .bind(&open_ids)
-        .fetch_all(&mut *connection)
-        .await?
-        .into_iter()
-        .collect();
-    let mut member_ids: Vec<i64> = unanswered.iter().map(|(member_id, _)| *member_id).collect();
-    member_ids.sort_unstable();
-    member_ids.dedup();
-    Ok(member_ids
-        .into_iter()
-        .map(|member_id| {
-            let named = open
-                .iter()
-                .filter(|(gathering, _)| unanswered.contains(&(member_id, gathering.id)))
-                .cloned()
-                .collect();
-            (member_id, named)
-        })
-        .collect())
-}
-
-async fn renew_link(
-    connection: &mut PgConnection,
-    project_id: i64,
-    member_id: i64,
-) -> Result<String, sqlx::Error> {
-    let secret = secret::generate();
-    sqlx::query("INSERT INTO project_links (project_id, member_id, secret_hash, asked) VALUES ($1, $2, $3, false) ON CONFLICT (project_id, member_id) DO UPDATE SET secret_hash = EXCLUDED.secret_hash")
-        .bind(project_id)
-        .bind(member_id)
-        .bind(secret::hash(&secret))
-        .execute(connection)
-        .await?;
-    Ok(secret)
-}
-
-#[utoipa::path(
-    post,
-    path = "/api/projects/{id}/reminders",
-    params(("id" = i64, Path, description = "Id of the project")),
-    request_body = InvitationRequest,
-    responses(
-        (status = 201, description = "The reminder of the project queued for each active member of the line-up who has no response at one or more gatherings of the project that take responses, with a new link to the project in place of an old one. With `memberIds` only those members among them. The answer counts the queued reminders and is 0 with nobody to remind", body = Invited),
-        (status = 401, description = "No valid organizer session"),
-        (status = 404, description = "No such project"),
-    )
-)]
-async fn remind_line_up(
-    _: Organizer,
-    State(state): State<AppState>,
-    Path(id): Path<i64>,
-    Json(request): Json<InvitationRequest>,
-) -> Response {
-    match remind_members(&state, id, request.member_ids.as_deref()).await {
-        Ok(Some(count)) => (StatusCode::CREATED, Json(Invited { count })).into_response(),
-        Ok(None) => StatusCode::NOT_FOUND.into_response(),
-        Err(_) => StatusCode::INTERNAL_SERVER_ERROR.into_response(),
-    }
-}
-
-async fn remind_members(
-    state: &AppState,
-    project_id: i64,
-    chosen: Option<&[i64]>,
-) -> Result<Option<usize>, sqlx::Error> {
-    let today = state.time_zone.today();
-    let mut transaction = state.pool.begin().await?;
-    if !line_ups::lock_project(&mut transaction, project_id).await? {
-        return Ok(None);
-    }
-    let Some(project) = planning::project(&mut transaction, project_id, today).await? else {
-        return Ok(None);
-    };
-    line_ups::lock_unended_in_projects(&mut transaction, &[project_id], today).await?;
-    let instance = state.mail_instance();
-    let mut count = 0;
-    for (member_id, named) in reminder_recipients(&mut transaction, project_id, today).await? {
-        if chosen.is_some_and(|ids| !ids.contains(&member_id)) {
-            continue;
-        }
-        let Some(member) = roster::member(&mut transaction, member_id).await? else {
-            continue;
-        };
-        let gathering_ids: Vec<i64> = named.iter().map(|(gathering, _)| gathering.id).collect();
-        let secret = renew_link(&mut transaction, project_id, member_id).await?;
-        record_named(&mut transaction, project_id, member_id, &gathering_ids).await?;
-        invitations::notified_by_project_mail(&mut transaction, member_id, &gathering_ids).await?;
-        let link = state.public_url.link(&format!("/project#{secret}"));
-        let mail = project_mail(
-            &member,
-            project_id,
-            &project.name,
-            &named,
-            &link,
-            &instance,
-            MailKind::Reminder,
-        );
-        delivery::queue(&mut transaction, &instance, &mail).await?;
-        count += 1;
-    }
-    transaction.commit().await?;
-    Ok(Some(count))
-}
-
-/// Which mail of a project goes to a member: the first one, "Invite again" to a member who is asked already, or the reminder of the project to a member of the line-up.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-enum MailKind {
-    First,
-    Again,
-    Reminder,
-}
-
-/// The mail of a project to a member, naming the given gatherings in their order with a calendar file of all of them. Its span runs from the earliest first day to the latest last day of the gatherings. The mail "Invite again" has its own subject, preheader and request and appends the reply sentence of the reminder after the sentence about joining, in its ensemble variant when the instance has an ensemble name. The reminder of the project counts its gatherings in place of the span, names their titles in its preheader and has the reply sentence alone before the button.
-fn project_mail(
-    member: &MemberView,
-    project_id: i64,
-    name: &str,
-    gatherings: &[(Gathering, Revision)],
-    link: &str,
-    instance: &delivery::Instance,
-    kind: MailKind,
-) -> NewMessage {
-    let localizer = localization::localizer();
-    let language = member.language.as_str();
-    let mut args = FluentArgs::new();
-    args.set("firstName", member.first_name.clone());
-    args.set("name", name.to_owned());
-    args.set("count", gatherings.len());
-    if kind == MailKind::Reminder {
-        args.set("titles", titles(language, gatherings));
-    }
-    let message = |id: &str| localizer.message(language, id, &args);
-    let prefix = match kind {
-        MailKind::First => "project-mail",
-        MailKind::Again => "project-mail-again",
-        MailKind::Reminder => "project-mail-reminder",
-    };
-    let span = match kind {
-        MailKind::Reminder => message("project-mail-reminder-line"),
-        MailKind::First | MailKind::Again => format!(
-            "{}, {}",
-            date_span(language, gatherings),
-            message("gatherings-count")
-        ),
-    };
-    let greeting = message("invitation-mail-greeting");
-    let request = message(&format!("{prefix}-request"));
-    let suffix = if instance.ensemble_name.is_some() {
-        "-ensemble"
-    } else {
-        ""
-    };
-    let before_link = |key: &str| match kind {
-        MailKind::First => message("project-mail-join"),
-        MailKind::Again => format!(
-            "{} {}",
-            message("project-mail-join"),
-            message(&format!("{key}{suffix}"))
-        ),
-        MailKind::Reminder => message(&format!("{key}{suffix}")),
-    };
-    let join_text = before_link("reminder-mail-reply-link");
-    let join_html = before_link("reminder-mail-reply-button");
-    let personal = message("invitation-mail-personal");
-    let attached = message("project-mail-calendar");
-    let mut text = format!(
-        "{name}\n{span}\n\n{greeting}\n\n{request}\n\n{join_text}\n\n{link}\n\n{personal}\n\n---\n\n"
-    );
-    let mut html = format!(
-        "{}{}<p style=\"margin: 20px 0 12px;\">{}</p><p style=\"margin: 0 0 20px;\">{}</p><p style=\"margin: 0 0 20px;\">{}</p>{}{}<hr style=\"margin: 24px 0 16px;\">",
-        delivery_application::heading(name),
-        delivery_application::muted(&span, "6px 0 0"),
-        delivery_application::escape_html(&greeting),
-        delivery_application::escape_html(&request),
-        delivery_application::escape_html(&join_html),
-        delivery_application::button(link, &message("invitation-mail-button")),
-        delivery_application::muted(&personal, "16px 0 0")
-    );
-    html.push_str("<table role=\"presentation\" width=\"100%\" cellpadding=\"0\" cellspacing=\"0\" border=\"0\">");
-    for (gathering, _) in gatherings {
-        let place = localizer.place(language, &gathering.places, gathering.first_day);
-        let full_date = localizer.full_date(language, gathering.first_day, gathering.last_day);
-        let deadline = deadline_line(gathering, language);
-        let mut lines = vec![place.clone(), gathering.title.clone(), full_date.clone()];
-        lines.extend(deadline.clone());
-        write!(text, "{}\n\n", lines.join("\n")).expect("writing to a string cannot fail");
-        write!(
-            html,
-            "<tr><td style=\"padding: 0 0 16px;\"><p class=\"muted\" style=\"margin: 0; color: {}; font-size: 14px; line-height: 20px; font-family: Georgia, serif; font-style: italic;\">{}</p><p style=\"margin: 2px 0 0; font-size: 18px; line-height: 24px;\"><strong style=\"font-weight: 600;\">{}</strong></p><p style=\"margin: 2px 0 0;\">{}</p>{}</td></tr>",
-            delivery_application::MUTED.0,
-            delivery_application::escape_html(&place),
-            delivery_application::escape_html(&gathering.title),
-            delivery_application::escape_html(&full_date),
-            deadline
-                .map(|line| delivery_application::muted(&line, "2px 0 0"))
-                .unwrap_or_default()
-        )
-        .expect("writing to a string cannot fail");
-    }
-    html.push_str("</table>");
-    writeln!(text, "{attached}").expect("writing to a string cannot fail");
-    html.push_str(&delivery_application::muted(&attached, "0"));
-    let (footer_text, footer_html) = delivery::legal_footer(&instance.legal_links, language);
-    text.push_str(&footer_text);
-    html.push_str(&footer_html);
-    NewMessage {
-        recipient: delivery::recipient(member),
-        reference: Some(delivery::about_project(project_id)),
-        subject: message(&format!("{prefix}-subject")),
-        preheader: message(&format!("{prefix}-preheader")),
-        text,
-        html,
-        language: member.language.clone(),
-        calendar: Some(calendar::file_of_all(gatherings)),
-    }
-}
-
-fn date_span(language: &str, gatherings: &[(Gathering, Revision)]) -> String {
-    let (Some(first_day), Some(last_day)) = (
-        gatherings
-            .iter()
-            .map(|(gathering, _)| gathering.first_day)
-            .min(),
-        gatherings
-            .iter()
-            .map(|(gathering, _)| gathering.last_day)
-            .max(),
-    ) else {
-        unreachable!("a mail of a project names at least one gathering");
-    };
-    localization::localizer().date_span(language, first_day, last_day)
-}
-
-fn titles(language: &str, gatherings: &[(Gathering, Revision)]) -> String {
-    let localizer = localization::localizer();
-    let mut args = FluentArgs::new();
-    match gatherings {
-        [(only, _)] => only.title.clone(),
-        [(first, _), (second, _)] => {
-            args.set("first", first.title.clone());
-            args.set("second", second.title.clone());
-            localizer.message(language, "project-mail-reminder-titles-two", &args)
-        }
-        [(first, _), others @ ..] => {
-            args.set("first", first.title.clone());
-            args.set("others", others.len());
-            localizer.message(language, "project-mail-reminder-titles-more", &args)
-        }
-        [] => String::new(),
-    }
-}
-
-/// The line below a gathering in the mail of a project: that it has begun, that its deadline passed or until when it takes answers. `None` for a gathering without a deadline that has not begun.
-fn deadline_line(gathering: &Gathering, language: &str) -> Option<String> {
-    let localizer = localization::localizer();
-    let mut args = FluentArgs::new();
-    if gathering.begun {
-        return Some(localizer.message(language, "project-mail-begun", &args));
-    }
-    if gathering.deadline_passed {
-        return Some(localizer.message(language, "project-mail-deadline-passed", &args));
-    }
-    let day = gathering.last_day_to_answer?;
-    args.set("day", localizer.date_span(language, day, day));
-    Some(localizer.message(language, "project-mail-deadline", &args))
-}
-
-#[deprecated(
-    note = "transitional receiver of a Roster event in the old code of Participation, removed by the change that moves Participation"
-)]
-pub async fn delete_of_member(
-    connection: &mut PgConnection,
-    member_id: i64,
-) -> Result<(), sqlx::Error> {
-    sqlx::query("DELETE FROM project_links WHERE member_id = $1")
-        .bind(member_id)
-        .execute(connection)
-        .await
-        .map(|_| ())
-}
-
-#[deprecated(
-    note = "transitional receiver of an event of Planning in the old code of Participation, removed by the change that moves Participation"
-)]
-pub async fn delete_of_gathering(
-    connection: &mut PgConnection,
-    gathering_id: i64,
-) -> Result<(), sqlx::Error> {
-    for statement in [
-        "DELETE FROM asked_declines WHERE gathering_id = $1",
-        "DELETE FROM project_mail_gatherings WHERE gathering_id = $1",
-        "DELETE FROM project_link_old_links WHERE gathering_id = $1",
-    ] {
-        sqlx::query(statement)
-            .bind(gathering_id)
-            .execute(&mut *connection)
-            .await?;
-    }
-    Ok(())
-}
-
 #[cfg(test)]
 mod tests {
+    use delivery_application::{NewMessage, Reference};
+    use fluent_bundle::FluentArgs;
+    use participation_adapters::calendar_with;
+    use participation_application::{
+        Gathering, GatheringId, Mail, Member, MemberId, Phase, PlannedGathering, ProjectId,
+        ProjectMailKind as MailKind, Revision,
+    };
+    use time::Date;
     use time::macros::{date, datetime};
 
-    use super::*;
+    use crate::api;
+    use crate::localization;
+    use crate::participation::Settings;
 
-    fn gathering(id: i64, title: &str, place: &str, days: (Date, Date)) -> (Gathering, Revision) {
-        (
-            Gathering {
-                id,
-                title: title.to_owned(),
-                places: vec![place.to_owned()],
-                description: Some("Bitte Noten mitbringen.".to_owned()),
+    fn gathering(id: i64, title: &str, place: &str, days: (Date, Date)) -> PlannedGathering {
+        PlannedGathering {
+            gathering: Gathering {
+                id: GatheringId(id),
                 first_day: days.0,
                 last_day: days.1,
-                response_deadline_days: None,
-                last_day_to_answer: None,
-                deadline_passed: false,
                 cancelled: false,
-                begun: false,
-                ended: false,
-                project_ids: vec![1],
-                projects: vec![],
+                phase: Phase::Open,
+                projects: vec![ProjectId(1)],
             },
-            Revision {
+            title: title.to_owned(),
+            places: vec![place.to_owned()],
+            description: Some("Bitte Noten mitbringen.".to_owned()),
+            deadline_days: None,
+            last_day_to_answer: None,
+            deadline_passed: false,
+            projects_by_name: vec![],
+            cancelled_at: None,
+            revision: Revision {
                 created_at: datetime!(2027-01-10 09:00:00 UTC),
                 changed_at: datetime!(2027-01-10 09:00:00 UTC),
                 version: 0,
             },
-        )
+        }
     }
 
-    fn with_deadline(mut named: (Gathering, Revision), day: Date) -> (Gathering, Revision) {
-        named.0.response_deadline_days = Some(1);
-        named.0.last_day_to_answer = Some(day);
+    fn project_mail(
+        member: &Member,
+        gatherings: &[PlannedGathering],
+        settings: &Settings,
+        kind: MailKind,
+    ) -> NewMessage {
+        let mail = Mail::Project {
+            kind,
+            project: ProjectId(1),
+            name: "Weihnachtsoratorium 2027".to_owned(),
+            gatherings: gatherings.to_vec(),
+            secret: "secret".to_owned(),
+        };
+        settings.letters().message(member, &mail)
+    }
+
+    fn with_deadline(mut named: PlannedGathering, day: Date) -> PlannedGathering {
+        named.deadline_days = Some(1);
+        named.last_day_to_answer = Some(day);
         named
     }
 
-    fn oratorio() -> Vec<(Gathering, Revision)> {
+    fn oratorio() -> Vec<PlannedGathering> {
         vec![
             with_deadline(
                 gathering(
@@ -1079,9 +85,9 @@ mod tests {
         ]
     }
 
-    fn mehmet(language: &str) -> MemberView {
-        MemberView {
-            id: roster_application::MemberId(3),
+    fn mehmet(language: &str) -> Member {
+        Member {
+            id: MemberId(3),
             first_name: "Mehmet".to_owned(),
             last_name: "Yilmaz".to_owned(),
             mail: "mehmet@example.org".to_owned(),
@@ -1091,14 +97,11 @@ mod tests {
         }
     }
 
-    fn mail_of(language: &str, gatherings: &[(Gathering, Revision)]) -> NewMessage {
+    fn mail_of(language: &str, gatherings: &[PlannedGathering]) -> NewMessage {
         project_mail(
             &mehmet(language),
-            1,
-            "Weihnachtsoratorium 2027",
             gatherings,
-            "https://adunata.example.org/project#secret",
-            &delivery::Instance::default(),
+            &api::testing::settings(),
             MailKind::First,
         )
     }
@@ -1144,7 +147,7 @@ mod tests {
             mail.preheader,
             "Will you take part? Tell us for each gathering whether you come."
         );
-        assert_eq!(mail.reference, Some(delivery::about_project(1)));
+        assert_eq!(mail.reference, Some(Reference("project/1".to_owned())));
     }
 
     #[test]
@@ -1290,16 +293,16 @@ mod tests {
     #[test]
     fn lines_of_the_deadline() {
         let mut gatherings = oratorio();
-        gatherings[0].0.deadline_passed = true;
-        gatherings[1].0.response_deadline_days = None;
-        gatherings[1].0.last_day_to_answer = None;
+        gatherings[0].deadline_passed = true;
+        gatherings[1].deadline_days = None;
+        gatherings[1].last_day_to_answer = None;
         let mut begun = gathering(
             3,
             "Konzert",
             "St. Sylvestri",
             (date!(2027 - 12 - 18), date!(2027 - 12 - 19)),
         );
-        begun.0.begun = true;
+        begun.gathering.phase = Phase::Begun;
         begun = with_deadline(begun, date!(2027 - 12 - 01));
         gatherings.push(begun);
         let mail = mail_of("en", &gatherings);
@@ -1323,23 +326,20 @@ mod tests {
     fn calendar_file_holds_every_gathering() {
         let gatherings = oratorio();
         let mail = mail_of("en", &gatherings);
-        assert_eq!(mail.calendar, Some(calendar::file_of_all(&gatherings)));
+        assert_eq!(mail.calendar, Some(calendar_with(&gatherings)));
     }
 
     fn again_of(
         language: &str,
-        gatherings: &[(Gathering, Revision)],
+        gatherings: &[PlannedGathering],
         ensemble_name: Option<&str>,
     ) -> NewMessage {
         project_mail(
             &mehmet(language),
-            1,
-            "Weihnachtsoratorium 2027",
             gatherings,
-            "https://adunata.example.org/project#secret",
-            &delivery::Instance {
+            &Settings {
                 ensemble_name: ensemble_name.map(str::to_owned),
-                ..delivery::Instance::default()
+                ..api::testing::settings()
             },
             MailKind::Again,
         )
@@ -1410,7 +410,7 @@ mod tests {
             mail.text
                 .contains("Answer through the link. A reply to this mail does not arrive.")
         );
-        assert_eq!(mail.calendar, Some(calendar::file_of_all(&oratorio())));
+        assert_eq!(mail.calendar, Some(calendar_with(&oratorio())));
     }
 
     #[test]
@@ -1437,24 +437,21 @@ mod tests {
 
     fn reminder_of(
         language: &str,
-        gatherings: &[(Gathering, Revision)],
+        gatherings: &[PlannedGathering],
         ensemble_name: Option<&str>,
     ) -> NewMessage {
         project_mail(
             &mehmet(language),
-            1,
-            "Weihnachtsoratorium 2027",
             gatherings,
-            "https://adunata.example.org/project#secret",
-            &delivery::Instance {
+            &Settings {
                 ensemble_name: ensemble_name.map(str::to_owned),
-                ..delivery::Instance::default()
+                ..api::testing::settings()
             },
             MailKind::Reminder,
         )
     }
 
-    fn three_gatherings() -> Vec<(Gathering, Revision)> {
+    fn three_gatherings() -> Vec<PlannedGathering> {
         let mut gatherings = oratorio();
         gatherings.push(gathering(
             3,
@@ -1545,7 +542,7 @@ mod tests {
             mail.html
                 .contains("Answer with the button. A reply to this mail does not reach Adunata.")
         );
-        assert_eq!(mail.calendar, Some(calendar::file_of_all(&oratorio()[1..])));
+        assert_eq!(mail.calendar, Some(calendar_with(&oratorio()[1..])));
     }
 
     #[test]
@@ -2090,7 +1087,9 @@ mod integration {
     use crate::api;
     use crate::database::testing::until_requests_wait;
     use crate::invitations::testing::gathering;
+    use crate::participation::testing::{calendar_file_of, planned, uid_in};
     use crate::secret;
+    use participation_adapters::calendar_with;
 
     fn ids(page: &Value) -> Vec<i64> {
         page["gatherings"]
@@ -3890,19 +2889,13 @@ mod integration {
         assert!(mail.subject.ends_with("3 Treffen"), "{}", mail.subject);
         let calendar = mail.calendar.as_deref().unwrap();
         assert_eq!(calendar.matches("BEGIN:VEVENT").count(), 3);
-        let mut connection = instance.pool.acquire().await.unwrap();
         let mut named = Vec::new();
         for id in [begun, rehearsal, concert] {
-            named.push(
-                crate::planning::gathering_with_revision(&mut connection, id, api::testing::day(0))
-                    .await
-                    .unwrap()
-                    .unwrap(),
-            );
+            named.push(planned(&instance.pool, id).await);
         }
-        assert_eq!(calendar, crate::calendar::file_of_all(&named));
-        for (gathering, revision) in &named {
-            let single = crate::calendar::file(gathering, revision);
+        assert_eq!(calendar, calendar_with(&named));
+        for gathering in named {
+            let single = calendar_with(&[gathering]);
             for line in single
                 .lines()
                 .filter(|line| line.starts_with("UID:") || line.starts_with("SEQUENCE:"))
@@ -4696,17 +3689,7 @@ mod integration {
         assert!(!mail.text_body.contains("Stimmprobe"));
         let calendar = mail.calendar.as_deref().unwrap();
         assert_eq!(calendar.matches("BEGIN:VEVENT").count(), 1);
-        let mut connection = instance.pool.acquire().await.unwrap();
-        let (gathering, revision) =
-            crate::planning::gathering_with_revision(&mut connection, probe, api::testing::day(0))
-                .await
-                .unwrap()
-                .unwrap();
-        let uid = crate::calendar::file(&gathering, &revision)
-            .lines()
-            .find(|line| line.starts_with("UID:"))
-            .unwrap()
-            .to_owned();
+        let uid = uid_in(&calendar_file_of(&instance.pool, probe).await);
         assert!(calendar.contains(&uid), "{calendar}");
         assert_eq!(
             instance.standing(probe, ben).await,
@@ -4893,11 +3876,12 @@ mod integration {
             .execute(&instance.pool)
             .await
             .unwrap();
-        let mut connection = instance.pool.acquire().await.unwrap();
-        super::delete_of_projects(&mut connection, &[passion])
-            .await
-            .unwrap();
-        let left: Vec<(i64, i64, i64, i64)> = sqlx::query_as("SELECT projects.id, (SELECT count(*) FROM project_links WHERE project_id = projects.id), (SELECT count(*) FROM line_ups WHERE project_id = projects.id) + (SELECT count(*) FROM asked_declines WHERE project_id = projects.id) + (SELECT count(*) FROM project_mail_gatherings WHERE project_id = projects.id), (SELECT count(*) FROM project_link_old_links WHERE project_id = projects.id) + (SELECT count(*) FROM mail_outbox WHERE project_id = projects.id) FROM projects ORDER BY id")
+        let deleted = instance
+            .as_organizer("DELETE", &format!("/api/projects/{passion}"), &Value::Null)
+            .await;
+        assert_eq!(deleted.status, StatusCode::NO_CONTENT, "{}", deleted.text);
+        let left: Vec<(i64, i64, i64, i64)> = sqlx::query_as("SELECT projects.id, (SELECT count(*) FROM project_links WHERE project_id = projects.id), (SELECT count(*) FROM line_ups WHERE project_id = projects.id) + (SELECT count(*) FROM asked_declines WHERE project_id = projects.id) + (SELECT count(*) FROM project_mail_gatherings WHERE project_id = projects.id), (SELECT count(*) FROM project_link_old_links WHERE project_id = projects.id) + (SELECT count(*) FROM mail_outbox WHERE project_id = projects.id) FROM unnest($1::bigint[]) AS projects (id) ORDER BY id")
+            .bind([passion, requiem])
             .fetch_all(&instance.pool)
             .await
             .unwrap();

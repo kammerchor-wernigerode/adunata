@@ -4,6 +4,7 @@ mod integration {
     use crate::api;
     use crate::database::testing::{fresh_database, until_requests_wait};
     use crate::invitations;
+    use crate::participation::testing::{calendar_file_of, uid_in};
     use axum::body::{Body, to_bytes};
     use axum::http::StatusCode;
     use axum::http::{Request, header};
@@ -588,17 +589,7 @@ mod integration {
     }
 
     async fn uid_of(pool: &sqlx::PgPool, id: i64) -> String {
-        let mut connection = pool.acquire().await.unwrap();
-        let (gathering, revision) =
-            crate::planning::gathering_with_revision(&mut connection, id, today())
-                .await
-                .unwrap()
-                .unwrap();
-        crate::calendar::file(&gathering, &revision)
-            .lines()
-            .find(|line| line.starts_with("UID:"))
-            .unwrap()
-            .to_owned()
+        uid_in(&calendar_file_of(pool, id).await)
     }
 
     #[tokio::test]

@@ -1,38 +1,14 @@
 use std::time::Duration;
 
 use delivery_adapters::{RosterEvents, SmtpMailer, SmtpServer, Tables};
-use delivery_application::{Frame, NewMessage, Recipient, Reference};
-use fluent_bundle::FluentArgs;
 use lettre::message::Mailbox;
 use roster_adapters::Database;
-use roster_application::MemberView;
-use sqlx::{PgConnection, PgPool};
-use time::OffsetDateTime;
+use sqlx::PgPool;
 use use_case::Failure;
 
-use crate::configuration::{Encryption, LegalLinks, Smtp};
-use crate::database::sqlx_error;
-use crate::localization;
+use crate::configuration::{Encryption, Smtp};
 
 const BATCH_SIZE: usize = 10;
-
-#[deprecated(
-    note = "transitional bridge from the old code of Participation to Delivery, removed by the change that moves Participation"
-)]
-#[derive(Clone, Debug, Default)]
-pub struct Instance {
-    pub legal_links: LegalLinks,
-    pub ensemble_name: Option<String>,
-}
-
-#[expect(deprecated, reason = "the transitional value reads itself")]
-impl Instance {
-    fn frame(&self) -> Frame {
-        Frame {
-            ensemble_name: self.ensemble_name.clone(),
-        }
-    }
-}
 
 pub struct Delivery {
     pub mailer: SmtpMailer,
@@ -109,129 +85,6 @@ pub async fn deliver_due(pool: &PgPool, delivery: &Delivery) -> Result<(), Failu
 
 pub fn roster_events() -> RosterEvents<Tables> {
     RosterEvents::new(Tables)
-}
-
-#[deprecated(
-    note = "transitional bridge from the old code of Participation to Delivery, removed by the change that moves Participation"
-)]
-pub fn about_invitation(id: i64) -> Reference {
-    Reference(format!("invitation/{id}"))
-}
-
-#[deprecated(
-    note = "transitional bridge from the old code of Participation to Delivery, removed by the change that moves Participation"
-)]
-pub fn about_project(id: i64) -> Reference {
-    Reference(format!("project/{id}"))
-}
-
-fn about_invitations(ids: &[i64]) -> Vec<Reference> {
-    ids.iter().copied().map(about_invitation).collect()
-}
-
-#[deprecated(
-    note = "transitional bridge from the old code of Participation to Delivery, removed by the change that moves Participation"
-)]
-pub fn recipient(member: &MemberView) -> Recipient {
-    Recipient {
-        member: member.id,
-        address: member.mail.clone(),
-        name: format!("{} {}", member.first_name, member.last_name),
-    }
-}
-
-#[deprecated(
-    note = "transitional bridge from the old code of Participation to Delivery, removed by the change that moves Participation"
-)]
-pub fn legal_footer(legal_links: &LegalLinks, language: &str) -> (String, String) {
-    let localizer = localization::localizer();
-    let links: Vec<(String, String)> = [
-        ("privacy-notice", &legal_links.privacy),
-        ("imprint", &legal_links.imprint),
-    ]
-    .into_iter()
-    .filter_map(|(id, url)| {
-        let label = localizer.message(language, id, &FluentArgs::new());
-        url.clone().map(|url| (label, url))
-    })
-    .collect();
-    delivery_application::legal_footer(&links)
-}
-
-#[deprecated(
-    note = "transitional bridge from the old code of Participation to Delivery, removed by the change that moves Participation"
-)]
-pub async fn queue(
-    connection: &mut PgConnection,
-    instance: &Instance,
-    message: &NewMessage,
-) -> Result<(), sqlx::Error> {
-    delivery_application::queue_message_in(&Tables, connection, &instance.frame(), message)
-        .await
-        .map_err(sqlx_error)
-}
-
-#[deprecated(
-    note = "transitional bridge from the old code of Participation to Delivery, removed by the change that moves Participation"
-)]
-pub async fn withdraw_of_invitations(
-    connection: &mut PgConnection,
-    invitation_ids: &[i64],
-) -> Result<(), sqlx::Error> {
-    delivery_application::withdraw_messages_in(
-        &Tables,
-        connection,
-        &about_invitations(invitation_ids),
-    )
-    .await
-    .map_err(sqlx_error)
-}
-
-#[deprecated(
-    note = "transitional bridge from the old code of Participation to Delivery, removed by the change that moves Participation"
-)]
-pub async fn release_of_invitations(
-    connection: &mut PgConnection,
-    invitation_ids: &[i64],
-    queued_at: OffsetDateTime,
-) -> Result<(), sqlx::Error> {
-    delivery_application::release_messages_in(
-        &Tables,
-        connection,
-        &about_invitations(invitation_ids),
-        queued_at,
-    )
-    .await
-    .map_err(sqlx_error)
-}
-
-#[deprecated(
-    note = "transitional bridge from the old code of Participation to Delivery, removed by the change that moves Participation"
-)]
-pub async fn remove_of_invitations(
-    connection: &mut PgConnection,
-    invitation_ids: &[i64],
-) -> Result<(), sqlx::Error> {
-    delivery_application::remove_messages_in(
-        &Tables,
-        connection,
-        &about_invitations(invitation_ids),
-    )
-    .await
-    .map_err(sqlx_error)
-}
-
-#[deprecated(
-    note = "transitional bridge from the old code of Participation to Delivery, removed by the change that moves Participation"
-)]
-pub async fn remove_of_projects(
-    connection: &mut PgConnection,
-    project_ids: &[i64],
-) -> Result<(), sqlx::Error> {
-    let references: Vec<Reference> = project_ids.iter().copied().map(about_project).collect();
-    delivery_application::remove_messages_in(&Tables, connection, &references)
-        .await
-        .map_err(sqlx_error)
 }
 
 #[cfg(test)]
@@ -320,6 +173,17 @@ pub mod testing {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::api;
+    use crate::configuration::LegalLinks;
+    use crate::participation::Settings;
+
+    fn legal_footer(legal_links: &LegalLinks, language: &str) -> (String, String) {
+        let settings = Settings {
+            legal_links: legal_links.clone(),
+            ..api::testing::settings()
+        };
+        settings.letters().footer(language)
+    }
 
     fn legal_links(privacy: Option<&str>, imprint: Option<&str>) -> LegalLinks {
         LegalLinks {
@@ -391,9 +255,19 @@ mod tests {
             delivery, delivery_with, mailpit_get, mailpit_message, mailpit_raw, setting_port,
             unique_token,
         };
+        use crate::participation::testing::suppliers;
         use crate::test_logs::captured_logs;
-        use delivery_application::{MemberId, NewestMessage, Progress, newest_messages_in};
+        use delivery_application::{
+            Frame, MemberId, NewMessage, NewestMessage, Progress, Recipient, Reference,
+            newest_messages_in, queue_message_in,
+        };
+        use participation_application::{InvitationId, MailSubject, Messages, ProjectId};
+        use sqlx::PgConnection;
         use tokio::io::{AsyncReadExt, AsyncWriteExt};
+
+        async fn queue(connection: &mut PgConnection, message: &NewMessage) -> Result<(), Failure> {
+            queue_message_in(&Tables, connection, &Frame::default(), message).await
+        }
 
         fn confined_delivery() -> Delivery {
             let redirect = "test@example.org".parse().unwrap();
@@ -456,9 +330,7 @@ mod tests {
                 language: "en".to_owned(),
                 calendar: None,
             };
-            queue(&mut connection, &Instance::default(), &mail)
-                .await
-                .unwrap();
+            queue(&mut connection, &mail).await.unwrap();
         }
 
         async fn message(pool: &PgPool, member: MemberId, about: &str) -> i64 {
@@ -526,7 +398,7 @@ mod tests {
             let mut connection = pool.acquire().await.unwrap();
             let mail = NewMessage {
                 recipient: recipient_at(&pool, "clara@example.org").await,
-                reference: Some(about_project(project)),
+                reference: Some(Reference(format!("project/{project}"))),
                 preheader: String::new(),
                 subject: "Einladung".to_owned(),
                 text: String::new(),
@@ -534,9 +406,7 @@ mod tests {
                 language: "de".to_owned(),
                 calendar: None,
             };
-            queue(&mut connection, &Instance::default(), &mail)
-                .await
-                .unwrap();
+            queue(&mut connection, &mail).await.unwrap();
             let id: i64 = sqlx::query_scalar("SELECT id FROM mail_outbox")
                 .fetch_one(&pool)
                 .await
@@ -573,7 +443,7 @@ mod tests {
             ] {
                 let mail = NewMessage {
                     recipient: recipient_at(&pool, "clara@example.org").await,
-                    reference: project_id.map(about_project),
+                    reference: project_id.map(|id| Reference(format!("project/{id}"))),
                     preheader: String::new(),
                     subject: subject.to_owned(),
                     text: String::new(),
@@ -581,9 +451,7 @@ mod tests {
                     language: "de".to_owned(),
                     calendar: None,
                 };
-                queue(&mut connection, &Instance::default(), &mail)
-                    .await
-                    .unwrap();
+                queue(&mut connection, &mail).await.unwrap();
             }
             let ids: Vec<i64> = sqlx::query_scalar("SELECT id FROM mail_outbox ORDER BY id")
                 .fetch_all(&pool)
@@ -595,7 +463,11 @@ mod tests {
                 .execute(&pool)
                 .await
                 .unwrap();
-            remove_of_projects(&mut connection, &projects[..1])
+            suppliers()
+                .remove(
+                    &mut connection,
+                    &[MailSubject::Project(ProjectId(projects[0]))],
+                )
                 .await
                 .unwrap();
             let left: Vec<i64> = sqlx::query_scalar("SELECT id FROM mail_outbox ORDER BY id")
@@ -629,7 +501,7 @@ mod tests {
             ] {
                 let mail = NewMessage {
                     recipient: recipient_at(&pool, "clara@example.org").await,
-                    reference: Some(about_invitation(invitation_id)),
+                    reference: Some(Reference(format!("invitation/{invitation_id}"))),
                     preheader: String::new(),
                     subject: subject.to_owned(),
                     text: String::new(),
@@ -637,16 +509,18 @@ mod tests {
                     language: "de".to_owned(),
                     calendar: None,
                 };
-                queue(&mut connection, &Instance::default(), &mail)
-                    .await
-                    .unwrap();
+                queue(&mut connection, &mail).await.unwrap();
             }
             let sent: i64 = sqlx::query_scalar("SELECT id FROM mail_outbox WHERE subject = 'sent'")
                 .fetch_one(&pool)
                 .await
                 .unwrap();
             mark_sent(&mut connection, sent).await.unwrap();
-            withdraw_of_invitations(&mut connection, &invitation_ids[..1])
+            suppliers()
+                .withdraw(
+                    &mut connection,
+                    &[MailSubject::Invitation(InvitationId(invitation_ids[0]))],
+                )
                 .await
                 .unwrap();
             let left: Vec<(i64, Option<String>)> =
@@ -756,9 +630,7 @@ mod tests {
                 language: "en".to_owned(),
                 calendar: None,
             };
-            queue(&mut connection, &Instance::default(), &mail)
-                .await
-                .unwrap();
+            queue(&mut connection, &mail).await.unwrap();
         }
 
         async fn state(pool: &PgPool) -> (i32, bool, bool) {
@@ -1000,9 +872,7 @@ mod tests {
                 language: "en".to_owned(),
                 calendar: None,
             };
-            queue(&mut connection, &Instance::default(), &mail)
-                .await
-                .unwrap();
+            queue(&mut connection, &mail).await.unwrap();
             drop(connection);
             deliver_due(&pool, &delivery(setting_port("ADNT_SMTP_PORT")))
                 .await
@@ -1028,9 +898,7 @@ mod tests {
                 language: "de".to_owned(),
                 calendar: None,
             };
-            queue(&mut connection, &Instance::default(), &mail)
-                .await
-                .unwrap();
+            queue(&mut connection, &mail).await.unwrap();
             drop(connection);
             deliver_due(&pool, &delivery(setting_port("ADNT_SMTP_PORT")))
                 .await
@@ -1065,9 +933,7 @@ mod tests {
                 language: "en".to_owned(),
                 calendar: None,
             };
-            queue(&mut connection, &Instance::default(), &mail)
-                .await
-                .unwrap();
+            queue(&mut connection, &mail).await.unwrap();
             drop(connection);
             deliver_due(&pool, &delivery(setting_port("ADNT_SMTP_PORT")))
                 .await
@@ -1102,9 +968,7 @@ mod tests {
                 language: "en".to_owned(),
                 calendar: None,
             };
-            queue(&mut connection, &Instance::default(), &mail)
-                .await
-                .unwrap();
+            queue(&mut connection, &mail).await.unwrap();
             drop(connection);
             deliver_due(&pool, &delivery(setting_port("ADNT_SMTP_PORT")))
                 .await
@@ -1129,9 +993,7 @@ mod tests {
                 language: "en".to_owned(),
                 calendar: None,
             };
-            queue(&mut transaction, &Instance::default(), &mail)
-                .await
-                .unwrap();
+            queue(&mut transaction, &mail).await.unwrap();
             transaction.rollback().await.unwrap();
             let mails: i64 = sqlx::query_scalar("SELECT count(*) FROM mail_outbox")
                 .fetch_one(&pool)
@@ -1154,9 +1016,7 @@ mod tests {
                 language: "en".to_owned(),
                 calendar: Some(CALENDAR.to_owned()),
             };
-            queue(&mut connection, &Instance::default(), &mail)
-                .await
-                .unwrap();
+            queue(&mut connection, &mail).await.unwrap();
         }
 
         async fn assert_calendar_attachment(token: &str) {
