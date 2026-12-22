@@ -4,8 +4,8 @@ use roster_domain::{
 use use_case::{Failure, Transactions, finish};
 
 use crate::{
-    MemberConflict, MemberEvents, MemberQueries, MemberRepository, OrganizerProof, Refused,
-    SupportedLanguages,
+    MemberConflict, MemberEvents, MemberOrder, MemberQueries, MemberRepository, OrganizerProof,
+    Refused, SupportedLanguages,
 };
 
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -311,7 +311,10 @@ pub async fn member_in<C: Send, Q: MemberQueries<C>>(
     connection: &mut C,
     id: MemberId,
 ) -> Result<Option<MemberView>, Failure> {
-    Ok(queries.members_by_id(connection, &[id]).await?.pop())
+    Ok(queries
+        .members_by_id(connection, &[id], MemberOrder::Identifier)
+        .await?
+        .pop())
 }
 
 pub async fn hold_member_in<C: Send, Q: MemberQueries<C>>(
@@ -326,8 +329,17 @@ pub async fn members_in<C: Send, Q: MemberQueries<C>>(
     queries: &Q,
     connection: &mut C,
     ids: &[MemberId],
+    order: MemberOrder,
 ) -> Result<Vec<MemberView>, Failure> {
-    queries.members_by_id(connection, ids).await
+    queries.members_by_id(connection, ids, order).await
+}
+
+pub async fn hold_members_against_deletion_in<C: Send, Q: MemberQueries<C>>(
+    queries: &Q,
+    connection: &mut C,
+    ids: &[MemberId],
+) -> Result<Vec<MemberId>, Failure> {
+    queries.hold_members_against_deletion(connection, ids).await
 }
 
 pub async fn member_by_mail_in<C: Send, Q: MemberQueries<C>>(
@@ -368,13 +380,14 @@ pub async fn members<T, S>(
     transactions: &T,
     store: &S,
     ids: &[MemberId],
+    order: MemberOrder,
 ) -> Result<Vec<MemberView>, Failure>
 where
     T: Transactions,
     S: MemberQueries<T::Connection>,
 {
     let mut transaction = transactions.begin().await?;
-    let members = members_in(store, &mut *transaction, ids).await?;
+    let members = members_in(store, &mut *transaction, ids, order).await?;
     transactions.commit(transaction).await?;
     Ok(members)
 }

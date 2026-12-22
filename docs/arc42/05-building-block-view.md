@@ -121,7 +121,7 @@ The target is one folder per context under `server/` with one crate per ring. Fo
 |Part|Content|
 |-|-|
 |Responsibility|Keeps the people who belong to the ensemble and the sections they stand in.|
-|Interface|Use cases to keep members and sections and to read them, and the domain events about a member who leaves, returns or gets another name or address.|
+|Interface|Use cases to keep members and sections, to read them in an order that the caller names and to hold members against their deletion, and the domain events about a member who leaves, returns or gets another name or address.|
 |Place in the source code|`server/roster/`|
 |Open points|None.|
 
@@ -130,7 +130,7 @@ The target is one folder per context under `server/` with one crate per ring. Fo
 |Part|Content|
 |-|-|
 |Responsibility|Keeps what takes place when, which means gatherings and the projects that collect them.|
-|Interface|Use cases to keep gatherings and projects and to read them, and the domain events about a gathering that changes its state or its projects.|
+|Interface|Use cases to keep gatherings and projects and to read them, to hold them under a lock for a context that writes data about them and to find those that ended before a day, and the domain events about a gathering that changes its state or its projects.|
 |Place in the source code|`server/planning/`|
 |Open points|None.|
 
@@ -157,7 +157,7 @@ The target is one folder per context under `server/` with one crate per ring. Fo
 |Part|Content|
 |-|-|
 |Responsibility|Brings a finished message to its recipient.|
-|Interface|Use cases to queue a message, to withdraw, release or remove messages by the reference that their sender chose and to deliver the next one, the building blocks for the content of a mail, and the reaction to the events of Roster. It raises no domain event.|
+|Interface|Use cases to queue a message, to withdraw, release or remove messages by the reference that their sender chose, to read how far the newest one per reference and member got and to deliver the next one, the building blocks for the content of a mail, and the reaction to the events of Roster. It raises no domain event.|
 |Place in the source code|`server/delivery/`|
 |Open points|None. A view with the old columns of the outbox and a bridge in the binary serve the old code of Participation, see [transitional structures](11-risks-and-technical-debt.md#transitional-structures).|
 

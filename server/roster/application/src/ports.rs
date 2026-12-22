@@ -65,6 +65,13 @@ pub trait MemberRepository<C>: Sync {
     ) -> impl Future<Output = Result<(), Failure>> + Send;
 }
 
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum MemberOrder {
+    Identifier,
+    LastNameFirst,
+    FirstNameFirst,
+}
+
 pub trait MemberQueries<C>: Sync {
     fn all_members(
         &self,
@@ -80,7 +87,14 @@ pub trait MemberQueries<C>: Sync {
         &self,
         connection: &mut C,
         ids: &[MemberId],
+        order: MemberOrder,
     ) -> impl Future<Output = Result<Vec<MemberView>, Failure>> + Send;
+
+    fn hold_members_against_deletion(
+        &self,
+        connection: &mut C,
+        ids: &[MemberId],
+    ) -> impl Future<Output = Result<Vec<MemberId>, Failure>> + Send;
 
     fn hold_member(
         &self,

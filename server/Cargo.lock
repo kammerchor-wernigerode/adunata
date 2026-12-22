@@ -1312,6 +1312,23 @@ dependencies = [
 ]
 
 [[package]]
+name = "participation-application"
+version = "0.0.0"
+dependencies = [
+ "participation-domain",
+ "time",
+ "use-case",
+]
+
+[[package]]
+name = "participation-domain"
+version = "0.0.0"
+dependencies = [
+ "kernel",
+ "time",
+]
+
+[[package]]
 name = "pastey"
 version = "0.2.3"
 source = "registry+https://github.com/rust-lang/crates.io-index"

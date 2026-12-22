@@ -392,6 +392,7 @@ mod tests {
             unique_token,
         };
         use crate::test_logs::captured_logs;
+        use delivery_application::{MemberId, NewestMessage, Progress, newest_messages_in};
         use tokio::io::{AsyncReadExt, AsyncWriteExt};
 
         fn confined_delivery() -> Delivery {
@@ -458,6 +459,59 @@ mod tests {
             queue(&mut connection, &Instance::default(), &mail)
                 .await
                 .unwrap();
+        }
+
+        async fn message(pool: &PgPool, member: MemberId, about: &str) -> i64 {
+            sqlx::query_scalar("INSERT INTO delivery.messages (member_id, reference, recipient, subject, text_body, html_body) VALUES ($1, $2, 'a@example.org', 'S', 'T', 'H') RETURNING id")
+                .bind(member.0)
+                .bind(about)
+                .fetch_one(pool)
+                .await
+                .unwrap()
+        }
+
+        async fn mark_failed(pool: &PgPool, id: i64) {
+            sqlx::query("UPDATE delivery.messages SET failed_at = now(), recipient = NULL, subject = NULL, text_body = NULL, html_body = NULL WHERE id = $1")
+                .bind(id)
+                .execute(pool)
+                .await
+                .unwrap();
+        }
+
+        #[tokio::test]
+        async fn the_newest_message_counts_per_reference_and_member() {
+            let database = fresh_database().await;
+            let pool = database.pool();
+            let anna = recipient_at(&pool, "anna@example.org").await.member;
+            let ben = recipient_at(&pool, "ben@example.org").await.member;
+            let mut connection = pool.acquire().await.unwrap();
+            let failed_first = message(&pool, anna, "project/1").await;
+            mark_failed(&pool, failed_first).await;
+            message(&pool, anna, "project/1").await;
+            message(&pool, ben, "project/1").await;
+            let failed_last = message(&pool, ben, "project/1").await;
+            mark_failed(&pool, failed_last).await;
+            let sent = message(&pool, anna, "invitation/1").await;
+            mark_sent(&mut connection, sent).await.unwrap();
+            message(&pool, anna, "project/2").await;
+
+            let named = ["project/1", "invitation/1", "invitation/2"]
+                .map(|about| Reference(about.to_owned()));
+            let newest = |about: &str, member, progress| NewestMessage {
+                reference: Reference(about.to_owned()),
+                member,
+                progress,
+            };
+            assert_eq!(
+                newest_messages_in(&Tables, &mut *connection, &named)
+                    .await
+                    .unwrap(),
+                [
+                    newest("invitation/1", anna, Progress::Sent),
+                    newest("project/1", anna, Progress::Waiting),
+                    newest("project/1", ben, Progress::Failed),
+                ]
+            );
         }
 
         #[tokio::test]

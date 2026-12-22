@@ -27,6 +27,13 @@ pub trait GatheringRepository<C>: Sync {
         today: Date,
     ) -> impl Future<Output = Result<Option<Gathering>, Failure>> + Send;
 
+    fn lock_unended_of(
+        &self,
+        connection: &mut C,
+        projects: &[ProjectId],
+        today: Date,
+    ) -> impl Future<Output = Result<Vec<GatheringId>, Failure>> + Send;
+
     fn store(
         &self,
         connection: &mut C,
@@ -63,6 +70,18 @@ pub trait GatheringQueries<C>: Sync {
         connection: &mut C,
         project: ProjectId,
     ) -> impl Future<Output = Result<Vec<GatheringRecord>, Failure>> + Send;
+
+    fn gatherings_by_id(
+        &self,
+        connection: &mut C,
+        ids: &[GatheringId],
+    ) -> impl Future<Output = Result<Vec<GatheringRecord>, Failure>> + Send;
+
+    fn gatherings_ended_before(
+        &self,
+        connection: &mut C,
+        day: Date,
+    ) -> impl Future<Output = Result<Vec<GatheringId>, Failure>> + Send;
 }
 
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -73,6 +92,18 @@ pub trait ProjectRepository<C>: Sync {
         &self,
         connection: &mut C,
         ids: &[ProjectId],
+    ) -> impl Future<Output = Result<Vec<ProjectId>, Failure>> + Send;
+
+    fn lock_for_line_ups(
+        &self,
+        connection: &mut C,
+        ids: &[ProjectId],
+    ) -> impl Future<Output = Result<Vec<ProjectId>, Failure>> + Send;
+
+    fn lock_of_gathering_against_change(
+        &self,
+        connection: &mut C,
+        gathering: GatheringId,
     ) -> impl Future<Output = Result<Vec<ProjectId>, Failure>> + Send;
 
     fn insert(
@@ -119,6 +150,19 @@ pub trait ProjectQueries<C>: Sync {
         connection: &mut C,
         today: Date,
     ) -> impl Future<Output = Result<Vec<ProjectRecord>, Failure>> + Send;
+
+    fn projects_by_id(
+        &self,
+        connection: &mut C,
+        ids: &[ProjectId],
+        today: Date,
+    ) -> impl Future<Output = Result<Vec<ProjectRecord>, Failure>> + Send;
+
+    fn projects_past_on(
+        &self,
+        connection: &mut C,
+        day: Date,
+    ) -> impl Future<Output = Result<Vec<ProjectId>, Failure>> + Send;
 
     fn known_projects(
         &self,

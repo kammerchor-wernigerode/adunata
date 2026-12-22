@@ -1,5 +1,5 @@
 use roster_application::{
-    Language, MailAddress, MemberConflict, MemberDetails, MemberId, MemberQueries,
+    Language, MailAddress, MemberConflict, MemberDetails, MemberId, MemberOrder, MemberQueries,
     MemberRepository, MemberView, PersonName, SectionId,
 };
 use roster_domain::Member;
@@ -251,15 +251,33 @@ impl MemberQueries<PgConnection> for Tables {
         &self,
         connection: &mut PgConnection,
         ids: &[MemberId],
+        order: MemberOrder,
     ) -> Result<Vec<MemberView>, Failure> {
         let ids: Vec<i64> = ids.iter().map(|id| id.0).collect();
-        let rows: Vec<Row> = sqlx::query_as(
-            "SELECT id, first_name, last_name, mail, language, active, section_id FROM roster.members WHERE id = ANY($1) ORDER BY id",
-        )
+        let rows: Vec<Row> = sqlx::query_as(match order {
+            MemberOrder::Identifier => "SELECT id, first_name, last_name, mail, language, active, section_id FROM roster.members WHERE id = ANY($1) ORDER BY id",
+            MemberOrder::LastNameFirst => "SELECT id, first_name, last_name, mail, language, active, section_id FROM roster.members WHERE id = ANY($1) ORDER BY lower(last_name), lower(first_name), id",
+            MemberOrder::FirstNameFirst => "SELECT id, first_name, last_name, mail, language, active, section_id FROM roster.members WHERE id = ANY($1) ORDER BY lower(first_name), lower(last_name), id",
+        })
         .bind(&ids)
         .fetch_all(connection)
         .await?;
         Ok(rows.into_iter().map(view).collect())
+    }
+
+    async fn hold_members_against_deletion(
+        &self,
+        connection: &mut PgConnection,
+        ids: &[MemberId],
+    ) -> Result<Vec<MemberId>, Failure> {
+        let ids: Vec<i64> = ids.iter().map(|id| id.0).collect();
+        let held: Vec<i64> = sqlx::query_scalar(
+            "SELECT id FROM roster.members WHERE id = ANY($1) ORDER BY id FOR KEY SHARE",
+        )
+        .bind(&ids)
+        .fetch_all(connection)
+        .await?;
+        Ok(held.into_iter().map(MemberId).collect())
     }
 
     async fn hold_member(

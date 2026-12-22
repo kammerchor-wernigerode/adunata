@@ -77,7 +77,9 @@ fn record(gathering: &Gathering) -> GatheringRecord {
     GatheringRecord {
         id: gathering.id(),
         details: gathering.details().clone(),
-        cancelled: gathering.is_cancelled(),
+        cancelled_at: gathering
+            .is_cancelled()
+            .then_some(datetime!(2027-01-01 0:00 UTC)),
         projects: gathering
             .projects()
             .iter()
@@ -243,6 +245,16 @@ impl GatheringRepository<Connection> for Ports {
         Ok(self.gathering(id))
     }
 
+    async fn lock_unended_of(
+        &self,
+        connection: &mut Connection,
+        projects: &[ProjectId],
+        _: Date,
+    ) -> Result<Vec<GatheringId>, Failure> {
+        connection.write(format!("lock unended of {}", listed(projects)))?;
+        Ok(Vec::new())
+    }
+
     async fn store(
         &self,
         connection: &mut Connection,
@@ -294,6 +306,32 @@ impl GatheringQueries<Connection> for Ports {
             .map(record)
             .collect())
     }
+
+    async fn gatherings_by_id(
+        &self,
+        _: &mut Connection,
+        ids: &[GatheringId],
+    ) -> Result<Vec<GatheringRecord>, Failure> {
+        Ok(self
+            .gatherings
+            .iter()
+            .filter(|gathering| ids.contains(&gathering.id()))
+            .map(record)
+            .collect())
+    }
+
+    async fn gatherings_ended_before(
+        &self,
+        _: &mut Connection,
+        day: Date,
+    ) -> Result<Vec<GatheringId>, Failure> {
+        Ok(self
+            .gatherings
+            .iter()
+            .filter(|gathering| gathering.details().days.have_ended(day))
+            .map(Gathering::id)
+            .collect())
+    }
 }
 
 impl ProjectRepository<Connection> for Ports {
@@ -304,6 +342,27 @@ impl ProjectRepository<Connection> for Ports {
     ) -> Result<Vec<ProjectId>, Failure> {
         connection.write(format!("lock projects {}", listed(ids)))?;
         Ok(self.known(ids))
+    }
+
+    async fn lock_for_line_ups(
+        &self,
+        connection: &mut Connection,
+        ids: &[ProjectId],
+    ) -> Result<Vec<ProjectId>, Failure> {
+        connection.write(format!("lock projects {} for line-ups", listed(ids)))?;
+        Ok(self.known(ids))
+    }
+
+    async fn lock_of_gathering_against_change(
+        &self,
+        connection: &mut Connection,
+        gathering: GatheringId,
+    ) -> Result<Vec<ProjectId>, Failure> {
+        connection.write(format!("lock projects of {} against change", gathering.0))?;
+        Ok(self
+            .gathering(gathering)
+            .map(|gathering| gathering.projects().to_vec())
+            .unwrap_or_default())
     }
 
     async fn insert(
@@ -383,6 +442,30 @@ impl ProjectQueries<Connection> for Ports {
                 details: project_details(),
                 standing: standing.clone(),
             })
+            .collect())
+    }
+
+    async fn projects_by_id(
+        &self,
+        connection: &mut Connection,
+        ids: &[ProjectId],
+        today: Date,
+    ) -> Result<Vec<ProjectRecord>, Failure> {
+        let mut found = self.all_projects(connection, today).await?;
+        found.retain(|project| ids.contains(&project.standing.id));
+        Ok(found)
+    }
+
+    async fn projects_past_on(
+        &self,
+        _: &mut Connection,
+        day: Date,
+    ) -> Result<Vec<ProjectId>, Failure> {
+        Ok(self
+            .projects
+            .iter()
+            .filter(|project| project.is_past(day))
+            .map(|project| project.id)
             .collect())
     }
 

@@ -105,10 +105,15 @@ pub async fn sections(
 
 #[cfg(test)]
 mod integration {
-    use roster_adapters::Tables;
-    use roster_application::{MailAddress, MemberId, MemberQueries, MemberRepository};
+    use std::time::Duration;
 
-    use crate::database::testing::fresh_database;
+    use roster_adapters::Tables;
+    use roster_application::{
+        MailAddress, MemberId, MemberOrder, MemberQueries, MemberRepository, PersonName,
+        hold_members_against_deletion_in, members_in,
+    };
+
+    use crate::database::testing::{fresh_database, until_requests_wait};
 
     const MEMBERS: &str = "INSERT INTO members (first_name, last_name, mail, language, active) VALUES ('Ben', 'adler', 'Ben@Example.org', 'de', true), ('Anna', 'Adler', 'anna@example.org', 'de', false), ('Clara', 'Berg', 'clara@example.org', 'en', true), ('Aaron', 'Adler', 'aaron@example.org', 'de', true)";
 
@@ -151,7 +156,10 @@ mod integration {
             .map(|member| member.id)
             .chain([MemberId(999)])
             .collect();
-        let by_id = Tables.members_by_id(&mut connection, &ids).await.unwrap();
+        let by_id = Tables
+            .members_by_id(&mut connection, &ids, MemberOrder::Identifier)
+            .await
+            .unwrap();
         assert_eq!(names(&by_id), ["Ben", "Clara", "Aaron"]);
 
         let locked = Tables
@@ -165,5 +173,72 @@ mod integration {
             locked.map(|member| member.details().mail.as_str().to_owned()),
             Some("clara@example.org".to_owned())
         );
+    }
+    #[tokio::test]
+    async fn members_come_in_the_order_the_caller_names() {
+        let database = fresh_database().await;
+        let pool = database.pool();
+        let ids: Vec<i64> = sqlx::query_scalar("INSERT INTO roster.members (first_name, last_name, mail, language) VALUES ('ben', 'Berg', 'a@example.org', 'de'), ('Anna', 'berg', 'b@example.org', 'de'), ('Ben', 'adler', 'c@example.org', 'de'), ('Ben', 'Adler', 'd@example.org', 'de'), ('Clara', 'Adler', 'e@example.org', 'de') RETURNING id")
+            .fetch_all(&pool)
+            .await
+            .unwrap();
+        let named: Vec<MemberId> = ids.iter().rev().copied().map(MemberId).collect();
+        let mut connection = pool.acquire().await.unwrap();
+        for (order, expected) in [
+            (MemberOrder::Identifier, [0, 1, 2, 3, 4]),
+            (MemberOrder::LastNameFirst, [2, 3, 4, 1, 0]),
+            (MemberOrder::FirstNameFirst, [1, 2, 3, 0, 4]),
+        ] {
+            let found: Vec<i64> = members_in(&Tables, &mut *connection, &named, order)
+                .await
+                .unwrap()
+                .into_iter()
+                .map(|member| member.id.0)
+                .collect();
+            assert_eq!(found, expected.map(|index| ids[index]), "{order:?}");
+        }
+    }
+
+    #[tokio::test]
+    async fn a_held_member_may_get_a_new_name_and_its_deletion_waits() {
+        let database = fresh_database().await;
+        let pool = database.pool();
+        sqlx::query(MEMBERS).execute(&pool).await.unwrap();
+        let ids: Vec<i64> = sqlx::query_scalar("SELECT id FROM roster.members ORDER BY id LIMIT 2")
+            .fetch_all(&pool)
+            .await
+            .unwrap();
+        let mut holder = pool.begin().await.unwrap();
+        let named = [MemberId(ids[1]), MemberId(999), MemberId(ids[0])];
+        let held = hold_members_against_deletion_in(&Tables, &mut *holder, &named).await;
+        assert_eq!(held.unwrap(), [MemberId(ids[0]), MemberId(ids[1])]);
+
+        let mut change = pool.begin().await.unwrap();
+        let loaded = Tables.load_for_change(&mut change, MemberId(ids[0]));
+        let mut member = tokio::time::timeout(Duration::from_secs(5), loaded)
+            .await
+            .expect("a change of a held member must not wait")
+            .unwrap()
+            .unwrap();
+        let mut details = member.details().clone();
+        details.first_name = PersonName::new("Benno").unwrap();
+        member.revise(details);
+        assert_eq!(Tables.store(&mut change, &member).await.unwrap(), Ok(()));
+        change.commit().await.unwrap();
+
+        let deletion = tokio::spawn({
+            let pool = pool.clone();
+            let id = ids[1];
+            async move {
+                sqlx::query("DELETE FROM roster.members WHERE id = $1")
+                    .bind(id)
+                    .execute(&pool)
+                    .await
+            }
+        });
+        until_requests_wait(&pool, 1).await;
+        assert!(!deletion.is_finished(), "the deletion must wait");
+        holder.rollback().await.unwrap();
+        deletion.await.unwrap().unwrap();
     }
 }

@@ -2,8 +2,8 @@ use std::error::Error;
 use std::fmt;
 
 use planning_application::{
-    NameTaken, Project, ProjectDescription, ProjectDetails, ProjectId, ProjectName, ProjectQueries,
-    ProjectRecord, ProjectRepository, ProjectStanding,
+    GatheringId, NameTaken, Project, ProjectDescription, ProjectDetails, ProjectId, ProjectName,
+    ProjectQueries, ProjectRecord, ProjectRepository, ProjectStanding,
 };
 use sqlx::{Acquire, PgConnection};
 use time::{Date, OffsetDateTime};
@@ -73,6 +73,31 @@ impl ProjectRepository<PgConnection> for Tables {
             ids,
         )
         .await
+    }
+
+    async fn lock_for_line_ups(
+        &self,
+        connection: &mut PgConnection,
+        ids: &[ProjectId],
+    ) -> Result<Vec<ProjectId>, Failure> {
+        known(
+            connection,
+            "SELECT id FROM planning.projects WHERE id = ANY($1) ORDER BY id FOR UPDATE",
+            ids,
+        )
+        .await
+    }
+
+    async fn lock_of_gathering_against_change(
+        &self,
+        connection: &mut PgConnection,
+        gathering: GatheringId,
+    ) -> Result<Vec<ProjectId>, Failure> {
+        let ids: Vec<i64> = sqlx::query_scalar("SELECT id FROM planning.projects WHERE id IN (SELECT project_id FROM planning.gathering_projects WHERE gathering_id = $1) ORDER BY id FOR SHARE")
+            .bind(gathering.0)
+            .fetch_all(connection)
+            .await?;
+        Ok(ids.into_iter().map(ProjectId).collect())
     }
 
     async fn insert(
@@ -154,6 +179,36 @@ impl ProjectQueries<PgConnection> for Tables {
             .fetch_all(connection)
             .await?;
         Ok(rows.into_iter().map(ProjectRecord::from).collect())
+    }
+
+    async fn projects_by_id(
+        &self,
+        connection: &mut PgConnection,
+        ids: &[ProjectId],
+        today: Date,
+    ) -> Result<Vec<ProjectRecord>, Failure> {
+        let ids: Vec<i64> = ids.iter().map(|id| id.0).collect();
+        let query = format!(
+            "{SELECT} WHERE projects.id = ANY($2) GROUP BY projects.id ORDER BY lower(projects.name), projects.id"
+        );
+        let rows: Vec<Row> = sqlx::query_as(sqlx::AssertSqlSafe(query))
+            .bind(today)
+            .bind(ids)
+            .fetch_all(connection)
+            .await?;
+        Ok(rows.into_iter().map(ProjectRecord::from).collect())
+    }
+
+    async fn projects_past_on(
+        &self,
+        connection: &mut PgConnection,
+        day: Date,
+    ) -> Result<Vec<ProjectId>, Failure> {
+        let ids: Vec<i64> = sqlx::query_scalar("SELECT gathering_projects.project_id FROM planning.gathering_projects JOIN planning.gatherings ON gatherings.id = gathering_projects.gathering_id GROUP BY gathering_projects.project_id HAVING max(gatherings.last_day) < $1 ORDER BY gathering_projects.project_id")
+            .bind(day)
+            .fetch_all(connection)
+            .await?;
+        Ok(ids.into_iter().map(ProjectId).collect())
     }
 
     async fn known_projects(

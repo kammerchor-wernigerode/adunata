@@ -301,6 +301,27 @@ pub async fn gatherings_of_project_in<C: Send, Q: GatheringQueries<C>>(
         .collect())
 }
 
+pub async fn gatherings_in<C: Send, Q: GatheringQueries<C>>(
+    queries: &Q,
+    connection: &mut C,
+    ids: &[GatheringId],
+    today: Date,
+) -> Result<Vec<GatheringView>, Failure> {
+    let found = queries.gatherings_by_id(connection, ids).await?;
+    Ok(found
+        .into_iter()
+        .map(|record| GatheringView::on(today, record))
+        .collect())
+}
+
+pub async fn gatherings_ended_before_in<C: Send, Q: GatheringQueries<C>>(
+    queries: &Q,
+    connection: &mut C,
+    day: Date,
+) -> Result<Vec<GatheringId>, Failure> {
+    queries.gatherings_ended_before(connection, day).await
+}
+
 pub async fn joining_projects_in<C, Q>(
     queries: &Q,
     connection: &mut C,
@@ -325,7 +346,7 @@ where
         .iter()
         .map(|project| project.id)
         .collect();
-    let refusals = join_refusals(named, &current, gathering.record.cancelled, &known);
+    let refusals = join_refusals(named, &current, gathering.record.is_cancelled(), &known);
     if refusals.is_empty() {
         Ok(Ok(joining(named, &current)))
     } else {

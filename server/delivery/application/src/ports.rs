@@ -56,6 +56,28 @@ pub trait MessageRepository<C>: Sync {
     ) -> impl Future<Output = Result<(), Failure>> + Send;
 }
 
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Progress {
+    Waiting,
+    Sent,
+    Failed,
+}
+
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct NewestMessage {
+    pub reference: Reference,
+    pub member: MemberId,
+    pub progress: Progress,
+}
+
+pub trait MessageQueries<C>: Sync {
+    fn newest_messages(
+        &self,
+        connection: &mut C,
+        references: &[Reference],
+    ) -> impl Future<Output = Result<Vec<NewestMessage>, Failure>> + Send;
+}
+
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct DeliveryFailure(pub String);
 

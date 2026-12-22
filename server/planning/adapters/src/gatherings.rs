@@ -65,6 +65,7 @@ pub struct Gathering {
 
 impl From<GatheringView> for Gathering {
     fn from(view: GatheringView) -> Self {
+        let cancelled = view.record.is_cancelled();
         let details = view.record.details;
         let mut project_ids: Vec<i64> = view
             .record
@@ -85,7 +86,7 @@ impl From<GatheringView> for Gathering {
             response_deadline_days: details.deadline.map(|deadline| deadline.days()),
             last_day_to_answer: view.last_day_to_answer,
             deadline_passed: view.deadline_passed,
-            cancelled: view.record.cancelled,
+            cancelled,
             begun: view.begun,
             ended: view.ended,
             project_ids,
