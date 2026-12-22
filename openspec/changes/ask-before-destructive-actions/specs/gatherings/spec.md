@@ -24,6 +24,13 @@ After a confirmed cancellation the button "Cancel gathering" is gone, so the foc
 - **WHEN** the organizer presses "Back" in the question
 - **THEN** no request goes out, the gathering stays open and "Cancel gathering" has the focus
 
+### Requirement: Gathering cancelled behind the question
+When the server refuses the cancellation because the gathering was cancelled or has ended meanwhile, the question SHALL close without an error and the overview SHALL load again.
+
+#### Scenario: Cancelled meanwhile
+- **WHEN** another organizer cancels the gathering while the question is open and the organizer presses "Cancel gathering" in the question
+- **THEN** the question closes, no error shows and the focus is on "Cancelled"
+
 ### Requirement: Section and question to delete a gathering
 The overview of a gathering SHALL show a section "Delete gathering", in German "Treffen löschen", below the section of invitations, in every state of the gathering, once the overview of the responses has loaded. Its button "Delete gathering" SHALL open the question "Delete {title}?", in German "{title} löschen?", as "Question before a destructive action" of `user-interface` describes, with the sentence of consequence of the section as its description. It SHALL sit outside the page header.
 

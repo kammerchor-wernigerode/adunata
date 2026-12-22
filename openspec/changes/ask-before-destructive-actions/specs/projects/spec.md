@@ -36,11 +36,15 @@ The section's button "Delete project", in German "Projekt löschen", SHALL open 
 - **THEN** no request to delete goes out and the project stays
 
 ### Requirement: Outcome of a confirmed removal from the line-up
-After the confirmation of the question, Adunata SHALL take the member out of the line-up and open the page of the project with "{name} was removed from the line-up.", in German "{name} ist aus den Mitwirkenden genommen.", as an `Alert` of the kind success with `data-arrival-focus`.
+After the confirmation of the question, Adunata SHALL take the member out of the line-up and open the page of the project with "{name} was removed from the line-up.", in German "{name} ist aus den Mitwirkenden genommen.", as an `Alert` of the kind success with `data-arrival-focus`. When the member left the line-up meanwhile, the page of the project SHALL open without that alert.
 
 #### Scenario: Confirm
 - **WHEN** an organizer presses "Remove from the line-up" on the page of Clara Grün and confirms the question
 - **THEN** Clara is out of the line-up and the page of the project opens with the focus on "Clara Grün was removed from the line-up."
+
+#### Scenario: Member left meanwhile
+- **WHEN** another organizer takes Clara Grün out of the line-up while the question is open and the organizer confirms it
+- **THEN** the page of the project opens without "Clara Grün was removed from the line-up."
 
 ### Requirement: Failed removal from the line-up
 A failed removal SHALL show the text of `error-unexpected` in the open question, as "Failure in the question" of `user-interface` describes, and the member SHALL stay in the line-up.
