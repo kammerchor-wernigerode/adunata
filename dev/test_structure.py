@@ -77,12 +77,16 @@ class Structure(unittest.TestCase):
         self.assertIn("in the direction of the context map", problem)
 
     def test_the_adapters_of_a_notified_context_may_implement_the_port_of_the_raising_one(self):
-        crate = next(crate for crate in structure.crates(self.root) if crate.name == "delivery-domain")
-        crate.name, crate.ring = "delivery-adapters", "adapters"
-        names = {known.name for known in structure.crates(self.root)}
-        allowed = structure.allowed_crates(crate, names)
+        all_crates = structure.crates(self.root)
+        crate = next(crate for crate in all_crates if crate.name == "delivery-adapters")
+        allowed = structure.allowed_crates(crate, {known.name for known in all_crates})
         self.assertIn("roster-application", allowed)
         self.assertNotIn("planning-application", allowed)
+
+    def test_a_notified_adapter_that_calls_a_use_case_of_the_raising_context_fails(self):
+        self.append("server/delivery/adapters/src/member_events.rs", "\npub async fn ask() {\n    let _ = roster_application::member_in(&(), &mut (), todo!()).await;\n}\n")
+        problem = self.problem("delivery-adapters", "takes member_in from roster-application")
+        self.assertIn("Let the event of Roster carry", problem)
 
     def test_an_application_crate_with_a_database_library_fails(self):
         self.replace("server/roster/application/Cargo.toml", "roster-domain.workspace = true", "roster-domain.workspace = true\nsqlx.workspace = true")

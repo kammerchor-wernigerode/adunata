@@ -32,6 +32,8 @@ OWNERS_OF_VIEWS = {"members": "Roster", "gatherings": "Planning", "projects": "P
 VIEW_WRITE = re.compile(r"\b(?:INSERT\s+INTO|MERGE\s+INTO|UPDATE|DELETE\s+FROM|TRUNCATE(?:\s+TABLE)?)\s+(?:ONLY\s+)?(?:\"?public\"?\s*\.\s*)?\"?(" + "|".join(OWNERS_OF_VIEWS) + r")\b(?!\.)", re.IGNORECASE)
 PROOF = re.compile(r"\b(?:(\w+)_application::)?OrganizerProof::issued_by_access")
 IMPORTED_PROOF = re.compile(r"\buse\s+(\w+)_application::(?:\{[^}]*\b)?OrganizerProof\b")
+NAMES_OF_APPLICATION = re.compile(r"\b(\w+)_application::(?:\{([^}]*)\}|(\w+))")
+NAME_FOR_EVENTS = re.compile(r"\w+Events?|Refused")
 SCHEMA_NAME = re.compile(r"\b(" + "|".join(CONTEXTS) + r")\.[a-z_]+")
 PLACE_ROW = re.compile(r"^\|Place in the source code\|(.*)\|$")
 STATE_ROW = re.compile(r"^\|\[([^\]]+)\]\([^)]*\)\|([^|]+)\|$")
@@ -235,6 +237,28 @@ def check_schemas(root, all_crates):
     return problems
 
 
+def names_taken_from(context, text):
+    for match in NAMES_OF_APPLICATION.finditer(text):
+        if match.group(1) == context:
+            yield from re.findall(r"\w+", match.group(2) or match.group(3))
+
+
+def check_notifications(root, all_crates):
+    problems = []
+    for crate in all_crates:
+        if crate.ring != "adapters":
+            continue
+        only_notified_by = NOTIFICATIONS.get(crate.context, set()) - CONTEXT_MAP.get(crate.context, set())
+        for file, text in production_files(crate):
+            for raising in sorted(only_notified_by):
+                for name in sorted(set(names_taken_from(raising, text))):
+                    if not NAME_FOR_EVENTS.fullmatch(name):
+                        problems.append(
+                            f"{relative(root, file)} of {crate.name} takes {name} from {raising}-application. {crate.context.capitalize()} is only notified by {raising.capitalize()} and uses none of its use cases, see {CONNECTIONS}. Let the event of {raising.capitalize()} carry what the receiver needs."
+                        )
+    return problems
+
+
 def owners_of_issued_proofs(crate, text):
     imported = {match.group(1) for match in IMPORTED_PROOF.finditer(text)} or {crate.context or crate.name}
     owners = set()
@@ -334,6 +358,7 @@ def problems_of(root):
     return (
         check_dependencies(all_crates)
         + check_schemas(root, all_crates)
+        + check_notifications(root, all_crates)
         + check_proof_and_admission(root, all_crates)
         + check_view_writes(root, all_crates)
         + check_places(root, all_crates)
