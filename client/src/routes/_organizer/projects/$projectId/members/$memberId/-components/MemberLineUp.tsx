@@ -11,9 +11,15 @@ type MemberLineUpProps = {
 }
 
 export function MemberLineUp({ projectId, entry, onDone }: MemberLineUpProps) {
-  const [asking, setAsking] = useState(false)
-  useFocusAfterQuestion(asking, !entry.asked)
+  const loadedView = entry.asked ? 'asked' : 'line-up'
+  const [askingView, setAskingView] = useState<typeof loadedView>()
+  const view = askingView ?? loadedView
+  useFocusAfterQuestion(askingView !== undefined, view)
 
-  if (entry.asked || asking) return <AskedLineUp projectId={projectId} entry={entry} onDone={onDone} onQuestionChange={setAsking} />
-  return <RemoveFromLineUp projectId={projectId} entry={entry} />
+  function keepViewWhileAsking(open: boolean) {
+    setAskingView(open ? view : undefined)
+  }
+
+  if (view === 'asked') return <AskedLineUp projectId={projectId} entry={entry} onDone={onDone} onQuestionChange={keepViewWhileAsking} />
+  return <RemoveFromLineUp projectId={projectId} entry={entry} onQuestionChange={keepViewWhileAsking} />
 }

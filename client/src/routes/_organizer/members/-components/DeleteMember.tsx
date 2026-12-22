@@ -5,7 +5,14 @@ import { Section } from '@/components/Section'
 import { useTranslate } from '@/l10n/translate'
 import { memberErrorMessage } from './memberErrorMessage'
 
-export function DeleteMember({ member, locked, onDeleted }: { member: Member; locked: boolean; onDeleted: () => Promise<void> }) {
+type DeleteMemberProps = {
+  member: Member
+  locked: boolean
+  onDeleted: () => Promise<void>
+  onQuestionChange?: (open: boolean) => void
+}
+
+export function DeleteMember({ member, locked, onDeleted, onQuestionChange }: DeleteMemberProps) {
   const translate = useTranslate()
   const name = `${member.firstName} ${member.lastName}`
   const consequence = translate('member-delete-consequence', { name })
@@ -33,6 +40,7 @@ export function DeleteMember({ member, locked, onDeleted }: { member: Member; lo
         description={consequence}
         disabled={locked}
         onConfirm={remove}
+        onOpenChange={onQuestionChange}
       />
     </Section>
   )

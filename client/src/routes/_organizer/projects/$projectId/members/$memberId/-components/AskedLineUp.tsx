@@ -25,7 +25,7 @@ export function AskedLineUp({ projectId, entry, onDone, onQuestionChange }: Aske
   const queryClient = useQueryClient()
   const navigate = useNavigate()
   const name = `${entry.firstName} ${entry.lastName}`
-  const { pending, failed, submit } = useSubmission()
+  const { pending, failed, submit, reset } = useSubmission()
   const [reading, setReading] = useState(false)
   const addId = useId()
   const focusAfterAdd = useFocusAfterSave(pending || reading)
@@ -86,7 +86,10 @@ export function AskedLineUp({ projectId, entry, onDone, onQuestionChange }: Aske
         description={stopConsequence}
         disabled={pending || reading}
         onConfirm={stop}
-        onOpenChange={onQuestionChange}
+        onOpenChange={(open) => {
+          reset()
+          onQuestionChange(open)
+        }}
       />
       <div role="alert" className="mt-2 max-w-reading empty:hidden">
         {failed && <Alert variant="error">{translate('error-unexpected')}</Alert>}

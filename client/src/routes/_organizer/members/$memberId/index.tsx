@@ -26,16 +26,16 @@ function EditMemberPage() {
   const { memberId } = Route.useParams()
   const members = useListMembers()
   const organizers = useListOrganizers()
-  const [deleted, setDeleted] = useState<Member>()
+  const [asked, setAsked] = useState<Member>()
   const list = dataOf(members.data)
   const organizerIds = dataOf(organizers.data)
   if (!list || !organizerIds) return null
-  const member = list.find((candidate) => String(candidate.id) === memberId) ?? deleted
+  const member = list.find((candidate) => String(candidate.id) === memberId) ?? asked
   if (!member) return <Navigate to="/members" />
   return (
     <>
       <PageTitle title={translate('member-edit-title', { name: `${member.firstName} ${member.lastName}` })} />
-      <MemberForm member={member} organizer={organizerIds.includes(member.id)} onDeleted={() => setDeleted(member)} />
+      <MemberForm member={member} organizer={organizerIds.includes(member.id)} onDeleteQuestionChange={(open) => setAsked(open ? member : undefined)} />
     </>
   )
 }

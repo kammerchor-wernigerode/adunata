@@ -13,9 +13,10 @@ type DeleteSectionProps = {
   locked: boolean
   unsaved: boolean
   onDeleted: (count: number) => Promise<void>
+  onQuestionChange?: (open: boolean) => void
 }
 
-export function DeleteSection({ section, locked, unsaved, onDeleted }: DeleteSectionProps) {
+export function DeleteSection({ section, locked, unsaved, onDeleted, onQuestionChange }: DeleteSectionProps) {
   const id = useId()
   const translate = useTranslate()
   const failureArea = useRef<HTMLDivElement>(null)
@@ -61,7 +62,10 @@ export function DeleteSection({ section, locked, unsaved, onDeleted }: DeleteSec
         description={[consequence, unsaved && translate('section-delete-unsaved')].filter(Boolean).join(' ')}
         disabled={locked || count === undefined}
         onConfirm={remove}
-        onOpenChange={(open) => setAskedCount(open ? liveCount : undefined)}
+        onOpenChange={(open) => {
+          setAskedCount(open ? liveCount : undefined)
+          onQuestionChange?.(open)
+        }}
         onCloseAutoFocus={focusRetry}
       />
     </Section>

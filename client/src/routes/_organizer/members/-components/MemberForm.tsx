@@ -22,13 +22,13 @@ const fields = ['firstName', 'lastName', 'mail', 'language', 'active', 'organize
 
 type MemberValues = MemberChange & { organizer: boolean }
 
-type MemberFormProps = { member?: Member; organizer?: boolean; onDeleted?: () => void }
+type MemberFormProps = { member?: Member; organizer?: boolean; onDeleteQuestionChange?: (open: boolean) => void }
 
 function changesWithMember({ queryKey }: Query) {
   return /^\/api\/(organizers|projects|gatherings)(\/|$)/.test(String(queryKey[0]))
 }
 
-export function MemberForm({ member, organizer = false, onDeleted }: MemberFormProps) {
+export function MemberForm({ member, organizer = false, onDeleteQuestionChange }: MemberFormProps) {
   const id = useId()
   const translate = useTranslate()
   const navigate = useNavigate()
@@ -221,10 +221,8 @@ export function MemberForm({ member, organizer = false, onDeleted }: MemberFormP
           key={member.id}
           member={member}
           locked={isSubmitting}
-          onDeleted={() => {
-            onDeleted?.()
-            return done({ deleted: `${member.firstName} ${member.lastName}` })
-          }}
+          onDeleted={() => done({ deleted: `${member.firstName} ${member.lastName}` })}
+          onQuestionChange={onDeleteQuestionChange}
         />
       )}
     </>

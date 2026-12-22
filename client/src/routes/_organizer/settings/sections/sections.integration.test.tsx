@@ -565,6 +565,19 @@ describe('deletion of a section', () => {
     expect(await screen.findByText('Alto was deleted. 22 members now have no section.')).toBeTruthy()
   })
 
+  it('keeps the question open when the section disappears from the list behind it', async () => {
+    signedIn(choir(), [...membersOf(1, 3), ...membersOf(2, 22)])
+    server.use(http.delete('*/api/sections/:id', () => new HttpResponse(null, { status: 404 })))
+    const { queryClient } = renderApp('/settings/sections/2')
+    await screen.findByText(/^Alto has 22 members/)
+    const question = await openQuestion('Delete section')
+    server.use(http.get('*/api/sections', () => HttpResponse.json([{ id: 1, name: 'Soprano' }])))
+    await act(() => queryClient.refetchQueries({ queryKey: ['/api/sections'] }))
+    expect(screen.getByRole('alertdialog', { name: 'Delete Alto?' })).toBe(question)
+    await userEvent.click(within(question).getByRole('button', { name: 'Delete section' }))
+    expect(await screen.findByText('Alto was deleted. 22 members now have no section.')).toBeTruthy()
+  })
+
   it('names one former member in the alert', async () => {
     signedIn(choir(), [...membersOf(1, 3), ...membersOf(2, 1)])
     const { router } = renderApp('/settings/sections/2')

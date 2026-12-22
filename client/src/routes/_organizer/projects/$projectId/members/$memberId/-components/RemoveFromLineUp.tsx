@@ -7,7 +7,13 @@ import { Section } from '@/components/Section'
 import { joinPlaces } from '@/l10n/places'
 import { useLocale, useTranslate } from '@/l10n/translate'
 
-export function RemoveFromLineUp({ projectId, entry }: { projectId: number; entry: LineUpEntry }) {
+type RemoveFromLineUpProps = {
+  projectId: number
+  entry: LineUpEntry
+  onQuestionChange: (open: boolean) => void
+}
+
+export function RemoveFromLineUp({ projectId, entry, onQuestionChange }: RemoveFromLineUpProps) {
   const translate = useTranslate()
   const { locale } = useLocale()
   const queryClient = useQueryClient()
@@ -44,6 +50,7 @@ export function RemoveFromLineUp({ projectId, entry }: { projectId: number; entr
         title={translate('line-up-member-remove-title', { name })}
         description={consequence}
         onConfirm={remove}
+        onOpenChange={onQuestionChange}
       />
     </Section>
   )

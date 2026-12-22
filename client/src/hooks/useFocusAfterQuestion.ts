@@ -1,10 +1,11 @@
 import { useEffect, useRef } from 'react'
 
-export function useFocusAfterQuestion(asking: boolean, triggerIsGone: boolean) {
-  const wasAsking = useRef(asking)
+export function useFocusAfterQuestion(asking: boolean, view: string) {
+  const previous = useRef({ asking, view })
 
   useEffect(() => {
-    if (wasAsking.current && !asking && triggerIsGone) document.querySelector<HTMLElement>('main h1')?.focus()
-    wasAsking.current = asking
-  }, [asking, triggerIsGone])
+    const closedWithItsTrigger = previous.current.asking && !asking && previous.current.view !== view
+    previous.current = { asking, view }
+    if (closedWithItsTrigger) document.querySelector<HTMLElement>('main h1')?.focus()
+  }, [asking, view])
 }

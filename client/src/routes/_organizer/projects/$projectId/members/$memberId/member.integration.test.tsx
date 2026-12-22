@@ -259,6 +259,18 @@ describe('page of one member in a project', () => {
     await expectFailureInQuestion('Remove from the line-up')
     expect(router.state.location.pathname).toBe('/projects/7/members/2')
   })
+
+  it('keeps the question of the removal open when the member is asked again behind it and changes the view with "Back"', async () => {
+    serve()
+    const { queryClient } = renderApp('/projects/7/members/2')
+    await openQuestion('Remove from the line-up')
+    server.use(getGetLineUpEntryMockHandler({ ...clara, asked: true, gatherings: [] }))
+    await act(() => queryClient.refetchQueries({ queryKey: ['/api/projects/7/line-up/2'] }))
+    expect(screen.getByRole('alertdialog', { name: 'Remove Clara Grün from the line-up?' })).toBeTruthy()
+    await closeQuestion()
+    expect(screen.getByRole('button', { name: 'Stop asking' })).toBeTruthy()
+    await waitFor(() => expect(document.activeElement).toBe(screen.getByRole('heading', { level: 1, name: 'Clara Grün in Weihnachtsoratorium' })))
+  })
 })
 
 const probe: Gathering = {
@@ -632,6 +644,17 @@ describe('page of an asked member in a project', () => {
     const { router } = renderApp('/projects/7/members/4')
     await expectFailureInQuestion('Stop asking')
     expect(router.state.location.pathname).toBe('/projects/7/members/4')
+  })
+
+  it('drops the error of a failed addition once "Stop asking" opens its question', async () => {
+    serveAsked()
+    server.use(http.post('*/api/projects/7/line-up', () => new HttpResponse(null, { status: 500 })))
+    renderApp('/projects/7/members/4')
+    await userEvent.click(await screen.findByRole('button', { name: 'Add to the line-up' }))
+    await screen.findByText('Something went wrong. Try again.')
+    await waitFor(() => expect(screen.getByRole<HTMLButtonElement>('button', { name: 'Stop asking' }).disabled).toBe(false))
+    await openQuestion('Stop asking')
+    expect(screen.queryByText('Something went wrong. Try again.')).toBeNull()
   })
 
   it('shows the view of the line-up without an error when "Stop asking" finds the member there meanwhile', async () => {

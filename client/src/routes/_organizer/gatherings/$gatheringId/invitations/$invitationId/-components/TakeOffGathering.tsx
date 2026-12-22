@@ -17,8 +17,9 @@ export function TakeOffGathering({ gathering, invitationId, name }: { gathering:
   const open = gathering.projectIds.length > 0 && !gathering.cancelled && !gathering.ended
   const lineUp = dataOf(useListLineUpAt(gathering.id, { query: { enabled: open } }).data)
   const offered = open && lineUp?.some((member) => member.invitationId === invitationId && !member.takenOut) === true
-  useFocusAfterQuestion(asking, !offered)
-  if (!offered && !asking) return null
+  const shown = offered || asking
+  useFocusAfterQuestion(asking, shown ? 'section' : 'none')
+  if (!shown) return null
   const consequence = translate('taken-out-consequence', { name })
 
   async function takeOff() {

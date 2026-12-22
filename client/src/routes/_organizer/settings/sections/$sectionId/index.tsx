@@ -21,15 +21,15 @@ function EditSectionPage() {
   const translate = useTranslate()
   const { sectionId } = Route.useParams()
   const sections = useListSections()
-  const [deleted, setDeleted] = useState<Section>()
+  const [asked, setAsked] = useState<Section>()
   const list = dataOf(sections.data)
   if (!list) return null
-  const section = list.find((candidate) => String(candidate.id) === sectionId) ?? deleted
+  const section = list.find((candidate) => String(candidate.id) === sectionId) ?? asked
   if (!section) return <Navigate to="/settings/sections" />
   return (
     <>
       <PageTitle title={translate('section-edit-title', { name: section.name })} />
-      <SectionForm section={section} onDeleted={() => setDeleted(section)} />
+      <SectionForm section={section} onDeleteQuestionChange={(open) => setAsked(open ? section : undefined)} />
     </>
   )
 }

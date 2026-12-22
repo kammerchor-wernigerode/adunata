@@ -653,6 +653,19 @@ describe('member form', () => {
       expect(screen.queryByText('Something went wrong. Try again.')).toBeNull()
     })
 
+    it('keeps the question open when the member disappears from the list behind it', async () => {
+      signedIn()
+      deleting(404)
+      const { queryClient, router } = renderApp('/members/2')
+      const question = await openQuestion('Delete member')
+      server.use(http.get('*/api/members', () => HttpResponse.json([johannes, ada])))
+      await act(() => queryClient.refetchQueries({ queryKey: getListMembersQueryKey() }))
+      expect(screen.getByRole('alertdialog', { name: 'Delete Clara Schumann?' })).toBe(question)
+      await userEvent.click(within(question).getByRole('button', { name: 'Delete member' }))
+      expect(await screen.findByText('Clara Schumann was deleted.')).toBeTruthy()
+      expect(router.state.location.pathname).toBe('/members')
+    })
+
     it('names the refusal of the last organizer in the question until it closes', async () => {
       signedIn()
       const { router } = renderApp('/members/2')

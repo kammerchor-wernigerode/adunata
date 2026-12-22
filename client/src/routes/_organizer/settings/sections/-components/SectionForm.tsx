@@ -35,8 +35,8 @@ function nameErrorMessage(translate: Translate, error: ServerFieldError): string
   }
 }
 
-/** The form that adds a section or, given one, renames it, and stores the members ticked in its list "Members" with the name. While the list does not show, a save stores only the name, and the ticks return with the list. `onDeleted` learns that the server deleted the section, before the list opens. */
-export function SectionForm({ section, onDeleted }: { section?: EnsembleSection; onDeleted?: () => void }) {
+/** The form that adds a section or, given one, renames it, and stores the members ticked in its list "Members" with the name. While the list does not show, a save stores only the name, and the ticks return with the list. */
+export function SectionForm({ section, onDeleteQuestionChange }: { section?: EnsembleSection; onDeleteQuestionChange?: (open: boolean) => void }) {
   const id = useId()
   const translate = useTranslate()
   const navigate = useNavigate()
@@ -140,10 +140,8 @@ export function SectionForm({ section, onDeleted }: { section?: EnsembleSection;
           section={section}
           locked={isSubmitting}
           unsaved={changed.length > 0}
-          onDeleted={(count) => {
-            onDeleted?.()
-            return done({ deleted: section.name, deletedMembers: count })
-          }}
+          onDeleted={(count) => done({ deleted: section.name, deletedMembers: count })}
+          onQuestionChange={onDeleteQuestionChange}
         />
       )}
     </>
