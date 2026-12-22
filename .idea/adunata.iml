@@ -18,6 +18,7 @@
       <sourceFolder url="file://$MODULE_DIR$/server/access/adapters/src" isTestSource="false" />
       <sourceFolder url="file://$MODULE_DIR$/server/access/application/src" isTestSource="false" />
       <sourceFolder url="file://$MODULE_DIR$/server/access/domain/src" isTestSource="false" />
+      <sourceFolder url="file://$MODULE_DIR$/server/participation/application/src" isTestSource="false" />
       <sourceFolder url="file://$MODULE_DIR$/server/participation/domain/src" isTestSource="false" />
       <sourceFolder url="file://$MODULE_DIR$/server/use-case/src" isTestSource="false" />
       <excludeFolder url="file://$MODULE_DIR$/.claude/worktrees" />

@@ -1,0 +1,121 @@
+use participation_domain::{
+    Gathering, GatheringId, Invitation, InvitationId, LineUp, MemberId, Placement, ProjectId,
+    SecretHash,
+};
+use time::Date;
+use use_case::Failure;
+
+use crate::{Instance, MailSubject, PlannedGathering, Store, Suppliers};
+
+pub fn distinct<T: Ord>(items: impl IntoIterator<Item = T>) -> Vec<T> {
+    let mut items: Vec<T> = items.into_iter().collect();
+    items.sort_unstable();
+    items.dedup();
+    items
+}
+
+pub fn without<T: Copy + PartialEq>(items: &[T], others: &[T]) -> Vec<T> {
+    let only_here = |item: &T| !others.contains(item);
+    items.iter().copied().filter(only_here).collect()
+}
+
+pub fn about_invitations(ids: &[InvitationId]) -> Vec<MailSubject> {
+    ids.iter().copied().map(MailSubject::Invitation).collect()
+}
+
+pub fn own_links<I: Instance>(
+    instance: &I,
+) -> impl FnMut() -> Result<SecretHash, Failure> + use<'_, I> {
+    || instance.create().map(|secret| secret.hash)
+}
+
+pub fn projects_of<'a>(
+    gatherings: impl IntoIterator<Item = &'a PlannedGathering>,
+) -> Vec<ProjectId> {
+    distinct(
+        gatherings
+            .into_iter()
+            .flat_map(|planned| planned.gathering.projects.iter().copied()),
+    )
+}
+
+pub async fn line_up_of<C: Send, S: Store<C>>(
+    store: &S,
+    connection: &mut C,
+    project: ProjectId,
+) -> Result<LineUp, Failure> {
+    let found = store.line_ups(connection, &[project]).await?.pop();
+    Ok(found.unwrap_or_else(|| LineUp::empty(project)))
+}
+
+pub async fn invitations_for_change<C: Send, S: Store<C>, P: Suppliers<C>>(
+    store: &S,
+    suppliers: &P,
+    connection: &mut C,
+    gatherings: &[GatheringId],
+    members: &[MemberId],
+) -> Result<(Vec<MemberId>, Vec<Invitation>), Failure> {
+    let held = suppliers.hold_members(connection, members).await?;
+    let invitations = store
+        .load_for_change_at(connection, gatherings, &held)
+        .await?;
+    Ok((held, invitations))
+}
+
+pub struct Place {
+    pub placement: Placement,
+    pub members: Vec<MemberId>,
+}
+
+pub async fn placement<C: Send, S: Store<C>, P: Suppliers<C>>(
+    store: &S,
+    suppliers: &P,
+    connection: &mut C,
+    (changing, gatherings): (&[ProjectId], &[GatheringId]),
+    members: &[MemberId],
+    today: Date,
+) -> Result<Place, Failure> {
+    let planned = suppliers
+        .gatherings_by_first_day(connection, gatherings, today)
+        .await?;
+    let around = projects_of(&planned);
+    let projects = distinct(changing.iter().copied().chain(around));
+    placement_of(store, suppliers, connection, &planned, &projects, members).await
+}
+
+pub async fn placement_of<C: Send, S: Store<C>, P: Suppliers<C>>(
+    store: &S,
+    suppliers: &P,
+    connection: &mut C,
+    planned: &[PlannedGathering],
+    projects: &[ProjectId],
+    members: &[MemberId],
+) -> Result<Place, Failure> {
+    let ids: Vec<GatheringId> = planned.iter().map(PlannedGathering::id).collect();
+    let (members, invitations) =
+        invitations_for_change(store, suppliers, connection, &ids, members).await?;
+    let line_ups = store.line_ups(connection, projects).await?;
+    let gatherings: Vec<Gathering> = planned
+        .iter()
+        .map(|known| known.gathering.clone())
+        .collect();
+    Ok(Place {
+        placement: Placement::new(gatherings, line_ups, invitations),
+        members,
+    })
+}
+
+pub async fn store_placement<C: Send, S: Store<C>>(
+    store: &S,
+    connection: &mut C,
+    placement: &Placement,
+) -> Result<(), Failure> {
+    for line_up in placement.changed_line_ups() {
+        store.store_line_up(connection, &line_up).await?;
+    }
+    let invitations = placement.changed_invitations();
+    if !invitations.is_empty() {
+        store.store_invitations(connection, &invitations).await?;
+    }
+    Ok(())
+}
