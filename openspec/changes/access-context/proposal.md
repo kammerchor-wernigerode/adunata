@@ -32,7 +32,7 @@ None.
 
 ## Impact
 
-- Server: new crates `server/use-case`, `server/access/domain`, `server/access/application` and `server/access/adapters`. `server/src/access.rs` and `server/src/members.rs` keep their integration tests and lose their routes, rules and SQL. `access.rs` then holds what the binary gives Access, and `server/src/roster.rs`, `api.rs`, `main.rs` and `responses.rs` change. `roster-application` and `roster-adapters` change where they use the shared types and where the routes of members move in.
+- Server: new crates `server/use-case`, `server/access/domain`, `server/access/application` and `server/access/adapters`. `server/src/access.rs` and `server/src/members.rs` keep their integration tests and lose their routes, rules and SQL. `access.rs` then holds what the binary gives Access, and `server/src/roster.rs`, `api.rs`, `main.rs`, `responses.rs` and `secret.rs` change. `actions.rs` is new and holds the layer that logs each action. The crate `web` gets what the inbound adapters of both contexts share. `roster-application` and `roster-adapters` change where they use the shared types and where the routes of members move in.
 - Database: migration `0019` creates the schema `access` and moves three tables into it. The foreign keys into `roster.members` stay as they are.
 - API: `client/openapi.json` and the generated client code change with the routes named above.
 - Client: the member list, the member form and the types of the session.
