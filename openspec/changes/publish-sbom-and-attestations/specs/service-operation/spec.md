@@ -93,8 +93,8 @@ A release SHALL publish nothing until the build provenance and the SBOM of both 
 - **THEN** nothing is published and the release workflow names the artifact and the kind of attestation
 
 #### Scenario: Attested SBOM differs
-- **WHEN** the attested SBOM of an archive differs from the SBOM in the archive or from the SBOM file next to it
-- **THEN** nothing is published and the release workflow names the archive
+- **WHEN** the attested SBOM of an archive or an image differs from the SBOM inside it, or the SBOM file next to an archive differs from the SBOM in the archive
+- **THEN** nothing is published and the release workflow names the archive or the image
 
 #### Scenario: Check without publishing
 - **WHEN** a maintainer starts the release workflow by hand for a commit that meets every other condition of a release
