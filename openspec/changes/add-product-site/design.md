@@ -51,7 +51,7 @@ Alternatives: Plain static files need no dependency, but the two pages would rep
 
 `llms.txt` stands in for an `agents.txt`. Two unrelated Internet-Drafts use that name, both have expired and neither is a standard. `llms.txt` is German like the pages and takes its sentences from them. `humans.txt` names the association and no person. The manifest sets `display` to `browser`, because the site is no application to install. Its icons are the icon of Adunata.
 
-The layout writes the canonical address, the Open Graph properties and the keywords. The preview picture is the overview of the first page. Google ignores keywords, other search engines may read them.
+The layout writes the canonical address, the Open Graph properties and the keywords. The preview picture is the overview of the first page. The first page also names the site and its publisher as structured data of schema.org, because Google takes the name of a site from there. The block is data and runs nothing. Google ignores keywords, other search engines may read them.
 
 ### Pictures come in cut, Astro makes the formats
 

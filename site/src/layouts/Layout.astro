@@ -4,6 +4,7 @@ import overview from '../assets/app/overview-light.png'
 import ChoirMark from '../assets/choir-mark.svg'
 import GitHubMark from '../assets/github-mark.svg'
 import Wordmark from '../assets/wordmark.svg'
+import { overviewText } from '../overview-text'
 
 type Props = {
   title: string
@@ -16,6 +17,14 @@ const { title, description, keywords, link } = Astro.props
 const isFirstPage = link.href !== '/'
 const address = new URL(isFirstPage ? '/' : Astro.url.pathname.replace(/\.html$/, ''), Astro.site)
 const preview = await getImage({ src: overview, format: 'png' })
+const website = {
+  '@context': 'https://schema.org',
+  '@type': 'WebSite',
+  name: 'Adunata',
+  url: address,
+  inLanguage: 'de',
+  publisher: { '@type': 'Organization', name: 'Kammerchor Wernigerode', url: 'https://kammerchor-wernigerode.de' },
+}
 ---
 
 <!doctype html>
@@ -44,7 +53,9 @@ const preview = await getImage({ src: overview, format: 'png' })
     <meta property="og:image" content={new URL(preview.src, Astro.site)}>
     <meta property="og:image:width" content={preview.attributes.width}>
     <meta property="og:image:height" content={preview.attributes.height}>
+    <meta property="og:image:alt" content={overviewText}>
     <meta name="twitter:card" content="summary_large_image">
+    {isFirstPage && <script is:inline type="application/ld+json" set:html={JSON.stringify(website)} />}
     <Font cssVariable="--typeface" preload />
   </head>
   <body>

@@ -8,12 +8,13 @@ import Singer from '../assets/drawings/singer.svg'
 import Travel from '../assets/drawings/travel.svg'
 import AppPicture from '../components/AppPicture.astro'
 import Layout from '../layouts/Layout.astro'
+import { overviewText } from '../overview-text'
 ---
 
 <Layout
   title="Probenwochenende planen in Projektchor und Projektorchester | Adunata"
   description="Adunata zeigt, wer wann beim Probenwochenende da ist und wie viele Schlafplätze fehlen. Eingeladene antworten ohne App und ohne Konto."
-  keywords={['Projektchor', 'Projektorchester', 'Probenwochenende', 'Konzert', 'Zusagen', 'Absagen', 'Anwesenheit', 'Register', 'Übernachtung', 'Mitfahrgelegenheit']}
+  keywords={['Projektchor', 'Projektorchester', 'Probenwochenende', 'Konzert', 'Zusagen', 'Absagen', 'Anwesenheit', 'Register', 'Übernachtung', 'Schlafplätze', 'Mitfahrgelegenheit']}
   link={{ href: '/selbst-betreiben', text: 'Selbst betreiben' }}
 >
   <div class="panel intro">
@@ -22,7 +23,7 @@ import Layout from '../layouts/Layout.astro'
     <Choir class="drawing choir" />
   </div>
   <div class="rows">
-    <AppPicture class="wide" name="overview" alt="Liste der 14 Zusagen mit Register und einem Balken für die Tage von Freitag bis Sonntag, zu sehen sind die ersten 8. Anna Bergmann ist die ganze Zeit da und braucht ein Bett, Friedrich Dornbusch kommt nur von Samstag um 9 Uhr bis Sonntag um 12:30 Uhr. Miriam Çelik schreibt dazu, dass sie am Freitag später kommt." />
+    <AppPicture class="wide" name="overview" alt={overviewText} />
     <AppPicture class="narrow" name="overview-phone" alt="Liste der 14 Zusagen mit Register und einem Balken für die Tage von Freitag bis Sonntag, zu sehen sind die ersten 5. Anna Bergmann ist die ganze Zeit da und braucht ein Bett, Jonas Albrecht kommt von Freitag um 18 Uhr bis Sonntag um 15 Uhr. Miriam Çelik schreibt dazu, dass sie am Freitag später kommt." />
   </div>
 
