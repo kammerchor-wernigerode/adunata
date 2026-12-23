@@ -137,6 +137,7 @@ pnpm run dev
 |-|-|
 |`pnpm run build`|Builds the pages into `site/dist`|
 |`pnpm run test`|Tests that read the pages in `site/dist`, so run the build first|
+|`pnpm run check`|Types of the pages and components, such as a missing property of a component|
 |`pnpm run lint:licenses`|Licenses of the installed packages against the list in `server/deny.toml` and the exceptions in `site/license-exceptions.json`. Needs Linux or macOS, because the packages of sharp for Windows have other names|
 
 `factory/checks.sh` does not build the site. The job `site` of [CI](docs/maintenance/ci.md) runs these commands.

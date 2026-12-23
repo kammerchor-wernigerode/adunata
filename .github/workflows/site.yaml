@@ -41,6 +41,8 @@ jobs:
         run: pnpm install --frozen-lockfile
       - name: Licenses
         run: pnpm run lint:licenses
+      - name: Types
+        run: pnpm run check
       - name: Commit of the latest release
         id: release
         env:
