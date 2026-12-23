@@ -31,7 +31,7 @@
 
 ## 6. Rules and guide
 
-- [ ] 6.1 Add the row for `site/`, the sentence on the language of the site and the site in the rule for licenses to `AGENTS.md`. Add a section on running, building and testing the site to `CONTRIBUTING.md`. Verify that the commands of the section run as written and that `python3 dev/markdown_links.py` prints nothing.
+- [x] 6.1 Add the row for `site/`, the sentence on the language of the site and the site in the rule for licenses to `AGENTS.md`. Add a section on running, building and testing the site to `CONTRIBUTING.md`. Verify that the commands of the section run as written and that `python3 dev/markdown_links.py` prints nothing.
 
 ## 7. Integration
 

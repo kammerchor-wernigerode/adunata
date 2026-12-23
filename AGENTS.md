@@ -10,6 +10,7 @@ This file routes. It names where things live and the rules that apply everywhere
 |`openspec/changes/`|Proposed and in-progress changes|
 |`openspec/config.yaml`|Rules for OpenSpec artifacts|
 |`openspec/README.md`|OpenSpec skills in use and the profile they need, read before running `openspec update`|
+|`site/`|The product site, two German pages for people outside the project, with a build of its own|
 |`factory/`|The software factory: its configuration, checks, scripts and dashboard|
 |`.agents/skills/factory/`|The orchestrator of the factory|
 |`.claude/agents/`|The roles of the factory, one file each|
@@ -69,7 +70,7 @@ The [testing concept](docs/arc42/08-cross-cutting-concepts.md#testing) says what
 
 - Every file follows `.editorconfig`.
 - Code holds no comments. `python3 dev/comments.py` fails when a file holds more comment lines than `dev/comments-baseline.json` allows. The skill `delete-comment` says what counts and where a fact goes instead.
-- Every dependency of server and client, including fonts, icons and tools for build and test, has a license approved by the OSI. A package that only tools for build and test use may have another license if [`client/license-exceptions.json`](client/license-exceptions.json) names it with a reason. Adunata meets the conditions of each license, such as shipping a notice or license text with the artifacts that contain the dependency. The commit that adds a dependency names its license.
+- Every dependency of server, client and product site, including fonts, icons and tools for build and test, has a license approved by the OSI. A package that only tools for build and test use may have another license if [`client/license-exceptions.json`](client/license-exceptions.json) or, for the site, [`site/license-exceptions.json`](site/license-exceptions.json) names it with a reason. Adunata meets the conditions of each license, such as shipping a notice or license text with the artifacts that contain the dependency. The commit that adds a dependency names its license.
 
 ### Rust
 
@@ -93,6 +94,7 @@ Rust code stays plain, so that it is easy to read and to change.
 ## Language
 
 - Code, comments, commit messages, specs, agent files, documentation and domain terms are English.
+- The pages of the product site are German and use the words of the people they address.
 - A spec quotes an interface text in English, as the English catalog holds it. It may add the German translation after it, as in `"Save & add another", in German "Speichern & Weiter"`, and never quotes a German text alone.
 
 ## Documentation
