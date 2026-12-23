@@ -13,17 +13,17 @@ Every page SHALL take its colours from one set of roles: page, surface, text, so
 - **THEN** every role takes its dark value and text on the surface reaches a contrast of at least 4.5:1
 
 ### Requirement: Primary colour
-The primary colour SHALL be the only colour of controls. It SHALL mark the main action, a chosen option, the current entry of the navigation, presence, the sign of an accepted invitation and the bar that runs down while a deletion can be withdrawn. The selected surface SHALL derive from the primary colour.
+The primary colour SHALL be the only colour of controls, except where "Places of an alert colour" gives a control an alert colour. It SHALL mark the main action, a chosen option, the current entry of the navigation, presence and the sign of an accepted invitation. The selected surface SHALL derive from the primary colour.
 
 #### Scenario: Main action
 - **WHEN** a page offers a main action
 - **THEN** exactly one button of the view is filled with the primary colour
-- **AND** each control of a list in the sense of the requirement "Controls of a list on the page colour", such as search, filters such as the trigger "More filters", in German "Weitere Filter", and sorting, has the colour that this requirement gives it and an edge
+- **AND** each control of a list in the sense of the requirement "List controls on the page colour", such as search, filters such as the trigger "More filters", in German "Weitere Filter", and sorting, has the colour that this requirement gives it and an edge
 - **AND** every other button that is no control of a list in the sense of that requirement has the surface colour and an edge, including the buttons "Previous" and "Next", in German "Zurück" and "Weiter", that turn the pages of a list
 
 #### Scenario: Brand colour of an instance
 - **WHEN** the value of the primary role changes
-- **THEN** the main action, chosen options, the current entry of the navigation, presence bars, the sign of an accepted invitation and the bar of a deletion that can be withdrawn follow it, and no other value needs a change
+- **THEN** the main action, chosen options, the current entry of the navigation, presence bars and the sign of an accepted invitation follow it, and no other value needs a change
 
 ### Requirement: Alert colours
 Error, warning and success SHALL each have a colour and a soft surface in both colour schemes. Each sign in an alert colour SHALL reach a contrast of at least 3:1 against the surface it sits on. Text on a soft surface SHALL reach at least 4.5:1.
@@ -33,7 +33,7 @@ Error, warning and success SHALL each have a colour and a soft surface in both c
 - **THEN** its sign reaches a contrast of at least 3:1 against the soft surface of the alert
 
 ### Requirement: Places of an alert colour
-An alert colour SHALL appear only on the surface and the edge of an alert, on the edge of a field with an error and on a sign. A sign stands in an alert, before the message of a field or before a short statement inside a row. A button, a chip, a tag, a chosen option, the focus indicator and text SHALL never carry an alert colour.
+An alert colour SHALL appear only on the surface and the edge of an alert, on the edge of a field with an error, on a sign and on a control whose meaning needs it. A sign stands in an alert, before the message of a field or before a short statement inside a row. The confirming button of a question before a destructive action SHALL carry the error colour, as "Look of the confirming button" describes. A chip, a tag, a chosen option, the focus indicator and text SHALL never carry an alert colour.
 
 #### Scenario: Alert with an action
 - **WHEN** a warning alert holds a button
@@ -52,8 +52,8 @@ An alert colour SHALL appear only on the surface and the edge of an alert, on th
 - **THEN** the field has an edge in the error colour, and the message below it has a sign in the error colour and the text colour
 
 #### Scenario: Deleting
-- **WHEN** a page offers an action that deletes something
-- **THEN** its button carries no alert colour
+- **WHEN** a page offers an action that deletes something and an organizer presses its button
+- **THEN** the button on the page carries no alert colour and the confirming button of the question is filled with the error colour
 
 ### Requirement: Signs of alerts
 Each kind of alert SHALL have a sign of its own shape, so that the kinds differ without colour. An error SHALL show an exclamation mark in a circle, a warning a triangle and a success a check mark in a circle. A screen reader SHALL not read the sign.
@@ -288,37 +288,6 @@ A section SHALL run from edge to edge of the screen, without side edges and with
 #### Scenario: Reading page between phone and desktop
 - **WHEN** someone opens a page of the reading width on a screen 600 px wide
 - **THEN** each section is a card with four edges
-
-### Requirement: Controls of a list on the page colour
-Controls that act on a list, such as search, filters and sorting, SHALL stand on the page colour and be filled with it, also while they are disabled. The same controls inside a form SHALL keep the surface colour. The buttons "Previous" and "Next", in German "Zurück" and "Weiter", that turn the pages of a list are no such controls and SHALL keep the surface colour and an edge.
-
-#### Scenario: Controls of the member list
-- **WHEN** an organizer opens the member list in light and in dark colours at 390 px with "More filters", in German "Weitere Filter", expanded
-- **THEN** the search field, the trigger "More filters" and each of the chips "All", "Active" and "Inactive" and the section chips that is not chosen have the computed background colour of the page, and a chosen chip shows the selected surface
-
-#### Scenario: Controls of the overview of a gathering
-- **WHEN** an organizer opens the overview of a gathering in light and in dark colours at 390 px with "More filters", in German "Weitere Filter", expanded
-- **THEN** the search field, the status chips, the trigger "More filters", each chip of sections, beds and cars that is not chosen and the selects "Sort by", in German "Sortieren nach", and "Group by", in German "Gruppieren nach", have the computed background colour of the page
-
-#### Scenario: Disabled trigger during a deletion
-- **WHEN** an organizer opens the page of a gathering at 390 px, clicks "Delete gathering", in German "Treffen löschen", and pauses the time of the withdraw period
-- **THEN** the trigger "More filters", in German "Weitere Filter", is disabled and has the computed background colour of the page in light and in dark colours
-
-#### Scenario: Order of the list of gatherings
-- **WHEN** an organizer opens the list of gatherings in light and in dark colours
-- **THEN** the chip "By project" or "By date", in German "Nach Projekt" or "Nach Datum", that is not chosen has the computed background colour of the page and the chosen one shows the selected surface
-
-#### Scenario: Same controls inside a form
-- **WHEN** an organizer opens the page "Edit line-up", in German "Mitwirkende bearbeiten", of a project at `/projects/:id/line-up`
-- **THEN** its search field and its chips that are not chosen have the computed background colour of a card, not of the page
-
-#### Scenario: Paging buttons on the surface colour
-- **WHEN** an organizer opens the second page of a member list longer than one page in light and in dark colours
-- **THEN** the buttons "Previous" and "Next", in German "Zurück" and "Weiter", have the computed background colour of a card and an edge of 1 px
-
-#### Scenario: Edge and forced colours stay
-- **WHEN** the operating system forces its own colours and an organizer opens the member list
-- **THEN** the search field, the chips and the trigger "More filters" still show their edge of 1 px, and a chosen chip its edge of 3 px in the colour of the system for a selection
 
 ### Requirement: Columns follow the width of the list
 A list SHALL show its rows in columns when the list itself is wide enough for the narrowest form of every column, and stacked otherwise. The width of the screen SHALL not decide it.
@@ -725,82 +694,6 @@ A page whose data does not load SHALL show the heading "The page is not loading 
 - **WHEN** a page fails to load in the English interface
 - **THEN** the heading, the text and the button are English
 
-### Requirement: Withdraw instead of confirm
-No dialog or second step SHALL ask "Are you sure?" before a deletion or a single removal, such as taking a member out of a line-up or off a gathering. The button of the action SHALL instead turn into a button that withdraws it for a period, and the action SHALL happen only when the period ends. The withdraw button SHALL name what it withdraws, such as "Withdraw deletion", in German "Löschen widerrufen", or "Withdraw removal", in German "Herausnehmen widerrufen".
-
-#### Scenario: No question
-- **WHEN** an organizer presses a button that deletes something or takes a member out
-- **THEN** no dialog and no question appear, and the same place offers to withdraw the action
-
-#### Scenario: Removal names its withdraw button
-- **WHEN** an organizer presses "Remove from the line-up" or "Take off this gathering"
-- **THEN** the button reads "Withdraw removal" and "Pause the time" stands next to it
-
-### Requirement: Look of the withdraw button
-The button SHALL keep the neutral look of a button before and during the withdraw period. When its label wraps, the number of seconds left SHALL stay on the line of the last word of the label.
-
-#### Scenario: Neutral button
-- **WHEN** a button of a deletion or a removal shows either of its states
-- **THEN** it has the look of a button with the variant `outline` and no warning colour
-
-#### Scenario: Number with the last word
-- **WHEN** an organizer presses "Delete member" on the form of a member 390 px wide with text at 200 % and the label "Withdraw deletion" wraps
-- **THEN** the number of seconds left stands on the same line as the word "deletion", directly after it
-
-### Requirement: Pause button of the withdraw period
-During the period a second button SHALL stand next to the withdraw button and stop the time. It SHALL read "Pause the time", in German "Zeit anhalten", while the time runs and "Let the time run", in German "Zeit weiterlaufen lassen", while it stands, and SHALL carry no `aria-pressed`. It SHALL appear when the period starts and disappear when the period ends or is withdrawn.
-
-#### Scenario: Second button during the period
-- **WHEN** an organizer presses "Delete member", in German "Mitglied löschen"
-- **THEN** a button with the accessible name "Pause the time", in German "Zeit anhalten", the variant `outline` and no `aria-pressed` stands next to "Withdraw deletion", in German "Löschen widerrufen", and it is gone once the deletion is withdrawn or the period ends
-
-### Requirement: Stopping the time in the withdraw period
-Only a press SHALL stop or run on the time, never pointer, hover or focus. Stopping SHALL hold the number of seconds and the bar together, and running on SHALL continue both from the rest. While the time stands, nothing SHALL be deleted or removed, however long it stands, and the form SHALL stay disabled. A disabled checkbox of that form that is checked SHALL still look checked. Leaving the page while the time stands SHALL send nothing.
-
-#### Scenario: Time stands
-- **WHEN** an organizer presses "Delete member", waits three seconds, presses "Pause the time" and then waits 60 seconds
-- **THEN** no request to delete goes out, the button reads "Let the time run", in German "Zeit weiterlaufen lassen", the withdraw button still shows 7, the bar has `animation-play-state` paused and the warning alert starts with "Anna Bergmann is not deleted while the time stands still."
-
-#### Scenario: Leave the page while the time stands
-- **WHEN** the time stands and the organizer leaves the form, then 60 seconds pass
-- **THEN** no request to delete goes out and the member stays
-
-#### Scenario: Checked box during the period
-- **WHEN** an organizer presses "Delete member" on the form of an active member and then "Pause the time", in the light and in the dark colour scheme and while the operating system forces its own colours
-- **THEN** the disabled checkbox "Active" shows its check mark and looks checked, as it did before the press
-
-### Requirement: Withdraw and focus during the period
-The withdraw button SHALL withdraw the action whether the time runs or stands. After a press the focus SHALL stay on the pressed button.
-
-#### Scenario: Withdraw while the time stands
-- **WHEN** the time stands and the organizer presses "Withdraw deletion"
-- **THEN** no request to delete goes out, the second button is gone and the status says "Anna Bergmann stays.", in German "Anna Bergmann bleibt."
-
-#### Scenario: Focus after a press
-- **WHEN** the organizer presses "Pause the time" and then "Let the time run" from the keyboard
-- **THEN** after each press the focus is on that same button
-
-### Requirement: Alert while the time stands
-While the time stands, the warning alert of the period SHALL say so in its first sentence, such as "Anna Bergmann is not deleted while the time stands still.", in German "Anna Bergmann wird nicht gelöscht, solange die Zeit steht.", and keep its other sentences. Once the time runs again, the alert SHALL show its text of a running period.
-
-#### Scenario: Time runs on from the rest
-- **WHEN** an organizer presses "Delete member", waits three seconds, presses "Pause the time", waits 60 seconds and then presses "Let the time run"
-- **THEN** the warning alert starts with "Anna Bergmann will be deleted shortly." again, no request to delete goes out within the next 6 seconds and the request to delete goes out 7 seconds after the press
-
-### Requirement: Announcements of the withdraw period
-A visually hidden region with `role="status"` SHALL speak "The time stands still. Nothing happens until you let it run.", in German "Die Zeit steht. Nichts geschieht, bis du sie weiterlaufen lässt.", once on each stop and "The time runs again.", in German "Die Zeit läuft weiter.", once on each run on. No region SHALL speak on every second.
-
-#### Scenario: One announcement per press
-- **WHEN** the organizer presses "Pause the time", then "Let the time run", and three seconds pass
-- **THEN** the hidden status region held "The time stands still. Nothing happens until you let it run." after the first press, holds "The time runs again." after the second, and its text does not change while the seconds pass
-
-### Requirement: Layout of the buttons in the withdraw period
-The withdraw button and the button that stops the time SHALL be at least 2.75rem high and wrap a long label. They SHALL stand side by side in a wide container and below each other in a narrow one.
-
-#### Scenario: Narrow container
-- **WHEN** the form is shown 320 px wide, or 390 px wide with text at 200 %, during the period
-- **THEN** the two buttons stand below each other, no label is cut and the page scrolls only vertically
-
 ### Requirement: Refused save
 A form SHALL show a refused save that no field explains as an `Alert` of the kind error. The alert SHALL stand in a region with `role="alert"` that exists before the failure. A field that the server marks SHALL carry `aria-invalid` and an edge of 2 px in the error colour.
 
@@ -876,13 +769,6 @@ A bar at the bottom of a section, or right after the card it ends, SHALL run fro
 - **WHEN** someone reads `client/src/components/Section.tsx` and `client/src/components/ActionBar.tsx`
 - **THEN** neither names the container variant `@max-reading/page` or `@max-columns/page`, each takes its classes per page width from `client/src/hooks/usePageWidth.ts`, and a unit test fails when a class of the reading width in that file uses a variant of the form `@max-<name>/page:` other than `@max-reading/page:` or a class of the listing width one other than `@max-columns/page:`
 
-### Requirement: Long words in the texts of a withdraw period
-Every text of a deletion or a removal with a withdraw period that names a title or a name, before, during and after the period, SHALL wrap a word without spaces inside its section, so the page scrolls only vertically on a phone.
-
-#### Scenario: Deletion of a record with a long name
-- **WHEN** an organizer deletes and then withdraws a gathering, a project, a member and a section, each with a title or name of 100 characters without spaces, at 320 px and at 390 px with text at 200 %
-- **THEN** each text that names it shows the whole word inside the page and the page scrolls only vertically
-
 ### Requirement: Layout of a container settles on the first paint
 A layout that follows the width of its container SHALL paint the form of its real width on the first paint and SHALL not switch to another form afterwards unless the container or the text size changes. A wide container SHALL never show its narrow form, not even for one frame. A container that has no width, such as a hidden one, SHALL show its narrow form, except that a day strip of up to 7 days shows one cell per day.
 
@@ -943,7 +829,7 @@ Each scenario below presses the button so that the focus lies on the body while 
 - **THEN** the step shows "Something went wrong. Try again." and "Save and add to the project" is enabled and has the focus
 
 #### Scenario: Controls of a gathering
-- **WHEN** an organizer presses "Cancel gathering", in German "Treffen absagen", in the question of the page of a gathering, "Resend", in German "Neu senden", next to a failed mail in the overview, "Take back {name}" in the list "Taken out", and "Resend" and "Revoke link", in German "Link widerrufen", on the page of an invitation, and each request fails
+- **WHEN** an organizer presses "Resend", in German "Neu senden", next to a failed mail in the overview, "Take back {name}" in the list "Taken out", and "Resend" and "Revoke link", in German "Link widerrufen", on the page of an invitation, and each request fails
 - **THEN** each control shows "Something went wrong. Try again." and the pressed button is enabled and has the focus
 
 #### Scenario: Controls of a member of a project
@@ -969,8 +855,8 @@ The rule "Focus after a failed request" SHALL hold unless the person has moved t
 - **WHEN** the server refuses a save of the form of a member with 422 for the field "Mail address"
 - **THEN** the focus is on the field "Mail address", not on "Save"
 
-### Requirement: Focus in menus, dialogs and withdraw periods after a failed request
-For an item of a menu, which closes with the press, the rule "Focus after a failed request" SHALL put the focus on the trigger of the menu. In an open dialog the focus SHALL never leave the dialog. The buttons of a withdraw period follow "Withdraw and focus during the period" instead.
+### Requirement: Focus in menus and dialogs after a failed request
+For an item of a menu, which closes with the press, the rule "Focus after a failed request" SHALL put the focus on the trigger of the menu. In an open dialog the focus SHALL never leave the dialog. The question before a destructive action follows "Failure in the question".
 
 #### Scenario: Sign-out from the menu
 - **WHEN** an organizer opens the menu "Account of {name}", in German "Konto von {name}", presses "Sign out", in German "Abmelden", and the sign-out fails
@@ -993,3 +879,144 @@ Every page SHALL name an icon for the browser tab and one for the home screen of
 #### Scenario: Home screen of a phone
 - **WHEN** a person adds a page of Adunata to the home screen of a phone
 - **THEN** the home screen shows the icon and no picture of the page
+
+### Requirement: Question before a destructive action
+A press on a button that deletes a member, a section, a project or a gathering, removes a member from a line-up, stops asking a member, takes a member off a gathering or cancels a gathering SHALL send no request and SHALL open a modal dialog with the role `alertdialog`. The action SHALL happen only after a press on the confirming button of that dialog. No such action SHALL start a period in which it can be withdrawn.
+
+#### Scenario: Press opens the question
+- **WHEN** an organizer presses "Delete member", in German "Mitglied löschen", on the form of Anna Bergmann
+- **THEN** no request to delete goes out and a dialog with the role `alertdialog` and the title "Delete Anna Bergmann?", in German "Anna Bergmann löschen?", is open
+
+#### Scenario: Nothing to withdraw
+- **WHEN** an organizer opens a page with one of these actions and presses its button
+- **THEN** the page shows no withdraw button, no button that stops a time, no bar that runs down and no number of seconds
+
+### Requirement: Title and description of the question
+The title of the question SHALL be a question that names the person or the thing of the action. Its description SHALL be the sentence of consequence that the page shows for the action, and it SHALL be the accessible description of the dialog. An action without a sentence of consequence SHALL have a question without a description.
+
+#### Scenario: Description from the page
+- **WHEN** an organizer presses "Delete member" on the form of Anna Bergmann
+- **THEN** the dialog has the accessible name "Delete Anna Bergmann?" and the accessible description "This also removes all invitations, responses and waiting mail of Anna Bergmann.", in German "Das entfernt auch alle Einladungen, Rückmeldungen und wartenden Mails von Anna Bergmann."
+
+#### Scenario: No sentence of consequence
+- **WHEN** an organizer presses "Delete gathering", in German "Treffen löschen", on a gathering whose section "Delete gathering" shows no sentence of consequence
+- **THEN** the dialog shows its title and its two buttons and has no description
+
+### Requirement: Text of an open question
+The title and the description of an open question SHALL keep the text they opened with, also when the data of the page loads again, changes or is gone, so the organizer confirms what they read. A page that replaces its whole content with "Page that does not load", or opens another page, because its data answers with an error, closes the question with it.
+
+#### Scenario: Data changes behind the question
+- **WHEN** an organizer presses "Delete gathering" on a gathering whose sentence of consequence reads "12 members get the cancellation mail. All responses are lost." and the overview then loads again with 11 such members
+- **THEN** the description of the open question still reads "12 members get the cancellation mail. All responses are lost."
+
+#### Scenario: Data goes behind the question
+- **WHEN** the question of a deletion is open and a new load of the data of the page gets no answer from the server
+- **THEN** the question stays open with its title and its description
+
+### Requirement: Buttons of the question
+The question SHALL have exactly two buttons: "Back", in German "Zurück", with the variant `outline`, and a confirming button whose label equals the label of the button that opened the question. When the question opens, the focus SHALL be on "Back", so Enter right after the press confirms nothing.
+
+#### Scenario: Labels
+- **WHEN** an organizer presses "Remove from the line-up", in German "Aus den Mitwirkenden nehmen", on the page of Clara Grün
+- **THEN** the question shows "Back", in German "Zurück", and "Remove from the line-up", in German "Aus den Mitwirkenden nehmen", and no button that closes it with a cross
+
+#### Scenario: Enter after the press
+- **WHEN** an organizer activates "Delete member" with the keyboard and presses Enter again once the question is open
+- **THEN** the focus was on "Back", the question closes and no request to delete goes out
+
+### Requirement: Closing the question
+"Back" and Escape SHALL close the question, send nothing and put the focus on the button that opened it. A press outside the question SHALL not close it. While the question is open, the focus SHALL never move to an element outside it.
+
+#### Scenario: Escape
+- **WHEN** the question "Delete Anna Bergmann?" is open and the organizer presses Escape
+- **THEN** the question closes, no request to delete goes out and "Delete member" has the focus
+
+#### Scenario: Press outside
+- **WHEN** the question "Delete Anna Bergmann?" is open and the organizer presses on the page behind it
+- **THEN** the question stays open and no request goes out
+
+#### Scenario: Tab stays inside
+- **WHEN** the question is open and the organizer presses Tab three times
+- **THEN** the focus is on "Back" or on the confirming button after each press
+
+### Requirement: Question while its request runs
+A press on the confirming button SHALL send the request of the action once. While that request runs, both buttons of the question SHALL be disabled and neither Escape nor "Back" SHALL close it. After a success the question SHALL close and the page SHALL do what the action names as its outcome.
+
+#### Scenario: Two quick presses
+- **WHEN** an organizer presses the confirming "Delete member" twice before the button is disabled
+- **THEN** exactly one request to delete goes out
+
+#### Scenario: Escape during the request
+- **WHEN** the request of the confirmed action runs and the organizer presses Escape
+- **THEN** the question stays open and both of its buttons are disabled
+
+### Requirement: Failure in the question
+After a request that fails unexpectedly the question SHALL stay open, show "Something went wrong. Try again.", in German "Etwas ist schiefgegangen. Versuch es noch einmal.", as an `Alert` of the kind error in a region with `role="alert"` inside the dialog, enable both buttons and put the focus on the confirming button. A new press on the confirming button SHALL send the request again. Closing and opening the question SHALL remove the alert.
+
+#### Scenario: Server fails
+- **WHEN** an organizer confirms each of the eight questions and the server answers each request with status 500
+- **THEN** each question stays open, shows "Something went wrong. Try again." inside the dialog and its confirming button is enabled and has the focus
+
+#### Scenario: Failure is gone after a new opening
+- **WHEN** a question shows "Something went wrong. Try again.", the organizer presses "Back" and opens the question again
+- **THEN** the question shows no alert
+
+### Requirement: Look of the confirming button
+The confirming button of the question SHALL be filled with the error colour. Its label SHALL reach a contrast of at least 4.5:1 against its fill in the light and in the dark colour scheme, at rest and on hover. While the operating system forces its own colours, both buttons of the question SHALL keep a visible edge and a readable label. The button on the page that opens the question SHALL keep the variant `outline` and carry no alert colour.
+
+#### Scenario: Contrast in both schemes
+- **WHEN** the question "Delete Anna Bergmann?" is open in the light and in the dark colour scheme and the pointer rests on the confirming button and then leaves it
+- **THEN** the label of the confirming button reaches at least 4.5:1 against the fill of the button in each of the four states
+
+#### Scenario: Forced colours
+- **WHEN** the question is open while the operating system forces its own colours
+- **THEN** "Back" and the confirming button each show an edge and their label
+
+#### Scenario: Button on the page
+- **WHEN** an organizer opens a page that offers one of the eight actions
+- **THEN** the button of the action has the variant `outline` and no alert colour
+
+### Requirement: Backdrop of a dialog
+A dialog that locks the page behind it SHALL darken that page with half transparent black in the light and in the dark colour scheme, without a blur. The dialog SHALL have an edge of 1 px in the colour of the edge of a control, which sets it apart in the dark colour scheme, where its surface is close to the darkened page.
+
+#### Scenario: Backdrop in both schemes
+- **WHEN** an organizer opens the question "Delete Anna Bergmann?" or the dialog "Notify members?" in the light and in the dark colour scheme
+- **THEN** black at 50 % covers the whole page behind the dialog and the dialog has an edge of 1 px in the colour of the edge of a field
+
+### Requirement: Narrow question
+The question SHALL wrap a title, a name and a label without cutting them. At 320 px and at 390 px with text at 200 % it SHALL scroll only vertically, and both buttons SHALL be reachable with their whole label.
+
+#### Scenario: Name of 100 characters
+- **WHEN** an organizer opens the question of the deletion of a gathering, a project, a member and a section, each with a title or name of 100 characters without spaces, at 320 px and at 390 px with text at 200 %
+- **THEN** each question shows the whole word in its title, scrolls only vertically and shows both buttons with their whole label
+
+#### Scenario: Long label
+- **WHEN** an organizer with a German interface opens the question of "Aus den Mitwirkenden nehmen" at 390 px with text at 200 %
+- **THEN** the label of the confirming button wraps and is not cut
+
+### Requirement: List controls on the page colour
+Controls that act on a list, such as search, filters and sorting, SHALL stand on the page colour and be filled with it, also while they are disabled. The same controls inside a form SHALL keep the surface colour. The buttons "Previous" and "Next", in German "Zurück" and "Weiter", that turn the pages of a list are no such controls and SHALL keep the surface colour and an edge.
+
+#### Scenario: Controls of the member list
+- **WHEN** an organizer opens the member list in light and in dark colours at 390 px with "More filters", in German "Weitere Filter", expanded
+- **THEN** the search field, the trigger "More filters" and each of the chips "All", "Active" and "Inactive" and the section chips that is not chosen have the computed background colour of the page, and a chosen chip shows the selected surface
+
+#### Scenario: Controls of the overview of a gathering
+- **WHEN** an organizer opens the overview of a gathering in light and in dark colours at 390 px with "More filters", in German "Weitere Filter", expanded
+- **THEN** the search field, the status chips, the trigger "More filters", each chip of sections, beds and cars that is not chosen and the selects "Sort by", in German "Sortieren nach", and "Group by", in German "Gruppieren nach", have the computed background colour of the page
+
+#### Scenario: Order of the list of gatherings
+- **WHEN** an organizer opens the list of gatherings in light and in dark colours
+- **THEN** the chip "By project" or "By date", in German "Nach Projekt" or "Nach Datum", that is not chosen has the computed background colour of the page and the chosen one shows the selected surface
+
+#### Scenario: Same controls inside a form
+- **WHEN** an organizer opens the page "Edit line-up", in German "Mitwirkende bearbeiten", of a project at `/projects/:id/line-up`
+- **THEN** its search field and its chips that are not chosen have the computed background colour of a card, not of the page
+
+#### Scenario: Paging buttons on the surface colour
+- **WHEN** an organizer opens the second page of a member list longer than one page in light and in dark colours
+- **THEN** the buttons "Previous" and "Next", in German "Zurück" and "Weiter", have the computed background colour of a card and an edge of 1 px
+
+#### Scenario: Edge and forced colours stay
+- **WHEN** the operating system forces its own colours and an organizer opens the member list
+- **THEN** the search field, the chips and the trigger "More filters" still show their edge of 1 px, and a chosen chip its edge of 3 px in the colour of the system for a selection

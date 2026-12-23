@@ -161,10 +161,10 @@ A save that fails for another reason SHALL show "Something went wrong. Try again
 - **THEN** the page of the project shows no alert about a saved project
 
 ### Requirement: Deleting a project
-Deleting a project SHALL delete its line-up, its asked members with their stored declines, every link to it and every mail of the project, and keep every invitation. It SHALL delete all of them and the project in one action or nothing at all. When the period ends Adunata SHALL delete the project and open the gathering list with its notice. A failed deletion SHALL show the text of `error-unexpected` in a region with `role="alert"` of its own, and the project SHALL stay.
+Deleting a project SHALL delete its line-up, its asked members with their stored declines, every link to it and every mail of the project, and keep every invitation. It SHALL delete all of them and the project in one action or nothing at all. After the confirmation of the question Adunata SHALL delete the project and open the gathering list with its notice. A failed deletion SHALL show the text of `error-unexpected` in the open question, and the project SHALL stay.
 
 #### Scenario: Delete
-- **WHEN** an organizer presses "Delete project" in the form of the project Weihnachtsoratorium and waits ten seconds
+- **WHEN** an organizer presses "Delete project" in the form of the project Weihnachtsoratorium and confirms the question
 - **THEN** the project is deleted and the gathering list opens with "Weihnachtsoratorium was deleted."
 
 #### Scenario: Deleting keeps the invitations
@@ -181,7 +181,7 @@ Deleting a project SHALL delete its line-up, its asked members with their stored
 
 #### Scenario: Deletion fails
 - **WHEN** the server answers the deletion with status 500
-- **THEN** the section shows the text of `error-unexpected` in its own alert region and the form stays open
+- **THEN** the question stays open and shows the text of `error-unexpected`, and the form stays behind it
 
 #### Scenario: Database fails in the middle of a deletion
 - **WHEN** an organizer deletes a project and the database fails after the line-up is removed
@@ -200,34 +200,6 @@ For a project with several gatherings the sentence of consequence SHALL then rea
 #### Scenario: Sentence of consequence
 - **WHEN** an organizer opens the form of a project with 4 gatherings, then of a project with one gathering and then of a project without a gathering
 - **THEN** the section "Delete project" reads "This also removes the line-up, the asked members and the links to the project. The 4 gatherings stay with everyone who stands at them.", then "This also removes the line-up, the asked members and the links to the project. The gathering stays with everyone who stands at it." and then "This also removes the line-up, the asked members and the links to the project."
-
-### Requirement: Button for deleting a project
-The section's button "Delete project" SHALL never ask for a confirmation. It SHALL turn into "Withdraw deletion", in German "Löschen widerrufen", with the seconds left for ten seconds, keep the variant `outline` and keep the focus. The number of seconds SHALL carry `aria-hidden`.
-
-#### Scenario: Delete without a confirmation
-- **WHEN** an organizer presses "Delete project" in the form of the project Weihnachtsoratorium
-- **THEN** no confirmation is asked, the button reads "Withdraw deletion" with the seconds left and keeps the focus
-
-### Requirement: Notice while a deletion is pending
-While the period runs a region with `role="status"` SHALL read "Weihnachtsoratorium will be deleted shortly. Press the button again to withdraw it. The list of gatherings opens afterwards.", in German "Weihnachtsoratorium wird gleich gelöscht. Drücke den Knopf noch einmal, um das zu widerrufen. Danach geht es zur Liste der Treffen.".
-
-#### Scenario: Notice during the period
-- **WHEN** an organizer presses "Delete project" in the form of the project Weihnachtsoratorium
-- **THEN** the region with `role="status"` reads "Weihnachtsoratorium will be deleted shortly. Press the button again to withdraw it. The list of gatherings opens afterwards."
-
-### Requirement: Notice while the time stands
-While the time stands, the first sentence of the status region SHALL read "Weihnachtsoratorium is not deleted while the time stands still.", in German "Weihnachtsoratorium wird nicht gelöscht, solange die Zeit steht.", and the other sentences SHALL stay.
-
-#### Scenario: Time stands
-- **WHEN** an organizer presses "Delete project" in the form of the project Weihnachtsoratorium and then "Pause the time"
-- **THEN** the status region reads "Weihnachtsoratorium is not deleted while the time stands still. Press the button again to withdraw it. The list of gatherings opens afterwards.", and after "Let the time run" it reads "Weihnachtsoratorium will be deleted shortly. Press the button again to withdraw it. The list of gatherings opens afterwards." again
-
-### Requirement: Withdrawing a deletion
-Pressing the button again SHALL keep the project and read "Weihnachtsoratorium stays.", in German "Weihnachtsoratorium bleibt.".
-
-#### Scenario: Withdraw
-- **WHEN** an organizer presses "Delete project" and then "Withdraw deletion" within ten seconds
-- **THEN** the project stays and the status region reads "Weihnachtsoratorium stays."
 
 ### Requirement: Page of a project
 The page SHALL live at `/projects/<id>` in listing width and SHALL have no tiles and no key figures. Its head SHALL show the name as `h1` and directly below it, muted, the span and the number of gatherings as one block with the name, such as "Fri, December 4 – Sun, December 20, 2026, 4 gatherings", in German "Fr., 4. – So., 20. Dezember 2026, 4 Treffen", with the span as `gathering-saved` writes it and the number as `gatherings-count` writes it.
@@ -1634,52 +1606,12 @@ For each gathering of the project that is neither cancelled nor ended and also l
 - **WHEN** the gathering "Generalprobe" of Weihnachtsoratorium also lies in Passion, whose line-up holds Clara, and Clara accepted it
 - **THEN** the sentence goes on with "Clara Grün stays at Generalprobe, because Clara Grün is also in the line-up of Passion." and the acceptance at "Generalprobe" is not counted as lapsing
 
-### Requirement: Withdraw period of removing from the line-up
-"Remove from the line-up" SHALL never ask. It SHALL turn into "Withdraw removal", in German "Herausnehmen widerrufen", with the seconds left for ten seconds, as "Withdraw instead of confirm" of `user-interface` describes.
-
-#### Scenario: Start the period
-- **WHEN** an organizer presses "Remove from the line-up" on the page of Clara Grün
-- **THEN** the button reads "Withdraw removal" with the seconds left behind `aria-hidden`, keeps the variant `outline` and the focus, "Pause the time" stands next to it, the region reads "Clara Grün will be removed shortly. Press the button again to withdraw it. The page of the project opens afterwards.", in German "Clara Grün wird gleich herausgenommen. Drücke den Knopf noch einmal, um das zu widerrufen. Danach geht es zur Seite des Projekts.", and no request goes out
-
-#### Scenario: Withdraw
-- **WHEN** the organizer presses "Withdraw removal" within ten seconds
-- **THEN** no request goes out, Clara stays in the line-up and the region reads "Clara Grün stays in the line-up.", in German "Clara Grün wirkt weiter mit."
-
-#### Scenario: Bar in forced colours
-- **WHEN** the period runs with forced colours
-- **THEN** the draining bar of the button is hidden
-
-### Requirement: Status region of the withdraw period of removing from the line-up
-While the period runs a region with `role="status"` SHALL say that the member is removed shortly, that the button withdraws it and that the page of the project opens afterwards. While the time stands, the first sentence SHALL instead say that the member is not removed while the time stands still, and the other sentences SHALL stay.
-
-#### Scenario: Time stands
-- **WHEN** the organizer then presses "Pause the time"
-- **THEN** the region reads "Clara Grün is not removed while the time stands still. Press the button again to withdraw it. The page of the project opens afterwards.", in German "Clara Grün wird nicht herausgenommen, solange die Zeit steht. Drücke den Knopf noch einmal, um das zu widerrufen. Danach geht es zur Seite des Projekts.", and after "Let the time run" it reads "Clara Grün will be removed shortly. Press the button again to withdraw it. The page of the project opens afterwards." again
-
-### Requirement: Outcome of removing from the line-up
-When the period ends, Adunata SHALL take the member out of the line-up and open the page of the project with "{name} was removed from the line-up.", in German "{name} ist aus den Mitwirkenden genommen.", as an `Alert` of the kind success with `data-arrival-focus`.
-
-#### Scenario: Period ends
-- **WHEN** an organizer presses "Remove from the line-up" on the page of Clara Grün and waits ten seconds
-- **THEN** Clara is out of the line-up and the page of the project opens with the focus on "Clara Grün was removed from the line-up."
-
-### Requirement: Error of removing from the line-up
-A failed removal SHALL show the text of `error-unexpected` as an `Alert` of the kind error in a region of its own with `role="alert"` that keeps to the reading width, like the region with `role="status"` above it, and the member SHALL stay in the line-up.
-
-#### Scenario: Removal fails
-- **WHEN** the server answers the removal with status 500
-- **THEN** the page stays, shows the text of `error-unexpected` in its region with `role="alert"` and Clara stays in the line-up
-
-#### Scenario: Width of the error of a removal
-- **WHEN** the removal fails on a screen 1280 px wide
-- **THEN** the region with `role="alert"` has the class `max-w-reading` and is no wider than the region with `role="status"`
-
 ### Requirement: Narrow page of one member
 A name or a title of 100 characters on the page of one member SHALL break and never be cut. At 320 px, at 390 px with text at 200 % and in a wide container, in light and dark and with forced colours, the page SHALL scroll only vertically.
 
 #### Scenario: Long name at enlarged text
-- **WHEN** the page shows a member with a last name of 100 characters without spaces at 390 px with text at 200 % during the withdraw period
-- **THEN** the whole name is visible in the heading and the sentences, the buttons stand below each other and the page has no horizontal scrollbar
+- **WHEN** the page shows a member with a last name of 100 characters without spaces at 390 px with text at 200 %
+- **THEN** the whole name is visible in the heading and the sentences and the page has no horizontal scrollbar
 
 ### Requirement: Taken out member and the link to a project
 A gathering where a member of the line-up is taken out SHALL be closed to the member's link to the project: the page behind the link SHALL not list it, and an answer to it and its calendar file SHALL answer with status 404 and store nothing. The other gatherings of the project SHALL stay open to the link as before.
@@ -2390,38 +2322,6 @@ After the action "Add to the line-up" the page SHALL read the member again on ev
 - **WHEN** an organizer presses "Add to the line-up" on the page of Mia Zander and the read of the member after the action rejects
 - **THEN** "Add to the line-up" and "Stop asking" are enabled again without a reload
 
-### Requirement: Withdraw period of "Stop asking"
-"Stop asking" SHALL never ask. It SHALL turn into "Withdraw stop asking", in German "Nicht mehr anfragen widerrufen", with the seconds left for ten seconds behind `aria-hidden`, keep the variant `outline` and the focus, and offer "Pause the time", as "Withdraw instead of confirm" and "Pause button of the withdraw period" of `user-interface` describe.
-
-#### Scenario: Start the period
-- **WHEN** an organizer presses "Stop asking" on the page of Mia Zander
-- **THEN** the button reads "Withdraw stop asking" with the seconds behind `aria-hidden`, "Pause the time" stands next to it, the region reads "Mia Zander will no longer be asked shortly. Press the button again to withdraw it. The page of the project opens afterwards." and no request goes out
-
-### Requirement: Message while the period of "Stop asking" runs
-While the period runs a region with `role="status"` SHALL read "{name} will no longer be asked shortly. Press the button again to withdraw it. The page of the project opens afterwards.", in German "{name} ist gleich nicht mehr angefragt. Drücke den Knopf noch einmal, um das zu widerrufen. Danach geht es zur Seite des Projekts."
-
-#### Scenario: Region while the period runs
-- **WHEN** the period of "Stop asking" runs on the page of Mia Zander
-- **THEN** a region with `role="status"` reads "Mia Zander will no longer be asked shortly. Press the button again to withdraw it. The page of the project opens afterwards."
-
-### Requirement: Message while the time stands or after a withdrawal of "Stop asking"
-While the time stands the first sentence of the region SHALL read "{name} stays asked while the time stands still.", in German "{name} bleibt angefragt, solange die Zeit steht.", and the other sentences SHALL stay. A withdrawal SHALL read "{name} stays asked.", in German "{name} bleibt angefragt."
-
-#### Scenario: Time stands
-- **WHEN** the organizer then presses "Pause the time"
-- **THEN** the region reads "Mia Zander stays asked while the time stands still. Press the button again to withdraw it. The page of the project opens afterwards."
-
-#### Scenario: Withdraw
-- **WHEN** the organizer presses "Withdraw stop asking" within ten seconds
-- **THEN** no request goes out, Mia stays asked and the region reads "Mia Zander stays asked."
-
-### Requirement: Outcome of "Stop asking"
-When the period ends, Adunata SHALL end the asked state of the member, make the link to the project invalid, delete the declines the member stored as an asked member of this project and send no mail. A mail of the project that still waits in the outbox SHALL go out and carry the link that no longer works. The page of the project SHALL open with "{name} is no longer asked.", in German "{name} ist nicht mehr angefragt.", as an `Alert` of the kind success with `data-arrival-focus`.
-
-#### Scenario: Period ends
-- **WHEN** an organizer presses "Stop asking" on the page of Mia Zander, who declined one gathering, and waits ten seconds
-- **THEN** Mia is not asked, her link opens the page of an invalid link, her decline is gone, the outbox holds no new mail and the page of the project opens with the focus on "Mia Zander is no longer asked."
-
 ### Requirement: Invitation after "Stop asking"
 After "Stop asking" the member SHALL be neither asked nor in the line-up and MAY be invited again through the selection.
 
@@ -2430,15 +2330,15 @@ After "Stop asking" the member SHALL be neither asked nor in the line-up and MAY
 - **THEN** Mia gets the first mail of the project with a new link and is asked again
 
 ### Requirement: Failed "Stop asking"
-A failed action SHALL show `error-unexpected` as an `Alert` of the kind error in a region of its own with `role="alert"`, and the member SHALL stay asked. After a failure the page SHALL read the member again, so a member who joined the line-up meanwhile shows the view of a member of the line-up.
+A failed action SHALL show the text of `error-unexpected` in the open question, as "Failure in the question" of `user-interface` describes, and the member SHALL stay asked. After a failure the page SHALL read the member again. When that read shows that the member joined the line-up meanwhile, the question SHALL close and the page SHALL show the view of a member of the line-up without an error, with the focus on the main heading.
 
 #### Scenario: Stop asking fails
 - **WHEN** the server answers "Stop asking" with status 500
-- **THEN** the page stays, shows "Something went wrong. Try again." in its region with `role="alert"` and Mia stays asked
+- **THEN** the question stays open, shows "Something went wrong. Try again." inside the dialog and Mia stays asked
 
 #### Scenario: Member joined the line-up meanwhile
-- **WHEN** Mia joins the line-up through her link while the period of "Stop asking" runs, so the server answers with status 404
-- **THEN** the page shows the view of a member of the line-up with "Remove from the line-up" and "in the line-up" below the heading
+- **WHEN** Mia joins the line-up through her link while the question of "Stop asking" is open, and the organizer confirms, so the server answers with status 404
+- **THEN** the question closes and the page shows the view of a member of the line-up with "Remove from the line-up" and "in the line-up" below the heading, shows no error and has the focus on the main heading
 
 ### Requirement: Routes of the link of one member
 `POST /api/projects/{id}/members/{memberId}/revocation` SHALL revoke the link of a member who is asked or in the line-up and has a link to the project, and SHALL answer 204. `DELETE /api/projects/{id}/asked/{memberId}` SHALL stop asking an asked member and SHALL answer 204. Both SHALL need an organizer session and SHALL answer 401 without one. Both SHALL answer 404 and change nothing for an unknown project and for a member they do not apply to. Neither SHALL send a mail.
@@ -3131,11 +3031,11 @@ After the deletion of a project the gathering list SHALL take the place of the f
 - **THEN** the form of the project does not open, the gathering list shows and no error page appears
 
 ### Requirement: Long name in the texts of deleting a project
-The warning of the withdraw period and the message after a withdrawal of the deletion of a project SHALL wrap a name without spaces inside the page.
+The question before the deletion of a project SHALL wrap a name without spaces inside the dialog.
 
 #### Scenario: Name of 100 characters
-- **WHEN** an organizer presses "Delete project" on the form of a project whose name has 100 characters without spaces, shown at 390 px with text at 200 %, and then "Withdraw deletion"
-- **THEN** the warning and then the message "<name> stays." show the whole name inside the page, each carries the class `wrap-anywhere`, and the page scrolls only vertically
+- **WHEN** an organizer presses "Delete project" on the form of a project whose name has 100 characters without spaces, shown at 390 px with text at 200 %
+- **THEN** the title of the question shows the whole name and neither the page nor the dialog scrolls horizontally
 
 ### Requirement: Form of a gathering left during a wait
 A form of a gathering that the organizer left while it waits SHALL send no save and no check of the join and SHALL open no page. Leaving starts with the navigation away from the form, also while the next page still loads. A navigation that goes back to the form before the next page opened SHALL not count as leaving. A press of a save button while the next page loads SHALL send nothing. This SHALL hold for every wait of the form and of the step "Check the change".
@@ -3393,3 +3293,72 @@ Each project in `GET /api/projects` and in the projects of `GET /api/gatherings`
 #### Scenario: Preselection by a project
 - **WHEN** an organizer opens the selection of members for a gathering while one project has a line-up and another has none
 - **THEN** the preselection offers only the project with a line-up, with the number of its active members
+
+### Requirement: Question before removing from the line-up
+"Remove from the line-up", in German "Aus den Mitwirkenden nehmen", SHALL open the question "Remove {name} from the line-up?", in German "{name} aus den Mitwirkenden nehmen?", as "Question before a destructive action" of `user-interface` describes, with the sentences of consequence of the section "Line-up" as its description. The button on the page SHALL keep the variant `outline`.
+
+#### Scenario: Question
+- **WHEN** an organizer presses "Remove from the line-up" on the page of Clara Grün, whose section reads "Clara Grün then stands at no upcoming gathering of the project. One acceptance lapses."
+- **THEN** no request goes out and the question "Remove Clara Grün from the line-up?", in German "Clara Grün aus den Mitwirkenden nehmen?", shows those sentences and the buttons "Back", in German "Zurück", and "Remove from the line-up"
+
+#### Scenario: Back
+- **WHEN** the organizer presses "Back" in the question
+- **THEN** no request goes out and Clara stays in the line-up
+
+### Requirement: Member asked again behind the question
+When the member is asked again while the question of "Remove from the line-up" is open, the question SHALL stay open. Once it closes, the page SHALL show the view of an asked member with the focus on the main heading.
+
+#### Scenario: Back after the member is asked again
+- **WHEN** another organizer takes Clara Grün out of the line-up and asks her again while the question is open, the page loads again and the organizer presses "Back"
+- **THEN** no request goes out, the page shows "Stop asking" and the main heading has the focus
+
+### Requirement: Question before "Stop asking"
+"Stop asking", in German "Nicht mehr anfragen", SHALL open the question "Stop asking {name}?", in German "{name} nicht mehr anfragen?", as "Question before a destructive action" of `user-interface` describes, with the sentence of consequence that the page shows for the action as its description. The button on the page SHALL keep the variant `outline`.
+
+#### Scenario: Question
+- **WHEN** an organizer presses "Stop asking" on the page of Mia Zander
+- **THEN** no request goes out and the question "Stop asking Mia Zander?", in German "Mia Zander nicht mehr anfragen?", shows "The link to the project stops working then.", in German "Der Link zum Projekt gilt danach nicht mehr.", and the buttons "Back", in German "Zurück", and "Stop asking"
+
+#### Scenario: Back
+- **WHEN** the organizer presses "Back" in the question
+- **THEN** no request goes out and Mia stays asked
+
+### Requirement: Question before deleting a project
+The section's button "Delete project", in German "Projekt löschen", SHALL open the question "Delete {name}?", in German "{name} löschen?", as "Question before a destructive action" of `user-interface` describes, with the sentence of consequence of the section as its description. The button SHALL keep the variant `outline`.
+
+#### Scenario: Question
+- **WHEN** an organizer presses "Delete project" in the form of the project Weihnachtsoratorium, which has no gathering
+- **THEN** no request to delete goes out and the question "Delete Weihnachtsoratorium?", in German "Weihnachtsoratorium löschen?", shows "This also removes the line-up, the asked members and the links to the project." and the buttons "Back", in German "Zurück", and "Delete project"
+
+#### Scenario: Back
+- **WHEN** the organizer presses "Back" in the question
+- **THEN** no request to delete goes out and the project stays
+
+### Requirement: Outcome of a confirmed removal from the line-up
+After the confirmation of the question, Adunata SHALL take the member out of the line-up and open the page of the project with "{name} was removed from the line-up.", in German "{name} ist aus den Mitwirkenden genommen.", as an `Alert` of the kind success with `data-arrival-focus`. When the member left the line-up meanwhile, the page of the project SHALL open without that alert.
+
+#### Scenario: Confirm
+- **WHEN** an organizer presses "Remove from the line-up" on the page of Clara Grün and confirms the question
+- **THEN** Clara is out of the line-up and the page of the project opens with the focus on "Clara Grün was removed from the line-up."
+
+#### Scenario: Member left while the question is open
+- **WHEN** another organizer takes Clara Grün out of the line-up while the question is open and the page of Clara loads again
+- **THEN** no request to remove goes out and the page of the project opens in place of the page with the question
+
+#### Scenario: Member left meanwhile
+- **WHEN** another organizer takes Clara Grün out of the line-up while the question is open and the organizer confirms it
+- **THEN** the page of the project opens without "Clara Grün was removed from the line-up."
+
+### Requirement: Failed removal from the line-up
+A failed removal SHALL show the text of `error-unexpected` in the open question, as "Failure in the question" of `user-interface` describes, and the member SHALL stay in the line-up.
+
+#### Scenario: Removal fails
+- **WHEN** the server answers the removal with status 500
+- **THEN** the question stays open, shows the text of `error-unexpected` inside the dialog and Clara stays in the line-up
+
+### Requirement: Outcome of a confirmed "Stop asking"
+Once the question is confirmed, Adunata SHALL end the asked state of the member, make the link to the project invalid, delete the declines the member stored as an asked member of this project and send no mail. A mail of the project that still waits in the outbox SHALL go out and carry the link that no longer works. The page of the project SHALL open with "{name} is no longer asked.", in German "{name} ist nicht mehr angefragt.", as an `Alert` of the kind success with `data-arrival-focus`.
+
+#### Scenario: Confirm
+- **WHEN** an organizer presses "Stop asking" on the page of Mia Zander, who declined one gathering, and confirms the question
+- **THEN** Mia is not asked, her link opens the page of an invalid link, her decline is gone, the outbox holds no new mail and the page of the project opens with the focus on "Mia Zander is no longer asked."

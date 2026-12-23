@@ -53,55 +53,6 @@ An organizer SHALL be able to delete a member. Adunata SHALL then delete the mem
 - **WHEN** an organizer deletes a member
 - **THEN** the member, the member's invitations, responses, sessions and queued mail are gone and the member's invitation links no longer work
 
-### Requirement: Withdraw period of a deletion
-The form of the member SHALL send the deletion only after ten seconds in which the organizer can withdraw it. During those seconds the button "Delete member", in German "Mitglied löschen", SHALL read "Withdraw deletion", in German "Löschen widerrufen", with a number of seconds left that is hidden from screen readers and a bar in the primary colour that runs down. Next to it the button that stops the time SHALL stand, as "Pause button of the withdraw period" of the user interface describes.
-
-#### Scenario: Withdraw
-- **WHEN** the organizer presses "Withdraw deletion", in German "Löschen widerrufen", within the ten seconds
-- **THEN** no request to delete goes out, the button reads "Delete member", in German "Mitglied löschen", again and the status says "Anna Bergmann stays.", in German "Anna Bergmann bleibt."
-
-#### Scenario: Period ends
-- **WHEN** ten seconds pass without a second press
-- **THEN** the form sends the deletion and on success opens the member list with the alert "Anna Bergmann was deleted.", in German "Anna Bergmann ist gelöscht."
-
-#### Scenario: Leave the page
-- **WHEN** the organizer leaves the form within the ten seconds
-- **THEN** no request to delete goes out and the member stays
-
-#### Scenario: Refused deletion
-- **WHEN** the server refuses the deletion after the ten seconds
-- **THEN** the button reads "Delete member", in German "Mitglied löschen", again and the form shows an error alert with the reason
-
-#### Scenario: Stop the time
-- **WHEN** the organizer presses "Pause the time", in German "Zeit anhalten", during the ten seconds
-- **THEN** no request to delete goes out until the organizer presses "Let the time run", in German "Zeit weiterlaufen lassen", and the rest of the seconds pass
-
-### Requirement: Notice during the withdraw period
-Below the button a warning alert with `role="status"` SHALL say that the member will be deleted shortly, that pressing the button again withdraws it and that the member list loads afterwards. While the time stands, its first sentence SHALL instead say that the member is not deleted while the time stands still, and the other sentences SHALL stay. It SHALL name no number of seconds and SHALL not be announced every second.
-
-#### Scenario: Period to withdraw
-- **WHEN** an organizer presses "Delete member", in German "Mitglied löschen", on the form of Anna Bergmann
-- **THEN** no request to delete goes out, the button has the accessible name "Withdraw deletion", in German "Löschen widerrufen", and a warning alert says "Anna Bergmann will be deleted shortly. Press the button again to withdraw it. The member list opens afterwards.", in German "Anna Bergmann wird gleich gelöscht. Drücke den Knopf noch einmal, um das zu widerrufen. Danach geht es zur Mitgliederliste."
-
-#### Scenario: Time stands
-- **WHEN** the organizer then presses "Pause the time", in German "Zeit anhalten"
-- **THEN** the warning alert says "Anna Bergmann is not deleted while the time stands still. Press the button again to withdraw it. The member list opens afterwards.", in German "Anna Bergmann wird nicht gelöscht, solange die Zeit steht. Drücke den Knopf noch einmal, um das zu widerrufen. Danach geht es zur Mitgliederliste."
-
-#### Scenario: Time runs again
-- **WHEN** the organizer then presses "Let the time run", in German "Zeit weiterlaufen lassen"
-- **THEN** the warning alert says "Anna Bergmann will be deleted shortly. Press the button again to withdraw it. The member list opens afterwards." again
-
-### Requirement: Withdraw bar in forced colours and reduced motion
-In forced colours the bar SHALL disappear. While the operating system asks for reduced motion, the bar SHALL not move and the number SHALL still count.
-
-#### Scenario: Forced colours
-- **WHEN** an organizer presses "Delete member", in German "Mitglied löschen", while the page is shown in forced colours
-- **THEN** the bar disappears
-
-#### Scenario: Reduced motion
-- **WHEN** an organizer presses "Delete member", in German "Mitglied löschen", while the operating system asks for reduced motion
-- **THEN** the bar does not move and the number still counts
-
 ### Requirement: Member list
 Adunata SHALL show organizers the members sorted by last name, with a filter for active and inactive members, a filter by section and a search by name or mail address. A member SHALL show only when it passes all three. Each row SHALL show on its first line the name as a link with the labels "Inactive", in German "Inaktiv", and "Organizer", in German "Organisator", where they apply, then the mail address and the copy button. The search SHALL be the shared search field.
 
@@ -497,11 +448,11 @@ After the deletion of a member the member list SHALL take the place of the form 
 - **THEN** the member list the organizer came from opens, the form of Anna Bergmann does not, and going back once more opens the gathering list
 
 ### Requirement: Long name in the texts of deleting a member
-The sentence of consequence, the warning of the withdraw period and the message after a withdrawal of the deletion of a member SHALL wrap a name without spaces inside the page.
+The sentence of consequence and the question before the deletion of a member SHALL wrap a name without spaces, the sentence inside the page and the question inside the dialog.
 
 #### Scenario: Name of 100 characters
-- **WHEN** an organizer presses "Delete member" on the form of a member whose last name has 100 characters without spaces, shown at 390 px with text at 200 %, and then "Withdraw deletion"
-- **THEN** the sentence of consequence, the warning and then the message "<name> stays." show the whole name inside the page, each carries the class `wrap-anywhere`, and the page scrolls only vertically
+- **WHEN** an organizer presses "Delete member" on the form of a member whose last name has 100 characters without spaces, shown at 390 px with text at 200 %
+- **THEN** the sentence of consequence on the page and the title and the description of the question show the whole name, and neither the page nor the dialog scrolls horizontally
 
 ### Requirement: Control characters in the names of a member
 Adunata SHALL refuse a member whose first name or last name, after trimming, holds a control character, which is every character of the Unicode category Cc (U+0000 to U+001F, U+007F and U+0080 to U+009F). It SHALL answer with status 422 and the code `invalid` at the field `firstName` or `lastName` and store nothing. The codes `required` and `tooLong` SHALL take precedence. Stored names SHALL stay as they are.
@@ -546,3 +497,36 @@ After a save of the form of a member that ends with "Something went wrong. Try a
 #### Scenario: Refused field keeps the focus
 - **WHEN** the server refuses a save of the form of a new member with 422 for the field "Mail address"
 - **THEN** the field "Mail address" has the focus
+
+### Requirement: Question before deleting a member
+The button "Delete member", in German "Mitglied löschen", of the form of a member SHALL open the question "Delete {name}?", in German "{name} löschen?", as "Question before a destructive action" of `user-interface` describes, with the sentence of consequence of the form as its description. After the confirmation the form SHALL send the deletion and on success open the member list with the alert "{name} was deleted.", in German "{name} ist gelöscht.".
+
+#### Scenario: Question
+- **WHEN** an organizer presses "Delete member", in German "Mitglied löschen", on the form of Anna Bergmann
+- **THEN** no request to delete goes out and the question "Delete Anna Bergmann?", in German "Anna Bergmann löschen?", shows "This also removes all invitations, responses and waiting mail of Anna Bergmann." and the buttons "Back", in German "Zurück", and "Delete member"
+
+#### Scenario: Confirm
+- **WHEN** the organizer presses "Delete member" in the question
+- **THEN** the form sends the deletion once and on success opens the member list with the alert "Anna Bergmann was deleted.", in German "Anna Bergmann ist gelöscht."
+
+#### Scenario: Back
+- **WHEN** the organizer presses "Back" in the question
+- **THEN** no request to delete goes out, the member stays and the form shows no message about it
+
+### Requirement: Refused deletion of a member
+When the server refuses the deletion of a member with a reason, the question SHALL stay open and show that reason as an `Alert` of the kind error in a region with `role="alert"` inside the dialog, and the member SHALL stay. The focus SHALL move to "Back", because a new try cannot succeed. Closing and opening the question SHALL remove the reason.
+
+#### Scenario: Last organizer
+- **WHEN** an organizer confirms the deletion of the only active organizer and the server refuses it
+- **THEN** the question stays open and shows "The instance needs at least one active organizer.", in German "Die Instanz braucht mindestens einen aktiven Organisator.", inside the dialog, "Back" has the focus and the member stays
+
+#### Scenario: Reason is gone after a new opening
+- **WHEN** the question shows that reason, the organizer presses "Back" and opens the question again
+- **THEN** the question shows no alert
+
+### Requirement: Member deleted meanwhile
+When the server answers the deletion of a member with status 404, the form SHALL treat the member as deleted and open the member list as after a deletion.
+
+#### Scenario: Deleted in another window
+- **WHEN** an organizer confirms the deletion of Anna Bergmann, whom another organizer deleted meanwhile, so the server answers with status 404
+- **THEN** the member list opens with the alert "Anna Bergmann was deleted." and no error shows

@@ -1429,26 +1429,26 @@ For an open gathering in two projects without any invitation `{name}` in the sen
 - **THEN** the page reads "Whoever is in the line-up of Weihnachtsoratorium and Passion stands here." and shows the links "Weihnachtsoratorium", "Passion", "Add member to Weihnachtsoratorium" and "Add member to Passion"
 
 ### Requirement: Cancelling a gathering in a project
-For a gathering in a project and for a gathering with an invitation that is not notified yet, the question before a cancellation SHALL read "Cancel {title} and inform everyone who has a mail about it by mail?", in German "{title} absagen und alle, die eine Mail dazu haben, per Mail informieren?", in place of the question for a gathering without a project.
+For a gathering in a project and for a gathering with an invitation that is not notified yet, the description of the question before a cancellation SHALL read "Everyone who has a mail about it is informed by mail.", in German "Alle, die eine Mail dazu haben, werden per Mail informiert.", in place of the description for a gathering without a project.
 
 #### Scenario: Question in a project
 - **WHEN** an organizer chooses "Cancel gathering" on the overview of the gathering "Probe" in a project
-- **THEN** the section asks "Cancel Probe and inform everyone who has a mail about it by mail?"
+- **THEN** the question "Cancel Probe?" says "Everyone who has a mail about it is informed by mail."
 
 #### Scenario: Question after leaving the project
 - **WHEN** an organizer chooses "Cancel gathering" on the overview of the gathering "Probe", which left its project and keeps an invitation that is not notified
-- **THEN** the section asks "Cancel Probe and inform everyone who has a mail about it by mail?"
+- **THEN** the question "Cancel Probe?" says "Everyone who has a mail about it is informed by mail."
 
 ### Requirement: Cancelling a gathering with asked members or unknown invitations
-For a gathering whose overview counts more members in `cancellationMails` than it has rows, because a mail of a project named it to a member without a notified invitation there, the question before a cancellation SHALL be the one of a gathering in a project. The same SHALL hold while the invitations of the gathering are not known, because the overview has not loaded or failed to load.
+For a gathering whose overview counts more members in `cancellationMails` than it has rows, because a mail of a project named it to a member without a notified invitation there, the description of the question before a cancellation SHALL be the one of a gathering in a project. The same SHALL hold while the invitations of the gathering are not known, because the overview has not loaded or failed to load.
 
 #### Scenario: Question before the overview has loaded
 - **WHEN** an organizer chooses "Cancel gathering" on the overview of the gathering "Probe" in no project before its invitations are known
-- **THEN** the section asks "Cancel Probe and inform everyone who has a mail about it by mail?" and keeps that question when the invitations arrive
+- **THEN** the question "Cancel Probe?" says "Everyone who has a mail about it is informed by mail." and keeps that text when the invitations arrive
 
 #### Scenario: Question for asked members after leaving the project
 - **WHEN** an organizer chooses "Cancel gathering" on the overview of the gathering "Probe", which left its project, whose only invitation is notified and whose overview carries `cancellationMails` 2, because a mail of the project named it to an asked member
-- **THEN** the section asks "Cancel Probe and inform everyone who has a mail about it by mail?"
+- **THEN** the question "Cancel Probe?" says "Everyone who has a mail about it is informed by mail."
 
 ### Requirement: Page of an invitation that is not notified
 For an invitation that is not notified the section "Personal link" on the page of one invitation SHALL show "not notified yet", in German "noch nicht benachrichtigt", in place of the state of the link and SHALL show no "Revoke link". "Resend" there SHALL send the invitation mail and make the member notified. The response form SHALL work as for any invitation.
@@ -1641,35 +1641,6 @@ The section "This gathering" SHALL hold the button "Take off this gathering", in
 #### Scenario: Accessible name
 - **WHEN** an organizer opens the section "This gathering" for Clara Grün
 - **THEN** it holds the button "Take off this gathering" with the variant `outline` and the accessible name "Take off this gathering: Clara Grün", in German "Clara Grün von diesem Treffen nehmen"
-
-### Requirement: Withdraw period of taking off a gathering
-"Take off this gathering" SHALL never ask. It SHALL turn into "Withdraw removal", in German "Herausnehmen widerrufen", with the seconds left for ten seconds, as "Withdraw instead of confirm" of `user-interface` describes.
-
-#### Scenario: Withdraw
-- **WHEN** the organizer presses "Withdraw removal" within ten seconds at the gathering "Probe"
-- **THEN** no request goes out and the region reads "Clara Grün stays at Probe.", in German "Clara Grün steht weiter an Probe."
-
-### Requirement: Notice while the period of taking off runs
-While the period runs a region with `role="status"` SHALL say that the member is taken off shortly, that the button withdraws it and that the overview of the gathering opens afterwards. While the time stands, the first sentence SHALL instead say that the member is not taken off this gathering while the time stands still, and the other sentences SHALL stay.
-
-#### Scenario: Start the period
-- **WHEN** an organizer presses "Take off this gathering" on the page of the invitation of Clara Grün
-- **THEN** the button reads "Withdraw removal" with the seconds left behind `aria-hidden` and keeps the variant `outline` and the focus, "Pause the time" stands next to it, the region reads "Clara Grün will be taken off this gathering shortly. Press the button again to withdraw it. The overview of the gathering opens afterwards.", in German "Clara Grün wird gleich von diesem Treffen genommen. Drücke den Knopf noch einmal, um das zu widerrufen. Danach geht es zur Übersicht des Treffens.", and no request goes out
-
-#### Scenario: Time stands
-- **WHEN** the organizer then presses "Pause the time"
-- **THEN** the region reads "Clara Grün is not taken off this gathering while the time stands still. Press the button again to withdraw it. The overview of the gathering opens afterwards.", in German "Clara Grün wird nicht von diesem Treffen genommen, solange die Zeit steht. Drücke den Knopf noch einmal, um das zu widerrufen. Danach geht es zur Übersicht des Treffens.", and after "Let the time run" it reads "Clara Grün will be taken off this gathering shortly. Press the button again to withdraw it. The overview of the gathering opens afterwards." again
-
-### Requirement: Outcome of taking off a gathering
-When the period ends, Adunata SHALL take the member off the gathering and open its overview with "{name} was taken off this gathering.", in German "{name} ist von diesem Treffen genommen.", as an `Alert` of the kind success with `data-arrival-focus`. A failed removal SHALL show the text of `error-unexpected` as an `Alert` of the kind error in a region of its own with `role="alert"`, and the member SHALL stay at the gathering.
-
-#### Scenario: Period ends
-- **WHEN** an organizer presses "Take off this gathering" for Clara Grün and waits ten seconds
-- **THEN** the overview of the gathering opens with the focus on "Clara Grün was taken off this gathering." and lists Clara under "Taken out"
-
-#### Scenario: Removal fails
-- **WHEN** the server answers the removal with status 500
-- **THEN** the page stays, shows the text of `error-unexpected` in its region with `role="alert"` and Clara stays at the gathering
 
 ### Requirement: Action "Edit the line-up at this gathering"
 While a gathering in a project is neither cancelled nor ended, its section "At this gathering" SHALL offer "Edit the line-up at this gathering", in German "Mitwirkende an diesem Treffen bearbeiten", with the variant `outline`, next to "Add member" as a link in the look of a button that opens the page "Line-up at this gathering".
@@ -1948,3 +1919,25 @@ After a save of the response form that ends with "Something went wrong. Try agai
 #### Scenario: Focus moved on during the save
 - **WHEN** a member presses "Save response" on the card of one gathering on the page of a project, moves the focus into the comment of another card while the save runs, and the server answers with status 500
 - **THEN** the first card shows "Something went wrong. Try again." and the focus stays in the comment of the other card
+
+### Requirement: Question before taking off a gathering
+"Take off this gathering", in German "Von diesem Treffen nehmen", SHALL open the question "Take {name} off this gathering?", in German "{name} von diesem Treffen nehmen?", as "Question before a destructive action" of `user-interface` describes, with the sentence of consequence of the section "This gathering" as its description.
+
+#### Scenario: Question
+- **WHEN** an organizer presses "Take off this gathering" on the page of the invitation of Clara Grün
+- **THEN** no request goes out and the question "Take Clara Grün off this gathering?", in German "Clara Grün von diesem Treffen nehmen?", shows "The response lapses and the link to this gathering stops working. Clara Grün stays in the line-up.", in German "Die Antwort verfällt und der Link zu diesem Treffen gilt nicht mehr. Clara Grün wirkt weiter im Projekt mit.", and the buttons "Back", in German "Zurück", and "Take off this gathering"
+
+#### Scenario: Back
+- **WHEN** the organizer presses "Back" in the question
+- **THEN** no request goes out and Clara stays at the gathering
+
+### Requirement: Outcome of a confirmed taking off a gathering
+After the confirmation of the question, Adunata SHALL take the member off the gathering and open its overview with "{name} was taken off this gathering.", in German "{name} ist von diesem Treffen genommen.", as an `Alert` of the kind success with `data-arrival-focus`. A failed removal SHALL show the text of `error-unexpected` in the open question, as "Failure in the question" of `user-interface` describes, and the member SHALL stay at the gathering.
+
+#### Scenario: Confirm
+- **WHEN** an organizer presses "Take off this gathering" for Clara Grün and confirms the question
+- **THEN** the overview of the gathering opens with the focus on "Clara Grün was taken off this gathering." and lists Clara under "Taken out"
+
+#### Scenario: Removal fails
+- **WHEN** the server answers the removal with status 500
+- **THEN** the question stays open, shows the text of `error-unexpected` inside the dialog and Clara stays at the gathering
