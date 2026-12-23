@@ -141,6 +141,12 @@ jobs:
             verify "$1" "$2" "build provenance" https://slsa.dev/provenance/v1
             verify "$1" "$2" SBOM https://cyclonedx.org/bom
           }
+          compareAttested() {
+            if ! jq --exit-status --slurpfile sbom sbom.cdx.json 'any(.[]; .verificationResult.statement.predicate == $sbom[0])' attestations.json > /dev/null; then
+              echo "The attested SBOM of $1 differs from the SBOM inside it."
+              exit 1
+            fi
+          }
           architectures=$(jq --raw-output '[.manifests[].platform.architecture] | sort | join(" ")' index.json)
           if [ "$architectures" != "amd64 arm64" ]; then
             echo "The index names images for ${architectures:-no architecture} instead of one for amd64 and one for arm64."
@@ -149,6 +155,9 @@ jobs:
           for architecture in amd64 arm64; do
             digest=$(jq --raw-output --arg architecture "$architecture" '.manifests[] | select(.platform.architecture == $architecture) | .digest' index.json)
             verifyBoth "the image for $architecture" "oci://$image@$digest"
+            container=$(docker create --platform "linux/$architecture" "$image@$digest")
+            docker cp "$container:/share/licenses/sbom.cdx.json" sbom.cdx.json
+            compareAttested "the image for $architecture"
           done
           for system in x86_64-linux aarch64-linux; do
             archive="$RUNNER_TEMP/release/adunata-$system.tar.gz"
@@ -158,10 +167,7 @@ jobs:
               echo "adunata-$system.cdx.json differs from the SBOM in adunata-$system.tar.gz."
               exit 1
             fi
-            if ! jq --exit-status --slurpfile sbom sbom.cdx.json 'any(.[]; .verificationResult.statement.predicate == $sbom[0])' attestations.json > /dev/null; then
-              echo "The attested SBOM of adunata-$system.tar.gz differs from the SBOM in the archive."
-              exit 1
-            fi
+            compareAttested "adunata-$system.tar.gz"
           done
       - name: Checksums
         run: |
