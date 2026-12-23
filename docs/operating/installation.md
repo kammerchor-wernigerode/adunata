@@ -183,7 +183,7 @@ RestartPreventExitStatus=78
 
 ## First organizer
 
-Set `ADNT_BOOTSTRAP_ORGANIZER_MAIL` with both names, as the [configuration reference](configuration.md) describes. On NixOS set `organizerMail`, `organizerFirstName` and `organizerLastName` in `services.adunata.bootstrap`. When Adunata starts and finds no active organizer, it creates this member with the organizer role. The organizer then opens the instance, enters the address and signs in with the link from the mail. Once an organizer exists, Adunata creates no member from the settings. It still checks the names at every start while the mail address is set, so a name with a control character stops the start even then.
+Set `ADNT_BOOTSTRAP_ORGANIZER_MAIL` with both names, as the [configuration reference](configuration.md) describes. On NixOS set `organizerMail`, `organizerFirstName` and `organizerLastName` in `services.adunata.bootstrap`. When Adunata starts and finds no active organizer, it creates this member with the organizer role. The organizer then opens the instance, enters the address and signs in with the link from the mail. Once an organizer exists, Adunata creates no member from the settings. It still checks the mail address and the names at every start while the mail address is set, so a value that is too long or a name with a control character stops the start even then.
 
 ## Commands
 
@@ -194,7 +194,7 @@ The binary runs the server with `adunata serve`, which the image, the example un
 |0|The command succeeded.|
 |1|Any other failure, such as a wrong database password, a missing privilege in the database or a listen address in use.|
 |2|The arguments are wrong.|
-|65|The data in the database does not fit this release, such as a schema that a newer release migrated or a migration that fails on the data.|
+|65|The data in the database does not fit this release, such as a schema that a newer release migrated or a migration that fails on the data. For a command other than `serve`, a schema that is behind the release counts as well.|
 |75|The connection to the database failed for a reason that may pass, such as a database that does not answer yet or that shuts down. A socket path that does not exist counts as well, because Adunata cannot tell it from a socket that does not exist yet.|
 |78|The configuration is invalid.|
 
@@ -206,7 +206,7 @@ An operator who lost access to every organizer mailbox makes another member an o
 adunata grant-organizer organizer@example.org Ada Lovelace
 ```
 
-The command reads the same settings as the server, so pass it the same `--config` or `ADNT_CONFIG_FILE` if the service uses a [configuration file](configuration.md#configuration-file). It connects to the database and makes the member with that address an active organizer. It creates the member with both names if no member has the address. In a container run it with `docker compose exec adunata adunata grant-organizer …` or the equivalent of your platform. On NixOS and with the release binary run it as the service user with the settings of the service.
+The command reads the same settings as the server, so pass it the same `--config` or `ADNT_CONFIG_FILE` if the service uses a [configuration file](configuration.md#configuration-file). It connects to the database and makes the member with that address an active organizer. It creates the member with both names if no member has the address. It needs a database that the server of the same release has started against, because only `serve` migrates the database. Otherwise it changes nothing and exits with status 65. In a container run it with `docker compose exec adunata adunata grant-organizer …` or the equivalent of your platform. On NixOS and with the release binary run it as the service user with the settings of the service.
 
 ### Check readiness
 
@@ -224,7 +224,7 @@ The command reads the same settings as the server, so pass it the same `--config
 
 ## Updates
 
-Install the newer release the same way and restart the service. Adunata applies pending database migrations on start. A migration may create a schema, so the database user needs the right named at the [top of this guide](#installation). Adunata exits with status 65 against a database that a newer release has already migrated, so going back to an older release needs a database backup from before the update. A page that was open during the update keeps the old client, so a person reloads it before saving again.
+Install the newer release the same way and restart the service. An update starts the server of the new release first and runs other commands of that release, such as `grant-organizer`, after it. Only `serve` applies pending database migrations, before it accepts requests. A migration may create a schema, so the database user needs the right named at the [top of this guide](#installation). Adunata exits with status 65 against a database that a newer release has already migrated, so going back to an older release needs a database backup from before the update. A page that was open during the update keeps the old client, so a person reloads it before saving again.
 
 Before the first stable release, the database schema may change in a way that no migration covers. If a migration that your database already holds has changed, Adunata exits with status 65 and leaves the database as it is. No command converts the data, so the new version then needs an empty database. Until the first stable release, store only data in Adunata that you can lose.
 
