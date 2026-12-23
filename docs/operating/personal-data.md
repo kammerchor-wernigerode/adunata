@@ -39,7 +39,7 @@ The settings `organizer-mail`, `organizer-first-name` and `organizer-last-name` 
 
 |Place|Data|
 |-|-|
-|Cookie `__Host-adunata_session`|The secret of the session of an organizer. Members who open a personal link get no cookie.|
+|Cookie `__Host-adunata_session`|The secret of the session of an organizer. Members who open a personal link get no cookie. When the public URL is on `localhost`, the cookie is called `adunata_session_` plus the port, such as `adunata_session_8081`.|
 |Local storage|The chosen language and, for organizers, view preferences such as the order of the gatherings and which groups are open|
 |Session storage|For organizers, a marker for each set of invitations to a project that they already sent|
 
@@ -70,7 +70,13 @@ Once per hour Adunata deletes what has expired. Two settings decide how long dat
 
 ### Effect of `never`
 
-With `comment-days` set to `never`, a comment stays as long as its response or stored decline and goes with it after `response-days`. With `response-days` set to `never`, everything in the second and third row of the table stays until somebody deletes the gathering, the project or the member. Comments still go after `comment-days` then.
+With `comment-days` set to `never`, a comment stays as long as its response or stored decline and goes with it after `response-days`. With `response-days` set to `never`, no period ends the data in the second and third row of the table. It then stays at the longest until somebody deletes what it belongs to:
+
+- Invitations and responses and the mails that belong to an invitation go with the gathering or the member. Deleting a project keeps them.
+- Stored declines, the gatherings that mails of a project named and hashes of old links go with the gathering, the project or the member.
+- The line-up, the asked members, the links of a project and the mails that belong to the project go with the project or the member. Deleting a gathering keeps them.
+
+Comments still go after `comment-days` then.
 
 ### Data that never expires by itself
 
@@ -102,7 +108,11 @@ Adunata sends data to no other party. The server connects only to the database a
 
 ## Answer a request for access
 
-An organizer collects the data of a person from the pages. An operator without the role can get it with the [command `grant-organizer`](installation.md#commands).
+An organizer collects the data of a person from the pages. An operator without the role asks an organizer or gets the role with the [command `grant-organizer`](installation.md#recover-organizer-access).
+
+The command has a lasting effect. It makes the member with the given address an active organizer who can read the data of all members, and it creates a member record with the given name and address if no member has the address. Nothing takes the role back by itself. Undo this once the request is answered. Open the member under "Members" and untick "Organizer", and also "Active" if the member was inactive before. If the command created the member, choose "Delete member" instead. Adunata refuses each of these steps for the only active organizer.
+
+These steps collect the data:
 
 1. Open "Members" and search by name or mail address. Open the member. The form shows first name, last name, mail address, language of mail, section and whether the member is active and an organizer. It lists neither gatherings nor projects.
 2. Open "Gatherings" and then each gathering, also the past ones. Enter only the last name under "Search name" and pick the person by first name, because this search compares the first name and the last name separately and finds nothing for a full name. The row shows the response with its comment. The name opens the page of the invitation, which also says when the response changed last and whether the member or an organizer changed it.
