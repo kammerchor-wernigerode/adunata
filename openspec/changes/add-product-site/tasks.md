@@ -33,6 +33,8 @@
 - [x] 5.3 Add the site to `.github/dependabot.yml` and to the workflow `advisories`. Verify that `pnpm audit --audit-level high` passes in `site/` and that the workflow file is valid.
 - [x] 5.4 Describe the job `site`, the new path of `changes` and the workflow `site` in `docs/maintenance/ci.md`, the packages of the site in `docs/maintenance/dependency-updates.md` and the settings for GitHub Pages in `docs/maintenance/repository-settings.md`. Verify that `python3 dev/markdown_links.py` prints nothing.
 
+- [ ] 5.5 Link the guides at the commit of the latest stable release. Verify that a build with `DOCS_REVISION` holds that commit in all four links, that the test fails for a link to `main`, and on GitHub that a release publishes the site again.
+
 ## 6. Rules and guide
 
 - [x] 6.1 Add the row for `site/`, the sentence on the language of the site and the site in the rule for licenses to `AGENTS.md`. Add a section on running, building and testing the site to `CONTRIBUTING.md`. Verify that the commands of the section run as written and that `python3 dev/markdown_links.py` prints nothing.

@@ -55,7 +55,7 @@ jobs:
           if [ -z "$changed" ]; then everything; fi
           code=false
           site=false
-          if grep --quiet --extended-regexp '^(site/|client/scripts/check-licenses\.mjs$|server/deny\.toml$|\.github/workflows/(ci|site)\.yaml$)' <<< "$changed"; then site=true; fi
+          if grep --quiet --extended-regexp '^"?(site/|docs/operating/|client/scripts/check-licenses\.mjs$|server/deny\.toml$|\.github/workflows/(ci|site)\.yaml$)' <<< "$changed"; then site=true; fi
           if grep --invert-match --quiet --extended-regexp '^"?(site/|openspec/|factory/|\.claude/|\.agents/|docs/|\.idea/|AGENTS\.md$|CLAUDE\.md$|README\.md$|CONTRIBUTING\.md$|\.coderabbit\.yaml$|\.worktreeinclude$)' <<< "$changed"; then code=true; fi
           result "$code" "$site"
       - uses: cachix/install-nix-action@382a9ed9481c7c1f94f68b72ef105b3417c73877 # v32.1.0
@@ -79,6 +79,8 @@ jobs:
     needs: changes
     if: needs.changes.outputs.site == 'true'
     runs-on: ubuntu-24.04
+    env:
+      DOCS_REVISION: ${{ github.sha }}
     defaults:
       run:
         working-directory: site

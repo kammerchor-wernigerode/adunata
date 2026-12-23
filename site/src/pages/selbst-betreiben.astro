@@ -1,4 +1,5 @@
 ---
+import { guidePage } from '../guides'
 import Layout from '../layouts/Layout.astro'
 ---
 
@@ -27,8 +28,8 @@ import Layout from '../layouts/Layout.astro'
     <p>Adunata lässt sich als NixOS-Modul, als Container-Image oder als Release-Binary mit systemd-Unit installieren.</p>
     <p>Die Software ist Open Source unter der AGPL 3.0. Fragen und Fehler gehören in die <a href="https://github.com/kammerchor-wernigerode/adunata/issues">Issues des Repositorys auf GitHub</a>.</p>
     <ul class="guides" role="list">
-      <li><a href="https://github.com/kammerchor-wernigerode/adunata/blob/main/docs/operating/installation.md" hreflang="en">Installationsanleitung</a></li>
-      <li><a href="https://github.com/kammerchor-wernigerode/adunata/blob/main/docs/operating/configuration.md" hreflang="en">Alle Einstellungen</a></li>
+      <li><a href={guidePage('installation')} hreflang="en">Installationsanleitung</a></li>
+      <li><a href={guidePage('configuration')} hreflang="en">Alle Einstellungen</a></li>
     </ul>
   </div>
 </Layout>

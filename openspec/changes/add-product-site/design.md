@@ -40,7 +40,7 @@ Alternatives: Plain static files need no dependency, but the two pages would rep
 
 ### Files for search engines, agents and browsers
 
-`@astrojs/sitemap` writes the sitemap from the pages. The other files are static files in `public/`, because their content does not depend on the build.
+`@astrojs/sitemap` writes the sitemap from the pages. The build also writes `llms.txt`, because its links follow the release. The other files are static files in `public/`.
 
 |File|Format|
 |-|-|
@@ -52,6 +52,12 @@ Alternatives: Plain static files need no dependency, but the two pages would rep
 `llms.txt` stands in for an `agents.txt`. Two unrelated Internet-Drafts use that name, both have expired and neither is a standard. `llms.txt` is German like the pages and takes its sentences from them. `humans.txt` names the association and no person. The manifest sets `display` to `browser`, because the site is no application to install. Its icons are the icon of Adunata.
 
 The layout writes the canonical address, the Open Graph properties and the keywords. The preview picture is the overview of the first page. The first page also names the site and its publisher as structured data of schema.org, because Google takes the name of a site from there. The block is data and runs nothing. Google ignores keywords, other search engines may read them.
+
+### Links to the guides follow the latest release
+
+The guides on `main` may describe settings that no release has yet. The links therefore name the commit of the latest stable release. The build takes it from the variable `DOCS_REVISION` and falls back to `main`, so a local build needs no network. The workflow `site` asks GitHub for the release and runs again after each run of the workflow `release`. The job `site` of `CI` sets the variable to its own commit, so a link that names `main` by hand fails the test of a pull request. `llms.txt` holds the same links, so the build writes it.
+
+Alternative: A commit written into the pages by hand needs a pull request after every release, and nothing fails when someone forgets it.
 
 ### Pictures come in cut, Astro makes the formats
 
@@ -67,15 +73,15 @@ Alternative: Keeping the CSS cut keeps the designs' markup, but every reader loa
 
 ### A test reads the built pages
 
-`site/tests/` holds one test file for `node --test` that reads the built HTML and CSS. It fails when a page is missing, when a page asks another host for a style, a font, a picture or a script, when the foot lacks one of its two links, when a page lacks German as its language and when the license text of the typeface is missing. It also fails when a page is missing in the sitemap or in `llms.txt` and when a file that the head or the manifest names does not exist. These are rules that a later change breaks without anyone seeing it, for example by adding a font from a CDN. The test needs no package. `pnpm run test` builds nothing, so CI runs it after `pnpm run build`.
+`site/tests/` holds one test file for `node --test` that reads the built HTML and CSS. It fails when a page is missing, when a page asks another host for a style, a font, a picture or a script, when the foot lacks one of its two links, when a page lacks German as its language and when the license text of the typeface is missing. It also fails when a page is missing in the sitemap or in `llms.txt` and when a file that the head or the manifest names does not exist. The same holds for a guide that the site links. These are rules that a later change breaks without anyone seeing it, for example by adding a font from a CDN. The test needs no package. `pnpm run test` builds nothing, so CI runs it after `pnpm run build`.
 
 Sideways scroll, axe and the look are checked once when this change is applied, with the captures of the approved designs as the measure. A permanent browser test would bring Playwright and its browsers into the site for two pages that rarely change.
 
 ### CI builds the site in a job of `CI`, a second workflow publishes it
 
-The job `changes` adds `site/` to the paths that no build of server or client reads and gains an output `site`. It is `true` when a file under `site/`, one of the two workflow files, `client/scripts/check-licenses.mjs` or `server/deny.toml` changed and in every case where `code` is `true` because the range is unknown. A new job `site` runs when that output is `true`: checkout, `pnpm/action-setup`, `actions/setup-node` with the version from `site/package.json`, then `pnpm install --frozen-lockfile`, `pnpm run lint:licenses`, `pnpm run build` and `pnpm run test` in `site/`. `Verdict` needs the job and fails unless it succeeded or was skipped with `site` being `false`.
+The job `changes` adds `site/` to the paths that no build of server or client reads and gains an output `site`. It is `true` when a file under `site/`, one of the two workflow files, `docs/operating/`, `client/scripts/check-licenses.mjs` or `server/deny.toml` changed and in every case where `code` is `true` because the range is unknown. A new job `site` runs when that output is `true`: checkout, `pnpm/action-setup`, `actions/setup-node` with the version from `site/package.json`, then `pnpm install --frozen-lockfile`, `pnpm run lint:licenses`, `pnpm run build` and `pnpm run test` in `site/`. `Verdict` needs the job and fails unless it succeeded or was skipped with `site` being `false`.
 
-`.github/workflows/site.yaml` runs on a push to `main` that changes `site/` or the workflow itself and on a manual start. It builds with the same commands, uploads the result with `actions/upload-pages-artifact` and publishes it with `actions/deploy-pages` in the environment `github-pages`. One run at a time may publish. Every action is pinned to a commit, as in the other workflows.
+`.github/workflows/site.yaml` runs on a push to `main` that changes `site/` or the workflow itself, after each run of the workflow `release` and on a manual start. It builds with the same commands, uploads the result with `actions/upload-pages-artifact` and publishes it with `actions/deploy-pages` in the environment `github-pages`. One run at a time may publish. Every action is pinned to a commit, as in the other workflows.
 
 The commands live in `site/package.json`, so both workflows repeat only the four steps of the setup. A reusable workflow for four steps would add a file and an indirection.
 

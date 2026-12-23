@@ -10,7 +10,7 @@ Issue #511 describes two problems. A person who plans rehearsal weekends cannot 
 - Both pages end with a foot that links to the imprint and the privacy notice of the association's website. An assessment found that a public site of a registered association needs both under § 18 MStV and Art. 13 GDPR.
 - The site ships its typeface and its pictures itself and loads nothing from another host.
 - Search engines, agents and browsers find a sitemap, `robots.txt`, `llms.txt`, `humans.txt`, a web app manifest and metadata on each page.
-- A new workflow publishes the site to GitHub Pages at `adunata.kammerchor-wernigerode.de` on each push to `main` that changes it.
+- A new workflow publishes the site to GitHub Pages at `adunata.kammerchor-wernigerode.de` on each push to `main` that changes it and after each release.
 - CI builds and tests the site on pull requests that change it, without Nix and apart from the client. The job `Verdict` covers that result.
 - Dependabot and the workflow `advisories` cover the packages of the site.
 - `AGENTS.md` names the site, lets it be German and extends the rule for licenses to its packages.

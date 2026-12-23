@@ -1,6 +1,6 @@
 import { copyFile } from 'node:fs/promises'
 import sitemap from '@astrojs/sitemap'
-import { defineConfig, fontProviders } from 'astro/config'
+import { defineConfig, envField, fontProviders } from 'astro/config'
 
 const typeface = '@fontsource-variable/familjen-grotesk'
 const typefaceLicense = new URL(`node_modules/${typeface}/LICENSE`, import.meta.url)
@@ -16,6 +16,7 @@ export default defineConfig({
   site: 'https://adunata.kammerchor-wernigerode.de',
   trailingSlash: 'never',
   build: { format: 'file' },
+  env: { schema: { DOCS_REVISION: envField.string({ context: 'server', access: 'public', default: 'main' }) } },
   fonts: [
     {
       provider: fontProviders.local(),

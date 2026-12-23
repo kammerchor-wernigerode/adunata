@@ -1,6 +1,9 @@
 name: Site
 
 on:
+  workflow_run: # zizmor: ignore[dangerous-triggers] the jobs check out main and use no data of the triggering run
+    workflows: [Release]
+    types: [completed]
   push:
     branches: [main]
     paths:
@@ -26,6 +29,7 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
+          fetch-depth: 0
       - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
         with:
           package_json_file: site/package.json
@@ -37,9 +41,33 @@ jobs:
         run: pnpm install --frozen-lockfile
       - name: Licenses
         run: pnpm run lint:licenses
+      - name: Commit of the latest release
+        id: release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          if tag=$(gh api "repos/$GITHUB_REPOSITORY/releases/latest" --jq .tag_name 2> "$RUNNER_TEMP/error"); then
+            revision=$(gh api "repos/$GITHUB_REPOSITORY/commits/$tag" --jq .sha)
+          elif grep --quiet 'HTTP 404' "$RUNNER_TEMP/error"; then
+            echo "No stable release exists, so the guides of main are linked."
+            revision=main
+          else
+            cat "$RUNNER_TEMP/error"
+            exit 1
+          fi
+          if [ -z "$revision" ]; then
+            echo "GitHub named no commit for the release $tag."
+            exit 1
+          fi
+          echo "The site links the guides of $revision."
+          echo "revision=$revision" >> "$GITHUB_OUTPUT"
       - name: Build
+        env:
+          DOCS_REVISION: ${{ steps.release.outputs.revision }}
         run: pnpm run build
       - name: Tests of the built pages
+        env:
+          DOCS_REVISION: ${{ steps.release.outputs.revision }}
         run: pnpm run test
       - uses: actions/upload-pages-artifact@fc324d3547104276b827a68afc52ff2a11cc49c9 # v5.0.0
         with:

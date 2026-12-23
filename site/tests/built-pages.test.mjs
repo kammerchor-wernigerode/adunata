@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict'
+import { spawnSync } from 'node:child_process'
 import { existsSync, readdirSync, readFileSync } from 'node:fs'
 import { test } from 'node:test'
 
@@ -6,6 +7,7 @@ const dist = new URL('../dist/', import.meta.url)
 const origin = 'https://adunata.kammerchor-wernigerode.de'
 const pages = ['index.html', 'selbst-betreiben.html']
 const addresses = [`${origin}/`, `${origin}/selbst-betreiben`]
+const revision = process.env.DOCS_REVISION || 'main'
 const footLinks = {
   Impressum: 'https://kammerchor-wernigerode.de/impressum/',
   Datenschutz: 'https://kammerchor-wernigerode.de/datenschutz/',
@@ -85,6 +87,18 @@ test('robots.txt names a sitemap that lists every page', () => {
 test('llms.txt links to every page', () => {
   const links = [...read('llms.txt').matchAll(/^- \[[^\]]+\]\(([^)]+)\)/gm)].map((match) => match[1])
   assert.deepEqual(addresses.filter((address) => !links.includes(address)), [])
+})
+
+test('every link to a guide names the revision of the build', () => {
+  const links = [...pages, 'llms.txt'].flatMap((file) => read(file).match(/https:[^\s")]*\/docs\/operating\/[^\s")]*/g) ?? [])
+  assert.equal(links.length, 4)
+  assert.deepEqual(links.filter((link) => !link.includes(`/${revision}/docs/`)), [])
+})
+
+test('every linked guide exists in the revision that the links name', () => {
+  const guides = [...`${read('selbst-betreiben.html')}${read('llms.txt')}`.matchAll(/\/(docs\/operating\/[^\s")]*)/g)].map((match) => match[1])
+  const commit = revision === 'main' ? 'HEAD' : revision
+  assert.deepEqual(guides.filter((guide) => spawnSync('git', ['cat-file', '-e', `${commit}:${guide}`]).status !== 0), [])
 })
 
 test('every icon of the manifest exists', () => {

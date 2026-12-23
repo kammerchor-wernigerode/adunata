@@ -1,4 +1,6 @@
-# Adunata
+import { guideText } from '../guides'
+
+const text = `# Adunata
 
 > Adunata ist eine Webanwendung, mit der ein Chor oder Orchester per Mail zu Proben und Konzerten einlädt und Rückmeldungen zu Tagen, Schlafplätzen und Autos sammelt.
 
@@ -13,6 +15,11 @@ Einrichtung, Betrieb und Wartung übernimmt die Gruppe selbst. Die Software ist 
 
 ## Dokumentation auf Englisch
 
-- [Installationsanleitung](https://raw.githubusercontent.com/kammerchor-wernigerode/adunata/main/docs/operating/installation.md)
-- [Alle Einstellungen](https://raw.githubusercontent.com/kammerchor-wernigerode/adunata/main/docs/operating/configuration.md)
+- [Installationsanleitung](${guideText('installation')})
+- [Alle Einstellungen](${guideText('configuration')})
 - [Quelltext und Issues](https://github.com/kammerchor-wernigerode/adunata)
+`
+
+export function GET() {
+  return new Response(text)
+}
