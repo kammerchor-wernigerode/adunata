@@ -55,11 +55,12 @@ let
 
   evaluated =
     settings:
-    (import "${pkgs.path}/nixos/lib/eval-config.nix" {
+    (import (pkgs.path + "/nixos/lib/eval-config.nix") {
       system = "${pkgs.stdenv.hostPlatform.parsed.cpu.name}-linux";
       modules = [
         module
         {
+          system.stateVersion = lib.trivial.release;
           services.adunata = {
             enable = true;
             http.publicUrl = "http://localhost:8080";
