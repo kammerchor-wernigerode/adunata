@@ -372,7 +372,8 @@ pkgs.testers.runNixOSTest {
             " 'SELECT count(*) FROM delivery.messages WHERE sent_at IS NULL AND failed_at IS NULL AND attempts > 0' | grep -x 1",
             timeout=60,
         )
-        nixos.succeed("(umask 077 && sudo -u postgres pg_dump --format=custom adunata > adunata.dump)")
+        nixos.succeed("install -m 0644 /dev/null adunata.dump")
+        nixos.succeed("(umask 077 && sudo -u postgres pg_dump --format=custom adunata > adunata.dump.new) && mv -f adunata.dump.new adunata.dump")
         nixos.succeed("stat --format=%a adunata.dump | grep -x 600")
         backed_up = stored_identifiers()
 
@@ -385,7 +386,7 @@ pkgs.testers.runNixOSTest {
             "systemctl stop adunata",
             "sudo -u postgres psql --command='ALTER DATABASE adunata RENAME TO adunata_before_restore'",
             "sudo -u postgres createdb --owner=adunata adunata",
-            "sudo -u postgres pg_restore --single-transaction --no-owner --role=adunata --dbname=adunata < adunata.dump",
+            "sudo -u postgres pg_restore --single-transaction --no-owner --no-privileges --role=adunata --dbname=adunata < adunata.dump",
         )
         deliver_waiting_mail_now()
         nixos.succeed("systemctl start adunata")
@@ -399,6 +400,7 @@ pkgs.testers.runNixOSTest {
         )
         assert foreign == "", f"adunata does not own {foreign}"
         assert_mail_arrives(nixos, total=2)
+        nixos.succeed("sudo -u postgres dropdb adunata_before_restore")
 
     with subtest("Stop gracefully"):
         nixos.succeed("systemctl stop adunata.service")
