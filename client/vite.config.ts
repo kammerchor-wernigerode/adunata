@@ -86,7 +86,7 @@ function thirdPartyNotices(): Plugin {
     name: 'third-party-notices',
     generateBundle: {
       order: 'post',
-      handler(_, bundle) {
+      handler(options, bundle) {
         const bundled = bundle[bundledLicensesFile]
         if (bundled?.type !== 'asset') {
           throw new Error(`Vite wrote no ${bundledLicensesFile}`)
@@ -95,8 +95,10 @@ function thirdPartyNotices(): Plugin {
         const packages = (JSON.parse(String(bundled.source)) as Notice[]).map(withSuppliedText)
         packages.push(...notices.stylesheetPackages.map(stylesheetPackage), ...notices.bundlerPackages.map(bundlerPackage))
         const sections = [...packages.map(section), ...copiedCode()]
-        const namesAndVersions = packages.map(({ name, version }) => ({ name, version }))
-        writeFileSync(fromClient(bundledPackagesFile), JSON.stringify(namesAndVersions))
+        if (options.dir === fromClient('dist')) {
+          const namesAndVersions = packages.map(({ name, version }) => ({ name, version }))
+          writeFileSync(fromClient(bundledPackagesFile), JSON.stringify(namesAndVersions))
+        }
         this.emitFile({
           type: 'asset',
           fileName: noticesFile,
