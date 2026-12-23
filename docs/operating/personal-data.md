@@ -6,7 +6,7 @@ The guide states facts about the software. It is no legal advice and holds no te
 
 ## Stored data
 
-Adunata stores all of this data in its PostgreSQL database, unless this section names another place. The database holds only a hash of the secret in a personal link, a sign-in link or a session.
+Adunata stores all of this data in its PostgreSQL database, unless this section names another place. Invitations, links to projects, sign-in links and sessions keep only a hash of their secret. A waiting mail holds the whole link in plain text until it is sent or fails for good, so a backup of the database taken in that time contains links that can still work.
 
 ### Every member
 
@@ -31,7 +31,7 @@ An organizer is a member with more data on top.
 |-|-|
 |Role|That the member is an organizer|
 |Sign-in link|The hash of the link and the times of creation, expiry and use|
-|Session|The hash of the session secret and the times of creation and expiry|
+|Session|The hash of the session secret and the time of expiry|
 
 The settings `organizer-mail`, `organizer-first-name` and `organizer-last-name` in the table [`bootstrap`](configuration.md#settings) name the first organizer. They live in the configuration of the instance and not in the database.
 
@@ -53,13 +53,13 @@ The log of Adunata holds names of actions, their outcomes and technical identifi
 
 ## Periods
 
-Once per hour Adunata deletes what has expired. Two [settings](configuration.md#settings) decide how long data about gatherings and projects stays. [`retention.comment-days`](configuration.md#settings) is 30 by default and [`retention.response-days`](configuration.md#settings) is 365. Both count the days after the last day of a gathering in the time zone of the instance, also when the gathering is cancelled.
+Once per hour Adunata deletes what has expired. Two settings decide how long data about gatherings and projects stays, [`retention.comment-days`](configuration.md#settings) and [`retention.response-days`](configuration.md#settings). The configuration reference holds their defaults. Both count the days after the last day of a gathering in the time zone of the instance, also when the gathering is cancelled.
 
-|Data|Stays by default|
+|Data|Stays|
 |-|-|
-|Comments of responses and of stored declines|30 days after the last day of the gathering|
-|Invitations, responses and stored declines, the gatherings that mails of a project named, hashes of old links and mails that belong to an invitation, with their delivery records|365 days after the last day of the gathering|
-|Line-up, asked members and links of a project and mails that belong to the project, with their delivery records|365 days after the last day of the last gathering of the project|
+|Comments of responses and of stored declines|The days in `retention.comment-days` after the last day of the gathering|
+|Invitations, responses and stored declines, the gatherings that mails of a project named, hashes of old links and mails that belong to an invitation, with their delivery records|The days in `retention.response-days` after the last day of the gathering|
+|Line-up, asked members and links of a project and mails that belong to the project, with their delivery records|The days in `retention.response-days` after the last day of the last gathering of the project|
 |Name, address, subject, content and calendar file of a mail|Until the mail is sent or fails for good. After a failure Adunata tries again with growing pauses, up to the number of attempts in [`mail.max-attempts`](configuration.md#settings).|
 |Sign-in link|It works once within one hour. The hourly run deletes it once it is used or expired.|
 |Session and its cookie|14 days after sign-in at most. Signing out ends both. Losing the role or being deactivated ends the session.|
@@ -96,7 +96,7 @@ The concept of [retention](../arc42/08-cross-cutting-concepts.md#retention-of-pe
 |Asked members of a project|No names of other members and no numbers|
 |Anyone with a link to the instance|The address in [`contact.mail`](configuration.md#settings) if it is set, because the page of an invalid link shows it|
 
-No member sees the mail address, section, arrival, departure, beds, car, ride or comment of another member. A personal link works without a password, so whoever has it sees and changes what the member can.
+No member without the role of an organizer sees the mail address, section, arrival, departure, beds, car, ride or comment of another member. A personal link works without a password, so whoever has it sees and changes what the member can.
 
 Adunata sends data to no other party. The server connects only to the database and the mail server. The pages load fonts and all other files from the instance itself. With [mail confinement](installation.md#mail-confinement) on a test instance, every mail goes to one mailbox instead of its recipient.
 
@@ -105,7 +105,7 @@ Adunata sends data to no other party. The server connects only to the database a
 An organizer collects the data of a person from the pages. An operator without the role can get it with the [command `grant-organizer`](installation.md#commands).
 
 1. Open "Members" and search by name or mail address. Open the member. The form shows first name, last name, mail address, language of mail, section and whether the member is active and an organizer. It lists neither gatherings nor projects.
-2. Open "Gatherings" and then each gathering, also the past ones. Enter the name under "Search name". The row shows the response with its comment. The name opens the page of the invitation, which also says when the response changed last and whether the member or an organizer changed it.
+2. Open "Gatherings" and then each gathering, also the past ones. Enter only the last name under "Search name" and pick the person by first name, because this search compares the first name and the last name separately and finds nothing for a full name. The row shows the response with its comment. The name opens the page of the invitation, which also says when the response changed last and whether the member or an organizer changed it.
 3. Choose the order "By project" under "Gatherings", because only this order links the projects. Open each project, also the past ones. Look for the name under "Line-up" and "Asked". The name opens the page of the member in the project. It shows the gatherings of the member, also those the member was taken out of, or the stored declines of an asked member with their comments, and the state of the link to the project.
 4. Look for the name in the titles, places and descriptions of gatherings, in the names and descriptions of projects and in the names of sections.
 
@@ -118,6 +118,7 @@ No page shows the following data. Only the database holds it:
 - sign-in links and sessions
 - the gatherings that mails of a project named and the hashes of links
 - the record left after "Stop asking" or "Remove from the line-up"
+- the invitation to a gathering that a member was taken out of, once no line-up of a project of that gathering holds the member
 - the content of a waiting mail and the delivery records with their times and attempts. The pages show at most whether the newest mail about an invitation or a project waits, was sent or failed.
 
 ## Answer a request for deletion
@@ -139,3 +140,4 @@ This data stays after a deletion, so check each place yourself:
 - backups of the database, which bring the member back when you restore one
 - logs of the reverse proxy, the mail server and the host
 - the settings in the table [`bootstrap`](configuration.md#settings) if they name the person. If the instance has no active organizer at start-up, Adunata creates the member again from them.
+- the settings [`contact.mail`](configuration.md#settings) and [`mail.sender`](configuration.md#settings) if they name the person. The page of an invalid link keeps showing the first and every mail keeps carrying the second until you change them.
