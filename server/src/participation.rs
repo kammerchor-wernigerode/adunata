@@ -30,6 +30,7 @@ pub struct Settings {
     pub time_zone: InstanceTimeZone,
     pub public_url: PublicUrl,
     pub legal_links: LegalLinks,
+    pub contact_mail: Option<lettre::Address>,
     pub ensemble_name: Option<String>,
 }
 
@@ -59,6 +60,7 @@ impl Settings {
             project_page: self.public_url.link("/project"),
             privacy_notice: self.legal_links.privacy.clone(),
             imprint: self.legal_links.imprint.clone(),
+            has_contact_mail: self.contact_mail.is_some(),
             ensemble_name: self.ensemble_name.clone(),
         }
     }

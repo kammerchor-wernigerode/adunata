@@ -197,6 +197,7 @@ fn participation_of(configuration: &Configuration) -> participation::Settings {
         time_zone: configuration.time_zone.clone(),
         public_url: configuration.public_url.clone(),
         legal_links: configuration.legal_links.clone(),
+        contact_mail: configuration.contact_mail.clone(),
         ensemble_name: configuration.ensemble_name.clone(),
     }
 }

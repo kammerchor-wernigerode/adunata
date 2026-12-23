@@ -46,7 +46,7 @@ impl<T: Texts> Letters<T> {
             ),
         };
         let before_link = |reply: &str| {
-            let reply = self.ensemble_variant(reply);
+            let reply = self.reply_variant(reply);
             match kind {
                 ProjectMailKind::First => text("project-mail-join"),
                 ProjectMailKind::Again => {

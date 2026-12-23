@@ -68,6 +68,8 @@ reminder-mail-reply-button = Answer with the button. A reply to this mail does n
 reminder-mail-reply-link = Answer through the link. A reply to this mail does not reach Adunata.
 reminder-mail-reply-button-ensemble = Answer with the button. A reply to this mail does not arrive.
 reminder-mail-reply-link-ensemble = Answer through the link. A reply to this mail does not arrive.
+reminder-mail-reply-button-contact = Answer with the button.
+reminder-mail-reply-link-contact = Answer through the link.
 
 cancellation-mail-subject = Cancelled: { $title }, { $span }
 cancellation-mail-preheader = The gathering does not take place. There is nothing more for you to do.

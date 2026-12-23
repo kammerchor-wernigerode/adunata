@@ -451,6 +451,43 @@ mod tests {
         )
     }
 
+    #[test]
+    fn mails_of_a_project_with_a_contact_mail_address() {
+        for (language, join, by_button, by_link, sentence) in [
+            (
+                "en",
+                "If you do not take part, there is nothing to do. ",
+                "Answer with the button.</p>",
+                "Answer through the link.\n\n",
+                "A reply to this mail",
+            ),
+            (
+                "de",
+                "Wirkst du nicht mit, musst du nichts tun. ",
+                "Antworte über den Knopf.</p>",
+                "Antworte über den Link.\n\n",
+                "Eine Antwort auf diese Mail",
+            ),
+        ] {
+            for ensemble_name in [None, Some("Kammerchor")] {
+                let settings = Settings {
+                    contact_mail: Some("orga@example.org".parse().unwrap()),
+                    ensemble_name: ensemble_name.map(str::to_owned),
+                    ..api::testing::settings()
+                };
+                for (kind, before) in [(MailKind::Again, join), (MailKind::Reminder, "")] {
+                    let mail = project_mail(&mehmet(language), &oratorio(), &settings, kind);
+                    let html = format!("{before}{by_button}");
+                    let text = format!("{before}{by_link}");
+                    assert!(mail.html.contains(&html), "{html} in {}", mail.html);
+                    assert!(mail.text.contains(&text), "{text} in {}", mail.text);
+                    assert!(!mail.html.contains(sentence), "{}", mail.html);
+                    assert!(!mail.text.contains(sentence), "{}", mail.text);
+                }
+            }
+        }
+    }
+
     fn three_gatherings() -> Vec<PlannedGathering> {
         let mut gatherings = oratorio();
         gatherings.push(gathering(

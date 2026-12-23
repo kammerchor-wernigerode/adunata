@@ -36,6 +36,7 @@ impl AppState {
             time_zone: self.time_zone.clone(),
             public_url: self.public_url.clone(),
             legal_links: self.legal_links.clone(),
+            contact_mail: self.contact_mail.clone(),
             ensemble_name: self.ensemble_name.clone(),
         }
     }
@@ -105,6 +106,7 @@ pub mod testing {
             time_zone: time_zone(),
             public_url: PublicUrl::parse(public_url).expect("test URL must be valid"),
             legal_links: LegalLinks::default(),
+            contact_mail: None,
             ensemble_name: None,
         }
     }

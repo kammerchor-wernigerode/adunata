@@ -68,6 +68,8 @@ reminder-mail-reply-button = Antworte über den Knopf. Eine Antwort auf diese Ma
 reminder-mail-reply-link = Antworte über den Link. Eine Antwort auf diese Mail kommt bei Adunata nicht an.
 reminder-mail-reply-button-ensemble = Antworte über den Knopf. Eine Antwort auf diese Mail kommt nicht an.
 reminder-mail-reply-link-ensemble = Antworte über den Link. Eine Antwort auf diese Mail kommt nicht an.
+reminder-mail-reply-button-contact = Antworte über den Knopf.
+reminder-mail-reply-link-contact = Antworte über den Link.
 
 cancellation-mail-subject = Abgesagt: { $title }, { $span }
 cancellation-mail-preheader = Das Treffen findet nicht statt. Du musst nichts weiter tun.

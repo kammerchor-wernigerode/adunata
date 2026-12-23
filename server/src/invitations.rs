@@ -184,6 +184,38 @@ mod tests {
     }
 
     #[test]
+    fn reminder_with_a_contact_mail_address() {
+        let (mut member, gathering) = sample();
+        for (language, by_button, by_link, sentence) in [
+            (
+                "de",
+                "Antworte über den Knopf.</p>",
+                "Antworte über den Link.\n\n",
+                "Eine Antwort auf diese Mail",
+            ),
+            (
+                "en",
+                "Answer with the button.</p>",
+                "Answer through the link.\n\n",
+                "A reply to this mail",
+            ),
+        ] {
+            language.clone_into(&mut member.language);
+            for settings in [api::testing::settings(), named()] {
+                let settings = Settings {
+                    contact_mail: Some("orga@example.org".parse().unwrap()),
+                    ..settings
+                };
+                let mail = invitation_mail(&member, &gathering, &settings, MailKind::Reminder);
+                assert!(mail.html.contains(by_button), "{}", mail.html);
+                assert!(mail.text.contains(by_link), "{}", mail.text);
+                assert!(!mail.html.contains(sentence), "{}", mail.html);
+                assert!(!mail.text.contains(sentence), "{}", mail.text);
+            }
+        }
+    }
+
+    #[test]
     fn invitation_subject_with_the_name_of_the_ensemble() {
         let (member, gathering) = sample();
         let without = invitation(&member, &gathering, MailKind::Invitation);
