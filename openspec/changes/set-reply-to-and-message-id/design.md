@@ -33,7 +33,7 @@ No record is needed, because the concept [mail delivery](../../../docs/arc42/08-
 
 ### The `Message-ID` comes from the message of the outbox
 
-`Message` in the domain of Delivery gets a method that returns its identifier as text, the id in the outbox and `queued_at` in microseconds since the Unix epoch, joined by a dot. The port `Mailer::send` takes this text next to the letter. The adapter adds the domain of the sender and sets `<{identifier}@{domain}>` through `message_id` of `lettre`.
+`Message` in the domain of Delivery gets a method that returns its identifier as text, the id in the outbox and `queued_at` in microseconds since the Unix epoch, joined by a dot. The port `Mailer::send` takes this text next to the letter. The adapter adds the domain of the sender and sets `<{identifier}@{domain}>` as a header that `lettre` writes unchanged. The method `message_id` of `lettre` was rejected, because it encodes a domain with characters outside ASCII as an encoded word, which is no valid domain in a `Message-ID`. The header `From` writes such a domain unchanged too.
 
 The value is the same for each attempt, so a mail program or server can recognise the second copy of a mail. The id tells apart the mails that one transaction queues at the same instant. The time tells apart instances that share a sender domain and a database that starts again at id 1.
 
