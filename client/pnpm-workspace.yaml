@@ -1,10 +1,10 @@
 minimumReleaseAge: 10080
 allowBuilds:
   esbuild: false
-enableGlobalVirtualStore: true
+virtualStoreType: global
 overrides:
   cross-spawn: ^7.1.0
-  minimatch: ^11.0.9
+  minimatch: ^11.0.10
 minimumReleaseAgeExclude:
   - cross-spawn@7.1.2
 packageExtensions:
