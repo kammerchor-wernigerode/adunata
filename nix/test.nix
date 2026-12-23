@@ -373,7 +373,12 @@ pkgs.testers.runNixOSTest {
             timeout=60,
         )
         nixos.succeed("install -m 0644 /dev/null adunata.dump")
-        nixos.succeed("(umask 077 && sudo -u postgres pg_dump --format=custom adunata > adunata.dump.new) && mv -f adunata.dump.new adunata.dump")
+        nixos.succeed(
+            'dump=$(mktemp adunata.dump.XXXXXX) &&'
+            ' sudo -u postgres pg_dump --format=custom adunata > "$dump" &&'
+            ' mv -f "$dump" adunata.dump ||'
+            ' { rm -f "$dump"; false; }'
+        )
         nixos.succeed("stat --format=%a adunata.dump | grep -x 600")
         backed_up = stored_identifiers()
 
