@@ -390,6 +390,29 @@ describe('selection of members for a project', () => {
     expect(sent).toEqual([{ memberIds: [2, 4] }])
   })
 
+  it.each(['on the page of the project', 'on another page'])('keeps the choice usable when going back after a second send that ended %s', async (end) => {
+    recordInvite()
+    const { router } = openChoice()
+    await userEvent.click(await screen.findByRole('checkbox', { name: /Mia Lorenz/ }))
+    await continueToCheck()
+    await userEvent.click(screen.getByRole('button', { name: 'Send invitation' }))
+    await screen.findByText('One member invited.')
+    router.history.back()
+    await userEvent.click(await screen.findByRole('checkbox', { name: /Lea Vogel/ }))
+    await continueToCheck()
+    const release = holdInvite()
+    await userEvent.click(screen.getByRole('button', { name: 'Send invitation' }))
+    const elsewhere = end === 'on another page'
+    if (elsewhere) await router.navigate({ to: '/gatherings' })
+    release()
+    await screen.findByText('One member invited.')
+    router.history.go(elsewhere ? -3 : -1)
+    await waitFor(() => expect(statusLine().textContent).toBe('0 of 5 active members selected'))
+    await userEvent.click(box(/Ben Adler/))
+    expect(statusLine().textContent).toBe('1 of 5 active members selected')
+    expect(box(/Ben Adler/).getAttribute('aria-checked')).toBe('true')
+  })
+
   it('shows the choice without ticks when going back after a send from "Invite again"', async () => {
     recordInvite()
     const { router } = openChoice({ asked: [ben, lea] })

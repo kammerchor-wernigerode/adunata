@@ -1,6 +1,6 @@
 import { useQueryClient } from '@tanstack/react-query'
 import { createFileRoute, Link, type ParsedLocation, redirect, useRouter, useRouterState } from '@tanstack/react-router'
-import { useEffect, useRef, useState, useSyncExternalStore } from 'react'
+import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from 'react'
 import {
   getListProjectGatheringsQueryOptions,
   inviteToProject,
@@ -110,9 +110,15 @@ function InvitePage() {
     target?.focus()
   }, [shown, ready])
 
+  const replaceWithEmptyChoice = useCallback(() => {
+    const { publicHref } = router.buildLocation({ to: '/projects/$projectId/invite', params: { projectId }, search: {} })
+    router.history.replace(publicHref, { invite: emptyChoice })
+    router.history.flush()
+  }, [router, projectId])
+
   useEffect(() => {
-    if (sent) void navigate({ search: {}, state: { invite: emptyChoice }, replace: true })
-  }, [sent, navigate])
+    if (sent) replaceWithEmptyChoice()
+  }, [sent, replaceWithEmptyChoice])
 
   if (!data) return null
 
@@ -171,7 +177,7 @@ function InvitePage() {
     if (currentStep(sending) === 'check' && router.history.location.state.checkFromChoice) await goBack()
     const current = currentStep(sending)
     if (current === 'check') return navigate({ ...projectPage, replace: true })
-    if (current === 'choice') await navigate({ search: {}, state: { invite: emptyChoice }, replace: true })
+    if (current === 'choice') replaceWithEmptyChoice()
     await navigate(projectPage)
   }
 
