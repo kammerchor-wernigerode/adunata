@@ -201,31 +201,6 @@ After an organizer saves a section, the list SHALL open with a success alert tha
 - **WHEN** an organizer opens the list through the entry "Settings", in German "Einstellungen"
 - **THEN** the page shows no alert about a saved or deleted section
 
-### Requirement: Delete a section
-Below the form of an existing section the button "Delete section", in German "Register löschen", SHALL delete the section after a withdraw period of ten seconds, as "Withdraw period of a deletion" of the member roster describes for a member. During the period the button SHALL read "Withdraw deletion", in German "Löschen widerrufen", and the button that stops the time SHALL stand next to it, as "Withdraw instead of confirm" and "Pause button of the withdraw period" of the user interface describe.
-
-#### Scenario: Leave the page
-- **WHEN** the organizer leaves the form within the ten seconds
-- **THEN** no request to delete goes out and the section stays
-
-#### Scenario: Stop the time
-- **WHEN** an organizer presses "Delete section" on the form of Alt, presses "Pause the time", in German "Zeit anhalten", after three seconds and 60 seconds pass
-- **THEN** no request to delete goes out, and after "Let the time run", in German "Zeit weiterlaufen lassen", the request goes out 7 seconds later
-
-### Requirement: Report of a withdrawn section deletion
-Withdrawing SHALL report "Alt stays.", in German "Alt bleibt."
-
-#### Scenario: Withdraw
-- **WHEN** an organizer presses "Delete section", in German "Register löschen", on the form of Alt and presses "Withdraw deletion", in German "Löschen widerrufen", within ten seconds
-- **THEN** no request to delete goes out, the button reads "Delete section", in German "Register löschen", again and the status says "Alt stays.", in German "Alt bleibt."
-
-### Requirement: Alert after deleting a section
-After the deletion of a section the list SHALL open with a success alert and the focus on it, with the name and the number of members of the section in the state of the navigation. For a section without members it SHALL say "Alt was deleted.", in German "Alt ist gelöscht."
-
-#### Scenario: Period ends
-- **WHEN** ten seconds pass after "Delete section", in German "Register löschen", on the form of Alt without members, without a second press
-- **THEN** the form sends the deletion, the list at `/settings/sections` opens with "Alt was deleted.", in German "Alt ist gelöscht.", and the focus on it, and Alt is no row of the list
-
 ### Requirement: Member count in the alert after deleting a section
 The alert SHALL say "Alt was deleted. 22 members now have no section.", in German "Alt ist gelöscht. 22 Mitglieder haben jetzt kein Register.", or "Alt was deleted. One member now has no section.", in German "Alt ist gelöscht. Ein Mitglied hat jetzt kein Register." The number SHALL be the one that the text below "Delete section" showed when the deletion was sent.
 
@@ -255,32 +230,6 @@ The list SHALL open once, with the alert, also when the members answer late or f
 - **WHEN** an organizer deletes Alto while it has 22 members and `GET /api/members` fails after the deletion
 - **THEN** the list opens once, with "Alto was deleted. 22 members now have no section.", in German "Alto ist gelöscht. 22 Mitglieder haben jetzt kein Register."
 
-### Requirement: Notice while a section is deleted
-During the withdraw period a warning alert with `role="status"` below the button SHALL say "Alt will be deleted shortly. Press the button again to withdraw it. The list of sections opens afterwards. The deletion cannot be withdrawn then.", in German "Alt wird gleich gelöscht. Drücke den Knopf noch einmal, um das zu widerrufen. Danach geht es zur Liste der Register. Das Löschen lässt sich dann nicht mehr widerrufen."
-
-#### Scenario: Period to withdraw
-- **WHEN** an organizer presses "Delete section", in German "Register löschen", on the form of Alt
-- **THEN** no request to delete goes out, the button has the accessible name "Withdraw deletion", in German "Löschen widerrufen", and the warning alert shows that text
-
-### Requirement: Variants of the notice while a section is deleted
-While the time stands, the first sentence of the warning alert SHALL read "Alt is not deleted while the time stands still.", in German "Alt wird nicht gelöscht, solange die Zeit steht.", and the other sentences SHALL stay. While the list "Members" shows a tick that differs from the stored section of its member, the texts of a running and of a standing period SHALL end with "Your changes to the members are lost then.", in German "Deine Änderungen an den Mitgliedern gehen dabei verloren."
-
-#### Scenario: Time stands
-- **WHEN** an organizer presses "Delete section" on the form of Alt and then "Pause the time", in German "Zeit anhalten"
-- **THEN** the warning alert says "Alt is not deleted while the time stands still. Press the button again to withdraw it. The list of sections opens afterwards. The deletion cannot be withdrawn then.", and after "Let the time run", in German "Zeit weiterlaufen lassen", it says "Alt will be deleted shortly. Press the button again to withdraw it. The list of sections opens afterwards. The deletion cannot be withdrawn then." again
-
-#### Scenario: Unsaved changes of the members
-- **WHEN** an organizer ticks a member without a section on the form of Alt and presses "Delete section"
-- **THEN** the warning alert says "Alt will be deleted shortly. Press the button again to withdraw it. The list of sections opens afterwards. The deletion cannot be withdrawn then. Your changes to the members are lost then.", and after "Pause the time" it says "Alt is not deleted while the time stands still. Press the button again to withdraw it. The list of sections opens afterwards. The deletion cannot be withdrawn then. Your changes to the members are lost then."
-
-#### Scenario: Ticks no longer shown
-- **WHEN** an organizer ticks Ben on the form of Alto, presses "Delete section" and a new load of `GET /api/members` fails
-- **THEN** the warning alert no longer says "Your changes to the members are lost then."
-
-#### Scenario: Ticks back as stored
-- **WHEN** an organizer ticks a member on the form of Alt, clears the tick again and presses "Delete section"
-- **THEN** the warning alert does not say "Your changes to the members are lost then."
-
 ### Requirement: Members of a deleted section
 Deleting a section SHALL leave its members without a section. Their invitations, responses and every other field SHALL stay.
 
@@ -305,21 +254,6 @@ For one member the text about the members of a section to delete SHALL read "Alt
 #### Scenario: Text without members
 - **WHEN** an organizer opens the form of Alto while it has no member
 - **THEN** the page says "Alto has no member.", in German "Alto hat kein Mitglied."
-
-### Requirement: Failed load of the members text
-The warning during the withdraw period SHALL stay as "Notice while a section is deleted" describes. When the members cannot be loaded, the alert of "Page that does not load" of the user interface SHALL stand in place of the text and the button "Delete section" SHALL be disabled until the text shows. During the withdraw period and the deletion the text SHALL keep the number it showed when the period started, even when the members fail to load meanwhile.
-
-#### Scenario: Members do not load
-- **WHEN** an organizer opens the form of Alto and `GET /api/members` fails
-- **THEN** the section "Delete section" shows the alert with "Try again", in German "Erneut versuchen", and the button "Delete section" is disabled
-
-#### Scenario: Members fail during the withdraw period
-- **WHEN** an organizer presses "Delete section" on the form of Alto while it has 22 members and `GET /api/members` fails during the withdraw period
-- **THEN** the text keeps "Alto has 22 members.", the deletion goes through after ten seconds and the list opens with "Alto was deleted. 22 members now have no section."
-
-#### Scenario: Deletion withdrawn while the members fail
-- **WHEN** an organizer presses "Delete section" on the form of Alto while it has 22 members, `GET /api/members` fails during the withdraw period and the organizer presses "Withdraw deletion", in German "Löschen widerrufen"
-- **THEN** no request to delete goes out, the section "Delete section" shows the alert with "Try again", in German "Erneut versuchen", in place of the text and the button "Delete section" is disabled
 
 ### Requirement: Members without a section
 Below the list of sections a line SHALL say how many members, active or not, have no section, followed by the link "Show these", in German "Diese anzeigen", to the member list at `/members?sections=none`. The line SHALL be missing while every member has a section and while no section exists.
@@ -521,11 +455,11 @@ After the deletion of a section the list of sections SHALL take the place of the
 - **THEN** the list of sections the organizer came from opens, the form of Alt does not, and going back once more opens the gathering list
 
 ### Requirement: Long name in the texts of deleting a section
-The warning of the withdraw period and the message after a withdrawal of the deletion of a section SHALL wrap a name without spaces inside the page, as its sentence of consequence does.
+The question before the deletion of a section SHALL wrap a name without spaces inside the dialog, as its sentence of consequence does inside the page.
 
 #### Scenario: Name of 100 characters
-- **WHEN** an organizer presses "Delete section" on the form of a section whose name has 100 characters without spaces, shown at 390 px with text at 200 %, and then "Withdraw deletion"
-- **THEN** the warning and then the message "<name> stays." show the whole name inside the page, each carries the class `wrap-anywhere`, and the page scrolls only vertically
+- **WHEN** an organizer presses "Delete section" on the form of a section whose name has 100 characters without spaces, shown at 390 px with text at 200 %
+- **THEN** the title and the description of the question show the whole name and neither the page nor the dialog scrolls horizontally
 
 ### Requirement: Control characters in the name of a section
 Adunata SHALL refuse a section whose name, after trimming, holds a control character, which is every character of the Unicode category Cc (U+0000 to U+001F, U+007F and U+0080 to U+009F). It SHALL answer with status 422 and the code `invalid` at the field `name` and store nothing. The codes `required` and `tooLong` SHALL take precedence. Stored names SHALL stay as they are.
@@ -563,3 +497,51 @@ After a save of the form of a section that ends with "Something went wrong. Try 
 #### Scenario: Refused name keeps the focus
 - **WHEN** the server refuses a save of the form of a new section with 422 for the name
 - **THEN** the field "Name" has the focus
+
+### Requirement: Unsaved ticks in the question of deleting a section
+While the list "Members" shows a tick that differs from the stored section of its member when the question opens, the description of the question SHALL end with "Your changes to the members are lost then.", in German "Deine Änderungen an den Mitgliedern gehen dabei verloren.".
+
+#### Scenario: Unsaved changes of the members
+- **WHEN** an organizer ticks a member without a section on the form of Alto and presses "Delete section"
+- **THEN** the description of the question ends with "Your changes to the members are lost then."
+
+#### Scenario: Ticks back as stored
+- **WHEN** an organizer ticks a member on the form of Alto, clears the tick again and presses "Delete section"
+- **THEN** the description of the question does not say "Your changes to the members are lost then."
+
+### Requirement: Question before deleting a section
+Below the form of an existing section the button "Delete section", in German "Register löschen", SHALL open the question "Delete {name}?", in German "{name} löschen?", as "Question before a destructive action" of `user-interface` describes, with the text about the members of the section as its description. After the confirmation the form SHALL send the deletion and on success open the list of sections with its report.
+
+#### Scenario: Question
+- **WHEN** an organizer presses "Delete section", in German "Register löschen", on the form of Alto while it has 22 members
+- **THEN** no request to delete goes out and the question "Delete Alto?", in German "Alto löschen?", shows "Alto has 22 members. They have no section afterwards. Their invitations and responses stay." and the buttons "Back", in German "Zurück", and "Delete section"
+
+#### Scenario: Confirm
+- **WHEN** the organizer presses "Delete section" in the question
+- **THEN** the request to delete goes out once and the list of sections opens with "Alto was deleted. 22 members now have no section."
+
+#### Scenario: Back
+- **WHEN** the organizer presses "Back" in the question
+- **THEN** no request to delete goes out and the section stays
+
+### Requirement: Members text that does not load
+When the members cannot be loaded, the alert of "Page that does not load" of the user interface SHALL stand in place of the text and the button "Delete section" SHALL be disabled until the text shows. While the question is open and while the deletion runs, the text SHALL keep the number it showed when the question opened, even when the members fail to load meanwhile.
+
+#### Scenario: Members do not load
+- **WHEN** an organizer opens the form of Alto and `GET /api/members` fails
+- **THEN** the section "Delete section" shows the alert with "Try again", in German "Erneut versuchen", and the button "Delete section" is disabled
+
+#### Scenario: Members fail while the question is open
+- **WHEN** an organizer presses "Delete section" on the form of Alto while it has 22 members, `GET /api/members` fails while the question is open and the organizer confirms
+- **THEN** the description keeps "Alto has 22 members.", the deletion goes through and the list opens with "Alto was deleted. 22 members now have no section."
+
+#### Scenario: Back while the members fail
+- **WHEN** an organizer presses "Delete section" on the form of Alto while it has 22 members, `GET /api/members` fails while the question is open and the organizer presses "Back"
+- **THEN** no request to delete goes out, the section "Delete section" shows the alert with "Try again", in German "Erneut versuchen", in place of the text, the button "Delete section" is disabled and "Try again" has the focus
+
+### Requirement: Alert after a confirmed deletion of a section
+After the deletion of a section the list SHALL open with a success alert and the focus on it, with the name and the number of members of the section in the state of the navigation. For a section without members it SHALL say "Alt was deleted.", in German "Alt ist gelöscht."
+
+#### Scenario: Confirm
+- **WHEN** an organizer confirms the question of "Delete section", in German "Register löschen", on the form of Alt without members
+- **THEN** the form sends the deletion, the list at `/settings/sections` opens with "Alt was deleted.", in German "Alt ist gelöscht.", and the focus on it, and Alt is no row of the list

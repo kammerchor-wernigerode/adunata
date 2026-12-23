@@ -1156,33 +1156,6 @@ The deletion SHALL lock the gathering before it reads or deletes anything and qu
 - **WHEN** a change of a gathering waits for the lock that a deletion of the same gathering holds
 - **THEN** the change answers 404 once the deletion commits
 
-### Requirement: Section to delete a gathering
-The overview of a gathering SHALL show a section "Delete gathering", in German "Treffen löschen", below the section of invitations, in every state of the gathering, once the overview of the responses has loaded. Its button "Delete gathering" SHALL follow "Withdraw instead of confirm" and "Pause button of the withdraw period" of the user interface with the withdraw period of ten seconds and the button that stops the time. It SHALL sit outside the page header.
-
-#### Scenario: Section in every state
-- **WHEN** an organizer opens an open gathering, a cancelled one and an ended one
-- **THEN** each overview shows the heading "Delete gathering" with the button "Delete gathering", in German "Treffen löschen", with the variant `outline`, and the header of a cancelled or ended gathering still shows no "Edit gathering"
-
-#### Scenario: Delete
-- **WHEN** an organizer presses "Delete gathering" on the overview of "Probenwochenende" and waits ten seconds
-- **THEN** no dialog appears, the request `DELETE /api/gatherings/{id}` goes out once and the gathering list opens
-
-#### Scenario: Withdraw
-- **WHEN** an organizer presses "Delete gathering" and then "Withdraw deletion", in German "Löschen widerrufen", within ten seconds
-- **THEN** no request to delete goes out and the status region reads "Probenwochenende stays.", in German "Probenwochenende bleibt."
-
-#### Scenario: Withdraw by leaving
-- **WHEN** an organizer presses "Delete gathering" and opens another gathering within ten seconds
-- **THEN** no request to delete goes out and the gathering stays
-
-#### Scenario: Deletion fails
-- **WHEN** the server answers the deletion with status 500
-- **THEN** the section shows the text of `error-unexpected` in a region with `role="alert"` of its own and the overview stays open
-
-#### Scenario: Gathering deleted meanwhile
-- **WHEN** the server answers the deletion with status 404
-- **THEN** the gathering list opens as after a deletion
-
 ### Requirement: Sentence of consequence of a deletion
 Above the button the section SHALL show the consequence of the deletion. When the deletion sends mails, it SHALL name their number and say that all responses are lost. When it sends no mail and a response exists, it SHALL only say that all responses are lost. When it sends no mail and no response exists, there SHALL be no such sentence. The number SHALL be the field `cancellationMails` of `GET /api/gatherings/{id}/overview`.
 
@@ -1213,21 +1186,6 @@ The field `cancellationMails` of `GET /api/gatherings/{id}/overview` SHALL count
 - **WHEN** an organizer requests the overview of a cancelled gathering and of an ended one, each with notified invitations and members a mail of a project named it to
 - **THEN** both answers carry `cancellationMails` 0
 
-### Requirement: Warning while a gathering is deleted
-While the period runs a warning alert with `role="status"` SHALL say that the gathering will be deleted shortly, that pressing the button again withdraws it and that the list of gatherings opens afterwards, followed by the sentence of consequence when there is one. While the time stands, its first sentence SHALL say that the gathering is not deleted while the time stands still.
-
-#### Scenario: Warning with mails
-- **WHEN** an organizer presses "Delete gathering" on an open gathering "Probenwochenende" with 12 notified invitations
-- **THEN** the warning reads "Probenwochenende will be deleted shortly. Press the button again to withdraw it. The list of gatherings opens afterwards. 12 members get the cancellation mail. All responses are lost.", in German "Probenwochenende wird gleich gelöscht. Drücke den Knopf noch einmal, um das zu widerrufen. Danach geht es zur Liste der Treffen. 12 Mitglieder bekommen die Mail zur Absage. Alle Rückmeldungen gehen verloren."
-
-#### Scenario: Warning while the time stands
-- **WHEN** the organizer then presses "Pause the time", in German "Zeit anhalten"
-- **THEN** the warning reads "Probenwochenende is not deleted while the time stands still. Press the button again to withdraw it. The list of gatherings opens afterwards. 12 members get the cancellation mail. All responses are lost.", in German "Probenwochenende wird nicht gelöscht, solange die Zeit steht. Drücke den Knopf noch einmal, um das zu widerrufen. Danach geht es zur Liste der Treffen. 12 Mitglieder bekommen die Mail zur Absage. Alle Rückmeldungen gehen verloren."
-
-#### Scenario: Plain warning
-- **WHEN** an organizer presses "Delete gathering" on a gathering without a notified invitation in the count and without a response
-- **THEN** the warning reads only "Probenwochenende will be deleted shortly. Press the button again to withdraw it. The list of gatherings opens afterwards."
-
 ### Requirement: Alert after deleting a gathering
 After a gathering was deleted, the gathering list SHALL show the success alert below its head that names the title, such as "Probenwochenende was deleted.", in German "Probenwochenende ist gelöscht.", and SHALL move the focus to it. The title SHALL travel in the state of the navigation, never in the address of the page. Opening the gathering list any other way SHALL show no such alert.
 
@@ -1239,67 +1197,6 @@ After a gathering was deleted, the gathering list SHALL show the success alert b
 - **WHEN** an organizer opened the gathering from the page of a project and deletes it
 - **THEN** the gathering list opens with the alert, not the page of the project
 
-### Requirement: Overview locked while a gathering is deleted
-While the withdraw period of "Delete gathering" runs, whether the time runs or stands, and while its request is under way on the open page, every button, field and select of the overview of the gathering outside the section "Delete gathering" SHALL be disabled. The lock SHALL end when the deletion is withdrawn or fails. It SHALL hold only for the gathering whose period runs. Links that leave the page SHALL stay, because leaving withdraws the deletion.
-
-#### Scenario: Actions disabled during the period
-- **WHEN** an organizer presses "Delete gathering" on the overview of an open gathering with a notified invitation, a not notified invitation, a pending member to remind, a row with a failed mail and a member taken out
-- **THEN** "Cancel gathering", in German "Treffen absagen", the button that notifies members such as "Notify one member", the button that reminds members such as "Remind one member", "Resend" in the row and "Take back" in the list of members taken out are disabled, and so are search, filters, sort and grouping
-
-#### Scenario: Open question of the cancellation
-- **WHEN** an organizer presses "Cancel gathering", then "Delete gathering" while the question of the cancellation stands open, and presses the confirming "Cancel gathering" of the question
-- **THEN** the confirming button is disabled, no request `POST` to cancel goes out, and after ten seconds only the request `DELETE /api/gatherings/{id}` goes out
-
-#### Scenario: Locked while the time stands
-- **WHEN** an organizer presses "Delete gathering" and then "Pause the time"
-- **THEN** "Cancel gathering" stays disabled
-
-#### Scenario: Lock ends with a withdrawal
-- **WHEN** an organizer presses "Delete gathering" and then "Withdraw deletion" within ten seconds
-- **THEN** "Cancel gathering" and the other actions of the overview are enabled again
-
-#### Scenario: Lock ends with a failed deletion
-- **WHEN** the server answers the deletion with status 500
-- **THEN** the section shows the text of `error-unexpected` and "Cancel gathering" and the other actions of the overview are enabled again
-
-#### Scenario: Another gathering is not locked
-- **WHEN** an organizer presses "Delete gathering" on the overview of one gathering and opens another gathering within ten seconds
-- **THEN** no request to delete goes out and "Cancel gathering" and the other actions of the other gathering are enabled
-
-#### Scenario: Return while the request is under way
-- **WHEN** the request to delete a gathering is still under way and the organizer opens another gathering and returns
-- **THEN** "Cancel gathering" is enabled, because the lock belonged to the page that was left
-
-#### Scenario: Failure of an earlier visit during a new period
-- **WHEN** after that return the organizer presses "Delete gathering" again and the earlier request then fails
-- **THEN** "Cancel gathering" stays disabled
-
-### Requirement: Warning while the rows of the overview are gone
-While the withdraw period of "Delete gathering" runs, the section SHALL keep its warning and its withdraw button also when the rows of the overview are no longer known. The sentence of consequence SHALL follow the rows while they are known and SHALL stay as it last read while they are gone. When the page cannot show the gathering at all, the deletion SHALL be withdrawn, so no deletion goes out without a visible way to withdraw it.
-
-#### Scenario: Rows go during the period
-- **WHEN** an organizer presses "Delete gathering" on an open gathering "Probenwochenende" with 12 notified invitations and the data of the overview is removed from the client within the ten seconds
-- **THEN** the warning still reads "Probenwochenende will be deleted shortly. Press the button again to withdraw it. The list of gatherings opens afterwards. 12 members get the cancellation mail. All responses are lost." and "Withdraw deletion" still stands, and pressing it sends no request to delete
-
-#### Scenario: Gathering goes during the period
-- **WHEN** an organizer presses "Delete gathering" and the gathering itself answers 401 on a new load within the ten seconds, so the page no longer shows it
-- **THEN** no request to delete goes out, also after 15 seconds
-
-#### Scenario: Gathering cancelled during the period
-- **WHEN** an organizer presses "Delete gathering" on an open gathering "Probenwochenende" with 12 notified invitations and the gathering is cancelled within the ten seconds
-- **THEN** the warning reads "Probenwochenende will be deleted shortly. Press the button again to withdraw it. The list of gatherings opens afterwards." without the sentence about the cancellation mail
-
-### Requirement: Section after the period while the rows of the overview are gone
-Once the rows of the overview were known, the section "Delete gathering" SHALL stay after the withdraw period also when the rows are no longer known. It SHALL keep the last sentence of consequence it knew, so a withdrawal and a failed deletion stay visible, and a new period SHALL start with that sentence.
-
-#### Scenario: Withdrawal while the rows are gone
-- **WHEN** an organizer presses "Delete gathering" on an open gathering "Probenwochenende" with 12 notified invitations, the data of the overview is removed from the client, and the organizer presses "Withdraw deletion" within ten seconds
-- **THEN** no request to delete goes out, the status region reads "Probenwochenende stays.", and pressing "Delete gathering" again shows the warning with "12 members get the cancellation mail. All responses are lost."
-
-#### Scenario: Failure while the rows are gone
-- **WHEN** an organizer presses "Delete gathering", the data of the overview is removed from the client within the ten seconds, and the server answers the deletion with status 500
-- **THEN** the section shows the text of `error-unexpected`
-
 ### Requirement: Back after deleting a gathering
 After the deletion of a gathering the gathering list SHALL take the place of the overview in the history of the browser, so "Back" leads to the page before the overview and never requests the deleted gathering.
 
@@ -1308,11 +1205,11 @@ After the deletion of a gathering the gathering list SHALL take the place of the
 - **THEN** the page of the project opens, no request `GET /api/gatherings/{id}` for the deleted gathering goes out after the deletion and no error page appears
 
 ### Requirement: Long title in the texts of deleting a gathering
-The warning of the withdraw period and the message after a withdrawal of the deletion of a gathering SHALL wrap a title without spaces inside the page.
+The question before the deletion of a gathering SHALL wrap a title without spaces inside the dialog.
 
 #### Scenario: Title of 100 characters
-- **WHEN** an organizer presses "Delete gathering" on the overview of a gathering whose title has 100 characters without spaces, shown at 390 px with text at 200 %, and then "Withdraw deletion"
-- **THEN** the warning and then the message "<title> stays." show the whole title inside the page, each carries the class `wrap-anywhere`, and the page scrolls only vertically
+- **WHEN** an organizer presses "Delete gathering" on the overview of a gathering whose title has 100 characters without spaces, shown at 390 px with text at 200 %
+- **THEN** the title of the question shows the whole title and neither the page nor the dialog scrolls horizontally
 
 ### Requirement: Focus after a failed save of a gathering
 After a save of the form of a gathering that ends with "Something went wrong. Try again.", in German "Etwas ist schiefgegangen. Versuch es noch einmal.", in the alert region below the buttons, the focus SHALL lie on the pressed button, "Save" or "Save & add another", once it is enabled again. The focus SHALL never lie on the body of the page. A refusal with 422 SHALL still move the focus to the first refused field.
@@ -1433,3 +1330,71 @@ After a successful save that returns to the page of a project the form SHALL rea
 #### Scenario: Counts fail after the save
 - **WHEN** the gathering is saved and the read of its counts fails
 - **THEN** the page of the project opens with the notice of `gathering-saved` and without a second sentence
+
+### Requirement: Focus after cancelling a gathering
+After a confirmed cancellation the button "Cancel gathering" is gone, so the focus SHALL move to the statement "Cancelled", in German "Abgesagt", in the head of the overview. The focus SHALL never stay on the body of the page.
+
+#### Scenario: Focus on the statement
+- **WHEN** an organizer confirms the question "Cancel Probe?" and the cancellation succeeds
+- **THEN** the focus is on "Cancelled", in German "Abgesagt", in the head of the overview
+
+### Requirement: Question before cancelling a gathering
+"Cancel gathering", in German "Treffen absagen", SHALL open the question "Cancel {title}?", in German "{title} absagen?", as "Question before a destructive action" of `user-interface` describes. For a gathering in no project whose invitations are all known and notified, its description SHALL read "Every invited member is informed by mail.", in German "Alle Eingeladenen werden per Mail informiert.". The button "Cancel gathering" SHALL stay on the page while the question is open.
+
+#### Scenario: Question
+- **WHEN** an organizer presses "Cancel gathering" on the overview of the gathering "Probe" in no project whose invitations are all notified
+- **THEN** no request goes out and the question "Cancel Probe?", in German "Probe absagen?", shows "Every invited member is informed by mail." and the buttons "Back", in German "Zurück", and "Cancel gathering"
+
+#### Scenario: Confirm
+- **WHEN** the organizer presses "Cancel gathering" in the question
+- **THEN** the request to cancel goes out once, the question closes and the overview shows the gathering as cancelled
+
+#### Scenario: Back
+- **WHEN** the organizer presses "Back" in the question
+- **THEN** no request goes out, the gathering stays open and "Cancel gathering" has the focus
+
+### Requirement: Gathering cancelled behind the question
+When the server refuses the cancellation because the gathering was cancelled or has ended meanwhile, the question SHALL close without an error and the overview SHALL load again. When the gathering was deleted meanwhile, the gathering list SHALL open.
+
+#### Scenario: Back after a cancellation by someone else
+- **WHEN** another organizer cancels the gathering while the question is open, the overview loads again and the organizer presses "Back"
+- **THEN** the question stayed open with its text until then, no request goes out and the focus is on "Cancelled"
+
+#### Scenario: Cancelled meanwhile
+- **WHEN** another organizer cancels the gathering while the question is open and the organizer presses "Cancel gathering" in the question
+- **THEN** the question closes, no error shows and the focus is on "Cancelled"
+
+#### Scenario: Ended meanwhile
+- **WHEN** the gathering ends while the question is open and the organizer presses "Cancel gathering" in the question
+- **THEN** the question closes, no error shows, the overview shows the gathering as ended and the focus is on the main heading
+
+#### Scenario: Deleted meanwhile
+- **WHEN** another organizer deletes the gathering while the question is open and the organizer presses "Cancel gathering" in the question
+- **THEN** the gathering list opens
+
+### Requirement: Section and question to delete a gathering
+The overview of a gathering SHALL show a section "Delete gathering", in German "Treffen löschen", below the section of invitations, in every state of the gathering, once the overview of the responses has loaded. Its button "Delete gathering" SHALL open the question "Delete {title}?", in German "{title} löschen?", as "Question before a destructive action" of `user-interface` describes, with the sentence of consequence of the section as its description. It SHALL sit outside the page header.
+
+#### Scenario: Section in every state
+- **WHEN** an organizer opens an open gathering, a cancelled one and an ended one
+- **THEN** each overview shows the heading "Delete gathering" with the button "Delete gathering", in German "Treffen löschen", with the variant `outline`, and the header of a cancelled or ended gathering still shows no "Edit gathering"
+
+#### Scenario: Question
+- **WHEN** an organizer presses "Delete gathering" on the overview of an open gathering "Probenwochenende" with 12 notified invitations
+- **THEN** no request to delete goes out and the question "Delete Probenwochenende?", in German "Probenwochenende löschen?", shows "12 members get the cancellation mail. All responses are lost." and the buttons "Back", in German "Zurück", and "Delete gathering"
+
+#### Scenario: Delete
+- **WHEN** the organizer presses "Delete gathering" in the question
+- **THEN** the request `DELETE /api/gatherings/{id}` goes out once and the gathering list opens
+
+#### Scenario: Back
+- **WHEN** the organizer presses "Back" in the question
+- **THEN** no request to delete goes out, the gathering stays and the section shows no message about it
+
+#### Scenario: Deletion fails
+- **WHEN** the server answers the deletion with status 500
+- **THEN** the question stays open and shows the text of `error-unexpected` inside the dialog, and the overview stays behind it
+
+#### Scenario: Gathering deleted meanwhile
+- **WHEN** the server answers the deletion with status 404
+- **THEN** the gathering list opens as after a deletion
