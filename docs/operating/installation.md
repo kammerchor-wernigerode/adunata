@@ -41,6 +41,10 @@ Add Adunata to the inputs of your system flake and import its module:
 
 By default the module creates a local PostgreSQL database named `adunata` and connects through its Unix socket without a password. Set `services.adunata.database.createLocally = false` and `services.adunata.database.url` to use another database. The module passes password files to the service as systemd credentials, so the service user never reads them directly.
 
+Set `services.adunata.ensemble.name` to show the name of your ensemble in place of "Adunata" on pages and in mails. The name is public.
+
+Set `services.adunata.configFile` to the path of a [configuration file](configuration.md#configuration-file) to take settings from it. An option of the module wins over the same key in the file, even when the option only has its default. For example, `listen-address` in the file has no effect. The module passes the file as a systemd credential too, so it may belong to root with mode `0600`. Write the path of a file with a secret as a string, such as `"/etc/adunata/adunata.toml"`. A path without quotes copies the file into the Nix store, where every local user can read it. Name password files in `services.adunata.database.passwordFile` and `services.adunata.smtp.passwordFile` and not in the file, because the service user may not be able to read a path that the file names. After a change to the file, run `systemctl restart adunata`, because NixOS does not notice the change.
+
 The service runs as a dynamic user with a hardened sandbox. `systemctl status adunata` shows its state and `journalctl -u adunata` its logs.
 
 systemd restarts the service five seconds after a failure, but not after status 65 or 78, see [Commands](#commands). The module sets this policy, so override it with `lib.mkForce`. For example, add this module to `modules` to restart after 65 too:

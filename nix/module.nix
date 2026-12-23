@@ -20,6 +20,13 @@ in
       description = "The Adunata package to run.";
     };
 
+    configFile = lib.mkOption {
+      type = lib.types.nullOr lib.types.path;
+      default = null;
+      example = "/etc/adunata/adunata.toml";
+      description = "Configuration file in TOML. It may belong to root with mode 0600. An option of this module, including its default, wins over the same key in the file. Give the path of a file with a secret as a string, because a path literal copies the file into the Nix store, where every local user can read it.";
+    };
+
     http = {
       publicUrl = lib.mkOption {
         type = lib.types.str;
@@ -166,6 +173,13 @@ in
       description = "Contact mail address that the page of an invalid personal link shows publicly.";
     };
 
+    ensemble.name = lib.mkOption {
+      type = lib.types.nullOr lib.types.str;
+      default = null;
+      example = "Vocal Ensemble Lindenhall";
+      description = "Name of the ensemble that pages and mails show in place of Adunata. It is public.";
+    };
+
     bootstrap = {
       organizerMail = lib.mkOption {
         type = lib.types.nullOr lib.types.str;
@@ -244,6 +258,9 @@ in
         ADNT_LEGAL_IMPRINT_URL = cfg.legal.imprintUrl;
       }
       // lib.optionalAttrs (cfg.contact.mail != null) { ADNT_CONTACT_MAIL = cfg.contact.mail; }
+      // lib.optionalAttrs (cfg.ensemble.name != null) {
+        ADNT_ENSEMBLE_NAME = lib.replaceStrings [ "%" ] [ "%%" ] cfg.ensemble.name;
+      }
       // lib.optionalAttrs (cfg.bootstrap.organizerMail != null) {
         ADNT_BOOTSTRAP_ORGANIZER_MAIL = cfg.bootstrap.organizerMail;
         ADNT_BOOTSTRAP_ORGANIZER_FIRST_NAME = cfg.bootstrap.organizerFirstName;
@@ -254,6 +271,9 @@ in
       }
       // lib.optionalAttrs (cfg.smtp.passwordFile != null) {
         ADNT_SMTP_PASSWORD_FILE = "%d/smtp-password";
+      }
+      // lib.optionalAttrs (cfg.configFile != null) {
+        ADNT_CONFIG_FILE = "%d/configuration";
       };
 
       serviceConfig = {
@@ -265,7 +285,8 @@ in
         User = "adunata";
         LoadCredential =
           lib.optional (cfg.database.passwordFile != null) "database-password:${cfg.database.passwordFile}"
-          ++ lib.optional (cfg.smtp.passwordFile != null) "smtp-password:${cfg.smtp.passwordFile}";
+          ++ lib.optional (cfg.smtp.passwordFile != null) "smtp-password:${cfg.smtp.passwordFile}"
+          ++ lib.optional (cfg.configFile != null) "configuration:${cfg.configFile}";
         UMask = "0077";
         NoNewPrivileges = true;
         ProtectSystem = "strict";

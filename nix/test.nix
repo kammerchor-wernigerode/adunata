@@ -64,8 +64,23 @@ pkgs.testers.runNixOSTest {
           postgresqlWithTls
           trustsTestAuthority
         ];
+        environment.etc."adunata/adunata.toml" = {
+          mode = "0600";
+          text = ''
+            [http]
+            listen-address = "127.0.0.1:9000"
+
+            [legal]
+            imprint-url = "https://choir.example.org/imprint"
+
+            [ensemble]
+            name = "Name from the file"
+          '';
+        };
         services.adunata = {
           enable = true;
+          configFile = "/etc/adunata/adunata.toml";
+          ensemble.name = "100 % Lindenhall";
           http.publicUrl = "http://localhost:8080";
           localization.timeZone = "Europe/Berlin";
           mail.sender = "Adunata <adunata@example.org>";
@@ -195,6 +210,12 @@ pkgs.testers.runNixOSTest {
         exposure = nixos.succeed("systemd-analyze security adunata.service | tail -1")
         print(exposure)
         assert not database_connection_encrypted(nixos), "the Unix socket must stay plain"
+
+    with subtest("Configuration file and ensemble name on NixOS"):
+        nixos.succeed("stat --format '%U %a' --dereference /etc/adunata/adunata.toml | grep -x 'root 600'")
+        links = json.loads(nixos.succeed("curl --fail --silent http://127.0.0.1:8080/api/legal-links"))
+        assert links["imprintUrl"] == "https://choir.example.org/imprint", links
+        assert links["ensembleName"] == "100 % Lindenhall", links
 
     with subtest("Mail over TLS on NixOS, trusted through the host's store"):
         request_sign_in(nixos)
