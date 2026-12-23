@@ -111,6 +111,12 @@ test('both pages and llms.txt say that Adunata is in development until a stable 
   assert.deepEqual(noticed, Array(3).fill(revision === 'main'))
 })
 
+test('the page for operators and llms.txt say what the development means for them', () => {
+  const statements = ['Ein stabiles Release-Binary gibt es noch nicht.', 'kann sich das Datenbankschema inkompatibel ändern', 'nicht für den Produktivbetrieb']
+  const missing = ['selbst-betreiben.html', 'llms.txt'].flatMap((file) => statements.filter((statement) => !read(file).includes(statement)))
+  assert.deepEqual(missing, revision === 'main' ? [] : [...statements, ...statements])
+})
+
 test('every linked guide exists in the revision that the links name', () => {
   const guides = [...`${read('selbst-betreiben.html')}${read('llms.txt')}`.matchAll(/\/(docs\/operating\/[^\s")]*)/g)].map((match) => match[1])
   const commit = revision === 'main' ? 'HEAD' : revision
