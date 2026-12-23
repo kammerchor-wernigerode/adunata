@@ -35,13 +35,19 @@ def client_components(client, bundled):
     ]
 
 
+def license_choice(license_ids):
+    if len(license_ids) == 1:
+        return [{"expression": license_ids[0]}]
+    return [{"license": {"id": license_id}} for license_id in license_ids]
+
+
 def image_components(packages):
     return [
         library(
             "nix",
             package["name"],
             package["version"],
-            licenses=[{"license": {"id": license_id}} for license_id in package["licenses"]],
+            licenses=license_choice(package["licenses"]),
             **({"cpe": package["cpe"]} if package["cpe"] else {}),
         )
         for package in packages

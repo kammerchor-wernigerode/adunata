@@ -78,6 +78,12 @@ class Sbom(unittest.TestCase):
         self.assertEqual(listed["pkg:nix/glibc@2.44"]["cpe"], GLIBC["cpe"])
         self.assertNotIn("cpe", listed["pkg:nix/libunistring@1.4.2"])
 
+    def test_license_with_an_exception_is_an_expression(self):
+        license_expression = "GPL-3.0-or-later WITH GCC-exception-3.1"
+        gcc = {"name": "gcc", "version": "15.2.0", "licenses": [license_expression], "cpe": None}
+        listed = self.components(image_packages=[gcc])
+        self.assertEqual(listed["pkg:nix/gcc@15.2.0"]["licenses"], [{"expression": license_expression}])
+
     def test_order_of_the_input_does_not_change_the_document(self):
         reordered = sbom(crates=CRATES[::-1], client=CLIENT[::-1], bundled=BUNDLED[::-1])
         self.assertEqual(sbom().stdout, reordered.stdout)

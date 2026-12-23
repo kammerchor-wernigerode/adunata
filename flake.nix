@@ -441,6 +441,7 @@
             {
               name = "gcc";
               package = pkgs.stdenv.cc.cc;
+              license = "GPL-3.0-or-later WITH GCC-exception-3.1";
               licenseFiles = [
                 "GPL-3.0.txt"
                 "GCC-exception-3.1.txt"
@@ -449,6 +450,7 @@
             {
               name = "xgcc";
               package = pkgs.stdenv.cc.cc;
+              license = "GPL-3.0-or-later WITH GCC-exception-3.1";
               licenseFiles = [
                 "GPL-3.0.txt"
                 "GCC-exception-3.1.txt"
@@ -484,7 +486,12 @@
           ];
 
           versionOf = entry: (builtins.parseDrvName entry.package.name).version;
-          licenseIdsOf = entry: map pkgs.lib.licenses.toSPDX (pkgs.lib.toList entry.package.meta.license);
+          licenseIdsOf =
+            entry:
+            if entry ? license then
+              [ entry.license ]
+            else
+              map pkgs.lib.licenses.toSPDX (pkgs.lib.toList entry.package.meta.license);
 
           imagePackageNotice =
             entry:
