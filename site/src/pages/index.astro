@@ -1,10 +1,231 @@
 ---
+import Beds from '../assets/drawings/beds.svg'
+import Choir from '../assets/drawings/choir.svg'
+import Laptop from '../assets/drawings/laptop.svg'
+import MusicStand from '../assets/drawings/music-stand.svg'
+import Server from '../assets/drawings/server.svg'
+import Singer from '../assets/drawings/singer.svg'
+import Travel from '../assets/drawings/travel.svg'
+import AppPicture from '../components/AppPicture.astro'
+import Layout from '../layouts/Layout.astro'
 ---
 
-<!doctype html>
-<html lang="de">
-  <head>
-    <title>Adunata</title>
-  </head>
-  <body></body>
-</html>
+<Layout
+  title="Probenwochenende planen in Projektchor und Projektorchester | Adunata"
+  description="Adunata zeigt, wer wann beim Probenwochenende da ist und wie viele Schlafplätze fehlen. Eingeladene antworten ohne App und ohne Konto."
+  link={{ href: '/selbst-betreiben', text: 'Selbst betreiben' }}
+>
+  <div class="panel intro">
+    <h1>Probenwochenenden planen mit Projektchor und Projekt&shy;or&shy;ches&shy;ter</h1>
+    <p>Adunata sammelt die Zusagen und zeigt, wer an welchem Tag da ist und wie viele Schlafplätze noch fehlen.</p>
+    <Choir class="drawing choir" />
+  </div>
+  <div class="rows">
+    <AppPicture class="wide" name="overview" alt="Liste der 14 Zusagen mit Register und einem Balken für die Tage von Freitag bis Sonntag, zu sehen sind die ersten 8. Anna Bergmann ist die ganze Zeit da und braucht ein Bett, Friedrich Dornbusch kommt nur von Samstag um 9 Uhr bis Sonntag um 12:30 Uhr. Miriam Çelik schreibt dazu, dass sie am Freitag später kommt." />
+    <AppPicture class="narrow" name="overview-phone" alt="Liste der 14 Zusagen mit Register und einem Balken für die Tage von Freitag bis Sonntag, zu sehen sind die ersten 5. Anna Bergmann ist die ganze Zeit da und braucht ein Bett, Jonas Albrecht kommt von Freitag um 18 Uhr bis Sonntag um 15 Uhr. Miriam Çelik schreibt dazu, dass sie am Freitag später kommt." />
+  </div>
+
+  <section class="topic voices">
+    <div class="bar friday"><MusicStand class="drawing music-stand" /><h2>Den Probenplan nach Besetzung der Register richten</h2></div>
+    <div class="content">
+      <p>Die Probe kann mit den Stücken anfangen, für die am Freitag schon genug Leute da sind. Ein Klick auf ein Register zeigt, wer daraus wann kommt.</p>
+      <AppPicture class="line-up wide" name="line-up" alt="Im Sopran haben 5 von 6 zugesagt, in Alt, Tenor und Bass je 3 von 5. Die Übrigen haben vorläufig zugesagt, abgesagt oder noch nicht geantwortet. Der Tenor ist ausgewählt." />
+      <AppPicture class="line-up narrow" name="line-up-phone" alt="Im Sopran haben 5 von 6 zugesagt, in Alt, Tenor und Bass je 3 von 5. Die Übrigen haben vorläufig zugesagt, abgesagt oder noch nicht geantwortet. Der Tenor ist ausgewählt." />
+      <div class="path" aria-hidden="true"></div>
+      <AppPicture class="selection wide" name="tenor" alt="Im Tenor kommt Jonas Albrecht von Freitag um 18 Uhr bis Sonntag um 15 Uhr, Lukas Claußen und Mehmet Kaya sind alle drei Tage da. Tobias Fuchs hat nur vorläufig zugesagt und schreibt „Ich weiß es erst im Februar.“" />
+      <AppPicture class="selection narrow" name="tenor-phone" alt="Im Tenor kommt Jonas Albrecht von Freitag um 18 Uhr bis Sonntag um 15 Uhr, Lukas Claußen und Mehmet Kaya sind alle drei Tage da. Tobias Fuchs hat nur vorläufig zugesagt und schreibt „Ich weiß es erst im Februar.“" />
+    </div>
+  </section>
+
+  <section class="topic cars">
+    <div class="bar saturday"><Beds class="drawing bed-row" /><h2>Fehlende Schlafplätze und freie Plätze im Auto</h2></div>
+    <div class="content">
+      <p>Eingeladene geben mit der Zusage an, ob sie Schlafplätze brauchen oder anbieten und ob im Auto Plätze frei sind.</p>
+      <AppPicture class="beds wide" name="beds" alt="4 Personen brauchen 4 Betten und 2 Personen bieten 3 an, also fehlt ein Bett. In 5 Autos sind zusammen 8 Plätze frei." />
+      <AppPicture class="beds narrow" name="beds-phone" alt="4 Personen brauchen 4 Betten und 2 Personen bieten 3 an, also fehlt ein Bett. In 5 Autos sind zusammen 8 Plätze frei." />
+    </div>
+  </section>
+
+  <section class="topic invitation">
+    <div class="bar middle"><Singer class="drawing singer" /><h2>Antwort aus der Mail, ohne App und Konto</h2></div>
+    <div class="content">
+      <p>Der persönliche Link in der Mail öffnet direkt die Seite für die Antwort.</p>
+      <div class="phones">
+        <AppPicture class="phone" name="mail" alt="Mail an Helena mit der Einladung zum Probenwochenende vom 12. bis 14. März 2027 im Gemeindehaus Lindenhall. Sie soll bis einschließlich 25. Februar antworten. Unter dem Knopf „Jetzt antworten“ steht, dass der Link ohne Passwort funktioniert." />
+        <div class="path" aria-hidden="true"></div>
+        <AppPicture class="phone" name="answer" alt="Die Seite fragt „Kommst du, Helena?“. Ja ist gewählt, ebenso „Die ganze Zeit“ von Freitag bis Sonntag. Darunter kann sie angeben, ob sie ein Bett braucht, Betten anbietet oder nichts davon." />
+      </div>
+    </div>
+  </section>
+
+  <section class="topic gatherings">
+    <div class="bar friday long"><Travel class="drawing travel" /><h2>Eine Mail für mehrere Probenwochenenden und Konzerte</h2></div>
+    <div class="content">
+      <p>Eingeladene antworten für jedes Wochenende und jedes Konzert einzeln. Wer zusagt, steht beim nächsten Wochenende des Projekts schon auf der Liste.</p>
+      <div class="project">
+        <AppPicture class="wide" name="project" alt="Vier Termine eines Projekts, jeder mit Ort, Antwortfrist und Zahl der Antworten. Auf die Probenwochenenden im Januar und März folgen im April die Generalprobe und das Frühjahrskonzert in der Stadtkirche. Für März stehen dort 14 Ja, 2 vielleicht, 2 Nein und 4 offen." />
+        <AppPicture class="narrow" name="project-phone" alt="Vier Termine eines Projekts, jeder mit Ort, Antwortfrist und Zahl der Antworten. Auf die Probenwochenenden im Januar und März folgen im April die Generalprobe und das Frühjahrskonzert in der Stadtkirche. Für März stehen dort 14 Ja, 2 vielleicht, 2 Nein und 4 offen." />
+      </div>
+    </div>
+  </section>
+
+  <section class="topic spreadsheet">
+    <div class="bar saturday"><Laptop class="drawing laptop" /><h2>Zimmer und Fahrten in der eigenen Tabelle verteilen</h2></div>
+    <div class="content">
+      <p>Wer plant, lädt die Übersicht als CSV-Datei herunter und ergänzt in der eigenen Tabelle, wer wo schläft und wer bei wem mitfährt.</p>
+    </div>
+  </section>
+
+  <section class="topic closing">
+    <div class="bar"><h2>Adunata läuft auf eurem eigenen Server</h2></div>
+    <div class="content">
+      <p>Ihr braucht dafür jemanden, der sich mit Servern auskennt. Adunata ist Open Source und kostenlos. Schickt dieser Person die Seite <a href="/selbst-betreiben">Adunata selbst betreiben</a>.</p>
+      <Server class="drawing server" />
+    </div>
+  </section>
+</Layout>
+
+<style is:global>
+  :root {
+    --ground: #fde8e3;
+    --edge: #20264d80;
+  }
+
+  @media (prefers-color-scheme: dark) {
+    :root {
+      --ground: #171a2e;
+      --edge: #f6e6e466;
+    }
+  }
+
+  h1 { font-size: clamp(2.1rem, 1.2rem + 3.9cqw, 4.25rem); line-height: 1.06; letter-spacing: -.025em; }
+  h2 { font-size: clamp(1.55rem, 1.25rem + 1.2cqw, 2.25rem); line-height: 1.2; letter-spacing: -.012em; }
+  p { max-width: 34rem; }
+
+  .panel {
+    background: var(--salmon);
+    color: var(--ink);
+    padding: clamp(2rem, 4.5cqw, 3.75rem) var(--gutter);
+  }
+  .panel p { margin-top: 1.25rem; }
+  .intro p { font-size: clamp(1.1875rem, 1.05rem + .6cqw, 1.5rem); line-height: 1.4; }
+
+  .bar { position: relative; padding: 0 var(--gutter); }
+  .bar::before {
+    content: "";
+    display: block;
+    height: 1.75rem;
+    margin: 0 calc(-1 * var(--gutter)) 1.1rem;
+    background:
+      linear-gradient(var(--salmon), var(--salmon)) var(--start) 50% / var(--length) .75rem no-repeat,
+      linear-gradient(var(--line), var(--line)) calc(var(--gutter) + 2 * var(--day)) 50% / 1px 100% no-repeat,
+      linear-gradient(var(--line), var(--line)) calc(var(--gutter) + 4 * var(--day)) 50% / 1px 100% no-repeat,
+      linear-gradient(var(--line), var(--line)) 0 50% / 100% 1px no-repeat;
+  }
+  .friday { --start: 0; --length: calc(var(--gutter) + 4.5 * var(--day)); }
+  .saturday { --start: calc(var(--gutter) + 2 * var(--day)); --length: 100%; }
+  .middle { --start: calc(var(--gutter) + var(--day)); --length: calc(4 * var(--day)); }
+  .long { --length: calc(var(--gutter) + 5.5 * var(--day)); }
+
+  .intro { --overlap: clamp(2.5rem, 7cqw, 5.5rem); position: relative; padding-bottom: var(--overlap); }
+  .choir { display: block; width: 100%; height: auto; margin-top: 1.75rem; }
+  .drawing { --stroke: var(--text); --fill: color-mix(in srgb, var(--salmon) 38%, var(--ground)); --paper: var(--ground); overflow: visible; }
+  .drawing.choir { --stroke: var(--ink); --fill: #fde8e3; --paper: #fff; }
+  .drawing path, .drawing ellipse { fill: none; stroke: var(--stroke); stroke-width: 1.25px; stroke-linejoin: round; stroke-linecap: round; vector-effect: non-scaling-stroke; }
+  .drawing .agreed, .drawing .filled { fill: var(--fill); }
+  .drawing .paper { fill: var(--paper); }
+  .drawing .tentative { fill: url(#stripes); }
+  .drawing .selected { stroke-width: 2.5px; }
+  .drawing .missing { stroke-dasharray: 3 4; }
+
+  .bar .drawing { position: absolute; bottom: calc(100% - .5rem); left: calc(var(--gutter) + var(--position) * var(--day)); width: auto; height: var(--drawing-height); }
+  .music-stand { --position: 3.6; }
+  .bed-row { --position: 2.7; }
+  .singer, .travel, .laptop { --position: 4.2; }
+
+  @media (prefers-reduced-motion: no-preference) {
+    .figure { animation: appear .8s calc(var(--i) * 60ms) ease-out backwards; }
+    @keyframes appear { from { opacity: 0; } }
+  }
+
+  .topic {
+    --space: clamp(3.5rem, 7.5cqw, 6.5rem);
+    --drawing-height: calc(var(--height, 0) * clamp(4rem, 8.5cqw, 7rem));
+    margin-top: calc(var(--space) + var(--drawing-height) - .5rem);
+    overflow-x: clip;
+  }
+  .voices { --height: .7; --button-x: min(19.5%, 4.75rem); }
+  .cars { --height: .3; }
+  .invitation, .gatherings, .spreadsheet { --height: 1; }
+  .content { padding: 1rem var(--gutter) 0; }
+
+  .narrow { max-width: 24.375rem; }
+  .rows { margin: calc(-1 * clamp(2.5rem, 7cqw, 5.5rem)) var(--gutter) 0; }
+
+  .line-up, .beds { margin-top: 1.75rem; }
+  .project { margin-top: 1.75rem; }
+
+  .phones { --button-x: 26.9%; --button-y: 77.9%; display: grid; max-width: 24.375rem; margin-top: 1.75rem; }
+  .path { position: relative; left: var(--button-x); width: 0; height: 3.5rem; margin: .5rem 0; border-left: 1.25px solid var(--text); }
+  .path::after { content: ""; position: absolute; right: -.3125rem; bottom: .0625rem; width: .625rem; height: .625rem; border: solid var(--text); border-width: 0 1.25px 1.25px 0; transform: translateX(-.625px) rotate(45deg); }
+  .picture.phone { border-radius: clamp(.75rem, 2cqw, 1.5rem); }
+
+  @container (max-width: 29.99rem) {
+    .head-link { width: min-content; }
+  }
+
+  @container (max-width: 47.99rem) {
+    .wide { display: none; }
+  }
+
+  @container (min-width: 48rem) {
+    .bed-row { --position: 4; }
+    .narrow { display: none; }
+
+    .content { padding-top: 1.5rem; }
+    .saturday { padding-left: calc(var(--gutter) + 2 * var(--day)); }
+    .saturday::before { margin-left: calc(-1 * var(--gutter) - 2 * var(--day)); }
+    .middle { padding-left: calc(var(--gutter) + var(--day)); }
+    .middle::before { margin-left: calc(-1 * var(--gutter) - var(--day)); }
+    .voices .content { display: grid; grid-template-columns: 2fr 4fr; }
+    .voices { --button-x: 11%; }
+    .voices p { padding-right: 2.5rem; }
+    .voices .path { grid-column: 2; }
+    .selection { grid-column: 1 / -1; }
+    .cars .content { display: grid; grid-template-columns: 1.7fr 2.3fr; gap: 2.5rem; padding-left: calc(var(--gutter) + 2 * var(--day)); }
+    .invitation p { margin-left: var(--day); }
+    .phones { grid-template-columns: 1fr 4rem 1fr; max-width: none; }
+    .phones .path { left: 0; top: var(--button-y); width: auto; height: 0; margin: 0 .5rem; border-left: 0; border-top: 1.25px solid var(--text); }
+    .phones .path::after { right: .0625rem; bottom: auto; top: -.3125rem; transform: translateY(-.625px) rotate(-45deg); }
+    .line-up, .beds { margin-top: .4rem; }
+    .project { margin-top: 2.25rem; }
+    .spreadsheet .content { padding-left: calc(var(--gutter) + 2 * var(--day)); }
+  }
+
+  @container (min-width: 60rem) {
+    .phones { grid-template-columns: 2fr 1fr 2fr; margin-left: var(--day); }
+    .intro { padding-bottom: clamp(4.5rem, 11cqw, 9rem); }
+    .choir { position: absolute; right: var(--gutter); bottom: var(--overlap); width: calc(100cqw - 2 * var(--gutter) - 36rem); margin: 0; }
+  }
+
+  .closing {
+    --text: var(--ink);
+    --stand: clamp(6rem, 8.5cqw, 7rem);
+    --floor: 1.5rem;
+    position: relative;
+    padding-bottom: calc(var(--floor) + var(--stand) + 2.5rem);
+    background: linear-gradient(var(--salmon), var(--salmon)) 0 .5rem / 100% 100% no-repeat;
+    box-shadow: 0 1px var(--salmon);
+    color: var(--ink);
+  }
+  .closing .bar::before { margin-bottom: clamp(1.1rem, 3cqw, 2.25rem); background: none; }
+  .closing::after { content: ""; position: absolute; inset: auto 0 var(--floor); border-bottom: 1.25px solid var(--ink); }
+  .drawing.server { --stroke: var(--ink); --fill: #fde8e3; --paper: #fff; position: absolute; bottom: var(--floor); left: calc(var(--gutter) + 2.8 * var(--day)); width: auto; height: var(--stand); }
+
+  @container (min-width: 60rem) {
+    .closing { padding-bottom: clamp(3.5rem, 6cqw, 5rem); }
+    .drawing.server { left: calc(var(--gutter) + 4.2 * var(--day)); }
+  }
+
+  footer { --text: var(--ink); position: relative; padding: 0 var(--gutter) 1.5rem; background: var(--salmon); color: var(--ink); }
+</style>

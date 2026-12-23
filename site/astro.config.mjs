@@ -14,5 +14,6 @@ export default defineConfig({
   site: 'https://adunata.kammerchor-wernigerode.de',
   trailingSlash: 'never',
   build: { format: 'file' },
+  image: { service: { entrypoint: 'astro/assets/services/sharp', config: { webp: { lossless: true } } } },
   integrations: [shipTypefaceLicense],
 })

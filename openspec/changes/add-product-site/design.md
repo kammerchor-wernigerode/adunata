@@ -34,13 +34,15 @@ Alternatives: Plain static files need no dependency, but the two pages would rep
 
 ### One layout, two pages, no script in the browser
 
-`src/layouts/` holds one layout with the document head, the typeface, the colour tokens, the head of the page and the foot. `src/pages/index.astro` and `src/pages/selbst-betreiben.astro` hold the content and the styles that only that page uses. The link in the head differs per page, so the layout takes it as a property. The drawings of the first page become SVG files that the page inlines. The styles come from the approved designs unchanged, apart from what the shared layout needs. Astro ships no JavaScript for these pages, and the configuration adds none.
+`src/layouts/` holds one layout with the document head, the typeface, the colour tokens, the head of the page and the foot. `src/pages/index.astro` and `src/pages/selbst-betreiben.astro` hold the content and the styles that only that page uses. The link in the head differs per page, so the layout takes it as a property. The drawings of the first page become SVG files that the page inlines. The styles come from the approved designs unchanged, apart from what the shared layout needs and the names of classes and variables, which are English as all code. Astro ships no JavaScript for these pages, and the configuration adds none.
 
 `astro.config.mjs` sets `site` to the public address and no `base`. The settings of the repository hold the host name, because GitHub ignores a file `CNAME` when a workflow publishes the site.
 
 ### Pictures come in cut, Astro makes the formats
 
-The designs cut each picture out of a full capture with CSS, which ships about five megabytes for twelve cuts. The cuts are made once, outside the repository, with the boxes the design uses. `src/assets/` gets one PNG per cut and colour scheme from captures at a scale of two. The page asks Astro's image service for WebP in the widths the layout shows and writes a `picture` element whose source for the dark scheme carries the media query. Width and height stand in the markup, so the page does not jump while it loads.
+The designs cut each picture out of a full capture with CSS, which ships about five megabytes for twelve cuts. The cuts are made once, outside the repository, with the boxes the design uses. `src/assets/` gets one PNG per cut and colour scheme from captures at a scale of two. The page asks Astro's image service for lossless WebP in the size of the PNG and writes a `picture` element whose source for the dark scheme carries the media query. Width and height stand in the markup, so the page does not jump while it loads.
+
+The pictures hold flat colours and text, so lossless WebP is smaller than lossy WebP at quality 80, about 540 against 800 kilobytes for all 24 files. Text stays as sharp as in the PNG. A second file in half the width is no smaller, so each picture has one width.
 
 Alternative: Keeping the CSS cut keeps the designs' markup, but every reader loads full captures to see a part of each.
 
@@ -90,7 +92,6 @@ No section of `docs/arc42/` changes. The site is no building block of Adunata, r
 ## Risks / Trade-offs
 
 - [The pictures show the interface of the day they were taken, and a redesign of the application is under way] → The pictures are files that a later change replaces. This change names the missing script as a non-goal.
-- [WebP may blur small text in the pictures] → Compare each picture with its PNG when applying, and raise the quality or keep PNG for a picture that blurs.
 - [`dev/comments.py` and the check `editorconfig` read the files of the site] → The site holds no comments and follows `.editorconfig`. Long lines of SVG paths break no rule of it.
 - [The site and the client pin pnpm separately, and only the client's pin is compared with nixpkgs] → The site pins 12.29.0, because `pnpm audit` also checks the pinned pnpm and 12.9.0, the version in nixpkgs, has a critical advisory. `docs/maintenance/dependency-updates.md` says that the pin of the site moves on its own.
 - [The first run of `site` fails while GitHub Pages is off] → The migration plan turns it on before the merge.

@@ -1,0 +1,20 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 -50 448 50" aria-hidden="true" focusable="false">
+  <g transform="translate(0 0)">
+    <path class="stroke" d="M4 0V-44M96 0V-28M4 -12H96"/>
+    <path class="filled" d="M4 -12V-26H96V-12Z"/>
+    <path class="filled" d="M10 -26Q10 -36 20 -36H30Q38 -36 38 -26Z"/>
+  </g>
+  <g transform="translate(116 0)">
+    <path class="stroke" d="M4 0V-44M96 0V-28M4 -12H96"/>
+    <path class="filled" d="M4 -12V-26H96V-12Z"/>
+    <path class="filled" d="M10 -26Q10 -36 20 -36H30Q38 -36 38 -26Z"/>
+  </g>
+  <g transform="translate(232 0)">
+    <path class="stroke" d="M4 0V-44M96 0V-28M4 -12H96"/>
+    <path class="filled" d="M4 -12V-26H96V-12Z"/>
+    <path class="filled" d="M10 -26Q10 -36 20 -36H30Q38 -36 38 -26Z"/>
+  </g>
+  <g transform="translate(348 0)">
+    <path class="missing" d="M4 0V-44M96 0V-28M4 -12H96M4 -26H96M10 -26Q10 -36 20 -36H30Q38 -36 38 -26"/>
+  </g>
+</svg>

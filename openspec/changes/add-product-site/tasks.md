@@ -13,10 +13,10 @@
 
 ## 3. First page
 
-- [ ] 3.1 Cut the pictures of the application from the captures with the boxes of the approved design, one PNG per cut and colour scheme from captures at a scale of two, and add them to `src/assets/`. Verify that every picture shows invented names only and that the files are the twelve cuts in both schemes.
-- [ ] 3.2 Add the drawings as SVG files that the page inlines, hidden from assistive technology. Verify that the built page holds each drawing once and that none has an accessible name.
-- [ ] 3.3 Build `src/pages/index.astro` with the accepted texts, the alternative texts and the styles of the approved design. Each picture is a `picture` element with WebP from Astro's image service, a source for the dark scheme, and width and height. Verify with captures at 360, 390, 768, 1280 and 1440 px in light and dark that the built page matches the approved design, does not scroll sideways and has no violation of axe, and compare each picture with its PNG for blurred text.
-- [ ] 3.4 Verify in a browser that the links between the two pages work in both directions on the built site and that a page load makes requests to the host of the site only.
+- [x] 3.1 Cut the pictures of the application from the captures with the boxes of the approved design, one PNG per cut and colour scheme from captures at a scale of two, and add them to `src/assets/`. Verify that every picture shows invented names only and that the files are the twelve cuts in both schemes.
+- [x] 3.2 Add the drawings as SVG files that the page inlines, hidden from assistive technology. Verify that the built page holds each drawing once and that none has an accessible name.
+- [x] 3.3 Build `src/pages/index.astro` with the accepted texts, the alternative texts and the styles of the approved design. Each picture is a `picture` element with WebP from Astro's image service, a source for the dark scheme, and width and height. Verify with captures at 360, 390, 768, 1280 and 1440 px in light and dark that the built page matches the approved design, does not scroll sideways and has no violation of axe, and compare each picture with its PNG for blurred text.
+- [x] 3.4 Verify in a browser that the links between the two pages work in both directions on the built site and that a page load makes requests to the host of the site only.
 
 ## 4. Test of the built pages
 
