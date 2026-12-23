@@ -32,6 +32,7 @@ use std::time::Duration;
 use access_application::Applicant;
 use clap::{CommandFactory, Parser, Subcommand};
 use configuration::{Configuration, FirstOrganizer, Retention};
+use sqlx::postgres::PgConnectOptions;
 use tokio::net::TcpListener;
 
 const INVALID_CONFIGURATION: i32 = 78;
@@ -64,7 +65,7 @@ enum Command {
     },
     /// Make a member an active organizer
     ///
-    /// Creates the member if no member has the mail address. Meant for an operator who lost every organizer mailbox. Reads the same settings as `serve`.
+    /// Creates the member if no member has the mail address. Meant for an operator who lost every organizer mailbox. The server of the same release must have started against the database before, because only `serve` migrates it. Reads the same settings as `serve`.
     GrantOrganizer {
         /// Mail address of the member
         #[arg(value_parser = mail_address)]
@@ -118,13 +119,19 @@ async fn main() {
             first_name,
             last_name,
         } => {
-            grant_organizer(
-                configuration(file.as_deref()),
-                &mail,
-                &first_name,
-                &last_name,
-            )
-            .await;
+            let configuration = configuration(file.as_deref());
+            let settings = participation_of(&configuration);
+            let applicant = Applicant {
+                mail,
+                first_name,
+                last_name,
+                language: configuration.default_language,
+            };
+            if let Err(status) =
+                grant_organizer(configuration.database, &applicant, &settings).await
+            {
+                std::process::exit(status);
+            }
         }
         Command::Healthcheck => healthcheck(file.as_deref()).await,
         Command::Openapi => {
@@ -159,40 +166,30 @@ async fn healthcheck(file: Option<&str>) {
     }
 }
 
-async fn connect(configuration: &Configuration) -> sqlx::PgPool {
-    Box::pin(database::connect_and_migrate(
-        configuration.database.clone(),
-    ))
-    .await
-    .unwrap_or_else(|error| {
-        tracing::error!(%error, "database is not ready");
-        std::process::exit(error.exit_status());
-    })
+fn exit_status_of_refusal(error: &database::StartupError) -> i32 {
+    tracing::error!(%error, "database is not ready");
+    error.exit_status()
 }
 
 async fn grant_organizer(
-    configuration: Configuration,
-    mail: &str,
-    first_name: &str,
-    last_name: &str,
-) {
-    let pool = connect(&configuration).await;
-    let applicant = Applicant {
-        mail: mail.to_owned(),
-        first_name: first_name.to_owned(),
-        last_name: last_name.to_owned(),
-        language: configuration.default_language.clone(),
-    };
-    match access::make_organizer(&pool, &applicant, &participation_of(&configuration)).await {
-        Ok(member) => println!(
-            "{} is an active organizer and can request a sign-in link",
-            member.mail
-        ),
-        Err(error) => {
+    database: PgConnectOptions,
+    applicant: &Applicant,
+    settings: &participation::Settings,
+) -> Result<(), i32> {
+    let pool = database::connect_to_current_schema(database)
+        .await
+        .map_err(|error| exit_status_of_refusal(&error))?;
+    let member = access::make_organizer(&pool, applicant, settings)
+        .await
+        .map_err(|error| {
             tracing::error!(%error, "organizer role could not be granted");
-            std::process::exit(exit_status_of(&error));
-        }
-    }
+            exit_status_of(&error)
+        })?;
+    println!(
+        "{} is an active organizer and can request a sign-in link",
+        member.mail
+    );
+    Ok(())
 }
 
 fn participation_of(configuration: &Configuration) -> participation::Settings {
@@ -240,7 +237,11 @@ async fn serve(configuration: Configuration, local_mode: bool, dev: bool) {
     if configuration.mail_confinement.redirect.is_some() {
         tracing::warn!("mail confinement is on, so every mail goes to the redirect address");
     }
-    let pool = connect(&configuration).await;
+    let pool = Box::pin(database::connect_and_migrate(
+        configuration.database.clone(),
+    ))
+    .await
+    .unwrap_or_else(|error| std::process::exit(exit_status_of_refusal(&error)));
     let settings = participation_of(&configuration);
     let delivery = delivery::Delivery::new(
         &configuration.smtp,
@@ -557,6 +558,146 @@ mod integration {
             assert_eq!(link, None);
             assert_eq!(organizers(&pool).await, Vec::<String>::new());
             assert_eq!(count(&pool, "access.sign_in_links").await, 0);
+        }
+    }
+
+    mod grant {
+        use serde_json::Value;
+        use sqlx::PgPool;
+
+        use super::super::*;
+        use crate::database::testing::{
+            database_one_migration_behind, empty_database, fresh_database,
+        };
+        use crate::test_logs::logged_while;
+
+        const HISTORY: &str =
+            "SELECT to_jsonb(stored)::text FROM _sqlx_migrations AS stored ORDER BY version";
+        const MEMBERS: &str =
+            "SELECT to_jsonb(stored)::text FROM roster.members AS stored ORDER BY id";
+        const ORGANIZERS: &str =
+            "SELECT to_jsonb(stored)::text FROM access.organizers AS stored ORDER BY member_id";
+        const SCHEMAS_AND_TABLES: &str = "SELECT nspname::text FROM pg_namespace WHERE nspname NOT LIKE 'pg\\_%' AND nspname NOT IN ('information_schema', 'public') UNION ALL SELECT relname::text FROM pg_class WHERE relnamespace = 'public'::regnamespace";
+
+        async fn rows(pool: &PgPool, query: &'static str) -> Vec<String> {
+            sqlx::query_scalar(query).fetch_all(pool).await.unwrap()
+        }
+
+        async fn stored(pool: &PgPool) -> [Vec<String>; 4] {
+            [
+                rows(pool, SCHEMAS_AND_TABLES).await,
+                rows(pool, HISTORY).await,
+                rows(pool, MEMBERS).await,
+                rows(pool, ORGANIZERS).await,
+            ]
+        }
+
+        async fn store_member(pool: &PgPool) {
+            sqlx::query("INSERT INTO roster.members (first_name, last_name, mail, language, active) VALUES ('Clara', 'Schumann', 'clara@example.org', 'en', false)")
+                .execute(pool)
+                .await
+                .unwrap();
+        }
+
+        async fn newest_version(pool: &PgPool) -> i64 {
+            sqlx::query_scalar("SELECT max(version) FROM _sqlx_migrations")
+                .fetch_one(pool)
+                .await
+                .unwrap()
+        }
+
+        async fn grant_to_clara(pool: &PgPool) -> Result<(), i32> {
+            let applicant = Applicant {
+                mail: "clara@example.org".to_owned(),
+                first_name: "Clara".to_owned(),
+                last_name: "Schumann".to_owned(),
+                language: "en".to_owned(),
+            };
+            let options = pool.connect_options().as_ref().clone();
+            grant_organizer(options, &applicant, &api::testing::settings()).await
+        }
+
+        async fn refusal(pool: &PgPool) -> String {
+            let (outcome, records) = logged_while(grant_to_clara(pool)).await;
+            assert_eq!(outcome, Err(65));
+            records
+                .iter()
+                .find_map(|record| record["fields"]["error"].as_str())
+                .unwrap_or_else(|| panic!("no cause in {:?}", Value::from(records.clone())))
+                .to_owned()
+        }
+
+        #[tokio::test]
+        async fn member_becomes_organizer_when_the_schema_matches() {
+            let database = fresh_database().await;
+            let pool = database.pool();
+            store_member(&pool).await;
+
+            assert_eq!(grant_to_clara(&pool).await, Ok(()));
+            let organizers = "SELECT members.mail FROM roster.members JOIN access.organizers ON organizers.member_id = members.id WHERE members.active";
+            assert_eq!(rows(&pool, organizers).await, ["clara@example.org"]);
+        }
+
+        #[tokio::test]
+        async fn database_behind_the_release_stays_unchanged() {
+            let required = newest_version(&fresh_database().await.pool()).await;
+            let database = database_one_migration_behind().await;
+            let pool = PgPool::connect_with(database.options()).await.unwrap();
+            store_member(&pool).await;
+            let before = stored(&pool).await;
+
+            let cause = refusal(&pool).await;
+            let versions = format!(
+                "has version {}, but this release needs version {required}",
+                newest_version(&pool).await
+            );
+            assert!(cause.contains(&versions), "{cause}");
+            assert!(
+                cause.contains("Start the server of this release first"),
+                "{cause}"
+            );
+            assert_eq!(stored(&pool).await, before);
+        }
+
+        #[tokio::test]
+        async fn empty_database_stays_empty() {
+            let database = empty_database().await;
+            let pool = PgPool::connect_with(database.options()).await.unwrap();
+
+            let cause = refusal(&pool).await;
+            assert!(cause.contains("has version 0, but"), "{cause}");
+            assert!(
+                cause.contains("Start the server of this release first"),
+                "{cause}"
+            );
+            assert_eq!(rows(&pool, SCHEMAS_AND_TABLES).await, Vec::<String>::new());
+        }
+
+        #[tokio::test]
+        async fn database_ahead_of_the_release_stays_unchanged() {
+            let database = fresh_database().await;
+            let pool = database.pool();
+            store_member(&pool).await;
+            let supported = newest_version(&pool).await;
+            sqlx::query("INSERT INTO _sqlx_migrations (version, description, success, checksum, execution_time) VALUES ($1, 'from a newer release', true, '\\x00', 0)")
+                .bind(supported + 1)
+                .execute(&pool)
+                .await
+                .unwrap();
+            let before = stored(&pool).await;
+
+            let cause = refusal(&pool).await;
+            let message_of_serve =
+                database::connect_and_migrate(pool.connect_options().as_ref().clone())
+                    .await
+                    .expect_err("start must be refused")
+                    .to_string();
+            assert_eq!(cause, message_of_serve);
+            assert!(
+                cause.contains(&format!("has version {}", supported + 1)),
+                "{cause}"
+            );
+            assert_eq!(stored(&pool).await, before);
         }
     }
 
