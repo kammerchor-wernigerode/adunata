@@ -151,7 +151,7 @@ The site SHALL serve its typeface, its pictures and its styles itself. A page SH
 - **THEN** it holds the license texts of the typeface and of the mark of GitHub
 
 ### Requirement: Readable for search engines, agents and browsers
-The site SHALL serve a `robots.txt` that allows every crawler and names a sitemap, a sitemap that lists both pages, an `llms.txt` that summarizes Adunata and links to both pages and to the guides in the repository, a `humans.txt` that names the association and a web app manifest with name and icons. Each file SHALL follow its published format. Each page SHALL declare its canonical address, its keywords and the title, description and picture that a link to it shows when someone shares it.
+The site SHALL serve a `robots.txt` that allows every crawler and names a sitemap, a sitemap that lists both pages, an `llms.txt` that summarizes Adunata and links to both pages and to the guides in the repository, a `humans.txt` that names the association and a web app manifest with name and icons. Each file SHALL follow its published format.
 
 #### Scenario: A search engine visits the site
 - **WHEN** a crawler reads `/robots.txt`
@@ -160,6 +160,9 @@ The site SHALL serve a `robots.txt` that allows every crawler and names a sitema
 #### Scenario: An agent looks for the guides
 - **WHEN** an agent reads `/llms.txt`
 - **THEN** it finds a summary of Adunata, both pages and the guides for installation and settings
+
+### Requirement: Share data of the two pages
+The first and the second page SHALL each declare its canonical address, its keywords and the title, description and picture that a link to it shows when someone shares it.
 
 #### Scenario: Someone shares a link
 - **WHEN** a person posts the address of a page in a messenger that shows previews
