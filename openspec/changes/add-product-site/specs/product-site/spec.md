@@ -120,6 +120,21 @@ The site SHALL serve its typeface, its pictures and its styles itself. A page SH
 - **WHEN** the site is built
 - **THEN** the built site holds the license text of the typeface next to the font file
 
+### Requirement: Readable for search engines, agents and browsers
+The site SHALL serve a `robots.txt` that allows every crawler and names a sitemap, a sitemap that lists both pages, an `llms.txt` that summarizes Adunata and links to both pages and to the guides in the repository, a `humans.txt` that names the association and a web app manifest with name and icons. Each file SHALL follow its published format. Each page SHALL declare its canonical address, its keywords and the title, description and picture that a link to it shows when someone shares it.
+
+#### Scenario: A search engine visits the site
+- **WHEN** a crawler reads `/robots.txt`
+- **THEN** it may read every page and finds the sitemap with the addresses of both pages
+
+#### Scenario: An agent looks for the guides
+- **WHEN** an agent reads `/llms.txt`
+- **THEN** it finds a summary of Adunata, both pages and the guides for installation and settings
+
+#### Scenario: Someone shares a link
+- **WHEN** a person posts the address of a page in a messenger that shows previews
+- **THEN** the page offers a title, a description and a picture of the application with invented names
+
 ### Requirement: Published at the address of the association
 The site SHALL be reachable over HTTPS at `adunata.kammerchor-wernigerode.de`. The published site SHALL be the state of the branch `main`.
 

@@ -3,7 +3,9 @@ import { existsSync, readdirSync, readFileSync } from 'node:fs'
 import { test } from 'node:test'
 
 const dist = new URL('../dist/', import.meta.url)
+const origin = 'https://adunata.kammerchor-wernigerode.de'
 const pages = ['index.html', 'selbst-betreiben.html']
+const addresses = [`${origin}/`, `${origin}/selbst-betreiben`]
 const footLinks = {
   Impressum: 'https://kammerchor-wernigerode.de/impressum/',
   Datenschutz: 'https://kammerchor-wernigerode.de/datenschutz/',
@@ -30,8 +32,12 @@ function resourcesOfStyles(text) {
   return [...addresses, ...imageSets].map((match) => match[1])
 }
 
+function locations(sitemap) {
+  return [...sitemap.matchAll(/<loc>([^<]*)<\/loc>/g)].map((match) => match[1])
+}
+
 function isForeign(address) {
-  return /^(?:https?:)?\/\//i.test(address)
+  return /^(?:https?:)?\/\//i.test(address) && new URL(address, origin).origin !== origin
 }
 
 for (const page of pages) {
@@ -42,6 +48,15 @@ for (const page of pages) {
   test(`${page} loads nothing from another host`, () => {
     const html = read(page)
     assert.deepEqual([...resourcesOfTags(html), ...resourcesOfStyles(html)].filter(isForeign), [])
+  })
+
+  test(`every file that the head of ${page} names exists`, () => {
+    const head = read(page).split('</head>')[0]
+    const metadata = [...head.matchAll(/\scontent="(https:[^"]*)"/g)].map((match) => match[1])
+    const files = [...resourcesOfTags(head), ...metadata]
+      .map((address) => address.replace(origin, ''))
+      .filter((address) => address.startsWith('/') && address.includes('.'))
+    assert.deepEqual(files.filter((file) => !existsSync(new URL(`.${file}`, dist))), [])
   })
 
   test(`${page} runs no script`, () => {
@@ -57,6 +72,24 @@ for (const page of pages) {
 
 test('no stylesheet loads anything from another host', () => {
   assert.deepEqual(builtFiles('.css').flatMap((file) => resourcesOfStyles(read(file))).filter(isForeign), [])
+})
+
+test('robots.txt names a sitemap that lists every page', () => {
+  const robots = read('robots.txt')
+  assert.match(robots, /^Sitemap: \S+$/m)
+  const [, index] = robots.match(/^Sitemap: (\S+)$/m)
+  const sitemaps = locations(read(index.replace(`${origin}/`, '')))
+  assert.deepEqual(sitemaps.flatMap((sitemap) => locations(read(sitemap.replace(`${origin}/`, '')))), addresses)
+})
+
+test('llms.txt links to every page', () => {
+  const links = [...read('llms.txt').matchAll(/^- \[[^\]]+\]\(([^)]+)\)/gm)].map((match) => match[1])
+  assert.deepEqual(addresses.filter((address) => !links.includes(address)), [])
+})
+
+test('every icon of the manifest exists', () => {
+  const { icons } = JSON.parse(read('site.webmanifest'))
+  assert.deepEqual(icons.map(({ src }) => src).filter((src) => !existsSync(new URL(`.${src}`, dist))), [])
 })
 
 test('the license text of the typeface ships next to its font files', () => {

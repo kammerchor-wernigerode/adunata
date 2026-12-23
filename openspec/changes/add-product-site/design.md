@@ -21,7 +21,7 @@ The owner decided three things before this design. The site is an Astro project.
 
 - No script in the repository that takes the pictures of the application. The pictures come in as files. They go stale when the interface changes, and a later change may bring the script.
 - No pages of the site's own for imprint and privacy notice.
-- No analytics, no sitemap, no search, no second language.
+- No analytics, no search, no second language.
 - No check of the site inside the flake and none in `factory/checks.sh`.
 
 ## Decisions
@@ -38,6 +38,21 @@ Alternatives: Plain static files need no dependency, but the two pages would rep
 
 `astro.config.mjs` sets `site` to the public address and no `base`. The settings of the repository hold the host name, because GitHub ignores a file `CNAME` when a workflow publishes the site.
 
+### Files for search engines, agents and browsers
+
+`@astrojs/sitemap` writes the sitemap from the pages. The other files are static files in `public/`, because their content does not depend on the build.
+
+|File|Format|
+|-|-|
+|`robots.txt`|RFC 9309, with the line `Sitemap` of sitemaps.org|
+|`llms.txt`|llmstxt.org|
+|`humans.txt`|humanstxt.org|
+|`site.webmanifest`|Web Application Manifest of the W3C|
+
+`llms.txt` stands in for an `agents.txt`. Two unrelated Internet-Drafts use that name, both have expired and neither is a standard. `llms.txt` is German like the pages and takes its sentences from them. `humans.txt` names the association and no person. The manifest sets `display` to `browser`, because the site is no application to install. Its icons are the icon of Adunata.
+
+The layout writes the canonical address, the Open Graph properties and the keywords. The preview picture is the overview of the first page. Google ignores keywords, other search engines may read them.
+
 ### Pictures come in cut, Astro makes the formats
 
 The designs cut each picture out of a full capture with CSS, which ships about five megabytes for twelve cuts. The cuts are made once, outside the repository, with the boxes the design uses. `src/assets/` gets one PNG per cut and colour scheme from captures at a scale of two. The page asks Astro's image service for lossless WebP in the size of the PNG and writes a `picture` element whose source for the dark scheme carries the media query. Width and height stand in the markup, so the page does not jump while it loads.
@@ -52,7 +67,7 @@ Alternative: Keeping the CSS cut keeps the designs' markup, but every reader loa
 
 ### A test reads the built pages
 
-`site/tests/` holds one test file for `node --test` that reads the built HTML and CSS. It fails when a page is missing, when a page asks another host for a style, a font, a picture or a script, when the foot lacks one of its two links, when a page lacks German as its language and when the license text of the typeface is missing. These are rules that a later change breaks without anyone seeing it, for example by adding a font from a CDN. The test needs no package. `pnpm run test` builds nothing, so CI runs it after `pnpm run build`.
+`site/tests/` holds one test file for `node --test` that reads the built HTML and CSS. It fails when a page is missing, when a page asks another host for a style, a font, a picture or a script, when the foot lacks one of its two links, when a page lacks German as its language and when the license text of the typeface is missing. It also fails when a page is missing in the sitemap or in `llms.txt` and when a file that the head or the manifest names does not exist. These are rules that a later change breaks without anyone seeing it, for example by adding a font from a CDN. The test needs no package. `pnpm run test` builds nothing, so CI runs it after `pnpm run build`.
 
 Sideways scroll, axe and the look are checked once when this change is applied, with the captures of the approved designs as the measure. A permanent browser test would bring Playwright and its browsers into the site for two pages that rarely change.
 

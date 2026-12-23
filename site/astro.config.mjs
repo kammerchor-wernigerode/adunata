@@ -1,4 +1,5 @@
 import { copyFile } from 'node:fs/promises'
+import sitemap from '@astrojs/sitemap'
 import { defineConfig, fontProviders } from 'astro/config'
 
 const typeface = '@fontsource-variable/familjen-grotesk'
@@ -28,5 +29,5 @@ export default defineConfig({
     },
   ],
   image: { service: { entrypoint: 'astro/assets/services/sharp', config: { webp: { lossless: true } } } },
-  integrations: [shipTypefaceLicense],
+  integrations: [sitemap(), shipTypefaceLicense],
 })

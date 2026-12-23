@@ -1,0 +1,10 @@
+/* TEAM */
+Publisher: Kammerchor Wernigerode
+Site: https://kammerchor-wernigerode.de
+Location: Wernigerode, Germany
+
+/* SITE */
+Language: German
+Standards: HTML, CSS, SVG
+Components: Familjen Grotesk
+Software: Astro

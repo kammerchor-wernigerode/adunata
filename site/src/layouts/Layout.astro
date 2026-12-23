@@ -1,5 +1,6 @@
 ---
-import { Font } from 'astro:assets'
+import { Font, getImage } from 'astro:assets'
+import overview from '../assets/app/overview-light.png'
 import ChoirMark from '../assets/choir-mark.svg'
 import GitHubMark from '../assets/github-mark.svg'
 import Wordmark from '../assets/wordmark.svg'
@@ -7,11 +8,14 @@ import Wordmark from '../assets/wordmark.svg'
 type Props = {
   title: string
   description: string
+  keywords: string[]
   link: { href: string; text: string }
 }
 
-const { title, description, link } = Astro.props
+const { title, description, keywords, link } = Astro.props
 const isFirstPage = link.href !== '/'
+const address = new URL(isFirstPage ? '/' : Astro.url.pathname.replace(/\.html$/, ''), Astro.site)
+const preview = await getImage({ src: overview, format: 'png' })
 ---
 
 <!doctype html>
@@ -22,6 +26,25 @@ const isFirstPage = link.href !== '/'
     <meta name="color-scheme" content="light dark">
     <title>{title}</title>
     <meta name="description" content={description}>
+    <meta name="keywords" content={keywords.join(', ')}>
+    <link rel="icon" href="/favicon.ico" sizes="32x32">
+    <link rel="icon" href="/favicon.svg" type="image/svg+xml">
+    <link rel="apple-touch-icon" href="/apple-touch-icon.png">
+    <link rel="manifest" href="/site.webmanifest">
+    <link rel="canonical" href={address}>
+    <link rel="sitemap" href="/sitemap-index.xml">
+    <link rel="author" href="/humans.txt">
+    <link rel="describedby" type="text/markdown" href="/llms.txt">
+    <meta property="og:type" content="website">
+    <meta property="og:site_name" content="Adunata">
+    <meta property="og:locale" content="de_DE">
+    <meta property="og:url" content={address}>
+    <meta property="og:title" content={title}>
+    <meta property="og:description" content={description}>
+    <meta property="og:image" content={new URL(preview.src, Astro.site)}>
+    <meta property="og:image:width" content={preview.attributes.width}>
+    <meta property="og:image:height" content={preview.attributes.height}>
+    <meta name="twitter:card" content="summary_large_image">
     <Font cssVariable="--typeface" preload />
   </head>
   <body>

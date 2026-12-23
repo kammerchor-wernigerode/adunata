@@ -24,6 +24,8 @@
 
 - [x] 4.1 Add the test file under `site/tests/` for `node --test` as the design describes: both pages exist, German is the declared language, no resource comes from another host, the foot holds its two links, the license text of the typeface is present. Verify that `pnpm run test` passes after a build and that each assertion fails when its rule is broken, for example with a stylesheet from a CDN in the layout.
 
+- [x] 4.2 Add the sitemap, `robots.txt`, `llms.txt`, `humans.txt`, the web app manifest with its icons and the metadata in the head, as the design describes. Extend the test: the sitemap and `llms.txt` hold every page, and every file that the head or the manifest names exists. Verify that each new assertion fails when its rule is broken.
+
 ## 5. CI, publication and updates
 
 - [ ] 5.1 Add `site/` to the paths of the job `changes`, add its output `site` and the job `site`, and let `Verdict` read the result. Verify with `actionlint` or a dry read that the workflow is valid, and on the pull request that a change of only `site/` runs the job `site` and skips `build` and `e2e`.
