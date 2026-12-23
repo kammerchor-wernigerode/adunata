@@ -26,7 +26,7 @@ impl Delivery {
         let mailer = SmtpMailer {
             transport: delivery_adapters::transport(&server_of(smtp))?,
             sender,
-            reply_to,
+            reply_to: reply_to.and_then(|address| ascii_address(&address)),
             confine_to,
             time_limit: delivery_adapters::TIME_LIMIT,
         };
@@ -35,6 +35,17 @@ impl Delivery {
             max_attempts,
         })
     }
+}
+
+pub fn ascii_address(address: &lettre::Address) -> Option<lettre::Address> {
+    if !address.user().is_ascii() {
+        return None;
+    }
+    if address.domain().is_ascii() {
+        return Some(address.clone());
+    }
+    let domain = url::Host::parse(address.domain()).ok()?.to_string();
+    lettre::Address::new(address.user(), domain).ok()
 }
 
 fn server_of(smtp: &Smtp) -> SmtpServer {
@@ -626,6 +637,22 @@ mod tests {
             assert_eq!(
                 mailpit_message(&token).await["From"]["Address"],
                 "adunata@example.org"
+            );
+        }
+
+        #[tokio::test]
+        async fn international_domain_of_the_contact_mail_address_is_sent_in_ascii() {
+            let database = fresh_database().await;
+            let pool = database.pool();
+            let token = unique_token();
+            enqueue_test_mail(&pool, &token).await;
+            let contact = "orga@bücher.example".parse().unwrap();
+            let port = setting_port("ADNT_SMTP_PORT");
+            let answered = delivery_with(port, Encryption::None, Some(contact), None);
+            deliver_due(&pool, &answered).await.unwrap();
+            assert_eq!(
+                mailpit_headers(&token).await["Reply-To"],
+                serde_json::json!(["orga@xn--bcher-kva.example"])
             );
         }
 

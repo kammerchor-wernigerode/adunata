@@ -9,6 +9,8 @@ use roster_application::{MailAddress, PersonName, Refusal};
 use sqlx::postgres::PgConnectOptions;
 use time::{Date, Month, OffsetDateTime, PrimitiveDateTime, Time};
 
+use crate::delivery::ascii_address;
+
 const DEFAULT_LISTEN_ADDRESS: &str = "127.0.0.1:8080";
 const DEFAULT_SMTP_PORT: &str = "587";
 const DEFAULT_SMTP_ENCRYPTION: &str = "starttls";
@@ -933,9 +935,14 @@ fn load_contact_mail(problems: &mut Vec<Problem>, variable: Source) -> Option<le
     parse(
         problems,
         "ADNT_CONTACT_MAIL",
-        "a mail address such as orga@example.org",
+        "a mail address such as orga@example.org, with only ASCII characters before the at sign",
         Some(&value),
-        |value| value.parse::<lettre::Address>().ok(),
+        |value| {
+            value
+                .parse::<lettre::Address>()
+                .ok()
+                .filter(|address| ascii_address(address).is_some())
+        },
     )
 }
 
@@ -1846,6 +1853,33 @@ mod tests {
     }
 
     #[test]
+    fn contact_mail_with_an_international_domain_stays_readable() {
+        let mut variables = required();
+        variables.insert("ADNT_CONTACT_MAIL", "orga@bücher.example".to_owned());
+        let configuration = load(&variables).expect("configuration must be accepted");
+        assert_eq!(
+            configuration.contact_mail.map(|mail| mail.to_string()),
+            Some("orga@bücher.example".to_owned())
+        );
+    }
+
+    #[test]
+    fn contact_mail_that_no_header_can_carry_in_ascii() {
+        for value in ["büro@example.org", "büro@bücher.example"] {
+            let mut variables = required();
+            variables.insert("ADNT_CONTACT_MAIL", value.to_owned());
+            assert_eq!(
+                problems(&variables),
+                vec![Problem::Malformed {
+                    setting: "ADNT_CONTACT_MAIL",
+                    expected: "a mail address such as orga@example.org, with only ASCII characters before the at sign"
+                }],
+                "{value} must be rejected"
+            );
+        }
+    }
+
+    #[test]
     fn malformed_contact_mail_among_other_problems() {
         let mut variables = required();
         variables.remove("ADNT_HTTP_PUBLIC_URL");
@@ -1853,7 +1887,7 @@ mod tests {
         let problems = problems(&variables);
         assert!(problems.contains(&Problem::Malformed {
             setting: "ADNT_CONTACT_MAIL",
-            expected: "a mail address such as orga@example.org"
+            expected: "a mail address such as orga@example.org, with only ASCII characters before the at sign"
         }));
         assert!(problems.len() > 1, "{problems:?}");
     }
