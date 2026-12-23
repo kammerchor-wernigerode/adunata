@@ -16,7 +16,7 @@ The job `changes` runs first. If a pull request or a push changes only files tha
 |`markdownLinks`|Every Markdown file|
 |`structure`|The building block view|
 |`scriptTests`|The building block view, which the tests of `dev/structure.py` copy|
-|`comments`|Every script and every Nix file|
+|`comments`|Every script, Astro file and Nix file|
 |`nixFormatting`|Every Nix file|
 |`cargoDenyVersion` and `cargoAboutVersion`|The versions that `CONTRIBUTING.md` pins|
 

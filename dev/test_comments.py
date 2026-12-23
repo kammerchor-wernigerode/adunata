@@ -86,6 +86,14 @@ class Comments(unittest.TestCase):
     def test_typescript_skips_directives_and_strings(self):
         self.assertEqual(lines("a.ts", TYPESCRIPT), [2, 3, 4, 5])
 
+    def test_astro_counts_markup_script_and_style(self):
+        page = "---\nconst a = 'https://a.example' // counted\n---\n<!-- counted\ntoo -->\n<a href=\"https://a.example\">Text</a>\n<br />\n<style>\n/* counted */\n</style>\n"
+        self.assertEqual(lines("a.astro", page), [2, 4, 5, 9])
+
+    def test_astro_text_neither_counts_nor_hides_comments(self):
+        page = "---\n---\n<p>https://a.example isn't `code</p>\n<!-- counted -->\n{/* counted\ntoo */}\n<script>\nrun() // counted\n</script>\n"
+        self.assertEqual(lines("a.astro", page), [4, 5, 6, 8])
+
     def test_python_counts_docstrings_and_comments(self):
         self.assertEqual(lines("a.py", PYTHON), [1, 2])
 
