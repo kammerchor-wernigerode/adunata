@@ -1,6 +1,7 @@
 // @vitest-environment jsdom
 import { readFileSync } from 'node:fs'
 import path from 'node:path'
+import type { QueryKey } from '@tanstack/react-query'
 import { createMemoryHistory } from '@tanstack/react-router'
 import { act, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
@@ -99,7 +100,7 @@ function signedIn(initial: Section[] = choir(), initialMembers: Member[] = [{ ..
   return requests
 }
 
-const projectAndGatheringKeys = [getGetProjectQueryKey(5), getListLineUpQueryKey(5), getGetGatheringQueryKey(7), getOverviewQueryKey(7)]
+const projectAndGatheringKeys: QueryKey[] = [getGetProjectQueryKey(5), getListLineUpQueryKey(5), getGetGatheringQueryKey(7), getOverviewQueryKey(7)]
 
 function counts(): string[] {
   return [...screen.getByRole('main').querySelectorAll('ul > li')].map((row) => row.querySelector('a + span')!.textContent)

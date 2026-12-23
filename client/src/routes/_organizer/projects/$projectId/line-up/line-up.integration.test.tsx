@@ -366,7 +366,7 @@ describe('page "Edit line-up"', () => {
     const answers: ((value: Response) => void)[] = []
     const { router, queryClient } = lineUpPage('/projects/7/line-up')
     server.use(http.post('*/api/projects/7/line-up', () => new Promise<Response>((resolve) => answers.push(resolve))))
-    queryClient.setQueryData(getListGatheringsQueryKey(), { status: 200, data: { upcoming: [], past: [], projects: [] } })
+    queryClient.setQueryData(getListGatheringsQueryKey(), { status: 200, data: { upcoming: [], past: [], projects: [] }, headers: new Headers() })
     await userEvent.click(await screen.findByRole('checkbox', { name: /Ben Grün/ }))
     await userEvent.click(screen.getByRole('button', { name: 'Save' }))
     await waitFor(() => expect(screen.getByRole('checkbox', { name: /Hannah/ }).hasAttribute('disabled')).toBe(true))
