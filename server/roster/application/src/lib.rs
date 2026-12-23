@@ -19,7 +19,7 @@ pub use ports::{
 };
 pub use roster_domain::{
     Direction, Language, MailAddress, MemberDetails, MemberEvent, MemberId, PersonName, Refusal,
-    SectionId, SectionName, holds_control_character,
+    SectionId, SectionName,
 };
 pub use sections::{
     SectionChange, SectionOutcome, SectionRefusal, SectionView, add_section, add_section_in,

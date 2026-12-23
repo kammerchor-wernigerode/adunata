@@ -5,6 +5,7 @@ use std::path::Path;
 
 use axum::http::Uri;
 use lettre::message::Mailbox;
+use roster_application::{MailAddress, PersonName, Refusal};
 use sqlx::postgres::PgConnectOptions;
 use time::{Date, Month, OffsetDateTime, PrimitiveDateTime, Time};
 
@@ -242,6 +243,10 @@ pub enum Problem {
         setting: &'static str,
         expected: &'static str,
     },
+    TooLong {
+        setting: &'static str,
+        limit: usize,
+    },
     Unreadable {
         setting: &'static str,
         path: String,
@@ -292,6 +297,9 @@ impl fmt::Display for Problem {
             Self::Missing { setting } => write!(formatter, "{setting} is required but not set"),
             Self::Malformed { setting, expected } => {
                 write!(formatter, "{setting} must be {expected}")
+            }
+            Self::TooLong { setting, limit } => {
+                write!(formatter, "{setting} must have at most {limit} characters")
             }
             Self::RequiredWith { setting, with } => {
                 write!(formatter, "{setting} is required when {with} is set")
@@ -957,42 +965,55 @@ fn is_web_address(value: &str) -> bool {
 
 fn load_first_organizer(problems: &mut Vec<Problem>, variable: Source) -> Option<FirstOrganizer> {
     let mail = variable(FIRST_ORGANIZER_MAIL)?;
-    let mail = parse(
-        problems,
-        FIRST_ORGANIZER_MAIL,
-        "a mail address such as organizer@example.org",
-        Some(&mail),
-        |value| {
-            value
-                .parse::<lettre::Address>()
-                .ok()
-                .map(|_| value.to_owned())
-        },
-    );
-    let mut name = |setting| {
-        let name = variable(setting).filter(|name| !name.trim().is_empty());
-        let Some(name) = name else {
-            problems.push(Problem::RequiredWith {
-                setting,
-                with: FIRST_ORGANIZER_MAIL,
-            });
-            return None;
-        };
-        parse(
-            problems,
-            setting,
-            "a name without control characters",
-            Some(name.trim()),
-            |name| (!roster_application::holds_control_character(name)).then(|| name.to_owned()),
-        )
-    };
-    let first_name = name("ADNT_BOOTSTRAP_ORGANIZER_FIRST_NAME");
-    let last_name = name("ADNT_BOOTSTRAP_ORGANIZER_LAST_NAME");
+    let mail = first_organizer_mail(problems, &mail);
+    let first_name =
+        first_organizer_name(problems, "ADNT_BOOTSTRAP_ORGANIZER_FIRST_NAME", variable);
+    let last_name = first_organizer_name(problems, "ADNT_BOOTSTRAP_ORGANIZER_LAST_NAME", variable);
     Some(FirstOrganizer {
         mail: mail?,
         first_name: first_name?,
         last_name: last_name?,
     })
+}
+
+fn first_organizer_mail(problems: &mut Vec<Problem>, value: &str) -> Option<String> {
+    let problem = match MailAddress::new(value) {
+        Ok(_) if value.parse::<lettre::Address>().is_ok() => return Some(value.to_owned()),
+        Err(Refusal::TooLong) => Problem::TooLong {
+            setting: FIRST_ORGANIZER_MAIL,
+            limit: MailAddress::MAX_LENGTH,
+        },
+        Ok(_) | Err(Refusal::Required | Refusal::Invalid) => Problem::Malformed {
+            setting: FIRST_ORGANIZER_MAIL,
+            expected: "a mail address such as organizer@example.org",
+        },
+    };
+    problems.push(problem);
+    None
+}
+
+fn first_organizer_name(
+    problems: &mut Vec<Problem>,
+    setting: &'static str,
+    variable: Source,
+) -> Option<String> {
+    let problem = match PersonName::new(&variable(setting).unwrap_or_default()) {
+        Ok(name) => return Some(name.as_str().to_owned()),
+        Err(Refusal::Required) => Problem::RequiredWith {
+            setting,
+            with: FIRST_ORGANIZER_MAIL,
+        },
+        Err(Refusal::TooLong) => Problem::TooLong {
+            setting,
+            limit: PersonName::MAX_LENGTH,
+        },
+        Err(Refusal::Invalid) => Problem::Malformed {
+            setting,
+            expected: "a name without control characters",
+        },
+    };
+    problems.push(problem);
+    None
 }
 
 fn with_default(variable: Source, setting: &str, default: &str) -> String {
@@ -1673,8 +1694,108 @@ mod tests {
             "ADNT_BOOTSTRAP_ORGANIZER_FIRST_NAME",
             "Ada\tAugusta".to_owned(),
         );
+        variables.insert("ADNT_BOOTSTRAP_ORGANIZER_LAST_NAME", "a".repeat(101));
         let configuration = load(&variables).expect("configuration must be accepted");
         assert_eq!(configuration.first_organizer, None);
+    }
+
+    #[test]
+    fn first_organizer_name_of_101_characters() {
+        let long_name = "a".repeat(101);
+        for (setting, first_name, last_name) in [
+            (
+                "ADNT_BOOTSTRAP_ORGANIZER_FIRST_NAME",
+                long_name.as_str(),
+                "Lovelace",
+            ),
+            (
+                "ADNT_BOOTSTRAP_ORGANIZER_LAST_NAME",
+                "Ada",
+                long_name.as_str(),
+            ),
+        ] {
+            let mut variables = required();
+            variables.remove("ADNT_HTTP_PUBLIC_URL");
+            variables.insert(
+                "ADNT_BOOTSTRAP_ORGANIZER_MAIL",
+                "ada@example.org".to_owned(),
+            );
+            variables.insert("ADNT_BOOTSTRAP_ORGANIZER_FIRST_NAME", first_name.to_owned());
+            variables.insert("ADNT_BOOTSTRAP_ORGANIZER_LAST_NAME", last_name.to_owned());
+            let problems = problems(&variables);
+            assert_eq!(
+                problems,
+                vec![
+                    Problem::Missing {
+                        setting: "ADNT_HTTP_PUBLIC_URL"
+                    },
+                    Problem::TooLong {
+                        setting,
+                        limit: 100
+                    },
+                ]
+            );
+            assert_eq!(
+                problems[1].to_string(),
+                format!("{setting} must have at most 100 characters")
+            );
+        }
+    }
+
+    #[test]
+    fn first_organizer_names_of_100_characters_between_spaces() {
+        let mut variables = required();
+        let name = "ü".repeat(100);
+        variables.insert(
+            "ADNT_BOOTSTRAP_ORGANIZER_MAIL",
+            "ada@example.org".to_owned(),
+        );
+        variables.insert("ADNT_BOOTSTRAP_ORGANIZER_FIRST_NAME", format!(" {name} "));
+        variables.insert("ADNT_BOOTSTRAP_ORGANIZER_LAST_NAME", format!(" {name} "));
+        let first_organizer = load(&variables).unwrap().first_organizer.unwrap();
+        assert_eq!(first_organizer.first_name, name);
+        assert_eq!(first_organizer.last_name, name);
+    }
+
+    fn mail_address_with_last_label(length: usize) -> String {
+        let address = format!(
+            "{}@{}.{}.{}",
+            "a".repeat(64),
+            "b".repeat(63),
+            "c".repeat(63),
+            "d".repeat(length)
+        );
+        assert!(address.parse::<lettre::Address>().is_ok());
+        address
+    }
+
+    fn with_first_organizer_mail(mail: &str) -> HashMap<&'static str, String> {
+        let mut variables = required();
+        variables.insert("ADNT_BOOTSTRAP_ORGANIZER_MAIL", mail.to_owned());
+        variables.insert("ADNT_BOOTSTRAP_ORGANIZER_FIRST_NAME", "Ada".to_owned());
+        variables.insert("ADNT_BOOTSTRAP_ORGANIZER_LAST_NAME", "Lovelace".to_owned());
+        variables
+    }
+
+    #[test]
+    fn first_organizer_mail_of_255_characters() {
+        let mail = mail_address_with_last_label(62);
+        assert_eq!(mail.len(), 255);
+        assert_eq!(
+            problems(&with_first_organizer_mail(&mail)),
+            vec![Problem::TooLong {
+                setting: "ADNT_BOOTSTRAP_ORGANIZER_MAIL",
+                limit: 254
+            }]
+        );
+    }
+
+    #[test]
+    fn first_organizer_mail_of_254_characters() {
+        let mail = mail_address_with_last_label(61);
+        assert_eq!(mail.len(), 254);
+        let configuration = load(&with_first_organizer_mail(&mail)).unwrap();
+        assert_eq!(configuration.first_organizer.unwrap().mail, mail);
     }
 
     #[test]

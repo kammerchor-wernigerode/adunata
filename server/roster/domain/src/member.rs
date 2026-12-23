@@ -3,20 +3,19 @@ use kernel::MemberId;
 use crate::SectionId;
 use crate::text::{Refusal, holds_control_character, line_of_text};
 
-const MAX_NAME_LENGTH: usize = 100;
-const MAX_MAIL_LENGTH: usize = 254;
-
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct PersonName(String);
 
 impl PersonName {
+    pub const MAX_LENGTH: usize = 100;
+
     #[must_use]
     pub fn restored(stored: &str) -> Self {
         Self(stored.to_owned())
     }
 
     pub fn new(value: &str) -> Result<Self, Refusal> {
-        line_of_text(value, MAX_NAME_LENGTH).map(Self)
+        line_of_text(value, Self::MAX_LENGTH).map(Self)
     }
 
     #[must_use]
@@ -29,13 +28,15 @@ impl PersonName {
 pub struct MailAddress(String);
 
 impl MailAddress {
+    pub const MAX_LENGTH: usize = 254;
+
     #[must_use]
     pub fn restored(stored: &str) -> Self {
         Self(stored.to_owned())
     }
 
     pub fn new(value: &str) -> Result<Self, Refusal> {
-        let value = line_of_text(value, MAX_MAIL_LENGTH)?;
+        let value = line_of_text(value, Self::MAX_LENGTH)?;
         let has_basic_shape = value
             .rsplit_once('@')
             .is_some_and(|(local, domain)| !local.is_empty() && !domain.is_empty());
