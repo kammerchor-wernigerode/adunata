@@ -45,6 +45,7 @@ pub fn transport(server: &SmtpServer) -> Result<SmtpTransport, Error> {
 pub struct SmtpMailer {
     pub transport: SmtpTransport,
     pub sender: Mailbox,
+    pub reply_to: Option<Address>,
     pub confine_to: Option<Address>,
     pub time_limit: Duration,
 }
@@ -69,6 +70,10 @@ impl SmtpMailer {
         let builder = Message::builder()
             .from(self.sender.clone())
             .raw_header(self.message_id(identifier));
+        let builder = match &self.reply_to {
+            Some(contact) => builder.reply_to(Mailbox::new(None, contact.clone())),
+            None => builder,
+        };
         let builder = match &self.confine_to {
             Some(redirect) => {
                 builder
@@ -158,6 +163,7 @@ mod tests {
         let mailer = SmtpMailer {
             transport: SmtpTransport::builder_dangerous("localhost").build(),
             sender: "Adunata <adunata@bücher.example>".parse().unwrap(),
+            reply_to: None,
             confine_to: None,
             time_limit: TIME_LIMIT,
         };

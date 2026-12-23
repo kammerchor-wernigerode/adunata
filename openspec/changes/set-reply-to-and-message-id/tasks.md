@@ -8,9 +8,9 @@
 
 ## 2. Reply-To
 
-- [ ] 2.1 Add `reply_to` to `SmtpMailer`, take the contact mail address in `Delivery::new` and pass it from `server/src/main.rs`. Verify with integration tests in `server/src/delivery.rs` that a mail carries `Reply-To` with the address when it is set, that a confined mail carries it next to `X-Original-To` and that a mail has no `Reply-To` when it is not set.
-- [ ] 2.2 Say in the row of `ADNT_CONTACT_MAIL` in `docs/operating/configuration.md` that answers to a mail of Adunata go to this address, and keep the sentence about the page of an invalid personal link. Name both uses in the description of `contact.mail` in `nix/module.nix` too. Verify by reading both texts.
-- [ ] 2.3 Describe both headers in the concept mail delivery in `docs/arc42/08-cross-cutting-concepts.md`, as `design.md` says under "Affected sections of arc42". Verify that `python3 dev/markdown_links.py` prints nothing.
+- [x] 2.1 Add `reply_to` to `SmtpMailer`, take the contact mail address in `Delivery::new` and pass it from `server/src/main.rs`. Verify with integration tests in `server/src/delivery.rs` that a mail carries `Reply-To` with the address when it is set, that a confined mail carries it next to `X-Original-To` and that a mail has no `Reply-To` when it is not set.
+- [x] 2.2 Say in the row of `ADNT_CONTACT_MAIL` in `docs/operating/configuration.md` that answers to a mail of Adunata go to this address, and keep the sentence about the page of an invalid personal link. Name both uses in the description of `contact.mail` in `nix/module.nix` too. Verify by reading both texts.
+- [x] 2.3 Describe both headers in the concept mail delivery in `docs/arc42/08-cross-cutting-concepts.md`, as `design.md` says under "Affected sections of arc42". Verify that `python3 dev/markdown_links.py` prints nothing.
 
 ## 3. Reply lines
 

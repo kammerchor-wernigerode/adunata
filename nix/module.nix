@@ -163,7 +163,7 @@ in
       type = lib.types.nullOr lib.types.str;
       default = null;
       example = "orga@example.org";
-      description = "Contact mail address that the page of an invalid personal link shows publicly.";
+      description = "Contact mail address of the instance. Answers to a mail of Adunata go to this address, and the page of an invalid personal link shows it publicly.";
     };
 
     bootstrap = {

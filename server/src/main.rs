@@ -247,6 +247,7 @@ async fn serve(configuration: Configuration, local_mode: bool, dev: bool) {
         &configuration.smtp,
         configuration.mail_sender,
         configuration.mail_max_attempts,
+        configuration.contact_mail.clone(),
         configuration.mail_confinement.redirect,
     )
     .unwrap_or_else(|error| {
