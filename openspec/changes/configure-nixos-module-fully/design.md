@@ -19,7 +19,7 @@ See [proposal.md](proposal.md) for the motivation. `nix/module.nix` turns each o
 - Making required options optional, so that the file alone could configure the service.
 - Comparing defaults, types or descriptions of the options with the reference.
 - An option for `SSL_CERT_FILE` or `SSL_CERT_DIR`. They stand outside the table of settings, and `security.pki` covers the trust store on NixOS.
-- Changing how existing options reach the unit when no configuration file is named.
+- Changing how Adunata behaves on NixOS when no configuration file is named.
 
 ## Decisions
 
@@ -43,7 +43,9 @@ This needs no record. The row for NixOS in section 7 names the credentials and g
 
 ### An option beats the file, also through its default
 
-The environment wins over the file by the existing rule. The module always sets the variables of its required options and of options with a default, so the file cannot change those. The description of `configFile` and the guide say so. The guide names the keys that have no effect and warns about the retention periods, because their defaults delete data that the file may want to keep. The file is therefore useful for the optional settings and for secrets.
+The environment wins over the file by the existing rule. The module always sets the variables of its required options and of options with a default, so the file cannot change those. The description of `configFile` and the guide say so. The guide names the keys that have no effect with their tables. The file is therefore useful for the optional settings and for secrets.
+
+The two options of `retention` are the exception. Their defaults delete data, so a file with `comment-days = "never"` would lose comments after 30 days without a warning. Their default is therefore `null`, which leaves the variable out, and the file decides. Without a value in the file the server applies the same 30 and 365 days as before. The other defaults delete nothing and stay in the module.
 
 Adunata takes an empty variable as not set, so an option with an empty value, such as `http.trustedProxies = [ ]`, would lose against the file. Adunata would then trust proxies that the option leaves out. An assertion of the module therefore refuses an empty variable of Adunata when `configFile` is set and names the variable. Without a file nothing changes, so an existing configuration still evaluates. Types that refuse empty values were the alternative. They would break such an existing configuration for no gain.
 
@@ -64,7 +66,7 @@ The issue asks for an option for each setting. An option for these four would le
 
 ### The check is one test that compares two texts
 
-`dev/test_nixos_module.py` reads the variables from the table under "Settings" in `docs/operating/configuration.md` and the names that `nix/module.nix` assigns, such as `ADNT_SMTP_HOST =`. The exceptions are a dictionary from variable to reason in the same file. One function takes both texts and returns the problems:
+`dev/test_nixos_module.py` reads the variables from the table under "Settings" in `docs/operating/configuration.md` and the names that `nix/module.nix` assigns, such as `ADNT_SMTP_HOST =`. A comparison or a text that names a variable is no assignment. The exceptions are a dictionary from variable to reason in the same file. One function takes both texts and returns the problems:
 
 - The reference names a variable that the module neither assigns nor excepts. The message names the variable and both ways out, an option in the module or an exception with a reason.
 - The module does not assign `ADNT_CONFIG_FILE`, which the reference describes outside the table.

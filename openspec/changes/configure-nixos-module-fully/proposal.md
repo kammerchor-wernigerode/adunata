@@ -8,6 +8,7 @@ The configuration reference documents the name of the ensemble and a configurati
 
 - The NixOS module gets the option `services.adunata.ensemble.name`.
 - The NixOS module gets the option `services.adunata.configFile` for the path of a configuration file. The service can read a file that only root may read.
+- The options for the retention periods lose their default in the module, so that the periods in the file apply. The server applies the same defaults.
 - A check fails when the configuration reference names a setting that the module neither sets nor lists as an exception with a reason. It names the setting.
 - Four settings are such exceptions. The two plain passwords would end up readable by every local user, and the module's service refuses to start with either setting of mail confinement.
 - The installation guide describes both options.

@@ -44,3 +44,10 @@ The NixOS module SHALL have an option for the path of a configuration file. The 
 #### Scenario: No file named
 - **WHEN** an operator leaves `services.adunata.configFile` unset
 - **THEN** the unit of the service sets no `ADNT_CONFIG_FILE` and loads no credential for it
+
+### Requirement: Retention periods of the NixOS module
+The options of the NixOS module for the retention periods SHALL have no default, so that the periods in the configuration file apply when the options are unset.
+
+#### Scenario: Retention periods in the file
+- **WHEN** the file sets `comment-days` in the table `retention` to `never` and the operator leaves `services.adunata.retention.commentDays` unset
+- **THEN** the unit of the service sets no `ADNT_RETENTION_COMMENT_DAYS`, and Adunata keeps the comments
