@@ -31,21 +31,27 @@ The guide is `docs/operating/backup.md` with the title "Backup and restore". The
 
 ### Dump in the custom format of `pg_dump`
 
-The backup is one file from `pg_dump --format=custom`. It is consistent while Adunata runs, so a backup needs no stop. `pg_restore --single-transaction` then restores everything or nothing. A plain SQL file with `psql` needs more options for the same safety. The command runs in a subshell with `umask 077`, so only the user who runs it can read the file. It writes to a new file and renames it once `pg_dump` succeeded. An existing dump would otherwise keep its file mode, and a failed backup would destroy the previous one.
+The backup is one file from `pg_dump --format=custom`. It is consistent while Adunata runs, so a backup needs no stop. `pg_restore --single-transaction` then restores everything or nothing. A plain SQL file with `psql` needs more options for the same safety. The command writes to a temporary file from `mktemp` and renames it once `pg_dump` succeeded. `mktemp` creates a new file that only the user who runs it can read. An existing file would keep its file mode, whatever the `umask`. A name of its own for each run also keeps two backups at the same time apart. A failed backup leaves the previous one as it is, removes its temporary file and exits with an error, so that a timer notices it.
 
 NixOS and the release binary with PostgreSQL on the same host share their commands, run as root:
 
 ```sh
-(umask 077 && sudo -u postgres pg_dump --format=custom adunata > adunata.dump.new) && mv -f adunata.dump.new adunata.dump
+dump=$(mktemp adunata.dump.XXXXXX) &&
+sudo -u postgres pg_dump --format=custom adunata > "$dump" &&
+mv -f "$dump" adunata.dump ||
+{ rm -f "$dump"; false; }
 ```
 
 The container uses the tools in the PostgreSQL container, in the directory of the Compose file:
 
 ```sh
-(umask 077 && docker compose exec -T postgres pg_dump --username=adunata --format=custom adunata > adunata.dump.new) && mv -f adunata.dump.new adunata.dump
+dump=$(mktemp adunata.dump.XXXXXX) &&
+docker compose exec -T postgres pg_dump --username=adunata --format=custom adunata > "$dump" &&
+mv -f "$dump" adunata.dump ||
+{ rm -f "$dump"; false; }
 ```
 
-For PostgreSQL on another host, the guide says in one sentence to run the commands for the database there. The tools then have the version of the server.
+For PostgreSQL on another host, the guide says to run the commands for the database there in the form for NixOS, also when Adunata runs in a container, because the Compose project then has no service `postgres`. The commands that stop and start Adunata stay on its host. The tools then have the version of the server.
 
 ### Rename the old database instead of dropping it
 
@@ -73,22 +79,22 @@ docker compose exec -T postgres pg_restore --username=adunata --single-transacti
 docker compose up --detach adunata
 ```
 
-On a new host the image of PostgreSQL first sets up its data with a temporary server that listens only on its socket. The loop asks over TCP, so it ends once the final server answers.
+On a new host the image of PostgreSQL first sets up its data with a temporary server that listens only on its socket. The loop asks over TCP, so it ends once the final server answers. It has no limit of its own. The guide says when to stop it and that the log of PostgreSQL names the cause.
 
 `--no-owner --role=adunata` makes `adunata` the owner of everything restored, whoever owned it before. `--no-privileges` leaves out rights of other database users. A user for monitoring that a new host lacks would otherwise roll back the whole restore. The guide says to grant such rights again. The migrations grant none. The sequence for NixOS was run against PostgreSQL 17.11 with all current migrations. It restored every schema and table with the owner `adunata`.
 
-The guide splits these commands into steps, so that settings, secrets, the right release and the notice about waiting mail come before the start. The commands that set the database aside are chained with `&&`, so a failed rename stops the ones after it. A leftover `adunata_before_restore` from an earlier restore makes the rename fail, and the guide says to look at its data before deleting it.
+The guide splits these commands into steps, so that settings, secrets, the right release and the notice about waiting mail come before the start. The commands that set the database aside are chained with `&&`, so a failed rename stops the ones after it. A leftover `adunata_before_restore` from an earlier restore makes the rename fail, and the guide says to look at its data before deleting it. PostgreSQL also refuses the rename while another session is connected. The guide says to end such sessions first and that the commands can run again. It gives no command that ends them, because a monitoring tool connects again at once.
 
-For a backup that turns out to be the wrong one, the guide also gives the commands that return to the old database. They rename the restored database to `adunata_restored` instead of dropping it, because a leftover `adunata_before_restore` could be much older than the live data. Both renames run in one call of `psql --command`, which PostgreSQL treats as one transaction, so either both happen or none. The start is a separate step, because the operator may have to select the previous release first.
+For a backup that turns out to be the wrong one, the guide also gives the commands that return to the old database. They rename the restored database to `adunata_restored` instead of dropping it, because a leftover `adunata_before_restore` could be much older than the live data. Both renames run in one call of `psql --command`, which PostgreSQL treats as one transaction, so either both happen or none. The start is a separate step, because the operator may have to select the previous release first. Step 1 of the guide therefore asks them to note the running release before they change it.
 
 ### What the guide says besides the commands
 
 - Where settings and secrets live. On NixOS these are the system configuration, the files outside it that it names and the files that the `passwordFile` options name. For the container they are the Compose file, the files of its secrets and every file it mounts, such as a configuration file or an authority. For the release binary they are the files in `/etc/adunata`, the unit and its drop-in directory.
 - The dump holds no database user. The NixOS module and the PostgreSQL image create it. With the release binary on a new host, the operator creates it before the restore, with the password from the backup of the secrets. The steps of the installation guide write example settings and empty password files, so the operator puts settings and secrets back after them and before the first start.
-- The release must be the one that wrote the backup or a newer one, and an older one exits with status 65 if the backup holds a migration that it does not know. The guide recommends the release that wrote it and links to the section about updates, which names the limits before the first stable release. An operator therefore notes the release with each backup. On NixOS that is the revision in `flake.lock`, for the container the digest of the image and for the release binary the output of `adunata --version`. The version alone does not identify an image or a revision between two releases, and the NixOS module does not put `adunata` on the path. Before a restore on a host with another release, the operator selects the noted one, because a newer release would migrate the restored database again. On NixOS `nix flake update adunata --override-input` selects the revision, because a `rev` edited by hand no longer matches its hash. The rebuild can start the service on the current database, so the operator stops it afterwards.
+- The release must be the one that wrote the backup or a newer one, and an older one exits with status 65 if the backup holds a migration that it does not know. The guide recommends the release that wrote it and links to the section about updates, which names the limits before the first stable release. An operator therefore notes the release with each backup. On NixOS that is the revision in `flake.lock`, for the container the digest of the image and for the release binary the output of `adunata --version`. An image that is in no registry is kept as a copy from `docker save`, because Docker can print a digest for it that nobody can pull. The version alone does not identify an image or a revision between two releases, and the NixOS module does not put `adunata` on the path. Before a restore on a host with another release, the operator selects the noted one, because a newer release would migrate the restored database again. On NixOS `nix flake update adunata --override-input` selects the revision, because a `rev` edited by hand no longer matches its hash. The rebuild can start the service on the current database, so the operator stops it afterwards.
 - The instance returns to the state of the backup. Later answers and changes are lost, and what someone deleted or revoked since then is back, including personal links. Links created after the backup no longer work, so organizers send new ones.
 - Adunata deletes data past its retention period at every start, measured against today. The guide says so before the start, because an old backup may be restored to recover exactly that data.
-- Waiting mail goes out again, also when Adunata had sent it after the backup.
+- Waiting mail goes out again, also when Adunata had sent it after the backup. Someone who only tries out a backup turns on mail confinement first, so that no member receives it.
 - A backup holds personal data and the content of waiting mail with its personal links, so it needs the same protection as the database. The secrets need it as well.
 
 ### Proof in the NixOS VM test

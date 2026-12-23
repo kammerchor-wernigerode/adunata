@@ -17,6 +17,10 @@ The operating documentation SHALL describe how an operator backs up an instance 
 - **WHEN** an operator runs the backup command and a dump from an earlier backup exists that others can read
 - **THEN** only the operator's user can read the new dump, and the earlier dump stays as it is when the backup fails
 
+#### Scenario: Two backups at the same time
+- **WHEN** an operator runs the backup command while another run of it in the same directory has not finished
+- **THEN** each run writes to a file of its own, and `adunata.dump` always holds one complete backup
+
 #### Scenario: Confidential content
 - **WHEN** an operator reads what a backup holds
 - **THEN** the guide says that it holds personal data and the content of waiting mail with its personal links, and that it needs the same protection as the database
@@ -34,7 +38,7 @@ The operating documentation SHALL describe for each supported installation metho
 
 #### Scenario: Current database stays until the restore worked
 - **WHEN** an operator follows the restore in the guide on a host whose database still exists
-- **THEN** the old database stays under another name until the operator deletes it, and the guide says how to return to it without deleting the restored one
+- **THEN** the old database stays under another name until the operator deletes it, and the guide says how to return to it and to the release that ran before, without deleting the restored one
 
 #### Scenario: Old database of an earlier restore is left
 - **WHEN** an operator follows the restore in the guide and a database with the name for the old database already exists
@@ -57,7 +61,7 @@ Adunata SHALL send mail that waited in the outbox at the time of the backup afte
 
 #### Scenario: Notice in the guide
 - **WHEN** an operator reads the restore in the guide
-- **THEN** it says before the step that starts the instance that waiting mail goes out again
+- **THEN** it says before the step that starts the instance that waiting mail goes out again and how to keep it from the real recipients when they only try out a backup
 
 ### Requirement: Backup before an update
 The operating documentation SHALL ask for a backup before each update and link to the guide for backup and restore.
