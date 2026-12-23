@@ -116,8 +116,8 @@ describe('invitation actions', () => {
       }),
     )
     const { queryClient } = organizerPage()
-    queryClient.setQueryData(getListProjectGatheringsQueryKey(7), { status: 200, data: { upcoming: [], pastAndCancelled: [] } })
-    queryClient.setQueryData(getGetGatheringCountsQueryKey(5), { status: 200, data: pendingInvitations(0) })
+    queryClient.setQueryData(getListProjectGatheringsQueryKey(7), { status: 200, data: { upcoming: [], pastAndCancelled: [] }, headers: new Headers() })
+    queryClient.setQueryData(getGetGatheringCountsQueryKey(5), { status: 200, data: pendingInvitations(0), headers: new Headers() })
     await screen.findByRole('heading', { level: 2, name: 'Nobody invited yet' })
     await openQuestion('Cancel gathering')
     expect(screen.getByRole('alertdialog', { name: 'Cancel Rehearsal weekend?', description: 'Every invited member is informed by mail.' })).toBeTruthy()
