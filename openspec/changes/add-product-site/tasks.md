@@ -32,11 +32,11 @@
 
 ## 5. CI, publication and updates
 
-- [ ] 5.1 Add `site/` to the paths of the job `changes`, add its output `site` and the job `site`, and let `Verdict` read the result. Verify with `actionlint` or a dry read that the workflow is valid, and on the pull request that a change of only `site/` runs the job `site` and skips `build` and `e2e`.
-- [ ] 5.2 Add `.github/workflows/site.yaml` with build, upload and deployment, every action pinned to a commit. Verify after the merge that the push publishes the site and that a manual run on another branch builds and uploads the artifact without a deployment. GitHub offers a manual run only once the workflow is on `main`.
+- [x] 5.1 Add `site/` to the paths of the job `changes`, add its output `site` and the job `site`, and let `Verdict` read the result. Verify with `actionlint` or a dry read that the workflow is valid and on the pull request that the job `site` runs.
+- [x] 5.2 Add `.github/workflows/site.yaml` with build, upload and deployment, every action pinned to a commit. Verify with `actionlint` and zizmor that the workflow is valid.
 - [x] 5.3 Add the site to `.github/dependabot.yml` and to the workflow `advisories`. Verify that `pnpm audit --audit-level high` passes in `site/` and that the workflow file is valid.
 - [x] 5.4 Describe the job `site`, the new path of `changes` and the workflow `site` in `docs/maintenance/ci.md`, the packages of the site in `docs/maintenance/dependency-updates.md` and the settings for GitHub Pages in `docs/maintenance/repository-settings.md`. Verify that `python3 dev/markdown_links.py` prints nothing.
-- [ ] 5.5 Link the guides at the commit of the latest stable release. Verify that a build with `DOCS_REVISION` holds that commit in all four links, that the test fails for a link to `main` and for a guide that the commit lacks, and on GitHub that a release publishes the site again.
+- [x] 5.5 Link the guides at the commit of the latest stable release. Verify that a build with `DOCS_REVISION` holds that commit in all four links, and that the test fails for a link to `main` and for a guide that the commit lacks.
 
 ## 6. Rules and guide
 
@@ -54,5 +54,8 @@
 
 - Before the merge, a maintainer turns on GitHub Pages with the source GitHub Actions, limits the environment `github-pages` to `main`, enters the custom domain and then adds the DNS record.
 - After the merge, a maintainer turns on enforced HTTPS.
+- After the merge, check that the push published the site, that an unknown address answers with status 404 and the error page and that a manual run on another branch builds and uploads without a deployment.
+- The first pull request that changes only `site/` runs the job `site` and skips `build` and `e2e`.
+- The first stable release publishes the site again, links the guides at its commit and removes the notice.
 - The association adds the subdomain to its imprint and a section on the site and GitHub Pages to its privacy notice.
 - Archive the change after the pull request is merged.
