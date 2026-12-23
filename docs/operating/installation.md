@@ -65,6 +65,20 @@ Adunata publishes its image to `ghcr.io/kammerchor-wernigerode/adunata` for `lin
 
 OCI annotations of the image name its source, the commit in `org.opencontainers.image.revision`, the license and, for a release, the version in `org.opencontainers.image.version`. `docker buildx imagetools inspect --raw <image>` shows them.
 
+Each image has a signed attestation that proves which workflow published it. The attestation belongs to the image of one architecture and not to a tag. To verify it, install the [GitHub CLI](https://cli.github.com/) and sign in to GitHub with `gh auth login`. Read the digest for your architecture first, here for `amd64`, and verify that digest:
+
+```sh
+image=ghcr.io/kammerchor-wernigerode/adunata
+digest=$(docker buildx imagetools inspect --format '{{range .Manifest.Manifests}}{{if eq .Platform.Architecture "amd64"}}{{.Digest}}{{end}}{{end}}' "$image:latest")
+gh attestation verify "oci://$image@$digest" \
+  --repo kammerchor-wernigerode/adunata \
+  --signer-workflow kammerchor-wernigerode/adunata/.github/workflows/publish.yaml \
+  --source-ref refs/heads/main
+echo "$image@$digest"
+```
+
+Continue only if the verification succeeds. Then run the image by the digest that the last line prints, because a tag can move to another image. The commit in the attestation can be newer than the commit of the image, which `org.opencontainers.image.revision` names.
+
 The image listens on port 8080 and runs as an unprivileged user. It sets `ADNT_HTTP_LISTEN_ADDRESS` to `0.0.0.0:8080`, which wins over `listen-address` in a configuration file, so change the port with that variable. A Compose file with PostgreSQL could look like this:
 
 ```yaml
@@ -137,7 +151,7 @@ services:
       - ./database-ca.crt:/etc/adunata/database-ca.crt:ro
 ```
 
-The image carries the license notices in `/share/licenses`. Next to the notices of the binary it holds, for each system package in the image such as glibc and the CA bundle, the license texts and the source the package was built from. The image has no shell, so copy the directory out of it:
+The image carries the license notices in `/share/licenses`. Next to the notices of the binary it holds, for each system package in the image such as glibc and the CA bundle, the license texts and the source the package was built from. The directory also holds the [SBOM](#sbom) of the image. The image has no shell, so copy the directory out of it:
 
 ```sh
 docker create --name adunata-licenses ghcr.io/kammerchor-wernigerode/adunata:latest
@@ -147,7 +161,7 @@ docker rm adunata-licenses
 
 ## Release binary
 
-Each release publishes `adunata-x86_64-linux.tar.gz` and `adunata-aarch64-linux.tar.gz` together with `SHA256SUMS`, which holds the SHA-256 checksum of both archives. Each archive holds a binary for Linux distributions with systemd, glibc 2.34 or newer and libgcc_s, an example unit, an example environment file and the license notices `licenses.txt` and `licenses-rust.html`. On a distribution based on musl, such as Alpine, use the container instead.
+Each release publishes `adunata-x86_64-linux.tar.gz` and `adunata-aarch64-linux.tar.gz` together with `SHA256SUMS` and the [SBOM](#sbom) of each archive, `adunata-x86_64-linux.cdx.json` and `adunata-aarch64-linux.cdx.json`. `SHA256SUMS` holds the SHA-256 checksums of the archives and the SBOMs. Each archive holds a binary for Linux distributions with systemd, glibc 2.34 or newer and libgcc_s, an example unit, an example environment file, the license notices `licenses.txt` and `licenses-rust.html` and its SBOM `sbom.cdx.json`. On a distribution based on musl, such as Alpine, use the container instead.
 
 Download the archive for your architecture and `SHA256SUMS` into one directory and check the archive:
 
@@ -155,7 +169,18 @@ Download the archive for your architecture and `SHA256SUMS` into one directory a
 sha256sum --check --ignore-missing SHA256SUMS
 ```
 
-Continue only if it reports `OK` for the archive. Then unpack and install it, here for `x86_64`:
+Continue only if it reports `OK` for the archive.
+
+The checksum shows that the download is complete. A signed attestation also proves which workflow published the archive. To verify it, install the [GitHub CLI](https://cli.github.com/), sign in to GitHub with `gh auth login` and run:
+
+```sh
+gh attestation verify adunata-x86_64-linux.tar.gz \
+  --repo kammerchor-wernigerode/adunata \
+  --signer-workflow kammerchor-wernigerode/adunata/.github/workflows/publish.yaml \
+  --source-ref refs/heads/main
+```
+
+Continue only if the verification succeeds. Then unpack and install it, here for `x86_64`:
 
 ```sh
 tar --extract --gzip --file adunata-x86_64-linux.tar.gz
@@ -235,3 +260,11 @@ Before the first stable release, the database schema may change in a way that no
 ## License notices
 
 Every installation serves the license texts and copyright notices of the third-party code in Adunata without authentication. `/licenses.txt` covers the crates of the server and the packages and copied code of the client, and `/licenses-rust.html` covers the Rust standard library. The release archive and the image carry the same files. The image also carries the notices of its system packages, see [Container](#container).
+
+## SBOM
+
+The release archive and the image each carry a list of their third-party components for scanners, an SBOM in CycloneDX as JSON. The archive holds it as `sbom.cdx.json` and a release also offers it as a file next to the archive. The image holds its own as `/share/licenses/sbom.cdx.json`, which the commands under [Container](#container) copy out.
+
+The SBOM lists the crates compiled into the server and the packages of the client. The SBOM of the image also lists its system packages, such as glibc. The SBOM of the archive does not, because the archive uses glibc and libgcc_s of your distribution.
+
+The scope of a client package tells whether it reaches the browser. A package with the scope `required` is part of the client that browsers load. A package with the scope `excluded` is not, for example because only build and test use it. A scanner that ignores the scope reports vulnerabilities of these packages too.
