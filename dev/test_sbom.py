@@ -35,7 +35,7 @@ def sbom(crates=CRATES, client=CLIENT, bundled=BUNDLED, image_packages=None):
     if image_packages is not None:
         inputs["image-packages"] = image_packages
     with tempfile.TemporaryDirectory() as folder:
-        arguments = ["--version", "1.0.0"]
+        arguments = ["--version", "1.0.0", "--license", "AGPL-3.0-only"]
         for name, content in inputs.items():
             path = Path(folder, f"{name}.json")
             path.write_text(json.dumps(content), encoding="utf-8")

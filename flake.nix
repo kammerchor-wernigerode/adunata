@@ -20,7 +20,8 @@
       ];
       forAllSystems = f: nixpkgs.lib.genAttrs systems (system: f nixpkgs.legacyPackages.${system});
 
-      version = (fromTOML (builtins.readFile ./server/Cargo.toml)).package.version;
+      serverManifest = fromTOML (builtins.readFile ./server/Cargo.toml);
+      inherit (serverManifest.package) version;
 
       nixpkgsOnlyLicenses = [
         "GPL-2.0-only"
@@ -229,7 +230,7 @@
           sbomWith =
             arguments:
             pkgs.runCommand "adunata-sbom" { nativeBuildInputs = [ tools.python3 ]; } ''
-              python3 ${./dev/sbom.py} --version ${version} --crates ${crateList}/crates.json --client ${clientPackageList} --bundled ${client.bundledPackages} ${arguments} > $out
+              python3 ${./dev/sbom.py} --version ${version} --license ${serverManifest.workspace.package.license} --crates ${crateList}/crates.json --client ${clientPackageList} --bundled ${client.bundledPackages} ${arguments} > $out
             '';
           archiveSbom = sbomWith "";
           imageSbom = sbomWith "--image-packages ${

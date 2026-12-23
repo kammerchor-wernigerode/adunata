@@ -54,7 +54,7 @@ def image_components(packages):
     ]
 
 
-def document(version, components):
+def document(version, license_id, components):
     content = {
         "$schema": "http://cyclonedx.org/schema/bom-1.6.schema.json",
         "bomFormat": "CycloneDX",
@@ -66,7 +66,7 @@ def document(version, components):
                 "bom-ref": "adunata",
                 "name": "adunata",
                 "version": version,
-                "licenses": [{"license": {"id": "AGPL-3.0-only"}}],
+                "licenses": [{"license": {"id": license_id}}],
             }
         },
         "components": sorted(components, key=lambda component: component["purl"]),
@@ -82,6 +82,7 @@ def read_json(path):
 def main():
     parser = argparse.ArgumentParser(description="Merges the packages of an artifact into one SBOM in CycloneDX and prints it.")
     parser.add_argument("--version", required=True, help="version of Adunata")
+    parser.add_argument("--license", required=True, help="SPDX identifier of the license of Adunata")
     parser.add_argument("--crates", required=True, help="output of cargo about generate --format json")
     parser.add_argument("--client", required=True, help="output of pnpm sbom --sbom-format cyclonedx")
     parser.add_argument("--bundled", required=True, help="names and versions of the packages in the bundle of the client")
@@ -91,7 +92,7 @@ def main():
     components += client_components(read_json(arguments.client), read_json(arguments.bundled))
     if arguments.image_packages:
         components += image_components(read_json(arguments.image_packages))
-    print(json.dumps(document(arguments.version, components), indent=2, sort_keys=True, ensure_ascii=False))
+    print(json.dumps(document(arguments.version, arguments.license, components), indent=2, sort_keys=True, ensure_ascii=False))
 
 
 if __name__ == "__main__":
