@@ -60,6 +60,7 @@ export function ChoiceStep({ cancel, active, labels, reinvitable = noMembers, sk
   const term = choice.search.trim()
   const inView = choice.view === 'selected' ? active.filter((member) => shownSelected.includes(String(member.id))) : active
   const rows = inView.filter((member) => matchesName(member, choice.search))
+  const emptyList = (active.length === 0 && 'invite-no-active') || (inView.length === 0 && 'invite-none-selected')
   const selection = term
     ? translate('invite-status-search', { selected: ticked.length, found: active.filter((member) => matchesName(member, term)).length, term })
     : translate('invite-status', { selected: ticked.length, total: active.length })
@@ -194,7 +195,8 @@ export function ChoiceStep({ cancel, active, labels, reinvitable = noMembers, sk
           </Button>
         )}
       </FieldSet>
-      {rows.length === 0 && term && (
+      {emptyList && <p>{translate(emptyList)}</p>}
+      {!emptyList && rows.length === 0 && (
         <div className="flex flex-col items-start gap-3">
           <p>{translate('members-empty-search', { term })}</p>
           <Button variant="outline" className="h-auto min-h-11 py-2 whitespace-normal" onClick={resetSearch}>

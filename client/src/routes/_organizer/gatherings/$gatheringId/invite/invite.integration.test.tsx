@@ -1,4 +1,6 @@
 // @vitest-environment jsdom
+import { readFileSync } from 'node:fs'
+import { join } from 'node:path'
 import { createMemoryHistory } from '@tanstack/react-router'
 import { act, cleanup, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
@@ -20,11 +22,14 @@ import {
 } from '@/api/generated/api.msw'
 import type { Gathering, GatheringList, Invitation, LineUpMember, ListedProject, Member } from '@/api/generated/model'
 import { forgetChoicesInMemory } from '@/components/invite/storedChoices'
+import { createBundle, formatMessage } from '@/l10n/bundle'
 import { pressWithFocusOnBody, renderApp, violations } from '@/testing/app'
 import { pendingInvitations } from '@/testing/pendingInvitations'
 import { setupApiServer } from '@/testing/server'
 
 const server = setupApiServer()
+
+const german = createBundle('de', readFileSync(join(import.meta.dirname, '../../../../../../../server/locales/de.ftl'), 'utf8'))
 
 const member: Member = { id: 1, firstName: 'Miriam', lastName: 'Çelik', mail: 'm@example.org', language: 'en', active: true, sectionId: 1 }
 const miriam = member
@@ -326,6 +331,7 @@ describe('choice of members to invite', () => {
     expect(screen.getAllByRole('checkbox')).toHaveLength(1)
     await userEvent.click(box(/Ada Lovelace/))
     expect(box(/Ada Lovelace/).getAttribute('aria-checked')).toBe('false')
+    expect(screen.queryByText('Nobody is selected yet.')).toBeNull()
     await userEvent.click(screen.getByRole('radio', { name: 'All' }))
     await userEvent.click(screen.getByRole('radio', { name: 'Selected' }))
     expect(screen.queryAllByRole('checkbox')).toHaveLength(0)
@@ -570,6 +576,28 @@ describe('choice of members to invite', () => {
     await waitFor(() => expect(statusLine().textContent).toBe('0 of 3 active members selected'))
     router.history.go(-2)
     await waitFor(() => expect(box(/Ada Lovelace/).getAttribute('aria-checked')).toBe('true'))
+  })
+
+  it('says that no member is active whatever the search and the view are', async () => {
+    openChoice({ list: [clara] })
+    expect(await screen.findByText('No active members yet.')).toBeTruthy()
+    await userEvent.type(screen.getByRole('searchbox', { name: 'Search members by name' }), 'xyz')
+    await userEvent.click(screen.getByRole('radio', { name: 'Selected' }))
+    expect(screen.getByText('No active members yet.')).toBeTruthy()
+    expect(screen.queryByText('Nobody is selected yet.')).toBeNull()
+    expect(screen.queryByRole('button', { name: 'Reset search' })).toBeNull()
+    expect(formatMessage([german], 'invite-no-active')).toBe('Noch keine aktiven Mitglieder.')
+  })
+
+  it('says that nobody is selected whatever the search is', async () => {
+    openChoice()
+    await userEvent.click(await screen.findByRole('radio', { name: 'Selected' }))
+    expect(screen.getByText('Nobody is selected yet.')).toBeTruthy()
+    await userEvent.type(screen.getByRole('searchbox', { name: 'Search members by name' }), 'xyz')
+    expect(screen.getByText('Nobody is selected yet.')).toBeTruthy()
+    expect(screen.queryByText(/No member matches/)).toBeNull()
+    expect(screen.queryByRole('button', { name: 'Reset search' })).toBeNull()
+    expect(formatMessage([german], 'invite-none-selected')).toBe('Noch niemand ausgewählt.')
   })
 
   it('checks 12 members per section', async () => {

@@ -17,8 +17,8 @@
 
 ## 3. Texts for an empty list
 
-- [ ] 3.1 Add the two messages to `server/locales/en.ftl` and `server/locales/de.ftl` and show them in `client/src/components/invite/ChoiceStep.tsx` in the order design.md gives. Verify in the integration test of the invite page of a gathering the five scenarios of the requirement "Empty list of the step "Choice"", with the German texts checked too.
+- [x] 3.1 Add the two messages to `server/locales/en.ftl` and `server/locales/de.ftl` and show them in `client/src/components/invite/ChoiceStep.tsx` in the order design.md gives. Verify in the integration test of the invite page of a gathering the five scenarios of the requirement "Empty list of the step "Choice"", with the German texts checked too.
 
 ## 4. Whole change
 
-- [ ] 4.1 Run `client/e2e/invitation.e2e.ts` and `client/e2e/project.e2e.ts` through `pnpm run e2e` as `CONTRIBUTING.md` describes and verify that both pass, because they tick, continue and send in a real browser.
+- [x] 4.1 Run `client/e2e/invitation.e2e.ts` and `client/e2e/project.e2e.ts` through `pnpm run e2e` as `CONTRIBUTING.md` describes and verify that both pass, because they tick, continue and send in a real browser.
