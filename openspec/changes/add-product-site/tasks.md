@@ -8,8 +8,8 @@
 
 ## 2. Layout and second page
 
-- [ ] 2.1 Build the layout with document head, typeface, colour tokens for light and dark, the head of the page with wordmark, a link given as property, the two marks with their accessible names, and the foot with the links to the imprint and the privacy notice, in German "Impressum" and "Datenschutz", as the approved design draws it. Copy the license text of the typeface into the built site through a hook of the build. Verify that the built site holds the font file and its license text and that the layout holds no address of another host for a resource.
-- [ ] 2.2 Build `src/pages/selbst-betreiben.astro` with the accepted texts and the styles of the approved design. Verify with captures at 360, 390, 768, 1280 and 1440 px in light and dark that the built page matches the approved design, does not scroll sideways and has no violation of axe.
+- [x] 2.1 Build the layout with document head, typeface, colour tokens for light and dark, the head of the page with wordmark, a link given as property, the two marks with their accessible names, and the foot with the links to the imprint and the privacy notice, in German "Impressum" and "Datenschutz", as the approved design draws it. Copy the license text of the typeface into the built site through a hook of the build. Verify that the built site holds the font file and its license text and that the layout holds no address of another host for a resource.
+- [x] 2.2 Build `src/pages/selbst-betreiben.astro` with the accepted texts and the styles of the approved design. Verify with captures at 360, 390, 768, 1280 and 1440 px in light and dark that the built page matches the approved design, does not scroll sideways and has no violation of axe.
 
 ## 3. First page
 

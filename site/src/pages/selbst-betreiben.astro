@@ -1,0 +1,82 @@
+---
+import Layout from '../layouts/Layout.astro'
+---
+
+<Layout
+  title="Adunata selbst hosten | Open Source unter der AGPL 3.0"
+  description="Adunata selbst betreiben auf einem Linux-Server mit PostgreSQL, Reverse Proxy und Mailserver. Installation als NixOS-Modul, Container-Image oder Binary."
+  link={{ href: '/', text: 'Startseite' }}
+>
+  <h1>Adunata auf einem eigenen <span class="unbroken">Linux-Server</span> betreiben</h1>
+  <p class="introduction">Adunata ist eine Webanwendung, mit der ein Chor oder Orchester per Mail zu Proben und Konzerten einlädt und Rückmeldungen zu Tagen, Schlafplätzen und Autos sammelt. Einrichtung, Betrieb und Wartung übernimmt die Gruppe selbst.</p>
+
+  <div class="bar"></div>
+  <section class="requirements" aria-labelledby="requirements">
+    <h2 id="requirements">Voraussetzungen:</h2>
+    <ul class="list" role="list">
+      <li>Linux-Server mit <code>x86_64</code> oder <code>aarch64</code></li>
+      <li>PostgreSQL</li>
+      <li>Webadresse, unter der Eingeladene Adunata erreichen</li>
+      <li>Reverse Proxy mit HTTPS, zum Beispiel Caddy oder nginx</li>
+      <li>Mailserver für den Versand</li>
+    </ul>
+  </section>
+
+  <div class="installation">
+    <p>Adunata lässt sich als NixOS-Modul, als Container-Image oder als Release-Binary mit systemd-Unit installieren.</p>
+    <p>Die Software ist Open Source unter der AGPL 3.0. Fragen und Fehler gehören in die <a href="https://github.com/kammerchor-wernigerode/adunata/issues">Issues des Repositorys auf GitHub</a>.</p>
+    <ul class="guides" role="list">
+      <li><a href="https://github.com/kammerchor-wernigerode/adunata/blob/main/docs/operating/installation.md" hreflang="en">Installationsanleitung</a></li>
+      <li><a href="https://github.com/kammerchor-wernigerode/adunata/blob/main/docs/operating/configuration.md" hreflang="en">Alle Einstellungen</a></li>
+    </ul>
+  </div>
+</Layout>
+
+<style is:global>
+  :root { --ground: #fff; }
+
+  @media (prefers-color-scheme: dark) {
+    :root { --ground: #171a2e; }
+  }
+
+  main { padding: clamp(1.5rem, 4cqw, 3rem) var(--gutter) clamp(3.5rem, 7cqw, 6rem); }
+
+  h1 { font-size: clamp(1.75rem, 1.4rem + 1.6cqw, 2.5rem); line-height: 1.15; letter-spacing: -.018em; }
+  h2 { font-size: 1.5rem; line-height: 1.2; letter-spacing: -.012em; }
+  p { max-width: 36rem; }
+  ul { padding: 0; list-style: none; }
+
+  .introduction { margin-top: 1.25rem; }
+
+  .bar {
+    height: 1.75rem;
+    margin: clamp(2rem, 4.5cqw, 3.5rem) calc(-1 * var(--gutter)) 1.1rem;
+    background:
+      linear-gradient(var(--salmon), var(--salmon)) calc(var(--gutter) + 2 * var(--day)) 50% / 100% .75rem no-repeat,
+      linear-gradient(var(--line), var(--line)) calc(var(--gutter) + 2 * var(--day)) 50% / 1px 100% no-repeat,
+      linear-gradient(var(--line), var(--line)) 0 50% / 100% 1px no-repeat;
+  }
+
+  .list li { padding-block: .65rem; border-bottom: 1px solid var(--line); }
+  code { font: inherit; }
+  code, .unbroken { white-space: nowrap; }
+
+  .installation { margin-top: 2rem; }
+  .installation p + p { margin-top: 1rem; }
+  .guides { margin-top: 1.25rem; }
+  .guides a { display: inline-block; padding-block: .5rem; }
+
+  footer { padding: 1.5rem var(--gutter); border-top: 1px solid var(--line); }
+
+  @container (max-width: 15rem) {
+    .unbroken { white-space: normal; }
+  }
+
+  @container (min-width: 48rem) {
+    .introduction { margin-top: 2.25rem; }
+    .bar { margin-block: 2.125rem 1.4rem; }
+    .introduction, .installation { margin-left: calc(2 * var(--day)); }
+    .requirements { display: grid; grid-template-columns: 2fr 4fr; }
+    .requirements h2 { padding-block: .65rem; font-size: 1.1875rem; line-height: 1.5; letter-spacing: 0; }
+  }
+</style>
