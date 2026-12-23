@@ -66,9 +66,9 @@ Alternatives: A build only in `site.yaml` cannot be part of the required check, 
 
 ### Licenses and advisories of the packages of the site
 
-`client/scripts/check-licenses.mjs` takes the path of the file of exceptions as an optional third argument and keeps the client's file as its default. `site/package.json` gets a script `lint:licenses` that calls it with `site/license-exceptions.json`. The list of approved licenses stays in `server/deny.toml`, its one home. This is the only place where the site reads a file of the client.
+`client/scripts/check-licenses.mjs` takes the path of the file of exceptions as an optional third argument and keeps the client's file as its default. The name in an exception may hold a `*`, because sharp brings its library in one package per platform and an exception that matches no package fails the check. `site/package.json` gets a script `lint:licenses` that calls it with `site/license-exceptions.json`. The list of approved licenses stays in `server/deny.toml`, its one home. This is the only place where the site reads a file of the client.
 
-The workflow `advisories` gains a step that runs `pnpm audit --audit-level high` in `site/` and the lock file of the site in its paths. The site gets no file of exceptions for advisories until one is needed. `.github/dependabot.yml` gains an entry for npm in `/site` with the same schedule, cooldown and groups as the client.
+The workflow `advisories` gains a step that runs `pnpm audit --audit-level high` in `site/` and the lock file of the site in its paths. The site gets no file of exceptions for advisories until one is needed. `overrides` in `site/pnpm-workspace.yaml` lifts `css-what` and `domutils`, which come in through Astro, to the versions that fix their advisories. `.github/dependabot.yml` gains an entry for npm in `/site` with the same schedule, cooldown and groups as the client.
 
 Alternative: No automatic license check for the site would remove the coupling, but the rule for licenses would then hold for the site only as long as someone reads every new transitive package.
 
@@ -92,7 +92,7 @@ No section of `docs/arc42/` changes. The site is no building block of Adunata, r
 - [The pictures show the interface of the day they were taken, and a redesign of the application is under way] → The pictures are files that a later change replaces. This change names the missing script as a non-goal.
 - [WebP may blur small text in the pictures] → Compare each picture with its PNG when applying, and raise the quality or keep PNG for a picture that blurs.
 - [`dev/comments.py` and the check `editorconfig` read the files of the site] → The site holds no comments and follows `.editorconfig`. Long lines of SVG paths break no rule of it.
-- [The site and the client pin pnpm separately, and only the client's pin is compared with nixpkgs] → `docs/maintenance/dependency-updates.md` says to move both together.
+- [The site and the client pin pnpm separately, and only the client's pin is compared with nixpkgs] → The site pins 12.29.0, because `pnpm audit` also checks the pinned pnpm and 12.9.0, the version in nixpkgs, has a critical advisory. `docs/maintenance/dependency-updates.md` says that the pin of the site moves on its own.
 - [The first run of `site` fails while GitHub Pages is off] → The migration plan turns it on before the merge.
 - [The two links meet the legal duty only when the association's imprint covers the subdomain and its privacy notice names the site and GitHub Pages] → The migration plan lists both additions. They happen outside the repository.
 - [A change of `client/scripts/check-licenses.mjs` can break the check of the site] → The job `site` runs when that script changes.

@@ -1,0 +1,12 @@
+[
+  {
+    "name": "@img/sharp-libvips-*",
+    "license": "LGPL-3.0-or-later",
+    "reason": "The library that sharp converts the pictures with during the build, one package per platform. The built site holds only the pictures."
+  },
+  {
+    "name": "mdn-data",
+    "license": "CC0-1.0",
+    "reason": "Data about CSS that css-tree reads while Astro runs. It never reaches the built site."
+  }
+]

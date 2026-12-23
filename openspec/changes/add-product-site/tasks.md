@@ -2,9 +2,9 @@
 
 ## 1. Project of the site
 
-- [ ] 1.1 Create `site/` with `package.json` (`packageManager`, `engines`, scripts `dev`, `build`, `test`, `lint:licenses`), `pnpm-workspace.yaml` with the release age of seven days, `astro.config.mjs` with the public address as `site` and no `base`. Add `astro` and `@fontsource-variable/familjen-grotesk` and name their licenses in the commit. Verify that `pnpm install --frozen-lockfile` and `pnpm run build` succeed in `site/` with an empty page.
-- [ ] 1.2 Ignore `site/node_modules/`, `site/dist/` and `site/.astro/` in Git. Verify that `git status` shows none of them after a build.
-- [ ] 1.3 Let `client/scripts/check-licenses.mjs` take the file of exceptions as an optional third argument, add `site/license-exceptions.json` and the script `lint:licenses` of the site. Verify that `pnpm run lint:licenses` passes in `client/` and in `site/`, and that it fails in `site/` for a package with a license outside the list once its exception is removed.
+- [x] 1.1 Create `site/` with `package.json` (`packageManager`, `engines`, scripts `dev`, `build`, `test`, `lint:licenses`), `pnpm-workspace.yaml` with the release age of seven days, `astro.config.mjs` with the public address as `site` and no `base`. Add `astro` and `@fontsource-variable/familjen-grotesk` and name their licenses in the commit. Verify that `pnpm install --frozen-lockfile` and `pnpm run build` succeed in `site/` with an empty page.
+- [x] 1.2 Ignore `site/node_modules/`, `site/dist/` and `site/.astro/` in Git. Verify that `git status` shows none of them after a build.
+- [x] 1.3 Let `client/scripts/check-licenses.mjs` take the file of exceptions as an optional third argument, add `site/license-exceptions.json` and the script `lint:licenses` of the site. Verify that `pnpm run lint:licenses` passes in `client/` and in `site/`, and that it fails in `site/` for a package with a license outside the list once its exception is removed.
 
 ## 2. Layout and second page
 
