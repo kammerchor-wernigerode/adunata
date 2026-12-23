@@ -64,12 +64,20 @@
           dontFixup = true;
           passthru = { inherit (pkgs.pnpm) nodejs-slim; };
           meta = {
-            license = pkgs.lib.licenses.mit;
+            license = [
+              pkgs.lib.licenses.mit
+              pkgs.lib.licenses.bsd2
+            ];
             mainProgram = "pnpm";
           };
         });
 
-      pnpmOf = pkgs: if nixpkgsShipsFixedPnpm pkgs then pkgs.pnpm else fixedPnpm pkgs;
+      pnpmOf =
+        pkgs:
+        if nixpkgsShipsFixedPnpm pkgs || !fixedPnpmBinaries ? ${pkgs.stdenv.hostPlatform.system} then
+          pkgs.pnpm
+        else
+          fixedPnpm pkgs;
 
       toolsOf = pkgs: {
         inherit (pkgs)
@@ -639,7 +647,7 @@
               pkgs.runCommand "check-pnpm-version" { } (
                 if nixpkgsShipsFixedPnpm pkgs then
                   ''
-                    echo "nixpkgs ships the fixed pnpm ${pkgs.pnpm.version}. Remove nixpkgsShipsFixedPnpm, fixedPnpmBinaries, fixedPnpm and pnpmOf from flake.nix and use the pnpm of nixpkgs. Set packageManager in client/package.json to pnpm@${pkgs.pnpm.version}."
+                    echo "nixpkgs ships the fixed pnpm ${pkgs.pnpm.version}. Remove nixpkgsShipsFixedPnpm with its branch in this check, fixedPnpmBinaries, fixedPnpm and pnpmOf from flake.nix and use the pnpm of nixpkgs. Set packageManager in client/package.json to pnpm@${pkgs.pnpm.version}, run pnpm install --lockfile-only in client/ and write the hash that the build names to client/pnpm-deps.hash."
                     exit 1
                   ''
                 else if pinned == "pnpm@${tools.pnpm.version}" then
