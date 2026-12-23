@@ -8,6 +8,9 @@ package:
 let
   cfg = config.services.adunata;
   localDatabaseUrl = "postgres:///adunata?host=/run/postgresql&user=adunata";
+  emptyVariables = lib.filter (
+    name: lib.hasPrefix "ADNT_" name && config.systemd.services.adunata.environment.${name} == ""
+  ) (lib.attrNames config.systemd.services.adunata.environment);
 in
 {
   options.services.adunata = {
@@ -214,6 +217,10 @@ in
           in
           lib.all lib.id unset || !lib.any lib.id unset;
         message = "services.adunata.bootstrap needs organizerMail, organizerFirstName and organizerLastName together or none of them.";
+      }
+      {
+        assertion = cfg.configFile == null || emptyVariables == [ ];
+        message = "services.adunata.configFile needs a value in every option that is set, because Adunata takes an empty variable as not set and the file would win over it. Empty: ${lib.concatStringsSep ", " emptyVariables}.";
       }
     ];
 
