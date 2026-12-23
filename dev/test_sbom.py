@@ -89,6 +89,15 @@ class Sbom(unittest.TestCase):
         listed = self.components(image_packages=[gcc])
         self.assertEqual(listed["pkg:nix/gcc@15.2.0"]["licenses"], [{"expression": license_expression}])
 
+    def test_plain_licenses_are_identifiers_that_the_schema_checks(self):
+        several = {"name": "libidn2", "version": "2.3.8", "licenses": ["LGPL-3.0-or-later", "GPL-2.0-or-later"], "cpe": None}
+        listed = self.components(image_packages=[GLIBC, several])
+        self.assertEqual(listed["pkg:nix/glibc@2.44"]["licenses"], [{"license": {"id": "LGPL-2.0-or-later"}}])
+        self.assertEqual(
+            listed["pkg:nix/libidn2@2.3.8"]["licenses"],
+            [{"license": {"id": "LGPL-3.0-or-later"}}, {"license": {"id": "GPL-2.0-or-later"}}],
+        )
+
     def test_order_of_the_input_does_not_change_the_document(self):
         ordered = sbom()
         reordered = sbom(crates=CRATES[::-1], client=CLIENT[::-1], bundled=BUNDLED[::-1])

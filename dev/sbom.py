@@ -36,7 +36,7 @@ def client_components(client, bundled):
 
 
 def license_choice(license_ids):
-    if len(license_ids) == 1:
+    if len(license_ids) == 1 and " " in license_ids[0]:
         return [{"expression": license_ids[0]}]
     return [{"license": {"id": license_id}} for license_id in license_ids]
 
