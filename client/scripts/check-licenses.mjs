@@ -1,7 +1,9 @@
 import { readFileSync } from "node:fs";
+import { matchesGlob } from "node:path";
+import { fileURLToPath } from "node:url";
 
 const denyFile = new URL("../../server/deny.toml", import.meta.url);
-const exceptionsFile = new URL("../license-exceptions.json", import.meta.url);
+const clientExceptionsFile = fileURLToPath(new URL("../license-exceptions.json", import.meta.url));
 
 function allowedLicenses() {
   const withoutComments = readFileSync(denyFile, "utf8").replace(/#.*$/gm, "");
@@ -69,18 +71,22 @@ function entries(report) {
   return Object.entries(report).flatMap(([license, packages]) => packages.map((entry) => ({ license, name: entry.name, versions: entry.versions })));
 }
 
+function covers(exception, { name, license }) {
+  return matchesGlob(name, exception.name) && license === exception.license;
+}
+
 /** An exception covers a package only where no production dependency needs it, so its license never reaches an artifact. */
-function isExcepted(exceptions, production, { name, license }) {
-  return !production.has(name) && exceptions.some((exception) => exception.name === name && exception.license === license);
+function isExcepted(exceptions, production, entry) {
+  return !production.has(entry.name) && exceptions.some((exception) => covers(exception, entry));
 }
 
-function unusedExceptions(exceptions, packages) {
+function unusedExceptions(exceptions, packages, exceptionsFile) {
   return exceptions
-    .filter((exception) => !packages.some(({ name, license }) => name === exception.name && license === exception.license))
-    .map((exception) => `exception for ${exception.name} (${exception.license}) matches no package, remove it from license-exceptions.json`);
+    .filter((exception) => !packages.some((entry) => covers(exception, entry)))
+    .map((exception) => `exception for ${exception.name} (${exception.license}) matches no package, remove it from ${exceptionsFile}`);
 }
 
-function problems(report, productionReport) {
+function problems(report, productionReport, exceptionsFile) {
   const allowed = allowedLicenses();
   const exceptions = JSON.parse(readFileSync(exceptionsFile, "utf8"));
   const production = new Set(entries(productionReport).map(({ name }) => name));
@@ -95,15 +101,15 @@ function problems(report, productionReport) {
       return [`${name}: ${error.message}`];
     }
   });
-  return [...denied, ...unusedExceptions(exceptions, packages)];
+  return [...denied, ...unusedExceptions(exceptions, packages, exceptionsFile)];
 }
 
-const [reportFile, productionReportFile] = process.argv.slice(2);
+const [reportFile, productionReportFile, exceptionsFile = clientExceptionsFile] = process.argv.slice(2);
 if (!reportFile || !productionReportFile) {
-  console.error("usage: check-licenses.mjs <output of pnpm licenses list --json> <the same with --prod>");
+  console.error("usage: check-licenses.mjs <output of pnpm licenses list --json> <the same with --prod> [file of exceptions]");
   process.exit(2);
 }
-const found = problems(JSON.parse(readFileSync(reportFile, "utf8")), JSON.parse(readFileSync(productionReportFile, "utf8")));
+const found = problems(JSON.parse(readFileSync(reportFile, "utf8")), JSON.parse(readFileSync(productionReportFile, "utf8")), exceptionsFile);
 if (found.length > 0) {
   console.error(found.join("\n"));
   process.exit(1);
