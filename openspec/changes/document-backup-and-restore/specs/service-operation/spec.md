@@ -34,11 +34,19 @@ The operating documentation SHALL describe for each supported installation metho
 
 #### Scenario: Current database stays until the restore worked
 - **WHEN** an operator follows the restore in the guide on a host whose database still exists
-- **THEN** the old database stays under another name until the operator deletes it, and the guide says how to return to it
+- **THEN** the old database stays under another name until the operator deletes it, and the guide says how to return to it without deleting the restored one
+
+#### Scenario: Old database of an earlier restore is left
+- **WHEN** an operator follows the restore in the guide and a database with the name for the old database already exists
+- **THEN** the commands stop before they change a database, and the guide says to look at the data of the leftover database before deleting it
+
+#### Scenario: Effects of the time since the backup
+- **WHEN** an operator reads the restore in the guide
+- **THEN** it says before the step that starts the instance that links created after the backup no longer work and that Adunata deletes restored data whose retention period has ended
 
 #### Scenario: Release for a restore
 - **WHEN** an operator reads the restore in the guide
-- **THEN** it says that the release must be the one that wrote the backup or a newer one and that an older release exits with status 65
+- **THEN** it says that the release must be the one that wrote the backup or a newer one and that an older release exits with status 65 if the backup holds a migration that it does not know
 
 ### Requirement: Waiting mail after a restore
 Adunata SHALL send mail that waited in the outbox at the time of the backup after a restore, even when it had sent that mail after the backup. The operating documentation SHALL say so.
