@@ -54,6 +54,7 @@ import type {
   ProjectChange,
   ProjectGatherings,
   ProjectPage,
+  ReminderRequest,
   ResponseCounts,
   ResponseValues,
   Section,
@@ -5554,14 +5555,14 @@ export const getRemindLineUpUrl = (id: number,) => {
 }
 
 export const remindLineUp = async (id: number,
-    invitationRequest: InvitationRequest, options?: RequestInit): Promise<remindLineUpResponse> => {
+    reminderRequest: ReminderRequest, options?: RequestInit): Promise<remindLineUpResponse> => {
 
   const res = await fetch(getRemindLineUpUrl(id),
   {
     ...options,
     method: 'POST',
     headers: getHeaders({ 'Content-Type': 'application/json' }, options?.headers),
-    body: JSON.stringify(invitationRequest)
+    body: JSON.stringify(reminderRequest)
   }
 )
 
@@ -5606,9 +5607,9 @@ const {mutation: mutationOptions, fetch: fetchOptions} = options ?
   return  { mutationFn, ...mutationOptions }}
 
     export type RemindLineUpMutationResult = NonNullable<Awaited<ReturnType<typeof remindLineUp>>>
-    export type RemindLineUpMutationBody = InvitationRequest
+    export type RemindLineUpMutationBody = ReminderRequest
     export type RemindLineUpMutationError = void
-    export type RemindLineUpMutationVariables = {id: number;data: InvitationRequest}
+    export type RemindLineUpMutationVariables = {id: number;data: ReminderRequest}
 
     export const useRemindLineUp = <TError = void,
     TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof remindLineUp>>, TError,RemindLineUpMutationVariables, TContext>, fetch?: RequestInit}
