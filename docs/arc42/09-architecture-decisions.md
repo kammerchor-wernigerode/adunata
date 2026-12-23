@@ -33,3 +33,4 @@
 |0029|[Records for decisions without a place in arc42](../decisions/0029-records-for-decisions-without-a-place-in-arc42.md)|Accepted|
 |0030|[Sign-in link and sessions follow their aggregates](../decisions/0030-sign-in-link-and-sessions-follow-their-aggregates.md)|Accepted|
 |0031|[Message carries the name of its recipient and one reference](../decisions/0031-message-carries-name-of-recipient-and-one-reference.md)|Accepted|
+|0032|[SBOM and attestations for published artifacts](../decisions/0032-sbom-and-attestations-for-published-artifacts.md)|Accepted|
