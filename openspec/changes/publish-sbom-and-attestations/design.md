@@ -37,6 +37,7 @@ The merged SBOM of the trial was about 600 kB, or 85 kB compressed. The scanner 
 
 - A scan of the SBOM for vulnerabilities in CI
 - A graph of the dependencies. The SBOM is a list.
+- Components for the Rust standard library and for the code copied from shadcn. Neither is a crate or a package that a lock file resolves. The notices cover both, and the installation guide names the gap.
 - An SBOM for the NixOS module, which builds on the host of the operator
 - An SBOM or an attestation for the index, for the tags that exist already or for the product site
 - Attestations in the registry next to the image
@@ -49,13 +50,13 @@ The merged SBOM of the trial was about 600 kB, or 85 kB compressed. The scanner 
 
 - **Crates:** the output of `cargo about` for the one target of the build. This is the set of `licenses.txt`: crates compiled into the server, including procedural macros and without build dependencies, which are tools of the build like compilers. The crates of the workspace are Adunata itself, which the SBOM names once in `metadata.component`. Listed on their own, names such as `web` and `kernel` would match foreign crates on crates.io.
 - **Client packages:** the output of `pnpm sbom --lockfile-only`, with the scope from the next decision.
-- **Image packages:** name, version, licenses and, where nixpkgs names one, the CPE from `package.meta`, for scanners to match. The package URL has the form `pkg:nix/<name>@<version>`. `imagePackages` stays the one list, so `imageClosure` proves the SBOM complete too.
+- **Image packages:** name, version, licenses and, where nixpkgs names one, the CPE from `package.meta`, for scanners to match. The libraries of GCC get the runtime library exception in `imagePackages`, because nixpkgs leaves it out. The package URL has the form `pkg:nix/<name>@<version>`. `imagePackages` stays the one list, so `imageClosure` proves the SBOM complete too.
 
 A package URL encodes `+` in a version as `%2B`, as in `toml 1.2.3+spec-1.1.0`.
 
 ### Scope of a client package from the bundle
 
-`tailwindcss` and `shadcn` are development dependencies and still reach the browser, while many production dependencies leave no code in the bundle. The flag of pnpm would therefore be wrong in both directions. The plugin `third-party-notices` already has the exact list, the bundled packages plus `stylesheetPackages`. It also writes their names and versions to `client/node_modules/.bundled-packages.json`, where Git ignores them and the server does not embed them. `dev/sbom.py` gives these packages the scope `required` and every other one `excluded`. It fails when a bundled package is missing from the output of pnpm.
+`tailwindcss` and `shadcn` are development dependencies and still reach the browser, while many production dependencies leave no code in the bundle. The flag of pnpm would therefore be wrong in both directions. The plugin `third-party-notices` already has the exact list, the bundled packages plus `stylesheetPackages`. Vite and rolldown also add runtime code to the bundle, in virtual modules that the license list of Vite skips. `client/notices.json` names both under `bundlerPackages`, so the notices and the list cover them, and an integration test fails when a virtual module of the bundle comes from a package without a notice. A build into `client/dist` also writes their names and versions to `client/node_modules/.bundled-packages.json`, where Git ignores them and the server does not embed them. `dev/sbom.py` gives these packages the scope `required` and every other one `excluded`. It fails when a bundled package is missing from the output of pnpm.
 
 ### Reproducible document
 

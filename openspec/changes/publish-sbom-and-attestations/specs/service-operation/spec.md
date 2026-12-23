@@ -7,7 +7,7 @@ Each OCI image per architecture and each release archive SHALL have one SBOM in 
 
 #### Scenario: Crates of the server
 - **WHEN** an operator reads the SBOM of an artifact
-- **THEN** it lists each third-party crate that `licenses.txt` of the same artifact names, with its version and package URL
+- **THEN** it lists each third-party crate that `licenses.txt` of the same artifact names and that is compiled for the target of the build, with its version and package URL
 
 #### Scenario: Crate that is not compiled
 - **WHEN** `server/Cargo.lock` holds a crate that no enabled feature compiles for the target, such as `sqlx-mysql`
@@ -39,6 +39,10 @@ The SBOM SHALL tell for each client package whether it is part of the bundle tha
 #### Scenario: Development dependency that reaches the browser
 - **WHEN** a package is a development dependency but reaches the browser through the stylesheet, such as `tailwindcss`
 - **THEN** its scope is `required`
+
+#### Scenario: Runtime code of the bundler
+- **WHEN** the bundler adds runtime code of its own to the bundle, as `vite` and `rolldown` do
+- **THEN** the scope of its package is `required`
 
 ### Requirement: System packages in the SBOM of the image
 The SBOM of an OCI image SHALL list each package from nixpkgs in the runtime closure of the image with its version. The SBOM of a release archive SHALL list none, because the distribution provides glibc and libgcc_s.

@@ -10,6 +10,7 @@ An operator cannot ask a tool what a published image or release archive contains
 - Each artifact carries its SBOM next to its license notices. A release also holds the SBOM of each archive as a file of its own, covered by `SHA256SUMS`.
 - The workflow `publish` attests the build provenance and the SBOM of both archives and of both image manifests before it publishes the index of the commit.
 - The workflow `release` verifies these attestations before it publishes anything under a version and stops when one is missing or does not match.
+- The notices of the client also cover Vite and rolldown, whose runtime code is in the bundle.
 - The guides say how an operator verifies an image and an archive and how a maintainer reads the new steps.
 
 ## Capabilities
