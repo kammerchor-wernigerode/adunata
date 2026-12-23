@@ -20,7 +20,7 @@
 
 ## 4. Test of the built pages
 
-- [ ] 4.1 Add the test file under `site/tests/` for `node --test` as the design describes: both pages exist, German is the declared language, no resource comes from another host, the foot holds its two links, the license text of the typeface is present. Verify that `pnpm run test` passes after a build and that each assertion fails when its rule is broken, for example with a stylesheet from a CDN in the layout.
+- [x] 4.1 Add the test file under `site/tests/` for `node --test` as the design describes: both pages exist, German is the declared language, no resource comes from another host, the foot holds its two links, the license text of the typeface is present. Verify that `pnpm run test` passes after a build and that each assertion fails when its rule is broken, for example with a stylesheet from a CDN in the layout.
 
 ## 5. CI, publication and updates
 
