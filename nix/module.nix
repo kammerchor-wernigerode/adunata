@@ -141,15 +141,15 @@ in
 
     retention = {
       commentDays = lib.mkOption {
-        type = lib.types.either lib.types.ints.unsigned (lib.types.enum [ "never" ]);
-        default = 30;
-        description = "Days after the last day of a gathering until Adunata clears the comments of its responses, or never.";
+        type = lib.types.nullOr (lib.types.either lib.types.ints.unsigned (lib.types.enum [ "never" ]));
+        default = null;
+        description = "Days after the last day of a gathering until Adunata clears the comments of its responses, or never. When null, the configuration file decides, and without a value there it is 30 days.";
       };
 
       responseDays = lib.mkOption {
-        type = lib.types.either lib.types.ints.unsigned (lib.types.enum [ "never" ]);
-        default = 365;
-        description = "Days after the last day of a gathering until Adunata deletes its invitations and responses, or never.";
+        type = lib.types.nullOr (lib.types.either lib.types.ints.unsigned (lib.types.enum [ "never" ]));
+        default = null;
+        description = "Days after the last day of a gathering until Adunata deletes its invitations and responses, or never. When null, the configuration file decides, and without a value there it is 365 days.";
       };
     };
 
@@ -254,7 +254,11 @@ in
         ADNT_MAIL_MAX_ATTEMPTS = toString cfg.mail.maxAttempts;
         ADNT_LOCALIZATION_DEFAULT_LANGUAGE = cfg.localization.defaultLanguage;
         ADNT_LOCALIZATION_TIME_ZONE = cfg.localization.timeZone;
+      }
+      // lib.optionalAttrs (cfg.retention.commentDays != null) {
         ADNT_RETENTION_COMMENT_DAYS = toString cfg.retention.commentDays;
+      }
+      // lib.optionalAttrs (cfg.retention.responseDays != null) {
         ADNT_RETENTION_RESPONSE_DAYS = toString cfg.retention.responseDays;
       }
       // lib.optionalAttrs (cfg.smtp.username != null) { ADNT_SMTP_USERNAME = cfg.smtp.username; }

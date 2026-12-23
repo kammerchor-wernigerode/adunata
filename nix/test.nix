@@ -248,6 +248,7 @@ pkgs.testers.runNixOSTest {
         unit = json.loads(${builtins.toJSON (builtins.toJSON unitWithoutOptionalSettings)})
         assert "ADNT_HTTP_PUBLIC_URL" in unit["variables"], unit
         assert not {"ADNT_CONFIG_FILE", "ADNT_ENSEMBLE_NAME"} & set(unit["variables"]), unit
+        assert not {"ADNT_RETENTION_COMMENT_DAYS", "ADNT_RETENTION_RESPONSE_DAYS"} & set(unit["variables"]), "the default retention periods win over the configuration file"
         assert unit["credentials"] == [], unit
 
     with subtest("Module refuses an empty option next to a configuration file"):
