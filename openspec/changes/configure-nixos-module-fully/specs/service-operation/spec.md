@@ -10,8 +10,8 @@ The NixOS module SHALL have an option for each setting in the table of settings 
 - **THEN** `GET /api/legal-links` of the instance returns `ensembleName` as `Vocal Ensemble Lindenhall`
 
 #### Scenario: Percent sign in the name of the ensemble
-- **WHEN** an operator sets `services.adunata.ensemble.name` to `100 % Lindenhall`
-- **THEN** `GET /api/legal-links` of the instance returns `ensembleName` as `100 % Lindenhall`
+- **WHEN** an operator sets `services.adunata.ensemble.name` to `100 %Lindenhall`
+- **THEN** `GET /api/legal-links` of the instance returns `ensembleName` as `100 %Lindenhall`
 
 #### Scenario: Name of the ensemble not set
 - **WHEN** an operator leaves `services.adunata.ensemble.name` unset
@@ -22,7 +22,7 @@ The NixOS module SHALL have an option for each setting in the table of settings 
 - **THEN** the checks before a push fail with and without Nix, and the message names the variable
 
 ### Requirement: Configuration file of the NixOS module
-The NixOS module SHALL have an option for the path of a configuration file. The service SHALL read the file even when only root may read it. A setting that the module passes from an option, including the default of an option, SHALL win over the same setting in the file.
+The NixOS module SHALL have an option for the path of a configuration file. The service SHALL read the file even when only root may read it. A setting that the module passes from an option, including the default of an option, SHALL win over the same setting in the file. When a configuration file is named, the module SHALL refuse an option whose value is empty, because Adunata takes an empty variable as not set.
 
 #### Scenario: File that only root may read
 - **WHEN** an operator sets `services.adunata.configFile` to a file that belongs to root with mode `0600` and sets `imprint-url` in the table `legal`
@@ -36,6 +36,10 @@ The NixOS module SHALL have an option for the path of a configuration file. The 
 #### Scenario: Default of an option and the file
 - **WHEN** the file sets `listen-address` in the table `http` to `127.0.0.1:9000` and the operator leaves `services.adunata.http.listenAddress` at its default
 - **THEN** Adunata listens on `127.0.0.1:8080`
+
+#### Scenario: Empty option next to a file
+- **WHEN** an operator sets `services.adunata.configFile` and sets `services.adunata.http.trustedProxies` to an empty list
+- **THEN** the evaluation of the configuration fails, and the message names `ADNT_HTTP_TRUSTED_PROXIES`
 
 #### Scenario: No file named
 - **WHEN** an operator leaves `services.adunata.configFile` unset

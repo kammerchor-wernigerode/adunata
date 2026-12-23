@@ -19,7 +19,7 @@ See [proposal.md](proposal.md) for the motivation. `nix/module.nix` turns each o
 - Making required options optional, so that the file alone could configure the service.
 - Comparing defaults, types or descriptions of the options with the reference.
 - An option for `SSL_CERT_FILE` or `SSL_CERT_DIR`. They stand outside the table of settings, and `security.pki` covers the trust store on NixOS.
-- Changing how existing options reach the unit.
+- Changing how existing options reach the unit when no configuration file is named.
 
 ## Decisions
 
@@ -27,7 +27,7 @@ See [proposal.md](proposal.md) for the motivation. `nix/module.nix` turns each o
 
 `ensemble.name` follows the table and key of the reference like every other option and has the type `nullOr str` with the default `null`. `configFile` has the type `nullOr path` with the default `null`, like `passwordFile`. Limits such as the 60 characters stay with the server, which already checks them at the start.
 
-systemd expands `%` in `Environment=`, and NixOS does not escape it, because the module itself relies on `%d`. The name is free text, so the module doubles each `%` in it with `lib.replaceStrings`. Without that, systemd drops a name such as `100 % Lindenhall` or changes it.
+systemd expands `%` in `Environment=`, and NixOS does not escape it, because the module itself relies on `%d`. The name is free text, so the module doubles each `%` in it with `lib.replaceStrings`. Without that, systemd changes a name such as `100 %Lindenhall`, because it replaces `%L` with the directory for logs. It keeps a `%` that starts no specifier, so the test needs a name with one.
 
 This needs no record, because the subject is the deployment on NixOS, which section 7 of the architecture documentation holds.
 
@@ -43,7 +43,9 @@ This needs no record. The row for NixOS in section 7 names the credentials and g
 
 ### An option beats the file, also through its default
 
-The environment wins over the file by the existing rule. The module always sets the variables of its required options and of options with a default, so the file cannot change those. The description of `configFile` and the guide say so. The file is therefore useful for the optional settings and for secrets.
+The environment wins over the file by the existing rule. The module always sets the variables of its required options and of options with a default, so the file cannot change those. The description of `configFile` and the guide say so. The guide names the keys that have no effect and warns about the retention periods, because their defaults delete data that the file may want to keep. The file is therefore useful for the optional settings and for secrets.
+
+Adunata takes an empty variable as not set, so an option with an empty value, such as `http.trustedProxies = [ ]`, would lose against the file. Adunata would then trust proxies that the option leaves out. An assertion of the module therefore refuses an empty variable of Adunata when `configFile` is set and names the variable. Without a file nothing changes, so an existing configuration still evaluates. Types that refuse empty values were the alternative. They would break such an existing configuration for no gain.
 
 Leaving a variable out when its option has the default value was the alternative. It would make a value in the file win or lose depending on whether the operator wrote down the default, and it would change what the module does today.
 
