@@ -7,6 +7,7 @@ import Server from '../assets/drawings/server.svg'
 import Singer from '../assets/drawings/singer.svg'
 import Travel from '../assets/drawings/travel.svg'
 import AppPicture from '../components/AppPicture.astro'
+import { hasStableRelease } from '../guides'
 import Layout from '../layouts/Layout.astro'
 import { overviewText } from '../overview-text'
 import '../styles/drawing.css'
@@ -23,6 +24,7 @@ import '../styles/drawing.css'
   <div class="panel intro">
     <h1>Probenwochenenden planen mit Projektchor und Projekt&shy;or&shy;ches&shy;ter</h1>
     <p>Adunata sammelt die Zusagen und zeigt, wer an welchem Tag da ist und wie viele Schlafplätze noch fehlen.</p>
+    {!hasStableRelease && <p class="development-notice">Adunata ist noch in Entwicklung</p>}
     <Choir class="drawing choir" />
   </div>
   <div class="rows">
@@ -107,7 +109,10 @@ import '../styles/drawing.css'
   h2 { font-size: clamp(1.55rem, 1.25rem + 1.2cqw, 2.25rem); line-height: 1.2; letter-spacing: -.012em; }
   p { max-width: 34rem; }
 
+  .intro .development-notice { display: flex; align-items: center; gap: .75rem; font-size: 1.0625rem; font-weight: 600; }
+
   .panel {
+    --text: var(--ink);
     background: var(--salmon);
     color: var(--ink);
     padding: clamp(2rem, 4.5cqw, 3.75rem) var(--gutter);

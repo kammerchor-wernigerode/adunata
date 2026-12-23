@@ -105,6 +105,10 @@ jobs:
         run: pnpm run build
       - name: Tests of the built pages
         run: pnpm run test
+      - name: Build and tests without a stable release
+        env:
+          DOCS_REVISION: main
+        run: pnpm run build && pnpm run test
 
   build:
     name: Build (${{ matrix.system }})

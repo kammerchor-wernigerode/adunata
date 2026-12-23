@@ -95,6 +95,11 @@ test('every link to a guide names the revision of the build', () => {
   assert.deepEqual(links.filter((link) => !link.includes(`/${revision}/docs/`)), [])
 })
 
+test('both pages and llms.txt say that Adunata is in development until a stable release exists', () => {
+  const noticed = ['index.html', 'selbst-betreiben.html', 'llms.txt'].map((file) => read(file).includes('Adunata ist noch in Entwicklung'))
+  assert.deepEqual(noticed, Array(3).fill(revision === 'main'))
+})
+
 test('every linked guide exists in the revision that the links name', () => {
   const guides = [...`${read('selbst-betreiben.html')}${read('llms.txt')}`.matchAll(/\/(docs\/operating\/[^\s")]*)/g)].map((match) => match[1])
   const commit = revision === 'main' ? 'HEAD' : revision

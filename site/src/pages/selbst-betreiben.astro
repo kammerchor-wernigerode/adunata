@@ -1,5 +1,5 @@
 ---
-import { guidePage } from '../guides'
+import { guidePage, hasStableRelease } from '../guides'
 import Layout from '../layouts/Layout.astro'
 ---
 
@@ -28,6 +28,7 @@ import Layout from '../layouts/Layout.astro'
 
   <div class="installation">
     <p>Adunata lässt sich als NixOS-Modul, als Container-Image oder als Release-Binary mit systemd-Unit installieren.</p>
+    {!hasStableRelease && <p class="development-notice">Adunata ist noch in Entwicklung. Ein stabiles Release-Binary gibt es noch nicht. Bis zum ersten stabilen Release kann sich das Datenbankschema inkompatibel ändern, sodass ein Update vorhandene Daten nicht übernimmt. Das Container-Image <code>nightly</code> eignet sich für Testinstanzen, nicht für den Produktivbetrieb.</p>}
     <p>Die Software ist Open Source unter der AGPL 3.0. Fragen und Fehler gehören in die <a href="https://github.com/kammerchor-wernigerode/adunata/issues">Issues des Repositorys auf GitHub</a>.</p>
     <ul class="guides" role="list">
       <li><a href={guidePage('installation')} hreflang="en">Installationsanleitung</a></li>
@@ -67,6 +68,8 @@ import Layout from '../layouts/Layout.astro'
 
   .installation { margin-top: 2rem; }
   .installation p + p { margin-top: 1rem; }
+  .installation .development-notice { position: relative; margin-block: 1.5rem; }
+  .development-notice::before { display: block; margin-bottom: .5rem; }
   .guides { margin-top: 1.25rem; }
   .guides a { display: inline-block; padding-block: .5rem; }
 
@@ -80,6 +83,7 @@ import Layout from '../layouts/Layout.astro'
     .introduction { margin-top: 2.25rem; }
     .bar { margin-block: 2.125rem 1.4rem; }
     .introduction, .installation { margin-left: calc(2 * var(--day)); }
+    .development-notice::before { position: absolute; top: .5rem; left: -4rem; margin: 0; }
     .requirements { display: grid; grid-template-columns: 2fr 4fr; }
     .requirements h2 { padding-block: .65rem; font-size: 1.1875rem; line-height: 1.5; letter-spacing: 0; }
   }
