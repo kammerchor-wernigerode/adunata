@@ -22,7 +22,7 @@ Adunata runs on NixOS, in a container or as a systemd service on a Linux distrib
 
 |Path|Content|
 |-|-|
-|[`docs/operating/`](docs/operating/)|Installation and configuration for operators|
+|[`docs/operating/`](docs/operating/)|Installation, configuration, backup and restore for operators|
 |[`docs/arc42/`](docs/arc42/README.md)|Architecture documentation|
 |[`docs/decisions/`](docs/decisions/)|Architecture decision records|
 |[`openspec/specs/`](openspec/specs/)|Current behavior as requirements|

@@ -100,7 +100,7 @@ A query has a port of its own and returns a read model. It never returns an aggr
 
 The connection to PostgreSQL takes its TLS settings from the database URL, see [ADR 0020](../decisions/0020-tls-to-the-database-configured-in-its-url.md). Only `verify-ca` and `verify-full` check the certificate of the database, against the trust store of the host as for the [mail server](#mail-delivery). The [configuration reference](../operating/configuration.md#settings) describes the modes.
 
-The binary embeds its migrations. On start, it compares the newest migration applied to the database with the newest one it knows. If the database is ahead, a newer release has already migrated it. Adunata then refuses to start without changing anything and exits with a status that the [operating guide](../operating/installation.md#commands) lists. Otherwise it applies the pending migrations before it accepts requests. Migrations only move forward, and a released migration never changes. Going back to an older release means restoring a backup.
+The binary embeds its migrations. On start, it compares the newest migration applied to the database with the newest one it knows. If the database is ahead, a newer release has already migrated it. Adunata then refuses to start without changing anything and exits with a status that the [operating guide](../operating/installation.md#commands) lists. Otherwise it applies the pending migrations before it accepts requests. Migrations only move forward, and a released migration never changes. Going back to an older release means [restoring a backup](../operating/backup.md#restore).
 
 Waiting for a database connection is capped at five seconds, so a lost database shows up quickly in the health status.
 
