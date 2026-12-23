@@ -73,11 +73,11 @@ digest=$(docker buildx imagetools inspect --format '{{range .Manifest.Manifests}
 gh attestation verify "oci://$image@$digest" \
   --repo kammerchor-wernigerode/adunata \
   --signer-workflow kammerchor-wernigerode/adunata/.github/workflows/publish.yaml \
-  --source-ref refs/heads/main
-echo "$image@$digest"
+  --source-ref refs/heads/main \
+  && echo "$image@$digest"
 ```
 
-Continue only if the verification succeeds. Then run the image by the digest that the last line prints, because a tag can move to another image. The commit in the attestation can be newer than the commit of the image, which `org.opencontainers.image.revision` names.
+The last line prints the image with its digest only if the verification succeeds. Continue only then and run the image by that digest, because a tag can move to another image. The commit in the attestation can be newer than the commit of the image, which `org.opencontainers.image.revision` names.
 
 The image listens on port 8080 and runs as an unprivileged user. It sets `ADNT_HTTP_LISTEN_ADDRESS` to `0.0.0.0:8080`, which wins over `listen-address` in a configuration file, so change the port with that variable. A Compose file with PostgreSQL could look like this:
 
@@ -266,5 +266,7 @@ Every installation serves the license texts and copyright notices of the third-p
 The release archive and the image each carry a list of their third-party components for scanners, an SBOM in CycloneDX as JSON. The archive holds it as `sbom.cdx.json` and a release also offers it as a file next to the archive. The image holds its own as `/share/licenses/sbom.cdx.json`, which the commands under [Container](#container) copy out.
 
 The SBOM lists the crates compiled into the server and the packages of the client. The SBOM of the image also lists its system packages, such as glibc. The SBOM of the archive does not, because the archive uses glibc and libgcc_s of your distribution.
+
+The SBOM leaves out two parts that the [license notices](#license-notices) cover, so a scanner reports nothing about them. One is the Rust standard library in the server, whose version `licenses.txt` names. The other is the code copied from shadcn into the client. The SBOM lists only the installed package `shadcn`, which can have another version than the copied code.
 
 The scope of a client package tells whether it reaches the browser. A package with the scope `required` is part of the client that browsers load. A package with the scope `excluded` is not, for example because only build and test use it. A scanner that ignores the scope reports vulnerabilities of these packages too.
