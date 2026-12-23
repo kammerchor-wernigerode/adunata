@@ -1,5 +1,6 @@
 /// <reference types="vitest/config" />
 import { existsSync, readFileSync, writeFileSync } from 'node:fs'
+import { createRequire } from 'node:module'
 import path from 'node:path'
 import { inspect, stripVTControlCharacters } from 'node:util'
 import tailwindcss from '@tailwindcss/vite'
@@ -31,16 +32,24 @@ function readOrFail(file: string, reason: string): string {
   return readFileSync(fromClient(file), 'utf-8').trim()
 }
 
-function installedPackage(name: string): Notice {
-  const directory = `node_modules/${name}`
+function installedPackage(name: string, directory: string): Notice {
   const manifest = JSON.parse(readOrFail(`${directory}/package.json`, `client/notices.json names ${name}`)) as { version: string; license?: string }
   const licenseFile = ['LICENSE', 'LICENSE.md'].map((file) => `${directory}/${file}`).find((file) => existsSync(fromClient(file)))
   return {
     name,
     version: manifest.version,
     identifier: manifest.license,
-    text: readOrFail(licenseFile ?? `${directory}/LICENSE`, `${name} reaches the browser through the stylesheet`),
+    text: readOrFail(licenseFile ?? `${directory}/LICENSE`, `${name} reaches the browser`),
   }
+}
+
+function stylesheetPackage(name: string): Notice {
+  return installedPackage(name, `node_modules/${name}`)
+}
+
+function bundlerPackage(name: string): Notice {
+  const vite = createRequire(fromClient('package.json')).resolve('vite/package.json')
+  return installedPackage(name, path.dirname(createRequire(vite).resolve(`${name}/package.json`)))
 }
 
 function withSuppliedText(notice: Notice): Notice {
@@ -84,9 +93,9 @@ function thirdPartyNotices(): Plugin {
         }
         delete bundle[bundledLicensesFile]
         const packages = (JSON.parse(String(bundled.source)) as Notice[]).map(withSuppliedText)
-        const stylesheetPackages = notices.stylesheetPackages.map(installedPackage)
-        const sections = [...[...packages, ...stylesheetPackages].map(section), ...copiedCode()]
-        const namesAndVersions = [...packages, ...stylesheetPackages].map(({ name, version }) => ({ name, version }))
+        packages.push(...notices.stylesheetPackages.map(stylesheetPackage), ...notices.bundlerPackages.map(bundlerPackage))
+        const sections = [...packages.map(section), ...copiedCode()]
+        const namesAndVersions = packages.map(({ name, version }) => ({ name, version }))
         writeFileSync(fromClient(bundledPackagesFile), JSON.stringify(namesAndVersions))
         this.emitFile({
           type: 'asset',
