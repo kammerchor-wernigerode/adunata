@@ -28,8 +28,14 @@ REGEX_FOLLOWS = set("(,=:[!&|?{;+-*%>~^")
 REGEX_KEYWORDS = {"return", "typeof", "case", "do", "else", "in", "of", "new", "delete", "void", "throw", "yield", "await"}
 HEREDOC = re.compile(r"(?<!<)<<(?!<)(-?)\s*\\?(?:(['\"])([^'\"\n]+)\2|([A-Za-z_][^\s;&|<>()'\"]*))")
 RUST_STRING = re.compile(r'"(\\.|[^"\\])*"')
+CSS_COMMENT_OR_STRING = r"(/\*.*?(?:\*/|\Z))|\"[^\"\n]*\"|'[^'\n]*'"
 ASTRO_PART = re.compile(
-    r"\A---\n(?P<setup>.*?)^---$|(?P<comment><!--.*?(?:-->|\Z)|(?<=\{)/\*.*?\*/)|<(script|style)\b[^>]*>(?P<code>.*?)</\3>",
+    r"\A---\n(?P<setup>.*?)^---$"
+    r"|(?P<comment><!--.*?(?:-->|\Z))"
+    r"|\{\s*(?P<expression>//[^\n]*|/\*.*?\*/)"
+    r"|\{\s*(?P<quote>[\"'`]).*?(?P=quote)"
+    r"|<style\b[^>]*(?<!/)>(?P<style>.*?)</style>"
+    r"|<script\b[^>]*(?<!/)>(?P<script>.*?)</script>",
     re.S | re.M,
 )
 EXTENSIONS = {".rs": "c", ".ts": "c", ".tsx": "c", ".js": "c", ".mjs": "c", ".astro": "astro", ".py": "py", ".sh": "sh", ".nix": "nix"}
@@ -159,9 +165,14 @@ def astro_comments(text):
     for part in ASTRO_PART.finditer(text):
         name = part.lastgroup
         line = text.count("\n", 0, part.start(name))
-        whole = [(1, part[name].count("\n") + 1, part[name])]
-        pieces = whole if name == "comment" else c_like_comments(part[name], False)
-        found += [(line + first, line + last, comment) for first, last, comment in pieces]
+        if name in ("setup", "script"):
+            found += [(line + first, line + last, comment) for first, last, comment in c_like_comments(part[name], False)]
+        elif name != "quote":
+            pattern = CSS_COMMENT_OR_STRING if name == "style" else r"(.+)"
+            for match in re.finditer(pattern, part[name], re.S):
+                if match[1]:
+                    first = line + part[name].count("\n", 0, match.start()) + 1
+                    found.append((first, first + match[1].count("\n"), match[1]))
     return found
 
 

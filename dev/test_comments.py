@@ -94,6 +94,18 @@ class Comments(unittest.TestCase):
         page = "---\n---\n<p>https://a.example isn't `code</p>\n<!-- counted -->\n{/* counted\ntoo */}\n<script>\nrun() // counted\n</script>\n"
         self.assertEqual(lines("a.astro", page), [4, 5, 6, 8])
 
+    def test_astro_script_without_body_ends_at_its_tag(self):
+        page = "---\n---\n<script is:inline />\n<p>https://a.example</p>\n<script>\nrun() // counted\n</script>\n"
+        self.assertEqual(lines("a.astro", page), [6])
+
+    def test_astro_expression_tells_comments_from_strings(self):
+        page = "---\n---\n<p>{'<!-- text -->'}</p>\n<p>{ /* counted */ }</p>\n{// counted\n}\n<p><!-- counted --></p>\n"
+        self.assertEqual(lines("a.astro", page), [4, 5, 7])
+
+    def test_astro_style_has_only_block_comments(self):
+        page = "---\n---\n<style>\na { background: url(https://a.example/b.png); }\nb { width: calc(100% / 3); /* counted */ }\nc { content: '/* text'; }\n</style>\n"
+        self.assertEqual(lines("a.astro", page), [5])
+
     def test_python_counts_docstrings_and_comments(self):
         self.assertEqual(lines("a.py", PYTHON), [1, 2])
 
