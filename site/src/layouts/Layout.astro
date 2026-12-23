@@ -13,7 +13,7 @@ type Props = {
 }
 
 const { title, search, link } = Astro.props
-const isFirstPage = link.href !== '/'
+const isFirstPage = ['/', '/index.html'].includes(Astro.url.pathname)
 const address = new URL(isFirstPage ? '/' : Astro.url.pathname.replace(/\.html$/, ''), Astro.site)
 const preview = await getImage({ src: overview, format: 'png' })
 const website = {

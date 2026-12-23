@@ -30,6 +30,6 @@ const dark = await getImage({ src: capture('dark'), format: 'webp' })
 
 <style is:global>
   .picture { position: relative; overflow: hidden; border-radius: 8px; }
-  .picture::after { content: ""; position: absolute; inset: 0; border: 1px solid var(--edge); border-radius: inherit; }
+  .picture::after { content: ""; position: absolute; inset: 0; border: 1px solid var(--edge, var(--line)); border-radius: inherit; }
   .picture img { display: block; width: 100%; height: auto; }
 </style>
