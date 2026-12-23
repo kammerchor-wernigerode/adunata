@@ -79,15 +79,23 @@ export function ChoiceStep({ cancel, active, labels, reinvitable = noMembers, sk
     }
   }, [])
 
-  function change(next: Partial<Choice>) {
+  function clearNotices() {
     setApplied('')
     setPreselectionFailed(false)
     setNoneChosen(false)
+  }
+
+  function change(next: Partial<Choice>) {
+    clearNotices()
     onChange((current) => ({ ...current, ...next }))
   }
 
   function tick(id: string, on: boolean) {
-    change({ ticked: on ? [...choice.ticked, id] : choice.ticked.filter((other) => other !== id) })
+    clearNotices()
+    onChange((current) => {
+      const others = current.ticked.filter((other) => other !== id)
+      return { ...current, ticked: on ? [...others, id] : others }
+    })
   }
 
   function view(next: Choice['view']) {

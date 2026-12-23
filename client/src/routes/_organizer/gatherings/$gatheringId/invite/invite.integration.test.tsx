@@ -1,10 +1,10 @@
 // @vitest-environment jsdom
 import { createMemoryHistory } from '@tanstack/react-router'
-import { cleanup, screen, waitFor, within } from '@testing-library/react'
+import { act, cleanup, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { format, subMonths } from 'date-fns'
 import { http, HttpResponse } from 'msw'
-import { describe, expect, it } from 'vitest'
+import { describe, expect, it, vi } from 'vitest'
 import { getGetGatheringCountsQueryKey, getGetGatheringCountsQueryOptions, getListProjectGatheringsQueryOptions } from '@/api/generated/api'
 import {
   getCurrentSessionMockHandler,
@@ -19,6 +19,7 @@ import {
   getOverviewMockHandler,
 } from '@/api/generated/api.msw'
 import type { Gathering, GatheringList, Invitation, LineUpMember, ListedProject, Member } from '@/api/generated/model'
+import { forgetChoicesInMemory } from '@/components/invite/storedChoices'
 import { pressWithFocusOnBody, renderApp, violations } from '@/testing/app'
 import { pendingInvitations } from '@/testing/pendingInvitations'
 import { setupApiServer } from '@/testing/server'
@@ -507,6 +508,68 @@ describe('choice of members to invite', () => {
     expect(box(/Ada Lovelace/).getAttribute('aria-checked')).toBe('true')
     expect(screen.getByRole('heading', { level: 1, name: 'Invite members' })).toBeTruthy()
     expect(router.state.location.search).toEqual({})
+  })
+
+  it('replaces the address of the check once for two ticks and keeps both', async () => {
+    const { router } = openChoice({}, '/gatherings/5/invite?step=check')
+    await waitFor(() => expect(screen.getAllByRole('checkbox')).toHaveLength(3))
+    const push = vi.spyOn(router.history, 'push')
+    const replace = vi.spyOn(router.history, 'replace')
+    act(() => {
+      box(/Ada Lovelace/).click()
+      box(/Miriam Çelik/).click()
+    })
+    await waitFor(() => expect(statusLine().textContent).toBe('2 of 3 active members selected'))
+    expect(router.state.location.search).toEqual({})
+    expect(replace).toHaveBeenCalledTimes(1)
+    expect(push).not.toHaveBeenCalled()
+  })
+
+  it('writes no change of the choice to the history', async () => {
+    const { router } = openChoice()
+    const search = await screen.findByRole('searchbox', { name: 'Search members by name' })
+    const push = vi.spyOn(router.history, 'push')
+    const replace = vi.spyOn(router.history, 'replace')
+    act(() => {
+      box(/Ada Lovelace/).click()
+      box(/Miriam Çelik/).click()
+    })
+    await userEvent.type(search, 'han')
+    expect(statusLine().textContent).toBe('2 selected, 1 match “han”')
+    await userEvent.clear(search)
+    await userEvent.click(screen.getByRole('radio', { name: 'Selected' }))
+    expect(screen.getAllByRole('checkbox')).toHaveLength(2)
+    await userEvent.click(screen.getByRole('radio', { name: 'All' }))
+    await applyPreselection(/All active members/)
+    expect(statusLine().textContent).toBe('3 applied, 2 of them were ticked already. 3 of 3 active members selected')
+    expect(push).not.toHaveBeenCalled()
+    expect(replace).not.toHaveBeenCalled()
+  })
+
+  it('keeps ticks, search and view of the choice on a reload', async () => {
+    const { router } = openChoice()
+    await userEvent.click(await screen.findByRole('checkbox', { name: /Ada Lovelace/ }))
+    await userEvent.click(box(/Hannah Grünewald/))
+    await userEvent.type(screen.getByRole('searchbox', { name: 'Search members by name' }), 'han')
+    await userEvent.click(screen.getByRole('radio', { name: 'Selected' }))
+    cleanup()
+    forgetChoicesInMemory()
+    renderApp(router.history)
+    await waitFor(() => expect(statusLine().textContent).toBe('2 selected, 1 match “han”'))
+    expect(screen.getByRole<HTMLInputElement>('searchbox', { name: 'Search members by name' }).value).toBe('han')
+    expect(screen.getByRole('radio', { name: 'Selected' }).getAttribute('aria-checked')).toBe('true')
+    expect(screen.getAllByRole('checkbox').map((element) => element.getAttribute('aria-checked'))).toEqual(['true'])
+  })
+
+  it('starts a new invitation empty and keeps the tick of the first one', async () => {
+    const { router } = openChoice()
+    await userEvent.click(await screen.findByRole('checkbox', { name: /Ada Lovelace/ }))
+    await userEvent.click(screen.getByRole('link', { name: 'Cancel' }))
+    await waitFor(() => expect(router.state.location.pathname).toBe('/gatherings/5'))
+    await act(() => router.navigate({ to: '/gatherings/$gatheringId/invite', params: { gatheringId: '5' } }))
+    await waitFor(() => expect(statusLine().textContent).toBe('0 of 3 active members selected'))
+    router.history.go(-2)
+    await waitFor(() => expect(box(/Ada Lovelace/).getAttribute('aria-checked')).toBe('true'))
   })
 
   it('checks 12 members per section', async () => {

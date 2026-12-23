@@ -16,6 +16,7 @@ import {
 import { CheckStep } from '@/components/invite/CheckStep'
 import { type Choice, ChoiceStep } from '@/components/invite/ChoiceStep'
 import { activeMembers, gatheringOptions } from '@/components/invite/choice'
+import { emptyChoice, useChoice } from '@/components/invite/useChoice'
 import { LoadFailed } from '@/components/LoadFailed'
 import { PageTitle } from '@/components/PageTitle'
 import { useSubmission } from '@/hooks/useSubmission'
@@ -42,13 +43,12 @@ export const Route = createFileRoute('/_organizer/projects/$projectId/invite/')(
   component: InvitePage,
 })
 
-const emptyChoice: Choice = { ticked: [], search: '', view: 'all' }
 const backTimeout = 500
 function flowOf(state: ParsedLocation['state']) {
   return state.inviteFlow ?? state.key
 }
 
-/** The choice of members to ask for a project in the steps "Choice" and "Check". Members of the line-up have no check box. Asked members keep one, and only a tick by hand or "Invite again" ticks them. Each step has its own entry in the history, which also keeps the ticks, the search and the view. */
+/** The choice of members to ask for a project in the steps "Choice" and "Check". Members of the line-up have no check box. Asked members keep one, and only a tick by hand or "Invite again" ticks them. Each step has its own entry in the history. The ticks, the search and the view of an entry live in the session storage, because browsers limit how often a page writes to the history. */
 function InvitePage() {
   const translate = useTranslate()
   const { locale } = useLocale()
@@ -61,8 +61,8 @@ function InvitePage() {
   const checkFromChoice = useRouterState({ select: (state) => state.location.state.checkFromChoice })
   const flow = useRouterState({ select: (state) => flowOf(state.location.state) })
   const sent = useSyncExternalStore(subscribeSent, () => flow !== undefined && wasSent(flow))
-  const shownChoice = useRouterState({ select: (state) => state.location.state.invite })
-  const choice = (sent ? undefined : shownChoice) ?? emptyChoice
+  const { choice: shownChoice, change } = useChoice(leaveCheck)
+  const choice = sent ? emptyChoice : shownChoice
   const project = useGetProject(id)
   const projectGatherings = useListProjectGatherings(id)
   const lineUp = useListLineUp(id)
@@ -116,10 +116,10 @@ function InvitePage() {
 
   if (!data) return null
 
-  function change(update: (current: Choice) => Choice) {
+  function leaveCheck(next: Choice) {
     void navigate({
       search: {},
-      state: (previous) => ({ ...previous, invite: update(previous.invite ?? emptyChoice), inviteFlow: flowOf(previous) }),
+      state: (previous) => ({ ...previous, invite: next, inviteFlow: flowOf(previous) }),
       replace: true,
       resetScroll: false,
     })

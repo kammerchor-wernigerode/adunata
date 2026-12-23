@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import { readFileSync } from 'node:fs'
 import path from 'node:path'
-import { screen, waitFor, within } from '@testing-library/react'
+import { cleanup, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { http, HttpResponse } from 'msw'
 import { describe, expect, it, vi } from 'vitest'
@@ -14,6 +14,7 @@ import {
   getListSectionsMockHandler,
 } from '@/api/generated/api.msw'
 import type { Gathering, LineUpMember, ListedProject, Member, ProjectGathering } from '@/api/generated/model'
+import { forgetChoicesInMemory } from '@/components/invite/storedChoices'
 import { createBundle, formatMessage } from '@/l10n/bundle'
 import { formatSpan } from '@/l10n/dates'
 import type { Translate } from '@/l10n/translate'
@@ -339,6 +340,38 @@ describe('selection of members for a project', () => {
     expect(screen.getByRole('radio', { name: 'Selected' }).getAttribute('aria-checked')).toBe('true')
     expect(screen.getAllByRole('checkbox').map((checkbox) => checkbox.closest('li')!.textContent)).toEqual(['Ben Adlerinvited again', 'Lea Vogelinvited again'])
     expect(statusLine().textContent).toBe('2 of 5 active members selected')
+  })
+
+  it('writes no change of the choice to the history and keeps the choice on a reload', async () => {
+    const { router } = openChoice({ projects: [project(8, 'Passion', 3)] })
+    await userEvent.click(await screen.findByRole('checkbox', { name: /Lea Vogel/ }))
+    const push = vi.spyOn(router.history, 'push')
+    const replace = vi.spyOn(router.history, 'replace')
+    await userEvent.click(box(/Ben Adler/))
+    await applyPreselection(/Passion \(3\)/)
+    await waitFor(() => expect(box(/Mia Lorenz/).getAttribute('aria-checked')).toBe('true'))
+    await userEvent.type(screen.getByRole('searchbox', { name: 'Search members by name' }), 'mia')
+    expect(push).not.toHaveBeenCalled()
+    expect(replace).not.toHaveBeenCalled()
+    cleanup()
+    forgetChoicesInMemory()
+    renderApp(router.history)
+    await waitFor(() => expect(statusLine().textContent).toBe('4 selected, 1 match “mia”'))
+    expect(box(/Mia Lorenz/).getAttribute('aria-checked')).toBe('true')
+  })
+
+  it('keeps a changed choice from "Invite again" on a reload', async () => {
+    const { router } = openChoice({ asked: [ben, lea] })
+    await screen.findByRole('heading', { level: 1, name: 'Invite members' })
+    await router.navigate({ to: '/projects/$projectId', params: { projectId: '7' } })
+    await userEvent.click(await screen.findByRole('button', { name: 'Asked (2)' }))
+    await userEvent.click(screen.getByRole('link', { name: 'Invite again' }))
+    await userEvent.click(await screen.findByRole('checkbox', { name: /Ben Adler/ }))
+    cleanup()
+    forgetChoicesInMemory()
+    renderApp(router.history)
+    await waitFor(() => expect(statusLine().textContent).toBe('1 of 5 active members selected'))
+    expect(screen.getAllByRole('checkbox').map((checkbox) => checkbox.closest('li')!.textContent)).toEqual(['Lea Vogelinvited again'])
   })
 
   it('shows the choice without ticks when going back after a send', async () => {
