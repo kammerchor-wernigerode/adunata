@@ -41,7 +41,7 @@ export const Route = createFileRoute('/_organizer/gatherings/$gatheringId/invite
   component: InvitePage,
 })
 
-/** The choice of members to invite to a gathering in the steps "Choice" and "Check". Each step has its own entry in the history. The ticks, the search and the view of an entry live in the session storage, because browsers limit how often a page writes to the history. */
+/** The choice of members to invite to a gathering in the steps "Choice" and "Check". Each step has its own entry in the history. The ticks, the search and the view of an entry live in the session storage. */
 function InvitePage() {
   const translate = useTranslate()
   const { locale } = useLocale()
