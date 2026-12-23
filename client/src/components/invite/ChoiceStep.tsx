@@ -32,6 +32,7 @@ type ChoiceStepProps = {
   sectionNames: Map<number, string>
   projects: ListedProject[]
   options: GatheringOption[]
+  historyEntry: string
   choice: Choice
   onChange: (update: (current: Choice) => Choice) => void
   onContinue: () => void
@@ -41,12 +42,17 @@ const announcePause = 500
 
 const noMembers = new Set<string>()
 
-export function ChoiceStep({ cancel, active, labels, reinvitable = noMembers, skipped, sectionNames, projects, options, choice, onChange, onContinue }: ChoiceStepProps) {
+export function ChoiceStep({ cancel, active, labels, reinvitable = noMembers, skipped, sectionNames, projects, options, historyEntry, choice, onChange, onContinue }: ChoiceStepProps) {
   const translate = useTranslate()
   const [applied, setApplied] = useState('')
   const [noneChosen, setNoneChosen] = useState(false)
   const [preselectionFailed, setPreselectionFailed] = useState(false)
   const [shownSelected, setShownSelected] = useState(choice.ticked)
+  const [shownEntry, setShownEntry] = useState(historyEntry)
+  if (shownEntry !== historyEntry) {
+    setShownEntry(historyEntry)
+    setShownSelected(choice.ticked)
+  }
   const status = useRef<HTMLParagraphElement>(null)
   const members = useRef<HTMLFieldSetElement>(null)
   const mounted = useRef(true)

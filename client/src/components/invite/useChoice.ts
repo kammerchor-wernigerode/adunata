@@ -18,5 +18,5 @@ export function useChoice(leaveCheck: (choice: Choice) => void) {
     else storeChoice(entry, next)
   }
 
-  return { choice: stored ?? invite ?? emptyChoice, change }
+  return { entry: key, choice: stored ?? invite ?? emptyChoice, change }
 }

@@ -578,6 +578,20 @@ describe('choice of members to invite', () => {
     await waitFor(() => expect(box(/Ada Lovelace/).getAttribute('aria-checked')).toBe('true'))
   })
 
+  it('lists the ticked members of the entry that the history shows again in the view "Selected"', async () => {
+    const { router } = openChoice()
+    await userEvent.click(await screen.findByRole('checkbox', { name: /Ada Lovelace/ }))
+    await userEvent.click(screen.getByRole('radio', { name: 'Selected' }))
+    await userEvent.click(screen.getByRole('link', { name: 'Cancel' }))
+    await waitFor(() => expect(router.state.location.pathname).toBe('/gatherings/5'))
+    await act(() => router.navigate({ to: '/gatherings/$gatheringId/invite', params: { gatheringId: '5' } }))
+    await waitFor(() => expect(statusLine().textContent).toBe('0 of 3 active members selected'))
+    router.history.go(-2)
+    await waitFor(() => expect(statusLine().textContent).toBe('1 of 3 active members selected'))
+    expect(screen.getAllByRole('checkbox').map((element) => element.getAttribute('aria-checked'))).toEqual(['true'])
+    expect(screen.queryByText('Nobody is selected yet.')).toBeNull()
+  })
+
   it('says that no member is active whatever the search and the view are', async () => {
     openChoice({ list: [clara] })
     expect(await screen.findByText('No active members yet.')).toBeTruthy()
