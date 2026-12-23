@@ -135,7 +135,7 @@ impl Clock<Connection> for Ports {
 }
 
 impl Mailer for Ports {
-    async fn send(&self, _: &Letter) -> Result<(), DeliveryFailure> {
+    async fn send(&self, _: &str, _: &Letter) -> Result<(), DeliveryFailure> {
         if self.unreachable {
             Err(DeliveryFailure("connection".to_owned()))
         } else {

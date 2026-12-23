@@ -2,9 +2,9 @@
 
 ## 1. Message-ID
 
-- [ ] 1.1 Give `Message` in `server/delivery/domain/src/message.rs` a method that returns its identifier from id and `queued_at` in microseconds. Verify with a unit test that the identifier stays the same after a failed attempt and differs for two messages that differ only in the id and for two that differ only in `queued_at`.
-- [ ] 1.2 Pass the identifier through the port `Mailer::send` and set `Message-ID` with the domain of the sender in `SmtpMailer`. Adapt `deliver_next_message` and the mock in `server/delivery/application/src/testing.rs`. Verify with integration tests in `server/src/delivery.rs` against Mailpit that a delivered mail has exactly one `Message-ID` that ends with `@example.org>` and that two mails queued in one transaction have different ones.
-- [ ] 1.3 Verify with an integration test in `server/src/delivery.rs` that a mail delivered a second time, after the test resets its row in the outbox to waiting with its content, carries the same `Message-ID` in both copies.
+- [x] 1.1 Give `Message` in `server/delivery/domain/src/message.rs` a method that returns its identifier from id and `queued_at` in microseconds. Verify with a unit test that the identifier stays the same after a failed attempt and differs for two messages that differ only in the id and for two that differ only in `queued_at`.
+- [x] 1.2 Pass the identifier through the port `Mailer::send` and set `Message-ID` with the domain of the sender in `SmtpMailer`. Adapt `deliver_next_message` and the mock in `server/delivery/application/src/testing.rs`. Verify with integration tests in `server/src/delivery.rs` against Mailpit that a delivered mail has exactly one `Message-ID` that ends with `@example.org>` and that two mails queued in one transaction have different ones.
+- [x] 1.3 Verify with an integration test in `server/src/delivery.rs` that a mail delivered a second time, after the test resets its row in the outbox to waiting with its content, carries the same `Message-ID` in both copies.
 
 ## 2. Reply-To
 

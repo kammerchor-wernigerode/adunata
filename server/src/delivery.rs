@@ -608,6 +608,75 @@ mod tests {
             assert!(mailpit_headers(&token).await.get("X-Original-To").is_none());
         }
 
+        async fn message_ids(token: &str) -> Vec<String> {
+            let port = setting_port("MAILPIT_UI_PORT");
+            let search = mailpit_get(port, &format!("/api/v1/search?query={token}")).await;
+            let mut ids = Vec::new();
+            for found in search["messages"].as_array().unwrap() {
+                let id = found["ID"].as_str().unwrap();
+                let raw = mailpit_raw(port, &format!("/api/v1/message/{id}/raw")).await;
+                let raw = String::from_utf8(raw).unwrap();
+                let (headers, _) = raw.split_once("\r\n\r\n").unwrap();
+                ids.extend(headers.lines().filter_map(|line| {
+                    let (name, value) = line.split_once(": ")?;
+                    name.eq_ignore_ascii_case("Message-ID")
+                        .then(|| value.to_owned())
+                }));
+            }
+            ids
+        }
+
+        #[tokio::test]
+        async fn mails_of_one_transaction_have_message_ids_of_their_own() {
+            let database = fresh_database().await;
+            let pool = database.pool();
+            let token = unique_token();
+            let recipient = recipient_at(&pool, "organizer@example.org").await;
+            let mut transaction = pool.begin().await.unwrap();
+            for subject in ["First", "Second"] {
+                let mail = NewMessage {
+                    recipient: recipient.clone(),
+                    reference: None,
+                    preheader: "Preheader".to_owned(),
+                    subject: format!("{subject} {token}"),
+                    text: format!("Plain {token}"),
+                    html: format!("<p>Rich {token}</p>"),
+                    language: "en".to_owned(),
+                    calendar: None,
+                };
+                queue(&mut transaction, &mail).await.unwrap();
+            }
+            transaction.commit().await.unwrap();
+            deliver_due(&pool, &delivery(setting_port("ADNT_SMTP_PORT")))
+                .await
+                .unwrap();
+            let ids = message_ids(&token).await;
+            assert_eq!(ids.len(), 2, "{ids:?}");
+            assert_ne!(ids[0], ids[1]);
+            for id in ids {
+                assert!(id.starts_with('<') && id.ends_with("@example.org>"), "{id}");
+            }
+        }
+
+        #[tokio::test]
+        async fn mail_sent_a_second_time_keeps_its_message_id() {
+            let database = fresh_database().await;
+            let pool = database.pool();
+            let token = unique_token();
+            enqueue_test_mail(&pool, &token).await;
+            let mailpit = delivery(setting_port("ADNT_SMTP_PORT"));
+            deliver_due(&pool, &mailpit).await.unwrap();
+            sqlx::query("UPDATE delivery.messages SET sent_at = NULL, next_attempt_at = now(), recipient = 'organizer@example.org', subject = $1, text_body = $1, html_body = $1")
+                .bind(format!("Response {token}"))
+                .execute(&pool)
+                .await
+                .unwrap();
+            deliver_due(&pool, &mailpit).await.unwrap();
+            let ids = message_ids(&token).await;
+            assert_eq!(ids.len(), 2, "{ids:?}");
+            assert_eq!(ids[0], ids[1]);
+        }
+
         async fn mailpit_count(token: &str) -> u64 {
             let port = setting_port("MAILPIT_UI_PORT");
             let mut stream = tokio::net::TcpStream::connect(("127.0.0.1", port))

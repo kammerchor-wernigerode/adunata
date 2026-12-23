@@ -60,6 +60,12 @@ pub struct Message {
 
 impl Message {
     #[must_use]
+    pub fn identifier(&self) -> String {
+        let queued_at = self.queued_at.unix_timestamp_nanos() / 1_000;
+        format!("{}.{queued_at}", self.id.0)
+    }
+
+    #[must_use]
     pub fn is_waiting(&self) -> bool {
         matches!(self.state, State::Waiting { .. })
     }
@@ -158,6 +164,22 @@ mod tests {
         assert_eq!(message.attempts, 1);
         assert!(!message.correct_recipient("new@example.org", "Anna Berg"));
         assert_eq!(message.state, State::Sent(NOW));
+    }
+
+    #[test]
+    fn the_identifier_tells_messages_apart_and_outlives_a_failed_attempt() {
+        let message = waiting_after(0);
+        let mut retried = message.clone();
+        retried.attempt_failed(NOW, 3);
+        assert_eq!(retried.identifier(), message.identifier());
+
+        let mut same_instant = message.clone();
+        same_instant.id = MessageId(2);
+        assert_ne!(same_instant.identifier(), message.identifier());
+
+        let mut same_id = message.clone();
+        same_id.queued_at += Duration::microseconds(1);
+        assert_ne!(same_id.identifier(), message.identifier());
     }
 
     #[test]
