@@ -1864,6 +1864,22 @@ mod tests {
     }
 
     #[test]
+    fn international_domain_reaches_reply_to_as_the_operator_wrote_it() {
+        for (value, sent) in [
+            ("orga@bücher.123", "orga@xn--bcher-kva.123"),
+            ("orga@bücher%41.example", "orga@xn--bcher%41-65a.example"),
+        ] {
+            let mut variables = required();
+            variables.insert("ADNT_CONTACT_MAIL", value.to_owned());
+            let configuration = load(&variables).expect("configuration must be accepted");
+            assert_eq!(
+                ascii_address(&configuration.contact_mail.unwrap()).map(|mail| mail.to_string()),
+                Some(sent.to_owned())
+            );
+        }
+    }
+
+    #[test]
     fn contact_mail_that_no_header_can_carry_in_ascii() {
         for value in ["büro@example.org", "büro@bücher.example"] {
             let mut variables = required();

@@ -44,7 +44,7 @@ pub fn ascii_address(address: &lettre::Address) -> Option<lettre::Address> {
     if address.domain().is_ascii() {
         return Some(address.clone());
     }
-    let domain = url::Host::parse(address.domain()).ok()?.to_string();
+    let domain = idna::domain_to_ascii(address.domain()).ok()?;
     lettre::Address::new(address.user(), domain).ok()
 }
 
