@@ -1,0 +1,63 @@
+# Design
+
+## Context
+
+See `proposal.md` for the motivation. `SmtpMailer` in `server/delivery/adapters/src/mailer.rs` builds each message from a `Letter` and sets `From`, `To`, `Subject` and, under confinement, `X-Original-To`. It knows the sender address, but neither the contact mail address nor which message of the outbox it sends. The contact mail address of `Configuration` reaches only `AppState` and from there `server/src/legal.rs`.
+
+`Letters` in `server/participation/adapters/src/letters.rs` picks the reply line through `ensemble_variant`, which only the reply lines use. Their text is fixed when the mail is queued.
+
+The outbox may send one mail twice, when an attempt ends at the time limit or the process stops before it marks the mail as sent, see [ADR 0006](../../../docs/decisions/0006-outbox-for-mail.md).
+
+## Goals / Non-Goals
+
+**Goals:**
+
+- One place sets both headers, so that every mail has them, whichever context sends it.
+- The reply lines never contradict `Reply-To`.
+
+**Non-Goals:**
+
+- Receiving or processing answers in Adunata.
+- A setting of its own for the address of answers, a name next to that address or other headers such as `Auto-Submitted`.
+- A new text for mails that have no reply line today, such as the invitation or the sign-in mail.
+
+## Decisions
+
+### The mailer sets `Reply-To` at delivery
+
+`SmtpMailer` gets a field `reply_to: Option<Address>` next to `sender` and `confine_to`. `Delivery::new` fills it with the contact mail address from the configuration. The header carries the bare address without a name. It does not depend on confinement.
+
+Storing the address with each message was rejected. It needs a column and a migration, and a mail that waits would keep an address the operator has already replaced.
+
+No record is needed, because the concept [mail delivery](../../../docs/arc42/08-cross-cutting-concepts.md#mail-delivery) in section 8 holds the subject.
+
+### The `Message-ID` comes from the message of the outbox
+
+`Message` in the domain of Delivery gets a method that returns its identifier as text, the id in the outbox and `queued_at` in microseconds since the Unix epoch, joined by a dot. The port `Mailer::send` takes this text next to the letter. The adapter adds the domain of the sender and sets `<{identifier}@{domain}>` through `message_id` of `lettre`.
+
+The value is the same for each attempt, so a mail program or server can recognise the second copy of a mail. The id tells apart the mails that one transaction queues at the same instant. The time tells apart instances that share a sender domain and a database that starts again at id 1.
+
+- The value that `lettre` generates without an argument was rejected, because it ends in the host name of the machine and changes with each attempt.
+- A random value in a column of its own was rejected, because it needs a migration and gains nothing over the two values the outbox already holds.
+
+No record is needed, because the concept mail delivery in section 8 holds the subject. ADR 0006 stays as it is, since a mail may still go out twice.
+
+### A contact mail address decides the reply line before the name of the ensemble
+
+The author of the issue chose to drop the second sentence when a contact mail address is set. The catalogs gain `reminder-mail-reply-button-contact`, "Answer with the button.", in German "Antworte über den Knopf.", and `reminder-mail-reply-link-contact`, "Answer through the link.", in German "Antworte über den Link.".
+
+`Settings` in `server/src/participation.rs` gets the contact mail address and `Letters` a flag that says whether there is one. `ensemble_variant` becomes a method for the reply line that picks the variant `-contact` first, then `-ensemble`, then the plain message. All three callers use it already, so the reminder of a gathering, the reminder of a project and the mail "Invite again" change together. "Invite again" is no reminder by name, but it holds the same line, which would be just as wrong there.
+
+Cutting the second sentence off the existing texts in code was rejected, because a translation may not consist of two sentences.
+
+No record is needed, because this is behavior and lives in the specs.
+
+### Affected sections of arc42
+
+Section 8, concept mail delivery: Delivery sets the address for answers and the `Message-ID` of every mail, and the `Message-ID` stays the same for each attempt, with the reason and the rejected alternatives above in short form. No other section changes, because no building block, interface or dependency is added.
+
+## Risks / Trade-offs
+
+- [The contact mail address reaches every recipient] → The setting is already public on the page of an invalid link, and the configuration reference names the new use.
+- [A mail that waits while the operator sets or removes the contact mail address has the old reply line and the new header] → Accepted. It concerns only mails that wait during a restart, and the member can still answer with the button.
+- [The `Message-ID` shows the running number of the mail in the outbox and the time it was queued] → Accepted. The number says roughly how many mails the instance has sent and names no person. The header `Date` shows almost the same time.
