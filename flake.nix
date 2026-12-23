@@ -102,6 +102,7 @@
           skopeo
           zizmor
           ;
+        inherit (pkgs.python3Packages) cyclonedx-python-lib;
         pnpm = pnpmOf pkgs;
         rustc-prebuilt = pkgs.rust.packages.prebuilt.rustc;
       };
@@ -167,7 +168,14 @@
             );
 
           client = clientPackage {
-            installPhase = "cp -r dist $out";
+            outputs = [
+              "out"
+              "bundledPackages"
+            ];
+            installPhase = ''
+              cp -r dist $out
+              cp node_modules/.bundled-packages.json $bundledPackages
+            '';
           };
 
           cargoSources = pkgs.lib.fileset.difference (craneLib.fileset.commonCargoSources ./server) (
@@ -177,29 +185,83 @@
             ]
           );
 
-          crateNotices = craneLib.mkCargoDerivation {
-            src = pkgs.lib.fileset.toSource {
-              root = ./server;
-              fileset = pkgs.lib.fileset.unions [
-                (pkgs.lib.fileset.fileFilter (file: file.name == "Cargo.toml") ./server)
-                ./server/Cargo.lock
-                ./server/about.toml
-                ./server/about.hbs
-              ];
+          cargoAbout =
+            suffix: arguments: file:
+            craneLib.mkCargoDerivation {
+              src = pkgs.lib.fileset.toSource {
+                root = ./server;
+                fileset = pkgs.lib.fileset.unions [
+                  (pkgs.lib.fileset.fileFilter (file: file.name == "Cargo.toml") ./server)
+                  ./server/Cargo.lock
+                  ./server/about.toml
+                  ./server/about.hbs
+                ];
+              };
+              postPatch = ''
+                mkdir src && touch src/main.rs
+                for manifest in */Cargo.toml */*/Cargo.toml; do
+                  mkdir -p "''${manifest%Cargo.toml}src" && touch "''${manifest%Cargo.toml}src/lib.rs"
+                done
+              '';
+              pnameSuffix = suffix;
+              cargoArtifacts = null;
+              doInstallCargoArtifacts = false;
+              nativeBuildInputs = [ tools.cargo-about ];
+              buildPhaseCargoCommand = "cargo about generate --frozen --fail ${arguments} --output-file ${file}";
+              installPhaseCommand = "install -D ${file} $out/${file}";
             };
-            postPatch = ''
-              mkdir src && touch src/main.rs
-              for manifest in */Cargo.toml */*/Cargo.toml; do
-                mkdir -p "''${manifest%Cargo.toml}src" && touch "''${manifest%Cargo.toml}src/lib.rs"
-              done
+
+          crateNotices = cargoAbout "-crate-notices" "about.hbs" "licenses.txt";
+          crateList =
+            cargoAbout "-crate-list" "--format json --target ${pkgs.stdenv.hostPlatform.rust.rustcTarget}"
+              "crates.json";
+
+          clientPackageList =
+            pkgs.runCommand "adunata-client-package-list" { nativeBuildInputs = [ tools.pnpm ]; }
+              ''
+                cp ${./client/package.json} package.json
+                cp ${./client/pnpm-lock.yaml} pnpm-lock.yaml
+                cp ${./client/pnpm-workspace.yaml} pnpm-workspace.yaml
+                export HOME=$TMPDIR
+                pnpm sbom --lockfile-only --sbom-format cyclonedx --sbom-spec-version 1.6 > $out
+              '';
+
+          sbomWith =
+            arguments:
+            pkgs.runCommand "adunata-sbom" { nativeBuildInputs = [ tools.python3 ]; } ''
+              python3 ${./dev/sbom.py} --version ${version} --crates ${crateList}/crates.json --client ${clientPackageList} --bundled ${client.bundledPackages} ${arguments} > $out
             '';
-            pnameSuffix = "-crate-notices";
-            cargoArtifacts = null;
-            doInstallCargoArtifacts = false;
-            nativeBuildInputs = [ tools.cargo-about ];
-            buildPhaseCargoCommand = "cargo about generate --frozen --fail about.hbs --output-file licenses.txt";
-            installPhaseCommand = "install -D licenses.txt $out/licenses.txt";
-          };
+          archiveSbom = sbomWith "";
+          imageSbom = sbomWith "--image-packages ${
+            pkgs.writeText "adunata-image-packages.json" (
+              builtins.toJSON (
+                map (entry: {
+                  inherit (entry) name;
+                  version = versionOf entry;
+                  licenses = licenseIdsOf entry;
+                  cpe = entry.package.meta.identifiers.cpe or null;
+                }) imagePackages
+              )
+            )
+          }";
+
+          sbom =
+            pkgs.runCommand "check-sbom"
+              {
+                nativeBuildInputs = [
+                  (tools.python3.withPackages (
+                    _:
+                    [
+                      tools.cyclonedx-python-lib
+                    ]
+                    ++ tools.cyclonedx-python-lib.optional-dependencies.json-validation
+                  ))
+                ];
+              }
+              ''
+                python3 ${./dev/validate_sbom.py} ${archiveSbom} ${imageSbom}
+                touch $out
+              '';
 
           clientWithNotices = pkgs.runCommand "adunata-client-with-notices" { } ''
             cp -r ${client} $out
@@ -323,14 +385,18 @@
             cp ${./deploy/systemd/adunata.env.example} $out/adunata.env.example
             cp ${./LICENSE} $out/LICENSE
             cp ${clientWithNotices}/licenses.txt ${clientWithNotices}/licenses-rust.html $out/
+            cp ${archiveSbom} $out/sbom.cdx.json
           '';
 
           releaseArchive = pkgs.runCommand "adunata-release-archive-${system}" { } ''
             mkdir $out
             archive=$out/adunata-${system}.tar.gz
             (cd ${release} && export LC_ALL=C && tar --create --sort=name --owner=0 --group=0 --numeric-owner --mtime=@0 --format=gnu -- *) | gzip --no-name --best > $archive
+            cp ${archiveSbom} $out/adunata-${system}.cdx.json
             cd $out
-            sha256sum adunata-${system}.tar.gz > adunata-${system}.tar.gz.sha256
+            for file in adunata-${system}.tar.gz adunata-${system}.cdx.json; do
+              sha256sum $file > $file.sha256
+            done
           '';
 
           releaseLinkage =
@@ -447,6 +513,7 @@
             dir=$out/share/licenses
             mkdir -p "$dir"
             cp ${clientWithNotices}/licenses.txt ${clientWithNotices}/licenses-rust.html "$dir/"
+            cp ${imageSbom} "$dir/sbom.cdx.json"
             ${pkgs.lib.concatMapStrings imagePackageNotice imagePackages}
           '';
 
@@ -505,6 +572,8 @@
             image
             imageClosure
             imagePackages
+            imageSbom
+            sbom
             ;
 
           clippy = craneLib.cargoClippy (
@@ -595,7 +664,12 @@
           default = built.server;
         }
         // pkgs.lib.optionalAttrs pkgs.stdenv.hostPlatform.isLinux {
-          inherit (built) release releaseArchive image;
+          inherit (built)
+            release
+            releaseArchive
+            image
+            imageSbom
+            ;
         }
       );
 
@@ -840,7 +914,7 @@
             inherit (built) server;
           }
           // pkgs.lib.optionalAttrs pkgs.stdenv.hostPlatform.isLinux {
-            inherit (built) releaseLinkage imageClosure;
+            inherit (built) releaseLinkage imageClosure sbom;
           };
           testChecks = { inherit (built) serverUnitTests clientUnitTests; };
           integrationChecks = { inherit (built) serverIntegrationTests clientIntegrationTests contract; };
