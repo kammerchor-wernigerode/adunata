@@ -137,26 +137,34 @@ impl fmt::Display for StartupError {
 }
 
 /// Connects to the database and brings its schema to the latest version this release knows.
-pub async fn connect(options: PgConnectOptions) -> Result<PgPool, StartupError> {
-    let pool = PgPoolOptions::new()
+pub async fn connect_and_migrate(options: PgConnectOptions) -> Result<PgPool, StartupError> {
+    let pool = open_pool(options).await?;
+    refuse_newer_schema(&pool).await?;
+    MIGRATOR.run(&pool).await.map_err(StartupError::Migration)?;
+    Ok(pool)
+}
+
+async fn open_pool(options: PgConnectOptions) -> Result<PgPool, StartupError> {
+    PgPoolOptions::new()
         .max_connections(5)
         .acquire_timeout(ACQUIRE_TIMEOUT)
         .connect_with(options)
         .await
-        .map_err(StartupError::Unreachable)?;
+        .map_err(StartupError::Unreachable)
+}
+
+async fn refuse_newer_schema(pool: &PgPool) -> Result<(), StartupError> {
     let supported = latest_supported_version();
-    if let Some(database) = applied_version(&pool)
+    match applied_version(pool)
         .await
         .map_err(StartupError::Unreachable)?
-        && database > supported
     {
-        return Err(StartupError::SchemaTooNew {
+        Some(database) if database > supported => Err(StartupError::SchemaTooNew {
             database,
             supported,
-        });
+        }),
+        _ => Ok(()),
     }
-    MIGRATOR.run(&pool).await.map_err(StartupError::Migration)?;
-    Ok(pool)
 }
 
 fn latest_supported_version() -> i64 {
@@ -376,7 +384,7 @@ pub mod testing {
 
     pub async fn fresh_database() -> FreshDatabase {
         let database = empty_database().await;
-        let pool = super::connect(database.options())
+        let pool = super::connect_and_migrate(database.options())
             .await
             .expect("migrations must apply to an empty database");
         FreshDatabase {
@@ -417,7 +425,7 @@ mod integration {
     #[tokio::test]
     async fn start_against_an_empty_database() {
         let database = empty_database().await;
-        let pool = connect(database.options()).await.unwrap();
+        let pool = connect_and_migrate(database.options()).await.unwrap();
         assert!(table_exists(&pool, "participation.responses").await);
         assert!(table_exists(&pool, "delivery.messages").await);
     }
@@ -439,7 +447,7 @@ mod integration {
         assert!(!table_exists(&older, "public.responses").await);
         older.close().await;
 
-        let pool = connect(options).await.unwrap();
+        let pool = connect_and_migrate(options).await.unwrap();
         assert!(table_exists(&pool, "participation.responses").await);
         assert_eq!(
             applied_version(&pool).await.unwrap(),
@@ -462,7 +470,7 @@ mod integration {
             .unwrap();
         older.close().await;
 
-        let pool = connect(options).await.unwrap();
+        let pool = connect_and_migrate(options).await.unwrap();
         let (version, unchanged): (i32, bool) =
             sqlx::query_as("SELECT version, changed_at = created_at FROM planning.gatherings")
                 .fetch_one(&pool)
@@ -486,7 +494,7 @@ mod integration {
             .unwrap();
         older.close().await;
 
-        let pool = connect(options).await.unwrap();
+        let pool = connect_and_migrate(options).await.unwrap();
         let places: Vec<Vec<String>> =
             sqlx::query_scalar("SELECT places FROM planning.gatherings ORDER BY id")
                 .fetch_all(&pool)
@@ -515,7 +523,7 @@ mod integration {
             .await
             .unwrap();
         older.close().await;
-        let pool = connect(options).await.unwrap();
+        let pool = connect_and_migrate(options).await.unwrap();
         (database, pool)
     }
 
@@ -780,7 +788,9 @@ mod integration {
             .await
             .unwrap();
 
-        let error = connect(options).await.expect_err("start must be refused");
+        let error = connect_and_migrate(options)
+            .await
+            .expect_err("start must be refused");
         assert_eq!(error.exit_status(), 65);
         let message = error.to_string();
         assert!(message.contains(&newer.to_string()), "{message}");
@@ -806,7 +816,9 @@ mod integration {
             .unwrap();
         let options = pool.connect_options().as_ref().clone();
 
-        let error = connect(options).await.expect_err("start must be refused");
+        let error = connect_and_migrate(options)
+            .await
+            .expect_err("start must be refused");
         assert!(
             matches!(
                 error,
@@ -822,7 +834,9 @@ mod integration {
         let database = empty_database().await;
         let options = database.options().database("adunata_test_missing");
 
-        let error = connect(options).await.expect_err("start must be refused");
+        let error = connect_and_migrate(options)
+            .await
+            .expect_err("start must be refused");
         assert_eq!(error.exit_status(), 1, "{error}");
     }
 
@@ -863,7 +877,7 @@ mod integration {
         .unwrap();
         older.close().await;
 
-        let pool = connect(options).await.unwrap();
+        let pool = connect_and_migrate(options).await.unwrap();
         let members: Vec<(String, bool, bool)> = sqlx::query_as(
             "SELECT first_name, active, section_id IS NOT NULL FROM roster.members ORDER BY id",
         )
@@ -925,7 +939,7 @@ mod integration {
         .unwrap();
         older.close().await;
 
-        let pool = connect(options).await.unwrap();
+        let pool = connect_and_migrate(options).await.unwrap();
         for table in ["organizers", "sign_in_links", "sessions"] {
             let rows = format!("SELECT count(*) FROM access.{table}");
             assert_eq!(count_of(&pool, &rows).await, 1, "{table}");
@@ -1003,7 +1017,7 @@ mod integration {
         }
         older.close().await;
 
-        let pool = connect(options).await.unwrap();
+        let pool = connect_and_migrate(options).await.unwrap();
         for ((_, table), before) in tables.iter().zip(before) {
             assert_eq!(rows_of(&pool, table).await, before, "{table}");
         }
@@ -1054,7 +1068,7 @@ mod integration {
         .unwrap();
         older.close().await;
 
-        let pool = connect(options).await.unwrap();
+        let pool = connect_and_migrate(options).await.unwrap();
         let project: i64 = sqlx::query_scalar("SELECT id FROM planning.projects")
             .fetch_one(&pool)
             .await
@@ -1147,7 +1161,7 @@ mod integration {
         }
         older.close().await;
 
-        let pool = connect(options).await.unwrap();
+        let pool = connect_and_migrate(options).await.unwrap();
         for (table, before) in TABLES_OF_PARTICIPATION.iter().zip(before) {
             let moved = rows_of(&pool, &format!("participation.{table}")).await;
             assert_eq!(moved, before, "{table}");
@@ -1200,7 +1214,7 @@ mod integration {
             .await
             .unwrap();
         admin.close().await;
-        let pool = connect(database.options().options([("search_path", "app")]))
+        let pool = connect_and_migrate(database.options().options([("search_path", "app")]))
             .await
             .unwrap();
         let kinds: Vec<(String, String)> = sqlx::query_as(

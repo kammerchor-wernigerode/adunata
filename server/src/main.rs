@@ -160,12 +160,14 @@ async fn healthcheck(file: Option<&str>) {
 }
 
 async fn connect(configuration: &Configuration) -> sqlx::PgPool {
-    Box::pin(database::connect(configuration.database.clone()))
-        .await
-        .unwrap_or_else(|error| {
-            tracing::error!(%error, "database is not ready");
-            std::process::exit(error.exit_status());
-        })
+    Box::pin(database::connect_and_migrate(
+        configuration.database.clone(),
+    ))
+    .await
+    .unwrap_or_else(|error| {
+        tracing::error!(%error, "database is not ready");
+        std::process::exit(error.exit_status());
+    })
 }
 
 async fn grant_organizer(
