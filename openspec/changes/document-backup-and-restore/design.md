@@ -66,11 +66,14 @@ Container:
 ```sh
 docker compose stop adunata
 docker compose up --detach postgres
+until docker compose exec -T postgres pg_isready --host=127.0.0.1; do sleep 1; done
 docker compose exec -T postgres psql --username=adunata --dbname=postgres --command='ALTER DATABASE adunata RENAME TO adunata_before_restore'
 docker compose exec -T postgres createdb --username=adunata adunata
 docker compose exec -T postgres pg_restore --username=adunata --single-transaction --no-owner --dbname=adunata < adunata.dump
 docker compose up --detach adunata
 ```
+
+On a new host the image of PostgreSQL first sets up its data with a temporary server that listens only on its socket. The loop asks over TCP, so it ends once the final server answers.
 
 `--no-owner --role=adunata` makes `adunata` the owner of everything restored, whoever owned it before. The sequence for NixOS was run against PostgreSQL 17.11 with all current migrations. It restored every schema and table with the owner `adunata`.
 
@@ -89,10 +92,10 @@ The guide splits these commands into steps, so that settings, secrets, the right
 
 A subtest on the machine `nixos` in `nix/test.nix` runs after the subtests of the database over TLS and before "Stop gracefully". It uses the commands of the guide for NixOS literally:
 
-1. Stop Mailpit and request a sign-in link, so one message waits in the outbox.
+1. Stop Mailpit, request a sign-in link and wait until its first delivery has failed, so one message waits in the outbox and no delivery is in flight.
 2. Back up the database.
 3. Start Mailpit, make the message due with the `UPDATE` that the machine `container` already uses and wait until Mailpit holds one mail.
-4. Stop Adunata, rename the database, create an empty one, restore and start Adunata.
+4. Stop Adunata, rename the database, create an empty one, restore, make the message due again and start Adunata.
 5. Assert that the health endpoint reports ready, that the identifiers of the messages and of the members equal those at the time of the backup, that no table and no schema of Adunata has another owner than `adunata`, and that Mailpit receives the mail a second time.
 
 The waiting message is data that the bootstrap settings cannot create, and it proves the notice about mail as well. The unit names no database file for Mailpit, so its count starts at zero after the restart. `request_sign_in` waits for the port of Mailpit, so the subtest needs the request without that wait. The wait for the second mail follows the existing `assert_mail_arrives`, which polls for a state.
