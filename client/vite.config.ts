@@ -1,5 +1,5 @@
 /// <reference types="vitest/config" />
-import { existsSync, readFileSync } from 'node:fs'
+import { existsSync, readFileSync, writeFileSync } from 'node:fs'
 import path from 'node:path'
 import { inspect, stripVTControlCharacters } from 'node:util'
 import tailwindcss from '@tailwindcss/vite'
@@ -11,6 +11,7 @@ import notices from './notices.json' with { type: 'json' }
 const fonts = ['literata', 'source-sans-3']
 const bundledLicensesFile = '.vite/licenses.json'
 const noticesFile = 'licenses.txt'
+const bundledPackagesFile = 'node_modules/.bundled-packages.json'
 
 type Notice = {
   name: string
@@ -70,7 +71,7 @@ function section(notice: Notice): string {
   return `${notice.name} ${notice.version} (${notice.identifier ?? 'no identifier'})\n\n${notice.text}`
 }
 
-/** Joins the licenses of the bundled packages with the notices of client/notices.json into licenses.txt. */
+/** Joins the licenses of the bundled packages with the notices of client/notices.json into licenses.txt and lists the packages for the SBOM. */
 function thirdPartyNotices(): Plugin {
   return {
     name: 'third-party-notices',
@@ -85,6 +86,8 @@ function thirdPartyNotices(): Plugin {
         const packages = (JSON.parse(String(bundled.source)) as Notice[]).map(withSuppliedText)
         const stylesheetPackages = notices.stylesheetPackages.map(installedPackage)
         const sections = [...[...packages, ...stylesheetPackages].map(section), ...copiedCode()]
+        const namesAndVersions = [...packages, ...stylesheetPackages].map(({ name, version }) => ({ name, version }))
+        writeFileSync(fromClient(bundledPackagesFile), JSON.stringify(namesAndVersions))
         this.emitFile({
           type: 'asset',
           fileName: noticesFile,
