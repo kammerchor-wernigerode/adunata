@@ -1,0 +1,4 @@
+User-agent: *
+Allow: /
+
+Sitemap: https://adunata.kammerchor-wernigerode.de/sitemap-index.xml

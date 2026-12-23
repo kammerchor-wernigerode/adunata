@@ -226,6 +226,8 @@ The command reads the same settings as the server, so pass it the same `--config
 
 Install the newer release the same way and restart the service. Adunata applies pending database migrations on start. A migration may create a schema, so the database user needs the right named at the [top of this guide](#installation). Adunata exits with status 65 against a database that a newer release has already migrated, so going back to an older release needs a database backup from before the update. A page that was open during the update keeps the old client, so a person reloads it before saving again.
 
+Before the first stable release, the database schema may change in a way that no migration covers. If a migration that your database already holds has changed, Adunata exits with status 65 and leaves the database as it is. No command converts the data, so the new version then needs an empty database. Until the first stable release, store only data in Adunata that you can lose.
+
 ## Health
 
 `GET /api/health` answers with status 200 and `{"status":"ready"}` once Adunata can serve requests. It answers with status 503 and the unavailable dependency otherwise. Inside a container, where no HTTP client is at hand, [`adunata healthcheck`](#check-readiness) asks the endpoint.

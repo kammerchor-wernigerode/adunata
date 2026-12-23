@@ -10,6 +10,7 @@ This file routes. It names where things live and the rules that apply everywhere
 |`openspec/changes/`|Proposed and in-progress changes|
 |`openspec/config.yaml`|Rules for OpenSpec artifacts|
 |`openspec/README.md`|OpenSpec skills in use and the profile they need, read before running `openspec update`|
+|`site/`|The product site, two German pages for people outside the project, with a build of its own|
 |`factory/`|The software factory: its configuration, checks, scripts and dashboard|
 |`.agents/skills/factory/`|The orchestrator of the factory|
 |`.claude/agents/`|The roles of the factory, one file each|
@@ -26,7 +27,7 @@ This file routes. It names where things live and the rules that apply everywhere
 - Small fixes need no change proposal.
 - A decision about the architecture lives in the section of `docs/arc42/` that holds its subject, as [ADR 0029](docs/decisions/0029-records-for-decisions-without-a-place-in-arc42.md) and the skill `arc42` say. A decision that fits no section gets a record in `docs/decisions/`, and so does a decision that changes an existing record. Tooling for development, tests and CI is no architecture and gets neither, even where a record mentions it. The development environment is not architecture. `README.md`, `CONTRIBUTING.md` and `docs/maintenance/` document it. The [testing concept](docs/arc42/08-cross-cutting-concepts.md#testing) is a concept of the architecture documentation and no decision.
 - Plan each change from its own problem and the current code. Archived changes are no template.
-- Archive merged OpenSpec changes together in a pull request of their own, once every change of a piece of work is merged or whenever a maintainer chooses. After the move, `python3 dev/markdown_links.py` must print nothing, as the skill `markdown-links` describes. Nobody pushes to `main` directly. CI runs only the few checks that read them for a pull request that touches only files that no build and no test of server or client reads, such as `openspec/`, `factory/` or the documentation. The job `changes` in `.github/workflows/ci.yaml` lists them.
+- Archive merged OpenSpec changes together in a pull request of their own, once every change of a piece of work is merged or whenever a maintainer chooses. After the move, `python3 dev/markdown_links.py` must print nothing, as the skill `markdown-links` describes. Nobody pushes to `main` directly. CI runs only the few checks that read them for a pull request that touches only files that no build and no test of server or client reads, such as `openspec/`, `factory/` or the documentation. A change to `site/` or `docs/operating/` also runs the job that builds the product site. The job `changes` in `.github/workflows/ci.yaml` lists them.
 - When an agent repeats a mistake, add a rule here.
 
 ## Software factory
@@ -69,7 +70,7 @@ The [testing concept](docs/arc42/08-cross-cutting-concepts.md#testing) says what
 
 - Every file follows `.editorconfig`.
 - Code holds no comments. `python3 dev/comments.py` fails when a file holds more comment lines than `dev/comments-baseline.json` allows. The skill `delete-comment` says what counts and where a fact goes instead.
-- Every dependency of server and client, including fonts, icons and tools for build and test, has a license approved by the OSI. A package that only tools for build and test use may have another license if [`client/license-exceptions.json`](client/license-exceptions.json) names it with a reason. Adunata meets the conditions of each license, such as shipping a notice or license text with the artifacts that contain the dependency. The commit that adds a dependency names its license.
+- Every dependency of server, client and product site, including fonts, icons and tools for build and test, has a license approved by the OSI. A package that only tools for build and test use may have another license if [`client/license-exceptions.json`](client/license-exceptions.json) or, for the site, [`site/license-exceptions.json`](site/license-exceptions.json) names it with a reason. Adunata meets the conditions of each license, such as shipping a notice or license text with the artifacts that contain the dependency. The commit that adds a dependency names its license.
 
 ### Rust
 
@@ -93,6 +94,7 @@ Rust code stays plain, so that it is easy to read and to change.
 ## Language
 
 - Code, comments, commit messages, specs, agent files, documentation and domain terms are English.
+- The pages of the product site are German and use the words of the people they address.
 - A spec quotes an interface text in English, as the English catalog holds it. It may add the German translation after it, as in `"Save & add another", in German "Speichern & Weiter"`, and never quotes a German text alone.
 
 ## Documentation

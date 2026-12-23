@@ -30,6 +30,8 @@
       <excludeFolder url="file://$MODULE_DIR$/client/test-results" />
       <excludeFolder url="file://$MODULE_DIR$/result" />
       <excludeFolder url="file://$MODULE_DIR$/server/target" />
+      <excludeFolder url="file://$MODULE_DIR$/site/.astro" />
+      <excludeFolder url="file://$MODULE_DIR$/site/dist" />
     </content>
     <orderEntry type="inheritedJdk" />
     <orderEntry type="sourceFolder" forTests="false" />

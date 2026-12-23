@@ -1,0 +1,167 @@
+---
+import { Font, getImage } from 'astro:assets'
+import overview from '../assets/app/overview-light.png'
+import ChoirMark from '../assets/choir-mark.svg'
+import GitHubMark from '../assets/github-mark.svg'
+import Wordmark from '../assets/wordmark.svg'
+import { overviewText } from '../overview-text'
+
+type Props = {
+  title: string
+  search?: { description: string; keywords: string[] }
+  link: { href: string; text: string }
+}
+
+const { title, search, link } = Astro.props
+const isFirstPage = ['/', '/index.html'].includes(Astro.url.pathname)
+const address = new URL(isFirstPage ? '/' : Astro.url.pathname.replace(/\.html$/, ''), Astro.site)
+const preview = await getImage({ src: overview, format: 'png' })
+const website = {
+  '@context': 'https://schema.org',
+  '@type': 'WebSite',
+  name: 'Adunata',
+  url: address,
+  inLanguage: 'de',
+  publisher: { '@type': 'Organization', name: 'Kammerchor Wernigerode', url: 'https://kammerchor-wernigerode.de' },
+}
+---
+
+<!doctype html>
+<html lang="de">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <meta name="color-scheme" content="light dark">
+    <title>{title}</title>
+    <link rel="icon" href="/favicon.ico" sizes="32x32">
+    <link rel="icon" href="/favicon.svg" type="image/svg+xml">
+    <link rel="apple-touch-icon" href="/apple-touch-icon.png">
+    <link rel="manifest" href="/site.webmanifest">
+    <link rel="sitemap" href="/sitemap-index.xml">
+    <link rel="author" href="/humans.txt">
+    <link rel="describedby" type="text/markdown" href="/llms.txt">
+    {
+      search && (
+        <Fragment>
+          <meta name="description" content={search.description} />
+          <meta name="keywords" content={search.keywords.join(', ')} />
+          <link rel="canonical" href={address} />
+          <meta property="og:type" content="website" />
+          <meta property="og:site_name" content="Adunata" />
+          <meta property="og:locale" content="de_DE" />
+          <meta property="og:url" content={address} />
+          <meta property="og:title" content={title} />
+          <meta property="og:description" content={search.description} />
+          <meta property="og:image" content={new URL(preview.src, Astro.site)} />
+          <meta property="og:image:width" content={preview.attributes.width} />
+          <meta property="og:image:height" content={preview.attributes.height} />
+          <meta property="og:image:alt" content={overviewText} />
+          <meta name="twitter:card" content="summary_large_image" />
+          {isFirstPage && <script is:inline type="application/ld+json" set:html={JSON.stringify(website)} />}
+        </Fragment>
+      )
+    }
+    <Font cssVariable="--typeface" preload />
+  </head>
+  <body>
+    <header>
+      {
+        isFirstPage ? (
+          <Wordmark class="wordmark" role="img" aria-label="Adunata" />
+        ) : (
+          <a class="home-link" href="/" aria-label="Adunata, Startseite">
+            <Wordmark class="wordmark" aria-hidden="true" focusable="false" />
+          </a>
+        )
+      }
+      <a class="head-link" href={link.href}>{link.text}</a>
+      <a class="mark" href="https://kammerchor-wernigerode.de" aria-label="Kammerchor Wernigerode">
+        <ChoirMark aria-hidden="true" focusable="false" />
+      </a>
+      <a class="mark" href="https://github.com/kammerchor-wernigerode/adunata" aria-label="Adunata auf GitHub">
+        <GitHubMark aria-hidden="true" focusable="false" />
+      </a>
+    </header>
+    <main>
+      <slot />
+    </main>
+    <footer>
+      <nav aria-label="Rechtliches">
+        <a href="https://kammerchor-wernigerode.de/impressum/">Impressum</a>
+        <a href="https://kammerchor-wernigerode.de/datenschutz/">Datenschutz</a>
+      </nav>
+    </footer>
+  </body>
+</html>
+
+<style is:global>
+  :root {
+    color-scheme: light dark;
+    --salmon: #ff8f89;
+    --ink: #20264d;
+    --text: var(--ink);
+    --line: #20264d4d;
+  }
+
+  @media (prefers-color-scheme: dark) {
+    :root {
+      --text: #f6e6e4;
+      --line: #f6e6e44d;
+    }
+  }
+
+  * { box-sizing: border-box; margin: 0; }
+
+  html { background: var(--ground); -webkit-text-size-adjust: 100%; }
+
+  body {
+    container-type: inline-size;
+    overflow-wrap: break-word;
+    background: var(--ground);
+    color: var(--text);
+    font: 400 1.1875rem/1.5 var(--typeface);
+  }
+
+  header, main, footer {
+    --gutter: max(1.25rem, (100cqw - 74rem) / 2);
+    --day: calc((100cqw - 2 * var(--gutter)) / 6);
+  }
+
+  header { display: flex; flex-wrap: wrap; row-gap: 1rem; align-items: center; justify-content: space-between; padding: 1.75rem var(--gutter) 1.5rem; }
+  .home-link { display: block; }
+  .wordmark { display: block; flex: none; width: 8.5rem; height: auto; fill: currentColor; }
+  .head-link { display: grid; align-items: center; min-height: 2.75rem; margin: -.5rem 1rem -.5rem auto; line-height: 1.25; }
+  .mark { display: grid; place-items: center; width: 2.75rem; height: 2.75rem; margin: -.5rem 0; }
+  .mark:last-of-type { margin-right: -.5rem; }
+  .mark svg { width: 1.75rem; height: 1.75rem; fill: currentColor; }
+
+  main { hyphens: none; }
+  h1, h2 { font-weight: 500; text-wrap: balance; }
+  p { text-wrap: pretty; }
+
+  .development-notice::before {
+    content: "";
+    flex: none;
+    width: 3rem;
+    height: .75rem;
+    border: 1.25px solid var(--text);
+    background: repeating-linear-gradient(135deg, var(--text) 0 1.25px, transparent 1.25px 5px);
+  }
+
+  footer nav { display: flex; flex-wrap: wrap; column-gap: 2rem; }
+  footer a { padding-block: .5rem; font-size: 1rem; }
+
+  a { color: inherit; text-decoration-thickness: 2px; text-underline-offset: .2em; }
+  a:hover { text-decoration-thickness: 3px; }
+  a:focus-visible { outline: 3px solid var(--text); outline-offset: 4px; border-radius: 2px; }
+
+  @container (max-width: 29.99rem) {
+    .head-link { margin-right: .5rem; font-size: 1rem; }
+  }
+
+  @container (max-width: 22rem) {
+    .head-link { margin-right: 0; }
+    .mark { width: 2.5rem; }
+    main { hyphens: auto; }
+  }
+</style>

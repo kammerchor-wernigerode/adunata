@@ -1,0 +1,35 @@
+---
+import { getImage, Image } from 'astro:assets'
+import type { ImageMetadata } from 'astro'
+
+type Props = {
+  name: string
+  alt: string
+  class?: string
+}
+
+const { name, alt, class: className } = Astro.props
+const captures = import.meta.glob<{ default: ImageMetadata }>('../assets/app/*.png', { eager: true })
+
+function capture(scheme: 'light' | 'dark') {
+  const file = `../assets/app/${name}-${scheme}.png`
+  if (!captures[file]) throw new Error(`${file} does not exist`)
+  return captures[file].default
+}
+
+const light = capture('light')
+const dark = await getImage({ src: capture('dark'), format: 'webp' })
+---
+
+<div class:list={['picture', className]}>
+  <picture>
+    <source srcset={dark.src} type="image/webp" media="(prefers-color-scheme: dark)">
+    <Image src={light} alt={alt} format="webp" />
+  </picture>
+</div>
+
+<style is:global>
+  .picture { position: relative; overflow: hidden; border-radius: 8px; }
+  .picture::after { content: ""; position: absolute; inset: 0; border: 1px solid var(--edge, var(--line)); border-radius: inherit; }
+  .picture img { display: block; width: 100%; height: auto; }
+</style>

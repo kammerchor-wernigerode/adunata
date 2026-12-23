@@ -1,0 +1,8 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 -180 60 180" aria-hidden="true" focusable="false">
+  <g transform="translate(30 0)">
+    <path class="filled" d="M-23 0L-25 -94Q-25 -122 -6 -128V-138H6V-128Q25 -122 25 -94L23 0"/>
+    <ellipse class="filled" cx="0" cy="-153" rx="14" ry="17"/>
+    <path class="stroke" d="M-15 -141Q-21 -175 0 -174Q21 -175 15 -141"/>
+    <path class="paper" d="M-21 -98H21V-71H-21ZM-21 -98L0 -83L21 -98"/>
+  </g>
+</svg>

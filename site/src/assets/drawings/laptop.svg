@@ -1,0 +1,26 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 -112 168 112" aria-hidden="true" focusable="false">
+  <path class="paper" d="M14 -8V-103Q14 -108 19 -108H149Q154 -108 154 -103V-8Z"/>
+  <path class="paper" d="M22 -101H146V-15H22Z"/>
+  <path class="filled" d="M66 -79h40v16h-40Z"/>
+  <path class="stroke" d="M73 -71h22"/>
+  <path class="filled" d="M66 -63h40v16h-40Z"/>
+  <path class="stroke" d="M73 -55h26"/>
+  <path class="filled" d="M66 -47h40v16h-40Z"/>
+  <path class="stroke" d="M73 -39h22"/>
+  <path class="filled" d="M106 -79h40v16h-40Z"/>
+  <path class="stroke" d="M113 -71h22"/>
+  <path class="filled" d="M106 -63h40v16h-40Z"/>
+  <path class="stroke" d="M113 -55h26"/>
+  <path class="stroke" d="M22 -79H146M22 -63H146M22 -47H146M22 -31H146M66 -101V-15M106 -101V-15"/>
+  <path class="stroke" d="M76 -84V-96M97 -84V-91M76 -87H97M80 -87V-91H97"/>
+  <path class="stroke" d="M115 -86V-91L120 -92L123 -97H131L134 -92L138 -91V-86Z"/>
+  <ellipse class="paper" cx="121" cy="-86" rx="2.2" ry="2.2"/>
+  <ellipse class="paper" cx="132" cy="-86" rx="2.2" ry="2.2"/>
+  <path class="stroke" d="M29 -71h28"/>
+  <path class="stroke" d="M29 -55h22"/>
+  <path class="stroke" d="M29 -39h30"/>
+  <path class="stroke" d="M29 -23h24"/>
+  <path class="selected" d="M106 -47h40v16h-40Z"/>
+  <path class="paper" d="M132 -40V-22L136.500 -26L140 -18.500L143.500 -20L140 -27.500H146Z"/>
+  <path class="filled" d="M2 -8H166L160 0H8Z"/>
+</svg>

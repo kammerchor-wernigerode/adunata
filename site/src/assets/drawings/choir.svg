@@ -1,0 +1,177 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 -190 1080 190" aria-hidden="true" focusable="false">
+  <defs>
+    <pattern id="stripes" width="9" height="9" patternUnits="userSpaceOnUse" patternTransform="rotate(45)">
+      <rect width="9" height="9" fill="#fde8e3"/>
+      <rect width="2.5" height="9" fill="#20264d"/>
+    </pattern>
+  </defs>
+  <g transform="translate(27 0)">
+    <g class="figure">
+      <path class="agreed" d="M-23 0L-25 -84Q-25 -112 -6 -118V-128H6V-118Q25 -112 25 -84L23 0"/>
+      <ellipse class="agreed" cx="0" cy="-143" rx="14" ry="17"/>
+      <path class="stroke" d="M-15 -131Q-21 -165 0 -164Q21 -165 15 -131"/>
+      <path class="paper" d="M-22 -88L0 -82L22 -88V-64L0 -58L-22 -64ZM0 -82V-58"/>
+    </g>
+  </g>
+  <g transform="translate(81 0)">
+    <g class="figure">
+      <path class="agreed" d="M-23 0L-25 -104Q-25 -132 -6 -138V-148H6V-138Q25 -132 25 -104L23 0"/>
+      <ellipse class="agreed" cx="0" cy="-163" rx="14" ry="17"/>
+      <path class="stroke" d="M4 0V-12"/>
+      <ellipse class="paper" cx="4" cy="-28" rx="17" ry="17"/>
+      <ellipse class="paper" cx="4" cy="-52" rx="13" ry="13"/>
+      <path class="stroke" d="M4 -40V-122M-24 -34L30 -44"/>
+    </g>
+  </g>
+  <g transform="translate(135 0)">
+    <g class="figure">
+      <path class="agreed" d="M-23 0L-25 -96Q-25 -124 -6 -130V-140H6V-130Q25 -124 25 -96L23 0"/>
+      <ellipse class="agreed" cx="0" cy="-155" rx="14" ry="17"/>
+      <path class="stroke" d="M-14 -159Q-2 -161 3 -172Q6 -162 14 -160"/>
+      <path class="paper" d="M-22 -100L0 -94L22 -100V-76L0 -70L-22 -76ZM0 -94V-70"/>
+    </g>
+  </g>
+  <g transform="translate(189 0)">
+    <g class="figure">
+      <path class="agreed" d="M-23 0L-25 -86Q-25 -114 -6 -120V-130H6V-120Q25 -114 25 -86L23 0"/>
+      <ellipse class="agreed" cx="0" cy="-145" rx="14" ry="17"/>
+      <ellipse class="filled" cx="9" cy="-164" rx="7" ry="6"/>
+      <path class="stroke" d="M-14 -151Q2 -151 13 -155"/>
+      <g transform="translate(8 -102) rotate(-62)">
+        <ellipse class="paper" cx="0" cy="6" rx="8" ry="9"/>
+        <ellipse class="paper" cx="0" cy="-5" rx="6" ry="7"/>
+        <path class="stroke" d="M0 -11V-32"/>
+      </g>
+      <path class="stroke" d="M-20 -68L30 -116"/>
+    </g>
+  </g>
+  <g transform="translate(243 0)">
+    <g class="figure">
+      <path class="agreed" d="M-23 0L-25 -100Q-25 -128 -6 -134V-144H6V-134Q25 -128 25 -100L23 0"/>
+      <ellipse class="agreed" cx="0" cy="-159" rx="14" ry="17"/>
+      <path class="stroke" d="M-14 -163Q-2 -165 3 -176Q6 -166 14 -164"/>
+      <ellipse class="paper" cx="4" cy="-92" rx="13" ry="13"/>
+      <ellipse class="stroke" cx="4" cy="-92" rx="6" ry="6"/>
+      <path class="paper" d="M-8 -96L0 -126M14 -84L27 -70L30 -84Z"/>
+    </g>
+  </g>
+  <g transform="translate(297 0)">
+    <g class="figure">
+      <path class="agreed" d="M-23 0L-25 -90Q-25 -118 -6 -124V-134H6V-124Q25 -118 25 -90L23 0"/>
+      <ellipse class="agreed" cx="0" cy="-149" rx="14" ry="17"/>
+      <path class="stroke" d="M-15 -137Q-21 -171 0 -170Q21 -171 15 -137"/>
+      <path class="paper" d="M-22 -94L0 -88L22 -94V-70L0 -64L-22 -70ZM0 -88V-64"/>
+    </g>
+  </g>
+  <g transform="translate(351 0)">
+    <g class="figure">
+      <path class="agreed" d="M-23 0L-25 -106Q-25 -134 -6 -140V-150H6V-140Q25 -134 25 -106L23 0"/>
+      <ellipse class="agreed" cx="0" cy="-165" rx="14" ry="17"/>
+      <path class="paper" d="M-22 -110L0 -104L22 -110V-86L0 -80L-22 -86ZM0 -104V-80"/>
+    </g>
+  </g>
+  <g transform="translate(405 0)">
+    <g class="figure">
+      <path class="agreed" d="M-23 0L-25 -88Q-25 -116 -6 -122V-132H6V-122Q25 -116 25 -88L23 0"/>
+      <ellipse class="agreed" cx="0" cy="-147" rx="14" ry="17"/>
+      <ellipse class="filled" cx="9" cy="-166" rx="7" ry="6"/>
+      <path class="stroke" d="M-14 -153Q2 -153 13 -157"/>
+      <path class="stroke" d="M4 0V-12"/>
+      <ellipse class="paper" cx="4" cy="-28" rx="17" ry="17"/>
+      <ellipse class="paper" cx="4" cy="-52" rx="13" ry="13"/>
+      <path class="stroke" d="M4 -40V-106M-24 -34L30 -44"/>
+    </g>
+  </g>
+  <g transform="translate(459 0)">
+    <g class="figure">
+      <path class="agreed" d="M-23 0L-25 -98Q-25 -126 -6 -132V-142H6V-132Q25 -126 25 -98L23 0"/>
+      <ellipse class="agreed" cx="0" cy="-157" rx="14" ry="17"/>
+      <path class="stroke" d="M-14 -161Q-2 -163 3 -174Q6 -164 14 -162"/>
+      <g transform="translate(8 -114) rotate(-62)">
+        <ellipse class="paper" cx="0" cy="6" rx="8" ry="9"/>
+        <ellipse class="paper" cx="0" cy="-5" rx="6" ry="7"/>
+        <path class="stroke" d="M0 -11V-32"/>
+      </g>
+      <path class="stroke" d="M-20 -80L30 -128"/>
+    </g>
+  </g>
+  <g transform="translate(513 0)">
+    <g class="figure">
+      <path class="agreed" d="M-23 0L-25 -84Q-25 -112 -6 -118V-128H6V-118Q25 -112 25 -84L23 0"/>
+      <ellipse class="agreed" cx="0" cy="-143" rx="14" ry="17"/>
+      <path class="stroke" d="M-15 -131Q-21 -165 0 -164Q21 -165 15 -131"/>
+      <path class="paper" d="M-22 -88L0 -82L22 -88V-64L0 -58L-22 -64ZM0 -82V-58"/>
+    </g>
+  </g>
+  <g transform="translate(567 0)">
+    <g class="figure">
+      <path class="agreed" d="M-23 0L-25 -102Q-25 -130 -6 -136V-146H6V-136Q25 -130 25 -102L23 0"/>
+      <ellipse class="agreed" cx="0" cy="-161" rx="14" ry="17"/>
+      <ellipse class="paper" cx="4" cy="-94" rx="13" ry="13"/>
+      <ellipse class="stroke" cx="4" cy="-94" rx="6" ry="6"/>
+      <path class="paper" d="M-8 -98L0 -128M14 -86L27 -72L30 -86Z"/>
+    </g>
+  </g>
+  <g transform="translate(621 0)">
+    <g class="figure">
+      <path class="tentative" d="M-23 0L-25 -88Q-25 -116 -6 -122V-132H6V-122Q25 -116 25 -88L23 0"/>
+      <ellipse class="tentative" cx="0" cy="-147" rx="14" ry="17"/>
+      <path class="stroke" d="M-15 -135Q-21 -169 0 -168Q21 -169 15 -135"/>
+      <path class="paper" d="M-22 -92L0 -86L22 -92V-68L0 -62L-22 -68ZM0 -86V-62"/>
+    </g>
+  </g>
+  <g transform="translate(675 0)">
+    <g class="figure">
+      <path class="tentative" d="M-23 0L-25 -102Q-25 -130 -6 -136V-146H6V-136Q25 -130 25 -102L23 0"/>
+      <ellipse class="tentative" cx="0" cy="-161" rx="14" ry="17"/>
+      <g transform="translate(8 -118) rotate(-62)">
+        <ellipse class="paper" cx="0" cy="6" rx="8" ry="9"/>
+        <ellipse class="paper" cx="0" cy="-5" rx="6" ry="7"/>
+        <path class="stroke" d="M0 -11V-32"/>
+      </g>
+      <path class="stroke" d="M-20 -84L30 -132"/>
+    </g>
+  </g>
+  <g transform="translate(729 0)">
+    <g class="figure">
+      <path class="missing" d="M-23 0L-25 -86Q-25 -114 -6 -120V-130H6V-120Q25 -114 25 -86L23 0"/>
+      <ellipse class="missing" cx="0" cy="-145" rx="14" ry="17"/>
+    </g>
+  </g>
+  <g transform="translate(783 0)">
+    <g class="figure">
+      <path class="missing" d="M-23 0L-25 -100Q-25 -128 -6 -134V-144H6V-134Q25 -128 25 -100L23 0"/>
+      <ellipse class="missing" cx="0" cy="-159" rx="14" ry="17"/>
+    </g>
+  </g>
+  <g transform="translate(837 0)">
+    <g class="figure">
+      <path class="missing" d="M-23 0L-25 -90Q-25 -118 -6 -124V-134H6V-124Q25 -118 25 -90L23 0"/>
+      <ellipse class="missing" cx="0" cy="-149" rx="14" ry="17"/>
+    </g>
+  </g>
+  <g transform="translate(891 0)">
+    <g class="figure">
+      <path class="missing" d="M-23 0L-25 -104Q-25 -132 -6 -138V-148H6V-138Q25 -132 25 -104L23 0"/>
+      <ellipse class="missing" cx="0" cy="-163" rx="14" ry="17"/>
+    </g>
+  </g>
+  <g transform="translate(945 0)">
+    <g class="figure">
+      <path class="missing" d="M-23 0L-25 -84Q-25 -112 -6 -118V-128H6V-118Q25 -112 25 -84L23 0"/>
+      <ellipse class="missing" cx="0" cy="-143" rx="14" ry="17"/>
+    </g>
+  </g>
+  <g transform="translate(999 0)">
+    <g class="figure">
+      <path class="missing" d="M-23 0L-25 -98Q-25 -126 -6 -132V-142H6V-132Q25 -126 25 -98L23 0"/>
+      <ellipse class="missing" cx="0" cy="-157" rx="14" ry="17"/>
+    </g>
+  </g>
+  <g transform="translate(1053 0)">
+    <g class="figure">
+      <path class="missing" d="M-23 0L-25 -88Q-25 -116 -6 -122V-132H6V-122Q25 -116 25 -88L23 0"/>
+      <ellipse class="missing" cx="0" cy="-147" rx="14" ry="17"/>
+    </g>
+  </g>
+</svg>

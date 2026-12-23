@@ -25,6 +25,20 @@ updates:
         dependency-type: development
         update-types: [minor, patch]
 
+  - package-ecosystem: npm
+    directory: /site
+    schedule:
+      interval: weekly
+    cooldown:
+      default-days: 7
+    groups:
+      dependencies:
+        dependency-type: production
+        update-types: [minor, patch]
+      dev-dependencies:
+        dependency-type: development
+        update-types: [minor, patch]
+
   - package-ecosystem: nix
     directory: /
     schedule:

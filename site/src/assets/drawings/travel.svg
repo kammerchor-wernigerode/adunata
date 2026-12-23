@@ -1,0 +1,13 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 -190 176 190" aria-hidden="true" focusable="false">
+  <g transform="translate(30 0)">
+    <path class="filled" d="M-23 0L-25 -94Q-25 -122 -6 -128V-138H6V-128Q25 -122 25 -94L23 0"/>
+    <ellipse class="filled" cx="0" cy="-153" rx="14" ry="17"/>
+    <path class="stroke" d="M-14 -157Q-2 -159 3 -170Q6 -160 14 -158"/>
+    <path class="stroke" d="M52 -48V-60H70V-48"/>
+    <path class="paper" d="M38 -48H84V0H38ZM50 -48V0M72 -48V0"/>
+  </g>
+  <g transform="translate(146 0)">
+    <path class="filled" d="M-24 -34Q-24 -58 -14 -66Q-20 -88 -6 -98L-5 -140Q0 -148 5 -140L6 -98Q20 -88 14 -66Q24 -58 24 -34Q24 0 0 0Q-24 0 -24 -34Z"/>
+    <path class="stroke" d="M-20 -52H20M-15 -80H15"/>
+  </g>
+</svg>

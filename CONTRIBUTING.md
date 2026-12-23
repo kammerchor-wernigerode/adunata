@@ -123,6 +123,27 @@ pnpm exec shadcn add <component>
 
 Commit the component together with those packages.
 
+## Product site
+
+The product site in `site/` is an Astro project of its own. It shares no package and no lock file with the client. Its build needs neither Nix nor a running service. It needs Node in the version that `engines` in [`site/package.json`](site/package.json) names and pnpm. Start it with a server that reloads on each change:
+
+```sh
+cd site
+pnpm install
+pnpm run dev
+```
+
+|Command in `site/`|Runs|
+|-|-|
+|`pnpm run build`|Builds the pages into `site/dist`|
+|`pnpm run test`|Tests that read the pages in `site/dist`, so run the build first|
+|`pnpm run check`|Types of the pages and components, such as a missing property of a component|
+|`pnpm run lint:licenses`|Licenses of the installed packages against the list in `server/deny.toml` and the exceptions in `site/license-exceptions.json`. Needs Linux or macOS, because the packages of sharp for Windows have other names|
+
+`factory/checks.sh` does not build the site. The job `site` of [CI](docs/maintenance/ci.md) runs these commands.
+
+The pictures of the application in `site/src/assets/app/` are PNG files cut from captures at a scale of two, one for the light and one for the dark scheme. They show invented people, groups and places only. Replace both files of a picture together and keep their size equal.
+
 ## Third-party notices
 
 `pnpm run build` writes `client/dist/licenses.txt` with the license texts of every package in the client. Most texts come from the bundle. [`client/notices.json`](client/notices.json) adds what the bundle does not show. Each copy of third-party code needs an entry under `copied` with its path, source, version, license and a text under `client/licenses/`, and copies of components go into `client/src/components/ui/`, which already has one. A package that reaches the browser only through the stylesheet goes under `stylesheetPackages`, and a package that ships no license file gets a text under `licenseTexts`. The build fails when a bundled package has no license text or an entry names a path that does not exist.

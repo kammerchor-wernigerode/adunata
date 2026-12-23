@@ -28,7 +28,17 @@ REGEX_FOLLOWS = set("(,=:[!&|?{;+-*%>~^")
 REGEX_KEYWORDS = {"return", "typeof", "case", "do", "else", "in", "of", "new", "delete", "void", "throw", "yield", "await"}
 HEREDOC = re.compile(r"(?<!<)<<(?!<)(-?)\s*\\?(?:(['\"])([^'\"\n]+)\2|([A-Za-z_][^\s;&|<>()'\"]*))")
 RUST_STRING = re.compile(r'"(\\.|[^"\\])*"')
-EXTENSIONS = {".rs": "c", ".ts": "c", ".tsx": "c", ".js": "c", ".mjs": "c", ".py": "py", ".sh": "sh", ".nix": "nix"}
+CSS_COMMENT_OR_STRING = r"(/\*.*?(?:\*/|\Z))|\"[^\"\n]*\"|'[^'\n]*'"
+ASTRO_PART = re.compile(
+    r"\A---\n(?P<setup>.*?)^---$"
+    r"|(?P<comment><!--.*?(?:-->|\Z))"
+    r"|\{\s*(?P<expression>//[^\n]*|/\*.*?\*/)"
+    r"|\{\s*(?P<quote>[\"'`]).*?(?P=quote)"
+    r"|<style\b[^>]*(?<!/)>(?P<style>.*?)</style>"
+    r"|<script\b[^>]*(?<!/)>(?P<script>.*?)</script>",
+    re.S | re.M,
+)
+EXTENSIONS = {".rs": "c", ".ts": "c", ".tsx": "c", ".js": "c", ".mjs": "c", ".astro": "astro", ".py": "py", ".sh": "sh", ".nix": "nix"}
 
 
 def git(*arguments, cwd=None):
@@ -147,6 +157,22 @@ def c_like_comments(text, rust):
         else:
             line += char == "\n"
             i += 1
+    return found
+
+
+def astro_comments(text):
+    found = []
+    for part in ASTRO_PART.finditer(text):
+        name = part.lastgroup
+        line = text.count("\n", 0, part.start(name))
+        if name in ("setup", "script"):
+            found += [(line + first, line + last, comment) for first, last, comment in c_like_comments(part[name], False)]
+        elif name != "quote":
+            pattern = CSS_COMMENT_OR_STRING if name == "style" else r"(.+)"
+            for match in re.finditer(pattern, part[name], re.S):
+                if match[1]:
+                    first = line + part[name].count("\n", 0, match.start()) + 1
+                    found.append((first, first + match[1].count("\n"), match[1]))
     return found
 
 
@@ -305,6 +331,8 @@ def comments(path, text):
         return []
     if kind == "c":
         pieces = c_like_comments(text, path.endswith(".rs"))
+    elif kind == "astro":
+        pieces = astro_comments(text)
     elif kind == "py":
         pieces = python_comments(text)
     else:

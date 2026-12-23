@@ -1,0 +1,25 @@
+{
+  "name": "adunata-site",
+  "private": true,
+  "type": "module",
+  "packageManager": "pnpm@12.29.0",
+  "engines": {
+    "node": "26"
+  },
+  "scripts": {
+    "dev": "astro dev",
+    "build": "astro build",
+    "check": "astro check",
+    "test": "node --test",
+    "lint:licenses": "pnpm licenses list --json > node_modules/.licenses.json && pnpm licenses list --json --prod > node_modules/.licenses-prod.json && node ../client/scripts/check-licenses.mjs node_modules/.licenses.json node_modules/.licenses-prod.json license-exceptions.json"
+  },
+  "dependencies": {
+    "@fontsource-variable/familjen-grotesk": "^5.3.1"
+  },
+  "devDependencies": {
+    "@astrojs/check": "^0.9.12",
+    "@astrojs/sitemap": "^3.7.8",
+    "astro": "^7.5.2",
+    "typescript": "^6.0.3"
+  }
+}

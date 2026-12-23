@@ -10,6 +10,7 @@ on:
       - client/pnpm-lock.yaml
       - client/audit-exceptions.json
       - client/scripts/check-advisories.mjs
+      - site/pnpm-lock.yaml
       - .github/workflows/advisories.yaml
   workflow_dispatch:
 
@@ -36,3 +37,7 @@ jobs:
         if: ${{ !cancelled() }}
         working-directory: client
         run: nix shell --inputs-from .. nixpkgs#pnpm nixpkgs#nodejs_26 --command sh -c 'pnpm audit --json > "$RUNNER_TEMP/audit.json"; node scripts/check-advisories.mjs "$RUNNER_TEMP/audit.json"'
+      - name: Site packages
+        if: ${{ !cancelled() }}
+        working-directory: site
+        run: nix shell --inputs-from .. nixpkgs#pnpm nixpkgs#nodejs_26 --command pnpm audit --audit-level high
