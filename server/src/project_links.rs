@@ -2390,27 +2390,32 @@ mod integration {
     }
 
     #[tokio::test]
-    async fn send_without_a_choice_skips_asked_members() {
+    async fn invitation_without_members_is_refused_and_keeps_earlier_links() {
         let instance = instance().await;
         let project = instance.project("Passion").await;
         instance.gathering_in(project, 5, 6).await;
         let ben = instance.member("Ben").await;
         instance.invite(project, &[ben]).await;
         let mia = instance.member("Mia").await;
-        let invited = instance
-            .as_organizer(
-                "POST",
-                &format!("/api/projects/{project}/invitations"),
-                &json!({}),
-            )
-            .await;
-        assert_eq!(invited.status, StatusCode::CREATED, "{}", invited.text);
-        let later: Vec<i64> = instance.outbox().await[1..]
-            .iter()
-            .map(|queued| queued.member_id)
-            .collect();
-        assert!(later.contains(&mia));
-        assert!(!later.contains(&ben));
+        for body in [json!({}), json!({ "memberIds": [] })] {
+            for id in [project, project + 1] {
+                let refused = instance
+                    .as_organizer("POST", &format!("/api/projects/{id}/invitations"), &body)
+                    .await;
+                assert_eq!(refused.status, StatusCode::UNPROCESSABLE_ENTITY, "{body}");
+                assert_eq!(
+                    refused.json,
+                    json!({ "errors": [{ "field": "memberIds", "code": "required" }] })
+                );
+            }
+        }
+        assert_eq!(instance.link_state(project, mia).await, Value::Null);
+        let outbox = instance.outbox().await;
+        assert_eq!(outbox.len(), 1);
+        assert_eq!(
+            instance.page(&outbox[0].secret()).await.status,
+            StatusCode::OK
+        );
     }
 
     #[tokio::test]
@@ -2859,23 +2864,6 @@ mod integration {
         assert_eq!(outbox[0].member_id, mia);
         assert!(instance.asked(project, mia).await);
         assert_eq!(instance.line_up(project).await, vec![clara]);
-    }
-
-    #[tokio::test]
-    async fn every_eligible_member_without_ids() {
-        let instance = instance().await;
-        let project = instance.project("Weihnachtsoratorium").await;
-        instance.gathering_in(project, 5, 6).await;
-        let mia = instance.member("Mia").await;
-        let invited = instance
-            .as_organizer(
-                "POST",
-                &format!("/api/projects/{project}/invitations"),
-                &json!({}),
-            )
-            .await;
-        assert_eq!(invited.json, json!({ "count": 2 }));
-        assert!(instance.asked(project, mia).await);
     }
 
     #[tokio::test]

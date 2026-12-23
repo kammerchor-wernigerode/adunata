@@ -364,10 +364,10 @@ async fn revoke<S: Wiring>(
     params(("id" = i64, Path, description = "Id of the gathering")),
     request_body = InvitationRequest,
     responses(
-        (status = 201, description = "Members invited and their mail queued", body = Invited),
+        (status = 201, description = "Members invited and their mail queued. Skips members who are inactive or already invited", body = Invited),
         (status = 401, description = "No valid organizer session"),
         (status = 404, description = "No such gathering"),
-        (status = 422, description = "The gathering is cancelled, has ended or lies in a project", body = web::ValidationErrors),
+        (status = 422, description = "`memberIds` is missing or empty, or the gathering is cancelled, has ended or lies in a project", body = web::ValidationErrors),
     )
 )]
 async fn invite<S: Wiring>(
@@ -376,6 +376,11 @@ async fn invite<S: Wiring>(
     Path(id): Path<i64>,
     Json(request): Json<InvitationRequest>,
 ) -> Response {
+    let use_case = "invite members to a gathering";
+    let chosen = match request.chosen() {
+        Ok(chosen) => chosen,
+        Err(error) => return action(use_case, invalid(vec![error])),
+    };
     let sent = application::invite_members(
         &state.transactions(),
         &Tables,
@@ -383,11 +388,8 @@ async fn invite<S: Wiring>(
         &state.instance(),
         &organizer,
         GatheringId(id),
-        request.chosen().as_deref(),
+        &chosen,
     )
     .await;
-    action(
-        "invite members to a gathering",
-        answered(sent, refused, invited),
-    )
+    action(use_case, answered(sent, refused, invited))
 }

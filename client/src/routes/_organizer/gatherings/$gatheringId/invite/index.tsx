@@ -25,6 +25,7 @@ import { dataOf, failedToLoad } from '@/lib/dataOf'
 import { CheckStep } from '@/components/invite/CheckStep'
 import { type Choice, ChoiceStep } from '@/components/invite/ChoiceStep'
 import { activeMembers, gatheringOptions, shortSpan } from '@/components/invite/choice'
+import { useChoice } from '@/components/invite/useChoice'
 
 type InviteSearch = { step?: 'check' }
 
@@ -40,9 +41,7 @@ export const Route = createFileRoute('/_organizer/gatherings/$gatheringId/invite
   component: InvitePage,
 })
 
-const emptyChoice: Choice = { ticked: [], search: '', view: 'all' }
-
-/** The choice of members to invite to a gathering in the steps "Choice" and "Check". Each step has its own entry in the history, which also keeps the ticks, the search and the view. */
+/** The choice of members to invite to a gathering in the steps "Choice" and "Check". Each step has its own entry in the history. The ticks, the search and the view of an entry live in the session storage. */
 function InvitePage() {
   const translate = useTranslate()
   const { locale } = useLocale()
@@ -52,7 +51,7 @@ function InvitePage() {
   const { step } = Route.useSearch()
   const navigate = Route.useNavigate()
   const router = useRouter()
-  const choice = useRouterState({ select: (state) => state.location.state.invite }) ?? emptyChoice
+  const { entry, choice, change } = useChoice(leaveCheck)
   const checkFromChoice = useRouterState({ select: (state) => state.location.state.checkFromChoice })
   const gathering = useGetGathering(id)
   const members = useListMembers()
@@ -92,10 +91,10 @@ function InvitePage() {
 
   if (!data) return null
 
-  function change(update: (current: Choice) => Choice) {
+  function leaveCheck(next: Choice) {
     void navigate({
       search: {},
-      state: (previous) => ({ ...previous, invite: update(previous.invite ?? emptyChoice) }),
+      state: (previous) => ({ ...previous, invite: next }),
       replace: true,
       resetScroll: false,
     })
@@ -157,6 +156,7 @@ function InvitePage() {
           sectionNames={new Map(sectionList.map((section) => [section.id, section.name]))}
           projects={projectList.filter((project) => project.activeLineUpCount > 0)}
           options={gatheringOptions(gatheringList, id)}
+          historyEntry={entry}
           choice={choice}
           onChange={change}
           onContinue={toCheck}

@@ -126,7 +126,7 @@ pub async fn invite_members<T, S, P, I>(
     instance: &I,
     _: &OrganizerProof,
     id: GatheringId,
-    chosen: Option<&[MemberId]>,
+    chosen: &[MemberId],
 ) -> Outcome<usize>
 where
     T: Transactions,
@@ -145,7 +145,7 @@ async fn invite<C: Send, S: Store<C>, P: Suppliers<C>, I: Instance>(
     instance: &I,
     connection: &mut C,
     id: GatheringId,
-    chosen: Option<&[MemberId]>,
+    chosen: &[MemberId],
 ) -> Outcome<usize> {
     let planned = match open_gathering(suppliers, connection, id, instance.today()).await? {
         Ok(planned) => planned,
@@ -155,7 +155,7 @@ async fn invite<C: Send, S: Store<C>, P: Suppliers<C>, I: Instance>(
         return Ok(Err(closed.into()));
     }
     let mut candidates = suppliers.active_members(connection).await?;
-    candidates.retain(|member| chosen.is_none_or(|ids| ids.contains(&member.id)));
+    candidates.retain(|member| chosen.contains(&member.id));
     let ids: Vec<MemberId> = candidates.iter().map(|member| member.id).collect();
     let (held, invitations) =
         invitations_for_change(store, suppliers, connection, &[id], &ids).await?;
@@ -573,7 +573,7 @@ mod tests {
 
     const WEEKEND: GatheringId = GatheringId(1);
 
-    fn invited(ports: &Ports, chosen: Option<&[MemberId]>) -> Outcome<usize> {
+    fn invited(ports: &Ports, chosen: &[MemberId]) -> Outcome<usize> {
         run(invite_members(
             ports,
             ports,
@@ -646,7 +646,7 @@ mod tests {
             .with_gathering(gathering(1, &[]))
             .with_notified(1, 5)
             .with_taken_out(1, 6, TakenOut::ByHand);
-        assert_eq!(invited(&ports, None).unwrap(), Ok(2));
+        assert_eq!(invited(&ports, &members(&[4, 5, 6, 7])).unwrap(), Ok(2));
         assert_eq!(
             ports.journal(),
             Journal::of(&[
@@ -668,7 +668,7 @@ mod tests {
         let ports = Ports::with_members(&[4, 5])
             .with_member(7, false)
             .with_gathering(gathering(1, &[]));
-        assert_eq!(invited(&ports, Some(&members(&[5, 7, 99]))).unwrap(), Ok(1));
+        assert_eq!(invited(&ports, &members(&[5, 7, 99])).unwrap(), Ok(1));
         assert!(ports.invitation(1, 5).is_some());
         assert!(ports.invitation(1, 7).is_none());
     }
@@ -684,7 +684,7 @@ mod tests {
                 .with_project(7, &[4])
                 .with_notified(1, 4);
             let refusal = InvitationRefusal::Closed(closed);
-            assert_eq!(invited(&ports, None).unwrap(), Err(refusal));
+            assert_eq!(invited(&ports, &members(&[4])).unwrap(), Err(refusal));
             assert_eq!(notified(&ports).unwrap(), Err(refusal));
             assert_eq!(reminded(&ports).unwrap(), Err(refusal));
             assert_eq!(resent(&ports, 104).unwrap(), Err(refusal));
@@ -701,7 +701,7 @@ mod tests {
     fn a_gathering_in_a_project_refuses_the_plain_invitation() {
         let ports = Ports::with_members(&[4]).with_gathering(gathering(1, &[7]));
         assert_eq!(
-            invited(&ports, None).unwrap(),
+            invited(&ports, &members(&[4])).unwrap(),
             Err(InvitationRefusal::Closed(Closed::InProject))
         );
     }
@@ -800,7 +800,7 @@ mod tests {
         let ports = Ports::with_members(&[4])
             .with_gathering(gathering(1, &[]))
             .failing_at("queue invitation 104 with secret-1 for 4");
-        assert!(invited(&ports, None).is_err());
+        assert!(invited(&ports, &members(&[4])).is_err());
         assert!(!ports.journal().holds("commit"));
     }
 
