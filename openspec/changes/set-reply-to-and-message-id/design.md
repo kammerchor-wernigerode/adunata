@@ -27,6 +27,8 @@ The outbox may send one mail twice, when an attempt ends at the time limit or th
 
 `SmtpMailer` gets a field `reply_to: Option<Address>` next to `sender` and `confine_to`. `Delivery::new` fills it with the contact mail address from the configuration. The header carries the bare address without a name. It does not depend on confinement.
 
+`Delivery::new` turns a domain with characters outside ASCII into its ASCII form with the crate `url`, which the binary already uses. `lettre` writes `Reply-To` unchanged and asks the mail server for SMTPUTF8 only when an address of the envelope needs it. A strict server could then refuse every mail because of the contact mail address alone. The page of an invalid personal link keeps the address as the operator wrote it. A part before the at sign with characters outside ASCII has no ASCII form, so Adunata refuses such an address at start-up. Leaving out the header for it was rejected, because answers would then go to the sender without a word to the operator.
+
 Storing the address with each message was rejected. It needs a column and a migration, and a mail that waits would keep an address the operator has already replaced.
 
 No record is needed, because the concept [mail delivery](../../../docs/arc42/08-cross-cutting-concepts.md#mail-delivery) in section 8 holds the subject.
@@ -59,5 +61,7 @@ Section 8, concept mail delivery: Delivery sets the address for answers and the 
 ## Risks / Trade-offs
 
 - [The contact mail address reaches every recipient] → The setting is already public on the page of an invalid link, and the configuration reference names the new use.
+- [An answer can quote a personal link, which works without a password, and reaches everyone who reads the contact mail address] → The configuration reference advises an address that only organizers read.
+- [An instance whose contact mail address has characters outside ASCII before the at sign no longer starts after the update] → Accepted. The message at start-up names the setting and what it expects.
 - [A mail that waits while the operator sets or removes the contact mail address has the old reply line and the new header] → Accepted. It concerns only mails that wait during a restart, and the member can still answer with the button.
 - [The `Message-ID` shows the running number of the mail in the outbox and the time it was queued] → Accepted. The number says roughly how many mails the instance has sent and names no person. The header `Date` shows almost the same time.

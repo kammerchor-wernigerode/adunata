@@ -3,11 +3,15 @@
 ## ADDED Requirements
 
 ### Requirement: Answers go to the contact mail address
-When the operator set the contact mail address of the instance, every mail SHALL carry the header `Reply-To` with that address and no other. This SHALL hold for a confined mail too. Without a contact mail address no mail SHALL carry the header `Reply-To`.
+When the operator set the contact mail address of the instance, every mail SHALL carry the header `Reply-To` with that address and no other. This SHALL hold for a confined mail too. When the domain of the address holds characters outside ASCII, the header SHALL carry the domain in its ASCII form. Without a contact mail address no mail SHALL carry the header `Reply-To`.
 
 #### Scenario: Contact mail address set
 - **WHEN** the operator set the contact mail address `orga@example.org` and Adunata delivers a mail
 - **THEN** the mail server receives the mail with the header `Reply-To: orga@example.org` and with the configured sender address in `From`
+
+#### Scenario: Contact mail address with an international domain
+- **WHEN** the operator set the contact mail address `orga@bücher.example` and Adunata delivers a mail
+- **THEN** the mail server receives the mail with the header `Reply-To: orga@xn--bcher-kva.example`
 
 #### Scenario: No contact mail address
 - **WHEN** the operator set no contact mail address and Adunata delivers a mail
