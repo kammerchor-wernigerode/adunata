@@ -1,14 +1,22 @@
-import { copyFile } from 'node:fs/promises'
+import { readFile, writeFile } from 'node:fs/promises'
 import sitemap from '@astrojs/sitemap'
 import { defineConfig, envField, fontProviders } from 'astro/config'
 
 const typeface = '@fontsource-variable/familjen-grotesk'
-const typefaceLicense = new URL(`node_modules/${typeface}/LICENSE`, import.meta.url)
+const notices = [
+  { name: 'Familjen Grotesk', license: 'OFL-1.1', file: `node_modules/${typeface}/LICENSE` },
+  { name: 'GitHub mark of Octicons 17.0.0', license: 'MIT', file: 'licenses/octicons.txt' },
+]
 
-const shipTypefaceLicense = {
-  name: 'ship-typeface-license',
+async function noticeText({ name, license, file }) {
+  const text = await readFile(new URL(file, import.meta.url), 'utf8')
+  return `${name} (${license})\n\n${text.trim()}\n`
+}
+
+const shipLicenses = {
+  name: 'ship-licenses',
   hooks: {
-    'astro:build:done': ({ dir }) => copyFile(typefaceLicense, new URL('_astro/fonts/familjen-grotesk-license.txt', dir)),
+    'astro:build:done': async ({ dir }) => writeFile(new URL('licenses.txt', dir), (await Promise.all(notices.map(noticeText))).join('\n\n')),
   },
 }
 
@@ -30,5 +38,5 @@ export default defineConfig({
     },
   ],
   image: { service: { entrypoint: 'astro/assets/services/sharp', config: { webp: { lossless: true } } } },
-  integrations: [sitemap(), shipTypefaceLicense],
+  integrations: [sitemap(), shipLicenses],
 })

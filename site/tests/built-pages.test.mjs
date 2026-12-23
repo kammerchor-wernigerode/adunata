@@ -106,7 +106,8 @@ test('every icon of the manifest exists', () => {
   assert.deepEqual(icons.map(({ src }) => src).filter((src) => !existsSync(new URL(`.${src}`, dist))), [])
 })
 
-test('the license text of the typeface ships next to its font files', () => {
-  assert.notDeepEqual(builtFiles('.woff2').filter((file) => file.startsWith('_astro/fonts/')), [])
-  assert.match(read('_astro/fonts/familjen-grotesk-license.txt'), /SIL OPEN FONT LICENSE Version 1\.1/)
+test('licenses.txt holds the license texts of typeface and GitHub mark', () => {
+  const licenses = read('licenses.txt')
+  assert.match(licenses, /SIL OPEN FONT LICENSE Version 1\.1/)
+  assert.match(licenses, /Copyright \(c\) \d+ GitHub Inc\./)
 })
