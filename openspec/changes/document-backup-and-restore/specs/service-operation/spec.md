@@ -1,0 +1,51 @@
+# Spec Delta
+
+## ADDED Requirements
+
+### Requirement: Documented backup
+The operating documentation SHALL describe how an operator backs up an instance for each supported installation method. It SHALL name the database, the settings and the secrets as the parts of a backup and say where each method keeps them. It SHALL say that a backup needs the same protection as the database.
+
+#### Scenario: Parts of a backup
+- **WHEN** an operator reads the guide for backup and restore
+- **THEN** it names the database, the settings and the secrets and says for NixOS, the container and the release binary where settings and secrets live
+
+#### Scenario: Back up a running instance
+- **WHEN** an operator runs the backup command of the guide for their installation method while Adunata runs
+- **THEN** they get one file with all data of the instance, which only their user can read, and Adunata keeps running
+
+#### Scenario: Confidential content
+- **WHEN** an operator reads what a backup holds
+- **THEN** the guide says that it holds personal data and the content of waiting mail with its personal links, and that it needs the same protection as the database
+
+### Requirement: Documented restore
+The operating documentation SHALL describe for each supported installation method how an operator restores a backup into an empty database. An instance of the release that wrote the backup SHALL start on the restored database and hold the data of the backup.
+
+#### Scenario: Start on a restored database
+- **WHEN** an operator restores a backup into an empty database as the guide describes and starts the release that wrote it
+- **THEN** the health endpoint reports ready, the instance holds the data of the backup and the database user of Adunata owns every restored table and schema of Adunata
+
+#### Scenario: Current database stays until the restore worked
+- **WHEN** an operator follows the restore in the guide on a host whose database still exists
+- **THEN** the old database stays under another name until the operator deletes it
+
+#### Scenario: Release for a restore
+- **WHEN** an operator reads the restore in the guide
+- **THEN** it says that the release must be the one that wrote the backup or a newer one and that an older release exits with status 65
+
+### Requirement: Waiting mail after a restore
+Adunata SHALL send mail that waited in the outbox at the time of the backup after a restore, even when it had sent that mail after the backup. The operating documentation SHALL say so.
+
+#### Scenario: Mail sent between backup and restore
+- **WHEN** a mail waits at the time of the backup, Adunata delivers it afterwards and an operator then restores the backup and starts the instance
+- **THEN** the mail server receives the mail a second time
+
+#### Scenario: Notice in the guide
+- **WHEN** an operator reads the restore in the guide
+- **THEN** it says before the step that starts the instance that waiting mail goes out again
+
+### Requirement: Backup before an update
+The operating documentation SHALL ask for a backup before each update and link to the guide for backup and restore.
+
+#### Scenario: Read the section about updates
+- **WHEN** an operator reads the section about updates in the installation guide
+- **THEN** it asks for a backup before the step that installs the newer release and links to the guide for backup and restore

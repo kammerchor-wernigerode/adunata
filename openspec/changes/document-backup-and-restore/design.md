@@ -1,0 +1,114 @@
+# Design
+
+## Context
+
+- All state of an instance lives in one PostgreSQL database. The migrations create five schemas and leave the table of applied migrations in `public`. They create no role and no extension.
+- The database user `adunata` owns its database on NixOS and in the container. Later migrations change existing tables, so the user must also own every restored table.
+- With `POSTGRES_USER: adunata`, as in the Compose file of the installation guide, `adunata` is the superuser of that PostgreSQL. On NixOS and next to the release binary the superuser is `postgres`.
+- Adunata creates its schemas at every start on an empty database. On a new host the database is therefore no longer empty once the service has started, and a restore into it fails with `schema "access" already exists`.
+- The bootstrap settings create the first organizer again on an empty database. An organizer after a restore therefore proves nothing about the restore.
+- Delivery takes a waiting message once its next attempt is due and removes its content when the mail server accepts it. A restored database holds the message as waiting again.
+- The virtual machine `container` runs PostgreSQL on its host and has no Docker Compose. A NixOS test has no network, so it cannot pull the image of PostgreSQL.
+
+## Goals / Non-Goals
+
+**Goals:**
+
+- One short guide with commands that an operator can copy.
+- A check that fails when the documented restore no longer yields a working instance.
+
+**Non-Goals:**
+
+- A command of Adunata, an option of the NixOS module or a timer for backups. Scheduling, retention and storage of backups stay with the operator.
+- Backups of the files of PostgreSQL, continuous archiving and replication.
+- A setting that holds back waiting mail after a restore.
+
+## Decisions
+
+### A guide of its own
+
+The guide is `docs/operating/backup.md` with the title "Backup and restore". The installation guide is long already, and an operator looks for a restore under pressure. The guide links to the installation guide and the configuration reference for the place of settings and secrets where they describe it. A section in the installation guide was the alternative.
+
+### Dump in the custom format of `pg_dump`
+
+The backup is one file from `pg_dump --format=custom`. It is consistent while Adunata runs, so a backup needs no stop. `pg_restore --single-transaction` then restores everything or nothing. A plain SQL file with `psql` needs more options for the same safety. The command runs in a subshell with `umask 077`, so only the user who runs it can read the file.
+
+NixOS and the release binary with PostgreSQL on the same host share their commands, run as root:
+
+```sh
+(umask 077 && sudo -u postgres pg_dump --format=custom adunata > adunata.dump)
+```
+
+The container uses the tools in the PostgreSQL container, in the directory of the Compose file:
+
+```sh
+(umask 077 && docker compose exec -T postgres pg_dump --username=adunata --format=custom adunata > adunata.dump)
+```
+
+For PostgreSQL on another host, the guide says in one sentence to run the commands for the database there. The tools then have the version of the server.
+
+### Rename the old database instead of dropping it
+
+A restore first stops Adunata, renames the existing database to `adunata_before_restore` and creates an empty one. The operator drops the renamed database once the instance works. A damaged backup then costs no data. The rename also covers a new host, where the service may already have created its schemas. Dropping the database at once or `pg_restore --clean` would destroy data before the restore has worked.
+
+NixOS and release binary:
+
+```sh
+systemctl stop adunata
+sudo -u postgres psql --command='ALTER DATABASE adunata RENAME TO adunata_before_restore'
+sudo -u postgres createdb --owner=adunata adunata
+sudo -u postgres pg_restore --single-transaction --no-owner --role=adunata --dbname=adunata < adunata.dump
+systemctl start adunata
+```
+
+Container:
+
+```sh
+docker compose stop adunata
+docker compose up --detach postgres
+docker compose exec -T postgres psql --username=adunata --dbname=postgres --command='ALTER DATABASE adunata RENAME TO adunata_before_restore'
+docker compose exec -T postgres createdb --username=adunata adunata
+docker compose exec -T postgres pg_restore --username=adunata --single-transaction --no-owner --dbname=adunata < adunata.dump
+docker compose up --detach adunata
+```
+
+`--no-owner --role=adunata` makes `adunata` the owner of everything restored, whoever owned it before. The sequence for NixOS was run against PostgreSQL 17.11 with all current migrations. It restored every schema and table with the owner `adunata`.
+
+The guide splits these commands into steps, so that settings, secrets, the right release and the notice about waiting mail come before the start.
+
+### What the guide says besides the commands
+
+- Where settings and secrets live. On NixOS these are the system configuration and the files that the `passwordFile` options name. For the container they are the Compose file, the files of its secrets and every file it mounts, such as a configuration file or an authority. For the release binary they are the files in `/etc/adunata`.
+- The dump holds no database user. The NixOS module and the PostgreSQL image create it. With the release binary on a new host, the operator creates it before the restore, with the password from the backup of the secrets.
+- The release must be the one that wrote the backup or a newer one, and an older one exits with status 65. The guide recommends the release that wrote it and links to the section about updates, which names the limits before the first stable release. An operator therefore notes the release with each backup.
+- The instance returns to the state of the backup. Later answers and changes are lost, and what someone deleted or revoked since then is back, including personal links.
+- Waiting mail goes out again, also when Adunata had sent it after the backup.
+- A backup holds personal data and the content of waiting mail with its personal links, so it needs the same protection as the database. The secrets need it as well.
+
+### Proof in the NixOS VM test
+
+A subtest on the machine `nixos` in `nix/test.nix` runs after the subtests of the database over TLS and before "Stop gracefully". It uses the commands of the guide for NixOS literally:
+
+1. Stop Mailpit and request a sign-in link, so one message waits in the outbox.
+2. Back up the database.
+3. Start Mailpit, make the message due with the `UPDATE` that the machine `container` already uses and wait until Mailpit holds one mail.
+4. Stop Adunata, rename the database, create an empty one, restore and start Adunata.
+5. Assert that the health endpoint reports ready, that the identifiers of the messages and of the members equal those at the time of the backup, that no table and no schema of Adunata has another owner than `adunata`, and that Mailpit receives the mail a second time.
+
+The waiting message is data that the bootstrap settings cannot create, and it proves the notice about mail as well. The unit names no database file for Mailpit, so its count starts at zero after the restart. `request_sign_in` waits for the port of Mailpit, so the subtest needs the request without that wait. The wait for the second mail follows the existing `assert_mail_arrives`, which polls for a state.
+
+The release binary has the same commands and gets no second run. The commands of the container differ only in how they reach PostgreSQL and are not part of the VM test, for the reason in the context. The builder runs them once by hand. A test that reads the commands out of the guide was rejected, because it needs a parser for one use.
+
+### Architecture documentation and records
+
+- `docs/arc42/08-cross-cutting-concepts.md`: the sentence in "Persistence and migrations" about going back to an older release links to the guide. The row "Installation" in "Testing" adds that a restored backup starts.
+- `docs/arc42/11-risks-and-technical-debt.md`: the row about the missing backup and restore goes, because the guide closes it.
+
+No decision here needs a record. The guide is documentation for operators, and the subtest is about how tests run, which is no architecture. The way back to an older release already has its place in "Persistence and migrations".
+
+## Risks / Trade-offs
+
+- [The commands in the guide and in the test drift apart] → The guide names no test, but the task for the test demands the same commands, and a reviewer sees both files side by side.
+- [The commands for the container have no automatic check] → They use the same tools and options, and a task runs them by hand against the Compose setup.
+- [The subtest makes the VM test longer] → It adds one restart of Adunata and Mailpit and no new machine.
+- [A restore sends mail again that members already received] → The guide says so before the step that starts the instance.
