@@ -31,6 +31,46 @@
         "PostgreSQL"
       ];
 
+      nixpkgsShipsFixedPnpm = pkgs: pkgs.lib.versionAtLeast pkgs.pnpm.version "12.10.0";
+
+      fixedPnpmBinaries = {
+        x86_64-linux = {
+          platform = "linux-x64-musl";
+          hash = "sha512-zUBAx9QItglXuR1ds6BYCNi/K+jYzIshfOUZca8wrbarVv9l6dsck7YDTV5Lu/I5slG5+N83wo7txij9azzdnQ==";
+        };
+        aarch64-linux = {
+          platform = "linux-arm64-musl";
+          hash = "sha512-QLxTQdIv48YhEDVpqjjWPO1DHOalo0mHKf64yxwFpItf0M1oJS9+DdGj2OKB6g65ZIB9RAsImV4rOl66Zm/VqQ==";
+        };
+        aarch64-darwin = {
+          platform = "darwin-arm64";
+          hash = "sha512-TORKHG9GItCv7/14kQ6zZXSn/bygexOmhQGQnGHNVMjOZnIGO//3tgyXFJGYUhsVCst9F3JllzvWfFikxpE9HA==";
+        };
+      };
+
+      fixedPnpm =
+        pkgs:
+        let
+          binary = fixedPnpmBinaries.${pkgs.stdenv.hostPlatform.system};
+        in
+        pkgs.stdenvNoCC.mkDerivation (finalAttrs: {
+          pname = "pnpm";
+          version = "12.29.0";
+          src = pkgs.fetchurl {
+            url = "https://registry.npmjs.org/@pnpm/exe.${binary.platform}/-/exe.${binary.platform}-${finalAttrs.version}.tgz";
+            inherit (binary) hash;
+          };
+          installPhase = "install -D pnpm $out/bin/pnpm";
+          dontFixup = true;
+          passthru = { inherit (pkgs.pnpm) nodejs-slim; };
+          meta = {
+            license = pkgs.lib.licenses.mit;
+            mainProgram = "pnpm";
+          };
+        });
+
+      pnpmOf = pkgs: if nixpkgsShipsFixedPnpm pkgs then pkgs.pnpm else fixedPnpm pkgs;
+
       toolsOf = pkgs: {
         inherit (pkgs)
           binutils
@@ -45,7 +85,6 @@
           nodejs_26
           openssl
           patchelf
-          pnpm
           postgresql_17
           python3
           rust-analyzer
@@ -55,6 +94,7 @@
           skopeo
           zizmor
           ;
+        pnpm = pnpmOf pkgs;
         rustc-prebuilt = pkgs.rust.packages.prebuilt.rustc;
       };
 
@@ -597,11 +637,16 @@
                   (builtins.fromJSON (builtins.readFile ./client/package.json)).packageManager or "no version";
               in
               pkgs.runCommand "check-pnpm-version" { } (
-                if pinned == "pnpm@${tools.pnpm.version}" then
+                if nixpkgsShipsFixedPnpm pkgs then
+                  ''
+                    echo "nixpkgs ships the fixed pnpm ${pkgs.pnpm.version}. Remove nixpkgsShipsFixedPnpm, fixedPnpmBinaries, fixedPnpm and pnpmOf from flake.nix and use the pnpm of nixpkgs. Set packageManager in client/package.json to pnpm@${pkgs.pnpm.version}."
+                    exit 1
+                  ''
+                else if pinned == "pnpm@${tools.pnpm.version}" then
                   "touch $out"
                 else
                   ''
-                    echo "packageManager in client/package.json pins ${pinned}, but nixpkgs ships pnpm ${tools.pnpm.version}. Set packageManager to pnpm@${tools.pnpm.version}."
+                    echo "packageManager in client/package.json pins ${pinned}, but the flake uses pnpm ${tools.pnpm.version}. Set packageManager to pnpm@${tools.pnpm.version}."
                     exit 1
                   ''
               );
