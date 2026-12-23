@@ -26,7 +26,7 @@
 
 - [ ] 5.1 Add `site/` to the paths of the job `changes`, add its output `site` and the job `site`, and let `Verdict` read the result. Verify with `actionlint` or a dry read that the workflow is valid, and on the pull request that a change of only `site/` runs the job `site` and skips `build` and `e2e`.
 - [ ] 5.2 Add `.github/workflows/site.yaml` with build, upload and deployment, every action pinned to a commit. Verify that a manual run on the branch builds and uploads the artifact, and that the deployment is limited to `main`.
-- [ ] 5.3 Add the site to `.github/dependabot.yml` and to the workflow `advisories`. Verify that `pnpm audit --audit-level high` passes in `site/` and that the workflow file is valid.
+- [x] 5.3 Add the site to `.github/dependabot.yml` and to the workflow `advisories`. Verify that `pnpm audit --audit-level high` passes in `site/` and that the workflow file is valid.
 - [ ] 5.4 Describe the job `site`, the new path of `changes` and the workflow `site` in `docs/maintenance/ci.md`, the packages of the site in `docs/maintenance/dependency-updates.md` and the settings for GitHub Pages in `docs/maintenance/repository-settings.md`. Verify that `python3 dev/markdown_links.py` prints nothing.
 
 ## 6. Rules and guide
