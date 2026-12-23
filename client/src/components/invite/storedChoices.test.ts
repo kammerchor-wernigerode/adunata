@@ -35,3 +35,13 @@ it('keeps a change while the session storage throws', () => {
   storeChoice('entry', choice)
   expect(storedChoice('entry')).toEqual(choice)
 })
+
+it('brings back no older choice on a reload after a change that the session storage refused', () => {
+  storeChoice('entry', choice)
+  vi.spyOn(Storage.prototype, 'setItem').mockImplementation(() => {
+    throw new Error('full')
+  })
+  storeChoice('entry', { ...choice, ticked: [] })
+  forgetChoicesInMemory()
+  expect(storedChoice('entry')).toBeUndefined()
+})

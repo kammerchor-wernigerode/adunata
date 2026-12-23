@@ -22,6 +22,7 @@ function readChoice(entry: string): Choice | undefined {
 
 function writeChoice(entry: string, choice: Choice) {
   try {
+    sessionStorage.removeItem(storagePrefix + entry)
     sessionStorage.setItem(storagePrefix + entry, JSON.stringify(choice))
   } catch {
     return
