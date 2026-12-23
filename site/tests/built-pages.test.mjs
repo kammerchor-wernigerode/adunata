@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict'
 import { spawnSync } from 'node:child_process'
+import { createHash } from 'node:crypto'
 import { existsSync, readdirSync, readFileSync } from 'node:fs'
 import { test } from 'node:test'
 
@@ -59,6 +60,16 @@ for (const page of pages) {
       .map((address) => address.replace(origin, ''))
       .filter((address) => address.startsWith('/') && address.includes('.'))
     assert.deepEqual(files.filter((file) => !existsSync(new URL(`.${file}`, dist))), [])
+  })
+
+  test(`${page} holds a strict policy and no style that it blocks`, () => {
+    const html = read(page)
+    const policy = html.match(/<meta http-equiv="content-security-policy" content="([^"]*)"/)?.[1] ?? ''
+    const styles = [...html.matchAll(/<style[^>]*>([\s\S]*?)<\/style>/g)].map((match) => createHash('sha256').update(match[1]).digest('base64'))
+    assert.match(policy, /default-src 'none'/)
+    assert.doesNotMatch(policy, /unsafe|https?:|\*/)
+    assert.deepEqual(styles.filter((hash) => !policy.includes(`'sha256-${hash}'`)), [])
+    assert.deepEqual(html.match(/<[a-z][^>]*\sstyle=/gi) ?? [], [])
   })
 
   test(`${page} runs no script`, () => {

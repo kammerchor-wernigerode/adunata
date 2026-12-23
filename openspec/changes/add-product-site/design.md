@@ -67,6 +67,14 @@ Both pages say that Adunata is still in development. The build shows the notice 
 
 Alternative: Publishing the site only with the first stable release needs no notice, but nobody could judge Adunata until then.
 
+### Each page carries a Content Security Policy
+
+GitHub Pages sends no headers of our choice, so the policy stands in a `meta` element. Astro writes it during the build with the hash of each style it puts into a page. The policy starts from `default-src 'none'` and admits pictures, typeface, styles and manifest of the site itself. It also admits requests to the site itself, because Lighthouse otherwise cannot read `robots.txt` and `llms.txt` and calls them invalid. A policy in a `meta` element cannot forbid other sites to frame a page. That does no harm, because the pages take no input.
+
+The policy blocks `style` attributes, so the drawings and pictures have none. The stylesheet counts the figures of the choir for their delay, and the browser takes the height of a picture from its `width` and `height`. The dev server of Astro sends no policy, so the test looks for the policy, the hashes and `style` attributes in the built pages.
+
+Alternative: `'unsafe-inline'` for styles keeps the attributes, but the policy then admits every style that gets into a page.
+
 ### Pictures come in cut, Astro makes the formats
 
 The designs cut each picture out of a full capture with CSS, which ships about five megabytes for twelve cuts. The cuts are made once, outside the repository, with the boxes the design uses. `src/assets/` gets one PNG per cut and colour scheme from captures at a scale of two. The page asks Astro's image service for lossless WebP in the size of the PNG and writes a `picture` element whose source for the dark scheme carries the media query. Width and height stand in the markup, so the page does not jump while it loads.

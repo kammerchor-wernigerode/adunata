@@ -24,6 +24,12 @@ export default defineConfig({
   site: 'https://adunata.kammerchor-wernigerode.de',
   trailingSlash: 'never',
   build: { format: 'file' },
+  markdown: { syntaxHighlight: false },
+  security: {
+    csp: {
+      directives: ["default-src 'none'", "img-src 'self'", "connect-src 'self'", "manifest-src 'self'", "base-uri 'none'", "form-action 'none'"],
+    },
+  },
   env: { schema: { DOCS_REVISION: envField.string({ context: 'server', access: 'public', default: 'main' }) } },
   fonts: [
     {

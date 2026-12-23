@@ -28,6 +28,7 @@
 - [x] 4.2 Add the sitemap, `robots.txt`, `llms.txt`, `humans.txt`, the web app manifest with its icons and the metadata in the head, as the design describes. Extend the test: the sitemap and `llms.txt` hold every page, and every file that the head or the manifest names exists. Verify that each new assertion fails when its rule is broken.
 - [x] 4.3 Write `licenses.txt` with the licenses of typeface and Octicons in a hook of the build. Verify that the test fails when one of them is missing.
 - [x] 4.4 Add `tsconfig.json` and the script `check` with `astro check`, and run it in the job `site` and in the workflow `site`. Verify that it fails for a picture without alternative text.
+- [x] 4.5 Let Astro write a Content Security Policy into each page and move the `style` attributes of drawings and pictures into stylesheets. Verify in a browser that no page breaks its policy and that layout and animation stay the same, and that the test fails for a `style` attribute and for a missing policy.
 
 ## 5. CI, publication and updates
 

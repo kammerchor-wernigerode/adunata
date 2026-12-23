@@ -137,11 +137,15 @@ Both pages SHALL have no violation of the rules of axe in light and in dark mode
 - **THEN** it reports no violation
 
 ### Requirement: Nothing loads from another host
-The site SHALL serve its typeface, its pictures and its styles itself. A page SHALL make no request to another host while it loads. The site SHALL set no cookie and run no script that reports the visit to anyone. The site SHALL serve the license text of its typeface and of each other third-party part it ships.
+The site SHALL serve its typeface, its pictures and its styles itself. A page SHALL make no request to another host while it loads. The site SHALL set no cookie and run no script that reports the visit to anyone. Each page SHALL carry a Content Security Policy that admits only files of the site and the styles that the build wrote into the page. The site SHALL serve the license text of its typeface and of each other third-party part it ships.
 
 #### Scenario: A page loads
 - **WHEN** a browser loads either page
 - **THEN** every request goes to the host of the site
+
+#### Scenario: Something foreign gets into a page
+- **WHEN** a page holds a script, a style or a picture from another host
+- **THEN** the Content Security Policy of the page keeps the browser from loading it
 
 #### Scenario: The licenses of third-party parts
 - **WHEN** a reader opens `/licenses.txt`

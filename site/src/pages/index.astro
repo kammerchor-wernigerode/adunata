@@ -147,7 +147,14 @@ import '../styles/drawing.css'
   .singer, .travel, .laptop { --position: 4.2; }
 
   @media (prefers-reduced-motion: no-preference) {
-    .figure { animation: appear .8s calc(var(--i) * 60ms) ease-out backwards; }
+    .figure { animation: appear .8s calc((var(--group, 0) + var(--step, 0)) * 60ms) ease-out backwards; }
+    .choir > g:nth-child(5n + 3) { --step: 1; }
+    .choir > g:nth-child(5n + 4) { --step: 2; }
+    .choir > g:nth-child(5n) { --step: 3; }
+    .choir > g:nth-child(5n + 1) { --step: 4; }
+    .choir > g:nth-child(n + 7) { --group: 5; }
+    .choir > g:nth-child(n + 12) { --group: 10; }
+    .choir > g:nth-child(n + 17) { --group: 15; }
     @keyframes appear { from { opacity: 0; } }
   }
 

@@ -21,7 +21,7 @@ const light = capture('light')
 const dark = await getImage({ src: capture('dark'), format: 'webp' })
 ---
 
-<div class:list={['picture', className]} style={`aspect-ratio: ${light.width} / ${light.height}`}>
+<div class:list={['picture', className]}>
   <picture>
     <source srcset={dark.src} type="image/webp" media="(prefers-color-scheme: dark)">
     <Image src={light} alt={alt} format="webp" />
@@ -29,6 +29,7 @@ const dark = await getImage({ src: capture('dark'), format: 'webp' })
 </div>
 
 <style is:global>
-  .picture { position: relative; overflow: hidden; border: 1px solid var(--edge); border-radius: 8px; }
-  .picture img { display: block; position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; object-position: top; }
+  .picture { position: relative; overflow: hidden; border-radius: 8px; }
+  .picture::after { content: ""; position: absolute; inset: 0; border: 1px solid var(--edge); border-radius: inherit; }
+  .picture img { display: block; width: 100%; height: auto; }
 </style>
