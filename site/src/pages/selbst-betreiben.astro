@@ -5,8 +5,10 @@ import Layout from '../layouts/Layout.astro'
 
 <Layout
   title="Adunata selbst hosten | Open Source unter der AGPL 3.0"
-  description="Adunata selbst betreiben auf einem Linux-Server mit PostgreSQL, Reverse Proxy und Mailserver. Installation als NixOS-Modul, Container-Image oder Binary."
-  keywords={['selbst betreiben', 'selbst hosten', 'Open Source', 'AGPL', 'Linux', 'PostgreSQL', 'NixOS', 'Container']}
+  search={{
+    description: 'Adunata selbst betreiben auf einem Linux-Server mit PostgreSQL, Reverse Proxy und Mailserver. Installation als NixOS-Modul, Container-Image oder Binary.',
+    keywords: ['selbst betreiben', 'selbst hosten', 'Open Source', 'AGPL', 'Linux', 'PostgreSQL', 'NixOS', 'Container'],
+  }}
   link={{ href: '/', text: 'Startseite' }}
 >
   <h1>Adunata auf einem eigenen <span class="unbroken">Linux-Server</span> betreiben</h1>

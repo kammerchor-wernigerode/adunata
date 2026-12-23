@@ -8,12 +8,11 @@ import { overviewText } from '../overview-text'
 
 type Props = {
   title: string
-  description: string
-  keywords: string[]
+  search?: { description: string; keywords: string[] }
   link: { href: string; text: string }
 }
 
-const { title, description, keywords, link } = Astro.props
+const { title, search, link } = Astro.props
 const isFirstPage = link.href !== '/'
 const address = new URL(isFirstPage ? '/' : Astro.url.pathname.replace(/\.html$/, ''), Astro.site)
 const preview = await getImage({ src: overview, format: 'png' })
@@ -34,28 +33,34 @@ const website = {
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <meta name="color-scheme" content="light dark">
     <title>{title}</title>
-    <meta name="description" content={description}>
-    <meta name="keywords" content={keywords.join(', ')}>
     <link rel="icon" href="/favicon.ico" sizes="32x32">
     <link rel="icon" href="/favicon.svg" type="image/svg+xml">
     <link rel="apple-touch-icon" href="/apple-touch-icon.png">
     <link rel="manifest" href="/site.webmanifest">
-    <link rel="canonical" href={address}>
     <link rel="sitemap" href="/sitemap-index.xml">
     <link rel="author" href="/humans.txt">
     <link rel="describedby" type="text/markdown" href="/llms.txt">
-    <meta property="og:type" content="website">
-    <meta property="og:site_name" content="Adunata">
-    <meta property="og:locale" content="de_DE">
-    <meta property="og:url" content={address}>
-    <meta property="og:title" content={title}>
-    <meta property="og:description" content={description}>
-    <meta property="og:image" content={new URL(preview.src, Astro.site)}>
-    <meta property="og:image:width" content={preview.attributes.width}>
-    <meta property="og:image:height" content={preview.attributes.height}>
-    <meta property="og:image:alt" content={overviewText}>
-    <meta name="twitter:card" content="summary_large_image">
-    {isFirstPage && <script is:inline type="application/ld+json" set:html={JSON.stringify(website)} />}
+    {
+      search && (
+        <Fragment>
+          <meta name="description" content={search.description} />
+          <meta name="keywords" content={search.keywords.join(', ')} />
+          <link rel="canonical" href={address} />
+          <meta property="og:type" content="website" />
+          <meta property="og:site_name" content="Adunata" />
+          <meta property="og:locale" content="de_DE" />
+          <meta property="og:url" content={address} />
+          <meta property="og:title" content={title} />
+          <meta property="og:description" content={search.description} />
+          <meta property="og:image" content={new URL(preview.src, Astro.site)} />
+          <meta property="og:image:width" content={preview.attributes.width} />
+          <meta property="og:image:height" content={preview.attributes.height} />
+          <meta property="og:image:alt" content={overviewText} />
+          <meta name="twitter:card" content="summary_large_image" />
+          {isFirstPage && <script is:inline type="application/ld+json" set:html={JSON.stringify(website)} />}
+        </Fragment>
+      )
+    }
     <Font cssVariable="--typeface" preload />
   </head>
   <body>

@@ -1,0 +1,61 @@
+---
+import Nowhere from '../assets/drawings/nowhere.svg'
+import Layout from '../layouts/Layout.astro'
+import '../styles/drawing.css'
+---
+
+<Layout title="Diese Seite gibt es nicht | Adunata" link={{ href: '/', text: 'Startseite' }}>
+  <div class="lost">
+    <div>
+      <h1>Diese Seite gibt es nicht</h1>
+      <ul class="links" role="list">
+        <li><a href="/">Startseite</a></li>
+        <li><a href="/selbst-betreiben">Adunata selbst betreiben</a></li>
+      </ul>
+    </div>
+    <Nowhere class="drawing nowhere" />
+  </div>
+</Layout>
+
+<style is:global>
+  :root { --ground: #fde8e3; }
+
+  @media (prefers-color-scheme: dark) {
+    :root { --ground: #171a2e; }
+  }
+
+  body { display: flex; flex-direction: column; min-height: 100svh; }
+
+  main {
+    --text: var(--ink);
+    display: flex;
+    flex-direction: column;
+    background: var(--salmon);
+    color: var(--ink);
+  }
+
+  .lost {
+    display: flex;
+    flex: 1;
+    flex-direction: column;
+    gap: 2.5rem;
+    margin: 0 var(--gutter);
+    padding-top: clamp(2rem, 4.5cqw, 3.75rem);
+  }
+
+  h1 { font-size: clamp(2.1rem, 1.2rem + 3.9cqw, 4.25rem); line-height: 1.06; letter-spacing: -.025em; }
+  .links { margin-top: 1.5rem; padding: 0; list-style: none; }
+  .links a { display: inline-block; padding-block: .5rem; }
+
+  .drawing.nowhere { --stroke: var(--ink); --fill: #fde8e3; --paper: #fff; display: block; align-self: flex-end; width: min(100%, 21rem); height: auto; }
+
+  footer { --text: var(--ink); flex: 1; padding: .5rem var(--gutter) 1.5rem; border-top: 1.25px solid var(--ink); background: var(--salmon); color: var(--ink); }
+
+  @container (min-width: 48rem) {
+    main { flex: 1; }
+    footer { flex: none; }
+    .lost { flex-direction: row; align-items: end; }
+    .lost > div { flex: 1; margin-block: auto; }
+    .drawing.nowhere { flex: none; width: min(52%, 42rem); }
+  }
+</style>

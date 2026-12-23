@@ -9,12 +9,15 @@ import Travel from '../assets/drawings/travel.svg'
 import AppPicture from '../components/AppPicture.astro'
 import Layout from '../layouts/Layout.astro'
 import { overviewText } from '../overview-text'
+import '../styles/drawing.css'
 ---
 
 <Layout
   title="Probenwochenende planen in Projektchor und Projektorchester | Adunata"
-  description="Adunata zeigt, wer wann beim Probenwochenende da ist und wie viele Schlafplätze fehlen. Eingeladene antworten ohne App und ohne Konto."
-  keywords={['Projektchor', 'Projektorchester', 'Probenwochenende', 'Konzert', 'Zusagen', 'Absagen', 'Anwesenheit', 'Register', 'Übernachtung', 'Schlafplätze', 'Mitfahrgelegenheit']}
+  search={{
+    description: 'Adunata zeigt, wer wann beim Probenwochenende da ist und wie viele Schlafplätze fehlen. Eingeladene antworten ohne App und ohne Konto.',
+    keywords: ['Projektchor', 'Projektorchester', 'Probenwochenende', 'Konzert', 'Zusagen', 'Absagen', 'Anwesenheit', 'Register', 'Übernachtung', 'Schlafplätze', 'Mitfahrgelegenheit'],
+  }}
   link={{ href: '/selbst-betreiben', text: 'Selbst betreiben' }}
 >
   <div class="panel intro">
@@ -131,14 +134,7 @@ import { overviewText } from '../overview-text'
 
   .intro { --overlap: clamp(2.5rem, 7cqw, 5.5rem); position: relative; padding-bottom: var(--overlap); }
   .choir { display: block; width: 100%; height: auto; margin-top: 1.75rem; }
-  .drawing { --stroke: var(--text); --fill: color-mix(in srgb, var(--salmon) 38%, var(--ground)); --paper: var(--ground); overflow: visible; }
   .drawing.choir { --stroke: var(--ink); --fill: #fde8e3; --paper: #fff; }
-  .drawing path, .drawing ellipse { fill: none; stroke: var(--stroke); stroke-width: 1.25px; stroke-linejoin: round; stroke-linecap: round; vector-effect: non-scaling-stroke; }
-  .drawing .agreed, .drawing .filled { fill: var(--fill); }
-  .drawing .paper { fill: var(--paper); }
-  .drawing .tentative { fill: url(#stripes); }
-  .drawing .selected { stroke-width: 2.5px; }
-  .drawing .missing { stroke-dasharray: 3 4; }
 
   .bar .drawing { position: absolute; bottom: calc(100% - .5rem); left: calc(var(--gutter) + var(--position) * var(--day)); width: auto; height: var(--drawing-height); }
   .music-stand { --position: 3.6; }

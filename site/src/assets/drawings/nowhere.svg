@@ -1,0 +1,15 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 -190 340 190" aria-hidden="true" focusable="false">
+  <g transform="translate(40 0)">
+    <path class="filled" d="M-23 0L-25 -94Q-25 -122 -6 -128V-138H6V-128Q25 -122 25 -94L23 0"/>
+    <ellipse class="filled" cx="0" cy="-153" rx="14" ry="17"/>
+    <path class="stroke" d="M-15 -141Q-21 -175 0 -174Q21 -175 15 -141"/>
+    <path class="paper" d="M-21 -98H21V-71H-21ZM-21 -98L0 -83L21 -98"/>
+    <path class="paper" d="M5.5 -155.5Q9.5 -149 8 -146.8Q5.5 -144.5 3 -146.8Q1.5 -149 5.5 -155.5Z"/>
+  </g>
+  <path class="paper" d="M78 -34Q78 -40 84 -40H118Q124 -40 124 -34V0H78Z"/>
+  <path class="stroke" d="M90 -40Q90 -54 101 -54Q112 -54 112 -40M78 -24H124"/>
+  <path class="missing" d="M170 0V-108M322 0V-108M158 -98L246 -180L334 -98"/>
+  <path class="missing" d="M224 0V-62Q224 -82 246 -82Q268 -82 268 -62V0"/>
+  <path class="missing" d="M186 -90H212V-62H186ZM280 -90H306V-62H280Z"/>
+  <ellipse class="missing" cx="246" cy="-126" rx="13" ry="13"/>
+</svg>

@@ -5,7 +5,7 @@ import { test } from 'node:test'
 
 const dist = new URL('../dist/', import.meta.url)
 const origin = 'https://adunata.kammerchor-wernigerode.de'
-const pages = ['index.html', 'selbst-betreiben.html']
+const pages = ['index.html', 'selbst-betreiben.html', '404.html']
 const addresses = [`${origin}/`, `${origin}/selbst-betreiben`]
 const revision = process.env.DOCS_REVISION || 'main'
 const footLinks = {
