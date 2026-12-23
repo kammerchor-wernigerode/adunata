@@ -65,7 +65,7 @@ The archive and the image contain the SBOM, so it must not change between two bu
 
 The SBOM of the image is the one of the archive plus the packages of the image. The archive has none of them, because it uses glibc and libgcc_s of the distribution. The file next to the archives of a release is the SBOM of the archive. The SBOM of the image is in the image and in its attestation. A second file per architecture in the release would invite an operator to read the wrong one.
 
-The check `sbom` in the target `build` validates both documents against the schema with `cyclonedx-python-lib`. It runs on Linux, like `imageClosure`.
+The check `sbom` in the target `build` runs `dev/validate_sbom.py`, which validates both documents against the schema with `cyclonedx-python-lib`. It runs on Linux, like `imageClosure`.
 
 ### Handover from CI
 
