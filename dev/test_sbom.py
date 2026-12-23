@@ -69,6 +69,11 @@ class Sbom(unittest.TestCase):
         self.assertEqual(result.returncode, 1)
         self.assertIn("pkg:npm/tailwindcss@4.0.0", result.stderr)
 
+    def test_bundled_package_matches_a_url_of_pnpm_that_leaves_the_plus_unencoded(self):
+        url = "pkg:npm/%40scope/build@2.0.0+build.5"
+        listed = self.components(client=[client_package(url)], bundled=[{"name": "@scope/build", "version": "2.0.0+build.5"}])
+        self.assertEqual(listed[url]["scope"], "required")
+
     def test_plus_in_a_version_is_encoded_in_the_package_url(self):
         self.assertEqual(self.components()["pkg:cargo/toml@1.2.3%2Bspec-1.1.0"]["version"], "1.2.3+spec-1.1.0")
 

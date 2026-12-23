@@ -4,7 +4,7 @@ import json
 import sys
 import uuid
 from pathlib import Path
-from urllib.parse import quote
+from urllib.parse import quote, unquote
 
 
 def package_url(kind, name, version):
@@ -24,13 +24,13 @@ def crate_components(crates):
 
 
 def client_components(client, bundled):
-    bundled_urls = {package_url("npm", package["name"], package["version"]) for package in bundled}
-    missing = bundled_urls - {component["purl"] for component in client["components"]}
+    bundled_urls = {unquote(package_url("npm", package["name"], package["version"])) for package in bundled}
+    missing = bundled_urls - {unquote(component["purl"]) for component in client["components"]}
     if missing:
         sys.exit(f"The bundle of the client contains packages that pnpm sbom does not list: {', '.join(sorted(missing))}")
     return [
         {key: value for key, value in component.items() if key != "properties"}
-        | {"scope": "required" if component["purl"] in bundled_urls else "excluded"}
+        | {"scope": "required" if unquote(component["purl"]) in bundled_urls else "excluded"}
         for component in client["components"]
     ]
 
