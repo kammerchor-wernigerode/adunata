@@ -13,6 +13,10 @@ The operating documentation SHALL describe how an operator backs up an instance 
 - **WHEN** an operator runs the backup command of the guide for their installation method while Adunata runs
 - **THEN** they get one file with all data of the instance, which only their user can read, and Adunata keeps running
 
+#### Scenario: Backup over an existing file
+- **WHEN** an operator runs the backup command and a dump from an earlier backup exists that others can read
+- **THEN** only the operator's user can read the new dump, and the earlier dump stays as it is when the backup fails
+
 #### Scenario: Confidential content
 - **WHEN** an operator reads what a backup holds
 - **THEN** the guide says that it holds personal data and the content of waiting mail with its personal links, and that it needs the same protection as the database
@@ -24,9 +28,13 @@ The operating documentation SHALL describe for each supported installation metho
 - **WHEN** an operator restores a backup into an empty database as the guide describes and starts the release that wrote it
 - **THEN** the health endpoint reports ready, the instance holds the data of the backup and the database user of Adunata owns every restored table and schema of Adunata
 
+#### Scenario: Settings and secrets on a new host
+- **WHEN** an operator follows the restore in the guide on a new host
+- **THEN** the settings and secrets of the backup are in place before Adunata starts, and no later step overwrites them
+
 #### Scenario: Current database stays until the restore worked
 - **WHEN** an operator follows the restore in the guide on a host whose database still exists
-- **THEN** the old database stays under another name until the operator deletes it
+- **THEN** the old database stays under another name until the operator deletes it, and the guide says how to return to it
 
 #### Scenario: Release for a restore
 - **WHEN** an operator reads the restore in the guide
