@@ -3,6 +3,7 @@ use participation_application::{PlannedGathering, PlannedProject, Section as Kno
 use serde::{Deserialize, Serialize};
 use time::{Date, PrimitiveDateTime};
 use utoipa::ToSchema;
+use web::{ErrorCode, FieldError, field_error};
 
 time::serde::format_description!(iso_date, Date, "[year]-[month]-[day]");
 time::serde::format_description!(
@@ -198,15 +199,34 @@ impl From<application::ResponseCounts> for ResponseCounts {
     }
 }
 
-/// Which members the action reaches. Without ids it reaches every member the route picks, such as every active member who is not invited yet or every recipient of the reminder of a project.
+/// The members to invite, at least one.
 #[derive(Clone, Debug, Default, Deserialize, ToSchema)]
 #[serde(rename_all = "camelCase")]
 pub struct InvitationRequest {
     #[serde(default)]
-    pub member_ids: Option<Vec<i64>>,
+    #[schema(required = true, min_items = 1)]
+    pub member_ids: Vec<i64>,
 }
 
 impl InvitationRequest {
+    pub fn chosen(self) -> Result<Vec<application::MemberId>, FieldError> {
+        if self.member_ids.is_empty() {
+            return Err(field_error("memberIds", ErrorCode::Required));
+        }
+        let member_ids = self.member_ids.into_iter();
+        Ok(member_ids.map(application::MemberId).collect())
+    }
+}
+
+/// Which members of the line-up the reminder of a project reaches. Without ids it reaches every recipient of the reminder.
+#[derive(Clone, Debug, Default, Deserialize, ToSchema)]
+#[serde(rename_all = "camelCase")]
+pub struct ReminderRequest {
+    #[serde(default)]
+    pub member_ids: Option<Vec<i64>>,
+}
+
+impl ReminderRequest {
     pub fn chosen(self) -> Option<Vec<application::MemberId>> {
         let member_ids = self.member_ids?;
         Some(member_ids.into_iter().map(application::MemberId).collect())

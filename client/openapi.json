@@ -346,7 +346,7 @@
         },
         "responses": {
           "201": {
-            "description": "Members invited and their mail queued",
+            "description": "Members invited and their mail queued. Skips members who are inactive or already invited",
             "content": {
               "application/json": {
                 "schema": {
@@ -362,7 +362,7 @@
             "description": "No such gathering"
           },
           "422": {
-            "description": "The gathering is cancelled, has ended or lies in a project",
+            "description": "`memberIds` is missing or empty, or the gathering is cancelled, has ended or lies in a project",
             "content": {
               "application/json": {
                 "schema": {
@@ -1604,7 +1604,7 @@
         },
         "responses": {
           "201": {
-            "description": "Members asked for the project with a new link in place of an old one and their mail queued. An asked member gets the mail \"Invite again\", any other member the first mail of the project. Skips members who are inactive or in the line-up, and members taken off by hand at every gathering the mail would name. Without `memberIds` it also skips asked members. The answer counts the invited members of both kinds",
+            "description": "Members asked for the project with a new link in place of an old one and their mail queued. An asked member gets the mail \"Invite again\", any other member the first mail of the project. Skips members who are inactive or in the line-up, and members taken off by hand at every gathering the mail would name. The answer counts the invited members of both kinds",
             "content": {
               "application/json": {
                 "schema": {
@@ -1620,7 +1620,7 @@
             "description": "No such project"
           },
           "422": {
-            "description": "No gathering of the project takes responses",
+            "description": "`memberIds` is missing or empty, or no gathering of the project takes responses",
             "content": {
               "application/json": {
                 "schema": {
@@ -1815,7 +1815,7 @@
           "content": {
             "application/json": {
               "schema": {
-                "$ref": "#/components/schemas/InvitationRequest"
+                "$ref": "#/components/schemas/ReminderRequest"
               }
             }
           },
@@ -2703,17 +2703,18 @@
       },
       "InvitationRequest": {
         "type": "object",
-        "description": "Which members the action reaches. Without ids it reaches every member the route picks, such as every active member who is not invited yet or every recipient of the reminder of a project.",
+        "description": "The members to invite, at least one.",
+        "required": [
+          "memberIds"
+        ],
         "properties": {
           "memberIds": {
-            "type": [
-              "array",
-              "null"
-            ],
+            "type": "array",
             "items": {
               "type": "integer",
               "format": "int64"
-            }
+            },
+            "minItems": 1
           }
         }
       },
@@ -3761,6 +3762,22 @@
           "calendar": {
             "type": "boolean",
             "description": "Whether the page offers the calendar file of the gathering."
+          }
+        }
+      },
+      "ReminderRequest": {
+        "type": "object",
+        "description": "Which members of the line-up the reminder of a project reaches. Without ids it reaches every recipient of the reminder.",
+        "properties": {
+          "memberIds": {
+            "type": [
+              "array",
+              "null"
+            ],
+            "items": {
+              "type": "integer",
+              "format": "int64"
+            }
           }
         }
       },

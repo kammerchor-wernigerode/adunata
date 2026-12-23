@@ -349,7 +349,7 @@ pub mod testing {
             &instance(),
             &proof(),
             GatheringId(gathering),
-            Some(&members),
+            &members,
         )
         .await
         .unwrap()
@@ -862,13 +862,13 @@ mod integration {
         assert_eq!(mails, 0);
     }
 
-    async fn post(pool: &PgPool, cookie: &str, path: &str) -> (StatusCode, Value) {
+    async fn post(pool: &PgPool, cookie: &str, path: &str, body: &Value) -> (StatusCode, Value) {
         send(
             api::testing::state(pool.clone()),
             cookie,
             "POST",
             path,
-            &json!({}),
+            body,
         )
         .await
     }
@@ -882,6 +882,10 @@ mod integration {
             let weekend = gathering(&pool, "Probe", 3, 4).await;
             let anna = member(&pool, "Anna", "de").await;
             let ben = member(&pool, "Ben", "de").await;
+            let body = match action {
+                "notify" => json!({}),
+                _ => json!({ "memberIds": [anna, ben] }),
+            };
             let path = match action {
                 "invite" => format!("/api/gatherings/{weekend}/invitations"),
                 "notify" => {
@@ -912,7 +916,7 @@ mod integration {
                 .unwrap();
             let mailing = tokio::spawn({
                 let pool = pool.clone();
-                async move { post(&pool, &cookie, &path).await }
+                async move { post(&pool, &cookie, &path, &body).await }
             });
             until_requests_wait(&pool, 1).await;
             sqlx::query("UPDATE roster.members SET mail = 'new@example.org' WHERE id = $1")
@@ -936,14 +940,15 @@ mod integration {
     async fn an_invitation_whose_mail_fails_stores_nothing_and_names_one_identifier() {
         let database = fresh_database().await;
         let pool = database.pool();
-        let (_, cookie) = signed_in_organizer(&pool).await;
+        let (root, cookie) = signed_in_organizer(&pool).await;
         let weekend = gathering(&pool, "Probe", 3, 4).await;
         sqlx::raw_sql("CREATE FUNCTION refuse_mail() RETURNS trigger LANGUAGE plpgsql AS $$ BEGIN RAISE EXCEPTION 'no mail for Root'; END $$; CREATE TRIGGER refuse_mail BEFORE INSERT ON delivery.messages FOR EACH ROW EXECUTE FUNCTION refuse_mail();")
             .execute(&pool)
             .await
             .unwrap();
         let path = format!("/api/gatherings/{weekend}/invitations");
-        let ((status, body), records) = logged_while(post(&pool, &cookie, &path)).await;
+        let body = json!({ "memberIds": [root] });
+        let ((status, body), records) = logged_while(post(&pool, &cookie, &path, &body)).await;
         assert_eq!(status, StatusCode::INTERNAL_SERVER_ERROR);
         assert_eq!(records.len(), 1, "{records:?}");
         assert_eq!(

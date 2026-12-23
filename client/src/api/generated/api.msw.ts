@@ -62,6 +62,7 @@ import type {
   ProjectGatherings,
   ProjectLinkState,
   ProjectPage,
+  ReminderRequest,
   ResponseCounts,
   ResponseValues,
   Section,
@@ -732,8 +733,8 @@ export const getRevokeLinkMockHandler = (overrideResponse?: void | ((info: Param
   }, options)
 }
 
-export const getRemindLineUpMockHandler = (overrideResponse?: Invited | ((info: Parameters<HttpResponseResolver<{ id: string }, InvitationRequest>>[0]) => Promise<Invited> | Invited), options?: RequestHandlerOptions) => {
-  return http.post<{ id: string }, InvitationRequest>('*/api/projects/:id/reminders', async (info: Parameters<HttpResponseResolver<{ id: string }, InvitationRequest>>[0]) => {
+export const getRemindLineUpMockHandler = (overrideResponse?: Invited | ((info: Parameters<HttpResponseResolver<{ id: string }, ReminderRequest>>[0]) => Promise<Invited> | Invited), options?: RequestHandlerOptions) => {
+  return http.post<{ id: string }, ReminderRequest>('*/api/projects/:id/reminders', async (info: Parameters<HttpResponseResolver<{ id: string }, ReminderRequest>>[0]) => {
 
 
     return HttpResponse.json(overrideResponse !== undefined

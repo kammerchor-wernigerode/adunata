@@ -6,9 +6,9 @@
  */
 
 /**
- * Which members the action reaches. Without ids it reaches every member the route picks, such as every active member who is not invited yet or every recipient of the reminder of a project.
+ * The members to invite, at least one.
  */
 export interface InvitationRequest {
-  /** @nullable */
-  memberIds?: number[] | null;
+  /** @minItems 1 */
+  memberIds: number[];
 }
