@@ -14,7 +14,7 @@ Copy the settings and the secrets whenever they change.
 
 |Installation|Settings|Secrets|
 |-|-|-|
-|[NixOS](installation.md#nixos)|The configuration of the system with its `flake.lock`|The files that `services.adunata.database.passwordFile` and `services.adunata.smtp.passwordFile` name|
+|[NixOS](installation.md#nixos)|The configuration of the system with its `flake.lock` and every file outside it that it names, such as an environment file or the certificate of an authority in `sslrootcert`|The files that `services.adunata.database.passwordFile` and `services.adunata.smtp.passwordFile` name|
 |[Container](installation.md#container)|The Compose file with its override files, `.env`, every file under `env_file` and every file it mounts, such as a [configuration file](configuration.md#configuration-file) or the certificate of an authority|The files under `secrets` in the Compose file, such as `database-password`|
 |[Release binary](installation.md#release-binary)|`/etc/adunata/adunata.env`, the unit `/etc/systemd/system/adunata.service`, the directory `/etc/systemd/system/adunata.service.d` with the changes from `systemctl edit` and every file that the settings name|`/etc/adunata/database-password` and `/etc/adunata/smtp-password`|
 
@@ -55,23 +55,31 @@ A restore takes the instance back to the moment of the backup:
 
 - Every answer and every change since then is lost.
 - Whatever someone deleted or revoked since then is back, including personal links.
+- Links that Adunata created since then no longer work, such as those in invitations, reminders and sign-in mails. Organizers send the invitations again to members who hold such a link.
 - Mail that waited at the time of the backup goes out again once Adunata starts, even if Adunata had already sent it after the backup.
+- Adunata deletes restored data such as responses, comments and line-ups as soon as it starts if their [retention period](configuration.md#settings) has ended by today.
 
-The steps keep the current database under the name `adunata_before_restore`, so a damaged backup costs no data.
+The steps keep the current database under the name `adunata_before_restore`, so a damaged backup costs no data. If a command fails, stop there and go on only once it has succeeded.
 
 ### 1. Prepare the host
 
-Use the release that wrote the backup. A newer release works too, within the limits that [Updates](installation.md#updates) names. An older release exits with [status 65](installation.md#commands). PostgreSQL must have the same major version as the one that wrote the backup or a newer one.
+Use the release that wrote the backup. A newer release works too, within the limits that [Updates](installation.md#updates) names. An older release exits with [status 65](installation.md#commands) if a newer one has already migrated the database in the backup. PostgreSQL must have the same major version as the one that wrote the backup or a newer one.
 
 If the host still has its settings and secrets, keep them. If it runs another release than the one you want, select that release first. Otherwise a newer release migrates the restored database again:
 
-- On NixOS, put the revision from the backup back into `flake.lock` and rebuild the system. An older release then stops with status 65 until the database is restored.
+- On NixOS, run this command in the directory of the system flake with the revision that you noted, and then rebuild the system:
+
+  ```sh
+  nix flake update adunata --override-input adunata github:kammerchor-wernigerode/adunata/<revision>
+  ```
+
+  The rebuild can start Adunata on the current database, so stop it afterwards with `systemctl stop adunata`. A newer release may then have migrated that database already, so that the previous release no longer starts on it. An older release stops by itself with status 65, but only if the current database holds a migration that it does not know.
 - With the container, set `image` in the Compose file to the image with the digest that you noted. Do not start Adunata yet.
 - With the release binary, install only the file `adunata` from the archive of that release to `/usr/local/bin/adunata`.
 
 On a new host, install that release and put the settings and secrets back:
 
-- On NixOS, put the files with the secrets back first. Then build the system from the configuration in the backup with its `flake.lock`.
+- On NixOS, put the files with the secrets and the other files outside the configuration back first. Then build the system from the configuration in the backup with its `flake.lock`.
 - With the container, put the Compose file and all files that belong to it back. Set `image` as above and do not start the services yet.
 - With the release binary, follow the [installation guide](installation.md#release-binary) up to and including the commands that unpack and install the archive, but do not start the service. Those commands write example settings and empty password files. So put the settings and secrets from the backup back only after them, over these files. Then load the unit and create the database user, because the dump does not hold it. The last command asks for the password, which is the one in `/etc/adunata/database-password`:
 
@@ -85,29 +93,31 @@ The NixOS module and the PostgreSQL image create the database user themselves.
 
 ### 2. Set the current database aside
 
-This step stops Adunata, renames the current database and creates an empty one. A new host can have a database already, because the NixOS module and the PostgreSQL image create one. If the host has no database `adunata`, leave out the command with `ALTER DATABASE`.
+This step stops Adunata, renames the current database and creates an empty one. A new host can have a database already, because the NixOS module and the PostgreSQL image create one. If the host has no database `adunata`, leave out the line with `ALTER DATABASE`.
+
+If PostgreSQL reports that `adunata_before_restore` already exists, a previous restore left it behind. Look at its data before you delete it as in step 5, because after an interrupted restore it can be the only copy of the current data.
 
 On NixOS and with the release binary:
 
 ```sh
-systemctl stop adunata
-sudo -u postgres psql --command='ALTER DATABASE adunata RENAME TO adunata_before_restore'
+systemctl stop adunata &&
+sudo -u postgres psql --command='ALTER DATABASE adunata RENAME TO adunata_before_restore' &&
 sudo -u postgres createdb --owner=adunata adunata
 ```
 
 With the container, where the loop waits until PostgreSQL has set itself up on a new host:
 
 ```sh
-docker compose stop adunata
-docker compose up --detach postgres
-until docker compose exec -T postgres pg_isready --host=127.0.0.1; do sleep 1; done
-docker compose exec -T postgres psql --username=adunata --dbname=postgres --command='ALTER DATABASE adunata RENAME TO adunata_before_restore'
+docker compose stop adunata &&
+docker compose up --detach postgres &&
+until docker compose exec -T postgres pg_isready --host=127.0.0.1; do sleep 1; done &&
+docker compose exec -T postgres psql --username=adunata --dbname=postgres --command='ALTER DATABASE adunata RENAME TO adunata_before_restore' &&
 docker compose exec -T postgres createdb --username=adunata adunata
 ```
 
 ### 3. Restore the database
 
-The command restores everything or nothing. If it fails, the new database stays empty and you can run the command again, for example with another backup. It does not restore rights that you granted to other database users, such as one for monitoring. Grant them again afterwards.
+Run this command only after every command of step 2 has succeeded. It restores everything or nothing. If it fails, the new database stays empty and you can run the command again, for example with another backup. It does not restore rights that you granted to other database users, such as one for monitoring. Grant them again afterwards.
 
 On NixOS and with the release binary:
 
@@ -123,7 +133,7 @@ docker compose exec -T postgres pg_restore --username=adunata --single-transacti
 
 ### 4. Start Adunata
 
-The waiting mail goes out again from here on.
+The waiting mail goes out again from here on. Adunata also deletes data such as responses, comments and line-ups whose retention period has ended by today. To keep them, raise the [retention periods](configuration.md#settings) in the settings before you start it.
 
 On NixOS and with the release binary:
 
@@ -139,29 +149,27 @@ docker compose up --detach adunata
 
 Check the [health](installation.md#health) of the instance, sign in and look at the data.
 
-If the backup turns out to be the wrong one, you can return to the old database. These commands delete the restored database and give the old one its name back. If you changed the release in step 1, select the previous one again before you start Adunata.
+If the backup turns out to be the wrong one, you can return to the old database. These commands keep the restored database under the name `adunata_restored` and give the old one its name back. PostgreSQL renames both or none.
 
 On NixOS and with the release binary:
 
 ```sh
-systemctl stop adunata
-sudo -u postgres dropdb adunata
-sudo -u postgres psql --command='ALTER DATABASE adunata_before_restore RENAME TO adunata'
-systemctl start adunata
+systemctl stop adunata &&
+sudo -u postgres psql --command='ALTER DATABASE adunata RENAME TO adunata_restored; ALTER DATABASE adunata_before_restore RENAME TO adunata'
 ```
 
 With the container:
 
 ```sh
-docker compose stop adunata
-docker compose exec -T postgres dropdb --username=adunata adunata
-docker compose exec -T postgres psql --username=adunata --dbname=postgres --command='ALTER DATABASE adunata_before_restore RENAME TO adunata'
-docker compose up --detach adunata
+docker compose stop adunata &&
+docker compose exec -T postgres psql --username=adunata --dbname=postgres --command='ALTER DATABASE adunata RENAME TO adunata_restored; ALTER DATABASE adunata_before_restore RENAME TO adunata'
 ```
+
+If you changed the release in step 1, now select the previous one again. Then start Adunata with the command at the beginning of this step.
 
 ### 5. Delete the old database
 
-The old database still holds personal data. Delete it once the instance works, because the next restore needs its name as well.
+The old database still holds personal data. Delete it once the instance works, because the next restore needs its name as well. If you returned to the old database in step 4, delete `adunata_restored` instead.
 
 On NixOS and with the release binary:
 
