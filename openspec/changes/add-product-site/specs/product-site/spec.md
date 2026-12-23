@@ -1,0 +1,132 @@
+# Spec Delta
+
+## Purpose
+
+The product site presents Adunata to people outside the project. It lets a person who plans rehearsal weekends judge whether Adunata helps their group, and it tells a technical person what running Adunata needs.
+
+## ADDED Requirements
+
+### Requirement: Two pages in German
+The product site SHALL consist of a first page at `/` and a second page at `/selbst-betreiben`. Both pages SHALL be written in German and declare German as their language. Each page SHALL have a title and a description of its own.
+
+#### Scenario: A reader opens the first page
+- **WHEN** a reader opens `/`
+- **THEN** the site serves the first page with German as its declared language, a title and a description
+
+#### Scenario: A reader opens the second page
+- **WHEN** a reader opens `/selbst-betreiben`
+- **THEN** the site serves the second page with German as its declared language and a title and a description that differ from those of the first page
+
+### Requirement: The first page tells a planner what Adunata does
+The first page SHALL say for whom Adunata is made and what it shows to a person who plans. It SHALL show what a person who plans sees in Adunata with pictures of the application. It SHALL say that Adunata runs on a server of the group itself, that this needs a person who knows servers and that Adunata is open source and free.
+
+#### Scenario: A planner reads the first page
+- **WHEN** a reader scans the first page from top to bottom
+- **THEN** each section pairs a heading and a short text with a picture of the application or with a drawing
+- **AND** a section about something that Adunata shows has a picture of the application
+- **AND** the last section says that the group runs Adunata on its own server and needs a person who knows servers
+
+### Requirement: The first page leads to the second page
+The first page SHALL link to the second page from its head and from its last section. The first page SHALL hold no other call to act.
+
+#### Scenario: A planner passes the site on
+- **WHEN** a reader follows the link in the head or the link in the last section of the first page
+- **THEN** the second page opens
+
+### Requirement: The second page tells a technical person what running Adunata needs
+The second page SHALL list what an instance needs, name the ways to install Adunata and name its license. It SHALL link to the installation guide, to the reference of the settings and to the issues of the repository. It SHALL link back to the first page.
+
+#### Scenario: A technical person reads the second page
+- **WHEN** a reader opens the second page
+- **THEN** it lists a Linux server, PostgreSQL, a web address, a reverse proxy with HTTPS and a mail server as what an instance needs
+- **AND** it links to the installation guide and to the reference of the settings in the repository
+
+#### Scenario: A technical person wants to know what Adunata is
+- **WHEN** a reader follows the link back in the head of the second page
+- **THEN** the first page opens
+
+### Requirement: Links to the repository and to the association
+The head of both pages SHALL link to the repository of Adunata and to the website of the association that publishes Adunata. Each of these links SHALL be a mark without visible text and SHALL have an accessible name.
+
+#### Scenario: A reader uses a screen reader
+- **WHEN** a screen reader reaches the two marks in the head
+- **THEN** it announces a name for each that says where the link leads
+
+### Requirement: Imprint and privacy notice
+Both pages SHALL end with a foot that holds a link named "Impressum", the German word for imprint, and a link named "Datenschutz", the German word for data protection. The links SHALL lead straight to the imprint and to the privacy notice of the association that publishes the site.
+
+#### Scenario: A reader looks for the publisher
+- **WHEN** a reader scrolls to the end of either page
+- **THEN** the foot shows the two links
+- **AND** each link opens its target with one click
+
+### Requirement: Pictures show invented data
+Every picture of the application on the site SHALL show invented people, groups, places and dates only. Every such picture SHALL have an alternative text that says what the picture shows. A picture that only decorates SHALL be hidden from assistive technology.
+
+#### Scenario: A picture of the application
+- **WHEN** a picture of the application appears on the site
+- **THEN** no name of a real person or a real group is visible in it
+- **AND** its alternative text names what the picture shows
+
+#### Scenario: A drawing
+- **WHEN** a screen reader passes a drawing that only decorates
+- **THEN** it announces nothing for it
+
+### Requirement: Light and dark mode
+Both pages SHALL follow the colour scheme of the reader's device. A picture of the application SHALL appear in the variant of that scheme.
+
+#### Scenario: The device asks for the dark scheme
+- **WHEN** a reader's device asks for the dark colour scheme
+- **THEN** both pages show a dark ground with light text
+- **AND** each picture of the application shows the dark variant of the application
+
+### Requirement: Readable on narrow and wide screens
+Both pages SHALL be readable at every width from 360 px to 1440 px without scrolling the page sideways.
+
+#### Scenario: A phone
+- **WHEN** a reader opens either page at a width of 360 px
+- **THEN** the page does not scroll sideways and no text is cut off
+
+### Requirement: Accessible pages
+Both pages SHALL have no violation of the rules of axe in light and in dark mode. Every link SHALL show a visible focus when a keyboard reaches it. Text SHALL have a contrast of at least 4.5 to 1 against its ground.
+
+#### Scenario: A reader uses the keyboard
+- **WHEN** a reader moves through a page with the tab key
+- **THEN** every link is reached and shows a visible focus
+
+#### Scenario: An automatic check
+- **WHEN** axe checks either page in light and in dark mode
+- **THEN** it reports no violation
+
+### Requirement: Nothing loads from another host
+The site SHALL serve its typeface, its pictures and its styles itself. A page SHALL make no request to another host while it loads. The site SHALL set no cookie and run no script that reports the visit to anyone. The site SHALL ship the license text of each typeface it serves.
+
+#### Scenario: A page loads
+- **WHEN** a browser loads either page
+- **THEN** every request goes to the host of the site
+
+#### Scenario: The license of the typeface
+- **WHEN** the site is built
+- **THEN** the built site holds the license text of the typeface next to the font file
+
+### Requirement: Published at the address of the association
+The site SHALL be reachable over HTTPS at `adunata.kammerchor-wernigerode.de`. The published site SHALL be the state of the branch `main`.
+
+#### Scenario: A change to the site reaches main
+- **WHEN** a change to the site is merged into `main`
+- **THEN** the published site shows that change without a further step by a person
+
+#### Scenario: A change to the site waits in a pull request
+- **WHEN** a change to the site exists only in a pull request
+- **THEN** the published site does not show it
+
+### Requirement: A broken site does not reach main
+A pull request that changes the site SHALL be checked by a build of the site and by its tests. The check that the ruleset of `main` requires SHALL fail when that build or a test fails.
+
+#### Scenario: A pull request breaks the build of the site
+- **WHEN** a pull request changes the site so that its build fails
+- **THEN** the required check of the pull request fails
+
+#### Scenario: A pull request changes only the site
+- **WHEN** a pull request changes only files of the site
+- **THEN** CI builds and tests the site and skips the builds and tests of server and client
