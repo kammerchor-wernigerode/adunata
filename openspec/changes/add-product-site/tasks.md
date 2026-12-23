@@ -35,8 +35,8 @@
 
 ## 7. Integration
 
-- [ ] 7.1 Run `factory/checks.sh` in the root of the checkout and the commands of the job `site` in `site/`. Verify that all pass, including `editorconfig` and `comments` over the files of the site.
-- [ ] 7.2 Run `openspec validate add-product-site --strict` and verify that it passes.
+- [x] 7.1 Run `factory/checks.sh` in the root of the checkout and the commands of the job `site` in `site/`. Verify that all pass, including `editorconfig` and `comments` over the files of the site.
+- [x] 7.2 Run `openspec validate add-product-site --strict` and verify that it passes.
 
 ## Workflow follow-up
 
