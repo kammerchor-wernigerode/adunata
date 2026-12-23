@@ -25,7 +25,7 @@ def problems_of(reference, module, without_option):
     documented = documented_variables(reference)
     if not documented:
         return ["The table under Settings in the configuration reference names no variable."]
-    assigned = set(re.findall(r"\b(ADNT_[A-Z0-9_]+)\s*=", module))
+    assigned = set(re.findall(r"(?:^|[{;])\s*(ADNT_[A-Z0-9_]+)\s*=(?!=)", module, re.MULTILINE))
     problems = [
         f"nix/module.nix lacks {variable}. Add an option that sets it or add it with a reason to WITHOUT_OPTION in dev/test_nixos_module.py."
         for variable in documented
@@ -82,6 +82,11 @@ class NixosModule(unittest.TestCase):
     def test_a_setting_without_option_and_exception_fails(self):
         module = MODULE.replace("ADNT_SMTP_HOST", "ADNT_SMTP_HOST_NAME")
         self.assert_one_problem(problems_of(REFERENCE, module, EXCEPTIONS), "lacks ADNT_SMTP_HOST.", "WITHOUT_OPTION")
+
+    def test_a_comparison_or_a_text_with_the_variable_is_no_assignment(self):
+        for text in ("ADNT_SMTP_HOST == null", 'message = "Set ADNT_SMTP_HOST = host.";'):
+            module = MODULE.replace("ADNT_SMTP_HOST = cfg.smtp.host;", text)
+            self.assert_one_problem(problems_of(REFERENCE, module, EXCEPTIONS), "lacks ADNT_SMTP_HOST.")
 
     def test_a_module_without_the_configuration_file_fails(self):
         module = MODULE.replace("ADNT_CONFIG_FILE", "ADNT_OTHER")
