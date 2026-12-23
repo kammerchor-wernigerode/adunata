@@ -93,7 +93,7 @@ No section of `docs/arc42/` changes. The site is no building block of Adunata, r
 
 - [The pictures show the interface of the day they were taken, and a redesign of the application is under way] → The pictures are files that a later change replaces. This change names the missing script as a non-goal.
 - [`dev/comments.py` and the check `editorconfig` read the files of the site] → The site holds no comments and follows `.editorconfig`. Long lines of SVG paths break no rule of it.
-- [The site and the client pin pnpm separately, and only the client's pin is compared with nixpkgs] → The site pins 12.29.0, because `pnpm audit` also checks the pinned pnpm and 12.9.0, the version in nixpkgs, has a critical advisory. `docs/maintenance/dependency-updates.md` says that the pin of the site moves on its own.
+- [The site and the client pin pnpm separately, and only the client's pin is compared with nixpkgs] → The site pins 12.29.0, because `pnpm audit` also checks the pinned pnpm and 12.9.0, the version in nixpkgs, has a critical advisory. `docs/maintenance/dependency-updates.md` says that a maintainer updates the pin of the site by hand.
 - [The first run of `site` fails while GitHub Pages is off] → The migration plan turns it on before the merge.
 - [The two links meet the legal duty only when the association's imprint covers the subdomain and its privacy notice names the site and GitHub Pages] → The migration plan lists both additions. They happen outside the repository.
 - [A change of `client/scripts/check-licenses.mjs` can break the check of the site] → The job `site` runs when that script changes.

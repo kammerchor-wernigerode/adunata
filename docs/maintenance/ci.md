@@ -8,7 +8,7 @@ The workflow `CI` runs its jobs for `x86_64-linux` and `aarch64-linux`, each on 
 
 A draft pull request builds only `x86_64` without image and VM test and skips `e2e`.
 
-The job `changes` runs first. If a pull request or a push changes only files that no build and no test of server or client reads, it runs only the checks that read them and every other job skips. The job lists these paths: the OpenSpec artifacts, the software factory, the files of coding agents and of the IDE, `.coderabbit.yaml`, `.worktreeinclude`, `README.md`, `CONTRIBUTING.md` and the documentation in `docs/`. It then runs these checks of the flake.
+The job `changes` runs first. If a pull request or a push changes only files that no build and no test of server or client reads, it runs only the checks that read them, and the jobs `build` and `e2e` skip. The job lists these paths: the product site in `site/`, the OpenSpec artifacts, the software factory, the files of coding agents and of the IDE, `.coderabbit.yaml`, `.worktreeinclude`, `README.md`, `CONTRIBUTING.md` and the documentation in `docs/`. It then runs these checks of the flake.
 
 |Check|Reads of these paths|
 |-|-|
@@ -19,6 +19,8 @@ The job `changes` runs first. If a pull request or a push changes only files tha
 |`comments`|Every script and every Nix file|
 |`nixFormatting`|Every Nix file|
 |`cargoDenyVersion` and `cargoAboutVersion`|The versions that `CONTRIBUTING.md` pins|
+
+The job `site` builds and tests the [product site](../../CONTRIBUTING.md#product-site) without Nix. It checks the licenses of the installed packages, builds the pages and runs the tests that read the built pages. It runs after a change to `site/`, `.github/workflows/ci.yaml` or `.github/workflows/site.yaml`. It also runs after a change to `client/scripts/check-licenses.mjs` or `server/deny.toml`, because the license check reads them, and when the job `changes` cannot tell what changed. It runs on drafts too. The workflow `publish` needs a successful run of `CI`, so a failure of `site` on `main` holds back the image of that commit. Run the failed job again within a day, as long as CI keeps the images.
 
 The job `Verdict` needs every other job and fails if one of them failed or was cancelled. It is the only check that the ruleset of `main` requires, so the matrix can change without touching the ruleset. A draft run reports it as `Verdict (draft)`, so its result cannot stand in for the full run of the same commit.
 
